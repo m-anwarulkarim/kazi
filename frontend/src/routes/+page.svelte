@@ -1,0 +1,1337 @@
+<script lang="ts">
+	import { onMount, onDestroy } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { api } from '$lib/api';
+	import { cart } from '$lib/stores/cart.svelte';
+	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import SearchModal from '$lib/components/layout/search-modal.svelte';
+	import LocationModal from '$lib/components/layout/location-modal.svelte';
+	import OfferCampaignSlider from '$lib/components/home/offer-campaign-slider.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { toast } from 'svelte-sonner';
+	import {
+		Search,
+		MapPin,
+		Star,
+		Clock,
+		Flame,
+		Store,
+		UtensilsCrossed,
+		ArrowRight,
+		ArrowLeft,
+		Percent,
+		ShieldCheck,
+		Bike,
+		Sparkles,
+		Check,
+		Copy,
+		Plus,
+		Zap,
+		ChevronRight,
+		ChevronLeft,
+		ChevronDown,
+		Heart,
+		Info,
+		Phone,
+		Tag,
+		ShoppingBag,
+		ShoppingBasket,
+		Pill,
+		Package,
+		Cake,
+		Smartphone,
+		QrCode,
+		X
+	} from 'lucide-svelte';
+	import Pizza from 'lucide-svelte/icons/pizza';
+	import Soup from 'lucide-svelte/icons/soup';
+	import Coffee from 'lucide-svelte/icons/coffee';
+	import Drumstick from 'lucide-svelte/icons/drumstick';
+	import Sandwich from 'lucide-svelte/icons/sandwich';
+
+	interface RestaurantNearby {
+		id: number;
+		name: string;
+		slug: string;
+		store_type: string;
+		description: string;
+		address_line: string;
+		rating: number;
+		total_reviews: number;
+		avg_prep_time: number;
+		distance_km: number;
+		banner_url?: string;
+		logo_url?: string;
+	}
+
+	interface MenuItemAPI {
+		id: number;
+		restaurant_id: number;
+		category_id: number;
+		name: string;
+		description: string;
+		base_price: number;
+		discount_price: number;
+		image_url?: string;
+		food_type: string;
+		spicy_level: string;
+		is_available: boolean;
+	}
+
+	interface CategoryWithItems {
+		id: number;
+		name: string;
+		items?: MenuItemAPI[];
+	}
+
+	interface TrendingDish {
+		id: number;
+		restaurantId: number;
+		restaurantName: string;
+		name: string;
+		description: string;
+		basePrice: number;
+		discountPrice: number;
+		imageUrl: string;
+		foodType: string;
+		spicyLevel: string;
+	}
+
+	interface ApiBanner {
+		id: number;
+		title: string;
+		subtitle: string;
+		image_url: string;
+		link_url: string;
+		coupon_code: string;
+		position: string;
+		bg_gradient: string;
+		priority: number;
+		is_active: boolean;
+		click_count: number;
+		view_count: number;
+	}
+
+	interface ApiCuisineTag {
+		id: number;
+		name: string;
+		name_bn: string;
+		slug: string;
+		icon_url: string;
+		priority: number;
+		is_active: boolean;
+	}
+
+	interface ApiCampaign {
+		id: number;
+		name: string;
+		description: string;
+		campaign_type: string;
+		discount_type: string;
+		discount_value: number;
+		max_discount: number;
+		min_order_amount: number;
+		applicable_store_types: string;
+		banner_url: string;
+		is_active: boolean;
+		starts_at: string;
+		ends_at: string;
+		max_redemptions: number;
+		current_redemptions: number;
+	}
+
+	// State
+	let loading = $state(true);
+	let restaurants = $state<RestaurantNearby[]>([]);
+	let trendingDishes = $state<TrendingDish[]>([]);
+	let apiBanners = $state<ApiBanner[]>([]);
+	let apiCuisines = $state<ApiCuisineTag[]>([]);
+	let apiCampaigns = $state<ApiCampaign[]>([]);
+	let searchQuery = $state('');
+	let selectedCuisine = $state('ALL');
+	let favoriteStoreIds = $state<Record<number, boolean>>({});
+	let showLocationModal = $state(false);
+	let isSearchModalOpen = $state(false);
+	let showAppQrModal = $state(false);
+
+	// GPS Location State (Default: Dhanmondi)
+	let currentLat = $state(23.7461);
+	let currentLng = $state(90.3742);
+	let currentLocationName = $state('ধানমন্ডি');
+
+	// Dhaka City Hubs
+	const locationHubs = [
+		{ name: 'ধানমন্ডি', lat: 23.7461, lng: 90.3742 },
+		{ name: 'বনানী ও গুলশান', lat: 23.7942, lng: 90.4045 },
+		{ name: 'মিরপুর', lat: 23.8041, lng: 90.3654 },
+		{ name: 'উত্তরা', lat: 23.8759, lng: 90.3795 },
+		{ name: 'পুরান ঢাকা', lat: 23.7104, lng: 90.4074 }
+	];
+
+	// Foodpanda-Style "Your favourite cuisines" Data
+	interface FoodCuisineItem {
+		id: string;
+		title: string;
+		subtitle: string;
+		imageUrl: string;
+	}
+
+	const foodpandaCuisines: FoodCuisineItem[] = [
+		{
+			id: 'biryani',
+			title: 'Biryani',
+			subtitle: 'কাচ্চি ও বিরিয়ানি',
+			imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'pizza',
+			title: 'Pizza',
+			subtitle: 'পিজ্জা ও পাস্তা',
+			imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'burger',
+			title: 'Burgers',
+			subtitle: 'জুসি বার্গার',
+			imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'chicken',
+			title: 'Fried Chicken',
+			subtitle: 'ফ্রাইড চিকেন ও উইংস',
+			imageUrl: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'dessert',
+			title: 'Cakes',
+			subtitle: 'কেক ও পেস্ট্রি',
+			imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'rice',
+			title: 'Rice Dishes',
+			subtitle: 'ফ্রাইড রাইস ও পোলাও',
+			imageUrl: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'rezala',
+			title: 'Curry & Rezala',
+			subtitle: 'শাহী রেজালা ও কারি',
+			imageUrl: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'chinese',
+			title: 'Chinese & Soup',
+			subtitle: 'চাইনিজ ও স্যুপ',
+			imageUrl: 'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'shawarma',
+			title: 'Shawarma & Rolls',
+			subtitle: 'শর্মা ও রোলস',
+			imageUrl: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'beverage',
+			title: 'Coffee & Drinks',
+			subtitle: 'কফি, শেক ও জুস',
+			imageUrl: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'khichuri',
+			title: 'Khichuri Feast',
+			subtitle: 'খিচুড়ি ও ভুনা মাংস',
+			imageUrl: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'sweets',
+			title: 'Sweets & Doi',
+			subtitle: 'টাটকা মিষ্টি ও দই',
+			imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500&auto=format&fit=crop&q=80'
+		}
+	];
+
+	// Cuisine Auto & Manual Drag Slider State
+	let cuisineSliderRef = $state<HTMLDivElement | null>(null);
+	let canScrollLeft = $state(false);
+	let canScrollRight = $state(true);
+	let isSliderHovered = $state(false);
+	let isDragging = $state(false);
+	let startX = 0;
+	let scrollLeftPos = 0;
+	let hasDragged = false;
+	let cuisineAutoScrollInterval: any = null;
+
+	function checkScrollPosition() {
+		if (!cuisineSliderRef) return;
+		canScrollLeft = cuisineSliderRef.scrollLeft > 10;
+		canScrollRight =
+			cuisineSliderRef.scrollLeft + cuisineSliderRef.clientWidth <
+			cuisineSliderRef.scrollWidth - 10;
+	}
+
+	function slideCuisines(direction: 'left' | 'right') {
+		if (!cuisineSliderRef) return;
+		const amount = Math.max(cuisineSliderRef.clientWidth * 0.7, 260);
+		cuisineSliderRef.scrollBy({
+			left: direction === 'right' ? amount : -amount,
+			behavior: 'smooth'
+		});
+		setTimeout(checkScrollPosition, 350);
+	}
+
+	function handleSliderMouseDown(e: MouseEvent) {
+		if (!cuisineSliderRef) return;
+		isDragging = true;
+		hasDragged = false;
+		startX = e.pageX - cuisineSliderRef.offsetLeft;
+		scrollLeftPos = cuisineSliderRef.scrollLeft;
+	}
+
+	function handleSliderMouseMove(e: MouseEvent) {
+		if (!isDragging || !cuisineSliderRef) return;
+		e.preventDefault();
+		const x = e.pageX - cuisineSliderRef.offsetLeft;
+		const walk = (x - startX) * 1.5;
+		if (Math.abs(walk) > 6) {
+			hasDragged = true;
+		}
+		cuisineSliderRef.scrollLeft = scrollLeftPos - walk;
+		checkScrollPosition();
+	}
+
+	function handleSliderMouseUp() {
+		isDragging = false;
+	}
+
+	function handleSliderMouseLeave() {
+		isDragging = false;
+		isSliderHovered = false;
+	}
+
+	function handleCuisineItemClick(cuisineId: string) {
+		if (hasDragged) {
+			hasDragged = false;
+			return;
+		}
+		goto(`/category/${cuisineId}`);
+	}
+
+	// Foodpanda/Rappi Style "Top Brands" Data
+	interface TopBrandItem {
+		id: string;
+		name: string;
+		logoType: 'mcdonalds' | 'kfc' | 'kacchi' | 'sultans' | 'chillox' | 'pizzahut' | 'burgerking' | 'dominos' | 'takeout' | 'secretrecipe' | 'cp' | 'bfc';
+		query: string;
+	}
+
+	const topBrands: TopBrandItem[] = [
+		{ id: 'mcdonalds', name: "McDonald's", logoType: 'mcdonalds', query: 'বার্গার' },
+		{ id: 'kfc', name: 'KFC', logoType: 'kfc', query: 'কেএফসি' },
+		{ id: 'kacchi-bhai', name: 'কাচ্চি ভাই', logoType: 'kacchi', query: 'কাচ্চি ভাই' },
+		{ id: 'sultans-dine', name: "Sultan's Dine", logoType: 'sultans', query: 'সুলতান' },
+		{ id: 'chillox', name: 'Chillox', logoType: 'chillox', query: 'চিলক্স' },
+		{ id: 'pizza-hut', name: 'Pizza Hut', logoType: 'pizzahut', query: 'পিজ্জা হাট' },
+		{ id: 'burger-king', name: 'Burger King', logoType: 'burgerking', query: 'বার্গার কিং' },
+		{ id: 'dominos', name: "Domino's", logoType: 'dominos', query: 'ডমিনোজ' },
+		{ id: 'takeout', name: 'Takeout', logoType: 'takeout', query: 'টেকআউট' },
+		{ id: 'secret-recipe', name: 'Secret Recipe', logoType: 'secretrecipe', query: 'সিক্রেট রেসিপি' },
+		{ id: 'cp-five-star', name: 'CP Five Star', logoType: 'cp', query: 'সিপি' },
+		{ id: 'bfc', name: 'BFC', logoType: 'bfc', query: 'বিএফসি' }
+	];
+
+	// Top Brands Slider State
+	let brandSliderRef = $state<HTMLDivElement | null>(null);
+	let canBrandScrollLeft = $state(false);
+	let canBrandScrollRight = $state(true);
+	let isBrandSliderHovered = $state(false);
+	let isBrandDragging = $state(false);
+	let brandStartX = 0;
+	let brandScrollLeftPos = 0;
+	let hasBrandDragged = false;
+	let brandAutoScrollInterval: any = null;
+	let selectedBrand = $state<string | null>(null);
+
+	function checkBrandScrollPosition() {
+		if (!brandSliderRef) return;
+		canBrandScrollLeft = brandSliderRef.scrollLeft > 10;
+		canBrandScrollRight =
+			brandSliderRef.scrollLeft + brandSliderRef.clientWidth <
+			brandSliderRef.scrollWidth - 10;
+	}
+
+	function slideBrands(direction: 'left' | 'right') {
+		if (!brandSliderRef) return;
+		const amount = Math.max(brandSliderRef.clientWidth * 0.7, 260);
+		brandSliderRef.scrollBy({
+			left: direction === 'right' ? amount : -amount,
+			behavior: 'smooth'
+		});
+		setTimeout(checkBrandScrollPosition, 350);
+	}
+
+	function handleBrandSliderMouseDown(e: MouseEvent) {
+		if (!brandSliderRef) return;
+		isBrandDragging = true;
+		hasBrandDragged = false;
+		brandStartX = e.pageX - brandSliderRef.offsetLeft;
+		brandScrollLeftPos = brandSliderRef.scrollLeft;
+	}
+
+	function handleBrandSliderMouseMove(e: MouseEvent) {
+		if (!isBrandDragging || !brandSliderRef) return;
+		e.preventDefault();
+		const x = e.pageX - brandSliderRef.offsetLeft;
+		const walk = (x - brandStartX) * 1.5;
+		if (Math.abs(walk) > 6) {
+			hasBrandDragged = true;
+		}
+		brandSliderRef.scrollLeft = brandScrollLeftPos - walk;
+		checkBrandScrollPosition();
+	}
+
+	function handleBrandSliderMouseUp() {
+		isBrandDragging = false;
+	}
+
+	function handleBrandSliderMouseLeave() {
+		isBrandDragging = false;
+		isBrandSliderHovered = false;
+	}
+
+	function handleBrandClick(brand: TopBrandItem) {
+		if (hasBrandDragged) {
+			hasBrandDragged = false;
+			return;
+		}
+		if (brand.id === 'kacchi-bhai') {
+			goto('/restaurants/1');
+		} else if (brand.id === 'chillox') {
+			goto('/restaurants/3');
+		} else {
+			const matched = restaurants.find(
+				(r) =>
+					r.name.toLowerCase().includes(brand.name.toLowerCase()) ||
+					r.name.toLowerCase().includes(brand.query.toLowerCase())
+			);
+			if (matched) {
+				goto(`/restaurants/${matched.id}`);
+			} else {
+				selectedBrand = brand.id;
+				searchQuery = brand.query;
+				toast.info(`ব্র্যান্ড ফিল্টার: ${brand.name}`);
+				const el = document.getElementById('restaurants');
+				if (el) el.scrollIntoView({ behavior: 'smooth' });
+			}
+		}
+	}
+
+	// Gradient presets for banners that don't have a bg_gradient
+	const gradientPresets = [
+		'from-violet-900 via-indigo-900 to-slate-900',
+		'from-slate-950 via-emerald-950 to-slate-900',
+		'from-amber-950 via-orange-950 to-slate-900'
+	];
+	const accentPillPresets = [
+		'bg-violet-500/20 text-violet-200 border-violet-400/30',
+		'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
+		'bg-amber-500/20 text-amber-200 border-amber-400/30'
+	];
+
+	// Build cuisine list from API (with hardcoded fallback)
+	const fallbackCuisines = [
+		{ id: 'ALL', name: 'সকল খাবার', filter: '', icon: UtensilsCrossed },
+		{ id: 'biryani', name: 'কাচ্চি ও বিরিয়ানি', filter: 'কাচ্চি', icon: Flame },
+		{ id: 'burger', name: 'জুসি বার্গার', filter: 'বার্গার', icon: Sandwich },
+		{ id: 'pizza', name: 'পিজ্জা ও পাস্তা', filter: 'পিজ্জা', icon: Pizza },
+		{ id: 'chicken', name: 'ফ্রাইড চিকেন ও রোস্ট', filter: 'মোরগ', icon: Drumstick },
+		{ id: 'rezala', name: 'শাহী রেজালা ও কারি', filter: 'রেজালা', icon: UtensilsCrossed },
+		{ id: 'chinese', name: 'চাইনিজ ও স্যুপ', filter: 'স্যুপ', icon: Soup },
+		{ id: 'dessert', name: 'মিষ্টি ও ডেজার্ট', filter: 'মিষ্টি', icon: Cake },
+		{ id: 'beverage', name: 'চা, কফি ও ড্রিংকস', filter: 'কফি', icon: Coffee },
+		{ id: 'rice', name: 'রাইস ডিশ ও পোলাও', filter: 'রাইস', icon: UtensilsCrossed },
+		{ id: 'shawarma', name: 'শর্মা ও রোলস', filter: 'বার্গার', icon: Sandwich },
+		{ id: 'khichuri', name: 'খিচুড়ি ও ভুনা মাংস', filter: 'কাচ্চি', icon: Flame },
+		{ id: 'sweets', name: 'মিষ্টি ও দই', filter: 'মিষ্টি', icon: Cake },
+		{ id: 'mart', name: '১০-মি. এক্সপ্রেস মার্ট', filter: 'দুধ', icon: Zap }
+	];
+
+	let cuisines = $derived.by(() => {
+		if (apiCuisines.length > 0) {
+			const items: typeof fallbackCuisines = [
+				{ id: 'ALL', name: 'সকল খাবার', filter: '', icon: UtensilsCrossed }
+			];
+			apiCuisines.forEach((c) => {
+				items.push({
+					id: c.slug,
+					name: c.name_bn || c.name,
+					filter: c.name_bn || c.name,
+					icon: UtensilsCrossed
+				});
+			});
+			return items;
+		}
+		return fallbackCuisines;
+	});
+
+
+	async function loadPlatformData() {
+		try {
+			loading = true;
+
+			const [restRes, bannerRes, cuisineRes, campaignRes] = await Promise.all([
+				api.get<RestaurantNearby[]>(`/restaurants/nearby?lat=${currentLat}&lng=${currentLng}&radius=15`),
+				api.get<ApiBanner[]>('/orders/banners').catch(() => null),
+				api.get<ApiCuisineTag[]>('/restaurants/cuisines').catch(() => null),
+				api.get<ApiCampaign[]>('/orders/campaigns').catch(() => null)
+			]);
+
+			if (bannerRes?.success && bannerRes.data) apiBanners = bannerRes.data;
+			if (cuisineRes?.success && cuisineRes.data) apiCuisines = cuisineRes.data;
+			if (campaignRes?.success && campaignRes.data) apiCampaigns = campaignRes.data;
+
+			if (restRes.success && restRes.data) {
+				restaurants = restRes.data;
+
+				const dishList: TrendingDish[] = [];
+				const menuPromises = restaurants.map((r) =>
+					api
+						.get<CategoryWithItems[]>(`/restaurants/${r.id}/menu`)
+						.then((mRes) => {
+							if (mRes.success && mRes.data) {
+								mRes.data.forEach((cat) => {
+									cat.items?.forEach((it) => {
+										dishList.push({
+											id: it.id,
+											restaurantId: r.id,
+											restaurantName: r.name,
+											name: it.name,
+											description: it.description,
+											basePrice: it.base_price,
+											discountPrice: it.discount_price,
+											imageUrl:
+												it.image_url ||
+												'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80',
+											foodType: it.food_type || 'HALAL',
+											spicyLevel: it.spicy_level || 'MEDIUM'
+										});
+									});
+								});
+							}
+						})
+						.catch(() => {})
+				);
+
+				await Promise.all(menuPromises);
+				trendingDishes = dishList;
+			}
+		} catch {
+			toast.error('রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে');
+		} finally {
+			loading = false;
+		}
+	}
+
+	function trackBannerClick(bannerId: number) {
+		api.post(`/orders/banners/${bannerId}/click`, {}).catch(() => {});
+	}
+
+	function setLocation(hub: (typeof locationHubs)[0]) {
+		currentLat = hub.lat;
+		currentLng = hub.lng;
+		currentLocationName = hub.name;
+		userLocation.setLocation(`${hub.name}, ঢাকা`, hub.lat, hub.lng, hub.name);
+		showLocationModal = false;
+		toast.success(`ডেলিভারি লোকেশন নির্ধারিত হয়েছে: ${hub.name}`);
+		loadPlatformData();
+	}
+
+	function handleLocationChanged(address: string, lat: number, lng: number) {
+		currentLat = lat;
+		currentLng = lng;
+		currentLocationName = userLocation.areaName;
+		loadPlatformData();
+	}
+
+	function toggleFavorite(id: number) {
+		favoriteStoreIds[id] = !favoriteStoreIds[id];
+		if (favoriteStoreIds[id]) {
+			toast.success('পছন্দের রেস্তোরাঁ তালিকায় যুক্ত হয়েছে!');
+		}
+	}
+
+	function handleAddToCart(dish: TrendingDish) {
+		const price = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice;
+		const added = cart.addItem(
+			dish.restaurantId,
+			dish.restaurantName,
+			{
+				id: dish.id,
+				name: dish.name,
+				price: price
+			},
+			1,
+			[]
+		);
+
+		if (added) {
+			toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`, {
+				action: {
+					label: 'কার্ট দেখুন',
+					onClick: () => {
+						window.location.href = '/cart';
+					}
+				}
+			});
+		}
+	}
+
+	function filterByCuisine(cuisineId: string) {
+		if (selectedCuisine === cuisineId) {
+			selectedCuisine = 'ALL';
+			toast.info('সব খাবার প্রদর্শিত হচ্ছে');
+		} else {
+			selectedCuisine = cuisineId;
+			const target = cuisines.find((c) => c.id === cuisineId);
+			if (target) {
+				toast.info(`ফিল্টার করা হচ্ছে: ${target.name}`);
+			}
+			const el = document.getElementById('restaurants');
+			if (el) el.scrollIntoView({ behavior: 'smooth' });
+		}
+	}
+
+	// Filtered Restaurants based on search and cuisine
+	let filteredRestaurants = $derived.by(() => {
+		let list = restaurants;
+
+		if (selectedCuisine !== 'ALL') {
+			const target = cuisines.find((c) => c.id === selectedCuisine);
+			if (target && target.filter) {
+				const f = target.filter.toLowerCase();
+				list = list.filter(
+					(r) =>
+						r.name.toLowerCase().includes(f) ||
+						(r.description && r.description.toLowerCase().includes(f))
+				);
+			}
+		}
+
+		if (searchQuery.trim()) {
+			const q = searchQuery.toLowerCase();
+			list = list.filter(
+				(r) =>
+					r.name.toLowerCase().includes(q) ||
+					(r.description && r.description.toLowerCase().includes(q))
+			);
+		}
+
+		return list;
+	});
+
+	// Filtered Dishes based on search and cuisine
+	let filteredDishes = $derived.by(() => {
+		let list = trendingDishes;
+
+		if (selectedCuisine !== 'ALL') {
+			const target = cuisines.find((c) => c.id === selectedCuisine);
+			if (target && target.filter) {
+				const f = target.filter.toLowerCase();
+				list = list.filter(
+					(d) =>
+						d.name.toLowerCase().includes(f) ||
+						(d.description && d.description.toLowerCase().includes(f))
+				);
+			}
+		}
+
+		if (searchQuery.trim()) {
+			const q = searchQuery.toLowerCase();
+			list = list.filter(
+				(d) =>
+					d.name.toLowerCase().includes(q) ||
+					(d.description && d.description.toLowerCase().includes(q))
+			);
+		}
+
+		return list;
+	});
+
+	onMount(() => {
+		loadPlatformData();
+
+		cuisineAutoScrollInterval = setInterval(() => {
+			if (isSliderHovered || isDragging || !cuisineSliderRef) return;
+			if (
+				cuisineSliderRef.scrollLeft + cuisineSliderRef.clientWidth >=
+				cuisineSliderRef.scrollWidth - 15
+			) {
+				cuisineSliderRef.scrollTo({ left: 0, behavior: 'smooth' });
+			} else {
+				cuisineSliderRef.scrollBy({ left: 220, behavior: 'smooth' });
+			}
+			setTimeout(checkScrollPosition, 400);
+		}, 3500);
+
+		brandAutoScrollInterval = setInterval(() => {
+			if (isBrandSliderHovered || isBrandDragging || !brandSliderRef) return;
+			if (
+				brandSliderRef.scrollLeft + brandSliderRef.clientWidth >=
+				brandSliderRef.scrollWidth - 15
+			) {
+				brandSliderRef.scrollTo({ left: 0, behavior: 'smooth' });
+			} else {
+				brandSliderRef.scrollBy({ left: 240, behavior: 'smooth' });
+			}
+			setTimeout(checkBrandScrollPosition, 400);
+		}, 4200);
+	});
+
+	function handleGlobalKeyDown(e: KeyboardEvent) {
+		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+			e.preventDefault();
+			isSearchModalOpen = !isSearchModalOpen;
+		}
+	}
+
+	onDestroy(() => {
+		if (cuisineAutoScrollInterval) clearInterval(cuisineAutoScrollInterval);
+		if (brandAutoScrollInterval) clearInterval(brandAutoScrollInterval);
+	});
+</script>
+
+<svelte:window onkeydown={handleGlobalKeyDown} />
+
+<svelte:head>
+	<title>KAZI SuperApp | ফুড, ১০-মিনিট টার্বো মার্ট ও পার্সেল কুরিয়ার</title>
+</svelte:head>
+
+<div class="min-h-screen pb-20 space-y-8">
+	<!-- ========================================== -->
+	<!-- 1. RAPPI SEARCH & LOCATION CONTEXT BAR     -->
+	<!-- ========================================== -->
+	<section class="bg-white border-b border-slate-200/80 py-2.5 sm:py-3.5 shadow-2xs">
+		<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+			<div class="flex items-center justify-between gap-2 sm:gap-4">
+				<!-- Left: Location Selector Pill (Red Box 1) -->
+				<div class="relative flex items-center gap-1.5 shrink-0">
+					<span class="text-xs font-bold text-slate-400 hidden md:inline">ডেলিভারি লোকেশন:</span>
+					<button
+						type="button"
+						onclick={() => (showLocationModal = true)}
+						class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold transition-colors border border-slate-200/80 cursor-pointer shadow-2xs shrink-0"
+					>
+						<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
+						<span class="truncate max-w-[90px] sm:max-w-[160px]">{userLocation.areaName || currentLocationName}, ঢাকা</span>
+						<ChevronDown class="w-3 h-3 text-slate-400 shrink-0" />
+					</button>
+				</div>
+
+				<!-- Right: Search Bar Trigger (Red Box 2, moved side-by-side with location!) -->
+				<div class="flex-1 max-w-xl">
+					<div
+						role="button"
+						tabindex="0"
+						onclick={() => (isSearchModalOpen = true)}
+						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (isSearchModalOpen = true)}
+						class="w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-slate-100 hover:bg-slate-200/70 border border-slate-200/80 text-xs text-left shadow-2xs group transition-all cursor-pointer"
+					>
+						<div class="flex items-center gap-2 min-w-0">
+							<Search class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] transition-colors shrink-0" />
+							<span class="truncate text-slate-500 font-medium text-[11px] sm:text-xs">
+								{searchQuery ? searchQuery : 'খাবার বা রেস্তোরাঁ খুঁজুন...'}
+							</span>
+						</div>
+
+						{#if searchQuery}
+							<button
+								type="button"
+								onclick={(e) => {
+									e.stopPropagation();
+									searchQuery = '';
+								}}
+								class="w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center text-xs shrink-0 cursor-pointer"
+								aria-label="Clear search"
+							>
+								<X class="w-3 h-3" />
+							</button>
+						{:else}
+							<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-white text-[10px] font-bold text-slate-400 border border-slate-200/80 shrink-0">
+								Ctrl K
+							</span>
+						{/if}
+					</div>
+				</div>
+
+				<!-- Trust Highlights (Desktop) -->
+				<div class="hidden lg:flex items-center gap-3 text-xs font-bold text-slate-500 shrink-0">
+					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-50 text-[#5B4DFF] border border-violet-100">
+						<Clock class="w-3.5 h-3.5" />
+						<span>২৫-৩৫ মিনিট ডেলিভারি</span>
+					</div>
+					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+						<ShieldCheck class="w-3.5 h-3.5" />
+						<span>১০০% হালাল</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-7">
+		<!-- ========================================== -->
+		<!-- 2. COMPACT CLEAN CUISINES SLIDER           -->
+		<!-- ========================================== -->
+		<section class="space-y-1.5">
+			<!-- Slider Track Wrapper with Floating Navigation Buttons -->
+			<div class="relative group/slider">
+				<!-- Left Floating Circular Button -->
+				{#if canScrollLeft}
+					<button
+						type="button"
+						onclick={() => slideCuisines('left')}
+						aria-label="Previous cuisines"
+						class="absolute -left-2 sm:-left-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+					>
+						<ArrowLeft class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+					</button>
+				{/if}
+
+				<!-- Right Floating Circular Button -->
+				{#if canScrollRight}
+					<button
+						type="button"
+						onclick={() => slideCuisines('right')}
+						aria-label="Next cuisines"
+						class="absolute -right-2 sm:-right-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+					>
+						<ArrowRight class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+					</button>
+				{/if}
+
+				<!-- Scrollable Track -->
+				<div
+					bind:this={cuisineSliderRef}
+					onscroll={checkScrollPosition}
+					onmouseenter={() => (isSliderHovered = true)}
+					onmouseleave={handleSliderMouseLeave}
+					ontouchstart={() => (isSliderHovered = true)}
+					ontouchend={() => (isSliderHovered = false)}
+					onmousedown={handleSliderMouseDown}
+					onmousemove={handleSliderMouseMove}
+					onmouseup={handleSliderMouseUp}
+					class="flex items-center gap-3 sm:gap-5 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none {isDragging ? 'cursor-grabbing scroll-auto' : 'cursor-grab scroll-smooth'}"
+					style="scroll-behavior: {isDragging ? 'auto' : 'smooth'}; -webkit-overflow-scrolling: touch;"
+				>
+					{#each foodpandaCuisines as cuisine}
+						<button
+							type="button"
+							onclick={() => handleCuisineItemClick(cuisine.id)}
+							class="flex flex-col items-center flex-shrink-0 w-16 sm:w-20 group text-center cursor-pointer transition-transform duration-150 active:scale-95"
+						>
+							<div
+								class="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-slate-50 border transition-all duration-200 relative flex items-center justify-center p-0.5 shadow-2xs group-hover:scale-108 group-hover:shadow-xs {selectedCuisine === cuisine.id ? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/40 bg-violet-50' : 'border-slate-100 group-hover:border-slate-300'}"
+							>
+								<img
+									src={cuisine.imageUrl}
+									alt={cuisine.title}
+									loading="lazy"
+									class="w-full h-full object-cover rounded-xl pointer-events-none"
+								/>
+							</div>
+							<span
+								class="mt-1 text-[11px] sm:text-xs font-semibold text-center transition-colors truncate max-w-full px-0.5 {selectedCuisine === cuisine.id ? 'text-[#5B4DFF] font-bold' : 'text-slate-700 group-hover:text-[#5B4DFF]'}"
+							>
+								{cuisine.title}
+							</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+		</section>
+
+		<!-- ========================================== -->
+		<!-- 2.3 PROMOTIONAL OFFER CAMPAIGN SLIDER     -->
+		<!-- ========================================== -->
+		<OfferCampaignSlider />
+
+		<!-- ========================================== -->
+		<!-- 2.5 COMPACT CLEAN TOP BRANDS SLIDER        -->
+		<!-- ========================================== -->
+		<section class="space-y-2 pt-0.5">
+			<div class="flex items-center justify-between">
+				<h2 class="text-base sm:text-lg font-black tracking-tight text-slate-900">
+					সেরা ১০টি পছন্দের ব্র্যান্ড!
+				</h2>
+			</div>
+
+			<!-- Slider Track Wrapper with Floating Navigation Buttons -->
+			<div class="relative group/brand-slider">
+				<!-- Left Floating Circular Button -->
+				{#if canBrandScrollLeft}
+					<button
+						type="button"
+						onclick={() => slideBrands('left')}
+						aria-label="Previous brands"
+						class="absolute -left-2 sm:-left-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+					>
+						<ArrowLeft class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+					</button>
+				{/if}
+
+				<!-- Right Floating Circular Button -->
+				{#if canBrandScrollRight}
+					<button
+						type="button"
+						onclick={() => slideBrands('right')}
+						aria-label="Next brands"
+						class="absolute -right-2 sm:-right-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+					>
+						<ArrowRight class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+					</button>
+				{/if}
+
+				<!-- Scrollable Track -->
+				<div
+					bind:this={brandSliderRef}
+					onscroll={checkBrandScrollPosition}
+					onmouseenter={() => (isBrandSliderHovered = true)}
+					onmouseleave={handleBrandSliderMouseLeave}
+					ontouchstart={() => (isBrandSliderHovered = true)}
+					ontouchend={() => (isBrandSliderHovered = false)}
+					onmousedown={handleBrandSliderMouseDown}
+					onmousemove={handleBrandSliderMouseMove}
+					onmouseup={handleBrandSliderMouseUp}
+					class="flex items-start gap-3 sm:gap-5 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none {isBrandDragging ? 'cursor-grabbing scroll-auto' : 'cursor-grab scroll-smooth'}"
+					style="scroll-behavior: {isBrandDragging ? 'auto' : 'smooth'}; -webkit-overflow-scrolling: touch;"
+				>
+					{#each topBrands as brand}
+						<button
+							type="button"
+							onclick={() => handleBrandClick(brand)}
+							class="flex flex-col items-center flex-shrink-0 w-20 sm:w-24 group text-center cursor-pointer transition-transform duration-150 active:scale-95"
+						>
+							<!-- Circular Brand Logo Badge -->
+							<div
+								class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-white border transition-all duration-200 relative flex items-center justify-center shadow-2xs group-hover:scale-108 group-hover:shadow-xs {selectedBrand === brand.id ? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/40' : 'border-slate-200/80 group-hover:border-slate-300'}"
+							>
+								{#if brand.logoType === 'mcdonalds'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#DA291C] p-2.5">
+										<path d="M22 80V50c0-12 7-22 18-22 10 0 16 8 18 18 2-10 8-18 18-18 11 0 18 10 18 22v30h-7V50c0-9-5-16-13-16s-13 7-13 16v30h-6V50c0-9-5-16-13-16s-13 7-13 16v30h-7z" fill="#FFC72C"/>
+									</svg>
+								{:else if brand.logoType === 'kfc'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-white border border-slate-100 p-0.5">
+										<circle cx="50" cy="50" r="48" fill="#A3080C"/>
+										<rect x="26" y="2" width="15" height="96" fill="white"/>
+										<rect x="59" y="2" width="15" height="96" fill="white"/>
+										<circle cx="50" cy="50" r="26" fill="white"/>
+										<text x="50" y="57" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#A3080C" text-anchor="middle">KFC</text>
+									</svg>
+								{:else if brand.logoType === 'kacchi'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#181510] p-1">
+										<circle cx="50" cy="50" r="44" fill="#241B10" stroke="#D4AF37" stroke-width="2"/>
+										<text x="50" y="44" font-family="'Hind Siliguri', sans-serif" font-weight="900" font-size="12" fill="#D4AF37" text-anchor="middle">কাচ্চি ভাই</text>
+										<text x="50" y="62" font-family="Arial, sans-serif" font-weight="800" font-size="7.5" fill="#F5DEB3" text-anchor="middle">KACCHI BHAI</text>
+									</svg>
+								{:else if brand.logoType === 'sultans'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#3D0A13] p-1">
+										<circle cx="50" cy="50" r="44" fill="#58081A" stroke="#E6C280" stroke-width="2"/>
+										<text x="50" y="44" font-family="'Hind Siliguri', sans-serif" font-weight="900" font-size="10.5" fill="#E6C280" text-anchor="middle">সুলতান্স ডাইন</text>
+										<text x="50" y="62" font-family="Arial, sans-serif" font-weight="800" font-size="7" fill="#FFF8E7" text-anchor="middle">SULTAN'S DINE</text>
+									</svg>
+								{:else if brand.logoType === 'chillox'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-black p-1">
+										<circle cx="50" cy="50" r="44" fill="#141414" stroke="#FFD200" stroke-width="2"/>
+										<text x="50" y="56" font-family="Impact, Arial, sans-serif" font-weight="900" font-size="14" fill="#FFD200" text-anchor="middle">CHILLOX</text>
+									</svg>
+								{:else if brand.logoType === 'pizzahut'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#EE3124] p-1">
+										<circle cx="50" cy="50" r="44" fill="#EE3124"/>
+										<path d="M20 50 Q50 34 80 50 L75 60 Q50 48 25 60 Z" fill="#FFC836"/>
+										<text x="50" y="75" font-family="Arial, sans-serif" font-weight="900" font-size="11" fill="white" text-anchor="middle">PIZZA HUT</text>
+									</svg>
+								{:else if brand.logoType === 'burgerking'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#005A9C] p-1">
+										<circle cx="50" cy="50" r="44" fill="#D62300"/>
+										<ellipse cx="50" cy="36" rx="30" ry="11" fill="#FBB034"/>
+										<ellipse cx="50" cy="64" rx="30" ry="11" fill="#FBB034"/>
+										<text x="50" y="53" font-family="Arial, sans-serif" font-weight="900" font-size="10" fill="white" text-anchor="middle">BURGER KING</text>
+									</svg>
+								{:else if brand.logoType === 'dominos'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#006491] p-1">
+										<g transform="translate(30, 24) rotate(45)">
+											<rect x="0" y="0" width="22" height="22" rx="4" fill="#E31837"/>
+											<circle cx="11" cy="11" r="3.5" fill="white"/>
+											<rect x="25" y="0" width="22" height="22" rx="4" fill="#006491"/>
+											<circle cx="31" cy="6" r="3.5" fill="white"/>
+											<circle cx="41" cy="16" r="3.5" fill="white"/>
+										</g>
+									</svg>
+								{:else if brand.logoType === 'takeout'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#2B1B17] p-1">
+										<circle cx="50" cy="50" r="44" fill="#3D2B1F" stroke="#E5A65E" stroke-width="2"/>
+										<text x="50" y="55" font-family="Arial, sans-serif" font-weight="900" font-size="13" fill="#E5A65E" text-anchor="middle">TAKEOUT</text>
+									</svg>
+								{:else if brand.logoType === 'secretrecipe'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#C8102E] p-1">
+										<text x="50" y="44" font-family="Arial, sans-serif" font-weight="900" font-size="10.5" fill="white" text-anchor="middle">Secret</text>
+										<text x="50" y="60" font-family="Arial, sans-serif" font-weight="900" font-size="10.5" fill="white" text-anchor="middle">Recipe</text>
+									</svg>
+								{:else if brand.logoType === 'cp'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#E51B24] p-1">
+										<circle cx="50" cy="50" r="40" fill="#FEE300"/>
+										<text x="50" y="58" font-family="Arial, sans-serif" font-weight="900" font-size="22" fill="#E51B24" text-anchor="middle">CP</text>
+									</svg>
+								{:else if brand.logoType === 'bfc'}
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#ED1C24] p-1">
+										<circle cx="50" cy="50" r="44" fill="#ED1C24"/>
+										<text x="50" y="57" font-family="Arial, sans-serif" font-weight="900" font-size="22" fill="white" text-anchor="middle">BFC</text>
+									</svg>
+								{/if}
+							</div>
+
+							<!-- Clean Brand Name Pill (Matching Screenshot) -->
+							<div class="mt-1.5 w-full px-1.5 py-0.5 rounded-lg bg-slate-50 border border-slate-100 group-hover:bg-violet-50 group-hover:border-violet-100 transition-all text-center">
+								<span class="text-[11px] sm:text-xs font-bold text-[#5B4DFF] block truncate">
+									{brand.name}
+								</span>
+							</div>
+						</button>
+					{/each}
+				</div>
+			</div>
+		</section>
+
+		<!-- ========================================== -->
+		<!-- RAPPI CIRCULAR CUISINE TAXONOMY RAIL       -->
+		<!-- ========================================== -->
+		<section class="space-y-2.5">
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+				<div class="flex items-center gap-2">
+					<UtensilsCrossed class="w-4 h-4 text-[#5B4DFF]" />
+					<h2 class="text-base font-black text-slate-900 tracking-tight">জনপ্রিয় কুজিন ও খাবারের ধরন</h2>
+				</div>
+				<span class="text-[11px] sm:text-xs text-slate-400">পছন্দের খাবার বেছে নিতে ক্যাটাগরিতে ক্লিক করুন</span>
+			</div>
+
+			<div class="flex items-center gap-2 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none">
+				{#each cuisines as c}
+					{@const IconComp = c.icon}
+					<button
+						onclick={() => filterByCuisine(c.id)}
+						class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border cursor-pointer shrink-0 active:scale-95 {selectedCuisine === c.id ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs' : 'bg-white text-slate-700 border-slate-200/80 hover:border-slate-300 hover:bg-slate-50'}"
+					>
+						<IconComp class="w-3.5 h-3.5 {selectedCuisine === c.id ? 'text-white' : 'text-[#5B4DFF]'}" />
+						<span>{c.name}</span>
+					</button>
+				{/each}
+			</div>
+		</section>
+
+		<!-- ========================================== -->
+		<!-- 7. RAPPI RESTAURANT CARDS GRID             -->
+		<!-- ========================================== -->
+		<section id="restaurants" class="space-y-4">
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+				<div>
+					<h2 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+						<Store class="w-4 h-4 sm:w-5 sm:h-5 text-[#5B4DFF]" />
+						<span>আপনার এলাকায় সেরা ও জনপ্রিয় রেস্তোরাঁ</span>
+					</h2>
+					<p class="text-xs text-slate-500 mt-0.5">
+						{currentLocationName}-এ {filteredRestaurants.length}টি রেস্তোরাঁ ও আউটলেট সরাসরি অর্ডার গ্রহণ করছে
+					</p>
+				</div>
+			</div>
+
+			{#if loading}
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+					{#each [1, 2, 3] as _}
+						<div class="h-72 rounded-3xl bg-slate-200 animate-pulse"></div>
+					{/each}
+				</div>
+			{:else if filteredRestaurants.length === 0}
+				<div class="bg-white rounded-3xl border border-slate-200/80 p-12 text-center space-y-3">
+					<Store class="w-12 h-12 text-slate-300 mx-auto" />
+					<h3 class="font-bold text-slate-700">কোনো রেস্তোরাঁ পাওয়া যায়নি</h3>
+					<p class="text-xs text-slate-400">অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
+					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold">
+						সব ফিল্টার রিসেট করুন
+					</Button>
+				</div>
+			{:else}
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+					{#each filteredRestaurants as r}
+						<Card class="rounded-3xl border-slate-200/80 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group bg-white">
+							<div>
+								<!-- Rappi Cover Image with tags & Logo Avatar (Clickable to Restaurant Menu) -->
+								<a
+									href="/restaurants/{r.id}"
+									class="block relative h-44 w-full bg-slate-100 overflow-hidden cursor-pointer group/img"
+									title="{r.name} - মেনু ও অর্ডার"
+								>
+									<img
+										src={r.banner_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80'}
+										alt={r.name}
+										class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
+									/>
+									<div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none"></div>
+
+									<!-- Floating Promo Badges -->
+									<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+										<Badge class="bg-slate-900/80 backdrop-blur-md text-white border-0 text-[10px] font-bold">
+											<Clock class="w-3 h-3 text-emerald-400 mr-1" />
+											{r.avg_prep_time || 25} মিনিট
+										</Badge>
+										{#if r.distance_km < 1.0}
+											<Badge class="bg-emerald-500 text-white border-0 text-[10px] font-bold">
+												ফ্রি ডেলিভারি
+											</Badge>
+										{/if}
+									</div>
+
+									<!-- Wishlist Heart Button -->
+									<button
+										type="button"
+										onclick={(e) => {
+											e.preventDefault();
+											e.stopPropagation();
+											toggleFavorite(r.id);
+										}}
+										class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/80 hover:bg-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+										title="পছন্দের তালিকায় রাখুন"
+									>
+										<Heart class="w-4 h-4 {favoriteStoreIds[r.id] ? 'fill-rose-500 text-rose-500' : 'text-slate-600'}" />
+									</button>
+
+									<!-- Distance Chip -->
+									<div class="absolute bottom-3 right-3 pointer-events-none">
+										<span class="px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold backdrop-blur-md flex items-center gap-1">
+											<MapPin class="w-3 h-3 text-rose-400" />
+											{r.distance_km} কিমি
+										</span>
+									</div>
+								</a>
+
+								<!-- Content & Metadata -->
+								<CardContent class="p-5 space-y-3">
+									<div class="flex items-start justify-between gap-2">
+										<div>
+											<a href="/restaurants/{r.id}" class="hover:underline block">
+												<h3 class="font-black text-slate-900 text-base leading-snug group-hover:text-[#5B4DFF] transition-colors">
+													{r.name}
+												</h3>
+											</a>
+											<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">{r.description}</p>
+										</div>
+										<div class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold shrink-0">
+											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+											<span>{r.rating || '৪.৮'}</span>
+										</div>
+									</div>
+
+									<p class="text-[11px] text-slate-400 flex items-center gap-1">
+										<MapPin class="w-3 h-3 text-slate-400 shrink-0" />
+										<span class="truncate">{r.address_line}</span>
+									</p>
+								</CardContent>
+							</div>
+
+							<!-- Footer Action -->
+							<div class="px-5 pb-5 pt-0 flex items-center justify-between border-t border-slate-100 pt-3">
+								<Badge variant="outline" class="border-emerald-200 text-emerald-700 bg-emerald-50 text-[10px] font-bold">
+									হালাল ফুড
+								</Badge>
+								<a
+									href="/restaurants/{r.id}"
+									class="inline-flex items-center gap-1.5 text-xs font-black text-[#5B4DFF] hover:text-indigo-700 transition-colors cursor-pointer"
+								>
+									<span>মেনু দেখুন ও অর্ডার করুন</span>
+									<ArrowRight class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+								</a>
+							</div>
+						</Card>
+					{/each}
+				</div>
+			{/if}
+		</section>
+
+		<!-- ========================================== -->
+		<!-- 8. RAPPI TRENDING DISHES (1-CLICK CART)    -->
+		<!-- ========================================== -->
+		<section class="space-y-4">
+			<div class="flex items-center justify-between">
+				<div>
+					<h2 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+						<Flame class="w-5 h-5 text-amber-500" />
+						<span>জনপ্রিয় খাবার সমূহ (সরাসরি কার্ট যোগ করুন)</span>
+					</h2>
+					<p class="text-xs text-slate-500 mt-0.5">সবচেয়ে বেশি অর্ডার হওয়া পছন্দের খাবার মুহূর্তেই অর্ডার করুন</p>
+				</div>
+			</div>
+
+			{#if loading}
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each [1, 2, 3, 4, 5, 6] as _}
+						<div class="h-28 rounded-2xl bg-slate-200 animate-pulse"></div>
+					{/each}
+				</div>
+			{:else}
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+					{#each filteredDishes.slice(0, 6) as dish}
+						{@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
+						<div class="rounded-2xl bg-white border border-slate-200/80 p-3.5 flex items-center gap-3.5 hover:shadow-md hover:border-slate-300 transition-all group">
+							<a
+								href="/restaurants/{dish.restaurantId}"
+								class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0 block cursor-pointer"
+								title="{dish.restaurantName} - {dish.name}"
+							>
+								<img
+									src={dish.imageUrl}
+									alt={dish.name}
+									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+								/>
+								{#if dish.discountPrice > 0}
+									<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[8px]">
+										অফার
+									</span>
+								{/if}
+							</a>
+
+							<div class="flex-1 min-w-0">
+								<a href="/restaurants/{dish.restaurantId}" class="hover:underline block">
+									<p class="text-[10px] font-bold text-slate-400 truncate">{dish.restaurantName}</p>
+									<h4 class="font-bold text-xs text-slate-900 truncate leading-snug group-hover:text-[#5B4DFF] transition-colors">
+										{dish.name}
+									</h4>
+								</a>
+								<p class="text-[10px] text-slate-500 truncate mt-0.5">{dish.description}</p>
+								<div class="flex items-center justify-between mt-2">
+									<div class="flex items-baseline gap-1.5">
+										<span class="text-xs font-black text-slate-900">৳{finalPrice}</span>
+										{#if dish.discountPrice > 0}
+											<span class="text-[10px] text-slate-400 line-through">৳{dish.basePrice}</span>
+										{/if}
+									</div>
+									<Button
+										onclick={() => handleAddToCart(dish)}
+										size="sm"
+										class="h-7 px-2.5 rounded-lg bg-[#5B4DFF] hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+									>
+										<Plus class="w-3.5 h-3.5 mr-0.5" />
+										<span>কার্ট</span>
+									</Button>
+								</div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</section>
+
+		<!-- ========================================== -->
+		<!-- 9. RAPPI 3-STEP ORDERING PROCESS GUIDE     -->
+		<!-- ========================================== -->
+		<section class="text-center space-y-6 sm:space-y-8">
+			<div class="max-w-xl mx-auto space-y-2">
+				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-violet-50 text-xs font-bold">
+					সহজ ৩টি ধাপ
+				</Badge>
+				<h2 class="text-2xl font-black text-slate-900 tracking-tight">কীভাবে খাবার আপনার দরজায় পৌঁছায়?</h2>
+				<p class="text-xs text-slate-500">অর্ডার থেকে শুরু করে গরম খাবার পাওয়া পর্যন্ত নিখুঁত ও সুরক্ষিত প্রক্রিয়া</p>
+			</div>
+
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 relative">
+				<!-- Step 1 -->
+				<div class="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
+					<div class="w-10 h-10 rounded-xl bg-violet-100 text-[#5B4DFF] font-black text-base flex items-center justify-center">
+						১
+					</div>
+					<h3 class="font-black text-sm text-slate-900">পছন্দের খাবার বাছুন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
+						কাচ্চি বিরিয়ানি, বার্গার বা ডেজার্ট—সেরা রেস্তোরাঁর মেনু দেখে পছন্দের খাবার কার্টে যুক্ত করুন।
+					</p>
+				</div>
+
+				<!-- Step 2 -->
+				<div class="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
+					<div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-black text-base flex items-center justify-center">
+						২
+					</div>
+					<h3 class="font-black text-sm text-slate-900">অর্ডার কনফার্ম করুন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
+						ক্যাশ অন ডেলিভারি বা বিকাশ/কার্ড পেমেন্ট করুন। সাথে সাথেই রেস্তোরাঁ খাবার তৈরি শুরু করবে।
+					</p>
+				</div>
+
+				<!-- Step 3 -->
+				<div class="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
+					<div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black text-base flex items-center justify-center">
+						৩
+					</div>
+					<h3 class="font-black text-sm text-slate-900">গরম খাবার বুঝে নিন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
+						আমাদের দায়িত্বশীল রাইটার মাত্র ২৫-৩৫ মিনিটে গরম ও ফ্রেশ খাবার পৌঁছে দেবে আপনার দরজায়।
+					</p>
+				</div>
+			</div>
+		</section>
+	</div>
+
+	<!-- ========================================== -->
+	<!-- 10. RAPPI-STYLE FLOATING APP QR WIDGET     -->
+	<!-- ========================================== -->
+	<aside class="fixed bottom-5 right-5 z-40 hidden md:block" aria-label="Mobile app download">
+		<div class="relative">
+			<button
+				onclick={() => (showAppQrModal = !showAppQrModal)}
+				class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xl border border-slate-700 transition-all cursor-pointer hover:scale-105"
+			>
+				<Smartphone class="w-4 h-4 text-emerald-400" />
+				<span>মোবাইল অ্যাপ</span>
+				<QrCode class="w-3.5 h-3.5 text-amber-300" />
+			</button>
+
+			{#if showAppQrModal}
+				<div class="absolute bottom-12 right-0 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-4 text-center space-y-3 z-50">
+					<div class="flex items-center justify-between pb-2 border-b border-slate-100">
+						<span class="text-xs font-black text-slate-900">KAZI মোবাইল অ্যাপ</span>
+						<button onclick={() => (showAppQrModal = false)} class="text-slate-400 hover:text-slate-600">
+							<X class="w-3.5 h-3.5" />
+						</button>
+					</div>
+					<div class="w-36 h-36 mx-auto bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200/80 p-2">
+						<img
+							src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=http://localhost:5174/"
+							alt="KAZI App QR"
+							class="w-full h-full rounded"
+						/>
+					</div>
+					<p class="text-[11px] text-slate-500 leading-snug">
+						মোবাইল ক্যামেরা দিয়ে স্ক্যান করে সহজেই ব্রাউজ করুন ও দ্রুত অর্ডার করুন।
+					</p>
+				</div>
+			{/if}
+		</div>
+	</aside>
+
+	<!-- Rappi-Style Search Popup Modal -->
+	<SearchModal
+		bind:isOpen={isSearchModalOpen}
+		bind:searchQuery={searchQuery}
+		restaurants={restaurants}
+		dishes={trendingDishes}
+		onSelectKeyword={(kw) => {
+			searchQuery = kw;
+		}}
+	/>
+
+	<!-- Location Selector Popup Modal (What's your exact location + Map + Realtime Geocoding) -->
+	<LocationModal
+		bind:isOpen={showLocationModal}
+		onLocationChange={handleLocationChanged}
+	/>
+</div>

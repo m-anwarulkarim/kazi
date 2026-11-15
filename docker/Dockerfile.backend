@@ -1,0 +1,32 @@
+# ==============================================================================
+# Multi-stage Dockerfile for Golang Backend
+# ==============================================================================
+
+# Build Stage
+FROM golang:1.27-alpine AS builder
+
+WORKDIR /app
+
+RUN apk add --no-cache git ca-certificates tzdata
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    -ldflags="-w -s" \
+    -o /app/bin/server ./cmd/api/main.go
+
+# Production Stage
+FROM alpine:3.21
+
+RUN apk --no-cache add ca-certificates tzdata
+RUN addgroup -S kazi && adduser -S kazi -G kazi
+
+WORKDIR /home/kazi
+COPY --from=builder /app/bin/server .
+RUN chown kazi:kazi server
+
+USER kazi
+EXPOSE 8000
+CMD ["./server"]
