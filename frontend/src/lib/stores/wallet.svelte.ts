@@ -1,0 +1,59 @@
+import { api, ApiError } from '$lib/api';
+import type { Wallet, WalletTransaction } from '$lib/types';
+
+class WalletStore {
+	wallet = $state<Wallet | null>(null);
+	transactions = $state<WalletTransaction[]>([]);
+	loading = $state(false);
+
+	get balance(): number {
+		return this.wallet?.balance ?? 0;
+	}
+
+	get balanceFormatted(): string {
+		return `৳${((this.wallet?.balance ?? 0) / 100).toFixed(2)}`;
+	}
+
+	async fetch(): Promise<void> {
+		this.loading = true;
+		try {
+			const res = await api.get<Wallet>('/wallet');
+			if (res.success && res.data) {
+				this.wallet = res.data;
+			}
+		} catch {
+			// silent
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	async fetchTransactions(limit = 20, offset = 0): Promise<void> {
+		try {
+			const res = await api.get<WalletTransaction[]>(`/wallet/transactions?limit=${limit}&offset=${offset}`);
+			if (res.success && res.data) {
+				this.transactions = offset === 0 ? res.data : [...this.transactions, ...res.data];
+			}
+		} catch {
+			// silent
+		}
+	}
+
+	async topUp(amount: number, method: string): Promise<{ success: boolean; error?: string }> {
+		this.loading = true;
+		try {
+			const res = await api.post<Wallet>('/wallet/top-up', { amount, method });
+			if (res.success && res.data) {
+				this.wallet = res.data;
+				return { success: true };
+			}
+			return { success: false, error: res.error || 'টপ-আপ ব্যর্থ' };
+		} catch (err) {
+			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+		} finally {
+			this.loading = false;
+		}
+	}
+}
+
+export const walletStore = new WalletStore();
