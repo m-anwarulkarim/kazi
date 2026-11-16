@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -30,16 +31,19 @@ type RestaurantService interface {
 	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
 	GetMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error)
 	GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
+	SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error)
+	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error)
 }
 
 type restaurantService struct {
-	repo RestaurantRepository
-	db   *gorm.DB
-	rdb  *redis.Client
+	repo         RestaurantRepository
+	db           *gorm.DB
+	rdb          *redis.Client
+	searchClient *search.SearchClient
 }
 
-func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Client) RestaurantService {
-	return &restaurantService{repo: repo, db: db, rdb: rdb}
+func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Client, searchClient *search.SearchClient) RestaurantService {
+	return &restaurantService{repo: repo, db: db, rdb: rdb, searchClient: searchClient}
 }
 
 func (s *restaurantService) GetRestaurants(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {
@@ -140,6 +144,7 @@ func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.U
 		return nil, fmt.Errorf("failed to create restaurant: %w", err)
 	}
 
+	s.indexMerchant(merchant)
 	return merchant, nil
 }
 
@@ -176,6 +181,7 @@ func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, 
 	}
 
 	s.invalidateMenuCache(ctx, id)
+	s.indexMerchant(merchant)
 	return merchant, nil
 }
 
@@ -226,6 +232,7 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		return nil, fmt.Errorf("failed to create product: %w", err)
 	}
 
+	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
 	return product, nil
 }
@@ -261,6 +268,98 @@ func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID 
 	if s.rdb != nil {
 		_ = s.rdb.Del(ctx, fmt.Sprintf("rest:menu:%s", merchantID.String())).Err()
 	}
+}
+
+func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error) {
+	if s.searchClient == nil {
+		return nil, errors.New("search service unavailable")
+	}
+	return s.searchClient.SearchMerchants(ctx, search.SearchOpts{
+		Query:   query,
+		Filters: "status = active AND is_active = true",
+		Limit:   int64(limit),
+		Offset:  int64(offset),
+	})
+}
+
+func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error) {
+	if s.searchClient == nil {
+		return nil, errors.New("search service unavailable")
+	}
+	filters := "status = active AND is_available = true"
+	if merchantID != nil {
+		filters = fmt.Sprintf("%s AND merchant_id = \"%s\"", filters, merchantID.String())
+	}
+	return s.searchClient.SearchProducts(ctx, search.SearchOpts{
+		Query:   query,
+		Filters: filters,
+		Limit:   int64(limit),
+		Offset:  int64(offset),
+	})
+}
+
+func (s *restaurantService) indexMerchant(m *models.Merchant) {
+	if s.searchClient == nil {
+		return
+	}
+	desc := ""
+	if m.Description != nil {
+		desc = *m.Description
+	}
+	addr := ""
+	if m.FullAddress != nil {
+		addr = *m.FullAddress
+	}
+	storeType := ""
+	if m.BusinessType != nil {
+		storeType = *m.BusinessType
+	}
+	_ = s.searchClient.IndexMerchant(&search.MerchantDoc{
+		ID:           m.ID.String(),
+		BusinessName: m.BusinessName,
+		Slug:         m.Slug,
+		Description:  desc,
+		FullAddress:  addr,
+		StoreType:    storeType,
+		Status:       m.Status,
+		RatingAvg:    m.RatingAvg,
+		Latitude:     m.Location.Lat,
+		Longitude:    m.Location.Lng,
+		IsActive:     m.Status == "active",
+		CreatedAt:    m.CreatedAt.Format(time.RFC3339),
+	})
+}
+
+func (s *restaurantService) indexProduct(p *models.Product) {
+	if s.searchClient == nil {
+		return
+	}
+	desc := ""
+	if p.Description != nil {
+		desc = *p.Description
+	}
+	sku := ""
+	if p.SKU != nil {
+		sku = *p.SKU
+	}
+	catID := ""
+	if p.CategoryID != nil {
+		catID = p.CategoryID.String()
+	}
+	_ = s.searchClient.IndexProduct(&search.ProductDoc{
+		ID:          p.ID.String(),
+		MerchantID:  p.MerchantID.String(),
+		CategoryID:  catID,
+		Name:        p.Name,
+		Description: desc,
+		SKU:         sku,
+		Price:       p.Price,
+		DietaryTags: p.DietaryTags,
+		Status:      p.Status,
+		IsAvailable: p.IsAvailable,
+		SortOrder:   p.SortOrder,
+		CreatedAt:   p.CreatedAt.Format(time.RFC3339),
+	})
 }
 
 func generateSlug(name string) string {

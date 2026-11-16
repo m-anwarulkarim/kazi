@@ -16,6 +16,7 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/database"
+	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
@@ -24,12 +25,13 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/payment"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
+	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/storage"
 	"go.uber.org/zap"
 )
 
 func main() {
-	// 1. Initialize Zap Structured Logger
 	var zapLog *zap.Logger
 	var err error
 	if os.Getenv("APP_ENV") == "production" {
@@ -42,75 +44,103 @@ func main() {
 	}
 	defer zapLog.Sync()
 
-	zapLog.Info("Starting Food Delivery & Courier Super-App Backend API...")
+	zapLog.Info("Starting Kazi SuperApp Backend API...")
 
-	// 2. Load Configuration
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		zapLog.Fatal("Failed to load environment configuration", zap.Error(err))
 	}
-	zapLog.Info("Configuration loaded successfully", zap.String("env", cfg.AppEnv), zap.String("port", cfg.AppPort))
+	zapLog.Info("Configuration loaded", zap.String("env", cfg.AppEnv), zap.String("port", cfg.AppPort))
 
-	// 3. Connect Database (PostgreSQL + PostGIS)
+	// Database (PostgreSQL via PgBouncer)
 	db, err := database.ConnectPostgres(cfg)
 	if err != nil {
-		zapLog.Warn("PostgreSQL not accessible yet (start with docker compose up postgres)", zap.Error(err))
+		zapLog.Warn("PostgreSQL not accessible yet", zap.Error(err))
 	} else {
-		zapLog.Info("Database connection established", zap.String("db", cfg.DBName))
+		zapLog.Info("Database connected", zap.String("db", cfg.DBName))
 
-		// Run Migrations
+		if err := database.SetupReadReplica(db, cfg); err != nil {
+			zapLog.Warn("Read replica setup skipped", zap.Error(err))
+		}
+
 		if err := database.RunMigrations(db); err != nil {
-			zapLog.Error("Database migration failed", zap.Error(err))
-		} else {
-			zapLog.Info("Database schema migrated successfully")
+			zapLog.Error("Migration failed", zap.Error(err))
+		}
 
-			// Seed Database if development environment
-			if cfg.AppEnv == "development" {
-				if err := database.SeedDatabase(db); err != nil {
-					zapLog.Error("Database seeding error", zap.Error(err))
-				}
+		if cfg.AppEnv == "development" {
+			if err := database.SeedDatabase(db); err != nil {
+				zapLog.Error("Seed error", zap.Error(err))
 			}
 		}
 	}
 
-	// 4. Connect Redis
+	// Redis
 	rdb, err := database.ConnectRedis(cfg)
 	if err != nil {
-		zapLog.Warn("Redis not accessible yet (start with docker compose up redis)", zap.Error(err))
+		zapLog.Warn("Redis not accessible yet", zap.Error(err))
 	} else {
-		zapLog.Info("Redis connection established", zap.String("host", cfg.RedisHost))
-		_ = rdb
+		zapLog.Info("Redis connected", zap.String("host", cfg.RedisHost))
 	}
 
-	// 5. Initialize Repositories, Services and Handlers
+	// NATS (real-time pub/sub)
+	nc, err := tracking.ConnectNATS(cfg.NatsURL)
+	if err != nil {
+		zapLog.Warn("NATS not accessible yet", zap.Error(err))
+	} else {
+		zapLog.Info("NATS connected", zap.String("url", cfg.NatsURL))
+		defer nc.Close()
+	}
+
+	// Kafka (event producer)
+	producer := events.NewProducer(cfg.KafkaBrokers)
+	defer producer.Close()
+	zapLog.Info("Kafka producer initialized", zap.String("brokers", cfg.KafkaBrokers))
+
+	// Meilisearch (search engine)
+	searchClient, err := search.NewSearchClient(cfg)
+	if err != nil {
+		zapLog.Warn("Meilisearch not accessible yet", zap.Error(err))
+	} else {
+		zapLog.Info("Meilisearch connected", zap.String("url", cfg.MeilisearchURL))
+	}
+
+	// MinIO (object storage)
+	s3Client, err := storage.NewS3Client(cfg)
+	if err != nil {
+		zapLog.Warn("MinIO not accessible yet", zap.Error(err))
+	} else {
+		zapLog.Info("MinIO connected", zap.String("bucket", cfg.MinioBucket))
+	}
+
+	// Module initialization
 	authRepo := auth.NewUserRepository(db)
 	authService := auth.NewAuthService(authRepo, rdb, cfg)
 	authHandler := auth.NewAuthHandler(authService)
 
 	restRepo := restaurant.NewRestaurantRepository(db)
-	restService := restaurant.NewRestaurantService(restRepo, db, rdb)
+	restService := restaurant.NewRestaurantService(restRepo, db, rdb, searchClient)
 	restHandler := restaurant.NewRestaurantHandler(restService)
 
 	orderRepo := order.NewOrderRepository(db)
-	orderService := order.NewOrderService(orderRepo, db)
+	orderService := order.NewOrderService(orderRepo, db, producer)
 	orderHandler := order.NewOrderHandler(orderService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
-	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb)
+	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
 
 	paymentRepo := payment.NewPaymentRepository(db)
-	paymentService := payment.NewPaymentService(paymentRepo, db)
+	paymentService := payment.NewPaymentService(paymentRepo, db, producer)
 	paymentHandler := payment.NewPaymentHandler(paymentService)
 
 	adminRepo := admin.NewAdminRepository(db)
 	adminService := admin.NewAdminService(adminRepo, rdb)
-	adminHandler := admin.NewAdminHandler(adminService)
+	adminHandler := admin.NewAdminHandler(adminService, s3Client)
 
-	trackingHub := tracking.NewHub(rdb)
+	trackingHub := tracking.NewHub(rdb, nc)
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
 
-	// 6. Initialize Chi Router & Middleware
+	// Router
 	r := chi.NewRouter()
 
 	r.Use(chimiddleware.RequestID)
@@ -122,16 +152,14 @@ func main() {
 	r.Use(middleware.CorsMiddleware(cfg.ClientURL))
 	r.Use(middleware.ZapLogger(zapLog))
 
-	// Base Health Check Route
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		response.Success(w, http.StatusOK, "Food Delivery & Hybrid Courier Super-App API is Live!", map[string]interface{}{
-			"version": "1.0.0",
+		response.Success(w, http.StatusOK, "Kazi SuperApp API is Live!", map[string]interface{}{
+			"version": "2.0.0",
 			"status":  "healthy",
 			"time":    time.Now().UTC().Format(time.RFC3339),
 		})
 	})
 
-	// Serve Static Uploads (Images, Media, Receipts)
 	uploadsDir := filepath.Join(".", "uploads")
 	_ = os.MkdirAll(uploadsDir, 0755)
 	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
@@ -160,19 +188,24 @@ func main() {
 				}
 			}
 
+			natsStatus := "disconnected"
+			if nc != nil && nc.IsConnected() {
+				natsStatus = "connected"
+			}
+
 			response.Success(w, http.StatusOK, "System is operational", map[string]interface{}{
 				"app":       cfg.AppName,
 				"env":       cfg.AppEnv,
 				"database":  dbStatus,
 				"redis":     redisStatus,
+				"nats":      natsStatus,
+				"kafka":     cfg.KafkaBrokers,
 				"timestamp": time.Now().UTC().Unix(),
 			})
 		})
 
-		// Real-time WebSocket Hub
 		trackingHub.RegisterRoutes(api)
 
-		// Module Routes
 		api.Route("/auth", func(r chi.Router) {
 			authHandler.RegisterRoutes(r, authMiddleware)
 		})
@@ -198,7 +231,6 @@ func main() {
 		})
 	})
 
-	// 7. Server Setup with Graceful Shutdown
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.AppPort),
 		Handler:      r,
@@ -208,18 +240,17 @@ func main() {
 	}
 
 	go func() {
-		zapLog.Info(fmt.Sprintf("🚀 Server is running on port %s (http://localhost:%s)", cfg.AppPort, cfg.AppPort))
+		zapLog.Info(fmt.Sprintf("Server running on port %s", cfg.AppPort))
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			zapLog.Fatal("Listen error", zap.Error(err))
 		}
 	}()
 
-	// Wait for interrupt signal to gracefully shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
 
-	zapLog.Info("Shutting down server gracefully...")
+	zapLog.Info("Shutting down server...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

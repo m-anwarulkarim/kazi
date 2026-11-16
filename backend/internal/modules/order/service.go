@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"gorm.io/gorm"
@@ -44,12 +45,13 @@ type OrderService interface {
 }
 
 type orderService struct {
-	repo OrderRepository
-	db   *gorm.DB
+	repo     OrderRepository
+	db       *gorm.DB
+	producer *events.Producer
 }
 
-func NewOrderService(repo OrderRepository, db *gorm.DB) OrderService {
-	return &orderService{repo: repo, db: db}
+func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Producer) OrderService {
+	return &orderService{repo: repo, db: db, producer: producer}
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
@@ -172,6 +174,18 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		return nil, fmt.Errorf("failed to save order: %w", err)
 	}
 
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicOrderPlaced, orderRecord.ID.String(), events.OrderPlacedPayload{
+			OrderID:    orderRecord.ID.String(),
+			UserID:     customerID.String(),
+			MerchantID: req.MerchantID.String(),
+			Total:      totalPaisa,
+			Address:    req.DeliveryAddress,
+			Lat:        req.DeliveryLat,
+			Lng:        req.DeliveryLng,
+		})
+	}
+
 	return orderRecord, nil
 }
 
@@ -192,7 +206,25 @@ func (s *orderService) GetMerchantActiveOrders(ctx context.Context, merchantID u
 }
 
 func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error {
-	return s.repo.UpdateStatus(ctx, orderID, status, actorID, notes)
+	old, _ := s.repo.FindByID(ctx, orderID)
+	oldStatus := ""
+	if old != nil {
+		oldStatus = old.Status
+	}
+
+	if err := s.repo.UpdateStatus(ctx, orderID, status, actorID, notes); err != nil {
+		return err
+	}
+
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicOrderStatusChanged, orderID.String(), events.OrderStatusPayload{
+			OrderID:   orderID.String(),
+			OldStatus: oldStatus,
+			NewStatus: status,
+		})
+	}
+
+	return nil
 }
 
 func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error {

@@ -79,13 +79,85 @@ func (WalletTransaction) TableName() string { return "wallet_transactions" }
 
 // Wallet transaction types (must match wallet_transactions.type CHECK constraint)
 const (
-	WalletTxCredit   = "credit"
-	WalletTxDebit    = "debit"
-	WalletTxRefund   = "refund"
-	WalletTxCashback = "cashback"
-	WalletTxBonus    = "bonus"
-	WalletTxP2PIn    = "p2p_in"
-	WalletTxP2POut   = "p2p_out"
-	WalletTxPayout   = "payout"
-	WalletTxTopup    = "topup"
+	WalletTxCredit     = "credit"
+	WalletTxDebit      = "debit"
+	WalletTxRefund     = "refund"
+	WalletTxCashback   = "cashback"
+	WalletTxBonus      = "bonus"
+	WalletTxP2PIn      = "p2p_in"
+	WalletTxP2POut     = "p2p_out"
+	WalletTxPayout     = "payout"
+	WalletTxTopup      = "topup"
+	WalletTxSavingsIn  = "savings_in"
+	WalletTxSavingsOut = "savings_out"
+	WalletTxGroupSplit = "group_split"
 )
+
+type WalletAutoTopupRule struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	WalletID      uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:idx_auto_topup_wallet" json:"wallet_id"`
+	IsEnabled     bool       `gorm:"default:true" json:"is_enabled"`
+	MinBalance    int64      `gorm:"not null" json:"min_balance"`
+	TopupAmount   int64      `gorm:"not null" json:"topup_amount"`
+	SourceMethod  string     `gorm:"size:30;not null" json:"source_method"`
+	SourceToken   *string    `gorm:"size:500" json:"-"`
+	MaxPerDay     int        `gorm:"default:3" json:"max_per_day"`
+	TodayCount    int        `gorm:"default:0" json:"today_count"`
+	LastTriggered *time.Time `json:"last_triggered,omitempty"`
+	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt     time.Time  `gorm:"default:now()" json:"updated_at"`
+
+	Wallet *Wallet `gorm:"foreignKey:WalletID" json:"wallet,omitempty"`
+}
+
+func (WalletAutoTopupRule) TableName() string { return "wallet_auto_topup_rules" }
+
+type WalletSavingsPocket struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	WalletID   uuid.UUID  `gorm:"type:uuid;not null;index" json:"wallet_id"`
+	Name       string     `gorm:"size:100;not null" json:"name"`
+	GoalAmount *int64     `json:"goal_amount,omitempty"`
+	Balance    int64      `gorm:"default:0" json:"balance"`
+	Emoji      *string    `gorm:"size:10" json:"emoji,omitempty"`
+	IsLocked   bool       `gorm:"default:false" json:"is_locked"`
+	TargetDate *time.Time `json:"target_date,omitempty"`
+	CreatedAt  time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"default:now()" json:"updated_at"`
+
+	Wallet *Wallet `gorm:"foreignKey:WalletID" json:"wallet,omitempty"`
+}
+
+func (WalletSavingsPocket) TableName() string { return "wallet_savings_pockets" }
+
+type GroupExpense struct {
+	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	CreatorID   uuid.UUID  `gorm:"type:uuid;not null;index" json:"creator_id"`
+	Title       string     `gorm:"size:200;not null" json:"title"`
+	TotalAmount int64      `gorm:"not null" json:"total_amount"`
+	Currency    string     `gorm:"size:3;default:'BDT'" json:"currency"`
+	SplitType   string     `gorm:"size:20;default:'equal'" json:"split_type"`
+	OrderID     *uuid.UUID `gorm:"type:uuid" json:"order_id,omitempty"`
+	Status      string     `gorm:"size:20;default:'pending'" json:"status"`
+	SettledAt   *time.Time `json:"settled_at,omitempty"`
+	CreatedAt   time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt   time.Time  `gorm:"default:now()" json:"updated_at"`
+
+	Members []GroupExpenseMember `gorm:"foreignKey:GroupExpenseID" json:"members,omitempty"`
+}
+
+func (GroupExpense) TableName() string { return "group_expenses" }
+
+type GroupExpenseMember struct {
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	GroupExpenseID uuid.UUID  `gorm:"type:uuid;not null;index;uniqueIndex:idx_gem_unique" json:"group_expense_id"`
+	UserID         uuid.UUID  `gorm:"type:uuid;not null;index;uniqueIndex:idx_gem_unique" json:"user_id"`
+	ShareAmount    int64      `gorm:"not null" json:"share_amount"`
+	PaidAmount     int64      `gorm:"default:0" json:"paid_amount"`
+	Status         string     `gorm:"size:20;default:'pending'" json:"status"`
+	PaidAt         *time.Time `json:"paid_at,omitempty"`
+	CreatedAt      time.Time  `gorm:"default:now()" json:"created_at"`
+
+	User *User `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
+func (GroupExpenseMember) TableName() string { return "group_expense_members" }

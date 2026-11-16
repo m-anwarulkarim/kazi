@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/redis/go-redis/v9"
@@ -25,13 +26,14 @@ type LogisticsService interface {
 }
 
 type logisticsService struct {
-	repo LogisticsRepository
-	db   *gorm.DB
-	rdb  *redis.Client
+	repo     LogisticsRepository
+	db       *gorm.DB
+	rdb      *redis.Client
+	producer *events.Producer
 }
 
-func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client) LogisticsService {
-	return &logisticsService{repo: repo, db: db, rdb: rdb}
+func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client, producer *events.Producer) LogisticsService {
+	return &logisticsService{repo: repo, db: db, rdb: rdb, producer: producer}
 }
 
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
@@ -49,6 +51,14 @@ func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uu
 			Longitude: lng,
 			Latitude:  lat,
 		}).Err()
+	}
+
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicDriverLocationUpdated, driverID.String(), events.DriverLocationPayload{
+			DriverID: driverID.String(),
+			Lat:      lat,
+			Lng:      lng,
+		})
 	}
 
 	return nil
@@ -133,6 +143,12 @@ func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("order not available for acceptance")
 	}
-	// Driver is now occupied with this delivery
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicDriverAssigned, orderID.String(), events.OrderStatusPayload{
+			OrderID:  orderID.String(),
+			DriverID: driverID.String(),
+		})
+	}
+
 	return s.repo.UpdateDriverAvailability(ctx, driverID, false)
 }

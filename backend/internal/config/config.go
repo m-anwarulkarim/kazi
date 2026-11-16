@@ -12,13 +12,17 @@ type Config struct {
 	AppPort   string `mapstructure:"APP_PORT"`
 	ClientURL string `mapstructure:"CLIENT_URL"`
 
-	// Database
+	// Database (Primary — Write Master)
 	DBHost     string `mapstructure:"DB_HOST"`
 	DBPort     string `mapstructure:"DB_PORT"`
 	DBUser     string `mapstructure:"DB_USER"`
 	DBPassword string `mapstructure:"DB_PASSWORD"`
 	DBName     string `mapstructure:"DB_NAME"`
 	DBSSLMode  string `mapstructure:"DB_SSLMODE"`
+
+	// Database (Read Replica)
+	DBReadHost string `mapstructure:"DB_READ_HOST"`
+	DBReadPort string `mapstructure:"DB_READ_PORT"`
 
 	// Redis
 	RedisHost     string `mapstructure:"REDIS_HOST"`
@@ -30,12 +34,30 @@ type Config struct {
 	JWTRefreshSecret string `mapstructure:"JWT_REFRESH_SECRET"`
 	JWTAccessExpiry  string `mapstructure:"JWT_ACCESS_EXPIRY"`
 	JWTRefreshExpiry string `mapstructure:"JWT_REFRESH_EXPIRY"`
+
+	// Kafka
+	KafkaBrokers       string `mapstructure:"KAFKA_BROKERS"`
+	KafkaConsumerGroup string `mapstructure:"KAFKA_CONSUMER_GROUP"`
+
+	// NATS
+	NatsURL string `mapstructure:"NATS_URL"`
+
+	// Meilisearch
+	MeilisearchURL    string `mapstructure:"MEILISEARCH_URL"`
+	MeilisearchAPIKey string `mapstructure:"MEILISEARCH_API_KEY"`
+
+	// MinIO / S3
+	MinioEndpoint  string `mapstructure:"MINIO_ENDPOINT"`
+	MinioAccessKey string `mapstructure:"MINIO_ACCESS_KEY"`
+	MinioSecretKey string `mapstructure:"MINIO_SECRET_KEY"`
+	MinioBucket    string `mapstructure:"MINIO_BUCKET"`
+	MinioUseSSL    bool   `mapstructure:"MINIO_USE_SSL"`
+	StorageURL     string `mapstructure:"STORAGE_PUBLIC_URL"`
 }
 
 func LoadConfig() (*Config, error) {
 	viper.AutomaticEnv()
 
-	// Look for .env in current folder, backend folder, or parent folder
 	envFiles := []string{".env", "backend/.env", "../.env"}
 	var loaded bool
 	for _, file := range envFiles {
@@ -51,12 +73,17 @@ func LoadConfig() (*Config, error) {
 		log.Printf("Warning: .env file not found, using system environment variables")
 	}
 
-	// Bind env vars so Unmarshal picks them up even without a config file
 	for _, key := range []string{
 		"APP_NAME", "APP_ENV", "APP_PORT", "CLIENT_URL",
 		"DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSLMODE",
+		"DB_READ_HOST", "DB_READ_PORT",
 		"REDIS_HOST", "REDIS_PASSWORD", "REDIS_DB",
 		"JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "JWT_ACCESS_EXPIRY", "JWT_REFRESH_EXPIRY",
+		"KAFKA_BROKERS", "KAFKA_CONSUMER_GROUP",
+		"NATS_URL",
+		"MEILISEARCH_URL", "MEILISEARCH_API_KEY",
+		"MINIO_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_BUCKET", "MINIO_USE_SSL",
+		"STORAGE_PUBLIC_URL",
 	} {
 		viper.BindEnv(key)
 	}
@@ -66,7 +93,6 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 
-	// Defaults if empty
 	if cfg.AppPort == "" {
 		cfg.AppPort = "8080"
 	}
@@ -81,6 +107,30 @@ func LoadConfig() (*Config, error) {
 	}
 	if cfg.RedisHost == "" {
 		cfg.RedisHost = "localhost:6379"
+	}
+	if cfg.KafkaBrokers == "" {
+		cfg.KafkaBrokers = "localhost:9092"
+	}
+	if cfg.KafkaConsumerGroup == "" {
+		cfg.KafkaConsumerGroup = "kazi-workers"
+	}
+	if cfg.NatsURL == "" {
+		cfg.NatsURL = "nats://localhost:4222"
+	}
+	if cfg.MeilisearchURL == "" {
+		cfg.MeilisearchURL = "http://localhost:7700"
+	}
+	if cfg.MinioEndpoint == "" {
+		cfg.MinioEndpoint = "localhost:9000"
+	}
+	if cfg.MinioBucket == "" {
+		cfg.MinioBucket = "kazi-media"
+	}
+	if cfg.DBReadHost == "" {
+		cfg.DBReadHost = cfg.DBHost
+	}
+	if cfg.DBReadPort == "" {
+		cfg.DBReadPort = cfg.DBPort
 	}
 
 	return &cfg, nil

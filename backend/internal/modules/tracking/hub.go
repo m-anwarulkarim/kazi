@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
 	"nhooyr.io/websocket"
 )
@@ -31,20 +33,30 @@ type Hub struct {
 	orderRooms map[uuid.UUID]map[*Client]bool
 	register   chan *Client
 	unregister chan *Client
-	broadcast  chan RoomMessage
 	mutex      sync.RWMutex
 	rdb        *redis.Client
+	nc         *nats.Conn
 }
 
-func NewHub(rdb *redis.Client) *Hub {
+func NewHub(rdb *redis.Client, nc *nats.Conn) *Hub {
 	h := &Hub{
 		orderRooms: make(map[uuid.UUID]map[*Client]bool),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
-		broadcast:  make(chan RoomMessage, 100),
 		rdb:        rdb,
+		nc:         nc,
 	}
 	go h.run()
+
+	if nc != nil {
+		nc.Subscribe("tracking.>", func(msg *nats.Msg) {
+			var rm RoomMessage
+			if json.Unmarshal(msg.Data, &rm) == nil {
+				h.broadcastLocal(rm)
+			}
+		})
+	}
+
 	return h
 }
 
@@ -68,39 +80,50 @@ func (h *Hub) run() {
 				}
 			}
 			h.mutex.Unlock()
+		}
+	}
+}
 
-		case msg := <-h.broadcast:
-			h.mutex.RLock()
-			clientsMap := h.orderRooms[msg.OrderID]
-			var clients []*Client
-			if len(clientsMap) > 0 {
-				clients = make([]*Client, 0, len(clientsMap))
-				for client := range clientsMap {
-					clients = append(clients, client)
-				}
-			}
-			h.mutex.RUnlock()
+func (h *Hub) broadcastLocal(msg RoomMessage) {
+	h.mutex.RLock()
+	clientsMap := h.orderRooms[msg.OrderID]
+	var clients []*Client
+	if len(clientsMap) > 0 {
+		clients = make([]*Client, 0, len(clientsMap))
+		for c := range clientsMap {
+			clients = append(clients, c)
+		}
+	}
+	h.mutex.RUnlock()
 
-			if len(clients) > 0 {
-				data, err := json.Marshal(msg)
-				if err == nil {
-					for _, client := range clients {
-						ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-						_ = client.Conn.Write(ctx, websocket.MessageText, data)
-						cancel()
-					}
-				}
-			}
+	if len(clients) > 0 {
+		data, err := json.Marshal(msg)
+		if err != nil {
+			return
+		}
+		for _, client := range clients {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = client.Conn.Write(ctx, websocket.MessageText, data)
+			cancel()
 		}
 	}
 }
 
 func (h *Hub) BroadcastToOrder(orderID uuid.UUID, msgType string, payload interface{}) {
-	h.broadcast <- RoomMessage{
+	msg := RoomMessage{
 		OrderID: orderID,
 		Type:    msgType,
 		Payload: payload,
 	}
+
+	if h.nc != nil {
+		subject := fmt.Sprintf("tracking.order.%s", orderID.String())
+		data, _ := json.Marshal(msg)
+		h.nc.Publish(subject, data)
+		return
+	}
+
+	h.broadcastLocal(msg)
 }
 
 func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
@@ -163,4 +186,24 @@ func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 
 func (h *Hub) RegisterRoutes(r chi.Router) {
 	r.HandleFunc("/ws", h.WebSocketHandler)
+}
+
+func ConnectNATS(natsURL string) (*nats.Conn, error) {
+	nc, err := nats.Connect(natsURL,
+		nats.RetryOnFailedConnect(true),
+		nats.MaxReconnects(60),
+		nats.ReconnectWait(2*time.Second),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			log.Printf("NATS disconnected: %v", err)
+		}),
+		nats.ReconnectHandler(func(_ *nats.Conn) {
+			log.Println("NATS reconnected")
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("nats connect failed: %w", err)
+	}
+
+	log.Printf("NATS connected: %s", natsURL)
+	return nc, nil
 }

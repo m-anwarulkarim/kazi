@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
@@ -28,12 +29,13 @@ type PaymentService interface {
 }
 
 type paymentService struct {
-	repo PaymentRepository
-	db   *gorm.DB
+	repo     PaymentRepository
+	db       *gorm.DB
+	producer *events.Producer
 }
 
-func NewPaymentService(repo PaymentRepository, db *gorm.DB) PaymentService {
-	return &paymentService{repo: repo, db: db}
+func NewPaymentService(repo PaymentRepository, db *gorm.DB, producer *events.Producer) PaymentService {
+	return &paymentService{repo: repo, db: db, producer: producer}
 }
 
 func (s *paymentService) GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
@@ -108,10 +110,23 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 		return err
 	}
 
-	return s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
+	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
 		Updates(map[string]interface{}{
 			"payment_status": "paid",
-		}).Error
+		}).Error; err != nil {
+		return err
+	}
+
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
+			OrderID:       gatewayLog.OrderID.String(),
+			Amount:        gatewayLog.Amount,
+			Method:        GatewayBKash,
+			TransactionID: trxID,
+		})
+	}
+
+	return nil
 }
 
 func (s *paymentService) GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error) {

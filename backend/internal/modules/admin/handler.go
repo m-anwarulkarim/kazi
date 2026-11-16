@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -17,14 +18,16 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/kazi/delivery-platform/internal/storage"
 )
 
 type AdminHandler struct {
-	service AdminService
+	service  AdminService
+	s3Client *storage.S3Client
 }
 
-func NewAdminHandler(service AdminService) *AdminHandler {
-	return &AdminHandler{service: service}
+func NewAdminHandler(service AdminService, s3Client *storage.S3Client) *AdminHandler {
+	return &AdminHandler{service: service, s3Client: s3Client}
 }
 
 func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -604,20 +607,29 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		hash := sha256.Sum256(fileBytes)
 		hashStr := hex.EncodeToString(hash[:])
 
-		uploadDir := filepath.Join(".", "uploads", "gallery")
-		_ = os.MkdirAll(uploadDir, 0755)
-
 		cleanFilename := filepath.Base(header.Filename)
 		cleanFilename = strings.ReplaceAll(cleanFilename, " ", "-")
 		diskFilename := fmt.Sprintf("%d_%s", time.Now().UnixNano(), cleanFilename)
-		targetPath := filepath.Join(uploadDir, diskFilename)
 
-		if err := os.WriteFile(targetPath, fileBytes, 0644); err != nil {
-			response.Error(w, http.StatusInternalServerError, "Failed to write file to storage", err.Error())
-			return
+		var fileURL string
+		if h.s3Client != nil {
+			objectPath := storage.ObjectPath("gallery", diskFilename)
+			url, uploadErr := h.s3Client.Upload(r.Context(), objectPath, bytes.NewReader(fileBytes), int64(len(fileBytes)), header.Header.Get("Content-Type"))
+			if uploadErr != nil {
+				response.Error(w, http.StatusInternalServerError, "Failed to upload file to S3", uploadErr.Error())
+				return
+			}
+			fileURL = url
+		} else {
+			uploadDir := filepath.Join(".", "uploads", "gallery")
+			_ = os.MkdirAll(uploadDir, 0755)
+			targetPath := filepath.Join(uploadDir, diskFilename)
+			if err := os.WriteFile(targetPath, fileBytes, 0644); err != nil {
+				response.Error(w, http.StatusInternalServerError, "Failed to write file to storage", err.Error())
+				return
+			}
+			fileURL = fmt.Sprintf("/uploads/gallery/%s", diskFilename)
 		}
-
-		fileURL := fmt.Sprintf("/uploads/gallery/%s", diskFilename)
 		title := r.FormValue("title")
 		if title == "" {
 			title = strings.TrimSuffix(cleanFilename, filepath.Ext(cleanFilename))

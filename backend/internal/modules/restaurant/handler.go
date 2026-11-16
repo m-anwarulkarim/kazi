@@ -23,6 +23,8 @@ func NewRestaurantHandler(service RestaurantService) *RestaurantHandler {
 func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Get("/", h.GetRestaurants)
 	r.Get("/nearby", h.GetNearby)
+	r.Get("/search", h.SearchMerchants)
+	r.Get("/search/products", h.SearchProducts)
 	r.Get("/categories", h.GetMerchantCategories)
 	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
 	r.Get("/{idOrSlug}", h.GetRestaurant)
@@ -334,4 +336,50 @@ func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *htt
 	}
 
 	response.Success(w, http.StatusOK, "Merchants by category", list)
+}
+
+func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	if q == "" {
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if limit <= 0 {
+		limit = 20
+	}
+
+	result, err := h.service.SearchMerchants(r.Context(), q, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Search results", result)
+}
+
+func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	if q == "" {
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
+		return
+	}
+	var merchantID *uuid.UUID
+	if mStr := r.URL.Query().Get("merchant_id"); mStr != "" {
+		if m, err := uuid.Parse(mStr); err == nil {
+			merchantID = &m
+		}
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if limit <= 0 {
+		limit = 20
+	}
+
+	result, err := h.service.SearchProducts(r.Context(), q, merchantID, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product search results", result)
 }

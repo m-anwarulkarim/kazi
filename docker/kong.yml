@@ -9,11 +9,12 @@ services:
   # ----------------------------------------------------------
   # Main Service (all traffic via Nginx)
   # ----------------------------------------------------------
-  - name: kazi-backend
+  - name: kazi-main
     url: http://nginx:80
     connect_timeout: 10000
     read_timeout: 60000
     write_timeout: 60000
+    retries: 2
 
     routes:
       - name: api-route
@@ -21,6 +22,11 @@ services:
           - /api
         strip_path: false
         preserve_host: true
+
+      - name: media-route
+        paths:
+          - /media
+        strip_path: false
 
       - name: uploads-route
         paths:
@@ -33,11 +39,12 @@ services:
         strip_path: false
 
     plugins:
-      # Rate Limiting (per IP)
+      # Global rate limiting (per consumer IP)
       - name: rate-limiting
         config:
-          minute: 300
-          hour: 5000
+          second: 50
+          minute: 500
+          hour: 10000
           policy: local
           fault_tolerant: true
           hide_client_headers: false
@@ -48,6 +55,7 @@ services:
           origins:
             - "http://localhost"
             - "http://localhost:3000"
+            - "https://kazi.com.bd"
           methods:
             - GET
             - POST
@@ -59,21 +67,56 @@ services:
             - Authorization
             - Content-Type
             - X-Request-ID
+            - Accept
+            - Origin
           exposed_headers:
             - X-Request-ID
+            - X-RateLimit-Remaining
           credentials: true
-          max_age: 3600
+          max_age: 7200
 
-      # Request Tracing
+      # Request ID tracing
       - name: correlation-id
         config:
           header_name: X-Request-ID
-          generator: uuid
+          generator: uuid#counter
           echo_downstream: true
 
-# ----------------------------------------------------------
-# Auth API — strict rate limit (brute force prevention)
-# ----------------------------------------------------------
+      # Response compression
+      - name: response-transformer
+        config:
+          add:
+            headers:
+              - "X-Powered-By: Kazi Platform"
+              - "X-Content-Type-Options: nosniff"
+
+  # ----------------------------------------------------------
+  # WebSocket (real-time GPS tracking, order status)
+  # ----------------------------------------------------------
+  - name: kazi-websocket
+    url: http://nginx:80/api/v1/ws
+    connect_timeout: 10000
+    read_timeout: 86400000
+    write_timeout: 86400000
+    routes:
+      - name: ws-route
+        paths:
+          - /api/v1/ws
+        strip_path: false
+        protocols:
+          - http
+          - https
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 30
+          hour: 500
+          policy: local
+          fault_tolerant: true
+
+  # ----------------------------------------------------------
+  # Auth API — strict brute-force prevention
+  # ----------------------------------------------------------
   - name: kazi-auth
     url: http://nginx:80/api/v1/auth
     routes:
@@ -84,25 +127,71 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          minute: 10
+          second: 3
+          minute: 15
           hour: 100
           policy: local
           fault_tolerant: true
 
-# ----------------------------------------------------------
-# Payment API — extra strict rate limit
-# ----------------------------------------------------------
+  # ----------------------------------------------------------
+  # Payment API — extra strict (financial transactions)
+  # ----------------------------------------------------------
   - name: kazi-payment
-    url: http://nginx:80/api/v1/payment
+    url: http://nginx:80/api/v1/payments
     routes:
       - name: payment-route
         paths:
-          - /api/v1/payment
+          - /api/v1/payments
         strip_path: false
     plugins:
       - name: rate-limiting
         config:
+          second: 2
           minute: 20
           hour: 200
           policy: local
           fault_tolerant: true
+
+  # ----------------------------------------------------------
+  # Order API — moderate rate limit (high traffic)
+  # ----------------------------------------------------------
+  - name: kazi-orders
+    url: http://nginx:80/api/v1/orders
+    routes:
+      - name: order-route
+        paths:
+          - /api/v1/orders
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          second: 10
+          minute: 100
+          hour: 3000
+          policy: local
+          fault_tolerant: true
+
+  # ----------------------------------------------------------
+  # Admin API — moderate limit, admin-only
+  # ----------------------------------------------------------
+  - name: kazi-admin
+    url: http://nginx:80/api/v1/admin
+    routes:
+      - name: admin-route
+        paths:
+          - /api/v1/admin
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 120
+          hour: 3000
+          policy: local
+          fault_tolerant: true
+
+      - name: ip-restriction
+        config:
+          allow:
+            - 0.0.0.0/0
+          status: 403
+          message: "Admin access denied"
