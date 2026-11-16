@@ -4,23 +4,25 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
 type UserRepository interface {
-	Create(ctx context.Context, user *User) error
-	FindByID(ctx context.Context, id uint) (*User, error)
-	FindByPhone(ctx context.Context, phone string) (*User, error)
-	FindByEmail(ctx context.Context, email string) (*User, error)
-	Update(ctx context.Context, user *User) error
-	UpdatePassword(ctx context.Context, userID uint, newPasswordHash string) error
-	CreateAddress(ctx context.Context, address *Address) error
-	GetAddressesByUserID(ctx context.Context, userID uint) ([]Address, error)
-	DeleteAddress(ctx context.Context, addressID uint, userID uint) error
-	SaveSession(ctx context.Context, session *Session) error
-	RevokeSession(ctx context.Context, refreshToken string) error
-	GetNotifications(ctx context.Context, userID uint, limit, offset int) ([]Notification, error)
-	MarkNotificationAsRead(ctx context.Context, id uint, userID uint) error
+	Create(ctx context.Context, user *models.User) error
+	FindByID(ctx context.Context, id uuid.UUID) (*models.User, error)
+	FindByPhone(ctx context.Context, phone string) (*models.User, error)
+	FindByEmail(ctx context.Context, email string) (*models.User, error)
+	Update(ctx context.Context, user *models.User) error
+	UpdatePassword(ctx context.Context, userID uuid.UUID, newPasswordHash string) error
+	CreateAddress(ctx context.Context, address *models.UserAddress) error
+	GetAddressesByUserID(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
+	DeleteAddress(ctx context.Context, addressID uuid.UUID, userID uuid.UUID) error
+	SaveSession(ctx context.Context, session *models.UserSession) error
+	RevokeSession(ctx context.Context, tokenHash string) error
+	GetNotifications(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Notification, error)
+	MarkNotificationAsRead(ctx context.Context, id uuid.UUID, userID uuid.UUID) error
 }
 
 type userRepository struct {
@@ -31,21 +33,21 @@ func NewUserRepository(db *gorm.DB) UserRepository {
 	return &userRepository{db: db}
 }
 
-func (r *userRepository) Create(ctx context.Context, user *User) error {
+func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 	return r.db.WithContext(ctx).Create(user).Error
 }
 
-func (r *userRepository) FindByID(ctx context.Context, id uint) (*User, error) {
-	var user User
-	err := r.db.WithContext(ctx).Preload("Addresses").First(&user, id).Error
+func (r *userRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.User, error) {
+	var user models.User
+	err := r.db.WithContext(ctx).Preload("Addresses").First(&user, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	return &user, err
 }
 
-func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*User, error) {
-	var user User
+func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*models.User, error) {
+	var user models.User
 	err := r.db.WithContext(ctx).Where("phone = ?", phone).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -53,8 +55,8 @@ func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*User, 
 	return &user, err
 }
 
-func (r *userRepository) FindByEmail(ctx context.Context, email string) (*User, error) {
-	var user User
+func (r *userRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
+	var user models.User
 	err := r.db.WithContext(ctx).Where("email = ?", email).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -62,41 +64,41 @@ func (r *userRepository) FindByEmail(ctx context.Context, email string) (*User, 
 	return &user, err
 }
 
-func (r *userRepository) Update(ctx context.Context, user *User) error {
+func (r *userRepository) Update(ctx context.Context, user *models.User) error {
 	return r.db.WithContext(ctx).Save(user).Error
 }
 
-func (r *userRepository) UpdatePassword(ctx context.Context, userID uint, newPasswordHash string) error {
-	return r.db.WithContext(ctx).Model(&User{}).Where("id = ?", userID).Update("password_hash", newPasswordHash).Error
+func (r *userRepository) UpdatePassword(ctx context.Context, userID uuid.UUID, newPasswordHash string) error {
+	return r.db.WithContext(ctx).Model(&models.User{}).Where("id = ?", userID).Update("password_hash", newPasswordHash).Error
 }
 
-func (r *userRepository) CreateAddress(ctx context.Context, address *Address) error {
+func (r *userRepository) CreateAddress(ctx context.Context, address *models.UserAddress) error {
 	return r.db.WithContext(ctx).Create(address).Error
 }
 
-func (r *userRepository) GetAddressesByUserID(ctx context.Context, userID uint) ([]Address, error) {
-	var addresses []Address
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("is_default DESC, id DESC").Find(&addresses).Error
+func (r *userRepository) GetAddressesByUserID(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error) {
+	var addresses []models.UserAddress
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("is_default DESC, created_at DESC").Find(&addresses).Error
 	return addresses, err
 }
 
-func (r *userRepository) DeleteAddress(ctx context.Context, addressID uint, userID uint) error {
-	return r.db.WithContext(ctx).Where("id = ? AND user_id = ?", addressID, userID).Delete(&Address{}).Error
+func (r *userRepository) DeleteAddress(ctx context.Context, addressID uuid.UUID, userID uuid.UUID) error {
+	return r.db.WithContext(ctx).Where("id = ? AND user_id = ?", addressID, userID).Delete(&models.UserAddress{}).Error
 }
 
-func (r *userRepository) SaveSession(ctx context.Context, session *Session) error {
+func (r *userRepository) SaveSession(ctx context.Context, session *models.UserSession) error {
 	return r.db.WithContext(ctx).Create(session).Error
 }
 
-func (r *userRepository) RevokeSession(ctx context.Context, refreshToken string) error {
-	return r.db.WithContext(ctx).Model(&Session{}).Where("refresh_token = ?", refreshToken).Update("is_revoked", true).Error
+func (r *userRepository) RevokeSession(ctx context.Context, tokenHash string) error {
+	return r.db.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&models.UserSession{}).Error
 }
 
-func (r *userRepository) GetNotifications(ctx context.Context, userID uint, limit, offset int) ([]Notification, error) {
+func (r *userRepository) GetNotifications(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Notification, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var list []Notification
+	var list []models.Notification
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).
 		Order("created_at DESC").
 		Limit(limit).
@@ -105,8 +107,8 @@ func (r *userRepository) GetNotifications(ctx context.Context, userID uint, limi
 	return list, err
 }
 
-func (r *userRepository) MarkNotificationAsRead(ctx context.Context, id uint, userID uint) error {
-	return r.db.WithContext(ctx).Model(&Notification{}).
+func (r *userRepository) MarkNotificationAsRead(ctx context.Context, id uuid.UUID, userID uuid.UUID) error {
+	return r.db.WithContext(ctx).Model(&models.Notification{}).
 		Where("id = ? AND user_id = ?", id, userID).
-		Update("is_read", true).Error
+		Update("read_at", gorm.Expr("now()")).Error
 }

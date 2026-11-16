@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -20,54 +21,43 @@ func NewRestaurantHandler(service RestaurantService) *RestaurantHandler {
 }
 
 func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public Endpoints
 	r.Get("/", h.GetRestaurants)
 	r.Get("/nearby", h.GetNearby)
-	r.Get("/cuisines", h.GetCuisineTags)
-	r.Get("/cuisines/{id}/restaurants", h.GetRestaurantsByCuisine)
+	r.Get("/categories", h.GetMerchantCategories)
+	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
 	r.Get("/{idOrSlug}", h.GetRestaurant)
 	r.Get("/{id}/menu", h.GetMenu)
 
-	// Protected Endpoints (Merchant / Customer / Admin)
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
-
-		// Customer favorites
 		protected.Get("/favorites", h.GetFavorites)
 		protected.Post("/{id}/favorite", h.AddFavorite)
 		protected.Delete("/{id}/favorite", h.RemoveFavorite)
-
-		// Merchant / Admin management
 		protected.Post("/", h.CreateRestaurant)
 		protected.Put("/{id}", h.UpdateRestaurant)
-		protected.Put("/{id}/busy", h.ToggleBusy)
 		protected.Put("/{id}/status", h.UpdateStatus)
-		protected.Post("/{id}/menu-items", h.CreateMenuItem)
-		protected.Put("/{id}/menu-items/{itemId}/availability", h.UpdateItemAvailability)
-		protected.Post("/{id}/cuisines", h.LinkCuisine)
-		protected.Delete("/{id}/cuisines/{tagId}", h.UnlinkCuisine)
+		protected.Post("/{id}/products", h.CreateProduct)
+		protected.Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
 	})
 }
 
 func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Request) {
-	var zoneID *uint
+	var zoneID *uuid.UUID
 	if zStr := r.URL.Query().Get("zone_id"); zStr != "" {
-		if z, err := strconv.ParseUint(zStr, 10, 32); err == nil {
-			val := uint(z)
-			zoneID = &val
+		if z, err := uuid.Parse(zStr); err == nil {
+			zoneID = &z
 		}
 	}
 
-	var storeType *StoreType
-	if st := r.URL.Query().Get("store_type"); st != "" {
-		t := StoreType(st)
-		storeType = &t
+	var businessType *string
+	if bt := r.URL.Query().Get("business_type"); bt != "" {
+		businessType = &bt
 	}
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	list, err := h.service.GetRestaurants(r.Context(), zoneID, storeType, limit, offset)
+	list, err := h.service.GetRestaurants(r.Context(), zoneID, businessType, limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -77,11 +67,8 @@ func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
-	latStr := r.URL.Query().Get("lat")
-	lngStr := r.URL.Query().Get("lng")
-
-	lat, err1 := strconv.ParseFloat(latStr, 64)
-	lng, err2 := strconv.ParseFloat(lngStr, 64)
+	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
 	if err1 != nil || err2 != nil {
 		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required")
@@ -90,18 +77,17 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
 	if radiusKm <= 0 {
-		radiusKm = 10.0 // Default 10km radius
+		radiusKm = 10.0
 	}
 
-	var storeType *StoreType
-	if st := r.URL.Query().Get("store_type"); st != "" {
-		t := StoreType(st)
-		storeType = &t
+	var businessType *string
+	if bt := r.URL.Query().Get("business_type"); bt != "" {
+		businessType = &bt
 	}
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 
-	nearby, err := h.service.GetNearbyRestaurants(r.Context(), lat, lng, radiusKm, storeType, limit)
+	nearby, err := h.service.GetNearbyRestaurants(r.Context(), lat, lng, radiusKm, businessType, limit)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -112,8 +98,8 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request) {
 	param := chi.URLParam(r, "idOrSlug")
-	if id, err := strconv.ParseUint(param, 10, 32); err == nil {
-		rest, err := h.service.GetRestaurantByID(r.Context(), uint(id))
+	if id, err := uuid.Parse(param); err == nil {
+		rest, err := h.service.GetRestaurantByID(r.Context(), id)
 		if err != nil || rest == nil {
 			response.Error(w, http.StatusNotFound, "Restaurant not found")
 			return
@@ -132,13 +118,13 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 
 func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
 
-	menu, err := h.service.GetRestaurantMenu(r.Context(), uint(id))
+	menu, err := h.service.GetRestaurantMenu(r.Context(), id)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -149,7 +135,7 @@ func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 
 func (h *RestaurantHandler) CreateRestaurant(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -171,7 +157,7 @@ func (h *RestaurantHandler) CreateRestaurant(w http.ResponseWriter, r *http.Requ
 
 func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
@@ -183,7 +169,7 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	rest, err := h.service.UpdateRestaurant(r.Context(), uint(id), &req)
+	rest, err := h.service.UpdateRestaurant(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -192,86 +178,60 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 	response.Success(w, http.StatusOK, "Restaurant updated", rest)
 }
 
-func (h *RestaurantHandler) ToggleBusy(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
-		return
-	}
-
-	var req struct {
-		IsBusy bool `json:"is_busy"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-
-	if err := h.service.ToggleBusy(r.Context(), uint(id), req.IsBusy); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	response.Success(w, http.StatusOK, "Busy mode updated", map[string]bool{"is_busy": req.IsBusy})
-}
-
 func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
 
 	var req struct {
-		Status StoreStatus `json:"status"`
+		Status string `json:"status"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
-	if err := h.service.UpdateStatus(r.Context(), uint(id), req.Status); err != nil {
+	if err := h.service.UpdateStatus(r.Context(), id, req.Status); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Restaurant status updated", map[string]StoreStatus{"status": req.Status})
+	response.Success(w, http.StatusOK, "Restaurant status updated", map[string]string{"status": req.Status})
 }
 
-func (h *RestaurantHandler) CreateMenuItem(w http.ResponseWriter, r *http.Request) {
+func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	merchantID, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
 
-	var req CreateMenuItemRequest
+	var req CreateProductRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	req.RestaurantID = uint(id)
+	req.MerchantID = merchantID
 
-	item, err := h.service.CreateMenuItem(r.Context(), &req)
+	product, err := h.service.CreateProduct(r.Context(), &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Menu item created successfully", item)
+	response.Success(w, http.StatusCreated, "Product created successfully", product)
 }
 
 func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	restID, err1 := strconv.ParseUint(idStr, 10, 32)
-	itemIdStr := chi.URLParam(r, "itemId")
-	itemID, err2 := strconv.ParseUint(itemIdStr, 10, 32)
+	merchantID, err1 := uuid.Parse(chi.URLParam(r, "id"))
+	productID, err2 := uuid.Parse(chi.URLParam(r, "productId"))
 
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant or item ID")
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID")
 		return
 	}
 
@@ -281,7 +241,7 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if err := h.service.UpdateItemAvailability(r.Context(), uint(restID), uint(itemID), req.IsAvailable); err != nil {
+	if err := h.service.UpdateItemAvailability(r.Context(), merchantID, productID, req.IsAvailable); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -291,7 +251,7 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 
 func (h *RestaurantHandler) GetFavorites(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -307,19 +267,18 @@ func (h *RestaurantHandler) GetFavorites(w http.ResponseWriter, r *http.Request)
 
 func (h *RestaurantHandler) AddFavorite(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
 
-	if err := h.service.ToggleFavorite(r.Context(), userID, uint(id), true); err != nil {
+	if err := h.service.ToggleFavorite(r.Context(), userID, id, true); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -329,19 +288,18 @@ func (h *RestaurantHandler) AddFavorite(w http.ResponseWriter, r *http.Request) 
 
 func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
 
-	if err := h.service.ToggleFavorite(r.Context(), userID, uint(id), false); err != nil {
+	if err := h.service.ToggleFavorite(r.Context(), userID, id, false); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -349,77 +307,31 @@ func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Reques
 	response.Success(w, http.StatusOK, "Removed from favorites", nil)
 }
 
-func (h *RestaurantHandler) GetCuisineTags(w http.ResponseWriter, r *http.Request) {
-	tags, err := h.service.GetCuisineTags(r.Context())
+func (h *RestaurantHandler) GetMerchantCategories(w http.ResponseWriter, r *http.Request) {
+	tags, err := h.service.GetMerchantCategories(r.Context())
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Cuisine tags retrieved", tags)
+	response.Success(w, http.StatusOK, "Categories retrieved", tags)
 }
 
-func (h *RestaurantHandler) GetRestaurantsByCuisine(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid cuisine tag ID")
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
 		return
 	}
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	list, err := h.service.GetRestaurantsByCuisine(r.Context(), uint(id), limit, offset)
+	list, err := h.service.GetMerchantsByCategory(r.Context(), id, limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Restaurants by cuisine", list)
-}
-
-func (h *RestaurantHandler) LinkCuisine(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
-		return
-	}
-
-	var req LinkCuisineRequest
-	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if err := h.service.LinkCuisine(r.Context(), uint(id), req.CuisineTagID); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	response.Success(w, http.StatusOK, "Cuisine linked to restaurant", nil)
-}
-
-func (h *RestaurantHandler) UnlinkCuisine(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
-		return
-	}
-
-	tagIdStr := chi.URLParam(r, "tagId")
-	tagID, err := strconv.ParseUint(tagIdStr, 10, 32)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid cuisine tag ID")
-		return
-	}
-
-	if err := h.service.UnlinkCuisine(r.Context(), uint(id), uint(tagID)); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	response.Success(w, http.StatusOK, "Cuisine unlinked from restaurant", nil)
+	response.Success(w, http.StatusOK, "Merchants by category", list)
 }

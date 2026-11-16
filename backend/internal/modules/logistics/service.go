@@ -2,27 +2,26 @@ package logistics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand"
-	"time"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
 type LogisticsService interface {
-	GetRiderByUserID(ctx context.Context, userID uint) (*Rider, error)
-	UpdateRiderLocation(ctx context.Context, riderID uint, lat, lng float64) error
-	ToggleDuty(ctx context.Context, riderID uint, isOnline bool) error
-	FindNearbyRiders(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyRider, error)
-	BookThirdPartyCourier(ctx context.Context, req *BookCourierRequest) (*CourierConsignment, error)
-	ProcessCourierWebhook(ctx context.Context, payload *CourierWebhookPayload) error
-	VerifyHandover(ctx context.Context, orderID uint, pin string) error
-	VerifyDelivery(ctx context.Context, orderID uint, otp string) error
-	GetRiderOrders(ctx context.Context, riderID uint) ([]order.Order, error)
-	AcceptDeliveryJob(ctx context.Context, riderID uint, orderID uint) error
+	GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
+	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
+	ToggleDuty(ctx context.Context, driverID uuid.UUID, isOnline bool) error
+	FindNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
+	VerifyHandover(ctx context.Context, orderID uuid.UUID, pin string) error
+	VerifyDelivery(ctx context.Context, orderID uuid.UUID, otp string) error
+	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error)
+	AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error
 }
 
 type logisticsService struct {
@@ -35,20 +34,18 @@ func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Clien
 	return &logisticsService{repo: repo, db: db, rdb: rdb}
 }
 
-func (s *logisticsService) GetRiderByUserID(ctx context.Context, userID uint) (*Rider, error) {
-	return s.repo.FindRiderByUserID(ctx, userID)
+func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
+	return s.repo.FindDriverByUserID(ctx, userID)
 }
 
-func (s *logisticsService) UpdateRiderLocation(ctx context.Context, riderID uint, lat, lng float64) error {
-	// 1. Update in PostgreSQL
-	if err := s.repo.UpdateRiderLocation(ctx, riderID, lat, lng); err != nil {
+func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error {
+	if err := s.repo.UpdateDriverLocation(ctx, driverID, lat, lng); err != nil {
 		return err
 	}
 
-	// 2. Stream to Redis GEO for ultra-fast dispatch queries
 	if s.rdb != nil {
-		_ = s.rdb.GeoAdd(ctx, "riders:live_locations", &redis.GeoLocation{
-			Name:      fmt.Sprintf("%d", riderID),
+		_ = s.rdb.GeoAdd(ctx, "drivers:live_locations", &redis.GeoLocation{
+			Name:      driverID.String(),
 			Longitude: lng,
 			Latitude:  lat,
 		}).Err()
@@ -57,127 +54,85 @@ func (s *logisticsService) UpdateRiderLocation(ctx context.Context, riderID uint
 	return nil
 }
 
-func (s *logisticsService) ToggleDuty(ctx context.Context, riderID uint, isOnline bool) error {
-	if err := s.repo.UpdateRiderOnlineStatus(ctx, riderID, isOnline); err != nil {
+func (s *logisticsService) ToggleDuty(ctx context.Context, driverID uuid.UUID, isOnline bool) error {
+	if err := s.repo.UpdateDriverOnlineStatus(ctx, driverID, isOnline); err != nil {
 		return err
 	}
 
 	if isOnline {
-		_, _ = s.repo.StartRiderShift(ctx, riderID)
+		_, _ = s.repo.StartDriverShift(ctx, driverID)
 	} else {
-		// Remove from Redis GEO if going offline
 		if s.rdb != nil {
-			_ = s.rdb.ZRem(ctx, "riders:live_locations", fmt.Sprintf("%d", riderID)).Err()
+			_ = s.rdb.ZRem(ctx, "drivers:live_locations", driverID.String()).Err()
 		}
 	}
 
 	return nil
 }
 
-func (s *logisticsService) FindNearbyRiders(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyRider, error) {
-	return s.repo.FindAvailableRidersNear(ctx, lat, lng, radiusKm, limit)
+func (s *logisticsService) FindNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error) {
+	return s.repo.FindAvailableDriversNear(ctx, lat, lng, radiusKm, limit)
 }
 
-func (s *logisticsService) BookThirdPartyCourier(ctx context.Context, req *BookCourierRequest) (*CourierConsignment, error) {
-	var o order.Order
-	if err := s.db.WithContext(ctx).First(&o, req.OrderID).Error; err != nil {
-		return nil, errors.New("order not found")
-	}
-
-	trackingCode := fmt.Sprintf("STDF-%s-%04d", time.Now().Format("20060102"), rand.Intn(10000))
-	consignmentID := fmt.Sprintf("CS-%d-%d", req.OrderID, time.Now().Unix())
-
-	consignment := &CourierConsignment{
-		OrderID:       req.OrderID,
-		CourierName:   req.CourierName,
-		ConsignmentID: consignmentID,
-		TrackingCode:  trackingCode,
-		CourierStatus: "PENDING",
-		CODAmount:     req.CODAmount,
-		CourierCharge: 60.00, // Standard ৳60 inside city
-		CreatedAt:     time.Now().UTC(),
-	}
-
-	if err := s.repo.CreateCourierConsignment(ctx, consignment); err != nil {
-		return nil, fmt.Errorf("failed to save consignment: %w", err)
-	}
-
-	// Update order status to READY_FOR_PICKUP with courier designation
-	_ = s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", req.OrderID).
-		Updates(map[string]interface{}{
-			"status":     order.StatusReadyForPickup,
-			"order_type": order.OrderTypeCourier,
-		}).Error
-
-	return consignment, nil
-}
-
-func (s *logisticsService) ProcessCourierWebhook(ctx context.Context, payload *CourierWebhookPayload) error {
-	consignment, err := s.repo.GetCourierConsignmentByTracking(ctx, payload.TrackingCode)
-	if err != nil || consignment == nil {
-		return errors.New("consignment not found for tracking code")
-	}
-
-	status := payload.Status
-	_ = s.repo.UpdateCourierStatus(ctx, payload.TrackingCode, status, "")
-
-	if status == "delivered" || status == "DELIVERED" {
-		_ = s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", consignment.OrderID).
-			Updates(map[string]interface{}{
-				"status":         order.StatusDelivered,
-				"payment_status": order.PaymentStatusPaid,
-			}).Error
-	}
-
-	return nil
-}
-
-func (s *logisticsService) VerifyHandover(ctx context.Context, orderID uint, pin string) error {
-	var o order.Order
-	if err := s.db.WithContext(ctx).First(&o, orderID).Error; err != nil {
+func (s *logisticsService) VerifyHandover(ctx context.Context, orderID uuid.UUID, pin string) error {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil {
 		return errors.New("order not found")
 	}
 
-	if o.HandoverPIN != pin {
+	var meta order.OrderMetadata
+	if len(o.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(o.Metadata), &meta)
+	}
+	if meta.HandoverPIN != pin {
 		return errors.New("invalid handover PIN")
 	}
 
-	return s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", orderID).
+	return s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).
 		Update("status", order.StatusPickedUp).Error
 }
 
-func (s *logisticsService) VerifyDelivery(ctx context.Context, orderID uint, otp string) error {
-	var o order.Order
-	if err := s.db.WithContext(ctx).First(&o, orderID).Error; err != nil {
+func (s *logisticsService) VerifyDelivery(ctx context.Context, orderID uuid.UUID, otp string) error {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil {
 		return errors.New("order not found")
 	}
 
-	if o.DeliveryOTP != otp {
+	var meta order.OrderMetadata
+	if len(o.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(o.Metadata), &meta)
+	}
+	if meta.DeliveryOTP != otp {
 		return errors.New("invalid delivery OTP")
 	}
 
-	return s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", orderID).
+	return s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).
 		Updates(map[string]interface{}{
 			"status":         order.StatusDelivered,
-			"payment_status": order.PaymentStatusPaid,
+			"payment_status": "paid",
 		}).Error
 }
 
-func (s *logisticsService) GetRiderOrders(ctx context.Context, riderID uint) ([]order.Order, error) {
-	var orders []order.Order
-	err := s.db.WithContext(ctx).
-		Preload("Items.Addons").
-		Where("(rider_id = ? OR (rider_id IS NULL AND status IN ('READY_FOR_PICKUP', 'PREPARING'))) AND status NOT IN ('CANCELLED')", riderID).
-		Order("id DESC").
+func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error) {
+	var orders []models.Order
+	err := s.db.WithContext(ctx).Preload("Items").
+		Where("(driver_id = ? OR (driver_id IS NULL AND status IN ('ready', 'preparing'))) AND status != 'cancelled'", driverID).
+		Order("created_at DESC").
 		Limit(20).
 		Find(&orders).Error
 	return orders, err
 }
 
-func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, riderID uint, orderID uint) error {
-	return s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ? AND (rider_id IS NULL OR rider_id = ?)", orderID, riderID).
-		Updates(map[string]interface{}{
-			"rider_id": riderID,
-			"status":   order.StatusRiderAssigned,
-		}).Error
+func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error {
+	res := s.db.WithContext(ctx).Model(&models.Order{}).
+		Where("id = ? AND (driver_id IS NULL OR driver_id = ?)", orderID, driverID).
+		Update("driver_id", driverID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("order not available for acceptance")
+	}
+	// Driver is now occupied with this delivery
+	return s.repo.UpdateDriverAvailability(ctx, driverID, false)
 }

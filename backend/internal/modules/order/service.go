@@ -2,135 +2,125 @@ package order
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	"github.com/kazi/delivery-platform/internal/modules/auth"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"gorm.io/gorm"
 )
 
 type OrderService interface {
-	CreateOrder(ctx context.Context, customerID uint, req *CreateOrderRequest, visitorIP, userAgent string) (*Order, error)
-	GetOrderByID(ctx context.Context, id uint) (*Order, error)
-	GetOrderByNumber(ctx context.Context, orderNumber string) (*Order, error)
-	GetCustomerOrders(ctx context.Context, customerID uint, limit, offset int) ([]Order, error)
-	GetRestaurantActiveOrders(ctx context.Context, restaurantID uint) ([]Order, error)
-	UpdateStatus(ctx context.Context, orderID uint, status OrderStatus, changedByID *uint, notes string) error
-	UpdateStaffNotes(ctx context.Context, orderID uint, staffNotes, callStatus string) error
-	ValidateCoupon(ctx context.Context, code string, amount float64) (*Coupon, float64, error)
-	CreateReview(ctx context.Context, customerID uint, req *CreateReviewRequest) (*Review, error)
+	CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error)
+	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.Order, error)
+	GetOrderByNumber(ctx context.Context, orderNumber string) (*models.Order, error)
+	GetCustomerOrders(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error)
+	GetMerchantActiveOrders(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error)
+	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
+	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
+	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
+	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
 
-	// Promo Banners
-	GetActiveBanners(ctx context.Context, position BannerPosition) ([]PromoBanner, error)
+	GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error)
 	CreateBanner(ctx context.Context, req *CreatePromoBannerRequest) (*PromoBanner, error)
-	UpdateBanner(ctx context.Context, id uint, req *UpdatePromoBannerRequest) (*PromoBanner, error)
-	DeleteBanner(ctx context.Context, id uint) error
-	TrackBannerClick(ctx context.Context, id uint) error
+	UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdatePromoBannerRequest) (*PromoBanner, error)
+	DeleteBanner(ctx context.Context, id uuid.UUID) error
+	TrackBannerClick(ctx context.Context, id uuid.UUID) error
 
-	// Promo Campaigns
-	GetActiveCampaigns(ctx context.Context) ([]PromoCampaign, error)
-	CreateCampaign(ctx context.Context, req *CreatePromoCampaignRequest) (*PromoCampaign, error)
+	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
 
-	// Support Tickets
-	CreateSupportTicket(ctx context.Context, customerID uint, req *CreateSupportTicketRequest) (*SupportTicket, error)
-	GetCustomerTickets(ctx context.Context, customerID uint, limit, offset int) ([]SupportTicket, error)
-	GetTicketByID(ctx context.Context, id uint) (*SupportTicket, error)
-	GetAllTickets(ctx context.Context, status *TicketStatus, limit, offset int) ([]SupportTicket, error)
-	UpdateTicket(ctx context.Context, id uint, req *UpdateSupportTicketRequest) (*SupportTicket, error)
+	CreateSupportTicket(ctx context.Context, userID uuid.UUID, req *CreateSupportTicketRequest) (*models.SupportTicket, error)
+	GetCustomerTickets(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.SupportTicket, error)
+	GetTicketByID(ctx context.Context, id uuid.UUID) (*models.SupportTicket, error)
+	GetAllTickets(ctx context.Context, status *string, limit, offset int) ([]models.SupportTicket, error)
+	UpdateTicket(ctx context.Context, id uuid.UUID, req *UpdateSupportTicketRequest) (*models.SupportTicket, error)
 
-	// Refund Claims
-	CreateRefundClaim(ctx context.Context, customerID uint, req *CreateRefundClaimRequest) (*RefundClaim, error)
-	GetRefundClaims(ctx context.Context, status *RefundStatus, limit, offset int) ([]RefundClaim, error)
-	UpdateRefundClaim(ctx context.Context, id uint, req *UpdateRefundClaimRequest, approvedByID uint) (*RefundClaim, error)
+	CreateRefundClaim(ctx context.Context, userID uuid.UUID, req *CreateRefundClaimRequest) (*RefundClaim, error)
+	GetRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error)
+	UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error)
 }
 
 type orderService struct {
-	repo     OrderRepository
-	authRepo auth.UserRepository
-	db       *gorm.DB
+	repo OrderRepository
+	db   *gorm.DB
 }
 
-func NewOrderService(repo OrderRepository, authRepo auth.UserRepository, db *gorm.DB) OrderService {
-	return &orderService{repo: repo, authRepo: authRepo, db: db}
+func NewOrderService(repo OrderRepository, db *gorm.DB) OrderService {
+	return &orderService{repo: repo, db: db}
 }
 
-func (s *orderService) CreateOrder(ctx context.Context, customerID uint, req *CreateOrderRequest, visitorIP, userAgent string) (*Order, error) {
+func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
 	if len(req.Items) == 0 {
 		return nil, errors.New("cannot create order with zero items")
 	}
 
-	// 1. Calculate item subtotal and build items slice
-	var itemsTotal float64
-	var orderItems []OrderItem
+	var subtotalPaisa int64
+	var orderItems []models.OrderItem
 
 	for _, itemReq := range req.Items {
-		itemSubtotal := itemReq.UnitPrice * float64(itemReq.Quantity)
-		var itemAddons []OrderItemAddon
+		unitPricePaisa := ToPaisa(itemReq.UnitPrice)
+		itemTotal := unitPricePaisa * int64(itemReq.Quantity)
 
-		for _, addonReq := range itemReq.Addons {
-			itemSubtotal += addonReq.Price * float64(itemReq.Quantity)
-			itemAddons = append(itemAddons, OrderItemAddon{
-				AddonOptionID: addonReq.AddonOptionID,
-				AddonName:     addonReq.AddonName,
-				Price:         addonReq.Price,
-				CreatedAt:     time.Now().UTC(),
+		var selectedOpts []SelectedOption
+		for _, addon := range itemReq.Addons {
+			addonPaisa := ToPaisa(addon.Price)
+			itemTotal += addonPaisa * int64(itemReq.Quantity)
+			selectedOpts = append(selectedOpts, SelectedOption{
+				AddonID:   addon.AddonID,
+				AddonName: addon.AddonName,
+				Price:     addonPaisa,
 			})
 		}
 
-		itemsTotal += itemSubtotal
-		orderItems = append(orderItems, OrderItem{
-			MenuItemID: itemReq.MenuItemID,
-			ItemName:   itemReq.ItemName,
-			Quantity:   itemReq.Quantity,
-			UnitPrice:  itemReq.UnitPrice,
-			TotalPrice: itemSubtotal,
-			Notes:      itemReq.Notes,
-			CreatedAt:  time.Now().UTC(),
-			Addons:     itemAddons,
+		subtotalPaisa += itemTotal
+
+		var optsJSON models.JSON
+		if len(selectedOpts) > 0 {
+			data, _ := json.Marshal(selectedOpts)
+			optsJSON = models.JSON(data)
+		}
+
+		orderItems = append(orderItems, models.OrderItem{
+			ProductID:           itemReq.ProductID,
+			ProductName:         itemReq.ItemName,
+			Quantity:            itemReq.Quantity,
+			UnitPrice:           unitPricePaisa,
+			TotalPrice:          itemTotal,
+			SpecialInstructions: StrPtr(itemReq.Notes),
+			SelectedAddons:      optsJSON,
 		})
 	}
 
-	// 2. Base pricing & Delivery fee
-	deliveryFee := 30.00 // Default base delivery fee
-	platformFee := 5.00  // Platform maintenance fee
+	deliveryFeePaisa := int64(3000)
+	serviceFeePaisa := int64(500)
+	tipPaisa := ToPaisa(req.Tip)
 
-	// Check if customer has active VIP / Pandapro membership (Free Delivery)
-	customer, _ := s.authRepo.FindByID(ctx, customerID)
-	if customer != nil && customer.IsVIP {
-		if customer.VIPExpiresAt == nil || customer.VIPExpiresAt.After(time.Now()) {
-			deliveryFee = 0.00 // VIP Perk: Free delivery!
-		}
-	}
-
-	// 3. Coupon validation & discount calculation
-	var discountAmount float64
+	var discountPaisa int64
+	var couponID *uuid.UUID
 	if req.CouponCode != "" {
-		coupon, discount, err := s.repo.ValidateCoupon(ctx, req.CouponCode, itemsTotal)
+		coupon, discount, err := s.repo.ValidateCoupon(ctx, req.CouponCode, subtotalPaisa)
 		if err != nil {
 			return nil, fmt.Errorf("coupon error: %w", err)
 		}
-		discountAmount = discount
+		discountPaisa = discount
+		couponID = &coupon.ID
 
-		// Check per-user usage limit
-		if coupon.PerUserLimit > 0 {
-			var userUsedCount int64
-			s.db.WithContext(ctx).Model(&Order{}).
-				Where("customer_id = ? AND coupon_code = ? AND status != 'CANCELLED'", customerID, req.CouponCode).
-				Count(&userUsedCount)
-			if int(userUsedCount) >= coupon.PerUserLimit {
+		if coupon.MaxUsesPerUser > 0 {
+			usageCount, _ := s.repo.GetCouponUsageCount(ctx, coupon.ID, customerID)
+			if int(usageCount) >= coupon.MaxUsesPerUser {
 				return nil, errors.New("you have already reached the maximum usage limit for this coupon")
 			}
 		}
 	}
 
-	grandTotal := itemsTotal + deliveryFee + platformFee + req.RiderTip - discountAmount
-	if grandTotal < 0 {
-		grandTotal = 0
+	totalPaisa := subtotalPaisa + deliveryFeePaisa + serviceFeePaisa + tipPaisa - discountPaisa
+	if totalPaisa < 0 {
+		totalPaisa = 0
 	}
 
-	// 4. Generate order number and security verification codes (Uber Eats standard)
 	orderNumber := fmt.Sprintf("ORD-%s-%s", time.Now().Format("20060102"), security.GenerateCryptoNumber(4))
 	handoverPIN := security.GenerateCryptoNumber(4)
 	deliveryOTP := security.GenerateCryptoNumber(4)
@@ -145,38 +135,39 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uint, req *Cr
 		payMethod = PaymentMethodCOD
 	}
 
-	orderRecord := &Order{
-		OrderNumber:        orderNumber,
-		CustomerID:         customerID,
-		RestaurantID:       req.RestaurantID,
-		ZoneID:             req.ZoneID,
-		OrderType:          orderType,
-		Status:             StatusPlaced,
-		ItemsTotal:         itemsTotal,
-		DeliveryFee:        deliveryFee,
-		PlatformFee:        platformFee,
-		CouponCode:         req.CouponCode,
-		DiscountAmount:     discountAmount,
-		RiderTip:           req.RiderTip,
-		GrandTotal:         grandTotal,
-		PaymentMethod:      payMethod,
-		PaymentStatus:      PaymentStatusUnpaid,
-		HandoverPIN:        handoverPIN,
-		DeliveryOTP:        deliveryOTP,
-		DeliveryAddress:    req.DeliveryAddress,
-		DeliveryLat:        req.DeliveryLat,
-		DeliveryLng:        req.DeliveryLng,
-		DeliveryNotes:      req.DeliveryNotes,
-		CallStatus:         "PENDING",
-		VisitorIP:          visitorIP,
-		UserAgent:          userAgent,
-		ScheduledAt:        req.ScheduledAt,
-		PrepTimeMinutes:    25,
-		IsPriorityDelivery: req.IsPriorityDelivery,
-		CreatedAt:          time.Now().UTC(),
+	meta := OrderMetadata{
+		HandoverPIN: handoverPIN,
+		DeliveryOTP: deliveryOTP,
+		VisitorIP:   visitorIP,
+		UserAgent:   userAgent,
+		CallStatus:  "PENDING",
+		IsPriority:  req.IsPriority,
+	}
+	metaJSON, _ := json.Marshal(meta)
+
+	orderRecord := &models.Order{
+		ID:               uuid.New(),
+		UserID:           customerID,
+		MerchantID:       req.MerchantID,
+		CouponID:         couponID,
+		OrderNumber:      orderNumber,
+		OrderType:        orderType,
+		Status:           StatusPending,
+		Subtotal:         subtotalPaisa,
+		DeliveryFee:      deliveryFeePaisa,
+		ServiceFee:       serviceFeePaisa,
+		DiscountAmount:   discountPaisa,
+		TipAmount:        tipPaisa,
+		TotalAmount:      totalPaisa,
+		PaymentMethod:    &payMethod,
+		PaymentStatus:    PaymentStatusPending,
+		DeliveryAddress:  &req.DeliveryAddress,
+		DeliveryLocation: models.NewGeoPoint(req.DeliveryLat, req.DeliveryLng),
+		DeliveryNote:     StrPtr(req.SpecialInstructions),
+		ScheduledAt:      req.ScheduledAt,
+		Metadata:         models.JSON(metaJSON),
 	}
 
-	// 5. Persist order with atomic ACID transaction
 	if err := s.repo.CreateOrderWithItems(ctx, orderRecord, orderItems); err != nil {
 		return nil, fmt.Errorf("failed to save order: %w", err)
 	}
@@ -184,52 +175,64 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uint, req *Cr
 	return orderRecord, nil
 }
 
-func (s *orderService) GetOrderByID(ctx context.Context, id uint) (*Order, error) {
+func (s *orderService) GetOrderByID(ctx context.Context, id uuid.UUID) (*models.Order, error) {
 	return s.repo.FindByID(ctx, id)
 }
 
-func (s *orderService) GetOrderByNumber(ctx context.Context, orderNumber string) (*Order, error) {
+func (s *orderService) GetOrderByNumber(ctx context.Context, orderNumber string) (*models.Order, error) {
 	return s.repo.FindByOrderNumber(ctx, orderNumber)
 }
 
-func (s *orderService) GetCustomerOrders(ctx context.Context, customerID uint, limit, offset int) ([]Order, error) {
+func (s *orderService) GetCustomerOrders(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error) {
 	return s.repo.FindOrdersByCustomer(ctx, customerID, limit, offset)
 }
 
-func (s *orderService) GetRestaurantActiveOrders(ctx context.Context, restaurantID uint) ([]Order, error) {
-	return s.repo.FindActiveOrdersByRestaurant(ctx, restaurantID)
+func (s *orderService) GetMerchantActiveOrders(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error) {
+	return s.repo.FindActiveOrdersByMerchant(ctx, merchantID)
 }
 
-func (s *orderService) UpdateStatus(ctx context.Context, orderID uint, status OrderStatus, changedByID *uint, notes string) error {
-	return s.repo.UpdateStatus(ctx, orderID, status, changedByID, notes)
+func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error {
+	return s.repo.UpdateStatus(ctx, orderID, status, actorID, notes)
 }
 
-func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uint, staffNotes, callStatus string) error {
-	updates := map[string]interface{}{}
+func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error {
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return errors.New("order not found")
+	}
+
+	var meta OrderMetadata
+	if len(o.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(o.Metadata), &meta)
+	}
 	if staffNotes != "" {
-		updates["staff_notes"] = staffNotes
+		meta.StaffNotes = staffNotes
 	}
 	if callStatus != "" {
-		updates["call_status"] = callStatus
+		meta.CallStatus = callStatus
 	}
-	return s.db.WithContext(ctx).Model(&Order{}).Where("id = ?", orderID).Updates(updates).Error
+	metaJSON, _ := json.Marshal(meta)
+
+	return s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).
+		Update("metadata", models.JSON(metaJSON)).Error
 }
 
-func (s *orderService) ValidateCoupon(ctx context.Context, code string, amount float64) (*Coupon, float64, error) {
-	coupon, discount, err := s.repo.ValidateCoupon(ctx, code, amount)
+func (s *orderService) ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error) {
+	amountPaisa := ToPaisa(amountBDT)
+	coupon, discountPaisa, err := s.repo.ValidateCoupon(ctx, code, amountPaisa)
 	if err != nil {
 		return nil, 0, err
 	}
-	return coupon, discount, nil
+	return CouponInfoFromModel(coupon), FromPaisa(discountPaisa), nil
 }
 
-func (s *orderService) CreateReview(ctx context.Context, customerID uint, req *CreateReviewRequest) (*Review, error) {
+func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error) {
 	order, err := s.repo.FindByID(ctx, req.OrderID)
 	if err != nil || order == nil {
 		return nil, errors.New("order not found")
 	}
 
-	if order.CustomerID != customerID {
+	if order.UserID != customerID {
 		return nil, errors.New("unauthorized to review this order")
 	}
 
@@ -237,15 +240,21 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uint, req *C
 		return nil, errors.New("only delivered orders can be reviewed")
 	}
 
-	review := &Review{
-		OrderID:      req.OrderID,
-		CustomerID:   customerID,
-		RestaurantID: order.RestaurantID,
-		RiderID:      order.RiderID,
-		StoreRating:  req.StoreRating,
-		RiderRating:  req.RiderRating,
-		Comment:      req.Comment,
-		CreatedAt:    time.Now().UTC(),
+	targetType := "merchant"
+	targetID := order.MerchantID
+	if req.MerchantID != uuid.Nil {
+		targetID = req.MerchantID
+	}
+
+	review := &models.Review{
+		UserID:     customerID,
+		OrderID:    req.OrderID,
+		MerchantID: &targetID,
+		TargetType: &targetType,
+		TargetID:   targetID,
+		Rating:     float64(req.StoreRating),
+		Comment:    StrPtr(req.Comment),
+		IsVerified: true,
 	}
 
 	if err := s.repo.CreateReview(ctx, review); err != nil {
@@ -255,27 +264,26 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uint, req *C
 	return review, nil
 }
 
-// ========================================================================
-// Promo Banner Service Methods
-// ========================================================================
-
-func (s *orderService) GetActiveBanners(ctx context.Context, position BannerPosition) ([]PromoBanner, error) {
+func (s *orderService) GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error) {
 	return s.repo.GetActiveBanners(ctx, position)
 }
 
 func (s *orderService) CreateBanner(ctx context.Context, req *CreatePromoBannerRequest) (*PromoBanner, error) {
 	banner := &PromoBanner{
-		Title:      req.Title,
-		Subtitle:   req.Subtitle,
-		ImageURL:   req.ImageURL,
-		LinkURL:    req.LinkURL,
-		CouponCode: req.CouponCode,
+		Title:    req.Title,
+		Subtitle: StrPtr(req.Subtitle),
+		ImageURL: req.ImageURL,
+		LinkURL:  StrPtr(req.LinkURL),
+		CouponCode: StrPtr(req.CouponCode),
 		Position:   req.Position,
-		BgGradient: req.BgGradient,
+		BgGradient: StrPtr(req.BgGradient),
 		Priority:   req.Priority,
 		IsActive:   req.IsActive,
 		StartsAt:   req.StartsAt,
 		EndsAt:     req.EndsAt,
+	}
+	if banner.Position == "" {
+		banner.Position = BannerPositionHero
 	}
 	if err := s.repo.CreateBanner(ctx, banner); err != nil {
 		return nil, fmt.Errorf("failed to create banner: %w", err)
@@ -283,31 +291,25 @@ func (s *orderService) CreateBanner(ctx context.Context, req *CreatePromoBannerR
 	return banner, nil
 }
 
-func (s *orderService) UpdateBanner(ctx context.Context, id uint, req *UpdatePromoBannerRequest) (*PromoBanner, error) {
+func (s *orderService) UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdatePromoBannerRequest) (*PromoBanner, error) {
 	banner, err := s.repo.GetBannerByID(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("banner not found: %w", err)
+	if err != nil || banner == nil {
+		return nil, errors.New("banner not found")
 	}
 	if req.Title != "" {
 		banner.Title = req.Title
 	}
-	if req.Subtitle != "" {
-		banner.Subtitle = req.Subtitle
-	}
 	if req.ImageURL != "" {
 		banner.ImageURL = req.ImageURL
 	}
-	if req.LinkURL != "" {
-		banner.LinkURL = req.LinkURL
+	if req.Subtitle != "" {
+		banner.Subtitle = &req.Subtitle
 	}
-	if req.CouponCode != "" {
-		banner.CouponCode = req.CouponCode
+	if req.LinkURL != "" {
+		banner.LinkURL = &req.LinkURL
 	}
 	if req.Position != "" {
 		banner.Position = req.Position
-	}
-	if req.BgGradient != "" {
-		banner.BgGradient = req.BgGradient
 	}
 	if req.Priority != nil {
 		banner.Priority = *req.Priority
@@ -327,62 +329,31 @@ func (s *orderService) UpdateBanner(ctx context.Context, id uint, req *UpdatePro
 	return banner, nil
 }
 
-func (s *orderService) DeleteBanner(ctx context.Context, id uint) error {
+func (s *orderService) DeleteBanner(ctx context.Context, id uuid.UUID) error {
 	return s.repo.DeleteBanner(ctx, id)
 }
 
-func (s *orderService) TrackBannerClick(ctx context.Context, id uint) error {
+func (s *orderService) TrackBannerClick(ctx context.Context, id uuid.UUID) error {
 	return s.repo.IncrementBannerClick(ctx, id)
 }
 
-// ========================================================================
-// Promo Campaign Service Methods
-// ========================================================================
-
-func (s *orderService) GetActiveCampaigns(ctx context.Context) ([]PromoCampaign, error) {
-	return s.repo.GetActiveCampaigns(ctx)
+func (s *orderService) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {
+	return s.repo.GetActiveFlashSales(ctx)
 }
 
-func (s *orderService) CreateCampaign(ctx context.Context, req *CreatePromoCampaignRequest) (*PromoCampaign, error) {
-	campaign := &PromoCampaign{
-		Name:                 req.Name,
-		Description:          req.Description,
-		CampaignType:         req.CampaignType,
-		DiscountType:         req.DiscountType,
-		DiscountValue:        req.DiscountValue,
-		MaxDiscount:          req.MaxDiscount,
-		MinOrderAmount:       req.MinOrderAmount,
-		ApplicableStoreTypes: req.ApplicableStoreTypes,
-		BannerURL:            req.BannerURL,
-		IsActive:             req.IsActive,
-		StartsAt:             req.StartsAt,
-		EndsAt:               req.EndsAt,
-		MaxRedemptions:       req.MaxRedemptions,
-	}
-	if err := s.repo.CreateCampaign(ctx, campaign); err != nil {
-		return nil, fmt.Errorf("failed to create campaign: %w", err)
-	}
-	return campaign, nil
-}
-
-// ========================================================================
-// Support Ticket Service Methods
-// ========================================================================
-
-func (s *orderService) CreateSupportTicket(ctx context.Context, customerID uint, req *CreateSupportTicketRequest) (*SupportTicket, error) {
-	ticketNumber := fmt.Sprintf("TKT-%s-%s", time.Now().Format("20060102"), security.GenerateCryptoNumber(4))
-
-	ticket := &SupportTicket{
+func (s *orderService) CreateSupportTicket(ctx context.Context, userID uuid.UUID, req *CreateSupportTicketRequest) (*models.SupportTicket, error) {
+	ticketNumber := fmt.Sprintf("TKT-%s-%s", time.Now().Format("060102"), security.GenerateCryptoNumber(6))
+	ticket := &models.SupportTicket{
 		TicketNumber: ticketNumber,
-		CustomerID:   customerID,
+		UserID:       userID,
 		OrderID:      req.OrderID,
-		Category:     req.Category,
-		Subject:      req.Subject,
-		Description:  req.Description,
-		PhotoURL1:    req.PhotoURL1,
-		PhotoURL2:    req.PhotoURL2,
+		Subject:      StrPtr(req.Subject),
+		Description:  StrPtr(req.Description),
 		Status:       TicketStatusOpen,
-		CreatedAt:    time.Now().UTC(),
+		Priority:     "normal",
+	}
+	if req.Category != "" {
+		ticket.Category = &req.Category
 	}
 	if err := s.repo.CreateSupportTicket(ctx, ticket); err != nil {
 		return nil, fmt.Errorf("failed to create support ticket: %w", err)
@@ -390,31 +361,31 @@ func (s *orderService) CreateSupportTicket(ctx context.Context, customerID uint,
 	return ticket, nil
 }
 
-func (s *orderService) GetCustomerTickets(ctx context.Context, customerID uint, limit, offset int) ([]SupportTicket, error) {
-	return s.repo.GetSupportTicketsByCustomer(ctx, customerID, limit, offset)
+func (s *orderService) GetCustomerTickets(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.SupportTicket, error) {
+	return s.repo.GetSupportTicketsByUser(ctx, userID, limit, offset)
 }
 
-func (s *orderService) GetTicketByID(ctx context.Context, id uint) (*SupportTicket, error) {
+func (s *orderService) GetTicketByID(ctx context.Context, id uuid.UUID) (*models.SupportTicket, error) {
 	return s.repo.GetSupportTicketByID(ctx, id)
 }
 
-func (s *orderService) GetAllTickets(ctx context.Context, status *TicketStatus, limit, offset int) ([]SupportTicket, error) {
+func (s *orderService) GetAllTickets(ctx context.Context, status *string, limit, offset int) ([]models.SupportTicket, error) {
 	return s.repo.GetAllSupportTickets(ctx, status, limit, offset)
 }
 
-func (s *orderService) UpdateTicket(ctx context.Context, id uint, req *UpdateSupportTicketRequest) (*SupportTicket, error) {
+func (s *orderService) UpdateTicket(ctx context.Context, id uuid.UUID, req *UpdateSupportTicketRequest) (*models.SupportTicket, error) {
 	ticket, err := s.repo.GetSupportTicketByID(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("ticket not found: %w", err)
+	if err != nil || ticket == nil {
+		return nil, errors.New("ticket not found")
 	}
 	if req.Status != "" {
 		ticket.Status = req.Status
 	}
-	if req.AssignedToID != nil {
-		ticket.AssignedToID = req.AssignedToID
+	if req.AssignedTo != nil {
+		ticket.AssignedTo = req.AssignedTo
 	}
-	if req.AdminNotes != "" {
-		ticket.AdminNotes = req.AdminNotes
+	if req.Priority != "" {
+		ticket.Priority = req.Priority
 	}
 	if err := s.repo.UpdateSupportTicket(ctx, ticket); err != nil {
 		return nil, fmt.Errorf("failed to update ticket: %w", err)
@@ -422,27 +393,22 @@ func (s *orderService) UpdateTicket(ctx context.Context, id uint, req *UpdateSup
 	return ticket, nil
 }
 
-// ========================================================================
-// Refund Claim Service Methods
-// ========================================================================
-
-func (s *orderService) CreateRefundClaim(ctx context.Context, customerID uint, req *CreateRefundClaimRequest) (*RefundClaim, error) {
+func (s *orderService) CreateRefundClaim(ctx context.Context, userID uuid.UUID, req *CreateRefundClaimRequest) (*RefundClaim, error) {
 	ticket, err := s.repo.GetSupportTicketByID(ctx, req.SupportTicketID)
-	if err != nil {
-		return nil, fmt.Errorf("support ticket not found: %w", err)
+	if err != nil || ticket == nil {
+		return nil, errors.New("support ticket not found")
 	}
-	if ticket.CustomerID != customerID {
+	if ticket.UserID != userID {
 		return nil, errors.New("unauthorized to create refund for this ticket")
 	}
 
 	claim := &RefundClaim{
 		SupportTicketID: req.SupportTicketID,
 		OrderID:         req.OrderID,
-		CustomerID:      customerID,
-		RequestedAmount: req.RequestedAmount,
-		Reason:          req.Reason,
+		UserID:          userID,
+		RequestedAmount: ToPaisa(req.RequestedAmount),
+		Reason:          StrPtr(req.Reason),
 		Status:          RefundStatusPending,
-		CreatedAt:       time.Now().UTC(),
 	}
 	if err := s.repo.CreateRefundClaim(ctx, claim); err != nil {
 		return nil, fmt.Errorf("failed to create refund claim: %w", err)
@@ -450,18 +416,18 @@ func (s *orderService) CreateRefundClaim(ctx context.Context, customerID uint, r
 	return claim, nil
 }
 
-func (s *orderService) GetRefundClaims(ctx context.Context, status *RefundStatus, limit, offset int) ([]RefundClaim, error) {
+func (s *orderService) GetRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error) {
 	return s.repo.GetAllRefundClaims(ctx, status, limit, offset)
 }
 
-func (s *orderService) UpdateRefundClaim(ctx context.Context, id uint, req *UpdateRefundClaimRequest, approvedByID uint) (*RefundClaim, error) {
+func (s *orderService) UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error) {
 	var claim RefundClaim
-	if err := s.db.WithContext(ctx).First(&claim, id).Error; err != nil {
-		return nil, fmt.Errorf("refund claim not found: %w", err)
+	if err := s.db.WithContext(ctx).First(&claim, "id = ?", id).Error; err != nil {
+		return nil, errors.New("refund claim not found")
 	}
 
 	claim.Status = req.Status
-	claim.ApprovedAmount = req.ApprovedAmount
+	claim.ApprovedAmount = ToPaisa(req.ApprovedAmount)
 	claim.ApprovedByID = &approvedByID
 
 	if err := s.repo.UpdateRefundClaim(ctx, &claim); err != nil {

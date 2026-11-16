@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/config"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
@@ -23,11 +26,11 @@ type AuthService interface {
 	VerifyOTP(ctx context.Context, req *VerifyOTPRequest, userAgent, ip string) (*AuthResponse, error)
 	RefreshToken(ctx context.Context, refreshToken string) (*AuthResponse, error)
 	Logout(ctx context.Context, accessToken, refreshToken string) error
-	GetProfile(ctx context.Context, userID uint) (*UserPublicResponse, error)
-	UpdateProfile(ctx context.Context, userID uint, req *UpdateProfileRequest) (*UserPublicResponse, error)
-	AddAddress(ctx context.Context, userID uint, req *CreateAddressRequest) (*Address, error)
-	GetAddresses(ctx context.Context, userID uint) ([]Address, error)
-	DeleteAddress(ctx context.Context, addressID, userID uint) error
+	GetProfile(ctx context.Context, userID uuid.UUID) (*UserPublicResponse, error)
+	UpdateProfile(ctx context.Context, userID uuid.UUID, req *UpdateProfileRequest) (*UserPublicResponse, error)
+	AddAddress(ctx context.Context, userID uuid.UUID, req *CreateAddressRequest) (*models.UserAddress, error)
+	GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
+	DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error
 }
 
 type authService struct {
@@ -41,14 +44,13 @@ func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config) 
 }
 
 type TokenClaims struct {
-	UserID uint   `json:"user_id"`
+	UserID string `json:"user_id"`
 	Phone  string `json:"phone"`
-	Role   Role   `json:"role"`
+	Role   string `json:"role"`
 	jwt.RegisteredClaims
 }
 
 func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*AuthResponse, error) {
-	// Check if phone already registered
 	existingPhone, err := s.repo.FindByPhone(ctx, req.Phone)
 	if err == nil && existingPhone != nil {
 		return nil, errors.New("a user with this phone number already exists")
@@ -71,14 +73,15 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		role = RoleCustomer
 	}
 
-	user := &User{
+	user := &models.User{
 		FullName:     req.FullName,
 		Phone:        req.Phone,
-		Email:        req.Email,
 		PasswordHash: string(hashedPassword),
 		Role:         role,
-		IsActive:     true,
-		IsVerified:   false,
+		Status:       StatusActive,
+	}
+	if req.Email != "" {
+		user.Email = &req.Email
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
@@ -89,7 +92,7 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 }
 
 func (s *authService) Login(ctx context.Context, req *LoginRequest, userAgent, ip string) (*AuthResponse, error) {
-	var user *User
+	var user *models.User
 	var err error
 
 	if req.Phone != "" {
@@ -104,7 +107,7 @@ func (s *authService) Login(ctx context.Context, req *LoginRequest, userAgent, i
 		return nil, errors.New("invalid credentials")
 	}
 
-	if !user.IsActive {
+	if user.Status != StatusActive {
 		return nil, errors.New("account is deactivated, please contact support")
 	}
 
@@ -120,27 +123,26 @@ func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginReque
 		return nil, errors.New("email is required for Google login")
 	}
 
-	// 1. Check if user already exists with this email
 	user, err := s.repo.FindByEmail(ctx, req.Email)
 	if err != nil {
 		return nil, fmt.Errorf("database query error: %w", err)
 	}
 
 	if user != nil {
-		if !user.IsActive {
+		if user.Status != StatusActive {
 			return nil, errors.New("account is deactivated, please contact support")
 		}
 		updated := false
-		if user.AvatarURL == "" && req.AvatarURL != "" {
-			user.AvatarURL = req.AvatarURL
+		if (user.AvatarURL == nil || *user.AvatarURL == "") && req.AvatarURL != "" {
+			user.AvatarURL = &req.AvatarURL
 			updated = true
 		}
 		if user.FullName == "" && req.FullName != "" {
 			user.FullName = req.FullName
 			updated = true
 		}
-		if !user.IsVerified {
-			user.IsVerified = true
+		if !user.EmailVerified {
+			user.EmailVerified = true
 			updated = true
 		}
 		if updated {
@@ -149,25 +151,24 @@ func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginReque
 		return s.generateAuthResponse(ctx, user, userAgent, ip)
 	}
 
-	// 2. User does not exist, auto-create customer account
 	fullName := req.FullName
 	if fullName == "" {
 		parts := strings.Split(req.Email, "@")
 		fullName = parts[0]
 	}
 
-	// Generate a unique phone placeholder for DB uniqueness
 	randomDigits := security.GenerateCryptoNumber(8)
 	phonePlaceholder := fmt.Sprintf("+8809%s", randomDigits)
 
-	newUser := &User{
-		FullName:   fullName,
-		Email:      req.Email,
-		Phone:      phonePlaceholder,
-		Role:       RoleCustomer,
-		AvatarURL:  req.AvatarURL,
-		IsActive:   true,
-		IsVerified: true,
+	newUser := &models.User{
+		FullName:      fullName,
+		Email:         &req.Email,
+		Phone:         phonePlaceholder,
+		Role:          RoleCustomer,
+		AvatarURL:     &req.AvatarURL,
+		Status:        StatusActive,
+		EmailVerified: true,
+		PhoneVerified: false,
 	}
 
 	if err := s.repo.Create(ctx, newUser); err != nil {
@@ -182,13 +183,11 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 		return "", errors.New("redis cache is unavailable")
 	}
 
-	// Generate cryptographically secure 6-digit OTP code
 	code := security.GenerateCryptoNumber(6)
 	if s.cfg.AppEnv == "development" {
-		code = "123456" // Fixed code for seamless local development
+		code = "123456"
 	}
 
-	// Store OTP in Redis with 2 minutes TTL (120 seconds)
 	otpKey := fmt.Sprintf("otp:%s", phone)
 	err := s.rdb.Set(ctx, otpKey, code, 2*time.Minute).Err()
 	if err != nil {
@@ -213,28 +212,26 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 		return nil, errors.New("incorrect OTP verification code")
 	}
 
-	// Delete OTP after successful verification (single-use protection)
 	_ = s.rdb.Del(ctx, otpKey)
 
-	// Find or auto-register customer (Uber Bonjour style instant onboarding)
 	user, err := s.repo.FindByPhone(ctx, req.Phone)
 	if err != nil {
 		return nil, err
 	}
 
 	if user == nil {
-		user = &User{
-			FullName:   "Customer",
-			Phone:      req.Phone,
-			Role:       RoleCustomer,
-			IsActive:   true,
-			IsVerified: true,
+		user = &models.User{
+			FullName:      "Customer",
+			Phone:         req.Phone,
+			Role:          RoleCustomer,
+			Status:        StatusActive,
+			PhoneVerified: true,
 		}
 		if err := s.repo.Create(ctx, user); err != nil {
 			return nil, fmt.Errorf("failed to auto-create user: %w", err)
 		}
-	} else if !user.IsVerified {
-		user.IsVerified = true
+	} else if !user.PhoneVerified {
+		user.PhoneVerified = true
 		_ = s.repo.Update(ctx, user)
 	}
 
@@ -251,8 +248,13 @@ func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*A
 		return nil, errors.New("invalid or expired refresh token")
 	}
 
-	user, err := s.repo.FindByID(ctx, claims.UserID)
-	if err != nil || user == nil || !user.IsActive {
+	userID, err := uuid.Parse(claims.UserID)
+	if err != nil {
+		return nil, errors.New("invalid user identity in token")
+	}
+
+	user, err := s.repo.FindByID(ctx, userID)
+	if err != nil || user == nil || user.Status != StatusActive {
 		return nil, errors.New("user session is no longer active")
 	}
 
@@ -261,16 +263,16 @@ func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*A
 
 func (s *authService) Logout(ctx context.Context, accessToken, refreshToken string) error {
 	if s.rdb != nil && accessToken != "" {
-		// Blacklist access token for 15 minutes in Redis
 		_ = s.rdb.Set(ctx, "jwt:blacklist:"+accessToken, "revoked", 15*time.Minute).Err()
 	}
 	if refreshToken != "" {
-		_ = s.repo.RevokeSession(ctx, refreshToken)
+		hash := hashToken(refreshToken)
+		_ = s.repo.RevokeSession(ctx, hash)
 	}
 	return nil
 }
 
-func (s *authService) GetProfile(ctx context.Context, userID uint) (*UserPublicResponse, error) {
+func (s *authService) GetProfile(ctx context.Context, userID uuid.UUID) (*UserPublicResponse, error) {
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, errors.New("user not found")
@@ -278,7 +280,7 @@ func (s *authService) GetProfile(ctx context.Context, userID uint) (*UserPublicR
 	return s.toPublicResponse(user), nil
 }
 
-func (s *authService) UpdateProfile(ctx context.Context, userID uint, req *UpdateProfileRequest) (*UserPublicResponse, error) {
+func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *UpdateProfileRequest) (*UserPublicResponse, error) {
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, errors.New("user not found")
@@ -288,10 +290,10 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uint, req *Updat
 		user.FullName = req.FullName
 	}
 	if req.Email != "" {
-		user.Email = req.Email
+		user.Email = &req.Email
 	}
 	if req.AvatarURL != "" {
-		user.AvatarURL = req.AvatarURL
+		user.AvatarURL = &req.AvatarURL
 	}
 
 	if err := s.repo.Update(ctx, user); err != nil {
@@ -301,15 +303,24 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uint, req *Updat
 	return s.toPublicResponse(user), nil
 }
 
-func (s *authService) AddAddress(ctx context.Context, userID uint, req *CreateAddressRequest) (*Address, error) {
-	address := &Address{
-		UserID:               userID,
-		Label:                req.Label,
-		AddressLine:          req.AddressLine,
-		Latitude:             req.Latitude,
-		Longitude:            req.Longitude,
-		DeliveryInstructions: req.DeliveryInstructions,
-		IsDefault:            req.IsDefault,
+func (s *authService) AddAddress(ctx context.Context, userID uuid.UUID, req *CreateAddressRequest) (*models.UserAddress, error) {
+	address := &models.UserAddress{
+		UserID:      userID,
+		FullAddress: req.FullAddress,
+		Location:    models.GeoPoint{Lat: req.Latitude, Lng: req.Longitude},
+		IsDefault:   req.IsDefault,
+	}
+	if req.Label != "" {
+		address.Label = &req.Label
+	}
+	if req.Area != "" {
+		address.Area = &req.Area
+	}
+	if req.City != "" {
+		address.City = &req.City
+	}
+	if req.Landmark != "" {
+		address.Landmark = &req.Landmark
 	}
 
 	if err := s.repo.CreateAddress(ctx, address); err != nil {
@@ -318,19 +329,18 @@ func (s *authService) AddAddress(ctx context.Context, userID uint, req *CreateAd
 	return address, nil
 }
 
-func (s *authService) GetAddresses(ctx context.Context, userID uint) ([]Address, error) {
+func (s *authService) GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error) {
 	return s.repo.GetAddressesByUserID(ctx, userID)
 }
 
-func (s *authService) DeleteAddress(ctx context.Context, addressID, userID uint) error {
+func (s *authService) DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error {
 	return s.repo.DeleteAddress(ctx, addressID, userID)
 }
 
-func (s *authService) generateAuthResponse(ctx context.Context, user *User, userAgent, ip string) (*AuthResponse, error) {
-	// Access Token: 15 minutes TTL
+func (s *authService) generateAuthResponse(ctx context.Context, user *models.User, userAgent, ip string) (*AuthResponse, error) {
 	accessDuration := 15 * time.Minute
 	accessClaims := &TokenClaims{
-		UserID: user.ID,
+		UserID: user.ID.String(),
 		Phone:  user.Phone,
 		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -345,10 +355,9 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *User, user
 		return nil, fmt.Errorf("failed to sign access token: %w", err)
 	}
 
-	// Refresh Token: 7 days TTL
 	refreshDuration := 7 * 24 * time.Hour
 	refreshClaims := &TokenClaims{
-		UserID: user.ID,
+		UserID: user.ID.String(),
 		Phone:  user.Phone,
 		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -363,13 +372,20 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *User, user
 		return nil, fmt.Errorf("failed to sign refresh token: %w", err)
 	}
 
-	// Persist session
-	_ = s.repo.SaveSession(ctx, &Session{
-		UserID:       user.ID,
-		RefreshToken: uuid.New().String() + "-" + refreshToken[:min(len(refreshToken), 200)],
-		UserAgent:    userAgent,
-		IPAddress:    ip,
-		ExpiresAt:    time.Now().Add(refreshDuration),
+	tokenHash := hashToken(accessToken)
+	refreshHash := hashToken(refreshToken)
+	ipPtr := &ip
+	if ip == "" {
+		ipPtr = nil
+	}
+
+	_ = s.repo.SaveSession(ctx, &models.UserSession{
+		UserID:           user.ID,
+		TokenHash:        tokenHash,
+		RefreshTokenHash: &refreshHash,
+		IPAddress:        ipPtr,
+		DeviceInfo:       models.JSON(`{"user_agent":"` + userAgent + `"}`),
+		ExpiresAt:        time.Now().Add(refreshDuration),
 	})
 
 	return &AuthResponse{
@@ -380,17 +396,31 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *User, user
 	}, nil
 }
 
-func (s *authService) toPublicResponse(user *User) *UserPublicResponse {
-	return &UserPublicResponse{
-		ID:         user.ID,
-		FullName:   user.FullName,
-		Phone:      user.Phone,
-		Email:      user.Email,
-		Role:       user.Role,
-		AvatarURL:  user.AvatarURL,
-		IsActive:   user.IsActive,
-		IsVerified: user.IsVerified,
-		IsVIP:      user.IsVIP,
-		Addresses:  user.Addresses,
+func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
+	email := ""
+	if user.Email != nil {
+		email = *user.Email
 	}
+	avatar := ""
+	if user.AvatarURL != nil {
+		avatar = *user.AvatarURL
+	}
+
+	return &UserPublicResponse{
+		ID:            user.ID,
+		FullName:      user.FullName,
+		Phone:         user.Phone,
+		Email:         email,
+		Role:          user.Role,
+		AvatarURL:     avatar,
+		Status:        user.Status,
+		PhoneVerified: user.PhoneVerified,
+		EmailVerified: user.EmailVerified,
+		Addresses:     user.Addresses,
+	}
+}
+
+func hashToken(token string) string {
+	h := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(h[:])
 }

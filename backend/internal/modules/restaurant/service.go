@@ -9,28 +9,27 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
 type RestaurantService interface {
-	GetRestaurants(ctx context.Context, zoneID *uint, storeType *StoreType, limit, offset int) ([]Restaurant, error)
-	GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, storeType *StoreType, limit int) ([]NearbyRestaurant, error)
-	GetRestaurantByID(ctx context.Context, id uint) (*Restaurant, error)
-	GetRestaurantBySlug(ctx context.Context, slug string) (*Restaurant, error)
-	GetRestaurantMenu(ctx context.Context, restaurantID uint) ([]Category, error)
-	CreateRestaurant(ctx context.Context, ownerID uint, req *CreateRestaurantRequest) (*Restaurant, error)
-	UpdateRestaurant(ctx context.Context, id uint, req *UpdateRestaurantRequest) (*Restaurant, error)
-	ToggleBusy(ctx context.Context, id uint, isBusy bool) error
-	UpdateStatus(ctx context.Context, id uint, status StoreStatus) error
-	CreateMenuItem(ctx context.Context, req *CreateMenuItemRequest) (*MenuItem, error)
-	UpdateItemAvailability(ctx context.Context, restaurantID, itemID uint, isAvailable bool) error
-	ToggleFavorite(ctx context.Context, customerID, restaurantID uint, add bool) error
-	GetFavorites(ctx context.Context, customerID uint) ([]Restaurant, error)
-	GetCuisineTags(ctx context.Context) ([]CuisineTag, error)
-	GetRestaurantsByCuisine(ctx context.Context, cuisineTagID uint, limit, offset int) ([]Restaurant, error)
-	LinkCuisine(ctx context.Context, restaurantID, cuisineTagID uint) error
-	UnlinkCuisine(ctx context.Context, restaurantID, cuisineTagID uint) error
+	GetRestaurants(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error)
+	GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error)
+	GetRestaurantByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error)
+	GetRestaurantBySlug(ctx context.Context, slug string) (*models.Merchant, error)
+	GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error)
+	UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
+	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
+	CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error)
+	UpdateItemAvailability(ctx context.Context, merchantID, productID uuid.UUID, isAvailable bool) error
+	ToggleFavorite(ctx context.Context, userID, merchantID uuid.UUID, add bool) error
+	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
+	GetMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error)
+	GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
 }
 
 type restaurantService struct {
@@ -43,44 +42,40 @@ func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Cli
 	return &restaurantService{repo: repo, db: db, rdb: rdb}
 }
 
-func (s *restaurantService) GetRestaurants(ctx context.Context, zoneID *uint, storeType *StoreType, limit, offset int) ([]Restaurant, error) {
-	return s.repo.FindAll(ctx, zoneID, storeType, limit, offset)
+func (s *restaurantService) GetRestaurants(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {
+	return s.repo.FindAll(ctx, zoneID, businessType, limit, offset)
 }
 
-func (s *restaurantService) GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, storeType *StoreType, limit int) ([]NearbyRestaurant, error) {
-	return s.repo.FindNear(ctx, lat, lng, radiusKm, storeType, limit)
+func (s *restaurantService) GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error) {
+	return s.repo.FindNear(ctx, lat, lng, radiusKm, businessType, limit)
 }
 
-func (s *restaurantService) GetRestaurantByID(ctx context.Context, id uint) (*Restaurant, error) {
+func (s *restaurantService) GetRestaurantByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
 	return s.repo.FindByID(ctx, id)
 }
 
-func (s *restaurantService) GetRestaurantBySlug(ctx context.Context, slug string) (*Restaurant, error) {
+func (s *restaurantService) GetRestaurantBySlug(ctx context.Context, slug string) (*models.Merchant, error) {
 	return s.repo.FindBySlug(ctx, slug)
 }
 
-// GetRestaurantMenu uses Cache-Aside pattern (Redis Key: rest:menu:<id>, TTL: 1 hr)
-func (s *restaurantService) GetRestaurantMenu(ctx context.Context, restaurantID uint) ([]Category, error) {
-	cacheKey := fmt.Sprintf("rest:menu:%d", restaurantID)
+func (s *restaurantService) GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	cacheKey := fmt.Sprintf("rest:menu:%s", merchantID.String())
 
-	// 1. Try reading from Redis cache
 	if s.rdb != nil {
 		cachedData, err := s.rdb.Get(ctx, cacheKey).Result()
 		if err == nil && cachedData != "" {
-			var categories []Category
+			var categories []models.ProductCategory
 			if json.Unmarshal([]byte(cachedData), &categories) == nil {
 				return categories, nil
 			}
 		}
 	}
 
-	// 2. Fallback to PostgreSQL
-	categories, err := s.repo.GetMenuWithItems(ctx, restaurantID)
+	categories, err := s.repo.GetMenuWithItems(ctx, merchantID)
 	if err != nil {
 		return nil, err
 	}
 
-	// 3. Cache the menu in Redis with 1 hour TTL
 	if s.rdb != nil && len(categories) > 0 {
 		jsonData, err := json.Marshal(categories)
 		if err == nil {
@@ -91,191 +86,180 @@ func (s *restaurantService) GetRestaurantMenu(ctx context.Context, restaurantID 
 	return categories, nil
 }
 
-func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uint, req *CreateRestaurantRequest) (*Restaurant, error) {
+func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error) {
 	slug := generateSlug(req.Name)
 
-	storeType := req.StoreType
-	if storeType == "" {
-		storeType = StoreTypeRestaurant
+	businessType := req.BusinessType
+	if businessType == "" {
+		businessType = StoreTypeRestaurant
 	}
 
 	commission := req.CommissionRate
 	if commission <= 0 {
-		commission = 15.00 // Default 15% platform commission
+		commission = 20.00
 	}
 
-	avgPrep := req.AvgPrepTime
-	if avgPrep <= 0 {
-		avgPrep = 25 // Default 25 minutes
+	merchant := &models.Merchant{
+		UserID:         ownerID,
+		BusinessName:   req.Name,
+		Slug:           slug,
+		CommissionRate: commission,
+		Location:       models.GeoPoint{Lat: req.Latitude, Lng: req.Longitude},
+		Status:         StoreStatusPending,
+		RatingAvg:      5.0,
+		RatingCount:    0,
+	}
+	if req.BusinessType != "" {
+		merchant.BusinessType = &req.BusinessType
+	}
+	if req.Description != "" {
+		merchant.Description = &req.Description
+	}
+	if req.CoverImageURL != "" {
+		merchant.CoverImageURL = &req.CoverImageURL
+	}
+	if req.LogoURL != "" {
+		merchant.LogoURL = &req.LogoURL
+	}
+	if req.FullAddress != "" {
+		merchant.FullAddress = &req.FullAddress
+	}
+	if req.ZoneID != uuid.Nil {
+		merchant.ZoneID = &req.ZoneID
+	}
+	if req.AvgPrepTime > 0 {
+		merchant.PrepTimeAvg = &req.AvgPrepTime
+	}
+	if req.MinOrderAmount > 0 {
+		minPaisa := int64(req.MinOrderAmount * 100)
+		cfg := fmt.Sprintf(`{"min_order_amount":%d}`, minPaisa)
+		merchant.Config = models.JSON(cfg)
 	}
 
-	rest := &Restaurant{
-		OwnerID:          ownerID,
-		ZoneID:           req.ZoneID,
-		Name:             req.Name,
-		Slug:             slug,
-		StoreType:        storeType,
-		Description:      req.Description,
-		BannerURL:        req.BannerURL,
-		LogoURL:          req.LogoURL,
-		AddressLine:      req.AddressLine,
-		Latitude:         req.Latitude,
-		Longitude:        req.Longitude,
-		CommissionRate:   commission,
-		AvgPrepTime:      avgPrep,
-		MinOrderAmount:   req.MinOrderAmount,
-		AutoAcceptOrders: req.AutoAcceptOrders,
-		IsActive:         true,
-		Status:           StoreStatusPending,
-		Rating:           5.0,
-		TotalReviews:     0,
-	}
-
-	if err := s.repo.Create(ctx, rest); err != nil {
+	if err := s.repo.Create(ctx, merchant); err != nil {
 		return nil, fmt.Errorf("failed to create restaurant: %w", err)
 	}
 
-	return rest, nil
+	return merchant, nil
 }
 
-func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uint, req *UpdateRestaurantRequest) (*Restaurant, error) {
-	rest, err := s.repo.FindByID(ctx, id)
-	if err != nil || rest == nil {
+func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error) {
+	merchant, err := s.repo.FindByID(ctx, id)
+	if err != nil || merchant == nil {
 		return nil, errors.New("restaurant not found")
 	}
 
 	if req.Name != "" {
-		rest.Name = req.Name
+		merchant.BusinessName = req.Name
 	}
 	if req.Description != "" {
-		rest.Description = req.Description
+		merchant.Description = &req.Description
 	}
-	if req.BannerURL != "" {
-		rest.BannerURL = req.BannerURL
+	if req.CoverImageURL != "" {
+		merchant.CoverImageURL = &req.CoverImageURL
 	}
 	if req.LogoURL != "" {
-		rest.LogoURL = req.LogoURL
+		merchant.LogoURL = &req.LogoURL
 	}
-	if req.AddressLine != "" {
-		rest.AddressLine = req.AddressLine
+	if req.FullAddress != "" {
+		merchant.FullAddress = &req.FullAddress
 	}
 	if req.AvgPrepTime > 0 {
-		rest.AvgPrepTime = req.AvgPrepTime
+		merchant.PrepTimeAvg = &req.AvgPrepTime
 	}
-	if req.MinOrderAmount >= 0 {
-		rest.MinOrderAmount = req.MinOrderAmount
-	}
-	if req.AutoAcceptOrders != nil {
-		rest.AutoAcceptOrders = *req.AutoAcceptOrders
-	}
-	if req.IsBusy != nil {
-		rest.IsBusy = *req.IsBusy
-	}
-	if req.IsActive != nil {
-		rest.IsActive = *req.IsActive
+	if req.IsFeatured != nil {
+		merchant.IsFeatured = *req.IsFeatured
 	}
 
-	if err := s.repo.Update(ctx, rest); err != nil {
+	if err := s.repo.Update(ctx, merchant); err != nil {
 		return nil, fmt.Errorf("failed to update restaurant: %w", err)
 	}
 
 	s.invalidateMenuCache(ctx, id)
-	return rest, nil
+	return merchant, nil
 }
 
-func (s *restaurantService) ToggleBusy(ctx context.Context, id uint, isBusy bool) error {
-	rest, err := s.repo.FindByID(ctx, id)
-	if err != nil || rest == nil {
+func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, status string) error {
+	merchant, err := s.repo.FindByID(ctx, id)
+	if err != nil || merchant == nil {
 		return errors.New("restaurant not found")
 	}
-	rest.IsBusy = isBusy
-	return s.repo.Update(ctx, rest)
+	merchant.Status = status
+	return s.repo.Update(ctx, merchant)
 }
 
-func (s *restaurantService) UpdateStatus(ctx context.Context, id uint, status StoreStatus) error {
-	rest, err := s.repo.FindByID(ctx, id)
-	if err != nil || rest == nil {
-		return errors.New("restaurant not found")
+func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
+	pricePaisa := int64(req.Price * 100)
+
+	product := &models.Product{
+		MerchantID:  req.MerchantID,
+		CategoryID:  req.CategoryID,
+		Name:        req.Name,
+		Price:       pricePaisa,
+		TrackStock:  req.TrackStock,
+		IsAvailable: true,
+		Status:      "active",
+		SortOrder:   req.SortOrder,
 	}
-	rest.Status = status
-	return s.repo.Update(ctx, rest)
+	if req.Description != "" {
+		product.Description = &req.Description
+	}
+	if req.SKU != "" {
+		product.SKU = &req.SKU
+	}
+	if req.StockQty > 0 {
+		product.StockQuantity = &req.StockQty
+	}
+	if req.CompareAt > 0 {
+		cp := int64(req.CompareAt * 100)
+		product.CompareAtPrice = &cp
+	}
+	if req.CostPrice > 0 {
+		cp := int64(req.CostPrice * 100)
+		product.CostPrice = &cp
+	}
+	if len(req.DietaryTags) > 0 {
+		product.DietaryTags = models.StringArr(req.DietaryTags)
+	}
+
+	if err := s.db.WithContext(ctx).Create(product).Error; err != nil {
+		return nil, fmt.Errorf("failed to create product: %w", err)
+	}
+
+	s.invalidateMenuCache(ctx, req.MerchantID)
+	return product, nil
 }
 
-func (s *restaurantService) CreateMenuItem(ctx context.Context, req *CreateMenuItemRequest) (*MenuItem, error) {
-	foodType := req.FoodType
-	if foodType == "" {
-		foodType = FoodTypeHalal
-	}
-
-	spicy := req.SpicyLevel
-	if spicy == "" {
-		spicy = "MEDIUM"
-	}
-
-	item := &MenuItem{
-		RestaurantID:  req.RestaurantID,
-		CategoryID:    req.CategoryID,
-		Name:          req.Name,
-		Description:   req.Description,
-		ImageURL:      req.ImageURL,
-		BasePrice:     req.BasePrice,
-		DiscountPrice: req.DiscountPrice,
-		CostPrice:     req.CostPrice,
-		SKU:           req.SKU,
-		StockQuantity: req.StockQuantity,
-		TrackStock:    req.TrackStock,
-		FoodType:      foodType,
-		SpicyLevel:    spicy,
-		Priority:      req.Priority,
-		IsAvailable:   true,
-	}
-
-	if err := s.db.WithContext(ctx).Create(item).Error; err != nil {
-		return nil, fmt.Errorf("failed to create menu item: %w", err)
-	}
-
-	s.invalidateMenuCache(ctx, req.RestaurantID)
-	return item, nil
-}
-
-func (s *restaurantService) UpdateItemAvailability(ctx context.Context, restaurantID, itemID uint, isAvailable bool) error {
-	if err := s.repo.UpdateItemAvailability(ctx, itemID, isAvailable); err != nil {
+func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchantID, productID uuid.UUID, isAvailable bool) error {
+	if err := s.repo.UpdateItemAvailability(ctx, productID, isAvailable); err != nil {
 		return err
 	}
-	s.invalidateMenuCache(ctx, restaurantID)
+	s.invalidateMenuCache(ctx, merchantID)
 	return nil
 }
 
-func (s *restaurantService) ToggleFavorite(ctx context.Context, customerID, restaurantID uint, add bool) error {
+func (s *restaurantService) ToggleFavorite(ctx context.Context, userID, merchantID uuid.UUID, add bool) error {
 	if add {
-		return s.repo.AddFavorite(ctx, customerID, restaurantID)
+		return s.repo.AddFavorite(ctx, userID, merchantID)
 	}
-	return s.repo.RemoveFavorite(ctx, customerID, restaurantID)
+	return s.repo.RemoveFavorite(ctx, userID, merchantID)
 }
 
-func (s *restaurantService) GetFavorites(ctx context.Context, customerID uint) ([]Restaurant, error) {
-	return s.repo.GetFavorites(ctx, customerID)
+func (s *restaurantService) GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error) {
+	return s.repo.GetFavorites(ctx, userID)
 }
 
-func (s *restaurantService) GetCuisineTags(ctx context.Context) ([]CuisineTag, error) {
-	return s.repo.GetAllCuisineTags(ctx)
+func (s *restaurantService) GetMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error) {
+	return s.repo.GetAllMerchantCategories(ctx)
 }
 
-func (s *restaurantService) GetRestaurantsByCuisine(ctx context.Context, cuisineTagID uint, limit, offset int) ([]Restaurant, error) {
-	return s.repo.FindRestaurantsByCuisine(ctx, cuisineTagID, limit, offset)
+func (s *restaurantService) GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error) {
+	return s.repo.FindMerchantsByCategory(ctx, categoryID, limit, offset)
 }
 
-func (s *restaurantService) LinkCuisine(ctx context.Context, restaurantID, cuisineTagID uint) error {
-	return s.repo.AddCuisineToRestaurant(ctx, restaurantID, cuisineTagID)
-}
-
-func (s *restaurantService) UnlinkCuisine(ctx context.Context, restaurantID, cuisineTagID uint) error {
-	return s.repo.RemoveCuisineFromRestaurant(ctx, restaurantID, cuisineTagID)
-}
-
-func (s *restaurantService) invalidateMenuCache(ctx context.Context, restaurantID uint) {
+func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID uuid.UUID) {
 	if s.rdb != nil {
-		_ = s.rdb.Del(ctx, fmt.Sprintf("rest:menu:%d", restaurantID)).Err()
+		_ = s.rdb.Del(ctx, fmt.Sprintf("rest:menu:%s", merchantID.String())).Err()
 	}
 }
 

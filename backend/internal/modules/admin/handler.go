@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -27,34 +28,28 @@ func NewAdminHandler(service AdminService) *AdminHandler {
 }
 
 func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Overview & Analytics
 	r.Get("/overview", h.GetOverview)
 
-	// Orders Management
 	r.Get("/orders", h.GetOrders)
 	r.Get("/orders/{id}", h.GetOrderDetail)
 	r.Put("/orders/{id}/status", h.UpdateOrderStatus)
 	r.Put("/orders/{id}/call-status", h.UpdateCallStatus)
 	r.Post("/orders/{id}/book-courier", h.BookCourier)
 
-	// Courier & 3PL Logistics
 	r.Get("/courier/consignments", h.GetConsignments)
 	r.Post("/courier/sync", h.SyncConsignments)
 	r.Get("/courier/settings", h.GetCourierSettings)
 	r.Put("/courier/settings", h.SaveCourierSettings)
 
-	// Catalog & Products
 	r.Get("/catalog/products", h.GetProducts)
 	r.Get("/catalog/products/{id}", h.GetProductByID)
 	r.Post("/catalog/products", h.CreateProduct)
 	r.Put("/catalog/products/{id}", h.UpdateProduct)
 
-	// Categories
 	r.Get("/catalog/categories", h.GetCategories)
 	r.Post("/catalog/categories", h.CreateCategory)
 	r.Put("/catalog/categories/{id}", h.UpdateCategory)
 
-	// Security & Blacklist
 	r.Get("/security/blocked-ips", h.GetBlockedIPs)
 	r.Get("/security/stats", h.GetSecurityStats)
 	r.Get("/security/check-ip", h.CheckIPStatus)
@@ -62,26 +57,21 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 	r.Post("/security/blocked-ips", h.AddBlockedIP)
 	r.Delete("/security/blocked-ips/{id}", h.RemoveBlockedIP)
 
-	// Activities & Timeline
 	r.Get("/activities", h.GetActivities)
 
-	// Visitor Analytics
 	r.Get("/visitors/stats", h.GetVisitorStats)
 	r.Get("/visitors/logs", h.GetVisitorLogs)
 
-	// Bot Traffic & Policy Management
 	r.Get("/bots/stats", h.GetBotMetrics)
 	r.Get("/bots/logs", h.GetBotLogs)
 	r.Get("/bots/policies", h.GetBotPolicies)
 	r.Put("/bots/policies/{key}", h.UpdateBotPolicy)
 	r.Post("/bots/clear", h.ClearBotLogs)
 
-	// Fleet & Operations
-	r.Get("/fleet/riders", h.GetLiveRiders)
+	r.Get("/fleet/drivers", h.GetLiveDrivers)
 	r.Get("/stores", h.GetStores)
 	r.Get("/customers", h.GetCustomers)
 
-	// Media Gallery & Central Image Registry
 	r.Get("/gallery", h.GetGalleryMedia)
 	r.Get("/gallery/stats", h.GetGalleryStats)
 	r.Post("/gallery/upload", h.UploadGalleryMedia)
@@ -119,14 +109,12 @@ func (h *AdminHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetOrderDetail(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
-
-	data, err := h.service.GetOrderDetail(r.Context(), uint(id))
+	data, err := h.service.GetOrderDetail(r.Context(), id)
 	if err != nil {
 		response.Error(w, http.StatusNotFound, "Order not found", err.Error())
 		return
@@ -135,13 +123,11 @@ func (h *AdminHandler) GetOrderDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
-
 	type StatusReq struct {
 		Status string `json:"status" validate:"required"`
 	}
@@ -150,8 +136,7 @@ func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	if err := h.service.UpdateOrderStatus(r.Context(), uint(id), req.Status); err != nil {
+	if err := h.service.UpdateOrderStatus(r.Context(), id, req.Status); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update status", err.Error())
 		return
 	}
@@ -159,20 +144,17 @@ func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *AdminHandler) UpdateCallStatus(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
-
 	var req UpdateCallStatusRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	if err := h.service.UpdateCallStatus(r.Context(), uint(id), &req); err != nil {
+	if err := h.service.UpdateCallStatus(r.Context(), id, &req); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update call notes", err.Error())
 		return
 	}
@@ -180,17 +162,15 @@ func (h *AdminHandler) UpdateCallStatus(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *AdminHandler) BookCourier(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
-
 	var req BookCourierRequest
 	_ = validator.DecodeAndValidate(r.Body, &req)
 
-	consignment, err := h.service.BookSteadfastCourier(r.Context(), uint(id), &req)
+	consignment, err := h.service.BookSteadfastCourier(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Courier booking failed", err.Error())
 		return
@@ -243,8 +223,13 @@ func (h *AdminHandler) SaveCourierSettings(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *AdminHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
-	restID, _ := strconv.ParseUint(r.URL.Query().Get("restaurant_id"), 10, 32)
-	items, err := h.service.GetProducts(r.Context(), uint(restID))
+	merchantID := uuid.Nil
+	if s := r.URL.Query().Get("merchant_id"); s != "" {
+		if parsed, err := uuid.Parse(s); err == nil {
+			merchantID = parsed
+		}
+	}
+	items, err := h.service.GetProducts(r.Context(), merchantID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch products", err.Error())
 		return
@@ -253,13 +238,12 @@ func (h *AdminHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetProductByID(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid product ID")
 		return
 	}
-	item, err := h.service.GetProductByID(r.Context(), uint(id))
+	item, err := h.service.GetProductByID(r.Context(), id)
 	if err != nil {
 		response.Error(w, http.StatusNotFound, "Product not found", err.Error())
 		return
@@ -282,8 +266,7 @@ func (h *AdminHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid product ID")
 		return
@@ -293,7 +276,7 @@ func (h *AdminHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	item, err := h.service.UpdateProduct(r.Context(), uint(id), &req)
+	item, err := h.service.UpdateProduct(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update product", err.Error())
 		return
@@ -302,8 +285,13 @@ func (h *AdminHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetCategories(w http.ResponseWriter, r *http.Request) {
-	restID, _ := strconv.ParseUint(r.URL.Query().Get("restaurant_id"), 10, 32)
-	cats, err := h.service.GetCategories(r.Context(), uint(restID))
+	merchantID := uuid.Nil
+	if s := r.URL.Query().Get("merchant_id"); s != "" {
+		if parsed, err := uuid.Parse(s); err == nil {
+			merchantID = parsed
+		}
+	}
+	cats, err := h.service.GetCategories(r.Context(), merchantID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch categories", err.Error())
 		return
@@ -326,8 +314,7 @@ func (h *AdminHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid category ID")
 		return
@@ -337,7 +324,7 @@ func (h *AdminHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	cat, err := h.service.UpdateCategory(r.Context(), uint(id), &req)
+	cat, err := h.service.UpdateCategory(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update category", err.Error())
 		return
@@ -378,12 +365,9 @@ func (h *AdminHandler) CheckIPStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetSuspiciousIPs(w http.ResponseWriter, r *http.Request) {
-	limitStr := r.URL.Query().Get("limit")
 	limit := 6
-	if limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
-			limit = l
-		}
+	if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && l > 0 {
+		limit = l
 	}
 	candidates, err := h.service.GetSuspiciousIPCandidates(r.Context(), limit)
 	if err != nil {
@@ -400,8 +384,9 @@ func (h *AdminHandler) AddBlockedIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adminID := middleware.GetUserID(r)
-	if adminID == 0 {
-		adminID = 1 // Default to Super Admin for admin operations
+	if adminID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
 	}
 	if err := h.service.AddBlockedIP(r.Context(), &req, adminID); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to block IP", err.Error())
@@ -411,26 +396,25 @@ func (h *AdminHandler) AddBlockedIP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) RemoveBlockedIP(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid ID")
 		return
 	}
-	if err := h.service.RemoveBlockedIP(r.Context(), uint(id)); err != nil {
+	if err := h.service.RemoveBlockedIP(r.Context(), id); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to unblock IP", err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "IP unblocked successfully", nil)
 }
 
-func (h *AdminHandler) GetLiveRiders(w http.ResponseWriter, r *http.Request) {
-	riders, err := h.service.GetLiveRiders(r.Context())
+func (h *AdminHandler) GetLiveDrivers(w http.ResponseWriter, r *http.Request) {
+	drivers, err := h.service.GetLiveDrivers(r.Context())
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to get riders", err.Error())
+		response.Error(w, http.StatusInternalServerError, "Failed to get drivers", err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Riders retrieved", riders)
+	response.Success(w, http.StatusOK, "Drivers retrieved", drivers)
 }
 
 func (h *AdminHandler) GetStores(w http.ResponseWriter, r *http.Request) {
@@ -563,10 +547,6 @@ func (h *AdminHandler) ClearBotLogs(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Bot logs cleared", nil)
 }
 
-// ==============================================================================
-// Media Gallery & Central Image Registry Handlers
-// ==============================================================================
-
 func (h *AdminHandler) GetGalleryMedia(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -602,9 +582,7 @@ func (h *AdminHandler) GetGalleryStats(w http.ResponseWriter, r *http.Request) {
 func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request) {
 	contentType := r.Header.Get("Content-Type")
 
-	// 1. Multipart Form Upload (Physical file drag & drop or file picker)
 	if strings.Contains(contentType, "multipart/form-data") {
-		// 20 MB max memory
 		if err := r.ParseMultipartForm(20 << 20); err != nil {
 			response.Error(w, http.StatusBadRequest, "File too large or invalid multipart form", err.Error())
 			return
@@ -623,11 +601,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		// Calculate SHA-256 hash of the uploaded bytes
 		hash := sha256.Sum256(fileBytes)
 		hashStr := hex.EncodeToString(hash[:])
 
-		// Save to disk: uploads/gallery/<timestamp>_<filename>
 		uploadDir := filepath.Join(".", "uploads", "gallery")
 		_ = os.MkdirAll(uploadDir, 0755)
 
@@ -646,9 +622,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		if title == "" {
 			title = strings.TrimSuffix(cleanFilename, filepath.Ext(cleanFilename))
 		}
-		sourceType := r.FormValue("source_type")
-		if sourceType == "" {
-			sourceType = "MANUAL_UPLOAD"
+		srcType := r.FormValue("source_type")
+		if srcType == "" {
+			srcType = "MANUAL_UPLOAD"
 		}
 		sourceName := r.FormValue("source_name")
 		if sourceName == "" {
@@ -664,7 +640,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			FileHash:          hashStr,
 			MimeType:          header.Header.Get("Content-Type"),
 			Dimensions:        "1200 × 800",
-			SourceType:        sourceType,
+			SourceType:        srcType,
 			SourceName:        sourceName,
 			UploadedByName:    "সুপার অ্যাডমিন",
 			CreatedAt:         time.Now(),
@@ -679,14 +655,12 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 
 		msg := "ইমেজ সফলভাবে আপলোড সম্পন্ন হয়েছে"
 		if saved.IsDuplicate {
-			msg = "সতর্কতা: একই ছবি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট শনাক্ত)"
+			msg = "সতর্কতা: একই ছবি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট শনাক্ত)"
 		}
-
 		response.Success(w, http.StatusCreated, msg, saved)
 		return
 	}
 
-	// 2. JSON Upload (URL or Base64 or metadata)
 	var input UploadImageInput
 	if err := validator.DecodeAndValidate(r.Body, &input); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid upload payload", err.Error())
@@ -708,9 +682,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 	if title == "" {
 		title = input.FileName
 	}
-	sourceType := input.SourceType
-	if sourceType == "" {
-		sourceType = "MANUAL_UPLOAD"
+	srcType := input.SourceType
+	if srcType == "" {
+		srcType = "MANUAL_UPLOAD"
 	}
 	sourceName := input.SourceName
 	if sourceName == "" {
@@ -729,7 +703,6 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 	}
 
 	if fileSize == 0 && strings.HasPrefix(input.FileURL, "http") {
-		// Real probe for Content-Length and Content-Type
 		client := &http.Client{Timeout: 3 * time.Second}
 		if headResp, err := client.Head(input.FileURL); err == nil && headResp.StatusCode == 200 {
 			if headResp.ContentLength > 0 {
@@ -756,7 +729,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		FileHash:          hashStr,
 		MimeType:          mimeType,
 		Dimensions:        dimensions,
-		SourceType:        sourceType,
+		SourceType:        srcType,
 		SourceName:        sourceName,
 		SourceID:          input.SourceID,
 		UploadedByName:    "সুপার অ্যাডমিন",
@@ -772,9 +745,8 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 
 	msg := "ইমেজ সফলভাবে গ্যালারিতে সংরক্ষিত হয়েছে"
 	if saved.IsDuplicate {
-		msg = "সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট ছবি)"
+		msg = "সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট ছবি)"
 	}
-
 	response.Success(w, http.StatusCreated, msg, saved)
 }
 
@@ -790,18 +762,14 @@ func (h *AdminHandler) SyncExistingMedia(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *AdminHandler) DeleteGalleryMedia(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid gallery item ID")
 		return
 	}
-
-	if err := h.service.DeleteGalleryMedia(r.Context(), uint(id)); err != nil {
+	if err := h.service.DeleteGalleryMedia(r.Context(), id); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to delete gallery item", err.Error())
 		return
 	}
-
 	response.Success(w, http.StatusOK, "Gallery item deleted successfully", nil)
 }
-

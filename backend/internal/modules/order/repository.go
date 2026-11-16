@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
@@ -17,49 +19,42 @@ var (
 )
 
 type OrderRepository interface {
-	CreateOrderWithItems(ctx context.Context, o *Order, items []OrderItem) error
-	FindByID(ctx context.Context, id uint) (*Order, error)
-	FindByOrderNumber(ctx context.Context, orderNumber string) (*Order, error)
-	UpdateStatus(ctx context.Context, orderID uint, newStatus OrderStatus, changedByID *uint, notes string) error
-	FindActiveOrdersByRestaurant(ctx context.Context, restaurantID uint) ([]Order, error)
-	FindOrdersByCustomer(ctx context.Context, customerID uint, limit, offset int) ([]Order, error)
-	FindOrdersByRider(ctx context.Context, riderID uint, limit, offset int) ([]Order, error)
-	FindActiveOrderByRider(ctx context.Context, riderID uint) (*Order, error)
-	FindCouponByCode(ctx context.Context, code string) (*Coupon, error)
-	ValidateCoupon(ctx context.Context, code string, orderAmount float64) (*Coupon, float64, error)
-	CreateReview(ctx context.Context, review *Review) error
-	GetReviewsByRestaurant(ctx context.Context, restaurantID uint, limit, offset int) ([]Review, error)
+	CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error
+	FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error)
+	FindByOrderNumber(ctx context.Context, orderNumber string) (*models.Order, error)
+	UpdateStatus(ctx context.Context, orderID uuid.UUID, newStatus string, actorID *uuid.UUID, notes string) error
+	FindActiveOrdersByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error)
+	FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error)
+	FindOrdersByDriver(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.Order, error)
+	FindActiveOrderByDriver(ctx context.Context, driverID uuid.UUID) (*models.Order, error)
+	FindCouponByCode(ctx context.Context, code string) (*models.Coupon, error)
+	ValidateCoupon(ctx context.Context, code string, orderAmountPaisa int64) (*models.Coupon, int64, error)
+	CreateReview(ctx context.Context, review *models.Review) error
+	GetReviewsByTarget(ctx context.Context, targetType string, targetID uuid.UUID, limit, offset int) ([]models.Review, error)
 
-	// Promo Banners
-	GetActiveBanners(ctx context.Context, position BannerPosition) ([]PromoBanner, error)
-	GetBannerByID(ctx context.Context, id uint) (*PromoBanner, error)
+	GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error)
+	GetBannerByID(ctx context.Context, id uuid.UUID) (*PromoBanner, error)
 	CreateBanner(ctx context.Context, banner *PromoBanner) error
 	UpdateBanner(ctx context.Context, banner *PromoBanner) error
-	DeleteBanner(ctx context.Context, id uint) error
-	IncrementBannerClick(ctx context.Context, id uint) error
+	DeleteBanner(ctx context.Context, id uuid.UUID) error
+	IncrementBannerClick(ctx context.Context, id uuid.UUID) error
 
-	// Promo Campaigns
-	GetActiveCampaigns(ctx context.Context) ([]PromoCampaign, error)
-	GetCampaignByID(ctx context.Context, id uint) (*PromoCampaign, error)
-	CreateCampaign(ctx context.Context, campaign *PromoCampaign) error
-	UpdateCampaign(ctx context.Context, campaign *PromoCampaign) error
+	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
+	CreateFlashSale(ctx context.Context, sale *models.FlashSale) error
 
-	// Support Tickets
-	CreateSupportTicket(ctx context.Context, ticket *SupportTicket) error
-	GetSupportTicketsByCustomer(ctx context.Context, customerID uint, limit, offset int) ([]SupportTicket, error)
-	GetSupportTicketByID(ctx context.Context, id uint) (*SupportTicket, error)
-	GetAllSupportTickets(ctx context.Context, status *TicketStatus, limit, offset int) ([]SupportTicket, error)
-	UpdateSupportTicket(ctx context.Context, ticket *SupportTicket) error
+	CreateSupportTicket(ctx context.Context, ticket *models.SupportTicket) error
+	GetSupportTicketsByUser(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.SupportTicket, error)
+	GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*models.SupportTicket, error)
+	GetAllSupportTickets(ctx context.Context, status *string, limit, offset int) ([]models.SupportTicket, error)
+	UpdateSupportTicket(ctx context.Context, ticket *models.SupportTicket) error
 
-	// Refund Claims
 	CreateRefundClaim(ctx context.Context, claim *RefundClaim) error
-	GetRefundClaimByTicketID(ctx context.Context, ticketID uint) (*RefundClaim, error)
-	GetAllRefundClaims(ctx context.Context, status *RefundStatus, limit, offset int) ([]RefundClaim, error)
+	GetRefundClaimByTicketID(ctx context.Context, ticketID uuid.UUID) (*RefundClaim, error)
+	GetAllRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error)
 	UpdateRefundClaim(ctx context.Context, claim *RefundClaim) error
 
-	// Coupon Usage
-	RecordCouponUsage(ctx context.Context, usage *CouponUsage) error
-	GetCouponUsageCount(ctx context.Context, couponID, customerID uint) (int64, error)
+	RecordCouponUsage(ctx context.Context, usage *models.CouponUsage) error
+	GetCouponUsageCount(ctx context.Context, couponID, userID uuid.UUID) (int64, error)
 }
 
 type orderRepository struct {
@@ -70,15 +65,12 @@ func NewOrderRepository(db *gorm.DB) OrderRepository {
 	return &orderRepository{db: db}
 }
 
-// CreateOrderWithItems executes atomic ACID transaction for order and item persistence
-func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *Order, items []OrderItem) error {
+func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 1. Create main Order record
 		if err := tx.Create(o).Error; err != nil {
 			return fmt.Errorf("failed to create order: %w", err)
 		}
 
-		// 2. Insert Order Items and their modifiers
 		for i := range items {
 			items[i].OrderID = o.ID
 			if err := tx.Create(&items[i]).Error; err != nil {
@@ -86,121 +78,107 @@ func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *Order, it
 			}
 		}
 
-		// 3. Create initial status log
-		initialLog := OrderStatusLog{
-			OrderID:        o.ID,
-			PreviousStatus: "",
-			NewStatus:      o.Status,
-			Notes:          "Order placed by customer",
-			CreatedAt:      time.Now().UTC(),
+		historyEntry := models.OrderStatusHistory{
+			OrderID: o.ID,
+			Status:  o.Status,
 		}
-		if err := tx.Create(&initialLog).Error; err != nil {
+		note := "Order placed by customer"
+		historyEntry.Note = &note
+		if err := tx.Create(&historyEntry).Error; err != nil {
 			return fmt.Errorf("failed to create initial order log: %w", err)
 		}
 
-		// 4. Increment coupon usage if used
-		if o.CouponCode != "" {
-			_ = tx.Model(&Coupon{}).Where("code = ?", o.CouponCode).UpdateColumn("used_count", gorm.Expr("used_count + 1"))
+		if o.CouponID != nil {
+			_ = tx.Model(&models.Coupon{}).Where("id = ?", *o.CouponID).
+				UpdateColumn("used_count", gorm.Expr("used_count + 1"))
 		}
 
 		return nil
 	})
 }
 
-func (r *orderRepository) FindByID(ctx context.Context, id uint) (*Order, error) {
-	var o Order
-	err := r.db.WithContext(ctx).Preload("Items.Addons").Preload("StatusLogs").Preload("Review").First(&o, id).Error
+func (r *orderRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error) {
+	var o models.Order
+	err := r.db.WithContext(ctx).Preload("Items").First(&o, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	return &o, err
 }
 
-func (r *orderRepository) FindByOrderNumber(ctx context.Context, orderNumber string) (*Order, error) {
-	var o Order
-	err := r.db.WithContext(ctx).Preload("Items.Addons").Preload("StatusLogs").Preload("Review").Where("order_number = ?", orderNumber).First(&o).Error
+func (r *orderRepository) FindByOrderNumber(ctx context.Context, orderNumber string) (*models.Order, error) {
+	var o models.Order
+	err := r.db.WithContext(ctx).Preload("Items").Where("order_number = ?", orderNumber).First(&o).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	return &o, err
 }
 
-// UpdateStatus atomically updates order status and appends to the immutable audit timeline
-func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uint, newStatus OrderStatus, changedByID *uint, notes string) error {
+func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, newStatus string, actorID *uuid.UUID, notes string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var o Order
-		if err := tx.First(&o, orderID).Error; err != nil {
+		var o models.Order
+		if err := tx.First(&o, "id = ?", orderID).Error; err != nil {
 			return err
 		}
 
-		prevStatus := o.Status
 		if err := tx.Model(&o).Update("status", newStatus).Error; err != nil {
 			return err
 		}
 
-		logEntry := OrderStatusLog{
-			OrderID:        orderID,
-			PreviousStatus: prevStatus,
-			NewStatus:      newStatus,
-			ChangedByID:    changedByID,
-			Notes:          notes,
-			CreatedAt:      time.Now().UTC(),
+		entry := models.OrderStatusHistory{
+			OrderID:   orderID,
+			Status:    newStatus,
+			ChangedBy: actorID,
 		}
-		return tx.Create(&logEntry).Error
+		if notes != "" {
+			entry.Note = &notes
+		}
+		return tx.Create(&entry).Error
 	})
 }
 
-func (r *orderRepository) FindActiveOrdersByRestaurant(ctx context.Context, restaurantID uint) ([]Order, error) {
-	var orders []Order
-	activeStatuses := []OrderStatus{
-		StatusPlaced,
-		StatusAcceptedByRest,
-		StatusPreparing,
-		StatusReadyForPickup,
-	}
-	err := r.db.WithContext(ctx).Preload("Items.Addons").
-		Where("restaurant_id = ? AND status IN ?", restaurantID, activeStatuses).
+func (r *orderRepository) FindActiveOrdersByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error) {
+	var orders []models.Order
+	activeStatuses := []string{StatusPending, StatusConfirmed, StatusPreparing, StatusReady}
+	err := r.db.WithContext(ctx).Preload("Items").
+		Where("merchant_id = ? AND status IN ?", merchantID, activeStatuses).
 		Order("created_at ASC").
 		Find(&orders).Error
 	return orders, err
 }
 
-func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID uint, limit, offset int) ([]Order, error) {
-	var orders []Order
+func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	err := r.db.WithContext(ctx).Preload("Items.Addons").Preload("Review").
-		Where("customer_id = ?", customerID).
-		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
-		Find(&orders).Error
-	return orders, err
-}
-
-func (r *orderRepository) FindOrdersByRider(ctx context.Context, riderID uint, limit, offset int) ([]Order, error) {
-	var orders []Order
-	if limit <= 0 {
-		limit = 20
-	}
+	var orders []models.Order
 	err := r.db.WithContext(ctx).Preload("Items").
-		Where("rider_id = ?", riderID).
+		Where("user_id = ?", customerID).
 		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
+		Limit(limit).Offset(offset).
 		Find(&orders).Error
 	return orders, err
 }
 
-func (r *orderRepository) FindActiveOrderByRider(ctx context.Context, riderID uint) (*Order, error) {
-	var o Order
-	activeStatuses := []OrderStatus{
-		StatusRiderAssigned,
-		StatusPickedUp,
+func (r *orderRepository) FindOrdersByDriver(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.Order, error) {
+	if limit <= 0 {
+		limit = 20
 	}
-	err := r.db.WithContext(ctx).Preload("Items.Addons").
-		Where("rider_id = ? AND status IN ?", riderID, activeStatuses).
+	var orders []models.Order
+	err := r.db.WithContext(ctx).Preload("Items").
+		Where("driver_id = ?", driverID).
+		Order("created_at DESC").
+		Limit(limit).Offset(offset).
+		Find(&orders).Error
+	return orders, err
+}
+
+func (r *orderRepository) FindActiveOrderByDriver(ctx context.Context, driverID uuid.UUID) (*models.Order, error) {
+	var o models.Order
+	activeStatuses := []string{StatusPickedUp, StatusOnTheWay}
+	err := r.db.WithContext(ctx).Preload("Items").
+		Where("driver_id = ? AND status IN ?", driverID, activeStatuses).
 		First(&o).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -208,8 +186,8 @@ func (r *orderRepository) FindActiveOrderByRider(ctx context.Context, riderID ui
 	return &o, err
 }
 
-func (r *orderRepository) FindCouponByCode(ctx context.Context, code string) (*Coupon, error) {
-	var coupon Coupon
+func (r *orderRepository) FindCouponByCode(ctx context.Context, code string) (*models.Coupon, error) {
+	var coupon models.Coupon
 	err := r.db.WithContext(ctx).Where("code = ? AND is_active = ?", code, true).First(&coupon).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -217,7 +195,7 @@ func (r *orderRepository) FindCouponByCode(ctx context.Context, code string) (*C
 	return &coupon, err
 }
 
-func (r *orderRepository) ValidateCoupon(ctx context.Context, code string, orderAmount float64) (*Coupon, float64, error) {
+func (r *orderRepository) ValidateCoupon(ctx context.Context, code string, orderAmountPaisa int64) (*models.Coupon, int64, error) {
 	coupon, err := r.FindCouponByCode(ctx, code)
 	if err != nil {
 		return nil, 0, err
@@ -227,81 +205,70 @@ func (r *orderRepository) ValidateCoupon(ctx context.Context, code string, order
 	}
 
 	now := time.Now().UTC()
-	if now.Before(coupon.ValidFrom) || now.After(coupon.ValidUntil) {
+	if now.Before(coupon.StartsAt) || now.After(coupon.ExpiresAt) {
 		return nil, 0, ErrCouponExpired
 	}
 
-	if coupon.UsageLimit > 0 && coupon.UsedCount >= coupon.UsageLimit {
+	if coupon.MaxUsesTotal != nil && coupon.UsedCount >= *coupon.MaxUsesTotal {
 		return nil, 0, ErrCouponLimit
 	}
 
-	if orderAmount < coupon.MinOrderAmount {
+	if coupon.MinOrderAmount != nil && orderAmountPaisa < *coupon.MinOrderAmount {
 		return nil, 0, ErrCouponMinSpend
 	}
 
-	var discount float64
-	if coupon.DiscountType == DiscountPercentage {
-		discount = (orderAmount * coupon.DiscountValue) / 100.0
-		if coupon.MaxDiscountAmount > 0 && discount > coupon.MaxDiscountAmount {
-			discount = coupon.MaxDiscountAmount
+	var discount int64
+	if coupon.Type != nil && *coupon.Type == DiscountPercentage {
+		discount = (orderAmountPaisa * coupon.Value) / 10000
+		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
+			discount = *coupon.MaxDiscount
 		}
 	} else {
-		discount = coupon.DiscountValue
+		discount = coupon.Value
 	}
 
-	if discount > orderAmount {
-		discount = orderAmount
+	if discount > orderAmountPaisa {
+		discount = orderAmountPaisa
 	}
 
 	return coupon, discount, nil
 }
 
-func (r *orderRepository) CreateReview(ctx context.Context, review *Review) error {
+func (r *orderRepository) CreateReview(ctx context.Context, review *models.Review) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(review).Error; err != nil {
 			return err
 		}
 
-		// Recalculate restaurant rating if restaurant review
-		if review.RestaurantID != nil {
+		if review.TargetType != nil && *review.TargetType == "merchant" {
 			var avgRating float64
-			var totalReviews int64
-			tx.Model(&Review{}).Where("restaurant_id = ?", *review.RestaurantID).Count(&totalReviews)
-			tx.Model(&Review{}).Where("restaurant_id = ?", *review.RestaurantID).Select("COALESCE(AVG(store_rating), 5.0)").Scan(&avgRating)
+			var count int64
+			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ?", review.TargetID).Count(&count)
+			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ?", review.TargetID).
+				Select("COALESCE(AVG(rating), 0)").Scan(&avgRating)
 
-			_ = tx.Model(&restaurantModelPlaceholder{}).Table("restaurants").
-				Where("id = ?", *review.RestaurantID).
-				Updates(map[string]interface{}{
-					"rating":        avgRating,
-					"total_reviews": totalReviews,
-				})
+			_ = tx.Model(&models.Merchant{}).Where("id = ?", review.TargetID).
+				Updates(map[string]interface{}{"rating_avg": avgRating, "rating_count": count})
 		}
 		return nil
 	})
 }
 
-type restaurantModelPlaceholder struct{}
-
-func (r *orderRepository) GetReviewsByRestaurant(ctx context.Context, restaurantID uint, limit, offset int) ([]Review, error) {
-	var list []Review
+func (r *orderRepository) GetReviewsByTarget(ctx context.Context, targetType string, targetID uuid.UUID, limit, offset int) ([]models.Review, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	err := r.db.WithContext(ctx).Where("restaurant_id = ?", restaurantID).
-		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
-		Find(&list).Error
+	var list []models.Review
+	err := r.db.WithContext(ctx).Where("target_type = ? AND target_id = ?", targetType, targetID).
+		Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
 }
 
-// ========================================================================
-// Promo Banner Repository Methods
-// ========================================================================
+// Promo Banners
 
-func (r *orderRepository) GetActiveBanners(ctx context.Context, position BannerPosition) ([]PromoBanner, error) {
+func (r *orderRepository) GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error) {
 	var banners []PromoBanner
-	query := r.db.WithContext(ctx).Where("is_active = ?", true)
+	query := r.db.WithContext(ctx).Where("is_active = ? AND deleted_at IS NULL", true)
 	if position != "" {
 		query = query.Where("position = ?", position)
 	}
@@ -311,9 +278,9 @@ func (r *orderRepository) GetActiveBanners(ctx context.Context, position BannerP
 	return banners, err
 }
 
-func (r *orderRepository) GetBannerByID(ctx context.Context, id uint) (*PromoBanner, error) {
+func (r *orderRepository) GetBannerByID(ctx context.Context, id uuid.UUID) (*PromoBanner, error) {
 	var banner PromoBanner
-	err := r.db.WithContext(ctx).First(&banner, id).Error
+	err := r.db.WithContext(ctx).Where("deleted_at IS NULL").First(&banner, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -328,101 +295,79 @@ func (r *orderRepository) UpdateBanner(ctx context.Context, banner *PromoBanner)
 	return r.db.WithContext(ctx).Save(banner).Error
 }
 
-func (r *orderRepository) DeleteBanner(ctx context.Context, id uint) error {
-	return r.db.WithContext(ctx).Delete(&PromoBanner{}, id).Error
+func (r *orderRepository) DeleteBanner(ctx context.Context, id uuid.UUID) error {
+	return r.db.WithContext(ctx).Model(&PromoBanner{}).Where("id = ?", id).Update("deleted_at", time.Now()).Error
 }
 
-func (r *orderRepository) IncrementBannerClick(ctx context.Context, id uint) error {
+func (r *orderRepository) IncrementBannerClick(ctx context.Context, id uuid.UUID) error {
 	return r.db.WithContext(ctx).Model(&PromoBanner{}).Where("id = ?", id).
 		Update("click_count", gorm.Expr("click_count + 1")).Error
 }
 
-// ========================================================================
-// Promo Campaign Repository Methods
-// ========================================================================
+// Flash Sales
 
-func (r *orderRepository) GetActiveCampaigns(ctx context.Context) ([]PromoCampaign, error) {
-	var campaigns []PromoCampaign
+func (r *orderRepository) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {
+	var sales []models.FlashSale
 	now := time.Now().UTC()
 	err := r.db.WithContext(ctx).
-		Where("is_active = ? AND starts_at <= ? AND ends_at >= ?", true, now, now).
-		Order("starts_at ASC").
-		Find(&campaigns).Error
-	return campaigns, err
+		Where("starts_at <= ? AND ends_at >= ?", now, now).
+		Order("starts_at ASC").Find(&sales).Error
+	return sales, err
 }
 
-func (r *orderRepository) GetCampaignByID(ctx context.Context, id uint) (*PromoCampaign, error) {
-	var campaign PromoCampaign
-	err := r.db.WithContext(ctx).First(&campaign, id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &campaign, err
+func (r *orderRepository) CreateFlashSale(ctx context.Context, sale *models.FlashSale) error {
+	return r.db.WithContext(ctx).Create(sale).Error
 }
 
-func (r *orderRepository) CreateCampaign(ctx context.Context, campaign *PromoCampaign) error {
-	return r.db.WithContext(ctx).Create(campaign).Error
-}
+// Support Tickets
 
-func (r *orderRepository) UpdateCampaign(ctx context.Context, campaign *PromoCampaign) error {
-	return r.db.WithContext(ctx).Save(campaign).Error
-}
-
-// ========================================================================
-// Support Ticket Repository Methods
-// ========================================================================
-
-func (r *orderRepository) CreateSupportTicket(ctx context.Context, ticket *SupportTicket) error {
+func (r *orderRepository) CreateSupportTicket(ctx context.Context, ticket *models.SupportTicket) error {
 	return r.db.WithContext(ctx).Create(ticket).Error
 }
 
-func (r *orderRepository) GetSupportTicketsByCustomer(ctx context.Context, customerID uint, limit, offset int) ([]SupportTicket, error) {
+func (r *orderRepository) GetSupportTicketsByUser(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.SupportTicket, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var tickets []SupportTicket
-	err := r.db.WithContext(ctx).Where("customer_id = ?", customerID).
-		Order("created_at DESC").
-		Limit(limit).Offset(offset).
-		Find(&tickets).Error
+	var tickets []models.SupportTicket
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).
+		Order("created_at DESC").Limit(limit).Offset(offset).Find(&tickets).Error
 	return tickets, err
 }
 
-func (r *orderRepository) GetSupportTicketByID(ctx context.Context, id uint) (*SupportTicket, error) {
-	var ticket SupportTicket
-	err := r.db.WithContext(ctx).First(&ticket, id).Error
+func (r *orderRepository) GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*models.SupportTicket, error) {
+	var ticket models.SupportTicket
+	err := r.db.WithContext(ctx).First(&ticket, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	return &ticket, err
 }
 
-func (r *orderRepository) GetAllSupportTickets(ctx context.Context, status *TicketStatus, limit, offset int) ([]SupportTicket, error) {
+func (r *orderRepository) GetAllSupportTickets(ctx context.Context, status *string, limit, offset int) ([]models.SupportTicket, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	query := r.db.WithContext(ctx).Model(&SupportTicket{})
+	query := r.db.WithContext(ctx).Model(&models.SupportTicket{})
 	if status != nil {
 		query = query.Where("status = ?", *status)
 	}
-	var tickets []SupportTicket
+	var tickets []models.SupportTicket
 	err := query.Order("created_at DESC").Limit(limit).Offset(offset).Find(&tickets).Error
 	return tickets, err
 }
 
-func (r *orderRepository) UpdateSupportTicket(ctx context.Context, ticket *SupportTicket) error {
+func (r *orderRepository) UpdateSupportTicket(ctx context.Context, ticket *models.SupportTicket) error {
 	return r.db.WithContext(ctx).Save(ticket).Error
 }
 
-// ========================================================================
-// Refund Claim Repository Methods
-// ========================================================================
+// Refund Claims
 
 func (r *orderRepository) CreateRefundClaim(ctx context.Context, claim *RefundClaim) error {
 	return r.db.WithContext(ctx).Create(claim).Error
 }
 
-func (r *orderRepository) GetRefundClaimByTicketID(ctx context.Context, ticketID uint) (*RefundClaim, error) {
+func (r *orderRepository) GetRefundClaimByTicketID(ctx context.Context, ticketID uuid.UUID) (*RefundClaim, error) {
 	var claim RefundClaim
 	err := r.db.WithContext(ctx).Where("support_ticket_id = ?", ticketID).First(&claim).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -431,7 +376,7 @@ func (r *orderRepository) GetRefundClaimByTicketID(ctx context.Context, ticketID
 	return &claim, err
 }
 
-func (r *orderRepository) GetAllRefundClaims(ctx context.Context, status *RefundStatus, limit, offset int) ([]RefundClaim, error) {
+func (r *orderRepository) GetAllRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error) {
 	if limit <= 0 {
 		limit = 20
 	}
@@ -448,18 +393,16 @@ func (r *orderRepository) UpdateRefundClaim(ctx context.Context, claim *RefundCl
 	return r.db.WithContext(ctx).Save(claim).Error
 }
 
-// ========================================================================
-// Coupon Usage Repository Methods
-// ========================================================================
+// Coupon Usage
 
-func (r *orderRepository) RecordCouponUsage(ctx context.Context, usage *CouponUsage) error {
+func (r *orderRepository) RecordCouponUsage(ctx context.Context, usage *models.CouponUsage) error {
 	return r.db.WithContext(ctx).Create(usage).Error
 }
 
-func (r *orderRepository) GetCouponUsageCount(ctx context.Context, couponID, customerID uint) (int64, error) {
+func (r *orderRepository) GetCouponUsageCount(ctx context.Context, couponID, userID uuid.UUID) (int64, error) {
 	var count int64
-	err := r.db.WithContext(ctx).Model(&CouponUsage{}).
-		Where("coupon_id = ? AND customer_id = ?", couponID, customerID).
+	err := r.db.WithContext(ctx).Model(&models.CouponUsage{}).
+		Where("coupon_id = ? AND user_id = ?", couponID, userID).
 		Count(&count).Error
 	return count, err
 }

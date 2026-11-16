@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS mini_apps;
+DROP TABLE IF EXISTS webhooks;
+DROP TABLE IF EXISTS api_keys;

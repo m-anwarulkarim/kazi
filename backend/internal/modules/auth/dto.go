@@ -1,11 +1,16 @@
 package auth
 
+import (
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+)
+
 type RegisterRequest struct {
 	FullName string `json:"full_name" validate:"required,min=2,max=100"`
 	Phone    string `json:"phone" validate:"required,min=11,max=20"`
 	Email    string `json:"email,omitempty" validate:"omitempty,email"`
 	Password string `json:"password" validate:"required,min=6"`
-	Role     Role   `json:"role,omitempty"`
+	Role     string `json:"role,omitempty"`
 }
 
 type LoginRequest struct {
@@ -41,30 +46,32 @@ type UpdateProfileRequest struct {
 }
 
 type CreateAddressRequest struct {
-	Label                string  `json:"label" validate:"required"` // Home, Work, Other
-	AddressLine          string  `json:"address_line" validate:"required"`
-	Latitude             float64 `json:"latitude" validate:"required"`
-	Longitude            float64 `json:"longitude" validate:"required"`
-	DeliveryInstructions string  `json:"delivery_instructions,omitempty"`
-	IsDefault            bool    `json:"is_default"`
+	Label       string  `json:"label" validate:"required"`
+	FullAddress string  `json:"full_address" validate:"required"`
+	Latitude    float64 `json:"latitude" validate:"required"`
+	Longitude   float64 `json:"longitude" validate:"required"`
+	Area        string  `json:"area,omitempty"`
+	City        string  `json:"city,omitempty"`
+	Landmark    string  `json:"landmark,omitempty"`
+	IsDefault   bool    `json:"is_default"`
 }
 
 type AuthResponse struct {
 	User         UserPublicResponse `json:"user"`
 	AccessToken  string             `json:"access_token"`
 	RefreshToken string             `json:"refresh_token,omitempty"`
-	ExpiresIn    int64              `json:"expires_in"` // seconds
+	ExpiresIn    int64              `json:"expires_in"`
 }
 
 type UserPublicResponse struct {
-	ID         uint      `json:"id"`
-	FullName   string    `json:"full_name"`
-	Phone      string    `json:"phone"`
-	Email      string    `json:"email,omitempty"`
-	Role       Role      `json:"role"`
-	AvatarURL  string    `json:"avatar_url,omitempty"`
-	IsActive   bool      `json:"is_active"`
-	IsVerified bool      `json:"is_verified"`
-	IsVIP      bool      `json:"is_vip"`
-	Addresses  []Address `json:"addresses,omitempty"`
+	ID            uuid.UUID             `json:"id"`
+	FullName      string                `json:"full_name"`
+	Phone         string                `json:"phone"`
+	Email         string                `json:"email,omitempty"`
+	Role          string                `json:"role"`
+	AvatarURL     string                `json:"avatar_url,omitempty"`
+	Status        string                `json:"status"`
+	PhoneVerified bool                  `json:"phone_verified"`
+	EmailVerified bool                  `json:"email_verified"`
+	Addresses     []models.UserAddress  `json:"addresses,omitempty"`
 }

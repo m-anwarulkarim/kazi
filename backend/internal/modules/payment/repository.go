@@ -6,31 +6,38 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
 var (
 	ErrInsufficientBalance = errors.New("insufficient wallet balance")
-	ErrOptimisticLockFail  = errors.New("wallet concurrently modified, retry required")
 	ErrCashLimitExceeded   = errors.New("rider cash collection limit exceeded")
 )
 
 type PaymentRepository interface {
-	GetWalletByUserID(ctx context.Context, userID uint) (*Wallet, error)
-	CreditWallet(ctx context.Context, userID uint, amount float64, source TransactionSource, refID string, desc string) (*Wallet, error)
-	DebitWallet(ctx context.Context, userID uint, amount float64, source TransactionSource, refID string, desc string) (*Wallet, error)
-	GetTransactionsByUserID(ctx context.Context, userID uint, limit, offset int) ([]WalletTransaction, error)
-	GetRiderCashLimit(ctx context.Context, riderID uint) (*RiderCashLimit, error)
-	AddRiderCashCollection(ctx context.Context, riderID uint, amount float64) error
-	RecordRiderDeposit(ctx context.Context, riderID uint, amount float64) error
+	GetWalletByUserID(ctx context.Context, userID uuid.UUID) (*models.Wallet, error)
+	CreditWallet(ctx context.Context, userID uuid.UUID, amountPaisa int64, source, refID, desc string) (*models.Wallet, error)
+	DebitWallet(ctx context.Context, userID uuid.UUID, amountPaisa int64, source, refID, desc string) (*models.Wallet, error)
+	GetTransactionsByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error)
+
+	GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error)
+	AddRiderCashCollection(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error
+	RecordRiderDeposit(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error
+
 	CreatePaymentGatewayLog(ctx context.Context, log *PaymentGatewayLog) error
 	UpdatePaymentGatewayLog(ctx context.Context, paymentID string, trxID string, status string) error
-	CreateSettlement(ctx context.Context, settlement *MerchantSettlement) error
-	GetPendingSettlements(ctx context.Context) ([]MerchantSettlement, error)
-	GetActiveVIPSubscription(ctx context.Context, customerID uint) (*VIPSubscription, error)
-	CreateVIPSubscription(ctx context.Context, sub *VIPSubscription) error
-	CancelVIPSubscription(ctx context.Context, customerID uint) error
-	GetVIPSubscriptionHistory(ctx context.Context, customerID uint, limit, offset int) ([]VIPSubscription, error)
+
+	CreateSettlement(ctx context.Context, settlement *models.MerchantSettlement) error
+	GetPendingSettlements(ctx context.Context) ([]models.MerchantSettlement, error)
+
+	GetActiveSubscription(ctx context.Context, userID uuid.UUID) (*models.Subscription, error)
+	CreateSubscription(ctx context.Context, sub *models.Subscription) error
+	CancelSubscription(ctx context.Context, userID uuid.UUID) error
+	GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error)
+	GetActiveSubscriptionPlans(ctx context.Context) ([]models.SubscriptionPlan, error)
+	GetSubscriptionPlanByID(ctx context.Context, planID uuid.UUID) (*models.SubscriptionPlan, error)
 }
 
 type paymentRepository struct {
@@ -41,8 +48,8 @@ func NewPaymentRepository(db *gorm.DB) PaymentRepository {
 	return &paymentRepository{db: db}
 }
 
-func (r *paymentRepository) GetWalletByUserID(ctx context.Context, userID uint) (*Wallet, error) {
-	var wallet Wallet
+func (r *paymentRepository) GetWalletByUserID(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
+	var wallet models.Wallet
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&wallet).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -50,49 +57,46 @@ func (r *paymentRepository) GetWalletByUserID(ctx context.Context, userID uint) 
 	return &wallet, err
 }
 
-// CreditWallet safely adds funds to a user's wallet with optimistic locking and ledger entry
-func (r *paymentRepository) CreditWallet(ctx context.Context, userID uint, amount float64, source TransactionSource, refID string, desc string) (*Wallet, error) {
-	if amount <= 0 {
-		return nil, fmt.Errorf("credit amount must be positive, got %.2f", amount)
+func (r *paymentRepository) CreditWallet(ctx context.Context, userID uuid.UUID, amountPaisa int64, source, refID, desc string) (*models.Wallet, error) {
+	if amountPaisa <= 0 {
+		return nil, fmt.Errorf("credit amount must be positive")
 	}
 
-	var updatedWallet Wallet
+	var updated models.Wallet
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var w Wallet
+		var w models.Wallet
 		if err := tx.Where("user_id = ?", userID).First(&w).Error; err != nil {
 			return err
 		}
 
 		balanceBefore := w.Balance
-		balanceAfter := balanceBefore + amount
-		currentVersion := w.Version
+		balanceAfter := balanceBefore + amountPaisa
 
-		// Optimistic concurrency update
-		res := tx.Model(&Wallet{}).
-			Where("id = ? AND version = ?", w.ID, currentVersion).
-			Updates(map[string]interface{}{
-				"balance":    balanceAfter,
-				"version":    currentVersion + 1,
-				"updated_at": time.Now().UTC(),
-			})
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return ErrOptimisticLockFail
+		if err := tx.Model(&w).Update("balance", balanceAfter).Error; err != nil {
+			return err
 		}
 
-		// Double-entry ledger audit
-		txLog := WalletTransaction{
+		refUUID, _ := uuid.Parse(refID)
+		var refUUIDPtr *uuid.UUID
+		if refUUID != uuid.Nil {
+			refUUIDPtr = &refUUID
+		}
+
+		txType := models.WalletTxCredit
+		if source == SourceWalletTopup {
+			txType = models.WalletTxTopup
+		} else if source == SourceRefund {
+			txType = models.WalletTxRefund
+		}
+		txLog := models.WalletTransaction{
+			ID:            uuid.New(),
 			WalletID:      w.ID,
-			UserID:        userID,
-			Amount:        amount,
-			Type:          TxTypeCredit,
-			Source:        source,
-			ReferenceID:   refID,
-			BalanceBefore: balanceBefore,
+			Type:          txType,
+			Amount:        amountPaisa,
 			BalanceAfter:  balanceAfter,
-			Description:   desc,
+			ReferenceType: strPtr(source),
+			ReferenceID:   refUUIDPtr,
+			Description:   strPtr(desc),
 			CreatedAt:     time.Now().UTC(),
 		}
 		if err := tx.Create(&txLog).Error; err != nil {
@@ -100,64 +104,53 @@ func (r *paymentRepository) CreditWallet(ctx context.Context, userID uint, amoun
 		}
 
 		w.Balance = balanceAfter
-		w.Version = currentVersion + 1
-		updatedWallet = w
+		updated = w
 		return nil
 	})
 
 	if err != nil {
 		return nil, err
 	}
-	return &updatedWallet, nil
+	return &updated, nil
 }
 
-// DebitWallet safely deducts funds from a user's wallet with balance validation and optimistic locking
-func (r *paymentRepository) DebitWallet(ctx context.Context, userID uint, amount float64, source TransactionSource, refID string, desc string) (*Wallet, error) {
-	if amount <= 0 {
-		return nil, fmt.Errorf("debit amount must be positive, got %.2f", amount)
+func (r *paymentRepository) DebitWallet(ctx context.Context, userID uuid.UUID, amountPaisa int64, source, refID, desc string) (*models.Wallet, error) {
+	if amountPaisa <= 0 {
+		return nil, fmt.Errorf("debit amount must be positive")
 	}
 
-	var updatedWallet Wallet
+	var updated models.Wallet
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var w Wallet
+		var w models.Wallet
 		if err := tx.Where("user_id = ?", userID).First(&w).Error; err != nil {
 			return err
 		}
 
-		balanceBefore := w.Balance
-		if balanceBefore < amount {
+		if w.Balance < amountPaisa {
 			return ErrInsufficientBalance
 		}
 
-		balanceAfter := balanceBefore - amount
-		currentVersion := w.Version
+		balanceAfter := w.Balance - amountPaisa
 
-		// Optimistic concurrency update
-		res := tx.Model(&Wallet{}).
-			Where("id = ? AND version = ?", w.ID, currentVersion).
-			Updates(map[string]interface{}{
-				"balance":    balanceAfter,
-				"version":    currentVersion + 1,
-				"updated_at": time.Now().UTC(),
-			})
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return ErrOptimisticLockFail
+		if err := tx.Model(&w).Update("balance", balanceAfter).Error; err != nil {
+			return err
 		}
 
-		// Double-entry ledger audit
-		txLog := WalletTransaction{
+		refUUID, _ := uuid.Parse(refID)
+		var refUUIDPtr *uuid.UUID
+		if refUUID != uuid.Nil {
+			refUUIDPtr = &refUUID
+		}
+
+		txLog := models.WalletTransaction{
+			ID:            uuid.New(),
 			WalletID:      w.ID,
-			UserID:        userID,
-			Amount:        amount,
-			Type:          TxTypeDebit,
-			Source:        source,
-			ReferenceID:   refID,
-			BalanceBefore: balanceBefore,
+			Type:          models.WalletTxDebit,
+			Amount:        amountPaisa,
 			BalanceAfter:  balanceAfter,
-			Description:   desc,
+			ReferenceType: strPtr(source),
+			ReferenceID:   refUUIDPtr,
+			Description:   strPtr(desc),
 			CreatedAt:     time.Now().UTC(),
 		}
 		if err := tx.Create(&txLog).Error; err != nil {
@@ -165,31 +158,31 @@ func (r *paymentRepository) DebitWallet(ctx context.Context, userID uint, amount
 		}
 
 		w.Balance = balanceAfter
-		w.Version = currentVersion + 1
-		updatedWallet = w
+		updated = w
 		return nil
 	})
 
 	if err != nil {
 		return nil, err
 	}
-	return &updatedWallet, nil
+	return &updated, nil
 }
 
-func (r *paymentRepository) GetTransactionsByUserID(ctx context.Context, userID uint, limit, offset int) ([]WalletTransaction, error) {
+func (r *paymentRepository) GetTransactionsByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var list []WalletTransaction
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).
-		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
-		Find(&list).Error
+	var wallet models.Wallet
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&wallet).Error; err != nil {
+		return nil, err
+	}
+	var list []models.WalletTransaction
+	err := r.db.WithContext(ctx).Where("wallet_id = ?", wallet.ID).
+		Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
 }
 
-func (r *paymentRepository) GetRiderCashLimit(ctx context.Context, riderID uint) (*RiderCashLimit, error) {
+func (r *paymentRepository) GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error) {
 	var limit RiderCashLimit
 	err := r.db.WithContext(ctx).Where("rider_id = ?", riderID).First(&limit).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -198,15 +191,14 @@ func (r *paymentRepository) GetRiderCashLimit(ctx context.Context, riderID uint)
 	return &limit, err
 }
 
-// AddRiderCashCollection accumulates collected Cash on Delivery and blocks rider if limit breached
-func (r *paymentRepository) AddRiderCashCollection(ctx context.Context, riderID uint, amount float64) error {
+func (r *paymentRepository) AddRiderCashCollection(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var limit RiderCashLimit
 		if err := tx.Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
 			return err
 		}
 
-		newTotal := limit.CollectedCash + amount
+		newTotal := limit.CollectedCash + amountPaisa
 		isBlocked := newTotal >= limit.MaxCashLimit
 
 		return tx.Model(&limit).Updates(map[string]interface{}{
@@ -217,15 +209,14 @@ func (r *paymentRepository) AddRiderCashCollection(ctx context.Context, riderID 
 	})
 }
 
-// RecordRiderDeposit records when rider deposits cash at hub/bKash and unblocks rider
-func (r *paymentRepository) RecordRiderDeposit(ctx context.Context, riderID uint, amount float64) error {
+func (r *paymentRepository) RecordRiderDeposit(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var limit RiderCashLimit
 		if err := tx.Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
 			return err
 		}
 
-		newTotal := limit.CollectedCash - amount
+		newTotal := limit.CollectedCash - amountPaisa
 		if newTotal < 0 {
 			newTotal = 0
 		}
@@ -254,20 +245,20 @@ func (r *paymentRepository) UpdatePaymentGatewayLog(ctx context.Context, payment
 		}).Error
 }
 
-func (r *paymentRepository) CreateSettlement(ctx context.Context, settlement *MerchantSettlement) error {
+func (r *paymentRepository) CreateSettlement(ctx context.Context, settlement *models.MerchantSettlement) error {
 	return r.db.WithContext(ctx).Create(settlement).Error
 }
 
-func (r *paymentRepository) GetPendingSettlements(ctx context.Context) ([]MerchantSettlement, error) {
-	var list []MerchantSettlement
+func (r *paymentRepository) GetPendingSettlements(ctx context.Context) ([]models.MerchantSettlement, error) {
+	var list []models.MerchantSettlement
 	err := r.db.WithContext(ctx).Where("status = ?", SettlementPending).Order("period_end ASC").Find(&list).Error
 	return list, err
 }
 
-func (r *paymentRepository) GetActiveVIPSubscription(ctx context.Context, customerID uint) (*VIPSubscription, error) {
-	var sub VIPSubscription
-	err := r.db.WithContext(ctx).
-		Where("customer_id = ? AND status = ? AND expires_at > ?", customerID, SubStatusActive, time.Now().UTC()).
+func (r *paymentRepository) GetActiveSubscription(ctx context.Context, userID uuid.UUID) (*models.Subscription, error) {
+	var sub models.Subscription
+	err := r.db.WithContext(ctx).Preload("Plan").
+		Where("user_id = ? AND status = ? AND current_period_end > ?", userID, SubStatusActive, time.Now().UTC()).
 		First(&sub).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -275,14 +266,14 @@ func (r *paymentRepository) GetActiveVIPSubscription(ctx context.Context, custom
 	return &sub, err
 }
 
-func (r *paymentRepository) CreateVIPSubscription(ctx context.Context, sub *VIPSubscription) error {
+func (r *paymentRepository) CreateSubscription(ctx context.Context, sub *models.Subscription) error {
 	return r.db.WithContext(ctx).Create(sub).Error
 }
 
-func (r *paymentRepository) CancelVIPSubscription(ctx context.Context, customerID uint) error {
+func (r *paymentRepository) CancelSubscription(ctx context.Context, userID uuid.UUID) error {
 	now := time.Now().UTC()
-	return r.db.WithContext(ctx).Model(&VIPSubscription{}).
-		Where("customer_id = ? AND status = ?", customerID, SubStatusActive).
+	return r.db.WithContext(ctx).Model(&models.Subscription{}).
+		Where("user_id = ? AND status = ?", userID, SubStatusActive).
 		Updates(map[string]interface{}{
 			"status":       SubStatusCancelled,
 			"cancelled_at": &now,
@@ -290,15 +281,34 @@ func (r *paymentRepository) CancelVIPSubscription(ctx context.Context, customerI
 		}).Error
 }
 
-func (r *paymentRepository) GetVIPSubscriptionHistory(ctx context.Context, customerID uint, limit, offset int) ([]VIPSubscription, error) {
+func (r *paymentRepository) GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var list []VIPSubscription
-	err := r.db.WithContext(ctx).Where("customer_id = ?", customerID).
-		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
-		Find(&list).Error
+	var list []models.Subscription
+	err := r.db.WithContext(ctx).Preload("Plan").Where("user_id = ?", userID).
+		Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
+}
+
+func (r *paymentRepository) GetActiveSubscriptionPlans(ctx context.Context) ([]models.SubscriptionPlan, error) {
+	var plans []models.SubscriptionPlan
+	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("price ASC").Find(&plans).Error
+	return plans, err
+}
+
+func (r *paymentRepository) GetSubscriptionPlanByID(ctx context.Context, planID uuid.UUID) (*models.SubscriptionPlan, error) {
+	var plan models.SubscriptionPlan
+	err := r.db.WithContext(ctx).First(&plan, "id = ?", planID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &plan, err
+}
+
+func strPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

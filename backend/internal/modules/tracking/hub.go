@@ -5,30 +5,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"nhooyr.io/websocket"
 )
 
 type Client struct {
-	UserID  uint
+	UserID  uuid.UUID
 	Role    string
-	OrderID uint
+	OrderID uuid.UUID
 	Conn    *websocket.Conn
 }
 
 type RoomMessage struct {
-	OrderID uint        `json:"order_id"`
-	Type    string      `json:"type"` // LOCATION_UPDATE, STATUS_CHANGE, KITCHEN_ALERT
+	OrderID uuid.UUID   `json:"order_id"`
+	Type    string      `json:"type"`
 	Payload interface{} `json:"payload"`
 }
 
 type Hub struct {
-	orderRooms map[uint]map[*Client]bool
+	orderRooms map[uuid.UUID]map[*Client]bool
 	register   chan *Client
 	unregister chan *Client
 	broadcast  chan RoomMessage
@@ -38,7 +38,7 @@ type Hub struct {
 
 func NewHub(rdb *redis.Client) *Hub {
 	h := &Hub{
-		orderRooms: make(map[uint]map[*Client]bool),
+		orderRooms: make(map[uuid.UUID]map[*Client]bool),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		broadcast:  make(chan RoomMessage, 100),
@@ -81,7 +81,6 @@ func (h *Hub) run() {
 			}
 			h.mutex.RUnlock()
 
-			// Perform network I/O outside the lock to eliminate lock contention
 			if len(clients) > 0 {
 				data, err := json.Marshal(msg)
 				if err == nil {
@@ -96,8 +95,7 @@ func (h *Hub) run() {
 	}
 }
 
-// BroadcastToOrder sends a real-time event to all subscribers listening to an order
-func (h *Hub) BroadcastToOrder(orderID uint, msgType string, payload interface{}) {
+func (h *Hub) BroadcastToOrder(orderID uuid.UUID, msgType string, payload interface{}) {
 	h.broadcast <- RoomMessage{
 		OrderID: orderID,
 		Type:    msgType,
@@ -105,14 +103,17 @@ func (h *Hub) BroadcastToOrder(orderID uint, msgType string, payload interface{}
 	}
 }
 
-// WebSocketHandler upgrades connection and streams GPS updates
 func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 	orderIDStr := r.URL.Query().Get("order_id")
-	orderID, _ := strconv.ParseUint(orderIDStr, 10, 32)
+	orderID, err := uuid.Parse(orderIDStr)
+	if err != nil {
+		http.Error(w, "invalid order_id", http.StatusBadRequest)
+		return
+	}
 	role := r.URL.Query().Get("role")
 
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true, // Allow frontend CORS
+		InsecureSkipVerify: true,
 	})
 	if err != nil {
 		return
@@ -121,7 +122,7 @@ func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 
 	client := &Client{
 		Role:    role,
-		OrderID: uint(orderID),
+		OrderID: orderID,
 		Conn:    c,
 	}
 
@@ -131,7 +132,6 @@ func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 		c.Close(websocket.StatusNormalClosure, "")
 	}()
 
-	// Read loop (e.g. Rider streaming GPS coordinates)
 	for {
 		_, data, err := c.Read(r.Context())
 		if err != nil {
@@ -140,19 +140,17 @@ func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 
 		var payload map[string]interface{}
 		if json.Unmarshal(data, &payload) == nil {
-			// If message has lat & lng, update Redis GEO
 			if lat, ok1 := payload["lat"].(float64); ok1 {
 				if lng, ok2 := payload["lng"].(float64); ok2 {
 					if h.rdb != nil {
-						_ = h.rdb.GeoAdd(r.Context(), "riders:live_locations", &redis.GeoLocation{
-							Name:      fmt.Sprintf("order_%d", orderID),
+						_ = h.rdb.GeoAdd(r.Context(), "drivers:live_locations", &redis.GeoLocation{
+							Name:      fmt.Sprintf("order_%s", orderID.String()),
 							Longitude: lng,
 							Latitude:  lat,
 						}).Err()
 					}
 
-					// Broadcast location update to all listeners in room (Customer & Admin)
-					h.BroadcastToOrder(uint(orderID), "LOCATION_UPDATE", map[string]interface{}{
+					h.BroadcastToOrder(orderID, "LOCATION_UPDATE", map[string]interface{}{
 						"lat":       lat,
 						"lng":       lng,
 						"timestamp": time.Now().UTC().Unix(),

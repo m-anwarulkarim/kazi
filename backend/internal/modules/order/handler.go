@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -20,41 +21,32 @@ func NewOrderHandler(service OrderService) *OrderHandler {
 }
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public Endpoints
 	r.Post("/coupons/validate", h.ValidateCoupon)
 	r.Get("/banners", h.GetActiveBanners)
-	r.Get("/campaigns", h.GetActiveCampaigns)
+	r.Get("/flash-sales", h.GetActiveFlashSales)
 	r.Post("/banners/{id}/click", h.TrackBannerClick)
 
-	// Protected Endpoints
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 
-		// Core Order CRUD
 		protected.Post("/", h.CreateOrder)
 		protected.Get("/customer", h.GetCustomerOrders)
-		protected.Get("/restaurant/{restaurantId}", h.GetRestaurantActiveOrders)
+		protected.Get("/merchant/{merchantId}", h.GetMerchantActiveOrders)
 		protected.Get("/{id}", h.GetOrderByID)
 		protected.Put("/{id}/status", h.UpdateStatus)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
 
-		// Promo Banners (Admin)
 		protected.Post("/banners", h.CreateBanner)
 		protected.Put("/banners/{id}", h.UpdateBanner)
 		protected.Delete("/banners/{id}", h.DeleteBanner)
 
-		// Promo Campaigns (Admin)
-		protected.Post("/campaigns", h.CreateCampaign)
-
-		// Support Tickets
 		protected.Post("/support-tickets", h.CreateSupportTicket)
 		protected.Get("/support-tickets", h.GetCustomerTickets)
 		protected.Get("/support-tickets/all", h.GetAllTickets)
 		protected.Get("/support-tickets/{id}", h.GetTicketByID)
 		protected.Put("/support-tickets/{id}", h.UpdateTicket)
 
-		// Refund Claims
 		protected.Post("/refund-claims", h.CreateRefundClaim)
 		protected.Get("/refund-claims", h.GetRefundClaims)
 		protected.Put("/refund-claims/{id}", h.UpdateRefundClaim)
@@ -63,7 +55,7 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 
 func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Authentication required to place order")
 		return
 	}
@@ -74,10 +66,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	visitorIP := r.RemoteAddr
-	userAgent := r.UserAgent()
-
-	orderRecord, err := h.service.CreateOrder(r.Context(), userID, &req, visitorIP, userAgent)
+	orderRecord, err := h.service.CreateOrder(r.Context(), userID, &req, r.RemoteAddr, r.UserAgent())
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -87,14 +76,13 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 
-	orderRecord, err := h.service.GetOrderByID(r.Context(), uint(id))
+	orderRecord, err := h.service.GetOrderByID(r.Context(), id)
 	if err != nil || orderRecord == nil {
 		response.Error(w, http.StatusNotFound, "Order not found")
 		return
@@ -105,7 +93,7 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -122,35 +110,33 @@ func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request)
 	response.Success(w, http.StatusOK, "Customer orders", orders)
 }
 
-func (h *OrderHandler) GetRestaurantActiveOrders(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "restaurantId")
-	restaurantID, err := strconv.ParseUint(idStr, 10, 32)
+func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
 		return
 	}
 
-	orders, err := h.service.GetRestaurantActiveOrders(r.Context(), uint(restaurantID))
+	orders, err := h.service.GetMerchantActiveOrders(r.Context(), merchantID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Live kitchen active orders", orders)
+	response.Success(w, http.StatusOK, "Active orders", orders)
 }
 
 func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	orderID, err := strconv.ParseUint(idStr, 10, 32)
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 
 	userID := middleware.GetUserID(r)
-	var changedByID *uint
-	if userID > 0 {
-		changedByID = &userID
+	var actorID *uuid.UUID
+	if userID != uuid.Nil {
+		actorID = &userID
 	}
 
 	var req UpdateOrderStatusRequest
@@ -159,7 +145,7 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.UpdateStatus(r.Context(), uint(orderID), req.Status, changedByID, req.Notes); err != nil {
+	if err := h.service.UpdateStatus(r.Context(), orderID, req.Status, actorID, req.Notes); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -171,8 +157,7 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) UpdateStaffNotes(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	orderID, err := strconv.ParseUint(idStr, 10, 32)
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
@@ -184,12 +169,12 @@ func (h *OrderHandler) UpdateStaffNotes(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := h.service.UpdateStaffNotes(r.Context(), uint(orderID), req.StaffNotes, req.CallStatus); err != nil {
+	if err := h.service.UpdateStaffNotes(r.Context(), orderID, req.StaffNotes, req.CallStatus); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Internal staff notes updated successfully", nil)
+	response.Success(w, http.StatusOK, "Staff notes updated", nil)
 }
 
 func (h *OrderHandler) ValidateCoupon(w http.ResponseWriter, r *http.Request) {
@@ -207,7 +192,6 @@ func (h *OrderHandler) ValidateCoupon(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, http.StatusOK, "Coupon is valid", map[string]interface{}{
 		"code":            coupon.Code,
-		"title":           coupon.Title,
 		"discount_amount": discount,
 		"discount_type":   coupon.DiscountType,
 	})
@@ -215,7 +199,7 @@ func (h *OrderHandler) ValidateCoupon(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -235,32 +219,24 @@ func (h *OrderHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusCreated, "Review submitted successfully", review)
 }
 
-// ========================================================================
-// Promo Banner Handlers
-// ========================================================================
-
 func (h *OrderHandler) GetActiveBanners(w http.ResponseWriter, r *http.Request) {
-	position := BannerPosition(r.URL.Query().Get("position"))
+	position := r.URL.Query().Get("position")
 	banners, err := h.service.GetActiveBanners(r.Context(), position)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Active promo banners", banners)
+	response.Success(w, http.StatusOK, "Active banners", banners)
 }
 
 func (h *OrderHandler) TrackBannerClick(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
 		return
 	}
-	if err := h.service.TrackBannerClick(r.Context(), uint(id)); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banner click tracked", nil)
+	_ = h.service.TrackBannerClick(r.Context(), id)
+	response.Success(w, http.StatusOK, "Click tracked", nil)
 }
 
 func (h *OrderHandler) CreateBanner(w http.ResponseWriter, r *http.Request) {
@@ -274,12 +250,11 @@ func (h *OrderHandler) CreateBanner(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, "Promo banner created", banner)
+	response.Success(w, http.StatusCreated, "Banner created", banner)
 }
 
 func (h *OrderHandler) UpdateBanner(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
 		return
@@ -289,62 +264,39 @@ func (h *OrderHandler) UpdateBanner(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	banner, err := h.service.UpdateBanner(r.Context(), uint(id), &req)
+	banner, err := h.service.UpdateBanner(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Promo banner updated", banner)
+	response.Success(w, http.StatusOK, "Banner updated", banner)
 }
 
 func (h *OrderHandler) DeleteBanner(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
 		return
 	}
-	if err := h.service.DeleteBanner(r.Context(), uint(id)); err != nil {
+	if err := h.service.DeleteBanner(r.Context(), id); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Promo banner deleted", nil)
+	response.Success(w, http.StatusOK, "Banner deleted", nil)
 }
 
-// ========================================================================
-// Promo Campaign Handlers
-// ========================================================================
-
-func (h *OrderHandler) GetActiveCampaigns(w http.ResponseWriter, r *http.Request) {
-	campaigns, err := h.service.GetActiveCampaigns(r.Context())
+func (h *OrderHandler) GetActiveFlashSales(w http.ResponseWriter, r *http.Request) {
+	sales, err := h.service.GetActiveFlashSales(r.Context())
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Active promo campaigns", campaigns)
+	response.Success(w, http.StatusOK, "Active flash sales", sales)
 }
-
-func (h *OrderHandler) CreateCampaign(w http.ResponseWriter, r *http.Request) {
-	var req CreatePromoCampaignRequest
-	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	campaign, err := h.service.CreateCampaign(r.Context(), &req)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	response.Success(w, http.StatusCreated, "Promo campaign created", campaign)
-}
-
-// ========================================================================
-// Support Ticket Handlers
-// ========================================================================
 
 func (h *OrderHandler) CreateSupportTicket(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -363,7 +315,7 @@ func (h *OrderHandler) CreateSupportTicket(w http.ResponseWriter, r *http.Reques
 
 func (h *OrderHandler) GetCustomerTickets(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -374,14 +326,13 @@ func (h *OrderHandler) GetCustomerTickets(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Customer support tickets", tickets)
+	response.Success(w, http.StatusOK, "Support tickets", tickets)
 }
 
 func (h *OrderHandler) GetAllTickets(w http.ResponseWriter, r *http.Request) {
-	var status *TicketStatus
+	var status *string
 	if s := r.URL.Query().Get("status"); s != "" {
-		ts := TicketStatus(s)
-		status = &ts
+		status = &s
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
@@ -394,13 +345,12 @@ func (h *OrderHandler) GetAllTickets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) GetTicketByID(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid ticket ID")
 		return
 	}
-	ticket, err := h.service.GetTicketByID(r.Context(), uint(id))
+	ticket, err := h.service.GetTicketByID(r.Context(), id)
 	if err != nil || ticket == nil {
 		response.Error(w, http.StatusNotFound, "Support ticket not found")
 		return
@@ -409,8 +359,7 @@ func (h *OrderHandler) GetTicketByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) UpdateTicket(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid ticket ID")
 		return
@@ -420,21 +369,17 @@ func (h *OrderHandler) UpdateTicket(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	ticket, err := h.service.UpdateTicket(r.Context(), uint(id), &req)
+	ticket, err := h.service.UpdateTicket(r.Context(), id, &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Support ticket updated", ticket)
+	response.Success(w, http.StatusOK, "Ticket updated", ticket)
 }
-
-// ========================================================================
-// Refund Claim Handlers
-// ========================================================================
 
 func (h *OrderHandler) CreateRefundClaim(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -452,10 +397,9 @@ func (h *OrderHandler) CreateRefundClaim(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *OrderHandler) GetRefundClaims(w http.ResponseWriter, r *http.Request) {
-	var status *RefundStatus
+	var status *string
 	if s := r.URL.Query().Get("status"); s != "" {
-		rs := RefundStatus(s)
-		status = &rs
+		status = &s
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
@@ -469,12 +413,11 @@ func (h *OrderHandler) GetRefundClaims(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) UpdateRefundClaim(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid refund claim ID")
 		return
@@ -484,7 +427,7 @@ func (h *OrderHandler) UpdateRefundClaim(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	claim, err := h.service.UpdateRefundClaim(r.Context(), uint(id), &req, userID)
+	claim, err := h.service.UpdateRefundClaim(r.Context(), id, &req, userID)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return

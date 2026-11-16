@@ -3,31 +3,27 @@ package logistics
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
-type NearbyRider struct {
-	Rider
+type NearbyDriver struct {
+	models.Driver
 	DistanceKm float64 `json:"distance_km"`
 }
 
 type LogisticsRepository interface {
-	FindRiderByID(ctx context.Context, id uint) (*Rider, error)
-	FindRiderByUserID(ctx context.Context, userID uint) (*Rider, error)
-	UpdateRiderLocation(ctx context.Context, riderID uint, lat, lng float64) error
-	UpdateRiderOnlineStatus(ctx context.Context, riderID uint, isOnline bool) error
-	UpdateRiderBusyStatus(ctx context.Context, riderID uint, isBusy bool) error
-	FindAvailableRidersNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyRider, error)
-	StartRiderShift(ctx context.Context, riderID uint) (*RiderShift, error)
-	EndRiderShift(ctx context.Context, shiftID uint) error
-	CreateParcelDelivery(ctx context.Context, parcel *ParcelDelivery) error
-	GetParcelByOrderID(ctx context.Context, orderID uint) (*ParcelDelivery, error)
-	CreateCourierConsignment(ctx context.Context, consignment *CourierConsignment) error
-	GetCourierConsignmentByTracking(ctx context.Context, trackingCode string) (*CourierConsignment, error)
-	UpdateCourierStatus(ctx context.Context, trackingCode string, status string, rawResponse string) error
+	FindDriverByID(ctx context.Context, id uuid.UUID) (*models.Driver, error)
+	FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
+	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
+	UpdateDriverOnlineStatus(ctx context.Context, driverID uuid.UUID, isOnline bool) error
+	UpdateDriverAvailability(ctx context.Context, driverID uuid.UUID, isAvailable bool) error
+	FindAvailableDriversNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
+	StartDriverShift(ctx context.Context, driverID uuid.UUID) (*models.DriverShift, error)
+	EndDriverShift(ctx context.Context, shiftID uuid.UUID) error
 }
 
 type logisticsRepository struct {
@@ -38,48 +34,62 @@ func NewLogisticsRepository(db *gorm.DB) LogisticsRepository {
 	return &logisticsRepository{db: db}
 }
 
-func (r *logisticsRepository) FindRiderByID(ctx context.Context, id uint) (*Rider, error) {
-	var rider Rider
-	err := r.db.WithContext(ctx).First(&rider, id).Error
+func (r *logisticsRepository) FindDriverByID(ctx context.Context, id uuid.UUID) (*models.Driver, error) {
+	var driver models.Driver
+	err := r.db.WithContext(ctx).First(&driver, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &rider, err
+	return &driver, err
 }
 
-func (r *logisticsRepository) FindRiderByUserID(ctx context.Context, userID uint) (*Rider, error) {
-	var rider Rider
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&rider).Error
+func (r *logisticsRepository) FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
+	var driver models.Driver
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&driver).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &rider, err
+	return &driver, err
 }
 
-func (r *logisticsRepository) UpdateRiderLocation(ctx context.Context, riderID uint, lat, lng float64) error {
-	return r.db.WithContext(ctx).Model(&Rider{}).Where("id = ?", riderID).Updates(map[string]interface{}{
-		"current_lat": lat,
-		"current_lng": lng,
-		"updated_at":  time.Now().UTC(),
-	}).Error
+func (r *logisticsRepository) UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error {
+	return r.db.WithContext(ctx).Exec(`
+		UPDATE drivers
+		SET current_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
+		    last_location_update = now(),
+		    updated_at = now()
+		WHERE id = ?`, lng, lat, driverID).Error
 }
 
-func (r *logisticsRepository) UpdateRiderOnlineStatus(ctx context.Context, riderID uint, isOnline bool) error {
-	return r.db.WithContext(ctx).Model(&Rider{}).Where("id = ?", riderID).Updates(map[string]interface{}{
-		"is_online":  isOnline,
-		"updated_at": time.Now().UTC(),
-	}).Error
+func (r *logisticsRepository) UpdateDriverOnlineStatus(ctx context.Context, driverID uuid.UUID, isOnline bool) error {
+	status := models.DriverStatusOffline
+	if isOnline {
+		status = models.DriverStatusOnline
+	}
+	return r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("id = ? AND status != ?", driverID, models.DriverStatusSuspended).
+		Updates(map[string]interface{}{
+			"status":     status,
+			"updated_at": time.Now().UTC(),
+		}).Error
 }
 
-func (r *logisticsRepository) UpdateRiderBusyStatus(ctx context.Context, riderID uint, isBusy bool) error {
-	return r.db.WithContext(ctx).Model(&Rider{}).Where("id = ?", riderID).Updates(map[string]interface{}{
-		"is_busy":    isBusy,
-		"updated_at": time.Now().UTC(),
-	}).Error
+func (r *logisticsRepository) UpdateDriverAvailability(ctx context.Context, driverID uuid.UUID, isAvailable bool) error {
+	status := models.DriverStatusBusy
+	if isAvailable {
+		status = models.DriverStatusOnline
+	}
+	return r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("id = ? AND status != ?", driverID, models.DriverStatusSuspended).
+		Updates(map[string]interface{}{
+			"status":     status,
+			"updated_at": time.Now().UTC(),
+		}).Error
 }
 
-// FindAvailableRidersNear performs an ultra-fast Haversine distance search in SQL
-func (r *logisticsRepository) FindAvailableRidersNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyRider, error) {
+// FindAvailableDriversNear uses the PostGIS GIST index on current_location
+// (ST_DWithin on geography is index-backed, unlike a Haversine scan).
+func (r *logisticsRepository) FindAvailableDriversNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -87,104 +97,57 @@ func (r *logisticsRepository) FindAvailableRidersNear(ctx context.Context, lat, 
 		radiusKm = 10.0
 	}
 
-	haversineQuery := `
-		SELECT * FROM (
-			SELECT *, (
-				6371 * acos(
-					cos(radians(?)) * cos(radians(current_lat)) *
-					cos(radians(current_lng) - radians(?)) +
-					sin(radians(?)) * sin(radians(current_lat))
-				)
-			) AS distance_km
-			FROM riders
-			WHERE is_online = true AND is_busy = false AND is_approved = true
-		) AS nearby_riders
-		WHERE distance_km <= ?
+	query := `
+		SELECT *,
+		       ST_Distance(current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
+		FROM drivers
+		WHERE status = 'online'
+		  AND is_verified = true
+		  AND deleted_at IS NULL
+		  AND current_location IS NOT NULL
+		  AND ST_DWithin(current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
 		ORDER BY distance_km ASC
-		LIMIT ?
-	`
+		LIMIT ?`
 
-	var results []NearbyRider
-	err := r.db.WithContext(ctx).Raw(haversineQuery, lat, lng, lat, radiusKm, limit).Scan(&results).Error
+	var results []NearbyDriver
+	err := r.db.WithContext(ctx).
+		Raw(query, lng, lat, lng, lat, radiusKm*1000, limit).
+		Scan(&results).Error
 	return results, err
 }
 
-func (r *logisticsRepository) StartRiderShift(ctx context.Context, riderID uint) (*RiderShift, error) {
-	shift := RiderShift{
-		RiderID:   riderID,
+func (r *logisticsRepository) StartDriverShift(ctx context.Context, driverID uuid.UUID) (*models.DriverShift, error) {
+	shift := models.DriverShift{
+		DriverID:  driverID,
 		StartedAt: time.Now().UTC(),
 	}
 	err := r.db.WithContext(ctx).Create(&shift).Error
 	if err != nil {
 		return nil, err
 	}
-	_ = r.UpdateRiderOnlineStatus(ctx, riderID, true)
+	_ = r.UpdateDriverOnlineStatus(ctx, driverID, true)
 	return &shift, nil
 }
 
-func (r *logisticsRepository) EndRiderShift(ctx context.Context, shiftID uint) error {
-	var shift RiderShift
-	if err := r.db.WithContext(ctx).First(&shift, shiftID).Error; err != nil {
+func (r *logisticsRepository) EndDriverShift(ctx context.Context, shiftID uuid.UUID) error {
+	var shift models.DriverShift
+	if err := r.db.WithContext(ctx).First(&shift, "id = ?", shiftID).Error; err != nil {
 		return err
 	}
 
 	now := time.Now().UTC()
-	durationHours := now.Sub(shift.StartedAt).Hours()
-	if durationHours < 0 {
-		durationHours = 0
+	onlineMins := int(now.Sub(shift.StartedAt).Minutes())
+	if onlineMins < 0 {
+		onlineMins = 0
 	}
 
 	err := r.db.WithContext(ctx).Model(&shift).Updates(map[string]interface{}{
-		"ended_at":    now,
-		"total_hours": durationHours,
+		"ended_at":          now,
+		"total_online_mins": onlineMins,
 	}).Error
 
 	if err == nil {
-		_ = r.UpdateRiderOnlineStatus(ctx, shift.RiderID, false)
+		_ = r.UpdateDriverOnlineStatus(ctx, shift.DriverID, false)
 	}
 	return err
-}
-
-func (r *logisticsRepository) CreateParcelDelivery(ctx context.Context, parcel *ParcelDelivery) error {
-	return r.db.WithContext(ctx).Create(parcel).Error
-}
-
-func (r *logisticsRepository) GetParcelByOrderID(ctx context.Context, orderID uint) (*ParcelDelivery, error) {
-	var parcel ParcelDelivery
-	err := r.db.WithContext(ctx).Where("order_id = ?", orderID).First(&parcel).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &parcel, err
-}
-
-func (r *logisticsRepository) CreateCourierConsignment(ctx context.Context, consignment *CourierConsignment) error {
-	return r.db.WithContext(ctx).Create(consignment).Error
-}
-
-func (r *logisticsRepository) GetCourierConsignmentByTracking(ctx context.Context, trackingCode string) (*CourierConsignment, error) {
-	var consignment CourierConsignment
-	err := r.db.WithContext(ctx).Where("tracking_code = ?", trackingCode).First(&consignment).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &consignment, err
-}
-
-func (r *logisticsRepository) UpdateCourierStatus(ctx context.Context, trackingCode string, status string, rawResponse string) error {
-	updates := map[string]interface{}{
-		"courier_status": status,
-		"updated_at":     time.Now().UTC(),
-	}
-	if rawResponse != "" {
-		updates["raw_response"] = rawResponse
-	}
-	res := r.db.WithContext(ctx).Model(&CourierConsignment{}).Where("tracking_code = ?", trackingCode).Updates(updates)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("courier consignment with tracking %s not found", trackingCode)
-	}
-	return nil
 }

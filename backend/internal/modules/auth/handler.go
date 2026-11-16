@@ -3,10 +3,10 @@ package auth
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -21,7 +21,6 @@ func NewAuthHandler(service AuthService) *AuthHandler {
 }
 
 func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public Auth Endpoints
 	r.Post("/register", h.Register)
 	r.Post("/login", h.Login)
 	r.Post("/google", h.LoginWithGoogle)
@@ -29,7 +28,6 @@ func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Hand
 	r.Post("/otp/verify", h.VerifyOTP)
 	r.Post("/refresh", h.RefreshToken)
 
-	// Protected Endpoints
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 		protected.Post("/logout", h.Logout)
@@ -64,10 +62,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userAgent := r.UserAgent()
-	ip := r.RemoteAddr
-
-	authRes, err := h.service.Login(r.Context(), &req, userAgent, ip)
+	authRes, err := h.service.Login(r.Context(), &req, r.UserAgent(), r.RemoteAddr)
 	if err != nil {
 		response.Error(w, http.StatusUnauthorized, err.Error())
 		return
@@ -83,10 +78,7 @@ func (h *AuthHandler) LoginWithGoogle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userAgent := r.UserAgent()
-	ip := r.RemoteAddr
-
-	authRes, err := h.service.LoginWithGoogle(r.Context(), &req, userAgent, ip)
+	authRes, err := h.service.LoginWithGoogle(r.Context(), &req, r.UserAgent(), r.RemoteAddr)
 	if err != nil {
 		response.Error(w, http.StatusUnauthorized, err.Error())
 		return
@@ -109,8 +101,8 @@ func (h *AuthHandler) SendOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "OTP sent successfully", map[string]interface{}{
-		"phone": req.Phone,
-		"dev_code": code, // Included in response for seamless local testing
+		"phone":    req.Phone,
+		"dev_code": code,
 	})
 }
 
@@ -121,10 +113,7 @@ func (h *AuthHandler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userAgent := r.UserAgent()
-	ip := r.RemoteAddr
-
-	authRes, err := h.service.VerifyOTP(r.Context(), &req, userAgent, ip)
+	authRes, err := h.service.VerifyOTP(r.Context(), &req, r.UserAgent(), r.RemoteAddr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -164,7 +153,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -180,7 +169,7 @@ func (h *AuthHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -202,7 +191,7 @@ func (h *AuthHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) GetAddresses(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -218,7 +207,7 @@ func (h *AuthHandler) GetAddresses(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) AddAddress(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -240,23 +229,22 @@ func (h *AuthHandler) AddAddress(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) DeleteAddress(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
 	idStr := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+	addressID, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid address ID")
 		return
 	}
 
-	if err := h.service.DeleteAddress(r.Context(), uint(id), userID); err != nil {
+	if err := h.service.DeleteAddress(r.Context(), addressID, userID); err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	response.Success(w, http.StatusOK, "Address deleted successfully", nil)
 }
-

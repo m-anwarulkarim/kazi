@@ -92,7 +92,7 @@ func main() {
 	restHandler := restaurant.NewRestaurantHandler(restService)
 
 	orderRepo := order.NewOrderRepository(db)
-	orderService := order.NewOrderService(orderRepo, authRepo, db)
+	orderService := order.NewOrderService(orderRepo, db)
 	orderHandler := order.NewOrderHandler(orderService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)

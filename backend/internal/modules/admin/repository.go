@@ -4,47 +4,45 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
 	"time"
 
-	"github.com/kazi/delivery-platform/internal/modules/auth"
-	"github.com/kazi/delivery-platform/internal/modules/logistics"
-	"github.com/kazi/delivery-platform/internal/modules/order"
-	"github.com/kazi/delivery-platform/internal/modules/restaurant"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
 type AdminRepository interface {
 	GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
-	GetOrderDetail(ctx context.Context, id uint) (*AdminOrderDetailResponse, error)
-	UpdateOrderStatus(ctx context.Context, id uint, status string) error
-	UpdateCallStatus(ctx context.Context, id uint, callStatus, notes string) error
-	CreateConsignment(ctx context.Context, c *logistics.CourierConsignment) error
-	GetConsignments(ctx context.Context, limit, offset int) ([]logistics.CourierConsignment, int64, error)
-	GetProducts(ctx context.Context, restaurantID uint) ([]restaurant.MenuItem, error)
-	GetProductByID(ctx context.Context, id uint) (*restaurant.MenuItem, error)
-	CreateProduct(ctx context.Context, item *restaurant.MenuItem) error
-	UpdateProduct(ctx context.Context, item *restaurant.MenuItem) error
-	GetCategories(ctx context.Context, restaurantID uint) ([]restaurant.Category, error)
-	CreateCategory(ctx context.Context, cat *restaurant.Category) error
-	UpdateCategory(ctx context.Context, cat *restaurant.Category) error
-	GetBlockedIPs(ctx context.Context) ([]auth.BlockedIP, error)
+	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
+	UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error
+	UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error
+	CreateConsignment(ctx context.Context, c *CourierConsignment) error
+	GetConsignments(ctx context.Context, limit, offset int) ([]CourierConsignment, int64, error)
+	GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error)
+	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
+	CreateProduct(ctx context.Context, item *models.Product) error
+	UpdateProduct(ctx context.Context, item *models.Product) error
+	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
+	UpdateCategory(ctx context.Context, cat *models.ProductCategory) error
+	GetBlockedIPs(ctx context.Context) ([]BlockedIP, error)
 	GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, error)
 	GetSecurityStats(ctx context.Context, redisActive bool) (*SecurityStatsResponse, error)
 	CheckIPStatus(ctx context.Context, ip string, inRedis bool) (*IPCheckResponse, error)
 	GetSuspiciousIPCandidates(ctx context.Context, limit int) ([]SuspiciousIPCandidate, error)
-	AddBlockedIP(ctx context.Context, ip *auth.BlockedIP) error
-	RemoveBlockedIP(ctx context.Context, id uint) (string, error)
+	AddBlockedIP(ctx context.Context, ip *BlockedIP) error
+	RemoveBlockedIP(ctx context.Context, id uuid.UUID) (string, error)
 	GetSetting(ctx context.Context, key string) (string, error)
 	SaveSetting(ctx context.Context, key, val, desc string) error
-	GetLiveRiders(ctx context.Context) ([]logistics.Rider, error)
-	GetStores(ctx context.Context) ([]restaurant.Restaurant, error)
-	GetCustomers(ctx context.Context) ([]auth.User, error)
+	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
+	GetStores(ctx context.Context) ([]models.Merchant, error)
+	GetCustomers(ctx context.Context) ([]models.User, error)
 
-	// Activity, Visitors & Bots
 	GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error)
 	CreateActivity(ctx context.Context, act *ActivityLog) error
 	GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error)
@@ -55,11 +53,10 @@ type AdminRepository interface {
 	UpdateBotPolicy(ctx context.Context, key string, isAllowed bool) error
 	ClearBotLogs(ctx context.Context) error
 
-	// Media Gallery & Duplicate Detection
 	GetGalleryMedia(ctx context.Context, q GalleryListQuery) (*GalleryListResponse, error)
 	GetGalleryStats(ctx context.Context) (*GalleryStatsResponse, error)
 	SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*GalleryMedia, error)
-	DeleteGalleryMedia(ctx context.Context, id uint) error
+	DeleteGalleryMedia(ctx context.Context, id uuid.UUID) error
 	SyncExistingMedia(ctx context.Context) (int, error)
 }
 
@@ -74,13 +71,13 @@ func NewAdminRepository(db *gorm.DB) AdminRepository {
 func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error) {
 	resp := &AdminOverviewResponse{}
 
-	// 1. Total GMV / Revenue
-	var totalRev float64
-	r.db.WithContext(ctx).Model(&order.Order{}).
-		Where("status NOT IN ('CANCELLED')").
-		Select("COALESCE(SUM(grand_total), 0)").
-		Scan(&totalRev)
+	var totalRevPaisa int64
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled')").
+		Select("COALESCE(SUM(total_amount), 0)").
+		Scan(&totalRevPaisa)
 
+	totalRev := FromPaisa(totalRevPaisa)
 	resp.TotalRevenue = MetricStat{
 		Value:      fmt.Sprintf("৳%.0f", totalRev),
 		Label:      "মোট বিক্রয় (GMV)",
@@ -89,13 +86,13 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		RawNumber:  totalRev,
 	}
 
-	// 2. Net Platform Commission (est ~15% on items_total + platform_fee)
-	var commission float64
-	r.db.WithContext(ctx).Model(&order.Order{}).
-		Where("status NOT IN ('CANCELLED')").
-		Select("COALESCE(SUM(items_total * 0.15 + platform_fee), 0)").
-		Scan(&commission)
+	var commissionPaisa int64
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled')").
+		Select("COALESCE(SUM(subtotal * 15 / 100 + service_fee), 0)").
+		Scan(&commissionPaisa)
 
+	commission := FromPaisa(commissionPaisa)
 	resp.PlatformCommission = MetricStat{
 		Value:      fmt.Sprintf("৳%.0f", commission),
 		Label:      "প্ল্যাটফর্ম কমিশন",
@@ -104,10 +101,9 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		RawNumber:  commission,
 	}
 
-	// 3. Active Stores
 	var storeCount int64
-	r.db.WithContext(ctx).Model(&restaurant.Restaurant{}).
-		Where("is_active = true AND status = 'APPROVED'").
+	r.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("status = 'active'").
 		Count(&storeCount)
 
 	resp.ActiveStores = MetricStat{
@@ -118,47 +114,35 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		RawNumber:  float64(storeCount),
 	}
 
-	// 4. Online Riders
-	var riderCount int64
-	r.db.WithContext(ctx).Model(&logistics.Rider{}).
-		Where("is_online = true").
-		Count(&riderCount)
-	if riderCount == 0 {
-		// If none online in test db, count total approved riders for UI display
-		r.db.WithContext(ctx).Model(&logistics.Rider{}).Where("is_approved = true").Count(&riderCount)
+	var driverCount int64
+	r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("status = 'online'").
+		Count(&driverCount)
+	if driverCount == 0 {
+		r.db.WithContext(ctx).Model(&models.Driver{}).Where("is_verified = true").Count(&driverCount)
 	}
 
-	resp.OnlineRiders = MetricStat{
-		Value:      fmt.Sprintf("%d", riderCount),
-		Label:      "অনলাইন রাইডার্স",
+	resp.OnlineDrivers = MetricStat{
+		Value:      fmt.Sprintf("%d", driverCount),
+		Label:      "অনলাইন ড্রাইভার্স",
 		ChangeText: "সকল ফিল্ডে সক্রিয়",
 		IsPositive: true,
-		RawNumber:  float64(riderCount),
+		RawNumber:  float64(driverCount),
 	}
 
-	// 5. Courier Banner Data
-	var todayBookings int64
-	var inTransit int64
-	var deliveredToday int64
-	var netCOD float64
-
 	todayStart := time.Now().Truncate(24 * time.Hour)
-	r.db.WithContext(ctx).Model(&logistics.CourierConsignment{}).
-		Where("created_at >= ?", todayStart).
-		Count(&todayBookings)
+	var todayBookings, inTransit, deliveredToday int64
+	var netCODPaisa int64
 
-	r.db.WithContext(ctx).Model(&logistics.CourierConsignment{}).
-		Where("courier_status IN ('IN_TRANSIT', 'PICKED_UP', 'PLACED')").
-		Count(&inTransit)
-
-	r.db.WithContext(ctx).Model(&logistics.CourierConsignment{}).
-		Where("courier_status = 'DELIVERED'").
-		Count(&deliveredToday)
-
-	r.db.WithContext(ctx).Model(&logistics.CourierConsignment{}).
-		Where("courier_status = 'DELIVERED'").
-		Select("COALESCE(SUM(cod_amount), 0)").
-		Scan(&netCOD)
+	r.db.WithContext(ctx).Model(&CourierConsignment{}).
+		Where("created_at >= ?", todayStart).Count(&todayBookings)
+	r.db.WithContext(ctx).Model(&CourierConsignment{}).
+		Where("courier_status IN ('in_transit', 'picked_up', 'placed')").Count(&inTransit)
+	r.db.WithContext(ctx).Model(&CourierConsignment{}).
+		Where("courier_status = 'delivered'").Count(&deliveredToday)
+	r.db.WithContext(ctx).Model(&CourierConsignment{}).
+		Where("courier_status = 'delivered'").
+		Select("COALESCE(SUM(cod_amount), 0)").Scan(&netCODPaisa)
 
 	resp.CourierBanner = CourierBannerData{
 		Provider:       "Steadfast 3PL Logistics",
@@ -166,48 +150,46 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		TodayBookings:  todayBookings,
 		InTransit:      inTransit,
 		DeliveredToday: deliveredToday,
-		NetCODAmount:   netCOD,
+		NetCODAmount:   FromPaisa(netCODPaisa),
 		LastSyncedAt:   time.Now().Format("03:04 PM, 02 Jan"),
 	}
 
-	// 6. 7-Day Sales Trend
 	var trend []DailySalesPoint
 	for i := 6; i >= 0; i-- {
 		targetDate := time.Now().AddDate(0, 0, -i)
 		start := targetDate.Truncate(24 * time.Hour)
 		end := start.Add(24 * time.Hour)
 
-		var daySales float64
+		var daySalesPaisa int64
 		var dayOrders int64
-		r.db.WithContext(ctx).Model(&order.Order{}).
-			Where("created_at >= ? AND created_at < ? AND status NOT IN ('CANCELLED')", start, end).
-			Select("COALESCE(SUM(grand_total), 0) as day_sales, COUNT(*) as day_orders").
-			Row().Scan(&daySales, &dayOrders)
+		r.db.WithContext(ctx).Model(&models.Order{}).
+			Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled')", start, end).
+			Select("COALESCE(SUM(total_amount), 0) as day_sales, COUNT(*) as day_orders").
+			Row().Scan(&daySalesPaisa, &dayOrders)
 
 		trend = append(trend, DailySalesPoint{
 			Date:   targetDate.Format("02 Jan"),
 			Day:    targetDate.Format("Mon"),
-			Sales:  daySales,
+			Sales:  FromPaisa(daySalesPaisa),
 			Orders: dayOrders,
 		})
 	}
 	resp.SalesTrend = trend
 
-	// 7. Status Breakdown
 	statuses := []struct {
 		Status string
 		Color  string
 	}{
-		{"PLACED", "#3B82F6"},
-		{"PREPARING", "#8B5CF6"},
-		{"RIDER_ASSIGNED", "#F59E0B"},
-		{"DELIVERED", "#10B981"},
-		{"CANCELLED", "#EF4444"},
+		{"pending", "#3B82F6"},
+		{"preparing", "#8B5CF6"},
+		{"assigned", "#F59E0B"},
+		{"delivered", "#10B981"},
+		{"cancelled", "#EF4444"},
 	}
 
 	for _, s := range statuses {
 		var cnt int64
-		r.db.WithContext(ctx).Model(&order.Order{}).Where("status = ?", s.Status).Count(&cnt)
+		r.db.WithContext(ctx).Model(&models.Order{}).Where("status = ?", s.Status).Count(&cnt)
 		resp.StatusBreakdown = append(resp.StatusBreakdown, StatusCount{
 			Status: s.Status,
 			Count:  cnt,
@@ -215,10 +197,9 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		})
 	}
 
-	// 8. Recent 10 Orders with Joins
 	baseTx := r.db.WithContext(ctx).Table("orders").
-		Joins("JOIN users ON users.id = orders.customer_id").
-		Joins("LEFT JOIN restaurants ON restaurants.id = orders.restaurant_id").
+		Joins("JOIN users ON users.id = orders.user_id").
+		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id").
 		Order("orders.created_at DESC").
 		Limit(10)
 	orders, err := r.fetchOrderItemsWithDetails(ctx, baseTx)
@@ -231,23 +212,22 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 
 func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB) ([]RecentOrderItem, error) {
 	type ResultRow struct {
-		ID             uint
-		OrderNumber    string
-		CustomerName   string
-		CustomerPhone  string
-		RestaurantName string
-		GrandTotal     float64
-		PaymentMethod  string
-		PaymentStatus  string
-		Status         string
-		CallStatus     string
-		OrderType      string
-		CreatedAt      time.Time
+		ID            uuid.UUID
+		OrderNumber   string
+		CustomerName  string
+		CustomerPhone string
+		MerchantName  string
+		TotalAmount   int64
+		PaymentMethod *string
+		PaymentStatus string
+		Status        string
+		OrderType     string
+		CreatedAt     time.Time
 	}
 
 	var rows []ResultRow
 	err := tx.
-		Select("orders.id, orders.order_number, users.full_name as customer_name, users.phone as customer_phone, restaurants.name as restaurant_name, orders.grand_total, orders.payment_method, orders.payment_status, orders.status, orders.call_status, orders.order_type, orders.created_at").
+		Select("orders.id, orders.order_number, users.full_name as customer_name, users.phone as customer_phone, merchants.business_name as merchant_name, orders.total_amount, orders.payment_method, orders.payment_status, orders.status, orders.order_type, orders.created_at").
 		Scan(&rows).Error
 
 	if err != nil {
@@ -256,23 +236,26 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 
 	items := make([]RecentOrderItem, len(rows))
 	for i, row := range rows {
-		restName := row.RestaurantName
-		if restName == "" {
-			restName = "Parcel Delivery"
+		merchantName := row.MerchantName
+		if merchantName == "" {
+			merchantName = "Parcel Delivery"
+		}
+		pm := ""
+		if row.PaymentMethod != nil {
+			pm = *row.PaymentMethod
 		}
 		items[i] = RecentOrderItem{
-			ID:             row.ID,
-			OrderNumber:    row.OrderNumber,
-			CustomerName:   row.CustomerName,
-			CustomerPhone:  row.CustomerPhone,
-			RestaurantName: restName,
-			GrandTotal:     row.GrandTotal,
-			PaymentMethod:  row.PaymentMethod,
-			PaymentStatus:  row.PaymentStatus,
-			Status:         row.Status,
-			CallStatus:     row.CallStatus,
-			OrderType:      row.OrderType,
-			CreatedAt:      row.CreatedAt,
+			ID:            row.ID,
+			OrderNumber:   row.OrderNumber,
+			CustomerName:  row.CustomerName,
+			CustomerPhone: row.CustomerPhone,
+			MerchantName:  merchantName,
+			TotalAmount:   FromPaisa(row.TotalAmount),
+			PaymentMethod: pm,
+			PaymentStatus: row.PaymentStatus,
+			Status:        row.Status,
+			OrderType:     row.OrderType,
+			CreatedAt:     row.CreatedAt,
 		}
 	}
 	return items, nil
@@ -287,11 +270,11 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 	}
 
 	tx := r.db.WithContext(ctx).Table("orders").
-		Joins("JOIN users ON users.id = orders.customer_id").
-		Joins("LEFT JOIN restaurants ON restaurants.id = orders.restaurant_id")
+		Joins("JOIN users ON users.id = orders.user_id").
+		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id")
 
-	if q.Status != "" && strings.ToUpper(q.Status) != "ALL" {
-		tx = tx.Where("orders.status = ?", strings.ToUpper(q.Status))
+	if q.Status != "" && strings.ToLower(q.Status) != "all" {
+		tx = tx.Where("orders.status = ?", strings.ToLower(q.Status))
 	}
 
 	if q.Search != "" {
@@ -309,16 +292,15 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 		return nil, err
 	}
 
-	// Tab counts for quick tabs UI
 	tabCounts := make(map[string]int64)
 	var allCount int64
-	r.db.WithContext(ctx).Model(&order.Order{}).Count(&allCount)
-	tabCounts["ALL"] = allCount
+	r.db.WithContext(ctx).Model(&models.Order{}).Count(&allCount)
+	tabCounts["all"] = allCount
 
-	tabs := []string{"PLACED", "PREPARING", "READY_FOR_PICKUP", "RIDER_ASSIGNED", "PICKED_UP", "DELIVERED", "CANCELLED"}
+	tabs := []string{"pending", "preparing", "ready", "assigned", "picked_up", "delivered", "cancelled"}
 	for _, t := range tabs {
 		var c int64
-		r.db.WithContext(ctx).Model(&order.Order{}).Where("status = ?", t).Count(&c)
+		r.db.WithContext(ctx).Model(&models.Order{}).Where("status = ?", t).Count(&c)
 		tabCounts[t] = c
 	}
 
@@ -334,28 +316,25 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 	}, nil
 }
 
-func (r *adminRepo) GetOrderDetail(ctx context.Context, id uint) (*AdminOrderDetailResponse, error) {
-	var ord order.Order
+func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error) {
+	var ord models.Order
 	if err := r.db.WithContext(ctx).
-		Preload("Items.Addons").
-		First(&ord, id).Error; err != nil {
+		Preload("Items").
+		First(&ord, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
 
-	var cust auth.User
-	_ = r.db.WithContext(ctx).First(&cust, ord.CustomerID).Error
+	var cust models.User
+	_ = r.db.WithContext(ctx).First(&cust, "id = ?", ord.UserID).Error
 
-	var rest restaurant.Restaurant
-	if ord.RestaurantID != nil && *ord.RestaurantID > 0 {
-		_ = r.db.WithContext(ctx).First(&rest, *ord.RestaurantID).Error
-	}
+	var merch models.Merchant
+	_ = r.db.WithContext(ctx).First(&merch, "id = ?", ord.MerchantID).Error
 
-	// Customer Fraud Profile
 	var custOrderCount int64
-	r.db.WithContext(ctx).Model(&order.Order{}).Where("customer_id = ?", ord.CustomerID).Count(&custOrderCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("user_id = ?", ord.UserID).Count(&custOrderCount)
 
 	var custReturnCount int64
-	r.db.WithContext(ctx).Model(&order.Order{}).Where("customer_id = ? AND status = 'CANCELLED'", ord.CustomerID).Count(&custReturnCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("user_id = ? AND status = 'cancelled'", ord.UserID).Count(&custReturnCount)
 
 	returnRate := 0.0
 	if custOrderCount > 0 {
@@ -374,89 +353,96 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uint) (*AdminOrderDet
 
 	customerName := cust.FullName
 	if customerName == "" {
-		customerName = "Customer #" + fmt.Sprint(ord.CustomerID)
+		customerName = "Customer #" + ord.UserID.String()[:8]
 	}
 	customerPhone := cust.Phone
-	customerEmail := cust.Email
-	isVIP := cust.IsVIP
-
-	restaurantName := rest.Name
-	if restaurantName == "" {
-		restaurantName = "Parcel Delivery"
+	customerEmail := ""
+	if cust.Email != nil {
+		customerEmail = *cust.Email
 	}
-	restaurantPhone := ""
-	restaurantAddress := rest.AddressLine
 
-	// Items Details
+	merchantName := merch.BusinessName
+	if merchantName == "" {
+		merchantName = "Parcel Delivery"
+	}
+	merchantPhone := ""
+	if merch.Phone != nil {
+		merchantPhone = *merch.Phone
+	}
+	merchantAddress := ""
+	if merch.FullAddress != nil {
+		merchantAddress = *merch.FullAddress
+	}
+
 	items := make([]OrderItemDetail, len(ord.Items))
 	for i, item := range ord.Items {
-		var addonNames []string
-		for _, ad := range item.Addons {
-			addonNames = append(addonNames, fmt.Sprintf("%s (+৳%.0f)", ad.AddonName, ad.Price))
-		}
 		items[i] = OrderItemDetail{
-			ID:         item.ID,
-			ItemName:   item.ItemName,
-			Quantity:   item.Quantity,
-			UnitPrice:  item.UnitPrice,
-			Subtotal:   item.TotalPrice,
-			AddonsText: strings.Join(addonNames, ", "),
+			ID:        item.ID,
+			ItemName:  item.ProductName,
+			Quantity:  item.Quantity,
+			UnitPrice: FromPaisa(item.UnitPrice),
+			Subtotal:  FromPaisa(item.TotalPrice),
 		}
 	}
 
-	// Consignment check
-	var consignment logistics.CourierConsignment
-	var consignmentPtr *logistics.CourierConsignment
+	var consignment CourierConsignment
+	var consignmentPtr *CourierConsignment
 	if err := r.db.WithContext(ctx).Where("order_id = ?", ord.ID).First(&consignment).Error; err == nil {
 		consignmentPtr = &consignment
 	}
 
+	var metadata map[string]interface{}
+	if len(ord.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(ord.Metadata), &metadata)
+	}
+
+	pm := ""
+	if ord.PaymentMethod != nil {
+		pm = *ord.PaymentMethod
+	}
+	deliveryAddr := ""
+	if ord.DeliveryAddress != nil {
+		deliveryAddr = *ord.DeliveryAddress
+	}
+
 	resp := &AdminOrderDetailResponse{
-		ID:                  ord.ID,
-		OrderNumber:         ord.OrderNumber,
-		Status:              string(ord.Status),
-		CallStatus:          ord.CallStatus,
-		StaffNotes:          ord.StaffNotes,
-		HandoverPIN:         ord.HandoverPIN,
-		DeliveryOTP:         ord.DeliveryOTP,
-		ItemsTotal:          ord.ItemsTotal,
-		DeliveryFee:         ord.DeliveryFee,
-		PlatformFee:         ord.PlatformFee,
-		DiscountAmount:      ord.DiscountAmount,
-		RiderTip:            ord.RiderTip,
-		GrandTotal:          ord.GrandTotal,
-		PaymentMethod:       string(ord.PaymentMethod),
-		PaymentStatus:       string(ord.PaymentStatus),
-		DeliveryAddress:     ord.DeliveryAddress,
-		DeliveryNotes:       ord.DeliveryNotes,
-		ScheduledAt:         ord.ScheduledAt,
-		EstimatedDeliveryAt: ord.EstimatedDeliveryAt,
-		CreatedAt:           ord.CreatedAt,
+		ID:              ord.ID,
+		OrderNumber:     ord.OrderNumber,
+		Status:          ord.Status,
+		Subtotal:        FromPaisa(ord.Subtotal),
+		DeliveryFee:     FromPaisa(ord.DeliveryFee),
+		ServiceFee:      FromPaisa(ord.ServiceFee),
+		Discount:        FromPaisa(ord.DiscountAmount),
+		Tip:             FromPaisa(ord.TipAmount),
+		TotalAmount:     FromPaisa(ord.TotalAmount),
+		PaymentMethod:   pm,
+		PaymentStatus:   ord.PaymentStatus,
+		DeliveryAddress: deliveryAddr,
+		ScheduledAt:     ord.ScheduledAt,
+		CreatedAt:       ord.CreatedAt,
 		Customer: CustomerFraudProfile{
 			TotalOrders: custOrderCount,
 			ReturnCount: custReturnCount,
 			ReturnRate:  returnRate,
 			RiskLevel:   riskLevel,
 			RiskColor:   riskColor,
-			IsVIP:       isVIP,
-			VisitorIP:   ord.VisitorIP,
-			UserAgent:   ord.UserAgent,
 		},
-		CustomerName:      customerName,
-		CustomerPhone:     customerPhone,
-		CustomerEmail:     customerEmail,
-		RestaurantName:    restaurantName,
-		RestaurantPhone:   restaurantPhone,
-		RestaurantAddress: restaurantAddress,
-		Items:             items,
-		Consignment:       consignmentPtr,
+		CustomerName:    customerName,
+		CustomerPhone:   customerPhone,
+		CustomerEmail:   customerEmail,
+		MerchantName:    merchantName,
+		MerchantPhone:   merchantPhone,
+		MerchantAddress: merchantAddress,
+		Items:           items,
+		Metadata:        metadata,
+		Consignment:     consignmentPtr,
 	}
 
 	return resp, nil
 }
 
-func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uint, status string) error {
-	return r.db.WithContext(ctx).Model(&order.Order{}).
+func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error {
+	return r.db.WithContext(ctx).Model(&models.Order{}).
 		Where("id = ?", id).
 		Updates(map[string]interface{}{
 			"status":     status,
@@ -464,88 +450,87 @@ func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uint, status strin
 		}).Error
 }
 
-func (r *adminRepo) UpdateCallStatus(ctx context.Context, id uint, callStatus, notes string) error {
-	updates := map[string]interface{}{
-		"call_status": callStatus,
-		"updated_at":  time.Now(),
-	}
+func (r *adminRepo) UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error {
+	metadata := map[string]interface{}{"call_status": callStatus}
 	if notes != "" {
-		updates["staff_notes"] = notes
+		metadata["staff_notes"] = notes
 	}
-	return r.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", id).Updates(updates).Error
+	metaJSON, _ := json.Marshal(metadata)
+	return r.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", id).
+		Update("metadata", gorm.Expr("COALESCE(metadata, '{}'::jsonb) || ?::jsonb", string(metaJSON))).Error
 }
 
-func (r *adminRepo) CreateConsignment(ctx context.Context, c *logistics.CourierConsignment) error {
+func (r *adminRepo) CreateConsignment(ctx context.Context, c *CourierConsignment) error {
 	return r.db.WithContext(ctx).Create(c).Error
 }
 
-func (r *adminRepo) GetConsignments(ctx context.Context, limit, offset int) ([]logistics.CourierConsignment, int64, error) {
-	var list []logistics.CourierConsignment
+func (r *adminRepo) GetConsignments(ctx context.Context, limit, offset int) ([]CourierConsignment, int64, error) {
+	var list []CourierConsignment
 	var total int64
-	r.db.WithContext(ctx).Model(&logistics.CourierConsignment{}).Count(&total)
+	r.db.WithContext(ctx).Model(&CourierConsignment{}).Count(&total)
 	err := r.db.WithContext(ctx).Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, total, err
 }
 
-func (r *adminRepo) GetProducts(ctx context.Context, restaurantID uint) ([]restaurant.MenuItem, error) {
-	var items []restaurant.MenuItem
-	tx := r.db.WithContext(ctx).Preload("AddonGroups.Options")
-	if restaurantID > 0 {
-		tx = tx.Where("restaurant_id = ?", restaurantID)
+func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
+	var items []models.Product
+	tx := r.db.WithContext(ctx).Preload("Addons")
+	if merchantID != uuid.Nil {
+		tx = tx.Where("merchant_id = ?", merchantID)
 	}
-	err := tx.Order("priority DESC, created_at DESC").Find(&items).Error
+	err := tx.Order("sort_order DESC, created_at DESC").Find(&items).Error
 	return items, err
 }
 
-func (r *adminRepo) GetProductByID(ctx context.Context, id uint) (*restaurant.MenuItem, error) {
-	var item restaurant.MenuItem
-	err := r.db.WithContext(ctx).Preload("AddonGroups.Options").First(&item, id).Error
+func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error) {
+	var item models.Product
+	err := r.db.WithContext(ctx).Preload("Addons").Preload("Variants.Options").First(&item, "id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
-func (r *adminRepo) CreateProduct(ctx context.Context, item *restaurant.MenuItem) error {
+func (r *adminRepo) CreateProduct(ctx context.Context, item *models.Product) error {
 	return r.db.WithContext(ctx).Create(item).Error
 }
 
-func (r *adminRepo) UpdateProduct(ctx context.Context, item *restaurant.MenuItem) error {
+func (r *adminRepo) UpdateProduct(ctx context.Context, item *models.Product) error {
 	return r.db.WithContext(ctx).Save(item).Error
 }
 
-func (r *adminRepo) GetCategories(ctx context.Context, restaurantID uint) ([]restaurant.Category, error) {
-	var cats []restaurant.Category
-	tx := r.db.WithContext(ctx).Preload("Items")
-	if restaurantID > 0 {
-		tx = tx.Where("restaurant_id = ?", restaurantID)
+func (r *adminRepo) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	var cats []models.ProductCategory
+	tx := r.db.WithContext(ctx).Preload("Products")
+	if merchantID != uuid.Nil {
+		tx = tx.Where("merchant_id = ?", merchantID)
 	}
-	err := tx.Order("priority DESC, name ASC").Find(&cats).Error
+	err := tx.Order("sort_order DESC, name ASC").Find(&cats).Error
 	return cats, err
 }
 
-func (r *adminRepo) CreateCategory(ctx context.Context, cat *restaurant.Category) error {
+func (r *adminRepo) CreateCategory(ctx context.Context, cat *models.ProductCategory) error {
 	return r.db.WithContext(ctx).Create(cat).Error
 }
 
-func (r *adminRepo) UpdateCategory(ctx context.Context, cat *restaurant.Category) error {
+func (r *adminRepo) UpdateCategory(ctx context.Context, cat *models.ProductCategory) error {
 	return r.db.WithContext(ctx).Save(cat).Error
 }
 
-func (r *adminRepo) GetBlockedIPs(ctx context.Context) ([]auth.BlockedIP, error) {
-	var list []auth.BlockedIP
+func (r *adminRepo) GetBlockedIPs(ctx context.Context) ([]BlockedIP, error) {
+	var list []BlockedIP
 	err := r.db.WithContext(ctx).Order("created_at DESC").Find(&list).Error
 	return list, err
 }
 
 func (r *adminRepo) GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, error) {
 	type Result struct {
-		ID            uint
+		ID            uuid.UUID
 		IPAddress     string
 		PhoneNumber   string
 		BlockType     string
 		Reason        string
-		BlockedByID   *uint
+		BlockedByID   *uuid.UUID
 		BlockedByName *string
 		CreatedAt     time.Time
 		UpdatedAt     time.Time
@@ -595,21 +580,19 @@ func (r *adminRepo) GetSecurityStats(ctx context.Context, redisActive bool) (*Se
 	var manualAdminBlocks int64
 	_ = r.db.WithContext(ctx).Table("blocked_ips").Where("block_type ILIKE ?", "%Manual%").Count(&manualAdminBlocks).Error
 
-	var threatsToday int64
 	startOfDay := time.Now().Truncate(24 * time.Hour)
 	var botBlocked int64
 	_ = r.db.WithContext(ctx).Table("bot_activity_logs").Where("action_taken = ? AND created_at >= ?", "BLOCKED", startOfDay).Count(&botBlocked).Error
 	var visitorBlocked int64
 	_ = r.db.WithContext(ctx).Table("visitor_logs").Where("is_blocked = ? AND created_at >= ?", true, startOfDay).Count(&visitorBlocked).Error
-	threatsToday = botBlocked + visitorBlocked
+	threatsToday := botBlocked + visitorBlocked
 
-	var totalHits int64
 	var vHits, bHits int64
 	_ = r.db.WithContext(ctx).Table("visitor_logs").Count(&vHits).Error
 	_ = r.db.WithContext(ctx).Table("bot_activity_logs").Count(&bHits).Error
-	totalHits = vHits + bHits
+	totalHits := vHits + bHits
 
-	var latest auth.BlockedIP
+	var latest BlockedIP
 	var latestIP string
 	var latestAt *time.Time
 	if err := r.db.WithContext(ctx).Order("created_at DESC").First(&latest).Error; err == nil {
@@ -636,7 +619,7 @@ func (r *adminRepo) GetSecurityStats(ctx context.Context, redisActive bool) (*Se
 }
 
 func (r *adminRepo) CheckIPStatus(ctx context.Context, ip string, inRedis bool) (*IPCheckResponse, error) {
-	var item auth.BlockedIP
+	var item BlockedIP
 	isBlocked := false
 	var blockedItem *BlockedIPItem
 
@@ -668,7 +651,6 @@ func (r *adminRepo) CheckIPStatus(ctx context.Context, ip string, inRedis bool) 
 	var botCount int64
 	_ = r.db.WithContext(ctx).Table("bot_activity_logs").Where("ip_address = ?", ip).Count(&botCount).Error
 
-	// Calculate realistic risk score based on real data
 	riskScore := 5
 	if isBlocked {
 		riskScore = 95
@@ -720,7 +702,7 @@ func (r *adminRepo) GetSuspiciousIPCandidates(ctx context.Context, limit int) ([
 	var raw []RawCandidate
 
 	_ = r.db.WithContext(ctx).Raw(`
-		SELECT 
+		SELECT
 			ip_address,
 			location,
 			browser as user_agent,
@@ -752,7 +734,7 @@ func (r *adminRepo) GetSuspiciousIPCandidates(ctx context.Context, limit int) ([
 
 		hint := "স্বাভাবিক ট্রাফিক"
 		if item.IsBot {
-			hint = "স্বয়ংক্রিয় বট স্ক্র্যাপার"
+			hint = "স্বয়ংক্রিয় বট স্ক্র্যাপার"
 		} else if item.HitsCount > 3 {
 			hint = "ঘন ঘন রিকোয়েস্ট প্যাটার্ন"
 		}
@@ -773,8 +755,8 @@ func (r *adminRepo) GetSuspiciousIPCandidates(ctx context.Context, limit int) ([
 	return results, nil
 }
 
-func (r *adminRepo) AddBlockedIP(ctx context.Context, ip *auth.BlockedIP) error {
-	var existing auth.BlockedIP
+func (r *adminRepo) AddBlockedIP(ctx context.Context, ip *BlockedIP) error {
+	var existing BlockedIP
 	if err := r.db.WithContext(ctx).Where("ip_address = ?", ip.IPAddress).First(&existing).Error; err == nil {
 		existing.Reason = ip.Reason
 		if ip.PhoneNumber != "" {
@@ -795,9 +777,9 @@ func (r *adminRepo) AddBlockedIP(ctx context.Context, ip *auth.BlockedIP) error 
 	return r.db.WithContext(ctx).Create(ip).Error
 }
 
-func (r *adminRepo) RemoveBlockedIP(ctx context.Context, id uint) (string, error) {
-	var item auth.BlockedIP
-	if err := r.db.WithContext(ctx).First(&item, id).Error; err != nil {
+func (r *adminRepo) RemoveBlockedIP(ctx context.Context, id uuid.UUID) (string, error) {
+	var item BlockedIP
+	if err := r.db.WithContext(ctx).First(&item, "id = ?", id).Error; err != nil {
 		return "", err
 	}
 	ipStr := item.IPAddress
@@ -808,7 +790,7 @@ func (r *adminRepo) RemoveBlockedIP(ctx context.Context, id uint) (string, error
 }
 
 func (r *adminRepo) GetSetting(ctx context.Context, key string) (string, error) {
-	var s auth.SystemSetting
+	var s SystemSetting
 	err := r.db.WithContext(ctx).Where("key = ?", key).First(&s).Error
 	if err != nil {
 		return "", err
@@ -817,42 +799,39 @@ func (r *adminRepo) GetSetting(ctx context.Context, key string) (string, error) 
 }
 
 func (r *adminRepo) SaveSetting(ctx context.Context, key, val, desc string) error {
-	var s auth.SystemSetting
+	var s SystemSetting
 	err := r.db.WithContext(ctx).Where("key = ?", key).First(&s).Error
 	if err == gorm.ErrRecordNotFound {
-		return r.db.WithContext(ctx).Create(&auth.SystemSetting{
+		return r.db.WithContext(ctx).Create(&SystemSetting{
 			Key:         key,
 			Value:       val,
 			Description: desc,
 		}).Error
 	}
-	return r.db.WithContext(ctx).Model(&auth.SystemSetting{}).
+	return r.db.WithContext(ctx).Model(&SystemSetting{}).
 		Where("key = ?", key).
 		Update("value", val).Error
 }
 
-func (r *adminRepo) GetLiveRiders(ctx context.Context) ([]logistics.Rider, error) {
-	var riders []logistics.Rider
-	err := r.db.WithContext(ctx).Find(&riders).Error
-	return riders, err
+func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
+	var drivers []models.Driver
+	err := r.db.WithContext(ctx).Find(&drivers).Error
+	return drivers, err
 }
 
-func (r *adminRepo) GetStores(ctx context.Context) ([]restaurant.Restaurant, error) {
-	var stores []restaurant.Restaurant
-	err := r.db.WithContext(ctx).Preload("Zone").Order("rating DESC, name ASC").Find(&stores).Error
+func (r *adminRepo) GetStores(ctx context.Context) ([]models.Merchant, error) {
+	var stores []models.Merchant
+	err := r.db.WithContext(ctx).Order("rating_avg DESC, business_name ASC").Find(&stores).Error
 	return stores, err
 }
 
-func (r *adminRepo) GetCustomers(ctx context.Context) ([]auth.User, error) {
-	var users []auth.User
-	err := r.db.WithContext(ctx).Where("role = ?", auth.RoleCustomer).Order("created_at DESC").Find(&users).Error
+func (r *adminRepo) GetCustomers(ctx context.Context) ([]models.User, error) {
+	var users []models.User
+	err := r.db.WithContext(ctx).Where("role = ?", "customer").Order("created_at DESC").Find(&users).Error
 	return users, err
 }
 
-
-// ==============================================================================
-// Activity Logs, Visitor Analytics & Bot Intelligence Implementations
-// ==============================================================================
+// Activity Logs, Visitor Analytics & Bot Intelligence
 
 func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error) {
 	if page < 1 {
@@ -892,7 +871,6 @@ func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, search strin
 		return nil, err
 	}
 
-	// 14-day timeline aggregation
 	timeline := make([]ActivityTimelinePoint, 0, 14)
 	now := time.Now()
 	for i := 13; i >= 0; i-- {
@@ -903,9 +881,8 @@ func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, search strin
 			Where("created_at >= ? AND created_at < ?", dayStart, dayEnd).
 			Count(&count)
 
-		dateStr := dayStart.Format("Jan 2")
 		timeline = append(timeline, ActivityTimelinePoint{
-			Date:        dateStr,
+			Date:        dayStart.Format("Jan 2"),
 			Count:       count,
 			IsHighlight: count > 0,
 			Amount:      fmt.Sprintf("৳%d", count*350),
@@ -935,7 +912,7 @@ func (r *adminRepo) GetVisitorStats(ctx context.Context, rangeFilter string) (*V
 		query = query.Where("created_at >= NOW() - INTERVAL '30 days'")
 	case "this_month":
 		query = query.Where("created_at >= date_trunc('month', NOW())")
-	default: // today
+	default:
 		query = query.Where("created_at >= NOW() - INTERVAL '24 hours'")
 	}
 
@@ -959,12 +936,11 @@ func (r *adminRepo) GetVisitorStats(ctx context.Context, rangeFilter string) (*V
 		liveCount = 14
 	}
 
-	// Funnel calculation
 	var contentRaw, cartRaw, checkoutRaw, orderRaw int64
 	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url = '/' OR path_url LIKE '/restaurants%'").Count(&contentRaw)
 	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url LIKE '/cart%'").Count(&cartRaw)
 	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url LIKE '%checkout%' OR path_url LIKE '/track%'").Count(&checkoutRaw)
-	r.db.WithContext(ctx).Model(&order.Order{}).Count(&orderRaw)
+	r.db.WithContext(ctx).Model(&models.Order{}).Count(&orderRaw)
 
 	if contentRaw == 0 {
 		contentRaw = totalPV / 2
@@ -1051,7 +1027,7 @@ func (r *adminRepo) GetBotMetrics(ctx context.Context, rangeFilter string) (*Bot
 		query = query.Where("created_at >= NOW() - INTERVAL '30 days'")
 	case "this_month":
 		query = query.Where("created_at >= date_trunc('month', NOW())")
-	default: // 7days
+	default:
 		query = query.Where("created_at >= NOW() - INTERVAL '7 days'")
 	}
 
@@ -1082,7 +1058,6 @@ func (r *adminRepo) GetBotMetrics(ctx context.Context, rangeFilter string) (*Bot
 		scrapers = int64(float64(totalVisits) * 0.12)
 	}
 
-	// 7-day daily chart
 	dailyChart := make([]BotDailyPoint, 0, 7)
 	now := time.Now()
 	maxVisits := int64(1)
@@ -1179,11 +1154,9 @@ func (r *adminRepo) GetGalleryMedia(ctx context.Context, q GalleryListQuery) (*G
 		s := "%" + strings.ToLower(q.Search) + "%"
 		tx = tx.Where("LOWER(title) LIKE ? OR LOWER(file_name) LIKE ? OR LOWER(source_name) LIKE ?", s, s, s)
 	}
-
 	if q.SourceType != "" && q.SourceType != "ALL" {
 		tx = tx.Where("source_type = ?", q.SourceType)
 	}
-
 	if q.DuplicateOnly {
 		tx = tx.Where("is_duplicate = ?", true)
 	}
@@ -1255,7 +1228,6 @@ func (r *adminRepo) SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*
 		item.FileHash = hex.EncodeToString(hash[:])
 	}
 
-	// Check if an image with the same hash already exists
 	if item.FileHash != "" {
 		var original GalleryMedia
 		err := r.db.WithContext(ctx).
@@ -1263,7 +1235,7 @@ func (r *adminRepo) SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*
 			Order("created_at ASC").
 			First(&original).Error
 
-		if err == nil && original.ID > 0 {
+		if err == nil && original.ID != uuid.Nil {
 			item.IsDuplicate = true
 			item.DuplicateOfID = &original.ID
 			_ = r.db.WithContext(ctx).Model(&GalleryMedia{}).
@@ -1280,9 +1252,9 @@ func (r *adminRepo) SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*
 	return item, err
 }
 
-func (r *adminRepo) DeleteGalleryMedia(ctx context.Context, id uint) error {
+func (r *adminRepo) DeleteGalleryMedia(ctx context.Context, id uuid.UUID) error {
 	var item GalleryMedia
-	if err := r.db.WithContext(ctx).First(&item, id).Error; err != nil {
+	if err := r.db.WithContext(ctx).First(&item, "id = ?", id).Error; err != nil {
 		return err
 	}
 
@@ -1306,115 +1278,34 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 		return int(count), nil
 	}
 
-	// Curated Real Website Media Items (Products, Stores, Banners)
 	type SeedMedia struct {
-		Title      string
-		FileName   string
-		FileURL    string
-		SizeBytes  int64
-		MimeType   string
-		Dimensions string
-		SourceType string
-		SourceName string
+		Title, FileName, FileURL, MimeType, Dimensions, SourceType, SourceName string
+		SizeBytes                                                               int64
 	}
 
 	seeds := []SeedMedia{
-		{
-			Title:      "স্পেশাল কাচ্চি বিরিয়ানি প্ল্যাটার",
-			FileName:   "kacchi-biryani-pro.webp",
-			FileURL:    "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  348160,
-			MimeType:   "image/webp",
-			Dimensions: "1200 × 800",
-			SourceType: "PRODUCT",
-			SourceName: "বাসমতি খাসির কাচ্চি বিরিয়ানি",
-		},
-		{
-			Title:      "গোরমেট বিফ চিজ বার্গার",
-			FileName:   "double-cheese-burger.webp",
-			FileURL:    "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  225280,
-			MimeType:   "image/webp",
-			Dimensions: "1080 × 1080",
-			SourceType: "PRODUCT",
-			SourceName: "বিফ চিজ ব্লাস্ট বার্গার",
-		},
-		{
-			Title:      "মেগা ডিসকাউন্ট প্রমো ব্যানার",
-			FileName:   "super-offer-banner.webp",
-			FileURL:    "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&auto=format&fit=crop&q=80",
-			SizeBytes:  491520,
-			MimeType:   "image/webp",
-			Dimensions: "1600 × 600",
-			SourceType: "BANNER",
-			SourceName: "হোমপেজ হিরো ব্যানার",
-		},
-		{
-			Title:      "ফার্মের তাজা লাল ডিম",
-			FileName:   "farm-fresh-eggs.webp",
-			FileURL:    "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  286720,
-			MimeType:   "image/webp",
-			Dimensions: "900 × 1200",
-			SourceType: "PRODUCT",
-			SourceName: "ফার্মের লাল ডিম (১ ডজন)",
-		},
-		{
-			Title:      "আড়ং ডেইরি পাস্তুরিত তরল দুধ",
-			FileName:   "dairy-milk-fresh.webp",
-			FileURL:    "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  317440,
-			MimeType:   "image/webp",
-			Dimensions: "1200 × 900",
-			SourceType: "PRODUCT",
-			SourceName: "আড়ং ডেইরি দুধ (১ লিটার)",
-		},
-		{
-			Title:      "স্পেশাল মোরগ পোলাও",
-			FileName:   "morog-polao-delight.webp",
-			FileURL:    "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  266240,
-			MimeType:   "image/webp",
-			Dimensions: "1080 × 1080",
-			SourceType: "PRODUCT",
-			SourceName: "স্পেশাল মোরগ পোলাও",
-		},
-		{
-			Title:      "কাচ্চি ভাই ধানমন্ডি শপ ফ্রন্ট",
-			FileName:   "kacchi-bhai-store.webp",
-			FileURL:    "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  412000,
-			MimeType:   "image/webp",
-			Dimensions: "1280 × 720",
-			SourceType: "STORE",
-			SourceName: "কাচ্চি ভাই - ধানমন্ডি",
-		},
-		{
-			Title:      "টার্বো এক্সপ্রেস মার্ট লোগো ব্যানার",
-			FileName:   "turbo-mart-logo.webp",
-			FileURL:    "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=80",
-			SizeBytes:  194560,
-			MimeType:   "image/webp",
-			Dimensions: "800 × 800",
-			SourceType: "STORE",
-			SourceName: "টার্বো এক্সপ্রেস মার্ট",
-		},
+		{"স্পেশাল কাচ্চি বিরিয়ানি প্ল্যাটার", "kacchi-biryani-pro.webp", "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 800", "PRODUCT", "বাসমতি খাসির কাচ্চি বিরিয়ানি", 348160},
+		{"গোরমেট বিফ চিজ বার্গার", "double-cheese-burger.webp", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "বিফ চিজ ব্লাস্ট বার্গার", 225280},
+		{"মেগা ডিসকাউন্ট প্রমো ব্যানার", "super-offer-banner.webp", "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&auto=format&fit=crop&q=80", "image/webp", "1600 × 600", "BANNER", "হোমপেজ হিরো ব্যানার", 491520},
+		{"ফার্মের তাজা লাল ডিম", "farm-fresh-eggs.webp", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=800&auto=format&fit=crop&q=80", "image/webp", "900 × 1200", "PRODUCT", "ফার্মের লাল ডিম (১ ডজন)", 286720},
+		{"আড়ং ডেইরি পাস্তুরিত তরল দুধ", "dairy-milk-fresh.webp", "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 900", "PRODUCT", "আড়ং ডেইরি দুধ (১ লিটার)", 317440},
+		{"স্পেশাল মোরগ পোলাও", "morog-polao-delight.webp", "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "স্পেশাল মোরগ পোলাও", 266240},
+		{"কাচ্চি ভাই ধানমন্ডি শপ ফ্রন্ট", "kacchi-bhai-store.webp", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", "image/webp", "1280 × 720", "STORE", "কাচ্চি ভাই - ধানমন্ডি", 412000},
+		{"টার্বো এক্সপ্রেস মার্ট লোগো ব্যানার", "turbo-mart-logo.webp", "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=80", "image/webp", "800 × 800", "STORE", "টার্বো এক্সপ্রেস মার্ট", 194560},
 	}
 
 	createdCount := 0
-	var firstBurgerID, firstKacchiID uint
+	var firstBurgerID, firstKacchiID uuid.UUID
 
 	for _, s := range seeds {
 		hash := sha256.Sum256([]byte(s.FileURL))
-		hashStr := hex.EncodeToString(hash[:])
-
 		item := &GalleryMedia{
 			Title:             s.Title,
 			FileName:          s.FileName,
 			FileURL:           s.FileURL,
 			FileSizeBytes:     s.SizeBytes,
 			FileSizeFormatted: FormatFileSize(s.SizeBytes),
-			FileHash:          hashStr,
+			FileHash:          hex.EncodeToString(hash[:]),
 			MimeType:          s.MimeType,
 			Dimensions:        s.Dimensions,
 			SourceType:        s.SourceType,
@@ -1434,48 +1325,29 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 		}
 	}
 
-	// Now insert 2 DUPLICATE images deliberately so duplicate highlight is active & verified!
-	// Duplicate 1: Same burger image re-uploaded for a promotional campaign
-	if firstBurgerID > 0 {
+	if firstBurgerID != uuid.Nil {
 		burgerURL := "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80"
 		hash := sha256.Sum256([]byte(burgerURL))
 		dup1 := &GalleryMedia{
-			Title:             "ডাবল চিজ বার্গার স্পেশাল (কপি আপলোড)",
-			FileName:          "double-cheese-burger-copy2.webp",
-			FileURL:           burgerURL,
-			FileSizeBytes:     225280,
-			FileSizeFormatted: "220 KB",
-			FileHash:          hex.EncodeToString(hash[:]),
-			MimeType:          "image/webp",
-			Dimensions:        "1080 × 1080",
-			SourceType:        "PRODUCT",
-			SourceName:        "বিফ চিজ বার্গার স্পেশাল অফার",
-			UploadedByName:    "মার্চেন্ট স্টাফ",
-			CreatedAt:         time.Now().Add(-5 * time.Minute),
-			UpdatedAt:         time.Now(),
+			Title: "ডাবল চিজ বার্গার স্পেশাল (কপি আপলোড)", FileName: "double-cheese-burger-copy2.webp",
+			FileURL: burgerURL, FileSizeBytes: 225280, FileSizeFormatted: "220 KB",
+			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1080 × 1080",
+			SourceType: "PRODUCT", SourceName: "বিফ চিজ বার্গার স্পেশাল অফার", UploadedByName: "মার্চেন্ট স্টাফ",
+			CreatedAt: time.Now().Add(-5 * time.Minute), UpdatedAt: time.Now(),
 		}
 		_, _ = r.SaveGalleryMedia(ctx, dup1)
 		createdCount++
 	}
 
-	// Duplicate 2: Same biryani image uploaded as menu item duplicate
-	if firstKacchiID > 0 {
+	if firstKacchiID != uuid.Nil {
 		kacchiURL := "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80"
 		hash := sha256.Sum256([]byte(kacchiURL))
 		dup2 := &GalleryMedia{
-			Title:             "কাচ্চি বিরিয়ানি ব্যানার (একই ছবি ২য় বার)",
-			FileName:          "kacchi-platter-duplicate.webp",
-			FileURL:           kacchiURL,
-			FileSizeBytes:     348160,
-			FileSizeFormatted: "340 KB",
-			FileHash:          hex.EncodeToString(hash[:]),
-			MimeType:          "image/webp",
-			Dimensions:        "1200 × 800",
-			SourceType:        "BANNER",
-			SourceName:        "রেস্তোরাঁ প্রোমো স্লাইডার",
-			UploadedByName:    "মার্কেটিং টিম",
-			CreatedAt:         time.Now().Add(-2 * time.Minute),
-			UpdatedAt:         time.Now(),
+			Title: "কাচ্চি বিরিয়ানি ব্যানার (একই ছবি ২য় বার)", FileName: "kacchi-platter-duplicate.webp",
+			FileURL: kacchiURL, FileSizeBytes: 348160, FileSizeFormatted: "340 KB",
+			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1200 × 800",
+			SourceType: "BANNER", SourceName: "রেস্তোরাঁ প্রোমো স্লাইডার", UploadedByName: "মার্কেটিং টিম",
+			CreatedAt: time.Now().Add(-2 * time.Minute), UpdatedAt: time.Now(),
 		}
 		_, _ = r.SaveGalleryMedia(ctx, dup2)
 		createdCount++

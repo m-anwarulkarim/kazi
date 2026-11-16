@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS mini_game_scores;
+DROP TABLE IF EXISTS fresh_market_orders;
+DROP TABLE IF EXISTS transport_tickets;
+DROP TABLE IF EXISTS event_tickets;
+DROP TABLE IF EXISTS telehealth_sessions;
+DROP TABLE IF EXISTS home_service_bookings;
+DROP TABLE IF EXISTS travel_bookings;
+DROP TABLE IF EXISTS charity_donations;
+DROP TABLE IF EXISTS p2p_transfers;

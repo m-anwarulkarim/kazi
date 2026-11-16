@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/redis/go-redis/v9"
 )
@@ -20,13 +21,12 @@ const (
 )
 
 type JWTClaims struct {
-	UserID uint   `json:"user_id"`
+	UserID string `json:"user_id"`
 	Phone  string `json:"phone"`
 	Role   string `json:"role"`
 	jwt.RegisteredClaims
 }
 
-// RequireAuth validates the JWT Bearer token and injects user identity into context
 func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +38,6 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 
 			tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 
-			// Check Redis token blacklist (revoked upon logout)
 			if rdb != nil {
 				ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
 				defer cancel()
@@ -59,8 +58,13 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 				return
 			}
 
-			// Store user details in context
-			ctx := context.WithValue(r.Context(), UserIDKey, claims.UserID)
+			userID, err := uuid.Parse(claims.UserID)
+			if err != nil {
+				response.Error(w, http.StatusUnauthorized, "Invalid user identity in token")
+				return
+			}
+
+			ctx := context.WithValue(r.Context(), UserIDKey, userID)
 			ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
 			ctx = context.WithValue(ctx, UserPhoneKey, claims.Phone)
 
@@ -69,7 +73,6 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 	}
 }
 
-// RequireRole enforces role-based access control (RBAC)
 func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,43 +88,34 @@ func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 				return
 			}
 
-			// Admin has universal superuser access
-			if userRole == "ADMIN" {
+			if userRole == "admin" || userRole == "super_admin" {
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			isAllowed := false
 			for _, role := range allowedRoles {
 				if userRole == role {
-					isAllowed = true
-					break
+					next.ServeHTTP(w, r)
+					return
 				}
 			}
 
-			if !isAllowed {
-				response.Error(w, http.StatusForbidden, "Forbidden: You do not have permission to access this resource")
-				return
-			}
-
-			next.ServeHTTP(w, r)
+			response.Error(w, http.StatusForbidden, "Forbidden: You do not have permission to access this resource")
 		})
 	}
 }
 
-// GetUserID retrieves the authenticated UserID from the request context
-func GetUserID(r *http.Request) uint {
+func GetUserID(r *http.Request) uuid.UUID {
 	val := r.Context().Value(UserIDKey)
 	if val == nil {
-		return 0
+		return uuid.Nil
 	}
-	if id, ok := val.(uint); ok {
+	if id, ok := val.(uuid.UUID); ok {
 		return id
 	}
-	return 0
+	return uuid.Nil
 }
 
-// GetUserRole retrieves the authenticated UserRole from the request context
 func GetUserRole(r *http.Request) string {
 	val := r.Context().Value(UserRoleKey)
 	if val == nil {
@@ -132,4 +126,3 @@ func GetUserRole(r *http.Request) string {
 	}
 	return ""
 }
-

@@ -4,31 +4,31 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
-type NearbyRestaurant struct {
-	Restaurant
+type NearbyMerchant struct {
+	models.Merchant
 	DistanceKm float64 `json:"distance_km"`
 }
 
 type RestaurantRepository interface {
-	FindAll(ctx context.Context, zoneID *uint, storeType *StoreType, limit, offset int) ([]Restaurant, error)
-	FindNear(ctx context.Context, lat, lng float64, radiusKm float64, storeType *StoreType, limit int) ([]NearbyRestaurant, error)
-	FindByID(ctx context.Context, id uint) (*Restaurant, error)
-	FindBySlug(ctx context.Context, slug string) (*Restaurant, error)
-	GetMenuWithItems(ctx context.Context, restaurantID uint) ([]Category, error)
-	GetItemWithAddons(ctx context.Context, itemID uint) (*MenuItem, error)
-	UpdateItemAvailability(ctx context.Context, itemID uint, isAvailable bool) error
-	Create(ctx context.Context, restaurant *Restaurant) error
-	Update(ctx context.Context, restaurant *Restaurant) error
-	AddFavorite(ctx context.Context, customerID uint, restaurantID uint) error
-	RemoveFavorite(ctx context.Context, customerID uint, restaurantID uint) error
-	GetFavorites(ctx context.Context, customerID uint) ([]Restaurant, error)
-	GetAllCuisineTags(ctx context.Context) ([]CuisineTag, error)
-	FindRestaurantsByCuisine(ctx context.Context, cuisineTagID uint, limit, offset int) ([]Restaurant, error)
-	AddCuisineToRestaurant(ctx context.Context, restaurantID, cuisineTagID uint) error
-	RemoveCuisineFromRestaurant(ctx context.Context, restaurantID, cuisineTagID uint) error
+	FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error)
+	FindNear(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error)
+	FindBySlug(ctx context.Context, slug string) (*models.Merchant, error)
+	GetMenuWithItems(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error)
+	UpdateItemAvailability(ctx context.Context, productID uuid.UUID, isAvailable bool) error
+	Create(ctx context.Context, merchant *models.Merchant) error
+	Update(ctx context.Context, merchant *models.Merchant) error
+	AddFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error
+	RemoveFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error
+	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
+	GetAllMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error)
+	FindMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
 }
 
 type restaurantRepository struct {
@@ -39,27 +39,26 @@ func NewRestaurantRepository(db *gorm.DB) RestaurantRepository {
 	return &restaurantRepository{db: db}
 }
 
-func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uint, storeType *StoreType, limit, offset int) ([]Restaurant, error) {
-	var list []Restaurant
-	query := r.db.WithContext(ctx).Model(&Restaurant{}).Where("is_active = ? AND status = ?", true, StoreStatusApproved)
+func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {
+	var list []models.Merchant
+	query := r.db.WithContext(ctx).Model(&models.Merchant{}).Where("status = ?", StoreStatusActive)
 
 	if zoneID != nil {
 		query = query.Where("zone_id = ?", *zoneID)
 	}
-	if storeType != nil {
-		query = query.Where("store_type = ?", *storeType)
+	if businessType != nil {
+		query = query.Where("business_type = ?", *businessType)
 	}
 
 	if limit <= 0 {
 		limit = 20
 	}
 
-	err := query.Order("rating DESC, total_reviews DESC").Limit(limit).Offset(offset).Find(&list).Error
+	err := query.Order("rating_avg DESC, rating_count DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
 }
 
-// FindNear performs an ultra-fast Haversine spatial query for stores within radius km
-func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, radiusKm float64, storeType *StoreType, limit int) ([]NearbyRestaurant, error) {
+func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error) {
 	if limit <= 0 {
 		limit = 20
 	}
@@ -68,137 +67,121 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	}
 
 	query := `
-		SELECT * FROM (
-			SELECT *, (
-				6371 * acos(
-					cos(radians(?)) * cos(radians(latitude)) *
-					cos(radians(longitude) - radians(?)) +
-					sin(radians(?)) * sin(radians(latitude))
-				)
-			) AS distance_km
-			FROM restaurants
-			WHERE is_active = true AND status = 'APPROVED'
+		SELECT *, (
+			6371 * acos(
+				cos(radians(?)) * cos(radians(latitude)) *
+				cos(radians(longitude) - radians(?)) +
+				sin(radians(?)) * sin(radians(latitude))
+			)
+		) AS distance_km
+		FROM merchants
+		WHERE status = 'approved' AND deleted_at IS NULL
 	`
 	args := []interface{}{lat, lng, lat}
 
-	if storeType != nil {
-		query += " AND store_type = ?"
-		args = append(args, *storeType)
+	if businessType != nil {
+		query += " AND business_type = ?"
+		args = append(args, *businessType)
 	}
 
 	query += `
-		) AS nearby_sub
-		WHERE distance_km <= ?
+		HAVING distance_km <= ?
 		ORDER BY distance_km ASC
 		LIMIT ?
 	`
 	args = append(args, radiusKm, limit)
 
-	var results []NearbyRestaurant
+	var results []NearbyMerchant
 	err := r.db.WithContext(ctx).Raw(query, args...).Scan(&results).Error
 	return results, err
 }
 
-func (r *restaurantRepository) FindByID(ctx context.Context, id uint) (*Restaurant, error) {
-	var rest Restaurant
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Schedules").Preload("Cuisines.CuisineTag").First(&rest, id).Error
+func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
+	var merchant models.Merchant
+	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").First(&merchant, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &rest, err
+	return &merchant, err
 }
 
-func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*Restaurant, error) {
-	var rest Restaurant
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Schedules").Preload("Cuisines.CuisineTag").Where("slug = ?", slug).First(&rest).Error
+func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*models.Merchant, error) {
+	var merchant models.Merchant
+	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").Where("slug = ?", slug).First(&merchant).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &rest, err
+	return &merchant, err
 }
 
-func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, restaurantID uint) ([]Category, error) {
-	var categories []Category
-	err := r.db.WithContext(ctx).Where("restaurant_id = ? AND is_active = ?", restaurantID, true).
-		Order("priority ASC").
-		Preload("Items", func(db *gorm.DB) *gorm.DB {
-			return db.Order("priority ASC")
+func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	var categories []models.ProductCategory
+	err := r.db.WithContext(ctx).Where("merchant_id = ? AND is_active = ?", merchantID, true).
+		Order("sort_order ASC").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Where("status = 'active' AND is_available = true").Order("sort_order ASC")
 		}).
-		Preload("Items.AddonGroups.Options").
+		Preload("Products.Variants.Options").
+		Preload("Products.Addons").
 		Find(&categories).Error
 	return categories, err
 }
 
-func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, itemID uint) (*MenuItem, error) {
-	var item MenuItem
-	err := r.db.WithContext(ctx).Preload("AddonGroups.Options").First(&item, itemID).Error
+func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error) {
+	var product models.Product
+	err := r.db.WithContext(ctx).Preload("Variants.Options").Preload("Addons").First(&product, "id = ?", productID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &item, err
+	return &product, err
 }
 
-func (r *restaurantRepository) UpdateItemAvailability(ctx context.Context, itemID uint, isAvailable bool) error {
-	return r.db.WithContext(ctx).Model(&MenuItem{}).Where("id = ?", itemID).Update("is_available", isAvailable).Error
+func (r *restaurantRepository) UpdateItemAvailability(ctx context.Context, productID uuid.UUID, isAvailable bool) error {
+	return r.db.WithContext(ctx).Model(&models.Product{}).Where("id = ?", productID).Update("is_available", isAvailable).Error
 }
 
-func (r *restaurantRepository) Create(ctx context.Context, restaurant *Restaurant) error {
-	return r.db.WithContext(ctx).Create(restaurant).Error
+func (r *restaurantRepository) Create(ctx context.Context, merchant *models.Merchant) error {
+	return r.db.WithContext(ctx).Create(merchant).Error
 }
 
-func (r *restaurantRepository) Update(ctx context.Context, restaurant *Restaurant) error {
-	return r.db.WithContext(ctx).Save(restaurant).Error
+func (r *restaurantRepository) Update(ctx context.Context, merchant *models.Merchant) error {
+	return r.db.WithContext(ctx).Save(merchant).Error
 }
 
-func (r *restaurantRepository) AddFavorite(ctx context.Context, customerID uint, restaurantID uint) error {
-	fav := FavoriteRestaurant{
-		CustomerID:   customerID,
-		RestaurantID: restaurantID,
-	}
-	return r.db.WithContext(ctx).Where("customer_id = ? AND restaurant_id = ?", customerID, restaurantID).FirstOrCreate(&fav).Error
+func (r *restaurantRepository) AddFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error {
+	fav := FavoriteMerchant{UserID: userID, MerchantID: merchantID}
+	return r.db.WithContext(ctx).Where("user_id = ? AND merchant_id = ?", userID, merchantID).FirstOrCreate(&fav).Error
 }
 
-func (r *restaurantRepository) RemoveFavorite(ctx context.Context, customerID uint, restaurantID uint) error {
-	return r.db.WithContext(ctx).Where("customer_id = ? AND restaurant_id = ?", customerID, restaurantID).Delete(&FavoriteRestaurant{}).Error
+func (r *restaurantRepository) RemoveFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error {
+	return r.db.WithContext(ctx).Where("user_id = ? AND merchant_id = ?", userID, merchantID).Delete(&FavoriteMerchant{}).Error
 }
 
-func (r *restaurantRepository) GetFavorites(ctx context.Context, customerID uint) ([]Restaurant, error) {
-	var list []Restaurant
+func (r *restaurantRepository) GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error) {
+	var list []models.Merchant
 	err := r.db.WithContext(ctx).
-		Joins("JOIN favorite_restaurants ON favorite_restaurants.restaurant_id = restaurants.id").
-		Where("favorite_restaurants.customer_id = ? AND restaurants.is_active = ?", customerID, true).
+		Joins("JOIN favorite_merchants ON favorite_merchants.merchant_id = merchants.id").
+		Where("favorite_merchants.user_id = ? AND merchants.deleted_at IS NULL", userID).
 		Find(&list).Error
 	return list, err
 }
 
-func (r *restaurantRepository) GetAllCuisineTags(ctx context.Context) ([]CuisineTag, error) {
-	var tags []CuisineTag
-	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("priority DESC").Find(&tags).Error
+func (r *restaurantRepository) GetAllMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error) {
+	var tags []models.MerchantCategory
+	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("sort_order DESC").Find(&tags).Error
 	return tags, err
 }
 
-func (r *restaurantRepository) FindRestaurantsByCuisine(ctx context.Context, cuisineTagID uint, limit, offset int) ([]Restaurant, error) {
+func (r *restaurantRepository) FindMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var list []Restaurant
+	var list []models.Merchant
 	err := r.db.WithContext(ctx).
-		Joins("JOIN restaurant_cuisines ON restaurant_cuisines.restaurant_id = restaurants.id").
-		Where("restaurant_cuisines.cuisine_tag_id = ? AND restaurants.is_active = ? AND restaurants.status = ?", cuisineTagID, true, StoreStatusApproved).
-		Order("restaurants.rating DESC").
+		Where("business_type = (SELECT slug FROM merchant_categories WHERE id = ?) AND status = ? AND deleted_at IS NULL",
+			categoryID, StoreStatusActive).
+		Order("rating_avg DESC").
 		Limit(limit).Offset(offset).
 		Find(&list).Error
 	return list, err
-}
-
-func (r *restaurantRepository) AddCuisineToRestaurant(ctx context.Context, restaurantID, cuisineTagID uint) error {
-	link := RestaurantCuisine{
-		RestaurantID: restaurantID,
-		CuisineTagID: cuisineTagID,
-	}
-	return r.db.WithContext(ctx).Where("restaurant_id = ? AND cuisine_tag_id = ?", restaurantID, cuisineTagID).FirstOrCreate(&link).Error
-}
-
-func (r *restaurantRepository) RemoveCuisineFromRestaurant(ctx context.Context, restaurantID, cuisineTagID uint) error {
-	return r.db.WithContext(ctx).Where("restaurant_id = ? AND cuisine_tag_id = ?", restaurantID, cuisineTagID).Delete(&RestaurantCuisine{}).Error
 }

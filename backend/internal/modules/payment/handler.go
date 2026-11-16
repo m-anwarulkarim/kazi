@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -20,37 +21,31 @@ func NewPaymentHandler(service PaymentService) *PaymentHandler {
 }
 
 func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public Payment Gateway Callback
 	r.Post("/bkash/callback", h.BKashCallback)
 
-	// Protected Endpoints
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 
-		// Digital Wallet
 		protected.Get("/wallet", h.GetWallet)
 		protected.Post("/wallet/topup", h.TopupWallet)
 		protected.Get("/wallet/transactions", h.GetTransactions)
 
-		// Payment Gateway initiation
 		protected.Post("/bkash/checkout", h.InitiateBKashCheckout)
 
-		// Rider COD cash management
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.Post("/riders/{riderId}/deposit", h.RecordDeposit)
 
-		// VIP / Prime Subscription
-		protected.Get("/vip/plans", h.GetVIPPlans)
-		protected.Get("/vip/status", h.GetVIPStatus)
-		protected.Post("/vip/subscribe", h.SubscribeVIP)
-		protected.Post("/vip/cancel", h.CancelVIP)
-		protected.Get("/vip/history", h.GetVIPHistory)
+		protected.Get("/subscriptions/plans", h.GetSubscriptionPlans)
+		protected.Get("/subscriptions/status", h.GetSubscriptionStatus)
+		protected.Post("/subscriptions/subscribe", h.Subscribe)
+		protected.Post("/subscriptions/cancel", h.CancelSubscription)
+		protected.Get("/subscriptions/history", h.GetSubscriptionHistory)
 	})
 }
 
 func (h *PaymentHandler) GetWallet(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -66,7 +61,7 @@ func (h *PaymentHandler) GetWallet(w http.ResponseWriter, r *http.Request) {
 
 func (h *PaymentHandler) TopupWallet(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -88,7 +83,7 @@ func (h *PaymentHandler) TopupWallet(w http.ResponseWriter, r *http.Request) {
 
 func (h *PaymentHandler) GetTransactions(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -142,14 +137,13 @@ func (h *PaymentHandler) BKashCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PaymentHandler) GetRiderCashLimit(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "riderId")
-	riderID, err := strconv.ParseUint(idStr, 10, 32)
+	riderID, err := uuid.Parse(chi.URLParam(r, "riderId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid rider ID")
 		return
 	}
 
-	cashLimit, err := h.service.GetRiderCashLimit(r.Context(), uint(riderID))
+	cashLimit, err := h.service.GetRiderCashLimit(r.Context(), riderID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -159,8 +153,7 @@ func (h *PaymentHandler) GetRiderCashLimit(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *PaymentHandler) RecordDeposit(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "riderId")
-	riderID, err := strconv.ParseUint(idStr, 10, 32)
+	riderID, err := uuid.Parse(chi.URLParam(r, "riderId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid rider ID")
 		return
@@ -174,7 +167,7 @@ func (h *PaymentHandler) RecordDeposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.RecordRiderCashDeposit(r.Context(), uint(riderID), req.Amount); err != nil {
+	if err := h.service.RecordRiderCashDeposit(r.Context(), riderID, req.Amount); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -182,72 +175,76 @@ func (h *PaymentHandler) RecordDeposit(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Rider deposit recorded, cash debt cleared", nil)
 }
 
-func (h *PaymentHandler) GetVIPPlans(w http.ResponseWriter, r *http.Request) {
-	plans := h.service.GetVIPPlans(r.Context())
-	response.Success(w, http.StatusOK, "VIP subscription plans", plans)
+func (h *PaymentHandler) GetSubscriptionPlans(w http.ResponseWriter, r *http.Request) {
+	plans, err := h.service.GetSubscriptionPlans(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Subscription plans", plans)
 }
 
-func (h *PaymentHandler) GetVIPStatus(w http.ResponseWriter, r *http.Request) {
+func (h *PaymentHandler) GetSubscriptionStatus(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	sub, err := h.service.GetVIPStatus(r.Context(), userID)
+	sub, err := h.service.GetSubscriptionStatus(r.Context(), userID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	if sub == nil {
-		response.Success(w, http.StatusOK, "No active VIP subscription", nil)
+		response.Success(w, http.StatusOK, "No active subscription", nil)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "VIP subscription status", sub)
+	response.Success(w, http.StatusOK, "Subscription status", sub)
 }
 
-func (h *PaymentHandler) SubscribeVIP(w http.ResponseWriter, r *http.Request) {
+func (h *PaymentHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	var req SubscribeVIPRequest
+	var req SubscribePlanRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	sub, err := h.service.SubscribeVIP(r.Context(), userID, &req)
+	sub, err := h.service.Subscribe(r.Context(), userID, &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "VIP subscription activated", sub)
+	response.Success(w, http.StatusCreated, "Subscription activated", sub)
 }
 
-func (h *PaymentHandler) CancelVIP(w http.ResponseWriter, r *http.Request) {
+func (h *PaymentHandler) CancelSubscription(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	if err := h.service.CancelVIP(r.Context(), userID); err != nil {
+	if err := h.service.CancelSubscription(r.Context(), userID); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "VIP subscription cancelled", nil)
+	response.Success(w, http.StatusOK, "Subscription cancelled", nil)
 }
 
-func (h *PaymentHandler) GetVIPHistory(w http.ResponseWriter, r *http.Request) {
+func (h *PaymentHandler) GetSubscriptionHistory(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == 0 {
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -255,11 +252,11 @@ func (h *PaymentHandler) GetVIPHistory(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	history, err := h.service.GetVIPHistory(r.Context(), userID, limit, offset)
+	history, err := h.service.GetSubscriptionHistory(r.Context(), userID, limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "VIP subscription history", history)
+	response.Success(w, http.StatusOK, "Subscription history", history)
 }

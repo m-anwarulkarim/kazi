@@ -7,23 +7,24 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
 
 type PaymentService interface {
-	GetWallet(ctx context.Context, userID uint) (*Wallet, error)
-	TopupWallet(ctx context.Context, userID uint, amount float64, refID string) (*Wallet, error)
-	GetTransactions(ctx context.Context, userID uint, limit, offset int) ([]WalletTransaction, error)
+	GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error)
+	TopupWallet(ctx context.Context, userID uuid.UUID, amount float64, refID string) (*models.Wallet, error)
+	GetTransactions(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error)
 	InitiateBKashCheckout(ctx context.Context, req *BKashCheckoutRequest) (map[string]interface{}, error)
 	ExecuteBKashPayment(ctx context.Context, paymentID, trxID string) error
-	GetRiderCashLimit(ctx context.Context, riderID uint) (*RiderCashLimit, error)
-	RecordRiderCashDeposit(ctx context.Context, riderID uint, amount float64) error
-	GetVIPPlans(ctx context.Context) []VIPPlanInfo
-	GetVIPStatus(ctx context.Context, customerID uint) (*VIPSubscription, error)
-	SubscribeVIP(ctx context.Context, customerID uint, req *SubscribeVIPRequest) (*VIPSubscription, error)
-	CancelVIP(ctx context.Context, customerID uint) error
-	GetVIPHistory(ctx context.Context, customerID uint, limit, offset int) ([]VIPSubscription, error)
+	GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error)
+	RecordRiderCashDeposit(ctx context.Context, riderID uuid.UUID, amount float64) error
+	GetSubscriptionPlans(ctx context.Context) ([]PlanInfoResponse, error)
+	GetSubscriptionStatus(ctx context.Context, userID uuid.UUID) (*models.Subscription, error)
+	Subscribe(ctx context.Context, userID uuid.UUID, req *SubscribePlanRequest) (*models.Subscription, error)
+	CancelSubscription(ctx context.Context, userID uuid.UUID) error
+	GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error)
 }
 
 type paymentService struct {
@@ -35,19 +36,17 @@ func NewPaymentService(repo PaymentRepository, db *gorm.DB) PaymentService {
 	return &paymentService{repo: repo, db: db}
 }
 
-func (s *paymentService) GetWallet(ctx context.Context, userID uint) (*Wallet, error) {
+func (s *paymentService) GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
 	wallet, err := s.repo.GetWalletByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if wallet == nil {
-		// First-time wallet initialization (auto-created on signup)
-		w := &Wallet{
+		w := &models.Wallet{
 			UserID:   userID,
-			UserRole: "CUSTOMER",
 			Currency: "BDT",
-			Balance:  0.00,
-			Version:  1,
+			Balance:  0,
+			IsActive: true,
 		}
 		if err := s.db.WithContext(ctx).Create(w).Error; err != nil {
 			return nil, err
@@ -57,29 +56,29 @@ func (s *paymentService) GetWallet(ctx context.Context, userID uint) (*Wallet, e
 	return wallet, nil
 }
 
-func (s *paymentService) TopupWallet(ctx context.Context, userID uint, amount float64, refID string) (*Wallet, error) {
-	return s.repo.CreditWallet(ctx, userID, amount, SourceWalletTopup, refID, "Digital wallet manual top-up")
+func (s *paymentService) TopupWallet(ctx context.Context, userID uuid.UUID, amount float64, refID string) (*models.Wallet, error) {
+	return s.repo.CreditWallet(ctx, userID, ToPaisa(amount), SourceWalletTopup, refID, "Digital wallet manual top-up")
 }
 
-func (s *paymentService) GetTransactions(ctx context.Context, userID uint, limit, offset int) ([]WalletTransaction, error) {
+func (s *paymentService) GetTransactions(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error) {
 	return s.repo.GetTransactionsByUserID(ctx, userID, limit, offset)
 }
 
 func (s *paymentService) InitiateBKashCheckout(ctx context.Context, req *BKashCheckoutRequest) (map[string]interface{}, error) {
-	var o order.Order
-	if err := s.db.WithContext(ctx).First(&o, req.OrderID).Error; err != nil {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", req.OrderID).Error; err != nil {
 		return nil, errors.New("order not found")
 	}
 
 	paymentID := fmt.Sprintf("BKASH-PAY-%d-%04d", time.Now().Unix(), rand.Intn(10000))
 
 	gatewayLog := &PaymentGatewayLog{
-		OrderID:    req.OrderID,
-		Gateway:    "BKASH",
-		PaymentID:  paymentID,
-		Amount:     req.Amount,
-		Status:     "Initiated",
-		CreatedAt:  time.Now().UTC(),
+		OrderID:   req.OrderID,
+		Gateway:   GatewayBKash,
+		PaymentID: paymentID,
+		Amount:    ToPaisa(req.Amount),
+		Status:    "initiated",
+		CreatedAt: time.Now().UTC(),
 	}
 
 	if err := s.repo.CreatePaymentGatewayLog(ctx, gatewayLog); err != nil {
@@ -91,7 +90,7 @@ func (s *paymentService) InitiateBKashCheckout(ctx context.Context, req *BKashCh
 		"orderID":     req.OrderID,
 		"amount":      req.Amount,
 		"gateway_url": fmt.Sprintf("https://checkout.sandbox.bka.sh/payment/%s", paymentID),
-		"status":      "Initiated",
+		"status":      "initiated",
 	}, nil
 }
 
@@ -105,96 +104,109 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 		trxID = fmt.Sprintf("TRX-%06d", rand.Intn(1000000))
 	}
 
-	if err := s.repo.UpdatePaymentGatewayLog(ctx, paymentID, trxID, "Success"); err != nil {
+	if err := s.repo.UpdatePaymentGatewayLog(ctx, paymentID, trxID, "success"); err != nil {
 		return err
 	}
 
-	// Update order to PAID
-	return s.db.WithContext(ctx).Model(&order.Order{}).Where("id = ?", gatewayLog.OrderID).
+	return s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
 		Updates(map[string]interface{}{
-			"payment_status": order.PaymentStatusPaid,
-			"transaction_id": trxID,
+			"payment_status": "paid",
 		}).Error
 }
 
-func (s *paymentService) GetRiderCashLimit(ctx context.Context, riderID uint) (*RiderCashLimit, error) {
+func (s *paymentService) GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error) {
 	return s.repo.GetRiderCashLimit(ctx, riderID)
 }
 
-func (s *paymentService) RecordRiderCashDeposit(ctx context.Context, riderID uint, amount float64) error {
-	return s.repo.RecordRiderDeposit(ctx, riderID, amount)
+func (s *paymentService) RecordRiderCashDeposit(ctx context.Context, riderID uuid.UUID, amount float64) error {
+	return s.repo.RecordRiderDeposit(ctx, riderID, ToPaisa(amount))
 }
 
-var vipPlans = []VIPPlanInfo{
-	{Plan: VIPPlanMonthly, PriceBDT: 199, DurationDays: 30, FreeDeliveries: 15},
-	{Plan: VIPPlanQuarterly, PriceBDT: 499, DurationDays: 90, FreeDeliveries: 50},
-	{Plan: VIPPlanYearly, PriceBDT: 1499, DurationDays: 365, FreeDeliveries: 200},
+func (s *paymentService) GetSubscriptionPlans(ctx context.Context) ([]PlanInfoResponse, error) {
+	plans, err := s.repo.GetActiveSubscriptionPlans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var resp []PlanInfoResponse
+	for _, p := range plans {
+		info := PlanInfoResponse{
+			ID:       p.ID,
+			Name:     p.Name,
+			NameBn:   p.NameBn,
+			Benefits: p.Benefits,
+		}
+		if p.PriceMonthly != nil {
+			info.PriceMonthlyBDT = FromPaisa(*p.PriceMonthly)
+		}
+		if p.PriceYearly != nil {
+			info.PriceYearlyBDT = FromPaisa(*p.PriceYearly)
+		}
+		resp = append(resp, info)
+	}
+	return resp, nil
 }
 
-func (s *paymentService) GetVIPPlans(ctx context.Context) []VIPPlanInfo {
-	return vipPlans
+func (s *paymentService) GetSubscriptionStatus(ctx context.Context, userID uuid.UUID) (*models.Subscription, error) {
+	return s.repo.GetActiveSubscription(ctx, userID)
 }
 
-func (s *paymentService) GetVIPStatus(ctx context.Context, customerID uint) (*VIPSubscription, error) {
-	return s.repo.GetActiveVIPSubscription(ctx, customerID)
-}
-
-func (s *paymentService) SubscribeVIP(ctx context.Context, customerID uint, req *SubscribeVIPRequest) (*VIPSubscription, error) {
-	existing, err := s.repo.GetActiveVIPSubscription(ctx, customerID)
+func (s *paymentService) Subscribe(ctx context.Context, userID uuid.UUID, req *SubscribePlanRequest) (*models.Subscription, error) {
+	existing, err := s.repo.GetActiveSubscription(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if existing != nil {
-		return nil, errors.New("you already have an active VIP subscription")
+		return nil, errors.New("you already have an active subscription")
 	}
 
-	var planInfo *VIPPlanInfo
-	for _, p := range vipPlans {
-		if p.Plan == req.Plan {
-			planInfo = &p
-			break
-		}
+	plan, err := s.repo.GetSubscriptionPlanByID(ctx, req.PlanID)
+	if err != nil || plan == nil {
+		return nil, errors.New("invalid subscription plan")
 	}
-	if planInfo == nil {
-		return nil, errors.New("invalid VIP plan")
+
+	cycle := req.BillingCycle
+	if cycle != "yearly" {
+		cycle = "monthly"
 	}
 
 	now := time.Now().UTC()
-	sub := &VIPSubscription{
-		CustomerID:     customerID,
-		Plan:           req.Plan,
-		Status:         SubStatusActive,
-		PricePaid:      planInfo.PriceBDT,
-		Currency:       "BDT",
-		StartsAt:       now,
-		ExpiresAt:      now.AddDate(0, 0, planInfo.DurationDays),
-		AutoRenew:      true,
-		PaymentGateway: req.PaymentGateway,
-		GatewayTrxID:   req.GatewayTrxID,
-		FreeDeliveries: planInfo.FreeDeliveries,
-		UsedDeliveries: 0,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+	periodEnd := calculatePeriodEnd(now, cycle)
+	sub := &models.Subscription{
+		UserID:             userID,
+		PlanID:             plan.ID,
+		Status:             SubStatusActive,
+		BillingCycle:       &cycle,
+		CurrentPeriodStart: &now,
+		CurrentPeriodEnd:   &periodEnd,
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 
-	if err := s.repo.CreateVIPSubscription(ctx, sub); err != nil {
-		return nil, fmt.Errorf("failed to create VIP subscription: %w", err)
+	if err := s.repo.CreateSubscription(ctx, sub); err != nil {
+		return nil, fmt.Errorf("failed to create subscription: %w", err)
 	}
 
 	return sub, nil
 }
 
-func (s *paymentService) CancelVIP(ctx context.Context, customerID uint) error {
-	existing, err := s.repo.GetActiveVIPSubscription(ctx, customerID)
+func (s *paymentService) CancelSubscription(ctx context.Context, userID uuid.UUID) error {
+	existing, err := s.repo.GetActiveSubscription(ctx, userID)
 	if err != nil {
 		return err
 	}
 	if existing == nil {
-		return errors.New("no active VIP subscription found")
+		return errors.New("no active subscription found")
 	}
-	return s.repo.CancelVIPSubscription(ctx, customerID)
+	return s.repo.CancelSubscription(ctx, userID)
 }
 
-func (s *paymentService) GetVIPHistory(ctx context.Context, customerID uint, limit, offset int) ([]VIPSubscription, error) {
-	return s.repo.GetVIPSubscriptionHistory(ctx, customerID, limit, offset)
+func (s *paymentService) GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error) {
+	return s.repo.GetSubscriptionHistory(ctx, userID, limit, offset)
+}
+
+func calculatePeriodEnd(start time.Time, billingCycle string) time.Time {
+	if billingCycle == "yearly" {
+		return start.AddDate(1, 0, 0)
+	}
+	return start.AddDate(0, 1, 0)
 }
