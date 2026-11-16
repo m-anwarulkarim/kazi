@@ -136,8 +136,8 @@
 	};
 
 	interface CategoryProduct {
-		id: number;
-		restaurantId: number;
+		id: string;
+		restaurantId: string;
 		restaurantName: string;
 		name: string;
 		description: string;
@@ -242,8 +242,8 @@
 		if (categorySlug === 'biryani') {
 			return [
 				{
-					id: 101,
-					restaurantId: 1,
+					id: '101',
+					restaurantId: '1',
 					restaurantName: 'কাচ্চি ভাই - ধানমন্ডি',
 					name: 'বাসমতি খাসির কাচ্চি বিরিয়ানি',
 					description: '১:১ স্পেশাল বাসমতি চালের সুস্বাদু কাচ্চি, নরম খাসির মাংস, আলু ও বোরহানি কম্বো।',
@@ -256,8 +256,8 @@
 					prepTime: 25
 				},
 				{
-					id: 102,
-					restaurantId: 1,
+					id: '102',
+					restaurantId: '1',
 					restaurantName: 'কাচ্চি ভাই - ধানমন্ডি',
 					name: 'শাহী মোরগ পোলাও ও রোস্ট',
 					description: 'খাঁটি দেশি গাওয়া ঘিয়ে রান্না সুগন্ধি চিনিগুড়া চাল ও আস্ত চিকেন রোস্ট পিস।',
@@ -270,8 +270,8 @@
 					prepTime: 20
 				},
 				{
-					id: 103,
-					restaurantId: 1,
+					id: '103',
+					restaurantId: '1',
 					restaurantName: "সুলতান্স ডাইন - গুলশান",
 					name: 'সুলতানি বাসমতি কাচ্চি ফেস্ট',
 					description: 'মায়াবী সুবাসের স্পেশাল কাচ্চি বিরিয়ানি, ফিরনি, জালি কাবাব ও প্রিমিয়াম বোরহানি।',
@@ -284,8 +284,8 @@
 					prepTime: 30
 				},
 				{
-					id: 104,
-					restaurantId: 1,
+					id: '104',
+					restaurantId: '1',
 					restaurantName: 'হাজীর বিরিয়ানি - পুরান ঢাকা',
 					name: 'ঐতিহ্যবাহী ঢাকাইয়া মাটন বিরিয়ানি',
 					description: 'সরিষার তেলে রান্না খাঁটি পুরান ঢাকার শতবর্ষী ঐতিহ্যবাহী খাসির বিরিয়ানি।',
@@ -298,8 +298,8 @@
 					prepTime: 25
 				},
 				{
-					id: 105,
-					restaurantId: 1,
+					id: '105',
+					restaurantId: '1',
 					restaurantName: 'কাচ্চি ডাইন - বেইলি রোড',
 					name: 'বিফ দম তেহারি ও স্পেশাল কাবাব',
 					description: 'ছোট ছোট নরম গরুর মাংসের টুকরো দিয়ে খাঁটি সরিষার তেলে দমে বসানো তেহারি।',
@@ -312,8 +312,8 @@
 					prepTime: 20
 				},
 				{
-					id: 106,
-					restaurantId: 1,
+					id: '106',
+					restaurantId: '1',
 					restaurantName: 'কাচ্চি ভাই - ধানমন্ডি',
 					name: 'স্পেশাল শাহী মাটন রেজালা',
 					description: 'গাওয়া ঘি ও কাজুবাদাম বাটা গ্রেভিতে রান্না নরম রসালো মাটন রেজালা।',
@@ -330,8 +330,8 @@
 		if (categorySlug === 'burger') {
 			return [
 				{
-					id: 201,
-					restaurantId: 3,
+					id: '201',
+					restaurantId: '3',
 					restaurantName: 'চিলক্স বার্গার্স - বনানী',
 					name: 'বিফ চিজ ব্লাস্ট বার্গার',
 					description: 'ডাবল বিফ প্যাটি, মল্টেন চিজ ফিলিং এবং সিগনেচার স্পাইসি চিলক্স মেয়ো সস।',
@@ -344,8 +344,8 @@
 					prepTime: 20
 				},
 				{
-					id: 202,
-					restaurantId: 3,
+					id: '202',
+					restaurantId: '3',
 					restaurantName: 'টেকআউট - ধানমন্ডি',
 					name: 'স্মোকি চিকেন বার্গার উইথ ব্যাকন',
 					description: 'গ্রিলড চিকেন ব্রেস্ট, স্মোকড সস, আমেরিকান চেডার চিজ ও ফ্রেশ লেটুস।',
@@ -358,8 +358,8 @@
 					prepTime: 18
 				},
 				{
-					id: 203,
-					restaurantId: 3,
+					id: '203',
+					restaurantId: '3',
 					restaurantName: 'বার্গার কিং - গুলশান',
 					name: 'হুপার ডাবল বিফ কম্বো',
 					description: 'ফ্লেম গ্রিলড ১০০% বিফ প্যাটি, সিডস বান, ফ্রেঞ্চ ফ্রাইস ও আনলিমিটেড ড্রিংকস।',
@@ -372,8 +372,8 @@
 					prepTime: 22
 				},
 				{
-					id: 204,
-					restaurantId: 3,
+					id: '204',
+					restaurantId: '3',
 					restaurantName: 'ম্যাডশেফ - বনানী',
 					name: 'ম্যাড নাগা ক্রাঞ্চ বার্গার',
 					description: 'মারাত্মক ঝাল খাঁটি নাগা মরিচের সস, ক্রিস্পি ফ্রাইড প্যাটি ও চিজি ডিপ।',
@@ -390,8 +390,8 @@
 		if (categorySlug === 'pizza') {
 			return [
 				{
-					id: 301,
-					restaurantId: 3,
+					id: '301',
+					restaurantId: '3',
 					restaurantName: 'পিজ্জা হাট - ধানমন্ডি',
 					name: 'চিজ ট্রিপল ক্রাউন পিজ্জা (১২ ইঞ্চি)',
 					description: 'মোৎজারেলা, চেডার ও পারমেজান চিজের ব্লেন্ড সাথে স্পাইসি চিকেন ও মাশরুম।',
@@ -404,8 +404,8 @@
 					prepTime: 25
 				},
 				{
-					id: 302,
-					restaurantId: 3,
+					id: '302',
+					restaurantId: '3',
 					restaurantName: "ডমিনোজ পিজ্জা - গুলশান",
 					name: 'পেপারোনি ফেস্ট পিজ্জা',
 					description: 'ক্রিস্পি ক্রাস্ট, ওরিগানো ফ্লেভারড ইতালিয়ান টমেটো সস ও প্রিমিয়াম বিফ পেপারোনি।',
@@ -418,8 +418,8 @@
 					prepTime: 20
 				},
 				{
-					id: 303,
-					restaurantId: 3,
+					id: '303',
+					restaurantId: '3',
 					restaurantName: 'পিজ্জাগায় ঢাকা - বনানী',
 					name: 'বারবিকিউ চিকেন পিজ্জা (১০ ইঞ্চি)',
 					description: 'স্মোকি বারবিকিউ চিকেন স্লাইস, লাল পেঁয়াজ, বেল পেপার ও এক্সট্রা চিজ টপিং।',
@@ -436,8 +436,8 @@
 		// Generic default dishes
 		return [
 			{
-				id: 401,
-				restaurantId: 1,
+				id: '401',
+				restaurantId: '1',
 				restaurantName: 'কাচ্চি ভাই - ধানমন্ডি',
 				name: `${meta.title} স্পেশাল প্ল্যাট ১`,
 				description: 'তাজা ও খাঁটি উপাদানে তৈরি শহরের অন্যতম জনপ্রিয় সুস্বাদু ডিশ।',
@@ -450,8 +450,8 @@
 				prepTime: 20
 			},
 			{
-				id: 402,
-				restaurantId: 3,
+				id: '402',
+				restaurantId: '3',
 				restaurantName: 'চিলক্স - বনানী',
 				name: `${meta.title} প্রিমিয়াম প্ল্যাটার ২`,
 				description: 'গরম গরম স্পেশাল সিগনেচার সস ও সাইডস সহ উপভোগ করুন।',
@@ -527,12 +527,12 @@
 		}
 	}
 
-	function getCartItemQuantity(dishId: number): number {
+	function getCartItemQuantity(dishId: string): number {
 		const item = cart.items.find((i) => i.menuItemId === dishId);
 		return item ? item.quantity : 0;
 	}
 
-	function updateCartQuantity(dishId: number, delta: number) {
+	function updateCartQuantity(dishId: string, delta: number) {
 		const item = cart.items.find((i) => i.menuItemId === dishId);
 		if (item) {
 			cart.updateQuantity(item.id, delta);
@@ -556,21 +556,21 @@
 				<Button
 					variant="outline"
 					size="icon"
-					class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10 cursor-pointer shadow-2xs"
+					class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 h-10 w-10 cursor-pointer shadow-2xs"
 				>
 					<ArrowLeft class="w-4 h-4" />
 				</Button>
 			</a>
 			<div>
 				<div class="flex items-center gap-2">
-					<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
 						{meta.title}
 					</h1>
 					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[11px] font-bold">
 						{meta.titleEn}
 					</Badge>
 				</div>
-				<p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
 					<MapPin class="w-3.5 h-3.5 text-rose-500" />
 					<span>ডেলিভারি এরিয়া: ধানমন্ডি ও আশেপাশের জোন</span>
 				</p>
@@ -591,11 +591,11 @@
 	<!-- Category Hero Banner with Statistics -->
 	<div class="bg-gradient-to-r {meta.gradient} text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden">
 		<!-- Subtle ambient glow -->
-		<div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white/5 blur-3xl pointer-events-none"></div>
+		<div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white dark:bg-slate-900/5 blur-3xl pointer-events-none"></div>
 
 		<div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
 			<div class="space-y-3 max-w-2xl">
-				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-amber-300 text-xs font-bold border border-white/15">
+				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-slate-900/10 backdrop-blur-md text-amber-300 text-xs font-bold border border-white/15">
 					<Sparkles class="w-3.5 h-3.5 text-amber-400" />
 					<span>সিরিয়াল অনুযায়ী সাজানো সকল প্রোডাক্ট তালিকা</span>
 				</div>
@@ -609,11 +609,11 @@
 				</p>
 
 				<div class="flex flex-wrap items-center gap-3 pt-1 text-xs">
-					<div class="px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
+					<div class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 						<UtensilsCrossed class="w-3.5 h-3.5 text-amber-400" />
 						<span>মোট {toBengaliNum(processedDishes.length)} টি প্রোডাক্ট</span>
 					</div>
-					<div class="px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
+					<div class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 						<ShieldCheck class="w-3.5 h-3.5 text-emerald-400" />
 						<span>{toBengaliNum(uniqueRestaurantsCount)} টি বিশ্বস্ত রেস্তোরাঁ</span>
 					</div>
@@ -638,22 +638,22 @@
 	</div>
 
 	<!-- Controls Bar: Search & Sorting Filters -->
-	<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
+	<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
 		<div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
 			<!-- In-Category Search -->
 			<div class="relative flex-1 max-w-md">
-				<Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+				<Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
 				<input
 					type="text"
 					bind:value={searchQuery}
 					placeholder="{meta.title}-এর মধ্যে খুঁজুন (খাবার বা রেস্তোরাঁ)..."
-					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 transition-all text-slate-900 bg-slate-50/50"
+					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 transition-all text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800"
 				/>
 			</div>
 
 			<!-- Sorting Tabs -->
 			<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-				<span class="text-[11px] font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
+				<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 shrink-0 mr-1 flex items-center gap-1">
 					<SlidersHorizontal class="w-3 h-3" />
 					<span>সর্টিং:</span>
 				</span>
@@ -662,7 +662,7 @@
 					onclick={() => (sortBy = 'serial')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'serial'
 						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
+						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					সিরিয়াল অনুযায়ী
 				</button>
@@ -671,7 +671,7 @@
 					onclick={() => (sortBy = 'price_asc')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'price_asc'
 						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
+						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					দাম: কম থেকে বেশি
 				</button>
@@ -680,7 +680,7 @@
 					onclick={() => (sortBy = 'price_desc')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'price_desc'
 						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
+						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					দাম: বেশি থেকে কম
 				</button>
@@ -689,7 +689,7 @@
 					onclick={() => (sortBy = 'rating')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'rating'
 						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
+						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					সেরা রেটিং
 				</button>
@@ -701,7 +701,7 @@
 	{#if loading}
 		<div class="py-24 text-center space-y-3">
 			<div class="w-8 h-8 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
-			<p class="text-xs text-slate-500 font-medium">{meta.title}-এর প্রোডাক্টসমূহ লোড হচ্ছে...</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{meta.title}-এর প্রোডাক্টসমূহ লোড হচ্ছে...</p>
 		</div>
 	{:else if processedDishes.length > 0}
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -709,10 +709,10 @@
 				{@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
 				{@const cartQty = getCartItemQuantity(dish.id)}
 
-				<div class="rounded-2xl border border-slate-200/80 bg-white hover:border-[#5B4DFF]/40 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
+				<div class="rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-900 hover:border-[#5B4DFF]/40 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
 					<!-- Top Image Container with Serial Badge -->
 					<div>
-						<div class="relative aspect-4/3 overflow-hidden bg-slate-100">
+						<div class="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
 							<img
 								src={dish.imageUrl}
 								alt={dish.name}
@@ -756,24 +756,24 @@
 						<!-- Content Details -->
 						<div class="p-3.5 space-y-2">
 							<div class="flex items-start justify-between gap-2">
-								<h3 class="font-bold text-sm text-slate-900 group-hover:text-[#5B4DFF] transition-colors leading-snug line-clamp-1">
+								<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors leading-snug line-clamp-1">
 									{dish.name}
 								</h3>
 							</div>
 
-							<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+							<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
 								{dish.description}
 							</p>
 						</div>
 					</div>
 
 					<!-- Bottom Pricing & Add to Cart Controls -->
-					<div class="p-3.5 pt-0 border-t border-slate-100/80 mt-2 flex items-center justify-between gap-3">
+					<div class="p-3.5 pt-0 border-t border-slate-100 dark:border-slate-800/80 mt-2 flex items-center justify-between gap-3">
 						<div>
 							<div class="flex items-baseline gap-1.5">
-								<span class="text-base font-black text-slate-900">৳{toBengaliNum(finalPrice)}</span>
+								<span class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(finalPrice)}</span>
 								{#if dish.discountPrice > 0}
-									<span class="text-xs text-slate-400 line-through">৳{toBengaliNum(dish.basePrice)}</span>
+									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">৳{toBengaliNum(dish.basePrice)}</span>
 								{/if}
 							</div>
 							<span class="text-[10px] text-emerald-600 font-semibold block">তাজা ডেলিভারি</span>
@@ -786,7 +786,7 @@
 									<button
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, -1)}
-										class="w-6 h-6 rounded-lg bg-white flex items-center justify-center text-[#5B4DFF] hover:bg-violet-100 transition-colors shadow-2xs font-bold cursor-pointer"
+										class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-[#5B4DFF] hover:bg-violet-100 transition-colors shadow-2xs font-bold cursor-pointer"
 										title="কমান"
 									>
 										<Minus class="w-3 h-3" />
@@ -818,11 +818,11 @@
 			{/each}
 		</div>
 	{:else}
-		<div class="py-20 text-center bg-white rounded-3xl border border-slate-200/80 p-8 space-y-4">
+		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 p-8 space-y-4">
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 mx-auto" />
 			<div class="space-y-1">
 				<h3 class="text-base font-bold text-slate-800">কোনো খাবার পাওয়া যায়নি</h3>
-				<p class="text-xs text-slate-500">আপনার সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</p>
 			</div>
 			<Button
 				variant="outline"
@@ -847,7 +847,7 @@
 						<ShoppingBag class="w-5 h-5" />
 					</div>
 					<div>
-						<div class="text-xs text-slate-400">
+						<div class="text-xs text-slate-400 dark:text-slate-500">
 							{toBengaliNum(cart.totalCount)} টি আইটেম ({cart.restaurantName || 'রেস্তোরাঁ'})
 						</div>
 						<div class="text-base font-black text-white">

@@ -29,13 +29,13 @@
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
-		id: number;
+		id: string;
 		addon_name: string;
 		price: number;
 	}
 
 	interface OrderItem {
-		id: number;
+		id: string;
 		item_name: string;
 		quantity: number;
 		unit_price: number;
@@ -44,7 +44,7 @@
 	}
 
 	interface Order {
-		id: number;
+		id: string;
 		order_number: string;
 		status: string;
 		items_total: number;
@@ -91,7 +91,7 @@
 			case 'CANCELLED':
 				return { label: 'বাতিলকৃত', class: 'bg-rose-100 text-rose-800 border-rose-200' };
 			default:
-				return { label: status, class: 'bg-slate-100 text-slate-800 border-slate-200' };
+				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
 	}
 
@@ -202,22 +202,22 @@
 	<title>আমার অর্ডারসমূহ | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] py-8 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-4xl mx-auto space-y-6">
 		<!-- Header -->
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-3">
 				<a href="/">
-					<Button variant="outline" size="icon" class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10">
+					<Button variant="outline" size="icon" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white h-10 w-10">
 						<ArrowLeft class="w-4 h-4" />
 					</Button>
 				</a>
 				<div>
-					<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<ShoppingBag class="w-6 h-6 text-[#5B4DFF]" />
 						<span>আমার অর্ডারসমূহ</span>
 					</h1>
-					<p class="text-xs text-slate-500 mt-0.5">
+					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
 						আপনার সাম্প্রতিক এবং অতীতের সকল অর্ডারের তালিকা ও লাইভ ট্র্যাকিং
 					</p>
 				</div>
@@ -228,7 +228,7 @@
 					<Button
 						variant="outline"
 						size="sm"
-						class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5"
+						class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5"
 						onclick={() => fetchOrders(true)}
 						disabled={loading}
 					>
@@ -249,52 +249,52 @@
 		</div>
 
 		{#if loading}
-			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white">
+			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
-					<p class="text-sm font-semibold text-slate-700">অর্ডার লোড হচ্ছে...</p>
+					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">অর্ডার লোড হচ্ছে...</p>
 				</div>
 			</Card>
 		{:else if !auth.isLoggedIn}
 			<!-- UN-AUTHENTICATED STATE: Clean Customer Login & Guest Tracking -->
 			<div class="grid grid-cols-1 md:grid-cols-12 gap-6">
 				<!-- Customer Login Card (7 cols) -->
-				<div class="md:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
+				<div class="md:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
 					<div class="flex items-center gap-3">
 						<div class="w-12 h-12 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center border border-violet-100 shadow-2xs shrink-0">
 							<User class="w-6 h-6" />
 						</div>
 						<div>
-							<h2 class="text-lg font-black text-slate-900 tracking-tight">আপনার অর্ডার দেখতে লগইন করুন</h2>
-							<p class="text-xs text-slate-500">মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে আপনার অর্ডার হিস্টোরি দেখুন</p>
+							<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight">আপনার অর্ডার দেখতে লগইন করুন</h2>
+							<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500">মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে আপনার অর্ডার হিস্টোরি দেখুন</p>
 						</div>
 					</div>
 
 					<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4 pt-2">
 						<div>
-							<label for="order-phone" class="block text-xs font-bold text-slate-700 mb-1">ফোন নম্বর</label>
+							<label for="order-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর</label>
 							<div class="relative">
-								<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+								<Phone class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
 								<input
 									id="order-phone"
 									type="text"
 									bind:value={loginPhone}
 									placeholder="+8801XXXXXXXXX"
-									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 								/>
 							</div>
 						</div>
 
 						<div>
-							<label for="order-pass" class="block text-xs font-bold text-slate-700 mb-1">পাসওয়ার্ড</label>
+							<label for="order-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পাসওয়ার্ড</label>
 							<div class="relative">
-								<Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+								<Lock class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
 								<input
 									id="order-pass"
 									type="password"
 									bind:value={loginPassword}
 									placeholder="পাসওয়ার্ড লিখুন"
-									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 								/>
 							</div>
 						</div>
@@ -315,7 +315,7 @@
 					</form>
 
 					<!-- Quick 1-Click Demo Login -->
-					<div class="pt-2 border-t border-slate-100">
+					<div class="pt-2 border-t border-slate-100 dark:border-slate-800">
 						<button
 							type="button"
 							onclick={handleQuickDemoLogin}
@@ -356,14 +356,14 @@
 
 						<Button
 							type="submit"
-							class="w-full bg-white hover:bg-slate-100 text-slate-900 rounded-xl h-10 text-xs font-bold gap-1.5 shadow-sm"
+							class="w-full bg-white dark:bg-slate-900 hover:bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl h-10 text-xs font-bold gap-1.5 shadow-sm"
 						>
 							<span>অর্ডার ট্র্যাক করুন</span>
 							<ArrowRight class="w-3.5 h-3.5" />
 						</Button>
 					</form>
 
-					<div class="text-[11px] text-slate-400 flex items-center gap-1.5 pt-2 border-t border-white/10">
+					<div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 pt-2 border-t border-white/10">
 						<PackageCheck class="w-4 h-4 text-emerald-400 shrink-0" />
 						<span>রাইডারের লাইভ জিপিএস লোকেশন ও ডেলিভারি ওটিপি ট্র্যাক করুন</span>
 					</div>
@@ -387,18 +387,18 @@
 			<!-- LOGGED IN USER EXPERIENCE -->
 
 			<!-- Top Customer Info Strip -->
-			<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
 				<div class="flex items-center gap-3">
 					<div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white font-black text-lg flex items-center justify-center shadow-xs">
 						<span>{auth.user?.full_name?.charAt(0) || 'আ'}</span>
 					</div>
 					<div>
 						<div class="flex items-center gap-2">
-							<span class="text-sm font-bold text-slate-900">{auth.user?.full_name || 'আসিফ আহমেদ'}</span>
+							<span class="text-sm font-bold text-slate-900 dark:text-white">{auth.user?.full_name || 'আসিফ আহমেদ'}</span>
 							<Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] px-1.5 py-0">ভেরিফাইড কাস্টমার</Badge>
 						</div>
-						<p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-							<Phone class="w-3 h-3 text-slate-400" />
+						<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5 flex items-center gap-1">
+							<Phone class="w-3 h-3 text-slate-400 dark:text-slate-500" />
 							<span>{auth.user?.phone || '+8801733333333'}</span>
 						</p>
 					</div>
@@ -406,7 +406,7 @@
 
 				<div class="flex items-center gap-3">
 					<div class="text-right">
-						<span class="text-[11px] text-slate-400">অর্ডারের সংখ্যা</span>
+						<span class="text-[11px] text-slate-400 dark:text-slate-500">অর্ডারের সংখ্যা</span>
 						<p class="text-sm font-black text-[#5B4DFF]">{orders.length}টি অর্ডার</p>
 					</div>
 				</div>
@@ -417,41 +417,41 @@
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'ALL')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ALL' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ALL' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
 					সকল অর্ডার ({orders.length})
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'ACTIVE')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ACTIVE' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ACTIVE' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
 					চলমান অর্ডার ({activeCount})
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'DELIVERED')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'DELIVERED' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'DELIVERED' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
 					ডেলিভারি সম্পন্ন ({deliveredCount})
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'CANCELLED')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'CANCELLED' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'CANCELLED' ? 'bg-[#5B4DFF] text-white shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
 					বাতিলকৃত ({cancelledCount})
 				</button>
 			</div>
 
 			{#if filteredOrders.length === 0}
-				<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white">
+				<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 					<div class="flex flex-col items-center justify-center space-y-3">
 						<ShoppingBag class="w-12 h-12 text-slate-300" />
 						<p class="text-base font-bold text-slate-800">
 							{selectedTab === 'ALL' ? 'এখনো কোনো অর্ডার করেননি' : 'এই ক্যাটাগরিতে কোনো অর্ডার পাওয়া যায়নি'}
 						</p>
-						<p class="text-xs text-slate-500 max-w-sm">
+						<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 max-w-sm">
 							আপনার পছন্দের রেস্তোরাঁ থেকে সুস্বাদু খাবার অথবা টার্বো মার্ট থেকে গ্রোসারি অর্ডার করুন।
 						</p>
 						<a href="/">
@@ -464,17 +464,17 @@
 			{:else}
 				<div class="space-y-4">
 					{#each filteredOrders as ord}
-						<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white overflow-hidden hover:border-violet-300 transition-all">
+						<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden hover:border-violet-300 transition-all">
 							<div class="p-5 sm:p-6">
-								<div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+								<div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
 									<div>
 										<div class="flex items-center gap-2">
-											<span class="text-sm font-black text-slate-900 font-mono">#{ord.order_number}</span>
+											<span class="text-sm font-black text-slate-900 dark:text-white font-mono">#{ord.order_number}</span>
 											<Badge class="{getStatusBadge(ord.status).class} text-[10px] px-2 py-0.5 font-bold">
 												{getStatusBadge(ord.status).label}
 											</Badge>
 										</div>
-										<p class="text-xs text-slate-400 mt-1 flex items-center gap-1">
+										<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 flex items-center gap-1">
 											<Clock class="w-3 h-3" />
 											<span>{new Date(ord.created_at).toLocaleString('bn-BD')}</span>
 										</p>
@@ -482,7 +482,7 @@
 
 									<div class="flex items-center gap-3">
 										<div class="text-right">
-											<span class="text-xs text-slate-400">সর্বমোট</span>
+											<span class="text-xs text-slate-400 dark:text-slate-500">সর্বমোট</span>
 											<p class="text-base font-black text-[#5B4DFF] font-mono">৳{ord.grand_total}</p>
 										</div>
 
@@ -500,23 +500,23 @@
 									<div class="space-y-1">
 										{#if ord.items && ord.items.length > 0}
 											{#each ord.items.slice(0, 2) as itm}
-												<p class="text-xs text-slate-700 flex items-center gap-1.5">
+												<p class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 													<span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
 													<span class="font-medium">{itm.item_name}</span>
-													<span class="text-slate-400">× {itm.quantity}</span>
+													<span class="text-slate-400 dark:text-slate-500">× {itm.quantity}</span>
 												</p>
 											{/each}
 											{#if ord.items.length > 2}
-												<p class="text-[11px] text-slate-400 italic">
+												<p class="text-[11px] text-slate-400 dark:text-slate-500 italic">
 													আরও {ord.items.length - 2}টি আইটেম...
 												</p>
 											{/if}
 										{:else}
-											<p class="text-xs text-slate-500 italic">অর্ডারের আইটেম বিস্তারিত</p>
+											<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 italic">অর্ডারের আইটেম বিস্তারিত</p>
 										{/if}
 									</div>
 
-									<div class="text-xs text-slate-500 flex items-center gap-1">
+									<div class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 flex items-center gap-1">
 										<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
 										<span class="truncate max-w-xs">{ord.delivery_address || 'ঢাকা, বাংলাদেশ'}</span>
 									</div>

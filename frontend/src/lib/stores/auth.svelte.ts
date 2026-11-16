@@ -59,6 +59,15 @@ class AuthStore {
 		return this.user?.role === 'rider';
 	}
 
+	setTokens(accessToken: string, refreshToken?: string) {
+		this.token = accessToken;
+		this.isLoggedIn = true;
+		if (typeof window !== 'undefined') {
+			localStorage.setItem('access_token', accessToken);
+			if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+		}
+	}
+
 	private persist(data: LoginResponse) {
 		this.token = data.access_token;
 		this.user = data.user;

@@ -4,7 +4,7 @@
 	import { toast } from 'svelte-sonner';
 
 	interface RestaurantItem {
-		id: number;
+		id: string;
 		name: string;
 		slug?: string;
 		rating?: number;
@@ -15,8 +15,8 @@
 	}
 
 	interface DishItem {
-		id: number;
-		restaurantId: number;
+		id: string;
+		restaurantId: string;
 		restaurantName: string;
 		name: string;
 		description?: string;

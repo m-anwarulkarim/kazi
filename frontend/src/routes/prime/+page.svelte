@@ -15,7 +15,7 @@
 	}
 
 	interface VIPSubscription {
-		id: number;
+		id: string;
 		plan: string;
 		status: string;
 		price_paid: number;
@@ -151,8 +151,8 @@
 		switch (status) {
 			case 'ACTIVE': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
 			case 'CANCELLED': return 'bg-rose-50 text-rose-700 border-rose-200';
-			case 'EXPIRED': return 'bg-slate-100 text-slate-600 border-slate-200';
-			default: return 'bg-slate-100 text-slate-600 border-slate-200';
+			case 'EXPIRED': return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700';
+			default: return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700';
 		}
 	}
 
@@ -190,33 +190,33 @@
 
 			<!-- Benefit Highlights -->
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 max-w-3xl mx-auto">
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
 					<div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
 						<Bike class="w-5 h-5 text-emerald-400" />
 					</div>
 					<div class="text-left">
 						<h3 class="text-xs font-black text-white">ফ্রি ডেলিভারি</h3>
-						<p class="text-[10px] text-slate-400">সব ফুড ও মার্ট অর্ডারে</p>
+						<p class="text-[10px] text-slate-400 dark:text-slate-500">সব ফুড ও মার্ট অর্ডারে</p>
 					</div>
 				</div>
 
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
 					<div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center shrink-0">
 						<Shield class="w-5 h-5 text-violet-400" />
 					</div>
 					<div class="text-left">
 						<h3 class="text-xs font-black text-white">প্রায়োরিটি সাপোর্ট</h3>
-						<p class="text-[10px] text-slate-400">দ্রুত সমস্যা সমাধান</p>
+						<p class="text-[10px] text-slate-400 dark:text-slate-500">দ্রুত সমস্যা সমাধান</p>
 					</div>
 				</div>
 
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
 					<div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
 						<Gift class="w-5 h-5 text-amber-400" />
 					</div>
 					<div class="text-left">
 						<h3 class="text-xs font-black text-white">এক্সক্লুসিভ অফার</h3>
-						<p class="text-[10px] text-slate-400">মেম্বার-অনলি ডিলস</p>
+						<p class="text-[10px] text-slate-400 dark:text-slate-500">মেম্বার-অনলি ডিলস</p>
 					</div>
 				</div>
 			</div>
@@ -229,7 +229,7 @@
 		<!-- ============================================ -->
 		{#if isActive && currentSub}
 			<section class="space-y-3">
-				<h2 class="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
+				<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<CheckCircle2 class="w-5 h-5 text-emerald-500" />
 					<span>আপনার বর্তমান সাবস্ক্রিপশন</span>
 				</h2>
@@ -243,7 +243,7 @@
 										<Crown class="w-6 h-6" />
 									</div>
 									<div>
-										<h3 class="font-black text-lg text-slate-900">
+										<h3 class="font-black text-lg text-slate-900 dark:text-white">
 											কাজী প্রাইম — {planMeta[currentSub.plan]?.label || currentSub.plan}
 										</h3>
 										<Badge class="mt-1 {statusColor(currentSub.status)} text-[10px] font-bold border">
@@ -254,20 +254,20 @@
 
 								<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">মেয়াদ বাকি</p>
-										<p class="text-sm font-black text-slate-900">{daysLeft} দিন</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">মেয়াদ বাকি</p>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{daysLeft} দিন</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">মেয়াদ শেষ</p>
-										<p class="text-sm font-black text-slate-900">{formatDate(currentSub.expires_at)}</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">মেয়াদ শেষ</p>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{formatDate(currentSub.expires_at)}</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ফ্রি ডেলিভারি বাকি</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">ফ্রি ডেলিভারি বাকি</p>
 										<p class="text-sm font-black text-emerald-600">{remainingDeliveries} / {currentSub.free_deliveries}</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">পরিশোধিত</p>
-										<p class="text-sm font-black text-slate-900">৳{currentSub.price_paid}</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">পরিশোধিত</p>
+										<p class="text-sm font-black text-slate-900 dark:text-white">৳{currentSub.price_paid}</p>
 									</div>
 								</div>
 							</div>
@@ -299,11 +299,11 @@
 		<!-- ============================================ -->
 		<section class="space-y-4">
 			<div class="text-center space-y-2">
-				<h2 class="text-xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+				<h2 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-2">
 					<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
 					<span>প্ল্যান বেছে নিন</span>
 				</h2>
-				<p class="text-xs text-slate-500">আপনার প্রয়োজন অনুযায়ী সবচেয়ে উপযুক্ত প্ল্যান সিলেক্ট করুন</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার প্রয়োজন অনুযায়ী সবচেয়ে উপযুক্ত প্ল্যান সিলেক্ট করুন</p>
 			</div>
 
 			{#if loading}
@@ -332,15 +332,15 @@
 											<IconComp class="w-6 h-6" />
 										</div>
 										<div>
-											<h3 class="font-black text-lg text-slate-900">{meta.label}</h3>
-											<p class="text-[10px] text-slate-500">{plan.duration_days} দিন মেয়াদ</p>
+											<h3 class="font-black text-lg text-slate-900 dark:text-white">{meta.label}</h3>
+											<p class="text-[10px] text-slate-500 dark:text-slate-400">{plan.duration_days} দিন মেয়াদ</p>
 										</div>
 									</div>
 
 									<div class="space-y-1">
 										<div class="flex items-baseline gap-1">
-											<span class="text-3xl font-black text-slate-900">৳{plan.price_bdt}</span>
-											<span class="text-xs text-slate-400 font-semibold">/ {meta.label}</span>
+											<span class="text-3xl font-black text-slate-900 dark:text-white">৳{plan.price_bdt}</span>
+											<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">/ {meta.label}</span>
 										</div>
 										{#if plan.plan === 'QUARTERLY'}
 											<p class="text-[10px] text-emerald-600 font-bold">মাসিক থেকে ১৭% সাশ্রয়!</p>
@@ -351,19 +351,19 @@
 
 									<!-- Features List -->
 									<ul class="space-y-2.5">
-										<li class="flex items-center gap-2.5 text-xs text-slate-700">
+										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
 											<span><strong class="font-bold">{plan.free_deliveries}</strong> ফ্রি ডেলিভারি</span>
 										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700">
+										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
 											<span>প্রায়োরিটি কাস্টমার সাপোর্ট</span>
 										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700">
+										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
 											<span>এক্সক্লুসিভ মেম্বার-অনলি ডিলস</span>
 										</li>
-										<li class="flex items-center gap-2.5 text-xs text-slate-700">
+										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
 											<span>ফ্ল্যাশ সেলে আর্লি অ্যাক্সেস</span>
 										</li>
@@ -404,7 +404,7 @@
 		<!-- ============================================ -->
 		{#if history.length > 0}
 			<section class="space-y-4">
-				<h2 class="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
+				<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<History class="w-5 h-5 text-[#5B4DFF]" />
 					<span>সাবস্ক্রিপশন ইতিহাস</span>
 				</h2>
@@ -413,22 +413,22 @@
 					<div class="overflow-x-auto">
 						<table class="w-full text-left">
 							<thead>
-								<tr class="border-b border-slate-100 bg-slate-50/80">
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">প্ল্যান</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">স্ট্যাটাস</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">মূল্য</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">শুরু</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">মেয়াদ শেষ</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">ডেলিভারি ব্যবহৃত</th>
+								<tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800">
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">প্ল্যান</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">স্ট্যাটাস</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মূল্য</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">শুরু</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মেয়াদ শেষ</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">ডেলিভারি ব্যবহৃত</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each history as sub}
-									<tr class="border-b border-slate-100/80 hover:bg-slate-50/50 transition-colors">
+									<tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/50 dark:bg-slate-800 transition-colors">
 										<td class="px-5 py-3.5">
 											<div class="flex items-center gap-2">
 												<Crown class="w-4 h-4 text-amber-500" />
-												<span class="text-xs font-bold text-slate-900">{planMeta[sub.plan]?.label || sub.plan}</span>
+												<span class="text-xs font-bold text-slate-900 dark:text-white">{planMeta[sub.plan]?.label || sub.plan}</span>
 											</div>
 										</td>
 										<td class="px-5 py-3.5">
@@ -436,10 +436,10 @@
 												{statusLabel(sub.status)}
 											</Badge>
 										</td>
-										<td class="px-5 py-3.5 text-xs font-bold text-slate-900">৳{sub.price_paid}</td>
-										<td class="px-5 py-3.5 text-xs text-slate-600">{formatDate(sub.starts_at)}</td>
-										<td class="px-5 py-3.5 text-xs text-slate-600">{formatDate(sub.expires_at)}</td>
-										<td class="px-5 py-3.5 text-xs font-bold text-slate-700">{sub.used_deliveries} / {sub.free_deliveries}</td>
+										<td class="px-5 py-3.5 text-xs font-bold text-slate-900 dark:text-white">৳{sub.price_paid}</td>
+										<td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.starts_at)}</td>
+										<td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.expires_at)}</td>
+										<td class="px-5 py-3.5 text-xs font-bold text-slate-700 dark:text-slate-300">{sub.used_deliveries} / {sub.free_deliveries}</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -452,28 +452,28 @@
 		<!-- ============================================ -->
 		<!-- FAQ / TRUST SECTION                           -->
 		<!-- ============================================ -->
-		<section class="rounded-3xl bg-white border border-slate-200/80 p-8 sm:p-10 space-y-6 shadow-xs">
-			<h2 class="text-lg font-black text-slate-900 tracking-tight text-center flex items-center justify-center gap-2">
+		<section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 p-8 sm:p-10 space-y-6 shadow-xs">
+			<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight text-center flex items-center justify-center gap-2">
 				<Shield class="w-5 h-5 text-[#5B4DFF]" />
 				<span>প্রায়শই জিজ্ঞাসিত প্রশ্নাবলী</span>
 			</h2>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
-				<div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900">প্রাইম কখন থেকে সক্রিয় হবে?</h3>
-					<p class="text-[11px] text-slate-500 leading-relaxed">সাবস্ক্রাইব করার সাথে সাথেই প্রাইম সুবিধা সক্রিয় হয়ে যাবে এবং আপনি তৎক্ষণাৎ ফ্রি ডেলিভারি সুবিধা পাবেন।</p>
+				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">প্রাইম কখন থেকে সক্রিয় হবে?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">সাবস্ক্রাইব করার সাথে সাথেই প্রাইম সুবিধা সক্রিয় হয়ে যাবে এবং আপনি তৎক্ষণাৎ ফ্রি ডেলিভারি সুবিধা পাবেন।</p>
 				</div>
-				<div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900">বাতিল করলে টাকা ফেরত পাব?</h3>
-					<p class="text-[11px] text-slate-500 leading-relaxed">বাতিল করলে বাকি মেয়াদের জন্য প্রো-রেটেড রিফান্ড আপনার ওয়ালেটে জমা হবে।</p>
+				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">বাতিল করলে টাকা ফেরত পাব?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">বাতিল করলে বাকি মেয়াদের জন্য প্রো-রেটেড রিফান্ড আপনার ওয়ালেটে জমা হবে।</p>
 				</div>
-				<div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900">ফ্রি ডেলিভারি কি সব রেস্তোরাঁয় প্রযোজ্য?</h3>
-					<p class="text-[11px] text-slate-500 leading-relaxed">হ্যাঁ! প্ল্যাটফর্মের সকল রেস্তোরাঁ, টার্বো মার্ট ও গ্রোসারি স্টোরের অর্ডারে ফ্রি ডেলিভারি প্রযোজ্য।</p>
+				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">ফ্রি ডেলিভারি কি সব রেস্তোরাঁয় প্রযোজ্য?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">হ্যাঁ! প্ল্যাটফর্মের সকল রেস্তোরাঁ, টার্বো মার্ট ও গ্রোসারি স্টোরের অর্ডারে ফ্রি ডেলিভারি প্রযোজ্য।</p>
 				</div>
-				<div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900">অটো-রিনিউ কিভাবে কাজ করে?</h3>
-					<p class="text-[11px] text-slate-500 leading-relaxed">মেয়াদ শেষ হলে স্বয়ংক্রিয়ভাবে নবায়ন হবে। যেকোনো সময় বাতিল করতে পারবেন।</p>
+				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">অটো-রিনিউ কিভাবে কাজ করে?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">মেয়াদ শেষ হলে স্বয়ংক্রিয়ভাবে নবায়ন হবে। যেকোনো সময় বাতিল করতে পারবেন।</p>
 				</div>
 			</div>
 		</section>

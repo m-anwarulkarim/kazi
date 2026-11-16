@@ -19,10 +19,10 @@
 	} from 'lucide-svelte';
 
 	interface SupportTicket {
-		id: number;
+		id: string;
 		ticket_number: string;
-		customer_id: number;
-		order_id?: number;
+		customer_id: string;
+		order_id?: string;
 		category: string;
 		subject: string;
 		description: string;
@@ -117,9 +117,9 @@
 			case 'RESOLVED':
 				return { text: 'সমাধান হয়েছে', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'CLOSED':
-				return { text: 'বন্ধ', class: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: 'বন্ধ', class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 			default:
-				return { text: status, class: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 		}
 	}
 
@@ -155,8 +155,8 @@
 					<Headphones class="w-6 h-6" />
 				</div>
 				<div>
-					<h1 class="text-2xl font-black text-slate-900 tracking-tight">সাপোর্ট সেন্টার</h1>
-					<p class="text-xs text-slate-500 mt-0.5">আপনার সমস্যা জানান, আমরা সমাধান করব</p>
+					<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">সাপোর্ট সেন্টার</h1>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার সমস্যা জানান, আমরা সমাধান করব</p>
 				</div>
 			</div>
 			<a
@@ -171,7 +171,7 @@
 		<!-- Create Ticket Form -->
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 			<CardHeader class="pb-3">
-				<CardTitle class="text-base font-black text-slate-900 flex items-center gap-2">
+				<CardTitle class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Plus class="w-4 h-4 text-[#5B4DFF]" />
 					নতুন সাপোর্ট টিকেট তৈরি করুন
 				</CardTitle>
@@ -180,11 +180,11 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<!-- Category -->
 					<div class="space-y-1.5">
-						<label for="category" class="text-xs font-bold text-slate-700">সমস্যার ধরন *</label>
+						<label for="category" class="text-xs font-bold text-slate-700 dark:text-slate-300">সমস্যার ধরন *</label>
 						<select
 							id="category"
 							bind:value={formCategory}
-							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all"
+							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all"
 						>
 							{#each categories as cat}
 								<option value={cat.value}>{cat.label}</option>
@@ -194,7 +194,7 @@
 
 					<!-- Order ID (optional) -->
 					<div class="space-y-1.5">
-						<label for="orderId" class="text-xs font-bold text-slate-700">অর্ডার আইডি (ঐচ্ছিক)</label>
+						<label for="orderId" class="text-xs font-bold text-slate-700 dark:text-slate-300">অর্ডার আইডি (ঐচ্ছিক)</label>
 						<Input
 							id="orderId"
 							type="number"
@@ -207,7 +207,7 @@
 
 				<!-- Subject -->
 				<div class="space-y-1.5">
-					<label for="subject" class="text-xs font-bold text-slate-700">বিষয় *</label>
+					<label for="subject" class="text-xs font-bold text-slate-700 dark:text-slate-300">বিষয় *</label>
 					<Input
 						id="subject"
 						bind:value={formSubject}
@@ -218,13 +218,13 @@
 
 				<!-- Description -->
 				<div class="space-y-1.5">
-					<label for="description" class="text-xs font-bold text-slate-700">বিস্তারিত বিবরণ *</label>
+					<label for="description" class="text-xs font-bold text-slate-700 dark:text-slate-300">বিস্তারিত বিবরণ *</label>
 					<textarea
 						id="description"
 						bind:value={formDescription}
 						placeholder="আপনার সমস্যার বিস্তারিত বিবরণ দিন (কমপক্ষে ১০ অক্ষর)..."
 						rows="4"
-						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all resize-none"
+						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all resize-none"
 					></textarea>
 				</div>
 
@@ -247,13 +247,13 @@
 		<!-- Tickets List -->
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
-				<h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Clock class="w-4.5 h-4.5 text-[#5B4DFF]" />
 					আমার টিকেটসমূহ
 				</h2>
 				<button
 					onclick={loadTickets}
-					class="text-xs font-bold text-slate-500 hover:text-[#5B4DFF] flex items-center gap-1.5 transition-colors"
+					class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] flex items-center gap-1.5 transition-colors"
 				>
 					<RefreshCw class="w-3.5 h-3.5" />
 					রিফ্রেশ
@@ -270,8 +270,8 @@
 				<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 					<CardContent class="py-12 text-center space-y-3">
 						<Headphones class="w-12 h-12 text-slate-300 mx-auto" />
-						<h3 class="font-bold text-slate-700">কোনো টিকেট নেই</h3>
-						<p class="text-xs text-slate-400">আপনার কোনো সাপোর্ট টিকেট এখনও তৈরি হয়নি।</p>
+						<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো টিকেট নেই</h3>
+						<p class="text-xs text-slate-400 dark:text-slate-500">আপনার কোনো সাপোর্ট টিকেট এখনও তৈরি হয়নি।</p>
 					</CardContent>
 				</Card>
 			{:else}
@@ -289,18 +289,18 @@
 											<Badge variant="outline" class="text-[10px] font-bold {badge.class}">
 												{badge.text}
 											</Badge>
-											<Badge variant="outline" class="text-[10px] font-bold bg-slate-50 text-slate-600 border-slate-200">
+											<Badge variant="outline" class="text-[10px] font-bold bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700">
 												{getCategoryLabel(ticket.category)}
 											</Badge>
 										</div>
-										<h4 class="font-bold text-sm text-slate-900 truncate">{ticket.subject}</h4>
-										<p class="text-[11px] text-slate-500 line-clamp-1">{ticket.description}</p>
+										<h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">{ticket.subject}</h4>
+										<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{ticket.description}</p>
 									</div>
 
 									<div class="text-right shrink-0 space-y-1">
-										<p class="text-[11px] text-slate-400">{formatDate(ticket.created_at)}</p>
+										<p class="text-[11px] text-slate-400 dark:text-slate-500">{formatDate(ticket.created_at)}</p>
 										{#if ticket.order_id}
-											<p class="text-[10px] text-slate-400">অর্ডার #{ticket.order_id}</p>
+											<p class="text-[10px] text-slate-400 dark:text-slate-500">অর্ডার #{ticket.order_id}</p>
 										{/if}
 										{#if ticket.resolved_at}
 											<div class="flex items-center gap-1 text-[10px] text-emerald-600 justify-end">
@@ -312,12 +312,12 @@
 								</div>
 
 								{#if ticket.admin_notes}
-									<div class="mt-3 pt-3 border-t border-slate-100">
+									<div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
 										<div class="flex items-start gap-2">
 											<AlertCircle class="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
 											<div>
-												<p class="text-[10px] font-bold text-slate-500 uppercase">এডমিন নোট</p>
-												<p class="text-xs text-slate-700">{ticket.admin_notes}</p>
+												<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">এডমিন নোট</p>
+												<p class="text-xs text-slate-700 dark:text-slate-300">{ticket.admin_notes}</p>
 											</div>
 										</div>
 									</div>

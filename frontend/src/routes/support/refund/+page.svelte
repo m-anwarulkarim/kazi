@@ -19,10 +19,10 @@
 	} from 'lucide-svelte';
 
 	interface RefundClaim {
-		id: number;
-		support_ticket_id: number;
-		customer_id: number;
-		order_id: number;
+		id: string;
+		support_ticket_id: string;
+		customer_id: string;
+		order_id: string;
 		requested_amount: number;
 		approved_amount: number;
 		status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CREDITED_TO_WALLET';
@@ -106,7 +106,7 @@
 			case 'CREDITED_TO_WALLET':
 				return { text: 'ওয়ালেটে জমা', class: 'bg-violet-50 text-[#5B4DFF] border-violet-200' };
 			default:
-				return { text: status, class: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 		}
 	}
 
@@ -138,13 +138,13 @@
 					<Wallet class="w-6 h-6" />
 				</div>
 				<div>
-					<h1 class="text-2xl font-black text-slate-900 tracking-tight">রিফান্ড দাবি</h1>
-					<p class="text-xs text-slate-500 mt-0.5">টিকেটের বিপরীতে রিফান্ডের জন্য আবেদন করুন</p>
+					<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">রিফান্ড দাবি</h1>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">টিকেটের বিপরীতে রিফান্ডের জন্য আবেদন করুন</p>
 				</div>
 			</div>
 			<a
 				href="/support"
-				class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+				class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors"
 			>
 				<ArrowLeft class="w-3.5 h-3.5" />
 				<span>সাপোর্ট সেন্টারে ফিরুন</span>
@@ -154,7 +154,7 @@
 		<!-- Create Refund Claim Form -->
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 			<CardHeader class="pb-3">
-				<CardTitle class="text-base font-black text-slate-900 flex items-center gap-2">
+				<CardTitle class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Plus class="w-4 h-4 text-amber-600" />
 					নতুন রিফান্ড দাবি জমা দিন
 				</CardTitle>
@@ -163,7 +163,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 					<!-- Ticket ID -->
 					<div class="space-y-1.5">
-						<label for="ticketId" class="text-xs font-bold text-slate-700">সাপোর্ট টিকেট আইডি *</label>
+						<label for="ticketId" class="text-xs font-bold text-slate-700 dark:text-slate-300">সাপোর্ট টিকেট আইডি *</label>
 						<Input
 							id="ticketId"
 							type="number"
@@ -175,7 +175,7 @@
 
 					<!-- Order ID -->
 					<div class="space-y-1.5">
-						<label for="orderId" class="text-xs font-bold text-slate-700">অর্ডার আইডি *</label>
+						<label for="orderId" class="text-xs font-bold text-slate-700 dark:text-slate-300">অর্ডার আইডি *</label>
 						<Input
 							id="orderId"
 							type="number"
@@ -187,7 +187,7 @@
 
 					<!-- Amount -->
 					<div class="space-y-1.5">
-						<label for="amount" class="text-xs font-bold text-slate-700">রিফান্ডের পরিমাণ (৳) *</label>
+						<label for="amount" class="text-xs font-bold text-slate-700 dark:text-slate-300">রিফান্ডের পরিমাণ (৳) *</label>
 						<Input
 							id="amount"
 							type="number"
@@ -200,13 +200,13 @@
 
 				<!-- Reason -->
 				<div class="space-y-1.5">
-					<label for="reason" class="text-xs font-bold text-slate-700">কারণ (ঐচ্ছিক)</label>
+					<label for="reason" class="text-xs font-bold text-slate-700 dark:text-slate-300">কারণ (ঐচ্ছিক)</label>
 					<textarea
 						id="reason"
 						bind:value={formReason}
 						placeholder="রিফান্ডের কারণ বিস্তারিত লিখুন..."
 						rows="3"
-						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all resize-none"
+						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all resize-none"
 					></textarea>
 				</div>
 
@@ -229,13 +229,13 @@
 		<!-- Claims List -->
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
-				<h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Clock class="w-4.5 h-4.5 text-amber-600" />
 					আমার রিফান্ড দাবিসমূহ
 				</h2>
 				<button
 					onclick={loadClaims}
-					class="text-xs font-bold text-slate-500 hover:text-[#5B4DFF] flex items-center gap-1.5 transition-colors"
+					class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] flex items-center gap-1.5 transition-colors"
 				>
 					<RefreshCw class="w-3.5 h-3.5" />
 					রিফ্রেশ
@@ -252,8 +252,8 @@
 				<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 					<CardContent class="py-12 text-center space-y-3">
 						<Wallet class="w-12 h-12 text-slate-300 mx-auto" />
-						<h3 class="font-bold text-slate-700">কোনো রিফান্ড দাবি নেই</h3>
-						<p class="text-xs text-slate-400">আপনার কোনো রিফান্ড দাবি এখনও জমা দেওয়া হয়নি।</p>
+						<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো রিফান্ড দাবি নেই</h3>
+						<p class="text-xs text-slate-400 dark:text-slate-500">আপনার কোনো রিফান্ড দাবি এখনও জমা দেওয়া হয়নি।</p>
 					</CardContent>
 				</Card>
 			{:else}
@@ -272,19 +272,19 @@
 												{badge.text}
 											</Badge>
 										</div>
-										<div class="flex items-center gap-4 text-xs text-slate-600">
+										<div class="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
 											<span>টিকেট #{claim.support_ticket_id}</span>
 											<span>অর্ডার #{claim.order_id}</span>
 										</div>
 										{#if claim.reason}
-											<p class="text-[11px] text-slate-500 line-clamp-1">{claim.reason}</p>
+											<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{claim.reason}</p>
 										{/if}
 									</div>
 
 									<div class="text-right shrink-0 space-y-1.5">
 										<div class="space-y-0.5">
-											<p class="text-xs text-slate-500">দাবিকৃত</p>
-											<p class="text-base font-black text-slate-900">৳{claim.requested_amount}</p>
+											<p class="text-xs text-slate-500 dark:text-slate-400">দাবিকৃত</p>
+											<p class="text-base font-black text-slate-900 dark:text-white">৳{claim.requested_amount}</p>
 										</div>
 										{#if claim.approved_amount > 0}
 											<div class="flex items-center gap-1 text-[11px] text-emerald-600 justify-end">
@@ -298,7 +298,7 @@
 												<span>প্রত্যাখ্যাত</span>
 											</div>
 										{/if}
-										<p class="text-[10px] text-slate-400">{formatDate(claim.created_at)}</p>
+										<p class="text-[10px] text-slate-400 dark:text-slate-500">{formatDate(claim.created_at)}</p>
 										{#if claim.credited_at}
 											<p class="text-[10px] text-emerald-500">জমা: {formatDate(claim.credited_at)}</p>
 										{/if}

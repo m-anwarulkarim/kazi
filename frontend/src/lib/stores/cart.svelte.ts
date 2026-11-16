@@ -1,12 +1,12 @@
 export interface CartAddon {
-	id: number;
+	id: string;
 	name: string;
 	price: number;
 }
 
 export interface CartItem {
 	id: string; // hash of menuItemId + addons
-	menuItemId: number;
+	menuItemId: string;
 	name: string;
 	price: number;
 	quantity: number;
@@ -14,7 +14,7 @@ export interface CartItem {
 }
 
 class CartStore {
-	restaurantId = $state<number | null>(null);
+	restaurantId = $state<string | null>(null);
 	restaurantName = $state<string>('');
 	items = $state<CartItem[]>([]);
 	deliveryFee = $state<number>(30);
@@ -76,9 +76,9 @@ class CartStore {
 	}
 
 	addItem(
-		restId: number,
+		restId: string,
 		restName: string,
-		item: { id: number; name: string; price: number },
+		item: { id: string; name: string; price: number },
 		quantity: number = 1,
 		addons: CartAddon[] = []
 	): boolean {
@@ -97,7 +97,7 @@ class CartStore {
 		// Create unique key based on item id and sorted addons
 		const addonKey = addons
 			.map((a) => a.id)
-			.sort((a, b) => a - b)
+			.sort()
 			.join('-');
 		const cartItemId = `${item.id}_${addonKey}`;
 

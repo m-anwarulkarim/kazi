@@ -7,6 +7,9 @@
 	import { ModeWatcher } from 'mode-watcher';
 	import { page } from '$app/state';
 	import { Toaster } from '$lib/components/ui/sonner/index.js';
+	import { onMount } from 'svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { notifications } from '$lib/stores/notification.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -15,6 +18,12 @@
 		page.url.pathname.startsWith('/merchant') ||
 		page.url.pathname.startsWith('/rider')
 	);
+
+	onMount(() => {
+		if (auth.isLoggedIn) {
+			notifications.fetch();
+		}
+	});
 </script>
 
 <svelte:head>

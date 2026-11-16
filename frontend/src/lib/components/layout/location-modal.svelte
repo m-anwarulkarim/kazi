@@ -327,7 +327,7 @@
 
 	<!-- Floating Modal Card Dialog (NOT Fullscreen) -->
 	<div
-		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-14 sm:top-18 w-auto sm:w-[540px] max-h-[82vh] bg-white rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 ring-1 ring-slate-900/10"
+		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-14 sm:top-18 w-auto sm:w-[540px] max-h-[82vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200 dark:border-slate-700/90 ring-1 ring-slate-900/10"
 		role="dialog"
 		aria-modal="true"
 	>
@@ -336,13 +336,13 @@
 		<!-- ========================================================= -->
 		{#if currentView === 'list'}
 			<!-- Modal Header -->
-			<div class="p-4 sm:p-5 pb-3 bg-white border-b border-slate-100 flex items-start justify-between">
+			<div class="p-4 sm:p-5 pb-3 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between">
 				<div class="pr-6">
-					<h2 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+					<h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<MapPin class="w-5 h-5 text-[#E21A70] shrink-0" />
 						<span>What’s your exact...</span>
 					</h2>
-					<p class="text-xs text-slate-500 mt-1 leading-relaxed">
+					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">
 						Providing your location enables more accurate search and delivery ETA, seamless order...
 					</p>
 				</div>
@@ -351,7 +351,7 @@
 					type="button"
 					onclick={handleClose}
 					aria-label="Close"
-					class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+					class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -378,15 +378,15 @@
 						openMapView();
 						handleLocateMe();
 					}}
-					class="w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+					class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
 				>
 					<div class="flex items-center gap-3">
 						<div class="w-9 h-9 rounded-xl bg-violet-100 text-[#5B4DFF] flex items-center justify-center shrink-0">
 							<Navigation class="w-4 h-4 {isLocating ? 'animate-spin' : ''}" />
 						</div>
 						<div>
-							<div class="text-xs sm:text-sm font-bold text-slate-900">বর্তমান অবস্থান ব্যবহার করুন (GPS)</div>
-							<div class="text-[11px] text-slate-500">আপনার বর্তমান ডিভাইস লোকেশন স্বয়ংক্রিয়ভাবে শনাক্ত হবে</div>
+							<div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">বর্তমান অবস্থান ব্যবহার করুন (GPS)</div>
+							<div class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500">আপনার বর্তমান ডিভাইস লোকেশন স্বয়ংক্রিয়ভাবে শনাক্ত হবে</div>
 						</div>
 					</div>
 					<span class="text-xs font-bold text-[#5B4DFF]">ব্যবহার করুন &rarr;</span>
@@ -395,7 +395,7 @@
 				<!-- 3. Saved Addresses Section -->
 				{#if userLocation.savedAddresses.length > 0}
 					<div class="space-y-2 pt-1">
-						<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">
+						<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
 							সংরক্ষিত ঠিকানা (Saved Addresses)
 						</div>
 						{#each userLocation.savedAddresses as addr}
@@ -404,26 +404,26 @@
 								tabindex="0"
 								onclick={() => selectSavedAddress(addr)}
 								onkeydown={(e) => e.key === 'Enter' && selectSavedAddress(addr)}
-								class="w-full p-3 rounded-2xl border transition-all text-left flex items-center justify-between gap-3 cursor-pointer {userLocation.address === addr.address ? 'bg-[#E21A70]/5 border-[#E21A70] ring-1 ring-[#E21A70]/20' : 'bg-white hover:bg-slate-50 border-slate-200/80'}"
+								class="w-full p-3 rounded-2xl border transition-all text-left flex items-center justify-between gap-3 cursor-pointer {userLocation.address === addr.address ? 'bg-[#E21A70]/5 border-[#E21A70] ring-1 ring-[#E21A70]/20' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700/80'}"
 							>
 								<div class="flex items-center gap-3 min-w-0">
-									<div class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+									<div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 dark:text-slate-500 shrink-0">
 										{#if addr.label === 'Home'}
 											<Home class="w-4 h-4 text-[#E21A70]" />
 										{:else if addr.label === 'Work'}
 											<Briefcase class="w-4 h-4 text-[#5B4DFF]" />
 										{:else}
-											<MapPin class="w-4 h-4 text-slate-600" />
+											<MapPin class="w-4 h-4 text-slate-600 dark:text-slate-400 dark:text-slate-500" />
 										{/if}
 									</div>
 									<div class="min-w-0">
-										<div class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+										<div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
 											<span>{addr.label}</span>
 											{#if userLocation.address === addr.address}
 												<span class="text-[10px] bg-[#E21A70] text-white px-1.5 py-0.2 rounded-full font-semibold">বর্তমান</span>
 											{/if}
 										</div>
-										<div class="text-[11px] text-slate-500 truncate">{addr.address}</div>
+										<div class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 truncate">{addr.address}</div>
 									</div>
 								</div>
 								<button
@@ -432,7 +432,7 @@
 										e.stopPropagation();
 										openMapView(addr.lat, addr.lng, addr.address);
 									}}
-									class="text-[11px] text-slate-400 hover:text-slate-700 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 shrink-0"
+									class="text-[11px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-300 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 shrink-0"
 								>
 									এডিট
 								</button>
@@ -443,7 +443,7 @@
 
 				<!-- 4. Dhaka Popular Hubs Section -->
 				<div class="space-y-2 pt-1">
-					<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">
+					<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
 						জনপ্রিয় ডেলিভারি হাব (Popular Hubs)
 					</div>
 					<div class="grid grid-cols-2 gap-2">
@@ -451,7 +451,7 @@
 							<button
 								type="button"
 								onclick={() => selectHub(hub)}
-								class="p-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all cursor-pointer {userLocation.areaName === hub.name ? 'bg-[#5B4DFF] text-white border-[#5B4DFF]' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80'}"
+								class="p-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all cursor-pointer {userLocation.areaName === hub.name ? 'bg-[#5B4DFF] text-white border-[#5B4DFF]' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80'}"
 							>
 								<span class="truncate">{hub.name}</span>
 								{#if userLocation.areaName === hub.name}
@@ -469,22 +469,22 @@
 		<!-- ========================================================= -->
 		{#if currentView === 'map'}
 			<!-- Map Header -->
-			<div class="p-3 sm:p-4 pb-2 bg-white border-b border-slate-100 flex items-start justify-between shrink-0">
+			<div class="p-3 sm:p-4 pb-2 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between shrink-0">
 				<div class="flex items-start gap-2.5 pr-2">
 					<button
 						type="button"
 						onclick={() => (currentView = 'list')}
-						class="mt-0.5 w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+						class="mt-0.5 w-7 h-7 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 dark:text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
 						aria-label="Back to list"
 					>
 						<ArrowLeft class="w-4 h-4" />
 					</button>
 					<div>
-						<h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
+						<h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
 							<MapPin class="w-4 h-4 text-[#E21A70] shrink-0" />
 							<span>What’s your exact...</span>
 						</h2>
-						<p class="text-[11px] text-slate-500 leading-tight">
+						<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 leading-tight">
 							Providing your location enables more accurate searc...
 						</p>
 					</div>
@@ -494,46 +494,46 @@
 					type="button"
 					onclick={handleClose}
 					aria-label="Close"
-					class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+					class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
 				>
 					<X class="w-4 h-4" />
 				</button>
 			</div>
 
 			<!-- Search / Address Input Bar (Matching Image 2) -->
-			<div class="p-3 bg-white border-b border-slate-100 relative shrink-0">
-				<div class="relative flex items-center bg-white rounded-2xl border border-slate-300 focus-within:border-[#E21A70] focus-within:ring-2 focus-within:ring-[#E21A70]/20 px-3 py-2 shadow-xs transition-all">
+			<div class="p-3 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 relative shrink-0">
+				<div class="relative flex items-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 focus-within:border-[#E21A70] focus-within:ring-2 focus-within:ring-[#E21A70]/20 px-3 py-2 shadow-xs transition-all">
 					<input
 						type="text"
 						value={searchAddressQuery}
 						oninput={handleAddressInput}
 						placeholder="Enter your address / ঠিকানা লিখুন..."
-						class="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none pr-2"
+						class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:text-slate-500 focus:outline-none pr-2"
 					/>
 
 					{#if isSearching}
-						<Loader2 class="w-4 h-4 text-slate-400 animate-spin mr-2 shrink-0" />
+						<Loader2 class="w-4 h-4 text-slate-400 dark:text-slate-500 animate-spin mr-2 shrink-0" />
 					{/if}
 
 					<!-- "Locate me" Button (Matching Image 2) -->
 					<button
 						type="button"
 						onclick={handleLocateMe}
-						class="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-[#E21A70] py-1 px-2.5 rounded-xl hover:bg-slate-100 transition-colors shrink-0 cursor-pointer border-l border-slate-200"
+						class="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-[#E21A70] py-1 px-2.5 rounded-xl hover:bg-slate-100 dark:bg-slate-800 transition-colors shrink-0 cursor-pointer border-l border-slate-200 dark:border-slate-700"
 					>
-						<Compass class="w-4 h-4 text-slate-700 {isLocating ? 'animate-spin' : ''}" />
+						<Compass class="w-4 h-4 text-slate-700 dark:text-slate-300 {isLocating ? 'animate-spin' : ''}" />
 						<span class="whitespace-nowrap">Locate me</span>
 					</button>
 				</div>
 
 				<!-- Suggestions Dropdown -->
 				{#if suggestions.length > 0}
-					<div class="absolute left-3 right-3 top-14 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-30 max-h-48 overflow-y-auto">
+					<div class="absolute left-3 right-3 top-14 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-30 max-h-48 overflow-y-auto">
 						{#each suggestions as item}
 							<button
 								type="button"
 								onclick={() => selectSuggestion(item)}
-								class="w-full px-3.5 py-2.5 text-left text-xs hover:bg-slate-50 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-slate-700 transition-colors"
+								class="w-full px-3.5 py-2.5 text-left text-xs hover:bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex items-start gap-2 text-slate-700 dark:text-slate-300 transition-colors"
 							>
 								<MapPin class="w-3.5 h-3.5 text-[#E21A70] mt-0.5 shrink-0" />
 								<span class="line-clamp-2">{item.display_name}</span>
@@ -544,7 +544,7 @@
 			</div>
 
 			<!-- Live Map Container with Centered Delivery Pin -->
-			<div class="relative w-full h-[340px] sm:h-[380px] bg-slate-100 overflow-hidden">
+			<div class="relative w-full h-[340px] sm:h-[380px] bg-slate-100 dark:bg-slate-800 overflow-hidden">
 				<!-- Leaflet Map Mount Point -->
 				<div bind:this={mapContainer} class="w-full h-full" style="width: 100%; height: 100%;"></div>
 
@@ -581,18 +581,18 @@
 						type="button"
 						onclick={handleLocateMe}
 						aria-label="Locate me"
-						class="w-9 h-9 rounded-xl bg-white shadow-md border border-slate-200 text-slate-700 hover:text-[#E21A70] hover:bg-slate-50 flex items-center justify-center transition-all cursor-pointer"
+						class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 shadow-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#E21A70] hover:bg-slate-50 dark:bg-slate-800 flex items-center justify-center transition-all cursor-pointer"
 					>
 						<Compass class="w-4 h-4 {isLocating ? 'animate-spin' : ''}" />
 					</button>
 
 					<!-- Zoom Buttons Box -->
-					<div class="bg-white rounded-xl shadow-md border border-slate-200 flex flex-col overflow-hidden">
+					<div class="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
 						<button
 							type="button"
 							onclick={zoomIn}
 							aria-label="Zoom in"
-							class="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 border-b border-slate-100 transition-colors cursor-pointer text-sm font-bold"
+							class="w-9 h-9 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer text-sm font-bold"
 						>
 							<ZoomIn class="w-4 h-4" />
 						</button>
@@ -600,7 +600,7 @@
 							type="button"
 							onclick={zoomOut}
 							aria-label="Zoom out"
-							class="w-9 h-9 flex items-center justify-center text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-sm font-bold"
+							class="w-9 h-9 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 transition-colors cursor-pointer text-sm font-bold"
 						>
 							<ZoomOut class="w-4 h-4" />
 						</button>
@@ -609,7 +609,7 @@
 
 				<!-- Real-time Address Pill at Map Bottom -->
 				<div class="absolute bottom-3 left-3 right-16 z-[1000] pointer-events-none">
-					<div class="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/90 shadow-md text-slate-800 text-[11px] font-semibold truncate flex items-center gap-1.5">
+					<div class="bg-white dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 shadow-md text-slate-800 text-[11px] font-semibold truncate flex items-center gap-1.5">
 						<MapPin class="w-3 h-3 text-[#E21A70] shrink-0" />
 						<span class="truncate">{displayAddress || 'অবস্থান নির্বাচন করা হচ্ছে...'}</span>
 					</div>
@@ -617,7 +617,7 @@
 			</div>
 
 			<!-- Bottom Action Button: "FIND RESTAURANTS" (Matching Image 2) -->
-			<div class="p-3 sm:p-4 bg-white border-t border-slate-100 shrink-0">
+			<div class="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
 				<button
 					type="button"
 					onclick={confirmLocation}

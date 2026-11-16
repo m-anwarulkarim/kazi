@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
-	import { api, PUBLIC_API_URL } from '$lib/api';
+	import { api } from '$lib/api';
+	import { ws } from '$lib/stores/ws.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -27,13 +28,13 @@
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
-		id: number;
+		id: string;
 		addon_name: string;
 		price: number;
 	}
 
 	interface OrderItem {
-		id: number;
+		id: string;
 		item_name: string;
 		quantity: number;
 		unit_price: number;
@@ -43,19 +44,19 @@
 	}
 
 	interface StatusLog {
-		id: number;
+		id: string;
 		new_status: string;
 		notes: string;
 		created_at: string;
 	}
 
 	interface OrderData {
-		id: number;
+		id: string;
 		order_number: string;
-		customer_id: number;
-		restaurant_id?: number;
-		rider_id?: number;
-		zone_id: number;
+		customer_id: string;
+		restaurant_id?: string;
+		rider_id?: string;
+		zone_id: string;
 		order_type: string;
 		status: string;
 		items_total: number;
@@ -79,7 +80,7 @@
 	}
 
 	interface RestaurantInfo {
-		id: number;
+		id: string;
 		name: string;
 		address_line?: string;
 		avg_prep_time?: number;
@@ -93,9 +94,10 @@
 	let error = $state<string | null>(null);
 
 	// Real-time tracking
-	let socket: WebSocket | null = null;
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let riderLocation = $state<{ lat: number; lng: number } | null>(null);
+	let unsubStatus: (() => void) | null = null;
+	let unsubLocation: (() => void) | null = null;
 
 	// Status progression logic
 	const STATUS_STEPS = [
@@ -138,7 +140,7 @@
 			case 'CANCELLED':
 				return { label: 'বাতিলকৃত', class: 'bg-rose-100 text-rose-800 border-rose-200' };
 			default:
-				return { label: status, class: 'bg-slate-100 text-slate-800 border-slate-200' };
+				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
 	}
 
@@ -163,7 +165,7 @@
 		}
 	}
 
-	async function fetchRestaurant(restId: number) {
+	async function fetchRestaurant(restId: string) {
 		try {
 			const res = await api.get<RestaurantInfo>(`/restaurants/${restId}`);
 			if (res.success && res.data) {
@@ -175,31 +177,17 @@
 	}
 
 	function initWebSocket() {
-		try {
-			const wsUrl = PUBLIC_API_URL.replace(/^http/, 'ws') + `/ws?order_id=${orderId}&role=customer`;
-			socket = new WebSocket(wsUrl);
-
-			socket.onmessage = (event) => {
-				try {
-					const data = JSON.parse(event.data);
-					if (data.type === 'STATUS_CHANGE') {
-						if (order) order.status = data.payload.status;
-						fetchOrderDetails(true);
-						toast.info(`অর্ডার স্ট্যাটাস আপডেট: ${data.payload.status}`);
-					} else if (data.type === 'LOCATION_UPDATE') {
-						riderLocation = { lat: data.payload.lat, lng: data.payload.lng };
-					}
-				} catch (e) {
-					console.error('WS parse error', e);
-				}
-			};
-
-			socket.onerror = () => {
-				console.warn('WS tracking error, fallback to polling');
-			};
-		} catch (e) {
-			console.warn('WebSocket init failed', e);
-		}
+		ws.connect(orderId);
+		unsubStatus = ws.on('STATUS_CHANGE', (msg) => {
+			if (order && msg.status) order.status = msg.status;
+			fetchOrderDetails(true);
+			toast.info(`অর্ডার স্ট্যাটাস আপডেট: ${msg.status}`);
+		});
+		unsubLocation = ws.on('LOCATION_UPDATE', (msg) => {
+			if (msg.driver_lat != null && msg.driver_lng != null) {
+				riderLocation = { lat: msg.driver_lat, lng: msg.driver_lng };
+			}
+		});
 	}
 
 	onMount(() => {
@@ -212,7 +200,9 @@
 	});
 
 	onDestroy(() => {
-		if (socket) socket.close();
+		ws.disconnect();
+		unsubStatus?.();
+		unsubLocation?.();
 		if (pollInterval) clearInterval(pollInterval);
 	});
 </script>
@@ -221,18 +211,18 @@
 	<title>লাইভ অর্ডার ট্র্যাকিং | #{order?.order_number || orderId} | KAZI</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] py-8 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-4xl mx-auto space-y-6">
 		<!-- Header Navigation -->
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-3">
 				<a href="/">
-					<Button variant="outline" size="icon" class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10">
+					<Button variant="outline" size="icon" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white h-10 w-10">
 						<ArrowLeft class="w-4 h-4" />
 					</Button>
 				</a>
 				<div>
-					<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<span>অর্ডার লাইভ ট্র্যাকিং</span>
 						{#if order?.is_priority_delivery}
 							<Badge class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -241,7 +231,7 @@
 							</Badge>
 						{/if}
 					</h1>
-					<p class="text-xs text-slate-500 mt-0.5">
+					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
 						রিয়েল-টাইম কিচেন আপডেট ও জিপিএস ট্র্যাকিং
 					</p>
 				</div>
@@ -250,7 +240,7 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5"
+				class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5"
 				onclick={() => {
 					refreshing = true;
 					fetchOrderDetails(true);
@@ -263,11 +253,11 @@
 		</div>
 
 		{#if loading}
-			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white">
+			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
-					<p class="text-sm font-semibold text-slate-700">অর্ডারের লাইভ তথ্য সংগ্রহ করা হচ্ছে...</p>
-					<p class="text-xs text-slate-400">অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন</p>
+					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">অর্ডারের লাইভ তথ্য সংগ্রহ করা হচ্ছে...</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500">অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন</p>
 				</div>
 			</Card>
 		{:else if error}
@@ -275,7 +265,7 @@
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<AlertCircle class="w-10 h-10 text-rose-500" />
 					<p class="text-base font-bold text-rose-800">{error}</p>
-					<p class="text-xs text-slate-600 max-w-md">
+					<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 max-w-md">
 						অর্ডারের তথ্য পাওয়া যায়নি অথবা আপনি লগইন করেননি। কার্ট থেকে পুনরায় চেষ্টা করুন।
 					</p>
 					<div class="flex items-center gap-3 pt-2">
@@ -294,7 +284,7 @@
 			</Card>
 		{:else if order}
 			<!-- Top Hero Order Status Card -->
-			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white overflow-hidden">
+			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<div class="bg-gradient-to-r from-violet-600 to-indigo-700 px-6 py-5 text-white">
 					<div class="flex flex-wrap items-center justify-between gap-4">
 						<div>
@@ -347,8 +337,8 @@
 						</div>
 
 						<!-- Big Glowing OTP Display -->
-						<div class="flex items-center gap-2 bg-white px-5 py-3 rounded-2xl border-2 border-amber-400 shadow-sm">
-							<span class="text-xs font-semibold text-slate-500 uppercase">ওটিপি:</span>
+						<div class="flex items-center gap-2 bg-white dark:bg-slate-900 px-5 py-3 rounded-2xl border-2 border-amber-400 shadow-sm">
+							<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase">ওটিপি:</span>
 							<span class="text-2xl sm:text-3xl font-black font-mono tracking-widest text-amber-600" data-testid="delivery-otp-display">
 								{order.delivery_otp || '----'}
 							</span>
@@ -358,7 +348,7 @@
 
 				<!-- Live Interactive Status Stepper -->
 				<div class="p-6">
-					<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
+					<h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-6">
 						ডেলিভারির লাইভ অগ্রগতি
 					</h3>
 
@@ -374,7 +364,7 @@
 												? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
 												: stepState === 'current'
 													? 'bg-[#5B4DFF] text-white shadow-lg shadow-violet-500/30 scale-105 ring-4 ring-violet-100'
-													: 'bg-slate-100 text-slate-400 border border-slate-200'
+													: 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700'
 										}"
 									>
 										{#if stepState === 'completed'}
@@ -392,12 +382,12 @@
 													? 'text-[#5B4DFF]'
 													: stepState === 'completed'
 														? 'text-emerald-700'
-														: 'text-slate-500'
+														: 'text-slate-500 dark:text-slate-400 dark:text-slate-500'
 											}"
 										>
 											{step.title}
 										</p>
-										<p class="text-[10px] text-slate-400 mt-0.5 leading-tight line-clamp-2">
+										<p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-tight line-clamp-2">
 											{step.desc}
 										</p>
 									</div>
@@ -409,9 +399,9 @@
 			</Card>
 
 			<!-- Live Map & Rider Visualizer Card -->
-			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white overflow-hidden">
-				<CardHeader class="pb-3 border-b border-slate-100">
-					<CardTitle class="text-base font-bold text-slate-900 flex items-center justify-between">
+			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
+					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
 						<div class="flex items-center gap-2">
 							<MapPin class="w-4 h-4 text-[#5B4DFF]" />
 							<span>ডেলিভারি রুট ও লাইভ ট্র্যাকিং</span>
@@ -434,7 +424,7 @@
 								<UtensilsCrossed class="w-5 h-5 text-white" />
 							</div>
 							<span class="text-xs font-bold mt-2">{restaurant?.name || 'কাচ্চি ভাই'}</span>
-							<span class="text-[10px] text-slate-400">পিকআপ পয়েন্ট</span>
+							<span class="text-[10px] text-slate-400 dark:text-slate-500">পিকআপ পয়েন্ট</span>
 						</div>
 
 						<!-- Connecting Animated Route Line -->
@@ -445,7 +435,7 @@
 								class="absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-amber-400 border-2 border-slate-900 flex items-center justify-center shadow-md animate-[bounce_2s_infinite]"
 								style="left: {order.status === 'DELIVERED' ? '95%' : order.status === 'PICKED_UP' ? '65%' : order.status === 'PREPARING' ? '30%' : '10%'}; transition: left 1s ease-in-out;"
 							>
-								<Bike class="w-3.5 h-3.5 text-slate-900" />
+								<Bike class="w-3.5 h-3.5 text-slate-900 dark:text-white" />
 							</div>
 						</div>
 
@@ -455,18 +445,18 @@
 								<Home class="w-5 h-5 text-white" />
 							</div>
 							<span class="text-xs font-bold mt-2">আপনার ঠিকানা</span>
-							<span class="text-[10px] text-slate-400">ধানমন্ডি, ঢাকা</span>
+							<span class="text-[10px] text-slate-400 dark:text-slate-500">ধানমন্ডি, ঢাকা</span>
 						</div>
 					</div>
 
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100">
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
 						<div class="flex items-start gap-3">
 							<div class="w-8 h-8 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
 								<MapPin class="w-4 h-4" />
 							</div>
 							<div>
 								<p class="text-xs font-bold text-slate-800">ডেলিভারি ঠিকানা</p>
-								<p class="text-xs text-slate-600 mt-0.5">{order.delivery_address}</p>
+								<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">{order.delivery_address}</p>
 								{#if order.delivery_notes}
 									<p class="text-[11px] text-amber-700 italic mt-0.5">নির্দেশনা: "{order.delivery_notes}"</p>
 								{/if}
@@ -479,10 +469,10 @@
 							</div>
 							<div>
 								<p class="text-xs font-bold text-slate-800">ডেলিভারি পার্টনার</p>
-								<p class="text-xs text-slate-600 mt-0.5">
+								<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">
 									{order.rider_id ? 'কাজী এক্সপ্রেস রাইডার (অ্যাসাইন করা হয়েছে)' : 'রাইডার খোঁজা হচ্ছে...'}
 								</p>
-								<p class="text-[11px] text-slate-400 mt-0.5">যোগাযোগ: ০১৭২২২২২২২২</p>
+								<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">যোগাযোগ: ০১৭২২২২২২২২</p>
 							</div>
 						</div>
 					</div>
@@ -490,9 +480,9 @@
 			</Card>
 
 			<!-- Order Items & Invoice Breakdown Card -->
-			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white overflow-hidden">
-				<CardHeader class="pb-3 border-b border-slate-100">
-					<CardTitle class="text-base font-bold text-slate-900 flex items-center justify-between">
+			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
+					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
 						<span>অর্ডার আইটেম ও বিল বিবরণ</span>
 						<Badge variant="outline" class="text-xs font-mono">
 							পেমেন্ট: {order.payment_method} ({order.payment_status})
@@ -503,10 +493,10 @@
 					<Table.Root>
 						<Table.TableHeader>
 							<Table.TableRow class="bg-slate-50/70 hover:bg-slate-50/70">
-								<Table.TableHead class="text-xs font-bold text-slate-700">আইটেম</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 text-center">পরিমাণ</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 text-right">মূল্য</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 text-right">মোট</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300">আইটেম</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">পরিমাণ</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">মূল্য</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">মোট</Table.TableHead>
 							</Table.TableRow>
 						</Table.TableHeader>
 						<Table.TableBody>
@@ -514,14 +504,14 @@
 								{#each order.items as item}
 									<Table.TableRow>
 										<Table.TableCell class="py-3.5">
-											<p class="text-xs font-bold text-slate-900">{item.item_name}</p>
+											<p class="text-xs font-bold text-slate-900 dark:text-white">{item.item_name}</p>
 											{#if item.notes}
-												<p class="text-[11px] text-slate-500 italic mt-0.5">"{item.notes}"</p>
+												<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 italic mt-0.5">"{item.notes}"</p>
 											{/if}
 											{#if item.addons && item.addons.length > 0}
 												<div class="flex flex-wrap gap-1 mt-1">
 													{#each item.addons as addon}
-														<span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+														<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 dark:text-slate-500 px-1.5 py-0.5 rounded">
 															+ {addon.addon_name} (৳{addon.price})
 														</span>
 													{/each}
@@ -534,14 +524,14 @@
 										<Table.TableCell class="text-xs text-right font-mono py-3.5">
 											৳{item.unit_price}
 										</Table.TableCell>
-										<Table.TableCell class="text-xs text-right font-bold font-mono py-3.5 text-slate-900">
+										<Table.TableCell class="text-xs text-right font-bold font-mono py-3.5 text-slate-900 dark:text-white">
 											৳{item.total_price}
 										</Table.TableCell>
 									</Table.TableRow>
 								{/each}
 							{:else}
 								<Table.TableRow>
-									<Table.TableCell colspan={4} class="text-center py-6 text-xs text-slate-400">
+									<Table.TableCell colspan={4} class="text-center py-6 text-xs text-slate-400 dark:text-slate-500">
 										কোনো আইটেমের তথ্য পাওয়া যায়নি
 									</Table.TableCell>
 								</Table.TableRow>
@@ -550,16 +540,16 @@
 					</Table.Root>
 
 					<!-- Bill Summary Footer -->
-					<div class="p-6 bg-slate-50/70 border-t border-slate-100 space-y-2">
-						<div class="flex justify-between text-xs text-slate-600">
+					<div class="p-6 bg-slate-50/70 border-t border-slate-100 dark:border-slate-800 space-y-2">
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>আইটেম সাবটোটাল:</span>
 							<span class="font-mono">৳{order.items_total}</span>
 						</div>
-						<div class="flex justify-between text-xs text-slate-600">
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>ডেলিভারি ফি:</span>
 							<span class="font-mono">{order.delivery_fee === 0 ? 'ফ্রি' : `৳${order.delivery_fee}`}</span>
 						</div>
-						<div class="flex justify-between text-xs text-slate-600">
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>প্ল্যাটফর্ম ফি:</span>
 							<span class="font-mono">৳{order.platform_fee}</span>
 						</div>
@@ -570,7 +560,7 @@
 							</div>
 						{/if}
 						<Separator class="my-2 bg-slate-200" />
-						<div class="flex justify-between text-sm font-black text-slate-900">
+						<div class="flex justify-between text-sm font-black text-slate-900 dark:text-white">
 							<span>সর্বমোট বিল:</span>
 							<span class="font-mono text-base text-[#5B4DFF]">৳{order.grand_total}</span>
 						</div>
@@ -580,10 +570,10 @@
 
 			<!-- Status Audit Log Timeline Card -->
 			{#if order.status_logs && order.status_logs.length > 0}
-				<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white overflow-hidden">
-					<CardHeader class="pb-3 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-							<Clock class="w-4 h-4 text-slate-500" />
+				<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
+					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
+						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+							<Clock class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
 							<span>অর্ডার অ্যাক্টিভিটি টাইমলাইন</span>
 						</CardTitle>
 					</CardHeader>
@@ -595,11 +585,11 @@
 									<div class="flex-1">
 										<div class="flex items-center justify-between">
 											<span class="text-xs font-bold text-slate-800">{log.new_status}</span>
-											<span class="text-[10px] text-slate-400 font-mono">
+											<span class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
 												{new Date(log.created_at).toLocaleTimeString('bn-BD')}
 											</span>
 										</div>
-										<p class="text-xs text-slate-600 mt-0.5">{log.notes}</p>
+										<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">{log.notes}</p>
 									</div>
 								</div>
 							{/each}

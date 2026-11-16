@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -37,34 +38,21 @@
 	let paymentMethod = $state('CASH_ON_DELIVERY');
 	let couponInput = $state('KAZI50');
 
-	// Customer Auth State
-	let isLoggedIn = $state(false);
-	let customerPhone = $state('+8801733333333');
-	let customerPassword = $state('Password@123');
+	// Auth — uses shared store
+	let customerPhone = $state('');
+	let customerPassword = $state('');
 	let loggingIn = $state(false);
-
-	function checkAuth() {
-		if (typeof window !== 'undefined') {
-			const token = localStorage.getItem('access_token');
-			isLoggedIn = !!token;
-		}
-	}
 
 	async function loginCustomer() {
 		try {
 			loggingIn = true;
-			const res = await api.post<{ access_token: string }>('/auth/login', {
-				phone: customerPhone.trim(),
-				password: customerPassword.trim()
-			});
-			if (res.success && res.data?.access_token) {
-				localStorage.setItem('access_token', res.data.access_token);
-				isLoggedIn = true;
-				toast.success('কাস্টমার একাউন্টে সফলভাবে লগইন হয়েছে!');
+			const result = await auth.login(customerPhone.trim(), customerPassword.trim());
+			if (result.success) {
+				toast.success('সফলভাবে লগইন হয়েছে!');
 			} else {
-				toast.error(res.error || 'লগইন ব্যর্থ হয়েছে');
+				toast.error(result.error || 'লগইন ব্যর্থ');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('লগইন করার সময় ত্রুটি হয়েছে');
 		} finally {
 			loggingIn = false;
@@ -109,7 +97,7 @@
 			toast.error('অনুগ্রহ করে ডেলিভারি ঠিকানা লিখুন');
 			return;
 		}
-		if (!isLoggedIn) {
+		if (!auth.isLoggedIn) {
 			toast.error('অর্ডার করতে অনুগ্রহ করে লগইন করুন');
 			return;
 		}
@@ -144,7 +132,7 @@
 			};
 
 			const res = await api.post<{
-				id: number;
+				id: string;
 				order_number: string;
 				status: string;
 			}>('/orders', payload);
@@ -164,7 +152,7 @@
 	}
 
 	onMount(() => {
-		checkAuth();
+		
 	});
 </script>
 
@@ -177,16 +165,16 @@
 	<div class="flex items-center justify-between pb-4 border-b border-slate-200/80">
 		<div class="flex items-center gap-3">
 			<a href="/">
-				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10">
+				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white h-10 w-10">
 					<ArrowLeft class="w-4 h-4" />
 				</Button>
 			</a>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<ShoppingBag class="w-6 h-6 text-[#5B4DFF]" />
 					<span>আপনার শপিং কার্ট ও চেকআউট</span>
 				</h1>
-				<p class="text-xs text-slate-500 mt-0.5">
+				<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
 					{cart.restaurantName ? `রেস্তোরাঁ: ${cart.restaurantName}` : 'অর্ডার রিভিউ ও ডেলিভারি বিবরণ'}
 				</p>
 			</div>
@@ -205,12 +193,12 @@
 	</div>
 
 	{#if cart.items.length === 0}
-		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200/80 p-8 space-y-4">
+		<div class="py-24 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 p-8 space-y-4">
 			<div class="w-16 h-16 rounded-full bg-violet-50 text-[#5B4DFF] flex items-center justify-center mx-auto">
 				<ShoppingBag class="w-8 h-8 text-[#5B4DFF]" />
 			</div>
-			<h2 class="text-xl font-bold text-slate-900">আপনার কার্ট খালি</h2>
-			<p class="text-xs text-slate-500 max-w-sm mx-auto">
+			<h2 class="text-xl font-bold text-slate-900 dark:text-white">আপনার কার্ট খালি</h2>
+			<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 max-w-sm mx-auto">
 				রেস্তোরাঁ বা টার্বো মার্ট থেকে পছন্দের খাবার ও নিত্যপণ্য কার্টে যুক্ত করুন।
 			</p>
 			<a href="/">
@@ -225,13 +213,13 @@
 			<!-- Left Column (Items & Delivery Info - 2 Cols) -->
 			<div class="lg:col-span-2 space-y-6">
 				<!-- 1. Ordered Items Table Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
-					<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
 							<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
 							<span>অর্ডারকৃত খাবার ও আইটেম</span>
 						</CardTitle>
-						<Badge variant="outline" class="border-slate-200 text-slate-600 text-xs font-bold">
+						<Badge variant="outline" class="border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 dark:text-slate-500 text-xs font-bold">
 							{cart.totalCount} টি আইটেম
 						</Badge>
 					</CardHeader>
@@ -241,8 +229,8 @@
 							{@const itemSubtotal = (item.price + addonTotal) * item.quantity}
 							<div class="flex items-start justify-between gap-4 pt-4 first:pt-0">
 								<div class="flex-1">
-									<div class="font-bold text-slate-900 text-sm">{item.name}</div>
-									<div class="text-xs text-slate-500 mt-0.5">একক মূল্য: ৳{item.price}</div>
+									<div class="font-bold text-slate-900 dark:text-white text-sm">{item.name}</div>
+									<div class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">একক মূল্য: ৳{item.price}</div>
 									{#if item.addons.length > 0}
 										<div class="text-[11px] text-[#5B4DFF] mt-1 flex flex-wrap gap-1">
 											{#each item.addons as ad}
@@ -256,32 +244,32 @@
 
 								<!-- Quantity & Subtotal Controls -->
 								<div class="flex items-center gap-4">
-									<div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+									<div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
 										<button
 											type="button"
 											onclick={() => cart.updateQuantity(item.id, -1)}
-											class="w-6 h-6 rounded-lg bg-white flex items-center justify-center text-slate-700 hover:bg-slate-200 shadow-2xs font-bold"
+											class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 shadow-2xs font-bold"
 										>
 											<Minus class="w-3 h-3" />
 										</button>
-										<span class="w-5 text-center text-xs font-bold text-slate-900">{item.quantity}</span>
+										<span class="w-5 text-center text-xs font-bold text-slate-900 dark:text-white">{item.quantity}</span>
 										<button
 											type="button"
 											onclick={() => cart.updateQuantity(item.id, 1)}
-											class="w-6 h-6 rounded-lg bg-white flex items-center justify-center text-slate-700 hover:bg-slate-200 shadow-2xs font-bold"
+											class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 shadow-2xs font-bold"
 										>
 											<Plus class="w-3 h-3" />
 										</button>
 									</div>
 
 									<div class="text-right min-w-[65px]">
-										<div class="font-black text-slate-900 text-sm">৳{itemSubtotal}</div>
+										<div class="font-black text-slate-900 dark:text-white text-sm">৳{itemSubtotal}</div>
 									</div>
 
 									<button
 										type="button"
 										onclick={() => cart.removeItem(item.id)}
-										class="text-slate-400 hover:text-rose-600 transition-colors"
+										class="text-slate-400 dark:text-slate-500 hover:text-rose-600 transition-colors"
 									>
 										<Trash2 class="w-4 h-4" />
 									</button>
@@ -292,45 +280,45 @@
 				</Card>
 
 				<!-- 2. Delivery Address & Instructions Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
+						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
 							<MapPin class="w-4 h-4 text-[#5B4DFF]" />
 							<span>ডেলিভারি ঠিকানা ও দিকনির্দেশনা</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
 						<div>
-							<label for="del-addr" class="text-xs font-bold text-slate-700 block mb-1.5">
+							<label for="del-addr" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
 								সম্পূর্ণ ঠিকানা *
 							</label>
 							<Input
 								id="del-addr"
 								bind:value={deliveryAddress}
 								placeholder="বাড়ি নম্বর, রোড নম্বর, এলাকা, ঢাকা"
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#5B4DFF]"
 								required
 							/>
 						</div>
 
 						<div>
-							<label for="del-notes" class="text-xs font-bold text-slate-700 block mb-1.5">
+							<label for="del-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
 								রাইডারের জন্য বিশেষ নির্দেশনা (Optional)
 							</label>
 							<Input
 								id="del-notes"
 								bind:value={deliveryNotes}
 								placeholder="e.g. দারোয়ান মামার কাছে দিয়ে কল দিন"
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>
 					</CardContent>
 				</Card>
 
 				<!-- 3. Payment Method Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
+						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
 							<Banknote class="w-4 h-4 text-[#5B4DFF]" />
 							<span>পেমেন্ট পদ্ধতি নির্বাচন করুন</span>
 						</CardTitle>
@@ -341,14 +329,14 @@
 							onclick={() => (paymentMethod = 'CASH_ON_DELIVERY')}
 							class="p-4 rounded-2xl border text-left transition-all flex items-center gap-3 {paymentMethod === 'CASH_ON_DELIVERY'
 								? 'bg-violet-50 border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
-								: 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}"
+								: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800'}"
 						>
 							<div class="w-10 h-10 rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center shrink-0">
 								<Banknote class="w-5 h-5" />
 							</div>
 							<div>
 								<div class="font-bold text-xs">ক্যাশ অন ডেলিভারি (COD)</div>
-								<div class="text-[10px] text-slate-500 mt-0.5">খাবার হাতে পেয়ে টাকা পরিশোধ করুন</div>
+								<div class="text-[10px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">খাবার হাতে পেয়ে টাকা পরিশোধ করুন</div>
 							</div>
 						</button>
 
@@ -357,14 +345,14 @@
 							onclick={() => (paymentMethod = 'BKASH')}
 							class="p-4 rounded-2xl border text-left transition-all flex items-center gap-3 {paymentMethod === 'BKASH'
 								? 'bg-violet-50 border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
-								: 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}"
+								: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800'}"
 						>
 							<div class="w-10 h-10 rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center shrink-0">
 								<Smartphone class="w-5 h-5" />
 							</div>
 							<div>
 								<div class="font-bold text-xs">বিকাশ অনলাইন পেমেন্ট</div>
-								<div class="text-[10px] text-slate-500 mt-0.5">টোকেনাইজড ইনস্ট্যান্ট পেমেন্ট গেটওয়ে</div>
+								<div class="text-[10px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">টোকেনাইজড ইনস্ট্যান্ট পেমেন্ট গেটওয়ে</div>
 							</div>
 						</button>
 					</CardContent>
@@ -374,31 +362,31 @@
 			<!-- Right Column (Customer Auth, Coupon, Billing Summary - 1 Col) -->
 			<div class="space-y-6">
 				<!-- Customer Auth Card if Not Logged In -->
-				{#if !isLoggedIn}
+				{#if !auth.isLoggedIn}
 					<Card class="rounded-3xl border-violet-200 shadow-md bg-gradient-to-br from-violet-50 to-white">
 						<CardHeader class="p-6 border-b border-violet-100">
-							<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+							<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
 								<User class="w-4 h-4 text-[#5B4DFF]" />
 								<span>কাস্টমার লগইন</span>
 							</CardTitle>
-							<p class="text-[11px] text-slate-500 mt-0.5">অর্ডার সম্পন্ন করার জন্য একাউন্টে লগইন করুন</p>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">অর্ডার সম্পন্ন করার জন্য একাউন্টে লগইন করুন</p>
 						</CardHeader>
 						<CardContent class="p-6 space-y-3">
 							<div>
-								<label for="cust-phone" class="text-xs font-semibold text-slate-700 block mb-1">মোবাইল নম্বর</label>
+								<label for="cust-phone" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">মোবাইল নম্বর</label>
 								<Input
 									id="cust-phone"
 									bind:value={customerPhone}
-									class="h-10 rounded-xl bg-white border-slate-200 text-xs"
+									class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
 								/>
 							</div>
 							<div>
-								<label for="cust-pwd" class="text-xs font-semibold text-slate-700 block mb-1">পাসওয়ার্ড</label>
+								<label for="cust-pwd" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">পাসওয়ার্ড</label>
 								<Input
 									id="cust-pwd"
 									type="password"
 									bind:value={customerPassword}
-									class="h-10 rounded-xl bg-white border-slate-200 text-xs"
+									class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs"
 								/>
 							</div>
 							<Button
@@ -419,8 +407,8 @@
 						<button
 							type="button"
 							onclick={() => {
-								localStorage.removeItem('access_token');
-								isLoggedIn = false;
+								
+								auth.logout();
 							}}
 							class="text-[11px] font-bold text-rose-600 hover:underline"
 						>
@@ -430,7 +418,7 @@
 				{/if}
 
 				<!-- Coupon Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 					<CardContent class="p-6 space-y-3">
 						<div class="flex items-center gap-2 text-xs font-bold text-slate-800">
 							<Tag class="w-4 h-4 text-[#5B4DFF]" />
@@ -452,11 +440,11 @@
 								<Input
 									bind:value={couponInput}
 									placeholder="KAZI50"
-									class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs uppercase"
+									class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono text-xs uppercase"
 								/>
 								<Button
 									variant="outline"
-									class="h-10 px-4 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF]"
+									class="h-10 px-4 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF] hover:text-[#5B4DFF]"
 									onclick={applyCoupon}
 									disabled={validatingCoupon}
 								>
@@ -468,22 +456,22 @@
 				</Card>
 
 				<!-- Bill Summary Card -->
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900">
+				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
+						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white">
 							বিলিং ও ইনভয়েস হিসাব
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-3 text-xs">
-						<div class="flex items-center justify-between text-slate-600">
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>খাবারের মোট মূল্য:</span>
 							<span class="font-bold text-slate-800">৳{cart.itemsTotal}</span>
 						</div>
-						<div class="flex items-center justify-between text-slate-600">
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>ডেলিভারি ফি:</span>
 							<span class="font-bold text-slate-800">৳{cart.deliveryFee}</span>
 						</div>
-						<div class="flex items-center justify-between text-slate-600">
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
 							<span>প্ল্যাটফর্ম সার্ভিস ফি:</span>
 							<span class="font-bold text-slate-800">৳{cart.platformFee}</span>
 						</div>
@@ -494,8 +482,8 @@
 							</div>
 						{/if}
 
-						<div class="pt-3 border-t border-slate-200 flex items-center justify-between">
-							<span class="text-base font-extrabold text-slate-900">সর্বমোট প্রদেয় টাকা:</span>
+						<div class="pt-3 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+							<span class="text-base font-extrabold text-slate-900 dark:text-white">সর্বমোট প্রদেয় টাকা:</span>
 							<span class="text-2xl font-black text-[#5B4DFF]">৳{cart.grandTotal}</span>
 						</div>
 

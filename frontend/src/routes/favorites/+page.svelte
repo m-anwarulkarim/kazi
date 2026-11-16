@@ -1,0 +1,174 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { toast } from 'svelte-sonner';
+	import {
+		Heart,
+		Star,
+		Clock,
+		MapPin,
+		ArrowLeft,
+		Trash2,
+		Store,
+		Loader2,
+		LogIn
+	} from 'lucide-svelte';
+	import type { Merchant } from '$lib/types';
+
+	interface Favorite {
+		id: string;
+		merchant_id: string;
+		merchant?: Merchant;
+		created_at: string;
+	}
+
+	let favorites = $state<Favorite[]>([]);
+	let loading = $state(true);
+	let removing = $state<string | null>(null);
+
+	async function fetchFavorites() {
+		loading = true;
+		try {
+			const res = await api.get<Favorite[]>('/favorites');
+			if (res.success && res.data) {
+				favorites = res.data;
+			}
+		} catch {
+			toast.error('ফেভারিট লোড করতে সমস্যা হয়েছে');
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function removeFavorite(id: string) {
+		removing = id;
+		try {
+			await api.delete(`/favorites/${id}`);
+			favorites = favorites.filter((f) => f.id !== id);
+			toast.success('ফেভারিট থেকে সরানো হয়েছে');
+		} catch {
+			toast.error('সরাতে ব্যর্থ');
+		} finally {
+			removing = null;
+		}
+	}
+
+	onMount(() => {
+		if (auth.user) fetchFavorites();
+		else loading = false;
+	});
+</script>
+
+<svelte:head>
+	<title>আমার ফেভারিট রেস্তোরাঁ | KAZI SuperApp</title>
+</svelte:head>
+
+<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
+	<div class="max-w-5xl mx-auto space-y-6">
+		<!-- Header -->
+		<div class="flex items-center gap-3">
+			<a href="/">
+				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 dark:border-slate-700 h-10 w-10">
+					<ArrowLeft class="w-4 h-4" />
+				</Button>
+			</a>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+					<Heart class="w-5 h-5 text-rose-500 fill-rose-500" />
+					আমার ফেভারিট
+				</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার পছন্দের রেস্তোরাঁগুলো</p>
+			</div>
+		</div>
+
+		{#if !auth.user}
+			<!-- Not logged in -->
+			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
+				<LogIn class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
+				<h3 class="font-bold text-slate-700 dark:text-slate-300">ফেভারিট দেখতে লগইন করুন</h3>
+				<p class="text-xs text-slate-400">আপনার প্রিয় রেস্তোরাঁ সেভ ও দ্রুত অ্যাক্সেস করুন</p>
+				<a href="/profile">
+					<Button class="bg-[#5B4DFF] hover:bg-indigo-700 text-white rounded-xl px-6 text-sm font-bold mt-2">
+						লগইন করুন
+					</Button>
+				</a>
+			</div>
+		{:else if loading}
+			<div class="py-20 text-center">
+				<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto" />
+				<p class="text-sm text-slate-500 mt-3">ফেভারিট লোড হচ্ছে...</p>
+			</div>
+		{:else if favorites.length === 0}
+			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
+				<Heart class="w-14 h-14 text-slate-200 dark:text-slate-700 mx-auto" />
+				<h3 class="font-bold text-slate-700 dark:text-slate-300 text-lg">এখনো কোনো ফেভারিট নেই</h3>
+				<p class="text-xs text-slate-400 max-w-sm mx-auto">
+					রেস্তোরাঁ পেজে গিয়ে হার্ট আইকনে ট্যাপ করে ফেভারিটে যোগ করুন।
+					পরবর্তীতে দ্রুত অর্ডার দিতে পারবেন!
+				</p>
+				<a href="/">
+					<Button class="bg-[#5B4DFF] hover:bg-indigo-700 text-white rounded-xl px-6 text-sm font-bold mt-2">
+						রেস্তোরাঁ খুঁজুন
+					</Button>
+				</a>
+			</div>
+		{:else}
+			<p class="text-sm text-slate-500 dark:text-slate-400">{favorites.length}টি ফেভারিট রেস্তোরাঁ</p>
+			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+				{#each favorites as fav}
+					{@const m = fav.merchant}
+					<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-md hover:border-[#5B4DFF]/40 transition-all group relative">
+						<a href="/restaurants/{fav.merchant_id}">
+							<div class="h-36 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+								<img
+									src={m?.cover_image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80'}
+									alt={m?.business_name || 'রেস্তোরাঁ'}
+									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+								/>
+							</div>
+							<div class="p-4 space-y-2">
+								<div class="flex items-start justify-between gap-2">
+									<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors">
+										{m?.business_name || 'রেস্তোরাঁ'}
+									</h3>
+									{#if m?.rating_avg}
+										<div class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700 text-xs font-bold shrink-0">
+											<Star class="w-3 h-3 fill-amber-400 text-amber-400" />
+											<span>{m.rating_avg.toFixed(1)}</span>
+										</div>
+									{/if}
+								</div>
+								{#if m?.full_address}
+									<p class="text-[11px] text-slate-400 flex items-center gap-1">
+										<MapPin class="w-3 h-3 shrink-0" />
+										<span class="truncate">{m.full_address}</span>
+									</p>
+								{/if}
+								{#if m?.prep_time_avg}
+									<p class="text-[11px] text-slate-400 flex items-center gap-1">
+										<Clock class="w-3 h-3 shrink-0" />
+										<span>{m.prep_time_avg} মিনিট</span>
+									</p>
+								{/if}
+							</div>
+						</a>
+						<!-- Remove Button -->
+						<button
+							onclick={() => removeFavorite(fav.id)}
+							disabled={removing === fav.id}
+							class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 dark:bg-slate-800/90 backdrop-blur border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-900/30 hover:border-rose-300 transition-all cursor-pointer group/btn"
+						>
+							{#if removing === fav.id}
+								<Loader2 class="w-3.5 h-3.5 text-slate-400 animate-spin" />
+							{:else}
+								<Trash2 class="w-3.5 h-3.5 text-slate-400 group-hover/btn:text-rose-500" />
+							{/if}
+						</button>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+</div>

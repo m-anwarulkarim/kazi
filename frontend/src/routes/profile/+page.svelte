@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { walletStore } from '$lib/stores/wallet.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -34,7 +36,7 @@
 	} from 'lucide-svelte';
 
 	interface AddressItem {
-		id: number;
+		id: string;
 		label: string;
 		address_line: string;
 		latitude: number;
@@ -45,7 +47,7 @@
 	}
 
 	interface UserProfile {
-		id: number;
+		id: string;
 		full_name: string;
 		phone: string;
 		email: string;
@@ -57,14 +59,14 @@
 	}
 
 	interface OrderItemDetail {
-		id: number;
+		id: string;
 		item_name: string;
 		quantity: number;
 		unit_price: number;
 	}
 
 	interface CustomerOrder {
-		id: number;
+		id: string;
 		order_number: string;
 		status: string;
 		grand_total: number;
@@ -130,19 +132,18 @@
 	async function performGoogleLogin(email: string, fullName: string, avatarUrl?: string) {
 		try {
 			isGoogleLoggingIn = true;
-			const res = await api.post<{ access_token: string; user?: any }>('/auth/google', {
+			const res = await api.post<{ access_token: string; refresh_token?: string; user?: any }>('/auth/google', {
 				email: email.trim(),
 				full_name: fullName.trim(),
-				avatar_url: avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80'
+				avatar_url: avatarUrl || ''
 			});
-
 			if (res.success && res.data?.access_token) {
-				localStorage.setItem('access_token', res.data.access_token);
+				auth.setTokens(res.data.access_token, res.data.refresh_token);
 				showGoogleAccountModal = false;
-				toast.success(`Google অ্যাকাউন্ট (${email}) দিয়ে সফলভাবে লগইন হয়েছে!`);
+				toast.success(`Google অ্যাকাউন্ট (${email}) দিয়ে সফলভাবে লগইন হয়েছে!`);
 				await loadCustomerData();
 			} else {
-				toast.error(res.error || 'Google লগইন সম্পন্ন করা যায়নি');
+				toast.error(res.error || 'Google লগইন সম্পন্ন করা যায়নি');
 			}
 		} catch {
 			toast.error('Google লগইন সার্ভার এরর');
@@ -151,18 +152,11 @@
 		}
 	}
 
-	// Wallet Info
-	const walletBalance = 150.0;
-	const walletTransactions = [
-		{ id: 'TX-101', title: 'কাজি ওয়েলকাম বোনাস ক্রেডিট', amount: '+৳১০০.০০', date: '১২ নভেম্বর, ২০২৬', type: 'CREDIT' },
-		{ id: 'TX-102', title: 'অর্ডার #ORD-1001 ক্যাশব্যাক', amount: '+৳৫০.০০', date: '১৪ নভেম্বর, ২০২৬', type: 'CREDIT' }
-	];
 
 	async function loadCustomerData() {
 		try {
 			loading = true;
-			const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-			if (!token) {
+			if (!auth.isLoggedIn) {
 				isLoggedIn = false;
 				loading = false;
 				return;
@@ -184,6 +178,10 @@
 			if (ordRes.success && ordRes.data) {
 				orders = ordRes.data;
 			}
+
+			// Fetch Wallet
+			await walletStore.fetch();
+			await walletStore.fetchTransactions();
 		} catch (err) {
 			console.error('Failed to load customer profile:', err);
 		} finally {
@@ -194,18 +192,14 @@
 	async function handleLogin() {
 		try {
 			isLoggingIn = true;
-			const res = await api.post<{ access_token: string }>('/auth/login', {
-				phone: loginPhone.trim(),
-				password: loginPassword.trim()
-			});
-			if (res.success && res.data?.access_token) {
-				localStorage.setItem('access_token', res.data.access_token);
+			const result = await auth.login(loginPhone.trim(), loginPassword.trim());
+			if (result.success) {
 				toast.success('কাস্টমার অ্যাকাউন্টে সফলভাবে লগইন হয়েছে!');
 				await loadCustomerData();
 			} else {
-				toast.error(res.error || 'লগইন ব্যর্থ হয়েছে');
+				toast.error(result.error || 'লগইন ব্যর্থ');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('লগইন সার্ভার এরর');
 		} finally {
 			isLoggingIn = false;
@@ -213,9 +207,7 @@
 	}
 
 	function handleLogout() {
-		if (typeof window !== 'undefined') {
-			localStorage.removeItem('access_token');
-		}
+		auth.logout();
 		isLoggedIn = false;
 		profile = null;
 		addresses = [];
@@ -283,7 +275,7 @@
 		}
 	}
 
-	async function handleDeleteAddress(id: number) {
+	async function handleDeleteAddress(id: string) {
 		try {
 			const res = await api.delete(`/auth/addresses/${id}`);
 			if (res.success) {
@@ -329,15 +321,15 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
 	{#if !isLoggedIn && !loading}
 		<!-- Customer Guest/Login Card (100% No-Popup Inline Sign-in) -->
-		<div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs max-w-xl mx-auto space-y-6">
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs max-w-xl mx-auto space-y-6">
 			<div class="text-center space-y-2">
 				<div class="w-14 h-14 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center mx-auto border border-violet-100 shadow-2xs">
 					<User class="w-7 h-7" />
 				</div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
 					কাস্টমার একাউন্টে লগইন করুন
 				</h1>
-				<p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+				<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
 					আপনার প্রোফাইল, সংরক্ষিত ডেলিভারি ঠিকানা, ওয়ালেট ব্যালেন্স এবং অর্ডার হিস্টোরি দেখতে লগইন করুন।
 				</p>
 			</div>
@@ -348,7 +340,7 @@
 					type="button"
 					onclick={() => (showGoogleAccountModal = true)}
 					disabled={isGoogleLoggingIn}
-					class="w-full h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer disabled:opacity-70"
+					class="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer disabled:opacity-70"
 				>
 					{#if isGoogleLoggingIn}
 						<RefreshCw class="w-4 h-4 animate-spin text-[#5B4DFF]" />
@@ -367,35 +359,35 @@
 				<!-- Divider -->
 				<div class="relative flex items-center justify-center">
 					<div class="border-t border-slate-200/80 w-full"></div>
-					<span class="bg-white px-3 text-[11px] font-semibold text-slate-400 shrink-0">অথবা ফোন নম্বর দিয়ে</span>
+					<span class="bg-white dark:bg-slate-900 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">অথবা ফোন নম্বর দিয়ে</span>
 				</div>
 			</div>
 
 			<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4">
 				<div>
-					<label for="cust-phone" class="block text-xs font-bold text-slate-700 mb-1">ফোন নম্বর</label>
+					<label for="cust-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর</label>
 					<div class="relative">
-						<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+						<Phone class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
 						<input
 							id="cust-phone"
 							type="text"
 							bind:value={loginPhone}
 							placeholder="+8801XXXXXXXXX"
-							class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+							class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label for="cust-pass" class="block text-xs font-bold text-slate-700 mb-1">পাসওয়ার্ড</label>
+					<label for="cust-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পাসওয়ার্ড</label>
 					<div class="relative">
-						<Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+						<Lock class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
 						<input
 							id="cust-pass"
 							type="password"
 							bind:value={loginPassword}
 							placeholder="পাসওয়ার্ড দিন"
-							class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+							class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 						/>
 					</div>
 				</div>
@@ -421,7 +413,7 @@
 		</div>
 	{:else}
 		<!-- 1. Top Hero Profile Header Card -->
-		<div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
 			<!-- Avatar & Identity Info -->
 			<div class="flex items-center gap-4">
 				<div class="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 border border-violet-300 text-white flex items-center justify-center font-black text-2xl shrink-0 shadow-md shadow-[#5B4DFF]/20">
@@ -435,7 +427,7 @@
 
 				<div>
 					<div class="flex items-center gap-2.5 flex-wrap">
-						<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+						<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
 							{profile?.full_name || 'কাস্টমার প্রোফাইল'}
 						</h1>
 						<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
@@ -449,18 +441,18 @@
 						{/if}
 					</div>
 
-					<div class="flex items-center gap-4 text-xs text-slate-500 mt-1 flex-wrap font-medium">
+					<div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1 flex-wrap font-medium">
 						<span class="flex items-center gap-1">
-							<Phone class="w-3.5 h-3.5 text-slate-400" />
+							<Phone class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
 							<span>{profile?.phone || '+8801733333333'}</span>
 						</span>
 						{#if profile?.email}
 							<span class="flex items-center gap-1">
-								<Mail class="w-3.5 h-3.5 text-slate-400" />
+								<Mail class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
 								<span>{profile?.email}</span>
 							</span>
 						{/if}
-						<span class="text-slate-400 font-mono text-[11px]">ID: #CUST-{profile?.id || '7'}</span>
+						<span class="text-slate-400 dark:text-slate-500 font-mono text-[11px]">ID: #CUST-{profile?.id || '7'}</span>
 					</div>
 				</div>
 			</div>
@@ -470,7 +462,7 @@
 				<Button
 					variant="outline"
 					size="sm"
-					class="rounded-xl border-slate-200/80 h-9 px-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900 gap-1.5 shadow-2xs"
+					class="rounded-xl border-slate-200/80 h-9 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 gap-1.5 shadow-2xs"
 					onclick={() => loadCustomerData()}
 				>
 					<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
@@ -492,10 +484,10 @@
 		<!-- 2. Four Quick Stats Overview Cards -->
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
 			<!-- Total Orders -->
-			<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
 				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">মোট অর্ডার</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 mt-1">{orders.length}</div>
+					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মোট অর্ডার</div>
+					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{orders.length}</div>
 					<div class="text-[10px] text-blue-600 font-semibold mt-0.5">সুপার-অ্যাপ অর্ডারস</div>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -504,10 +496,10 @@
 			</div>
 
 			<!-- Total Spent -->
-			<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
 				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">মোট খরচ</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 mt-1">৳{totalSpent().toLocaleString('en-US')}</div>
+					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মোট খরচ</div>
+					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">৳{totalSpent().toLocaleString('en-US')}</div>
 					<div class="text-[10px] text-emerald-600 font-semibold mt-0.5">লাইফটাইম ভ্যালু (LTV)</div>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -516,10 +508,10 @@
 			</div>
 
 			<!-- Saved Addresses -->
-			<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
 				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">সেভ করা ঠিকানা</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 mt-1">{addresses.length}</div>
+					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">সেভ করা ঠিকানা</div>
+					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{addresses.length}</div>
 					<div class="text-[10px] text-violet-600 font-semibold mt-0.5">হোম ও অফিস লোকেশন</div>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
@@ -528,10 +520,10 @@
 			</div>
 
 			<!-- Wallet Balance -->
-			<div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
 				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">কাজি ওয়ালেট</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 mt-1">৳{walletBalance.toFixed(2)}</div>
+					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">কাজি ওয়ালেট</div>
+					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{walletStore.balanceFormatted}</div>
 					<div class="text-[10px] text-amber-600 font-semibold mt-0.5">রিফান্ড ক্রেডিট ব্যালেন্স</div>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -546,8 +538,8 @@
 				type="button"
 				onclick={() => (activeTab = 'overview')}
 				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'overview'
-					? 'bg-white text-slate-900 font-bold shadow-2xs'
-					: 'text-slate-600 hover:text-slate-900'}"
+					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
+					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 			>
 				ওভারভিউ (Overview)
 			</button>
@@ -556,8 +548,8 @@
 				type="button"
 				onclick={() => (activeTab = 'info')}
 				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'info'
-					? 'bg-white text-slate-900 font-bold shadow-2xs'
-					: 'text-slate-600 hover:text-slate-900'}"
+					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
+					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 			>
 				ব্যক্তিগত তথ্য (Profile Info)
 			</button>
@@ -566,8 +558,8 @@
 				type="button"
 				onclick={() => (activeTab = 'addresses')}
 				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'addresses'
-					? 'bg-white text-slate-900 font-bold shadow-2xs'
-					: 'text-slate-600 hover:text-slate-900'}"
+					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
+					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 			>
 				ডেলিভারি ঠিকানা ({addresses.length})
 			</button>
@@ -576,8 +568,8 @@
 				type="button"
 				onclick={() => (activeTab = 'orders')}
 				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'orders'
-					? 'bg-white text-slate-900 font-bold shadow-2xs'
-					: 'text-slate-600 hover:text-slate-900'}"
+					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
+					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 			>
 				অর্ডার হিস্টোরি ({orders.length})
 			</button>
@@ -586,10 +578,10 @@
 				type="button"
 				onclick={() => (activeTab = 'wallet')}
 				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'wallet'
-					? 'bg-white text-slate-900 font-bold shadow-2xs'
-					: 'text-slate-600 hover:text-slate-900'}"
+					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
+					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 			>
-				কাজি ওয়ালেট (৳{walletBalance.toFixed(0)})
+				কাজি ওয়ালেট ({walletStore.balanceFormatted})
 			</button>
 		</div>
 
@@ -598,11 +590,11 @@
 			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 				<!-- Recent Active Orders Column (2 cols on lg) -->
 				<div class="lg:col-span-2 space-y-4">
-					<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-						<div class="flex items-center justify-between pb-3 border-b border-slate-100">
+					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+						<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
 							<div class="flex items-center gap-2">
 								<Package class="w-4 h-4 text-[#5B4DFF]" />
-								<h2 class="text-sm font-bold text-slate-900">সাম্প্রতিক অর্ডারসমূহ</h2>
+								<h2 class="text-sm font-bold text-slate-900 dark:text-white">সাম্প্রতিক অর্ডারসমূহ</h2>
 							</div>
 							<button
 								type="button"
@@ -615,34 +607,34 @@
 						</div>
 
 						{#if orders.length === 0}
-							<div class="text-center py-8 text-xs text-slate-400">
+							<div class="text-center py-8 text-xs text-slate-400 dark:text-slate-500">
 								এখনো কোনো অর্ডার সম্পন্ন করা হয়নি।
 							</div>
 						{:else}
 							<div class="space-y-3">
 								{#each orders.slice(0, 3) as ord}
-									<div class="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/70 hover:border-violet-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+									<div class="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800 border border-slate-200/70 hover:border-violet-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 										<div class="space-y-1">
 											<div class="flex items-center gap-2 flex-wrap">
-												<span class="font-extrabold text-xs text-slate-900 font-mono">{ord.order_number}</span>
+												<span class="font-extrabold text-xs text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
 												<span class="px-2 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
 													{ord.status}
 												</span>
 											</div>
-											<div class="text-[11px] text-slate-500">
+											<div class="text-[11px] text-slate-500 dark:text-slate-400">
 												{ord.items && ord.items.length > 0 ? ord.items.map(i => `${i.item_name} (x${i.quantity})`).join(', ') : 'খাবার আইটেম'}
 											</div>
-											<div class="text-[10px] text-slate-400 font-mono">
+											<div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
 												{formatDate(ord.created_at)}
 											</div>
 										</div>
 
 										<div class="flex items-center gap-3 self-end sm:self-auto">
-											<span class="text-sm font-black text-slate-900">৳{ord.grand_total}</span>
+											<span class="text-sm font-black text-slate-900 dark:text-white">৳{ord.grand_total}</span>
 											<a href={`/orders/track/${ord.id}`}>
-												<Button variant="outline" size="sm" class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold gap-1 text-slate-700 hover:text-[#5B4DFF]">
+												<Button variant="outline" size="sm" class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold gap-1 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF]">
 													<span>ট্র্যাকিং</span>
-													<ExternalLink class="w-3 h-3 text-slate-400" />
+													<ExternalLink class="w-3 h-3 text-slate-400 dark:text-slate-500" />
 												</Button>
 											</a>
 										</div>
@@ -653,11 +645,11 @@
 					</div>
 
 					<!-- Primary Delivery Address Preview -->
-					<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-3">
-						<div class="flex items-center justify-between pb-3 border-b border-slate-100">
+					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-3">
+						<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
 							<div class="flex items-center gap-2">
 								<MapPin class="w-4 h-4 text-emerald-600" />
-								<h2 class="text-sm font-bold text-slate-900">ডিফল্ট ডেলিভারি লোকেশন</h2>
+								<h2 class="text-sm font-bold text-slate-900 dark:text-white">ডিফল্ট ডেলিভারি লোকেশন</h2>
 							</div>
 							<button
 								type="button"
@@ -670,7 +662,7 @@
 
 						{#if addresses.length > 0}
 							{@const primaryAddr = addresses.find(a => a.is_default) || addresses[0]}
-							<div class="flex items-start gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/70">
+							<div class="flex items-start gap-3 p-3.5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/70">
 								<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
 									{#if primaryAddr.label === 'Home'}
 										<Home class="w-4 h-4" />
@@ -682,21 +674,21 @@
 								</div>
 								<div>
 									<div class="flex items-center gap-2">
-										<span class="text-xs font-extrabold text-slate-900">{primaryAddr.label}</span>
+										<span class="text-xs font-extrabold text-slate-900 dark:text-white">{primaryAddr.label}</span>
 										<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
 											ডিফল্ট
 										</span>
 									</div>
-									<div class="text-xs text-slate-600 mt-1">{primaryAddr.address_line}</div>
+									<div class="text-xs text-slate-600 dark:text-slate-400 mt-1">{primaryAddr.address_line}</div>
 									{#if primaryAddr.delivery_instructions}
-										<div class="text-[11px] text-slate-400 mt-0.5">
+										<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
 											নোট: {primaryAddr.delivery_instructions}
 										</div>
 									{/if}
 								</div>
 							</div>
 						{:else}
-							<div class="text-xs text-slate-400 py-3">
+							<div class="text-xs text-slate-400 dark:text-slate-500 py-3">
 								কোনো ডেলিভারি ঠিকানা সেভ করা নেই।
 							</div>
 						{/if}
@@ -706,15 +698,15 @@
 				<!-- Right Side: Account Security & Kazi Perks (1 col) -->
 				<div class="space-y-4">
 					<!-- Account Status & Trust -->
-					<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-						<div class="flex items-center gap-2 pb-3 border-b border-slate-100">
+					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+						<div class="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
 							<ShieldCheck class="w-4 h-4 text-emerald-600" />
-							<h3 class="text-sm font-bold text-slate-900">অ্যাকাউন্ট ভেরিফিকেশন ও নিরাপত্তা</h3>
+							<h3 class="text-sm font-bold text-slate-900 dark:text-white">অ্যাকাউন্ট ভেরিফিকেশন ও নিরাপত্তা</h3>
 						</div>
 
 						<div class="space-y-3 text-xs">
 							<div class="flex items-center justify-between">
-								<span class="text-slate-500">মোবাইল OTP ভেরিফিকেশন</span>
+								<span class="text-slate-500 dark:text-slate-400">মোবাইল OTP ভেরিফিকেশন</span>
 								<span class="font-bold text-emerald-600 flex items-center gap-1">
 									<CheckCircle2 class="w-3.5 h-3.5" />
 									<span>ভেরিফায়েড</span>
@@ -722,17 +714,17 @@
 							</div>
 
 							<div class="flex items-center justify-between">
-								<span class="text-slate-500">কুরিয়ার ডেলিভারি রেটিং</span>
+								<span class="text-slate-500 dark:text-slate-400">কুরিয়ার ডেলিভারি রেটিং</span>
 								<span class="font-bold text-blue-600">১০০% সাকসেস রেট</span>
 							</div>
 
 							<div class="flex items-center justify-between">
-								<span class="text-slate-500">পেমেন্ট মেথড প্রোটেকশন</span>
+								<span class="text-slate-500 dark:text-slate-400">পেমেন্ট মেথড প্রোটেকশন</span>
 								<span class="font-bold text-slate-800">256-bit SSL সিকিউরড</span>
 							</div>
 						</div>
 
-						<div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/70 text-[11px] text-slate-600 leading-relaxed">
+						<div class="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/70 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
 							আপনার অ্যাকাউন্ট কাজি সুপার-অ্যাপের ডেডিকেটেড হাইপার-লোকাল সিকিউরিটি ফিল্টার দ্বারা সুরক্ষিত।
 						</div>
 					</div>
@@ -743,8 +735,8 @@
 							<span class="text-xs font-bold text-[#5B4DFF]">কাজি ওয়ালেট ব্যালেন্স</span>
 							<Wallet class="w-4 h-4 text-[#5B4DFF]" />
 						</div>
-						<div class="text-2xl font-black text-slate-900">৳{walletBalance.toFixed(2)}</div>
-						<p class="text-[11px] text-slate-600">
+						<div class="text-2xl font-black text-slate-900 dark:text-white">{walletStore.balanceFormatted}</div>
+						<p class="text-[11px] text-slate-600 dark:text-slate-400">
 							যেকোনো অর্ডারে ওয়ালেট ব্যালেন্স থেকে অটোমেটিক পেমেন্ট কেটে নেওয়া যাবে।
 						</p>
 						<button
@@ -762,16 +754,16 @@
 
 		<!-- 5. Tab 2: Personal Profile Info Form -->
 		{#if activeTab === 'info'}
-			<div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6 max-w-2xl">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100">
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6 max-w-2xl">
+				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
 					<div>
-						<h2 class="text-base font-extrabold text-slate-900">ব্যক্তিগত তথ্য ও প্রোফাইল</h2>
-						<p class="text-xs text-slate-400 mt-0.5">আপনার নাম ও যোগাযোগ বিবরণী আপডেট রাখুন।</p>
+						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">ব্যক্তিগত তথ্য ও প্রোফাইল</h2>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">আপনার নাম ও যোগাযোগ বিবরণী আপডেট রাখুন।</p>
 					</div>
 					<Button
 						variant="outline"
 						size="sm"
-						class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 gap-1.5"
+						class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 dark:text-slate-300 gap-1.5"
 						onclick={() => (isEditingProfile = !isEditingProfile)}
 					>
 						{#if isEditingProfile}
@@ -786,24 +778,24 @@
 
 				<form onsubmit={(e) => { e.preventDefault(); handleSaveProfile(); }} class="space-y-4">
 					<div>
-						<label for="prof-fullname" class="block text-xs font-bold text-slate-700 mb-1">পুরো নাম</label>
+						<label for="prof-fullname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পুরো নাম</label>
 						{#if isEditingProfile}
 							<input
 								id="prof-fullname"
 								type="text"
 								bind:value={editFullName}
-								class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+								class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 							/>
 						{:else}
-							<div class="px-3.5 py-2.5 bg-slate-50/70 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-semibold">
+							<div class="px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-semibold">
 								{profile?.full_name || 'দেওয়া হয়নি'}
 							</div>
 						{/if}
 					</div>
 
 					<div>
-						<label for="prof-phone" class="block text-xs font-bold text-slate-700 mb-1">ফোন নম্বর (লগইন আইডি)</label>
-						<div class="px-3.5 py-2.5 bg-slate-100/70 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-600 font-mono flex items-center justify-between">
+						<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর (লগইন আইডি)</label>
+						<div class="px-3.5 py-2.5 bg-slate-100/70 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
 							<span>{profile?.phone || '+8801733333333'}</span>
 							<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
 								ভেরিফায়েড
@@ -812,17 +804,17 @@
 					</div>
 
 					<div>
-						<label for="prof-email" class="block text-xs font-bold text-slate-700 mb-1">ইমেইল অ্যাড্রেস</label>
+						<label for="prof-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ইমেইল অ্যাড্রেস</label>
 						{#if isEditingProfile}
 							<input
 								id="prof-email"
 								type="email"
 								bind:value={editEmail}
 								placeholder="example@mail.com"
-								class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+								class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 							/>
 						{:else}
-							<div class="px-3.5 py-2.5 bg-slate-50/70 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-medium">
+							<div class="px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-medium">
 								{profile?.email || 'কোনো ইমেইল যুক্ত করা নেই'}
 							</div>
 						{/if}
@@ -851,11 +843,11 @@
 
 		<!-- 6. Tab 3: Address Book & In-Page Add Form (100% No-Popup) -->
 		{#if activeTab === 'addresses'}
-			<div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-3">
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6">
+				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-3">
 					<div>
-						<h2 class="text-base font-extrabold text-slate-900">ডেলিভারি ঠিকানা ও লোকেশন</h2>
-						<p class="text-xs text-slate-400 mt-0.5">অর্ডারের সময় দ্রুত ডেলিভারির জন্য ঠিকানা সংরক্ষণ করে রাখুন।</p>
+						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">ডেলিভারি ঠিকানা ও লোকেশন</h2>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">অর্ডারের সময় দ্রুত ডেলিভারির জন্য ঠিকানা সংরক্ষণ করে রাখুন।</p>
 					</div>
 
 					<Button
@@ -883,7 +875,7 @@
 						<form onsubmit={(e) => { e.preventDefault(); handleAddAddress(); }} class="space-y-3.5">
 							<!-- Label selector -->
 							<div>
-								<span class="block text-xs font-bold text-slate-700 mb-1.5">ঠিকানার ধরন</span>
+								<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">ঠিকানার ধরন</span>
 								<div class="flex items-center gap-2">
 									{#each ['Home', 'Office', 'Other'] as lbl}
 										<button
@@ -891,7 +883,7 @@
 											onclick={() => (newLabel = lbl as any)}
 											class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all {newLabel === lbl
 												? 'bg-[#5B4DFF] text-white shadow-2xs'
-												: 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'}"
+												: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 										>
 											{lbl === 'Home' ? 'বাসা (Home)' : lbl === 'Office' ? 'অফিস (Office)' : 'অন্যান্য'}
 										</button>
@@ -901,25 +893,25 @@
 
 							<!-- Detailed Address Line -->
 							<div>
-								<label for="addr-line" class="block text-xs font-bold text-slate-700 mb-1">বিস্তারিত ঠিকানা (বাসা, রোড, এলাকা, জেলা)</label>
+								<label for="addr-line" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">বিস্তারিত ঠিকানা (বাসা, রোড, এলাকা, জেলা)</label>
 								<input
 									id="addr-line"
 									type="text"
 									bind:value={newAddressLine}
 									placeholder="যেমন: বাড়ি ১২, রোড ৭, ধানমন্ডি, ঢাকা"
-									class="w-full px-3.5 py-2 bg-white border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+									class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 								/>
 							</div>
 
 							<!-- Delivery Notes -->
 							<div>
-								<label for="addr-inst" class="block text-xs font-bold text-slate-700 mb-1">ডেলিভারি ম্যানের জন্য নির্দেশিকা (ঐচ্ছিক)</label>
+								<label for="addr-inst" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ডেলিভারি ম্যানের জন্য নির্দেশিকা (ঐচ্ছিক)</label>
 								<input
 									id="addr-inst"
 									type="text"
 									bind:value={newInstructions}
 									placeholder="যেমন: লিফটের ৩, কলিংবেল চাপুন বা দারোয়ান মামার কাছে দিন"
-									class="w-full px-3.5 py-2 bg-white border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+									class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 								/>
 							</div>
 
@@ -930,7 +922,7 @@
 									bind:checked={newIsDefault}
 									class="rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF]"
 								/>
-								<label for="set-default-addr" class="text-xs font-semibold text-slate-700">
+								<label for="set-default-addr" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
 									এই ঠিকানাকে ডিফল্ট ডেলিভারি লোকেশন হিসেবে সেট করুন
 								</label>
 							</div>
@@ -953,7 +945,7 @@
 								<Button
 									type="button"
 									variant="outline"
-									class="rounded-xl border-slate-200/80 h-10 px-4 text-xs font-semibold text-slate-700"
+									class="rounded-xl border-slate-200/80 h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
 									onclick={() => (showAddAddress = false)}
 								>
 									বাতিল
@@ -965,13 +957,13 @@
 
 				<!-- Addresses List Grid -->
 				{#if addresses.length === 0}
-					<div class="text-center py-10 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
+					<div class="text-center py-10 bg-slate-50/50 dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 text-xs">
 						কোনো ঠিকানা সংরক্ষিত নেই। "নতুন ঠিকানা যোগ করুন" বাটনে ক্লিক করে যোগ করুন।
 					</div>
 				{:else}
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						{#each addresses as addr}
-							<div class="p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-violet-300 transition-all flex flex-col justify-between gap-4">
+							<div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 hover:border-violet-300 transition-all flex flex-col justify-between gap-4">
 								<div class="space-y-2">
 									<div class="flex items-center justify-between">
 										<div class="flex items-center gap-2">
@@ -984,7 +976,7 @@
 													<MapPin class="w-4 h-4" />
 												{/if}
 											</div>
-											<span class="font-extrabold text-sm text-slate-900">{addr.label}</span>
+											<span class="font-extrabold text-sm text-slate-900 dark:text-white">{addr.label}</span>
 										</div>
 
 										{#if addr.is_default}
@@ -994,18 +986,18 @@
 										{/if}
 									</div>
 
-									<p class="text-xs text-slate-700 leading-relaxed pt-1">
+									<p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed pt-1">
 										{addr.address_line}
 									</p>
 
 									{#if addr.delivery_instructions}
-										<div class="text-[11px] text-slate-400 font-medium">
+										<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
 											নির্দেশনা: {addr.delivery_instructions}
 										</div>
 									{/if}
 								</div>
 
-								<div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+								<div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
 									<Button
 										variant="ghost"
 										size="sm"
@@ -1025,64 +1017,64 @@
 
 		<!-- 7. Tab 4: Order History List -->
 		{#if activeTab === 'orders'}
-			<div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100">
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
+				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
 					<div>
-						<h2 class="text-base font-extrabold text-slate-900">আমার সকল অর্ডার</h2>
-						<p class="text-xs text-slate-400 mt-0.5">আপনার বিগত ও চলমান সকল খাদ্য ও কুরিয়ার পার্সেল অর্ডার।</p>
+						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">আমার সকল অর্ডার</h2>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">আপনার বিগত ও চলমান সকল খাদ্য ও কুরিয়ার পার্সেল অর্ডার।</p>
 					</div>
-					<Badge variant="outline" class="border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold px-3 py-1">
+					<Badge variant="outline" class="border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold px-3 py-1">
 						{orders.length} টি মোট অর্ডার
 					</Badge>
 				</div>
 
 				{#if orders.length === 0}
-					<div class="text-center py-12 text-slate-400 text-xs">
+					<div class="text-center py-12 text-slate-400 dark:text-slate-500 text-xs">
 						কোনো অর্ডার পাওয়া যায়নি।
 					</div>
 				{:else}
 					<div class="space-y-4">
 						{#each orders as ord}
-							<div class="p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-violet-300 transition-all space-y-3.5">
-								<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+							<div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 hover:border-violet-300 transition-all space-y-3.5">
+								<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
 									<div class="flex items-center gap-2.5 flex-wrap">
-										<span class="font-extrabold text-sm text-slate-900 font-mono">{ord.order_number}</span>
+										<span class="font-extrabold text-sm text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
 										<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
 											{ord.status}
 										</span>
-										<span class="text-[11px] text-slate-400 font-mono">
+										<span class="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
 											{formatDate(ord.created_at)}
 										</span>
 									</div>
 
 									<div class="flex items-center gap-3">
-										<span class="text-sm font-black text-slate-900">৳{ord.grand_total}</span>
-										<span class="text-[11px] font-semibold text-slate-500 uppercase">({ord.payment_method})</span>
+										<span class="text-sm font-black text-slate-900 dark:text-white">৳{ord.grand_total}</span>
+										<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">({ord.payment_method})</span>
 									</div>
 								</div>
 
 								<!-- Items List -->
-								<div class="text-xs text-slate-700 space-y-1">
+								<div class="text-xs text-slate-700 dark:text-slate-300 space-y-1">
 									{#if ord.items && ord.items.length > 0}
 										{#each ord.items as itm}
-											<div class="flex items-center justify-between text-slate-600">
+											<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
 												<span>{itm.item_name} × {itm.quantity}</span>
-												<span class="font-mono text-slate-900">৳{itm.unit_price * itm.quantity}</span>
+												<span class="font-mono text-slate-900 dark:text-white">৳{itm.unit_price * itm.quantity}</span>
 											</div>
 										{/each}
 									{:else}
-										<div class="text-slate-400">খাবার ও সুপার-অ্যাপ আইটেম</div>
+										<div class="text-slate-400 dark:text-slate-500">খাবার ও সুপার-অ্যাপ আইটেম</div>
 									{/if}
 								</div>
 
 								<!-- Security Codes & Tracking Action -->
-								<div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-									<div class="flex items-center gap-4 text-slate-500 font-mono text-[11px]">
+								<div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+									<div class="flex items-center gap-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
 										{#if ord.delivery_otp}
 											<span>ডেলিভারি OTP: <strong class="text-[#5B4DFF] font-bold">{ord.delivery_otp}</strong></span>
 										{/if}
 										{#if ord.handover_pin}
-											<span>হ্যান্ডওভার PIN: <strong class="text-slate-900 font-bold">{ord.handover_pin}</strong></span>
+											<span>হ্যান্ডওভার PIN: <strong class="text-slate-900 dark:text-white font-bold">{ord.handover_pin}</strong></span>
 										{/if}
 									</div>
 
@@ -1090,10 +1082,10 @@
 										<Button
 											variant="outline"
 											size="sm"
-											class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 hover:text-[#5B4DFF] gap-1.5"
+											class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] gap-1.5"
 										>
 											<span>লাইভ ট্র্যাকিং ম্যাপ</span>
-											<ExternalLink class="w-3 h-3 text-slate-400" />
+											<ExternalLink class="w-3 h-3 text-slate-400 dark:text-slate-500" />
 										</Button>
 									</a>
 								</div>
@@ -1114,7 +1106,7 @@
 							<span class="text-xs uppercase font-extrabold tracking-wider text-white/80">কাজি ক্যাশ ব্যালেন্স</span>
 							<Wallet class="w-5 h-5 text-white/90" />
 						</div>
-						<div class="text-3xl font-black tracking-tight pt-2">৳{walletBalance.toFixed(2)}</div>
+						<div class="text-3xl font-black tracking-tight pt-2">{walletStore.balanceFormatted}</div>
 						<div class="text-xs text-white/70">ইনস্ট্যান্ট রিফান্ড ও ক্যাশব্যাক ক্রেডিট</div>
 					</div>
 
@@ -1124,25 +1116,27 @@
 				</div>
 
 				<!-- Transactions History Card (2 cols) -->
-				<div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-					<div class="flex items-center justify-between pb-3 border-b border-slate-100">
-						<h3 class="text-sm font-extrabold text-slate-900">ওয়ালেট লেনদেন বিবরণী</h3>
-						<span class="text-xs text-slate-400 font-semibold">{walletTransactions.length} টি রেকর্ড</span>
+				<div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+					<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">ওয়ালেট লেনদেন বিবরণী</h3>
+						<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">{walletStore.transactions.length} টি রেকর্ড</span>
 					</div>
 
 					<div class="space-y-3">
-						{#each walletTransactions as tx}
-							<div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/60 flex items-center justify-between">
+						{#each walletStore.transactions as tx}
+							<div class="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 flex items-center justify-between">
 								<div class="flex items-center gap-3">
 									<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
 										<CheckCircle2 class="w-4 h-4" />
 									</div>
 									<div>
-										<div class="text-xs font-bold text-slate-900">{tx.title}</div>
-										<div class="text-[10px] text-slate-400 font-mono">{tx.date} • {tx.id}</div>
+										<div class="text-xs font-bold text-slate-900 dark:text-white">{tx.description || tx.type}</div>
+										<div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{new Date(tx.created_at).toLocaleDateString('bn-BD')} • {tx.id.slice(0, 8)}</div>
 									</div>
 								</div>
-								<span class="text-xs font-black text-emerald-600">{tx.amount}</span>
+								<span class="text-xs font-black {tx.amount > 0 ? 'text-emerald-600' : 'text-rose-600'}">
+									{tx.amount > 0 ? '+' : ''}৳{(Math.abs(tx.amount) / 100).toFixed(2)}
+								</span>
 							</div>
 						{/each}
 					</div>
@@ -1154,11 +1148,11 @@
 	<!-- Google One-Click Account Picker Modal -->
 	{#if showGoogleAccountModal}
 		<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-			<div class="bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200/90 space-y-5">
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200/90 space-y-5">
 				<!-- Header -->
 				<div class="flex items-start justify-between">
 					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shadow-2xs">
+						<div class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 flex items-center justify-center shadow-2xs">
 							<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
 								<path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
 								<path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
@@ -1167,14 +1161,14 @@
 							</svg>
 						</div>
 						<div>
-							<h3 class="font-bold text-slate-900 text-base">Google দিয়ে সাইন-ইন</h3>
-							<p class="text-xs text-slate-500">KAZI SuperApp-এ চালিয়ে যেতে অ্যাকাউন্ট বেছে নিন</p>
+							<h3 class="font-bold text-slate-900 dark:text-white text-base">Google দিয়ে সাইন-ইন</h3>
+							<p class="text-xs text-slate-500 dark:text-slate-400">KAZI SuperApp-এ চালিয়ে যেতে অ্যাকাউন্ট বেছে নিন</p>
 						</div>
 					</div>
 					<button
 						type="button"
 						onclick={() => (showGoogleAccountModal = false)}
-						class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+						class="w-8 h-8 rounded-full hover:bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 transition-colors cursor-pointer"
 					>
 						<X class="w-4 h-4" />
 					</button>
@@ -1192,30 +1186,30 @@
 							<div class="flex items-center gap-3">
 								<img src={acc.avatar} alt={acc.name} class="w-10 h-10 rounded-full object-cover border border-slate-200/80" />
 								<div>
-									<div class="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#5B4DFF] transition-colors">{acc.name}</div>
-									<div class="text-[11px] text-slate-500">{acc.email}</div>
+									<div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors">{acc.name}</div>
+									<div class="text-[11px] text-slate-500 dark:text-slate-400">{acc.email}</div>
 								</div>
 							</div>
-							<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] group-hover:translate-x-0.5 transition-all" />
+							<ArrowRight class="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#5B4DFF] group-hover:translate-x-0.5 transition-all" />
 						</button>
 					{/each}
 				</div>
 
 				<!-- Or Custom Google Account -->
-				<div class="pt-3 border-t border-slate-100 space-y-3">
-					<div class="text-xs font-bold text-slate-700">অথবা আপনার Google ইমেইল দিয়ে লগইন করুন:</div>
+				<div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+					<div class="text-xs font-bold text-slate-700 dark:text-slate-300">অথবা আপনার Google ইমেইল দিয়ে লগইন করুন:</div>
 					<div class="space-y-2">
 						<input
 							type="email"
 							bind:value={customGoogleEmail}
 							placeholder="আপনার ইমেইল (যেমন: yourname@gmail.com)"
-							class="w-full px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+							class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 						/>
 						<input
 							type="text"
 							bind:value={customGoogleName}
 							placeholder="আপনার পূর্ণ নাম (ঐচ্ছিক)"
-							class="w-full px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
+							class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 						/>
 					</div>
 					<Button

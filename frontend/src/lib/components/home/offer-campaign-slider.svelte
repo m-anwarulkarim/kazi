@@ -212,7 +212,7 @@
 
 			<!-- Title and Subtitle -->
 			<div class="min-w-0">
-				<h2 class="text-base sm:text-xl md:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
+				<h2 class="text-base sm:text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight truncate">
 					{title}
 				</h2>
 				<p class="text-[11px] sm:text-xs md:text-sm font-semibold text-[#b81258] truncate leading-tight mt-0.5">
@@ -237,7 +237,7 @@
 				type="button"
 				onclick={() => slide('left')}
 				aria-label="Previous offers"
-				class="absolute -left-2 sm:-left-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white shadow-lg border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#E21A70] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+				class="absolute -left-2 sm:-left-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-slate-900 shadow-lg border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#E21A70] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
 			>
 				<ArrowLeft class="w-4 h-4 stroke-[2.2]" />
 			</button>
@@ -249,7 +249,7 @@
 				type="button"
 				onclick={() => slide('right')}
 				aria-label="Next offers"
-				class="absolute -right-2 sm:-right-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white shadow-lg border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-[#E21A70] hover:bg-slate-50 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+				class="absolute -right-2 sm:-right-3.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-slate-900 shadow-lg border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#E21A70] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
 			>
 				<ArrowRight class="w-4 h-4 stroke-[2.2]" />
 			</button>
@@ -271,10 +271,10 @@
 			{#each dealList as item}
 				<a
 					href="/restaurants/{item.id}"
-					class="w-52 sm:w-60 md:w-64 flex-shrink-0 bg-white rounded-2xl overflow-hidden shadow-xs hover:shadow-md border border-pink-100 hover:border-pink-200 transition-all duration-200 group flex flex-col justify-between cursor-pointer"
+					class="w-52 sm:w-60 md:w-64 flex-shrink-0 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden shadow-xs hover:shadow-md border border-pink-100 hover:border-pink-200 transition-all duration-200 group flex flex-col justify-between cursor-pointer"
 				>
 					<!-- Restaurant Food Photo -->
-					<div class="relative w-full aspect-[16/10] bg-slate-100 overflow-hidden">
+					<div class="relative w-full aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden">
 						<img
 							src={item.imageUrl}
 							alt={item.name}
@@ -299,7 +299,7 @@
 								e.stopPropagation();
 							}}
 							aria-label="Add to favorites"
-							class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-white/90 backdrop-blur-xs text-slate-400 hover:text-[#E21A70] flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
+							class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-white dark:bg-slate-900/90 backdrop-blur-xs text-slate-400 dark:text-slate-500 hover:text-[#E21A70] flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
 						>
 							<Heart class="w-3.5 h-3.5" />
 						</button>
@@ -309,19 +309,19 @@
 					<div class="p-2.5 sm:p-3 flex flex-col justify-between flex-1">
 						<!-- Line 1: Restaurant Name & Star Rating -->
 						<div class="flex items-center justify-between gap-1.5">
-							<h3 class="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#E21A70] transition-colors truncate">
+							<h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#E21A70] transition-colors truncate">
 								{item.name}
 							</h3>
 							<!-- Rating with Amber Star -->
-							<div class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 shrink-0">
+							<div class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
 								<Star class="w-3 h-3 fill-amber-500 text-amber-500" />
 								<span>{item.rating}</span>
-								<span class="text-slate-400 font-normal">({item.totalReviews})</span>
+								<span class="text-slate-400 dark:text-slate-500 font-normal">({item.totalReviews})</span>
 							</div>
 						</div>
 
 						<!-- Line 2: Delivery ETA • Price Level • Cuisine -->
-						<div class="mt-1 text-[11px] sm:text-xs text-slate-500 font-medium truncate flex items-center gap-1.5">
+						<div class="mt-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 font-medium truncate flex items-center gap-1.5">
 							<span>{item.deliveryTime}</span>
 							<span class="text-slate-300">•</span>
 							<span>{item.priceLevel}</span>
