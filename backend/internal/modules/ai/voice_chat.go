@@ -13,9 +13,11 @@ import (
 )
 
 type ChatRequest struct {
-	ConversationID string `json:"conversation_id,omitempty"`
-	Message        string `json:"message"`
-	Language       string `json:"language,omitempty"`
+	ConversationID string  `json:"conversation_id,omitempty"`
+	Message        string  `json:"message"`
+	Language       string  `json:"language,omitempty"`
+	Lat            float64 `json:"lat,omitempty"`
+	Lng            float64 `json:"lng,omitempty"`
 }
 
 type ChatAction struct {
@@ -71,7 +73,11 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	}
 	s.db.WithContext(ctx).Create(&userMsg)
 
-	result := s.processIntent(ctx, userID, req.Message, lang)
+	lat, lng := req.Lat, req.Lng
+	if lat == 0 && lng == 0 {
+		lat, lng = 23.7461, 90.3742
+	}
+	result := s.processIntent(ctx, userID, req.Message, lang, lat, lng)
 
 	latency := int(time.Since(start).Milliseconds())
 
@@ -108,14 +114,14 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	return resp, nil
 }
 
-func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message, lang string) intentResult {
+func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message, lang string, lat, lng float64) intentResult {
 	msg := strings.ToLower(message)
 
 	switch {
-	case containsAny(msg, []string{"ক্ষুধা", "খিদে", "hungry", "খাবার", "কিছু খাবো", "কি খাবো", "suggest", "recommend", "সাজেস্ট"}):
-		return s.handleFoodRecommendation(ctx, userID, msg, lang)
+	case containsAny(msg, []string{"ক্ষুধা", "খিদে", "hungry", "খাবার", "কিছু খাবো", "কি খাবো", "suggest", "recommend", "সাজেস্ট", "কি খেতে"}):
+		return s.handleFoodRecommendation(ctx, userID, msg, lang, lat, lng)
 
-	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো"}):
+	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো", "আনো", "দেখান", "বের করো"}):
 		return s.handleSearch(ctx, msg, lang)
 
 	case containsAny(msg, []string{"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add"}):
@@ -191,8 +197,8 @@ func (s *AIService) handleHelp(lang string) intentResult {
 	return intentResult{intent: "help", reply: reply}
 }
 
-func (s *AIService) handleFoodRecommendation(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
-	recs, err := s.GetPersonalizedRecommendations(ctx, userID, 23.7461, 90.3742, 5)
+func (s *AIService) handleFoodRecommendation(ctx context.Context, userID uuid.UUID, msg, lang string, lat, lng float64) intentResult {
+	recs, err := s.GetPersonalizedRecommendations(ctx, userID, lat, lng, 5)
 	if err != nil || len(recs) == 0 {
 		reply := "দুঃখিত, এই মুহূর্তে রেকমেন্ডেশন পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।"
 		if lang == "en" {
@@ -472,6 +478,8 @@ func containsAny(s string, keywords []string) bool {
 func extractSearchQuery(msg string) string {
 	removeWords := []string{
 		"সার্চ", "search", "খুঁজ", "খুঁজে", "দাও", "দেখাও", "find", "কোথায়", "পাবো", "করো", "দিন", "করে",
+		"আমার", "আমাকে", "আমাদের", "জন্য", "আনো", "একটু", "দেন", "প্লিজ", "please",
+		"দেখান", "বের", "কিছু", "একটা", "ভালো", "the", "me", "some", "show", "get",
 	}
 	result := msg
 	for _, w := range removeWords {

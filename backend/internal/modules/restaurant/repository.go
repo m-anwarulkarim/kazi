@@ -49,7 +49,12 @@ func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, b
 		query = query.Where("zone_id = ?", *zoneID)
 	}
 	if businessType != nil {
-		query = query.Where("business_type = ?", *businessType)
+		bt := strings.ToLower(strings.TrimSpace(*businessType))
+		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
+			query = query.Where("business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')")
+		} else {
+			query = query.Where("business_type = ?", *businessType)
+		}
 	}
 
 	if limit <= 0 {
@@ -82,8 +87,13 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	args := []interface{}{lng, lat, lng, lat, radiusKm}
 
 	if businessType != nil {
-		query += " AND business_type = ?"
-		args = append(args, *businessType)
+		bt := strings.ToLower(strings.TrimSpace(*businessType))
+		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
+			query += " AND business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')"
+		} else {
+			query += " AND business_type = ?"
+			args = append(args, *businessType)
+		}
 	}
 
 	query += `
@@ -109,8 +119,13 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		`
 		fallbackArgs := []interface{}{lng, lat}
 		if businessType != nil {
-			fallbackQuery += " AND business_type = ?"
-			fallbackArgs = append(fallbackArgs, *businessType)
+			bt := strings.ToLower(strings.TrimSpace(*businessType))
+			if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
+				fallbackQuery += " AND business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')"
+			} else {
+				fallbackQuery += " AND business_type = ?"
+				fallbackArgs = append(fallbackArgs, *businessType)
+			}
 		}
 		fallbackQuery += `
 			ORDER BY distance_km ASC

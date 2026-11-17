@@ -333,10 +333,21 @@ class VoiceAIStore {
 				return;
 			}
 
+			let lat = 0, lng = 0;
+			try {
+				const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+					navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 3000, maximumAge: 300000 })
+				);
+				lat = pos.coords.latitude;
+				lng = pos.coords.longitude;
+			} catch {}
+
 			const res = await api.post<ChatApiResponse>('/ai/chat', {
 				conversation_id: this.conversationId || undefined,
 				message: text,
-				language: this.language
+				language: this.language,
+				lat,
+				lng
 			});
 
 			if (res.success && res.data) {

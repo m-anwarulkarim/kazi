@@ -29,7 +29,9 @@
 		Trophy,
 		Users2,
 		Wallet,
-		Gift
+		Gift,
+		Mic,
+		Camera
 	} from 'lucide-svelte';
 	import { toggleMode, mode } from 'mode-watcher';
 	import { theme } from '$lib/stores/theme.svelte';
@@ -148,16 +150,42 @@
 
 		<!-- 3. Right: Action Controls (Responsive & uncluttered) -->
 		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-			<!-- Quick Search Button (Opens Search Modal Popup) -->
-			<button
-				type="button"
-				onclick={() => searchModal.open()}
-				title="অনুসন্ধান করুন"
-				class="inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0 cursor-pointer"
-				aria-label="অনুসন্ধান করুন"
-			>
-				<Search class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-			</button>
+			<!-- Search Bar with Direct Voice & Image Search triggers -->
+			<div class="flex items-center rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/70 p-0.5 shadow-2xs hover:border-[#5B4DFF]/40 transition-all">
+				<button
+					type="button"
+					onclick={() => searchModal.open()}
+					title="খাবার বা রেস্তোরাঁ খুঁজুন (Ctrl+K)"
+					class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors cursor-pointer text-xs"
+					aria-label="অনুসন্ধান করুন"
+				>
+					<Search class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+					<span class="hidden md:inline font-medium text-[11px] text-slate-500 dark:text-slate-400 max-w-[90px] lg:max-w-[130px] truncate">
+						{searchModal.searchQuery || 'খাবার খুঁজুন...'}
+					</span>
+				</button>
+				<div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+				<!-- Voice Search Button (Microphone) -->
+				<button
+					type="button"
+					onclick={() => searchModal.openWithVoice()}
+					title="ভয়েসে খুঁজুন (যেমন: কাচ্চি)"
+					class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+					aria-label="ভয়েস সার্চ"
+				>
+					<Mic class="w-3.5 h-3.5" />
+				</button>
+				<!-- Image Search Button (Camera) -->
+				<button
+					type="button"
+					onclick={() => searchModal.openWithImage()}
+					title="ছবি দিয়ে খাবার খুঁজুন"
+					class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer"
+					aria-label="ইমেজ সার্চ"
+				>
+					<Camera class="w-3.5 h-3.5" />
+				</button>
+			</div>
 
 			<!-- Support Link (Desktop: lg+) -->
 			<a

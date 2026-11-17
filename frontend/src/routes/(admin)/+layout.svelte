@@ -44,7 +44,8 @@
 		Image as ImageIcon,
 		Megaphone,
 		Ticket,
-		BadgeDollarSign
+		BadgeDollarSign,
+		Sparkles
 	} from 'lucide-svelte';
 
 	import { auth } from '$lib/stores/auth.svelte';
@@ -56,6 +57,7 @@
 	let mobileMenuOpen = $state(false);
 	let authChecked = $state(false);
 	let isLoginPage = $derived(page.url.pathname === '/admin/login');
+	let isDemoPage = $derived(page.url.pathname === '/admin/demo' || page.url.pathname.startsWith('/admin/demo/'));
 
 	onMount(() => {
 		customization.init();
@@ -147,6 +149,13 @@
 				{ title: 'Website Information', href: '/admin/settings' },
 				{ title: 'Theme View', href: '/admin/customization' }
 			]
+		},
+		{
+			title: 'স্পেশাল ডেমো (Holo OS)',
+			href: '/admin/demo',
+			icon: Sparkles,
+			badge: 'DEMO',
+			badgeType: 'hub'
 		},
 		{
 			title: 'Settings',
@@ -262,6 +271,8 @@
 	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
 		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 	</div>
+{:else if isDemoPage}
+	{@render children()}
 {:else}
 <div class="min-h-screen bg-[#F8F9FD] flex text-slate-800">
 	<!-- Desktop Sidebar (Matching Image 1 & 2 Sidebar Structure) -->

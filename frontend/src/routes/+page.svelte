@@ -33,6 +33,8 @@
 		Zap,
 		ChevronRight,
 		ChevronLeft,
+		Mic,
+		Camera,
 		ChevronDown,
 		Heart,
 		Info,
@@ -83,7 +85,9 @@
 		merchant_id: string;
 		category_id: string;
 		name: string;
+		name_bn?: string;
 		description: string;
+		description_bn?: string;
 		price: number;
 		compare_at_price?: number;
 		image_urls?: string[];
@@ -447,6 +451,60 @@
 		}
 	];
 
+	// Turbo Mart Categories
+	const martCategories: FoodCuisineItem[] = [
+		{
+			id: 'grocery',
+			title: 'ডেইরি ও ডিম',
+			subtitle: 'দুধ, মাখন ও ডিম',
+			imageUrl: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'তাজা শাকসবজি',
+			subtitle: 'ক্ষেতের টাটকা সবজি',
+			imageUrl: 'https://images.unsplash.com/photo-1546470427-e26264be0b0d?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'চাল, ডাল ও তেল',
+			subtitle: 'নিত্য প্রয়োজনীয় চাল ও ডাল',
+			imageUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'স্ন্যাক্স ও চিপস',
+			subtitle: 'চিপস ও কুকিজ',
+			imageUrl: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'জুস ও পানীয়',
+			subtitle: 'ঠান্ডা বেভারেজ',
+			imageUrl: 'https://images.unsplash.com/photo-1546173159-315724a31696?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'pharmacy',
+			title: 'ফার্মেসি ও সুরক্ষা',
+			subtitle: 'ওষুধ ও ফার্স্ট এইড',
+			imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'পার্সোনাল কেয়ার',
+			subtitle: 'সাবান, শ্যাম্পু ও পেস্ট',
+			imageUrl: 'https://images.unsplash.com/photo-1607602132700-068258431c6c?w=500&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'grocery',
+			title: 'চা ও কফি',
+			subtitle: 'অ্যারোমা কফি ও চা পাতা',
+			imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=500&auto=format&fit=crop&q=80'
+		}
+	];
+
+	let activeSliderItems = $derived(isMartMode ? martCategories : foodpandaCuisines);
+
 	// Cuisine Auto & Manual Drag Slider State
 	let cuisineSliderRef = $state<HTMLDivElement | null>(null);
 	let canScrollLeft = $state(false);
@@ -693,7 +751,7 @@
 				apiCampaigns = campaignRes.data;
 			}
 
-			if (restRes?.success && Array.isArray(restRes.data) && restRes.data.length > 0) {
+			if (restRes?.success && Array.isArray(restRes.data)) {
 				restaurants = restRes.data;
 			}
 			// Restaurants ready immediately without waiting for dish menus
@@ -715,8 +773,8 @@
 											id: it.id,
 											restaurantId: r.id,
 											restaurantName: r.business_name,
-											name: it.name,
-											description: it.description,
+											name: it.name_bn || it.name,
+											description: it.description_bn || it.description,
 											basePrice: Math.round((it.price || 0) / 100),
 											discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
 											imageUrl:
@@ -977,24 +1035,56 @@
 							</span>
 						</div>
 
-						{#if searchQuery}
+						<div class="flex items-center gap-1 shrink-0">
+							{#if searchQuery}
+								<button
+									type="button"
+									onclick={(e) => {
+										e.stopPropagation();
+										searchQuery = '';
+										searchModal.searchQuery = '';
+									}}
+									class="w-5 h-5 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 flex items-center justify-center text-xs shrink-0 cursor-pointer"
+									aria-label="Clear search"
+								>
+									<X class="w-3 h-3" />
+								</button>
+							{/if}
+
+							<!-- Direct Voice Search Button -->
 							<button
 								type="button"
 								onclick={(e) => {
 									e.stopPropagation();
-									searchQuery = '';
-									searchModal.searchQuery = '';
+									searchModal.openWithVoice();
 								}}
-								class="w-5 h-5 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 flex items-center justify-center text-xs shrink-0 cursor-pointer"
-								aria-label="Clear search"
+								title="ভয়েসে বলুন (যেমন: কাচ্চি)"
+								class="p-1.5 rounded-full hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 transition-colors cursor-pointer"
+								aria-label="ভয়েস সার্চ"
 							>
-								<X class="w-3 h-3" />
+								<Mic class="w-3.5 h-3.5" />
 							</button>
-						{:else}
-							<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/[0.06] text-[10px] font-bold text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/[0.08] shrink-0">
-								Ctrl K
-							</span>
-						{/if}
+
+							<!-- Direct Image Search Button -->
+							<button
+								type="button"
+								onclick={(e) => {
+									e.stopPropagation();
+									searchModal.openWithImage();
+								}}
+								title="ছবি দিয়ে খুঁজুন"
+								class="p-1.5 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/40 text-slate-500 hover:text-[#5B4DFF] dark:text-slate-400 dark:hover:text-violet-400 transition-colors cursor-pointer"
+								aria-label="ছবি সার্চ"
+							>
+								<Camera class="w-3.5 h-3.5" />
+							</button>
+
+							{#if !searchQuery}
+								<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/[0.06] text-[10px] font-bold text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/[0.08] shrink-0 ml-1">
+									Ctrl K
+								</span>
+							{/if}
+						</div>
 					</div>
 				</div>
 
@@ -1018,50 +1108,61 @@
 		<!-- TURBO MART HERO BANNER (mart mode only)   -->
 		<!-- ========================================== -->
 		{#if isMartMode}
-			<section class="rounded-3xl overflow-hidden relative p-6 sm:p-8 bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 dark:from-violet-900/90 dark:via-purple-900/70 dark:to-indigo-950/80 backdrop-blur-xl border border-violet-300/30 dark:border-violet-400/20 shadow-[0_8px_40px_rgba(139,92,246,0.2)] dark:shadow-[0_0_40px_rgba(139,92,246,0.15)]">
-				<!-- Background pattern -->
-				<div class="absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 60px 60px;"></div>
+			<section class="rounded-3xl overflow-hidden relative p-6 sm:p-8 bg-white dark:bg-white/[0.04] backdrop-blur-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm dark:shadow-none transition-all">
+				<!-- Subtle ambient glows matching homepage -->
+				<div class="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 blur-3xl pointer-events-none"></div>
+				<div class="absolute -left-10 -bottom-10 w-64 h-64 rounded-full bg-violet-500/10 dark:bg-violet-600/15 blur-3xl pointer-events-none"></div>
+				<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-cyan-400/5 dark:bg-cyan-500/10 blur-3xl pointer-events-none"></div>
+
+				<!-- Subtle radial dots pattern matching homepage -->
+				<div class="absolute inset-0 opacity-[0.04] dark:opacity-[0.06] pointer-events-none" style="background-image: radial-gradient(circle at 20% 50%, currentColor 1px, transparent 1px), radial-gradient(circle at 80% 20%, currentColor 1px, transparent 1px); background-size: 60px 60px;"></div>
+
 				<div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-					<div class="space-y-2">
-						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold backdrop-blur-sm border border-white/25">
-							<Zap class="w-3.5 h-3.5 text-yellow-300" />
+					<div class="space-y-2.5">
+						<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold backdrop-blur-md border border-emerald-500/25">
+							<Zap class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
 							<span>এক্সপ্রেস ডেলিভারি মোড সক্রিয়</span>
 						</div>
-						<h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
-							⚡ টার্বো মার্ট
-						</h2>
-						<p class="text-violet-100/90 text-sm font-semibold max-w-md">
-							মাত্র <span class="text-white font-black text-base">১০ মিনিটে</span> গ্রোসারি, ফার্মেসি ও দৈনন্দিন প্রয়োজনীয় পণ্য ডেলিভারি — {userLocation.areaName || 'আপনার এলাকায়'}
+						<div class="flex items-center gap-2.5 flex-wrap">
+							<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+								⚡ টার্বো মার্ট
+							</h2>
+							<span class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300 border border-[#5B4DFF]/20">
+								১০ মিনিট
+							</span>
+						</div>
+						<p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium max-w-md leading-relaxed">
+							মাত্র <span class="font-black text-slate-900 dark:text-white">১০ মিনিটে</span> গ্রোসারি, ফার্মেসি ও দৈনন্দিন প্রয়োজনীয় পণ্য ডেলিভারি — <span class="text-[#5B4DFF] dark:text-violet-400 font-bold">{userLocation.areaName || 'আপনার এলাকায়'}</span>
 						</p>
 						<div class="flex items-center gap-2 flex-wrap pt-1">
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
-								<ShieldCheck class="w-3 h-3" /> ১০০% হালাল পণ্য
+							<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-[11px] sm:text-xs font-bold border border-slate-200/90 dark:border-white/[0.08] shadow-2xs">
+								<ShieldCheck class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> ১০০% হালাল পণ্য
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
-								<Bike class="w-3 h-3" /> লাইভ ট্র্যাকিং
+							<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-[11px] sm:text-xs font-bold border border-slate-200/90 dark:border-white/[0.08] shadow-2xs">
+								<Bike class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" /> লাইভ ট্র্যাকিং
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
-								<Check class="w-3 h-3" /> নো মিনিমাম অর্ডার
+							<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-[11px] sm:text-xs font-bold border border-slate-200/90 dark:border-white/[0.08] shadow-2xs">
+								<Check class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" /> নো মিনিমাম অর্ডার
 							</span>
 						</div>
 					</div>
 					<div class="flex flex-col items-start sm:items-end gap-3 shrink-0">
-						<div class="text-5xl font-black text-white drop-shadow-lg">🛒</div>
+						<div class="text-5xl font-black select-none">🛒</div>
 						<a
 							href="/"
-							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 backdrop-blur-sm text-white font-bold text-xs hover:bg-white/25 transition-all border border-white/25 hover:shadow-[0_0_15px_rgba(255,255,255,0.15)]"
+							class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-white font-bold text-xs transition-all border border-slate-200 dark:border-white/[0.1] shadow-2xs hover:scale-102"
 						>
-							<Store class="w-3.5 h-3.5" />
+							<Store class="w-3.5 h-3.5 text-[#5B4DFF]" />
 							রেস্তোরাঁ ফুডে ফিরুন
 						</a>
 					</div>
 				</div>
 
 				{#if filteredRestaurants.length === 0 && !loading}
-					<div class="mt-5 p-4 rounded-2xl bg-white/[0.08] backdrop-blur-sm border border-white/15 text-center">
-						<p class="text-white font-bold text-sm">আপনার এলাকায় এখনো টার্বো মার্ট সার্ভিস চালু হয়নি</p>
-						<p class="text-violet-200/70 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
-						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white/15 text-white font-bold text-xs hover:bg-white/25 transition-all border border-white/20">
+					<div class="mt-5 p-5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.02] border border-slate-200/90 dark:border-white/[0.08] text-center space-y-1">
+						<p class="text-slate-900 dark:text-white font-bold text-sm">আপনার এলাকায় এখনো টার্বো মার্ট সার্ভিস চালু হয়নি</p>
+						<p class="text-slate-500 dark:text-slate-400 text-xs">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
+						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-indigo-600 text-white font-bold text-xs transition-all shadow-xs">
 							<Store class="w-3.5 h-3.5" /> রেস্তোরাঁ ব্রাউজ করুন
 						</a>
 					</div>
@@ -1112,7 +1213,7 @@
 					class="flex items-center gap-3 sm:gap-5 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none {isDragging ? 'cursor-grabbing scroll-auto' : 'cursor-grab scroll-smooth'}"
 					style="scroll-behavior: {isDragging ? 'auto' : 'smooth'}; -webkit-overflow-scrolling: touch;"
 				>
-					{#each foodpandaCuisines as cuisine}
+					{#each activeSliderItems as cuisine}
 						<button
 							type="button"
 							onclick={() => handleCuisineItemClick(cuisine.id)}
@@ -1332,13 +1433,13 @@
 				<div>
 					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<Store class="w-4 h-4 sm:w-5 sm:h-5 text-violet-600 dark:text-violet-400" />
-						<span>আপনার এলাকায় সেরা ও জনপ্রিয় রেস্তোরাঁ</span>
+						<span>{isMartMode ? 'আপনার এলাকায় সেরা ও দ্রুততম মার্ট' : 'আপনার এলাকায় সেরা ও জনপ্রিয় রেস্তোরাঁ'}</span>
 					</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 						{#if loading && filteredRestaurants.length === 0}
-							রেস্তোরাঁ খোঁজা হচ্ছে...
+							{isMartMode ? 'মার্ট খোঁজা হচ্ছে...' : 'রেস্তোরাঁ খোঁজা হচ্ছে...'}
 						{:else}
-							{currentLocationName}-এ {filteredRestaurants.length}টি রেস্তোরাঁ ও আউটলেট সরাসরি অর্ডার গ্রহণ করছে
+							{currentLocationName}-এ {filteredRestaurants.length}টি {isMartMode ? 'মার্ট ও গ্রোসারি শপ' : 'রেস্তোরাঁ ও আউটলেট'} সরাসরি অর্ডার গ্রহণ করছে
 						{/if}
 					</p>
 				</div>
@@ -1353,8 +1454,8 @@
 			{:else if filteredRestaurants.length === 0}
 				<div class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-12 text-center space-y-3 shadow-xs dark:shadow-none">
 					<Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
-					<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো রেস্তোরাঁ পাওয়া যায়নি</h3>
-					<p class="text-xs text-slate-500 dark:text-slate-400">অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
+					<h3 class="font-bold text-slate-700 dark:text-slate-300">{isMartMode ? 'কোনো মার্ট পাওয়া যায়নি' : 'কোনো রেস্তোরাঁ পাওয়া যায়নি'}</h3>
+					<p class="text-xs text-slate-500 dark:text-slate-400">{isMartMode ? 'অনুগ্রহ করে ভিন্ন কোনো পণ্য বা এরিয়া দিয়ে চেষ্টা করুন।' : 'অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।'}</p>
 					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; searchModal.searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10">
 						সব ফিল্টার রিসেট করুন
 					</Button>
@@ -1381,10 +1482,10 @@
 								<a
 									href="/restaurants/{r.slug || r.id}"
 									class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
-									title="{r.business_name} - মেনু ও অর্ডার"
+									title="{r.business_name} - {isMartMode ? 'পণ্য ও অর্ডার' : 'মেনু ও অর্ডার'}"
 								>
 									<img
-										src={r.banner_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80'}
+										src={r.cover_image_url || r.banner_url || (isMartMode ? 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800' : 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800')}
 										alt={r.business_name}
 										class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
 									/>

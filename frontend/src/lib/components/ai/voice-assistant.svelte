@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
+	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import {
@@ -49,6 +50,19 @@
 	function handleActionClick(action: { type: string; payload?: Record<string, unknown> }) {
 		if (action.type === 'navigate' && action.payload?.route) {
 			goto(action.payload.route as string);
+			voiceAI.close();
+		} else if (action.type === 'show_restaurants' && action.payload?.restaurants) {
+			const restaurants = action.payload.restaurants as Array<{ restaurant_id?: string; slug?: string }>;
+			if (restaurants.length > 0) {
+				const first = restaurants[0];
+				const slug = first.slug || first.restaurant_id;
+				if (slug) {
+					goto(`/restaurants/${slug}`);
+					voiceAI.close();
+				}
+			}
+		} else if (action.type === 'search_results' && action.payload?.query) {
+			searchModal.open(action.payload.query as string);
 			voiceAI.close();
 		}
 	}
@@ -223,14 +237,30 @@
 								{@html msg.content.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>').replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-mono">$1</code>')}
 							</div>
 
-							<!-- Action button -->
-							{#if msg.action && msg.action.type === 'navigate'}
-								<button
-									onclick={() => msg.action && handleActionClick(msg.action)}
-									class="ml-1 px-3 py-1.5 rounded-xl bg-violet-500/15 text-violet-400 text-[11px] font-bold border border-violet-500/20 hover:bg-violet-500/25 transition-all cursor-pointer"
-								>
-									{voiceAI.language === 'bn' ? 'পেজে যান →' : 'Go to page →'}
-								</button>
+							<!-- Action buttons -->
+							{#if msg.action}
+								{#if msg.action.type === 'navigate'}
+									<button
+										onclick={() => msg.action && handleActionClick(msg.action)}
+										class="ml-1 px-3 py-1.5 rounded-xl bg-violet-500/15 text-violet-400 text-[11px] font-bold border border-violet-500/20 hover:bg-violet-500/25 transition-all cursor-pointer"
+									>
+										{voiceAI.language === 'bn' ? 'পেজে যান →' : 'Go to page →'}
+									</button>
+								{:else if msg.action.type === 'show_restaurants'}
+									<button
+										onclick={() => msg.action && handleActionClick(msg.action)}
+										class="ml-1 px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-400 text-[11px] font-bold border border-cyan-500/20 hover:bg-cyan-500/25 transition-all cursor-pointer"
+									>
+										{voiceAI.language === 'bn' ? 'রেস্তোরাঁ দেখুন →' : 'View restaurants →'}
+									</button>
+								{:else if msg.action.type === 'search_results'}
+									<button
+										onclick={() => msg.action && handleActionClick(msg.action)}
+										class="ml-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 text-[11px] font-bold border border-emerald-500/20 hover:bg-emerald-500/25 transition-all cursor-pointer"
+									>
+										{voiceAI.language === 'bn' ? 'সার্চ রেজাল্ট দেখুন →' : 'View search results →'}
+									</button>
+								{/if}
 							{/if}
 
 							<!-- Suggestions -->

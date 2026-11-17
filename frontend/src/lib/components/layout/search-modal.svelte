@@ -22,6 +22,7 @@
 	import { cart } from '$lib/stores/cart.svelte';
 	import { toast } from 'svelte-sonner';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
+	import { searchModal } from '$lib/stores/search-modal.svelte';
 
 	interface RestaurantItem {
 		id: string;
@@ -56,6 +57,7 @@
 		price: number;
 		merchant_id?: string;
 		is_available?: boolean;
+		image_urls?: string[];
 	}
 
 	// Shape returned by GET /restaurants/search
@@ -350,8 +352,12 @@
 				if (finalTranscript.trim() && !hasExecutedSearch) {
 					hasExecutedSearch = true;
 					isListening = false;
-					toast.success(`"${finalTranscript.trim()}" শুনলাম!`);
-					runApiSearch(finalTranscript.trim());
+					const spokenText = finalTranscript.trim();
+					searchQuery = spokenText;
+					searchModal.searchQuery = spokenText;
+					if (onSelectKeyword) onSelectKeyword(spokenText);
+					toast.success(`"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...`);
+					runApiSearch(spokenText);
 				}
 			};
 
@@ -387,8 +393,12 @@
 				// If user spoke and speech recognition ended before final event was fired:
 				if (capturedVoiceText.trim() && !hasExecutedSearch) {
 					hasExecutedSearch = true;
-					toast.success(`"${capturedVoiceText.trim()}" দিয়ে খুঁজছি...`);
-					runApiSearch(capturedVoiceText.trim());
+					const spokenText = capturedVoiceText.trim();
+					searchQuery = spokenText;
+					searchModal.searchQuery = spokenText;
+					if (onSelectKeyword) onSelectKeyword(spokenText);
+					toast.success(`"${spokenText}" দিয়ে খুঁজছি...`);
+					runApiSearch(spokenText);
 				}
 			};
 
@@ -459,8 +469,22 @@
 			detectedFoods = result?.detected_foods ?? [];
 
 			if (detectedFoods.length > 0) {
-				searchQuery = result?.query_used || detectedFoods.join(' ');
-				toast.success(`AI ধরেছে: ${detectedFoods.join(', ')}`);
+				const queryToUse = result?.query_used || detectedFoods[0];
+				searchQuery = queryToUse;
+				searchModal.searchQuery = queryToUse;
+				if (onSelectKeyword) onSelectKeyword(queryToUse);
+
+				if (Array.isArray(result?.products?.hits) && result.products.hits.length > 0) {
+					apiProducts = result.products.hits;
+				} else {
+					runApiSearch(queryToUse);
+				}
+
+				if (Array.isArray(result?.merchants?.hits) && result.merchants.hits.length > 0) {
+					apiMerchants = result.merchants.hits;
+				}
+
+				toast.success(`AI ছবি শনাক্ত করেছে: ${detectedFoods.slice(0, 3).join(', ')}`);
 			} else {
 				imageSearchError = 'ছবিতে কোনো খাবার শনাক্ত করা যায়নি';
 				toast.error(imageSearchError);
@@ -517,7 +541,17 @@
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
-			setTimeout(() => inputEl?.focus(), 100);
+			setTimeout(() => {
+				if (searchModal.autoStartVoice) {
+					searchModal.autoStartVoice = false;
+					startVoice();
+				} else if (searchModal.autoTriggerImage) {
+					searchModal.autoTriggerImage = false;
+					triggerImageUpload();
+				} else {
+					inputEl?.focus();
+				}
+			}, 120);
 		} else {
 			document.body.style.overflow = '';
 		}
@@ -547,13 +581,13 @@
 
 	<!-- Modal -->
 	<div
-		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 ring-1 ring-slate-900/10"
+		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/10"
 	>
 		<!-- ── HEADER: Search input + Voice + Image + Close ── -->
-		<div class="p-3 sm:p-3.5 bg-white border-b border-slate-100 flex items-center gap-2 shrink-0">
+		<div class="p-3 sm:p-3.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 shrink-0">
 			<!-- Search pill -->
 			<div
-				class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#5B4DFF]/30 rounded-2xl border border-slate-200/80 transition-all px-3 py-2"
+				class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 focus-within:bg-white dark:focus-within:bg-slate-800/90 focus-within:ring-2 focus-within:ring-[#5B4DFF]/30 rounded-2xl border border-slate-200/80 dark:border-slate-700 transition-all px-3 py-2"
 			>
 				<div
 					class="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs mr-2"
@@ -566,7 +600,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder="খাবার, রেস্তোরাঁ বা গ্রোসারি খুঁজুন..."
-					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
 				/>
 
 				{#if isApiSearching}
@@ -580,7 +614,7 @@
 							inputEl?.focus();
 						}}
 						aria-label="Clear query"
-						class="w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center text-xs shrink-0 transition-colors ml-1 cursor-pointer"
+						class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs shrink-0 transition-colors ml-1 cursor-pointer"
 					>
 						<X class="w-3 h-3" />
 					</button>
@@ -592,13 +626,13 @@
 				<button
 					type="button"
 					onclick={isListening ? stopVoice : startVoice}
-					title={isListening ? 'থামান' : 'ভয়েসে বলুন'}
+					title={isListening ? 'থামান' : 'ভয়েসে বলুন (যেমন: কাচ্চি)'}
 					aria-label="Voice search"
 					class={[
 						'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
 						isListening
-							? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-200'
-							: 'bg-slate-100 hover:bg-violet-100 text-slate-500 hover:text-[#5B4DFF]'
+							? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-200 dark:shadow-red-950'
+							: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-violet-300'
 					].join(' ')}
 				>
 					{#if isListening}
@@ -614,17 +648,17 @@
 				type="button"
 				onclick={triggerImageUpload}
 				disabled={isImageSearching}
-				title="ছবি দিয়ে খুঁজুন"
+				title="ছবি দিয়ে খাবার খুঁজুন"
 				aria-label="Image search"
 				class={[
 					'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
 					isImageSearching
-						? 'bg-violet-100 text-[#5B4DFF]'
-						: 'bg-slate-100 hover:bg-violet-100 text-slate-500 hover:text-[#5B4DFF]'
+						? 'bg-violet-100 dark:bg-violet-900/40 text-[#5B4DFF] dark:text-violet-300'
+						: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-violet-300'
 				].join(' ')}
 			>
 				{#if isImageSearching}
-					<Loader class="w-4 h-4 animate-spin" />
+					<Loader class="w-4 h-4 animate-spin text-[#5B4DFF] dark:text-violet-400" />
 				{:else}
 					<Camera class="w-4 h-4" />
 				{/if}
@@ -635,11 +669,21 @@
 				type="button"
 				onclick={handleClose}
 				aria-label="Close search"
-				class="w-9 h-9 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+				class="w-9 h-9 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
 			>
 				<X class="w-4 h-4" />
 			</button>
 		</div>
+
+		<!-- ── Image searching indicator ── -->
+		{#if isImageSearching}
+			<div class="px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 flex items-center gap-2 shrink-0">
+				<Loader class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400 animate-spin shrink-0" />
+				<span class="text-xs text-[#5B4DFF] dark:text-violet-300 font-bold">
+					AI ছবি বিশ্লেষণ করছে... খাবার শনাক্ত করা হচ্ছে...
+				</span>
+			</div>
+		{/if}
 
 		<!-- ── AI-detected foods label ── -->
 		{#if detectedFoods.length > 0}
@@ -718,10 +762,10 @@
 		{/if}
 
 		<!-- ── BODY ── -->
-		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100">
+		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
 			<!-- Brand carousel (always visible) -->
-			<div class="p-4 bg-slate-50/50">
-				<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+			<div class="p-4 bg-slate-50/50 dark:bg-slate-800/40">
+				<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
 					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
 					<span>জনপ্রিয় ব্র্যান্ড ও রেস্তোরাঁ</span>
 				</div>
@@ -732,14 +776,14 @@
 							onclick={() => handleSelectKeyword(brand.name)}
 							class="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none"
 						>
-							<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-violet-100 group-hover:border-[#5B4DFF] transition-all overflow-hidden bg-white shadow-2xs">
+							<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-violet-100 dark:border-slate-700 group-hover:border-[#5B4DFF] transition-all overflow-hidden bg-white dark:bg-slate-800 shadow-2xs">
 								<img
 									src={brand.logoUrl}
 									alt={brand.name}
 									class="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform"
 								/>
 							</div>
-							<span class="text-[11px] font-bold text-slate-700 group-hover:text-[#5B4DFF] transition-colors truncate max-w-[68px] text-center">
+							<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors truncate max-w-[68px] text-center">
 								{brand.name}
 							</span>
 						</button>
@@ -751,7 +795,7 @@
 				<!-- ── API Restaurants (Meilisearch) ── -->
 				{#if apiMerchants.length > 0}
 					<div class="p-4 space-y-3">
-						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
 							<Store class="w-4 h-4 text-[#5B4DFF]" />
 							<span>রেস্তোরাঁ ({apiMerchants.length})</span>
 						</div>
@@ -760,9 +804,9 @@
 								<a
 									href="/restaurants/{r.slug || r.id}"
 									onclick={handleClose}
-									class="p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
+									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
 								>
-									<div class="w-12 h-12 rounded-xl bg-violet-50 overflow-hidden shrink-0">
+									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
 											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
 											alt={r.business_name || ''}
@@ -770,11 +814,11 @@
 										/>
 									</div>
 									<div class="min-w-0 flex-1">
-										<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
+										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
 											{r.business_name || ''}
 										</h4>
 										{#if r.rating_avg}
-											<div class="flex items-center gap-1 text-[10px] text-amber-600 font-bold mt-0.5">
+											<div class="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-bold mt-0.5">
 												<Star class="w-3 h-3 fill-amber-500 text-amber-500" />
 												{r.rating_avg.toFixed(1)}
 											</div>
@@ -789,7 +833,7 @@
 				<!-- ── Local filtered restaurants (from props, while API loads) ── -->
 				{#if filteredRestaurants.length > 0 && apiMerchants.length === 0}
 					<div class="p-4 space-y-3">
-						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
 							<Store class="w-4 h-4 text-[#5B4DFF]" />
 							<span>রেস্তোরাঁ ({filteredRestaurants.length})</span>
 						</div>
@@ -798,9 +842,9 @@
 								<a
 									href="/restaurants/{r.slug || r.id}"
 									onclick={handleClose}
-									class="p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
+									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
 								>
-									<div class="w-12 h-12 rounded-xl bg-violet-50 overflow-hidden shrink-0">
+									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
 											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
 											alt={getRestaurantName(r)}
@@ -808,12 +852,12 @@
 										/>
 									</div>
 									<div class="min-w-0 flex-1">
-										<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
+										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
 											{getRestaurantName(r)}
 										</h4>
-										<div class="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
+										<div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
 											{#if getRestaurantRating(r)}
-												<span class="flex items-center text-amber-600 font-bold">
+												<span class="flex items-center text-amber-600 dark:text-amber-400 font-bold">
 													<Star class="w-3 h-3 fill-amber-500 text-amber-500 mr-0.5" />
 													{getRestaurantRating(r).toFixed(1)}
 												</span>
@@ -840,25 +884,46 @@
 								({apiProducts.length})
 							</span>
 						</div>
-						<div class="divide-y divide-slate-100">
+						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each apiProducts.slice(0, 10) as product}
 								<div class="py-3 flex items-center justify-between gap-3 group">
 									<div class="flex items-center gap-3 min-w-0">
-										<div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60 flex items-center justify-center text-2xl">
-											🍽️
+										<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-xl">
+											{#if product.image_urls && product.image_urls.length > 0}
+												<img src={product.image_urls[0]} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+											{:else}
+												🍽️
+											{/if}
 										</div>
 										<div class="min-w-0">
-											<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
+											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
 												{product.name}
 											</h4>
 											{#if product.description}
 												<div class="text-[11px] text-slate-400 truncate">{product.description}</div>
 											{/if}
-											<div class="text-xs font-black text-slate-900 mt-0.5">
+											<div class="text-xs font-black text-slate-900 dark:text-white mt-0.5">
 												৳{Math.round(product.price / 100).toLocaleString()}
 											</div>
 										</div>
 									</div>
+									<button
+										type="button"
+										onclick={() => handleAddToCart({
+											id: product.id,
+											restaurantId: product.merchant_id || '',
+											restaurantName: 'রেস্তোরাঁ',
+											name: product.name,
+											basePrice: Math.round(product.price / 100),
+											discountPrice: 0,
+											imageUrl: product.image_urls?.[0]
+										})}
+										class="w-8 h-8 rounded-full bg-[#5B4DFF]/10 dark:bg-violet-950/60 hover:bg-[#5B4DFF] text-[#5B4DFF] dark:text-violet-300 hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
+										aria-label="Add to cart"
+										title="কার্টে যোগ করুন"
+									>
+										<Plus class="w-4 h-4" />
+									</button>
 								</div>
 							{/each}
 						</div>

@@ -1,0 +1,7 @@
+bin/
+tmp/
+*.exe
+*.test
+*.out
+latest_full_backup.sql
+migrations/*backup*.sql

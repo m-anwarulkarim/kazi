@@ -28,6 +28,8 @@ class SearchModalStore {
 	restaurants = $state<SearchRestaurantItem[]>([]);
 	dishes = $state<SearchDishItem[]>([]);
 	onSelectKeywordCallback = $state<((kw: string) => void) | null>(null);
+	autoStartVoice = $state(false);
+	autoTriggerImage = $state(false);
 
 	open(query?: string) {
 		if (query !== undefined && query !== null) {
@@ -36,8 +38,20 @@ class SearchModalStore {
 		this.isOpen = true;
 	}
 
+	openWithVoice() {
+		this.isOpen = true;
+		this.autoStartVoice = true;
+	}
+
+	openWithImage() {
+		this.isOpen = true;
+		this.autoTriggerImage = true;
+	}
+
 	close() {
 		this.isOpen = false;
+		this.autoStartVoice = false;
+		this.autoTriggerImage = false;
 	}
 
 	toggle() {

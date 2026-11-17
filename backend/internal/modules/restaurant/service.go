@@ -458,27 +458,53 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 	isFallback := false
 	if err != nil || len(detectedFoods) == 0 {
 		isFallback = true
-		detectedFoods = []string{"বিরিয়ানি", "বার্গার", "পিজ্জা"}
+		detectedFoods = []string{"কাচ্চি", "বিরিয়ানি", "বার্গার", "পিজ্জা"}
 	}
 
-	query := strings.Join(detectedFoods, " ")
+	bestQuery := ""
+	var bestProducts *search.SearchResult
+	var bestMerchants *search.SearchResult
+
+	// Iterate over detected food keywords to find the most accurate matches in database & Meilisearch
+	for _, food := range detectedFoods {
+		food = strings.TrimSpace(food)
+		if food == "" {
+			continue
+		}
+		if bestProducts == nil || bestProducts.TotalHits == 0 {
+			if prods, pErr := s.SearchProducts(ctx, food, nil, 20, 0); pErr == nil && prods != nil && prods.TotalHits > 0 {
+				bestProducts = prods
+				if bestQuery == "" {
+					bestQuery = food
+				}
+			}
+		}
+		if bestMerchants == nil || bestMerchants.TotalHits == 0 {
+			if merchs, mErr := s.SearchMerchants(ctx, food, 10, 0); mErr == nil && merchs != nil && merchs.TotalHits > 0 {
+				bestMerchants = merchs
+				if bestQuery == "" {
+					bestQuery = food
+				}
+			}
+		}
+	}
+
+	if bestQuery == "" && len(detectedFoods) > 0 {
+		bestQuery = detectedFoods[0]
+	}
+	if bestProducts == nil && bestQuery != "" {
+		bestProducts, _ = s.SearchProducts(ctx, bestQuery, nil, 20, 0)
+	}
+	if bestMerchants == nil && bestQuery != "" {
+		bestMerchants, _ = s.SearchMerchants(ctx, bestQuery, 10, 0)
+	}
+
 	resp := &ImageSearchResponse{
 		DetectedFoods: detectedFoods,
-		QueryUsed:     query,
+		QueryUsed:     bestQuery,
 		IsFallback:    isFallback,
-	}
-
-	// Search products using our resilient SearchProducts with DB fallback
-	firstFood := detectedFoods[0]
-	products, pErr := s.SearchProducts(ctx, firstFood, nil, 20, 0)
-	if pErr == nil && products != nil {
-		resp.Products = products
-	}
-
-	// Search merchants
-	merchants, mErr := s.SearchMerchants(ctx, firstFood, 10, 0)
-	if mErr == nil && merchants != nil {
-		resp.Merchants = merchants
+		Products:      bestProducts,
+		Merchants:     bestMerchants,
 	}
 
 	return resp, nil
@@ -525,7 +551,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 						},
 					},
 					{
-						Text: `List only the food items you see in this image. Return a JSON array of English food names only, max 5 items. No explanation. Example: ["biryani","chicken","rice"]`,
+						Text: `Identify all food items in this food photo. Return a JSON array of search keywords containing both Bengali and English food names (e.g., ["কাচ্চি", "kacchi", "biryani", "mutton"]). Maximum 5 keywords. Return ONLY the JSON array, no markdown fences or explanation.`,
 					},
 				},
 			},
@@ -537,7 +563,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	models := []string{"gemini-flash-lite-latest", "gemini-flash-latest"}
+	models := []string{"gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"}
 	var lastErr error
 
 	httpClient := &http.Client{
@@ -578,7 +604,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		}
 
 		text := strings.TrimSpace(apiResp.Candidates[0].Content.Parts[0].Text)
-		// Extract JSON array from the response text.
+		// Extract JSON array from the response text (handling possible markdown or prose wrapper).
 		start := strings.Index(text, "[")
 		end := strings.LastIndex(text, "]")
 		if start == -1 || end == -1 || end <= start {
@@ -595,7 +621,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		}
 
 		var foods []string
-		if err := json.Unmarshal([]byte(text[start:end+1]), &foods); err == nil {
+		if err := json.Unmarshal([]byte(text[start:end+1]), &foods); err == nil && len(foods) > 0 {
 			return foods, nil
 		}
 		return []string{}, nil
