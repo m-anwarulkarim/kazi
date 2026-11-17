@@ -9,7 +9,6 @@
 		ShoppingBag,
 		MapPin,
 		Search,
-		ShieldCheck,
 		User,
 		ChevronDown,
 		Store,
@@ -102,7 +101,7 @@
 			>
 				<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
 				<span class="truncate">
-					{userLocation.areaName || 'ধানমন্ডি'}<span class="hidden md:inline">, ঢাকা</span>
+					{userLocation.areaName || 'ধানমন্ডি'}
 				</span>
 				<ChevronDown class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
 			</button>
@@ -226,14 +225,6 @@
 				{/if}
 			</a>
 
-			<!-- Admin Portal Link (xl+) -->
-			<a
-				href="/admin"
-				class="hidden xl:inline-flex text-xs font-bold px-2.5 py-2 rounded-xl bg-[#0F172A] text-white hover:bg-slate-800 transition-colors shadow-xs shrink-0"
-			>
-				এডমিন
-			</a>
-
 			<!-- Mobile / Tablet Hamburger Menu Trigger (< lg) -->
 			<button
 				type="button"
@@ -351,7 +342,7 @@
 					<div class="min-w-0">
 						<p class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">ডেলিভারি ঠিকানা</p>
 						<p class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-							{userLocation.areaName || 'ধানমন্ডি'}, ঢাকা
+							{userLocation.areaName || 'ধানমন্ডি'}
 						</p>
 					</div>
 				</div>
@@ -490,20 +481,6 @@
 								{notifications.unreadCount} টি নতুন
 							</span>
 						{/if}
-					</a>
-
-					<a
-						href="/admin"
-						onclick={closeMobileMenu}
-						class="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-					>
-						<div class="flex items-center gap-2.5">
-							<ShieldCheck class="w-4 h-4 text-[#5B4DFF]" />
-							<span>এডমিন ড্যাশবোর্ড</span>
-						</div>
-						<span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-							Admin
-						</span>
 					</a>
 				</div>
 			</div>
