@@ -454,6 +454,22 @@
 		'bg-amber-500/20 text-amber-200 border-amber-400/30'
 	];
 
+	let campaignDealRestaurants = $derived(
+		restaurants.length > 0
+			? restaurants.slice(0, 6).map((r, idx) => ({
+					id: r.id,
+					name: r.business_name,
+					rating: r.rating_avg || 4.8,
+					totalReviews: `${r.rating_count || 500}+`,
+					deliveryTime: `From ${r.prep_time_avg || 20} min`,
+					priceLevel: '৳৳',
+					cuisine: r.business_type === 'restaurant' ? 'রেস্তোরাঁ' : 'মার্ট',
+					imageUrl: r.banner_url || 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
+					discountText: idx === 0 ? 'ফ্রি ডেলিভারি' : '২৫% ছাড়'
+			  }))
+			: undefined
+	);
+
 	// Build cuisine list from API (with hardcoded fallback)
 	const fallbackCuisines = [
 		{ id: 'ALL', name: 'সকল খাবার', filter: '', icon: UtensilsCrossed },
@@ -882,9 +898,10 @@
 				title={camp.type === 'percentage' ? `Get ${camp.value / 100}% off` : camp.type === 'free_delivery' ? 'Free Delivery!' : `৳${camp.value / 100} off`}
 				subtitle="Use code {camp.code}{camp.max_discount ? `, Max Tk ${camp.max_discount / 100}` : ''}{camp.min_order_amount ? `, Min order Tk ${camp.min_order_amount / 100}` : ''}"
 				discountPercent={camp.type === 'percentage' ? camp.value / 100 : 0}
+				restaurants={campaignDealRestaurants}
 			/>
 		{:else}
-			<OfferCampaignSlider />
+			<OfferCampaignSlider restaurants={campaignDealRestaurants} />
 		{/if}
 
 		<!-- ========================================== -->

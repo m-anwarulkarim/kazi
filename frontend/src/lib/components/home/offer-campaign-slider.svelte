@@ -31,8 +31,8 @@
 	// Default Food Items Matching User's Image (media_1794741956689_45825604.jpg)
 	const defaultDeals: DealRestaurant[] = [
 		{
-			id: 'golden-pizza',
-			name: 'Golden Pizza - Dhanmondi',
+			id: 'b0000000-0000-0000-0000-000000000003',
+			name: 'Pizza Palace - Dhanmondi',
 			rating: 4.9,
 			totalReviews: '500+',
 			deliveryTime: 'From 10 min',
@@ -42,30 +42,30 @@
 			discountText: '25% OFF'
 		},
 		{
-			id: 'wow-momo',
-			name: 'Wow Momo Foods',
+			id: 'b0000000-0000-0000-0000-000000000004',
+			name: 'Dragon Wok Asian Bistro',
 			rating: 4.7,
 			totalReviews: '500+',
 			deliveryTime: 'From 20 min',
 			priceLevel: '৳৳',
-			cuisine: 'Dumpling',
+			cuisine: 'Chinese',
 			imageUrl: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=600&auto=format&fit=crop&q=80',
 			discountText: '25% OFF'
 		},
 		{
-			id: 'goat-bbq',
-			name: 'G.O.A.T',
+			id: 'b0000000-0000-0000-0000-000000000005',
+			name: 'Burger Lab - Dhanmondi',
 			rating: 4.9,
 			totalReviews: '1000+',
 			deliveryTime: 'From 10 min',
 			priceLevel: '৳৳৳',
-			cuisine: 'Snacks',
-			imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
+			cuisine: 'Burgers',
+			imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
 			discountText: '25% OFF'
 		},
 		{
-			id: 'kacchi-ghor',
-			name: 'Kacchi Ghor',
+			id: 'b0000000-0000-0000-0000-000000000001',
+			name: 'কাচ্চি ভাই - ধানমন্ডি',
 			rating: 4.8,
 			totalReviews: '1000+',
 			deliveryTime: 'From 15 min',
@@ -75,25 +75,25 @@
 			discountText: '25% OFF'
 		},
 		{
-			id: 'chillox-burger',
-			name: 'Chillox Gourmet Burgers',
+			id: 'b0000000-0000-0000-0000-000000000006',
+			name: 'Chai & Bites Cafe',
 			rating: 4.8,
 			totalReviews: '850+',
 			deliveryTime: 'From 15 min',
 			priceLevel: '৳৳',
-			cuisine: 'Burgers',
-			imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
+			cuisine: 'Tea & Snacks',
+			imageUrl: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
 			discountText: '25% OFF'
 		},
 		{
-			id: 'madchef-fried',
-			name: 'Madchef Crispy Chicken',
+			id: 'b0000000-0000-0000-0000-000000000007',
+			name: 'Kolkata Kitchen Special',
 			rating: 4.7,
 			totalReviews: '700+',
 			deliveryTime: 'From 12 min',
 			priceLevel: '৳৳',
-			cuisine: 'Fried Chicken',
-			imageUrl: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=600&auto=format&fit=crop&q=80',
+			cuisine: 'Bengali Cuisine',
+			imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
 			discountText: '25% OFF'
 		}
 	];

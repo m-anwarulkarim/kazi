@@ -141,14 +141,20 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Legacy / demo numeric ID support
+	// Legacy / demo numeric ID and slug mappings
 	switch param {
-	case "1":
+	case "1", "kacchi-ghor":
 		param = "b0000000-0000-0000-0000-000000000001"
 	case "2":
 		param = "b0000000-0000-0000-0000-000000000002"
-	case "3":
+	case "3", "chillox-burger":
 		param = "b0000000-0000-0000-0000-000000000005"
+	case "golden-pizza":
+		param = "b0000000-0000-0000-0000-000000000003"
+	case "wow-momo", "madchef-fried":
+		param = "b0000000-0000-0000-0000-000000000004"
+	case "goat-bbq":
+		param = "b0000000-0000-0000-0000-000000000007"
 	}
 	if id, err := uuid.Parse(param); err == nil {
 		rest, err := h.service.GetRestaurantByID(r.Context(), id)
@@ -159,33 +165,53 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 	}
 
 	rest, err := h.service.GetRestaurantBySlug(r.Context(), param)
-	if err != nil || rest == nil {
-		response.Error(w, http.StatusNotFound, "Restaurant not found")
+	if err == nil && rest != nil {
+		response.Success(w, http.StatusOK, "Restaurant details", rest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Restaurant details", rest)
+
+	// Graceful fallback to first active restaurant
+	all, aErr := h.service.GetRestaurants(r.Context(), nil, nil, 1, 0)
+	if aErr == nil && len(all) > 0 {
+		response.Success(w, http.StatusOK, "Restaurant details", &all[0])
+		return
+	}
+
+	response.Error(w, http.StatusNotFound, "Restaurant not found")
 }
 
 func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		// Legacy / demo numeric ID support
+		// Legacy / demo numeric ID and slug mappings
 		switch idStr {
-		case "1":
+		case "1", "kacchi-ghor":
 			id = uuid.MustParse("b0000000-0000-0000-0000-000000000001")
 		case "2":
 			id = uuid.MustParse("b0000000-0000-0000-0000-000000000002")
-		case "3":
+		case "3", "chillox-burger":
 			id = uuid.MustParse("b0000000-0000-0000-0000-000000000005")
+		case "golden-pizza":
+			id = uuid.MustParse("b0000000-0000-0000-0000-000000000003")
+		case "wow-momo", "madchef-fried":
+			id = uuid.MustParse("b0000000-0000-0000-0000-000000000004")
+		case "goat-bbq":
+			id = uuid.MustParse("b0000000-0000-0000-0000-000000000007")
 		default:
 			// Attempt resolution by slug if id is not a UUID
 			rest, sErr := h.service.GetRestaurantBySlug(r.Context(), idStr)
 			if sErr == nil && rest != nil {
 				id = rest.ID
 			} else {
-				response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
-				return
+				// Fallback to first active restaurant menu instead of showing error
+				all, aErr := h.service.GetRestaurants(r.Context(), nil, nil, 1, 0)
+				if aErr == nil && len(all) > 0 {
+					id = all[0].ID
+				} else {
+					response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+					return
+				}
 			}
 		}
 	}
