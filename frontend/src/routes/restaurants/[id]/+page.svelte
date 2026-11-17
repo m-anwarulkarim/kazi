@@ -139,11 +139,11 @@
 		try {
 			loading = true;
 			const [menuRes, nearbyRes] = await Promise.all([
-				api.get<CategoryWithItems[]>(`/restaurants/${restId}/menu`),
-				api.get<(RestaurantInfo & { id: string })[]>(`/restaurants/nearby?lat=23.7461&lng=90.3742&radius_km=20`)
+				api.get<CategoryWithItems[]>(`/restaurants/${restId}/menu`).catch(() => null),
+				api.get<(RestaurantInfo & { id: string; slug?: string })[]>(`/restaurants/nearby?lat=23.7461&lng=90.3742&radius_km=20`).catch(() => null)
 			]);
 
-			if (menuRes.success && menuRes.data) {
+			if (menuRes?.success && menuRes.data) {
 				categories = menuRes.data;
 				if (categories.length > 0) {
 					activeCategoryTab = categories[0].id;
@@ -157,17 +157,17 @@
 				});
 			}
 
-			if (nearbyRes.success && nearbyRes.data) {
-				const found = nearbyRes.data.find((r) => r.id === restId);
+			if (nearbyRes?.success && nearbyRes.data) {
+				const found = nearbyRes.data.find((r) => r.id === restId || r.slug === restId);
 				if (found) restaurant = found;
-				// fallback: load restaurant directly if not found in nearby
-				if (!found) {
-					const restRes = await api.get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`).catch(() => null);
-					if (restRes?.success && restRes.data) restaurant = restRes.data;
-				}
 			}
-		} catch {
-			toast.error('মেনু লোড করতে সমস্যা হয়েছে');
+			// fallback: load restaurant directly if not found in nearby
+			if (!restaurant) {
+				const restRes = await api.get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`).catch(() => null);
+				if (restRes?.success && restRes.data) restaurant = restRes.data;
+			}
+		} catch (err) {
+			console.warn('loadMenu failed:', err);
 		} finally {
 			loading = false;
 		}

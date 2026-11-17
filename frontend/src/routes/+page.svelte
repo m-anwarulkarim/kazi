@@ -533,7 +533,7 @@
 			if (cuisineRes?.success && cuisineRes.data) apiCuisines = cuisineRes.data;
 			if (campaignRes?.success && campaignRes.data) apiCampaigns = campaignRes.data;
 
-			if (restRes.success && restRes.data) {
+			if (restRes?.success && Array.isArray(restRes.data)) {
 				restaurants = restRes.data;
 
 				const dishList: TrendingDish[] = [];
@@ -541,21 +541,23 @@
 					api
 						.get<CategoryWithItems[]>(`/restaurants/${r.id}/menu`)
 						.then((mRes) => {
-							if (mRes.success && mRes.data) {
+							if (mRes?.success && Array.isArray(mRes.data)) {
 								mRes.data.forEach((cat) => {
-									cat.products?.forEach((it) => {
-										dishList.push({
-											id: it.id,
-											restaurantId: r.id,
-											restaurantName: r.business_name,
-											name: it.name,
-											description: it.description,
-											basePrice: Math.round(it.price / 100),
-											discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
-											imageUrl:
-												it.image_urls?.[0] ||
-												'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80'
-										});
+									cat?.products?.forEach((it) => {
+										if (it) {
+											dishList.push({
+												id: it.id,
+												restaurantId: r.id,
+												restaurantName: r.business_name,
+												name: it.name,
+												description: it.description,
+												basePrice: Math.round((it.price || 0) / 100),
+												discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
+												imageUrl:
+													it.image_urls?.[0] ||
+													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80'
+											});
+										}
 									});
 								});
 							}
@@ -773,39 +775,46 @@
 	<title>KAZI SuperApp | ফুড, ১০-মিনিট টার্বো মার্ট ও পার্সেল কুরিয়ার</title>
 </svelte:head>
 
-<div class="min-h-screen pb-20 space-y-8">
+<div class="min-h-screen pb-20 space-y-8 bg-[#0a0a1a] relative overflow-hidden">
+	<!-- Ambient Background Glows -->
+	<div class="fixed inset-0 pointer-events-none z-0">
+		<div class="absolute top-0 left-1/4 w-[600px] h-[600px] bg-violet-600/8 rounded-full blur-[150px]"></div>
+		<div class="absolute bottom-1/4 right-0 w-[500px] h-[500px] bg-cyan-500/6 rounded-full blur-[130px]"></div>
+		<div class="absolute top-1/2 left-0 w-[400px] h-[400px] bg-fuchsia-500/5 rounded-full blur-[120px]"></div>
+	</div>
+
 	<!-- ========================================== -->
-	<!-- 1. RAPPI SEARCH & LOCATION CONTEXT BAR     -->
+	<!-- 1. GLASS SEARCH & LOCATION CONTEXT BAR     -->
 	<!-- ========================================== -->
-	<section class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700/80 py-2.5 sm:py-3.5 shadow-2xs">
+	<section class="relative z-10 bg-white/[0.04] backdrop-blur-2xl border-b border-white/[0.06] py-2.5 sm:py-3.5">
 		<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
 			<div class="flex items-center justify-between gap-2 sm:gap-4">
-				<!-- Left: Location Selector Pill (Red Box 1) -->
+				<!-- Left: Location Selector Pill -->
 				<div class="relative flex items-center gap-1.5 shrink-0">
-					<span class="text-xs font-bold text-slate-400 dark:text-slate-500 hidden md:inline">ডেলিভারি লোকেশন:</span>
+					<span class="text-xs font-bold text-slate-500 hidden md:inline">ডেলিভারি লোকেশন:</span>
 					<button
 						type="button"
 						onclick={() => (showLocationModal = true)}
-						class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 text-slate-800 text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700/80 cursor-pointer shadow-2xs shrink-0"
+						class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.1] text-white text-xs font-bold transition-all border border-white/[0.08] cursor-pointer shrink-0 hover:border-cyan-400/30 hover:shadow-[0_0_15px_rgba(34,211,238,0.1)]"
 					>
-						<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
+						<MapPin class="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 						<span class="truncate max-w-[90px] sm:max-w-[160px]">{userLocation.areaName || currentLocationName}</span>
-						<ChevronDown class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+						<ChevronDown class="w-3 h-3 text-slate-500 shrink-0" />
 					</button>
 				</div>
 
-				<!-- Right: Search Bar Trigger (Red Box 2, moved side-by-side with location!) -->
+				<!-- Right: Search Bar Trigger -->
 				<div class="flex-1 max-w-xl">
 					<div
 						role="button"
 						tabindex="0"
 						onclick={() => (isSearchModalOpen = true)}
 						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (isSearchModalOpen = true)}
-						class="w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-700/80 text-xs text-left shadow-2xs group transition-all cursor-pointer"
+						class="w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-xs text-left group transition-all cursor-pointer hover:border-violet-400/30 hover:shadow-[0_0_20px_rgba(139,92,246,0.1)]"
 					>
 						<div class="flex items-center gap-2 min-w-0">
-							<Search class="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#5B4DFF] transition-colors shrink-0" />
-							<span class="truncate text-slate-500 dark:text-slate-400 dark:text-slate-500 font-medium text-[11px] sm:text-xs">
+							<Search class="w-4 h-4 text-slate-500 group-hover:text-violet-400 transition-colors shrink-0" />
+							<span class="truncate text-slate-500 font-medium text-[11px] sm:text-xs">
 								{searchQuery ? searchQuery : 'খাবার বা রেস্তোরাঁ খুঁজুন...'}
 							</span>
 						</div>
@@ -817,13 +826,13 @@
 									e.stopPropagation();
 									searchQuery = '';
 								}}
-								class="w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 dark:text-slate-400 dark:text-slate-500 flex items-center justify-center text-xs shrink-0 cursor-pointer"
+								class="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-slate-400 flex items-center justify-center text-xs shrink-0 cursor-pointer"
 								aria-label="Clear search"
 							>
 								<X class="w-3 h-3" />
 							</button>
 						{:else}
-							<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-[10px] font-bold text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/80 shrink-0">
+							<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-slate-500 border border-white/[0.08] shrink-0">
 								Ctrl K
 							</span>
 						{/if}
@@ -831,12 +840,12 @@
 				</div>
 
 				<!-- Trust Highlights (Desktop) -->
-				<div class="hidden lg:flex items-center gap-3 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 shrink-0">
-					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-50 text-[#5B4DFF] border border-violet-100">
+				<div class="hidden lg:flex items-center gap-3 text-xs font-bold shrink-0">
+					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-500/10 text-violet-400 border border-violet-500/20">
 						<Clock class="w-3.5 h-3.5" />
 						<span>২৫-৩৫ মিনিট ডেলিভারি</span>
 					</div>
-					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+					<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
 						<ShieldCheck class="w-3.5 h-3.5" />
 						<span>১০০% হালাল</span>
 					</div>
@@ -845,34 +854,34 @@
 		</div>
 	</section>
 
-	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-7">
+	<div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-7">
 		<!-- ========================================== -->
 		<!-- TURBO MART HERO BANNER (mart mode only)   -->
 		<!-- ========================================== -->
 		{#if isMartMode}
-			<section class="rounded-3xl overflow-hidden bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-8 relative shadow-lg">
+			<section class="rounded-3xl overflow-hidden relative p-6 sm:p-8 bg-gradient-to-br from-emerald-900/80 via-teal-900/60 to-cyan-900/40 backdrop-blur-xl border border-emerald-400/20 shadow-[0_0_40px_rgba(16,185,129,0.15)]">
 				<!-- Background pattern -->
 				<div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 60px 60px;"></div>
 				<div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 					<div class="space-y-2">
-						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold backdrop-blur-sm border border-white/30">
+						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold backdrop-blur-sm border border-white/20">
 							<Zap class="w-3.5 h-3.5 text-yellow-300" />
 							<span>এক্সপ্রেস ডেলিভারি মোড সক্রিয়</span>
 						</div>
 						<h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
 							⚡ টার্বো মার্ট
 						</h2>
-						<p class="text-emerald-100 text-sm font-semibold max-w-md">
+						<p class="text-emerald-200/80 text-sm font-semibold max-w-md">
 							মাত্র <span class="text-white font-black text-base">১০ মিনিটে</span> গ্রোসারি, ফার্মেসি ও দৈনন্দিন প্রয়োজনীয় পণ্য ডেলিভারি — {userLocation.areaName || 'আপনার এলাকায়'}
 						</p>
 						<div class="flex items-center gap-2 flex-wrap pt-1">
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
 								<ShieldCheck class="w-3 h-3" /> ১০০% হালাল পণ্য
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
 								<Bike class="w-3 h-3" /> লাইভ ট্র্যাকিং
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
 								<Check class="w-3 h-3" /> নো মিনিমাম অর্ডার
 							</span>
 						</div>
@@ -881,7 +890,7 @@
 						<div class="text-5xl font-black text-white drop-shadow-lg">🛒</div>
 						<a
 							href="/"
-							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors shadow-sm"
+							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 backdrop-blur-sm text-white font-bold text-xs hover:bg-white/20 transition-all border border-white/20 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)]"
 						>
 							<Store class="w-3.5 h-3.5" />
 							রেস্তোরাঁ ফুডে ফিরুন
@@ -890,10 +899,10 @@
 				</div>
 
 				{#if filteredRestaurants.length === 0 && !loading}
-					<div class="mt-5 p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 text-center">
+					<div class="mt-5 p-4 rounded-2xl bg-white/[0.06] backdrop-blur-sm border border-white/10 text-center">
 						<p class="text-white font-bold text-sm">আপনার এলাকায় এখনো টার্বো মার্ট সার্ভিস চালু হয়নি</p>
-						<p class="text-emerald-100 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
-						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors">
+						<p class="text-emerald-300/70 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
+						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white/10 text-white font-bold text-xs hover:bg-white/20 transition-all border border-white/15">
 							<Store class="w-3.5 h-3.5" /> রেস্তোরাঁ ব্রাউজ করুন
 						</a>
 					</div>
@@ -913,19 +922,18 @@
 						type="button"
 						onclick={() => slideCuisines('left')}
 						aria-label="Previous cuisines"
-						class="absolute -left-2 sm:-left-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-slate-900 shadow-md border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+						class="absolute -left-2 sm:-left-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] flex items-center justify-center text-slate-300 hover:text-cyan-400 hover:bg-white/[0.15] hover:border-cyan-400/30 hover:scale-110 active:scale-95 transition-all cursor-pointer hover:shadow-[0_0_12px_rgba(34,211,238,0.2)]"
 					>
 						<ArrowLeft class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
 					</button>
 				{/if}
 
-				<!-- Right Floating Circular Button -->
 				{#if canScrollRight}
 					<button
 						type="button"
 						onclick={() => slideCuisines('right')}
 						aria-label="Next cuisines"
-						class="absolute -right-2 sm:-right-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-slate-900 shadow-md border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+						class="absolute -right-2 sm:-right-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] flex items-center justify-center text-slate-300 hover:text-cyan-400 hover:bg-white/[0.15] hover:border-cyan-400/30 hover:scale-110 active:scale-95 transition-all cursor-pointer hover:shadow-[0_0_12px_rgba(34,211,238,0.2)]"
 					>
 						<ArrowRight class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
 					</button>
@@ -952,7 +960,7 @@
 							class="flex flex-col items-center flex-shrink-0 w-16 sm:w-20 group text-center cursor-pointer transition-transform duration-150 active:scale-95"
 						>
 							<div
-								class="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-slate-50 dark:bg-slate-800 border transition-all duration-200 relative flex items-center justify-center p-0.5 shadow-2xs group-hover:scale-108 group-hover:shadow-xs {selectedCuisine === cuisine.id ? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/40 bg-violet-50' : 'border-slate-100 dark:border-slate-800 group-hover:border-slate-300'}"
+								class="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border transition-all duration-200 relative flex items-center justify-center p-0.5 group-hover:scale-108 {selectedCuisine === cuisine.id ? 'border-cyan-400 ring-2 ring-cyan-400/40 shadow-[0_0_15px_rgba(34,211,238,0.3)] bg-cyan-500/10' : 'border-white/[0.08] bg-white/[0.04] group-hover:border-violet-400/30 group-hover:shadow-[0_0_12px_rgba(139,92,246,0.15)]'}"
 							>
 								<img
 									src={cuisine.imageUrl}
@@ -962,7 +970,7 @@
 								/>
 							</div>
 							<span
-								class="mt-1 text-[11px] sm:text-xs font-semibold text-center transition-colors truncate max-w-full px-0.5 {selectedCuisine === cuisine.id ? 'text-[#5B4DFF] font-bold' : 'text-slate-700 dark:text-slate-300 group-hover:text-[#5B4DFF]'}"
+								class="mt-1 text-[11px] sm:text-xs font-semibold text-center transition-colors truncate max-w-full px-0.5 {selectedCuisine === cuisine.id ? 'text-cyan-400 font-bold' : 'text-slate-400 group-hover:text-violet-400'}"
 							>
 								{cuisine.title}
 							</span>
@@ -992,32 +1000,31 @@
 		<!-- ========================================== -->
 		<section class="space-y-2 pt-0.5">
 			<div class="flex items-center justify-between">
-				<h2 class="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white">
+				<h2 class="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
+					<Sparkles class="w-4 h-4 text-amber-400" />
 					সেরা ১০টি পছন্দের ব্র্যান্ড!
 				</h2>
 			</div>
 
 			<!-- Slider Track Wrapper with Floating Navigation Buttons -->
 			<div class="relative group/brand-slider">
-				<!-- Left Floating Circular Button -->
 				{#if canBrandScrollLeft}
 					<button
 						type="button"
 						onclick={() => slideBrands('left')}
 						aria-label="Previous brands"
-						class="absolute -left-2 sm:-left-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-slate-900 shadow-md border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+						class="absolute -left-2 sm:-left-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] flex items-center justify-center text-slate-300 hover:text-cyan-400 hover:bg-white/[0.15] hover:border-cyan-400/30 hover:scale-110 active:scale-95 transition-all cursor-pointer hover:shadow-[0_0_12px_rgba(34,211,238,0.2)]"
 					>
 						<ArrowLeft class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
 					</button>
 				{/if}
 
-				<!-- Right Floating Circular Button -->
 				{#if canBrandScrollRight}
 					<button
 						type="button"
 						onclick={() => slideBrands('right')}
 						aria-label="Next brands"
-						class="absolute -right-2 sm:-right-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white dark:bg-slate-900 shadow-md border border-slate-200 dark:border-slate-700/90 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-slate-50 dark:bg-slate-800 hover:scale-110 active:scale-95 transition-all cursor-pointer"
+						class="absolute -right-2 sm:-right-3 top-7 sm:top-8 -translate-y-1/2 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] flex items-center justify-center text-slate-300 hover:text-cyan-400 hover:bg-white/[0.15] hover:border-cyan-400/30 hover:scale-110 active:scale-95 transition-all cursor-pointer hover:shadow-[0_0_12px_rgba(34,211,238,0.2)]"
 					>
 						<ArrowRight class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
 					</button>
@@ -1043,16 +1050,15 @@
 							onclick={() => handleBrandClick(brand)}
 							class="flex flex-col items-center flex-shrink-0 w-20 sm:w-24 group text-center cursor-pointer transition-transform duration-150 active:scale-95"
 						>
-							<!-- Circular Brand Logo Badge -->
-							<div
-								class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-white dark:bg-slate-900 border transition-all duration-200 relative flex items-center justify-center shadow-2xs group-hover:scale-108 group-hover:shadow-xs {selectedBrand === brand.id ? 'border-[#5B4DFF] ring-2 ring-[#5B4DFF]/40' : 'border-slate-200 dark:border-slate-700/80 group-hover:border-slate-300'}"
+								<div
+								class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border transition-all duration-200 relative flex items-center justify-center group-hover:scale-108 {selectedBrand === brand.id ? 'border-violet-400 ring-2 ring-violet-400/40 shadow-[0_0_15px_rgba(139,92,246,0.3)]' : 'border-white/[0.1] group-hover:border-violet-400/30 group-hover:shadow-[0_0_12px_rgba(139,92,246,0.15)]'}"
 							>
 								{#if brand.logoType === 'mcdonalds'}
 									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#DA291C] p-2.5">
 										<path d="M22 80V50c0-12 7-22 18-22 10 0 16 8 18 18 2-10 8-18 18-18 11 0 18 10 18 22v30h-7V50c0-9-5-16-13-16s-13 7-13 16v30h-6V50c0-9-5-16-13-16s-13 7-13 16v30h-7z" fill="#FFC72C"/>
 									</svg>
 								{:else if brand.logoType === 'kfc'}
-									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-0.5">
+									<svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-[#1a1a2e] border border-white/10 p-0.5">
 										<circle cx="50" cy="50" r="48" fill="#A3080C"/>
 										<rect x="26" y="2" width="15" height="96" fill="white"/>
 										<rect x="59" y="2" width="15" height="96" fill="white"/>
@@ -1122,9 +1128,8 @@
 								{/if}
 							</div>
 
-							<!-- Clean Brand Name Pill (Matching Screenshot) -->
-							<div class="mt-1.5 w-full px-1.5 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 group-hover:bg-violet-50 group-hover:border-violet-100 transition-all text-center">
-								<span class="text-[11px] sm:text-xs font-bold text-[#5B4DFF] block truncate">
+							<div class="mt-1.5 w-full px-1.5 py-0.5 rounded-lg bg-white/[0.04] border border-white/[0.06] group-hover:bg-violet-500/10 group-hover:border-violet-400/20 transition-all text-center">
+								<span class="text-[11px] sm:text-xs font-bold text-violet-400 block truncate">
 									{brand.name}
 								</span>
 							</div>
@@ -1140,10 +1145,10 @@
 		<section class="space-y-2.5">
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
 				<div class="flex items-center gap-2">
-					<UtensilsCrossed class="w-4 h-4 text-[#5B4DFF]" />
-					<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight">জনপ্রিয় কুজিন ও খাবারের ধরন</h2>
+					<UtensilsCrossed class="w-4 h-4 text-violet-400" />
+					<h2 class="text-base font-black text-white tracking-tight">জনপ্রিয় কুজিন ও খাবারের ধরন</h2>
 				</div>
-				<span class="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500">পছন্দের খাবার বেছে নিতে ক্যাটাগরিতে ক্লিক করুন</span>
+				<span class="text-[11px] sm:text-xs text-slate-500">পছন্দের খাবার বেছে নিতে ক্যাটাগরিতে ক্লিক করুন</span>
 			</div>
 
 			<div class="flex items-center gap-2 overflow-x-auto no-scrollbar scrollbar-none py-1 select-none">
@@ -1151,9 +1156,9 @@
 					{@const IconComp = c.icon}
 					<button
 						onclick={() => filterByCuisine(c.id)}
-						class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border cursor-pointer shrink-0 active:scale-95 {selectedCuisine === c.id ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80 hover:border-slate-300 hover:bg-slate-50 dark:bg-slate-800'}"
+						class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border cursor-pointer shrink-0 active:scale-95 {selectedCuisine === c.id ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white border-transparent shadow-[0_0_15px_rgba(139,92,246,0.3)]' : 'bg-white/[0.05] text-slate-300 border-white/[0.08] hover:border-violet-400/30 hover:bg-white/[0.08] hover:text-violet-400'}"
 					>
-						<IconComp class="w-3.5 h-3.5 {selectedCuisine === c.id ? 'text-white' : 'text-[#5B4DFF]'}" />
+						<IconComp class="w-3.5 h-3.5 {selectedCuisine === c.id ? 'text-white' : 'text-violet-400'}" />
 						<span>{c.name}</span>
 					</button>
 				{/each}
@@ -1166,11 +1171,11 @@
 		<section id="restaurants" class="space-y-4">
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
 				<div>
-					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<Store class="w-4 h-4 sm:w-5 sm:h-5 text-[#5B4DFF]" />
+					<h2 class="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
+						<Store class="w-4 h-4 sm:w-5 sm:h-5 text-violet-400" />
 						<span>আপনার এলাকায় সেরা ও জনপ্রিয় রেস্তোরাঁ</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
+					<p class="text-xs text-slate-500 mt-0.5">
 						{currentLocationName}-এ {filteredRestaurants.length}টি রেস্তোরাঁ ও আউটলেট সরাসরি অর্ডার গ্রহণ করছে
 					</p>
 				</div>
@@ -1179,27 +1184,27 @@
 			{#if loading}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 					{#each [1, 2, 3] as _}
-						<div class="h-72 rounded-3xl bg-slate-200 animate-pulse"></div>
+						<div class="h-72 rounded-3xl bg-white/[0.04] border border-white/[0.06] animate-pulse"></div>
 					{/each}
 				</div>
 			{:else if filteredRestaurants.length === 0}
-				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700/80 p-12 text-center space-y-3">
-					<Store class="w-12 h-12 text-slate-300 mx-auto" />
-					<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো রেস্তোরাঁ পাওয়া যায়নি</h3>
-					<p class="text-xs text-slate-400 dark:text-slate-500">অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
-					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold">
+				<div class="bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-white/[0.08] p-12 text-center space-y-3">
+					<Store class="w-12 h-12 text-slate-600 mx-auto" />
+					<h3 class="font-bold text-slate-300">কোনো রেস্তোরাঁ পাওয়া যায়নি</h3>
+					<p class="text-xs text-slate-500">অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
+					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold border-white/20 text-slate-300 hover:bg-white/10">
 						সব ফিল্টার রিসেট করুন
 					</Button>
 				</div>
 			{:else}
 				{#if (filteredRestaurants[0]?.distance_km ?? 0) > 30}
-					<div class="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-start gap-3">
-						<MapPin class="w-5 h-5 text-[#E21A70] shrink-0 mt-0.5" />
+					<div class="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 backdrop-blur-sm border border-amber-500/20 flex items-start gap-3">
+						<MapPin class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
 						<div class="text-xs leading-relaxed space-y-0.5">
-							<p class="font-bold text-slate-900 dark:text-white">
-								বর্তমান লাইভ অবস্থান: <span class="text-[#E21A70]">{userLocation.address || currentLocationName}</span>
+							<p class="font-bold text-white">
+								বর্তমান লাইভ অবস্থান: <span class="text-rose-400">{userLocation.address || currentLocationName}</span>
 							</p>
-							<p class="text-slate-600 dark:text-slate-300">
+							<p class="text-slate-400">
 								{currentLocationName} এলাকায় এখনো সরাসরি স্থানীয় মার্চেন্ট অনবোর্ডিং চলছে। তবে আপনি প্ল্যাটফর্মের সকল রেস্তোরাঁ ও মেনু সরাসরি এক্সপ্লোর ও প্রিভিউ করতে পারছেন।
 							</p>
 						</div>
@@ -1207,12 +1212,12 @@
 				{/if}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 					{#each filteredRestaurants as r}
-						<Card class="rounded-3xl border-slate-200 dark:border-slate-700/80 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group bg-white dark:bg-slate-900">
+						<Card class="rounded-3xl border-white/[0.08] shadow-none hover:shadow-[0_0_30px_rgba(139,92,246,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-white/[0.04] backdrop-blur-xl hover:border-violet-400/20">
 							<div>
 								<!-- Rappi Cover Image with tags & Logo Avatar (Clickable to Restaurant Menu) -->
 								<a
-									href="/restaurants/{r.id}"
-									class="block relative h-44 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden cursor-pointer group/img"
+									href="/restaurants/{r.slug || r.id}"
+									class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
 									title="{r.business_name} - মেনু ও অর্ডার"
 								>
 									<img
@@ -1220,16 +1225,16 @@
 										alt={r.business_name}
 										class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
 									/>
-									<div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none"></div>
+									<div class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"></div>
 
 									<!-- Floating Promo Badges -->
 									<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
-										<Badge class="bg-slate-900/80 backdrop-blur-md text-white border-0 text-[10px] font-bold">
-											<Clock class="w-3 h-3 text-emerald-400 mr-1" />
+										<Badge class="bg-black/60 backdrop-blur-md text-white border-0 text-[10px] font-bold">
+											<Clock class="w-3 h-3 text-cyan-400 mr-1" />
 											{r.prep_time_avg || 25} মিনিট
 										</Badge>
 										{#if r.distance_km < 1.0}
-											<Badge class="bg-emerald-500 text-white border-0 text-[10px] font-bold">
+											<Badge class="bg-emerald-500/80 backdrop-blur-md text-white border-0 text-[10px] font-bold">
 												ফ্রি ডেলিভারি
 											</Badge>
 										{/if}
@@ -1243,16 +1248,16 @@
 											e.stopPropagation();
 											toggleFavorite(r.id);
 										}}
-										class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white dark:bg-slate-900/80 hover:bg-white dark:bg-slate-900 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+										class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
 										title="পছন্দের তালিকায় রাখুন"
 									>
-										<Heart class="w-4 h-4 {favoriteStoreIds[r.id] ? 'fill-rose-500 text-rose-500' : 'text-slate-600 dark:text-slate-400 dark:text-slate-500'}" />
+										<Heart class="w-4 h-4 {favoriteStoreIds[r.id] ? 'fill-rose-500 text-rose-500' : 'text-white/70'}" />
 									</button>
 
 									<!-- Distance Chip -->
 									<div class="absolute bottom-3 right-3 pointer-events-none">
-										<span class="px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold backdrop-blur-md flex items-center gap-1">
-											<MapPin class="w-3 h-3 text-rose-400" />
+										<span class="px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold backdrop-blur-md flex items-center gap-1">
+											<MapPin class="w-3 h-3 text-cyan-400" />
 											{r.distance_km} কিমি
 										</span>
 									</div>
@@ -1262,34 +1267,34 @@
 								<CardContent class="p-5 space-y-3">
 									<div class="flex items-start justify-between gap-2">
 										<div>
-											<a href="/restaurants/{r.id}" class="hover:underline block">
-												<h3 class="font-black text-slate-900 dark:text-white text-base leading-snug group-hover:text-[#5B4DFF] transition-colors">
+											<a href="/restaurants/{r.slug || r.id}" class="hover:underline block">
+												<h3 class="font-black text-white text-base leading-snug group-hover:text-violet-400 transition-colors">
 													{r.business_name}
 												</h3>
 											</a>
-											<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">{r.description}</p>
+											<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">{r.description}</p>
 										</div>
-										<div class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold shrink-0">
+										<div class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-bold shrink-0">
 											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
 											<span>{r.rating_avg || '৪.৮'}</span>
 										</div>
 									</div>
 
-									<p class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
-										<MapPin class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+									<p class="text-[11px] text-slate-500 flex items-center gap-1">
+										<MapPin class="w-3 h-3 text-slate-600 shrink-0" />
 										<span class="truncate">{r.full_address}</span>
 									</p>
 								</CardContent>
 							</div>
 
 							<!-- Footer Action -->
-							<div class="px-5 pb-5 pt-0 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-3">
-								<Badge variant="outline" class="border-emerald-200 text-emerald-700 bg-emerald-50 text-[10px] font-bold">
+							<div class="px-5 pb-5 pt-0 flex items-center justify-between border-t border-white/[0.06] pt-3">
+								<Badge variant="outline" class="border-emerald-500/20 text-emerald-400 bg-emerald-500/10 text-[10px] font-bold">
 									হালাল ফুড
 								</Badge>
 								<a
-									href="/restaurants/{r.id}"
-									class="inline-flex items-center gap-1.5 text-xs font-black text-[#5B4DFF] hover:text-indigo-700 transition-colors cursor-pointer"
+									href="/restaurants/{r.slug || r.id}"
+									class="inline-flex items-center gap-1.5 text-xs font-black text-violet-400 hover:text-cyan-400 transition-colors cursor-pointer"
 								>
 									<span>মেনু দেখুন ও অর্ডার করুন</span>
 									<ArrowRight class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
@@ -1307,28 +1312,28 @@
 		<section class="space-y-4">
 			<div class="flex items-center justify-between">
 				<div>
-					<h2 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<Flame class="w-5 h-5 text-amber-500" />
+					<h2 class="text-xl font-black text-white tracking-tight flex items-center gap-2">
+						<Flame class="w-5 h-5 text-amber-400" />
 						<span>জনপ্রিয় খাবার সমূহ (সরাসরি কার্ট যোগ করুন)</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">সবচেয়ে বেশি অর্ডার হওয়া পছন্দের খাবার মুহূর্তেই অর্ডার করুন</p>
+					<p class="text-xs text-slate-500 mt-0.5">সবচেয়ে বেশি অর্ডার হওয়া পছন্দের খাবার মুহূর্তেই অর্ডার করুন</p>
 				</div>
 			</div>
 
 			{#if loading}
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 					{#each [1, 2, 3, 4, 5, 6] as _}
-						<div class="h-28 rounded-2xl bg-slate-200 animate-pulse"></div>
+						<div class="h-28 rounded-2xl bg-white/[0.04] border border-white/[0.06] animate-pulse"></div>
 					{/each}
 				</div>
 			{:else}
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 					{#each filteredDishes.slice(0, 6) as dish}
 						{@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
-						<div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 p-3.5 flex items-center gap-3.5 hover:shadow-md hover:border-slate-300 transition-all group">
+						<div class="rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] p-3.5 flex items-center gap-3.5 hover:border-violet-400/20 hover:shadow-[0_0_20px_rgba(139,92,246,0.08)] transition-all group">
 							<a
 								href="/restaurants/{dish.restaurantId}"
-								class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 block cursor-pointer"
+								class="relative w-20 h-20 rounded-xl overflow-hidden bg-white/[0.04] shrink-0 block cursor-pointer"
 								title="{dish.restaurantName} - {dish.name}"
 							>
 								<img
@@ -1337,7 +1342,7 @@
 									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
 								/>
 								{#if dish.discountPrice > 0}
-									<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[8px]">
+									<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-500/90 text-white font-bold text-[8px]">
 										অফার
 									</span>
 								{/if}
@@ -1345,23 +1350,23 @@
 
 							<div class="flex-1 min-w-0">
 								<a href="/restaurants/{dish.restaurantId}" class="hover:underline block">
-									<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 truncate">{dish.restaurantName}</p>
-									<h4 class="font-bold text-xs text-slate-900 dark:text-white truncate leading-snug group-hover:text-[#5B4DFF] transition-colors">
+									<p class="text-[10px] font-bold text-slate-500 truncate">{dish.restaurantName}</p>
+									<h4 class="font-bold text-xs text-white truncate leading-snug group-hover:text-violet-400 transition-colors">
 										{dish.name}
 									</h4>
 								</a>
-								<p class="text-[10px] text-slate-500 dark:text-slate-400 dark:text-slate-500 truncate mt-0.5">{dish.description}</p>
+								<p class="text-[10px] text-slate-500 truncate mt-0.5">{dish.description}</p>
 								<div class="flex items-center justify-between mt-2">
 									<div class="flex items-baseline gap-1.5">
-										<span class="text-xs font-black text-slate-900 dark:text-white">৳{finalPrice}</span>
+										<span class="text-xs font-black text-white">৳{finalPrice}</span>
 										{#if dish.discountPrice > 0}
-											<span class="text-[10px] text-slate-400 dark:text-slate-500 line-through">৳{dish.basePrice}</span>
+											<span class="text-[10px] text-slate-500 line-through">৳{dish.basePrice}</span>
 										{/if}
 									</div>
 									<Button
 										onclick={() => handleAddToCart(dish)}
 										size="sm"
-										class="h-7 px-2.5 rounded-lg bg-[#5B4DFF] hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+										class="h-7 px-2.5 rounded-lg bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-[11px] font-bold shadow-[0_0_10px_rgba(139,92,246,0.3)] cursor-pointer border-0"
 									>
 										<Plus class="w-3.5 h-3.5 mr-0.5" />
 										<span>কার্ট</span>
@@ -1380,25 +1385,25 @@
 		{#if aiRecommendations.length > 0}
 			<section class="space-y-4">
 				<div>
-					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
+					<h2 class="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
+						<Sparkles class="w-5 h-5 text-violet-400" />
 						<span>আপনার জন্য সাজানো</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">AI আপনার পছন্দ ও লোকেশন বিশ্লেষণ করে বেছে দিয়েছে</p>
+					<p class="text-xs text-slate-500 mt-0.5">AI আপনার পছন্দ ও লোকেশন বিশ্লেষণ করে বেছে দিয়েছে</p>
 				</div>
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
 					{#each aiRecommendations as rec}
 						<a
 							href="/restaurants/{rec.restaurant_id}"
-							class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 p-3.5 hover:shadow-md hover:border-[#5B4DFF]/40 transition-all group text-center"
+							class="rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] p-3.5 hover:border-violet-400/30 hover:shadow-[0_0_20px_rgba(139,92,246,0.1)] transition-all group text-center"
 						>
-							<div class="w-12 h-12 mx-auto rounded-xl bg-violet-100 dark:bg-violet-900/30 text-[#5B4DFF] flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+							<div class="w-12 h-12 mx-auto rounded-xl bg-violet-500/10 text-violet-400 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
 								<Store class="w-5 h-5" />
 							</div>
-							<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] transition-colors">
+							<h4 class="text-xs font-bold text-white truncate group-hover:text-violet-400 transition-colors">
 								{rec.restaurant_name}
 							</h4>
-							<Badge class="mt-1.5 bg-violet-50 dark:bg-violet-900/30 text-[#5B4DFF] border-violet-200 text-[10px]">
+							<Badge class="mt-1.5 bg-violet-500/10 text-violet-400 border-violet-500/20 text-[10px]">
 								{rec.reason}
 							</Badge>
 						</a>
@@ -1413,23 +1418,23 @@
 		{#if aiTrending.length > 0}
 			<section class="space-y-4">
 				<div>
-					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<Flame class="w-5 h-5 text-rose-500" />
+					<h2 class="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
+						<Flame class="w-5 h-5 text-rose-400" />
 						<span>ট্রেন্ডিং এখন</span>
 					</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">গত ৭ দিনে সবচেয়ে বেশি অর্ডার হওয়া আইটেম</p>
+					<p class="text-xs text-slate-500 mt-0.5">গত ৭ দিনে সবচেয়ে বেশি অর্ডার হওয়া আইটেম</p>
 				</div>
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 					{#each aiTrending as item, i}
-						<div class="flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 hover:shadow-sm transition-all">
-							<div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 flex items-center justify-center shrink-0 font-black text-sm">
+						<div class="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] hover:border-rose-400/20 hover:shadow-[0_0_15px_rgba(244,63,94,0.08)] transition-all">
+							<div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center shrink-0 font-black text-sm">
 								{i + 1}
 							</div>
 							<div class="flex-1 min-w-0">
-								<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{item.name}</p>
+								<p class="text-xs font-bold text-white truncate">{item.name}</p>
 								<p class="text-[10px] text-slate-500 truncate">{item.restaurant_name}</p>
 							</div>
-							<Badge class="bg-rose-50 dark:bg-rose-900/20 text-rose-600 border-rose-200 text-[10px] shrink-0">
+							<Badge class="bg-rose-500/10 text-rose-400 border-rose-500/20 text-[10px] shrink-0">
 								{item.order_count}+ অর্ডার
 							</Badge>
 						</div>
@@ -1443,43 +1448,43 @@
 		<!-- ========================================== -->
 		<section class="text-center space-y-6 sm:space-y-8">
 			<div class="max-w-xl mx-auto space-y-2">
-				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-violet-50 text-xs font-bold">
+				<Badge variant="outline" class="border-violet-500/30 text-violet-400 bg-violet-500/10 text-xs font-bold">
 					সহজ ৩টি ধাপ
 				</Badge>
-				<h2 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">কীভাবে খাবার আপনার দরজায় পৌঁছায়?</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500">অর্ডার থেকে শুরু করে গরম খাবার পাওয়া পর্যন্ত নিখুঁত ও সুরক্ষিত প্রক্রিয়া</p>
+				<h2 class="text-2xl font-black text-white tracking-tight">কীভাবে খাবার আপনার দরজায় পৌঁছায়?</h2>
+				<p class="text-xs text-slate-500">অর্ডার থেকে শুরু করে গরম খাবার পাওয়া পর্যন্ত নিখুঁত ও সুরক্ষিত প্রক্রিয়া</p>
 			</div>
 
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 relative">
 				<!-- Step 1 -->
-				<div class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
-					<div class="w-10 h-10 rounded-xl bg-violet-100 text-[#5B4DFF] font-black text-base flex items-center justify-center">
+				<div class="p-5 sm:p-6 rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] text-left space-y-3 hover:border-violet-400/30 hover:shadow-[0_0_25px_rgba(139,92,246,0.1)] transition-all">
+					<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-violet-400 text-white font-black text-base flex items-center justify-center shadow-[0_0_15px_rgba(139,92,246,0.3)]">
 						১
 					</div>
-					<h3 class="font-black text-sm text-slate-900 dark:text-white">পছন্দের খাবার বাছুন</h3>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 leading-relaxed">
+					<h3 class="font-black text-sm text-white">পছন্দের খাবার বাছুন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
 						কাচ্চি বিরিয়ানি, বার্গার বা ডেজার্ট—সেরা রেস্তোরাঁর মেনু দেখে পছন্দের খাবার কার্টে যুক্ত করুন।
 					</p>
 				</div>
 
 				<!-- Step 2 -->
-				<div class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
-					<div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-black text-base flex items-center justify-center">
+				<div class="p-5 sm:p-6 rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] text-left space-y-3 hover:border-violet-400/30 hover:shadow-[0_0_25px_rgba(139,92,246,0.1)] transition-all">
+					<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-600 to-cyan-400 text-white font-black text-base flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.3)]">
 						২
 					</div>
-					<h3 class="font-black text-sm text-slate-900 dark:text-white">অর্ডার কনফার্ম করুন</h3>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 leading-relaxed">
+					<h3 class="font-black text-sm text-white">অর্ডার কনফার্ম করুন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
 						ক্যাশ অন ডেলিভারি বা বিকাশ/কার্ড পেমেন্ট করুন। সাথে সাথেই রেস্তোরাঁ খাবার তৈরি শুরু করবে।
 					</p>
 				</div>
 
 				<!-- Step 3 -->
-				<div class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-left space-y-3 shadow-xs hover:border-[#5B4DFF]/40 hover:shadow-md transition-all">
-					<div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black text-base flex items-center justify-center">
+				<div class="p-5 sm:p-6 rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] text-left space-y-3 hover:border-violet-400/30 hover:shadow-[0_0_25px_rgba(139,92,246,0.1)] transition-all">
+					<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white font-black text-base flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.3)]">
 						৩
 					</div>
-					<h3 class="font-black text-sm text-slate-900 dark:text-white">গরম খাবার বুঝে নিন</h3>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 leading-relaxed">
+					<h3 class="font-black text-sm text-white">গরম খাবার বুঝে নিন</h3>
+					<p class="text-xs text-slate-500 leading-relaxed">
 						আমাদের দায়িত্বশীল রাইটার মাত্র ২৫-৩৫ মিনিটে গরম ও ফ্রেশ খাবার পৌঁছে দেবে আপনার দরজায়।
 					</p>
 				</div>
@@ -1494,29 +1499,29 @@
 		<div class="relative">
 			<button
 				onclick={() => (showAppQrModal = !showAppQrModal)}
-				class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xl border border-slate-700 transition-all cursor-pointer hover:scale-105"
+				class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.08] backdrop-blur-2xl hover:bg-white/[0.12] text-white text-xs font-bold shadow-[0_0_20px_rgba(139,92,246,0.15)] border border-white/[0.1] transition-all cursor-pointer hover:scale-105"
 			>
-				<Smartphone class="w-4 h-4 text-emerald-400" />
+				<Smartphone class="w-4 h-4 text-cyan-400" />
 				<span>মোবাইল অ্যাপ</span>
-				<QrCode class="w-3.5 h-3.5 text-amber-300" />
+				<QrCode class="w-3.5 h-3.5 text-amber-400" />
 			</button>
 
 			{#if showAppQrModal}
-				<div class="absolute bottom-12 right-0 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 p-4 text-center space-y-3 z-50">
-					<div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-						<span class="text-xs font-black text-slate-900 dark:text-white">KAZI মোবাইল অ্যাপ</span>
-						<button onclick={() => (showAppQrModal = false)} class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:text-slate-500">
+				<div class="absolute bottom-12 right-0 w-64 bg-[#0a0a1a]/95 backdrop-blur-2xl rounded-2xl shadow-[0_0_30px_rgba(139,92,246,0.15)] border border-white/[0.1] p-4 text-center space-y-3 z-50">
+					<div class="flex items-center justify-between pb-2 border-b border-white/[0.06]">
+						<span class="text-xs font-black text-white">KAZI মোবাইল অ্যাপ</span>
+						<button onclick={() => (showAppQrModal = false)} class="text-slate-500 hover:text-white transition-colors">
 							<X class="w-3.5 h-3.5" />
 						</button>
 					</div>
-					<div class="w-36 h-36 mx-auto bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center border border-slate-200 dark:border-slate-700/80 p-2">
+					<div class="w-36 h-36 mx-auto bg-white/[0.06] rounded-xl flex items-center justify-center border border-white/[0.08] p-2">
 						<img
 							src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=http://localhost:5174/"
 							alt="KAZI App QR"
 							class="w-full h-full rounded"
 						/>
 					</div>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 leading-snug">
+					<p class="text-[11px] text-slate-500 leading-snug">
 						মোবাইল ক্যামেরা দিয়ে স্ক্যান করে সহজেই ব্রাউজ করুন ও দ্রুত অর্ডার করুন।
 					</p>
 				</div>

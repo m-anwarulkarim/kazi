@@ -284,13 +284,30 @@
 			return;
 		}
 
-		// Proactively request browser microphone permission so Chrome shows native [Allow] [Block] prompt
-		if (navigator?.mediaDevices?.getUserMedia) {
+		micPermissionBlocked = false;
+
+		// Check microphone permission state via permissions API if supported
+		let isAlreadyGranted = false;
+		if (navigator?.permissions?.query) {
+			try {
+				const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+				if (perm.state === 'granted') {
+					isAlreadyGranted = true;
+				} else if (perm.state === 'denied') {
+					micPermissionBlocked = true;
+					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+					return;
+				}
+			} catch {}
+		}
+
+		// If not already granted, proactively prompt using getUserMedia
+		if (!isAlreadyGranted && navigator?.mediaDevices?.getUserMedia) {
 			try {
 				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				// Permission granted: immediately release tracks so SpeechRecognition has full exclusive access
 				stream.getTracks().forEach((t) => t.stop());
-				micPermissionBlocked = false;
+				// Give OS audio subsystem a brief 120ms moment to release hardware audio capture cleanly
+				await new Promise((r) => setTimeout(r, 120));
 			} catch (permErr: any) {
 				if (permErr?.name === 'NotAllowedError' || permErr?.name === 'PermissionDeniedError') {
 					micPermissionBlocked = true;
@@ -363,15 +380,15 @@
 
 				if (err === 'not-allowed' || err === 'service-not-allowed') {
 					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করে পেজ রিলোড দিন।', { duration: 6000 });
 				} else if (err === 'no-speech') {
-					toast.error(`কোনো কথা শোনা যায়নি। স্পষ্ট করে বলুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।`);
+					toast.info(`কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।`);
 				} else if (err === 'audio-capture') {
 					toast.error('কোনো কার্যকর মাইক্রোফোন পাওয়া যায়নি। মাইক্রোফোন অন করুন।');
 				} else if (err === 'network') {
 					toast.error('স্পিচ সার্ভার সংযোগে সমস্যা। ইন্টারনেট সংযোগ চেক করুন।');
 				} else if (err !== 'aborted') {
-					toast.error('ভয়েস শুনতে পারিনি। আবার চেষ্টা করুন।');
+					toast.info('ভয়েস শুনতে পাইনি। আবার মাইকে চাপুন।');
 				}
 			};
 

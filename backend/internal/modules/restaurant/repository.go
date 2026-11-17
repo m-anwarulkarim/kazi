@@ -3,6 +3,7 @@ package restaurant
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -142,11 +143,30 @@ func (r *restaurantRepository) FindByUserID(ctx context.Context, userID uuid.UUI
 
 func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*models.Merchant, error) {
 	var merchant models.Merchant
+	// 1. Exact slug match
 	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").Where("slug = ?", slug).First(&merchant).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+	if err == nil {
+		return &merchant, nil
 	}
-	return &merchant, err
+	// 2. Fuzzy match on slug or business_name
+	err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+		Where("slug ILIKE ? OR business_name ILIKE ?", "%"+slug+"%", "%"+slug+"%").
+		First(&merchant).Error
+	if err == nil {
+		return &merchant, nil
+	}
+	// 3. Match individual words in slug (e.g. "pizza" from "golden-pizza")
+	for _, part := range strings.Split(slug, "-") {
+		if len(part) >= 3 {
+			err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+				Where("slug ILIKE ? OR business_name ILIKE ?", "%"+part+"%", "%"+part+"%").
+				First(&merchant).Error
+			if err == nil {
+				return &merchant, nil
+			}
+		}
+	}
+	return nil, nil
 }
 
 func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
