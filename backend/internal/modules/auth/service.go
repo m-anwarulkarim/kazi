@@ -35,6 +35,7 @@ type AuthService interface {
 	AddAddress(ctx context.Context, userID uuid.UUID, req *CreateAddressRequest) (*models.UserAddress, error)
 	GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
 	DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error
+	GetGoogleClientID() string
 }
 
 type authService struct {
@@ -516,4 +517,11 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 func hashToken(token string) string {
 	h := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(h[:])
+}
+
+func (s *authService) GetGoogleClientID() string {
+	if s.cfg != nil {
+		return s.cfg.GoogleClientID
+	}
+	return ""
 }

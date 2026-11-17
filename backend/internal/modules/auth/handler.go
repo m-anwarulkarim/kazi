@@ -22,6 +22,7 @@ func NewAuthHandler(service AuthService, appEnv string) *AuthHandler {
 }
 
 func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	r.Get("/config", h.GetAuthConfig)
 	r.Post("/register", h.Register)
 	r.Post("/login", h.Login)
 	r.Post("/google", h.LoginWithGoogle)
@@ -253,4 +254,10 @@ func (h *AuthHandler) DeleteAddress(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "Address deleted successfully", nil)
+}
+
+func (h *AuthHandler) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
+	response.Success(w, http.StatusOK, "Auth configuration", map[string]interface{}{
+		"google_client_id": h.service.GetGoogleClientID(),
+	})
 }

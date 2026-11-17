@@ -309,6 +309,7 @@ func main() {
 
 		api.Route("/logistics", func(r chi.Router) {
 			logisticsHandler.RegisterRoutes(r, authMiddleware)
+			logisticsHandler.RegisterExtendedRoutes(r, authMiddleware)
 		})
 
 		api.Route("/payments", func(r chi.Router) {

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -48,7 +49,8 @@
 
 	// Google OAuth state
 	let googleClientId = $state(
-		(typeof import.meta !== 'undefined' && (import.meta.env?.PUBLIC_GOOGLE_CLIENT_ID || import.meta.env?.VITE_GOOGLE_CLIENT_ID)) || ''
+		(typeof import.meta !== 'undefined' && (import.meta.env?.PUBLIC_GOOGLE_CLIENT_ID || import.meta.env?.VITE_GOOGLE_CLIENT_ID)) ||
+		'934384186684-sb75rm58e4jr5j4phd46rm0a5nj4c7fc.apps.googleusercontent.com'
 	);
 	let isGoogleLoading = $state(false);
 	let googleButtonRendered = $state(false);
@@ -233,10 +235,20 @@
 		}
 	}
 
-	onMount(() => {
+	onMount(async () => {
 		if (auth.isLoggedIn) {
 			afterLogin();
 			return;
+		}
+		if (!googleClientId) {
+			try {
+				const res = await api.get<{ google_client_id: string }>('/auth/config');
+				if (res.success && res.data?.google_client_id) {
+					googleClientId = res.data.google_client_id;
+				}
+			} catch (e) {
+				console.warn('Failed to load auth config:', e);
+			}
 		}
 		setupGoogleSignIn();
 	});
