@@ -88,6 +88,7 @@
 	// Voice search state
 	let isListening = $state(false);
 	let voiceSupported = $state(false);
+	let voiceLang = $state<'bn-BD' | 'en-US'>('bn-BD');
 	let recognition: any = null;
 
 	// Image search state
@@ -261,39 +262,118 @@
 	}
 
 	// ── Voice Search ──────────────────────────────────────────────────────────
-	function startVoice() {
+	function toggleVoiceLang() {
+		voiceLang = voiceLang === 'bn-BD' ? 'en-US' : 'bn-BD';
+		if (isListening) {
+			stopVoice();
+			setTimeout(() => startVoice(), 200);
+		}
+	}
+
+	async function startVoice() {
 		const SpeechRec =
 			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-		if (!SpeechRec) return;
+		if (!SpeechRec) {
+			toast.error('আপনার ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Google Chrome বা Edge ব্যবহার করুন।');
+			return;
+		}
 
-		recognition = new SpeechRec();
-		recognition.lang = 'bn-BD';
-		recognition.continuous = false;
-		recognition.interimResults = false;
+		if (isListening) {
+			stopVoice();
+			return;
+		}
 
-		recognition.onresult = (event: any) => {
-			const transcript: string = event.results[0][0].transcript;
-			searchQuery = transcript;
+		// Request mic permission explicitly using getUserMedia to ensure native prompt or clear error
+		if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+			try {
+				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				stream.getTracks().forEach((track) => track.stop());
+			} catch (permErr: any) {
+				console.warn('Microphone permission check failed:', permErr);
+				toast.error('মাইক্রোফোন অনুমতি প্রয়োজন! ব্রাউজারের অ্যাড্রেস বার থেকে Microphone "Allow" করুন।', { duration: 6000 });
+				isListening = false;
+				return;
+			}
+		}
+
+		try {
+			if (recognition) {
+				try {
+					recognition.abort();
+				} catch {}
+			}
+
+			recognition = new SpeechRec();
+			recognition.lang = voiceLang;
+			recognition.continuous = false;
+			recognition.interimResults = true;
+			recognition.maxAlternatives = 1;
+
+			recognition.onstart = () => {
+				isListening = true;
+			};
+
+			recognition.onresult = (event: any) => {
+				let interimTranscript = '';
+				let finalTranscript = '';
+
+				for (let i = event.resultIndex; i < event.results.length; ++i) {
+					const trans = event.results[i][0]?.transcript || '';
+					if (event.results[i].isFinal) {
+						finalTranscript += trans;
+					} else {
+						interimTranscript += trans;
+					}
+				}
+
+				const resultText = (finalTranscript || interimTranscript).trim();
+				if (resultText) {
+					searchQuery = resultText;
+				}
+
+				if (finalTranscript.trim()) {
+					isListening = false;
+					toast.success(`"${finalTranscript.trim()}" শুনলাম!`);
+					runApiSearch(finalTranscript.trim());
+				}
+			};
+
+			recognition.onerror = (event: any) => {
+				isListening = false;
+				const err = event?.error;
+				console.warn('SpeechRecognition error:', err, event);
+
+				if (err === 'not-allowed' || err === 'service-not-allowed') {
+					toast.error('মাইক্রোফোন অনুমতি বন্ধ আছে। ব্রাউজার অ্যাড্রেস বারের আইকনে ক্লিক করে Allow করুন।', { duration: 6000 });
+				} else if (err === 'no-speech') {
+					toast.error(`কোনো কথা শোনা যায়নি। স্পষ্ট করে বলুন (${voiceLang === 'bn-BD' ? 'বর্তমানে বাংলা ভাষা' : 'Currently English'})।`);
+				} else if (err === 'audio-capture') {
+					toast.error('কোনো কার্যকর মাইক্রোফোন পাওয়া যায়নি। মাইক্রোফোন অন করুন।');
+				} else if (err === 'network') {
+					toast.error('স্পিচ সার্ভার সংযোগে সমস্যা। ইন্টারনেট সংযোগ চেক করুন।');
+				} else if (err !== 'aborted') {
+					toast.error('ভয়েস শুনতে পারিনি। আবার চেষ্টা করুন।');
+				}
+			};
+
+			recognition.onend = () => {
+				isListening = false;
+			};
+
+			recognition.start();
+			isListening = true;
+		} catch (err: any) {
+			console.error('Failed to start speech recognition:', err);
 			isListening = false;
-			toast.success(`"${transcript}" শুনলাম!`);
-		};
-
-		recognition.onerror = () => {
-			isListening = false;
-			toast.error('ভয়েস শুনতে পারিনি। আবার চেষ্টা করুন।');
-		};
-
-		recognition.onend = () => {
-			isListening = false;
-		};
-
-		recognition.start();
-		isListening = true;
+			toast.error('ভয়েস সার্চ চালু করতে সমস্যা হয়েছে।');
+		}
 	}
 
 	function stopVoice() {
 		if (recognition) {
-			recognition.stop();
+			try {
+				recognition.stop();
+			} catch {}
 		}
 		isListening = false;
 	}
@@ -546,9 +626,30 @@
 
 		<!-- ── Voice listening indicator ── -->
 		{#if isListening}
-			<div class="px-4 py-2 bg-red-50 border-b border-red-100 flex items-center gap-2 shrink-0">
-				<div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
-				<span class="text-xs text-red-600 font-semibold">শুনছি... বাংলা বা ইংরেজিতে বলুন</span>
+			<div class="px-4 py-2.5 bg-red-50 dark:bg-red-950/40 border-b border-red-100 dark:border-red-900/50 flex items-center justify-between gap-2 shrink-0">
+				<div class="flex items-center gap-2">
+					<div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></div>
+					<span class="text-xs text-red-600 dark:text-red-400 font-bold">
+						শুনছি... {voiceLang === 'bn-BD' ? 'বাংলায় বলুন' : 'Speak in English'}
+					</span>
+				</div>
+				<div class="flex items-center gap-1.5">
+					<button
+						type="button"
+						onclick={toggleVoiceLang}
+						class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
+						title="ভাষা পরিবর্তন করতে ক্লিক করুন"
+					>
+						{voiceLang === 'bn-BD' ? '🗣️ বাংলা' : '🗣️ English'}
+					</button>
+					<button
+						type="button"
+						onclick={stopVoice}
+						class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
+					>
+						থামান
+					</button>
+				</div>
 			</div>
 		{/if}
 
