@@ -57,15 +57,25 @@
 		id: string;
 		business_name: string;
 		slug: string;
-		business_type: string;
-		description: string;
-		full_address: string;
+		business_type?: string;
+		description?: string;
+		full_address?: string;
 		rating_avg: number;
 		rating_count: number;
-		prep_time_avg: number;
+		prep_time_avg?: number;
 		distance_km: number;
 		banner_url?: string;
 		logo_url?: string;
+		cover_image_url?: string;
+		user_id?: string;
+		phone?: string;
+		location?: { lat: number; lng: number };
+		city_id?: string;
+		zone_id?: string;
+		commission_rate?: number;
+		is_verified?: boolean;
+		is_featured?: boolean;
+		status?: string;
 	}
 
 	interface MenuItemAPI {
@@ -562,26 +572,7 @@
 			hasBrandDragged = false;
 			return;
 		}
-		if (brand.id === 'kacchi-bhai') {
-			goto('/restaurants/b0000000-0000-0000-0000-000000000001');
-		} else if (brand.id === 'chillox') {
-			goto('/restaurants/b0000000-0000-0000-0000-000000000005');
-		} else {
-			const matched = restaurants.find(
-				(r) =>
-					r.business_name.toLowerCase().includes(brand.name.toLowerCase()) ||
-					r.business_name.toLowerCase().includes(brand.query.toLowerCase())
-			);
-			if (matched) {
-				goto(`/restaurants/${matched.id}`);
-			} else {
-				selectedBrand = brand.id;
-				searchQuery = brand.query;
-				toast.info(`ব্র্যান্ড ফিল্টার: ${brand.name}`);
-				const el = document.getElementById('restaurants');
-				if (el) el.scrollIntoView({ behavior: 'smooth' });
-			}
-		}
+		goto(`/brand/${brand.id}`);
 	}
 
 	// Gradient presets for banners that don't have a bg_gradient
@@ -931,13 +922,6 @@
 </svelte:head>
 
 <div class="min-h-screen pb-20 space-y-8 bg-slate-50 dark:bg-[#0a0a1a] text-slate-900 dark:text-white transition-colors duration-200 relative overflow-hidden">
-	<!-- Ambient Background Glows (Active only in Dark Mode) -->
-	<div class="fixed inset-0 pointer-events-none z-0 hidden dark:block">
-		<div class="absolute top-0 left-1/4 w-[600px] h-[600px] bg-violet-600/8 rounded-full blur-[150px]"></div>
-		<div class="absolute bottom-1/4 right-0 w-[500px] h-[500px] bg-cyan-500/6 rounded-full blur-[130px]"></div>
-		<div class="absolute top-1/2 left-0 w-[400px] h-[400px] bg-fuchsia-500/5 rounded-full blur-[120px]"></div>
-	</div>
-
 	<!-- ========================================== -->
 	<!-- 1. GLASS SEARCH & LOCATION CONTEXT BAR     -->
 	<!-- ========================================== -->
@@ -1014,29 +998,29 @@
 		<!-- TURBO MART HERO BANNER (mart mode only)   -->
 		<!-- ========================================== -->
 		{#if isMartMode}
-			<section class="rounded-3xl overflow-hidden relative p-6 sm:p-8 bg-gradient-to-br from-emerald-900/80 via-teal-900/60 to-cyan-900/40 backdrop-blur-xl border border-emerald-400/20 shadow-[0_0_40px_rgba(16,185,129,0.15)]">
+			<section class="rounded-3xl overflow-hidden relative p-6 sm:p-8 bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 dark:from-violet-900/90 dark:via-purple-900/70 dark:to-indigo-950/80 backdrop-blur-xl border border-violet-300/30 dark:border-violet-400/20 shadow-[0_8px_40px_rgba(139,92,246,0.2)] dark:shadow-[0_0_40px_rgba(139,92,246,0.15)]">
 				<!-- Background pattern -->
-				<div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 60px 60px;"></div>
+				<div class="absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 60px 60px;"></div>
 				<div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 					<div class="space-y-2">
-						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold backdrop-blur-sm border border-white/20">
+						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold backdrop-blur-sm border border-white/25">
 							<Zap class="w-3.5 h-3.5 text-yellow-300" />
 							<span>এক্সপ্রেস ডেলিভারি মোড সক্রিয়</span>
 						</div>
 						<h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
 							⚡ টার্বো মার্ট
 						</h2>
-						<p class="text-emerald-200/80 text-sm font-semibold max-w-md">
+						<p class="text-violet-100/90 text-sm font-semibold max-w-md">
 							মাত্র <span class="text-white font-black text-base">১০ মিনিটে</span> গ্রোসারি, ফার্মেসি ও দৈনন্দিন প্রয়োজনীয় পণ্য ডেলিভারি — {userLocation.areaName || 'আপনার এলাকায়'}
 						</p>
 						<div class="flex items-center gap-2 flex-wrap pt-1">
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
 								<ShieldCheck class="w-3 h-3" /> ১০০% হালাল পণ্য
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
 								<Bike class="w-3 h-3" /> লাইভ ট্র্যাকিং
 							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white text-[11px] font-bold border border-white/15">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
 								<Check class="w-3 h-3" /> নো মিনিমাম অর্ডার
 							</span>
 						</div>
@@ -1045,7 +1029,7 @@
 						<div class="text-5xl font-black text-white drop-shadow-lg">🛒</div>
 						<a
 							href="/"
-							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 backdrop-blur-sm text-white font-bold text-xs hover:bg-white/20 transition-all border border-white/20 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)]"
+							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 backdrop-blur-sm text-white font-bold text-xs hover:bg-white/25 transition-all border border-white/25 hover:shadow-[0_0_15px_rgba(255,255,255,0.15)]"
 						>
 							<Store class="w-3.5 h-3.5" />
 							রেস্তোরাঁ ফুডে ফিরুন
@@ -1054,10 +1038,10 @@
 				</div>
 
 				{#if filteredRestaurants.length === 0 && !loading}
-					<div class="mt-5 p-4 rounded-2xl bg-white/[0.06] backdrop-blur-sm border border-white/10 text-center">
+					<div class="mt-5 p-4 rounded-2xl bg-white/[0.08] backdrop-blur-sm border border-white/15 text-center">
 						<p class="text-white font-bold text-sm">আপনার এলাকায় এখনো টার্বো মার্ট সার্ভিস চালু হয়নি</p>
-						<p class="text-emerald-300/70 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
-						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white/10 text-white font-bold text-xs hover:bg-white/20 transition-all border border-white/15">
+						<p class="text-violet-200/70 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
+						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white/15 text-white font-bold text-xs hover:bg-white/25 transition-all border border-white/20">
 							<Store class="w-3.5 h-3.5" /> রেস্তোরাঁ ব্রাউজ করুন
 						</a>
 					</div>
@@ -1705,3 +1689,4 @@
 		onLocationChange={handleLocationChanged}
 	/>
 </div>
+

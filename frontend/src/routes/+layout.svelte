@@ -12,6 +12,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { notifications } from '$lib/stores/notification.svelte';
 	import VoiceAssistant from '$lib/components/ai/voice-assistant.svelte';
+	import HolographicBg from '$lib/components/ui/holographic-bg.svelte';
 	import type { LayoutProps } from './$types';
 
 	const PROTECTED_PATHS = [
@@ -69,6 +70,7 @@
 	{@render children()}
 {:else}
 	<div class="min-h-screen flex flex-col bg-slate-50/50 dark:bg-slate-950">
+		<HolographicBg />
 		<Navbar />
 		<main class="flex-1 pb-20 lg:pb-0">
 			{@render children()}
