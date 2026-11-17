@@ -26,7 +26,13 @@ interface ChatApiResponse {
 	suggestions?: string[];
 }
 
-const WAKE_WORDS = ['হেই কাজী', 'hey kazi', 'হেই কাজি', 'hey kazi', 'কাজী', 'kazi'];
+const WAKE_WORDS = [
+	'হেই কাজী', 'হেই কাজি', 'হে কাজী', 'হে কাজি',
+	'hey kazi', 'hey kaji', 'he kazi', 'hey kaaji',
+	'কাজী', 'কাজি', 'kazi', 'kaji'
+];
+
+const MIC_GRANTED_KEY = 'kazi-mic-granted';
 
 class VoiceAIStore {
 	isOpen = $state(false);
@@ -40,17 +46,77 @@ class VoiceAIStore {
 	transcript = $state('');
 	error = $state<string | null>(null);
 	wakeWordSupported = $state(false);
+	micPermission = $state<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown');
 
 	private recognition: SpeechRecognitionInstance = null;
 	private wakeRecognition: SpeechRecognitionInstance = null;
 	private synthesis: SpeechSynthesis | null = null;
 	private msgCounter = 0;
+	private wakeRetryTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	constructor() {
 		if (typeof window !== 'undefined') {
 			const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 			this.wakeWordSupported = !!SpeechRecognitionAPI;
 			this.synthesis = window.speechSynthesis || null;
+
+			this.checkAndAutoStart();
+		}
+	}
+
+	private checkAndAutoStart() {
+		try {
+			if (localStorage.getItem(MIC_GRANTED_KEY) === 'true') {
+				this.micPermission = 'granted';
+				this.startWakeWordListening();
+			}
+		} catch {}
+
+		this.queryBrowserPermission();
+	}
+
+	private async queryBrowserPermission() {
+		try {
+			if (!navigator.permissions) return;
+			const result = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+			this.micPermission = result.state as 'granted' | 'denied' | 'prompt';
+
+			if (result.state === 'granted') {
+				localStorage.setItem(MIC_GRANTED_KEY, 'true');
+				if (!this.isWakeListening && !this.isOpen) {
+					this.startWakeWordListening();
+				}
+			} else if (result.state === 'denied') {
+				localStorage.removeItem(MIC_GRANTED_KEY);
+				this.stopWakeWordListening();
+			}
+
+			result.addEventListener('change', () => {
+				this.micPermission = result.state as 'granted' | 'denied' | 'prompt';
+				if (result.state === 'granted') {
+					localStorage.setItem(MIC_GRANTED_KEY, 'true');
+					if (!this.isWakeListening && !this.isOpen) {
+						this.startWakeWordListening();
+					}
+				} else {
+					localStorage.removeItem(MIC_GRANTED_KEY);
+					this.stopWakeWordListening();
+				}
+			});
+		} catch {}
+	}
+
+	async requestMicPermission(): Promise<boolean> {
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			stream.getTracks().forEach(t => t.stop());
+			this.micPermission = 'granted';
+			localStorage.setItem(MIC_GRANTED_KEY, 'true');
+			return true;
+		} catch {
+			this.micPermission = 'denied';
+			localStorage.removeItem(MIC_GRANTED_KEY);
+			return false;
 		}
 	}
 
@@ -74,6 +140,9 @@ class VoiceAIStore {
 		this.isOpen = false;
 		this.stopListening();
 		this.stopSpeaking();
+		if (this.micPermission === 'granted') {
+			setTimeout(() => this.startWakeWordListening(), 300);
+		}
 	}
 
 	toggle() {
@@ -83,10 +152,27 @@ class VoiceAIStore {
 
 	toggleLanguage() {
 		this.language = this.language === 'bn' ? 'en' : 'bn';
+		if (this.isWakeListening) {
+			this.stopWakeWordListening();
+			this.startWakeWordListening();
+		}
+	}
+
+	async enableWakeWord(): Promise<boolean> {
+		if (!this.wakeWordSupported) return false;
+
+		if (this.micPermission !== 'granted') {
+			const granted = await this.requestMicPermission();
+			if (!granted) return false;
+		}
+
+		this.startWakeWordListening();
+		return true;
 	}
 
 	startWakeWordListening() {
 		if (!this.wakeWordSupported || this.isWakeListening) return;
+		if (this.micPermission !== 'granted') return;
 
 		const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 		if (!SpeechRecognitionAPI) return;
@@ -94,37 +180,59 @@ class VoiceAIStore {
 		this.wakeRecognition = new SpeechRecognitionAPI();
 		this.wakeRecognition.continuous = true;
 		this.wakeRecognition.interimResults = true;
-		this.wakeRecognition.lang = 'bn-BD';
+		this.wakeRecognition.lang = this.language === 'bn' ? 'bn-BD' : 'en-US';
+		this.wakeRecognition.maxAlternatives = 5;
 
-		this.wakeRecognition.onresult = (event: SpeechRecognitionEvent) => {
+		this.wakeRecognition.onresult = (event: any) => {
 			for (let i = event.resultIndex; i < event.results.length; i++) {
-				const transcript = event.results[i][0].transcript.toLowerCase().trim();
-				const detected = WAKE_WORDS.some(w => transcript.includes(w));
-				if (detected) {
-					this.open();
-					this.startListening();
-					return;
+				for (let alt = 0; alt < event.results[i].length; alt++) {
+					const transcript = event.results[i][alt].transcript.toLowerCase().trim();
+					const detected = WAKE_WORDS.some(w => transcript.includes(w));
+					if (detected) {
+						this.stopWakeWordListening();
+						this.open();
+						setTimeout(() => this.startListening(), 300);
+						return;
+					}
 				}
 			}
 		};
 
 		this.wakeRecognition.onend = () => {
 			if (this.isWakeListening && !this.isOpen) {
-				try { this.wakeRecognition?.start(); } catch {}
+				if (this.wakeRetryTimeout) clearTimeout(this.wakeRetryTimeout);
+				this.wakeRetryTimeout = setTimeout(() => {
+					if (this.isWakeListening && !this.isOpen) {
+						try { this.wakeRecognition?.start(); } catch { /* will retry on next onend */ }
+					}
+				}, 200);
 			}
 		};
 
-		this.wakeRecognition.onerror = () => {};
+		this.wakeRecognition.onerror = (event: any) => {
+			const err = event?.error;
+			if (err === 'not-allowed' || err === 'service-not-allowed') {
+				this.isWakeListening = false;
+				this.micPermission = 'denied';
+				localStorage.removeItem(MIC_GRANTED_KEY);
+			}
+		};
 
 		try {
 			this.wakeRecognition.start();
 			this.isWakeListening = true;
-		} catch {}
+		} catch {
+			this.isWakeListening = false;
+		}
 	}
 
 	stopWakeWordListening() {
 		this.isWakeListening = false;
-		try { this.wakeRecognition?.stop(); } catch {}
+		if (this.wakeRetryTimeout) {
+			clearTimeout(this.wakeRetryTimeout);
+			this.wakeRetryTimeout = null;
+		}
+		try { this.wakeRecognition?.abort(); } catch {}
 		this.wakeRecognition = null;
 	}
 
@@ -143,6 +251,7 @@ class VoiceAIStore {
 		this.recognition.continuous = false;
 		this.recognition.interimResults = true;
 		this.recognition.lang = this.language === 'bn' ? 'bn-BD' : 'en-US';
+		this.recognition.maxAlternatives = 3;
 		this.transcript = '';
 		this.error = null;
 
@@ -150,7 +259,7 @@ class VoiceAIStore {
 			this.isListening = true;
 		};
 
-		this.recognition.onresult = (event: SpeechRecognitionEvent) => {
+		this.recognition.onresult = (event: any) => {
 			let interim = '';
 			let final = '';
 			for (let i = 0; i < event.results.length; i++) {
@@ -168,11 +277,21 @@ class VoiceAIStore {
 			if (this.transcript.trim()) {
 				this.sendMessage(this.transcript.trim());
 			}
+			if (this.micPermission === 'granted' && !this.isOpen) {
+				this.startWakeWordListening();
+			}
 		};
 
-		this.recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+		this.recognition.onerror = (event: any) => {
 			this.isListening = false;
-			if (event.error !== 'no-speech' && event.error !== 'aborted') {
+			const err = event?.error;
+			if (err === 'not-allowed') {
+				this.micPermission = 'denied';
+				localStorage.removeItem(MIC_GRANTED_KEY);
+				this.error = this.language === 'bn'
+					? 'মাইক্রোফোন পারমিশন দেওয়া হয়নি। ব্রাউজার সেটিংস থেকে মাইক্রোফোন অনুমতি দিন।'
+					: 'Microphone permission denied. Please allow microphone in browser settings.';
+			} else if (err !== 'no-speech' && err !== 'aborted') {
 				this.error = this.language === 'bn'
 					? 'ভয়েস ইনপুটে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
 					: 'Voice input error. Please try again.';

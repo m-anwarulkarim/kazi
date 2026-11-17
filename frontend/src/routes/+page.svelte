@@ -155,10 +155,144 @@
 		is_active: boolean;
 	}
 
+	// Fallback instant restaurants while API loads
+	const fallbackRestaurants: RestaurantNearby[] = [
+		{
+			id: 'b0000000-0000-0000-0000-000000000001',
+			user_id: 'a0000000-0000-0000-0000-000000000002',
+			business_name: 'কাচ্চি ভাই - ধানমন্ডি',
+			slug: 'kacchi-bhai-dhanmondi',
+			business_type: 'restaurant',
+			description: 'ঐতিহ্যবাহী বাসমতি চালের কাচ্চি বিরিয়ানি ও মোগলাই খাবারের সেরা ঠিকানা',
+			phone: '+8801811111111',
+			location: { lat: 23.7465, lng: 90.3742 },
+			full_address: 'বাড়ি ১২, রোড ৭, ধানমন্ডি, ঢাকা ১২০৫',
+			city_id: 'c1000000-0000-0000-0000-000000000001',
+			zone_id: 'c2000000-0000-0000-0000-000000000001',
+			commission_rate: 18,
+			is_verified: true,
+			is_featured: true,
+			status: 'active',
+			rating_avg: 4.8,
+			rating_count: 1250,
+			prep_time_avg: 35,
+			banner_url: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80',
+			distance_km: 0.8
+		},
+		{
+			id: 'b0000000-0000-0000-0000-000000000003',
+			user_id: 'a0000000-0000-0000-0000-000000000006',
+			business_name: 'Pizza Palace',
+			slug: 'pizza-palace-dhanmondi',
+			business_type: 'restaurant',
+			description: 'Wood-fired artisan pizzas with premium imported cheese',
+			phone: '+8801833333333',
+			location: { lat: 23.749, lng: 90.376 },
+			full_address: 'Road 11, Dhanmondi, Dhaka 1205',
+			city_id: 'c1000000-0000-0000-0000-000000000001',
+			zone_id: 'c2000000-0000-0000-0000-000000000001',
+			commission_rate: 15,
+			is_verified: true,
+			is_featured: true,
+			status: 'active',
+			rating_avg: 4.5,
+			rating_count: 670,
+			prep_time_avg: 30,
+			banner_url: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800&auto=format&fit=crop&q=80',
+			distance_km: 1.2
+		},
+		{
+			id: 'b0000000-0000-0000-0000-000000000007',
+			user_id: 'a0000000-0000-0000-0000-000000000010',
+			business_name: 'Kolkata Kitchen',
+			slug: 'kolkata-kitchen',
+			business_type: 'restaurant',
+			description: 'Classic Kolkata-style rolls, biryanis, and Bengali thalis',
+			phone: '+8801877777777',
+			location: { lat: 23.7475, lng: 90.3755 },
+			full_address: 'House 3, Road 9, Dhanmondi, Dhaka',
+			city_id: 'c1000000-0000-0000-0000-000000000001',
+			zone_id: 'c2000000-0000-0000-0000-000000000001',
+			commission_rate: 15,
+			is_verified: true,
+			is_featured: false,
+			status: 'active',
+			rating_avg: 4.3,
+			rating_count: 310,
+			prep_time_avg: 30,
+			banner_url: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80',
+			distance_km: 1.5
+		}
+	];
+
+	const fallbackTrendingDishes: TrendingDish[] = [
+		{
+			id: 'd1',
+			restaurantId: 'b0000000-0000-0000-0000-000000000001',
+			restaurantName: 'কাচ্চি ভাই - ধানমন্ডি',
+			name: 'বাসমতি মাটন কাচ্চি বিরিয়ানি',
+			description: 'ঐতিহ্যবাহী জাফরানি দম কাচ্চি বিরিয়ানি ও আলু বোরহানি',
+			basePrice: 380,
+			discountPrice: 340,
+			imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'd2',
+			restaurantId: 'b0000000-0000-0000-0000-000000000003',
+			restaurantName: 'Pizza Palace',
+			name: 'ক্লাসিক পেপেরনি চিজ পিজ্জা',
+			description: 'উড ফায়ার ওভেনে বেকড পাতলা ক্রাস্ট পেপেরনি পিজ্জা',
+			basePrice: 550,
+			discountPrice: 490,
+			imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'd3',
+			restaurantId: 'b0000000-0000-0000-0000-000000000005',
+			restaurantName: 'Burger Lab',
+			name: 'ডাবল স্ম্যাশ বিফ বার্গার',
+			description: 'জুসি প্রিমিয়াম বিফ প্যাটি, মেল্টেড শেডার ও সিগনেচার সস',
+			basePrice: 320,
+			discountPrice: 280,
+			imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'd4',
+			restaurantId: 'b0000000-0000-0000-0000-000000000010',
+			restaurantName: 'Istanbul Shawarma',
+			name: 'টার্কিশ স্পেশাল চিকেন শাওয়ার্মা',
+			description: 'স্পেশাল গার্লিক সস ও ফ্রেঞ্চ ফ্রাই সহ খাঁটি টার্কিশ রুটিতে মোড়ানো',
+			basePrice: 220,
+			discountPrice: 195,
+			imageUrl: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=600&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'd5',
+			restaurantId: 'b0000000-0000-0000-0000-000000000006',
+			restaurantName: 'Chai & Bites',
+			name: 'ক্রিস্পি পানি পুরি ফুচকা প্লেটার',
+			description: 'টক-ঝাল পুদিনা পানি ও স্পেশাল চাট মসলা সহ ৮ পিস',
+			basePrice: 120,
+			discountPrice: 99,
+			imageUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&auto=format&fit=crop&q=80'
+		},
+		{
+			id: 'd6',
+			restaurantId: 'b0000000-0000-0000-0000-000000000008',
+			restaurantName: 'Alauddin Sweets',
+			name: 'ঐতিহ্যবাহী স্পেশাল মালাই চমচম',
+			description: 'খাঁটি ছানা ও গাঢ় মালাইয়ে ডুবানো সুস্বাদু মিষ্টি',
+			basePrice: 180,
+			discountPrice: 160,
+			imageUrl: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80'
+		}
+	];
+
 	// State
-	let loading = $state(true);
-	let restaurants = $state<RestaurantNearby[]>([]);
-	let trendingDishes = $state<TrendingDish[]>([]);
+	let loading = $state(false);
+	let loadingDishes = $state(false);
+	let restaurants = $state<RestaurantNearby[]>(fallbackRestaurants);
+	let trendingDishes = $state<TrendingDish[]>(fallbackTrendingDishes);
 	let apiBanners = $state<ApiBanner[]>([]);
 	let apiCuisines = $state<ApiCuisineTag[]>([]);
 	let apiCampaigns = $state<ApiCampaign[]>([]);
@@ -518,8 +652,9 @@
 	async function loadPlatformData() {
 		try {
 			loading = true;
-			const lat = userLocation.lat;
-			const lng = userLocation.lng;
+			loadingDishes = true;
+			const lat = userLocation.lat ?? 23.7461;
+			const lng = userLocation.lng ?? 90.3742;
 			const martParam = isMartMode ? '&business_type=GROCERY_MART' : '';
 
 			const [restRes, bannerRes, cuisineRes, campaignRes] = await Promise.all([
@@ -529,45 +664,60 @@
 				api.get<ApiCampaign[]>('/orders/campaigns').catch(() => null)
 			]);
 
-			if (bannerRes?.success && bannerRes.data) apiBanners = bannerRes.data;
-			if (cuisineRes?.success && cuisineRes.data) apiCuisines = cuisineRes.data;
-			if (campaignRes?.success && campaignRes.data) apiCampaigns = campaignRes.data;
-
-			if (restRes?.success && Array.isArray(restRes.data)) {
-				restaurants = restRes.data;
-
-				const dishList: TrendingDish[] = [];
-				const menuPromises = restaurants.map((r) =>
-					api
-						.get<CategoryWithItems[]>(`/restaurants/${r.id}/menu`)
-						.then((mRes) => {
-							if (mRes?.success && Array.isArray(mRes.data)) {
-								mRes.data.forEach((cat) => {
-									cat?.products?.forEach((it) => {
-										if (it) {
-											dishList.push({
-												id: it.id,
-												restaurantId: r.id,
-												restaurantName: r.business_name,
-												name: it.name,
-												description: it.description,
-												basePrice: Math.round((it.price || 0) / 100),
-												discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
-												imageUrl:
-													it.image_urls?.[0] ||
-													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80'
-											});
-										}
-									});
-								});
-							}
-						})
-						.catch(() => {})
-				);
-
-				await Promise.all(menuPromises);
-				trendingDishes = dishList;
+			if (bannerRes?.success && Array.isArray(bannerRes.data) && bannerRes.data.length > 0) {
+				apiBanners = bannerRes.data;
 			}
+			if (cuisineRes?.success && Array.isArray(cuisineRes.data) && cuisineRes.data.length > 0) {
+				apiCuisines = cuisineRes.data;
+			}
+			if (campaignRes?.success && Array.isArray(campaignRes.data) && campaignRes.data.length > 0) {
+				apiCampaigns = campaignRes.data;
+			}
+
+			if (restRes?.success && Array.isArray(restRes.data) && restRes.data.length > 0) {
+				restaurants = restRes.data;
+			}
+			// Restaurants ready immediately without waiting for dish menus
+			loading = false;
+
+			// Fetch dish menus asynchronously in background
+			const activeRestaurants = restaurants.length > 0 ? restaurants : fallbackRestaurants;
+			const targetRestaurants = activeRestaurants.slice(0, 8);
+			const dishList: TrendingDish[] = [];
+			const menuPromises = targetRestaurants.map((r) =>
+				api
+					.get<CategoryWithItems[]>(`/restaurants/${r.id}/menu`)
+					.then((mRes) => {
+						if (mRes?.success && Array.isArray(mRes.data)) {
+							mRes.data.forEach((cat) => {
+								cat?.products?.forEach((it) => {
+									if (it) {
+										dishList.push({
+											id: it.id,
+											restaurantId: r.id,
+											restaurantName: r.business_name,
+											name: it.name,
+											description: it.description,
+											basePrice: Math.round((it.price || 0) / 100),
+											discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
+											imageUrl:
+												it.image_urls?.[0] ||
+												'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80'
+										});
+									}
+								});
+							});
+						}
+					})
+					.catch(() => {})
+			);
+
+			Promise.all(menuPromises).then(() => {
+				if (dishList.length > 0) {
+					trendingDishes = dishList;
+				}
+				loadingDishes = false;
+			});
 
 			// AI features (non-blocking)
 			Promise.all([
@@ -577,8 +727,11 @@
 				if (recRes?.success && recRes.data) aiRecommendations = Array.isArray(recRes.data) ? recRes.data : [];
 				if (trendRes?.success && trendRes.data) aiTrending = Array.isArray(trendRes.data) ? trendRes.data : [];
 			});
-		} catch {
-			toast.error('রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে');
+		} catch (err) {
+			console.warn('loadPlatformData error:', err);
+			if (restaurants.length === 0) {
+				toast.error('রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে');
+			}
 		} finally {
 			loading = false;
 		}
@@ -729,6 +882,8 @@
 	});
 
 	onMount(() => {
+		loadPlatformData();
+
 		cuisineAutoScrollInterval = setInterval(() => {
 			if (isSliderHovered || isDragging || !cuisineSliderRef) return;
 			if (
@@ -1176,12 +1331,16 @@
 						<span>আপনার এলাকায় সেরা ও জনপ্রিয় রেস্তোরাঁ</span>
 					</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{currentLocationName}-এ {filteredRestaurants.length}টি রেস্তোরাঁ ও আউটলেট সরাসরি অর্ডার গ্রহণ করছে
+						{#if loading && filteredRestaurants.length === 0}
+							রেস্তোরাঁ খোঁজা হচ্ছে...
+						{:else}
+							{currentLocationName}-এ {filteredRestaurants.length}টি রেস্তোরাঁ ও আউটলেট সরাসরি অর্ডার গ্রহণ করছে
+						{/if}
 					</p>
 				</div>
 			</div>
 
-			{#if loading}
+			{#if loading && filteredRestaurants.length === 0}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 					{#each [1, 2, 3] as _}
 						<div class="h-72 rounded-3xl bg-slate-200/70 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.06] animate-pulse"></div>
@@ -1320,7 +1479,7 @@
 				</div>
 			</div>
 
-			{#if loading}
+			{#if loadingDishes && filteredDishes.length === 0}
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 					{#each [1, 2, 3, 4, 5, 6] as _}
 						<div class="h-28 rounded-2xl bg-slate-200/70 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.06] animate-pulse"></div>

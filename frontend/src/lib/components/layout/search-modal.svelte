@@ -293,6 +293,20 @@
 			voiceAI.stopListening();
 		} catch {}
 
+		// Directly request/verify mic permission within user gesture to trigger browser prompt
+		if (typeof window !== 'undefined' && navigator?.mediaDevices?.getUserMedia) {
+			try {
+				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				stream.getTracks().forEach((t) => t.stop());
+				micPermissionBlocked = false;
+			} catch (permErr: any) {
+				console.warn('Microphone permission check error:', permErr);
+				micPermissionBlocked = true;
+				toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+				return;
+			}
+		}
+
 		try {
 			if (recognition) {
 				try {
@@ -355,23 +369,8 @@
 				}
 
 				if (err === 'not-allowed' || err === 'service-not-allowed') {
-					// Proactively request browser permission via getUserMedia so browser shows popup
-					if (navigator?.mediaDevices?.getUserMedia) {
-						try {
-							const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-							stream.getTracks().forEach((t) => t.stop());
-							micPermissionBlocked = false;
-							toast.success('মাইক্রোফোন অনুমতি দেওয়া হয়েছে! এখন বলুন...');
-							setTimeout(() => startVoice(), 250);
-							return;
-						} catch {
-							micPermissionBlocked = true;
-							toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
-							return;
-						}
-					}
 					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+					toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
 				} else if (err === 'no-speech') {
 					toast.info(`কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।`);
 				} else if (err === 'audio-capture') {
@@ -691,19 +690,26 @@
 			<div class="px-4 py-3 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-2.5 shrink-0">
 				<div class="flex items-start gap-2.5">
 					<span class="text-base leading-none shrink-0 mt-0.5">🔒</span>
-					<div class="space-y-1">
-						<p class="font-bold text-amber-900 dark:text-amber-100">মাইক্রোফোন ব্রাউজারে ব্লক করা রয়েছে:</p>
+					<div class="space-y-1.5">
+						<p class="font-bold text-amber-900 dark:text-amber-100">মাইক্রোফোন অনুমতি প্রয়োজন:</p>
 						<ol class="list-decimal list-inside text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
-							<li>অ্যাড্রেস বারের শুরুতে থাকা <b>(i)</b> বা তালার আইকনে ক্লিক করুন</li>
-							<li><b>Microphone</b> অপশনটি <b>"Allow"</b> করে দিন</li>
-							<li>এরপর পেজটি রিলোড দিয়ে আবার মাইক চাপুন</li>
+							<li>অ্যাড্রেস বারের শুরুতে থাকা <b>(i)</b> বা তালার আইকন থেকে <b>Microphone: Allow</b> করুন</li>
+							<li>অথবা নিচের বাটনে ক্লিক করে ব্রাউজারকে সরাসরি অনুমতি দিন</li>
 						</ol>
+						<button
+							type="button"
+							onclick={startVoice}
+							class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+						>
+							<Mic class="w-3.5 h-3.5" />
+							<span>মাইক্রোফোন চালু করুন (Allow)</span>
+						</button>
 					</div>
 				</div>
 				<button
 					type="button"
 					onclick={() => (micPermissionBlocked = false)}
-					class="text-amber-600 hover:text-amber-900 font-bold text-xs p-1"
+					class="text-amber-600 hover:text-amber-900 font-bold text-xs p-1 cursor-pointer"
 					aria-label="Close message"
 				>
 					✕

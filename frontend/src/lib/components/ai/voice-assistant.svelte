@@ -3,8 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import {
-		Mic, MicOff, X, Send, Volume2, VolumeX, MessageCircle,
-		Sparkles, ChevronDown, RotateCcw, Globe
+		Mic, MicOff, X, Send, Volume2, VolumeX,
+		Sparkles, RotateCcw, Globe
 	} from 'lucide-svelte';
 
 	let inputText = $state('');
@@ -53,6 +53,24 @@
 		}
 	}
 
+	async function handleFloatingButtonClick() {
+		if (voiceAI.micPermission !== 'granted') {
+			const granted = await voiceAI.requestMicPermission();
+			if (granted) {
+				voiceAI.startWakeWordListening();
+			}
+		}
+		voiceAI.open();
+	}
+
+	async function handleMicClick() {
+		if (voiceAI.micPermission !== 'granted') {
+			const granted = await voiceAI.requestMicPermission();
+			if (!granted) return;
+		}
+		voiceAI.startListening();
+	}
+
 	onMount(() => {
 		return () => {
 			voiceAI.stopWakeWordListening();
@@ -64,23 +82,33 @@
 <!-- Floating Trigger Button -->
 {#if !voiceAI.isOpen}
 	<button
-		onclick={() => voiceAI.open()}
+		onclick={handleFloatingButtonClick}
 		class="fixed bottom-20 right-5 lg:bottom-6 lg:right-6 z-50 group"
 		aria-label="KAZI AI Assistant"
 	>
 		<div class="relative">
 			<!-- Pulse ring -->
-			<div class="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 opacity-30 animate-ping"></div>
+			{#if voiceAI.isWakeListening}
+				<div class="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 opacity-30 animate-ping"></div>
+			{/if}
 			<!-- Glow -->
 			<div class="absolute -inset-1 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 opacity-40 blur-md group-hover:opacity-60 transition-opacity"></div>
 			<!-- Button -->
 			<div class="relative w-14 h-14 rounded-full bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center shadow-[0_0_30px_rgba(139,92,246,0.4)] group-hover:shadow-[0_0_40px_rgba(139,92,246,0.6)] transition-all group-hover:scale-110 cursor-pointer border border-white/20">
-				<Sparkles class="w-6 h-6 text-white" />
+				{#if voiceAI.isWakeListening}
+					<Mic class="w-6 h-6 text-white" />
+				{:else}
+					<Sparkles class="w-6 h-6 text-white" />
+				{/if}
 			</div>
 		</div>
 		<!-- Label -->
 		<div class="absolute -top-8 right-0 px-2.5 py-1 rounded-lg bg-black/80 backdrop-blur-sm text-white text-[10px] font-bold whitespace-nowrap border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
-			হেই কাজী! 🎤
+			{#if voiceAI.isWakeListening}
+				"হেই কাজী" বলুন
+			{:else}
+				ক্লিক করে শুরু করুন
+			{/if}
 		</div>
 	</button>
 {/if}
@@ -125,7 +153,7 @@
 				<button
 					onclick={() => voiceAI.toggleLanguage()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
-					title="ভাষা বদলান"
+					title={voiceAI.language === 'bn' ? 'Switch to English' : 'বাংলায় যান'}
 				>
 					<Globe class="w-3.5 h-3.5" />
 				</button>
@@ -145,16 +173,23 @@
 			</div>
 		</div>
 
-		<!-- Language indicator -->
+		<!-- Language & wake word indicator -->
 		<div class="px-5 py-1.5 bg-white/[0.02] border-b border-white/[0.04] flex items-center justify-between">
 			<span class="text-[10px] text-slate-500 font-medium">
-				ভাষা: {voiceAI.language === 'bn' ? 'বাংলা' : 'English'}
+				{voiceAI.language === 'bn' ? 'বাংলা' : 'English'}
 			</span>
 			{#if voiceAI.isWakeListening}
 				<span class="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
 					<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
 					"হেই কাজী" শুনছি
 				</span>
+			{:else if voiceAI.micPermission !== 'granted'}
+				<button
+					onclick={() => voiceAI.enableWakeWord()}
+					class="text-[10px] text-violet-400 font-bold hover:text-violet-300 cursor-pointer"
+				>
+					Wake word চালু করুন
+				</button>
 			{/if}
 		</div>
 
@@ -163,6 +198,15 @@
 			bind:this={chatContainer}
 			class="flex-1 overflow-y-auto px-4 py-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10"
 		>
+			<!-- Mic permission banner -->
+			{#if voiceAI.micPermission === 'denied'}
+				<div class="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 leading-relaxed">
+					{voiceAI.language === 'bn'
+						? 'মাইক্রোফোন ব্লক করা আছে। ব্রাউজার address bar-এ 🔒 আইকনে ক্লিক করে মাইক্রোফোন অনুমতি দিন, তারপর পেজ রিলোড করুন।'
+						: 'Microphone is blocked. Click the 🔒 icon in browser address bar to allow microphone, then reload the page.'}
+				</div>
+			{/if}
+
 			{#each voiceAI.messages as msg (msg.id)}
 				{#if msg.role === 'user'}
 					<!-- User message -->
@@ -185,7 +229,7 @@
 									onclick={() => msg.action && handleActionClick(msg.action)}
 									class="ml-1 px-3 py-1.5 rounded-xl bg-violet-500/15 text-violet-400 text-[11px] font-bold border border-violet-500/20 hover:bg-violet-500/25 transition-all cursor-pointer"
 								>
-									পেজে যান →
+									{voiceAI.language === 'bn' ? 'পেজে যান →' : 'Go to page →'}
 								</button>
 							{/if}
 
@@ -216,7 +260,7 @@
 							<span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-delay: 150ms"></span>
 							<span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-bounce" style="animation-delay: 300ms"></span>
 						</div>
-						<span class="text-[11px] text-slate-500">ভাবছি...</span>
+						<span class="text-[11px] text-slate-500">{voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...'}</span>
 					</div>
 				</div>
 			{/if}
@@ -225,7 +269,7 @@
 			{#if voiceAI.isListening && voiceAI.transcript}
 				<div class="flex justify-end">
 					<div class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-white/[0.06] border border-cyan-400/20 text-xs text-cyan-300 italic">
-						🎤 {voiceAI.transcript}
+						{voiceAI.transcript}
 					</div>
 				</div>
 			{/if}
@@ -257,16 +301,16 @@
 					>
 						<MicOff class="w-5 h-5" />
 					</button>
-					<span class="text-xs text-slate-500">ট্যাপ করে থামান</span>
+					<span class="text-xs text-slate-500">{voiceAI.language === 'bn' ? 'ট্যাপ করে থামান' : 'Tap to stop'}</span>
 				</div>
 			{:else}
 				<div class="flex items-center gap-2">
 					<!-- Mic button -->
 					<button
-						onclick={() => voiceAI.startListening()}
+						onclick={handleMicClick}
 						disabled={voiceAI.isProcessing}
 						class="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {voiceAI.isSpeaking ? 'bg-amber-500/15 text-amber-400 border border-amber-500/20' : 'bg-white/[0.06] text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-400/30'}"
-						title="কথা বলুন"
+						title={voiceAI.language === 'bn' ? 'কথা বলুন' : 'Speak'}
 					>
 						{#if voiceAI.isSpeaking}
 							<Volume2 class="w-4.5 h-4.5" />
@@ -304,7 +348,7 @@
 						class="mt-2 w-full py-1.5 rounded-lg bg-amber-500/10 text-amber-400 text-[11px] font-bold border border-amber-500/20 hover:bg-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-1.5"
 					>
 						<VolumeX class="w-3.5 h-3.5" />
-						কথা থামান
+						{voiceAI.language === 'bn' ? 'কথা থামান' : 'Stop speaking'}
 					</button>
 				{/if}
 			{/if}
