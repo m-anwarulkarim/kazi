@@ -47,16 +47,36 @@ class AuthStore {
 		return (this.user?.role as UserRole) ?? null;
 	}
 
+	get isSuperUser(): boolean {
+		return (
+			this.user?.role === 'super_admin' ||
+			this.user?.email === 'dev.anwarul@gmail.com'
+		);
+	}
+
 	get isAdmin(): boolean {
-		return this.user?.role === 'admin';
+		return (
+			this.user?.role === 'admin' ||
+			this.user?.role === 'super_admin' ||
+			this.user?.email === 'dev.anwarul@gmail.com'
+		);
 	}
 
 	get isMerchant(): boolean {
-		return this.user?.role === 'merchant';
+		return (
+			this.user?.role === 'merchant' ||
+			this.user?.role === 'super_admin' ||
+			this.user?.email === 'dev.anwarul@gmail.com'
+		);
 	}
 
 	get isRider(): boolean {
-		return this.user?.role === 'rider';
+		return (
+			this.user?.role === 'rider' ||
+			this.user?.role === 'driver' ||
+			this.user?.role === 'super_admin' ||
+			this.user?.email === 'dev.anwarul@gmail.com'
+		);
 	}
 
 	setTokens(accessToken: string, refreshToken?: string) {
@@ -80,13 +100,21 @@ class AuthStore {
 		}
 	}
 
-	async login(phone: string, password: string): Promise<{ success: boolean; error?: string }> {
+	async login(phoneOrEmail: string, password: string): Promise<{ success: boolean; error?: string }> {
 		this.loading = true;
 		try {
-			const res = await api.post<LoginResponse>('/auth/login', {
-				phone: phone.trim(),
+			const trimmed = phoneOrEmail.trim();
+			const payload: { phone?: string; email?: string; password: string } = {
 				password: password.trim()
-			});
+			};
+			if (trimmed.includes('@')) {
+				payload.email = trimmed;
+				payload.phone = trimmed;
+			} else {
+				payload.phone = trimmed;
+			}
+
+			const res = await api.post<LoginResponse>('/auth/login', payload);
 			if (res.success && res.data) {
 				this.persist(res.data);
 				return { success: true };

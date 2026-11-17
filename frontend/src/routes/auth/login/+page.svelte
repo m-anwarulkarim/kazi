@@ -65,7 +65,7 @@
 
 	async function handleLogin() {
 		if (!loginPhone.trim() || !loginPassword.trim()) {
-			toast.error('ফোন নম্বর ও পাসওয়ার্ড দিন');
+			toast.error('ফোন নম্বর বা ইমেইল এবং পাসওয়ার্ড দিন');
 			return;
 		}
 		const result = await auth.login(loginPhone, loginPassword);
@@ -293,13 +293,13 @@
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="text-xs font-bold text-slate-700 dark:text-slate-300">ফোন নম্বর</label>
+						<label class="text-xs font-bold text-slate-700 dark:text-slate-300">ফোন নম্বর অথবা ইমেইল</label>
 						<div class="relative">
 							<Phone class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
 							<input
 								bind:value={loginPhone}
-								type="tel"
-								placeholder="01XXXXXXXXX"
+								type="text"
+								placeholder="01XXXXXXXXX অথবা dev.anwarul@gmail.com"
 								onkeydown={(e) => e.key === 'Enter' && handleLogin()}
 								class="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 focus:bg-white dark:focus:bg-white/[0.08] transition-all"
 							/>

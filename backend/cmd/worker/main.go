@@ -54,9 +54,9 @@ func main() {
 
 	consumer := events.NewConsumer(cfg.KafkaBrokers, cfg.KafkaConsumerGroup, zapLog)
 
-	orderHandler := handlers.NewOrderEventHandler(db, producer, zapLog)
+	orderHandler := handlers.NewOrderEventHandler(db, producer, zapLog, nil)
 	paymentHandler := handlers.NewPaymentEventHandler(db, producer, zapLog)
-	notifHandler := handlers.NewNotificationHandler(zapLog)
+	notifHandler := handlers.NewNotificationHandler(zapLog, nil)
 	driverHandler := handlers.NewDriverEventHandler(db, rdb, zapLog)
 
 	consumer.Register(events.TopicOrderPlaced, orderHandler.HandleOrderPlaced)

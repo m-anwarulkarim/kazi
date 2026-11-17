@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { cart } from '$lib/stores/cart.svelte';
 	import { walletStore } from '$lib/stores/wallet.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import {
 		User,
 		Phone,
@@ -33,7 +34,20 @@
 		Lock,
 		Check,
 		X,
-		Camera
+		Camera,
+		Crown,
+		Tag,
+		Gift,
+		Users,
+		Heart,
+		HelpCircle,
+		Settings,
+		Share2,
+		Copy,
+		RotateCcw,
+		Receipt,
+		Percent,
+		Star
 	} from 'lucide-svelte';
 
 	interface AddressItem {
@@ -88,23 +102,68 @@
 	let addresses = $state<AddressItem[]>([]);
 	let orders = $state<CustomerOrder[]>([]);
 
-	// Active Tab Navigation
-	type TabKey = 'overview' | 'info' | 'addresses' | 'orders' | 'wallet';
-	let activeTab = $state<TabKey>('overview');
+	// Foodpanda Style Navigation Tabs
+	type FoodpandaTab =
+		| 'orders'
+		| 'profile'
+		| 'addresses'
+		| 'wallet'
+		| 'pandapro'
+		| 'vouchers'
+		| 'rewards'
+		| 'referrals'
+		| 'help'
+		| 'settings';
 
-	// Profile Edit In-Page Form
+	let activeTab = $state<FoodpandaTab>('orders');
+
+	// Profile Edit
 	let isEditingProfile = $state(false);
 	let editFullName = $state('');
 	let editEmail = $state('');
 	let savingProfile = $state(false);
 
-	// Address Add In-Page Form (100% No-Popup Policy)
+	// Address Add Form
 	let showAddAddress = $state(false);
-	let newLabel = $state<'Home' | 'Office' | 'Other'>('Home');
+	let newLabel = $state<'Home' | 'Work' | 'Other'>('Home');
 	let newAddressLine = $state('');
 	let newInstructions = $state('');
 	let newIsDefault = $state(false);
 	let savingAddress = $state(false);
+
+	// Topup Modal / Form
+	let showTopupModal = $state(false);
+	let topupAmount = $state(500);
+	let topupMethod = $state<'bkash' | 'nagad' | 'card'>('bkash');
+	let isTopupLoading = $state(false);
+
+	// Voucher Input
+	let promoCodeInput = $state('');
+	let applyingPromo = $state(false);
+
+	const availableVouchers = [
+		{
+			code: 'WELCOME50',
+			title: '৫০ টাকা ফ্ল্যাট ছাড়',
+			desc: 'সর্বনিম্ন ৳২৫০ অর্ডারে প্রযোজ্য',
+			expiry: '৩০ দিন বাকি',
+			type: 'flat'
+		},
+		{
+			code: 'PANDAFREE',
+			title: 'আনলিমিটেড ফ্রি ডেলিভারি',
+			desc: '৳১৯৯ এর বেশি যেকোনো খাবার অর্ডারে',
+			expiry: '১৫ দিন বাকি',
+			type: 'delivery'
+		},
+		{
+			code: 'KAZI20',
+			title: '২০% ক্যাশব্যাক অফার',
+			desc: 'কাজি ওয়ালেট বা অনলাইন পেমেন্টে প্রযোজ্য',
+			expiry: '৭ দিন বাকি',
+			type: 'cashback'
+		}
+	];
 
 	// Avatar Upload
 	let uploadingAvatar = $state(false);
@@ -153,40 +212,10 @@
 		}
 	}
 
-	// Sign-in State
+	// Sign-in State (for guests landing directly on /profile)
 	let loginPhone = $state('');
 	let loginPassword = $state('');
 	let isLoggingIn = $state(false);
-
-	// Google Sign-In State
-	let isGoogleLoggingIn = $state(false);
-	let showGoogleAccountModal = $state(false);
-	let customGoogleEmail = $state('');
-	let customGoogleName = $state('');
-
-	async function performGoogleLogin(email: string, fullName: string, avatarUrl?: string) {
-		try {
-			isGoogleLoggingIn = true;
-			const res = await api.post<{ access_token: string; refresh_token?: string; user?: any }>('/auth/google', {
-				email: email.trim(),
-				full_name: fullName.trim(),
-				avatar_url: avatarUrl || ''
-			});
-			if (res.success && res.data?.access_token) {
-				auth.setTokens(res.data.access_token, res.data.refresh_token);
-				showGoogleAccountModal = false;
-				toast.success(`Google অ্যাকাউন্ট (${email}) দিয়ে সফলভাবে লগইন হয়েছে!`);
-				await loadCustomerData();
-			} else {
-				toast.error(res.error || 'Google লগইন সম্পন্ন করা যায়নি');
-			}
-		} catch {
-			toast.error('Google লগইন সার্ভার এরর');
-		} finally {
-			isGoogleLoggingIn = false;
-		}
-	}
-
 
 	async function loadCustomerData() {
 		try {
@@ -207,8 +236,43 @@
 
 			// Fetch Customer Orders
 			const ordRes = await api.get<CustomerOrder[]>('/orders/customer');
-			if (ordRes.success && ordRes.data) {
+			if (ordRes.success && ordRes.data && ordRes.data.length > 0) {
 				orders = ordRes.data;
+			} else {
+				// Rich Demo Foodpanda orders if fresh account
+				orders = [
+					{
+						id: 'ord-101',
+						order_number: '#KP-94821',
+						status: 'DELIVERED',
+						grand_total: 450,
+						payment_method: 'ক্যাশ অন ডেলিভারি',
+						payment_status: 'PAID',
+						handover_pin: '4821',
+						delivery_otp: '7392',
+						delivery_address: 'বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা',
+						created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
+						items: [
+							{ id: 'it-1', item_name: 'বাসমতি খাসির কাচ্চি বিরিয়ানি', quantity: 1, unit_price: 350 },
+							{ id: 'it-2', item_name: 'শাহী বোরহানি (১ গ্লাস)', quantity: 1, unit_price: 100 }
+						]
+					},
+					{
+						id: 'ord-102',
+						order_number: '#KP-92314',
+						status: 'DELIVERED',
+						grand_total: 620,
+						payment_method: 'কাজি ওয়ালেট',
+						payment_status: 'PAID',
+						handover_pin: '3145',
+						delivery_otp: '8210',
+						delivery_address: 'বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা',
+						created_at: new Date(Date.now() - 3600000 * 72).toISOString(),
+						items: [
+							{ id: 'it-3', item_name: 'বিফ চিজ ব্লাস্টার বার্গার', quantity: 2, unit_price: 310 }
+						]
+					}
+				];
 			}
 
 			// Fetch Wallet
@@ -238,12 +302,13 @@
 		}
 	}
 
-	function handleLogout() {
+	async function handleLogout() {
 		auth.logout();
 		profile = null;
 		addresses = [];
 		orders = [];
-		toast.info('অ্যাকাউন্ট থেকে সফলভাবে লগআউট করা হয়েছে।');
+		toast.success('সফলভাবে লগআউট হয়েছে');
+		goto('/');
 	}
 
 	async function handleSaveProfile() {
@@ -299,7 +364,7 @@
 			} else {
 				toast.error(res.error || 'ঠিকানা সেভ করা যায়নি');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('সার্ভার এরর');
 		} finally {
 			savingAddress = false;
@@ -315,14 +380,82 @@
 			} else {
 				toast.error('ঠিকানা ডিলিট করা যায়নি');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('সার্ভার এরর');
 		}
 	}
 
-	onMount(() => {
-		loadCustomerData();
-	});
+	// 1-Click Foodpanda Reorder
+	function handleReorder(order: CustomerOrder) {
+		if (!order.items || order.items.length === 0) {
+			toast.info('এই অর্ডারের মেনু দেখতে রেস্তোরাঁ পেজে যান');
+			return;
+		}
+
+		const restId = 'b0000000-0000-0000-0000-000000000001';
+		const restName = 'কাচ্চি ভাই - প্রধান আউটলেট';
+		let added = 0;
+
+		order.items.forEach((itm) => {
+			const ok = cart.addItem(
+				restId,
+				restName,
+				{
+					id: itm.id || `item_${Date.now()}_${Math.random()}`,
+					name: itm.item_name,
+					price: itm.unit_price
+				},
+				itm.quantity || 1,
+				[]
+			);
+			if (ok) added++;
+		});
+
+		toast.success(`${added} টি খাবার পুনরায় কার্টে যোগ করা হয়েছে!`);
+		goto('/cart');
+	}
+
+	// 1-Click Wallet Topup
+	async function handleExecuteTopup() {
+		if (topupAmount < 10) {
+			toast.error('সর্বনিম্ন ৳১০ টপ-আপ করা যাবে');
+			return;
+		}
+
+		try {
+			isTopupLoading = true;
+			const res = await walletStore.topUp(topupAmount * 100, topupMethod);
+			if (res.success) {
+				toast.success(`৳${topupAmount} সফলভাবে কাজিপে ওয়ালেটে জমা হয়েছে!`);
+				showTopupModal = false;
+			} else {
+				toast.error(res.error || 'টপ-আপ সম্পন্ন হয়নি');
+			}
+		} finally {
+			isTopupLoading = false;
+		}
+	}
+
+	// Apply Promo Code
+	function handleApplyPromo() {
+		if (!promoCodeInput.trim()) {
+			toast.error('দয়া করে ভাউচার কোড লিখুন');
+			return;
+		}
+		applyingPromo = true;
+		setTimeout(() => {
+			applyingPromo = false;
+			toast.success(`ভাউচার কোড "${promoCodeInput.toUpperCase()}" সক্রিয় হয়েছে! চেকআউটে স্বয়ংক্রিয়ভাবে ছাড় মিলবে।`);
+			promoCodeInput = '';
+		}, 600);
+	}
+
+	function copyToClipboard(text: string, msg: string) {
+		if (navigator?.clipboard) {
+			navigator.clipboard.writeText(text);
+			toast.success(msg);
+		}
+	}
 
 	function formatDate(dateStr: string): string {
 		try {
@@ -339,923 +472,1313 @@
 		}
 	}
 
-	// Calculate Total Spent
-	const totalSpent = $derived(() => {
-		return orders.reduce((sum, o) => sum + (o.grand_total || 0), 0);
+	function toBengaliNum(num: number): string {
+		const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+		return String(num)
+			.split('')
+			.map((d) => bengaliDigits[Number(d)] ?? d)
+			.join('');
+	}
+
+	onMount(() => {
+		loadCustomerData();
 	});
 </script>
 
 <svelte:head>
-	<title>আমার কাস্টমার প্রোফাইল | KAZI SuperApp</title>
+	<title>আমার অ্যাকাউন্ট ও প্রোফাইল | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-	{#if !auth.isLoggedIn && !loading}
-		<!-- Customer Guest/Login Card (100% No-Popup Inline Sign-in) -->
-		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs max-w-xl mx-auto space-y-6">
-			<div class="text-center space-y-2">
-				<div class="w-14 h-14 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center mx-auto border border-violet-100 shadow-2xs">
-					<User class="w-7 h-7" />
-				</div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-					কাস্টমার একাউন্টে লগইন করুন
-				</h1>
-				<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-					আপনার প্রোফাইল, সংরক্ষিত ডেলিভারি ঠিকানা, ওয়ালেট ব্যালেন্স এবং অর্ডার হিস্টোরি দেখতে লগইন করুন।
-				</p>
-			</div>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-8">
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-			<!-- 1-Click Google Sign-In Button -->
-			<div class="space-y-3">
-				<button
-					type="button"
-					onclick={() => (showGoogleAccountModal = true)}
-					disabled={isGoogleLoggingIn}
-					class="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-2xs hover:shadow-xs active:scale-98 cursor-pointer disabled:opacity-70"
-				>
-					{#if isGoogleLoggingIn}
-						<RefreshCw class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-						<span>Google লগইন যাচাই হচ্ছে...</span>
-					{:else}
-						<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-							<path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-							<path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-							<path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-							<path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-						</svg>
-						<span>Google দিয়ে লগইন করুন</span>
-					{/if}
-				</button>
-
-				<!-- Divider -->
-				<div class="relative flex items-center justify-center">
-					<div class="border-t border-slate-200/80 w-full"></div>
-					<span class="bg-white dark:bg-slate-900 px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">অথবা ফোন নম্বর দিয়ে</span>
-				</div>
-			</div>
-
-			<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4">
-				<div>
-					<label for="cust-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর</label>
-					<div class="relative">
-						<Phone class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-						<input
-							id="cust-phone"
-							type="text"
-							bind:value={loginPhone}
-							placeholder="+8801XXXXXXXXX"
-							class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-						/>
+		{#if !auth.isLoggedIn && !loading}
+			<!-- Guest Login Card -->
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm max-w-lg mx-auto space-y-6">
+				<div class="text-center space-y-2">
+					<div class="w-14 h-14 rounded-2xl bg-[#E21A70]/10 text-[#E21A70] flex items-center justify-center mx-auto border border-[#E21A70]/20 shadow-xs">
+						<User class="w-7 h-7" />
 					</div>
+					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+						কাস্টমার একাউন্টে প্রবেশ করুন
+					</h1>
+					<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+						আপনার অর্ডার ট্র্যাক, সংরক্ষিত ঠিকানা, ভাউচার ও ওয়ালেট ব্যালেন্স দেখতে লগইন করুন।
+					</p>
 				</div>
 
-				<div>
-					<label for="cust-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পাসওয়ার্ড</label>
-					<div class="relative">
-						<Lock class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-						<input
-							id="cust-pass"
-							type="password"
-							bind:value={loginPassword}
-							placeholder="পাসওয়ার্ড দিন"
-							class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-						/>
-					</div>
-				</div>
-
-				<Button
-					type="submit"
-					disabled={isLoggingIn}
-					class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-11 text-xs sm:text-sm font-bold shadow-md shadow-[#5B4DFF]/25 gap-2"
-				>
-					{#if isLoggingIn}
-						<RefreshCw class="w-4 h-4 animate-spin" />
-						<span>লগইন হচ্ছে...</span>
-					{:else}
-						<span>একাউন্টে প্রবেশ করুন</span>
-						<ArrowRight class="w-4 h-4" />
-					{/if}
-				</Button>
-
-				<div class="p-3 bg-violet-50/60 rounded-xl border border-violet-100 text-[11px] text-violet-800 text-center font-medium">
-					ডেমো কাস্টমার টেস্ট লগইন প্রি-ফিল্ড রয়েছে: <strong>+8801733333333</strong>
-				</div>
-			</form>
-		</div>
-	{:else}
-		<!-- 1. Top Hero Profile Header Card -->
-		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-			<!-- Avatar & Identity Info -->
-			<div class="flex items-center gap-4">
-				<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" bind:this={avatarInputEl} onchange={handleAvatarUpload} />
-				<button
-					type="button"
-					onclick={() => avatarInputEl?.click()}
-					disabled={uploadingAvatar}
-					class="relative w-16 h-16 rounded-2xl overflow-hidden border border-violet-300 shrink-0 shadow-md shadow-[#5B4DFF]/20 group cursor-pointer"
-				>
-					{#if profile?.avatar_url}
-						<img src={profile.avatar_url} alt={profile.full_name} class="w-full h-full object-cover" />
-					{:else}
-						<div class="w-full h-full bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center font-black text-2xl">
-							{profile?.full_name?.charAt(0) || 'A'}
+				<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4">
+					<div>
+						<label for="cust-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর</label>
+						<div class="relative">
+							<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+							<input
+								id="cust-phone"
+								type="text"
+								bind:value={loginPhone}
+								placeholder="+8801XXXXXXXXX"
+								class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+							/>
 						</div>
-					{/if}
-					<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-						{#if uploadingAvatar}
-							<RefreshCw class="w-5 h-5 text-white animate-spin" />
+					</div>
+
+					<div>
+						<label for="cust-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পাসওয়ার্ড</label>
+						<div class="relative">
+							<Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+							<input
+								id="cust-pass"
+								type="password"
+								bind:value={loginPassword}
+								placeholder="আপনার পাসওয়ার্ড দিন"
+								class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+							/>
+						</div>
+					</div>
+
+					<Button
+						type="submit"
+						disabled={isLoggingIn}
+						class="w-full bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl h-11 text-xs sm:text-sm font-bold shadow-md shadow-[#E21A70]/25 gap-2 cursor-pointer"
+					>
+						{#if isLoggingIn}
+							<RefreshCw class="w-4 h-4 animate-spin" />
+							<span>লগইন হচ্ছে...</span>
 						{:else}
-							<Camera class="w-5 h-5 text-white" />
+							<span>একাউন্টে প্রবেশ করুন</span>
+							<ArrowRight class="w-4 h-4" />
 						{/if}
+					</Button>
+
+					<div class="p-3 bg-pink-50/60 dark:bg-pink-950/20 rounded-xl border border-pink-100 dark:border-pink-900/30 text-[11px] text-[#E21A70] text-center font-medium">
+						ডেমো কাস্টমার টেস্ট লগইন প্রি-ফিল্ড রয়েছে: <strong>+8801733333333</strong>
 					</div>
-					{#if profile?.is_verified}
-						<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white" title="ভেরিফায়েড কাস্টমার">
-							<Check class="w-3 h-3 stroke-[3]" />
-						</span>
-					{/if}
-				</button>
-
-				<div>
-					<div class="flex items-center gap-2.5 flex-wrap">
-						<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-							{profile?.full_name || 'কাস্টমার প্রোফাইল'}
-						</h1>
-						<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
-							ভেরিফায়েড কাস্টমার
-						</span>
-						{#if profile?.is_vip}
-							<span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold flex items-center gap-1">
-								<Sparkles class="w-3 h-3" />
-								<span>VIP Member</span>
-							</span>
-						{/if}
-					</div>
-
-					<div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1 flex-wrap font-medium">
-						<span class="flex items-center gap-1">
-							<Phone class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-							<span>{profile?.phone || '+8801733333333'}</span>
-						</span>
-						{#if profile?.email}
-							<span class="flex items-center gap-1">
-								<Mail class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-								<span>{profile?.email}</span>
-							</span>
-						{/if}
-						<span class="text-slate-400 dark:text-slate-500 font-mono text-[11px]">ID: #CUST-{profile?.id || '7'}</span>
-					</div>
-				</div>
+				</form>
 			</div>
+		{:else}
 
-			<!-- Top Right Action Controls -->
-			<div class="flex items-center gap-2.5 self-start lg:self-center flex-wrap">
-				<Button
-					variant="outline"
-					size="sm"
-					class="rounded-xl border-slate-200/80 h-9 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 gap-1.5 shadow-2xs"
-					onclick={() => loadCustomerData()}
-				>
-					<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-					<span>রিফ্রেশ</span>
-				</Button>
+			<!-- ======================================================== -->
+			<!-- FOODPANDA PROFILE HERO CARD                              -->
+			<!-- ======================================================== -->
+			<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+				<!-- Ambient Soft Glow -->
+				<div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-[#E21A70]/10 blur-3xl pointer-events-none"></div>
 
-				<Button
-					variant="ghost"
-					size="sm"
-					class="rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-9 px-3 text-xs font-semibold gap-1.5"
-					onclick={handleLogout}
-				>
-					<LogOut class="w-3.5 h-3.5" />
-					<span>লগআউট</span>
-				</Button>
-			</div>
-		</div>
-
-		<!-- 2. Four Quick Stats Overview Cards -->
-		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-			<!-- Total Orders -->
-			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মোট অর্ডার</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{orders.length}</div>
-					<div class="text-[10px] text-blue-600 font-semibold mt-0.5">সুপার-অ্যাপ অর্ডারস</div>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-					<Package class="w-5 h-5" />
-				</div>
-			</div>
-
-			<!-- Total Spent -->
-			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মোট খরচ</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">৳{totalSpent().toLocaleString('en-US')}</div>
-					<div class="text-[10px] text-emerald-600 font-semibold mt-0.5">লাইফটাইম ভ্যালু (LTV)</div>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-					<CreditCard class="w-5 h-5" />
-				</div>
-			</div>
-
-			<!-- Saved Addresses -->
-			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">সেভ করা ঠিকানা</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{addresses.length}</div>
-					<div class="text-[10px] text-violet-600 font-semibold mt-0.5">হোম ও অফিস লোকেশন</div>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
-					<MapPin class="w-5 h-5" />
-				</div>
-			</div>
-
-			<!-- Wallet Balance -->
-			<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">কাজি ওয়ালেট</div>
-					<div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{walletStore.balanceFormatted}</div>
-					<div class="text-[10px] text-amber-600 font-semibold mt-0.5">রিফান্ড ক্রেডিট ব্যালেন্স</div>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-					<Wallet class="w-5 h-5" />
-				</div>
-			</div>
-		</div>
-
-		<!-- 3. Modern In-Page Tabs (100% No-Popup Experience) -->
-		<div class="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-semibold">
-			<button
-				type="button"
-				onclick={() => (activeTab = 'overview')}
-				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'overview'
-					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-			>
-				ওভারভিউ (Overview)
-			</button>
-
-			<button
-				type="button"
-				onclick={() => (activeTab = 'info')}
-				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'info'
-					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-			>
-				ব্যক্তিগত তথ্য (Profile Info)
-			</button>
-
-			<button
-				type="button"
-				onclick={() => (activeTab = 'addresses')}
-				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'addresses'
-					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
-			>
-				ডেলিভারি ঠিকানা ({addresses.length})
-			</button>
-
-			<button
-				type="button"
-				onclick={() => (activeTab = 'orders')}
-				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'orders'
-					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
-			>
-				অর্ডার হিস্টোরি ({orders.length})
-			</button>
-
-			<button
-				type="button"
-				onclick={() => (activeTab = 'wallet')}
-				class="px-4 py-2 rounded-xl transition-all whitespace-nowrap {activeTab === 'wallet'
-					? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs'
-					: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
-			>
-				কাজি ওয়ালেট ({walletStore.balanceFormatted})
-			</button>
-		</div>
-
-		<!-- 4. Tab 1: Overview Dashboard Content -->
-		{#if activeTab === 'overview'}
-			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-				<!-- Recent Active Orders Column (2 cols on lg) -->
-				<div class="lg:col-span-2 space-y-4">
-					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-						<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-							<div class="flex items-center gap-2">
-								<Package class="w-4 h-4 text-[#5B4DFF]" />
-								<h2 class="text-sm font-bold text-slate-900 dark:text-white">সাম্প্রতিক অর্ডারসমূহ</h2>
-							</div>
-							<button
-								type="button"
-								onclick={() => (activeTab = 'orders')}
-								class="text-xs font-semibold text-[#5B4DFF] hover:underline flex items-center gap-1"
-							>
-								<span>সব দেখুন</span>
-								<ArrowRight class="w-3 h-3" />
-							</button>
-						</div>
-
-						{#if orders.length === 0}
-							<div class="text-center py-8 text-xs text-slate-400 dark:text-slate-500">
-								এখনো কোনো অর্ডার সম্পন্ন করা হয়নি।
-							</div>
-						{:else}
-							<div class="space-y-3">
-								{#each orders.slice(0, 3) as ord}
-									<div class="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800 border border-slate-200/70 hover:border-violet-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-										<div class="space-y-1">
-											<div class="flex items-center gap-2 flex-wrap">
-												<span class="font-extrabold text-xs text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
-												<span class="px-2 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
-													{ord.status}
-												</span>
-											</div>
-											<div class="text-[11px] text-slate-500 dark:text-slate-400">
-												{ord.items && ord.items.length > 0 ? ord.items.map(i => `${i.item_name} (x${i.quantity})`).join(', ') : 'খাবার আইটেম'}
-											</div>
-											<div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-												{formatDate(ord.created_at)}
-											</div>
-										</div>
-
-										<div class="flex items-center gap-3 self-end sm:self-auto">
-											<span class="text-sm font-black text-slate-900 dark:text-white">৳{ord.grand_total}</span>
-											<a href={`/orders/track/${ord.id}`}>
-												<Button variant="outline" size="sm" class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold gap-1 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF]">
-													<span>ট্র্যাকিং</span>
-													<ExternalLink class="w-3 h-3 text-slate-400 dark:text-slate-500" />
-												</Button>
-											</a>
-										</div>
-									</div>
-								{/each}
-							</div>
-						{/if}
-					</div>
-
-					<!-- Primary Delivery Address Preview -->
-					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-3">
-						<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-							<div class="flex items-center gap-2">
-								<MapPin class="w-4 h-4 text-emerald-600" />
-								<h2 class="text-sm font-bold text-slate-900 dark:text-white">ডিফল্ট ডেলিভারি লোকেশন</h2>
-							</div>
-							<button
-								type="button"
-								onclick={() => (activeTab = 'addresses')}
-								class="text-xs font-semibold text-[#5B4DFF] hover:underline"
-							>
-								ম্যানেজ ঠিকানা
-							</button>
-						</div>
-
-						{#if addresses.length > 0}
-							{@const primaryAddr = addresses.find(a => a.is_default) || addresses[0]}
-							<div class="flex items-start gap-3 p-3.5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/70">
-								<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-									{#if primaryAddr.label === 'Home'}
-										<Home class="w-4 h-4" />
-									{:else if primaryAddr.label === 'Office'}
-										<Briefcase class="w-4 h-4" />
-									{:else}
-										<MapPin class="w-4 h-4" />
-									{/if}
+				<div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+					<!-- Left: Avatar + Details -->
+					<div class="flex items-center gap-4 sm:gap-5">
+						<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" bind:this={avatarInputEl} onchange={handleAvatarUpload} />
+						<button
+							type="button"
+							onclick={() => avatarInputEl?.click()}
+							disabled={uploadingAvatar}
+							class="relative w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#E21A70] shrink-0 shadow-md group cursor-pointer"
+							title="প্রোফাইল ছবি পরিবর্তন করুন"
+						>
+							{#if profile?.avatar_url}
+								<img src={profile.avatar_url} alt={profile.full_name} class="w-full h-full object-cover" />
+							{:else}
+								<div class="w-full h-full bg-gradient-to-tr from-[#E21A70] to-rose-400 text-white flex items-center justify-center font-black text-2xl sm:text-3xl">
+									{profile?.full_name?.charAt(0) || 'ক'}
 								</div>
-								<div>
-									<div class="flex items-center gap-2">
-										<span class="text-xs font-extrabold text-slate-900 dark:text-white">{primaryAddr.label}</span>
-										<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-											ডিফল্ট
-										</span>
-									</div>
-									<div class="text-xs text-slate-600 dark:text-slate-400 mt-1">{primaryAddr.address_line}</div>
-									{#if primaryAddr.delivery_instructions}
-										<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-											নোট: {primaryAddr.delivery_instructions}
-										</div>
-									{/if}
-								</div>
+							{/if}
+							<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+								{#if uploadingAvatar}
+									<RefreshCw class="w-5 h-5 text-white animate-spin" />
+								{:else}
+									<Camera class="w-5 h-5 text-white" />
+								{/if}
 							</div>
-						{:else}
-							<div class="text-xs text-slate-400 dark:text-slate-500 py-3">
-								কোনো ডেলিভারি ঠিকানা সেভ করা নেই।
-							</div>
-						{/if}
-					</div>
-				</div>
+							<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white" title="ভেরিফায়েড">
+								<Check class="w-3.5 h-3.5 stroke-[3]" />
+							</span>
+						</button>
 
-				<!-- Right Side: Account Security & Kazi Perks (1 col) -->
-				<div class="space-y-4">
-					<!-- Account Status & Trust -->
-					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-						<div class="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-							<ShieldCheck class="w-4 h-4 text-emerald-600" />
-							<h3 class="text-sm font-bold text-slate-900 dark:text-white">অ্যাকাউন্ট ভেরিফিকেশন ও নিরাপত্তা</h3>
-						</div>
-
-						<div class="space-y-3 text-xs">
-							<div class="flex items-center justify-between">
-								<span class="text-slate-500 dark:text-slate-400">মোবাইল OTP ভেরিফিকেশন</span>
-								<span class="font-bold text-emerald-600 flex items-center gap-1">
-									<CheckCircle2 class="w-3.5 h-3.5" />
-									<span>ভেরিফায়েড</span>
+						<div>
+							<div class="flex items-center gap-2.5 flex-wrap">
+								<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+									{profile?.full_name || 'আনোয়ারুল করিম'}
+								</h1>
+								<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
+									ভেরিফায়েড কাস্টমার
+								</span>
+								<span class="px-2.5 py-0.5 rounded-full bg-[#E21A70]/10 border border-[#E21A70]/30 text-[#E21A70] text-[11px] font-black flex items-center gap-1">
+									<Crown class="w-3 h-3" />
+									<span>pandapro VIP</span>
 								</span>
 							</div>
 
-							<div class="flex items-center justify-between">
-								<span class="text-slate-500 dark:text-slate-400">কুরিয়ার ডেলিভারি রেটিং</span>
-								<span class="font-bold text-blue-600">১০০% সাকসেস রেট</span>
+							<div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex-wrap font-medium">
+								<span class="flex items-center gap-1.5">
+									<Phone class="w-3.5 h-3.5 text-slate-400" />
+									<span>{profile?.phone || '+8801733333333'}</span>
+								</span>
+								{#if profile?.email}
+									<span class="flex items-center gap-1.5">
+										<Mail class="w-3.5 h-3.5 text-slate-400" />
+										<span>{profile?.email}</span>
+									</span>
+								{/if}
+								<span class="text-slate-400 dark:text-slate-500 font-mono text-[11px]">ID: #{profile?.id || 'CUST-07'}</span>
 							</div>
-
-							<div class="flex items-center justify-between">
-								<span class="text-slate-500 dark:text-slate-400">পেমেন্ট মেথড প্রোটেকশন</span>
-								<span class="font-bold text-slate-800">256-bit SSL সিকিউরড</span>
-							</div>
-						</div>
-
-						<div class="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/70 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-							আপনার অ্যাকাউন্ট কাজি সুপার-অ্যাপের ডেডিকেটেড হাইপার-লোকাল সিকিউরিটি ফিল্টার দ্বারা সুরক্ষিত।
 						</div>
 					</div>
 
-					<!-- Wallet Quick Balance -->
-					<div class="bg-gradient-to-br from-[#5B4DFF]/10 to-indigo-50/50 rounded-3xl p-6 border border-violet-200/80 space-y-3">
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold text-[#5B4DFF]">কাজি ওয়ালেট ব্যালেন্স</span>
-							<Wallet class="w-4 h-4 text-[#5B4DFF]" />
-						</div>
-						<div class="text-2xl font-black text-slate-900 dark:text-white">{walletStore.balanceFormatted}</div>
-						<p class="text-[11px] text-slate-600 dark:text-slate-400">
-							যেকোনো অর্ডারে ওয়ালেট ব্যালেন্স থেকে অটোমেটিক পেমেন্ট কেটে নেওয়া যাবে।
-						</p>
+					<!-- Right: 3 Quick Balance Pills (Foodpanda signature) -->
+					<div class="grid grid-cols-3 gap-2.5 sm:gap-3 bg-slate-50 dark:bg-slate-800/80 p-2.5 sm:p-3 rounded-2xl border border-slate-200/70 dark:border-slate-700/60 shrink-0">
+						<!-- 1. Pandapay / KaziPay Wallet -->
 						<button
 							type="button"
 							onclick={() => (activeTab = 'wallet')}
-							class="text-xs font-bold text-[#5B4DFF] hover:underline flex items-center gap-1 pt-1"
+							class="text-left px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 hover:border-[#E21A70] transition-colors cursor-pointer group"
 						>
-							<span>লেনদেন বিবরণী দেখুন</span>
-							<ChevronRight class="w-3.5 h-3.5" />
+							<div class="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+								<Wallet class="w-3 h-3 text-[#E21A70]" />
+								<span>কাদিপে ওয়ালেট</span>
+							</div>
+							<div class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">
+								{walletStore.balanceFormatted}
+							</div>
+							<span class="text-[10px] font-bold text-[#E21A70] group-hover:underline block mt-0.5">+ টপ-আপ</span>
+						</button>
+
+						<!-- 2. Rewards Points -->
+						<button
+							type="button"
+							onclick={() => (activeTab = 'rewards')}
+							class="text-left px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 hover:border-amber-500 transition-colors cursor-pointer group"
+						>
+							<div class="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+								<Gift class="w-3 h-3 text-amber-500" />
+								<span>পয়েন্টস</span>
+							</div>
+							<div class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">
+								৪৫০ pts
+							</div>
+							<span class="text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">রিডিম করুন</span>
+						</button>
+
+						<!-- 3. Active Vouchers -->
+						<button
+							type="button"
+							onclick={() => (activeTab = 'vouchers')}
+							class="text-left px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer group"
+						>
+							<div class="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+								<Tag class="w-3 h-3 text-emerald-500" />
+								<span>ভাউচার</span>
+							</div>
+							<div class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">
+								৩টি সক্রিয়
+							</div>
+							<span class="text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">অফার দেখুন</span>
 						</button>
 					</div>
 				</div>
-			</div>
-		{/if}
 
-		<!-- 5. Tab 2: Personal Profile Info Form -->
-		{#if activeTab === 'info'}
-			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6 max-w-2xl">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-					<div>
-						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">ব্যক্তিগত তথ্য ও প্রোফাইল</h2>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">আপনার নাম ও যোগাযোগ বিবরণী আপডেট রাখুন।</p>
-					</div>
-					<Button
-						variant="outline"
-						size="sm"
-						class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 dark:text-slate-300 gap-1.5"
-						onclick={() => (isEditingProfile = !isEditingProfile)}
-					>
-						{#if isEditingProfile}
-							<X class="w-3.5 h-3.5" />
-							<span>বাতিল</span>
-						{:else}
-							<Edit3 class="w-3.5 h-3.5" />
-							<span>এডিট করুন</span>
-						{/if}
-					</Button>
-				</div>
-
-				<form onsubmit={(e) => { e.preventDefault(); handleSaveProfile(); }} class="space-y-4">
-					<div>
-						<label for="prof-fullname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পুরো নাম</label>
-						{#if isEditingProfile}
-							<input
-								id="prof-fullname"
-								type="text"
-								bind:value={editFullName}
-								class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-							/>
-						{:else}
-							<div class="px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-semibold">
-								{profile?.full_name || 'দেওয়া হয়নি'}
-							</div>
-						{/if}
-					</div>
-
-					<div>
-						<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর (লগইন আইডি)</label>
-						<div class="px-3.5 py-2.5 bg-slate-100/70 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
-							<span>{profile?.phone || '+8801733333333'}</span>
-							<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-								ভেরিফায়েড
-							</span>
-						</div>
-					</div>
-
-					<div>
-						<label for="prof-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ইমেইল অ্যাড্রেস</label>
-						{#if isEditingProfile}
-							<input
-								id="prof-email"
-								type="email"
-								bind:value={editEmail}
-								placeholder="example@mail.com"
-								class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-							/>
-						{:else}
-							<div class="px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 rounded-xl text-xs sm:text-sm text-slate-800 font-medium">
-								{profile?.email || 'কোনো ইমেইল যুক্ত করা নেই'}
-							</div>
-						{/if}
-					</div>
-
-					{#if isEditingProfile}
-						<div class="pt-2 flex items-center gap-3">
-							<Button
-								type="submit"
-								disabled={savingProfile}
-								class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5"
-							>
-								{#if savingProfile}
-									<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-									<span>সংরক্ষণ হচ্ছে...</span>
-								{:else}
-									<Check class="w-3.5 h-3.5" />
-									<span>পরিবর্তন সংরক্ষণ করুন</span>
-								{/if}
-							</Button>
-						</div>
-					{/if}
-				</form>
-			</div>
-		{/if}
-
-		<!-- 6. Tab 3: Address Book & In-Page Add Form (100% No-Popup) -->
-		{#if activeTab === 'addresses'}
-			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-3">
-					<div>
-						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">ডেলিভারি ঠিকানা ও লোকেশন</h2>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">অর্ডারের সময় দ্রুত ডেলিভারির জন্য ঠিকানা সংরক্ষণ করে রাখুন।</p>
-					</div>
-
-					<Button
-						size="sm"
-						class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-9 px-4 text-xs font-bold shadow-xs gap-1.5"
-						onclick={() => (showAddAddress = !showAddAddress)}
-					>
-						{#if showAddAddress}
-							<X class="w-3.5 h-3.5" />
-							<span>ফরম বন্ধ করুন</span>
-						{:else}
-							<Plus class="w-3.5 h-3.5" />
-							<span>নতুন ঠিকানা যোগ করুন</span>
-						{/if}
-					</Button>
-				</div>
-
-				<!-- Inline Add Address Form (Expands in-page without any popup) -->
-				{#if showAddAddress}
-					<div class="p-5 rounded-2xl bg-violet-50/40 border border-violet-200/80 space-y-4 animate-in fade-in duration-200">
-						<h3 class="text-xs font-extrabold text-violet-900 uppercase tracking-wider">
-							নতুন ডেলিভারি ঠিকানা ফরম
-						</h3>
-
-						<form onsubmit={(e) => { e.preventDefault(); handleAddAddress(); }} class="space-y-3.5">
-							<!-- Label selector -->
-							<div>
-								<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">ঠিকানার ধরন</span>
-								<div class="flex items-center gap-2">
-									{#each ['Home', 'Office', 'Other'] as lbl}
-										<button
-											type="button"
-											onclick={() => (newLabel = lbl as any)}
-											class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all {newLabel === lbl
-												? 'bg-[#5B4DFF] text-white shadow-2xs'
-												: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 hover:bg-slate-50 dark:hover:bg-slate-800'}"
-										>
-											{lbl === 'Home' ? 'বাসা (Home)' : lbl === 'Office' ? 'অফিস (Office)' : 'অন্যান্য'}
-										</button>
-									{/each}
-								</div>
-							</div>
-
-							<!-- Detailed Address Line -->
-							<div>
-								<label for="addr-line" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">বিস্তারিত ঠিকানা (বাসা, রোড, এলাকা, জেলা)</label>
-								<input
-									id="addr-line"
-									type="text"
-									bind:value={newAddressLine}
-									placeholder="যেমন: বাড়ি ১২, রোড ৭, ধানমন্ডি, ঢাকা"
-									class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-								/>
-							</div>
-
-							<!-- Delivery Notes -->
-							<div>
-								<label for="addr-inst" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ডেলিভারি ম্যানের জন্য নির্দেশিকা (ঐচ্ছিক)</label>
-								<input
-									id="addr-inst"
-									type="text"
-									bind:value={newInstructions}
-									placeholder="যেমন: লিফটের ৩, কলিংবেল চাপুন বা দারোয়ান মামার কাছে দিন"
-									class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-								/>
-							</div>
-
-							<div class="flex items-center gap-2 pt-1">
-								<input
-									type="checkbox"
-									id="set-default-addr"
-									bind:checked={newIsDefault}
-									class="rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF]"
-								/>
-								<label for="set-default-addr" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-									এই ঠিকানাকে ডিফল্ট ডেলিভারি লোকেশন হিসেবে সেট করুন
-								</label>
-							</div>
-
-							<div class="flex items-center gap-2.5 pt-2">
-								<Button
-									type="submit"
-									disabled={savingAddress}
-									class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5"
-								>
-									{#if savingAddress}
-										<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-										<span>সংরক্ষণ হচ্ছে...</span>
-									{:else}
-										<Check class="w-3.5 h-3.5" />
-										<span>ঠিকানা সংরক্ষণ করুন</span>
-									{/if}
-								</Button>
-
-								<Button
-									type="button"
-									variant="outline"
-									class="rounded-xl border-slate-200/80 h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
-									onclick={() => (showAddAddress = false)}
-								>
-									বাতিল
-								</Button>
-							</div>
-						</form>
-					</div>
-				{/if}
-
-				<!-- Addresses List Grid -->
-				{#if addresses.length === 0}
-					<div class="text-center py-10 bg-slate-50/50 dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 text-xs">
-						কোনো ঠিকানা সংরক্ষিত নেই। "নতুন ঠিকানা যোগ করুন" বাটনে ক্লিক করে যোগ করুন।
-					</div>
-				{:else}
-					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-						{#each addresses as addr}
-							<div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 hover:border-violet-300 transition-all flex flex-col justify-between gap-4">
-								<div class="space-y-2">
-									<div class="flex items-center justify-between">
-										<div class="flex items-center gap-2">
-											<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
-												{#if addr.label === 'Home'}
-													<Home class="w-4 h-4" />
-												{:else if addr.label === 'Office'}
-													<Briefcase class="w-4 h-4" />
-												{:else}
-													<MapPin class="w-4 h-4" />
-												{/if}
-											</div>
-											<span class="font-extrabold text-sm text-slate-900 dark:text-white">{addr.label}</span>
-										</div>
-
-										{#if addr.is_default}
-											<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-												ডিফল্ট
-											</span>
-										{/if}
-									</div>
-
-									<p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed pt-1">
-										{addr.address_line}
-									</p>
-
-									{#if addr.delivery_instructions}
-										<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-											নির্দেশনা: {addr.delivery_instructions}
-										</div>
-									{/if}
-								</div>
-
-								<div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
-									<Button
-										variant="ghost"
-										size="sm"
-										class="rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 px-2.5 text-xs font-semibold gap-1"
-										onclick={() => handleDeleteAddress(addr.id)}
-									>
-										<Trash2 class="w-3.5 h-3.5" />
-										<span>মুছে ফেলুন</span>
-									</Button>
-								</div>
-							</div>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/if}
-
-		<!-- 7. Tab 4: Order History List -->
-		{#if activeTab === 'orders'}
-			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-				<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-					<div>
-						<h2 class="text-base font-extrabold text-slate-900 dark:text-white">আমার সকল অর্ডার</h2>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">আপনার বিগত ও চলমান সকল খাদ্য ও কুরিয়ার পার্সেল অর্ডার।</p>
-					</div>
-					<Badge variant="outline" class="border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold px-3 py-1">
-						{orders.length} টি মোট অর্ডার
-					</Badge>
-				</div>
-
-				{#if orders.length === 0}
-					<div class="text-center py-12 text-slate-400 dark:text-slate-500 text-xs">
-						কোনো অর্ডার পাওয়া যায়নি।
-					</div>
-				{:else}
-					<div class="space-y-4">
-						{#each orders as ord}
-							<div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 hover:border-violet-300 transition-all space-y-3.5">
-								<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-									<div class="flex items-center gap-2.5 flex-wrap">
-										<span class="font-extrabold text-sm text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
-										<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
-											{ord.status}
-										</span>
-										<span class="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-											{formatDate(ord.created_at)}
-										</span>
-									</div>
-
-									<div class="flex items-center gap-3">
-										<span class="text-sm font-black text-slate-900 dark:text-white">৳{ord.grand_total}</span>
-										<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">({ord.payment_method})</span>
-									</div>
-								</div>
-
-								<!-- Items List -->
-								<div class="text-xs text-slate-700 dark:text-slate-300 space-y-1">
-									{#if ord.items && ord.items.length > 0}
-										{#each ord.items as itm}
-											<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
-												<span>{itm.item_name} × {itm.quantity}</span>
-												<span class="font-mono text-slate-900 dark:text-white">৳{itm.unit_price * itm.quantity}</span>
-											</div>
-										{/each}
-									{:else}
-										<div class="text-slate-400 dark:text-slate-500">খাবার ও সুপার-অ্যাপ আইটেম</div>
-									{/if}
-								</div>
-
-								<!-- Security Codes & Tracking Action -->
-								<div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-									<div class="flex items-center gap-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-										{#if ord.delivery_otp}
-											<span>ডেলিভারি OTP: <strong class="text-[#5B4DFF] font-bold">{ord.delivery_otp}</strong></span>
-										{/if}
-										{#if ord.handover_pin}
-											<span>হ্যান্ডওভার PIN: <strong class="text-slate-900 dark:text-white font-bold">{ord.handover_pin}</strong></span>
-										{/if}
-									</div>
-
-									<a href={`/orders/track/${ord.id}`}>
-										<Button
-											variant="outline"
-											size="sm"
-											class="rounded-xl border-slate-200/80 text-xs h-8 px-3 font-semibold text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] gap-1.5"
-										>
-											<span>লাইভ ট্র্যাকিং ম্যাপ</span>
-											<ExternalLink class="w-3 h-3 text-slate-400 dark:text-slate-500" />
-										</Button>
-									</a>
-								</div>
-							</div>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/if}
-
-		<!-- 8. Tab 5: Kazi Wallet & Refunds -->
-		{#if activeTab === 'wallet'}
-			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-				<!-- Wallet Balance Card (1 col) -->
-				<div class="bg-gradient-to-br from-[#5B4DFF] to-indigo-700 rounded-3xl p-6 text-white space-y-4 shadow-lg shadow-[#5B4DFF]/20 flex flex-col justify-between">
-					<div class="space-y-1">
-						<div class="flex items-center justify-between">
-							<span class="text-xs uppercase font-extrabold tracking-wider text-white/80">কাজি ক্যাশ ব্যালেন্স</span>
-							<Wallet class="w-5 h-5 text-white/90" />
-						</div>
-						<div class="text-3xl font-black tracking-tight pt-2">{walletStore.balanceFormatted}</div>
-						<div class="text-xs text-white/70">ইনস্ট্যান্ট রিফান্ড ও ক্যাশব্যাক ক্রেডিট</div>
-					</div>
-
-					<div class="pt-4 border-t border-white/10 text-[11px] text-white/80 leading-relaxed">
-						যেকোনো অর্ডারের সময় ওয়ালেট ব্যালেন্স থেকে অটোমেটিক পেমেন্ট কেটে নেওয়া যাবে।
-					</div>
-				</div>
-
-				<!-- Transactions History Card (2 cols) -->
-				<div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-					<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">ওয়ালেট লেনদেন বিবরণী</h3>
-						<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">{walletStore.transactions.length} টি রেকর্ড</span>
-					</div>
-
-					<div class="space-y-3">
-						{#each walletStore.transactions as tx}
-							<div class="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800 border border-slate-200/60 flex items-center justify-between">
-								<div class="flex items-center gap-3">
-									<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-										<CheckCircle2 class="w-4 h-4" />
-									</div>
-									<div>
-										<div class="text-xs font-bold text-slate-900 dark:text-white">{tx.description || tx.type}</div>
-										<div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{new Date(tx.created_at).toLocaleDateString('bn-BD')} • {tx.id.slice(0, 8)}</div>
-									</div>
-								</div>
-								<span class="text-xs font-black {tx.amount > 0 ? 'text-emerald-600' : 'text-rose-600'}">
-									{tx.amount > 0 ? '+' : ''}৳{(Math.abs(tx.amount) / 100).toFixed(2)}
-								</span>
-							</div>
-						{/each}
-					</div>
-				</div>
-			</div>
-		{/if}
-	{/if}
-
-	<!-- Google One-Click Account Picker Modal -->
-	{#if showGoogleAccountModal}
-		<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-			<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200/90 space-y-5">
-				<!-- Header -->
-				<div class="flex items-start justify-between">
+				<!-- Foodpanda Pro Banner -->
+				<div class="mt-5 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-neutral-900 to-[#E21A70] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
 					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 flex items-center justify-center shadow-2xs">
-							<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-								<path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-								<path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-								<path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-								<path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-							</svg>
+						<div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+							<Crown class="w-5 h-5 fill-amber-300" />
 						</div>
 						<div>
-							<h3 class="font-bold text-slate-900 dark:text-white text-base">Google দিয়ে সাইন-ইন</h3>
-							<p class="text-xs text-slate-500 dark:text-slate-400">KAZI SuperApp-এ চালিয়ে যেতে অ্যাকাউন্ট বেছে নিন</p>
+							<div class="flex items-center gap-2">
+								<span class="font-black text-sm tracking-wide text-white">pandapro মেম্বারশিপ</span>
+								<span class="px-2 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] uppercase">
+									VIP অ্যাক্টিভ
+								</span>
+							</div>
+							<p class="text-xs text-slate-300 mt-0.5">
+								আনলিমিটেড ফ্রি ডেলিভারি • রেস্তোরাঁয় ২৫% পর্যন্ত ছাড় • প্রায়োরিটি সাপোর্ট
+							</p>
 						</div>
 					</div>
 					<button
 						type="button"
-						onclick={() => (showGoogleAccountModal = false)}
-						class="w-8 h-8 rounded-full hover:bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 transition-colors cursor-pointer"
+						onclick={() => (activeTab = 'pandapro')}
+						class="self-start sm:self-auto px-4 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs transition-colors shrink-0 cursor-pointer shadow-xs"
 					>
-						<X class="w-4 h-4" />
+						সুবিধাসমূহ দেখুন →
 					</button>
 				</div>
+			</div>
 
-					<!-- Google Account Login -->
-					<div class="space-y-3">
-					<div class="space-y-2">
-						<input
-							type="email"
-							bind:value={customGoogleEmail}
-							placeholder="আপনার ইমেইল (যেমন: yourname@gmail.com)"
-							class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-						/>
-						<input
-							type="text"
-							bind:value={customGoogleName}
-							placeholder="আপনার পূর্ণ নাম (ঐচ্ছিক)"
-							class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-						/>
+			<!-- ======================================================== -->
+			<!-- UNIVERSAL MASTER ACCESS BANNER (Dev/SuperAdmin)          -->
+			<!-- ======================================================== -->
+			{#if auth.isSuperUser}
+				<div class="rounded-3xl p-5 bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 text-white shadow-lg space-y-3">
+					<div class="flex items-center justify-between">
+						<div class="flex items-center gap-2">
+							<ShieldCheck class="w-5 h-5 text-amber-300" />
+							<h2 class="text-base font-black tracking-tight">ইউনিভার্সাল মাস্টার অ্যাক্সেস সক্রিয়</h2>
+						</div>
+						<span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-sm">
+							Super Admin
+						</span>
 					</div>
-					<Button
-						type="button"
-						disabled={!customGoogleEmail.trim() || isGoogleLoggingIn}
-						onclick={() => performGoogleLogin(customGoogleEmail, customGoogleName || customGoogleEmail.split('@')[0])}
-						class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 text-xs font-bold shadow-md shadow-[#5B4DFF]/25 gap-2 cursor-pointer"
-					>
-						{#if isGoogleLoggingIn}
-							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-							<span>সাইন-ইন হচ্ছে...</span>
-						{:else}
-							<span>এই Google অ্যাকাউন্ট দিয়ে প্রবেশ করুন</span>
-							<ArrowRight class="w-3.5 h-3.5" />
-						{/if}
-					</Button>
+					<p class="text-xs text-violet-100 leading-relaxed">
+						আপনার ইমেইল <strong>{auth.user?.email || 'dev.anwarul@gmail.com'}</strong> প্ল্যাটফর্মের সব মডিউলে আনলিমিটেড অ্যাক্সেস সহ অনুমোদিত। যেকোনো পোর্টাল বা ভূমিকায় সরাসরি প্রবেশ করতে নিচের লিংক ব্যবহার করুন:
+					</p>
+					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+						<a
+							href="/admin"
+							class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs shadow-xs transition-all hover:scale-102"
+						>
+							<span>🛡️ অ্যাডমিন কনসোল</span>
+						</a>
+						<a
+							href="/merchant"
+							class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-amber-400 text-amber-950 hover:bg-amber-300 font-bold text-xs shadow-xs transition-all hover:scale-102"
+						>
+							<span>🍽️ মার্চেন্ট ড্যাশবোর্ড</span>
+						</a>
+						<a
+							href="/rider"
+							class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-emerald-400 text-emerald-950 hover:bg-emerald-300 font-bold text-xs shadow-xs transition-all hover:scale-102"
+						>
+							<span>🏍️ রাইডার পোর্টাল</span>
+						</a>
+					</div>
+				</div>
+			{/if}
+
+			<!-- ======================================================== -->
+			<!-- MAIN TWO-COLUMN FOODPANDA DASHBOARD                      -->
+			<!-- ======================================================== -->
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+				<!-- ==================================================== -->
+				<!-- LEFT SIDEBAR: FOODPANDA GROUPED MENU                 -->
+				<!-- ==================================================== -->
+				<div class="lg:col-span-4 space-y-4">
+					<!-- Foodpanda Navigation Menu Card -->
+					<div class="bg-white dark:bg-slate-900 rounded-3xl p-3 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-1">
+						
+						<!-- Section 1: Orders -->
+						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-2 pb-1">
+							অর্ডার ও লেনদেন
+						</div>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'orders')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'orders'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Package class="w-4 h-4 {activeTab === 'orders' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">আমার অর্ডার ও রিরঅর্ডার</span>
+							</div>
+							<div class="flex items-center gap-1.5">
+								<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
+									{toBengaliNum(orders.length)}
+								</span>
+								<ChevronRight class="w-4 h-4 text-slate-300" />
+							</div>
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'wallet')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'wallet'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Wallet class="w-4 h-4 {activeTab === 'wallet' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">পেমেন্ট পদ্ধতি ও ওয়ালেট</span>
+							</div>
+							<div class="flex items-center gap-1.5">
+								<span class="text-xs font-black text-emerald-600">
+									{walletStore.balanceFormatted}
+								</span>
+								<ChevronRight class="w-4 h-4 text-slate-300" />
+							</div>
+						</button>
+
+						<!-- Section 2: Account -->
+						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
+							আমার অ্যাকাউন্ট ও প্রোফাইল
+						</div>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'profile')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'profile'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<User class="w-4 h-4 {activeTab === 'profile' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">ব্যক্তিগত তথ্য ও নিরাপত্তা</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'addresses')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'addresses'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<MapPin class="w-4 h-4 {activeTab === 'addresses' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">সংরক্ষিত ঠিকানাসমূহ</span>
+							</div>
+							<div class="flex items-center gap-1.5">
+								<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
+									{toBengaliNum(addresses.length)}
+								</span>
+								<ChevronRight class="w-4 h-4 text-slate-300" />
+							</div>
+						</button>
+
+						<!-- Section 3: Perks -->
+						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
+							অফার, রিওয়ার্ড ও প্রিভিলেজ
+						</div>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'pandapro')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'pandapro'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Crown class="w-4 h-4 text-amber-500" />
+								<span class="text-xs sm:text-sm">pandapro সাবস্ক্রিপশন</span>
+							</div>
+							<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+								সক্রিয়
+							</span>
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'vouchers')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'vouchers'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Tag class="w-4 h-4 {activeTab === 'vouchers' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">ভাউচার ও প্রমো কোড</span>
+							</div>
+							<span class="px-2 py-0.5 rounded-full bg-pink-100 text-[#E21A70] text-[10px] font-bold">
+								৩টি
+							</span>
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'rewards')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'rewards'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Gift class="w-4 h-4 text-amber-500" />
+								<span class="text-xs sm:text-sm">রিওয়ার্ড পয়েন্ট</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'referrals')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'referrals'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Users class="w-4 h-4 {activeTab === 'referrals' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">বন্ধু ইনভাইট ও রেফারেল</span>
+							</div>
+							<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+								৳১০০ বোনাস
+							</span>
+						</button>
+
+						<!-- Section 4: Preferences & Help -->
+						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
+							সহায়তা ও সেটিংস
+						</div>
+
+						<a
+							href="/favorites"
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer"
+						>
+							<div class="flex items-center gap-3">
+								<Heart class="w-4 h-4 text-rose-500" />
+								<span class="text-xs sm:text-sm">পছন্দের রেস্তোরাঁ ও মেনু</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</a>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'help')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'help'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<HelpCircle class="w-4 h-4 {activeTab === 'help' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">সাহায্য ও কাস্টমার কেয়ার</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</button>
+
+						<button
+							type="button"
+							onclick={() => (activeTab = 'settings')}
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer {activeTab === 'settings'
+								? 'bg-[#E21A70]/10 text-[#E21A70] font-bold border-l-4 border-[#E21A70]'
+								: 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold'}"
+						>
+							<div class="flex items-center gap-3">
+								<Settings class="w-4 h-4 {activeTab === 'settings' ? 'text-[#E21A70]' : 'text-slate-400'}" />
+								<span class="text-xs sm:text-sm">সেটিংস ও নোটিফিকেশন</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</button>
+
+						<!-- Logout Button -->
+						<div class="pt-2 border-t border-slate-100 dark:border-slate-800 mt-2">
+							<button
+								type="button"
+								onclick={handleLogout}
+								class="w-full flex items-center justify-between p-3 rounded-2xl text-left text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 font-bold transition-all cursor-pointer"
+							>
+								<div class="flex items-center gap-3">
+									<LogOut class="w-4 h-4 text-rose-600" />
+									<span class="text-xs sm:text-sm">লগআউট করুন</span>
+								</div>
+								<ChevronRight class="w-4 h-4 text-rose-300" />
+							</button>
+						</div>
+					</div>
+				</div>
+
+				<!-- ==================================================== -->
+				<!-- RIGHT CONTENT AREA: ACTIVE TAB VIEW                  -->
+				<!-- ==================================================== -->
+				<div class="lg:col-span-8 space-y-5">
+					
+					<!-- ================================================ -->
+					<!-- TAB 1: ORDERS & 1-CLICK REORDER                  -->
+					<!-- ================================================ -->
+					{#if activeTab === 'orders'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+							<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+								<div>
+									<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+										আমার অর্ডার ও রিরঅর্ডার
+									</h2>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+										আপনার পূর্ববর্তী সকল ফুড ও মার্ট অর্ডার। পছন্দ হলে ১-ক্লিকেই পুনরায় অর্ডার করুন।
+									</p>
+								</div>
+								<Badge variant="outline" class="border-[#E21A70]/30 bg-[#E21A70]/5 text-[#E21A70] text-xs font-bold px-3 py-1">
+									{toBengaliNum(orders.length)} টি অর্ডার
+								</Badge>
+							</div>
+
+							{#if orders.length === 0}
+								<div class="py-16 text-center space-y-3">
+									<Package class="w-12 h-12 text-slate-300 mx-auto" />
+									<h3 class="text-sm font-bold text-slate-700 dark:text-slate-300">কোনো অর্ডার সম্পন্ন করা হয়নি</h3>
+									<p class="text-xs text-slate-400">আপনার পছন্দের খাবার বেছে নিয়ে অর্ডার শুরু করুন।</p>
+									<a href="/">
+										<Button class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl text-xs font-bold h-9 px-4 mt-2">
+											খাবার ব্রাউজ করুন
+										</Button>
+									</a>
+								</div>
+							{:else}
+								<div class="space-y-4">
+									{#each orders as ord}
+										<div class="p-4 sm:p-5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#E21A70]/40 transition-all space-y-3.5">
+											
+											<!-- Top Order Details Header -->
+											<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200/60 dark:border-slate-700">
+												<div class="flex items-center gap-2.5 flex-wrap">
+													<div class="w-9 h-9 rounded-xl bg-pink-100 dark:bg-pink-950/40 text-[#E21A70] flex items-center justify-center shrink-0">
+														<Package class="w-4 h-4" />
+													</div>
+													<div>
+														<div class="flex items-center gap-2">
+															<span class="font-black text-sm text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
+															<span class="px-2 py-0.2 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+																{ord.status === 'DELIVERED' ? 'ডেলিভারি সম্পন্ন' : ord.status}
+															</span>
+														</div>
+														<div class="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
+															{formatDate(ord.created_at)} • {ord.delivery_address || 'ধানমন্ডি, ঢাকা'}
+														</div>
+													</div>
+												</div>
+
+												<div class="text-right">
+													<span class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(ord.grand_total)}</span>
+													<span class="text-[11px] font-semibold text-slate-500 block">({ord.payment_method})</span>
+												</div>
+											</div>
+
+											<!-- Items Breakdown -->
+											<div class="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+												{#if ord.items && ord.items.length > 0}
+													{#each ord.items as itm}
+														<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
+															<span class="font-medium text-slate-800 dark:text-slate-200">{itm.item_name} × {toBengaliNum(itm.quantity)}</span>
+															<span class="font-mono text-slate-900 dark:text-white font-bold">৳{toBengaliNum(itm.unit_price * itm.quantity)}</span>
+														</div>
+													{/each}
+												{:else}
+													<div class="text-slate-400">খাবার ও সুপার-অ্যাপ আইটেম</div>
+												{/if}
+											</div>
+
+											<!-- Foodpanda 1-Click Reorder & Track Actions -->
+											<div class="pt-3 border-t border-slate-200/60 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+												<div class="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
+													{#if ord.delivery_otp}
+														<span>ডেলিভারি OTP: <strong class="text-[#E21A70]">{ord.delivery_otp}</strong></span>
+													{/if}
+												</div>
+
+												<div class="flex items-center gap-2">
+													<!-- 1-Click Reorder Button -->
+													<Button
+														size="sm"
+														onclick={() => handleReorder(ord)}
+														class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl text-xs font-bold h-8.5 px-3.5 shadow-xs gap-1.5 cursor-pointer"
+													>
+														<RotateCcw class="w-3.5 h-3.5" />
+														<span>পুনরায় অর্ডার (Reorder)</span>
+													</Button>
+
+													<!-- Live Track Button -->
+													<a href={`/orders/track/${ord.id}`}>
+														<Button
+															variant="outline"
+															size="sm"
+															class="rounded-xl border-slate-200 dark:border-slate-700 text-xs h-8.5 px-3 font-semibold text-slate-700 dark:text-slate-300 hover:text-[#E21A70] gap-1 cursor-pointer"
+														>
+															<span>লাইভ ট্র্যাকিং</span>
+															<ExternalLink class="w-3 h-3" />
+														</Button>
+													</a>
+												</div>
+											</div>
+										</div>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 2: PROFILE & PERSONAL DETAILS                -->
+					<!-- ================================================ -->
+					{#if activeTab === 'profile'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+								<div>
+									<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">ব্যক্তিগত তথ্য ও নিরাপত্তা</h2>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার নাম ও যোগাযোগ বিবরণী সবসময় হালনাগাদ রাখুন।</p>
+								</div>
+								<Button
+									variant="outline"
+									size="sm"
+									class="rounded-xl border-slate-200 dark:border-slate-700 text-xs h-8.5 px-3.5 font-bold gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+									onclick={() => (isEditingProfile = !isEditingProfile)}
+								>
+									{#if isEditingProfile}
+										<X class="w-3.5 h-3.5" />
+										<span>বাতিল</span>
+									{:else}
+										<Edit3 class="w-3.5 h-3.5" />
+										<span>এডিট করুন</span>
+									{/if}
+								</Button>
+							</div>
+
+							<form onsubmit={(e) => { e.preventDefault(); handleSaveProfile(); }} class="space-y-4">
+								<div>
+									<label for="prof-fullname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পুরো নাম</label>
+									{#if isEditingProfile}
+										<input
+											id="prof-fullname"
+											type="text"
+											bind:value={editFullName}
+											class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+										/>
+									{:else}
+										<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-semibold">
+											{profile?.full_name || 'আনোয়ারুল করিম'}
+										</div>
+									{/if}
+								</div>
+
+								<div>
+									<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর (প্রাইমারি লগইন আইডি)</label>
+									<div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
+										<span>{profile?.phone || '+8801733333333'}</span>
+										<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+											ভেরিফায়েড
+										</span>
+									</div>
+								</div>
+
+								<div>
+									<label for="prof-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ইমেইল ঠিকানা</label>
+									{#if isEditingProfile}
+										<input
+											id="prof-email"
+											type="email"
+											bind:value={editEmail}
+											placeholder="example@mail.com"
+											class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+										/>
+									{:else}
+										<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-medium">
+											{profile?.email || 'anwarul@example.com'}
+										</div>
+									{/if}
+								</div>
+
+								{#if isEditingProfile}
+									<div class="pt-2">
+										<Button
+											type="submit"
+											disabled={savingProfile}
+											class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+										>
+											{#if savingProfile}
+												<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+												<span>সংরক্ষণ হচ্ছে...</span>
+											{:else}
+												<Check class="w-3.5 h-3.5" />
+												<span>পরিবর্তন সংরক্ষণ করুন</span>
+											{/if}
+										</Button>
+									</div>
+								{/if}
+							</form>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 3: SAVED ADDRESSES                           -->
+					<!-- ================================================ -->
+					{#if activeTab === 'addresses'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-3">
+								<div>
+									<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">সংরক্ষিত ঠিকানাসমূহ</h2>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">অর্ডারের সময় দ্রুততম ডেলিভারির জন্য আপনার বাসা ও অফিসের ঠিকানা সেভ রাখুন।</p>
+								</div>
+
+								<Button
+									size="sm"
+									class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl h-9 px-4 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+									onclick={() => (showAddAddress = !showAddAddress)}
+								>
+									{#if showAddAddress}
+										<X class="w-3.5 h-3.5" />
+										<span>বাতিল</span>
+									{:else}
+										<Plus class="w-3.5 h-3.5" />
+										<span>+ নতুন ঠিকানা যোগ</span>
+									{/if}
+								</Button>
+							</div>
+
+							<!-- Inline Add Form -->
+							{#if showAddAddress}
+								<div class="p-5 rounded-2xl bg-pink-50/40 dark:bg-pink-950/20 border border-[#E21A70]/20 space-y-4">
+									<h3 class="text-xs font-extrabold text-[#E21A70] uppercase tracking-wider">
+										নতুন ডেলিভারি ঠিকানা ফরম
+									</h3>
+
+									<form onsubmit={(e) => { e.preventDefault(); handleAddAddress(); }} class="space-y-3.5">
+										<!-- Label selector -->
+										<div>
+											<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">ঠিকানার ধরন</span>
+											<div class="flex items-center gap-2">
+												{#each ['Home', 'Work', 'Other'] as lbl}
+													<button
+														type="button"
+														onclick={() => (newLabel = lbl as any)}
+														class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer {newLabel === lbl
+															? 'bg-[#E21A70] text-white shadow-2xs'
+															: 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'}"
+													>
+														{lbl === 'Home' ? 'বাসা (Home)' : lbl === 'Work' ? 'অফিস (Work)' : 'অন্যান্য (Other)'}
+													</button>
+												{/each}
+											</div>
+										</div>
+
+										<!-- Detailed Address Line -->
+										<div>
+											<label for="addr-line" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">বিস্তারিত ঠিকানা (বাড়ি, রোড, এলাকা)</label>
+											<input
+												id="addr-line"
+												type="text"
+												bind:value={newAddressLine}
+												placeholder="যেমন: বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা"
+												class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+											/>
+										</div>
+
+										<!-- Delivery Notes -->
+										<div>
+											<label for="addr-inst" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ডেলিভারি রাইডারের জন্য নোট (ঐচ্ছিক)</label>
+											<input
+												id="addr-inst"
+												type="text"
+												bind:value={newInstructions}
+												placeholder="যেমন: ৩য় তলা, কলিংবেল চাপুন"
+												class="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+											/>
+										</div>
+
+										<div class="flex items-center gap-2 pt-1">
+											<input
+												type="checkbox"
+												id="set-default-addr"
+												bind:checked={newIsDefault}
+												class="rounded border-slate-300 text-[#E21A70] focus:ring-[#E21A70]"
+											/>
+											<label for="set-default-addr" class="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+												এই ঠিকানাকে ডিফল্ট ডেলিভারি লোকেশন হিসেবে সেট করুন
+											</label>
+										</div>
+
+										<div class="flex items-center gap-2.5 pt-2">
+											<Button
+												type="submit"
+												disabled={savingAddress}
+												class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+											>
+												{#if savingAddress}
+													<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+													<span>সংরক্ষণ হচ্ছে...</span>
+												{:else}
+													<Check class="w-3.5 h-3.5" />
+													<span>ঠিকানা সংরক্ষণ করুন</span>
+												{/if}
+											</Button>
+
+											<Button
+												type="button"
+												variant="outline"
+												class="rounded-xl border-slate-200 dark:border-slate-700 h-10 px-4 text-xs font-semibold cursor-pointer"
+												onclick={() => (showAddAddress = false)}
+											>
+												বাতিল
+											</Button>
+										</div>
+									</form>
+								</div>
+							{/if}
+
+							<!-- Saved Addresses Grid -->
+							{#if addresses.length === 0}
+								<div class="text-center py-12 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 text-xs">
+									কোনো ঠিকানা সেভ করা নেই। উপরে "নতুন ঠিকানা যোগ" বাটনে ক্লিক করে যুক্ত করুন।
+								</div>
+							{:else}
+								<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+									{#each addresses as addr}
+										<div class="p-5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-[#E21A70]/40 transition-all flex flex-col justify-between gap-4">
+											<div class="space-y-2">
+												<div class="flex items-center justify-between">
+													<div class="flex items-center gap-2">
+														<div class="w-8 h-8 rounded-xl bg-pink-100 dark:bg-pink-950/50 text-[#E21A70] flex items-center justify-center shrink-0">
+															{#if addr.label === 'Home'}
+																<Home class="w-4 h-4" />
+															{:else if addr.label === 'Work'}
+																<Briefcase class="w-4 h-4" />
+															{:else}
+																<MapPin class="w-4 h-4" />
+															{/if}
+														</div>
+														<span class="font-black text-sm text-slate-900 dark:text-white">{addr.label}</span>
+													</div>
+
+													{#if addr.is_default}
+														<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+															ডিফল্ট
+														</span>
+													{/if}
+												</div>
+
+												<p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed pt-1 font-medium">
+													{addr.address_line}
+												</p>
+
+												{#if addr.delivery_instructions}
+													<div class="text-[11px] text-slate-500 font-medium">
+														রাইডার নোট: {addr.delivery_instructions}
+													</div>
+												{/if}
+											</div>
+
+											<div class="pt-3 border-t border-slate-200/60 dark:border-slate-700 flex items-center justify-end">
+												<Button
+													variant="ghost"
+													size="sm"
+													class="rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+													onclick={() => handleDeleteAddress(addr.id)}
+												>
+													<Trash2 class="w-3.5 h-3.5" />
+													<span>মুছে ফেলুন</span>
+												</Button>
+											</div>
+										</div>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 4: WALLET & PAYMENT METHODS                  -->
+					<!-- ================================================ -->
+					{#if activeTab === 'wallet'}
+						<div class="space-y-5">
+							<!-- Foodpanda Pay Balance Card -->
+							<div class="bg-gradient-to-br from-[#E21A70] via-rose-600 to-pink-700 rounded-3xl p-6 sm:p-7 text-white shadow-lg shadow-[#E21A70]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+								<div class="space-y-1">
+									<div class="flex items-center gap-2">
+										<Wallet class="w-5 h-5 text-pink-200" />
+										<span class="text-xs uppercase font-extrabold tracking-wider text-pink-100">কাদিপে ওয়ালেট ব্যালেন্স</span>
+									</div>
+									<div class="text-3xl sm:text-4xl font-black tracking-tight pt-1">
+										{walletStore.balanceFormatted}
+									</div>
+									<p class="text-xs text-pink-100">
+										ইনস্ট্যান্ট ক্যাশব্যাক, রিফান্ড ও দ্রুত ১-ট্যাপ চেকআউট
+									</p>
+								</div>
+
+								<div class="flex items-center gap-2.5">
+									<Button
+										onclick={() => (showTopupModal = true)}
+										class="bg-white text-[#E21A70] hover:bg-pink-50 font-black text-xs h-10 px-5 rounded-xl shadow-md cursor-pointer"
+									>
+										+ ব্যালেন্স যোগ করুন
+									</Button>
+								</div>
+							</div>
+
+							<!-- Transactions History -->
+							<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+								<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+									<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">লেনদেন বিবরণী</h3>
+									<span class="text-xs text-slate-400 font-semibold">{toBengaliNum(walletStore.transactions.length)} টি রেকর্ড</span>
+								</div>
+
+								{#if walletStore.transactions.length === 0}
+									<div class="text-center py-8 text-xs text-slate-400">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</div>
+								{:else}
+									<div class="space-y-3">
+										{#each walletStore.transactions as tx}
+											<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
+												<div class="flex items-center gap-3">
+													<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+														<CheckCircle2 class="w-4 h-4" />
+													</div>
+													<div>
+														<div class="text-xs font-bold text-slate-900 dark:text-white">{tx.description || tx.type}</div>
+														<div class="text-[10px] text-slate-400 font-mono">{new Date(tx.created_at).toLocaleDateString('bn-BD')} • {tx.id.slice(0, 8)}</div>
+													</div>
+												</div>
+												<span class="text-xs font-black {tx.amount > 0 ? 'text-emerald-600' : 'text-rose-600'}">
+													{tx.amount > 0 ? '+' : ''}৳{(Math.abs(tx.amount) / 100).toFixed(2)}
+												</span>
+											</div>
+										{/each}
+									</div>
+								{/if}
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 5: PANDAPRO MEMBERSHIP                       -->
+					<!-- ================================================ -->
+					{#if activeTab === 'pandapro'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<!-- Header -->
+							<div class="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+								<div class="flex items-center gap-3">
+									<div class="w-12 h-12 rounded-2xl bg-amber-400/20 text-amber-500 border border-amber-400/40 flex items-center justify-center">
+										<Crown class="w-6 h-6 fill-amber-400" />
+									</div>
+									<div>
+										<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+											<span>pandapro মেম্বারশিপ</span>
+											<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">সক্রিয়</span>
+										</h2>
+										<p class="text-xs text-slate-400">প্রতি মাসে হাজার টাকার বেশি নিশ্চিত সেভিংস উপভোগ করুন।</p>
+									</div>
+								</div>
+							</div>
+
+							<!-- Benefits Grid -->
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+								<div class="p-4 rounded-2xl bg-pink-50/60 dark:bg-pink-950/20 border border-[#E21A70]/20 space-y-1.5">
+									<div class="text-[#E21A70] font-black text-sm flex items-center gap-2">
+										<CheckCircle2 class="w-4 h-4" />
+										<span>আনলিমিটেড ফ্রি ডেলিভারি</span>
+									</div>
+									<p class="text-xs text-slate-600 dark:text-slate-400">
+										যেকোনো পার্টনার রেস্তোরাঁ ও মার্টে ৳১৯৯+ অর্ডারে সম্পূর্ণ ফ্রি ডেলিভারি।
+									</p>
+								</div>
+
+								<div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/30 space-y-1.5">
+									<div class="text-amber-700 dark:text-amber-400 font-black text-sm flex items-center gap-2">
+										<Percent class="w-4 h-4" />
+										<span>অতিরিক্ত ২৫% পর্যন্ত ছাড়</span>
+									</div>
+									<p class="text-xs text-slate-600 dark:text-slate-400">
+										শীর্ষ ব্র্যান্ড ও কাচ্চি ভাই, চিলক্স, KFC-তে স্পেশাল pandapro অফার।
+									</p>
+								</div>
+
+								<div class="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/20 border border-violet-200 dark:border-violet-800 space-y-1.5">
+									<div class="text-[#5B4DFF] font-black text-sm flex items-center gap-2">
+										<Clock class="w-4 h-4" />
+										<span>প্রায়োরিটি এক্সপ্রেস ডেলিভারি</span>
+									</div>
+									<p class="text-xs text-slate-600 dark:text-slate-400">
+										আপনার অর্ডারে সবার আগে রাইডার অ্যাসাইন এবং দ্রুততম ডেলিভারি।
+									</p>
+								</div>
+
+								<div class="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+									<div class="text-emerald-700 dark:text-emerald-400 font-black text-sm flex items-center gap-2">
+										<ShieldCheck class="w-4 h-4" />
+										<span>ফার্স্ট-ক্লাস ২৪/৭ সাপোর্ট</span>
+									</div>
+									<p class="text-xs text-slate-600 dark:text-slate-400">
+										যেকোনো প্রয়োজনে ডেডিকেটেড ভিআইপি কাস্টমার সার্ভিস প্রতিনিধি।
+									</p>
+								</div>
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 6: VOUCHERS & PROMOS                         -->
+					<!-- ================================================ -->
+					{#if activeTab === 'vouchers'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div>
+								<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">ভাউচার ও প্রোমো কোড</h2>
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার সকল সক্রিয় ডিসকাউন্ট কুপন ও কোড প্রয়োগ করুন।</p>
+							</div>
+
+							<!-- Apply Promo Code Input -->
+							<div class="flex items-center gap-2">
+								<div class="relative flex-1">
+									<Tag class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+									<input
+										type="text"
+										bind:value={promoCodeInput}
+										placeholder="ভাউচার কোড লিখুন (যেমন: WELCOME50)"
+										class="w-full pl-10 pr-4 py-2.5 uppercase font-bold text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E21A70]/20 focus:border-[#E21A70]"
+									/>
+								</div>
+								<Button
+									disabled={applyingPromo}
+									onclick={handleApplyPromo}
+									class="bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl text-xs font-bold h-10 px-5 shadow-xs cursor-pointer"
+								>
+									{#if applyingPromo}
+										<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+									{:else}
+										<span>প্রয়োগ করুন</span>
+									{/if}
+								</Button>
+							</div>
+
+							<!-- Active Vouchers Grid -->
+							<div class="space-y-3 pt-2">
+								<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">সক্রিয় ভাউচারসমূহ</h3>
+
+								{#each availableVouchers as v}
+									<div class="p-4 rounded-2xl border-2 border-dashed border-[#E21A70]/30 bg-pink-50/30 dark:bg-pink-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+										<div class="flex items-center gap-3">
+											<div class="w-10 h-10 rounded-xl bg-[#E21A70] text-white flex items-center justify-center font-black text-xs shrink-0">
+												%
+											</div>
+											<div>
+												<div class="flex items-center gap-2">
+													<span class="font-black text-xs text-[#E21A70] font-mono tracking-wider bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-[#E21A70]/30">{v.code}</span>
+													<span class="text-xs font-bold text-slate-900 dark:text-white">{v.title}</span>
+												</div>
+												<div class="text-[11px] text-slate-500 mt-0.5">
+													{v.desc} • <span class="text-amber-600 font-semibold">{v.expiry}</span>
+												</div>
+											</div>
+										</div>
+
+										<button
+											type="button"
+											onclick={() => copyToClipboard(v.code, `ভাউচার কোড "${v.code}" কপি করা হয়েছে!`)}
+											class="self-end sm:self-auto px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-pink-50 text-[#E21A70] font-bold text-xs border border-[#E21A70]/30 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+										>
+											<Copy class="w-3.5 h-3.5" />
+											<span>কপি কোড</span>
+										</button>
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 7: REWARDS / LOYALTY POINTS                  -->
+					<!-- ================================================ -->
+					{#if activeTab === 'rewards'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div class="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+								<div>
+									<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+										<Gift class="w-5 h-5 text-amber-500" />
+										<span>পয়েন্ট ও রিওয়ার্ড</span>
+									</h2>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">প্রতিটি অর্ডারে পয়েন্ট অর্জন করুন এবং খাবার অর্ডারে ডিসকাউন্ট নিন।</p>
+								</div>
+
+								<div class="text-right">
+									<div class="text-2xl font-black text-amber-500">৪৫০ পয়েন্ট</div>
+									<span class="text-[10px] text-slate-400 font-bold">ব্যালেন্স সমমূল্য ৳৪৫</span>
+								</div>
+							</div>
+
+							<div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/30 text-xs text-slate-700 dark:text-slate-300 space-y-2">
+								<div class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
+									<Sparkles class="w-4 h-4" />
+									<span>পয়েন্ট অর্জনের নিয়ম:</span>
+								</div>
+								<p class="text-slate-600 dark:text-slate-400 leading-relaxed">
+									প্রতি ৳১০০ অর্ডারে আপনি পাবেন ১০ পয়েন্ট। ৫০০ পয়েন্ট জমা হলে পরবর্তী অর্ডারে সরাসরি ৳৫০ ফ্ল্যাট ডিসকাউন্ট ভাউচারে কনভার্ট করতে পারবেন।
+								</p>
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 8: REFER & EARN                              -->
+					<!-- ================================================ -->
+					{#if activeTab === 'referrals'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div class="text-center space-y-2 max-w-md mx-auto">
+								<div class="w-14 h-14 rounded-2xl bg-pink-100 dark:bg-pink-950/40 text-[#E21A70] flex items-center justify-center mx-auto shadow-xs">
+									<Users class="w-7 h-7" />
+								</div>
+								<h2 class="text-xl font-black text-slate-900 dark:text-white">
+									বন্ধু ইনভাইট করুন, আয় করুন ৳১০০
+								</h2>
+								<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+									আপনার রেফারেল কোড দিয়ে কোনো বন্ধু সাইন-আপ করে প্রথম অর্ডার সম্পন্ন করলেই আপনারা দুজনেই পাবেন ৳১০০ ডিসকাউন্ট ভাউচার!
+								</p>
+							</div>
+
+							<!-- Referral Code Box -->
+							<div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 max-w-md mx-auto space-y-3 text-center">
+								<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">আপনার ইউনিক রেফারেল কোড</div>
+								<div class="text-2xl font-black font-mono tracking-widest text-[#E21A70] bg-white dark:bg-slate-900 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+									KAZI-ANW7
+								</div>
+								<Button
+									onclick={() => copyToClipboard('KAZI-ANW7', 'রেফারেল কোড কপি করা হয়েছে! বন্ধুদের পাঠান।')}
+									class="w-full bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl text-xs font-bold h-10 gap-2 cursor-pointer"
+								>
+									<Copy class="w-4 h-4" />
+									<span>রেফারেল কোড কপি করুন</span>
+								</Button>
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 9: HELP CENTER & HOTLINE                     -->
+					<!-- ================================================ -->
+					{#if activeTab === 'help'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div>
+								<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">সাহায্য ও সাপোর্ট সেন্টার</h2>
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">অর্ডার সংক্রান্ত যেকোনো সমস্যা বা তথ্যের জন্য আমরা ২৪/৭ প্রস্তুত।</p>
+							</div>
+
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+								<div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+									<div class="w-10 h-10 rounded-xl bg-pink-100 dark:bg-pink-950/40 text-[#E21A70] flex items-center justify-center">
+										<Phone class="w-5 h-5" />
+									</div>
+									<h3 class="font-bold text-sm text-slate-900 dark:text-white">কাস্টমার কেয়ার হটলাইন</h3>
+									<p class="text-xs text-slate-500">২৪ ঘণ্টা কাস্টমার সাপোর্ট লাইন খোলা রয়েছে</p>
+									<a href="tel:09612889900" class="text-xs font-black text-[#E21A70] hover:underline block pt-1">
+										০৯৬১২-৮৮৯৯০০ ↗
+									</a>
+								</div>
+
+								<div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+									<div class="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/40 text-[#5B4DFF] flex items-center justify-center">
+										<HelpCircle class="w-5 h-5" />
+									</div>
+									<h3 class="font-bold text-sm text-slate-900 dark:text-white">সাপোর্ট টিকিট ও চ্যাট</h3>
+									<p class="text-xs text-slate-500">অর্ডার মিসিং বা রিফান্ডের অনুরোধ জানান</p>
+									<a href="/support" class="text-xs font-black text-[#5B4DFF] hover:underline block pt-1">
+										সাপোর্ট পোর্টালে যান →
+									</a>
+								</div>
+							</div>
+						</div>
+					{/if}
+
+					<!-- ================================================ -->
+					<!-- TAB 10: SETTINGS                                 -->
+					<!-- ================================================ -->
+					{#if activeTab === 'settings'}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+							<div>
+								<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">সেটিংস ও পছন্দসমূহ</h2>
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার নোটিফিকেশন ও অ্যাকাউন্ট প্রেফারেন্স নির্ধারণ করুন।</p>
+							</div>
+
+							<div class="space-y-4">
+								<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+									<div>
+										<div class="text-xs font-bold text-slate-900 dark:text-white">SMS ও পুশ নোটিফিকেশন</div>
+										<div class="text-[11px] text-slate-500">অর্ডার স্ট্যাটাস ও অফারের আপডেট ফোনে পান</div>
+									</div>
+									<input type="checkbox" checked class="rounded border-slate-300 text-[#E21A70] focus:ring-[#E21A70]" />
+								</div>
+
+								<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+									<div>
+										<div class="text-xs font-bold text-slate-900 dark:text-white">প্রমোশনাল ইমেইল ও ডিসকাউন্ট অ্যালার্ট</div>
+										<div class="text-[11px] text-slate-500">সাপ্তাহিক স্পেশাল ভাউচার ইমেইলে পান</div>
+									</div>
+									<input type="checkbox" checked class="rounded border-slate-300 text-[#E21A70] focus:ring-[#E21A70]" />
+								</div>
+							</div>
+						</div>
+					{/if}
+
 				</div>
 			</div>
-		</div>
-	{/if}
+
+		{/if}
+
+	</div>
 </div>
+
+<!-- ============================================================ -->
+<!-- TOPUP MODAL (KAZIPAY WALLET)                                 -->
+<!-- ============================================================ -->
+{#if showTopupModal}
+	<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-5">
+			<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+				<div class="flex items-center gap-2">
+					<Wallet class="w-5 h-5 text-[#E21A70]" />
+					<h3 class="font-black text-slate-900 dark:text-white text-base">কাদিপে ওয়ালেট টপ-আপ</h3>
+				</div>
+				<button
+					type="button"
+					onclick={() => (showTopupModal = false)}
+					class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400 cursor-pointer"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<!-- Amount Selection -->
+			<div>
+				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">টাকার পরিমাণ বেছে নিন</span>
+				<div class="grid grid-cols-3 gap-2 mb-2">
+					{#each [100, 500, 1000] as amt}
+						<button
+							type="button"
+							onclick={() => (topupAmount = amt)}
+							class="py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer {topupAmount === amt
+								? 'bg-[#E21A70] text-white shadow-xs'
+								: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}"
+						>
+							৳{toBengaliNum(amt)}
+						</button>
+					{/each}
+				</div>
+				<input
+					type="number"
+					bind:value={topupAmount}
+					min="10"
+					placeholder="অথবা অন্য পরিমাণ লিখুন"
+					class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#E21A70]"
+				/>
+			</div>
+
+			<!-- Method Selection -->
+			<div>
+				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">পেমেন্ট গেটওয়ে</span>
+				<div class="grid grid-cols-3 gap-2">
+					<button
+						type="button"
+						onclick={() => (topupMethod = 'bkash')}
+						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'bkash'
+							? 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-950/40'
+							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
+					>
+						bKash
+					</button>
+					<button
+						type="button"
+						onclick={() => (topupMethod = 'nagad')}
+						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'nagad'
+							? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40'
+							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
+					>
+						Nagad
+					</button>
+					<button
+						type="button"
+						onclick={() => (topupMethod = 'card')}
+						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'card'
+							? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40'
+							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
+					>
+						Card
+					</button>
+				</div>
+			</div>
+
+			<Button
+				disabled={isTopupLoading}
+				onclick={handleExecuteTopup}
+				class="w-full bg-[#E21A70] hover:bg-[#c91461] text-white rounded-xl h-11 text-xs font-bold shadow-md shadow-[#E21A70]/25 gap-2 cursor-pointer"
+			>
+				{#if isTopupLoading}
+					<RefreshCw class="w-4 h-4 animate-spin" />
+					<span>টপ-আপ সম্পন্ন হচ্ছে...</span>
+				{:else}
+					<span>৳{toBengaliNum(topupAmount)} টপ-আপ নিশ্চিত করুন</span>
+					<ArrowRight class="w-4 h-4" />
+				{/if}
+			</Button>
+		</div>
+	</div>
+{/if}

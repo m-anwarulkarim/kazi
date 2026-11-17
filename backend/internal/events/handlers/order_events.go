@@ -16,10 +16,27 @@ type OrderEventHandler struct {
 	db       *gorm.DB
 	producer *events.Producer
 	log      *zap.Logger
+	hub      NotifHubSender
 }
 
-func NewOrderEventHandler(db *gorm.DB, producer *events.Producer, log *zap.Logger) *OrderEventHandler {
-	return &OrderEventHandler{db: db, producer: producer, log: log}
+func NewOrderEventHandler(db *gorm.DB, producer *events.Producer, log *zap.Logger, hub NotifHubSender) *OrderEventHandler {
+	return &OrderEventHandler{db: db, producer: producer, log: log, hub: hub}
+}
+
+func (h *OrderEventHandler) pushRealtime(userID uuid.UUID, notif *models.Notification) {
+	if h.hub == nil {
+		return
+	}
+	msg := realtimeNotifMessage{
+		Type:      "notification",
+		NotifType: notif.Type,
+		Title:     notif.Title,
+		Body:      notif.Body,
+		Timestamp: time.Now().UTC().Unix(),
+	}
+	if data, err := json.Marshal(msg); err == nil {
+		h.hub.SendToUser(userID, data)
+	}
 }
 
 func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.Event) error {
@@ -50,6 +67,8 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 	}
 	if err := h.db.WithContext(ctx).Create(customerNotif).Error; err != nil {
 		h.log.Error("failed to create customer notification", zap.Error(err))
+	} else {
+		h.pushRealtime(customerNotif.UserID, customerNotif)
 	}
 
 	merchantNotif := &models.Notification{
@@ -65,6 +84,8 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 	}
 	if err := h.db.WithContext(ctx).Create(merchantNotif).Error; err != nil {
 		h.log.Error("failed to create merchant notification", zap.Error(err))
+	} else {
+		h.pushRealtime(merchantNotif.UserID, merchantNotif)
 	}
 
 	_ = h.producer.Publish(ctx, events.TopicNotificationSend, payload.UserID, events.NotificationPayload{
@@ -127,6 +148,8 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 	}
 	if err := h.db.WithContext(ctx).Create(notif).Error; err != nil {
 		h.log.Error("failed to create status notification", zap.Error(err))
+	} else {
+		h.pushRealtime(notif.UserID, notif)
 	}
 
 	return nil
@@ -161,7 +184,9 @@ func (h *OrderEventHandler) HandleOrderCancelled(ctx context.Context, event even
 		SentAt:    &now,
 		Data:      models.JSON(`{"order_id":"` + payload.OrderID + `","status":"cancelled"}`),
 	}
-	_ = h.db.WithContext(ctx).Create(notif).Error
+	if err := h.db.WithContext(ctx).Create(notif).Error; err == nil {
+		h.pushRealtime(notif.UserID, notif)
+	}
 	return nil
 }
 

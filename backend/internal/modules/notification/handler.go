@@ -14,13 +14,21 @@ import (
 
 type NotificationHandler struct {
 	service NotificationService
+	hub     *NotificationHub
 }
 
 func NewNotificationHandler(service NotificationService) *NotificationHandler {
 	return &NotificationHandler{service: service}
 }
 
+func NewNotificationHandlerWithHub(service NotificationService, hub *NotificationHub) *NotificationHandler {
+	return &NotificationHandler{service: service, hub: hub}
+}
+
 func (h *NotificationHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	if h.hub != nil {
+		h.hub.RegisterWSRoute(r)
+	}
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 		protected.Get("/", h.ListNotifications)

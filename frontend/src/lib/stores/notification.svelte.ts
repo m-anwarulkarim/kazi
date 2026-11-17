@@ -1,10 +1,19 @@
-import { api, ApiError } from '$lib/api';
+import { api } from '$lib/api';
+import { auth } from '$lib/stores/auth.svelte';
+import { toast } from 'svelte-sonner';
 import type { Notification } from '$lib/types';
 
 class NotificationStore {
 	items = $state<Notification[]>([]);
 	unreadCount = $derived(this.items.filter((n) => !n.is_read).length);
 	loading = $state(false);
+	connected = $state(false);
+
+	private ws: WebSocket | null = null;
+	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	private reconnectDelay = 1000;
+	private maxReconnectDelay = 30000;
+	private intentionalClose = false;
 
 	async fetch(): Promise<void> {
 		this.loading = true;
@@ -18,6 +27,87 @@ class NotificationStore {
 		} finally {
 			this.loading = false;
 		}
+
+		this.connectWS();
+	}
+
+	connectWS() {
+		if (typeof window === 'undefined') return;
+		if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+		if (!auth.token) return;
+
+		this.intentionalClose = false;
+		const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+		const url = `${proto}://${window.location.host}/api/v1/notifications/ws?token=${auth.token}`;
+
+		try {
+			this.ws = new WebSocket(url);
+		} catch {
+			this.scheduleReconnect();
+			return;
+		}
+
+		this.ws.onopen = () => {
+			this.connected = true;
+			this.reconnectDelay = 1000;
+		};
+
+		this.ws.onmessage = (event) => {
+			try {
+				const data = JSON.parse(event.data);
+				if (data.type === 'notification') {
+					const notif: Notification = {
+						id: data.id ?? crypto.randomUUID(),
+						user_id: '',
+						title: data.title ?? '',
+						message: data.body ?? '',
+						type: (data.notif_type ?? 'info').toLowerCase(),
+						is_read: false,
+						data: data.data,
+						created_at: data.timestamp ? new Date(data.timestamp * 1000).toISOString() : new Date().toISOString()
+					};
+					this.push(notif);
+				}
+			} catch {
+				// ignore malformed messages
+			}
+		};
+
+		this.ws.onclose = () => {
+			this.connected = false;
+			if (!this.intentionalClose) {
+				this.scheduleReconnect();
+			}
+		};
+
+		this.ws.onerror = () => {
+			this.ws?.close();
+		};
+	}
+
+	disconnectWS() {
+		this.intentionalClose = true;
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
+		if (this.ws) {
+			this.ws.onclose = null;
+			this.ws.close();
+			this.ws = null;
+		}
+		this.connected = false;
+	}
+
+	private scheduleReconnect() {
+		if (this.reconnectTimer || this.intentionalClose) return;
+		this.reconnectTimer = setTimeout(() => {
+			this.reconnectTimer = null;
+			if (auth.token && !this.intentionalClose) {
+				this.connectWS();
+			}
+		}, this.reconnectDelay);
+		this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelay);
 	}
 
 	async markRead(id: string): Promise<void> {
@@ -41,6 +131,12 @@ class NotificationStore {
 
 	push(notification: Notification) {
 		this.items = [notification, ...this.items];
+
+		toast.info(notification.title, {
+			description: notification.message,
+			duration: 5000
+		});
+
 		if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
 			new Notification(notification.title, { body: notification.message });
 		}

@@ -180,9 +180,10 @@ func main() {
 	adminService := admin.NewAdminService(adminRepo, rdb)
 	adminHandler := admin.NewAdminHandler(adminService, s3Client)
 
+	notifHub := notification.NewNotificationHub(rdb, cfg.JWTAccessSecret)
 	notifRepo := notification.NewNotificationRepository(db)
-	notifService := notification.NewNotificationServiceWithPush(notifRepo, rdb, pushSender)
-	notifHandler := notification.NewNotificationHandler(notifService)
+	notifService := notification.NewNotificationServiceFull(notifRepo, rdb, pushSender, notifHub)
+	notifHandler := notification.NewNotificationHandlerWithHub(notifService, notifHub)
 
 	supportRepo := support.NewSupportRepository(db)
 	supportService := support.NewSupportService(supportRepo, db)

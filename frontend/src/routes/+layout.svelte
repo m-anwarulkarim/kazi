@@ -24,11 +24,14 @@
 	$effect(() => {
 		if (typeof window === 'undefined') return;
 		if (!auth.isLoggedIn) {
+			notifications.disconnectWS();
 			const path = page.url.pathname;
 			const needsAuth = PROTECTED_PATHS.some(p => path === p || path.startsWith(p + '/'));
 			if (needsAuth) {
 				goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
 			}
+		} else if (!notifications.connected) {
+			notifications.fetch();
 		}
 	});
 

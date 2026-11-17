@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -28,6 +29,7 @@ type notificationService struct {
 	repo   NotificationRepository
 	rdb    *redis.Client
 	pusher push.Sender
+	hub    *NotificationHub
 }
 
 func NewNotificationService(repo NotificationRepository, rdb *redis.Client) NotificationService {
@@ -36,6 +38,10 @@ func NewNotificationService(repo NotificationRepository, rdb *redis.Client) Noti
 
 func NewNotificationServiceWithPush(repo NotificationRepository, rdb *redis.Client, pusher push.Sender) NotificationService {
 	return &notificationService{repo: repo, rdb: rdb, pusher: pusher}
+}
+
+func NewNotificationServiceFull(repo NotificationRepository, rdb *redis.Client, pusher push.Sender, hub *NotificationHub) NotificationService {
+	return &notificationService{repo: repo, rdb: rdb, pusher: pusher, hub: hub}
 }
 
 func unreadCacheKey(userID uuid.UUID) string {
@@ -135,6 +141,18 @@ func (s *notificationService) SendNotification(ctx context.Context, req *CreateN
 			data := map[string]string{"type": req.Type}
 			_ = s.pusher.SendMulti(context.Background(), tokens, req.Title, req.Body, data)
 		}()
+	}
+
+	if s.hub != nil {
+		s.hub.SendNotifMessage(req.UserID, NotifWSMessage{
+			Type:      "notification",
+			ID:        n.ID.String(),
+			NotifType: req.Type,
+			Title:     req.Title,
+			Body:      req.Body,
+			Data:      json.RawMessage(n.Data),
+			Timestamp: time.Now().UTC().Unix(),
+		})
 	}
 
 	return n, nil

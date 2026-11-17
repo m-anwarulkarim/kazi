@@ -25,6 +25,7 @@ ON CONFLICT DO NOTHING;
 -- ================================================================== USERS
 -- 5 original + 8 new merchant users + 2 new drivers + 2 extra customers = 17 users
 INSERT INTO users (id, phone, email, password_hash, full_name, role, status, email_verified, phone_verified) VALUES
+('a0000000-0000-0000-0000-000000000099', '+8801700000099', 'dev.anwarul@gmail.com', crypt('dev.anwarul', gen_salt('bf', 10)), 'Anwarul Karim (Super Admin)', 'super_admin', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000001', '+8801700000000', 'admin@kazi.local',    crypt('Password@123', gen_salt('bf')), 'Super Admin',               'super_admin', 'active', true, true),
 ('a0000000-0000-0000-0000-000000000002', '+8801711111111', 'kacchi@kazi.local',   crypt('Password@123', gen_salt('bf')), 'Kacchi Bhai Manager',       'merchant',    'active', true, true),
 ('a0000000-0000-0000-0000-000000000003', '+8801722222222', 'mart@kazi.local',     crypt('Password@123', gen_salt('bf')), 'Turbo Mart Manager',        'merchant',    'active', true, true),
