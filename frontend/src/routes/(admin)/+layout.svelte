@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -19,6 +20,7 @@
 		Users,
 		ShieldAlert,
 		Sliders,
+		Palette,
 		Settings,
 		Search,
 		Bell,
@@ -46,6 +48,7 @@
 	} from 'lucide-svelte';
 
 	import { auth } from '$lib/stores/auth.svelte';
+	import { customization } from '$lib/stores/customization.svelte';
 	import { goto } from '$app/navigation';
 
 	let { children }: LayoutProps = $props();
@@ -53,6 +56,10 @@
 	let mobileMenuOpen = $state(false);
 	let authChecked = $state(false);
 	let isLoginPage = $derived(page.url.pathname === '/admin/login');
+
+	onMount(() => {
+		customization.init();
+	});
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
@@ -73,6 +80,7 @@
 	});
 	let dashboardSubmenuOpen = $state(true); // Default open for easy navigation
 	let ordersSubmenuOpen = $state(false);
+	let customizationSubmenuOpen = $state(true);
 
 	// Submenu definition under Dashboard
 	const dashboardSubItems = [
@@ -122,10 +130,23 @@
 			badge: '1'
 		},
 		{
-			title: 'Customization',
+			title: 'মার্চেন্ট স্টোরস',
 			href: '/admin/stores',
-			icon: Sliders,
-			hasSubmenu: true
+			icon: Store,
+			badge: ''
+		},
+		{
+			title: 'Customization',
+			href: '/admin/customization',
+			icon: Palette,
+			hasSubmenu: true,
+			submenu: [
+				{ title: 'Carousel', href: '/admin/banners?tab=carousel' },
+				{ title: 'Banner', href: '/admin/banners' },
+				{ title: 'PopUp', href: '/admin/campaigns?tab=popup' },
+				{ title: 'Website Information', href: '/admin/settings' },
+				{ title: 'Theme View', href: '/admin/customization' }
+			]
 		},
 		{
 			title: 'Settings',
@@ -206,7 +227,7 @@
 	}
 
 	// Dynamic Page Title
-	const currentTitle = $derived(() => {
+	const currentTitle = $derived.by(() => {
 		if (page.url.pathname.includes('/ip-block')) return 'IP Block';
 		if (page.url.pathname.includes('/visitors')) return 'Visitor Analytics';
 		if (page.url.pathname.includes('/my-activity') || page.url.pathname.includes('/activity')) return 'My Activity';
@@ -215,12 +236,13 @@
 		if (page.url.pathname.includes('/orders')) return 'Orders Management';
 		if (page.url.pathname.includes('/courier-hub')) return 'Courier Hub (3PL)';
 		if (page.url.pathname.includes('/products')) return 'Product Catalog';
-		if (page.url.pathname.includes('/stores')) return 'Merchant Stores';
+		if (page.url.pathname.includes('/stores')) return 'Merchant Stores (মার্চেন্ট স্টোরস)';
+		if (page.url.pathname.includes('/customization')) return 'Theme Customization (থিম ও ডিজাইন স্টুডিও)';
 		if (page.url.pathname.includes('/banners')) return 'প্রোমো ব্যানার ম্যানেজমেন্ট';
-			if (page.url.pathname.includes('/campaigns')) return 'ক্যাম্পেইন ম্যানেজমেন্ট';
-			if (page.url.pathname.includes('/support-tickets')) return 'সাপোর্ট টিকেট ম্যানেজমেন্ট';
-			if (page.url.pathname.includes('/refund-claims')) return 'রিফান্ড ক্লেইম ম্যানেজমেন্ট';
-			if (page.url.pathname.includes('/settings')) return 'System Settings';
+		if (page.url.pathname.includes('/campaigns')) return 'ক্যাম্পেইন ম্যানেজমেন্ট';
+		if (page.url.pathname.includes('/support-tickets')) return 'সাপোর্ট টিকেট ম্যানেজমেন্ট';
+		if (page.url.pathname.includes('/refund-claims')) return 'রিফান্ড ক্লেইম ম্যানেজমেন্ট';
+		if (page.url.pathname.includes('/settings')) return 'System Settings';
 		return 'Dashboard Overview';
 	});
 </script>
@@ -344,34 +366,78 @@
 			<!-- 2. Other Menu Items Matching Image -->
 			{#each mainNavItems as item}
 				{@const active = isItemActive(item.href)}
-				<a
-					href={item.href}
-					class="flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold transition-all group {active
-						? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
-						: 'text-slate-800 hover:text-slate-900 hover:bg-slate-100/70'}"
-				>
-					<div class="flex items-center gap-3.5">
-						<item.icon class="w-5 h-5 {active ? 'text-white' : 'text-slate-800 group-hover:text-slate-900'} shrink-0 stroke-[2.2]" />
-						<span class="tracking-tight">{item.title}</span>
-					</div>
+				{#if item.submenu}
+					<div>
+						<button
+							type="button"
+							onclick={() => (customizationSubmenuOpen = !customizationSubmenuOpen)}
+							class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold transition-all cursor-pointer {active
+								? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+								: 'text-slate-800 hover:text-slate-900 hover:bg-slate-100/70'}"
+						>
+							<div class="flex items-center gap-3.5">
+								<item.icon class="w-5 h-5 {active ? 'text-white' : 'text-slate-800'} shrink-0 stroke-[2.2]" />
+								<span class="tracking-tight">{item.title}</span>
+							</div>
 
-					<div class="flex items-center gap-2">
-						{#if item.badge}
-							<span
-								class="min-w-[24px] h-[22px] px-2 rounded-full text-xs font-bold flex items-center justify-center {active
-									? 'bg-white/20 text-white'
-									: item.badgeType === 'hub'
-									? 'bg-[#ECEAFE] text-[#5B4DFF]'
-									: 'bg-slate-100 text-slate-700 group-hover:bg-slate-200'}"
-							>
-								{item.badge}
-							</span>
-						{/if}
-						{#if item.hasSubmenu}
-							<ChevronDown class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+							<div class="flex items-center gap-2">
+								{#if customizationSubmenuOpen}
+									<ChevronUp class="w-4 h-4 {active ? 'text-white' : 'text-slate-400'} stroke-[2]" />
+								{:else}
+									<ChevronDown class="w-4 h-4 {active ? 'text-white' : 'text-slate-400'} stroke-[2]" />
+								{/if}
+							</div>
+						</button>
+
+						{#if customizationSubmenuOpen}
+							<div class="mt-1.5 ml-4 pl-3.5 border-l-2 border-slate-200/80 space-y-1 py-1 animate-in fade-in slide-in-from-top-1 duration-150">
+								{#each item.submenu as sub}
+									{@const isSubActive = page.url.pathname === sub.href || (sub.href === '/admin/customization' && page.url.pathname.startsWith('/admin/customization'))}
+									<a
+										href={sub.href}
+										class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-semibold transition-all group {isSubActive
+											? 'text-[#5B4DFF] font-bold bg-violet-50/90'
+											: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/60'}"
+									>
+										<div class="flex items-center gap-2.5">
+											<span class="w-2 h-2 rounded-full {isSubActive ? 'bg-[#5B4DFF]' : 'bg-slate-300 group-hover:bg-slate-400'}"></span>
+											<span>{sub.title}</span>
+										</div>
+									</a>
+								{/each}
+							</div>
 						{/if}
 					</div>
-				</a>
+				{:else}
+					<a
+						href={item.href}
+						class="flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold transition-all group {active
+							? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+							: 'text-slate-800 hover:text-slate-900 hover:bg-slate-100/70'}"
+					>
+						<div class="flex items-center gap-3.5">
+							<item.icon class="w-5 h-5 {active ? 'text-white' : 'text-slate-800 group-hover:text-slate-900'} shrink-0 stroke-[2.2]" />
+							<span class="tracking-tight">{item.title}</span>
+						</div>
+
+						<div class="flex items-center gap-2">
+							{#if item.badge}
+								<span
+									class="min-w-[24px] h-[22px] px-2 rounded-full text-xs font-bold flex items-center justify-center {active
+										? 'bg-white/20 text-white'
+										: item.badgeType === 'hub'
+										? 'bg-[#ECEAFE] text-[#5B4DFF]'
+										: 'bg-slate-100 text-slate-700 group-hover:bg-slate-200'}"
+								>
+									{item.badge}
+								</span>
+							{/if}
+							{#if item.hasSubmenu}
+								<ChevronDown class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+							{/if}
+						</div>
+					</a>
+				{/if}
 			{/each}
 		</nav>
 
@@ -463,7 +529,7 @@
 		<header class="hidden lg:flex h-16 bg-white border-b border-slate-200/80 sticky top-0 z-20 items-center justify-between px-8 shadow-2xs">
 			<div class="flex items-center gap-3">
 				<h2 class="text-base font-extrabold text-slate-900 tracking-tight">
-					{currentTitle()}
+					{currentTitle}
 				</h2>
 
 				<!-- Tutorial Button with Play Icon -->
@@ -583,32 +649,66 @@
 
 						<!-- Rest of Mobile Items -->
 						{#each mainNavItems as item}
-							<a
-								href={item.href}
-								onclick={() => (mobileMenuOpen = false)}
-								class="flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold {isItemActive(item.href)
-									? 'bg-slate-100/90 text-slate-900 shadow-2xs'
-									: 'text-slate-800 hover:bg-slate-100/70'}"
-							>
-								<div class="flex items-center gap-3.5">
-									<item.icon class="w-5 h-5 {isItemActive(item.href) ? 'text-[#5B4DFF]' : 'text-slate-800'} stroke-[2.2]" />
-									<span>{item.title}</span>
-								</div>
-								<div class="flex items-center gap-2">
-									{#if item.badge}
-										<span
-											class="min-w-[24px] h-[22px] px-2 rounded-full text-xs font-bold flex items-center justify-center {item.badgeType === 'hub'
-												? 'bg-[#ECEAFE] text-[#5B4DFF]'
-												: 'bg-slate-100 text-slate-700'}"
-										>
-											{item.badge}
-										</span>
-									{/if}
-									{#if item.hasSubmenu}
+							{#if item.submenu}
+								<div>
+									<button
+										type="button"
+										onclick={() => (customizationSubmenuOpen = !customizationSubmenuOpen)}
+										class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold {isItemActive(item.href)
+											? 'bg-slate-100/90 text-slate-900 shadow-2xs'
+											: 'text-slate-800 hover:bg-slate-100/70'}"
+									>
+										<div class="flex items-center gap-3.5">
+											<item.icon class="w-5 h-5 {isItemActive(item.href) ? 'text-[#5B4DFF]' : 'text-slate-800'} stroke-[2.2]" />
+											<span>{item.title}</span>
+										</div>
 										<ChevronDown class="w-4 h-4 text-slate-400 stroke-[2]" />
+									</button>
+
+									{#if customizationSubmenuOpen}
+										<div class="mt-1 ml-4 pl-3.5 border-l-2 border-slate-200/80 space-y-1 py-1">
+											{#each item.submenu as sub}
+												{@const isSubActive = page.url.pathname === sub.href || (sub.href === '/admin/customization' && page.url.pathname.startsWith('/admin/customization'))}
+												<a
+													href={sub.href}
+													onclick={() => (mobileMenuOpen = false)}
+													class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold {isSubActive ? 'text-[#5B4DFF] font-bold bg-violet-50' : 'text-slate-600 hover:text-slate-900'}"
+												>
+													<span class="w-1.5 h-1.5 rounded-full {isSubActive ? 'bg-[#5B4DFF]' : 'bg-slate-300'}"></span>
+													<span>{sub.title}</span>
+												</a>
+											{/each}
+										</div>
 									{/if}
 								</div>
-							</a>
+							{:else}
+								<a
+									href={item.href}
+									onclick={() => (mobileMenuOpen = false)}
+									class="flex items-center justify-between px-4 py-3.5 rounded-2xl text-[15px] font-bold {isItemActive(item.href)
+										? 'bg-slate-100/90 text-slate-900 shadow-2xs'
+										: 'text-slate-800 hover:bg-slate-100/70'}"
+								>
+									<div class="flex items-center gap-3.5">
+										<item.icon class="w-5 h-5 {isItemActive(item.href) ? 'text-[#5B4DFF]' : 'text-slate-800'} stroke-[2.2]" />
+										<span>{item.title}</span>
+									</div>
+									<div class="flex items-center gap-2">
+										{#if item.badge}
+											<span
+												class="min-w-[24px] h-[22px] px-2 rounded-full text-xs font-bold flex items-center justify-center {item.badgeType === 'hub'
+													? 'bg-[#ECEAFE] text-[#5B4DFF]'
+													: 'bg-slate-100 text-slate-700'}"
+											>
+												{item.badge}
+											</span>
+										{/if}
+										{#if item.hasSubmenu}
+											<ChevronDown class="w-4 h-4 text-slate-400 stroke-[2]" />
+										{/if}
+									</div>
+								</a>
+							{/if}
 						{/each}
 					</nav>
 				</div>

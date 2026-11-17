@@ -11,6 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { notifications } from '$lib/stores/notification.svelte';
+	import { customization } from '$lib/stores/customization.svelte';
 	import VoiceAssistant from '$lib/components/ai/voice-assistant.svelte';
 	import HolographicBg from '$lib/components/ui/holographic-bg.svelte';
 	import type { LayoutProps } from './$types';
@@ -43,6 +44,7 @@
 	);
 
 	onMount(() => {
+		customization.init();
 		// Default to light mode: reset previously cached 'system' or uninitialized mode
 		const lightModeInitialized = localStorage.getItem('kazi-theme-initialized-v1');
 		if (!lightModeInitialized) {

@@ -171,66 +171,72 @@
 	<title>কাজী প্রাইম | ফ্রি ডেলিভারি ও এক্সক্লুসিভ অফার</title>
 </svelte:head>
 
-<div class="min-h-screen pb-20 space-y-8">
+<div class="min-h-screen pb-20 space-y-8 bg-slate-50 dark:bg-[#0a0a1a] text-slate-900 dark:text-white transition-colors duration-200 relative overflow-hidden">
 	<!-- ============================================ -->
 	<!-- HERO: KAZI PRIME BENEFITS SHOWCASE            -->
 	<!-- ============================================ -->
-	<section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-[#5B4DFF] text-white p-8 sm:p-12 shadow-xl shadow-[#5B4DFF]/25 border border-violet-400/30">
-		<div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-white/10 blur-3xl pointer-events-none"></div>
-		<div class="absolute -left-10 -bottom-10 w-60 h-60 rounded-full bg-amber-400/20 blur-3xl pointer-events-none"></div>
-		<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none"></div>
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+		<section class="relative overflow-hidden rounded-3xl bg-white dark:bg-white/[0.04] backdrop-blur-2xl border border-slate-200/90 dark:border-white/[0.08] p-8 sm:p-12 shadow-sm dark:shadow-none transition-all">
+			<!-- Subtle ambient gradients matching homepage -->
+			<div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-violet-400/10 dark:bg-violet-600/15 blur-3xl pointer-events-none"></div>
+			<div class="absolute -left-10 -bottom-10 w-60 h-60 rounded-full bg-amber-400/10 dark:bg-amber-500/15 blur-3xl pointer-events-none"></div>
+			<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-cyan-400/5 dark:bg-cyan-500/10 blur-3xl pointer-events-none"></div>
 
-		<div class="relative z-10 max-w-4xl mx-auto text-center space-y-6">
-			<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold backdrop-blur-md shadow-xs">
-				<Crown class="w-4 h-4 text-amber-300 fill-amber-300" />
-				<span>কাজী প্রাইম মেম্বারশিপ</span>
+			<!-- Subtle radial dots pattern matching homepage -->
+			<div class="absolute inset-0 opacity-[0.04] dark:opacity-[0.06] pointer-events-none" style="background-image: radial-gradient(circle at 20% 50%, currentColor 1px, transparent 1px), radial-gradient(circle at 80% 20%, currentColor 1px, transparent 1px); background-size: 60px 60px;"></div>
+
+			<div class="relative z-10 max-w-4xl mx-auto text-center space-y-6">
+				<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold backdrop-blur-md">
+					<Crown class="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-400" />
+					<span>কাজী প্রাইম মেম্বারশিপ</span>
+				</div>
+
+				<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
+					আনলিমিটেড <span class="text-[#5B4DFF] dark:text-amber-400">ফ্রি ডেলিভারি</span> ও<br />
+					এক্সক্লুসিভ সুবিধা উপভোগ করুন
+				</h1>
+
+				<p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
+					কাজী প্রাইম সাবস্ক্রাইব করে প্রতিটি ফুড ও টার্বো মার্ট অর্ডারে ডেলিভারি ফি বাঁচান, প্রায়োরিটি সাপোর্ট পান, এবং মেম্বার-অনলি ডিলসে এক্সক্লুসিভ অ্যাক্সেস নিন।
+				</p>
+
+				<!-- Benefit Highlights -->
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 max-w-3xl mx-auto">
+					<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] backdrop-blur-md transition-all shadow-2xs hover:border-violet-400/30 text-left">
+						<div class="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
+							<Bike class="w-5 h-5" />
+						</div>
+						<div>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">ফ্রি ডেলিভারি</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">সব ফুড ও মার্ট অর্ডারে</p>
+						</div>
+					</div>
+
+					<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] backdrop-blur-md transition-all shadow-2xs hover:border-violet-400/30 text-left">
+						<div class="w-10 h-10 rounded-xl bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 border border-violet-500/20">
+							<Shield class="w-5 h-5" />
+						</div>
+						<div>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">প্রায়োরিটি সাপোর্ট</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">দ্রুত সমস্যা সমাধান</p>
+						</div>
+					</div>
+
+					<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] backdrop-blur-md transition-all shadow-2xs hover:border-violet-400/30 text-left">
+						<div class="w-10 h-10 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
+							<Gift class="w-5 h-5" />
+						</div>
+						<div>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">এক্সক্লুসিভ অফার</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">মেম্বার-অনলি ডিলস</p>
+						</div>
+					</div>
+				</div>
 			</div>
+		</section>
+	</div>
 
-			<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-white drop-shadow-xs">
-				আনলিমিটেড <span class="text-amber-300">ফ্রি ডেলিভারি</span> ও<br />
-				এক্সক্লুসিভ সুবিধা উপভোগ করুন
-			</h1>
-
-			<p class="text-sm sm:text-base text-violet-100 max-w-2xl mx-auto leading-relaxed font-medium">
-				কাজী প্রাইম সাবস্ক্রাইব করে প্রতিটি ফুড ও টার্বো মার্ট অর্ডারে ডেলিভারি ফি বাঁচান, প্রায়োরিটি সাপোর্ট পান, এবং মেম্বার-অনলি ডিলসে এক্সক্লুসিভ অ্যাক্সেস নিন।
-			</p>
-
-			<!-- Benefit Highlights -->
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 max-w-3xl mx-auto">
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
-					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-						<Bike class="w-5 h-5 text-emerald-300" />
-					</div>
-					<div>
-						<h3 class="text-xs font-black text-white">ফ্রি ডেলিভারি</h3>
-						<p class="text-[10px] text-violet-100 font-semibold">সব ফুড ও মার্ট অর্ডারে</p>
-					</div>
-				</div>
-
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
-					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-						<Shield class="w-5 h-5 text-amber-300" />
-					</div>
-					<div>
-						<h3 class="text-xs font-black text-white">প্রায়োরিটি সাপোর্ট</h3>
-						<p class="text-[10px] text-violet-100 font-semibold">দ্রুত সমস্যা সমাধান</p>
-					</div>
-				</div>
-
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
-					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-						<Gift class="w-5 h-5 text-cyan-300" />
-					</div>
-					<div>
-						<h3 class="text-xs font-black text-white">এক্সক্লুসিভ অফার</h3>
-						<p class="text-[10px] text-violet-100 font-semibold">মেম্বার-অনলি ডিলস</p>
-					</div>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+	<div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
 		<!-- ============================================ -->
 		<!-- CURRENT SUBSCRIPTION STATUS                   -->
 		<!-- ============================================ -->
@@ -241,7 +247,7 @@
 					<span>আপনার বর্তমান সাবস্ক্রিপশন</span>
 				</h2>
 
-				<Card class="rounded-3xl border-emerald-200/60 dark:border-emerald-800/40 shadow-sm bg-gradient-to-r from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-slate-900 overflow-hidden">
+				<Card class="rounded-3xl border border-emerald-200/80 dark:border-emerald-800/40 shadow-xs dark:shadow-none bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl overflow-hidden">
 					<CardContent class="p-6 sm:p-8">
 						<div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
 							<div class="space-y-3">
@@ -325,7 +331,7 @@
 						{@const meta = planMeta[plan.plan] || planMeta.MONTHLY}
 						{@const IconComp = meta.icon}
 						{@const isCurrentPlan = isActive && currentSub?.plan === plan.plan}
-						<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-lg transition-all overflow-hidden relative {meta.popular ? `ring-2 ${meta.ring}` : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
+						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {meta.popular ? 'ring-2 ring-[#5B4DFF]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
 							{#if meta.popular}
 								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {meta.accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
 									সবচেয়ে জনপ্রিয়
@@ -416,11 +422,11 @@
 					<span>সাবস্ক্রিপশন ইতিহাস</span>
 				</h2>
 
-				<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+				<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs dark:shadow-none overflow-hidden">
 					<div class="overflow-x-auto">
 						<table class="w-full text-left">
 							<thead>
-								<tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800">
+								<tr class="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.02]">
 									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">প্ল্যান</th>
 									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">স্ট্যাটাস</th>
 									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মূল্য</th>
@@ -431,7 +437,7 @@
 							</thead>
 							<tbody>
 								{#each history as sub}
-									<tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/50 dark:bg-slate-800 transition-colors">
+									<tr class="border-b border-slate-100 dark:border-white/[0.04] hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition-colors">
 										<td class="px-5 py-3.5">
 											<div class="flex items-center gap-2">
 												<Crown class="w-4 h-4 text-amber-500" />
@@ -459,14 +465,14 @@
 		<!-- ============================================ -->
 		<!-- FAQ / TRUST SECTION                           -->
 		<!-- ============================================ -->
-		<section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 p-8 sm:p-10 space-y-6 shadow-xs">
+		<section class="rounded-3xl bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] p-8 sm:p-10 space-y-6 shadow-xs dark:shadow-none">
 			<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight text-center flex items-center justify-center gap-2">
 				<Shield class="w-5 h-5 text-[#5B4DFF]" />
 				<span>প্রায়শই জিজ্ঞাসিত প্রশ্নাবলী</span>
 			</h2>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
-				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
+				<div class="p-5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/[0.06] space-y-2">
 					<h3 class="text-xs font-black text-slate-900 dark:text-white">প্রাইম কখন থেকে সক্রিয় হবে?</h3>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">সাবস্ক্রাইব করার সাথে সাথেই প্রাইম সুবিধা সক্রিয় হয়ে যাবে এবং আপনি তৎক্ষণাৎ ফ্রি ডেলিভারি সুবিধা পাবেন।</p>
 				</div>

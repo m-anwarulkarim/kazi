@@ -29,8 +29,7 @@
 		Trophy,
 		Users2,
 		Wallet,
-		Gift,
-		ShieldCheck
+		Gift
 	} from 'lucide-svelte';
 	import { toggleMode, mode } from 'mode-watcher';
 	import { theme } from '$lib/stores/theme.svelte';
@@ -192,16 +191,6 @@
 				</span>
 			</a>
 
-			<!-- Super / Universal Access Quick Switcher (Desktop) -->
-			{#if auth.isSuperUser}
-				<div class="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 shadow-2xs">
-					<span class="text-[10px] font-black text-violet-700 dark:text-violet-300">অ্যাক্সেস:</span>
-					<a href="/admin" class="px-2 py-0.5 rounded-lg text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/60 transition-colors">🛡️ অ্যাডমিন</a>
-					<a href="/merchant" class="px-2 py-0.5 rounded-lg text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors">🍽️ মার্চেন্ট</a>
-					<a href="/rider" class="px-2 py-0.5 rounded-lg text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors">🏍️ রাইডার</a>
-				</div>
-			{/if}
-
 			<!-- Notification Bell (Always visible) -->
 			<a
 				href="/notifications"
@@ -327,37 +316,6 @@
 						প্রোফাইল
 					</a>
 				</div>
-
-				{#if auth.isSuperUser}
-					<div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
-						<p class="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 mb-2 flex items-center gap-1">
-							<ShieldCheck class="w-3.5 h-3.5" /> ইউনিভার্সাল মাস্টার অ্যাক্সেস
-						</p>
-						<div class="grid grid-cols-3 gap-1.5">
-							<a
-								href="/admin"
-								onclick={closeMobileMenu}
-								class="px-2 py-1.5 rounded-xl bg-violet-100/80 dark:bg-violet-950/60 hover:bg-violet-200 text-violet-900 dark:text-violet-200 text-center text-[11px] font-bold transition-all border border-violet-200 dark:border-violet-800"
-							>
-								🛡️ অ্যাডমিন
-							</a>
-							<a
-								href="/merchant"
-								onclick={closeMobileMenu}
-								class="px-2 py-1.5 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 hover:bg-amber-200 text-amber-900 dark:text-amber-200 text-center text-[11px] font-bold transition-all border border-amber-200 dark:border-amber-800"
-							>
-								🍽️ মার্চেন্ট
-							</a>
-							<a
-								href="/rider"
-								onclick={closeMobileMenu}
-								class="px-2 py-1.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 hover:bg-emerald-200 text-emerald-900 dark:text-emerald-200 text-center text-[11px] font-bold transition-all border border-emerald-200 dark:border-emerald-800"
-							>
-								🏍️ রাইডার
-							</a>
-						</div>
-					</div>
-				{/if}
 			{:else}
 				<div class="flex items-center justify-between gap-3">
 					<div>

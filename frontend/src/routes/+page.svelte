@@ -8,7 +8,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import SearchModal from '$lib/components/layout/search-modal.svelte';
+	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import OfferCampaignSlider from '$lib/components/home/offer-campaign-slider.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
@@ -310,10 +310,38 @@
 	let selectedCuisine = $state('ALL');
 	let favoriteStoreIds = $state<Record<string, boolean>>({});
 	let showLocationModal = $state(false);
-	let isSearchModalOpen = $state(false);
 	let showAppQrModal = $state(false);
 	let aiRecommendations = $state<AIRecommendation[]>([]);
 	let aiTrending = $state<AITrendingItem[]>([]);
+
+	// Sync global searchModal store with home page data and search query
+	$effect(() => {
+		searchModal.setData(
+			restaurants.map((r) => ({
+				id: r.id,
+				business_name: r.business_name,
+				slug: r.slug,
+				rating_avg: r.rating_avg,
+				distance_km: r.distance_km,
+				prep_time_avg: r.prep_time_avg,
+				banner_url: r.banner_url,
+				logo_url: r.logo_url
+			})),
+			trendingDishes
+		);
+	});
+
+	$effect(() => {
+		searchModal.onSelectKeywordCallback = (kw) => {
+			searchQuery = kw;
+		};
+	});
+
+	$effect(() => {
+		if (searchModal.searchQuery !== searchQuery) {
+			searchQuery = searchModal.searchQuery;
+		}
+	});
 
 	// GPS Location State linked to userLocation store
 	let currentLat = $derived(userLocation.lat);
@@ -902,20 +930,11 @@
 		}, 4200);
 	});
 
-	function handleGlobalKeyDown(e: KeyboardEvent) {
-		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-			e.preventDefault();
-			isSearchModalOpen = !isSearchModalOpen;
-		}
-	}
-
 	onDestroy(() => {
 		if (cuisineAutoScrollInterval) clearInterval(cuisineAutoScrollInterval);
 		if (brandAutoScrollInterval) clearInterval(brandAutoScrollInterval);
 	});
 </script>
-
-<svelte:window onkeydown={handleGlobalKeyDown} />
 
 <svelte:head>
 	<title>KAZI SuperApp | ফুড, ১০-মিনিট টার্বো মার্ট ও পার্সেল কুরিয়ার</title>
@@ -947,8 +966,8 @@
 					<div
 						role="button"
 						tabindex="0"
-						onclick={() => (isSearchModalOpen = true)}
-						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (isSearchModalOpen = true)}
+						onclick={() => searchModal.open(searchQuery)}
+						onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && searchModal.open(searchQuery)}
 						class="w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-slate-100 hover:bg-slate-200/70 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-slate-200 dark:border-white/[0.08] text-xs text-left group transition-all cursor-pointer hover:border-violet-400/30 hover:shadow-[0_0_20px_rgba(139,92,246,0.1)]"
 					>
 						<div class="flex items-center gap-2 min-w-0">
@@ -964,6 +983,7 @@
 								onclick={(e) => {
 									e.stopPropagation();
 									searchQuery = '';
+									searchModal.searchQuery = '';
 								}}
 								class="w-5 h-5 rounded-full bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 flex items-center justify-center text-xs shrink-0 cursor-pointer"
 								aria-label="Clear search"
@@ -1335,7 +1355,7 @@
 					<Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
 					<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো রেস্তোরাঁ পাওয়া যায়নি</h3>
 					<p class="text-xs text-slate-500 dark:text-slate-400">অনুগ্রহ করে ভিন্ন কোনো খাবার বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
-					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10">
+					<Button onclick={() => { selectedCuisine = 'ALL'; searchQuery = ''; searchModal.searchQuery = ''; }} variant="outline" class="rounded-full text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10">
 						সব ফিল্টার রিসেট করুন
 					</Button>
 				</div>
@@ -1671,17 +1691,6 @@
 			{/if}
 		</div>
 	</aside>
-
-	<!-- Rappi-Style Search Popup Modal -->
-	<SearchModal
-		bind:isOpen={isSearchModalOpen}
-		bind:searchQuery={searchQuery}
-		restaurants={restaurants.map((r) => ({ id: r.id, business_name: r.business_name, slug: r.slug, rating_avg: r.rating_avg, distance_km: r.distance_km, prep_time_avg: r.prep_time_avg, banner_url: r.banner_url, logo_url: r.logo_url }))}
-		dishes={trendingDishes}
-		onSelectKeyword={(kw) => {
-			searchQuery = kw;
-		}}
-	/>
 
 	<!-- Location Selector Popup Modal (What's your exact location + Map + Realtime Geocoding) -->
 	<LocationModal

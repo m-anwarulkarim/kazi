@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Flame, UtensilsCrossed, Bike, Store, Phone, Heart, Shield } from 'lucide-svelte';
+	import { Flame, UtensilsCrossed, Bike, Store, Phone, Heart } from 'lucide-svelte';
 </script>
 
 <footer class="w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700/80 dark:border-slate-700/80 py-12 mt-auto">
@@ -61,12 +61,6 @@
 						<a href="/rider/login" class="hover:text-[#5B4DFF] dark:hover:text-violet-400 transition-colors flex items-center gap-1.5 font-medium">
 							<Bike class="w-3.5 h-3.5 text-emerald-500" />
 							<span>রাইডার ফ্লিট লগইন</span>
-						</a>
-					</li>
-					<li>
-						<a href="/admin/login" class="hover:text-[#5B4DFF] dark:hover:text-violet-400 transition-colors flex items-center gap-1.5 font-medium">
-							<Shield class="w-3.5 h-3.5 text-violet-500" />
-							<span>অ্যাডমিন কনসোল লগইন</span>
 						</a>
 					</li>
 				</ul>

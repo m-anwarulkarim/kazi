@@ -97,16 +97,20 @@
 		loadOverview();
 	});
 
-	function getStatusBadgeClass(status: string): string {
-		switch (status) {
+	function getStatusBadgeClass(status?: string): string {
+		switch ((status || '').toUpperCase()) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'bg-blue-50 text-blue-700 border-blue-200';
 			case 'PREPARING':
 				return 'bg-purple-50 text-purple-700 border-purple-200';
+			case 'CONFIRMED':
 			case 'READY_FOR_PICKUP':
 				return 'bg-amber-50 text-amber-700 border-amber-200';
+			case 'ASSIGNED':
 			case 'RIDER_ASSIGNED':
 				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+			case 'ON_THE_WAY':
 			case 'PICKED_UP':
 				return 'bg-cyan-50 text-cyan-700 border-cyan-200';
 			case 'DELIVERED':
@@ -118,16 +122,20 @@
 		}
 	}
 
-	function getStatusBangla(status: string): string {
-		switch (status) {
+	function getStatusBangla(status?: string): string {
+		switch ((status || '').toUpperCase()) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'নতুন অর্ডার';
 			case 'PREPARING':
 				return 'প্রস্তুত হচ্ছে';
+			case 'CONFIRMED':
 			case 'READY_FOR_PICKUP':
 				return 'পিকআপের জন্য প্রস্তুত';
+			case 'ASSIGNED':
 			case 'RIDER_ASSIGNED':
 				return 'রাইডার নির্ধারিত';
+			case 'ON_THE_WAY':
 			case 'PICKED_UP':
 				return 'ডেলিভারিতে আছে';
 			case 'DELIVERED':
@@ -135,20 +143,20 @@
 			case 'CANCELLED':
 				return 'বাতিল';
 			default:
-				return status;
+				return status || '';
 		}
 	}
 
 	// Calculate max sales for chart scaling
 	let maxSales = $derived.by(() => {
-		if (!data || !data.sales_trend || data.sales_trend.length === 0) return 1000;
-		const max = Math.max(...data.sales_trend.map((p) => p.sales));
+		if (!data?.sales_trend || !Array.isArray(data.sales_trend) || data.sales_trend.length === 0) return 1000;
+		const max = Math.max(...data.sales_trend.map((p) => p.sales || 0));
 		return max > 0 ? max * 1.25 : 1000;
 	});
 
 	let totalStatusOrders = $derived.by(() => {
-		if (!data || !data.status_breakdown) return 1;
-		const sum = data.status_breakdown.reduce((acc, curr) => acc + curr.count, 0);
+		if (!data?.status_breakdown || !Array.isArray(data.status_breakdown)) return 1;
+		const sum = data.status_breakdown.reduce((acc, curr) => acc + (curr.count || 0), 0);
 		return sum > 0 ? sum : 1;
 	});
 </script>
@@ -341,7 +349,7 @@
 						প্রাপ্য ব্যালেন্স
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-2 font-mono">
-						৳{data?.courier_banner?.available_bal !== undefined ? data.courier_banner.available_bal.toLocaleString('bn-BD') : '২৪,৫৮০'}
+						৳{data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal).toLocaleString('bn-BD') : '২৪,৫৮০'}
 					</div>
 					<div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
 						<CheckCircle2 class="w-3 h-3" />
@@ -394,7 +402,7 @@
 						নেট COD কালেকশন
 					</div>
 					<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">
-						৳{data?.courier_banner?.net_cod_amount !== undefined ? data.courier_banner.net_cod_amount.toLocaleString('bn-BD') : '০'}
+						৳{data?.courier_banner?.net_cod_amount != null ? Number(data.courier_banner.net_cod_amount).toLocaleString('bn-BD') : '০'}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
 						ক্যাশ অন ডেলিভারি
@@ -527,7 +535,7 @@
 										<span>{order.order_number}</span>
 									</a>
 									<span class="text-[10px] text-slate-400 block font-normal">
-										{new Date(order.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}
+										{order.created_at ? new Date(order.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) : ''}
 									</span>
 								</Table.Cell>
 
