@@ -46,6 +46,12 @@ type Config struct {
 	MeilisearchURL    string `mapstructure:"MEILISEARCH_URL"`
 	MeilisearchAPIKey string `mapstructure:"MEILISEARCH_API_KEY"`
 
+	// SMS Gateway
+	SMSProvider string `mapstructure:"SMS_PROVIDER"` // "log" or "http"
+	SMSAPIURL   string `mapstructure:"SMS_API_URL"`
+	SMSAPIKey   string `mapstructure:"SMS_API_KEY"`
+	SMSSenderID string `mapstructure:"SMS_SENDER_ID"`
+
 	// MinIO / S3
 	MinioEndpoint  string `mapstructure:"MINIO_ENDPOINT"`
 	MinioAccessKey string `mapstructure:"MINIO_ACCESS_KEY"`
@@ -53,6 +59,17 @@ type Config struct {
 	MinioBucket    string `mapstructure:"MINIO_BUCKET"`
 	MinioUseSSL    bool   `mapstructure:"MINIO_USE_SSL"`
 	StorageURL     string `mapstructure:"STORAGE_PUBLIC_URL"`
+
+	// FCM Push Notifications
+	FCMServerKey string `mapstructure:"FCM_SERVER_KEY"`
+
+	// SSLCommerz Payment Gateway
+	SSLStoreID   string `mapstructure:"SSL_STORE_ID"`
+	SSLStorePass string `mapstructure:"SSL_STORE_PASS"`
+	SSLSandbox   bool   `mapstructure:"SSL_SANDBOX"`
+
+	// Google Gemini AI (Image Search & AI Features)
+	GeminiAPIKey string `mapstructure:"GEMINI_API_KEY"`
 }
 
 func LoadConfig() (*Config, error) {
@@ -82,8 +99,12 @@ func LoadConfig() (*Config, error) {
 		"KAFKA_BROKERS", "KAFKA_CONSUMER_GROUP",
 		"NATS_URL",
 		"MEILISEARCH_URL", "MEILISEARCH_API_KEY",
+		"SMS_PROVIDER", "SMS_API_URL", "SMS_API_KEY", "SMS_SENDER_ID",
 		"MINIO_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_BUCKET", "MINIO_USE_SSL",
 		"STORAGE_PUBLIC_URL",
+		"FCM_SERVER_KEY",
+		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX",
+		"GEMINI_API_KEY",
 	} {
 		viper.BindEnv(key)
 	}
@@ -119,6 +140,9 @@ func LoadConfig() (*Config, error) {
 	}
 	if cfg.MeilisearchURL == "" {
 		cfg.MeilisearchURL = "http://localhost:7700"
+	}
+	if cfg.SMSProvider == "" {
+		cfg.SMSProvider = "log"
 	}
 	if cfg.MinioEndpoint == "" {
 		cfg.MinioEndpoint = "localhost:9000"

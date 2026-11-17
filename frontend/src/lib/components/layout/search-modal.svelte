@@ -1,15 +1,37 @@
 <script lang="ts">
-	import { Flame, Search, X, Star, Clock, MapPin, Plus, Store, Sparkles, TrendingUp } from 'lucide-svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import {
+		Flame,
+		Search,
+		X,
+		Star,
+		Clock,
+		MapPin,
+		Plus,
+		Store,
+		Sparkles,
+		TrendingUp,
+		Mic,
+		MicOff,
+		Camera,
+		ImageIcon,
+		Loader,
+		AlertCircle,
+		ChevronRight
+	} from 'lucide-svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface RestaurantItem {
 		id: string;
-		name: string;
+		business_name: string;
+		name?: string; // compat
 		slug?: string;
-		rating?: number;
+		rating_avg?: number;
+		rating?: number; // compat
 		distance_km?: number;
-		avg_prep_time?: number;
+		prep_time_avg?: number;
+		avg_prep_time?: number; // compat
 		banner_url?: string;
 		logo_url?: string;
 	}
@@ -23,6 +45,25 @@
 		basePrice: number;
 		discountPrice: number;
 		imageUrl?: string;
+	}
+
+	// Shape returned by GET /restaurants/search/products
+	interface ApiProductHit {
+		id: string;
+		name: string;
+		description?: string;
+		price: number;
+		merchant_id?: string;
+		is_available?: boolean;
+	}
+
+	// Shape returned by GET /restaurants/search
+	interface ApiMerchantHit {
+		id: string;
+		business_name?: string;
+		slug?: string;
+		rating_avg?: number;
+		banner_url?: string;
 	}
 
 	interface Props {
@@ -42,70 +83,79 @@
 	}: Props = $props();
 
 	let inputEl: HTMLInputElement | null = $state(null);
+	let imageFileInput: HTMLInputElement | null = $state(null);
 
-	// Featured Brands / Restaurants (Matching Rappi-style top circles)
+	// Voice search state
+	let isListening = $state(false);
+	let voiceSupported = $state(false);
+	let recognition: any = null;
+
+	// Image search state
+	let isImageSearching = $state(false);
+	let detectedFoods = $state<string[]>([]);
+	let imageSearchError = $state('');
+
+	// API search state (debounced backend search)
+	let apiProducts = $state<ApiProductHit[]>([]);
+	let apiMerchants = $state<ApiMerchantHit[]>([]);
+	let isApiSearching = $state(false);
+	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+	// Featured Brands
 	const featuredBrands = [
 		{
 			id: 'sultans',
 			name: "Sultan's Dine",
 			query: 'সুলতান',
-			bg: 'bg-amber-800',
-			logoText: 'SD',
-			logoUrl: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'kacchi',
 			name: 'Kacchi Bhai',
 			query: 'কাচ্চি ভাই',
-			bg: 'bg-red-700',
-			logoText: 'KB',
-			logoUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'chillox',
 			name: 'Chillox',
 			query: 'চিলক্স',
-			bg: 'bg-yellow-600',
-			logoText: 'CX',
-			logoUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'turbo',
 			name: 'Turbo Mart',
 			query: 'টার্বো',
-			bg: 'bg-slate-900',
-			logoText: '⚡',
-			logoUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1542838132-92c53300491e?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'pizza',
 			name: 'Pizza Hut',
 			query: 'পিজ্জা',
-			bg: 'bg-red-600',
-			logoText: 'PH',
-			logoUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'madchef',
 			name: 'Madchef',
 			query: 'ম্যাডশেফ',
-			bg: 'bg-orange-600',
-			logoText: 'MC',
-			logoUrl: 'https://images.unsplash.com/photo-1550547660-d9450f859349?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1550547660-d9450f859349?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'star',
 			name: 'Star Kabab',
 			query: 'স্টার কাবাব',
-			bg: 'bg-emerald-800',
-			logoText: 'SK',
-			logoUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=120&auto=format&fit=crop&q=80'
+			logoUrl:
+				'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=120&auto=format&fit=crop&q=80'
 		}
 	];
 
-	// Trending Searches (Rappi-style "Los más buscados")
 	const trendingSearches = [
-		{ name: 'কাচ্চি বিরিয়ানি', category: 'বিরিয়ানি', icon: '🍛', count: '1.2k+ অর্ডার' },
+		{ name: 'কাচ্চি বিরিয়ানি', category: 'বিরিয়ানি', icon: '🍛', count: '1.2k+ অর্ডার' },
 		{ name: 'জুসি বিফ বার্গার', category: 'বার্গার', icon: '🍔', count: '850+ অর্ডার' },
 		{ name: 'চিকেন চিজ পিজ্জা', category: 'পিজ্জা', icon: '🍕', count: '640+ অর্ডার' },
 		{ name: 'টার্বো দুধ ও ডিম', category: '১০-মি. গ্রোসারি', icon: '⚡', count: '2.1k+ অর্ডার' },
@@ -115,11 +165,24 @@
 		{ name: 'টাটকা মিষ্টি ও দই', category: 'বেকারি', icon: '🍰', count: '290+ অর্ডার' }
 	];
 
-	// Filtered live results
+	// Smart fallback suggestions (shown when nothing found)
+	const fallbackCategories = [
+		{ label: 'বিরিয়ানি', query: 'biryani', icon: '🍛' },
+		{ label: 'বার্গার', query: 'burger', icon: '🍔' },
+		{ label: 'পিজ্জা', query: 'pizza', icon: '🍕' },
+		{ label: 'চিকেন', query: 'chicken', icon: '🍗' },
+		{ label: 'ভর্তা-ভাজি', query: 'rice', icon: '🍚' },
+		{ label: 'ডেজার্ট', query: 'dessert', icon: '🍰' }
+	];
+
+	// Local filter on prop data
 	const filteredRestaurants = $derived.by(() => {
 		if (!searchQuery.trim()) return [];
 		const q = searchQuery.toLowerCase().trim();
-		return restaurants.filter((r) => r.name.toLowerCase().includes(q));
+		return restaurants.filter(
+			(r) =>
+				(r.business_name || r.name || '').toLowerCase().includes(q)
+		);
 	});
 
 	const filteredDishes = $derived.by(() => {
@@ -133,16 +196,177 @@
 		);
 	});
 
+	const hasResults = $derived(
+		filteredRestaurants.length > 0 ||
+			filteredDishes.length > 0 ||
+			apiProducts.length > 0 ||
+			apiMerchants.length > 0
+	);
+
+	const showNoResults = $derived(
+		searchQuery.trim().length > 0 && !hasResults && !isApiSearching && !isImageSearching
+	);
+
+	onMount(() => {
+		const SpeechRec =
+			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		voiceSupported = !!SpeechRec;
+	});
+
+	onDestroy(() => {
+		if (recognition) {
+			recognition.abort();
+		}
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+	});
+
+	// Debounced API search whenever searchQuery changes
+	$effect(() => {
+		const q = searchQuery.trim();
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+
+		if (!q) {
+			apiProducts = [];
+			apiMerchants = [];
+			return;
+		}
+
+		searchDebounceTimer = setTimeout(() => runApiSearch(q), 350);
+	});
+
+	async function runApiSearch(q: string) {
+		isApiSearching = true;
+		try {
+			const [prodRes, restRes] = await Promise.allSettled([
+				fetch(`/api/v1/restaurants/search/products?q=${encodeURIComponent(q)}&limit=10`),
+				fetch(`/api/v1/restaurants/search?q=${encodeURIComponent(q)}&limit=6`)
+			]);
+
+			if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
+				const data = await prodRes.value.json();
+				const hits = data?.data?.hits ?? [];
+				apiProducts = Array.isArray(hits) ? hits.slice(0, 10) : [];
+			}
+
+			if (restRes.status === 'fulfilled' && restRes.value.ok) {
+				const data = await restRes.value.json();
+				const hits = data?.data?.hits ?? [];
+				apiMerchants = Array.isArray(hits) ? hits.slice(0, 6) : [];
+			}
+		} catch {
+			// silently ignore — local filter results still show
+		} finally {
+			isApiSearching = false;
+		}
+	}
+
+	// ── Voice Search ──────────────────────────────────────────────────────────
+	function startVoice() {
+		const SpeechRec =
+			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		if (!SpeechRec) return;
+
+		recognition = new SpeechRec();
+		recognition.lang = 'bn-BD';
+		recognition.continuous = false;
+		recognition.interimResults = false;
+
+		recognition.onresult = (event: any) => {
+			const transcript: string = event.results[0][0].transcript;
+			searchQuery = transcript;
+			isListening = false;
+			toast.success(`"${transcript}" শুনলাম!`);
+		};
+
+		recognition.onerror = () => {
+			isListening = false;
+			toast.error('ভয়েস শুনতে পারিনি। আবার চেষ্টা করুন।');
+		};
+
+		recognition.onend = () => {
+			isListening = false;
+		};
+
+		recognition.start();
+		isListening = true;
+	}
+
+	function stopVoice() {
+		if (recognition) {
+			recognition.stop();
+		}
+		isListening = false;
+	}
+
+	// ── Image Search ──────────────────────────────────────────────────────────
+	function triggerImageUpload() {
+		imageFileInput?.click();
+	}
+
+	async function handleImageUpload(e: Event) {
+		const file = (e.target as HTMLInputElement).files?.[0];
+		if (!file) return;
+
+		if (!file.type.startsWith('image/')) {
+			toast.error('শুধু ছবির ফাইল দিন (JPG, PNG, WEBP)');
+			return;
+		}
+
+		isImageSearching = true;
+		detectedFoods = [];
+		imageSearchError = '';
+
+		try {
+			const formData = new FormData();
+			formData.append('image', file);
+
+			const res = await fetch('/api/v1/restaurants/search/image', {
+				method: 'POST',
+				body: formData
+			});
+
+			const data = await res.json();
+
+			if (!res.ok) {
+				const raw = data?.message || '';
+				if (raw.includes('{') || raw.includes('API error')) {
+					imageSearchError = 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে কাজ করছে না। অনুগ্রহ করে আবার চেষ্টা করুন।';
+				} else {
+					imageSearchError = raw || 'AI বিশ্লেষণ ব্যর্থ হয়েছে';
+				}
+				toast.error(imageSearchError);
+				return;
+			}
+
+			const result = data?.data;
+			detectedFoods = result?.detected_foods ?? [];
+
+			if (detectedFoods.length > 0) {
+				searchQuery = result?.query_used || detectedFoods.join(' ');
+				toast.success(`AI ধরেছে: ${detectedFoods.join(', ')}`);
+			} else {
+				imageSearchError = 'ছবিতে কোনো খাবার শনাক্ত করা যায়নি';
+				toast.error(imageSearchError);
+			}
+		} catch {
+			imageSearchError = 'সংযোগ ব্যর্থ হয়েছে';
+			toast.error(imageSearchError);
+		} finally {
+			isImageSearching = false;
+			if (imageFileInput) imageFileInput.value = '';
+		}
+	}
+
+	// ── Shared helpers ────────────────────────────────────────────────────────
 	function handleClose() {
 		isOpen = false;
+		if (recognition) recognition.abort();
 	}
 
 	function handleSelectKeyword(kw: string) {
 		searchQuery = kw;
-		if (onSelectKeyword) {
-			onSelectKeyword(kw);
-		}
-		// keep modal or close depending on preference; let's show filtered results in modal
+		detectedFoods = [];
+		if (onSelectKeyword) onSelectKeyword(kw);
 	}
 
 	function handleAddToCart(dish: DishItem) {
@@ -150,32 +374,33 @@
 		const added = cart.addItem(
 			dish.restaurantId,
 			dish.restaurantName,
-			{
-				id: dish.id,
-				name: dish.name,
-				price: price
-			},
+			{ id: dish.id, name: dish.name, price },
 			1,
 			[]
 		);
+		if (added) toast.success(`"${dish.name}" কার্টে যোগ করা হয়েছে!`);
+	}
 
-		if (added) {
-			toast.success(`"${dish.name}" কার্টে যোগ করা হয়েছে!`);
-		}
+	function getRestaurantName(r: RestaurantItem) {
+		return r.business_name || r.name || '';
+	}
+
+	function getRestaurantRating(r: RestaurantItem) {
+		return r.rating_avg ?? r.rating ?? 0;
+	}
+
+	function getRestaurantPrepTime(r: RestaurantItem) {
+		return r.prep_time_avg ?? r.avg_prep_time ?? 0;
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && isOpen) {
-			handleClose();
-		}
+		if (e.key === 'Escape' && isOpen) handleClose();
 	}
 
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
-			setTimeout(() => {
-				inputEl?.focus();
-			}, 100);
+			setTimeout(() => inputEl?.focus(), 100);
 		} else {
 			document.body.style.overflow = '';
 		}
@@ -184,8 +409,17 @@
 
 <svelte:window onkeydown={handleKeyDown} />
 
+<!-- Hidden file input for image search -->
+<input
+	bind:this={imageFileInput}
+	type="file"
+	accept="image/*"
+	class="hidden"
+	onchange={handleImageUpload}
+/>
+
 {#if isOpen}
-	<!-- Backdrop Overlay -->
+	<!-- Backdrop -->
 	<div
 		class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 transition-opacity animate-in fade-in duration-200"
 		onclick={handleClose}
@@ -194,16 +428,19 @@
 		onkeydown={(e) => e.key === 'Escape' && handleClose()}
 	></div>
 
-	<!-- Floating Popup Window (NOT fullscreen - genuine popup modal) -->
+	<!-- Modal -->
 	<div
-		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[580px] max-h-[75vh] bg-white rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 ring-1 ring-slate-900/10"
+		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 ring-1 ring-slate-900/10"
 	>
-		<!-- 1. TOP HEADER (Search Input Bar + Close Button) -->
-		<div class="p-3 sm:p-3.5 bg-white border-b border-slate-100 flex items-center gap-2.5 shrink-0">
-			<!-- Search Input Pill with Flame Logo / Icon -->
-			<div class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#5B4DFF]/30 rounded-2xl border border-slate-200/80 transition-all px-3 py-2">
-				<!-- Rappi / Kazi Flame Emblem -->
-				<div class="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs mr-2">
+		<!-- ── HEADER: Search input + Voice + Image + Close ── -->
+		<div class="p-3 sm:p-3.5 bg-white border-b border-slate-100 flex items-center gap-2 shrink-0">
+			<!-- Search pill -->
+			<div
+				class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#5B4DFF]/30 rounded-2xl border border-slate-200/80 transition-all px-3 py-2"
+			>
+				<div
+					class="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs mr-2"
+				>
 					<Flame class="w-3.5 h-3.5" />
 				</div>
 
@@ -215,11 +452,14 @@
 					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
 				/>
 
-				{#if searchQuery}
+				{#if isApiSearching}
+					<Loader class="w-3.5 h-3.5 text-slate-400 animate-spin shrink-0 ml-1" />
+				{:else if searchQuery}
 					<button
 						type="button"
 						onclick={() => {
 							searchQuery = '';
+							detectedFoods = [];
 							inputEl?.focus();
 						}}
 						aria-label="Clear query"
@@ -230,7 +470,50 @@
 				{/if}
 			</div>
 
-			<!-- Close Button -->
+			<!-- Voice button -->
+			{#if voiceSupported}
+				<button
+					type="button"
+					onclick={isListening ? stopVoice : startVoice}
+					title={isListening ? 'থামান' : 'ভয়েসে বলুন'}
+					aria-label="Voice search"
+					class={[
+						'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
+						isListening
+							? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-200'
+							: 'bg-slate-100 hover:bg-violet-100 text-slate-500 hover:text-[#5B4DFF]'
+					].join(' ')}
+				>
+					{#if isListening}
+						<MicOff class="w-4 h-4" />
+					{:else}
+						<Mic class="w-4 h-4" />
+					{/if}
+				</button>
+			{/if}
+
+			<!-- Image search button -->
+			<button
+				type="button"
+				onclick={triggerImageUpload}
+				disabled={isImageSearching}
+				title="ছবি দিয়ে খুঁজুন"
+				aria-label="Image search"
+				class={[
+					'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
+					isImageSearching
+						? 'bg-violet-100 text-[#5B4DFF]'
+						: 'bg-slate-100 hover:bg-violet-100 text-slate-500 hover:text-[#5B4DFF]'
+				].join(' ')}
+			>
+				{#if isImageSearching}
+					<Loader class="w-4 h-4 animate-spin" />
+				{:else}
+					<Camera class="w-4 h-4" />
+				{/if}
+			</button>
+
+			<!-- Close button -->
 			<button
 				type="button"
 				onclick={handleClose}
@@ -241,9 +524,32 @@
 			</button>
 		</div>
 
-		<!-- 2. SCROLLABLE BODY CONTENT -->
+		<!-- ── AI-detected foods label ── -->
+		{#if detectedFoods.length > 0}
+			<div class="px-4 py-2 bg-violet-50 border-b border-violet-100 flex items-center gap-2 shrink-0">
+				<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+				<span class="text-xs text-[#5B4DFF] font-semibold">AI ধরেছে:</span>
+				<div class="flex flex-wrap gap-1">
+					{#each detectedFoods as food}
+						<span class="text-[11px] bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold px-2 py-0.5 rounded-full">
+							{food}
+						</span>
+					{/each}
+				</div>
+			</div>
+		{/if}
+
+		<!-- ── Voice listening indicator ── -->
+		{#if isListening}
+			<div class="px-4 py-2 bg-red-50 border-b border-red-100 flex items-center gap-2 shrink-0">
+				<div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+				<span class="text-xs text-red-600 font-semibold">শুনছি... বাংলা বা ইংরেজিতে বলুন</span>
+			</div>
+		{/if}
+
+		<!-- ── BODY ── -->
 		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100">
-			<!-- A. Brand Carousel (Always visible at top, Rappi-style circular logos) -->
+			<!-- Brand carousel (always visible) -->
 			<div class="p-4 bg-slate-50/50">
 				<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
 					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
@@ -261,11 +567,6 @@
 									src={brand.logoUrl}
 									alt={brand.name}
 									class="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform"
-									onerror={(e) => {
-										// fallback to letter avatar if image fails
-										const target = e.currentTarget as HTMLElement;
-										target.style.display = 'none';
-									}}
 								/>
 							</div>
 							<span class="text-[11px] font-bold text-slate-700 group-hover:text-[#5B4DFF] transition-colors truncate max-w-[68px] text-center">
@@ -276,14 +577,51 @@
 				</div>
 			</div>
 
-			<!-- B. If Searching: Live Results -->
 			{#if searchQuery.trim()}
-				<!-- Matching Restaurants -->
-				{#if filteredRestaurants.length > 0}
+				<!-- ── API Restaurants (Meilisearch) ── -->
+				{#if apiMerchants.length > 0}
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
 							<Store class="w-4 h-4 text-[#5B4DFF]" />
-							<span>রেস্তোরাঁসমূহ ({filteredRestaurants.length})</span>
+							<span>রেস্তোরাঁ ({apiMerchants.length})</span>
+						</div>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+							{#each apiMerchants.slice(0, 4) as r}
+								<a
+									href="/restaurants/{r.slug || r.id}"
+									onclick={handleClose}
+									class="p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
+								>
+									<div class="w-12 h-12 rounded-xl bg-violet-50 overflow-hidden shrink-0">
+										<img
+											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
+											alt={r.business_name || ''}
+											class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+										/>
+									</div>
+									<div class="min-w-0 flex-1">
+										<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
+											{r.business_name || ''}
+										</h4>
+										{#if r.rating_avg}
+											<div class="flex items-center gap-1 text-[10px] text-amber-600 font-bold mt-0.5">
+												<Star class="w-3 h-3 fill-amber-500 text-amber-500" />
+												{r.rating_avg.toFixed(1)}
+											</div>
+										{/if}
+									</div>
+								</a>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<!-- ── Local filtered restaurants (from props, while API loads) ── -->
+				{#if filteredRestaurants.length > 0 && apiMerchants.length === 0}
+					<div class="p-4 space-y-3">
+						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+							<Store class="w-4 h-4 text-[#5B4DFF]" />
+							<span>রেস্তোরাঁ ({filteredRestaurants.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each filteredRestaurants.slice(0, 4) as r}
@@ -295,24 +633,24 @@
 									<div class="w-12 h-12 rounded-xl bg-violet-50 overflow-hidden shrink-0">
 										<img
 											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
-											alt={r.name}
+											alt={getRestaurantName(r)}
 											class="w-full h-full object-cover group-hover:scale-105 transition-transform"
 										/>
 									</div>
 									<div class="min-w-0 flex-1">
 										<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
-											{r.name}
+											{getRestaurantName(r)}
 										</h4>
 										<div class="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
-											{#if r.rating}
+											{#if getRestaurantRating(r)}
 												<span class="flex items-center text-amber-600 font-bold">
 													<Star class="w-3 h-3 fill-amber-500 text-amber-500 mr-0.5" />
-													{r.rating.toFixed(1)}
+													{getRestaurantRating(r).toFixed(1)}
 												</span>
 												<span>•</span>
 											{/if}
-											{#if r.avg_prep_time}
-												<span>{r.avg_prep_time} মিনিট</span>
+											{#if getRestaurantPrepTime(r)}
+												<span>{getRestaurantPrepTime(r)} মিনিট</span>
 											{/if}
 										</div>
 									</div>
@@ -322,31 +660,63 @@
 					</div>
 				{/if}
 
-				<!-- Matching Dishes -->
+				<!-- ── API Products (Meilisearch) ── -->
+				{#if apiProducts.length > 0}
+					<div class="p-4 space-y-3">
+						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+							<Sparkles class="w-4 h-4 text-emerald-600" />
+							<span>
+								{detectedFoods.length > 0 ? 'AI-পাওয়া আইটেমস' : 'খাবার আইটেমস'}
+								({apiProducts.length})
+							</span>
+						</div>
+						<div class="divide-y divide-slate-100">
+							{#each apiProducts.slice(0, 10) as product}
+								<div class="py-3 flex items-center justify-between gap-3 group">
+									<div class="flex items-center gap-3 min-w-0">
+										<div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60 flex items-center justify-center text-2xl">
+											🍽️
+										</div>
+										<div class="min-w-0">
+											<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
+												{product.name}
+											</h4>
+											{#if product.description}
+												<div class="text-[11px] text-slate-400 truncate">{product.description}</div>
+											{/if}
+											<div class="text-xs font-black text-slate-900 mt-0.5">
+												৳{Math.round(product.price / 100).toLocaleString()}
+											</div>
+										</div>
+									</div>
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<!-- ── Local dish filter (from props) ── -->
 				{#if filteredDishes.length > 0}
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-emerald-600" />
-							<span>খাবার ও আইটেমস ({filteredDishes.length})</span>
+							<span>খাবার ({filteredDishes.length})</span>
 						</div>
 						<div class="divide-y divide-slate-100">
-							{#each filteredDishes.slice(0, 10) as dish}
+							{#each filteredDishes.slice(0, 8) as dish}
 								<div class="py-3 flex items-center justify-between gap-3 group">
 									<div class="flex items-center gap-3 min-w-0">
 										<div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60">
 											<img
-												src={dish.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&auto=format&fit=crop&q=80'}
+												src={dish.imageUrl ||
+													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&auto=format&fit=crop&q=80'}
 												alt={dish.name}
 												class="w-full h-full object-cover group-hover:scale-105 transition-transform"
 											/>
 										</div>
 										<div class="min-w-0">
-											<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#5B4DFF] transition-colors">
-												{dish.name}
-											</h4>
-											<div class="text-[11px] text-slate-400 truncate">
-												{dish.restaurantName}
-											</div>
+											<h4 class="text-xs font-bold text-slate-900 truncate">{dish.name}</h4>
+											<div class="text-[11px] text-slate-400 truncate">{dish.restaurantName}</div>
 											<div class="text-xs font-black text-slate-900 mt-0.5">
 												৳{(dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice).toLocaleString()}
 												{#if dish.discountPrice > 0}
@@ -357,7 +727,6 @@
 											</div>
 										</div>
 									</div>
-
 									<button
 										type="button"
 										onclick={() => handleAddToCart(dish)}
@@ -372,28 +741,65 @@
 					</div>
 				{/if}
 
-				<!-- No Results State -->
-				{#if filteredRestaurants.length === 0 && filteredDishes.length === 0}
-					<div class="p-8 text-center space-y-3">
-						<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-							<Search class="w-6 h-6" />
+				<!-- ── Smart Fallback: No results ── -->
+				{#if showNoResults}
+					<div class="p-6 space-y-4">
+						<div class="text-center space-y-2">
+							<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+								🔍
+							</div>
+							<h3 class="text-sm font-bold text-slate-800">
+								"{searchQuery}" এর জন্য কিছু পাওয়া যায়নি
+							</h3>
+							<p class="text-xs text-slate-400">
+								হয়তো এটি আপনার এলাকায় নেই। নিচের বিকল্পগুলো দেখুন:
+							</p>
 						</div>
-						<h3 class="text-sm font-bold text-slate-800">
-							"{searchQuery}" এর জন্য কোনো খাবার বা রেস্তোরাঁ পাওয়া যায়নি
-						</h3>
-						<p class="text-xs text-slate-400 max-w-sm mx-auto">
-							বানান ঠিক আছে কিনা পরীক্ষা করুন অথবা নিচের জনপ্রিয় মেনু থেকে পছন্দ করুন
-						</p>
+
+						<!-- Fallback category chips -->
+						<div>
+							<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+								আপনার পছন্দ হতে পারে
+							</div>
+							<div class="flex flex-wrap gap-2">
+								{#each fallbackCategories as cat}
+									<button
+										type="button"
+										onclick={() => handleSelectKeyword(cat.query)}
+										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#5B4DFF]/10 hover:text-[#5B4DFF] text-slate-700 text-xs font-semibold transition-colors"
+									>
+										<span>{cat.icon}</span>
+										<span>{cat.label}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						<!-- Tip for image/voice -->
+						<div class="bg-violet-50 rounded-2xl p-3 flex items-start gap-2.5">
+							<Sparkles class="w-4 h-4 text-[#5B4DFF] mt-0.5 shrink-0" />
+							<div class="text-xs text-slate-600">
+								<span class="font-bold text-[#5B4DFF]">AI টিপস:</span>
+								খাবারের ছবি তুলে
+								<button
+									type="button"
+									onclick={triggerImageUpload}
+									class="font-bold text-[#5B4DFF] underline underline-offset-2"
+								>
+									ক্যামেরা আইকনে
+								</button>
+								দিন অথবা মাইক চেপে মুখে বলুন — AI খুঁজে দেবে!
+							</div>
+						</div>
 					</div>
 				{/if}
 			{:else}
-				<!-- C. When NOT Searching: Rappi "Los más buscados" (Trending Searches list) -->
+				<!-- ── Default: Trending Searches ── -->
 				<div class="p-4 space-y-2.5">
 					<div class="text-xs font-bold text-slate-900 tracking-tight flex items-center gap-1.5 pb-1">
 						<TrendingUp class="w-4 h-4 text-rose-500" />
-						<span>জনপ্রিয় অনুসন্ধান (Los más buscados)</span>
+						<span>জনপ্রিয় অনুসন্ধান</span>
 					</div>
-
 					<div class="divide-y divide-slate-100">
 						{#each trendingSearches as item}
 							<button
@@ -409,9 +815,7 @@
 										<div class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#5B4DFF] transition-colors">
 											{item.name}
 										</div>
-										<div class="text-[10px] text-slate-400">
-											{item.category}
-										</div>
+										<div class="text-[10px] text-slate-400">{item.category}</div>
 									</div>
 								</div>
 								<span class="text-[11px] font-semibold text-slate-400 group-hover:text-[#5B4DFF] transition-colors">
@@ -421,17 +825,49 @@
 						{/each}
 					</div>
 				</div>
+
+				<!-- AI features hint (shown on initial state) -->
+				<div class="p-4 bg-gradient-to-r from-violet-50 to-indigo-50 mx-3 mb-3 rounded-2xl border border-violet-100">
+					<div class="text-xs font-bold text-[#5B4DFF] mb-2 flex items-center gap-1.5">
+						<Sparkles class="w-3.5 h-3.5" />
+						AI দিয়ে খুঁজুন
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<button
+							type="button"
+							onclick={isListening ? stopVoice : startVoice}
+							class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-violet-200 hover:border-[#5B4DFF] hover:shadow-sm transition-all group"
+						>
+							<div class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
+								<Mic class="w-3.5 h-3.5" />
+							</div>
+							<div class="text-left">
+								<div class="text-[11px] font-bold text-slate-800">ভয়েসে বলুন</div>
+								<div class="text-[10px] text-slate-400">বাংলায় বলুন</div>
+							</div>
+						</button>
+						<button
+							type="button"
+							onclick={triggerImageUpload}
+							class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-violet-200 hover:border-[#5B4DFF] hover:shadow-sm transition-all group"
+						>
+							<div class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
+								<Camera class="w-3.5 h-3.5" />
+							</div>
+							<div class="text-left">
+								<div class="text-[11px] font-bold text-slate-800">ছবি দিয়ে খুঁজুন</div>
+								<div class="text-[10px] text-slate-400">AI চিনবে</div>
+							</div>
+						</button>
+					</div>
+				</div>
 			{/if}
 		</div>
 
-		<!-- 3. FOOTER INFO -->
+		<!-- ── FOOTER ── -->
 		<div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
 			<span>২৫-৩৫ মিনিটে দ্রুততম ডেলিভারি</span>
-			<button
-				type="button"
-				onclick={handleClose}
-				class="font-bold text-[#5B4DFF] hover:underline"
-			>
+			<button type="button" onclick={handleClose} class="font-bold text-[#5B4DFF] hover:underline">
 				বন্ধ করুন
 			</button>
 		</div>

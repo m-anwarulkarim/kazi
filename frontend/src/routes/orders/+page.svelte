@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { normalizeStatus } from '$lib/utils';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Card } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -75,28 +76,28 @@
 	function getStatusBadge(status: string) {
 		switch (status) {
 			case 'PLACED':
-				return { label: 'অর্ডার প্রাপ্ত', class: 'bg-amber-100 text-amber-800 border-amber-200' };
+				return { label: 'অর্ডার প্রাপ্ত', class: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
 			case 'ACCEPTED_BY_RESTAURANT':
-				return { label: 'কিচেনে গৃহীত', class: 'bg-blue-100 text-blue-800 border-blue-200' };
+				return { label: 'কিচেনে গৃহীত', class: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
 			case 'PREPARING':
-				return { label: 'রান্না চলছে', class: 'bg-purple-100 text-purple-800 border-purple-200 animate-pulse' };
+				return { label: 'রান্না চলছে', class: 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800 animate-pulse' };
 			case 'READY_FOR_PICKUP':
-				return { label: 'পিকআপের জন্য তৈরি', class: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
+				return { label: 'পিকআপের জন্য তৈরি', class: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' };
 			case 'RIDER_ASSIGNED':
-				return { label: 'রাইডার প্রস্তুত', class: 'bg-cyan-100 text-cyan-800 border-cyan-200' };
+				return { label: 'রাইডার প্রস্তুত', class: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800' };
 			case 'PICKED_UP':
-				return { label: 'অন দ্য ওয়ে', class: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+				return { label: 'অন দ্য ওয়ে', class: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
 			case 'DELIVERED':
-				return { label: 'ডেলিভারি সম্পন্ন', class: 'bg-green-100 text-green-800 border-green-200' };
+				return { label: 'ডেলিভারি সম্পন্ন', class: 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-800' };
 			case 'CANCELLED':
-				return { label: 'বাতিলকৃত', class: 'bg-rose-100 text-rose-800 border-rose-200' };
+				return { label: 'বাতিলকৃত', class: 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
 			default:
 				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
 	}
 
 	async function fetchOrders(showToast = false) {
-		if (!auth.isLoggedIn && !localStorage.getItem('access_token')) {
+		if (!auth.isLoggedIn) {
 			loading = false;
 			return;
 		}
@@ -106,7 +107,7 @@
 		try {
 			const res = await api.get<Order[]>('/orders/customer');
 			if (res.success && Array.isArray(res.data)) {
-				orders = res.data;
+				orders = res.data.map((o) => ({ ...o, status: normalizeStatus(o.status) }));
 				if (showToast) {
 					toast.success('অর্ডার তালিকা রিফ্রেশ সম্পন্ন');
 				}
@@ -190,7 +191,7 @@
 	const cancelledCount = $derived(orders.filter(o => o.status === 'CANCELLED').length);
 
 	onMount(() => {
-		if (auth.isLoggedIn || localStorage.getItem('access_token')) {
+		if (auth.isLoggedIn) {
 			fetchOrders();
 		} else {
 			loading = false;

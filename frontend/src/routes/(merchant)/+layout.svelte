@@ -34,6 +34,7 @@
 
 	let { children }: LayoutProps = $props();
 
+	let merchantId = $state<string | null>(null);
 	let merchantName = $state('কাচ্চি ভাই - ধানমন্ডি');
 	let isBusy = $state(false);
 	let soundAlerts = $state(true);
@@ -46,6 +47,12 @@
 			href: '/merchant',
 			icon: CookingPot,
 			badge: 'Live'
+		},
+		{
+			title: 'অর্ডার হিস্টোরি (Orders)',
+			href: '/merchant/orders',
+			icon: ShoppingBag,
+			badge: ''
 		},
 		{
 			title: 'মেনু ও স্টক (Menu & Stock)',
@@ -70,10 +77,11 @@
 
 	async function loadRestaurantStatus() {
 		try {
-			const res = await api.get<{ name: string; is_busy: boolean }>('/restaurants/1');
-			if (res.success && res.data) {
-				merchantName = res.data.name;
-				isBusy = res.data.is_busy;
+			const myRes = await api.get<{ id: string; business_name: string; is_busy: boolean }>('/restaurants/my');
+			if (myRes.success && myRes.data) {
+				merchantId = myRes.data.id;
+				merchantName = myRes.data.business_name;
+				isBusy = myRes.data.is_busy ?? false;
 			}
 		} catch (e) {
 			console.warn('Failed to load merchant status', e);
@@ -84,7 +92,7 @@
 		try {
 			isTogglingBusy = true;
 			const nextState = !isBusy;
-			const res = await api.put<{ is_busy: boolean }>('/restaurants/1/busy', { is_busy: nextState });
+			const res = await api.put<{ is_busy: boolean }>(`/restaurants/${merchantId}/busy`, { is_busy: nextState });
 			if (res.success) {
 				isBusy = nextState;
 				if (isBusy) {
@@ -173,7 +181,7 @@
 				পাবলিক ভিউ
 			</div>
 			<a
-				href="/restaurants/1"
+				href="/restaurants/{merchantId}"
 				target="_blank"
 				class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium transition-all"
 			>
@@ -424,7 +432,18 @@
 					<span class="text-[10px] font-bold mt-1 tracking-tight">Live KDS</span>
 				</a>
 
-				<!-- Item 2: Menu & Stock -->
+				<!-- Item 2: Orders -->
+				<a
+					href="/merchant/orders"
+					class="relative flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/merchant/orders')
+						? 'text-[#5B4DFF]'
+						: 'text-slate-500 hover:text-slate-800'}"
+				>
+					<ShoppingBag class="w-5 h-5 {isActive('/merchant/orders') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
+					<span class="text-[10px] font-bold mt-1 tracking-tight">অর্ডার</span>
+				</a>
+
+				<!-- Item 3: Menu & Stock -->
 				<a
 					href="/merchant/menu"
 					class="relative flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/merchant/menu')
@@ -433,17 +452,6 @@
 				>
 					<UtensilsCrossed class="w-5 h-5 {isActive('/merchant/menu') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
 					<span class="text-[10px] font-bold mt-1 tracking-tight">Menu</span>
-				</a>
-
-				<!-- Item 3: Settings -->
-				<a
-					href="/merchant/settings"
-					class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/merchant/settings')
-						? 'text-[#5B4DFF]'
-						: 'text-slate-500 hover:text-slate-800'}"
-				>
-					<Settings class="w-5 h-5 {isActive('/merchant/settings') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
-					<span class="text-[10px] font-bold mt-1 tracking-tight">Settings</span>
 				</a>
 
 				<!-- Item 4: Menu Drawer -->

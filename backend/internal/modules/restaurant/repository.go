@@ -18,6 +18,7 @@ type RestaurantRepository interface {
 	FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error)
 	FindNear(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error)
+	FindByUserID(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
 	FindBySlug(ctx context.Context, slug string) (*models.Merchant, error)
 	GetMenuWithItems(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error)
@@ -67,17 +68,14 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	}
 
 	query := `
-		SELECT *, (
-			6371 * acos(
-				cos(radians(?)) * cos(radians(latitude)) *
-				cos(radians(longitude) - radians(?)) +
-				sin(radians(?)) * sin(radians(latitude))
-			)
-		) AS distance_km
+		SELECT *,
+			ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
 		FROM merchants
-		WHERE status = 'approved' AND deleted_at IS NULL
+		WHERE status = 'active' AND deleted_at IS NULL
+			AND location IS NOT NULL
+			AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 	`
-	args := []interface{}{lat, lng, lat}
+	args := []interface{}{lng, lat, lng, lat, radiusKm}
 
 	if businessType != nil {
 		query += " AND business_type = ?"
@@ -85,11 +83,10 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	}
 
 	query += `
-		HAVING distance_km <= ?
 		ORDER BY distance_km ASC
 		LIMIT ?
 	`
-	args = append(args, radiusKm, limit)
+	args = append(args, limit)
 
 	var results []NearbyMerchant
 	err := r.db.WithContext(ctx).Raw(query, args...).Scan(&results).Error
@@ -99,6 +96,15 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
 	var merchant models.Merchant
 	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").First(&merchant, "id = ?", id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &merchant, err
+}
+
+func (r *restaurantRepository) FindByUserID(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
+	var merchant models.Merchant
+	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").Where("user_id = ?", userID).First(&merchant).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

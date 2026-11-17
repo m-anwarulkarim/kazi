@@ -94,7 +94,7 @@ services:
   # WebSocket (real-time GPS tracking, order status)
   # ----------------------------------------------------------
   - name: kazi-websocket
-    url: http://nginx:80/api/v1/ws
+    url: http://nginx:80
     connect_timeout: 10000
     read_timeout: 86400000
     write_timeout: 86400000
@@ -118,7 +118,7 @@ services:
   # Auth API — strict brute-force prevention
   # ----------------------------------------------------------
   - name: kazi-auth
-    url: http://nginx:80/api/v1/auth
+    url: http://nginx:80
     routes:
       - name: auth-route
         paths:
@@ -137,7 +137,7 @@ services:
   # Payment API — extra strict (financial transactions)
   # ----------------------------------------------------------
   - name: kazi-payment
-    url: http://nginx:80/api/v1/payments
+    url: http://nginx:80
     routes:
       - name: payment-route
         paths:
@@ -156,7 +156,7 @@ services:
   # Order API — moderate rate limit (high traffic)
   # ----------------------------------------------------------
   - name: kazi-orders
-    url: http://nginx:80/api/v1/orders
+    url: http://nginx:80
     routes:
       - name: order-route
         paths:
@@ -172,10 +172,28 @@ services:
           fault_tolerant: true
 
   # ----------------------------------------------------------
+  # Upload API — abuse prevention
+  # ----------------------------------------------------------
+  - name: kazi-upload
+    url: http://nginx:80
+    routes:
+      - name: upload-route
+        paths:
+          - /api/v1/upload
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 20
+          hour: 200
+          policy: local
+          fault_tolerant: true
+
+  # ----------------------------------------------------------
   # Admin API — moderate limit, admin-only
   # ----------------------------------------------------------
   - name: kazi-admin
-    url: http://nginx:80/api/v1/admin
+    url: http://nginx:80
     routes:
       - name: admin-route
         paths:

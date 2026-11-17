@@ -1,67 +1,71 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { toast } from 'svelte-sonner';
 	import {
 		DollarSign,
 		TrendingUp,
-		Calendar,
-		ArrowUpRight,
-		Bike,
-		MapPin,
 		CheckCircle2,
 		Wallet,
 		Download,
-		CreditCard
+		MapPin
 	} from 'lucide-svelte';
 
-	const earningsSummary = {
-		today: 320,
-		todayDeliveries: 4,
-		todayTips: 50,
-		weekTotal: 2450,
-		weekDeliveries: 38,
-		monthTotal: 10850,
-		pendingPayout: 1850
-	};
+	interface EarningsSummary {
+		today_earnings: number;
+		today_deliveries: number;
+		today_tips: number;
+		week_earnings: number;
+		week_deliveries: number;
+		month_earnings: number;
+		month_deliveries: number;
+		pending_payout: number;
+	}
 
-	const completedTrips = [
-		{
-			id: 'ORD-9021',
-			restaurant: 'কাচ্চি ভাই - ধানমন্ডি',
-			dropoff: 'হাউজ ২৪, রোড ৭, ধানমন্ডি',
-			time: 'দুপুর ১:৪৫',
-			fare: 60,
-			tip: 20,
-			status: 'সম্পন্ন'
-		},
-		{
-			id: 'ORD-8944',
-			restaurant: 'সুলতান্স ডাইন - ঝিগাতলা',
-			dropoff: 'ব্লক সি, লালমাটিয়া',
-			time: 'দুপুর ১২:২০',
-			fare: 80,
-			tip: 30,
-			status: 'সম্পন্ন'
-		},
-		{
-			id: 'ORD-8812',
-			restaurant: 'টেকআউট - ধানমন্ডি ২',
-			dropoff: 'গ্রিন রোড, ঢাকা',
-			time: 'সকাল ১১:০৫',
-			fare: 90,
-			tip: 0,
-			status: 'সম্পন্ন'
-		},
-		{
-			id: 'ORD-8730',
-			restaurant: 'মিনিসো মার্ট - গ্রোসারি',
-			dropoff: 'সাত মসজিদ রোড, ধানমন্ডি',
-			time: 'সকাল ৯:৫০',
-			fare: 90,
-			tip: 0,
-			status: 'সম্পন্ন'
+	interface DeliveryOrder {
+		id: string;
+		order_number: string;
+		delivery_address: string;
+		grand_total: number;
+		updated_at: string;
+	}
+
+	let earnings = $state<EarningsSummary | null>(null);
+	let deliveries = $state<DeliveryOrder[]>([]);
+	let loading = $state(true);
+
+	function paisa(amount: number): string {
+		return (amount / 100).toFixed(0);
+	}
+
+	async function loadEarnings() {
+		try {
+			const res = await api.get<EarningsSummary>('/logistics/drivers/earnings');
+			if (res.success && res.data) {
+				earnings = res.data;
+			}
+		} catch {
+			toast.error('আয়ের তথ্য লোড করতে সমস্যা হয়েছে');
 		}
-	];
+	}
+
+	async function loadDeliveries() {
+		try {
+			const res = await api.get<DeliveryOrder[]>('/logistics/drivers/deliveries?limit=20');
+			if (res.success && Array.isArray(res.data)) {
+				deliveries = res.data;
+			}
+		} catch {
+			console.warn('Failed to load deliveries');
+		}
+	}
+
+	onMount(async () => {
+		await Promise.all([loadEarnings(), loadDeliveries()]);
+		loading = false;
+	});
 </script>
 
 <svelte:head>
@@ -94,108 +98,120 @@
 		</div>
 	</div>
 
-	<!-- Top Metrics Grid -->
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
-			<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">আজকের মোট আয়</span>
-			<div class="text-3xl font-black text-slate-900 font-mono">৳{earningsSummary.today}.০০</div>
-			<div class="text-xs text-emerald-600 font-semibold flex items-center gap-1 pt-1">
-				<CheckCircle2 class="w-3.5 h-3.5" />
-				<span>{earningsSummary.todayDeliveries}টি ট্রিপ সম্পন্ন</span>
+	{#if loading}
+		<div class="py-24 text-center">
+			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-semibold text-slate-500">আয়ের তথ্য লোড হচ্ছে...</p>
+		</div>
+	{:else}
+		<!-- Top Metrics Grid -->
+		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
+				<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">আজকের মোট আয়</span>
+				<div class="text-3xl font-black text-slate-900 font-mono">৳{paisa(earnings?.today_earnings ?? 0)}</div>
+				<div class="text-xs text-emerald-600 font-semibold flex items-center gap-1 pt-1">
+					<CheckCircle2 class="w-3.5 h-3.5" />
+					<span>{earnings?.today_deliveries ?? 0}টি ট্রিপ সম্পন্ন</span>
+				</div>
+			</div>
+
+			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
+				<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">এই সপ্তাহের আয়</span>
+				<div class="text-3xl font-black text-[#5B4DFF] font-mono">৳{paisa(earnings?.week_earnings ?? 0)}</div>
+				<div class="text-xs text-slate-500 font-medium pt-1">
+					{earnings?.week_deliveries ?? 0}টি ডেলিভারি
+				</div>
+			</div>
+
+			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
+				<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">মাসিক মোট উপার্জন</span>
+				<div class="text-3xl font-black text-slate-900 font-mono">৳{paisa(earnings?.month_earnings ?? 0)}</div>
+				<div class="text-xs text-emerald-600 font-semibold flex items-center gap-1 pt-1">
+					<TrendingUp class="w-3.5 h-3.5" />
+					<span>{earnings?.month_deliveries ?? 0}টি ডেলিভারি এই মাসে</span>
+				</div>
+			</div>
+
+			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
+				<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">উত্তোলনযোগ্য ব্যালেন্স</span>
+				<div class="text-3xl font-black text-amber-600 font-mono">৳{paisa(earnings?.pending_payout ?? 0)}</div>
+				<div class="text-xs text-slate-500 font-medium pt-1">
+					পরবর্তী পে-আউট: আগামী রবিবার
+				</div>
 			</div>
 		</div>
 
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
-			<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">এই সপ্তাহের আয়</span>
-			<div class="text-3xl font-black text-[#5B4DFF] font-mono">৳{earningsSummary.weekTotal}.০০</div>
-			<div class="text-xs text-slate-500 font-medium pt-1">
-				{earningsSummary.weekDeliveries}টি ডেলিভারি
+		<!-- Payout Account Info Card -->
+		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+			<div class="flex items-center gap-3.5">
+				<div class="w-12 h-12 rounded-xl bg-pink-50 border border-pink-100 text-pink-600 flex items-center justify-center shrink-0">
+					<Wallet class="w-6 h-6" />
+				</div>
+				<div>
+					<h3 class="text-sm font-bold text-slate-900">পে-আউট ওয়ালেট: বিকাশ পার্সোনাল</h3>
+					<p class="text-xs text-slate-500 mt-0.5">প্রোফাইল সেটিংস থেকে ব্যাংক অ্যাকাউন্ট কনফিগার করুন</p>
+				</div>
 			</div>
-		</div>
-
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
-			<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">মাসিক মোট উপার্জন</span>
-			<div class="text-3xl font-black text-slate-900 font-mono">৳{earningsSummary.monthTotal}.০০</div>
-			<div class="text-xs text-emerald-600 font-semibold flex items-center gap-1 pt-1">
-				<TrendingUp class="w-3.5 h-3.5" />
-				<span>+১২% গত মাসের চেয়ে বেশি</span>
-			</div>
-		</div>
-
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1">
-			<span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">উত্তোলনযোগ্য ব্যালেন্স</span>
-			<div class="text-3xl font-black text-amber-600 font-mono">৳{earningsSummary.pendingPayout}.০০</div>
-			<div class="text-xs text-slate-500 font-medium pt-1">
-				পরবর্তী পে-আউট: আগামী রবিবার
-			</div>
-		</div>
-	</div>
-
-	<!-- Payout Account Info Card -->
-	<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-		<div class="flex items-center gap-3.5">
-			<div class="w-12 h-12 rounded-xl bg-pink-50 border border-pink-100 text-pink-600 flex items-center justify-center shrink-0">
-				<Wallet class="w-6 h-6" />
-			</div>
-			<div>
-				<h3 class="text-sm font-bold text-slate-900">পে-আউট ওয়ালেট: বিকাশ পার্সোনাল</h3>
-				<p class="text-xs text-slate-500 mt-0.5">অ্যাকাউন্ট নম্বর: ০১৭******২২ (ভেরিফাইড ও সক্রিয়)</p>
-			</div>
-		</div>
-		<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-xs px-3 py-1 self-start sm:self-auto">
-			স্বয়ংক্রিয় উইকলি ট্রান্সফার সক্রিয়
-		</Badge>
-	</div>
-
-	<!-- Completed Trips Table -->
-	<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-		<div class="p-5 border-b border-slate-100 flex items-center justify-between">
-			<div>
-				<h2 class="text-base font-bold text-slate-900">আজকের ট্রিপ বিবরণ</h2>
-				<p class="text-xs text-slate-500 mt-0.5">প্রতিটি ট্রিপের বেস ফেয়ার এবং টিপসের বিস্তারিত বিবরণ</p>
-			</div>
-			<Badge class="bg-slate-100 text-slate-700 font-mono text-xs font-bold">
-				মোট ৪টি ট্রিপ
+			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-xs px-3 py-1 self-start sm:self-auto">
+				স্বয়ংক্রিয় উইকলি ট্রান্সফার সক্রিয়
 			</Badge>
 		</div>
 
-		<div class="overflow-x-auto">
-			<table class="w-full text-left text-xs">
-				<thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-100">
-					<tr>
-						<th class="py-3 px-5">অর্ডার নম্বর</th>
-						<th class="py-3 px-5">পিকআপ রেস্তোরাঁ</th>
-						<th class="py-3 px-5">ডেলিভারি এলাকা</th>
-						<th class="py-3 px-5">সময়</th>
-						<th class="py-3 px-5">ট্রিপ ফি</th>
-						<th class="py-3 px-5">বকশিশ (Tip)</th>
-						<th class="py-3 px-5">মোট আয়</th>
-						<th class="py-3 px-5 text-right">স্ট্যাটাস</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-slate-100">
-					{#each completedTrips as trip}
-						<tr class="hover:bg-slate-50/80 transition-colors">
-							<td class="py-3.5 px-5 font-mono font-bold text-slate-900">{trip.id}</td>
-							<td class="py-3.5 px-5 font-semibold text-slate-800">{trip.restaurant}</td>
-							<td class="py-3.5 px-5 text-slate-600">{trip.dropoff}</td>
-							<td class="py-3.5 px-5 text-slate-500 font-medium">{trip.time}</td>
-							<td class="py-3.5 px-5 font-mono font-bold text-slate-800">৳{trip.fare}</td>
-							<td class="py-3.5 px-5 font-mono font-bold text-emerald-600">
-								{trip.tip > 0 ? `+৳${trip.tip}` : '—'}
-							</td>
-							<td class="py-3.5 px-5 font-mono font-black text-[#5B4DFF]">
-								৳{trip.fare + trip.tip}
-							</td>
-							<td class="py-3.5 px-5 text-right">
-								<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-									{trip.status}
-								</Badge>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+		<!-- Completed Deliveries Table -->
+		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+			<div class="p-5 border-b border-slate-100 flex items-center justify-between">
+				<div>
+					<h2 class="text-base font-bold text-slate-900">সম্পন্ন ডেলিভারি</h2>
+					<p class="text-xs text-slate-500 mt-0.5">সাম্প্রতিক সফল ডেলিভারির তালিকা</p>
+				</div>
+				<Badge class="bg-slate-100 text-slate-700 font-mono text-xs font-bold">
+					মোট {deliveries.length}টি
+				</Badge>
+			</div>
+
+			{#if deliveries.length === 0}
+				<div class="p-12 text-center">
+					<p class="text-sm text-slate-500">এখনো কোনো ডেলিভারি সম্পন্ন হয়নি</p>
+				</div>
+			{:else}
+				<div class="overflow-x-auto">
+					<table class="w-full text-left text-xs">
+						<thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-100">
+							<tr>
+								<th class="py-3 px-5">অর্ডার নম্বর</th>
+								<th class="py-3 px-5">ডেলিভারি ঠিকানা</th>
+								<th class="py-3 px-5">অর্ডার মূল্য</th>
+								<th class="py-3 px-5">তারিখ</th>
+								<th class="py-3 px-5 text-right">স্ট্যাটাস</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-100">
+							{#each deliveries as delivery}
+								<tr class="hover:bg-slate-50/80 transition-colors">
+									<td class="py-3.5 px-5 font-mono font-bold text-slate-900">#{delivery.order_number}</td>
+									<td class="py-3.5 px-5 text-slate-600 max-w-[200px] truncate">
+										<span class="inline-flex items-center gap-1">
+											<MapPin class="w-3 h-3 text-slate-400 shrink-0" />
+											{delivery.delivery_address ?? 'N/A'}
+										</span>
+									</td>
+									<td class="py-3.5 px-5 font-mono font-bold text-[#5B4DFF]">
+										৳{delivery.grand_total}
+									</td>
+									<td class="py-3.5 px-5 text-slate-500 font-medium">
+										{new Date(delivery.updated_at).toLocaleDateString('bn-BD')}
+									</td>
+									<td class="py-3.5 px-5 text-right">
+										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
+											সম্পন্ন
+										</Badge>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
 		</div>
-	</div>
+	{/if}
 </div>

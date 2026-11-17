@@ -9,9 +9,9 @@ class NotificationStore {
 	async fetch(): Promise<void> {
 		this.loading = true;
 		try {
-			const res = await api.get<Notification[]>('/notifications');
+			const res = await api.get<{ notifications: Notification[]; total: number }>('/notifications');
 			if (res.success && res.data) {
-				this.items = res.data;
+				this.items = res.data.notifications ?? [];
 			}
 		} catch {
 			// silent

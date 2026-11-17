@@ -33,3 +33,23 @@ type CourierWebhookPayload struct {
 	Status        string  `json:"status"`
 	CODAmount     float64 `json:"cod_amount"`
 }
+
+type EarningsSummary struct {
+	TodayEarnings    int64 `json:"today_earnings"`
+	TodayDeliveries  int   `json:"today_deliveries"`
+	TodayTips        int64 `json:"today_tips"`
+	WeekEarnings     int64 `json:"week_earnings"`
+	WeekDeliveries   int   `json:"week_deliveries"`
+	MonthEarnings    int64 `json:"month_earnings"`
+	MonthDeliveries  int   `json:"month_deliveries"`
+	PendingPayout    int64 `json:"pending_payout"`
+}
+
+type UpdateDriverProfileRequest struct {
+	VehicleType     string `json:"vehicle_type,omitempty"`
+	VehicleNumber   string `json:"vehicle_number,omitempty"`
+	LicenseNumber   string `json:"license_number,omitempty"`
+	EmergencyName   string `json:"emergency_name,omitempty"`
+	EmergencyPhone  string `json:"emergency_phone,omitempty"`
+	AvatarURL       string `json:"avatar_url,omitempty"`
+}

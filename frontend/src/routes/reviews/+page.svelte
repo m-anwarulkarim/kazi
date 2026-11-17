@@ -11,7 +11,9 @@
 		Loader2,
 		LogIn,
 		CheckCircle,
-		Store
+		Store,
+		ImagePlus,
+		X
 	} from 'lucide-svelte';
 	import type { Review, Order } from '$lib/types';
 
@@ -29,18 +31,20 @@
 	let rating = $state(0);
 	let hoverRating = $state(0);
 	let comment = $state('');
+	let reviewPhotos = $state<File[]>([]);
+	let photoPreviews = $state<string[]>([]);
 	let submitting = $state(false);
 
 	async function fetchData() {
 		loading = true;
 		try {
 			const [reviewRes, ordersRes] = await Promise.all([
-				api.get<Review[]>('/reviews/my').catch(() => null),
-				api.get<Order[]>('/orders?status=delivered&limit=20').catch(() => null)
+				api.get<{ reviews: Review[]; total: number }>('/reviews/my').catch(() => null),
+				api.get<Order[]>('/orders/customer?status=delivered&limit=20').catch(() => null)
 			]);
 
 			if (reviewRes?.success && reviewRes.data) {
-				myReviews = reviewRes.data;
+				myReviews = reviewRes.data.reviews ?? [];
 			}
 
 			if (ordersRes?.success && ordersRes.data) {
@@ -67,6 +71,38 @@
 		reviewingOrder = null;
 		rating = 0;
 		comment = '';
+		photoPreviews.forEach((u) => URL.revokeObjectURL(u));
+		reviewPhotos = [];
+		photoPreviews = [];
+	}
+
+	function handlePhotoSelect(e: Event) {
+		const input = e.target as HTMLInputElement;
+		if (!input.files) return;
+		const files = Array.from(input.files);
+		for (const f of files) {
+			if (reviewPhotos.length >= 3) {
+				toast.error('সর্বোচ্চ ৩টি ফটো যোগ করা যায়');
+				break;
+			}
+			if (f.size > 5 * 1024 * 1024) {
+				toast.error(`${f.name} — ৫MB এর বেশি`);
+				continue;
+			}
+			if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+				toast.error(`${f.name} — শুধু JPEG/PNG/WebP`);
+				continue;
+			}
+			reviewPhotos = [...reviewPhotos, f];
+			photoPreviews = [...photoPreviews, URL.createObjectURL(f)];
+		}
+		input.value = '';
+	}
+
+	function removePhoto(index: number) {
+		URL.revokeObjectURL(photoPreviews[index]);
+		reviewPhotos = reviewPhotos.filter((_, i) => i !== index);
+		photoPreviews = photoPreviews.filter((_, i) => i !== index);
 	}
 
 	async function submitReview() {
@@ -76,13 +112,24 @@
 		}
 		submitting = true;
 		try {
+			const photoUrls: string[] = [];
+			for (const file of reviewPhotos) {
+				const fd = new FormData();
+				fd.append('file', file);
+				const upRes = await api.upload<{ url: string }>('/upload?folder=reviews', fd);
+				if (upRes.success && upRes.data?.url) {
+					photoUrls.push(upRes.data.url);
+				}
+			}
+
 			const res = await api.post<Review>('/reviews', {
 				order_id: reviewingOrder.id,
 				merchant_id: reviewingOrder.merchant_id,
 				target_type: 'merchant',
 				target_id: reviewingOrder.merchant_id,
 				rating,
-				comment: comment.trim() || undefined
+				comment: comment.trim() || undefined,
+				photo_urls: photoUrls.length > 0 ? photoUrls : undefined
 			});
 			if (res.success && res.data) {
 				myReviews = [res.data, ...myReviews];
@@ -208,6 +255,30 @@
 							placeholder="আপনার অভিজ্ঞতা শেয়ার করুন (ঐচ্ছিক)..."
 							class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] resize-none"
 						></textarea>
+
+						<!-- Photo Upload -->
+						<div class="space-y-2">
+							<p class="text-xs font-medium text-slate-500 dark:text-slate-400">ফটো যোগ করুন (সর্বোচ্চ ৩টি)</p>
+							<div class="flex gap-2 flex-wrap">
+								{#each photoPreviews as preview, i}
+									<div class="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+										<img src={preview} alt="রিভিউ ফটো" class="w-full h-full object-cover" />
+										<button
+											onclick={() => removePhoto(i)}
+											class="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center"
+										>
+											<X class="w-3 h-3" />
+										</button>
+									</div>
+								{/each}
+								{#if reviewPhotos.length < 3}
+									<label class="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center cursor-pointer hover:border-[#5B4DFF] hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+										<ImagePlus class="w-5 h-5 text-slate-400" />
+										<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange={handlePhotoSelect} />
+									</label>
+								{/if}
+							</div>
+						</div>
 
 						<div class="flex gap-3">
 							<Button

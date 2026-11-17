@@ -1,0 +1,140 @@
+package upload
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/storage"
+)
+
+const maxUploadSize = 5 << 20 // 5 MB
+
+var allowedMIME = map[string]bool{
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
+	"image/gif":  true,
+}
+
+var allowedFolders = map[string]bool{
+	"avatars":     true,
+	"restaurants": true,
+	"menu":        true,
+	"banners":     true,
+	"products":    true,
+	"general":     true,
+}
+
+type UploadHandler struct {
+	s3 *storage.S3Client
+}
+
+func NewUploadHandler(s3 *storage.S3Client) *UploadHandler {
+	return &UploadHandler{s3: s3}
+}
+
+func (h *UploadHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	r.Group(func(protected chi.Router) {
+		protected.Use(authMiddleware)
+		protected.Post("/", h.Upload)
+	})
+}
+
+func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize+512)
+
+	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
+		response.Error(w, http.StatusBadRequest, "File too large (max 5MB)")
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Missing 'file' field in form data")
+		return
+	}
+	defer file.Close()
+
+	if header.Size > maxUploadSize {
+		response.Error(w, http.StatusBadRequest, "File exceeds 5MB limit")
+		return
+	}
+
+	buf := make([]byte, 512)
+	n, _ := file.Read(buf)
+	detectedType := http.DetectContentType(buf[:n])
+	if !allowedMIME[detectedType] {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("File type '%s' not allowed. Use JPEG, PNG, WebP, or GIF", detectedType))
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to process file")
+		return
+	}
+
+	folder := r.URL.Query().Get("folder")
+	if folder == "" {
+		folder = "general"
+	}
+	if !allowedFolders[folder] {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Invalid folder '%s'", folder))
+		return
+	}
+
+	ext := filepath.Ext(header.Filename)
+	if ext == "" {
+		switch detectedType {
+		case "image/jpeg":
+			ext = ".jpg"
+		case "image/png":
+			ext = ".png"
+		case "image/webp":
+			ext = ".webp"
+		case "image/gif":
+			ext = ".gif"
+		}
+	}
+	diskName := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), uuid.New().String()[:8], strings.ToLower(ext))
+	objectPath := storage.ObjectPath(folder, diskName)
+
+	fileBytes, err := io.ReadAll(file)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to read file")
+		return
+	}
+
+	if h.s3 == nil {
+		response.Error(w, http.StatusServiceUnavailable, "Storage service unavailable")
+		return
+	}
+
+	fileURL, err := h.s3.Upload(r.Context(), objectPath, bytes.NewReader(fileBytes), int64(len(fileBytes)), detectedType)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to upload file")
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "File uploaded successfully", map[string]interface{}{
+		"url":           fileURL,
+		"filename":      diskName,
+		"original_name": header.Filename,
+		"size":          len(fileBytes),
+		"content_type":  detectedType,
+		"folder":        folder,
+	})
+}

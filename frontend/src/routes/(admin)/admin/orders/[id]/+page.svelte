@@ -29,8 +29,12 @@
 		RefreshCw,
 		Copy,
 		ExternalLink,
-		Star
+		Star,
+		Receipt
 	} from 'lucide-svelte';
+	import { printContent } from '$lib/utils/print';
+	import { generateKOT } from '$lib/components/print/kot-template';
+	import { generateReceipt } from '$lib/components/print/receipt-template';
 
 	interface OrderDetail {
 		id: number;
@@ -319,11 +323,19 @@
 
 				<Button
 					variant="outline"
-					class="border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-xs h-9 px-3"
-					onclick={() => window.print()}
+					class="border-amber-200 text-amber-700 hover:bg-amber-50 rounded-xl text-xs h-9 px-3"
+					onclick={() => order && printContent(generateKOT(order), `KOT #${order.order_number}`)}
 				>
 					<Printer class="w-3.5 h-3.5 mr-1.5" />
-					<span>প্রিন্ট ইনভয়েস</span>
+					<span>KOT প্রিন্ট</span>
+				</Button>
+				<Button
+					variant="outline"
+					class="border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl text-xs h-9 px-3"
+					onclick={() => order && printContent(generateReceipt(order, { name: order.restaurant_name, phone: order.restaurant_phone, address: order.restaurant_address }), `রিসিট #${order.order_number}`)}
+				>
+					<Receipt class="w-3.5 h-3.5 mr-1.5" />
+					<span>রিসিট প্রিন্ট</span>
 				</Button>
 			</div>
 		{/if}

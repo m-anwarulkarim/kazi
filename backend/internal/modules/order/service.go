@@ -18,8 +18,9 @@ type OrderService interface {
 	CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.Order, error)
 	GetOrderByNumber(ctx context.Context, orderNumber string) (*models.Order, error)
-	GetCustomerOrders(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error)
+	GetCustomerOrders(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
 	GetMerchantActiveOrders(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error)
+	GetMerchantAllOrders(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
@@ -32,6 +33,7 @@ type OrderService interface {
 	TrackBannerClick(ctx context.Context, id uuid.UUID) error
 
 	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
+	GetActiveCampaigns(ctx context.Context) ([]models.Coupon, error)
 
 	CreateSupportTicket(ctx context.Context, userID uuid.UUID, req *CreateSupportTicketRequest) (*models.SupportTicket, error)
 	GetCustomerTickets(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.SupportTicket, error)
@@ -197,12 +199,16 @@ func (s *orderService) GetOrderByNumber(ctx context.Context, orderNumber string)
 	return s.repo.FindByOrderNumber(ctx, orderNumber)
 }
 
-func (s *orderService) GetCustomerOrders(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error) {
-	return s.repo.FindOrdersByCustomer(ctx, customerID, limit, offset)
+func (s *orderService) GetCustomerOrders(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error) {
+	return s.repo.FindOrdersByCustomer(ctx, customerID, status, limit, offset)
 }
 
 func (s *orderService) GetMerchantActiveOrders(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error) {
 	return s.repo.FindActiveOrdersByMerchant(ctx, merchantID)
+}
+
+func (s *orderService) GetMerchantAllOrders(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error) {
+	return s.repo.FindAllOrdersByMerchant(ctx, merchantID, status, limit, offset)
 }
 
 func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error {
@@ -371,6 +377,17 @@ func (s *orderService) TrackBannerClick(ctx context.Context, id uuid.UUID) error
 
 func (s *orderService) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {
 	return s.repo.GetActiveFlashSales(ctx)
+}
+
+func (s *orderService) GetActiveCampaigns(ctx context.Context) ([]models.Coupon, error) {
+	var campaigns []models.Coupon
+	now := time.Now()
+	err := s.db.WithContext(ctx).
+		Where("is_active = ? AND starts_at <= ? AND expires_at >= ?", true, now, now).
+		Order("created_at DESC").
+		Limit(20).
+		Find(&campaigns).Error
+	return campaigns, err
 }
 
 func (s *orderService) CreateSupportTicket(ctx context.Context, userID uuid.UUID, req *CreateSupportTicketRequest) (*models.SupportTicket, error) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
@@ -22,7 +23,12 @@ type LogisticsService interface {
 	VerifyHandover(ctx context.Context, orderID uuid.UUID, pin string) error
 	VerifyDelivery(ctx context.Context, orderID uuid.UUID, otp string) error
 	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error)
+	GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]models.Order, error)
 	AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error
+	GetDriverEarnings(ctx context.Context, driverID uuid.UUID) (*EarningsSummary, error)
+	GetDriverDeliveryHistory(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.Order, error)
+	AutoAssignDriver(ctx context.Context, orderID uuid.UUID, lat, lng float64) error
+	UpdateDriverProfile(ctx context.Context, driverID uuid.UUID, req *UpdateDriverProfileRequest) (*models.Driver, error)
 }
 
 type logisticsService struct {
@@ -152,3 +158,108 @@ func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.
 
 	return s.repo.UpdateDriverAvailability(ctx, driverID, false)
 }
+
+func (s *logisticsService) GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]models.Order, error) {
+	if radiusKm <= 0 {
+		radiusKm = 10.0
+	}
+	var orders []models.Order
+	err := s.db.WithContext(ctx).Preload("Items").
+		Where("driver_id IS NULL AND status IN (?, ?)", order.StatusReady, order.StatusPreparing).
+		Order("created_at ASC").
+		Limit(20).
+		Find(&orders).Error
+	return orders, err
+}
+
+func (s *logisticsService) GetDriverEarnings(ctx context.Context, driverID uuid.UUID) (*EarningsSummary, error) {
+	now := time.Now().UTC()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	weekStart := todayStart.AddDate(0, 0, -int(todayStart.Weekday()))
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+	summary := &EarningsSummary{}
+
+	s.db.WithContext(ctx).Model(&models.DriverEarning{}).
+		Where("driver_id = ? AND period_date >= ?", driverID, todayStart).
+		Select("COALESCE(SUM(amount), 0) as today_earnings, COUNT(*) as today_deliveries").
+		Row().Scan(&summary.TodayEarnings, &summary.TodayDeliveries)
+
+	s.db.WithContext(ctx).Model(&models.DriverEarning{}).
+		Where("driver_id = ? AND period_date >= ? AND type = 'tip'", driverID, todayStart).
+		Select("COALESCE(SUM(amount), 0)").
+		Row().Scan(&summary.TodayTips)
+
+	s.db.WithContext(ctx).Model(&models.DriverEarning{}).
+		Where("driver_id = ? AND period_date >= ?", driverID, weekStart).
+		Select("COALESCE(SUM(amount), 0) as week_earnings, COUNT(*) as week_deliveries").
+		Row().Scan(&summary.WeekEarnings, &summary.WeekDeliveries)
+
+	s.db.WithContext(ctx).Model(&models.DriverEarning{}).
+		Where("driver_id = ? AND period_date >= ?", driverID, monthStart).
+		Select("COALESCE(SUM(amount), 0) as month_earnings, COUNT(*) as month_deliveries").
+		Row().Scan(&summary.MonthEarnings, &summary.MonthDeliveries)
+
+	var driver models.Driver
+	if err := s.db.WithContext(ctx).Select("total_earnings").First(&driver, "id = ?", driverID).Error; err == nil {
+		summary.PendingPayout = driver.TotalEarnings
+	}
+
+	return summary, nil
+}
+
+func (s *logisticsService) GetDriverDeliveryHistory(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.Order, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	var orders []models.Order
+	err := s.db.WithContext(ctx).Preload("Items").
+		Where("driver_id = ? AND status = ?", driverID, order.StatusDelivered).
+		Order("updated_at DESC").
+		Offset(offset).Limit(limit).
+		Find(&orders).Error
+	return orders, err
+}
+
+func (s *logisticsService) AutoAssignDriver(ctx context.Context, orderID uuid.UUID, lat, lng float64) error {
+	nearby, err := s.repo.FindAvailableDriversNear(ctx, lat, lng, 5.0, 1)
+	if err != nil {
+		return fmt.Errorf("failed to find nearby drivers: %w", err)
+	}
+	if len(nearby) == 0 {
+		return errors.New("no available drivers nearby")
+	}
+
+	return s.AcceptDeliveryJob(ctx, nearby[0].ID, orderID)
+}
+
+func (s *logisticsService) UpdateDriverProfile(ctx context.Context, driverID uuid.UUID, req *UpdateDriverProfileRequest) (*models.Driver, error) {
+	updates := map[string]interface{}{}
+	if req.VehicleType != "" {
+		updates["vehicle_type"] = req.VehicleType
+	}
+	if req.VehicleNumber != "" {
+		updates["vehicle_number"] = req.VehicleNumber
+	}
+	if req.LicenseNumber != "" {
+		updates["license_number"] = req.LicenseNumber
+	}
+	if req.EmergencyName != "" {
+		updates["sos_contact_name"] = req.EmergencyName
+	}
+	if req.EmergencyPhone != "" {
+		updates["sos_contact_phone"] = req.EmergencyPhone
+	}
+
+	if len(updates) == 0 {
+		return s.repo.FindDriverByID(ctx, driverID)
+	}
+
+	updates["updated_at"] = time.Now().UTC()
+	if err := s.db.WithContext(ctx).Model(&models.Driver{}).Where("id = ?", driverID).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+
+	return s.repo.FindDriverByID(ctx, driverID)
+}
+

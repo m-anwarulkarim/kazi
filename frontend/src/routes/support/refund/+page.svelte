@@ -20,14 +20,15 @@
 
 	interface RefundClaim {
 		id: string;
-		support_ticket_id: string;
-		customer_id: string;
-		order_id: string;
-		requested_amount: number;
-		approved_amount: number;
-		status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CREDITED_TO_WALLET';
+		payment_id: string;
+		order_id?: string;
+		user_id: string;
+		amount: number;
 		reason?: string;
-		credited_at?: string;
+		status: string;
+		approved_by?: string;
+		refund_to?: string;
+		processed_at?: string;
 		created_at: string;
 	}
 
@@ -35,17 +36,17 @@
 	let loading = $state(true);
 	let submitting = $state(false);
 
-	let formTicketId = $state('');
 	let formOrderId = $state('');
 	let formAmount = $state('');
 	let formReason = $state('');
+	let formRefundTo = $state<'wallet' | 'original'>('wallet');
 
 	async function loadClaims() {
 		try {
 			loading = true;
-			const res = await api.get<RefundClaim[]>('/orders/refund-claims');
+			const res = await api.get<{ refunds: RefundClaim[]; total: number }>('/support/refunds');
 			if (res.success && res.data) {
-				claims = res.data;
+				claims = res.data.refunds ?? [];
 			}
 		} catch {
 			toast.error('রিফান্ড দাবি লোড করতে সমস্যা হয়েছে');
@@ -55,8 +56,8 @@
 	}
 
 	async function createClaim() {
-		if (!formTicketId.trim() || !formOrderId.trim() || !formAmount.trim()) {
-			toast.error('টিকেট আইডি, অর্ডার আইডি ও পরিমাণ আবশ্যক');
+		if (!formOrderId.trim() || !formAmount.trim() || !formReason.trim()) {
+			toast.error('অর্ডার আইডি, পরিমাণ ও কারণ আবশ্যক');
 			return;
 		}
 
@@ -68,19 +69,16 @@
 
 		try {
 			submitting = true;
-			const body: Record<string, unknown> = {
-				support_ticket_id: parseInt(formTicketId.trim()),
-				order_id: parseInt(formOrderId.trim()),
-				requested_amount: amount
+			const body = {
+				order_id: formOrderId.trim(),
+				amount: Math.round(amount * 100),
+				reason: formReason.trim(),
+				refund_to: formRefundTo
 			};
-			if (formReason.trim()) {
-				body.reason = formReason.trim();
-			}
 
-			const res = await api.post<RefundClaim>('/orders/refund-claims', body);
+			const res = await api.post<RefundClaim>('/support/refunds', body);
 			if (res.success) {
 				toast.success('রিফান্ড দাবি সফলভাবে জমা হয়েছে!');
-				formTicketId = '';
 				formOrderId = '';
 				formAmount = '';
 				formReason = '';
@@ -96,15 +94,16 @@
 	}
 
 	function getStatusBadge(status: string): { text: string; class: string } {
-		switch (status) {
-			case 'PENDING':
-				return { text: 'অপেক্ষমান', class: 'bg-amber-50 text-amber-700 border-amber-200' };
-			case 'APPROVED':
-				return { text: 'অনুমোদিত', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-			case 'REJECTED':
-				return { text: 'প্রত্যাখ্যাত', class: 'bg-rose-50 text-rose-700 border-rose-200' };
-			case 'CREDITED_TO_WALLET':
-				return { text: 'ওয়ালেটে জমা', class: 'bg-violet-50 text-[#5B4DFF] border-violet-200' };
+		switch (status.toLowerCase()) {
+			case 'pending':
+				return { text: 'অপেক্ষমান', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+			case 'approved':
+			case 'processed':
+				return { text: 'অনুমোদিত', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+			case 'rejected':
+				return { text: 'প্রত্যাখ্যাত', class: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
+			case 'credited':
+				return { text: 'ওয়ালেটে জমা', class: 'bg-violet-50 dark:bg-violet-900/30 text-[#5B4DFF] dark:text-violet-300 border-violet-200 dark:border-violet-800' };
 			default:
 				return { text: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 		}
@@ -161,24 +160,12 @@
 			</CardHeader>
 			<CardContent class="space-y-4">
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-					<!-- Ticket ID -->
-					<div class="space-y-1.5">
-						<label for="ticketId" class="text-xs font-bold text-slate-700 dark:text-slate-300">সাপোর্ট টিকেট আইডি *</label>
-						<Input
-							id="ticketId"
-							type="number"
-							bind:value={formTicketId}
-							placeholder="টিকেট আইডি"
-							class="rounded-xl"
-						/>
-					</div>
-
 					<!-- Order ID -->
 					<div class="space-y-1.5">
 						<label for="orderId" class="text-xs font-bold text-slate-700 dark:text-slate-300">অর্ডার আইডি *</label>
 						<Input
 							id="orderId"
-							type="number"
+							type="text"
 							bind:value={formOrderId}
 							placeholder="অর্ডার আইডি"
 							class="rounded-xl"
@@ -196,11 +183,24 @@
 							class="rounded-xl"
 						/>
 					</div>
+
+					<!-- Refund To -->
+					<div class="space-y-1.5">
+						<label for="refundTo" class="text-xs font-bold text-slate-700 dark:text-slate-300">রিফান্ড গন্তব্য</label>
+						<select
+							id="refundTo"
+							bind:value={formRefundTo}
+							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all"
+						>
+							<option value="wallet">ওয়ালেটে জমা</option>
+							<option value="original">মূল পেমেন্ট মাধ্যমে</option>
+						</select>
+					</div>
 				</div>
 
 				<!-- Reason -->
 				<div class="space-y-1.5">
-					<label for="reason" class="text-xs font-bold text-slate-700 dark:text-slate-300">কারণ (ঐচ্ছিক)</label>
+					<label for="reason" class="text-xs font-bold text-slate-700 dark:text-slate-300">কারণ *</label>
 					<textarea
 						id="reason"
 						bind:value={formReason}
@@ -273,8 +273,10 @@
 											</Badge>
 										</div>
 										<div class="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-											<span>টিকেট #{claim.support_ticket_id}</span>
 											<span>অর্ডার #{claim.order_id}</span>
+											{#if claim.refund_to}
+												<span>→ {claim.refund_to === 'wallet' ? 'ওয়ালেট' : 'মূল মাধ্যম'}</span>
+											{/if}
 										</div>
 										{#if claim.reason}
 											<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{claim.reason}</p>
@@ -284,23 +286,17 @@
 									<div class="text-right shrink-0 space-y-1.5">
 										<div class="space-y-0.5">
 											<p class="text-xs text-slate-500 dark:text-slate-400">দাবিকৃত</p>
-											<p class="text-base font-black text-slate-900 dark:text-white">৳{claim.requested_amount}</p>
+											<p class="text-base font-black text-slate-900 dark:text-white">৳{(claim.amount / 100).toFixed(0)}</p>
 										</div>
-										{#if claim.approved_amount > 0}
-											<div class="flex items-center gap-1 text-[11px] text-emerald-600 justify-end">
-												<CheckCircle2 class="w-3 h-3" />
-												<span>অনুমোদিত: ৳{claim.approved_amount}</span>
-											</div>
-										{/if}
-										{#if claim.status === 'REJECTED'}
+										{#if claim.status.toLowerCase() === 'rejected'}
 											<div class="flex items-center gap-1 text-[11px] text-rose-600 justify-end">
 												<XCircle class="w-3 h-3" />
 												<span>প্রত্যাখ্যাত</span>
 											</div>
 										{/if}
 										<p class="text-[10px] text-slate-400 dark:text-slate-500">{formatDate(claim.created_at)}</p>
-										{#if claim.credited_at}
-											<p class="text-[10px] text-emerald-500">জমা: {formatDate(claim.credited_at)}</p>
+										{#if claim.processed_at}
+											<p class="text-[10px] text-emerald-500">প্রসেস: {formatDate(claim.processed_at)}</p>
 										{/if}
 									</div>
 								</div>

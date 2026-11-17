@@ -28,6 +28,25 @@
 	--font-sans: 'Hind Siliguri', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* Dark mode CSS variable overrides */
+.dark {
+	--color-background: #0a0f1a;
+	--color-foreground: #f1f5f9;
+	--color-card: #0f172a;
+	--color-card-foreground: #f1f5f9;
+	--color-popover: #0f172a;
+	--color-popover-foreground: #f1f5f9;
+	--color-secondary: #1e293b;
+	--color-secondary-foreground: #cbd5e1;
+	--color-muted: #1e293b;
+	--color-muted-foreground: #94a3b8;
+	--color-muted-bg: #1e293b;
+	--color-accent: #1e293b;
+	--color-accent-foreground: #f1f5f9;
+	--color-border: #1e293b;
+	--color-input: #1e293b;
+}
+
 /* Global Border Fallback: Prevent Tailwind v4 from defaulting border-color to currentColor (black) */
 *, ::after, ::before, ::backdrop, ::file-selector-button {
 	border-color: #e2e8f0;

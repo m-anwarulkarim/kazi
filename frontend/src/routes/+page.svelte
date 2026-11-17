@@ -54,14 +54,14 @@
 
 	interface RestaurantNearby {
 		id: string;
-		name: string;
+		business_name: string;
 		slug: string;
-		store_type: string;
+		business_type: string;
 		description: string;
-		address_line: string;
-		rating: number;
-		total_reviews: number;
-		avg_prep_time: number;
+		full_address: string;
+		rating_avg: number;
+		rating_count: number;
+		prep_time_avg: number;
 		distance_km: number;
 		banner_url?: string;
 		logo_url?: string;
@@ -69,22 +69,20 @@
 
 	interface MenuItemAPI {
 		id: string;
-		restaurant_id: string;
+		merchant_id: string;
 		category_id: string;
 		name: string;
 		description: string;
-		base_price: number;
-		discount_price: number;
-		image_url?: string;
-		food_type: string;
-		spicy_level: string;
+		price: number;
+		compare_at_price?: number;
+		image_urls?: string[];
 		is_available: boolean;
 	}
 
 	interface CategoryWithItems {
 		id: string;
 		name: string;
-		items?: MenuItemAPI[];
+		products?: MenuItemAPI[];
 	}
 
 	interface TrendingDish {
@@ -96,8 +94,20 @@
 		basePrice: number;
 		discountPrice: number;
 		imageUrl: string;
-		foodType: string;
-		spicyLevel: string;
+	}
+
+	interface AIRecommendation {
+		restaurant_id: string;
+		restaurant_name: string;
+		score: number;
+		reason: string;
+	}
+
+	interface AITrendingItem {
+		menu_item_id: string;
+		name: string;
+		restaurant_name: string;
+		order_count: number;
 	}
 
 	interface ApiBanner {
@@ -127,20 +137,21 @@
 
 	interface ApiCampaign {
 		id: string;
-		name: string;
-		description: string;
-		campaign_type: string;
-		discount_type: string;
-		discount_value: number;
-		max_discount: number;
-		min_order_amount: number;
-		applicable_store_types: string;
-		banner_url: string;
-		is_active: boolean;
+		code: string;
+		title: string;
+		title_bn?: string;
+		description?: string;
+		type?: string;
+		value: number;
+		max_discount?: number;
+		min_order_amount?: number;
+		max_uses_total?: number;
+		max_uses_per_user: number;
+		used_count: number;
+		applicable_to?: string;
 		starts_at: string;
-		ends_at: string;
-		max_redemptions: number;
-		current_redemptions: number;
+		expires_at: string;
+		is_active: boolean;
 	}
 
 	// State
@@ -156,6 +167,8 @@
 	let showLocationModal = $state(false);
 	let isSearchModalOpen = $state(false);
 	let showAppQrModal = $state(false);
+	let aiRecommendations = $state<AIRecommendation[]>([]);
+	let aiTrending = $state<AITrendingItem[]>([]);
 
 	// GPS Location State (Default: Dhanmondi)
 	let currentLat = $state(23.7461);
@@ -414,8 +427,8 @@
 		} else {
 			const matched = restaurants.find(
 				(r) =>
-					r.name.toLowerCase().includes(brand.name.toLowerCase()) ||
-					r.name.toLowerCase().includes(brand.query.toLowerCase())
+					r.business_name.toLowerCase().includes(brand.name.toLowerCase()) ||
+					r.business_name.toLowerCase().includes(brand.query.toLowerCase())
 			);
 			if (matched) {
 				goto(`/restaurants/${matched.id}`);
@@ -483,7 +496,7 @@
 			loading = true;
 
 			const [restRes, bannerRes, cuisineRes, campaignRes] = await Promise.all([
-				api.get<RestaurantNearby[]>(`/restaurants/nearby?lat=${currentLat}&lng=${currentLng}&radius=15`),
+				api.get<RestaurantNearby[]>(`/restaurants/nearby?lat=${currentLat}&lng=${currentLng}&radius_km=15`),
 				api.get<ApiBanner[]>('/orders/banners').catch(() => null),
 				api.get<ApiCuisineTag[]>('/restaurants/cuisines').catch(() => null),
 				api.get<ApiCampaign[]>('/orders/campaigns').catch(() => null)
@@ -503,20 +516,18 @@
 						.then((mRes) => {
 							if (mRes.success && mRes.data) {
 								mRes.data.forEach((cat) => {
-									cat.items?.forEach((it) => {
+									cat.products?.forEach((it) => {
 										dishList.push({
 											id: it.id,
 											restaurantId: r.id,
-											restaurantName: r.name,
+											restaurantName: r.business_name,
 											name: it.name,
 											description: it.description,
-											basePrice: it.base_price,
-											discountPrice: it.discount_price,
+											basePrice: Math.round(it.price / 100),
+											discountPrice: it.compare_at_price ? Math.round(it.compare_at_price / 100) : 0,
 											imageUrl:
-												it.image_url ||
-												'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80',
-											foodType: it.food_type || 'HALAL',
-											spicyLevel: it.spicy_level || 'MEDIUM'
+												it.image_urls?.[0] ||
+												'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80'
 										});
 									});
 								});
@@ -528,6 +539,15 @@
 				await Promise.all(menuPromises);
 				trendingDishes = dishList;
 			}
+
+			// AI features (non-blocking)
+			Promise.all([
+				api.get<AIRecommendation[]>(`/ai/recommendations?lat=${currentLat}&lng=${currentLng}&limit=6`).catch(() => null),
+				api.get<AITrendingItem[]>('/ai/trending?limit=8').catch(() => null)
+			]).then(([recRes, trendRes]) => {
+				if (recRes?.success && recRes.data) aiRecommendations = Array.isArray(recRes.data) ? recRes.data : [];
+				if (trendRes?.success && trendRes.data) aiTrending = Array.isArray(trendRes.data) ? trendRes.data : [];
+			});
 		} catch {
 			toast.error('রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে');
 		} finally {
@@ -614,7 +634,7 @@
 				const f = target.filter.toLowerCase();
 				list = list.filter(
 					(r) =>
-						r.name.toLowerCase().includes(f) ||
+						r.business_name.toLowerCase().includes(f) ||
 						(r.description && r.description.toLowerCase().includes(f))
 				);
 			}
@@ -624,7 +644,7 @@
 			const q = searchQuery.toLowerCase();
 			list = list.filter(
 				(r) =>
-					r.name.toLowerCase().includes(q) ||
+					r.business_name.toLowerCase().includes(q) ||
 					(r.description && r.description.toLowerCase().includes(q))
 			);
 		}
@@ -856,7 +876,16 @@
 		<!-- ========================================== -->
 		<!-- 2.3 PROMOTIONAL OFFER CAMPAIGN SLIDER     -->
 		<!-- ========================================== -->
-		<OfferCampaignSlider />
+		{#if apiCampaigns.length > 0}
+			{@const camp = apiCampaigns[0]}
+			<OfferCampaignSlider
+				title={camp.type === 'percentage' ? `Get ${camp.value / 100}% off` : camp.type === 'free_delivery' ? 'Free Delivery!' : `৳${camp.value / 100} off`}
+				subtitle="Use code {camp.code}{camp.max_discount ? `, Max Tk ${camp.max_discount / 100}` : ''}{camp.min_order_amount ? `, Min order Tk ${camp.min_order_amount / 100}` : ''}"
+				discountPercent={camp.type === 'percentage' ? camp.value / 100 : 0}
+			/>
+		{:else}
+			<OfferCampaignSlider />
+		{/if}
 
 		<!-- ========================================== -->
 		<!-- 2.5 COMPACT CLEAN TOP BRANDS SLIDER        -->
@@ -1071,11 +1100,11 @@
 								<a
 									href="/restaurants/{r.id}"
 									class="block relative h-44 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden cursor-pointer group/img"
-									title="{r.name} - মেনু ও অর্ডার"
+									title="{r.business_name} - মেনু ও অর্ডার"
 								>
 									<img
 										src={r.banner_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80'}
-										alt={r.name}
+										alt={r.business_name}
 										class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
 									/>
 									<div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none"></div>
@@ -1084,7 +1113,7 @@
 									<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
 										<Badge class="bg-slate-900/80 backdrop-blur-md text-white border-0 text-[10px] font-bold">
 											<Clock class="w-3 h-3 text-emerald-400 mr-1" />
-											{r.avg_prep_time || 25} মিনিট
+											{r.prep_time_avg || 25} মিনিট
 										</Badge>
 										{#if r.distance_km < 1.0}
 											<Badge class="bg-emerald-500 text-white border-0 text-[10px] font-bold">
@@ -1122,20 +1151,20 @@
 										<div>
 											<a href="/restaurants/{r.id}" class="hover:underline block">
 												<h3 class="font-black text-slate-900 dark:text-white text-base leading-snug group-hover:text-[#5B4DFF] transition-colors">
-													{r.name}
+													{r.business_name}
 												</h3>
 											</a>
 											<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">{r.description}</p>
 										</div>
 										<div class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold shrink-0">
 											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-											<span>{r.rating || '৪.৮'}</span>
+											<span>{r.rating_avg || '৪.৮'}</span>
 										</div>
 									</div>
 
 									<p class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
 										<MapPin class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-										<span class="truncate">{r.address_line}</span>
+										<span class="truncate">{r.full_address}</span>
 									</p>
 								</CardContent>
 							</div>
@@ -1233,6 +1262,70 @@
 		</section>
 
 		<!-- ========================================== -->
+		<!-- AI RECOMMENDATIONS (আপনার জন্য)            -->
+		<!-- ========================================== -->
+		{#if aiRecommendations.length > 0}
+			<section class="space-y-4">
+				<div>
+					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+						<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
+						<span>আপনার জন্য সাজানো</span>
+					</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">AI আপনার পছন্দ ও লোকেশন বিশ্লেষণ করে বেছে দিয়েছে</p>
+				</div>
+				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+					{#each aiRecommendations as rec}
+						<a
+							href="/restaurants/{rec.restaurant_id}"
+							class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 p-3.5 hover:shadow-md hover:border-[#5B4DFF]/40 transition-all group text-center"
+						>
+							<div class="w-12 h-12 mx-auto rounded-xl bg-violet-100 dark:bg-violet-900/30 text-[#5B4DFF] flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+								<Store class="w-5 h-5" />
+							</div>
+							<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] transition-colors">
+								{rec.restaurant_name}
+							</h4>
+							<Badge class="mt-1.5 bg-violet-50 dark:bg-violet-900/30 text-[#5B4DFF] border-violet-200 text-[10px]">
+								{rec.reason}
+							</Badge>
+						</a>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<!-- ========================================== -->
+		<!-- AI TRENDING (ট্রেন্ডিং এখন)                 -->
+		<!-- ========================================== -->
+		{#if aiTrending.length > 0}
+			<section class="space-y-4">
+				<div>
+					<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+						<Flame class="w-5 h-5 text-rose-500" />
+						<span>ট্রেন্ডিং এখন</span>
+					</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">গত ৭ দিনে সবচেয়ে বেশি অর্ডার হওয়া আইটেম</p>
+				</div>
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+					{#each aiTrending as item, i}
+						<div class="flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 hover:shadow-sm transition-all">
+							<div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 flex items-center justify-center shrink-0 font-black text-sm">
+								{i + 1}
+							</div>
+							<div class="flex-1 min-w-0">
+								<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{item.name}</p>
+								<p class="text-[10px] text-slate-500 truncate">{item.restaurant_name}</p>
+							</div>
+							<Badge class="bg-rose-50 dark:bg-rose-900/20 text-rose-600 border-rose-200 text-[10px] shrink-0">
+								{item.order_count}+ অর্ডার
+							</Badge>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<!-- ========================================== -->
 		<!-- 9. RAPPI 3-STEP ORDERING PROCESS GUIDE     -->
 		<!-- ========================================== -->
 		<section class="text-center space-y-6 sm:space-y-8">
@@ -1322,7 +1415,7 @@
 	<SearchModal
 		bind:isOpen={isSearchModalOpen}
 		bind:searchQuery={searchQuery}
-		restaurants={restaurants}
+		restaurants={restaurants.map((r) => ({ id: r.id, business_name: r.business_name, slug: r.slug, rating_avg: r.rating_avg, distance_km: r.distance_km, prep_time_avg: r.prep_time_avg, banner_url: r.banner_url, logo_url: r.logo_url }))}
 		dishes={trendingDishes}
 		onSelectKeyword={(kw) => {
 			searchQuery = kw;

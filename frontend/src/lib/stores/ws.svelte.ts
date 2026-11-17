@@ -44,7 +44,14 @@ class WebSocketStore {
 
 		this.ws.onmessage = (event) => {
 			try {
-				const msg: TrackingMessage = JSON.parse(event.data);
+				const raw = JSON.parse(event.data);
+				const msg: TrackingMessage = {
+					type: raw.type,
+					order_id: raw.order_id,
+					timestamp: raw.timestamp ?? Math.floor(Date.now() / 1000),
+					...(raw.payload && typeof raw.payload === 'object' ? raw.payload : {}),
+					...raw
+				};
 				const typeListeners = this.listeners.get(msg.type);
 				if (typeListeners) {
 					for (const cb of typeListeners) cb(msg);

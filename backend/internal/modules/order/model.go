@@ -1,6 +1,7 @@
 package order
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -163,6 +164,85 @@ type CouponInfo struct {
 	StartsAt       time.Time
 	ExpiresAt      time.Time
 	IsActive       bool
+}
+
+func ToOrderResponse(o *models.Order) *OrderResponse {
+	var meta OrderMetadata
+	if len(o.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(o.Metadata), &meta)
+	}
+
+	resp := &OrderResponse{
+		ID:                 o.ID.String(),
+		OrderNumber:        o.OrderNumber,
+		CustomerID:         o.UserID.String(),
+		RestaurantID:       o.MerchantID.String(),
+		Status:             o.Status,
+		OrderType:          o.OrderType,
+		ItemsTotal:         FromPaisa(o.Subtotal),
+		DeliveryFee:        FromPaisa(o.DeliveryFee),
+		PlatformFee:        FromPaisa(o.ServiceFee),
+		DiscountAmount:     FromPaisa(o.DiscountAmount),
+		TipAmount:          FromPaisa(o.TipAmount),
+		GrandTotal:         FromPaisa(o.TotalAmount),
+		PaymentMethod:      DerefStr(o.PaymentMethod),
+		PaymentStatus:      o.PaymentStatus,
+		DeliveryOTP:        meta.DeliveryOTP,
+		HandoverPIN:        meta.HandoverPIN,
+		DeliveryAddress:    DerefStr(o.DeliveryAddress),
+		DeliveryNotes:      DerefStr(o.DeliveryNote),
+		IsPriorityDelivery: meta.IsPriority,
+		CreatedAt:          o.CreatedAt.Format(time.RFC3339),
+	}
+
+	if o.DriverID != nil {
+		s := o.DriverID.String()
+		resp.RiderID = &s
+	}
+	if o.PromoCode != nil {
+		resp.CouponCode = *o.PromoCode
+	}
+	if o.EstimatedPrepTime != nil {
+		resp.PrepTimeMinutes = *o.EstimatedPrepTime
+	} else {
+		resp.PrepTimeMinutes = 25
+	}
+
+	for _, item := range o.Items {
+		ir := OrderItemResponse{
+			ID:         item.ID.String(),
+			ItemName:   item.ProductName,
+			Quantity:   item.Quantity,
+			UnitPrice:  FromPaisa(item.UnitPrice),
+			TotalPrice: FromPaisa(item.TotalPrice),
+		}
+		if item.SpecialInstructions != nil {
+			ir.Notes = *item.SpecialInstructions
+		}
+		if len(item.SelectedAddons) > 0 {
+			var addons []SelectedOption
+			if err := json.Unmarshal([]byte(item.SelectedAddons), &addons); err == nil {
+				for _, a := range addons {
+					ir.Addons = append(ir.Addons, OrderItemAddonResponse{
+						ID:        a.AddonID.String(),
+						AddonName: a.AddonName,
+						Price:     FromPaisa(a.Price),
+					})
+				}
+			}
+		}
+		resp.Items = append(resp.Items, ir)
+	}
+
+	return resp
+}
+
+func ToOrderResponseList(orders []models.Order) []OrderResponse {
+	result := make([]OrderResponse, 0, len(orders))
+	for i := range orders {
+		result = append(result, *ToOrderResponse(&orders[i]))
+	}
+	return result
 }
 
 func CouponInfoFromModel(c *models.Coupon) *CouponInfo {

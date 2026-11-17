@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { normalizeStatus, toBackendStatus } from '$lib/utils';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -24,13 +25,13 @@
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
-		id: number;
+		id: string;
 		addon_name: string;
 		price: number;
 	}
 
 	interface OrderItem {
-		id: number;
+		id: string;
 		item_name: string;
 		quantity: number;
 		unit_price: number;
@@ -40,11 +41,11 @@
 	}
 
 	interface Order {
-		id: number;
+		id: string;
 		order_number: string;
-		customer_id: number;
-		restaurant_id: number;
-		rider_id?: number;
+		customer_id: string;
+		restaurant_id: string;
+		rider_id?: string;
 		status: string;
 		items_total: number;
 		grand_total: number;
@@ -62,7 +63,8 @@
 	let loading = $state(true);
 	let refreshing = $state(false);
 	let activeTab = $state<'ALL' | 'PLACED' | 'PREPARING' | 'READY_FOR_PICKUP'>('ALL');
-	let updatingOrderId = $state<number | null>(null);
+	let merchantId = $state<string | null>(null);
+	let updatingOrderId = $state<string | null>(null);
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 
 	// Derived counts
@@ -77,12 +79,24 @@
 		return orders;
 	});
 
+	async function fetchMerchantId() {
+		try {
+			const res = await api.get<{ id: string }>('/restaurants/my');
+			if (res.success && res.data) {
+				merchantId = res.data.id;
+			}
+		} catch (e) {
+			console.warn('Failed to fetch merchant profile', e);
+		}
+	}
+
 	async function fetchActiveOrders(silent = false) {
+		if (!merchantId) return;
 		if (!silent) loading = true;
 		try {
-			const res = await api.get<Order[]>('/orders/restaurant/1');
+			const res = await api.get<Order[]>(`/orders/restaurant/${merchantId}`);
 			if (res.success && Array.isArray(res.data)) {
-				orders = res.data;
+				orders = res.data.map((o) => ({ ...o, status: normalizeStatus(o.status) }));
 			}
 		} catch (e) {
 			console.warn('Failed to load kitchen orders', e);
@@ -92,12 +106,13 @@
 		}
 	}
 
-	async function updateOrderStatus(orderId: number, newStatus: string, successMsg: string) {
+	async function updateOrderStatus(orderId: string, newStatus: string, successMsg: string) {
 		try {
 			updatingOrderId = orderId;
+			const backendStatus = toBackendStatus(newStatus);
 			const res = await api.put(`/orders/${orderId}/status`, {
-				status: newStatus,
-				notes: `Updated by kitchen staff to ${newStatus}`
+				status: backendStatus,
+				notes: `Updated by kitchen staff to ${backendStatus}`
 			});
 
 			if (res.success) {
@@ -130,8 +145,9 @@
 		}
 	}
 
-	onMount(() => {
-		fetchActiveOrders();
+	onMount(async () => {
+		await fetchMerchantId();
+		await fetchActiveOrders();
 		pollInterval = setInterval(() => {
 			fetchActiveOrders(true);
 		}, 3000);

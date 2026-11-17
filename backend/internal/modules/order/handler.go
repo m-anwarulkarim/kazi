@@ -8,22 +8,25 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
 
 type OrderHandler struct {
 	service OrderService
+	hub     *tracking.Hub
 }
 
-func NewOrderHandler(service OrderService) *OrderHandler {
-	return &OrderHandler{service: service}
+func NewOrderHandler(service OrderService, hub *tracking.Hub) *OrderHandler {
+	return &OrderHandler{service: service, hub: hub}
 }
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Post("/coupons/validate", h.ValidateCoupon)
 	r.Get("/banners", h.GetActiveBanners)
 	r.Get("/flash-sales", h.GetActiveFlashSales)
+	r.Get("/campaigns", h.GetActiveCampaigns)
 	r.Post("/banners/{id}/click", h.TrackBannerClick)
 
 	r.Group(func(protected chi.Router) {
@@ -32,6 +35,8 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		protected.Post("/", h.CreateOrder)
 		protected.Get("/customer", h.GetCustomerOrders)
 		protected.Get("/merchant/{merchantId}", h.GetMerchantActiveOrders)
+		protected.Get("/merchant/{merchantId}/all", h.GetMerchantAllOrders)
+		protected.Get("/restaurant/{merchantId}", h.GetMerchantActiveOrders)
 		protected.Get("/{id}", h.GetOrderByID)
 		protected.Put("/{id}/status", h.UpdateStatus)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
@@ -72,7 +77,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Order placed successfully", orderRecord)
+	response.Success(w, http.StatusCreated, "Order placed successfully", ToOrderResponse(orderRecord))
 }
 
 func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +93,7 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Order details", orderRecord)
+	response.Success(w, http.StatusOK, "Order details", ToOrderResponse(orderRecord))
 }
 
 func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -98,16 +103,20 @@ func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	var status *string
+	if s := r.URL.Query().Get("status"); s != "" {
+		status = &s
+	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	orders, err := h.service.GetCustomerOrders(r.Context(), userID, limit, offset)
+	orders, err := h.service.GetCustomerOrders(r.Context(), userID, status, limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Customer orders", orders)
+	response.Success(w, http.StatusOK, "Customer orders", ToOrderResponseList(orders))
 }
 
 func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +132,30 @@ func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Active orders", orders)
+	response.Success(w, http.StatusOK, "Active orders", ToOrderResponseList(orders))
+}
+
+func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+
+	var status *string
+	if s := r.URL.Query().Get("status"); s != "" {
+		status = &s
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+
+	orders, err := h.service.GetMerchantAllOrders(r.Context(), merchantID, status, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Merchant orders", ToOrderResponseList(orders))
 }
 
 func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -145,9 +177,19 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	existingOrder, _ := h.service.GetOrderByID(r.Context(), orderID)
+	oldStatus := ""
+	if existingOrder != nil {
+		oldStatus = existingOrder.Status
+	}
+
 	if err := h.service.UpdateStatus(r.Context(), orderID, req.Status, actorID, req.Notes); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	if h.hub != nil {
+		h.hub.BroadcastStatusChange(orderID, req.Status, oldStatus)
 	}
 
 	response.Success(w, http.StatusOK, "Order status updated", map[string]interface{}{
@@ -292,6 +334,15 @@ func (h *OrderHandler) GetActiveFlashSales(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	response.Success(w, http.StatusOK, "Active flash sales", sales)
+}
+
+func (h *OrderHandler) GetActiveCampaigns(w http.ResponseWriter, r *http.Request) {
+	campaigns, err := h.service.GetActiveCampaigns(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Active campaigns", campaigns)
 }
 
 func (h *OrderHandler) CreateSupportTicket(w http.ResponseWriter, r *http.Request) {

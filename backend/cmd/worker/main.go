@@ -6,46 +6,104 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/kazi/delivery-platform/internal/config"
+	"github.com/kazi/delivery-platform/internal/database"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/events/handlers"
+	"github.com/kazi/delivery-platform/internal/modules/scheduled"
+	"go.uber.org/zap"
 )
 
 func main() {
-	log.Println("Starting Kazi Worker (Kafka Consumer)...")
+	var zapLog *zap.Logger
+	var err error
+	if os.Getenv("APP_ENV") == "production" {
+		zapLog, err = zap.NewProduction()
+	} else {
+		zapLog, err = zap.NewDevelopment()
+	}
+	if err != nil {
+		log.Fatalf("Cannot initialize zap logger: %v", err)
+	}
+	defer zapLog.Sync()
+
+	zapLog.Info("Starting Kazi Worker (Kafka Consumer)...")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
+		zapLog.Fatal("Failed to load config", zap.Error(err))
+	}
+
+	db, err := database.ConnectPostgres(cfg)
+	if err != nil {
+		zapLog.Fatal("PostgreSQL connection failed", zap.Error(err))
+	}
+	zapLog.Info("Database connected", zap.String("db", cfg.DBName))
+
+	rdb, err := database.ConnectRedis(cfg)
+	if err != nil {
+		zapLog.Warn("Redis not accessible", zap.Error(err))
+	} else {
+		zapLog.Info("Redis connected", zap.String("host", cfg.RedisHost))
 	}
 
 	producer := events.NewProducer(cfg.KafkaBrokers)
 	defer producer.Close()
 
-	consumer := events.NewConsumer(cfg.KafkaBrokers, cfg.KafkaConsumerGroup)
+	consumer := events.NewConsumer(cfg.KafkaBrokers, cfg.KafkaConsumerGroup, zapLog)
 
-	orderHandler := handlers.NewOrderEventHandler(producer)
-	paymentHandler := handlers.NewPaymentEventHandler(producer)
-	notificationHandler := handlers.NewNotificationHandler()
+	orderHandler := handlers.NewOrderEventHandler(db, producer, zapLog)
+	paymentHandler := handlers.NewPaymentEventHandler(db, producer, zapLog)
+	notifHandler := handlers.NewNotificationHandler(zapLog)
+	driverHandler := handlers.NewDriverEventHandler(db, rdb, zapLog)
 
 	consumer.Register(events.TopicOrderPlaced, orderHandler.HandleOrderPlaced)
 	consumer.Register(events.TopicOrderStatusChanged, orderHandler.HandleOrderStatusChanged)
+	consumer.Register(events.TopicOrderCancelled, orderHandler.HandleOrderCancelled)
 	consumer.Register(events.TopicPaymentCompleted, paymentHandler.HandlePaymentCompleted)
-	consumer.Register(events.TopicNotificationSend, notificationHandler.HandleSendNotification)
+	consumer.Register(events.TopicPaymentFailed, paymentHandler.HandlePaymentFailed)
+	consumer.Register(events.TopicDriverAssigned, driverHandler.HandleDriverAssigned)
+	consumer.Register(events.TopicDriverLocationUpdated, driverHandler.HandleDriverLocationUpdated)
+	consumer.Register(events.TopicNotificationSend, notifHandler.HandleSendNotification)
+
+	scheduledRepo := scheduled.NewScheduledOrderRepository(db)
+	scheduledService := scheduled.NewScheduledOrderService(scheduledRepo, db)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	consumer.Start(ctx)
 
-	log.Println("Worker is running. Listening for events...")
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				n, err := scheduledService.ProcessDueOrders(ctx)
+				if err != nil {
+					zapLog.Error("Scheduled order processing failed", zap.Error(err))
+				} else if n > 0 {
+					zapLog.Info("Processed scheduled orders", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+
+	zapLog.Info("Worker is running. Listening for events...",
+		zap.String("brokers", cfg.KafkaBrokers),
+		zap.String("group", cfg.KafkaConsumerGroup),
+	)
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
 
-	log.Println("Worker shutting down...")
+	zapLog.Info("Worker shutting down...")
 	cancel()
-	log.Println("Worker stopped.")
+	zapLog.Info("Worker stopped.")
 }

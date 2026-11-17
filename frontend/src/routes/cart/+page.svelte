@@ -105,30 +105,37 @@
 		try {
 			placingOrder = true;
 			const itemsPayload = cart.items.map((i) => ({
-				menu_item_id: i.menuItemId,
+				product_id: i.menuItemId,
 				item_name: i.name,
 				quantity: i.quantity,
 				unit_price: i.price,
 				notes: '',
 				addons: (i.addons || []).map((a) => ({
-					addon_option_id: a.id,
+					addon_id: a.id,
 					addon_name: a.name,
 					price: a.price
 				}))
 			}));
 
+			const paymentMethodMap: Record<string, string> = {
+				CASH_ON_DELIVERY: 'cod',
+				BKASH: 'bkash',
+				NAGAD: 'nagad',
+				CARD: 'card',
+				WALLET: 'wallet'
+			};
+
 			const payload = {
-				restaurant_id: cart.restaurantId,
-				zone_id: 1, // Dhanmondi Zone
+				merchant_id: cart.restaurantId,
 				items: itemsPayload,
 				delivery_address: deliveryAddress.trim(),
 				delivery_lat: 23.7461,
 				delivery_lng: 90.3742,
-				delivery_notes: deliveryNotes.trim(),
-				payment_method: paymentMethod,
+				special_instructions: deliveryNotes.trim(),
+				payment_method: paymentMethodMap[paymentMethod] || paymentMethod.toLowerCase(),
 				coupon_code: cart.couponCode || '',
 				is_priority: false,
-				rider_tip: 0
+				tip: 0
 			};
 
 			const res = await api.post<{

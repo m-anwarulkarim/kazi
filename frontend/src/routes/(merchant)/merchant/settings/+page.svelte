@@ -15,25 +15,33 @@
 		Building2,
 		MapPin,
 		Sparkles,
-		Percent
+		Percent,
+		Camera,
+		ImagePlus,
+		RefreshCw
 	} from 'lucide-svelte';
 
 	interface RestaurantDetails {
-		id: number;
-		name: string;
+		id: string;
+		business_name: string;
 		description: string;
-		address_line: string;
+		full_address: string;
+		logo_url: string;
+		banner_url: string;
 		avg_prep_time: number;
 		min_order_amount: number;
 		auto_accept_orders: boolean;
 		commission_rate: number;
 	}
 
+	let merchantId = $state<string | null>(null);
 	let restaurant = $state<RestaurantDetails | null>(null);
 	let loading = $state(true);
 	let saving = $state(false);
-
-	// Editable fields
+	let uploadingLogo = $state(false);
+	let uploadingBanner = $state(false);
+	let logoInputEl: HTMLInputElement;
+	let bannerInputEl: HTMLInputElement;
 	let prepTime = $state(25);
 	let minOrder = $state(150);
 	let autoAccept = $state(false);
@@ -41,8 +49,9 @@
 	async function loadSettings() {
 		try {
 			loading = true;
-			const res = await api.get<RestaurantDetails>('/restaurants/1');
+			const res = await api.get<RestaurantDetails>('/restaurants/my');
 			if (res.success && res.data) {
+				merchantId = res.data.id;
 				restaurant = res.data;
 				prepTime = res.data.avg_prep_time || 25;
 				minOrder = res.data.min_order_amount || 150;
@@ -56,9 +65,10 @@
 	}
 
 	async function saveSettings() {
+		if (!merchantId) return;
 		try {
 			saving = true;
-			const res = await api.put('/restaurants/1', {
+			const res = await api.put(`/restaurants/${merchantId}`, {
 				avg_prep_time: prepTime,
 				min_order_amount: minOrder,
 				auto_accept_orders: autoAccept
@@ -73,6 +83,57 @@
 			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function handleImageUpload(event: Event, type: 'logo' | 'banner') {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file || !merchantId) return;
+
+		if (file.size > 5 * 1024 * 1024) {
+			toast.error('ছবির সাইজ ৫MB এর বেশি হতে পারবে না');
+			return;
+		}
+
+		const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+		if (!allowed.includes(file.type)) {
+			toast.error('শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য');
+			return;
+		}
+
+		const isLogo = type === 'logo';
+		if (isLogo) uploadingLogo = true;
+		else uploadingBanner = true;
+
+		try {
+			const folder = isLogo ? 'restaurants' : 'banners';
+			const formData = new FormData();
+			formData.append('file', file);
+
+			const uploadRes = await api.upload<{ url: string }>(`/upload?folder=${folder}`, formData);
+			if (!uploadRes.success || !uploadRes.data?.url) {
+				toast.error('ছবি আপলোড ব্যর্থ হয়েছে');
+				return;
+			}
+
+			const field = isLogo ? 'logo_url' : 'banner_url';
+			const updateRes = await api.put<RestaurantDetails>(`/restaurants/${merchantId}`, { [field]: uploadRes.data.url });
+			if (updateRes.success) {
+				if (restaurant) {
+					if (isLogo) restaurant.logo_url = uploadRes.data.url;
+					else restaurant.banner_url = uploadRes.data.url;
+				}
+				toast.success(isLogo ? 'রেস্তোরাঁ লোগো আপডেট হয়েছে!' : 'ব্যানার ছবি আপডেট হয়েছে!');
+			} else {
+				toast.error('আপডেট ব্যর্থ হয়েছে');
+			}
+		} catch {
+			toast.error('সার্ভার এরর');
+		} finally {
+			if (isLogo) uploadingLogo = false;
+			else uploadingBanner = false;
+			input.value = '';
 		}
 	}
 
@@ -120,11 +181,63 @@
 					<span>রেস্তোরাঁ পরিচিতি ও ইনফো</span>
 				</div>
 
+				<!-- Logo & Banner Upload -->
+				<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" bind:this={logoInputEl} onchange={(e) => handleImageUpload(e, 'logo')} />
+				<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" bind:this={bannerInputEl} onchange={(e) => handleImageUpload(e, 'banner')} />
+
+				<div class="flex items-start gap-4">
+					<button
+						type="button"
+						onclick={() => logoInputEl?.click()}
+						disabled={uploadingLogo}
+						class="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 hover:border-[#5B4DFF] transition-colors group cursor-pointer shrink-0"
+					>
+						{#if restaurant.logo_url}
+							<img src={restaurant.logo_url} alt="লোগো" class="w-full h-full object-cover" />
+						{:else}
+							<div class="w-full h-full bg-slate-50 flex items-center justify-center">
+								<Store class="w-6 h-6 text-slate-300" />
+							</div>
+						{/if}
+						<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+							{#if uploadingLogo}
+								<RefreshCw class="w-4 h-4 text-white animate-spin" />
+							{:else}
+								<Camera class="w-4 h-4 text-white" />
+							{/if}
+						</div>
+					</button>
+
+					<button
+						type="button"
+						onclick={() => bannerInputEl?.click()}
+						disabled={uploadingBanner}
+						class="relative flex-1 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 hover:border-[#5B4DFF] transition-colors group cursor-pointer"
+					>
+						{#if restaurant.banner_url}
+							<img src={restaurant.banner_url} alt="ব্যানার" class="w-full h-full object-cover" />
+						{:else}
+							<div class="w-full h-full bg-slate-50 flex flex-col items-center justify-center gap-1">
+								<ImagePlus class="w-5 h-5 text-slate-300" />
+								<span class="text-[10px] text-slate-400 font-medium">কভার ব্যানার আপলোড করুন</span>
+							</div>
+						{/if}
+						<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+							{#if uploadingBanner}
+								<RefreshCw class="w-4 h-4 text-white animate-spin" />
+							{:else}
+								<ImagePlus class="w-4 h-4 text-white" />
+							{/if}
+						</div>
+					</button>
+				</div>
+				<p class="text-[11px] text-slate-400">বাম দিকে লোগো (১:১ রেশিও), ডানে কভার ব্যানার (১৬:৯ রেশিও)। সর্বোচ্চ ৫MB।</p>
+
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 block">রেস্তোরাঁর প্রাতিষ্ঠানিক নাম</span>
 					<div class="text-sm font-bold text-slate-900 p-3 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center gap-2">
 						<Building2 class="w-4 h-4 text-slate-400" />
-						<span>{restaurant.name}</span>
+						<span>{restaurant.business_name}</span>
 					</div>
 				</div>
 
@@ -132,7 +245,7 @@
 					<span class="text-xs font-medium text-slate-500 block">ঠিকানা ও লোকেশন</span>
 					<div class="text-xs text-slate-700 p-3 rounded-xl bg-slate-50 border border-slate-200/60 flex items-center gap-2">
 						<MapPin class="w-4 h-4 text-slate-400" />
-						<span>{restaurant.address_line || 'ধানমন্ডি, ঢাকা'}</span>
+						<span>{restaurant.full_address || 'ধানমন্ডি, ঢাকা'}</span>
 					</div>
 				</div>
 

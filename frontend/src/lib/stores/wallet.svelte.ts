@@ -30,9 +30,10 @@ class WalletStore {
 
 	async fetchTransactions(limit = 20, offset = 0): Promise<void> {
 		try {
-			const res = await api.get<WalletTransaction[]>(`/wallet/transactions?limit=${limit}&offset=${offset}`);
+			const res = await api.get<{ transactions: WalletTransaction[]; total: number }>(`/wallet/transactions?limit=${limit}&offset=${offset}`);
 			if (res.success && res.data) {
-				this.transactions = offset === 0 ? res.data : [...this.transactions, ...res.data];
+				const txs = res.data.transactions ?? [];
+				this.transactions = offset === 0 ? txs : [...this.transactions, ...txs];
 			}
 		} catch {
 			// silent
@@ -42,7 +43,7 @@ class WalletStore {
 	async topUp(amount: number, method: string): Promise<{ success: boolean; error?: string }> {
 		this.loading = true;
 		try {
-			const res = await api.post<Wallet>('/wallet/top-up', { amount, method });
+			const res = await api.post<Wallet>('/wallet/topup', { amount, method });
 			if (res.success && res.data) {
 				this.wallet = res.data;
 				return { success: true };

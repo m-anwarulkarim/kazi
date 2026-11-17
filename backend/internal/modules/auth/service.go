@@ -14,6 +14,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
+	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -34,13 +35,14 @@ type AuthService interface {
 }
 
 type authService struct {
-	repo UserRepository
-	rdb  *redis.Client
-	cfg  *config.Config
+	repo        UserRepository
+	rdb         *redis.Client
+	cfg         *config.Config
+	smsProvider sms.Provider
 }
 
-func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config) AuthService {
-	return &authService{repo: repo, rdb: rdb, cfg: cfg}
+func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config, smsProvider sms.Provider) AuthService {
+	return &authService{repo: repo, rdb: rdb, cfg: cfg, smsProvider: smsProvider}
 }
 
 type TokenClaims struct {
@@ -183,15 +185,32 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 		return "", errors.New("redis cache is unavailable")
 	}
 
+	rateLimitKey := fmt.Sprintf("otp_rate:%s", phone)
+	count, _ := s.rdb.Get(ctx, rateLimitKey).Int()
+	if count >= 5 {
+		return "", errors.New("too many OTP requests, please try again later")
+	}
+
 	code := security.GenerateCryptoNumber(6)
 	if s.cfg.AppEnv == "development" {
 		code = "123456"
 	}
 
 	otpKey := fmt.Sprintf("otp:%s", phone)
-	err := s.rdb.Set(ctx, otpKey, code, 2*time.Minute).Err()
-	if err != nil {
+	if err := s.rdb.Set(ctx, otpKey, code, 2*time.Minute).Err(); err != nil {
 		return "", fmt.Errorf("failed to save OTP to redis: %w", err)
+	}
+
+	pipe := s.rdb.Pipeline()
+	pipe.Incr(ctx, rateLimitKey)
+	pipe.Expire(ctx, rateLimitKey, 1*time.Hour)
+	_, _ = pipe.Exec(ctx)
+
+	if s.smsProvider != nil {
+		msg := fmt.Sprintf("KAZI: আপনার ওটিপি কোড হলো %s। ২ মিনিটের মধ্যে ব্যবহার করুন।", code)
+		if err := s.smsProvider.Send(phone, msg); err != nil {
+			return code, fmt.Errorf("OTP saved but SMS delivery failed: %w", err)
+		}
 	}
 
 	return code, nil

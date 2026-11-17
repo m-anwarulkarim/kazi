@@ -23,8 +23,17 @@
 		Menu,
 		X,
 		ArrowRight,
-		Bell
+		Bell,
+		Sun,
+		Moon,
+		Trophy,
+		Users2,
+		Wallet,
+		Gift
 	} from 'lucide-svelte';
+	import { toggleMode, mode } from 'mode-watcher';
+
+	const isDark = $derived(mode.current === 'dark');
 
 	let showLocationModal = $state(false);
 	let isMobileMenuOpen = $state(false);
@@ -148,6 +157,20 @@
 				{/if}
 			</a>
 
+			<!-- Theme Toggle -->
+			<button
+				type="button"
+				onclick={() => toggleMode()}
+				title="থিম পরিবর্তন"
+				class="inline-flex items-center justify-center h-9 w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0 cursor-pointer"
+			>
+				{#if isDark}
+					<Sun class="w-4 h-4 text-amber-400" />
+				{:else}
+					<Moon class="w-4 h-4 text-slate-500" />
+				{/if}
+			</button>
+
 			<!-- Cart Button (Always visible, counter badge, text on sm+) -->
 			<a
 				href="/cart"
@@ -243,6 +266,45 @@
 					>
 						<Sparkles class="w-4 h-4 text-amber-500" />
 						<span>কাজী প্রাইম</span>
+					</a>
+				</div>
+			</div>
+
+			<!-- Feature Links -->
+			<div class="space-y-1">
+				<span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-2">আরও ফিচার</span>
+				<div class="grid grid-cols-2 gap-1.5 pt-1">
+					<a
+						href="/wallet"
+						onclick={closeMobileMenu}
+						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors"
+					>
+						<Wallet class="w-4 h-4 text-emerald-500" />
+						<span>ওয়ালেট</span>
+					</a>
+					<a
+						href="/loyalty"
+						onclick={closeMobileMenu}
+						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-amber-50 hover:text-amber-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors"
+					>
+						<Trophy class="w-4 h-4 text-amber-500" />
+						<span>লয়ালটি পয়েন্ট</span>
+					</a>
+					<a
+						href="/referrals"
+						onclick={closeMobileMenu}
+						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-pink-50 hover:text-pink-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors"
+					>
+						<Gift class="w-4 h-4 text-pink-500" />
+						<span>রেফারেল</span>
+					</a>
+					<a
+						href="/groups"
+						onclick={closeMobileMenu}
+						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-violet-50 hover:text-violet-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors"
+					>
+						<Users2 class="w-4 h-4 text-violet-500" />
+						<span>গ্রুপ অ্যাকাউন্ট</span>
 					</a>
 				</div>
 			</div>

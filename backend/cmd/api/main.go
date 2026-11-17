@@ -21,12 +21,26 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
+	"github.com/kazi/delivery-platform/internal/modules/promotion"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
+	"github.com/kazi/delivery-platform/internal/modules/review"
+	"github.com/kazi/delivery-platform/internal/modules/support"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
+	"github.com/kazi/delivery-platform/internal/modules/upload"
+	"github.com/kazi/delivery-platform/internal/modules/wallet"
+	"github.com/kazi/delivery-platform/internal/modules/loyalty"
+	"github.com/kazi/delivery-platform/internal/modules/referral"
+	"github.com/kazi/delivery-platform/internal/modules/scheduled"
+	"github.com/kazi/delivery-platform/internal/modules/ai"
+	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/kazi/delivery-platform/internal/push"
+	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/kazi/delivery-platform/internal/storage"
 	"go.uber.org/zap"
 )
@@ -112,32 +126,99 @@ func main() {
 		zapLog.Info("MinIO connected", zap.String("bucket", cfg.MinioBucket))
 	}
 
+	// SMS provider
+	var smsProvider sms.Provider
+	if cfg.SMSProvider == "http" && cfg.SMSAPIURL != "" {
+		smsProvider = sms.NewHTTPProvider(cfg.SMSAPIURL, cfg.SMSAPIKey, cfg.SMSSenderID)
+		zapLog.Info("SMS provider: HTTP gateway", zap.String("url", cfg.SMSAPIURL))
+	} else {
+		smsProvider = sms.NewLogProvider()
+		zapLog.Info("SMS provider: log (development)")
+	}
+
+	// Push notification sender
+	var pushSender push.Sender
+	if cfg.FCMServerKey != "" {
+		pushSender = push.NewFCMSender(cfg.FCMServerKey)
+		zapLog.Info("Push: FCM enabled")
+	} else {
+		pushSender = push.NewLogSender()
+		zapLog.Info("Push: log (development)")
+	}
 	// Module initialization
 	authRepo := auth.NewUserRepository(db)
-	authService := auth.NewAuthService(authRepo, rdb, cfg)
-	authHandler := auth.NewAuthHandler(authService)
+	authService := auth.NewAuthService(authRepo, rdb, cfg, smsProvider)
+	authHandler := auth.NewAuthHandler(authService, cfg.AppEnv)
+
+	trackingHub := tracking.NewHub(rdb, nc, cfg.JWTAccessSecret)
+
+	uploadHandler := upload.NewUploadHandler(s3Client)
 
 	restRepo := restaurant.NewRestaurantRepository(db)
 	restService := restaurant.NewRestaurantService(restRepo, db, rdb, searchClient)
-	restHandler := restaurant.NewRestaurantHandler(restService)
+	restHandler := restaurant.NewRestaurantHandler(restService, cfg)
 
 	orderRepo := order.NewOrderRepository(db)
 	orderService := order.NewOrderService(orderRepo, db, producer)
-	orderHandler := order.NewOrderHandler(orderService)
+	orderHandler := order.NewOrderHandler(orderService, trackingHub)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
 
 	paymentRepo := payment.NewPaymentRepository(db)
-	paymentService := payment.NewPaymentService(paymentRepo, db, producer)
+	var paymentService payment.PaymentService
+	if cfg.SSLStoreID != "" {
+		paymentService = payment.NewPaymentServiceWithSSL(paymentRepo, db, producer, cfg.SSLStoreID, cfg.SSLStorePass, cfg.SSLSandbox)
+		zapLog.Info("Payment: SSLCommerz enabled", zap.Bool("sandbox", cfg.SSLSandbox))
+	} else {
+		paymentService = payment.NewPaymentService(paymentRepo, db, producer)
+	}
 	paymentHandler := payment.NewPaymentHandler(paymentService)
 
 	adminRepo := admin.NewAdminRepository(db)
 	adminService := admin.NewAdminService(adminRepo, rdb)
 	adminHandler := admin.NewAdminHandler(adminService, s3Client)
 
-	trackingHub := tracking.NewHub(rdb, nc)
+	notifRepo := notification.NewNotificationRepository(db)
+	notifService := notification.NewNotificationServiceWithPush(notifRepo, rdb, pushSender)
+	notifHandler := notification.NewNotificationHandler(notifService)
+
+	supportRepo := support.NewSupportRepository(db)
+	supportService := support.NewSupportService(supportRepo, db)
+	supportHandler := support.NewSupportHandler(supportService)
+
+	reviewRepo := review.NewReviewRepository(db)
+	reviewService := review.NewReviewService(reviewRepo, db)
+	reviewHandler := review.NewReviewHandler(reviewService)
+
+	walletRepo := wallet.NewWalletRepository(db)
+	walletService := wallet.NewWalletService(walletRepo, db, rdb)
+	walletHandler := wallet.NewWalletHandler(walletService)
+
+	promoRepo := promotion.NewPromotionRepository(db)
+	promoService := promotion.NewPromotionService(promoRepo, db)
+	promoHandler := promotion.NewPromotionHandler(promoService)
+
+	loyaltyRepo := loyalty.NewLoyaltyRepository(db)
+	loyaltyService := loyalty.NewLoyaltyService(loyaltyRepo, db)
+	loyaltyHandler := loyalty.NewLoyaltyHandler(loyaltyService)
+
+	referralRepo := referral.NewReferralRepository(db)
+	referralService := referral.NewReferralService(referralRepo, db)
+	referralHandler := referral.NewReferralHandler(referralService)
+
+	scheduledRepo := scheduled.NewScheduledOrderRepository(db)
+	scheduledService := scheduled.NewScheduledOrderService(scheduledRepo, db)
+	scheduledHandler := scheduled.NewScheduledOrderHandler(scheduledService)
+
+	groupRepo := group.NewGroupRepository(db)
+	groupService := group.NewGroupService(groupRepo, db)
+	groupHandler := group.NewGroupHandler(groupService)
+
+	aiService := ai.NewAIService(db)
+	aiHandler := ai.NewAIHandler(aiService)
+
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
 
 	// Router
@@ -151,6 +232,7 @@ func main() {
 	r.Use(chimiddleware.Timeout(60 * time.Second))
 	r.Use(middleware.CorsMiddleware(cfg.ClientURL))
 	r.Use(middleware.ZapLogger(zapLog))
+	r.Use(middleware.PrometheusMiddleware)
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		response.Success(w, http.StatusOK, "Kazi SuperApp API is Live!", map[string]interface{}{
@@ -170,6 +252,8 @@ func main() {
 	})
 
 	r.Route("/api/v1", func(api chi.Router) {
+		api.Handle("/metrics", promhttp.Handler())
+
 		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			dbStatus := "disconnected"
 			if db != nil {
@@ -210,6 +294,10 @@ func main() {
 			authHandler.RegisterRoutes(r, authMiddleware)
 		})
 
+		api.Route("/upload", func(r chi.Router) {
+			uploadHandler.RegisterRoutes(r, authMiddleware)
+		})
+
 		api.Route("/restaurants", func(r chi.Router) {
 			restHandler.RegisterRoutes(r, authMiddleware)
 		})
@@ -228,6 +316,46 @@ func main() {
 
 		api.Route("/admin", func(r chi.Router) {
 			adminHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/notifications", func(r chi.Router) {
+			notifHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/support", func(r chi.Router) {
+			supportHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/reviews", func(r chi.Router) {
+			reviewHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/wallet", func(r chi.Router) {
+			walletHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/promotions", func(r chi.Router) {
+			promoHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/loyalty", func(r chi.Router) {
+			loyaltyHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/referrals", func(r chi.Router) {
+			referralHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/scheduled-orders", func(r chi.Router) {
+			scheduledHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/groups", func(r chi.Router) {
+			groupHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/ai", func(r chi.Router) {
+			aiHandler.RegisterRoutes(r, authMiddleware)
 		})
 	})
 

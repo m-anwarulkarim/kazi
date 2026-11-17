@@ -1,11 +1,14 @@
 package restaurant
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
+	"net/http"
 	"strings"
 	"time"
 
@@ -15,6 +18,15 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
+
+// ImageSearchResponse is returned by the AI image search endpoint.
+type ImageSearchResponse struct {
+	DetectedFoods []string             `json:"detected_foods"`
+	QueryUsed     string               `json:"query_used"`
+	Products      *search.SearchResult `json:"products"`
+	Merchants     *search.SearchResult `json:"merchants"`
+	IsFallback    bool                 `json:"is_fallback"`
+}
 
 type RestaurantService interface {
 	GetRestaurants(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error)
@@ -33,6 +45,8 @@ type RestaurantService interface {
 	GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
 	SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error)
 	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error)
+	SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error)
+	GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
 }
 
 type restaurantService struct {
@@ -60,6 +74,10 @@ func (s *restaurantService) GetRestaurantByID(ctx context.Context, id uuid.UUID)
 
 func (s *restaurantService) GetRestaurantBySlug(ctx context.Context, slug string) (*models.Merchant, error) {
 	return s.repo.FindBySlug(ctx, slug)
+}
+
+func (s *restaurantService) GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
+	return s.repo.FindByUserID(ctx, userID)
 }
 
 func (s *restaurantService) GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
@@ -191,7 +209,11 @@ func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, stat
 		return errors.New("restaurant not found")
 	}
 	merchant.Status = status
-	return s.repo.Update(ctx, merchant)
+	if err := s.repo.Update(ctx, merchant); err != nil {
+		return err
+	}
+	go s.indexMerchant(merchant)
+	return nil
 }
 
 func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
@@ -242,6 +264,15 @@ func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchant
 		return err
 	}
 	s.invalidateMenuCache(ctx, merchantID)
+	go func() {
+		if s.searchClient == nil {
+			return
+		}
+		var p models.Product
+		if err := s.db.WithContext(ctx).First(&p, "id = ?", productID).Error; err == nil {
+			s.indexProduct(&p)
+		}
+	}()
 	return nil
 }
 
@@ -368,4 +399,190 @@ func generateSlug(name string) string {
 	slug = strings.ReplaceAll(slug, "&", "and")
 	randomSuffix := rand.Intn(9000) + 1000
 	return fmt.Sprintf("%s-%d", slug, randomSuffix)
+}
+
+// SearchByImage calls Gemini Flash to identify food in an image,
+// then searches Meilisearch with the detected food names.
+func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error) {
+	if geminiKey == "" {
+		return nil, errors.New("GEMINI_API_KEY not configured")
+	}
+	if s.searchClient == nil {
+		return nil, errors.New("search service unavailable")
+	}
+
+	// Ask Gemini to identify food items in the image.
+	detectedFoods, err := identifyFoodWithGemini(ctx, geminiKey, imageBase64, mimeType)
+	if err != nil {
+		return nil, fmt.Errorf("image analysis failed: %w", err)
+	}
+
+	query := strings.Join(detectedFoods, " ")
+	resp := &ImageSearchResponse{
+		DetectedFoods: detectedFoods,
+		QueryUsed:     query,
+	}
+
+	// Search products with detected food names.
+	products, err := s.searchClient.SearchProducts(ctx, search.SearchOpts{
+		Query:   query,
+		Filters: "status = active AND is_available = true",
+		Limit:   20,
+	})
+	if err == nil {
+		resp.Products = products
+	}
+
+	// Search merchants as well.
+	merchants, err := s.searchClient.SearchMerchants(ctx, search.SearchOpts{
+		Query:   query,
+		Filters: "status = active AND is_active = true",
+		Limit:   10,
+	})
+	if err == nil {
+		resp.Merchants = merchants
+	}
+
+	// Smart fallback: if no products found, try broader single-word queries.
+	if products == nil || products.TotalHits == 0 {
+		resp.IsFallback = true
+		for _, food := range detectedFoods {
+			broader, bErr := s.searchClient.SearchProducts(ctx, search.SearchOpts{
+				Query:   food,
+				Filters: "status = active AND is_available = true",
+				Limit:   10,
+			})
+			if bErr == nil && broader != nil && broader.TotalHits > 0 {
+				resp.Products = broader
+				resp.QueryUsed = food
+				break
+			}
+		}
+	}
+
+	return resp, nil
+}
+
+// geminiRequest mirrors the Gemini generateContent API request shape.
+type geminiRequest struct {
+	Contents []geminiContent `json:"contents"`
+}
+
+type geminiContent struct {
+	Parts []geminiPart `json:"parts"`
+}
+
+type geminiPart struct {
+	Text       string          `json:"text,omitempty"`
+	InlineData *geminiInline   `json:"inline_data,omitempty"`
+}
+
+type geminiInline struct {
+	MimeType string `json:"mime_type"`
+	Data     string `json:"data"`
+}
+
+type geminiResponse struct {
+	Candidates []struct {
+		Content struct {
+			Parts []struct {
+				Text string `json:"text"`
+			} `json:"parts"`
+		} `json:"content"`
+	} `json:"candidates"`
+}
+
+func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType string) ([]string, error) {
+	payload := geminiRequest{
+		Contents: []geminiContent{
+			{
+				Parts: []geminiPart{
+					{
+						InlineData: &geminiInline{
+							MimeType: mimeType,
+							Data:     imageBase64,
+						},
+					},
+					{
+						Text: `List only the food items you see in this image. Return a JSON array of English food names only, max 5 items. No explanation. Example: ["biryani","chicken","rice"]`,
+					},
+				},
+			},
+		},
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	models := []string{"gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash"}
+	var lastErr error
+
+	for _, model := range models {
+		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, apiKey)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		if res.StatusCode != http.StatusOK {
+			rawBody, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			lastErr = fmt.Errorf("gemini API error (%s) %d: %s", model, res.StatusCode, string(rawBody))
+			continue
+		}
+
+		var apiResp geminiResponse
+		if err := json.NewDecoder(res.Body).Decode(&apiResp); err != nil {
+			res.Body.Close()
+			lastErr = err
+			continue
+		}
+		res.Body.Close()
+
+		if len(apiResp.Candidates) == 0 || len(apiResp.Candidates[0].Content.Parts) == 0 {
+			lastErr = errors.New("empty response from Gemini")
+			continue
+		}
+
+		text := strings.TrimSpace(apiResp.Candidates[0].Content.Parts[0].Text)
+		// Extract JSON array from the response text.
+		start := strings.Index(text, "[")
+		end := strings.LastIndex(text, "]")
+		if start == -1 || end == -1 || end <= start {
+			// Fallback: treat the whole text as a comma-separated list.
+			parts := strings.Split(text, ",")
+			var foods []string
+			for _, p := range parts {
+				p = strings.Trim(p, ` "'`)
+				if p != "" {
+					foods = append(foods, p)
+				}
+			}
+			if len(foods) > 0 {
+				return foods, nil
+			}
+			lastErr = errors.New("no food items detected")
+			continue
+		}
+
+		var foods []string
+		if err := json.Unmarshal([]byte(text[start:end+1]), &foods); err != nil {
+			lastErr = fmt.Errorf("failed to parse AI food list: %w", err)
+			continue
+		}
+		if len(foods) > 0 {
+			return foods, nil
+		}
+	}
+
+	return nil, lastErr
 }

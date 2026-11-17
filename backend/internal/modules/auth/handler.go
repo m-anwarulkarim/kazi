@@ -14,10 +14,11 @@ import (
 
 type AuthHandler struct {
 	service AuthService
+	appEnv  string
 }
 
-func NewAuthHandler(service AuthService) *AuthHandler {
-	return &AuthHandler{service: service}
+func NewAuthHandler(service AuthService, appEnv string) *AuthHandler {
+	return &AuthHandler{service: service, appEnv: appEnv}
 }
 
 func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -100,10 +101,15 @@ func (h *AuthHandler) SendOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.Success(w, http.StatusOK, "OTP sent successfully", map[string]interface{}{
-		"phone":    req.Phone,
-		"dev_code": code,
-	})
+	result := map[string]interface{}{
+		"phone":   req.Phone,
+		"expires": 120,
+	}
+	if h.appEnv == "development" {
+		result["dev_code"] = code
+	}
+
+	response.Success(w, http.StatusOK, "OTP sent successfully", result)
 }
 
 func (h *AuthHandler) VerifyOTP(w http.ResponseWriter, r *http.Request) {

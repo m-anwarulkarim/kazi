@@ -26,16 +26,25 @@ type PaymentService interface {
 	Subscribe(ctx context.Context, userID uuid.UUID, req *SubscribePlanRequest) (*models.Subscription, error)
 	CancelSubscription(ctx context.Context, userID uuid.UUID) error
 	GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error)
+	InitiateSSLCheckout(ctx context.Context, req *SSLCheckoutRequest) (map[string]interface{}, error)
+	ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) error
 }
 
 type paymentService struct {
-	repo     PaymentRepository
-	db       *gorm.DB
-	producer *events.Producer
+	repo         PaymentRepository
+	db           *gorm.DB
+	producer     *events.Producer
+	sslStoreID   string
+	sslStorePass string
+	sslSandbox   bool
 }
 
 func NewPaymentService(repo PaymentRepository, db *gorm.DB, producer *events.Producer) PaymentService {
 	return &paymentService{repo: repo, db: db, producer: producer}
+}
+
+func NewPaymentServiceWithSSL(repo PaymentRepository, db *gorm.DB, producer *events.Producer, storeID, storePass string, sandbox bool) PaymentService {
+	return &paymentService{repo: repo, db: db, producer: producer, sslStoreID: storeID, sslStorePass: storePass, sslSandbox: sandbox}
 }
 
 func (s *paymentService) GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
@@ -217,6 +226,73 @@ func (s *paymentService) CancelSubscription(ctx context.Context, userID uuid.UUI
 
 func (s *paymentService) GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error) {
 	return s.repo.GetSubscriptionHistory(ctx, userID, limit, offset)
+}
+
+func (s *paymentService) InitiateSSLCheckout(ctx context.Context, req *SSLCheckoutRequest) (map[string]interface{}, error) {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", req.OrderID).Error; err != nil {
+		return nil, errors.New("order not found")
+	}
+
+	tranID := fmt.Sprintf("SSL-%d-%04d", time.Now().Unix(), rand.Intn(10000))
+
+	gatewayLog := &PaymentGatewayLog{
+		OrderID:   req.OrderID,
+		Gateway:   GatewaySSLCommerz,
+		PaymentID: tranID,
+		Amount:    ToPaisa(req.Amount),
+		Status:    "initiated",
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := s.repo.CreatePaymentGatewayLog(ctx, gatewayLog); err != nil {
+		return nil, fmt.Errorf("failed to initialize gateway session: %w", err)
+	}
+
+	baseURL := "https://sandbox.sslcommerz.com"
+	if !s.sslSandbox {
+		baseURL = "https://securepay.sslcommerz.com"
+	}
+
+	return map[string]interface{}{
+		"tran_id":     tranID,
+		"order_id":    req.OrderID,
+		"amount":      req.Amount,
+		"gateway_url": fmt.Sprintf("%s/gwprocess/v4/api.php", baseURL),
+		"store_id":    s.sslStoreID,
+		"status":      "initiated",
+	}, nil
+}
+
+func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) error {
+	var gatewayLog PaymentGatewayLog
+	if err := s.db.WithContext(ctx).Where("payment_id = ?", tranID).First(&gatewayLog).Error; err != nil {
+		return errors.New("payment session not found")
+	}
+
+	finalTrxID := bankTranID
+	if finalTrxID == "" {
+		finalTrxID = valID
+	}
+
+	if err := s.repo.UpdatePaymentGatewayLog(ctx, tranID, finalTrxID, "success"); err != nil {
+		return err
+	}
+
+	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
+		Updates(map[string]interface{}{"payment_status": "paid"}).Error; err != nil {
+		return err
+	}
+
+	if s.producer != nil {
+		_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
+			OrderID:       gatewayLog.OrderID.String(),
+			Amount:        gatewayLog.Amount,
+			Method:        GatewaySSLCommerz,
+			TransactionID: finalTrxID,
+		})
+	}
+
+	return nil
 }
 
 func calculatePeriodEnd(start time.Time, billingCycle string) time.Time {

@@ -15,15 +15,18 @@
 		Sparkles,
 		Flame,
 		Check,
-		X
+		X,
+		ImagePlus,
+		RefreshCw
 	} from 'lucide-svelte';
 
 	interface MenuItem {
-		id: number;
-		restaurant_id: number;
-		category_id: number;
+		id: string;
+		restaurant_id: string;
+		category_id: string;
 		name: string;
 		description: string;
+		image_url: string;
 		base_price: number;
 		discount_price: number;
 		food_type: string;
@@ -32,20 +35,70 @@
 	}
 
 	interface CategoryWithItems {
-		id: number;
-		restaurant_id: number;
+		id: string;
+		restaurant_id: string;
 		name: string;
 		items?: MenuItem[];
 	}
 
 	let categories = $state<CategoryWithItems[]>([]);
 	let loading = $state(true);
-	let updatingItemId = $state<number | null>(null);
+	let merchantId = $state<string | null>(null);
+	let updatingItemId = $state<string | null>(null);
+	let uploadingItemId = $state<string | null>(null);
+
+	async function handleItemImageUpload(event: Event, item: MenuItem) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file || !merchantId) return;
+
+		if (file.size > 5 * 1024 * 1024) {
+			toast.error('ছবির সাইজ ৫MB এর বেশি হতে পারবে না');
+			return;
+		}
+
+		try {
+			uploadingItemId = item.id;
+			const formData = new FormData();
+			formData.append('file', file);
+
+			const uploadRes = await api.upload<{ url: string }>('/upload?folder=menu', formData);
+			if (!uploadRes.success || !uploadRes.data?.url) {
+				toast.error('ছবি আপলোড ব্যর্থ');
+				return;
+			}
+
+			const updateRes = await api.put(`/restaurants/${merchantId}/products/${item.id}`, { image_url: uploadRes.data.url });
+			if (updateRes.success) {
+				item.image_url = uploadRes.data.url;
+				toast.success(`"${item.name}" এর ছবি আপডেট হয়েছে!`);
+			} else {
+				toast.error('আইটেম আপডেট ব্যর্থ');
+			}
+		} catch {
+			toast.error('সার্ভার এরর');
+		} finally {
+			uploadingItemId = null;
+			input.value = '';
+		}
+	}
+
+	async function fetchMerchantId() {
+		try {
+			const res = await api.get<{ id: string }>('/restaurants/my');
+			if (res.success && res.data) {
+				merchantId = res.data.id;
+			}
+		} catch (e) {
+			console.warn('Failed to fetch merchant profile', e);
+		}
+	}
 
 	async function loadMenu() {
+		if (!merchantId) return;
 		try {
 			loading = true;
-			const res = await api.get<CategoryWithItems[]>('/restaurants/1/menu');
+			const res = await api.get<CategoryWithItems[]>(`/restaurants/${merchantId}/menu`);
 			if (res.success && Array.isArray(res.data)) {
 				categories = res.data;
 			}
@@ -57,10 +110,11 @@
 	}
 
 	async function toggleAvailability(item: MenuItem) {
+		if (!merchantId) return;
 		try {
 			updatingItemId = item.id;
 			const nextState = !item.is_available;
-			const res = await api.put(`/restaurants/1/menu-items/${item.id}/availability`, {
+			const res = await api.put(`/restaurants/${merchantId}/products/${item.id}/availability`, {
 				is_available: nextState
 			});
 
@@ -81,8 +135,9 @@
 		}
 	}
 
-	onMount(() => {
-		loadMenu();
+	onMount(async () => {
+		await fetchMerchantId();
+		await loadMenu();
 	});
 </script>
 
@@ -141,6 +196,26 @@
 										: 'border-rose-200 bg-rose-50/20 opacity-80'
 								}">
 									<div class="space-y-3">
+										<!-- Item Image -->
+										<label class="relative block w-full h-32 rounded-xl overflow-hidden border border-dashed border-slate-200 hover:border-[#5B4DFF] transition-colors group cursor-pointer">
+											<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange={(e) => handleItemImageUpload(e, item)} />
+											{#if item.image_url}
+												<img src={item.image_url} alt={item.name} class="w-full h-full object-cover" />
+											{:else}
+												<div class="w-full h-full bg-slate-50 flex flex-col items-center justify-center gap-1">
+													<ImagePlus class="w-6 h-6 text-slate-300" />
+													<span class="text-[10px] text-slate-400">ছবি আপলোড</span>
+												</div>
+											{/if}
+											<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+												{#if uploadingItemId === item.id}
+													<RefreshCw class="w-5 h-5 text-white animate-spin" />
+												{:else}
+													<ImagePlus class="w-5 h-5 text-white" />
+												{/if}
+											</div>
+										</label>
+
 										<div class="flex items-start justify-between gap-3">
 											<div>
 												<h3 class="text-sm font-bold text-slate-900">{item.name}</h3>

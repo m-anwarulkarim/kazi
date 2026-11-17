@@ -164,8 +164,10 @@
 				displayAddress = res.address;
 				searchAddressQuery = res.address;
 			}
+			return res;
 		} catch (err) {
 			console.error('Reverse geocode error:', err);
+			return null;
 		} finally {
 			isGeocoding = false;
 		}
@@ -303,6 +305,7 @@
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
+			autoDetectGPS();
 		} else {
 			document.body.style.overflow = '';
 			if (mapInstance) {
@@ -311,6 +314,38 @@
 			}
 		}
 	});
+
+	function autoDetectGPS() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+
+		isLocating = true;
+		navigator.geolocation.getCurrentPosition(
+			(position) => {
+				isLocating = false;
+				const { latitude, longitude } = position.coords;
+				currentCenterLat = latitude;
+				currentCenterLng = longitude;
+				userLocation.setLocation(userLocation.address, latitude, longitude, userLocation.areaName);
+
+				if (mapInstance) {
+					mapInstance.flyTo([latitude, longitude], 17, { duration: 1.2 });
+				}
+
+				fetchReverseGeocode(latitude, longitude).then((res) => {
+					if (res?.address) {
+						const area = userLocation.extractAreaFromAddress(res.address);
+						userLocation.setLocation(res.address, latitude, longitude, area);
+						displayAddress = res.address;
+						searchAddressQuery = res.address;
+					}
+				});
+			},
+			() => {
+				isLocating = false;
+			},
+			{ enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+		);
+	}
 </script>
 
 <svelte:window onkeydown={handleKeyDown} />

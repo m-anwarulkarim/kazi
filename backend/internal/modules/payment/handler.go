@@ -22,6 +22,7 @@ func NewPaymentHandler(service PaymentService) *PaymentHandler {
 
 func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Post("/bkash/callback", h.BKashCallback)
+	r.Post("/ssl/callback", h.SSLCallback)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
@@ -31,6 +32,7 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 		protected.Get("/wallet/transactions", h.GetTransactions)
 
 		protected.Post("/bkash/checkout", h.InitiateBKashCheckout)
+		protected.Post("/ssl/checkout", h.InitiateSSLCheckout)
 
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.Post("/riders/{riderId}/deposit", h.RecordDeposit)
@@ -129,6 +131,46 @@ func (h *PaymentHandler) BKashCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.ExecuteBKashPayment(r.Context(), req.PaymentID, ""); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Payment executed successfully", nil)
+}
+
+func (h *PaymentHandler) InitiateSSLCheckout(w http.ResponseWriter, r *http.Request) {
+	var req SSLCheckoutRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	session, err := h.service.InitiateSSLCheckout(r.Context(), &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "SSLCommerz checkout session created", session)
+}
+
+func (h *PaymentHandler) SSLCallback(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid callback body")
+		return
+	}
+
+	status := r.FormValue("status")
+	if status != "VALID" && status != "VALIDATED" {
+		response.Error(w, http.StatusBadRequest, "Payment was not successful: "+status)
+		return
+	}
+
+	tranID := r.FormValue("tran_id")
+	valID := r.FormValue("val_id")
+	bankTranID := r.FormValue("bank_tran_id")
+
+	if err := h.service.ExecuteSSLPayment(r.Context(), tranID, valID, bankTranID); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

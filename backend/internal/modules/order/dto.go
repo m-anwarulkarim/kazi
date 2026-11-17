@@ -113,3 +113,55 @@ type UpdateRefundClaimRequest struct {
 	Status         string  `json:"status" validate:"required"`
 	ApprovedAmount float64 `json:"approved_amount,omitempty"`
 }
+
+type OrderResponse struct {
+	ID                 string              `json:"id"`
+	OrderNumber        string              `json:"order_number"`
+	CustomerID         string              `json:"customer_id"`
+	RestaurantID       string              `json:"restaurant_id"`
+	RiderID            *string             `json:"rider_id,omitempty"`
+	Status             string              `json:"status"`
+	OrderType          string              `json:"order_type"`
+	ItemsTotal         float64             `json:"items_total"`
+	DeliveryFee        float64             `json:"delivery_fee"`
+	PlatformFee        float64             `json:"platform_fee"`
+	DiscountAmount     float64             `json:"discount_amount"`
+	TipAmount          float64             `json:"tip_amount"`
+	GrandTotal         float64             `json:"grand_total"`
+	PaymentMethod      string              `json:"payment_method"`
+	PaymentStatus      string              `json:"payment_status"`
+	DeliveryOTP        string              `json:"delivery_otp"`
+	HandoverPIN        string              `json:"handover_pin"`
+	DeliveryAddress    string              `json:"delivery_address"`
+	DeliveryNotes      string              `json:"delivery_notes"`
+	PrepTimeMinutes    int                 `json:"prep_time_minutes"`
+	IsPriorityDelivery bool                `json:"is_priority_delivery"`
+	CouponCode         string              `json:"coupon_code,omitempty"`
+	TransactionID      string              `json:"transaction_id,omitempty"`
+	CreatedAt          string              `json:"created_at"`
+	Items              []OrderItemResponse `json:"items"`
+	StatusLogs         []StatusLogResponse `json:"status_logs,omitempty"`
+}
+
+type OrderItemResponse struct {
+	ID         string                   `json:"id"`
+	ItemName   string                   `json:"item_name"`
+	Quantity   int                      `json:"quantity"`
+	UnitPrice  float64                  `json:"unit_price"`
+	TotalPrice float64                  `json:"total_price"`
+	Notes      string                   `json:"notes,omitempty"`
+	Addons     []OrderItemAddonResponse `json:"addons,omitempty"`
+}
+
+type OrderItemAddonResponse struct {
+	ID        string  `json:"id"`
+	AddonName string  `json:"addon_name"`
+	Price     float64 `json:"price"`
+}
+
+type StatusLogResponse struct {
+	ID        string `json:"id"`
+	NewStatus string `json:"new_status"`
+	Notes     string `json:"notes"`
+	CreatedAt string `json:"created_at"`
+}

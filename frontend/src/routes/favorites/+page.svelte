@@ -31,7 +31,7 @@
 	async function fetchFavorites() {
 		loading = true;
 		try {
-			const res = await api.get<Favorite[]>('/favorites');
+			const res = await api.get<Favorite[]>('/restaurants/favorites');
 			if (res.success && res.data) {
 				favorites = res.data;
 			}
@@ -45,7 +45,7 @@
 	async function removeFavorite(id: string) {
 		removing = id;
 		try {
-			await api.delete(`/favorites/${id}`);
+			await api.delete(`/restaurants/${id}/favorite`);
 			favorites = favorites.filter((f) => f.id !== id);
 			toast.success('ফেভারিট থেকে সরানো হয়েছে');
 		} catch {

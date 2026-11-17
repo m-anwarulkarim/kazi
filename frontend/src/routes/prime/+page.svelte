@@ -79,9 +79,9 @@
 		try {
 			loading = true;
 			const [plansRes, statusRes, historyRes] = await Promise.all([
-				api.get<VIPPlanInfo[]>('/payments/vip/plans'),
-				api.get<VIPSubscription>('/payments/vip/status').catch(() => null),
-				api.get<VIPSubscription[]>('/payments/vip/history').catch(() => null)
+				api.get<VIPPlanInfo[]>('/payments/subscriptions/plans'),
+				api.get<VIPSubscription>('/payments/subscriptions/status').catch(() => null),
+				api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
 			]);
 
 			if (plansRes.success && plansRes.data) plans = plansRes.data;
@@ -97,7 +97,7 @@
 	async function subscribe(plan: string) {
 		try {
 			subscribing = plan;
-			const res = await api.post<VIPSubscription>('/payments/vip/subscribe', { plan });
+			const res = await api.post<VIPSubscription>('/payments/subscriptions/subscribe', { plan });
 			if (res.success && res.data) {
 				currentSub = res.data;
 				toast.success('কাজী প্রাইম সাবস্ক্রিপশন সফলভাবে সক্রিয় হয়েছে! 🎉');
@@ -115,7 +115,7 @@
 	async function cancelSubscription() {
 		try {
 			cancelling = true;
-			const res = await api.post('/payments/vip/cancel', {});
+			const res = await api.post('/payments/subscriptions/cancel', {});
 			if (res.success) {
 				currentSub = null;
 				toast.success('সাবস্ক্রিপশন সফলভাবে বাতিল হয়েছে');

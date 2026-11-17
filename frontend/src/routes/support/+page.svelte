@@ -28,7 +28,7 @@
 		description: string;
 		photo_url_1?: string;
 		photo_url_2?: string;
-		status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+		status: string;
 		admin_notes?: string;
 		resolved_at?: string;
 		created_at: string;
@@ -54,9 +54,9 @@
 	async function loadTickets() {
 		try {
 			loading = true;
-			const res = await api.get<SupportTicket[]>('/orders/support-tickets');
+			const res = await api.get<{ tickets: SupportTicket[]; total: number }>('/support/tickets');
 			if (res.success && res.data) {
-				tickets = res.data;
+				tickets = res.data.tickets ?? [];
 			}
 		} catch {
 			toast.error('টিকেট লোড করতে সমস্যা হয়েছে');
@@ -87,10 +87,10 @@
 				description: formDescription.trim()
 			};
 			if (formOrderId.trim()) {
-				body.order_id = parseInt(formOrderId.trim());
+				body.order_id = formOrderId.trim();
 			}
 
-			const res = await api.post<SupportTicket>('/orders/support-tickets', body);
+			const res = await api.post<SupportTicket>('/support/tickets', body);
 			if (res.success) {
 				toast.success('সাপোর্ট টিকেট সফলভাবে তৈরি হয়েছে!');
 				formSubject = '';
@@ -109,14 +109,14 @@
 	}
 
 	function getStatusBadge(status: string): { text: string; class: string } {
-		switch (status) {
-			case 'OPEN':
-				return { text: 'খোলা', class: 'bg-blue-50 text-blue-700 border-blue-200' };
-			case 'IN_PROGRESS':
-				return { text: 'প্রক্রিয়াধীন', class: 'bg-amber-50 text-amber-700 border-amber-200' };
-			case 'RESOLVED':
-				return { text: 'সমাধান হয়েছে', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-			case 'CLOSED':
+		switch (status.toLowerCase()) {
+			case 'open':
+				return { text: 'খোলা', class: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
+			case 'in_progress':
+				return { text: 'প্রক্রিয়াধীন', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+			case 'resolved':
+				return { text: 'সমাধান হয়েছে', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+			case 'closed':
 				return { text: 'বন্ধ', class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 			default:
 				return { text: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
@@ -197,9 +197,9 @@
 						<label for="orderId" class="text-xs font-bold text-slate-700 dark:text-slate-300">অর্ডার আইডি (ঐচ্ছিক)</label>
 						<Input
 							id="orderId"
-							type="number"
+							type="text"
 							bind:value={formOrderId}
-							placeholder="যেমন: 1234"
+							placeholder="অর্ডার আইডি"
 							class="rounded-xl"
 						/>
 					</div>

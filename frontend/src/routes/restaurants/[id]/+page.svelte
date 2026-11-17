@@ -45,35 +45,33 @@
 
 	interface MenuItem {
 		id: string;
-		restaurant_id: string;
+		merchant_id: string;
 		category_id: string;
 		name: string;
 		description: string;
-		base_price: number;
-		discount_price: number;
-		image_url?: string;
-		food_type: string;
-		spicy_level: string;
+		price: number;
+		compare_at_price?: number;
+		image_urls?: string[];
 		is_available: boolean;
 		addon_groups?: AddonGroup[];
 	}
 
 	interface CategoryWithItems {
 		id: string;
-		restaurant_id: string;
+		merchant_id: string;
 		name: string;
 		slug: string;
-		items?: MenuItem[];
+		products?: MenuItem[];
 	}
 
 	interface RestaurantInfo {
 		id: string;
-		name: string;
-		store_type: string;
+		business_name: string;
+		business_type: string;
 		description: string;
-		address_line: string;
-		rating: number;
-		avg_prep_time: number;
+		full_address: string;
+		rating_avg: number;
+		prep_time_avg: number;
 		banner_url?: string;
 		logo_url?: string;
 	}
@@ -99,7 +97,7 @@
 	}
 
 	function getItemImage(item: MenuItem): string {
-		if (item.image_url) return item.image_url;
+		if (item.image_urls?.[0]) return item.image_urls[0];
 		const name = item.name.toLowerCase();
 		if (name.includes('কাচ্চি') || name.includes('বিরিয়ানি') || name.includes('পোলাও')) {
 			return 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80';
@@ -115,6 +113,8 @@
 		}
 		return 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80';
 	}
+
+	function priceTaka(paisa: number): number { return Math.round(paisa / 100); }
 
 	function getFilteredItems(items?: MenuItem[]): MenuItem[] {
 		if (!items) return [];
@@ -140,7 +140,7 @@
 			loading = true;
 			const [menuRes, nearbyRes] = await Promise.all([
 				api.get<CategoryWithItems[]>(`/restaurants/${restId}/menu`),
-				api.get<RestaurantInfo[]>(`/restaurants/nearby?lat=23.7461&lng=90.3742&radius=20`)
+				api.get<(RestaurantInfo & { id: string })[]>(`/restaurants/nearby?lat=23.7461&lng=90.3742&radius_km=20`)
 			]);
 
 			if (menuRes.success && menuRes.data) {
@@ -150,7 +150,7 @@
 				}
 				// Initialize quantities
 				categories.forEach((c) => {
-					c.items?.forEach((i) => {
+					c.products?.forEach((i) => {
 						itemQuantities[i.id] = 1;
 						selectedAddons[i.id] = [];
 					});
@@ -160,6 +160,11 @@
 			if (nearbyRes.success && nearbyRes.data) {
 				const found = nearbyRes.data.find((r) => r.id === restId);
 				if (found) restaurant = found;
+				// fallback: load restaurant directly if not found in nearby
+				if (!found) {
+					const restRes = await api.get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`).catch(() => null);
+					if (restRes?.success && restRes.data) restaurant = restRes.data;
+				}
 			}
 		} catch {
 			toast.error('মেনু লোড করতে সমস্যা হয়েছে');
@@ -188,13 +193,14 @@
 	}
 
 	function handleAddToCart(item: MenuItem) {
-		const price = item.discount_price > 0 ? item.discount_price : item.base_price;
+		const pricePaisa = item.compare_at_price && item.compare_at_price > 0 ? item.compare_at_price : item.price;
+		const price = priceTaka(pricePaisa);
 		const qty = itemQuantities[item.id] || 1;
 		const addons = selectedAddons[item.id] || [];
 
 		const ok = cart.addItem(
 			restId,
-			restaurant?.name || 'রেস্তোরাঁ',
+			restaurant?.business_name || 'রেস্তোরাঁ',
 			{ id: item.id, name: item.name, price },
 			qty,
 			addons
@@ -213,7 +219,7 @@
 </script>
 
 <svelte:head>
-	<title>{restaurant?.name || 'রেস্তোরাঁ মেনু'} | KAZI SuperApp</title>
+	<title>{restaurant?.business_name || 'রেস্তোরাঁ মেনু'} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="space-y-6 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
@@ -231,11 +237,11 @@
 			</a>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-					<span>{restaurant?.name || 'রেস্তোরাঁ মেনু'}</span>
+					<span>{restaurant?.business_name || 'রেস্তোরাঁ মেনু'}</span>
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
 					<MapPin class="w-3.5 h-3.5 text-rose-500" />
-					<span>{restaurant?.address_line || 'ঢাকা, বাংলাদেশ'}</span>
+					<span>{restaurant?.full_address || 'ঢাকা, বাংলাদেশ'}</span>
 				</p>
 			</div>
 		</div>
@@ -262,17 +268,17 @@
 					<span>লাইভ অর্ডার গ্রহণের জন্য উন্মুক্ত</span>
 				</div>
 
-				<h2 class="text-2xl sm:text-3xl font-black text-white">{restaurant?.name}</h2>
+				<h2 class="text-2xl sm:text-3xl font-black text-white">{restaurant?.business_name}</h2>
 				<p class="text-xs sm:text-sm text-slate-300 leading-relaxed">{restaurant?.description}</p>
 
 				<div class="flex flex-wrap items-center gap-3 text-xs font-semibold pt-1">
 					<div class="flex items-center gap-1.5 text-amber-400 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Star class="w-3.5 h-3.5 fill-amber-400" />
-						<span>{toBengaliNum(restaurant?.rating || 4.8)} রেটিং</span>
+						<span>{toBengaliNum(restaurant?.rating_avg || 4.8)} রেটিং</span>
 					</div>
 					<div class="flex items-center gap-1.5 text-slate-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Clock class="w-3.5 h-3.5 text-emerald-400" />
-						<span>{toBengaliNum(restaurant?.avg_prep_time || 25)} মিনিট গড় ডেলিভারি সময়</span>
+						<span>{toBengaliNum(restaurant?.prep_time_avg || 25)} মিনিট গড় ডেলিভারি সময়</span>
 					</div>
 					<div class="flex items-center gap-1.5 text-white bg-[#5B4DFF]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30">
 						<ShieldCheck class="w-3.5 h-3.5" />
@@ -290,7 +296,7 @@
 				<!-- Category Tabs (1-Click Smooth Jump) -->
 				<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
 					{#each categories as cat}
-						{@const itemCount = cat.items?.length || 0}
+						{@const itemCount = cat.products?.length || 0}
 						{#if itemCount > 0}
 							<button
 								onclick={() => scrollToCategory(cat.id)}
@@ -330,7 +336,7 @@
 	{:else if categories.length > 0}
 		<div class="space-y-10">
 			{#each categories as category}
-				{@const filteredItems = getFilteredItems(category.items)}
+				{@const filteredItems = getFilteredItems(category.products)}
 				{#if filteredItems.length > 0}
 					<div id="category-{category.id}" class="space-y-4 scroll-mt-24">
 						<!-- Category Title Header with Counter -->
@@ -349,7 +355,7 @@
 						<!-- Grid of Items in Serial Order (#১, #২, #৩...) -->
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 							{#each filteredItems as item, idx}
-								{@const finalPrice = item.discount_price > 0 ? item.discount_price : item.base_price}
+								{@const finalPrice = priceTaka(item.price)}
 								{@const qty = itemQuantities[item.id] || 1}
 								{@const dishImg = getItemImage(item)}
 
@@ -380,7 +386,7 @@
 															<h4 class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#5B4DFF] transition-colors leading-snug">
 																{item.name}
 															</h4>
-															{#if item.food_type === 'VEG'}
+															{#if (item as any).food_type === 'VEG'}
 																<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0">VEG</Badge>
 															{:else}
 																<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[9px] px-1.5 py-0">HALAL</Badge>
@@ -394,8 +400,8 @@
 													<!-- Price Display -->
 													<div class="text-right shrink-0">
 														<div class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(finalPrice)}</div>
-														{#if item.discount_price > 0}
-															<div class="text-[11px] text-slate-400 dark:text-slate-500 line-through">৳{toBengaliNum(item.base_price)}</div>
+														{#if item.compare_at_price && item.compare_at_price > 0}
+															<div class="text-[11px] text-slate-400 dark:text-slate-500 line-through">৳{toBengaliNum(priceTaka(item.price))}</div>
 														{/if}
 													</div>
 												</div>

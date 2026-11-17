@@ -1,12 +1,15 @@
 package restaurant
 
 import (
+	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -14,10 +17,15 @@ import (
 
 type RestaurantHandler struct {
 	service RestaurantService
+	cfg     *config.Config
 }
 
-func NewRestaurantHandler(service RestaurantService) *RestaurantHandler {
-	return &RestaurantHandler{service: service}
+func NewRestaurantHandler(service RestaurantService, cfg ...*config.Config) *RestaurantHandler {
+	h := &RestaurantHandler{service: service}
+	if len(cfg) > 0 {
+		h.cfg = cfg[0]
+	}
+	return h
 }
 
 func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -25,13 +33,16 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Get("/nearby", h.GetNearby)
 	r.Get("/search", h.SearchMerchants)
 	r.Get("/search/products", h.SearchProducts)
+	r.Post("/search/image", h.SearchByImage)
 	r.Get("/categories", h.GetMerchantCategories)
+	r.Get("/cuisines", h.GetMerchantCategories)
 	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
 	r.Get("/{idOrSlug}", h.GetRestaurant)
 	r.Get("/{id}/menu", h.GetMenu)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
+		protected.Get("/my", h.GetMyRestaurant)
 		protected.Get("/favorites", h.GetFavorites)
 		protected.Post("/{id}/favorite", h.AddFavorite)
 		protected.Delete("/{id}/favorite", h.RemoveFavorite)
@@ -41,6 +52,26 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 		protected.Post("/{id}/products", h.CreateProduct)
 		protected.Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
 	})
+}
+
+func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	merchant, err := h.service.GetMyRestaurant(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if merchant == nil {
+		response.Error(w, http.StatusNotFound, "No restaurant linked to this account")
+		return
+	}
+
+	response.Success(w, http.StatusOK, "My restaurant", merchant)
 }
 
 func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Request) {
@@ -382,4 +413,45 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	response.Success(w, http.StatusOK, "Product search results", result)
+}
+
+// SearchByImage accepts a multipart image upload, identifies food using Claude AI,
+// then searches Meilisearch with the detected food names.
+func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
+		response.Error(w, http.StatusBadRequest, "Failed to parse form (max 10MB)")
+		return
+	}
+
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Field 'image' is required")
+		return
+	}
+	defer file.Close()
+
+	imgBytes, err := io.ReadAll(file)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to read image")
+		return
+	}
+
+	mimeType := header.Header.Get("Content-Type")
+	if mimeType == "" {
+		mimeType = "image/jpeg"
+	}
+
+	apiKey := ""
+	if h.cfg != nil {
+		apiKey = h.cfg.GeminiAPIKey
+	}
+
+	imageBase64 := base64.StdEncoding.EncodeToString(imgBytes)
+	result, err := h.service.SearchByImage(r.Context(), imageBase64, mimeType, apiKey)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "AI image search results", result)
 }

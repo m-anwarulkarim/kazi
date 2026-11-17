@@ -28,6 +28,19 @@ type SubscribePlanRequest struct {
 	GatewayTrxID   string    `json:"gateway_trx_id,omitempty"`
 }
 
+type SSLCheckoutRequest struct {
+	OrderID uuid.UUID `json:"order_id" validate:"required"`
+	Amount  float64   `json:"amount" validate:"required,min=1"`
+}
+
+type SSLCallbackRequest struct {
+	TranID     string `json:"tran_id" form:"tran_id"`
+	ValID      string `json:"val_id" form:"val_id"`
+	Amount     string `json:"amount" form:"amount"`
+	Status     string `json:"status" form:"status"`
+	BankTranID string `json:"bank_tran_id" form:"bank_tran_id"`
+}
+
 type PlanInfoResponse struct {
 	ID              uuid.UUID `json:"id"`
 	Name            string    `json:"name"`

@@ -32,7 +32,8 @@
 		ArrowRight,
 		Lock,
 		Check,
-		X
+		X,
+		Camera
 	} from 'lucide-svelte';
 
 	interface AddressItem {
@@ -51,6 +52,7 @@
 		full_name: string;
 		phone: string;
 		email: string;
+		avatar_url: string;
 		role: string;
 		is_active: boolean;
 		is_verified: boolean;
@@ -81,7 +83,6 @@
 	}
 
 	// State
-	let isLoggedIn = $state(false);
 	let loading = $state(true);
 	let profile = $state<UserProfile | null>(null);
 	let addresses = $state<AddressItem[]>([]);
@@ -105,9 +106,56 @@
 	let newIsDefault = $state(false);
 	let savingAddress = $state(false);
 
-	// Demo Quick Sign-in State (if not logged in)
-	let loginPhone = $state('+8801733333333');
-	let loginPassword = $state('Password@123');
+	// Avatar Upload
+	let uploadingAvatar = $state(false);
+	let avatarInputEl: HTMLInputElement;
+
+	async function handleAvatarUpload(event: Event) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		const maxSize = 5 * 1024 * 1024;
+		if (file.size > maxSize) {
+			toast.error('ছবির সাইজ ৫MB এর বেশি হতে পারবে না');
+			return;
+		}
+
+		const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+		if (!allowed.includes(file.type)) {
+			toast.error('শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য');
+			return;
+		}
+
+		try {
+			uploadingAvatar = true;
+			const formData = new FormData();
+			formData.append('file', file);
+
+			const uploadRes = await api.upload<{ url: string }>('/upload?folder=avatars', formData);
+			if (!uploadRes.success || !uploadRes.data?.url) {
+				toast.error('ছবি আপলোড ব্যর্থ হয়েছে');
+				return;
+			}
+
+			const updateRes = await api.put<UserProfile>('/auth/me', { avatar_url: uploadRes.data.url });
+			if (updateRes.success && updateRes.data) {
+				profile = updateRes.data;
+				toast.success('প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!');
+			} else {
+				toast.error('প্রোফাইল আপডেট ব্যর্থ হয়েছে');
+			}
+		} catch {
+			toast.error('ছবি আপলোডে সার্ভার এরর');
+		} finally {
+			uploadingAvatar = false;
+			input.value = '';
+		}
+	}
+
+	// Sign-in State
+	let loginPhone = $state('');
+	let loginPassword = $state('');
 	let isLoggingIn = $state(false);
 
 	// Google Sign-In State
@@ -115,19 +163,6 @@
 	let showGoogleAccountModal = $state(false);
 	let customGoogleEmail = $state('');
 	let customGoogleName = $state('');
-
-	const mockGoogleAccounts = [
-		{
-			name: 'Anwarul Karim',
-			email: 'anwarul.karim@gmail.com',
-			avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80'
-		},
-		{
-			name: 'Rafiqul Islam',
-			email: 'rafiq.islam@gmail.com',
-			avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80'
-		}
-	];
 
 	async function performGoogleLogin(email: string, fullName: string, avatarUrl?: string) {
 		try {
@@ -157,12 +192,9 @@
 		try {
 			loading = true;
 			if (!auth.isLoggedIn) {
-				isLoggedIn = false;
 				loading = false;
 				return;
 			}
-
-			isLoggedIn = true;
 
 			// Fetch Profile & Addresses
 			const meRes = await api.get<UserProfile>('/auth/me');
@@ -208,7 +240,6 @@
 
 	function handleLogout() {
 		auth.logout();
-		isLoggedIn = false;
 		profile = null;
 		addresses = [];
 		orders = [];
@@ -319,7 +350,7 @@
 </svelte:head>
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-	{#if !isLoggedIn && !loading}
+	{#if !auth.isLoggedIn && !loading}
 		<!-- Customer Guest/Login Card (100% No-Popup Inline Sign-in) -->
 		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs max-w-xl mx-auto space-y-6">
 			<div class="text-center space-y-2">
@@ -416,14 +447,33 @@
 		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
 			<!-- Avatar & Identity Info -->
 			<div class="flex items-center gap-4">
-				<div class="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 border border-violet-300 text-white flex items-center justify-center font-black text-2xl shrink-0 shadow-md shadow-[#5B4DFF]/20">
-					<span>{profile?.full_name?.charAt(0) || 'A'}</span>
+				<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" bind:this={avatarInputEl} onchange={handleAvatarUpload} />
+				<button
+					type="button"
+					onclick={() => avatarInputEl?.click()}
+					disabled={uploadingAvatar}
+					class="relative w-16 h-16 rounded-2xl overflow-hidden border border-violet-300 shrink-0 shadow-md shadow-[#5B4DFF]/20 group cursor-pointer"
+				>
+					{#if profile?.avatar_url}
+						<img src={profile.avatar_url} alt={profile.full_name} class="w-full h-full object-cover" />
+					{:else}
+						<div class="w-full h-full bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center font-black text-2xl">
+							{profile?.full_name?.charAt(0) || 'A'}
+						</div>
+					{/if}
+					<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+						{#if uploadingAvatar}
+							<RefreshCw class="w-5 h-5 text-white animate-spin" />
+						{:else}
+							<Camera class="w-5 h-5 text-white" />
+						{/if}
+					</div>
 					{#if profile?.is_verified}
 						<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white" title="ভেরিফায়েড কাস্টমার">
 							<Check class="w-3 h-3 stroke-[3]" />
 						</span>
 					{/if}
-				</div>
+				</button>
 
 				<div>
 					<div class="flex items-center gap-2.5 flex-wrap">
@@ -1174,30 +1224,8 @@
 					</button>
 				</div>
 
-				<!-- Connected Google Accounts List -->
-				<div class="space-y-2">
-					{#each mockGoogleAccounts as acc}
-						<button
-							type="button"
-							onclick={() => performGoogleLogin(acc.email, acc.name, acc.avatar)}
-							disabled={isGoogleLoggingIn}
-							class="w-full p-3 rounded-2xl border border-slate-200/80 hover:border-[#5B4DFF]/40 hover:bg-violet-50/40 transition-all flex items-center justify-between group cursor-pointer text-left"
-						>
-							<div class="flex items-center gap-3">
-								<img src={acc.avatar} alt={acc.name} class="w-10 h-10 rounded-full object-cover border border-slate-200/80" />
-								<div>
-									<div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors">{acc.name}</div>
-									<div class="text-[11px] text-slate-500 dark:text-slate-400">{acc.email}</div>
-								</div>
-							</div>
-							<ArrowRight class="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#5B4DFF] group-hover:translate-x-0.5 transition-all" />
-						</button>
-					{/each}
-				</div>
-
-				<!-- Or Custom Google Account -->
-				<div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-					<div class="text-xs font-bold text-slate-700 dark:text-slate-300">অথবা আপনার Google ইমেইল দিয়ে লগইন করুন:</div>
+					<!-- Google Account Login -->
+					<div class="space-y-3">
 					<div class="space-y-2">
 						<input
 							type="email"

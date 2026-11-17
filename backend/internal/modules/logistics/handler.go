@@ -29,7 +29,11 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Post("/drivers/duty", h.ToggleDuty)
 		protected.Get("/drivers/nearby", h.GetNearbyDrivers)
 		protected.Get("/drivers/orders", h.GetDriverOrders)
+		protected.Get("/drivers/available-orders", h.GetAvailableOrders)
 		protected.Post("/drivers/orders/{id}/accept", h.AcceptDeliveryJob)
+		protected.Get("/drivers/earnings", h.GetDriverEarnings)
+		protected.Get("/drivers/deliveries", h.GetDriverDeliveryHistory)
+		protected.Put("/drivers/profile", h.UpdateDriverProfile)
 
 		protected.Post("/orders/verify-handover", h.VerifyHandover)
 		protected.Post("/orders/verify-delivery", h.VerifyDelivery)
@@ -202,4 +206,87 @@ func (h *LogisticsHandler) AcceptDeliveryJob(w http.ResponseWriter, r *http.Requ
 	}
 
 	response.Success(w, http.StatusOK, "Delivery job accepted", nil)
+}
+
+func (h *LogisticsHandler) GetAvailableOrders(w http.ResponseWriter, r *http.Request) {
+	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	if err1 != nil || err2 != nil {
+		lat, lng = 0, 0
+	}
+	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
+	if radiusKm <= 0 {
+		radiusKm = 10.0
+	}
+
+	orders, err := h.service.GetAvailableOrders(r.Context(), lat, lng, radiusKm)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Available orders retrieved", orders)
+}
+
+func (h *LogisticsHandler) GetDriverEarnings(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	earnings, err := h.service.GetDriverEarnings(r.Context(), driver.ID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Earnings retrieved", earnings)
+}
+
+func (h *LogisticsHandler) GetDriverDeliveryHistory(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	orders, err := h.service.GetDriverDeliveryHistory(r.Context(), driver.ID, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Delivery history retrieved", orders)
+}
+
+func (h *LogisticsHandler) UpdateDriverProfile(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	var req UpdateDriverProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	updated, err := h.service.UpdateDriverProfile(r.Context(), driver.ID, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Profile updated", updated)
 }

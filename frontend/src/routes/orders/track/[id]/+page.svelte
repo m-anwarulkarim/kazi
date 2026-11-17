@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -150,6 +151,7 @@
 		try {
 			const res = await api.get<OrderData>(`/orders/${orderId}`);
 			if (res.success && res.data) {
+				res.data.status = normalizeStatus(res.data.status);
 				order = res.data;
 				if (order.restaurant_id && !restaurant) {
 					fetchRestaurant(order.restaurant_id);
@@ -179,9 +181,10 @@
 	function initWebSocket() {
 		ws.connect(orderId);
 		unsubStatus = ws.on('STATUS_CHANGE', (msg) => {
-			if (order && msg.status) order.status = msg.status;
+			const newStatus = msg.status ? normalizeStatus(msg.status) : '';
+			if (order && newStatus) order.status = newStatus;
 			fetchOrderDetails(true);
-			toast.info(`অর্ডার স্ট্যাটাস আপডেট: ${msg.status}`);
+			if (newStatus) toast.info(`অর্ডার স্ট্যাটাস আপডেট: ${newStatus}`);
 		});
 		unsubLocation = ws.on('LOCATION_UPDATE', (msg) => {
 			if (msg.driver_lat != null && msg.driver_lng != null) {
@@ -193,10 +196,9 @@
 	onMount(() => {
 		fetchOrderDetails();
 		initWebSocket();
-		// Polling fallback every 4 seconds
 		pollInterval = setInterval(() => {
-			fetchOrderDetails(true);
-		}, 4000);
+			if (!ws.connected) fetchOrderDetails(true);
+		}, 30000);
 	});
 
 	onDestroy(() => {

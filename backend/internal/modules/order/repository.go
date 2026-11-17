@@ -24,7 +24,8 @@ type OrderRepository interface {
 	FindByOrderNumber(ctx context.Context, orderNumber string) (*models.Order, error)
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, newStatus string, actorID *uuid.UUID, notes string) error
 	FindActiveOrdersByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error)
-	FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error)
+	FindAllOrdersByMerchant(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
+	FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
 	FindOrdersByDriver(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.Order, error)
 	FindActiveOrderByDriver(ctx context.Context, driverID uuid.UUID) (*models.Order, error)
 	FindCouponByCode(ctx context.Context, code string) (*models.Coupon, error)
@@ -148,14 +149,33 @@ func (r *orderRepository) FindActiveOrdersByMerchant(ctx context.Context, mercha
 	return orders, err
 }
 
-func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, limit, offset int) ([]models.Order, error) {
+func (r *orderRepository) FindAllOrdersByMerchant(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	var orders []models.Order
+	q := r.db.WithContext(ctx).Preload("Items").
+		Where("merchant_id = ?", merchantID)
+	if status != nil && *status != "" {
+		q = q.Where("status = ?", *status)
+	}
+	err := q.Order("created_at DESC").
+		Limit(limit).Offset(offset).
+		Find(&orders).Error
+	return orders, err
+}
+
+func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 	var orders []models.Order
-	err := r.db.WithContext(ctx).Preload("Items").
-		Where("user_id = ?", customerID).
-		Order("created_at DESC").
+	q := r.db.WithContext(ctx).Preload("Items").
+		Where("user_id = ?", customerID)
+	if status != nil && *status != "" {
+		q = q.Where("status = ?", *status)
+	}
+	err := q.Order("created_at DESC").
 		Limit(limit).Offset(offset).
 		Find(&orders).Error
 	return orders, err

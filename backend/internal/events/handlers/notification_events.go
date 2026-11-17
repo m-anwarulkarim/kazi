@@ -3,15 +3,17 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"log"
 
 	"github.com/kazi/delivery-platform/internal/events"
+	"go.uber.org/zap"
 )
 
-type NotificationHandler struct{}
+type NotificationHandler struct {
+	log *zap.Logger
+}
 
-func NewNotificationHandler() *NotificationHandler {
-	return &NotificationHandler{}
+func NewNotificationHandler(log *zap.Logger) *NotificationHandler {
+	return &NotificationHandler{log: log}
 }
 
 func (h *NotificationHandler) HandleSendNotification(ctx context.Context, event events.Event) error {
@@ -21,24 +23,18 @@ func (h *NotificationHandler) HandleSendNotification(ctx context.Context, event 
 		return err
 	}
 
-	log.Printf("sending notification: user=%s channel=%s title=%s", payload.UserID, payload.Channel, payload.Title)
-
 	switch payload.Channel {
-	case "push":
-		return h.sendPush(ctx, &payload)
 	case "sms":
-		return h.sendSMS(ctx, &payload)
+		h.log.Info("sms delivery",
+			zap.String("user_id", payload.UserID),
+			zap.String("title", payload.Title),
+		)
 	default:
-		return h.sendPush(ctx, &payload)
+		h.log.Info("push delivery",
+			zap.String("user_id", payload.UserID),
+			zap.String("title", payload.Title),
+		)
 	}
-}
 
-func (h *NotificationHandler) sendPush(_ context.Context, p *events.NotificationPayload) error {
-	log.Printf("push notification sent: user=%s title=%s", p.UserID, p.Title)
-	return nil
-}
-
-func (h *NotificationHandler) sendSMS(_ context.Context, p *events.NotificationPayload) error {
-	log.Printf("SMS sent: user=%s message=%s", p.UserID, p.Message)
 	return nil
 }
