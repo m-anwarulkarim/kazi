@@ -175,54 +175,55 @@
 	<!-- ============================================ -->
 	<!-- HERO: KAZI PRIME BENEFITS SHOWCASE            -->
 	<!-- ============================================ -->
-	<section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-violet-950 to-slate-900 text-white p-8 sm:p-12 shadow-2xl border border-slate-800">
-		<div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-[#5B4DFF]/10 blur-3xl pointer-events-none"></div>
-		<div class="absolute -left-10 -bottom-10 w-60 h-60 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
+	<section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-[#5B4DFF] text-white p-8 sm:p-12 shadow-xl shadow-[#5B4DFF]/25 border border-violet-400/30">
+		<div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-white/10 blur-3xl pointer-events-none"></div>
+		<div class="absolute -left-10 -bottom-10 w-60 h-60 rounded-full bg-amber-400/20 blur-3xl pointer-events-none"></div>
+		<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none"></div>
 
 		<div class="relative z-10 max-w-4xl mx-auto text-center space-y-6">
-			<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/25 text-amber-300 text-xs font-bold backdrop-blur-md">
-				<Crown class="w-4 h-4 text-amber-400" />
+			<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold backdrop-blur-md shadow-xs">
+				<Crown class="w-4 h-4 text-amber-300 fill-amber-300" />
 				<span>কাজী প্রাইম মেম্বারশিপ</span>
 			</div>
 
-			<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight">
-				আনলিমিটেড <span class="text-amber-400">ফ্রি ডেলিভারি</span> ও<br />
+			<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-white drop-shadow-xs">
+				আনলিমিটেড <span class="text-amber-300">ফ্রি ডেলিভারি</span> ও<br />
 				এক্সক্লুসিভ সুবিধা উপভোগ করুন
 			</h1>
 
-			<p class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
+			<p class="text-sm sm:text-base text-violet-100 max-w-2xl mx-auto leading-relaxed font-medium">
 				কাজী প্রাইম সাবস্ক্রাইব করে প্রতিটি ফুড ও টার্বো মার্ট অর্ডারে ডেলিভারি ফি বাঁচান, প্রায়োরিটি সাপোর্ট পান, এবং মেম্বার-অনলি ডিলসে এক্সক্লুসিভ অ্যাক্সেস নিন।
 			</p>
 
 			<!-- Benefit Highlights -->
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 max-w-3xl mx-auto">
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
-					<div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
-						<Bike class="w-5 h-5 text-emerald-400" />
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
+					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+						<Bike class="w-5 h-5 text-emerald-300" />
 					</div>
-					<div class="text-left">
+					<div>
 						<h3 class="text-xs font-black text-white">ফ্রি ডেলিভারি</h3>
-						<p class="text-[10px] text-slate-400 dark:text-slate-500">সব ফুড ও মার্ট অর্ডারে</p>
+						<p class="text-[10px] text-violet-100 font-semibold">সব ফুড ও মার্ট অর্ডারে</p>
 					</div>
 				</div>
 
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
-					<div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center shrink-0">
-						<Shield class="w-5 h-5 text-violet-400" />
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
+					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+						<Shield class="w-5 h-5 text-amber-300" />
 					</div>
-					<div class="text-left">
+					<div>
 						<h3 class="text-xs font-black text-white">প্রায়োরিটি সাপোর্ট</h3>
-						<p class="text-[10px] text-slate-400 dark:text-slate-500">দ্রুত সমস্যা সমাধান</p>
+						<p class="text-[10px] text-violet-100 font-semibold">দ্রুত সমস্যা সমাধান</p>
 					</div>
 				</div>
 
-				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/5 border border-white/10 backdrop-blur-md">
-					<div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
-						<Gift class="w-5 h-5 text-amber-400" />
+				<div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all shadow-sm text-left">
+					<div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+						<Gift class="w-5 h-5 text-cyan-300" />
 					</div>
-					<div class="text-left">
+					<div>
 						<h3 class="text-xs font-black text-white">এক্সক্লুসিভ অফার</h3>
-						<p class="text-[10px] text-slate-400 dark:text-slate-500">মেম্বার-অনলি ডিলস</p>
+						<p class="text-[10px] text-violet-100 font-semibold">মেম্বার-অনলি ডিলস</p>
 					</div>
 				</div>
 			</div>
@@ -240,7 +241,7 @@
 					<span>আপনার বর্তমান সাবস্ক্রিপশন</span>
 				</h2>
 
-				<Card class="rounded-3xl border-emerald-200/60 shadow-sm bg-gradient-to-r from-emerald-50/50 to-white overflow-hidden">
+				<Card class="rounded-3xl border-emerald-200/60 dark:border-emerald-800/40 shadow-sm bg-gradient-to-r from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-slate-900 overflow-hidden">
 					<CardContent class="p-6 sm:p-8">
 						<div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
 							<div class="space-y-3">
@@ -324,7 +325,7 @@
 						{@const meta = planMeta[plan.plan] || planMeta.MONTHLY}
 						{@const IconComp = meta.icon}
 						{@const isCurrentPlan = isActive && currentSub?.plan === plan.plan}
-						<Card class="rounded-3xl border-slate-200/80 shadow-xs hover:shadow-lg transition-all overflow-hidden relative {meta.popular ? `ring-2 ${meta.ring}` : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
+						<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:shadow-lg transition-all overflow-hidden relative {meta.popular ? `ring-2 ${meta.ring}` : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
 							{#if meta.popular}
 								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {meta.accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
 									সবচেয়ে জনপ্রিয়
@@ -415,7 +416,7 @@
 					<span>সাবস্ক্রিপশন ইতিহাস</span>
 				</h2>
 
-				<Card class="rounded-3xl border-slate-200/80 shadow-xs overflow-hidden">
+				<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
 					<div class="overflow-x-auto">
 						<table class="w-full text-left">
 							<thead>

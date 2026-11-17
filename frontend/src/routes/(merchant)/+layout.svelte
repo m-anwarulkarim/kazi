@@ -38,13 +38,21 @@
 
 	let authChecked = $state(false);
 	let merchantId = $state<string | null>(null);
+	let isLoginPage = $derived(page.url.pathname === '/merchant/login');
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
+		if (isLoginPage) {
+			if (auth.isLoggedIn && auth.isMerchant) {
+				goto('/merchant');
+			}
+			return;
+		}
 		if (!auth.isLoggedIn) {
-			goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`);
+			goto(`/merchant/login?redirect=${encodeURIComponent(page.url.pathname)}`);
 		} else if (!auth.isMerchant) {
-			goto('/');
+			toast.error('মার্চেন্ট অ্যাক্সেস নেই');
+			goto('/merchant/login');
 		} else {
 			authChecked = true;
 		}
@@ -138,7 +146,9 @@
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
-{#if !authChecked}
+{#if isLoginPage}
+	{@render children()}
+{:else if !authChecked}
 	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
 		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 	</div>

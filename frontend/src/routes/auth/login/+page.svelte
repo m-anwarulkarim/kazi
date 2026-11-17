@@ -19,7 +19,10 @@
 		ChevronRight,
 		Shield,
 		Zap,
-		Crown
+		Crown,
+		Store,
+		Bike,
+		Sparkles
 	} from 'lucide-svelte';
 
 	type Tab = 'login' | 'otp' | 'register';
@@ -240,7 +243,7 @@
 </script>
 
 <svelte:head>
-	<title>লগইন | KAZI SuperApp</title>
+	<title>কাস্টমার লগইন | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-[calc(100vh-140px)] flex items-center justify-center py-10 sm:py-16 px-4 relative overflow-hidden">
@@ -251,14 +254,17 @@
 
 	<div class="relative w-full max-w-md">
 		<!-- Brand header -->
-		<div class="text-center mb-8">
+		<div class="text-center mb-6">
 			<a href="/" class="inline-flex items-center gap-3 group">
 				<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-[#5B4DFF] flex items-center justify-center text-white shadow-lg shadow-violet-500/25 group-hover:scale-105 transition-transform">
 					<Flame class="w-6 h-6" />
 				</div>
 				<div class="text-left">
-					<div class="text-xl font-black text-slate-900 dark:text-white tracking-tight">KAZI <span class="text-violet-600 dark:text-violet-400">SuperApp</span></div>
-					<div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">ফুড, মার্ট ও পার্সেল</div>
+					<div class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+						<span>KAZI <span class="text-violet-600 dark:text-violet-400">SuperApp</span></span>
+						<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-black">CUSTOMER</span>
+					</div>
+					<div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">কাস্টমার ও ইউজার লগইন</div>
 				</div>
 			</a>
 
@@ -559,6 +565,37 @@
 					<span class="text-[10px] font-bold text-slate-600 dark:text-slate-400">{label}</span>
 				</div>
 			{/each}
+		</div>
+
+		<!-- Dedicated Role Portals Switcher Card -->
+		<div class="mt-6 p-4 rounded-2xl bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] text-center space-y-2.5 shadow-xs dark:shadow-none">
+			<div class="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+				<Shield class="w-3.5 h-3.5 text-violet-500" />
+				<span>ব্যবসায়িক পার্টনার অথবা অ্যাডমিন লগইন?</span>
+			</div>
+			<div class="grid grid-cols-3 gap-2">
+				<a
+					href="/merchant/login"
+					class="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-amber-50 dark:hover:bg-amber-500/10 border border-slate-200/80 dark:border-white/10 hover:border-amber-400/40 text-center transition-all group cursor-pointer"
+				>
+					<Store class="w-4 h-4 text-amber-500 mx-auto mb-1 group-hover:scale-110 transition-transform" />
+					<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-amber-600 dark:group-hover:text-amber-400 block truncate">মার্চেন্ট</span>
+				</a>
+				<a
+					href="/rider/login"
+					class="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-emerald-50 dark:hover:bg-emerald-500/10 border border-slate-200/80 dark:border-white/10 hover:border-emerald-400/40 text-center transition-all group cursor-pointer"
+				>
+					<Bike class="w-4 h-4 text-emerald-500 mx-auto mb-1 group-hover:scale-110 transition-transform" />
+					<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 block truncate">রাইডার</span>
+				</a>
+				<a
+					href="/admin/login"
+					class="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-violet-50 dark:hover:bg-violet-500/10 border border-slate-200/80 dark:border-white/10 hover:border-violet-400/40 text-center transition-all group cursor-pointer"
+				>
+					<Crown class="w-4 h-4 text-violet-500 mx-auto mb-1 group-hover:scale-110 transition-transform" />
+					<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-violet-600 dark:group-hover:text-violet-400 block truncate">অ্যাডমিন</span>
+				</a>
+			</div>
 		</div>
 
 		<!-- Back link -->

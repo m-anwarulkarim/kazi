@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Flame, UtensilsCrossed, Bike, Store, Phone, Heart } from 'lucide-svelte';
+	import { Flame, UtensilsCrossed, Bike, Store, Phone, Heart, Shield } from 'lucide-svelte';
 </script>
 
 <footer class="w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700/80 dark:border-slate-700/80 py-12 mt-auto">
@@ -50,17 +50,23 @@
 			<!-- Col 4: Business & Partner Onboarding -->
 			<div>
 				<h4 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-3">পার্টনারশিপ ও ক্যারিয়ার</h4>
-				<ul class="space-y-2 text-xs text-slate-600">
+				<ul class="space-y-2 text-xs text-slate-600 dark:text-slate-400">
 					<li>
-						<a href="/merchant" class="hover:text-[#5B4DFF] transition-colors flex items-center gap-1.5 font-medium">
-							<Store class="w-3.5 h-3.5 text-indigo-500" />
-							<span>রেস্তোরাঁ পার্টনার হোন</span>
+						<a href="/merchant/login" class="hover:text-[#5B4DFF] dark:hover:text-violet-400 transition-colors flex items-center gap-1.5 font-medium">
+							<Store class="w-3.5 h-3.5 text-amber-500" />
+							<span>রেস্তোরাঁ মার্চেন্ট লগইন</span>
 						</a>
 					</li>
 					<li>
-						<a href="/rider" class="hover:text-[#5B4DFF] transition-colors flex items-center gap-1.5 font-medium">
+						<a href="/rider/login" class="hover:text-[#5B4DFF] dark:hover:text-violet-400 transition-colors flex items-center gap-1.5 font-medium">
 							<Bike class="w-3.5 h-3.5 text-emerald-500" />
-							<span>রাইডার হিসেবে আয় করুন</span>
+							<span>রাইডার ফ্লিট লগইন</span>
+						</a>
+					</li>
+					<li>
+						<a href="/admin/login" class="hover:text-[#5B4DFF] dark:hover:text-violet-400 transition-colors flex items-center gap-1.5 font-medium">
+							<Shield class="w-3.5 h-3.5 text-violet-500" />
+							<span>অ্যাডমিন কনসোল লগইন</span>
 						</a>
 					</li>
 				</ul>

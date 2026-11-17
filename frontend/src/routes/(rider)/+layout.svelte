@@ -37,13 +37,21 @@
 	let { children }: LayoutProps = $props();
 
 	let authChecked = $state(false);
+	let isLoginPage = $derived(page.url.pathname === '/rider/login');
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
+		if (isLoginPage) {
+			if (auth.isLoggedIn && auth.isRider) {
+				goto('/rider');
+			}
+			return;
+		}
 		if (!auth.isLoggedIn) {
-			goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`);
+			goto(`/rider/login?redirect=${encodeURIComponent(page.url.pathname)}`);
 		} else if (!auth.isRider) {
-			goto('/');
+			toast.error('রাইডার অ্যাক্সেস নেই');
+			goto('/rider/login');
 		} else {
 			authChecked = true;
 		}
@@ -145,7 +153,9 @@
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
-{#if !authChecked}
+{#if isLoginPage}
+	{@render children()}
+{:else if !authChecked}
 	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
 		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 	</div>

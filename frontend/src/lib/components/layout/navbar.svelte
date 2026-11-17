@@ -4,6 +4,8 @@
 	import { notifications } from '$lib/stores/notification.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
+	import SearchModal from '$lib/components/layout/search-modal.svelte';
+	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { page } from '$app/state';
 	import {
 		ShoppingBag,
@@ -45,6 +47,10 @@
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && isMobileMenuOpen) {
 			closeMobileMenu();
+		}
+		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+			e.preventDefault();
+			searchModal.toggle();
 		}
 	}
 
@@ -143,14 +149,16 @@
 
 		<!-- 3. Right: Action Controls (Responsive & uncluttered) -->
 		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-			<!-- Quick Search Link (Always available) -->
-			<a
-				href="/search"
+			<!-- Quick Search Button (Opens Search Modal Popup) -->
+			<button
+				type="button"
+				onclick={() => searchModal.open()}
 				title="অনুসন্ধান করুন"
-				class="inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0"
+				class="inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0 cursor-pointer"
+				aria-label="অনুসন্ধান করুন"
 			>
 				<Search class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-			</a>
+			</button>
 
 			<!-- Support Link (Desktop: lg+) -->
 			<a
@@ -640,3 +648,12 @@
 
 <!-- Location Modal Dialog -->
 <LocationModal bind:isOpen={showLocationModal} />
+
+<!-- Search Modal Dialog (Opens when top or bottom search is clicked) -->
+<SearchModal
+	bind:isOpen={searchModal.isOpen}
+	bind:searchQuery={searchModal.searchQuery}
+	restaurants={searchModal.restaurants}
+	dishes={searchModal.dishes}
+	onSelectKeyword={(kw) => searchModal.selectKeyword(kw)}
+/>

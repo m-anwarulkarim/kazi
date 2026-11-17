@@ -52,13 +52,21 @@
 
 	let mobileMenuOpen = $state(false);
 	let authChecked = $state(false);
+	let isLoginPage = $derived(page.url.pathname === '/admin/login');
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
+		if (isLoginPage) {
+			if (auth.isLoggedIn && auth.isAdmin) {
+				goto('/admin');
+			}
+			return;
+		}
 		if (!auth.isLoggedIn) {
-			goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`);
+			goto(`/admin/login?redirect=${encodeURIComponent(page.url.pathname)}`);
 		} else if (!auth.isAdmin) {
-			goto('/');
+			toast.error('অ্যাডমিন অ্যাক্সেস নেই');
+			goto('/admin/login');
 		} else {
 			authChecked = true;
 		}
@@ -226,7 +234,9 @@
 
 <Toaster richColors position="top-right" />
 
-{#if !authChecked}
+{#if isLoginPage}
+	{@render children()}
+{:else if !authChecked}
 	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
 		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 	</div>
