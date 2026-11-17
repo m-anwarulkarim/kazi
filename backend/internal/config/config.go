@@ -70,6 +70,9 @@ type Config struct {
 
 	// Google Gemini AI (Image Search & AI Features)
 	GeminiAPIKey string `mapstructure:"GEMINI_API_KEY"`
+
+	// Google OAuth / Sign-In Client ID
+	GoogleClientID string `mapstructure:"GOOGLE_CLIENT_ID"`
 }
 
 func LoadConfig() (*Config, error) {
@@ -105,6 +108,7 @@ func LoadConfig() (*Config, error) {
 		"FCM_SERVER_KEY",
 		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX",
 		"GEMINI_API_KEY",
+		"GOOGLE_CLIENT_ID",
 	} {
 		viper.BindEnv(key)
 	}

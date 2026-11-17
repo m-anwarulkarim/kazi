@@ -157,10 +157,13 @@ class AuthStore {
 		}
 	}
 
-	async googleLogin(idToken: string): Promise<{ success: boolean; error?: string }> {
+	async googleLogin(
+		payload: string | { id_token?: string; email?: string; full_name?: string; avatar_url?: string }
+	): Promise<{ success: boolean; error?: string }> {
 		this.loading = true;
 		try {
-			const res = await api.post<LoginResponse>('/auth/google', { id_token: idToken });
+			const body = typeof payload === 'string' ? { id_token: payload } : payload;
+			const res = await api.post<LoginResponse>('/auth/google', body);
 			if (res.success && res.data) {
 				this.persist(res.data);
 				return { success: true };

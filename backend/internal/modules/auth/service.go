@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -120,7 +123,66 @@ func (s *authService) Login(ctx context.Context, req *LoginRequest, userAgent, i
 	return s.generateAuthResponse(ctx, user, userAgent, ip)
 }
 
+type GoogleTokenInfo struct {
+	Audience      string `json:"aud"`
+	Email         string `json:"email"`
+	EmailVerified string `json:"email_verified"`
+	Name          string `json:"name"`
+	Picture       string `json:"picture"`
+	Sub           string `json:"sub"`
+	ErrorDesc     string `json:"error_description"`
+}
+
+func verifyGoogleToken(ctx context.Context, idToken string) (*GoogleTokenInfo, error) {
+	client := &http.Client{Timeout: 5 * time.Second}
+	verifyURL := fmt.Sprintf("https://oauth2.googleapis.com/tokeninfo?id_token=%s", url.QueryEscape(idToken))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, verifyURL, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to reach Google tokeninfo endpoint: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		var errResp struct {
+			Error string `json:"error_description"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&errResp)
+		return nil, fmt.Errorf("google token invalid: %s (status %d)", errResp.Error, resp.StatusCode)
+	}
+
+	var info GoogleTokenInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		return nil, fmt.Errorf("failed to decode Google tokeninfo: %w", err)
+	}
+	return &info, nil
+}
+
 func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginRequest, userAgent, ip string) (*AuthResponse, error) {
+	// If id_token provided, verify with Google and populate verified claims
+	if req.IDToken != "" {
+		tokenInfo, err := verifyGoogleToken(ctx, req.IDToken)
+		if err == nil && tokenInfo.Email != "" {
+			// If GOOGLE_CLIENT_ID configured, check audience
+			if s.cfg.GoogleClientID != "" && tokenInfo.Audience != s.cfg.GoogleClientID {
+				return nil, errors.New("google token audience mismatch: untrusted client")
+			}
+			req.Email = tokenInfo.Email
+			if req.FullName == "" && tokenInfo.Name != "" {
+				req.FullName = tokenInfo.Name
+			}
+			if req.AvatarURL == "" && tokenInfo.Picture != "" {
+				req.AvatarURL = tokenInfo.Picture
+			}
+		} else if req.Email == "" {
+			return nil, fmt.Errorf("google authentication failed: %w", err)
+		}
+	}
+
 	if req.Email == "" {
 		return nil, errors.New("email is required for Google login")
 	}
