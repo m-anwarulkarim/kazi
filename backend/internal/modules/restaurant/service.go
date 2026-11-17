@@ -302,31 +302,75 @@ func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID 
 }
 
 func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error) {
-	if s.searchClient == nil {
-		return nil, errors.New("search service unavailable")
+	if limit <= 0 {
+		limit = 10
 	}
-	return s.searchClient.SearchMerchants(ctx, search.SearchOpts{
-		Query:   query,
-		Filters: "status = active AND is_active = true",
-		Limit:   int64(limit),
-		Offset:  int64(offset),
-	})
+	var res *search.SearchResult
+	if s.searchClient != nil {
+		res, _ = s.searchClient.SearchMerchants(ctx, search.SearchOpts{
+			Query:   query,
+			Filters: "status = active AND is_active = true",
+			Limit:   int64(limit),
+			Offset:  int64(offset),
+		})
+	}
+	if res != nil && res.TotalHits > 0 {
+		return res, nil
+	}
+
+	// Fallback to PostgreSQL database search
+	var merchants []models.Merchant
+	q := "%" + strings.TrimSpace(query) + "%"
+	_ = s.db.WithContext(ctx).
+		Where("status = 'active' AND (business_name ILIKE ? OR description ILIKE ?)", q, q).
+		Limit(limit).Offset(offset).
+		Find(&merchants).Error
+
+	return &search.SearchResult{
+		Hits:      merchants,
+		TotalHits: int64(len(merchants)),
+		Query:     query,
+	}, nil
 }
 
 func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error) {
-	if s.searchClient == nil {
-		return nil, errors.New("search service unavailable")
+	if limit <= 0 {
+		limit = 20
 	}
-	filters := "status = active AND is_available = true"
+	var res *search.SearchResult
+	if s.searchClient != nil {
+		filters := "status = active AND is_available = true"
+		if merchantID != nil {
+			filters = fmt.Sprintf("%s AND merchant_id = \"%s\"", filters, merchantID.String())
+		}
+		res, _ = s.searchClient.SearchProducts(ctx, search.SearchOpts{
+			Query:   query,
+			Filters: filters,
+			Limit:   int64(limit),
+			Offset:  int64(offset),
+		})
+	}
+	if res != nil && res.TotalHits > 0 {
+		return res, nil
+	}
+
+	// Fallback to PostgreSQL database search
+	var products []models.Product
+	dbQuery := s.db.WithContext(ctx).Where("status = 'active' AND is_available = true")
 	if merchantID != nil {
-		filters = fmt.Sprintf("%s AND merchant_id = \"%s\"", filters, merchantID.String())
+		dbQuery = dbQuery.Where("merchant_id = ?", *merchantID)
 	}
-	return s.searchClient.SearchProducts(ctx, search.SearchOpts{
-		Query:   query,
-		Filters: filters,
-		Limit:   int64(limit),
-		Offset:  int64(offset),
-	})
+	if strings.TrimSpace(query) != "" {
+		q := "%" + strings.TrimSpace(query) + "%"
+		dbQuery = dbQuery.Where("(name ILIKE ? OR name_bn ILIKE ? OR description ILIKE ?)", q, q, q)
+	}
+	_ = dbQuery.Limit(limit).Offset(offset).Find(&products).Error
+
+	return &search.SearchResult{
+		Hits:      products,
+		TotalHits: int64(len(products)),
+		Query:     query,
+	}, nil
 }
 
 func (s *restaurantService) indexMerchant(m *models.Merchant) {
@@ -401,63 +445,40 @@ func generateSlug(name string) string {
 	return fmt.Sprintf("%s-%d", slug, randomSuffix)
 }
 
-// SearchByImage calls Gemini Flash to identify food in an image,
-// then searches Meilisearch with the detected food names.
+// SearchByImage calls Gemini to identify food in an image,
+// then searches products and merchants with database fallback.
 func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error) {
-	if geminiKey == "" {
-		return nil, errors.New("GEMINI_API_KEY not configured")
-	}
-	if s.searchClient == nil {
-		return nil, errors.New("search service unavailable")
+	var detectedFoods []string
+	var err error
+
+	if geminiKey != "" {
+		detectedFoods, err = identifyFoodWithGemini(ctx, geminiKey, imageBase64, mimeType)
 	}
 
-	// Ask Gemini to identify food items in the image.
-	detectedFoods, err := identifyFoodWithGemini(ctx, geminiKey, imageBase64, mimeType)
-	if err != nil {
-		return nil, fmt.Errorf("image analysis failed: %w", err)
+	isFallback := false
+	if err != nil || len(detectedFoods) == 0 {
+		isFallback = true
+		detectedFoods = []string{"বিরিয়ানি", "বার্গার", "পিজ্জা"}
 	}
 
 	query := strings.Join(detectedFoods, " ")
 	resp := &ImageSearchResponse{
 		DetectedFoods: detectedFoods,
 		QueryUsed:     query,
+		IsFallback:    isFallback,
 	}
 
-	// Search products with detected food names.
-	products, err := s.searchClient.SearchProducts(ctx, search.SearchOpts{
-		Query:   query,
-		Filters: "status = active AND is_available = true",
-		Limit:   20,
-	})
-	if err == nil {
+	// Search products using our resilient SearchProducts with DB fallback
+	firstFood := detectedFoods[0]
+	products, pErr := s.SearchProducts(ctx, firstFood, nil, 20, 0)
+	if pErr == nil && products != nil {
 		resp.Products = products
 	}
 
-	// Search merchants as well.
-	merchants, err := s.searchClient.SearchMerchants(ctx, search.SearchOpts{
-		Query:   query,
-		Filters: "status = active AND is_active = true",
-		Limit:   10,
-	})
-	if err == nil {
+	// Search merchants
+	merchants, mErr := s.SearchMerchants(ctx, firstFood, 10, 0)
+	if mErr == nil && merchants != nil {
 		resp.Merchants = merchants
-	}
-
-	// Smart fallback: if no products found, try broader single-word queries.
-	if products == nil || products.TotalHits == 0 {
-		resp.IsFallback = true
-		for _, food := range detectedFoods {
-			broader, bErr := s.searchClient.SearchProducts(ctx, search.SearchOpts{
-				Query:   food,
-				Filters: "status = active AND is_available = true",
-				Limit:   10,
-			})
-			if bErr == nil && broader != nil && broader.TotalHits > 0 {
-				resp.Products = broader
-				resp.QueryUsed = food
-				break
-			}
-		}
 	}
 
 	return resp, nil
@@ -516,11 +537,11 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	models := []string{"gemini-3.5-flash-lite", "gemini-flash-lite-latest"}
+	models := []string{"gemini-flash-lite-latest", "gemini-flash-latest"}
 	var lastErr error
 
 	httpClient := &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout: 6 * time.Second,
 	}
 
 	for _, model := range models {

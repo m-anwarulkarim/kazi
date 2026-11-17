@@ -8,9 +8,27 @@
 	import { page } from '$app/state';
 	import { Toaster } from '$lib/components/ui/sonner/index.js';
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { notifications } from '$lib/stores/notification.svelte';
 	import type { LayoutProps } from './$types';
+
+	const PROTECTED_PATHS = [
+		'/orders', '/profile', '/wallet', '/account',
+		'/favorites', '/loyalty', '/referrals', '/notifications',
+		'/scheduled-orders', '/groups', '/reviews', '/support', '/cart'
+	];
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		if (!auth.isLoggedIn) {
+			const path = page.url.pathname;
+			const needsAuth = PROTECTED_PATHS.some(p => path === p || path.startsWith(p + '/'));
+			if (needsAuth) {
+				goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
+			}
+		}
+	});
 
 	let { children }: LayoutProps = $props();
 	let isStandalonePortal = $derived(

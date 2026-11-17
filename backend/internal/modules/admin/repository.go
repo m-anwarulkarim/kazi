@@ -129,6 +129,7 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		IsPositive: true,
 		RawNumber:  float64(driverCount),
 	}
+	resp.OnlineRiders = resp.OnlineDrivers
 
 	todayStart := time.Now().Truncate(24 * time.Hour)
 	var todayBookings, inTransit, deliveredToday int64
@@ -245,17 +246,19 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 			pm = *row.PaymentMethod
 		}
 		items[i] = RecentOrderItem{
-			ID:            row.ID,
-			OrderNumber:   row.OrderNumber,
-			CustomerName:  row.CustomerName,
-			CustomerPhone: row.CustomerPhone,
-			MerchantName:  merchantName,
-			TotalAmount:   FromPaisa(row.TotalAmount),
-			PaymentMethod: pm,
-			PaymentStatus: row.PaymentStatus,
-			Status:        row.Status,
-			OrderType:     row.OrderType,
-			CreatedAt:     row.CreatedAt,
+			ID:             row.ID,
+			OrderNumber:    row.OrderNumber,
+			CustomerName:   row.CustomerName,
+			CustomerPhone:  row.CustomerPhone,
+			MerchantName:   merchantName,
+			RestaurantName: merchantName,
+			TotalAmount:    FromPaisa(row.TotalAmount),
+			GrandTotal:     FromPaisa(row.TotalAmount),
+			PaymentMethod:  pm,
+			PaymentStatus:  row.PaymentStatus,
+			Status:         row.Status,
+			OrderType:      row.OrderType,
+			CreatedAt:      row.CreatedAt,
 		}
 	}
 	return items, nil

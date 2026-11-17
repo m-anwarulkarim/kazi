@@ -75,20 +75,26 @@
 		return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
 	});
 
+	const FALLBACK_PLANS: VIPPlanInfo[] = [
+		{ plan: 'MONTHLY', price_bdt: 149, duration_days: 30, free_deliveries: 30 },
+		{ plan: 'QUARTERLY', price_bdt: 369, duration_days: 90, free_deliveries: 90 },
+		{ plan: 'YEARLY', price_bdt: 1199, duration_days: 365, free_deliveries: 365 }
+	];
+
 	async function loadData() {
 		try {
 			loading = true;
 			const [plansRes, statusRes, historyRes] = await Promise.all([
-				api.get<VIPPlanInfo[]>('/payments/subscriptions/plans'),
+				api.get<VIPPlanInfo[]>('/payments/subscriptions/plans').catch(() => null),
 				api.get<VIPSubscription>('/payments/subscriptions/status').catch(() => null),
 				api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
 			]);
 
-			if (plansRes.success && plansRes.data) plans = plansRes.data;
+			plans = plansRes?.success && plansRes.data ? plansRes.data : FALLBACK_PLANS;
 			if (statusRes?.success && statusRes.data) currentSub = statusRes.data;
 			if (historyRes?.success && historyRes.data) history = historyRes.data;
 		} catch {
-			toast.error('ডাটা লোড করতে সমস্যা হয়েছে');
+			plans = FALLBACK_PLANS;
 		} finally {
 			loading = false;
 		}

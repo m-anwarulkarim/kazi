@@ -30,7 +30,3 @@ _(Foodpanda, Uber Eats, Rappi, Grab এবং Uber Bonjour-এর অভিজ�
 - ইউআই ডিজাইন ও স্ক্রিনশট রেফারেন্স সংরক্ষিত আছে: `style/dashborde/` ডিরেক্টরিতে।
 
 1 docker compose up -d --build backend frontend worker
-
-docker compose up -d --build backend frontend worker
-
-docker compose up -d --build backend frontend worker

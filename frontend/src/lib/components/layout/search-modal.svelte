@@ -284,6 +284,22 @@
 			return;
 		}
 
+		// Proactively request browser microphone permission so Chrome shows native [Allow] [Block] prompt
+		if (navigator?.mediaDevices?.getUserMedia) {
+			try {
+				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				// Permission granted: immediately release tracks so SpeechRecognition has full exclusive access
+				stream.getTracks().forEach((t) => t.stop());
+				micPermissionBlocked = false;
+			} catch (permErr: any) {
+				if (permErr?.name === 'NotAllowedError' || permErr?.name === 'PermissionDeniedError') {
+					micPermissionBlocked = true;
+					toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি। ব্রাউজার পপআপ থেকে "Allow" করুন।');
+					return;
+				}
+			}
+		}
+
 		try {
 			if (recognition) {
 				try {
@@ -296,6 +312,9 @@
 			recognition.continuous = false;
 			recognition.interimResults = true;
 			recognition.maxAlternatives = 1;
+
+			let capturedVoiceText = '';
+			let hasExecutedSearch = false;
 
 			recognition.onstart = () => {
 				isListening = true;
@@ -318,9 +337,11 @@
 				const resultText = (finalTranscript || interimTranscript).trim();
 				if (resultText) {
 					searchQuery = resultText;
+					capturedVoiceText = resultText;
 				}
 
-				if (finalTranscript.trim()) {
+				if (finalTranscript.trim() && !hasExecutedSearch) {
+					hasExecutedSearch = true;
 					isListening = false;
 					toast.success(`"${finalTranscript.trim()}" শুনলাম!`);
 					runApiSearch(finalTranscript.trim());
@@ -331,6 +352,14 @@
 				isListening = false;
 				const err = event?.error;
 				console.warn('SpeechRecognition error:', err, event);
+
+				// If we already received speech before error or ended, run search!
+				if (capturedVoiceText.trim() && !hasExecutedSearch) {
+					hasExecutedSearch = true;
+					runApiSearch(capturedVoiceText.trim());
+					toast.success(`"${capturedVoiceText.trim()}" দিয়ে সার্চ করা হচ্ছে...`);
+					return;
+				}
 
 				if (err === 'not-allowed' || err === 'service-not-allowed') {
 					micPermissionBlocked = true;
@@ -348,6 +377,12 @@
 
 			recognition.onend = () => {
 				isListening = false;
+				// If user spoke and speech recognition ended before final event was fired:
+				if (capturedVoiceText.trim() && !hasExecutedSearch) {
+					hasExecutedSearch = true;
+					toast.success(`"${capturedVoiceText.trim()}" দিয়ে খুঁজছি...`);
+					runApiSearch(capturedVoiceText.trim());
+				}
 			};
 
 			recognition.start();

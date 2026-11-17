@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -170,18 +171,25 @@
 	let aiRecommendations = $state<AIRecommendation[]>([]);
 	let aiTrending = $state<AITrendingItem[]>([]);
 
-	// GPS Location State (Default: Dhanmondi)
-	let currentLat = $state(23.7461);
-	let currentLng = $state(90.3742);
-	let currentLocationName = $state('ধানমন্ডি');
+	// GPS Location State linked to userLocation store
+	let currentLat = $derived(userLocation.lat);
+	let currentLng = $derived(userLocation.lng);
+	let currentLocationName = $derived(userLocation.areaName || 'ধানমন্ডি');
 
-	// Dhaka City Hubs
+	// Turbo Mart mode — activated by /?type=GROCERY_MART
+	let isMartMode = $derived(page.url.searchParams.get('type') === 'GROCERY_MART');
+
+	// Popular Regional & City Hubs
 	const locationHubs = [
+		{ name: 'ডোমার (নীলফামারী)', lat: 26.1044, lng: 88.8354 },
+		{ name: 'নীলফামারী সদর', lat: 25.9318, lng: 88.8475 },
+		{ name: 'দেবীগঞ্জ', lat: 26.1214, lng: 88.7591 },
+		{ name: 'সৈয়দপুর', lat: 25.7787, lng: 88.8974 },
+		{ name: 'রংপুর', lat: 25.7439, lng: 89.2752 },
 		{ name: 'ধানমন্ডি', lat: 23.7461, lng: 90.3742 },
 		{ name: 'বনানী ও গুলশান', lat: 23.7942, lng: 90.4045 },
 		{ name: 'মিরপুর', lat: 23.8041, lng: 90.3654 },
-		{ name: 'উত্তরা', lat: 23.8759, lng: 90.3795 },
-		{ name: 'পুরান ঢাকা', lat: 23.7104, lng: 90.4074 }
+		{ name: 'উত্তরা', lat: 23.8759, lng: 90.3795 }
 	];
 
 	// Foodpanda-Style "Your favourite cuisines" Data
@@ -510,9 +518,12 @@
 	async function loadPlatformData() {
 		try {
 			loading = true;
+			const lat = userLocation.lat;
+			const lng = userLocation.lng;
+			const martParam = isMartMode ? '&business_type=GROCERY_MART' : '';
 
 			const [restRes, bannerRes, cuisineRes, campaignRes] = await Promise.all([
-				api.get<RestaurantNearby[]>(`/restaurants/nearby?lat=${currentLat}&lng=${currentLng}&radius_km=15`),
+				api.get<RestaurantNearby[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=15${martParam}`).catch(() => ({ success: true, message: '', data: [] as RestaurantNearby[] })),
 				api.get<ApiBanner[]>('/orders/banners').catch(() => null),
 				api.get<ApiCuisineTag[]>('/restaurants/cuisines').catch(() => null),
 				api.get<ApiCampaign[]>('/orders/campaigns').catch(() => null)
@@ -558,7 +569,7 @@
 
 			// AI features (non-blocking)
 			Promise.all([
-				api.get<AIRecommendation[]>(`/ai/recommendations?lat=${currentLat}&lng=${currentLng}&limit=6`).catch(() => null),
+				api.get<AIRecommendation[]>(`/ai/recommendations?lat=${lat}&lng=${lng}&limit=6`).catch(() => null),
 				api.get<AITrendingItem[]>('/ai/trending?limit=8').catch(() => null)
 			]).then(([recRes, trendRes]) => {
 				if (recRes?.success && recRes.data) aiRecommendations = Array.isArray(recRes.data) ? recRes.data : [];
@@ -576,20 +587,17 @@
 	}
 
 	function setLocation(hub: (typeof locationHubs)[0]) {
-		currentLat = hub.lat;
-		currentLng = hub.lng;
-		currentLocationName = hub.name;
-		userLocation.setLocation(`${hub.name}, ঢাকা`, hub.lat, hub.lng, hub.name);
+		const fullAddress = hub.name.includes('ঢাকা') || hub.name.includes('নীলফামারী') || hub.name.includes('রংপুর')
+			? hub.name
+			: `${hub.name}, বাংলাদেশ`;
+		userLocation.setLocation(fullAddress, hub.lat, hub.lng, hub.name);
 		showLocationModal = false;
 		toast.success(`ডেলিভারি লোকেশন নির্ধারিত হয়েছে: ${hub.name}`);
-		loadPlatformData();
 	}
 
 	function handleLocationChanged(address: string, lat: number, lng: number) {
-		currentLat = lat;
-		currentLng = lng;
-		currentLocationName = userLocation.areaName;
-		loadPlatformData();
+		const area = userLocation.extractAreaFromAddress(address);
+		userLocation.setLocation(address, lat, lng, area);
 	}
 
 	function toggleFavorite(id: string) {
@@ -640,9 +648,17 @@
 		}
 	}
 
-	// Filtered Restaurants based on search and cuisine
+	// Filtered Restaurants based on search, cuisine, and mart mode
 	let filteredRestaurants = $derived.by(() => {
 		let list = restaurants;
+
+		// In Turbo Mart mode: show only grocery/mart type merchants
+		if (isMartMode) {
+			const martTypes = ['grocery_mart', 'GROCERY_MART', 'grocery', 'mart', 'supermart', 'pharmacy', 'convenience'];
+			list = list.filter((r) =>
+				martTypes.some((t) => r.business_type?.toLowerCase().includes(t.toLowerCase()))
+			);
+		}
 
 		if (selectedCuisine !== 'ALL') {
 			const target = cuisines.find((c) => c.id === selectedCuisine);
@@ -696,9 +712,21 @@
 		return list;
 	});
 
-	onMount(() => {
-		loadPlatformData();
+	let lastFetchedCoords = '';
 
+	// Reactively re-load whenever GPS location or mart mode changes
+	$effect(() => {
+		const lat = userLocation.lat;
+		const lng = userLocation.lng;
+		const martFlag = isMartMode ? '_mart' : '';
+		const coordKey = `${lat.toFixed(4)},${lng.toFixed(4)}${martFlag}`;
+		if (coordKey !== lastFetchedCoords) {
+			lastFetchedCoords = coordKey;
+			loadPlatformData();
+		}
+	});
+
+	onMount(() => {
 		cuisineAutoScrollInterval = setInterval(() => {
 			if (isSliderHovered || isDragging || !cuisineSliderRef) return;
 			if (
@@ -761,7 +789,7 @@
 						class="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 text-slate-800 text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700/80 cursor-pointer shadow-2xs shrink-0"
 					>
 						<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
-						<span class="truncate max-w-[90px] sm:max-w-[160px]">{userLocation.areaName || currentLocationName}, ঢাকা</span>
+						<span class="truncate max-w-[90px] sm:max-w-[160px]">{userLocation.areaName || currentLocationName}</span>
 						<ChevronDown class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
 					</button>
 				</div>
@@ -818,6 +846,61 @@
 	</section>
 
 	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-7">
+		<!-- ========================================== -->
+		<!-- TURBO MART HERO BANNER (mart mode only)   -->
+		<!-- ========================================== -->
+		{#if isMartMode}
+			<section class="rounded-3xl overflow-hidden bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-8 relative shadow-lg">
+				<!-- Background pattern -->
+				<div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px); background-size: 60px 60px;"></div>
+				<div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+					<div class="space-y-2">
+						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold backdrop-blur-sm border border-white/30">
+							<Zap class="w-3.5 h-3.5 text-yellow-300" />
+							<span>এক্সপ্রেস ডেলিভারি মোড সক্রিয়</span>
+						</div>
+						<h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
+							⚡ টার্বো মার্ট
+						</h2>
+						<p class="text-emerald-100 text-sm font-semibold max-w-md">
+							মাত্র <span class="text-white font-black text-base">১০ মিনিটে</span> গ্রোসারি, ফার্মেসি ও দৈনন্দিন প্রয়োজনীয় পণ্য ডেলিভারি — {userLocation.areaName || 'আপনার এলাকায়'}
+						</p>
+						<div class="flex items-center gap-2 flex-wrap pt-1">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+								<ShieldCheck class="w-3 h-3" /> ১০০% হালাল পণ্য
+							</span>
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+								<Bike class="w-3 h-3" /> লাইভ ট্র্যাকিং
+							</span>
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-bold border border-white/20">
+								<Check class="w-3 h-3" /> নো মিনিমাম অর্ডার
+							</span>
+						</div>
+					</div>
+					<div class="flex flex-col items-start sm:items-end gap-3 shrink-0">
+						<div class="text-5xl font-black text-white drop-shadow-lg">🛒</div>
+						<a
+							href="/"
+							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors shadow-sm"
+						>
+							<Store class="w-3.5 h-3.5" />
+							রেস্তোরাঁ ফুডে ফিরুন
+						</a>
+					</div>
+				</div>
+
+				{#if filteredRestaurants.length === 0 && !loading}
+					<div class="mt-5 p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 text-center">
+						<p class="text-white font-bold text-sm">আপনার এলাকায় এখনো টার্বো মার্ট সার্ভিস চালু হয়নি</p>
+						<p class="text-emerald-100 text-xs mt-1">শীঘ্রই {userLocation.areaName || 'আপনার এলাকায়'} আসছে! আপাতত রেস্তোরাঁ অর্ডার করুন</p>
+						<a href="/" class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 transition-colors">
+							<Store class="w-3.5 h-3.5" /> রেস্তোরাঁ ব্রাউজ করুন
+						</a>
+					</div>
+				{/if}
+			</section>
+		{/if}
+
 		<!-- ========================================== -->
 		<!-- 2. COMPACT CLEAN CUISINES SLIDER           -->
 		<!-- ========================================== -->
@@ -1109,6 +1192,19 @@
 					</Button>
 				</div>
 			{:else}
+				{#if (filteredRestaurants[0]?.distance_km ?? 0) > 30}
+					<div class="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-start gap-3">
+						<MapPin class="w-5 h-5 text-[#E21A70] shrink-0 mt-0.5" />
+						<div class="text-xs leading-relaxed space-y-0.5">
+							<p class="font-bold text-slate-900 dark:text-white">
+								বর্তমান লাইভ অবস্থান: <span class="text-[#E21A70]">{userLocation.address || currentLocationName}</span>
+							</p>
+							<p class="text-slate-600 dark:text-slate-300">
+								{currentLocationName} এলাকায় এখনো সরাসরি স্থানীয় মার্চেন্ট অনবোর্ডিং চলছে। তবে আপনি প্ল্যাটফর্মের সকল রেস্তোরাঁ ও মেনু সরাসরি এক্সপ্লোর ও প্রিভিউ করতে পারছেন।
+							</p>
+						</div>
+					</div>
+				{/if}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 					{#each filteredRestaurants as r}
 						<Card class="rounded-3xl border-slate-200 dark:border-slate-700/80 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group bg-white dark:bg-slate-900">

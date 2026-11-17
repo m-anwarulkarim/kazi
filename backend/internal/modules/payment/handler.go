@@ -23,6 +23,7 @@ func NewPaymentHandler(service PaymentService) *PaymentHandler {
 func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Post("/bkash/callback", h.BKashCallback)
 	r.Post("/ssl/callback", h.SSLCallback)
+	r.Get("/subscriptions/plans", h.GetSubscriptionPlans)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
@@ -37,7 +38,6 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.Post("/riders/{riderId}/deposit", h.RecordDeposit)
 
-		protected.Get("/subscriptions/plans", h.GetSubscriptionPlans)
 		protected.Get("/subscriptions/status", h.GetSubscriptionStatus)
 		protected.Post("/subscriptions/subscribe", h.Subscribe)
 		protected.Post("/subscriptions/cancel", h.CancelSubscription)

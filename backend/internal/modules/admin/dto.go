@@ -43,7 +43,9 @@ type RecentOrderItem struct {
 	CustomerName   string    `json:"customer_name"`
 	CustomerPhone  string    `json:"customer_phone"`
 	MerchantName   string    `json:"merchant_name"`
+	RestaurantName string    `json:"restaurant_name,omitempty"`
 	TotalAmount    float64   `json:"total_amount"`
+	GrandTotal     float64   `json:"grand_total,omitempty"`
 	PaymentMethod  string    `json:"payment_method"`
 	PaymentStatus  string    `json:"payment_status"`
 	Status         string    `json:"status"`
@@ -56,6 +58,7 @@ type AdminOverviewResponse struct {
 	PlatformCommission MetricStat        `json:"platform_commission"`
 	ActiveStores       MetricStat        `json:"active_stores"`
 	OnlineDrivers      MetricStat        `json:"online_drivers"`
+	OnlineRiders       MetricStat        `json:"online_riders"`
 	CourierBanner      CourierBannerData  `json:"courier_banner"`
 	SalesTrend         []DailySalesPoint  `json:"sales_trend"`
 	StatusBreakdown    []StatusCount      `json:"status_breakdown"`

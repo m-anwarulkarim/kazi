@@ -58,8 +58,12 @@
 			if (res.success && res.data) {
 				tickets = res.data.tickets ?? [];
 			}
-		} catch {
-			toast.error('টিকেট লোড করতে সমস্যা হয়েছে');
+		} catch (err: unknown) {
+			const status = (err as { status?: number })?.status;
+			if (status !== 401) {
+				toast.error('টিকেট লোড করতে সমস্যা হয়েছে');
+			}
+			tickets = [];
 		} finally {
 			loading = false;
 		}

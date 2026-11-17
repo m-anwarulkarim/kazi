@@ -45,9 +45,24 @@
 		BadgeDollarSign
 	} from 'lucide-svelte';
 
+	import { auth } from '$lib/stores/auth.svelte';
+	import { goto } from '$app/navigation';
+
 	let { children }: LayoutProps = $props();
 
 	let mobileMenuOpen = $state(false);
+	let authChecked = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		if (!auth.isLoggedIn) {
+			goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`);
+		} else if (!auth.isAdmin) {
+			goto('/');
+		} else {
+			authChecked = true;
+		}
+	});
 	let dashboardSubmenuOpen = $state(true); // Default open for easy navigation
 	let ordersSubmenuOpen = $state(false);
 
@@ -211,6 +226,11 @@
 
 <Toaster richColors position="top-right" />
 
+{#if !authChecked}
+	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
+		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+	</div>
+{:else}
 <div class="min-h-screen bg-[#F8F9FD] flex text-slate-800">
 	<!-- Desktop Sidebar (Matching Image 1 & 2 Sidebar Structure) -->
 	<aside class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none">
@@ -658,3 +678,4 @@
 		</nav>
 	</div>
 </div>
+{/if}

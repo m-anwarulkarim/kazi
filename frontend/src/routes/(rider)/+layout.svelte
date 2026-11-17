@@ -32,7 +32,22 @@
 	import BottomLoader from '$lib/components/layout/bottom-loader.svelte';
 	import type { LayoutProps } from './$types';
 
+	import { auth } from '$lib/stores/auth.svelte';
+
 	let { children }: LayoutProps = $props();
+
+	let authChecked = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		if (!auth.isLoggedIn) {
+			goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`);
+		} else if (!auth.isRider) {
+			goto('/');
+		} else {
+			authChecked = true;
+		}
+	});
 
 	interface RiderProfile {
 		id: number;
@@ -130,6 +145,11 @@
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
+{#if !authChecked}
+	<div class="min-h-screen bg-slate-950 flex items-center justify-center">
+		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+	</div>
+{:else}
 <div class="min-h-screen bg-[#F8F9FD] flex font-sans">
 	<!-- Desktop Sidebar (Same dimensions & style as Admin Dashboard) -->
 	<aside class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-sm">
@@ -510,3 +530,4 @@
 		</nav>
 	</div>
 </div>
+{/if}

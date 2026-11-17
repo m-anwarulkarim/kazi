@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import {
 		MapPin,
 		Search,
@@ -15,7 +15,7 @@
 		ZoomIn,
 		ZoomOut
 	} from 'lucide-svelte';
-	import { userLocation, DHAKA_HUBS, type SavedAddress } from '$lib/stores/location.svelte';
+	import { userLocation, POPULAR_HUBS, type SavedAddress } from '$lib/stores/location.svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -26,7 +26,7 @@
 	let { isOpen = $bindable(false), onLocationChange }: Props = $props();
 
 	// View Modes: 'list' (Image 1) or 'map' (Image 2)
-	let currentView = $state<'list' | 'map'>('list');
+	let currentView = $state<'list' | 'map'>('map');
 
 	// Map State
 	let mapContainer: HTMLDivElement | null = $state(null);
@@ -49,7 +49,7 @@
 
 	function handleClose() {
 		isOpen = false;
-		currentView = 'list';
+		currentView = 'map';
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
@@ -183,28 +183,25 @@
 		isLocating = true;
 		toast.info('আপনার বর্তমান অবস্থান শনাক্ত করা হচ্ছে...');
 
-		navigator.geolocation.getCurrentPosition(
-			(position) => {
+		userLocation.startAutoLocation(
+			(loc) => {
 				isLocating = false;
-				const { latitude, longitude } = position.coords;
-				currentCenterLat = latitude;
-				currentCenterLng = longitude;
-
+				currentCenterLat = loc.lat;
+				currentCenterLng = loc.lng;
+				displayAddress = loc.address;
+				searchAddressQuery = loc.address;
 				if (mapInstance) {
-					mapInstance.flyTo([latitude, longitude], 17, { duration: 1.2 });
+					mapInstance.flyTo([loc.lat, loc.lng], 16, { duration: 1.0 });
 				} else {
-					openMapView(latitude, longitude);
+					openMapView(loc.lat, loc.lng, loc.address);
 				}
-
-				fetchReverseGeocode(latitude, longitude);
-				toast.success('বর্তমান অবস্থান সফলভাবে পাওয়া গেছে!');
+				toast.success(`বর্তমান অবস্থান পাওয়া গেছে: ${loc.area}`);
 			},
-			(error) => {
+			(err) => {
 				isLocating = false;
-				console.warn('Geolocation error:', error);
-				toast.error('লোকেশন পারমিশন পাওয়া যায়নি। অনুগ্রহ করে ব্রাউজার সেটিংসে অনুমতি দিন।');
-			},
-			{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+				console.warn('Geolocation error:', err);
+				toast.error('লাইভ লোকেশন পাওয়া যায়নি। ম্যাপে আপনার লোকেশন নির্বাচন করুন।');
+			}
 		);
 	}
 
@@ -294,9 +291,12 @@
 
 	// Quick Select Hub
 	function selectHub(hub: { name: string; lat: number; lng: number }) {
-		userLocation.setLocation(`${hub.name}, ঢাকা`, hub.lat, hub.lng, hub.name);
+		const fullAddress = hub.name.includes('ঢাকা') || hub.name.includes('নীলফামারী') || hub.name.includes('রংপুর')
+			? hub.name
+			: `${hub.name}, বাংলাদেশ`;
+		userLocation.setLocation(fullAddress, hub.lat, hub.lng, hub.name);
 		if (onLocationChange) {
-			onLocationChange(`${hub.name}, ঢাকা`, hub.lat, hub.lng);
+			onLocationChange(fullAddress, hub.lat, hub.lng);
 		}
 		toast.success(`ডেলিভারি লোকেশন "${hub.name}" সেট করা হয়েছে!`);
 		handleClose();
@@ -305,47 +305,20 @@
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
-			autoDetectGPS();
+			untrack(() => {
+				openMapView();
+				handleLocateMe();
+			});
 		} else {
 			document.body.style.overflow = '';
-			if (mapInstance) {
-				mapInstance.remove();
-				mapInstance = null;
-			}
+			untrack(() => {
+				if (mapInstance) {
+					mapInstance.remove();
+					mapInstance = null;
+				}
+			});
 		}
 	});
-
-	function autoDetectGPS() {
-		if (typeof navigator === 'undefined' || !navigator.geolocation) return;
-
-		isLocating = true;
-		navigator.geolocation.getCurrentPosition(
-			(position) => {
-				isLocating = false;
-				const { latitude, longitude } = position.coords;
-				currentCenterLat = latitude;
-				currentCenterLng = longitude;
-				userLocation.setLocation(userLocation.address, latitude, longitude, userLocation.areaName);
-
-				if (mapInstance) {
-					mapInstance.flyTo([latitude, longitude], 17, { duration: 1.2 });
-				}
-
-				fetchReverseGeocode(latitude, longitude).then((res) => {
-					if (res?.address) {
-						const area = userLocation.extractAreaFromAddress(res.address);
-						userLocation.setLocation(res.address, latitude, longitude, area);
-						displayAddress = res.address;
-						searchAddressQuery = res.address;
-					}
-				});
-			},
-			() => {
-				isLocating = false;
-			},
-			{ enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
-		);
-	}
 </script>
 
 <svelte:window onkeydown={handleKeyDown} />
@@ -476,13 +449,13 @@
 					</div>
 				{/if}
 
-				<!-- 4. Dhaka Popular Hubs Section -->
+				<!-- 4. Popular Hubs Section -->
 				<div class="space-y-2 pt-1">
 					<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-						জনপ্রিয় ডেলিভারি হাব (Popular Hubs)
+						জনপ্রিয় ডেলিভারি এলাকা (Popular Hubs)
 					</div>
 					<div class="grid grid-cols-2 gap-2">
-						{#each DHAKA_HUBS as hub}
+						{#each POPULAR_HUBS as hub}
 							<button
 								type="button"
 								onclick={() => selectHub(hub)}
@@ -559,6 +532,35 @@
 						<Compass class="w-4 h-4 text-slate-700 dark:text-slate-300 {isLocating ? 'animate-spin' : ''}" />
 						<span class="whitespace-nowrap">Locate me</span>
 					</button>
+				</div>
+
+				<!-- Quick Location Chips (1-click jump for northern & key hubs) -->
+				<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none pt-2 pb-0.5">
+					<span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider shrink-0">দ্রুত হাব:</span>
+					{#each [
+						{ name: 'ডোমার (নীলফামারী)', lat: 26.1044, lng: 88.8354 },
+						{ name: 'নীলফামারী সদর', lat: 25.9318, lng: 88.8475 },
+						{ name: 'দেবীগঞ্জ', lat: 26.1214, lng: 88.7591 },
+						{ name: 'সৈয়দপুর', lat: 25.7787, lng: 88.8974 },
+						{ name: 'রংপুর', lat: 25.7439, lng: 89.2752 },
+						{ name: 'ধানমন্ডি', lat: 23.7461, lng: 90.3742 },
+						{ name: 'গুলশান', lat: 23.7942, lng: 90.4045 }
+					] as chip}
+						<button
+							type="button"
+							onclick={() => {
+								currentCenterLat = chip.lat;
+								currentCenterLng = chip.lng;
+								if (mapInstance) {
+									mapInstance.flyTo([chip.lat, chip.lng], 16, { duration: 0.8 });
+								}
+								fetchReverseGeocode(chip.lat, chip.lng);
+							}}
+							class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all shrink-0 cursor-pointer {Math.abs(currentCenterLat - chip.lat) < 0.05 && Math.abs(currentCenterLng - chip.lng) < 0.05 ? 'bg-[#E21A70] text-white border-[#E21A70]' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+						>
+							📍 {chip.name}
+						</button>
+					{/each}
 				</div>
 
 				<!-- Suggestions Dropdown -->

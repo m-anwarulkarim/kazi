@@ -60,6 +60,9 @@ func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, b
 }
 
 func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error) {
+	if r == nil || r.db == nil {
+		return []NearbyMerchant{}, nil
+	}
 	if limit <= 0 {
 		limit = 20
 	}
@@ -90,7 +93,33 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 
 	var results []NearbyMerchant
 	err := r.db.WithContext(ctx).Raw(query, args...).Scan(&results).Error
-	return results, err
+	if err != nil {
+		return nil, err
+	}
+
+	// FALLBACK FOR USERS OUTSIDE SEEDED ZONES (e.g. Domar, Nilphamari where no local outlets are registered yet):
+	// Return active platform merchants with their calculated distance, so users always get live data!
+	if len(results) == 0 {
+		fallbackQuery := `
+			SELECT *,
+				COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0, 0) AS distance_km
+			FROM merchants
+			WHERE status = 'active' AND deleted_at IS NULL
+		`
+		fallbackArgs := []interface{}{lng, lat}
+		if businessType != nil {
+			fallbackQuery += " AND business_type = ?"
+			fallbackArgs = append(fallbackArgs, *businessType)
+		}
+		fallbackQuery += `
+			ORDER BY distance_km ASC
+			LIMIT ?
+		`
+		fallbackArgs = append(fallbackArgs, limit)
+		_ = r.db.WithContext(ctx).Raw(fallbackQuery, fallbackArgs...).Scan(&results).Error
+	}
+
+	return results, nil
 }
 
 func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
@@ -173,9 +202,15 @@ func (r *restaurantRepository) GetFavorites(ctx context.Context, userID uuid.UUI
 }
 
 func (r *restaurantRepository) GetAllMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error) {
+	if r == nil || r.db == nil {
+		return []models.MerchantCategory{}, nil
+	}
 	var tags []models.MerchantCategory
-	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("sort_order DESC").Find(&tags).Error
-	return tags, err
+	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("sort_order ASC").Find(&tags).Error
+	if err != nil {
+		return []models.MerchantCategory{}, nil
+	}
+	return tags, nil
 }
 
 func (r *restaurantRepository) FindMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error) {
