@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
 	--color-primary: #5b4dff;
 	--color-primary-hover: #4838f5;
@@ -47,9 +49,9 @@
 	--color-input: #1e293b;
 }
 
-/* Global Border Fallback: Prevent Tailwind v4 from defaulting border-color to currentColor (black) */
+/* Global Border Fallback: Uses variable so light and dark modes adapt correctly */
 *, ::after, ::before, ::backdrop, ::file-selector-button {
-	border-color: #e2e8f0;
+	border-color: var(--color-border);
 }
 
 body {

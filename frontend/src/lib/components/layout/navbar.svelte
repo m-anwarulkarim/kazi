@@ -43,7 +43,7 @@
 	}
 </script>
 
-<header class="sticky top-0 z-40 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700/80 dark:border-slate-700/80 shadow-2xs">
+<header class="sticky top-0 z-40 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700/80 shadow-2xs">
 	<div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-16 sm:h-17 flex items-center justify-between gap-2 sm:gap-3">
 		<!-- 1. Left: Brand & GPS Location -->
 		<div class="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
@@ -115,9 +115,9 @@
 			<a
 				href="/support"
 				title="সাপোর্ট ও সাহায্য"
-				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
+				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
 			>
-				<Headphones class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+				<Headphones class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 				<span class="hidden 2xl:inline">সাপোর্ট</span>
 			</a>
 
@@ -125,9 +125,9 @@
 			<a
 				href="/orders"
 				title="আমার অর্ডারসমূহ"
-				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
+				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
 			>
-				<Receipt class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+				<Receipt class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 				<span class="hidden 2xl:inline">আমার অর্ডার</span>
 			</a>
 
@@ -135,9 +135,9 @@
 			<a
 				href="/profile"
 				title="কাস্টমার প্রোফাইল"
-				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
+				class="inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
 			>
-				<User class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+				<User class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 				<span class="hidden 2xl:inline">
 					{auth.isLoggedIn ? (auth.user?.full_name?.split(' ')[0] || 'প্রোফাইল') : 'প্রোফাইল'}
 				</span>
@@ -147,9 +147,9 @@
 			<a
 				href="/notifications"
 				title="নোটিফিকেশন"
-				class="relative inline-flex items-center justify-center h-9 w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:bg-violet-900/30 transition-colors shrink-0"
+				class="relative inline-flex items-center justify-center h-9 w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0"
 			>
-				<Bell class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+				<Bell class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 				{#if notifications.unreadCount > 0}
 					<span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs">
 						{notifications.unreadCount > 9 ? '9+' : notifications.unreadCount}
@@ -310,13 +310,13 @@
 			</div>
 
 			<!-- Quick Links Divider -->
-			<div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+			<div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
 				<a
 					href="/orders"
 					onclick={closeMobileMenu}
 					class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] font-bold p-1.5"
 				>
-					<Receipt class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+					<Receipt class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 					<span>আমার অর্ডারসমূহ</span>
 				</a>
 				<a
@@ -324,15 +324,28 @@
 					onclick={closeMobileMenu}
 					class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] font-bold p-1.5"
 				>
-					<Headphones class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
+					<Headphones class="w-4 h-4 text-slate-500 dark:text-slate-400" />
 					<span>সাপোর্ট সেন্টার</span>
 				</a>
+				<button
+					type="button"
+					onclick={() => toggleMode()}
+					class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] font-bold p-1.5 cursor-pointer"
+				>
+					{#if isDark}
+						<Sun class="w-4 h-4 text-amber-400" />
+						<span>লাইট মোড</span>
+					{:else}
+						<Moon class="w-4 h-4 text-slate-500" />
+						<span>ডার্ক মোড</span>
+					{/if}
+				</button>
 				<a
 					href="/admin"
 					onclick={closeMobileMenu}
 					class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-white font-bold p-1.5"
 				>
-					<ShieldCheck class="w-4 h-4 text-[#0F172A]" />
+					<ShieldCheck class="w-4 h-4 text-[#0F172A] dark:text-white" />
 					<span>এডমিন প্যানেল</span>
 				</a>
 			</div>

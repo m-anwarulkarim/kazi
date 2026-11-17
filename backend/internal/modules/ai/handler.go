@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
@@ -19,23 +19,21 @@ func NewAIHandler(service *AIService) *AIHandler {
 
 func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
 	r.Get("/trending", h.GetTrending)
-
-	r.Group(func(r chi.Router) {
-		r.Use(authMw)
-		r.Get("/recommendations", h.GetRecommendations)
-		r.Get("/suggestions", h.GetSuggestions)
-	})
+	r.Get("/suggestions", h.GetSuggestions)
+	r.Get("/recommendations", h.GetRecommendations)
 }
 
 func (h *AIHandler) GetRecommendations(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
-		response.Error(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
+	userID := middleware.GetUserID(r)
 
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	if lat == 0 {
+		lat = 23.7461
+	}
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	if lng == 0 {
+		lng = 90.3742
+	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 
 	items, err := h.service.GetPersonalizedRecommendations(r.Context(), userID, lat, lng, limit)
@@ -50,14 +48,15 @@ func (h *AIHandler) GetRecommendations(w http.ResponseWriter, r *http.Request) {
 func (h *AIHandler) GetSuggestions(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
 	if query == "" {
-		response.Success(w, http.StatusOK, "suggestions", []SearchSuggestion{})
+		response.Error(w, http.StatusBadRequest, "query required")
 		return
 	}
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+
 	suggestions, err := h.service.GetSmartSuggestions(r.Context(), query, limit)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "suggestion error")
+		response.Error(w, http.StatusInternalServerError, "suggestions error")
 		return
 	}
 

@@ -36,28 +36,30 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 	}
 
 	type result struct {
-		ID           uuid.UUID `gorm:"column:id"`
-		Name         string    `gorm:"column:name"`
-		AvgRating    float64   `gorm:"column:avg_rating"`
-		OrderCount   int       `gorm:"column:order_count"`
-		Distance     float64   `gorm:"column:distance"`
-		UserOrders   int       `gorm:"column:user_orders"`
+		ID         uuid.UUID `gorm:"column:id"`
+		Name       string    `gorm:"column:name"`
+		AvgRating  float64   `gorm:"column:avg_rating"`
+		OrderCount int       `gorm:"column:order_count"`
+		Distance   float64   `gorm:"column:distance"`
+		UserOrders int       `gorm:"column:user_orders"`
 	}
 
 	var rows []result
 
 	query := `
-		SELECT r.id, r.name, r.avg_rating, r.total_orders as order_count,
-			ST_Distance(r.location::geography, ST_MakePoint(?, ?)::geography) / 1000.0 as distance,
+		SELECT m.id, m.business_name as name, COALESCE(m.rating_avg, 4.5) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
+			CASE WHEN m.location IS NOT NULL THEN
+				ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
+			ELSE 5.0 END as distance,
 			COALESCE(uo.cnt, 0) as user_orders
-		FROM restaurants r
+		FROM merchants m
 		LEFT JOIN (
-			SELECT o.restaurant_id, COUNT(*) as cnt
-			FROM orders o WHERE o.customer_id = ? AND o.status = 'delivered'
-			GROUP BY o.restaurant_id
-		) uo ON uo.restaurant_id = r.id
-		WHERE r.is_active = true AND r.is_open = true
-		ORDER BY r.avg_rating DESC, r.total_orders DESC
+			SELECT o.merchant_id, COUNT(*) as cnt
+			FROM orders o WHERE o.user_id = ? AND o.status IN ('delivered', 'completed')
+			GROUP BY o.merchant_id
+		) uo ON uo.merchant_id = m.id
+		WHERE m.status = 'active' AND m.deleted_at IS NULL
+		ORDER BY m.rating_avg DESC NULLS LAST, m.rating_count DESC NULLS LAST
 		LIMIT ?
 	`
 
@@ -112,19 +114,19 @@ func (s *AIService) GetSmartSuggestions(ctx context.Context, query string, limit
 
 	var suggestions []SearchSuggestion
 
-	var restaurants []nameRow
+	var merchants []nameRow
 	s.db.WithContext(ctx).Raw(
-		"SELECT name, 'restaurant' as category FROM restaurants WHERE is_active = true AND name ILIKE ? LIMIT ?",
+		"SELECT business_name as name, 'restaurant' as category FROM merchants WHERE status = 'active' AND deleted_at IS NULL AND business_name ILIKE ? LIMIT ?",
 		"%"+query+"%", limit,
-	).Scan(&restaurants)
+	).Scan(&merchants)
 
-	for _, r := range restaurants {
-		suggestions = append(suggestions, SearchSuggestion{Text: r.Name, Category: "restaurant"})
+	for _, m := range merchants {
+		suggestions = append(suggestions, SearchSuggestion{Text: m.Name, Category: "restaurant"})
 	}
 
 	var items []nameRow
 	s.db.WithContext(ctx).Raw(
-		"SELECT DISTINCT name, 'item' as category FROM menu_items WHERE is_available = true AND name ILIKE ? LIMIT ?",
+		"SELECT DISTINCT name, 'item' as category FROM products WHERE is_available = true AND deleted_at IS NULL AND name ILIKE ? LIMIT ?",
 		"%"+query+"%", limit,
 	).Scan(&items)
 
@@ -145,26 +147,62 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int) ([]map[stri
 	}
 
 	var results []struct {
-		MenuItemID   uuid.UUID `gorm:"column:menu_item_id"`
-		ItemName     string    `gorm:"column:item_name"`
-		RestName     string    `gorm:"column:rest_name"`
-		OrderCount   int64     `gorm:"column:order_count"`
+		MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
+		ItemName   string    `gorm:"column:item_name"`
+		RestName   string    `gorm:"column:rest_name"`
+		OrderCount int64     `gorm:"column:order_count"`
 	}
 
 	query := `
-		SELECT oi.menu_item_id, mi.name as item_name, r.name as rest_name, COUNT(*) as order_count
+		SELECT oi.product_id as menu_item_id, oi.product_name as item_name, m.business_name as rest_name, COUNT(*) as order_count
 		FROM order_items oi
-		JOIN menu_items mi ON mi.id = oi.menu_item_id
-		JOIN restaurants r ON r.id = mi.restaurant_id
 		JOIN orders o ON o.id = oi.order_id
-		WHERE o.created_at > NOW() - INTERVAL '7 days' AND o.status = 'delivered'
-		GROUP BY oi.menu_item_id, mi.name, r.name
+		JOIN merchants m ON m.id = o.merchant_id
+		WHERE o.status NOT IN ('cancelled')
+		GROUP BY oi.product_id, oi.product_name, m.business_name
 		ORDER BY order_count DESC
 		LIMIT ?
 	`
 
 	if err := s.db.WithContext(ctx).Raw(query, limit).Scan(&results).Error; err != nil {
-		return nil, err
+		// Fallback if no order items exist yet: return top active products
+		var fallbackResults []struct {
+			MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
+			ItemName   string    `gorm:"column:item_name"`
+			RestName   string    `gorm:"column:rest_name"`
+			OrderCount int64     `gorm:"column:order_count"`
+		}
+		fallbackQuery := `
+			SELECT p.id as menu_item_id, p.name as item_name, m.business_name as rest_name, 10 as order_count
+			FROM products p
+			JOIN merchants m ON m.id = p.merchant_id
+			WHERE p.is_available = true
+			LIMIT ?
+		`
+		if fErr := s.db.WithContext(ctx).Raw(fallbackQuery, limit).Scan(&fallbackResults).Error; fErr == nil {
+			results = fallbackResults
+		} else {
+			return []map[string]interface{}{}, nil
+		}
+	}
+
+	// If results are empty (new database with no orders), populate with available products
+	if len(results) == 0 {
+		var fallbackResults []struct {
+			MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
+			ItemName   string    `gorm:"column:item_name"`
+			RestName   string    `gorm:"column:rest_name"`
+			OrderCount int64     `gorm:"column:order_count"`
+		}
+		fallbackQuery := `
+			SELECT p.id as menu_item_id, p.name as item_name, m.business_name as rest_name, 10 as order_count
+			FROM products p
+			JOIN merchants m ON m.id = p.merchant_id
+			WHERE p.is_available = true
+			LIMIT ?
+		`
+		_ = s.db.WithContext(ctx).Raw(fallbackQuery, limit).Scan(&fallbackResults).Error
+		results = fallbackResults
 	}
 
 	items := make([]map[string]interface{}, 0, len(results))

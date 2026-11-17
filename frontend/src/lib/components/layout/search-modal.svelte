@@ -325,12 +325,17 @@
 				body: formData
 			});
 
-			const data = await res.json();
+			let data: any = null;
+			try {
+				data = await res.json();
+			} catch {
+				// Non-JSON response (e.g. 502 / 504 from gateway)
+			}
 
-			if (!res.ok) {
-				const raw = data?.message || '';
-				if (raw.includes('{') || raw.includes('API error')) {
-					imageSearchError = 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে কাজ করছে না। অনুগ্রহ করে আবার চেষ্টা করুন।';
+			if (!res.ok || !data) {
+				const raw = data?.message || data?.error || '';
+				if (raw.includes('{') || raw.includes('API error') || res.status >= 500) {
+					imageSearchError = 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে ব্যস্ত। অনুগ্রহ করে আবার চেষ্টা করুন।';
 				} else {
 					imageSearchError = raw || 'AI বিশ্লেষণ ব্যর্থ হয়েছে';
 				}

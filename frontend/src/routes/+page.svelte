@@ -421,9 +421,9 @@
 			return;
 		}
 		if (brand.id === 'kacchi-bhai') {
-			goto('/restaurants/1');
+			goto('/restaurants/b0000000-0000-0000-0000-000000000001');
 		} else if (brand.id === 'chillox') {
-			goto('/restaurants/3');
+			goto('/restaurants/b0000000-0000-0000-0000-000000000005');
 		} else {
 			const matched = restaurants.find(
 				(r) =>

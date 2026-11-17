@@ -473,12 +473,12 @@ type geminiContent struct {
 }
 
 type geminiPart struct {
-	Text       string          `json:"text,omitempty"`
-	InlineData *geminiInline   `json:"inline_data,omitempty"`
+	Text       string        `json:"text,omitempty"`
+	InlineData *geminiInline `json:"inlineData,omitempty"`
 }
 
 type geminiInline struct {
-	MimeType string `json:"mime_type"`
+	MimeType string `json:"mimeType"`
 	Data     string `json:"data"`
 }
 
@@ -516,8 +516,12 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	models := []string{"gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash"}
+	models := []string{"gemini-3.5-flash-lite", "gemini-flash-lite-latest"}
 	var lastErr error
+
+	httpClient := &http.Client{
+		Timeout: 10 * time.Second,
+	}
 
 	for _, model := range models {
 		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, apiKey)
@@ -527,7 +531,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		}
 		req.Header.Set("Content-Type", "application/json")
 
-		res, err := http.DefaultClient.Do(req)
+		res, err := httpClient.Do(req)
 		if err != nil {
 			lastErr = err
 			continue
@@ -549,8 +553,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		res.Body.Close()
 
 		if len(apiResp.Candidates) == 0 || len(apiResp.Candidates[0].Content.Parts) == 0 {
-			lastErr = errors.New("empty response from Gemini")
-			continue
+			return []string{}, nil
 		}
 
 		text := strings.TrimSpace(apiResp.Candidates[0].Content.Parts[0].Text)
@@ -562,26 +565,19 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 			parts := strings.Split(text, ",")
 			var foods []string
 			for _, p := range parts {
-				p = strings.Trim(p, ` "'`)
+				p = strings.Trim(p, " \t\r\n\"'`[]")
 				if p != "" {
 					foods = append(foods, p)
 				}
 			}
-			if len(foods) > 0 {
-				return foods, nil
-			}
-			lastErr = errors.New("no food items detected")
-			continue
+			return foods, nil
 		}
 
 		var foods []string
-		if err := json.Unmarshal([]byte(text[start:end+1]), &foods); err != nil {
-			lastErr = fmt.Errorf("failed to parse AI food list: %w", err)
-			continue
-		}
-		if len(foods) > 0 {
+		if err := json.Unmarshal([]byte(text[start:end+1]), &foods); err == nil {
 			return foods, nil
 		}
+		return []string{}, nil
 	}
 
 	return nil, lastErr

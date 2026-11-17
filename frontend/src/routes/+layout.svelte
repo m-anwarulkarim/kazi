@@ -4,7 +4,7 @@
 	import Navbar from '$lib/components/layout/navbar.svelte';
 	import Footer from '$lib/components/layout/footer.svelte';
 	import TopLoader from '$lib/components/layout/top-loader.svelte';
-	import { ModeWatcher } from 'mode-watcher';
+	import { ModeWatcher, setMode } from 'mode-watcher';
 	import { page } from '$app/state';
 	import { Toaster } from '$lib/components/ui/sonner/index.js';
 	import { onMount } from 'svelte';
@@ -20,6 +20,18 @@
 	);
 
 	onMount(() => {
+		// Default to light mode: reset previously cached 'system' or uninitialized mode
+		const lightModeInitialized = localStorage.getItem('kazi-theme-initialized-v1');
+		if (!lightModeInitialized) {
+			setMode('light');
+			localStorage.setItem('kazi-theme-initialized-v1', 'true');
+		} else {
+			const savedMode = localStorage.getItem('mode-watcher-mode');
+			if (!savedMode || savedMode === 'system') {
+				setMode('light');
+			}
+		}
+
 		if (auth.isLoggedIn) {
 			notifications.fetch();
 		}
@@ -30,7 +42,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<ModeWatcher />
+<ModeWatcher defaultMode="light" track={false} />
 <TopLoader />
 <Toaster position="top-right" richColors />
 
