@@ -51,7 +51,7 @@
 {:else}
 	<div class="min-h-screen flex flex-col bg-slate-50/50 dark:bg-slate-950">
 		<Navbar />
-		<main class="flex-1">
+		<main class="flex-1 pb-20 lg:pb-0">
 			{@render children()}
 		</main>
 		<Footer />

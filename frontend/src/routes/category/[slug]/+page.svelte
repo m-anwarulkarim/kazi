@@ -840,7 +840,7 @@
 
 	<!-- Floating Bottom Cart Bar (when cart has items) -->
 	{#if cart.totalCount > 0}
-		<div class="fixed bottom-6 inset-x-4 max-w-2xl mx-auto z-50">
+		<div class="fixed bottom-20 lg:bottom-6 inset-x-4 max-w-2xl mx-auto z-40">
 			<div class="bg-[#0F172A] text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 gap-4">
 				<div class="flex items-center gap-3">
 					<div class="w-10 h-10 rounded-xl bg-[#5B4DFF] flex items-center justify-center text-white font-bold shrink-0">

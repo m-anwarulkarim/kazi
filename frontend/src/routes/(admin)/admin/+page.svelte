@@ -22,11 +22,12 @@
 	} from 'lucide-svelte';
 
 	interface OverviewData {
-		total_revenue: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		platform_commission: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		active_stores: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		online_riders: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		courier_banner: {
+		total_revenue?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
+		platform_commission?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
+		active_stores?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
+		online_riders?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
+		online_drivers?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
+		courier_banner?: {
 			provider: string;
 			available_bal: number;
 			today_bookings: number;
@@ -35,19 +36,21 @@
 			net_cod_amount: number;
 			last_synced_at: string;
 		};
-		sales_trend: Array<{ date: string; day: string; sales: number; orders: number }>;
-		status_breakdown: Array<{ status: string; count: number; color: string }>;
-		recent_orders: Array<{
-			id: number;
+		sales_trend?: Array<{ date: string; day: string; sales: number; orders: number }>;
+		status_breakdown?: Array<{ status: string; count: number; color: string }>;
+		recent_orders?: Array<{
+			id: number | string;
 			order_number: string;
 			customer_name: string;
 			customer_phone: string;
-			restaurant_name: string;
-			grand_total: number;
+			restaurant_name?: string;
+			merchant_name?: string;
+			grand_total?: number;
+			total_amount?: number;
 			payment_method: string;
 			payment_status: string;
 			status: string;
-			call_status: string;
+			call_status?: string;
 			order_type: string;
 			created_at: string;
 		}>;
@@ -191,7 +194,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.total_revenue.label || 'মোট বিক্রয় (GMV)'}
+						{data?.total_revenue?.label || 'মোট বিক্রয় (GMV)'}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 						<TrendingUp class="w-5 h-5" />
@@ -199,10 +202,10 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.total_revenue.value || '৳০'}
+						{data?.total_revenue?.value || '৳০'}
 					</div>
 					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.total_revenue.change_text || '+14.8%'}
+						{data?.total_revenue?.change_text || '+14.8%'}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -216,7 +219,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.platform_commission.label || 'প্ল্যাটফর্ম কমিশন'}
+						{data?.platform_commission?.label || 'প্ল্যাটফর্ম কমিশন'}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 						<Wallet class="w-5 h-5" />
@@ -224,10 +227,10 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.platform_commission.value || '৳০'}
+						{data?.platform_commission?.value || '৳০'}
 					</div>
 					<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.platform_commission.change_text || '+8.2%'}
+						{data?.platform_commission?.change_text || '+8.2%'}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -241,7 +244,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.active_stores.label || 'সক্রিয় রেস্তোরাঁ'}
+						{data?.active_stores?.label || 'সক্রিয় রেস্তোরাঁ'}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 						<Store class="w-5 h-5" />
@@ -249,10 +252,10 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.active_stores.value || '০'}
+						{data?.active_stores?.value || '০'}
 					</div>
 					<Badge class="bg-blue-50 text-blue-700 border-blue-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.active_stores.change_text || 'অনবোর্ডেড'}
+						{data?.active_stores?.change_text || 'অনবোর্ডেড'}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -266,7 +269,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.online_riders.label || 'অনলাইন রাইডার্স'}
+						{(data?.online_riders || data?.online_drivers)?.label || 'অনলাইন রাইডার্স'}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 						<Bike class="w-5 h-5" />
@@ -274,10 +277,10 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.online_riders.value || '০'}
+						{(data?.online_riders || data?.online_drivers)?.value || '০'}
 					</div>
 					<Badge class="bg-amber-50 text-amber-700 border-amber-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.online_riders.change_text || 'সক্রিয়'}
+						{(data?.online_riders || data?.online_drivers)?.change_text || 'সক্রিয়'}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -299,7 +302,7 @@
 					<div>
 						<div class="flex items-center gap-2">
 							<span class="text-lg font-bold text-slate-900 tracking-wide">
-								{data?.courier_banner.provider || 'Steadfast 3PL Logistics'}
+								{data?.courier_banner?.provider || 'Steadfast 3PL Logistics'}
 							</span>
 							<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
 								<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -307,7 +310,7 @@
 							</span>
 						</div>
 						<p class="text-xs text-slate-400 mt-0.5">
-							শেষ সিঙ্ক: {data?.courier_banner.last_synced_at || 'কিছুক্ষণ আগে'}
+							শেষ সিঙ্ক: {data?.courier_banner?.last_synced_at || 'কিছুক্ষণ আগে'}
 						</p>
 					</div>
 				</div>
@@ -338,7 +341,7 @@
 						প্রাপ্য ব্যালেন্স
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-2 font-mono">
-						৳{data?.courier_banner.available_bal.toLocaleString('bn-BD') || '২৪,৫৮০'}
+						৳{data?.courier_banner?.available_bal !== undefined ? data.courier_banner.available_bal.toLocaleString('bn-BD') : '২৪,৫৮০'}
 					</div>
 					<div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
 						<CheckCircle2 class="w-3 h-3" />
@@ -352,7 +355,7 @@
 						আজকের বুকিং
 					</div>
 					<div class="text-2xl font-black text-blue-600 mt-2 font-mono">
-						{data?.courier_banner.today_bookings || '০'}
+						{data?.courier_banner?.today_bookings ?? '০'}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
 						নতুন কনসাইনমেন্ট
@@ -365,7 +368,7 @@
 						ট্রানজিটে আছে
 					</div>
 					<div class="text-2xl font-black text-amber-600 mt-2 font-mono">
-						{data?.courier_banner.in_transit || '০'}
+						{data?.courier_banner?.in_transit ?? '০'}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
 						ডেলিভারির পথে
@@ -378,7 +381,7 @@
 						সফল ডেলিভারি
 					</div>
 					<div class="text-2xl font-black text-emerald-600 mt-2 font-mono">
-						{data?.courier_banner.delivered_today || '০'}
+						{data?.courier_banner?.delivered_today ?? '০'}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
 						আজকের ক্লোজড
@@ -391,7 +394,7 @@
 						নেট COD কালেকশন
 					</div>
 					<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">
-						৳{data?.courier_banner.net_cod_amount.toLocaleString('bn-BD') || '০'}
+						৳{data?.courier_banner?.net_cod_amount !== undefined ? data.courier_banner.net_cod_amount.toLocaleString('bn-BD') : '০'}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
 						ক্যাশ অন ডেলিভারি
@@ -536,7 +539,7 @@
 
 								<!-- Restaurant -->
 								<Table.Cell class="text-xs text-slate-700">
-									<div class="font-medium">{order.restaurant_name}</div>
+									<div class="font-medium">{order.restaurant_name || order.merchant_name || 'রেস্তোরাঁ'}</div>
 									<Badge variant="outline" class="text-[9px] px-1.5 py-0 mt-0.5 border-slate-200 text-slate-500">
 										{order.order_type}
 									</Badge>
@@ -544,7 +547,7 @@
 
 								<!-- Total -->
 								<Table.Cell class="font-extrabold text-slate-900 text-xs">
-									৳{order.grand_total}
+									৳{order.grand_total ?? order.total_amount ?? 0}
 								</Table.Cell>
 
 								<!-- Payment -->
