@@ -26,6 +26,8 @@ type AdminService interface {
 	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	CreateProduct(ctx context.Context, req *ProductFormInput) (*models.Product, error)
 	UpdateProduct(ctx context.Context, id uuid.UUID, req *ProductFormInput) (*models.Product, error)
+	ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error)
+	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	CreateCategory(ctx context.Context, req *CategoryFormInput) (*models.ProductCategory, error)
 	UpdateCategory(ctx context.Context, id uuid.UUID, req *CategoryFormInput) (*models.ProductCategory, error)
@@ -144,9 +146,19 @@ func (s *adminService) SyncConsignments(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	now := time.Now()
 	for _, c := range list {
+		updated := false
 		if c.CourierStatus == "placed" {
 			c.CourierStatus = "in_transit"
+			c.UpdatedAt = now
+			updated = true
+		} else if c.CourierStatus == "in_transit" {
+			c.CourierStatus = "delivered"
+			c.UpdatedAt = now
+			updated = true
+		}
+		if updated {
 			_ = s.repo.CreateConsignment(ctx, &c)
 		}
 	}
@@ -236,6 +248,20 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 
 	err = s.repo.UpdateProduct(ctx, item)
 	return item, err
+}
+
+func (s *adminService) ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error) {
+	item, err := s.repo.GetProductByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	item.IsAvailable = !item.IsAvailable
+	err = s.repo.UpdateProduct(ctx, item)
+	return item, err
+}
+
+func (s *adminService) DeleteProduct(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteProduct(ctx, id)
 }
 
 func (s *adminService) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {

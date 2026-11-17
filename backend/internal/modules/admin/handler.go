@@ -48,6 +48,8 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 	r.Get("/catalog/products/{id}", h.GetProductByID)
 	r.Post("/catalog/products", h.CreateProduct)
 	r.Put("/catalog/products/{id}", h.UpdateProduct)
+	r.Put("/catalog/products/{id}/availability", h.ToggleProductAvailability)
+	r.Delete("/catalog/products/{id}", h.DeleteProduct)
 
 	r.Get("/catalog/categories", h.GetCategories)
 	r.Post("/catalog/categories", h.CreateCategory)
@@ -285,6 +287,33 @@ func (h *AdminHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Product updated successfully", item)
+}
+
+func (h *AdminHandler) ToggleProductAvailability(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	item, err := h.service.ToggleProductAvailability(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle product availability", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product availability updated", item)
+}
+
+func (h *AdminHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	if err := h.service.DeleteProduct(r.Context(), id); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to delete product", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product deleted successfully", nil)
 }
 
 func (h *AdminHandler) GetCategories(w http.ResponseWriter, r *http.Request) {

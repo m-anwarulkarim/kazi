@@ -7,6 +7,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
+	import { printContent } from '$lib/utils/print';
 	import {
 		Truck,
 		RefreshCw,
@@ -16,12 +17,14 @@
 		CheckCircle2,
 		Clock,
 		Search,
-		Sliders
+		Sliders,
+		PackageCheck,
+		WalletCards
 	} from 'lucide-svelte';
 
 	interface Consignment {
-		id: number;
-		order_id: number;
+		id: string;
+		order_id: string;
 		courier_name: string;
 		consignment_id: string;
 		tracking_code: string;
@@ -86,29 +89,123 @@
 		const q = searchQuery.toLowerCase();
 		return consignments.filter(
 			(c) =>
-				c.tracking_code.toLowerCase().includes(q) ||
-				c.consignment_id.toLowerCase().includes(q) ||
-				c.order_id.toString().includes(q)
+				(c.tracking_code || '').toLowerCase().includes(q) ||
+				(c.consignment_id || '').toLowerCase().includes(q) ||
+				(c.order_id || '').toLowerCase().includes(q) ||
+				(c.courier_status || '').toLowerCase().includes(q)
 		);
+	});
+
+	// Dynamic stats from consignments
+	let totalSettlementBalance = $derived.by(() => {
+		const totalPaisa = consignments.reduce((sum, c) => sum + (c.cod_amount || 0), 0);
+		return totalPaisa / 100;
+	});
+
+	let inTransitCount = $derived.by(() => {
+		return consignments.filter((c) =>
+			['in_transit', 'placed', 'picked_up'].includes((c.courier_status || '').toLowerCase())
+		).length;
+	});
+
+	let deliveredCount = $derived.by(() => {
+		return consignments.filter((c) => (c.courier_status || '').toLowerCase() === 'delivered').length;
 	});
 
 	onMount(() => {
 		loadConsignments();
 	});
 
-	function getCourierBadgeClass(status: string): string {
-		switch (status) {
-			case 'PLACED':
-				return 'bg-blue-50 text-blue-700 border-blue-200';
-			case 'IN_TRANSIT':
-				return 'bg-amber-50 text-amber-700 border-amber-200';
-			case 'DELIVERED':
-				return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-			case 'CANCELLED':
-				return 'bg-rose-50 text-rose-700 border-rose-200';
+	function getCourierBadge(status: string): { label: string; class: string } {
+		const s = (status || '').toLowerCase();
+		switch (s) {
+			case 'placed':
+				return {
+					label: 'বুকড / প্রস্তুত',
+					class: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400'
+				};
+			case 'in_transit':
+				return {
+					label: 'ইন-ট্রানজিট',
+					class: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400'
+				};
+			case 'delivered':
+				return {
+					label: 'ডেলিভার্ড',
+					class: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400'
+				};
+			case 'cancelled':
+				return {
+					label: 'বাতিল',
+					class: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400'
+				};
 			default:
-				return 'bg-slate-50 text-slate-700 border-slate-200';
+				return {
+					label: status.toUpperCase(),
+					class: 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'
+				};
 		}
+	}
+
+	function printChalan(c: Consignment) {
+		const cod = ((c.cod_amount || 0) / 100).toLocaleString();
+		const charge = ((c.courier_charge || 0) / 100).toLocaleString();
+		const dateStr = new Date(c.created_at || Date.now()).toLocaleString('bn-BD', {
+			dateStyle: 'medium',
+			timeStyle: 'short'
+		});
+		const badge = getCourierBadge(c.courier_status);
+
+		const html = `
+			<div class="center">
+				<div class="big">KAZI SuperApp</div>
+				<div class="small">৩পিএল কুরিয়ার চালান ও ডেলিভারি স্লিপ</div>
+			</div>
+			<hr class="divider" />
+			<div class="row">
+				<span class="left">কুরিয়ার প্রোভাইডার:</span>
+				<span class="right bold">${(c.courier_name || 'STEADFAST').toUpperCase()} 3PL</span>
+			</div>
+			<div class="row">
+				<span class="left">কনসাইনমেন্ট ID:</span>
+				<span class="right mono bold">${c.consignment_id}</span>
+			</div>
+			<div class="row">
+				<span class="left">ট্র্যাকিং কোড:</span>
+				<span class="right mono bold">${c.tracking_code}</span>
+			</div>
+			<div class="row">
+				<span class="left">অর্ডার রেফারেন্স:</span>
+				<span class="right mono">#${(c.order_id || '').slice(0, 8)}</span>
+			</div>
+			<div class="row">
+				<span class="left">বুকিং তারিখ:</span>
+				<span class="right">${dateStr}</span>
+			</div>
+			<hr class="divider" />
+			<div class="total-row">
+				<span>সংগ্রহযোগ্য COD:</span>
+				<span>৳${cod}</span>
+			</div>
+			<div class="row small">
+				<span class="left">কুরিয়ার সার্ভিস চার্জ:</span>
+				<span class="right">৳${charge}</span>
+			</div>
+			<div class="row small">
+				<span class="left">ডেলিভারি স্ট্যাটাস:</span>
+				<span class="right bold">${badge.label}</span>
+			</div>
+			<hr class="divider" />
+			<div class="center" style="margin: 8px 0;">
+				<div class="pin-box">${c.tracking_code}</div>
+			</div>
+			<div class="footer">
+				পার্সেল ডেলিভারি ও হ্যান্ডওভার কপি<br/>
+				সারাদেশে দ্রুততম হোম ডেলিভারি | Kazi Logistics
+			</div>
+		`;
+
+		printContent(html, `চালান #${c.consignment_id}`);
 	}
 </script>
 
@@ -120,19 +217,19 @@
 	<!-- Page Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 		<div>
-			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<Truck class="w-7 h-7 text-[#5B4DFF]" />
 				<span>৩পিএল কুরিয়ার কনসাইনমেন্ট হাব (Steadfast Hub)</span>
 			</h1>
-			<p class="text-sm text-slate-500 mt-1">
-				স্টিডফাস্ট এপিআই ইন্টিগ্রেশন, বুকিং কনসাইনমেন্ট ট্র্যাকিং ও চালান জেনারেশন
+			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+				স্টিডফাস্ট এপিআই ইন্টিগ্রেশন, ওয়ান-ক্লিক পার্সেল বুকিং, ট্র্যাকিং কোড ও চালান জেনারেশন
 			</p>
 		</div>
 
 		<div class="flex items-center gap-3">
 			<Button
 				variant="outline"
-				class="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-xs h-10 px-4 flex items-center gap-2 text-xs font-medium"
+				class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs h-10 px-4 flex items-center gap-2 text-xs font-medium"
 				onclick={syncWith3PL}
 				disabled={syncing}
 			>
@@ -150,64 +247,64 @@
 	</div>
 
 	<!-- Top Modern Light Banner -->
-	<div class="bg-white text-slate-900 rounded-2xl p-6 shadow-xs border border-slate-200/80">
+	<div class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl p-6 shadow-xs border border-slate-200/80 dark:border-slate-800">
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-			<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-				<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+			<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700">
+				<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
 					প্রোভাইডার
 				</div>
-				<div class="text-xl font-bold text-slate-900 mt-1">
+				<div class="text-xl font-bold text-slate-900 dark:text-white mt-1">
 					Steadfast 3PL
 				</div>
-				<div class="text-xs text-emerald-600 mt-1 flex items-center gap-1 font-medium">
+				<div class="text-xs text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-medium">
 					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
 					<span>API কানেক্টেড</span>
 				</div>
 			</div>
 
-			<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-				<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+			<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700">
+				<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
 					মোট কনসাইনমেন্ট
 				</div>
-				<div class="text-xl font-bold text-blue-600 mt-1 font-mono">
+				<div class="text-xl font-bold text-blue-600 dark:text-blue-400 mt-1 font-mono">
 					{total} টি
 				</div>
 				<div class="text-xs text-slate-400 mt-1">
-					সকল ট্র্যাকড পার্সেল
+					ইন-ট্রানজিট: {inTransitCount} | ডেলিভার্ড: {deliveredCount}
 				</div>
 			</div>
 
-			<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-				<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-					প্রাপ্য সেটেলমেন্ট ব্যালেন্স
+			<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700">
+				<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+					প্রাপ্য COD ব্যালেন্স
 				</div>
-				<div class="text-xl font-bold text-emerald-600 mt-1 font-mono">
-					৳২৪,৫৮০
+				<div class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
+					৳{totalSettlementBalance.toLocaleString()}
 				</div>
 				<div class="text-xs text-slate-400 mt-1">
-					উইকলি ট্রান্সফার
+					৩পিএল কালেকশন হিসেব
 				</div>
 			</div>
 
-			<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-				<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+			<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700">
+				<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
 					স্ট্যান্ডার্ড ডেলিভারি চার্জ
 				</div>
 				<div class="text-xl font-bold text-[#5B4DFF] mt-1 font-mono">
 					৳৬০ / পার্সেল
 				</div>
 				<div class="text-xs text-slate-400 mt-1">
-					ঢাকা সিটি রেট
+					ঢাকা ও সাব-আরবান রেট
 				</div>
 			</div>
 		</div>
 	</div>
 
 	<!-- Search & Consignment Table Card -->
-	<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
-		<CardHeader class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
+		<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div>
-				<CardTitle class="text-base font-bold text-slate-900">
+				<CardTitle class="text-base font-bold text-slate-900 dark:text-white">
 					সকল কনসাইনমেন্ট তালিকা
 				</CardTitle>
 				<p class="text-xs text-slate-400 mt-0.5">
@@ -219,23 +316,23 @@
 				<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 				<Input
 					bind:value={searchQuery}
-					placeholder="ট্র্যাকিং কোড বা অর্ডার আইডি দিয়ে খুঁজুন..."
-					class="pl-10 h-10 bg-slate-50 border-slate-200/80 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
+					placeholder="ট্র্যাকিং কোড বা অর্ডার দিয়ে খুঁজুন..."
+					class="pl-10 h-10 bg-slate-50 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
 				/>
 			</div>
 		</CardHeader>
 		<div class="overflow-x-auto">
 			<Table.Root>
-				<Table.Header class="bg-slate-50/70 border-b border-slate-100">
+				<Table.Header class="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
 					<Table.Row>
-						<Table.Head class="font-bold text-slate-700 text-xs">কনসাইনমেন্ট ID</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">ট্র্যাকিং কোড</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">অর্ডার লিঙ্ক</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">কুরিয়ার</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">COD অ্যামাউন্ট</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">কুরিয়ার চার্জ</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">স্ট্যাটাস</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs text-right">অ্যাকশন</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">কনসাইনমেন্ট ID</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">ট্র্যাকিং কোড</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">অর্ডার লিঙ্ক</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">কুরিয়ার</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">COD অ্যামাউন্ট</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">কুরিয়ার চার্জ</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">স্ট্যাটাস</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs text-right">অ্যাকশন</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -248,9 +345,10 @@
 						</Table.Row>
 					{:else if filteredConsignments.length > 0}
 						{#each filteredConsignments as c}
-							<Table.Row class="hover:bg-slate-50/50">
+							{@const badge = getCourierBadge(c.courier_status)}
+							<Table.Row class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
 								<!-- Consignment ID -->
-								<Table.Cell class="font-mono text-xs font-bold text-slate-900">
+								<Table.Cell class="font-mono text-xs font-bold text-slate-900 dark:text-white">
 									{c.consignment_id}
 								</Table.Cell>
 
@@ -268,31 +366,35 @@
 
 								<!-- Order Link -->
 								<Table.Cell class="text-xs font-medium">
-									<a href="/admin/orders/{c.order_id}" class="text-slate-700 hover:text-[#5B4DFF] hover:underline flex items-center gap-1">
-										<span>অর্ডার #{c.order_id}</span>
+									<a
+										href="/admin/orders/{c.order_id}"
+										class="font-mono text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:underline flex items-center gap-1"
+										title={c.order_id}
+									>
+										<span>#{c.order_id.slice(0, 8)}...</span>
 										<ExternalLink class="w-3 h-3 text-slate-400" />
 									</a>
 								</Table.Cell>
 
 								<!-- Courier -->
-								<Table.Cell class="text-xs font-semibold text-slate-700">
+								<Table.Cell class="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase">
 									{c.courier_name}
 								</Table.Cell>
 
-								<!-- COD Amount -->
-								<Table.Cell class="font-bold text-slate-900 text-xs">
-									৳{c.cod_amount}
+								<!-- COD Amount (divided by 100 from paisa) -->
+								<Table.Cell class="font-bold text-slate-900 dark:text-white text-xs">
+									৳{((c.cod_amount || 0) / 100).toLocaleString()}
 								</Table.Cell>
 
-								<!-- Courier Charge -->
-								<Table.Cell class="text-xs text-slate-500">
-									৳{c.courier_charge}
+								<!-- Courier Charge (divided by 100 from paisa) -->
+								<Table.Cell class="text-xs text-slate-500 dark:text-slate-400">
+									৳{((c.courier_charge || 0) / 100).toLocaleString()}
 								</Table.Cell>
 
-								<!-- Status -->
+								<!-- Status Badge -->
 								<Table.Cell>
-									<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border {getCourierBadgeClass(c.courier_status)}">
-										{c.courier_status}
+									<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border {badge.class}">
+										{badge.label}
 									</span>
 								</Table.Cell>
 
@@ -301,8 +403,8 @@
 									<Button
 										variant="outline"
 										size="sm"
-										class="rounded-xl border-slate-200 text-slate-700 hover:border-[#5B4DFF] hover:text-[#5B4DFF] text-xs h-8 px-2.5"
-										onclick={() => window.print()}
+										class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#5B4DFF] hover:text-[#5B4DFF] text-xs h-8 px-2.5"
+										onclick={() => printChalan(c)}
 									>
 										<Printer class="w-3.5 h-3.5 mr-1" />
 										<span>চালান প্রিন্ট</span>

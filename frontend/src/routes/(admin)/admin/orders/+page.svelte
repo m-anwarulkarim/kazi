@@ -25,16 +25,18 @@
 	} from 'lucide-svelte';
 
 	interface OrderRow {
-		id: number;
+		id: string | number;
 		order_number: string;
 		customer_name: string;
 		customer_phone: string;
-		restaurant_name: string;
-		grand_total: number;
+		restaurant_name?: string;
+		merchant_name?: string;
+		grand_total?: number;
+		total_amount?: number;
 		payment_method: string;
 		payment_status: string;
 		status: string;
-		call_status: string;
+		call_status?: string;
 		order_type: string;
 		created_at: string;
 	}
@@ -68,6 +70,17 @@
 		{ id: 'DELIVERED', label: 'ডেলিভার্ড' },
 		{ id: 'CANCELLED', label: 'বাতিল' }
 	];
+
+	function getTabCount(id: string): number {
+		if (tabCounts[id] !== undefined) return tabCounts[id];
+		const lower = id.toLowerCase();
+		if (tabCounts[lower] !== undefined) return tabCounts[lower];
+		if (id === 'PLACED') return (tabCounts['pending'] ?? 0) + (tabCounts['confirmed'] ?? 0);
+		if (id === 'READY_FOR_PICKUP') return tabCounts['ready'] ?? 0;
+		if (id === 'PICKED_UP') return (tabCounts['on_the_way'] ?? 0) + (tabCounts['picked_up'] ?? 0);
+		if (id === 'RIDER_ASSIGNED') return tabCounts['on_the_way'] ?? 0;
+		return 0;
+	}
 
 	async function loadOrders(targetPage = 1) {
 		try {
@@ -109,20 +122,28 @@
 	});
 
 	function getStatusBadgeClass(status: string): string {
-		switch (status) {
+		const s = (status || '').toUpperCase();
+		switch (s) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'bg-blue-50 text-blue-700 border-blue-200';
+			case 'CONFIRMED':
+				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
 			case 'PREPARING':
 				return 'bg-purple-50 text-purple-700 border-purple-200';
+			case 'READY':
 			case 'READY_FOR_PICKUP':
 				return 'bg-amber-50 text-amber-700 border-amber-200';
 			case 'RIDER_ASSIGNED':
+			case 'ASSIGNED':
 				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
 			case 'PICKED_UP':
+			case 'ON_THE_WAY':
 				return 'bg-cyan-50 text-cyan-700 border-cyan-200';
 			case 'DELIVERED':
 				return 'bg-emerald-50 text-emerald-700 border-emerald-200';
 			case 'CANCELLED':
+			case 'REFUNDED':
 				return 'bg-rose-50 text-rose-700 border-rose-200';
 			default:
 				return 'bg-slate-50 text-slate-700 border-slate-200';
@@ -130,28 +151,57 @@
 	}
 
 	function getStatusBangla(status: string): string {
-		switch (status) {
+		const s = (status || '').toUpperCase();
+		switch (s) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'নতুন অর্ডার';
+			case 'CONFIRMED':
+				return 'নিশ্চিত করা হয়েছে';
 			case 'PREPARING':
 				return 'প্রস্তুত হচ্ছে';
+			case 'READY':
 			case 'READY_FOR_PICKUP':
 				return 'পিকআপ প্রস্তুত';
 			case 'RIDER_ASSIGNED':
+			case 'ASSIGNED':
 				return 'রাইডার নির্ধারিত';
 			case 'PICKED_UP':
+				return 'পিকআপ সম্পন্ন';
+			case 'ON_THE_WAY':
 				return 'ডেলিভারিতে আছে';
 			case 'DELIVERED':
 				return 'ডেলিভার্ড';
 			case 'CANCELLED':
 				return 'বাতিল';
+			case 'REFUNDED':
+				return 'রিফান্ড করা হয়েছে';
 			default:
 				return status;
 		}
 	}
 
-	function getCallStatusBadge(callStatus: string) {
-		switch (callStatus) {
+	function getPaymentMethodBangla(pm: string): string {
+		const m = (pm || '').toLowerCase();
+		switch (m) {
+			case 'bkash':
+				return 'বিকাশ অনলাইন';
+			case 'nagad':
+				return 'নগদ অনলাইন';
+			case 'card':
+				return 'কার্ড পেমেন্ট';
+			case 'wallet':
+				return 'কাজী ওয়ালেট';
+			case 'cod':
+				return 'ক্যাশ অন ডেলিভারি';
+			default:
+				return pm ? pm.toUpperCase() : 'ক্যাশ অন ডেলিভারি';
+		}
+	}
+
+	function getCallStatusBadge(callStatus?: string) {
+		const cs = (callStatus || '').toUpperCase();
+		switch (cs) {
 			case 'CONFIRMED_BY_PHONE':
 				return { label: 'ফোন কনফার্মড', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'BUSY':
@@ -197,7 +247,7 @@
 		<div class="flex items-center gap-1.5 min-w-max">
 			{#each tabs as tab}
 				{@const active = selectedStatus === tab.id}
-				{@const count = tabCounts[tab.id] ?? 0}
+				{@const count = getTabCount(tab.id)}
 				<button
 					type="button"
 					onclick={() => handleTabChange(tab.id)}
@@ -286,26 +336,26 @@
 									<div class="text-[11px] text-slate-400">{ord.customer_phone}</div>
 								</Table.Cell>
 
-								<!-- Restaurant -->
+								<!-- Restaurant / Merchant -->
 								<Table.Cell class="text-xs text-slate-700">
-									<div class="font-medium">{ord.restaurant_name}</div>
+									<div class="font-medium">{ord.restaurant_name || ord.merchant_name || 'সাধারণ অর্ডার'}</div>
 									<Badge variant="outline" class="text-[9px] px-1.5 py-0 mt-0.5 border-slate-200 text-slate-500">
-										{ord.order_type}
+										{ord.order_type === 'delivery' ? 'ডেলিভারি' : ord.order_type === 'pickup' ? 'পিকআপ' : ord.order_type}
 									</Badge>
 								</Table.Cell>
 
 								<!-- Grand Total -->
 								<Table.Cell class="font-extrabold text-slate-900 text-xs">
-									৳{ord.grand_total}
+									৳{ord.grand_total ?? ord.total_amount ?? 0}
 								</Table.Cell>
 
 								<!-- Payment -->
 								<Table.Cell class="text-xs">
 									<div class="font-medium text-slate-700">
-										{ord.payment_method === 'BKASH' ? 'বিকাশ' : 'ক্যাশ অন ডেলিভারি'}
+										{getPaymentMethodBangla(ord.payment_method)}
 									</div>
-									<span class="text-[10px] font-bold {ord.payment_status === 'PAID' ? 'text-emerald-600' : 'text-amber-600'}">
-										{ord.payment_status === 'PAID' ? 'পরিশোধিত' : 'অপরিশোধিত'}
+									<span class="text-[10px] font-bold {ord.payment_status?.toUpperCase() === 'PAID' ? 'text-emerald-600' : 'text-amber-600'}">
+										{ord.payment_status?.toUpperCase() === 'PAID' ? 'পরিশোধিত' : 'অপরিশোধিত'}
 									</span>
 								</Table.Cell>
 

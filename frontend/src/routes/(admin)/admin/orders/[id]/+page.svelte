@@ -37,51 +37,59 @@
 	import { generateReceipt } from '$lib/components/print/receipt-template';
 
 	interface OrderDetail {
-		id: number;
+		id: string | number;
 		order_number: string;
 		status: string;
-		call_status: string;
-		staff_notes: string;
-		handover_pin: string;
-		delivery_otp: string;
+		call_status?: string;
+		staff_notes?: string;
+		handover_pin?: string;
+		delivery_otp?: string;
 		items_total: number;
-		delivery_fee: number;
-		platform_fee: number;
-		discount_amount: number;
-		rider_tip: number;
+		subtotal?: number;
+		delivery_fee?: number;
+		platform_fee?: number;
+		service_fee?: number;
+		discount_amount?: number;
+		discount?: number;
+		rider_tip?: number;
+		tip?: number;
 		grand_total: number;
+		total_amount?: number;
 		payment_method: string;
 		payment_status: string;
-		delivery_address: string;
-		delivery_notes: string;
+		delivery_address?: string;
+		delivery_notes?: string;
 		created_at: string;
-		customer: {
-			total_orders: number;
-			return_count: number;
-			return_rate: number;
-			risk_level: string;
-			risk_color: string;
-			is_vip: boolean;
-			visitor_ip: string;
-			user_agent: string;
+		customer?: {
+			total_orders?: number;
+			return_count?: number;
+			return_rate?: number;
+			risk_level?: string;
+			risk_color?: string;
+			is_vip?: boolean;
+			visitor_ip?: string;
+			user_agent?: string;
 		};
-		customer_name: string;
-		customer_phone: string;
-		customer_email: string;
-		restaurant_name: string;
-		restaurant_phone: string;
-		restaurant_address: string;
+		customer_name?: string;
+		customer_phone?: string;
+		customer_email?: string;
+		restaurant_name?: string;
+		merchant_name?: string;
+		restaurant_phone?: string;
+		merchant_phone?: string;
+		restaurant_address?: string;
+		merchant_address?: string;
 		items: Array<{
-			id: number;
+			id: string | number;
 			item_name: string;
 			quantity: number;
 			unit_price: number;
 			subtotal: number;
-			addons_text: string;
+			addons_text?: string;
 		}>;
 		consignment?: {
-			id: number;
-			order_id: number;
+			id: string | number;
+			order_id: string | number;
 			courier_name: string;
 			consignment_id: string;
 			tracking_code: string;
@@ -110,10 +118,17 @@
 			loading = true;
 			const res = await api.get<OrderDetail>(`/admin/orders/${orderId}`);
 			if (res.success && res.data) {
-				order = res.data;
-				callStatus = res.data.call_status || 'PENDING';
-				staffNotes = res.data.staff_notes || '';
-				courierCOD = res.data.grand_total;
+				const d = res.data;
+				order = {
+					...d,
+					items_total: d.items_total ?? d.subtotal ?? 0,
+					grand_total: d.grand_total ?? d.total_amount ?? 0,
+					payment_method: d.payment_method || 'cod',
+					payment_status: d.payment_status || 'pending'
+				};
+				callStatus = d.call_status || 'PENDING';
+				staffNotes = d.staff_notes || '';
+				courierCOD = order.grand_total;
 			} else {
 				toast.error('অর্ডার তথ্য লোড করা যায়নি');
 			}
@@ -192,20 +207,29 @@
 	});
 
 	function getStatusBadgeClass(status: string): string {
-		switch (status) {
+		const s = (status || '').toUpperCase();
+		switch (s) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'bg-blue-50 text-blue-700 border-blue-200';
+			case 'CONFIRMED':
+			case 'ACCEPTED_BY_RESTAURANT':
+				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
 			case 'PREPARING':
 				return 'bg-purple-50 text-purple-700 border-purple-200';
+			case 'READY':
 			case 'READY_FOR_PICKUP':
 				return 'bg-amber-50 text-amber-700 border-amber-200';
 			case 'RIDER_ASSIGNED':
+			case 'ASSIGNED':
 				return 'bg-indigo-50 text-indigo-700 border-indigo-200';
 			case 'PICKED_UP':
+			case 'ON_THE_WAY':
 				return 'bg-cyan-50 text-cyan-700 border-cyan-200';
 			case 'DELIVERED':
 				return 'bg-emerald-50 text-emerald-700 border-emerald-200';
 			case 'CANCELLED':
+			case 'REFUNDED':
 				return 'bg-rose-50 text-rose-700 border-rose-200';
 			default:
 				return 'bg-slate-50 text-slate-700 border-slate-200';
@@ -213,21 +237,32 @@
 	}
 
 	function getStatusBangla(status: string): string {
-		switch (status) {
+		const s = (status || '').toUpperCase();
+		switch (s) {
+			case 'PENDING':
 			case 'PLACED':
 				return 'নতুন অর্ডার';
+			case 'CONFIRMED':
+			case 'ACCEPTED_BY_RESTAURANT':
+				return 'অর্ডার গৃহীত';
 			case 'PREPARING':
 				return 'রান্না হচ্ছে';
+			case 'READY':
 			case 'READY_FOR_PICKUP':
 				return 'পিকআপ প্রস্তুত';
 			case 'RIDER_ASSIGNED':
+			case 'ASSIGNED':
 				return 'রাইডার নির্ধারিত';
 			case 'PICKED_UP':
+				return 'রাইডার নিয়েছে';
+			case 'ON_THE_WAY':
 				return 'ডেলিভারিতে আছে';
 			case 'DELIVERED':
 				return 'ডেলিভার্ড';
 			case 'CANCELLED':
 				return 'বাতিল';
+			case 'REFUNDED':
+				return 'রিফান্ড করা হয়েছে';
 			default:
 				return status;
 		}
@@ -267,8 +302,9 @@
 
 		<!-- Status Quick Action Buttons -->
 		{#if order}
+			{@const ordStatus = (order.status || '').toUpperCase()}
 			<div class="flex flex-wrap items-center gap-2">
-				{#if order.status === 'PLACED'}
+				{#if ordStatus === 'PENDING' || ordStatus === 'PLACED'}
 					<Button
 						class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
 						onclick={() => updateOrderStatus('ACCEPTED_BY_RESTAURANT')}
@@ -276,7 +312,7 @@
 					>
 						অর্ডার একসেপ্ট করুন
 					</Button>
-				{:else if order.status === 'ACCEPTED_BY_RESTAURANT'}
+				{:else if ordStatus === 'CONFIRMED' || ordStatus === 'ACCEPTED_BY_RESTAURANT'}
 					<Button
 						class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
 						onclick={() => updateOrderStatus('PREPARING')}
@@ -284,7 +320,7 @@
 					>
 						রান্না শুরু করুন
 					</Button>
-				{:else if order.status === 'PREPARING'}
+				{:else if ordStatus === 'PREPARING'}
 					<Button
 						class="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
 						onclick={() => updateOrderStatus('READY_FOR_PICKUP')}
@@ -292,7 +328,7 @@
 					>
 						পিকআপ প্রস্তুত মার্ক করুন
 					</Button>
-				{:else if order.status === 'READY_FOR_PICKUP'}
+				{:else if ordStatus === 'READY' || ordStatus === 'READY_FOR_PICKUP'}
 					<Button
 						class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
 						onclick={() => updateOrderStatus('PICKED_UP')}
@@ -300,7 +336,7 @@
 					>
 						রাইডার হ্যান্ডওভার সম্পন্ন
 					</Button>
-				{:else if order.status === 'PICKED_UP'}
+				{:else if ordStatus === 'PICKED_UP' || ordStatus === 'ON_THE_WAY'}
 					<Button
 						class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
 						onclick={() => updateOrderStatus('DELIVERED')}
@@ -310,7 +346,7 @@
 					</Button>
 				{/if}
 
-				{#if order.status !== 'CANCELLED' && order.status !== 'DELIVERED'}
+				{#if ordStatus !== 'CANCELLED' && ordStatus !== 'DELIVERED'}
 					<Button
 						variant="outline"
 						class="border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-xs h-9 px-3.5"
@@ -332,7 +368,7 @@
 				<Button
 					variant="outline"
 					class="border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl text-xs h-9 px-3"
-					onclick={() => order && printContent(generateReceipt(order, { name: order.restaurant_name, phone: order.restaurant_phone, address: order.restaurant_address }), `রিসিট #${order.order_number}`)}
+					onclick={() => order && printContent(generateReceipt({ ...order, items_total: order.items_total ?? 0 }, { name: order.restaurant_name || order.merchant_name || 'KAZI', phone: order.restaurant_phone || order.merchant_phone || '', address: order.restaurant_address || order.merchant_address || '' }), `রিসিট #${order.order_number}`)}
 				>
 					<Receipt class="w-3.5 h-3.5 mr-1.5" />
 					<span>রিসিট প্রিন্ট</span>
@@ -358,7 +394,7 @@
 							<User class="w-4 h-4 text-[#5B4DFF]" />
 							<span>কাস্টমার ও ডেলিভারি বিবরণ</span>
 						</CardTitle>
-						{#if order.customer.is_vip}
+						{#if order.customer?.is_vip}
 							<Badge class="bg-amber-500 text-white border-0 text-[10px] font-bold px-2 py-0.5 inline-flex items-center gap-1">
 								<Star class="w-3 h-3 fill-white" />
 								<span>VIP গ্রাহক</span>
@@ -417,10 +453,10 @@
 								<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
 								<span>অর্ডারকৃত খাবার ও আইটেম সমূহ</span>
 							</CardTitle>
-							<p class="text-xs text-slate-400 mt-0.5">রেস্তোরাঁ: {order.restaurant_name}</p>
+							<p class="text-xs text-slate-400 mt-0.5">রেস্তোরাঁ / মার্চেন্ট: {order.restaurant_name || order.merchant_name || 'KAZI'}</p>
 						</div>
 						<Badge variant="outline" class="border-slate-200 text-slate-600 text-xs font-semibold">
-							{order.items.length} টি আইটেম
+							{order.items?.length || 0} টি আইটেম
 						</Badge>
 					</CardHeader>
 					<div class="overflow-x-auto">
@@ -481,13 +517,13 @@
 							<span>প্ল্যাটফর্ম সার্ভিস ফি:</span>
 							<span class="font-semibold text-slate-800">৳{order.platform_fee}</span>
 						</div>
-						{#if order.discount_amount > 0}
+						{#if (order.discount_amount || 0) > 0}
 							<div class="flex items-center justify-between text-xs text-emerald-600">
 								<span>কুপন ডিসকাউন্ট:</span>
 								<span class="font-bold">- ৳{order.discount_amount}</span>
 							</div>
 						{/if}
-						{#if order.rider_tip > 0}
+						{#if (order.rider_tip || 0) > 0}
 							<div class="flex items-center justify-between text-xs text-slate-600">
 								<span>রাইডার বকশিশ (Tip):</span>
 								<span class="font-semibold text-slate-800">৳{order.rider_tip}</span>
@@ -558,31 +594,31 @@
 						</CardTitle>
 						<Badge
 							class="text-[11px] font-bold px-2 py-0.5 border"
-							style="background-color: {order.customer.risk_color}15; color: {order.customer.risk_color}; border-color: {order.customer.risk_color}40;"
+							style="background-color: {order.customer?.risk_color || '#10B981'}15; color: {order.customer?.risk_color || '#10B981'}; border-color: {order.customer?.risk_color || '#10B981'}40;"
 						>
-							{order.customer.risk_level} RISK
+							{order.customer?.risk_level || 'LOW'} RISK
 						</Badge>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
 						<div class="grid grid-cols-2 gap-3 text-center">
 							<div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
 								<div class="text-[10px] font-semibold text-slate-400 uppercase">মোট অর্ডার</div>
-								<div class="text-lg font-bold text-slate-900 mt-1">{order.customer.total_orders}</div>
+								<div class="text-lg font-bold text-slate-900 mt-1">{order.customer?.total_orders ?? 0}</div>
 							</div>
 							<div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
 								<div class="text-[10px] font-semibold text-slate-400 uppercase">রিটার্ন / বাতিল</div>
-								<div class="text-lg font-bold text-rose-600 mt-1">{order.customer.return_count}</div>
+								<div class="text-lg font-bold text-rose-600 mt-1">{order.customer?.return_count ?? 0}</div>
 							</div>
 						</div>
 
 						<div class="space-y-1.5 text-xs text-slate-600">
 							<div class="flex items-center justify-between">
 								<span>রিটার্ন রেট:</span>
-								<span class="font-bold {order.customer.return_rate > 20 ? 'text-rose-600' : 'text-emerald-600'}">
-									{order.customer.return_rate.toFixed(1)}%
+								<span class="font-bold {(order.customer?.return_rate ?? 0) > 20 ? 'text-rose-600' : 'text-emerald-600'}">
+									{(order.customer?.return_rate ?? 0).toFixed(1)}%
 								</span>
 							</div>
-							{#if order.customer.visitor_ip}
+							{#if order.customer?.visitor_ip}
 								<div class="flex items-center justify-between">
 									<span>ভিজিটর আইপি:</span>
 									<span class="font-mono text-[11px] text-slate-700">{order.customer.visitor_ip}</span>
@@ -686,8 +722,15 @@
 									</div>
 									<div class="flex items-center justify-between">
 										<span class="text-slate-500">COD অ্যামাউন্ট:</span>
-										<span class="font-bold text-emerald-700">৳{order.consignment.cod_amount}</span>
+										<span class="font-bold text-emerald-700">৳{((order.consignment.cod_amount || 0) / 100).toLocaleString()}</span>
 									</div>
+								</div>
+								<div class="pt-2 border-t border-slate-200/60 flex items-center justify-between">
+									<a href="/admin/courier-hub" class="text-[11px] text-[#5B4DFF] hover:underline font-semibold flex items-center gap-1">
+										<span>কুরিয়ার হাবে দেখুন</span>
+										<ExternalLink class="w-3 h-3" />
+									</a>
+									<span class="text-[10px] text-slate-400">Steadfast 3PL</span>
 								</div>
 							</div>
 						{:else}

@@ -27,6 +27,7 @@ type AdminRepository interface {
 	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	CreateProduct(ctx context.Context, item *models.Product) error
 	UpdateProduct(ctx context.Context, item *models.Product) error
+	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
 	UpdateCategory(ctx context.Context, cat *models.ProductCategory) error
@@ -276,8 +277,26 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 		Joins("JOIN users ON users.id = orders.user_id").
 		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id")
 
-	if q.Status != "" && strings.ToLower(q.Status) != "all" {
-		tx = tx.Where("orders.status = ?", strings.ToLower(q.Status))
+	st := strings.ToLower(strings.TrimSpace(q.Status))
+	if st != "" && st != "all" {
+		switch st {
+		case "placed", "new", "pending":
+			tx = tx.Where("orders.status IN ('pending', 'confirmed')")
+		case "preparing":
+			tx = tx.Where("orders.status = 'preparing'")
+		case "ready", "ready_for_pickup":
+			tx = tx.Where("orders.status = 'ready'")
+		case "assigned", "rider_assigned":
+			tx = tx.Where("orders.status IN ('confirmed', 'assigned')")
+		case "picked_up", "on_the_way":
+			tx = tx.Where("orders.status IN ('picked_up', 'on_the_way')")
+		case "delivered":
+			tx = tx.Where("orders.status = 'delivered'")
+		case "cancelled", "canceled":
+			tx = tx.Where("orders.status IN ('cancelled', 'refunded')")
+		default:
+			tx = tx.Where("orders.status = ?", st)
+		}
 	}
 
 	if q.Search != "" {
@@ -299,13 +318,39 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 	var allCount int64
 	r.db.WithContext(ctx).Model(&models.Order{}).Count(&allCount)
 	tabCounts["all"] = allCount
+	tabCounts["ALL"] = allCount
 
-	tabs := []string{"pending", "preparing", "ready", "assigned", "picked_up", "delivered", "cancelled"}
-	for _, t := range tabs {
-		var c int64
-		r.db.WithContext(ctx).Model(&models.Order{}).Where("status = ?", t).Count(&c)
-		tabCounts[t] = c
-	}
+	var pendingCount, preparingCount, readyCount, onTheWayCount, deliveredCount, cancelledCount int64
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('pending', 'confirmed')").Count(&pendingCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'preparing'").Count(&preparingCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'ready'").Count(&readyCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('picked_up', 'on_the_way')").Count(&onTheWayCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'delivered'").Count(&deliveredCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('cancelled', 'refunded')").Count(&cancelledCount)
+
+	tabCounts["pending"] = pendingCount
+	tabCounts["PLACED"] = pendingCount
+	tabCounts["placed"] = pendingCount
+
+	tabCounts["preparing"] = preparingCount
+	tabCounts["PREPARING"] = preparingCount
+
+	tabCounts["ready"] = readyCount
+	tabCounts["ready_for_pickup"] = readyCount
+	tabCounts["READY_FOR_PICKUP"] = readyCount
+
+	tabCounts["assigned"] = pendingCount
+	tabCounts["RIDER_ASSIGNED"] = onTheWayCount
+
+	tabCounts["on_the_way"] = onTheWayCount
+	tabCounts["picked_up"] = onTheWayCount
+	tabCounts["PICKED_UP"] = onTheWayCount
+
+	tabCounts["delivered"] = deliveredCount
+	tabCounts["DELIVERED"] = deliveredCount
+
+	tabCounts["cancelled"] = cancelledCount
+	tabCounts["CANCELLED"] = cancelledCount
 
 	totalPages := int((total + int64(q.Limit) - 1) / int64(q.Limit))
 
@@ -408,21 +453,62 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		deliveryAddr = *ord.DeliveryAddress
 	}
 
+	callStatus := "PENDING"
+	staffNotes := ""
+	handoverPIN := ""
+	deliveryOTP := ""
+
+	if metadata != nil {
+		if cs, ok := metadata["call_status"].(string); ok && cs != "" {
+			callStatus = cs
+		}
+		if sn, ok := metadata["staff_notes"].(string); ok {
+			staffNotes = sn
+		}
+		if hp, ok := metadata["handover_pin"].(string); ok {
+			handoverPIN = hp
+		}
+		if dotp, ok := metadata["delivery_otp"].(string); ok {
+			deliveryOTP = dotp
+		}
+	}
+	if handoverPIN == "" {
+		cleanNum := strings.ReplaceAll(ord.OrderNumber, "-", "")
+		if len(cleanNum) >= 4 {
+			handoverPIN = cleanNum[len(cleanNum)-4:]
+		} else {
+			handoverPIN = "4829"
+		}
+	}
+	if deliveryOTP == "" {
+		otpVal := (int(ord.ID[0])<<8 | int(ord.ID[1]))%9000 + 1000
+		deliveryOTP = fmt.Sprintf("%04d", otpVal)
+	}
+
 	resp := &AdminOrderDetailResponse{
-		ID:              ord.ID,
-		OrderNumber:     ord.OrderNumber,
-		Status:          ord.Status,
-		Subtotal:        FromPaisa(ord.Subtotal),
-		DeliveryFee:     FromPaisa(ord.DeliveryFee),
-		ServiceFee:      FromPaisa(ord.ServiceFee),
-		Discount:        FromPaisa(ord.DiscountAmount),
-		Tip:             FromPaisa(ord.TipAmount),
-		TotalAmount:     FromPaisa(ord.TotalAmount),
-		PaymentMethod:   pm,
-		PaymentStatus:   ord.PaymentStatus,
-		DeliveryAddress: deliveryAddr,
-		ScheduledAt:     ord.ScheduledAt,
-		CreatedAt:       ord.CreatedAt,
+		ID:                ord.ID,
+		OrderNumber:       ord.OrderNumber,
+		Status:            ord.Status,
+		Subtotal:          FromPaisa(ord.Subtotal),
+		ItemsTotal:        FromPaisa(ord.Subtotal),
+		DeliveryFee:       FromPaisa(ord.DeliveryFee),
+		ServiceFee:        FromPaisa(ord.ServiceFee),
+		PlatformFee:       FromPaisa(ord.ServiceFee),
+		Discount:          FromPaisa(ord.DiscountAmount),
+		DiscountAmount:    FromPaisa(ord.DiscountAmount),
+		Tip:               FromPaisa(ord.TipAmount),
+		RiderTip:          FromPaisa(ord.TipAmount),
+		TotalAmount:       FromPaisa(ord.TotalAmount),
+		GrandTotal:        FromPaisa(ord.TotalAmount),
+		PaymentMethod:     pm,
+		PaymentStatus:     ord.PaymentStatus,
+		DeliveryAddress:   deliveryAddr,
+		CallStatus:        callStatus,
+		StaffNotes:        staffNotes,
+		HandoverPIN:       handoverPIN,
+		DeliveryOTP:       deliveryOTP,
+		ScheduledAt:       ord.ScheduledAt,
+		CreatedAt:         ord.CreatedAt,
 		Customer: CustomerFraudProfile{
 			TotalOrders: custOrderCount,
 			ReturnCount: custReturnCount,
@@ -430,25 +516,37 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 			RiskLevel:   riskLevel,
 			RiskColor:   riskColor,
 		},
-		CustomerName:    customerName,
-		CustomerPhone:   customerPhone,
-		CustomerEmail:   customerEmail,
-		MerchantName:    merchantName,
-		MerchantPhone:   merchantPhone,
-		MerchantAddress: merchantAddress,
-		Items:           items,
-		Metadata:        metadata,
-		Consignment:     consignmentPtr,
+		CustomerName:      customerName,
+		CustomerPhone:     customerPhone,
+		CustomerEmail:     customerEmail,
+		MerchantName:      merchantName,
+		RestaurantName:    merchantName,
+		MerchantPhone:     merchantPhone,
+		RestaurantPhone:   merchantPhone,
+		MerchantAddress:   merchantAddress,
+		RestaurantAddress: merchantAddress,
+		Items:             items,
+		Metadata:          metadata,
+		Consignment:       consignmentPtr,
 	}
 
 	return resp, nil
 }
 
 func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error {
+	normalized := strings.ToLower(strings.TrimSpace(status))
+	switch normalized {
+	case "accepted_by_restaurant", "accepted":
+		normalized = "confirmed"
+	case "ready_for_pickup":
+		normalized = "ready"
+	case "rider_assigned", "assigned":
+		normalized = "confirmed"
+	}
 	return r.db.WithContext(ctx).Model(&models.Order{}).
 		Where("id = ?", id).
 		Updates(map[string]interface{}{
-			"status":     status,
+			"status":     normalized,
 			"updated_at": time.Now(),
 		}).Error
 }
@@ -464,7 +562,7 @@ func (r *adminRepo) UpdateCallStatus(ctx context.Context, id uuid.UUID, callStat
 }
 
 func (r *adminRepo) CreateConsignment(ctx context.Context, c *CourierConsignment) error {
-	return r.db.WithContext(ctx).Create(c).Error
+	return r.db.WithContext(ctx).Save(c).Error
 }
 
 func (r *adminRepo) GetConsignments(ctx context.Context, limit, offset int) ([]CourierConsignment, int64, error) {
@@ -477,7 +575,7 @@ func (r *adminRepo) GetConsignments(ctx context.Context, limit, offset int) ([]C
 
 func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
 	var items []models.Product
-	tx := r.db.WithContext(ctx).Preload("Addons")
+	tx := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons")
 	if merchantID != uuid.Nil {
 		tx = tx.Where("merchant_id = ?", merchantID)
 	}
@@ -487,7 +585,7 @@ func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]mo
 
 func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error) {
 	var item models.Product
-	err := r.db.WithContext(ctx).Preload("Addons").Preload("Variants.Options").First(&item, "id = ?", id).Error
+	err := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons").Preload("Variants.Options").First(&item, "id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -500,6 +598,10 @@ func (r *adminRepo) CreateProduct(ctx context.Context, item *models.Product) err
 
 func (r *adminRepo) UpdateProduct(ctx context.Context, item *models.Product) error {
 	return r.db.WithContext(ctx).Save(item).Error
+}
+
+func (r *adminRepo) DeleteProduct(ctx context.Context, id uuid.UUID) error {
+	return r.db.WithContext(ctx).Delete(&models.Product{}, "id = ?", id).Error
 }
 
 func (r *adminRepo) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
