@@ -1,10 +1,12 @@
 package ai
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
@@ -21,6 +23,61 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 	r.Get("/trending", h.GetTrending)
 	r.Get("/suggestions", h.GetSuggestions)
 	r.Get("/recommendations", h.GetRecommendations)
+
+	r.Group(func(r chi.Router) {
+		r.Use(authMw)
+		r.Post("/chat", h.Chat)
+		r.Get("/chat/{conversationId}/history", h.GetChatHistory)
+	})
+}
+
+func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "login required")
+		return
+	}
+
+	var req ChatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.Message == "" {
+		response.Error(w, http.StatusBadRequest, "message is required")
+		return
+	}
+
+	resp, err := h.service.HandleChat(r.Context(), userID, req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "chat error")
+		return
+	}
+
+	response.Success(w, http.StatusOK, "chat response", resp)
+}
+
+func (h *AIHandler) GetChatHistory(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "login required")
+		return
+	}
+
+	convIDStr := chi.URLParam(r, "conversationId")
+	convID, err := uuid.Parse(convIDStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid conversation id")
+		return
+	}
+
+	messages, err := h.service.GetConversationHistory(r.Context(), userID, convID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "history error")
+		return
+	}
+
+	response.Success(w, http.StatusOK, "conversation history", messages)
 }
 
 func (h *AIHandler) GetRecommendations(w http.ResponseWriter, r *http.Request) {

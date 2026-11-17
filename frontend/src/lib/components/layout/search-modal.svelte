@@ -21,6 +21,7 @@
 	} from 'lucide-svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { toast } from 'svelte-sonner';
+	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 
 	interface RestaurantItem {
 		id: string;
@@ -286,36 +287,11 @@
 
 		micPermissionBlocked = false;
 
-		// Check microphone permission state via permissions API if supported
-		let isAlreadyGranted = false;
-		if (navigator?.permissions?.query) {
-			try {
-				const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-				if (perm.state === 'granted') {
-					isAlreadyGranted = true;
-				} else if (perm.state === 'denied') {
-					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
-					return;
-				}
-			} catch {}
-		}
-
-		// If not already granted, proactively prompt using getUserMedia
-		if (!isAlreadyGranted && navigator?.mediaDevices?.getUserMedia) {
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				stream.getTracks().forEach((t) => t.stop());
-				// Give OS audio subsystem a brief 120ms moment to release hardware audio capture cleanly
-				await new Promise((r) => setTimeout(r, 120));
-			} catch (permErr: any) {
-				if (permErr?.name === 'NotAllowedError' || permErr?.name === 'PermissionDeniedError') {
-					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি। ব্রাউজার পপআপ থেকে "Allow" করুন।');
-					return;
-				}
-			}
-		}
+		// Stop any background voice AI assistant instances to prevent device conflict
+		try {
+			voiceAI.stopWakeWordListening();
+			voiceAI.stopListening();
+		} catch {}
 
 		try {
 			if (recognition) {
@@ -365,7 +341,7 @@
 				}
 			};
 
-			recognition.onerror = (event: any) => {
+			recognition.onerror = async (event: any) => {
 				isListening = false;
 				const err = event?.error;
 				console.warn('SpeechRecognition error:', err, event);
@@ -379,8 +355,23 @@
 				}
 
 				if (err === 'not-allowed' || err === 'service-not-allowed') {
+					// Proactively request browser permission via getUserMedia so browser shows popup
+					if (navigator?.mediaDevices?.getUserMedia) {
+						try {
+							const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+							stream.getTracks().forEach((t) => t.stop());
+							micPermissionBlocked = false;
+							toast.success('মাইক্রোফোন অনুমতি দেওয়া হয়েছে! এখন বলুন...');
+							setTimeout(() => startVoice(), 250);
+							return;
+						} catch {
+							micPermissionBlocked = true;
+							toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+							return;
+						}
+					}
 					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করে পেজ রিলোড দিন।', { duration: 6000 });
+					toast.error('মাইক্রোফোন অনুমতি ব্লক করা আছে! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
 				} else if (err === 'no-speech') {
 					toast.info(`কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।`);
 				} else if (err === 'audio-capture') {

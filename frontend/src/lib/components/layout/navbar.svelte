@@ -30,6 +30,7 @@
 		Gift
 	} from 'lucide-svelte';
 	import { toggleMode, mode } from 'mode-watcher';
+	import { theme } from '$lib/stores/theme.svelte';
 
 	const isDark = $derived(mode.current === 'dark');
 
@@ -199,7 +200,7 @@
 			<!-- Theme Toggle (Always visible) -->
 			<button
 				type="button"
-				onclick={() => toggleMode()}
+				onclick={() => theme.toggle()}
 				title="থিম পরিবর্তন"
 				class="inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0 cursor-pointer"
 			>
@@ -491,7 +492,7 @@
 			<!-- Theme Switcher Pill -->
 			<button
 				type="button"
-				onclick={() => toggleMode()}
+				onclick={() => theme.toggle()}
 				class="w-full flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs"
 			>
 				<div class="flex items-center gap-2">

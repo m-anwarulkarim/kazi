@@ -11,6 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { notifications } from '$lib/stores/notification.svelte';
+	import VoiceAssistant from '$lib/components/ai/voice-assistant.svelte';
 	import type { LayoutProps } from './$types';
 
 	const PROTECTED_PATHS = [
@@ -74,4 +75,5 @@
 		</main>
 		<Footer />
 	</div>
+	<VoiceAssistant />
 {/if}
