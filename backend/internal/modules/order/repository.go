@@ -100,7 +100,7 @@ func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Or
 
 func (r *orderRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error) {
 	var o models.Order
-	err := r.db.WithContext(ctx).Preload("Items").First(&o, "id = ?", id).Error
+	err := r.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("User").First(&o, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -123,7 +123,34 @@ func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, n
 			return err
 		}
 
-		if err := tx.Model(&o).Update("status", newStatus).Error; err != nil {
+		now := time.Now().UTC()
+		updates := map[string]interface{}{
+			"status":     newStatus,
+			"updated_at": now,
+		}
+		switch newStatus {
+		case StatusConfirmed:
+			updates["confirmed_at"] = now
+		case StatusPreparing:
+			updates["preparing_at"] = now
+			if o.ConfirmedAt == nil {
+				updates["confirmed_at"] = now
+			}
+		case StatusReady:
+			updates["ready_at"] = now
+		case StatusPickedUp:
+			updates["picked_up_at"] = now
+		case StatusDelivered:
+			updates["delivered_at"] = now
+			updates["payment_status"] = PaymentStatusPaid
+		case StatusCancelled:
+			updates["cancelled_at"] = now
+			if notes != "" {
+				updates["cancel_reason"] = notes
+			}
+		}
+
+		if err := tx.Model(&o).Updates(updates).Error; err != nil {
 			return err
 		}
 

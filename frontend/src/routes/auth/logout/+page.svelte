@@ -5,11 +5,13 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Loader2, LogOut } from 'lucide-svelte';
+	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 
 	onMount(async () => {
 		try {
 			const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
 			if (auth.token) {
+				await removeCurrentPushToken().catch(() => {});
 				await api.post('/auth/logout', { refresh_token: refreshToken || '' }).catch(() => {});
 			}
 		} finally {

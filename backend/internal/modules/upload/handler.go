@@ -31,6 +31,8 @@ var allowedFolders = map[string]bool{
 	"menu":        true,
 	"banners":     true,
 	"products":    true,
+	"onboarding":  true,
+	"deliveries":  true,
 	"general":     true,
 }
 

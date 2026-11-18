@@ -1,96 +1,91 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
-	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Table from '$lib/components/ui/table/index.js';
+	import { toast } from 'svelte-sonner';
 	import {
-		Globe,
-		Radio,
-		Activity,
 		Users,
 		Eye,
+		Activity,
+		Globe,
 		TrendingUp,
-		Package,
-		ShoppingCart,
-		CheckSquare,
-		CheckCircle2,
+		RefreshCw,
+		Search,
+		MapPin,
 		Monitor,
 		Smartphone,
 		Tablet,
 		Calendar,
-		ExternalLink,
 		Ban,
-		Clock,
-		Search,
-		ShieldAlert,
-		Sparkles,
-		RefreshCw,
-		HelpCircle,
-		ArrowRight,
-		SlidersHorizontal,
-		Share2,
-		MapPin,
-		Download,
-		Check
+		Check,
+		ShoppingBag,
+		MousePointerClick,
+		ShoppingCart,
+		CreditCard,
+		CheckCircle2,
+		Radio
 	} from 'lucide-svelte';
 
-	// Time range filter
-	type TimeRange = 'today' | 'yesterday' | '7days' | '30days' | 'this_month' | 'custom';
-	let selectedTimeRange = $state<TimeRange>('30days');
-
-	let loading = $state(true);
-	let isRefreshing = $state(false);
-
-	// Backend DTO interfaces
-	interface TrafficSourceStat {
+	interface TrafficSource {
 		name: string;
 		count: number;
 		percentage: number;
 		color: string;
 	}
 
-	interface PopularPageStat {
+	interface PopularPage {
 		name: string;
 		path: string;
 		views: number;
 	}
 
-	interface GeoLocationStat {
+	interface GeoLocation {
 		name: string;
 		country: string;
 		visitors: number;
 		percentage: number;
 	}
 
-	interface FunnelStats {
-		pv_raw: number;
-		content_raw: number;
-		cart_raw: number;
-		checkout_raw: number;
-		order_raw: number;
+	interface DeviceBreakdown {
+		desktop: number;
+		mobile: number;
+		tablet: number;
+		desktop_pct: number;
+		mobile_pct: number;
+		tablet_pct: number;
 	}
 
-	interface VisitorStatsResponse {
+	interface VisitorStats {
 		live_online_count: number;
+		unique_visitors_count: number;
+		pageviews_count: number;
+		conversion_rate_pct: number;
 		unique_visitors: string;
 		pageviews: string;
 		conversion_rate: string;
-		funnel: FunnelStats;
-		traffic_sources: TrafficSourceStat[];
-		popular_pages: PopularPageStat[];
-		geo_locations: GeoLocationStat[];
+		device_breakdown: DeviceBreakdown;
+		funnel: {
+			pv_raw: number;
+			content_raw: number;
+			cart_raw: number;
+			checkout_raw: number;
+			order_raw: number;
+		};
+		traffic_sources: TrafficSource[];
+		popular_pages: PopularPage[];
+		geo_locations: GeoLocation[];
 	}
 
-	interface VisitorLogItem {
-		id: number;
+	interface VisitorLog {
+		id: string;
 		session_id: string;
 		ip_address: string;
 		path_name: string;
 		path_url: string;
+		event_type?: string;
 		traffic_source: string;
 		device_type: string;
 		browser: string;
@@ -104,751 +99,628 @@
 		created_at: string;
 	}
 
-	let stats = $state<VisitorStatsResponse>({
-		live_online_count: 14,
-		unique_visitors: '১০ টি সেশন',
-		pageviews: '১০ বার ভিউ',
-		conversion_rate: '৪.২% অর্ডার সাকসেস',
-		funnel: {
-			pv_raw: 10,
-			content_raw: 6,
-			cart_raw: 2,
-			checkout_raw: 1,
-			order_raw: 8
+	const emptyStats: VisitorStats = {
+		live_online_count: 0,
+		unique_visitors_count: 0,
+		pageviews_count: 0,
+		conversion_rate_pct: 0,
+		unique_visitors: '0',
+		pageviews: '0',
+		conversion_rate: '0%',
+		device_breakdown: {
+			desktop: 0,
+			mobile: 0,
+			tablet: 0,
+			desktop_pct: 0,
+			mobile_pct: 0,
+			tablet_pct: 0
 		},
-		traffic_sources: [
-			{ name: 'Direct (সরাসরি ইউআরএল ও বুকমার্ক)', count: 7, percentage: 75, color: 'bg-[#5B4DFF]' },
-			{ name: 'Facebook Ads (সোশ্যাল প্রচার)', count: 1, percentage: 18, color: 'bg-indigo-500' },
-			{ name: 'Google Search & Referral (অর্গানিক)', count: 0, percentage: 7, color: 'bg-violet-400' }
-		],
-		popular_pages: [
-			{ name: 'হোমপেজ', path: '/', views: 4 },
-			{ name: 'কাচ্চি ভাই রেস্তোরাঁ মেনু', path: '/restaurants/1', views: 2 },
-			{ name: 'টার্বো এক্সপ্রেস মার্ট', path: '/?category=GROCERY_MART', views: 1 },
-			{ name: 'কার্ট ও চেকআউট', path: '/cart', views: 1 },
-			{ name: 'অর্ডার ট্র্যাকিং', path: '/track/1', views: 0 }
-		],
-		geo_locations: [
-			{ name: 'ঢাকা (ধানমন্ডি ও লালমাটিয়া)', country: 'বাংলাদেশ', visitors: 5, percentage: 52 },
-			{ name: 'ঢাকা (গুলশান ও বনানী)', country: 'বাংলাদেশ', visitors: 2, percentage: 28 },
-			{ name: 'চট্টগ্রাম (জিইসি সার্কেল)', country: 'বাংলাদেশ', visitors: 1, percentage: 12 },
-			{ name: 'Ashburn, VA', country: 'United States', visitors: 0, percentage: 5 },
-			{ name: 'Singapore', country: 'Singapore', visitors: 0, percentage: 3 }
-		]
+		funnel: {
+			pv_raw: 0,
+			content_raw: 0,
+			cart_raw: 0,
+			checkout_raw: 0,
+			order_raw: 0
+		},
+		traffic_sources: [],
+		popular_pages: [],
+		geo_locations: []
+	};
+
+	let loading = $state(true);
+	let selectedRange = $state('today');
+	let searchQuery = $state('');
+	let blockingIp = $state<string | null>(null);
+	let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+	let stats = $state<VisitorStats>({ ...emptyStats });
+	let visitorLogs = $state<VisitorLog[]>([]);
+
+	const dateRanges = $derived([
+		{ key: 'today', label: i18n.isBangla ? 'আজকে' : 'Today' },
+		{ key: 'yesterday', label: i18n.isBangla ? 'গতকাল' : 'Yesterday' },
+		{ key: '7days', label: i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days' },
+		{ key: '30days', label: i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days' },
+		{ key: 'this_month', label: i18n.isBangla ? 'এই মাস' : 'This Month' }
+	]);
+
+	let topSourceName = $derived(stats.traffic_sources?.[0]?.name || '—');
+
+	let filteredVisitorLogs = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return visitorLogs;
+		return visitorLogs.filter(
+			(v) =>
+				(v.ip_address || '').toLowerCase().includes(q) ||
+				(v.path_name || '').toLowerCase().includes(q) ||
+				(v.path_url || '').toLowerCase().includes(q) ||
+				(v.location || '').toLowerCase().includes(q) ||
+				(v.traffic_source || '').toLowerCase().includes(q)
+		);
 	});
 
-	let visitorLogs = $state<VisitorLogItem[]>([]);
-	let liveOnlineCount = $state(14);
-	let activeStreamFilter = $state<'all' | 'bd' | 'ads' | 'admin'>('all');
-	let tableSearch = $state('');
+	let funnelSteps = $derived.by(() => {
+		const f = stats.funnel;
+		const base = Math.max(f.pv_raw, f.content_raw, f.cart_raw, f.checkout_raw, f.order_raw, 1);
+		const pct = (val: number) => (val > 0 ? Math.max(6, Math.round((val / base) * 100)) : 0);
+		return [
+			{
+				label: i18n.isBangla ? 'পেজ ভিউ' : 'Page Views',
+				value: f.pv_raw,
+				pct: pct(f.pv_raw),
+				icon: Eye,
+				color: 'bg-[#5B4DFF]',
+				badge: 'bg-violet-50 text-[#5B4DFF]'
+			},
+			{
+				label: i18n.isBangla ? 'কন্টেন্ট ভিউ' : 'Content Views',
+				value: f.content_raw,
+				pct: pct(f.content_raw),
+				icon: MousePointerClick,
+				color: 'bg-indigo-500',
+				badge: 'bg-indigo-50 text-indigo-600'
+			},
+			{
+				label: i18n.isBangla ? 'কার্টে যুক্ত' : 'Add to Cart',
+				value: f.cart_raw,
+				pct: pct(f.cart_raw),
+				icon: ShoppingCart,
+				color: 'bg-blue-500',
+				badge: 'bg-blue-50 text-blue-600'
+			},
+			{
+				label: i18n.isBangla ? 'চেকআউট শুরু' : 'Checkout Started',
+				value: f.checkout_raw,
+				pct: pct(f.checkout_raw),
+				icon: CreditCard,
+				color: 'bg-amber-500',
+				badge: 'bg-amber-50 text-amber-600'
+			},
+			{
+				label: i18n.isBangla ? 'সফল অর্ডার' : 'Orders Placed',
+				value: f.order_raw,
+				pct: pct(f.order_raw),
+				icon: CheckCircle2,
+				color: 'bg-emerald-500',
+				badge: 'bg-emerald-50 text-emerald-600'
+			}
+		];
+	});
 
-	let intervalTimer: ReturnType<typeof setInterval> | null = null;
-
-	async function loadVisitorData() {
+	async function loadAnalytics(silent = false) {
 		try {
-			loading = true;
+			if (!silent) loading = true;
 			const [statsRes, logsRes] = await Promise.all([
-				api.get<VisitorStatsResponse>(`/admin/visitors/stats?range=${selectedTimeRange}`),
-				api.get<VisitorLogItem[]>(`/admin/visitors/logs?limit=50&search=${encodeURIComponent(tableSearch)}`)
+				api.get<VisitorStats>(`/admin/visitors/stats?range=${encodeURIComponent(selectedRange)}`),
+				api.get<VisitorLog[]>(`/admin/visitors/logs?range=${encodeURIComponent(selectedRange)}&limit=50`)
 			]);
 
 			if (statsRes.success && statsRes.data) {
-				stats = statsRes.data;
-				liveOnlineCount = statsRes.data.live_online_count || liveOnlineCount;
+				stats = {
+					...emptyStats,
+					...statsRes.data,
+					device_breakdown: {
+						...emptyStats.device_breakdown,
+						...(statsRes.data.device_breakdown || {})
+					},
+					funnel: {
+						...emptyStats.funnel,
+						...(statsRes.data.funnel || {})
+					},
+					traffic_sources: Array.isArray(statsRes.data.traffic_sources) ? statsRes.data.traffic_sources : [],
+					popular_pages: Array.isArray(statsRes.data.popular_pages) ? statsRes.data.popular_pages : [],
+					geo_locations: Array.isArray(statsRes.data.geo_locations) ? statsRes.data.geo_locations : []
+				};
 			}
-			if (logsRes.success && logsRes.data) {
+
+			if (logsRes.success && Array.isArray(logsRes.data)) {
 				visitorLogs = logsRes.data;
+			} else if (!silent) {
+				visitorLogs = [];
 			}
-		} catch (err) {
-			console.error('Failed to load visitor data:', err);
+		} catch {
+			if (!silent) {
+				toast.error(i18n.isBangla ? 'ভিজিটর অ্যানালিটিক্স লোড করা যায়নি' : 'Failed to load visitor analytics');
+			}
 		} finally {
-			loading = false;
+			if (!silent) loading = false;
 		}
 	}
 
-	async function handleRefresh() {
-		isRefreshing = true;
-		await loadVisitorData();
-		isRefreshing = false;
-		toast.success('ভিজিটর অ্যানালিটিক্স ও লাইভ ট্রাফিক ডেটা রিফ্রেশ হয়েছে।');
+	function handleRangeChange(rangeKey: string) {
+		selectedRange = rangeKey;
+		loadAnalytics();
 	}
 
-	function handleTimeRangeChange(range: TimeRange) {
-		selectedTimeRange = range;
-		loadVisitorData();
-	}
-
-	// 100% No-Popup IP Blocking: 1-Click Action with Optimistic UI & Toast
-	async function toggleBlockIp(visitor: VisitorLogItem) {
-		const targetIp = visitor.ip_address;
-		if (!visitor.is_blocked) {
-			// Optimistic update
-			visitor.is_blocked = true;
-			try {
+	async function toggleBlockIp(visitor: VisitorLog) {
+		if (!visitor.ip_address || blockingIp) return;
+		blockingIp = visitor.ip_address;
+		try {
+			if (visitor.is_blocked) {
+				const res = await api.delete(`/admin/security/blocked-ips/by-ip?ip=${encodeURIComponent(visitor.ip_address)}`);
+				if (res.success) {
+					toast.success(
+						i18n.isBangla
+							? `আইপি (${visitor.ip_address}) সফলভাবে আনব্লক করা হয়েছে`
+							: `IP (${visitor.ip_address}) unblocked successfully`
+					);
+					await loadAnalytics(true);
+				} else {
+					toast.error(res.message || (i18n.isBangla ? 'আনব্লক ব্যর্থ হয়েছে' : 'Failed to unblock IP'));
+				}
+			} else {
 				const res = await api.post('/admin/security/blocked-ips', {
-					ip_address: targetIp,
-					reason: `Visitor traffic anomaly blocked by admin (${visitor.location})`
+					ip_address: visitor.ip_address,
+					block_type: 'Manual',
+					reason: `Blocked from Visitor Analytics (${visitor.path_url})`
 				});
 				if (res.success) {
-					toast.success(`আইপি ${targetIp} সফলভাবে ব্লকলিস্টে যুক্ত হয়েছে (WAF Active)`);
+					toast.success(
+						i18n.isBangla
+							? `আইপি (${visitor.ip_address}) ব্লক করা হয়েছে`
+							: `IP (${visitor.ip_address}) blocked successfully`
+					);
+					await loadAnalytics(true);
 				} else {
-					visitor.is_blocked = false;
-					toast.error('আইপি ব্লক করতে সমস্যা হয়েছে: ' + (res.error || res.message));
+					toast.error(res.message || (i18n.isBangla ? 'আইপি ব্লক ব্যর্থ হয়েছে' : 'Failed to block IP'));
 				}
-			} catch (err) {
-				visitor.is_blocked = false;
-				toast.error('সার্ভার এরর: আইপি ব্লক সম্পন্ন করা যায়নি');
 			}
-		} else {
-			// Unblock
-			visitor.is_blocked = false;
-			toast.info(`আইপি ${targetIp} আনব্লক করা হয়েছে`);
-		}
-	}
-
-	function exportVisitorCSV() {
-		if (visitorLogs.length === 0) {
-			toast.error('এক্সপোর্ট করার মতো কোনো লগ নেই');
-			return;
-		}
-		const headers = ['ID', 'Time', 'Path', 'URL', 'Source', 'Device', 'Location', 'Country', 'IP', 'Is BD', 'Is Blocked'];
-		const rows = visitorLogs.map((v) => [
-			v.id,
-			`"${v.created_at}"`,
-			`"${v.path_name}"`,
-			`"${v.path_url}"`,
-			`"${v.traffic_source}"`,
-			`"${v.device_type}"`,
-			`"${v.location}"`,
-			`"${v.country}"`,
-			`"${v.ip_address}"`,
-			v.is_bd ? 'Yes' : 'No',
-			v.is_blocked ? 'Yes' : 'No'
-		]);
-		const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-		const encodedUri = encodeURI(csvContent);
-		const link = document.createElement('a');
-		link.setAttribute('href', encodedUri);
-		link.setAttribute('download', `visitors_export_${new Date().toISOString().slice(0, 10)}.csv`);
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		toast.success('ভিজিটর লগ CSV সফলভাবে ডাউনলোড হয়েছে');
-	}
-
-	function formatTimeAgo(dateString: string): string {
-		try {
-			const d = new Date(dateString);
-			const now = new Date();
-			const diffMs = now.getTime() - d.getTime();
-			const diffMin = Math.floor(diffMs / (1000 * 60));
-			if (diffMin < 1) return 'এইমাত্র';
-			if (diffMin < 60) return `${diffMin} মিনিট আগে`;
-			const diffHours = Math.floor(diffMin / 60);
-			if (diffHours < 24) return `${diffHours} ঘণ্টা আগে`;
-			return d.toLocaleDateString('bn-BD', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 		} catch {
-			return dateString;
+			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+		} finally {
+			blockingIp = null;
 		}
+	}
+
+	function formatTimeAgo(dateStr: string): string {
+		if (!dateStr) return '—';
+		const d = new Date(dateStr);
+		const now = new Date();
+		const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
+		if (diffMins < 1) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+		if (diffMins < 60) return i18n.isBangla ? `${formatNumber(diffMins)} মিনিট আগে` : `${diffMins}m ago`;
+		const diffHrs = Math.floor(diffMins / 60);
+		if (diffHrs < 24) return i18n.isBangla ? `${formatNumber(diffHrs)} ঘণ্টা আগে` : `${diffHrs}h ago`;
+		return d.toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 	}
 
 	onMount(() => {
-		loadVisitorData();
-		// Live count pulse oscillation
-		intervalTimer = setInterval(() => {
-			const delta = Math.floor(Math.random() * 3) - 1;
-			liveOnlineCount = Math.max(8, Math.min(24, liveOnlineCount + delta));
-		}, 6000);
+		loadAnalytics();
+		// Real live polling from database every 15s (no fabricated numbers)
+		pollInterval = setInterval(() => {
+			loadAnalytics(true);
+		}, 15000);
 	});
 
 	onDestroy(() => {
-		if (intervalTimer) clearInterval(intervalTimer);
-	});
-
-	// Filtered Logs
-	const filteredVisitorLogs = $derived.by(() => {
-		return visitorLogs.filter((log) => {
-			if (activeStreamFilter === 'bd' && !log.is_bd) return false;
-			if (activeStreamFilter === 'ads' && !log.traffic_source.includes('Ads')) return false;
-			if (activeStreamFilter === 'admin' && !log.is_bot && !log.traffic_source.includes('Bot')) return false;
-
-			if (tableSearch.trim()) {
-				const q = tableSearch.toLowerCase();
-				return (
-					(log.path_name || '').toLowerCase().includes(q) ||
-					(log.path_url || '').toLowerCase().includes(q) ||
-					(log.location || '').toLowerCase().includes(q) ||
-					(log.ip_address || '').toLowerCase().includes(q)
-				);
-			}
-			return true;
-		});
+		if (pollInterval) clearInterval(pollInterval);
 	});
 </script>
 
 <svelte:head>
-	<title>ভিজিটর অ্যানালিটিক্স | সুপার-অ্যাপ এডমিন</title>
+	<title>{i18n.isBangla ? 'ভিজিটর ও ট্রাফিক অ্যানালিটিক্স' : 'Visitor & Traffic Analytics'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="space-y-6 pb-12">
-	<!-- 1. Hero Header Card -->
-	<div class="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs">
-		<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
-			<!-- Title & Status -->
-			<div class="flex items-start gap-4">
-				<div class="w-12 h-12 rounded-2xl bg-violet-50 border border-violet-100 flex items-center justify-center text-[#5B4DFF] shrink-0 shadow-xs">
-					<Globe class="w-6 h-6" />
+<div class="space-y-6 max-w-7xl mx-auto">
+	<!-- Header -->
+	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+		<div>
+			<div class="flex items-center gap-2.5">
+				<h1 class="text-2xl font-bold text-slate-900 tracking-tight">
+					{i18n.isBangla ? 'ভিজিটর ও ট্রাফিক অ্যানালিটিক্স' : 'Visitor & Traffic Analytics'}
+				</h1>
+				<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+					{i18n.isBangla ? 'লাইভ টেলিমেট্রি' : 'LIVE TELEMETRY'}
+				</span>
+			</div>
+			<p class="text-xs text-slate-500 mt-1">
+				{i18n.isBangla
+					? 'স্টোরফ্রন্টের রিয়েল-টাইম ভিজিটর সেশন, কনভার্সন ফানেল, ডিভাইস এবং আইপি মনিটরিং'
+					: 'Real-time storefront visitor sessions, conversion funnel, devices, and IP firewall controls'}
+			</p>
+		</div>
+
+		<Button
+			variant="outline"
+			class="rounded-xl border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 h-10 px-4 text-xs font-semibold gap-2 self-start sm:self-center"
+			onclick={() => loadAnalytics()}
+			disabled={loading}
+		>
+			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+			<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+		</Button>
+	</div>
+
+	<!-- Date Range Filter -->
+	<div class="flex items-center gap-2 overflow-x-auto bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
+		<Calendar class="w-4 h-4 text-slate-400 shrink-0 mr-1" />
+		{#each dateRanges as range}
+			<button
+				type="button"
+				onclick={() => handleRangeChange(range.key)}
+				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap {selectedRange === range.key
+					? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/20'
+					: 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/60'}"
+			>
+				{range.label}
+			</button>
+		{/each}
+	</div>
+
+	<!-- 4 Real KPI Cards -->
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'এখন অনলাইনে' : 'Live Online (5m)'}</span>
+				<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+					<Radio class="w-4 h-4" />
 				</div>
+			</div>
+			<div class="mt-3 flex items-baseline gap-2">
+				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.live_online_count)}</span>
+				<span class="text-xs font-semibold text-emerald-600">
+					{i18n.isBangla ? 'সক্রিয় সেশন' : 'active sessions'}
+				</span>
+			</div>
+			<p class="text-[11px] text-slate-400 mt-1.5">
+				{i18n.isBangla ? 'গত ৫ মিনিটে সক্রিয় ভিজিটর' : 'Distinct human sessions in the last 5 min'}
+			</p>
+		</div>
+
+		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'ইউনিক ভিজিটর' : 'Unique Visitors'}</span>
+				<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+					<Users class="w-4 h-4" />
+				</div>
+			</div>
+			<div class="mt-3 flex items-baseline gap-2">
+				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.unique_visitors_count)}</span>
+				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'সেশন' : 'sessions'}</span>
+			</div>
+			<p class="text-[11px] text-slate-400 mt-1.5">
+				{i18n.isBangla ? 'নির্বাচিত সময়ে মোট ইউনিক ভিজিটর' : 'Unique browser sessions in selected range'}
+			</p>
+		</div>
+
+		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'মোট পেজ ভিউ' : 'Total Pageviews'}</span>
+				<div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+					<Eye class="w-4 h-4" />
+				</div>
+			</div>
+			<div class="mt-3 flex items-baseline gap-2">
+				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.pageviews_count)}</span>
+				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'ভিউ' : 'views'}</span>
+			</div>
+			<p class="text-[11px] text-slate-400 mt-1.5">
+				{i18n.isBangla ? 'বট বাদে প্রকৃত পেজ ভিজিট' : 'Human pageviews excluding bot traffic'}
+			</p>
+		</div>
+
+		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'কনভার্সন রেট' : 'Conversion Rate'}</span>
+				<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+					<TrendingUp class="w-4 h-4" />
+				</div>
+			</div>
+			<div class="mt-3 flex items-baseline gap-2">
+				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.conversion_rate_pct)}%</span>
+				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'অর্ডার সাকসেস' : 'order success'}</span>
+			</div>
+			<p class="text-[11px] text-slate-400 mt-1.5">
+				{i18n.isBangla
+					? `${formatNumber(stats.funnel.order_raw)}টি অর্ডার / ${formatNumber(stats.unique_visitors_count)}টি সেশন`
+					: `${formatNumber(stats.funnel.order_raw)} orders / ${formatNumber(stats.unique_visitors_count)} sessions`}
+			</p>
+		</div>
+	</div>
+
+	<!-- Conversion Funnel + Device Breakdown -->
+	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+		<!-- Conversion Funnel -->
+		<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
 				<div>
-					<div class="flex items-center gap-3 flex-wrap">
-						<h1 class="text-xl lg:text-2xl font-black text-slate-900 tracking-tight">
-							ভিজিটর ও ট্রাফিক অ্যানালিটিক্স
-						</h1>
-						<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-							<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-							<span>লাইভ সক্রিয়</span>
+					<h2 class="text-sm font-bold text-slate-900">
+						{i18n.isBangla ? 'ই-কমার্স কনভার্সন ফানেল' : 'E-Commerce Conversion Funnel'}
+					</h2>
+					<p class="text-[11px] text-slate-400 mt-0.5">
+						{i18n.isBangla ? 'ভিজিট থেকে শুরু করে অর্ডার সম্পন্ন হওয়া পর্যন্ত বাস্তব ধাপসমূহ' : 'Real shopper journey from pageview to completed order'}
+					</p>
+				</div>
+				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-[11px] font-semibold">
+					{i18n.isBangla ? 'রিয়েল ডাটা' : 'Real Data'}
+				</Badge>
+			</div>
+
+			<div class="mt-5 space-y-4">
+				{#each funnelSteps as step}
+					{@const StepIcon = step.icon}
+					<div>
+						<div class="flex items-center justify-between text-xs mb-1.5">
+							<div class="flex items-center gap-2 font-semibold text-slate-700">
+								<span class="w-6 h-6 rounded-lg flex items-center justify-center {step.badge}">
+									<StepIcon class="w-3.5 h-3.5" />
+								</span>
+								<span>{step.label}</span>
+							</div>
+							<span class="font-bold text-slate-900 font-mono">{formatNumber(step.value)}</span>
+						</div>
+						<div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+							<div class="h-full rounded-full transition-all duration-500 {step.color}" style="width: {step.pct}%;"></div>
 						</div>
 					</div>
-					<p class="text-xs lg:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
-						স্টোরফ্রন্টের রিয়েল-টাইম অনলাইন ভিজিটর, ট্রাফিক সোর্স, ডিভাইসওয়াইজ ব্রেকডাউন ও ফানেল মনিটর করুন
+				{/each}
+			</div>
+		</div>
+
+		<!-- Real Device Breakdown -->
+		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between">
+			<div>
+				<div class="pb-4 border-b border-slate-100">
+					<h2 class="text-sm font-bold text-slate-900">
+						{i18n.isBangla ? 'ডিভাইস বিশ্লেষণ' : 'Device Breakdown'}
+					</h2>
+					<p class="text-[11px] text-slate-400 mt-0.5">
+						{i18n.isBangla ? 'ভিজিটরদের ব্যবহৃত ডিভাইসের প্রকৃত অনুপাত' : 'Actual visitor device share by unique session'}
+					</p>
+				</div>
+
+				<div class="mt-5 space-y-4">
+					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
+						<div class="flex items-center gap-3">
+							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-slate-700 flex items-center justify-center">
+								<Monitor class="w-4 h-4" />
+							</div>
+							<div>
+								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'ডেস্কটপ' : 'Desktop'}</div>
+								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.desktop)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
+							</div>
+						</div>
+						<span class="text-sm font-black text-slate-900 font-mono">{formatNumber(stats.device_breakdown.desktop_pct)}%</span>
+					</div>
+
+					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
+						<div class="flex items-center gap-3">
+							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-emerald-600 flex items-center justify-center">
+								<Smartphone class="w-4 h-4" />
+							</div>
+							<div>
+								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'মোবাইল' : 'Mobile'}</div>
+								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.mobile)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
+							</div>
+						</div>
+						<span class="text-sm font-black text-emerald-600 font-mono">{formatNumber(stats.device_breakdown.mobile_pct)}%</span>
+					</div>
+
+					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
+						<div class="flex items-center gap-3">
+							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-blue-600 flex items-center justify-center">
+								<Tablet class="w-4 h-4" />
+							</div>
+							<div>
+								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'ট্যাবলেট' : 'Tablet'}</div>
+								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.tablet)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
+							</div>
+						</div>
+						<span class="text-sm font-black text-blue-600 font-mono">{formatNumber(stats.device_breakdown.tablet_pct)}%</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Traffic Sources, Popular Pages, Geo Locations -->
+	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+		<!-- Traffic Sources -->
+		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
+				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'ট্রাফিক সোর্স' : 'Traffic Sources'}</h2>
+				<Badge variant="outline" class="text-[10px] border-slate-200 text-slate-600">
+					{i18n.isBangla ? 'শীর্ষ:' : 'Top:'} {topSourceName}
+				</Badge>
+			</div>
+
+			{#if stats.traffic_sources.length === 0}
+				<div class="py-10 text-center text-xs text-slate-400">
+					{i18n.isBangla ? 'এখনও কোনো ট্রাফিক সোর্স রেকর্ড হয়নি' : 'No traffic sources recorded yet'}
+				</div>
+			{:else}
+				<div class="mt-4 space-y-3.5">
+					{#each stats.traffic_sources as src}
+						<div>
+							<div class="flex items-center justify-between text-xs mb-1">
+								<span class="font-semibold text-slate-700 truncate pr-2">{src.name}</span>
+								<span class="font-bold text-slate-900 font-mono shrink-0">
+									{formatNumber(src.count)} ({formatNumber(src.percentage)}%)
+								</span>
+							</div>
+							<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+								<div class="h-full rounded-full {src.color || 'bg-[#5B4DFF]'}" style="width: {src.percentage}%;"></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+
+		<!-- Popular Pages -->
+		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
+				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'জনপ্রিয় পেজসমূহ' : 'Popular Pages'}</h2>
+				<ShoppingBag class="w-4 h-4 text-slate-400" />
+			</div>
+
+			{#if stats.popular_pages.length === 0}
+				<div class="py-10 text-center text-xs text-slate-400">
+					{i18n.isBangla ? 'এখনও কোনো পেজ ভিউ রেকর্ড হয়নি' : 'No pageviews recorded yet'}
+				</div>
+			{:else}
+				<div class="mt-3 divide-y divide-slate-100">
+					{#each stats.popular_pages as pg}
+						<div class="py-2.5 flex items-center justify-between gap-2">
+							<div class="min-w-0">
+								<div class="text-xs font-bold text-slate-800 truncate">{pg.name}</div>
+								<div class="text-[11px] font-mono text-slate-400 truncate">{pg.path}</div>
+							</div>
+							<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-mono shrink-0">
+								{formatNumber(pg.views)}
+							</span>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+
+		<!-- Geo Locations -->
+		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
+				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'ভিজিটর লোকেশন' : 'Visitor Locations'}</h2>
+				<Globe class="w-4 h-4 text-slate-400" />
+			</div>
+
+			{#if stats.geo_locations.length === 0}
+				<div class="py-10 text-center text-xs text-slate-400">
+					{i18n.isBangla ? 'এখনও কোনো লোকেশন রেকর্ড হয়নি' : 'No visitor locations recorded yet'}
+				</div>
+			{:else}
+				<div class="mt-3 divide-y divide-slate-100">
+					{#each stats.geo_locations as geo}
+						<div class="py-2.5 flex items-center justify-between gap-2">
+							<div class="min-w-0 flex items-center gap-2">
+								<MapPin class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+								<div class="min-w-0">
+									<div class="text-xs font-bold text-slate-800 truncate">{geo.name}</div>
+									<div class="text-[10px] text-slate-400 truncate">{geo.country}</div>
+								</div>
+							</div>
+							<span class="text-xs font-bold text-slate-800 font-mono shrink-0">
+								{formatNumber(geo.visitors)} ({formatNumber(geo.percentage)}%)
+							</span>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	</div>
+
+	<!-- Real Visitor Logs Table + 1-Click WAF Block/Unblock -->
+	<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+		<div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+			<div class="flex items-center gap-2.5">
+				<div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+					<Activity class="w-4 h-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-bold text-slate-900">
+						{i18n.isBangla ? 'রিয়েল-টাইম ভিজিটর লগ' : 'Real-Time Visitor Logs'}
+					</h2>
+					<p class="text-[11px] text-slate-400">
+						{i18n.isBangla
+							? `মোট ${formatNumber(filteredVisitorLogs.length)}টি রেকর্ড`
+							: `${formatNumber(filteredVisitorLogs.length)} records shown`}
 					</p>
 				</div>
 			</div>
 
-			<!-- Controls: Time Range + Refresh + Export -->
-			<div class="flex items-center gap-2.5 flex-wrap self-start xl:self-auto">
-				<!-- Time Range Filter Pills -->
-				<div class="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-2xl overflow-x-auto border border-slate-200/60">
-					<button
-						type="button"
-						onclick={() => handleTimeRangeChange('today')}
-						class="px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all shrink-0 {selectedTimeRange === 'today'
-							? 'bg-[#5B4DFF] text-white font-semibold shadow-xs'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}"
-					>
-						আজকে
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeRangeChange('yesterday')}
-						class="px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all shrink-0 {selectedTimeRange === 'yesterday'
-							? 'bg-[#5B4DFF] text-white font-semibold shadow-xs'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}"
-					>
-						গতকাল
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeRangeChange('7days')}
-						class="px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all shrink-0 {selectedTimeRange === '7days'
-							? 'bg-[#5B4DFF] text-white font-semibold shadow-xs'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}"
-					>
-						গত ৭ দিন
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeRangeChange('30days')}
-						class="px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all shrink-0 {selectedTimeRange === '30days'
-							? 'bg-[#5B4DFF] text-white font-semibold shadow-xs'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}"
-					>
-						গত ৩০ দিন
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeRangeChange('this_month')}
-						class="px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all shrink-0 {selectedTimeRange === 'this_month'
-							? 'bg-[#5B4DFF] text-white font-semibold shadow-xs'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}"
-					>
-						চলতি মাস
-					</button>
-				</div>
-
-				<Button
-					variant="outline"
-					size="sm"
-					class="rounded-xl border-slate-200/80 h-9 px-3 text-xs font-semibold text-slate-700 hover:text-slate-900 gap-1.5"
-					onclick={handleRefresh}
-				>
-					<RefreshCw class="w-3.5 h-3.5 {isRefreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-					<span>রিফ্রেশ</span>
-				</Button>
-
-				<Button
-					variant="outline"
-					size="sm"
-					class="rounded-xl border-slate-200/80 h-9 px-3 text-xs font-semibold text-slate-700 hover:text-slate-900 gap-1.5"
-					onclick={exportVisitorCSV}
-				>
-					<Download class="w-3.5 h-3.5 text-slate-500" />
-					<span>CSV এক্সপোর্ট</span>
-				</Button>
-			</div>
-		</div>
-	</div>
-
-	<!-- 2. Four Key Stat Cards (Live Data Grounded) -->
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-		<!-- Card 1: লাইভ অনলাইন ভিজিটর -->
-		<div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all group">
-			<div>
-				<div class="text-xs font-semibold text-slate-500 mb-1.5">
-					লাইভ অনলাইন ভিজিটর
-				</div>
-				<div class="flex items-baseline gap-2">
-					<span class="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">
-						{liveOnlineCount}
-					</span>
-					<span class="text-xs font-bold text-emerald-600">জন সক্রিয়</span>
-				</div>
-				<div class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-					<span>সকেট ও সেশন সক্রিয়</span>
-				</div>
-			</div>
-			<div class="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-				<Activity class="w-6 h-6 animate-pulse" />
+			<div class="relative w-full sm:w-72">
+				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+				<Input
+					type="text"
+					bind:value={searchQuery}
+					placeholder={i18n.isBangla ? 'আইপি, পেজ বা লোকেশন খুঁজুন...' : 'Search IP, page, or location...'}
+					class="pl-8 h-9 text-xs rounded-xl border-slate-200/80 bg-slate-50/70 focus:bg-white"
+				/>
 			</div>
 		</div>
 
-		<!-- Card 2: ইউনিক ভিজিটর সেশন -->
-		<div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all group">
-			<div>
-				<div class="text-xs font-semibold text-slate-500 mb-1.5">
-					ইউনিক ভিজিটর সেশন
-				</div>
-				<div class="flex items-baseline gap-2">
-					<span class="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">
-						{stats.unique_visitors.split(' ')[0]}
-					</span>
-					<span class="text-xs font-bold text-blue-600">টি সেশন</span>
-				</div>
-				<div class="text-[11px] text-slate-400 mt-2">
-					নির্বাচিত সময়ের মোট স্বতন্ত্র ভিজিট
-				</div>
-			</div>
-			<div class="w-12 h-12 rounded-2xl bg-[#2563EB] flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-				<Users class="w-6 h-6" />
-			</div>
-		</div>
-
-		<!-- Card 3: মোট পেজভিউ -->
-		<div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all group">
-			<div>
-				<div class="text-xs font-semibold text-slate-500 mb-1.5">
-					মোট পেজভিউ
-				</div>
-				<div class="flex items-baseline gap-2">
-					<span class="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">
-						{stats.pageviews.split(' ')[0]}
-					</span>
-					<span class="text-xs font-bold text-[#5B4DFF]">বার ভিউ</span>
-				</div>
-				<div class="text-[11px] text-slate-400 mt-2">
-					স্টোরের পেজ ও ল্যান্ডিং ব্রাউজিং
-				</div>
-			</div>
-			<div class="w-12 h-12 rounded-2xl bg-[#7C3AED] flex items-center justify-center text-white shadow-md shadow-purple-500/20 group-hover:scale-105 transition-transform">
-				<Eye class="w-6 h-6" />
-			</div>
-		</div>
-
-		<!-- Card 4: ভিজিটর কনভার্সন রেট -->
-		<div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all group">
-			<div>
-				<div class="text-xs font-semibold text-slate-500 mb-1.5">
-					ভিজিটর কনভার্সন রেট
-				</div>
-				<div class="flex items-baseline gap-2">
-					<span class="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">
-						{stats.conversion_rate.split(' ')[0]}
-					</span>
-					<span class="text-xs font-bold text-amber-600">অর্ডার সাকসেস</span>
-				</div>
-				<div class="text-[11px] text-slate-400 mt-2">
-					ভিজিটর থেকে অর্ডারে রূপান্তর
-				</div>
-			</div>
-			<div class="w-12 h-12 rounded-2xl bg-amber-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
-				<TrendingUp class="w-6 h-6" />
-			</div>
-		</div>
-	</div>
-
-	<!-- 3. Conversion Funnel -->
-	<div class="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs">
-		<div class="mb-5">
-			<h2 class="text-base font-bold text-slate-900">
-				কনভার্সন ফানেল
-			</h2>
-			<p class="text-xs text-slate-500 mt-0.5">
-				নির্বাচিত সময়ে ভিজিটর কোন ধাপে কতজন পৌঁছেছে (সাইটের নিজস্ব ট্র্যাকিং, Meta-র উপর নির্ভরশীল নয়)
-			</p>
-		</div>
-
-		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-			<!-- Stage 1: পেজ ভিউ -->
-			<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-violet-200 transition-all">
-				<div class="flex items-center justify-between mb-2">
-					<Eye class="w-4 h-4 text-violet-600" />
-					<span class="text-[11px] font-bold text-slate-400">১০০%</span>
-				</div>
-				<div class="text-2xl font-black text-slate-900">
-					{stats.funnel.pv_raw}
-				</div>
-				<div class="text-xs font-bold text-slate-800 mt-1">পেজ ভিউ</div>
-				<div class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">PAGEVIEW</div>
-			</div>
-
-			<!-- Stage 2: প্রোডাক্ট দেখেছে -->
-			<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-violet-200 transition-all">
-				<div class="flex items-center justify-between mb-2">
-					<Package class="w-4 h-4 text-blue-600" />
-					<span class="text-[11px] font-bold text-slate-400">
-						{stats.funnel.pv_raw > 0 ? ((stats.funnel.content_raw / stats.funnel.pv_raw) * 100).toFixed(0) : 0}%
-					</span>
-				</div>
-				<div class="text-2xl font-black text-slate-900">
-					{stats.funnel.content_raw}
-				</div>
-				<div class="text-xs font-bold text-slate-800 mt-1">প্রোডাক্ট দেখেছে</div>
-				<div class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">VIEWCONTENT</div>
-			</div>
-
-			<!-- Stage 3: কার্ট যোগ -->
-			<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-violet-200 transition-all">
-				<div class="flex items-center justify-between mb-2">
-					<ShoppingCart class="w-4 h-4 text-amber-500" />
-					<span class="text-[11px] font-bold text-slate-400">
-						{stats.funnel.pv_raw > 0 ? ((stats.funnel.cart_raw / stats.funnel.pv_raw) * 100).toFixed(0) : 0}%
-					</span>
-				</div>
-				<div class="text-2xl font-black text-slate-900">
-					{stats.funnel.cart_raw}
-				</div>
-				<div class="text-xs font-bold text-slate-800 mt-1">কার্ট যোগ</div>
-				<div class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">ADDTOCART</div>
-			</div>
-
-			<!-- Stage 4: চেকআউট শুরু -->
-			<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-violet-200 transition-all">
-				<div class="flex items-center justify-between mb-2">
-					<CheckSquare class="w-4 h-4 text-indigo-600" />
-					<span class="text-[11px] font-bold text-slate-400">
-						{stats.funnel.pv_raw > 0 ? ((stats.funnel.checkout_raw / stats.funnel.pv_raw) * 100).toFixed(0) : 0}%
-					</span>
-				</div>
-				<div class="text-2xl font-black text-slate-900">
-					{stats.funnel.checkout_raw}
-				</div>
-				<div class="text-xs font-bold text-slate-800 mt-1">চেকআউট শুরু</div>
-				<div class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">INITIATECHECKOUT</div>
-			</div>
-
-			<!-- Stage 5: অর্ডার সম্পন্ন -->
-			<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-violet-200 transition-all">
-				<div class="flex items-center justify-between mb-2">
-					<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-					<span class="text-[11px] font-bold text-emerald-600">সফল</span>
-				</div>
-				<div class="text-2xl font-black text-slate-900">
-					{stats.funnel.order_raw}
-				</div>
-				<div class="text-xs font-bold text-slate-800 mt-1">অর্ডার সম্পন্ন</div>
-				<div class="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mt-0.5">PURCHASE</div>
-			</div>
-		</div>
-
-		<!-- Funnel Subtext Notification -->
-		<div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/60 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-			<Sparkles class="w-3.5 h-3.5 text-violet-600" />
-			<span>
-				লাইভ ফানেল ডেটা সিঙ্ক হচ্ছে — রিয়েল-টাইম WebSockets ও PostgreSQL সেশন লগের মাধ্যমে স্বয়ংক্রিয়ভাবে আপডেট হচ্ছে।
-			</span>
-		</div>
-	</div>
-
-	<!-- 4. Analytics 2x2 Grid -->
-	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-		<!-- Card 1: ট্রাফিক সোর্স ও রেফারার -->
-		<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-			<div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
-				<div class="flex items-center gap-2.5">
-					<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-						<Share2 class="w-4 h-4" />
-					</div>
-					<div>
-						<h3 class="font-bold text-sm text-slate-900">ট্রাফিক সোর্স ও রেফারার</h3>
-						<p class="text-[11px] text-slate-400">ভিজিটররা কোথা থেকে আপনার স্টোরে প্রবেশ করছে</p>
-					</div>
-				</div>
-				<Badge variant="outline" class="border-violet-200 text-[#5B4DFF] bg-violet-50/50 text-[10px] font-bold">
-					শীর্ষ সোর্স: Direct
-				</Badge>
-			</div>
-
-			<div class="space-y-4">
-				{#each stats.traffic_sources as source}
-					<div>
-						<div class="flex items-center justify-between text-xs font-semibold mb-1.5">
-							<span class="text-slate-700 flex items-center gap-2">
-								<span class="w-2 h-2 rounded-full {source.color}"></span>
-								{source.name}
-							</span>
-							<span class="text-slate-900">
-								<span class="font-bold">{source.count} ভিজিটর</span>
-								<span class="text-slate-400 ml-1.5 font-normal">{source.percentage}%</span>
-							</span>
-						</div>
-						<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-							<div class="h-full rounded-full {source.color}" style="width: {source.percentage}%"></div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		</div>
-
-		<!-- Card 2: ডিভাইস ও ব্রাউজার অ্যানালিটিক্স -->
-		<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-			<div>
-				<div class="flex items-center gap-2.5 pb-4 border-b border-slate-100 mb-5">
-					<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-						<Smartphone class="w-4 h-4" />
-					</div>
-					<div>
-						<h3 class="font-bold text-sm text-slate-900">ডিভাইস ও ব্রাউজার অ্যানালিটিক্স</h3>
-						<p class="text-[11px] text-slate-400">মোবাইল বনাম ডেস্কটপ ব্যবহারকারীর অনুপাত</p>
-					</div>
-				</div>
-
-				<div class="grid grid-cols-3 gap-3 mb-5">
-					<!-- Desktop -->
-					<div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-center">
-						<Monitor class="w-5 h-5 text-slate-500 mx-auto mb-1.5" />
-						<div class="text-xs font-semibold text-slate-600">ডেস্কটপ</div>
-						<div class="text-lg font-black text-slate-900 mt-0.5">৫৯%</div>
-						<div class="text-[10px] text-slate-400">সক্রিয় সেশন</div>
-					</div>
-
-					<!-- Mobile -->
-					<div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-center">
-						<Smartphone class="w-5 h-5 text-emerald-600 mx-auto mb-1.5" />
-						<div class="text-xs font-semibold text-slate-600">মোবাইল</div>
-						<div class="text-lg font-black text-slate-900 mt-0.5">৩৮%</div>
-						<div class="text-[10px] text-slate-400">সক্রিয় সেশন</div>
-					</div>
-
-					<!-- Tablet -->
-					<div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-center">
-						<Tablet class="w-5 h-5 text-blue-500 mx-auto mb-1.5" />
-						<div class="text-xs font-semibold text-slate-600">ট্যাবলেট</div>
-						<div class="text-lg font-black text-slate-900 mt-0.5">৩%</div>
-						<div class="text-[10px] text-slate-400">সক্রিয় সেশন</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Mobile Tip Banner -->
-			<div class="p-3.5 rounded-2xl bg-violet-50/60 border border-violet-100 flex items-start gap-2.5 text-xs text-violet-900 leading-relaxed">
-				<Sparkles class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
-				<div>
-					<span class="font-bold">টিপস:</span> বাংলাদেশে শতকরা ৯০%-এর বেশি ই-কমার্স ট্রাফিক মোবাইল ডিভাইসের মাধ্যমে আসে।
-				</div>
-			</div>
-		</div>
-
-		<!-- Card 3: জনপ্রিয় পেজ ও ল্যান্ডিং পেজ -->
-		<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-			<div class="flex items-center gap-2.5 pb-4 border-b border-slate-100 mb-4">
-				<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-					<Eye class="w-4 h-4" />
-				</div>
-				<div>
-					<h3 class="font-bold text-sm text-slate-900">জনপ্রিয় পেজ ও ল্যান্ডিং পেজ</h3>
-					<p class="text-[11px] text-slate-400">কোন পেজে সবচেয়ে বেশি ট্রাফিক ভিজিট করেছে</p>
-				</div>
-			</div>
-
-			<div class="divide-y divide-slate-100">
-				{#each stats.popular_pages as page}
-					<div class="py-2.5 flex items-center justify-between group">
-						<div>
-							<div class="text-xs font-bold text-slate-800 group-hover:text-[#5B4DFF] transition-colors flex items-center gap-1.5">
-								<span>{page.name}</span>
-							</div>
-							<div class="text-[11px] font-mono text-slate-400 mt-0.5">
-								{page.path}
-							</div>
-						</div>
-						<div class="flex items-center gap-2">
-							<Badge variant="outline" class="border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold px-2.5 py-0.5">
-								{page.views} ভিউ
-							</Badge>
-							<a href={page.path} target="_blank" class="text-slate-300 hover:text-[#5B4DFF] transition-colors p-1">
-								<ExternalLink class="w-3.5 h-3.5" />
-							</a>
-						</div>
-					</div>
-				{/each}
-			</div>
-		</div>
-
-		<!-- Card 4: ভৌগোলিক অঞ্চল -->
-		<div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-			<div class="flex items-center gap-2.5 pb-4 border-b border-slate-100 mb-4">
-				<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-					<MapPin class="w-4 h-4" />
-				</div>
-				<div>
-					<h3 class="font-bold text-sm text-slate-900">ভৌগোলিক অঞ্চল (বাংলাদেশ ও আন্তর্জাতিক)</h3>
-					<p class="text-[11px] text-slate-400">কোন কোন জেলা ও শহর থেকে ভিজিটর আসছে</p>
-				</div>
-			</div>
-
-			<div class="space-y-3.5">
-				{#each stats.geo_locations as geo}
-					<div>
-						<div class="flex items-center justify-between text-xs font-semibold mb-1">
-							<span class="text-slate-700 flex items-center gap-1.5">
-								<MapPin class="w-3.5 h-3.5 text-slate-400" />
-								<span>{geo.name}</span>
-								<span class="text-[10px] text-slate-400 font-normal">({geo.country})</span>
-							</span>
-							<span class="text-xs font-bold text-slate-900">
-								{geo.visitors} জন
-							</span>
-						</div>
-						<div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-							<div class="h-full rounded-full bg-emerald-500" style="width: {geo.percentage}%"></div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		</div>
-	</div>
-
-	<!-- 5. Recent Visitors Live Stream Table -->
-	<div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-		<!-- Table Header & Filter Tabs -->
-		<div class="p-6 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-			<div class="flex items-center gap-3">
-				<div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-					<Clock class="w-5 h-5" />
-				</div>
-				<div>
-					<div class="flex items-center gap-2">
-						<h3 class="font-bold text-base text-slate-900">সাম্প্রতিক ভিজিটর লাইভ স্ট্রিম</h3>
-						<span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-					</div>
-					<p class="text-xs text-slate-400 mt-0.5">সর্বশেষ ভিজিটরদের বিস্তারিত তথ্য ও রিয়েল-টাইম পাথ</p>
-				</div>
-			</div>
-
-			<!-- Filter Tabs + Search -->
-			<div class="flex items-center gap-3 flex-wrap">
-				<div class="relative w-44 sm:w-56">
-					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-					<input
-						type="text"
-						bind:value={tableSearch}
-						placeholder="আইপি, পাথ বা লোকেশন..."
-						class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-					/>
-				</div>
-
-				<div class="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/60 text-xs">
-					<button
-						type="button"
-						onclick={() => (activeStreamFilter = 'all')}
-						class="px-2.5 py-1 rounded-lg font-medium transition-all {activeStreamFilter === 'all'
-							? 'bg-white text-slate-900 shadow-xs font-bold'
-							: 'text-slate-500 hover:text-slate-800'}"
-					>
-						সব ভিজিটর ({visitorLogs.length})
-					</button>
-					<button
-						type="button"
-						onclick={() => (activeStreamFilter = 'bd')}
-						class="px-2.5 py-1 rounded-lg font-medium transition-all {activeStreamFilter === 'bd'
-							? 'bg-white text-slate-900 shadow-xs font-bold'
-							: 'text-slate-500 hover:text-slate-800'}"
-					>
-						BD বাংলাদেশ ({visitorLogs.filter((v) => v.is_bd).length})
-					</button>
-					<button
-						type="button"
-						onclick={() => (activeStreamFilter = 'ads')}
-						class="px-2.5 py-1 rounded-lg font-medium transition-all {activeStreamFilter === 'ads'
-							? 'bg-white text-slate-900 shadow-xs font-bold'
-							: 'text-slate-500 hover:text-slate-800'}"
-					>
-						Facebook Ads ({visitorLogs.filter((v) => v.traffic_source.includes('Ads')).length})
-					</button>
-					<button
-						type="button"
-						onclick={() => (activeStreamFilter = 'admin')}
-						class="px-2.5 py-1 rounded-lg font-medium transition-all {activeStreamFilter === 'admin'
-							? 'bg-white text-slate-900 shadow-xs font-bold'
-							: 'text-slate-500 hover:text-slate-800'}"
-					>
-						অ্যাডমিন ও বট ({visitorLogs.filter((v) => v.is_bot || v.traffic_source.includes('Bot')).length})
-					</button>
-				</div>
-			</div>
-		</div>
-
-		<!-- Table View -->
 		<div class="overflow-x-auto">
 			<table class="w-full text-left text-xs">
 				<thead class="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold">
 					<tr>
-						<th class="py-3 px-5">সময়</th>
-						<th class="py-3 px-5">পেজ পাথ ও বিবরণ</th>
-						<th class="py-3 px-5">ট্রাফিক সোর্স</th>
-						<th class="py-3 px-5">ডিভাইস</th>
-						<th class="py-3 px-5">শহর/লোকেশন</th>
-						<th class="py-3 px-5">আইপি অ্যাড্রেস</th>
-						<th class="py-3 px-5 text-right">অ্যাকশন (WAF)</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'সময়' : 'Time'}</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'পেজ ও ইভেন্ট' : 'Page & Event'}</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'ট্রাফিক সোর্স' : 'Source'}</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'ডিভাইস ও ব্রাউজার' : 'Device & Browser'}</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'লোকেশন' : 'Location'}</th>
+						<th class="py-3 px-5">{i18n.isBangla ? 'আইপি অ্যাড্রেস' : 'IP Address'}</th>
+						<th class="py-3 px-5 text-right">{i18n.isBangla ? 'অ্যাকশন (WAF)' : 'WAF Action'}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100">
-					{#if filteredVisitorLogs.length === 0}
+					{#if loading}
 						<tr>
-							<td colspan="7" class="py-8 text-center text-slate-400">
-								কোনো ভিজিটর রেকর্ড পাওয়া যায়নি
+							<td colspan="7" class="py-10 text-center text-slate-400">
+								{i18n.isBangla ? 'ভিজিটর লগ লোড হচ্ছে...' : 'Loading visitor logs...'}
+							</td>
+						</tr>
+					{:else if filteredVisitorLogs.length === 0}
+						<tr>
+							<td colspan="7" class="py-12 text-center text-slate-400">
+								<div class="font-semibold text-slate-600">
+									{i18n.isBangla ? 'কোনো ভিজিটর রেকর্ড পাওয়া যায়নি' : 'No visitor logs recorded yet'}
+								</div>
+								<div class="text-[11px] mt-1">
+									{i18n.isBangla
+										? 'কাস্টমাররা স্টোরফ্রন্ট ভিজিট করলে রিয়েল-টাইম ডেটা এখানে স্বয়ংক্রিয়ভাবে যুক্ত হবে।'
+										: 'Real visitor sessions will appear here automatically as users browse the storefront.'}
+								</div>
 							</td>
 						</tr>
 					{:else}
 						{#each filteredVisitorLogs as visitor}
 							<tr class="hover:bg-slate-50/60 transition-colors {visitor.is_blocked ? 'bg-rose-50/40' : ''}">
-								<!-- Time -->
 								<td class="py-3.5 px-5 font-medium text-slate-600 whitespace-nowrap">
 									{formatTimeAgo(visitor.created_at)}
 								</td>
 
-								<!-- Path & Name -->
 								<td class="py-3.5 px-5">
 									<div class="font-bold text-slate-900 flex items-center gap-1.5">
-										<span>{visitor.path_name}</span>
+										<span>{visitor.path_name || visitor.path_url}</span>
+										{#if visitor.event_type && visitor.event_type !== 'PAGEVIEW'}
+											<span class="px-1.5 py-0.5 rounded bg-violet-50 text-[#5B4DFF] text-[10px] font-bold">
+												{visitor.event_type}
+											</span>
+										{/if}
 									</div>
-									<div class="text-[11px] font-mono text-slate-400 mt-0.5">
+									<div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate max-w-[260px]">
 										{visitor.path_url}
 									</div>
 								</td>
 
-								<!-- Traffic Source -->
 								<td class="py-3.5 px-5">
 									<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">
 										<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-										{visitor.traffic_source}
+										{visitor.traffic_source || 'Direct'}
 									</span>
 								</td>
 
-								<!-- Device -->
 								<td class="py-3.5 px-5">
-									<div class="flex items-center gap-1.5 text-slate-600 font-medium">
+									<div class="flex items-center gap-1.5 text-slate-700 font-medium">
 										{#if visitor.device_type === 'Mobile'}
 											<Smartphone class="w-3.5 h-3.5 text-emerald-600" />
 										{:else if visitor.device_type === 'Tablet'}
@@ -856,44 +728,48 @@
 										{:else}
 											<Monitor class="w-3.5 h-3.5 text-slate-500" />
 										{/if}
-										<span>{visitor.device_type}</span>
+										<span>{visitor.device_type || 'Desktop'}</span>
 									</div>
+									{#if visitor.browser || visitor.os}
+										<div class="text-[10px] text-slate-400 mt-0.5">
+											{[visitor.browser, visitor.os].filter(Boolean).join(' • ')}
+										</div>
+									{/if}
 								</td>
 
-								<!-- Location -->
 								<td class="py-3.5 px-5 text-slate-700 font-medium">
 									<div class="flex items-center gap-1">
-										<MapPin class="w-3 h-3 text-slate-400" />
-										<span>{visitor.location}</span>
+										<MapPin class="w-3 h-3 text-slate-400 shrink-0" />
+										<span>{visitor.location || 'Unknown'}</span>
 									</div>
 								</td>
 
-								<!-- IP Address -->
 								<td class="py-3.5 px-5 font-mono text-[11px] text-slate-500">
-									{visitor.ip_address}
+									{visitor.ip_address || '—'}
 								</td>
 
-								<!-- Action (100% No-Popup 1-Click WAF Block Toggle) -->
 								<td class="py-3.5 px-5 text-right whitespace-nowrap">
 									{#if visitor.is_blocked}
 										<Button
 											variant="outline"
 											size="sm"
+											disabled={blockingIp === visitor.ip_address}
 											class="border-emerald-200 text-emerald-700 hover:bg-emerald-50 h-7 text-xs rounded-xl gap-1 shadow-2xs"
 											onclick={() => toggleBlockIp(visitor)}
 										>
 											<Check class="w-3 h-3" />
-											<span>আনব্লক</span>
+											<span>{i18n.isBangla ? 'আনব্লক' : 'Unblock'}</span>
 										</Button>
 									{:else}
 										<Button
 											variant="ghost"
 											size="sm"
+											disabled={blockingIp === visitor.ip_address}
 											class="text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-7 text-xs font-semibold rounded-xl gap-1"
 											onclick={() => toggleBlockIp(visitor)}
 										>
 											<Ban class="w-3.5 h-3.5" />
-											<span>আইপি ব্লক</span>
+											<span>{i18n.isBangla ? 'আইপি ব্লক' : 'Block IP'}</span>
 										</Button>
 									{/if}
 								</td>

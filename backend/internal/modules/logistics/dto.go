@@ -1,6 +1,16 @@
 package logistics
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+)
+
+type AvailableOrderDTO struct {
+	models.Order
+	DistanceKm *float64 `json:"distance_km,omitempty"`
+}
 
 type UpdateLocationRequest struct {
 	Latitude  float64 `json:"latitude" validate:"required"`
@@ -35,21 +45,55 @@ type CourierWebhookPayload struct {
 }
 
 type EarningsSummary struct {
-	TodayEarnings    int64 `json:"today_earnings"`
-	TodayDeliveries  int   `json:"today_deliveries"`
-	TodayTips        int64 `json:"today_tips"`
-	WeekEarnings     int64 `json:"week_earnings"`
-	WeekDeliveries   int   `json:"week_deliveries"`
-	MonthEarnings    int64 `json:"month_earnings"`
-	MonthDeliveries  int   `json:"month_deliveries"`
-	PendingPayout    int64 `json:"pending_payout"`
+	TodayEarnings         int64  `json:"today_earnings"`
+	TodayDeliveries       int    `json:"today_deliveries"`
+	TodayTips             int64  `json:"today_tips"`
+	TodayBonuses          int64  `json:"today_bonuses"`
+	WeekEarnings          int64  `json:"week_earnings"`
+	WeekDeliveries        int    `json:"week_deliveries"`
+	WeekBonuses           int64  `json:"week_bonuses"`
+	MonthEarnings         int64  `json:"month_earnings"`
+	MonthDeliveries       int    `json:"month_deliveries"`
+	MonthBonuses          int64  `json:"month_bonuses"`
+	PendingPayout         int64  `json:"pending_payout"`
+	PendingCashouts       int64  `json:"pending_cashouts"`
+	TotalCashedOut        int64  `json:"total_cashed_out"`
+	LifetimeEarnings      int64  `json:"lifetime_earnings"`
+	PayoutMethod          string `json:"payout_method,omitempty"`
+	PayoutAccount         string `json:"payout_account,omitempty"`
+	PayoutAccountName     string `json:"payout_account_name,omitempty"`
+	FoodDeliveriesMonth   int    `json:"food_deliveries_month"`
+	RideTripsMonth        int    `json:"ride_trips_month"`
+	ParcelDeliveriesMonth int    `json:"parcel_deliveries_month"`
+}
+
+type EarningsLedgerItem struct {
+	ID          uuid.UUID  `json:"id"`
+	OrderID     *uuid.UUID `json:"order_id,omitempty"`
+	Type        string     `json:"type"`
+	Category    string     `json:"category"` // food | ride | parcel | tip | incentive
+	Amount      int64      `json:"amount"`
+	Description string     `json:"description"`
+	Reference   string     `json:"reference,omitempty"`
+	Address     string     `json:"address,omitempty"`
+	PeriodDate  string     `json:"period_date"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+type EarningsLedgerResponse struct {
+	Items       []EarningsLedgerItem `json:"items"`
+	Total       int64                `json:"total"`
+	TotalAmount int64                `json:"total_amount"`
 }
 
 type UpdateDriverProfileRequest struct {
-	VehicleType     string `json:"vehicle_type,omitempty"`
-	VehicleNumber   string `json:"vehicle_number,omitempty"`
-	LicenseNumber   string `json:"license_number,omitempty"`
-	EmergencyName   string `json:"emergency_name,omitempty"`
-	EmergencyPhone  string `json:"emergency_phone,omitempty"`
-	AvatarURL       string `json:"avatar_url,omitempty"`
+	FullName       *string `json:"full_name,omitempty"`
+	VehicleType    *string `json:"vehicle_type,omitempty"`
+	VehicleNumber  *string `json:"vehicle_number,omitempty"`
+	LicenseNumber  *string `json:"license_number,omitempty"`
+	LicenseExpiry  *string `json:"license_expiry,omitempty"` // YYYY-MM-DD
+	NIDNumber      *string `json:"nid_number,omitempty"`
+	EmergencyName  *string `json:"emergency_name,omitempty"`
+	EmergencyPhone *string `json:"emergency_phone,omitempty"`
+	AvatarURL      *string `json:"avatar_url,omitempty"`
 }

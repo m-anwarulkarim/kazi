@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -15,8 +16,17 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware)
 		r.Use(middleware.RequireRole("admin", "super_admin"))
+		r.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				ctx := WithClientIP(req.Context(), middleware.ExtractClientIP(req))
+				ctx = WithUserAgent(ctx, req.UserAgent())
+				next.ServeHTTP(w, req.WithContext(ctx))
+			})
+		})
 
 		r.Get("/commission-rules", h.GetCommissionRules)
+		r.Get("/commission-rules/targets", h.GetCommissionTargets)
+		r.Post("/commission-rules/simulate", h.SimulateCommission)
 		r.Post("/commission-rules", h.CreateCommissionRule)
 		r.Put("/commission-rules/{id}", h.UpdateCommissionRule)
 		r.Delete("/commission-rules/{id}", h.DeleteCommissionRule)
@@ -66,6 +76,7 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 
 		r.Get("/profitability", h.GetProfitability)
 		r.Get("/merchant-applications", h.GetMerchantApplications)
+		r.Post("/merchant-applications/{id}/review", h.ReviewMerchantApplication)
 	})
 }
 
@@ -80,6 +91,33 @@ func (h *AdminHandler) GetCommissionRules(w http.ResponseWriter, r *http.Request
 	response.Success(w, http.StatusOK, "Commission rules retrieved", rules)
 }
 
+func (h *AdminHandler) GetCommissionTargets(w http.ResponseWriter, r *http.Request) {
+	targets, err := h.service.GetCommissionTargets(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Commission rule targets retrieved", targets)
+}
+
+func (h *AdminHandler) SimulateCommission(w http.ResponseWriter, r *http.Request) {
+	var req SimulateCommissionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := h.service.SimulateCommission(r.Context(), &req)
+	if err != nil {
+		if errors.Is(err, ErrValidation) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Commission simulated", res)
+}
+
 func (h *AdminHandler) CreateCommissionRule(w http.ResponseWriter, r *http.Request) {
 	var req CreateCommissionRuleRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
@@ -89,6 +127,10 @@ func (h *AdminHandler) CreateCommissionRule(w http.ResponseWriter, r *http.Reque
 	userID := middleware.GetUserID(r)
 	rule, err := h.service.CreateCommissionRule(r.Context(), &req, userID)
 	if err != nil {
+		if errors.Is(err, ErrValidation) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -106,11 +148,19 @@ func (h *AdminHandler) UpdateCommissionRule(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UpdateCommissionRule(r.Context(), id, &req); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	rule, err := h.service.UpdateCommissionRule(r.Context(), id, &req)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrCommissionRuleNotFound):
+			response.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrValidation):
+			response.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
 		return
 	}
-	response.Success(w, http.StatusOK, "Commission rule updated", map[string]string{"status": "updated"})
+	response.Success(w, http.StatusOK, "Commission rule updated", rule)
 }
 
 func (h *AdminHandler) DeleteCommissionRule(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +170,10 @@ func (h *AdminHandler) DeleteCommissionRule(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := h.service.DeleteCommissionRule(r.Context(), id); err != nil {
+		if errors.Is(err, ErrCommissionRuleNotFound) {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -358,13 +412,13 @@ func (h *AdminHandler) UpdatePricingConfig(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	var updates map[string]interface{}
-	if err := validator.DecodeAndValidate(r.Body, &updates); err != nil {
+	var req UpdatePricingConfigRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UpdatePricingConfig(r.Context(), id, updates); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.UpdatePricingConfig(r.Context(), id, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Pricing config updated", map[string]string{"status": "updated"})
@@ -386,13 +440,24 @@ func (h *AdminHandler) DeletePricingConfig(w http.ResponseWriter, r *http.Reques
 // ── Refund Claims ───────────────────────────────────────────────────
 
 func (h *AdminHandler) GetRefundClaims(w http.ResponseWriter, r *http.Request) {
-	status := r.URL.Query().Get("status")
-	claims, err := h.service.GetRefundClaims(r.Context(), status)
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	q := RefundListQuery{
+		Status: r.URL.Query().Get("status"),
+		Search: r.URL.Query().Get("search"),
+		Source: r.URL.Query().Get("source"),
+		Limit:  limit,
+	}
+	res, err := h.service.GetRefundClaims(r.Context(), q)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Refund claims retrieved", claims)
+	response.Success(w, http.StatusOK, "Refund claims retrieved", res)
 }
 
 func (h *AdminHandler) ReviewRefund(w http.ResponseWriter, r *http.Request) {
@@ -407,11 +472,21 @@ func (h *AdminHandler) ReviewRefund(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reviewerID := middleware.GetUserID(r)
-	if err := h.service.ReviewRefund(r.Context(), id, &req, reviewerID); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	res, err := h.service.ReviewRefund(r.Context(), id, &req, reviewerID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrRefundNotFound):
+			response.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrRefundAlreadyProcessed):
+			response.Error(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrValidation):
+			response.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
 		return
 	}
-	response.Success(w, http.StatusOK, "Refund reviewed", map[string]string{"status": "reviewed"})
+	response.Success(w, http.StatusOK, "Refund reviewed", res)
 }
 
 // ── Support Tickets ─────────────────────────────────────────────────
@@ -627,6 +702,9 @@ func (h *AdminHandler) GetProfitability(w http.ResponseWriter, r *http.Request) 
 	days := 30
 	if d := r.URL.Query().Get("days"); d != "" {
 		if v, err := strconv.Atoi(d); err == nil && v > 0 {
+			if v > 3650 {
+				v = 3650
+			}
 			days = v
 		}
 	}
@@ -642,10 +720,30 @@ func (h *AdminHandler) GetProfitability(w http.ResponseWriter, r *http.Request) 
 
 func (h *AdminHandler) GetMerchantApplications(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
-	apps, err := h.service.GetMerchantApplications(r.Context(), status)
+	search := r.URL.Query().Get("search")
+	apps, err := h.service.GetMerchantApplications(r.Context(), status, search)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Merchant applications retrieved", apps)
+}
+
+func (h *AdminHandler) ReviewMerchantApplication(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid application id")
+		return
+	}
+	var req ReviewMerchantApplicationRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	reviewerID := middleware.GetUserID(r)
+	if err := h.service.ReviewMerchantApplication(r.Context(), id, reviewerID, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant application reviewed", map[string]string{"status": req.Action})
 }

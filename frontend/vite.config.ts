@@ -17,10 +17,6 @@ export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
-			alias: {
-				$lib: 'src/lib',
-				'$lib/*': 'src/lib/*'
-			},
 			env: {
 				dir: import.meta.dirname
 			},

@@ -75,10 +75,31 @@
 	}
 
 	let rider = $state<RiderProfile | null>(null);
-	let isOnline = $state(true);
+	let isOnline = $state(false);
 	let isTogglingDuty = $state(false);
 	let mobileMenuOpen = $state(false);
 	let sidebarOpen = $state(true);
+
+	function vehicleLabel(v?: string): string {
+		const bn = i18n.isBangla;
+		switch ((v || '').toLowerCase()) {
+			case 'bicycle':
+				return bn ? 'সাইকেল' : 'Bicycle';
+			case 'scooter':
+				return bn ? 'স্কুটার' : 'Scooter';
+			case 'ev_bike':
+				return bn ? 'ইভি বাইক' : 'EV Bike';
+			case 'car':
+			case 'ev_car':
+				return bn ? 'কার' : 'Car';
+			case 'van':
+				return bn ? 'ভ্যান' : 'Van';
+			case 'truck':
+				return bn ? 'ট্রাক' : 'Truck';
+			default:
+				return bn ? 'মোটরসাইকেল' : 'Motorcycle';
+		}
+	}
 
 	function toggleSidebar() {
 		sidebarOpen = !sidebarOpen;
@@ -195,6 +216,9 @@
 				}
 				if (typeof window !== 'undefined') {
 					window.dispatchEvent(
+						new CustomEvent('kazi:rider-duty-changed', { detail: { is_online: nextState } })
+					);
+					window.dispatchEvent(
 						new CustomEvent('rider-duty-changed', { detail: { isOnline: nextState } })
 					);
 				}
@@ -212,7 +236,7 @@
 					);
 				}
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to update duty status'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to update duty status'));
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
@@ -240,17 +264,27 @@
 			loadRiderProfile();
 		}
 		const handleDutyEvent = (e: Event) => {
-			const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
-			if (detail && typeof detail.isOnline === 'boolean') {
-				isOnline = detail.isOnline;
+			const detail = (e as CustomEvent<{ isOnline?: boolean; is_online?: boolean }>).detail;
+			const nextVal =
+				typeof detail?.is_online === 'boolean'
+					? detail.is_online
+					: typeof detail?.isOnline === 'boolean'
+						? detail.isOnline
+						: null;
+			if (nextVal !== null) {
+				isOnline = nextVal;
 				if (rider) {
-					rider.status = detail.isOnline ? 'online' : 'offline';
-					rider.is_online = detail.isOnline;
+					rider.status = nextVal ? 'online' : 'offline';
+					rider.is_online = nextVal;
 				}
 			}
 		};
+		window.addEventListener('kazi:rider-duty-changed', handleDutyEvent);
 		window.addEventListener('rider-duty-changed', handleDutyEvent);
-		return () => window.removeEventListener('rider-duty-changed', handleDutyEvent);
+		return () => {
+			window.removeEventListener('kazi:rider-duty-changed', handleDutyEvent);
+			window.removeEventListener('rider-duty-changed', handleDutyEvent);
+		};
 	});
 </script>
 
@@ -267,56 +301,62 @@
 	</div>
 {:else}
 <div class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800">
-	<!-- Desktop Sidebar (Unified Design with Admin & Merchant) -->
+	<!-- Desktop Sidebar (Unified Mini Icon-Rail <-> Full Design across Admin, Merchant & Rider) -->
 	<aside
-		class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-transform duration-200 ease-out {sidebarOpen
-			? 'translate-x-0'
-			: '-translate-x-full pointer-events-none'}"
+		class="hidden lg:flex flex-col bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-all duration-200 ease-out {sidebarOpen
+			? 'w-72'
+			: 'w-20'}"
 	>
 		<!-- Brand Header -->
-		<div class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0">
-			<a href="/rider" class="flex items-center gap-3 min-w-0">
+		<div class="h-18 flex items-center {sidebarOpen ? 'justify-between px-5' : 'justify-center px-2'} border-b border-slate-100 shrink-0">
+			<a href="/rider" class="flex items-center gap-3 min-w-0" title={t('rider_express')}>
 				<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
 					<Bike class="w-5 h-5" />
 				</div>
-				<div class="flex flex-col min-w-0">
-					<span class="font-extrabold text-slate-900 tracking-tight text-[15px] leading-tight truncate">
-						{t('rider_express')}
-					</span>
-					<span class="text-[11px] text-slate-400 font-medium truncate mt-0.5">
-						{t('logistics_portal')}
-					</span>
-				</div>
+				{#if sidebarOpen}
+					<div class="flex flex-col min-w-0">
+						<span class="font-extrabold text-slate-900 tracking-tight text-[15px] leading-tight truncate">
+							{t('rider_express')}
+						</span>
+						<span class="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+							{t('logistics_portal')}
+						</span>
+					</div>
+				{/if}
 			</a>
-			<button
-				type="button"
-				onclick={toggleSidebar}
-				class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-				title={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
-				aria-label={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
-			>
-				<PanelLeftClose class="w-4 h-4" />
-			</button>
+			{#if sidebarOpen}
+				<Badge class="{isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'} text-[10px] font-bold px-2 py-0.5 shrink-0">
+					<span class="w-1.5 h-1.5 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'} mr-1"></span>
+					{isOnline ? t('on_duty') : t('off_duty')}
+				</Badge>
+			{/if}
 		</div>
 
 		<!-- Navigation Items -->
-		<div class="flex-1 overflow-y-auto px-4 py-4 space-y-1.5">
-			<div class="px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-				{t('rider_ops')}
-			</div>
+		<div class="flex-1 overflow-y-auto {sidebarOpen ? 'px-4 py-4' : 'px-2.5 py-3'} space-y-1.5 custom-scrollbar">
+			{#if sidebarOpen}
+				<div class="px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+					{t('rider_ops')}
+				</div>
+			{/if}
 			{#each NAV_ITEMS as item}
 				{@const active = isActive(item.href)}
 				<a
 					href={item.href}
-					class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all group {active
+					title={item.title}
+					class="{sidebarOpen
+						? 'w-full justify-between px-3.5 py-2.5'
+						: 'w-11 h-11 mx-auto justify-center px-0'} flex items-center rounded-xl text-sm transition-all group {active
 						? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
 						: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 				>
-					<div class="flex items-center gap-3 min-w-0">
+					<div class="flex items-center {sidebarOpen ? 'gap-3 min-w-0' : 'justify-center'}">
 						<item.icon class="w-[18px] h-[18px] stroke-[2] shrink-0 {active ? 'text-white' : 'text-slate-500 group-hover:text-slate-800'}" />
-						<span class="truncate tracking-tight">{item.title}</span>
+						{#if sidebarOpen}
+							<span class="truncate tracking-tight">{item.title}</span>
+						{/if}
 					</div>
-					{#if item.badge}
+					{#if sidebarOpen && item.badge}
 						<span
 							class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
 								? 'bg-white/20 text-white'
@@ -331,58 +371,94 @@
 			<Separator class="my-4 bg-slate-100" />
 
 			<!-- Shift Toggle Section in Sidebar -->
-			<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-				<div class="flex items-center justify-between">
-					<div class="flex items-center gap-2">
-						<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
-						<span class="text-xs font-bold text-slate-800">{t('shift_duty_mode')}</span>
+			{#if sidebarOpen}
+				<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+					<div class="flex items-center justify-between">
+						<div class="flex items-center gap-2">
+							<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
+							<span class="text-xs font-bold text-slate-800">{t('shift_duty_mode')}</span>
+						</div>
+						<Switch
+							checked={isOnline}
+							onCheckedChange={toggleDutyShift}
+							disabled={isTogglingDuty}
+						/>
 					</div>
-					<Switch
-						checked={isOnline}
-						onCheckedChange={toggleDutyShift}
-						disabled={isTogglingDuty}
-					/>
+					<p class="text-[11px] text-slate-500 leading-snug">
+						{isOnline ? t('duty_online_msg') : t('duty_offline_msg')}
+					</p>
 				</div>
-				<p class="text-[11px] text-slate-500 leading-snug">
-					{isOnline ? t('duty_online_msg') : t('duty_offline_msg')}
-				</p>
-			</div>
+			{:else}
+				<div class="flex justify-center">
+					<button
+						type="button"
+						onclick={toggleDutyShift}
+						disabled={isTogglingDuty}
+						title="{t('shift_duty_mode')} ({isOnline ? t('on_duty') : t('off_duty')})"
+						class="w-11 h-11 rounded-xl border flex items-center justify-center transition-colors cursor-pointer {isOnline
+							? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+							: 'bg-slate-50 border-slate-200/80 text-slate-400 hover:text-slate-600'}"
+					>
+						<Power class="w-[18px] h-[18px]" />
+					</button>
+				</div>
+			{/if}
 		</div>
 
 		<!-- Rider Profile Footer Card -->
-		<div class="p-4 border-t border-slate-100 bg-white">
-			<div class="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors">
-				<div class="flex items-center gap-2.5">
+		{#if sidebarOpen}
+			<div class="p-4 border-t border-slate-100 bg-white">
+				<div class="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors">
+					<div class="flex items-center gap-2.5">
+						<Avatar class="w-9 h-9 border border-slate-200/80">
+							<AvatarFallback class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs">
+								{(auth.user?.full_name || 'Rider').slice(0, 2).toUpperCase()}
+							</AvatarFallback>
+						</Avatar>
+						<div class="flex flex-col text-left">
+							<span class="text-xs font-bold text-slate-900 truncate max-w-[110px]">
+								{auth.user?.full_name || (i18n.isBangla ? 'রাইডার' : 'Rider')}
+							</span>
+							<div class="flex items-center gap-1 text-[10px] text-slate-500 font-medium">
+								<span>{vehicleLabel(rider?.vehicle_type)}</span>
+								<span>•</span>
+								<span class="text-amber-500 flex items-center font-bold">
+									{formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '0.0')} <Star class="w-2.5 h-2.5 fill-amber-500 ml-0.5 inline" />
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<Button
+						variant="ghost"
+						size="icon"
+						class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+						onclick={handleLogout}
+						title={t('logout')}
+					>
+						<LogOut class="w-4 h-4" />
+					</Button>
+				</div>
+			</div>
+		{:else}
+			<div class="p-2.5 border-t border-slate-100 bg-white flex flex-col items-center gap-1.5">
+				<a href="/rider/profile" title={auth.user?.full_name || t('profile')}>
 					<Avatar class="w-9 h-9 border border-slate-200/80">
 						<AvatarFallback class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs">
 							{(auth.user?.full_name || 'Rider').slice(0, 2).toUpperCase()}
 						</AvatarFallback>
 					</Avatar>
-					<div class="flex flex-col text-left">
-						<span class="text-xs font-bold text-slate-900 truncate max-w-[110px]">
-							{auth.user?.full_name || (i18n.isBangla ? 'রাইডার' : 'Rider')}
-						</span>
-						<div class="flex items-center gap-1 text-[10px] text-slate-500 font-medium">
-							<span>{rider?.vehicle_type === 'bicycle' ? (i18n.isBangla ? 'সাইকেল' : 'Bicycle') : rider?.vehicle_type === 'scooter' ? (i18n.isBangla ? 'স্কুটার' : 'Scooter') : (i18n.isBangla ? 'মোটরসাইকেল' : 'Motorbike')}</span>
-							<span>•</span>
-							<span class="text-amber-500 flex items-center font-bold">
-								{formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '5.0')} <Star class="w-2.5 h-2.5 fill-amber-500 ml-0.5 inline" />
-							</span>
-						</div>
-					</div>
-				</div>
-
-				<Button
-					variant="ghost"
-					size="icon"
-					class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+				</a>
+				<button
+					type="button"
 					onclick={handleLogout}
 					title={t('logout')}
+					class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
 				>
-					<LogOut class="w-4 h-4" />
-				</Button>
+					<LogOut class="w-[18px] h-[18px]" />
+				</button>
 			</div>
-		</div>
+		{/if}
 	</aside>
 
 	<!-- Mobile Sidebar Drawer -->
@@ -471,7 +547,7 @@
 						<div class="flex flex-col text-left">
 							<span class="text-xs font-bold text-slate-900">{auth.user?.full_name || (i18n.isBangla ? 'রাইডার' : 'Rider')}</span>
 							<span class="text-[10px] text-slate-500">
-								{rider?.vehicle_type === 'bicycle' ? (i18n.isBangla ? 'সাইকেল' : 'Bicycle') : rider?.vehicle_type === 'scooter' ? (i18n.isBangla ? 'স্কুটার' : 'Scooter') : (i18n.isBangla ? 'মোটরসাইকেল' : 'Motorbike')} • {formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '5.0')} {t('rating_label')}
+								{vehicleLabel(rider?.vehicle_type)} • {formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '0.0')} {t('rating_label')}
 							</span>
 						</div>
 					</div>
@@ -489,7 +565,7 @@
 	{/if}
 
 	<!-- Canvas Wrapper -->
-	<div class="flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-200 {sidebarOpen ? 'lg:pl-72' : 'lg:pl-0'}">
+	<div class="flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-200 {sidebarOpen ? 'lg:pl-72' : 'lg:pl-20'}">
 		<!-- Mobile Top Header -->
 		<header class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 shadow-2xs select-none">
 			<div class="flex items-center gap-2">

@@ -178,8 +178,8 @@ class ApiClient {
 		return this.request<T>('PATCH', endpoint, body, headers);
 	}
 
-	delete<T>(endpoint: string, headers: Record<string, string> = {}) {
-		return this.request<T>('DELETE', endpoint, undefined, headers);
+	delete<T>(endpoint: string, body?: unknown, headers: Record<string, string> = {}) {
+		return this.request<T>('DELETE', endpoint, body, headers);
 	}
 
 	async upload<T>(endpoint: string, formData: FormData, headers: Record<string, string> = {}): Promise<ApiResponse<T>> {

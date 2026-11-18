@@ -39,6 +39,7 @@ func (h *NotificationHandler) RegisterRoutes(r chi.Router, authMiddleware func(h
 		protected.Put("/preferences", h.UpdatePreferences)
 		protected.Post("/push-token", h.RegisterPushToken)
 		protected.Delete("/push-token", h.RemovePushToken)
+		protected.Post("/test", h.SendTestNotification)
 	})
 }
 
@@ -188,4 +189,25 @@ func (h *NotificationHandler) RemovePushToken(w http.ResponseWriter, r *http.Req
 	}
 
 	response.Success(w, http.StatusOK, "Push token removed", nil)
+}
+
+func (h *NotificationHandler) SendTestNotification(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	notif, err := h.service.SendNotification(r.Context(), &CreateNotificationRequest{
+		UserID: userID,
+		Type:   "test",
+		Title:  "🎉 KAZI Test Push Notification",
+		Body:   "Firebase Cloud Messaging (FCM v1) is working perfectly!",
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Test notification dispatched", notif)
 }

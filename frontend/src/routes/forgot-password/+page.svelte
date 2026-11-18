@@ -133,7 +133,7 @@
 								bind:value={code}
 								type="text"
 								maxlength={6}
-								placeholder="৬ সংখ্যার OTP (ডেভ: 123456)"
+								placeholder="৬ সংখ্যার OTP"
 								class="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-sm tracking-widest font-bold text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
 							/>
 						</div>

@@ -28,7 +28,7 @@ type Driver struct {
 	LastLocationUpdate *time.Time `json:"last_location_update,omitempty"`
 	SOSContactName     *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
 	SOSContactPhone    *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`
-	BankAccount        JSON       `gorm:"type:jsonb" json:"-"`
+	BankAccount        JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
 	CreatedAt          time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt          time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt          *time.Time `gorm:"index" json:"-"`

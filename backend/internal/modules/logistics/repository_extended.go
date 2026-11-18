@@ -2,8 +2,10 @@ package logistics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,7 +21,7 @@ func (r *logisticsRepository) CreateOnboardingApplication(ctx context.Context, a
 
 func (r *logisticsRepository) GetOnboardingByUserID(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error) {
 	var app models.DriverOnboardingApplication
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").First(&app).Error
+	err := r.db.WithContext(ctx).Preload("City").Where("user_id = ?", userID).Order("created_at DESC").First(&app).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -28,7 +30,7 @@ func (r *logisticsRepository) GetOnboardingByUserID(ctx context.Context, userID 
 
 func (r *logisticsRepository) GetOnboardingByID(ctx context.Context, id uuid.UUID) (*models.DriverOnboardingApplication, error) {
 	var app models.DriverOnboardingApplication
-	err := r.db.WithContext(ctx).Preload("User").First(&app, "id = ?", id).Error
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").First(&app, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -40,19 +42,36 @@ func (r *logisticsRepository) UpdateOnboarding(ctx context.Context, id uuid.UUID
 }
 
 func (r *logisticsRepository) ListPendingOnboardings(ctx context.Context, limit, offset int) ([]models.DriverOnboardingApplication, int64, error) {
-	if limit <= 0 {
-		limit = 20
+	return r.ListOnboardingApplications(ctx, "pending_all", limit, offset)
+}
+
+func (r *logisticsRepository) ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 25
 	}
+	q := r.db.WithContext(ctx).Model(&models.DriverOnboardingApplication{})
+	switch statusFilter {
+	case "", "all":
+		// no filter
+	case "pending_all":
+		q = q.Where("status IN ('pending','documents_uploaded','under_review')")
+	default:
+		q = q.Where("status = ?", statusFilter)
+	}
+
 	var total int64
-	r.db.WithContext(ctx).Model(&models.DriverOnboardingApplication{}).
-		Where("status IN ('pending','documents_uploaded','under_review')").
-		Count(&total)
+	q.Count(&total)
 
 	var apps []models.DriverOnboardingApplication
-	err := r.db.WithContext(ctx).Preload("User").
-		Where("status IN ('pending','documents_uploaded','under_review')").
-		Order("created_at ASC").Offset(offset).Limit(limit).Find(&apps).Error
+	err := q.Preload("User").Preload("City").
+		Order("created_at DESC").Offset(offset).Limit(limit).Find(&apps).Error
 	return apps, total, err
+}
+
+func (r *logisticsRepository) ListActiveCities(ctx context.Context) ([]models.City, error) {
+	var cities []models.City
+	err := r.db.WithContext(ctx).Where("is_active = true").Order("name ASC").Find(&cities).Error
+	return cities, err
 }
 
 func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error {
@@ -60,6 +79,9 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		var app models.DriverOnboardingApplication
 		if err := tx.First(&app, "id = ?", appID).Error; err != nil {
 			return err
+		}
+		if app.Status == models.OnboardingApproved {
+			return nil // idempotent
 		}
 
 		now := time.Now().UTC()
@@ -72,34 +94,111 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			return err
 		}
 
-		driver := models.Driver{
-			UserID:        app.UserID,
-			VehicleType:   app.VehicleType,
-			VehicleNumber: app.VehicleNumber,
-			LicenseNumber: app.LicenseNumber,
-			LicenseExpiry: app.LicenseExpiry,
-			NIDNumber:     app.NIDNumber,
-			CityID:        app.CityID,
-			Status:        models.DriverStatusOffline,
-			IsVerified:    true,
+		// Bundle verified onboarding documents into drivers.documents JSONB
+		docMap := map[string]string{}
+		if app.NIDFrontURL != nil && *app.NIDFrontURL != "" {
+			docMap["nid_front"] = *app.NIDFrontURL
 		}
-		return tx.Create(&driver).Error
+		if app.NIDBackURL != nil && *app.NIDBackURL != "" {
+			docMap["nid_back"] = *app.NIDBackURL
+		}
+		if app.LicenseURL != nil && *app.LicenseURL != "" {
+			docMap["license"] = *app.LicenseURL
+		}
+		if app.VehiclePhotoURL != nil && *app.VehiclePhotoURL != "" {
+			docMap["vehicle_photo"] = *app.VehiclePhotoURL
+		}
+		if app.SelfieURL != nil && *app.SelfieURL != "" {
+			docMap["selfie"] = *app.SelfieURL
+		}
+		docBytes, _ := json.Marshal(docMap)
+
+		// Upsert driver profile safely (prevents duplicate user_id crash)
+		var existing models.Driver
+		findErr := tx.Where("user_id = ?", app.UserID).First(&existing).Error
+		if errors.Is(findErr, gorm.ErrRecordNotFound) {
+			driver := models.Driver{
+				UserID:        app.UserID,
+				VehicleType:   app.VehicleType,
+				VehicleNumber: app.VehicleNumber,
+				LicenseNumber: app.LicenseNumber,
+				LicenseExpiry: app.LicenseExpiry,
+				NIDNumber:     app.NIDNumber,
+				NIDVerified:   true,
+				Documents:     models.JSON(docBytes),
+				CityID:        app.CityID,
+				Status:        models.DriverStatusOffline,
+				IsVerified:    true,
+			}
+			if err := tx.Create(&driver).Error; err != nil {
+				return err
+			}
+		} else if findErr == nil {
+			if err := tx.Model(&existing).Updates(map[string]interface{}{
+				"vehicle_type":   app.VehicleType,
+				"vehicle_number": app.VehicleNumber,
+				"license_number": app.LicenseNumber,
+				"license_expiry": app.LicenseExpiry,
+				"nid_number":     app.NIDNumber,
+				"nid_verified":   true,
+				"documents":      models.JSON(docBytes),
+				"city_id":        app.CityID,
+				"is_verified":    true,
+				"updated_at":     now,
+			}).Error; err != nil {
+				return err
+			}
+		} else {
+			return findErr
+		}
+
+		// Upgrade customer role -> driver (never downgrade admin/super_admin)
+		return tx.Exec(`
+			UPDATE users
+			SET role = 'driver', updated_at = now()
+			WHERE id = ? AND role = 'customer'`, app.UserID).Error
 	})
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────
 
 func (r *logisticsRepository) CreateSOSEvent(ctx context.Context, sos *models.DriverSOSEvent) error {
+	if sos.Location == nil && (sos.Latitude != 0 || sos.Longitude != 0) {
+		sos.Location = models.NewGeoPoint(sos.Latitude, sos.Longitude)
+	}
 	return r.db.WithContext(ctx).Create(sos).Error
 }
 
-func (r *logisticsRepository) GetActiveSOSByDriver(ctx context.Context, driverID uuid.UUID) (*models.DriverSOSEvent, error) {
+func (r *logisticsRepository) GetSOSEventByID(ctx context.Context, sosID uuid.UUID) (*models.DriverSOSEvent, error) {
 	var sos models.DriverSOSEvent
-	err := r.db.WithContext(ctx).Where("driver_id = ? AND status = 'active'", driverID).First(&sos).Error
+	err := r.db.WithContext(ctx).Preload("Driver").Preload("Driver.User").First(&sos, "id = ?", sosID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	return &sos, err
+}
+
+func (r *logisticsRepository) GetActiveSOSByDriver(ctx context.Context, driverID uuid.UUID) (*models.DriverSOSEvent, error) {
+	var sos models.DriverSOSEvent
+	err := r.db.WithContext(ctx).Where("driver_id = ? AND status IN ('active','acknowledged')", driverID).
+		Order("created_at DESC").First(&sos).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &sos, err
+}
+
+func (r *logisticsRepository) GetDriverSOSHistory(ctx context.Context, driverID uuid.UUID, limit int) ([]models.DriverSOSEvent, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	var events []models.DriverSOSEvent
+	err := r.db.WithContext(ctx).
+		Where("driver_id = ?", driverID).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&events).Error
+	return events, err
 }
 
 func (r *logisticsRepository) UpdateSOSStatus(ctx context.Context, sosID uuid.UUID, status string, acknowledgedBy *uuid.UUID) error {
@@ -146,19 +245,25 @@ func (r *logisticsRepository) GetDriverIncentiveProgress(ctx context.Context, dr
 }
 
 func (r *logisticsRepository) UpsertIncentiveProgress(ctx context.Context, driverID, ruleID uuid.UUID, periodDate time.Time, increment int, target int) error {
+	isDone := increment >= target
+	var completedAt *time.Time
+	if isDone {
+		now := time.Now().UTC()
+		completedAt = &now
+	}
 	sql := `
-		INSERT INTO driver_incentive_progress (id, driver_id, rule_id, period_date, current_value, target_value, created_at)
-		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, now())
+		INSERT INTO driver_incentive_progress (id, driver_id, rule_id, period_date, current_value, target_value, is_completed, completed_at, created_at)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, now())
 		ON CONFLICT (driver_id, rule_id, period_date)
-		DO UPDATE SET current_value = driver_incentive_progress.current_value + ?,
-		              is_completed = (driver_incentive_progress.current_value + ?) >= driver_incentive_progress.target_value,
-		              completed_at = CASE WHEN (driver_incentive_progress.current_value + ?) >= driver_incentive_progress.target_value
+		DO UPDATE SET current_value = driver_incentive_progress.current_value + CAST(? AS int),
+		              is_completed = (driver_incentive_progress.current_value + CAST(? AS int)) >= driver_incentive_progress.target_value,
+		              completed_at = CASE WHEN (driver_incentive_progress.current_value + CAST(? AS int)) >= driver_incentive_progress.target_value
 		                             THEN COALESCE(driver_incentive_progress.completed_at, now())
 		                             ELSE driver_incentive_progress.completed_at END`
-	return r.db.WithContext(ctx).Exec(sql, driverID, ruleID, periodDate, increment, target, increment, increment, increment).Error
+	return r.db.WithContext(ctx).Exec(sql, driverID, ruleID, periodDate, increment, target, isDone, completedAt, increment, increment, increment).Error
 }
 
-// ── Cashout ─────────────────────────────────────────────────────────
+// ── Cashout & Earnings Ledger ───────────────────────────────────────
 
 func (r *logisticsRepository) CreateCashoutRequest(ctx context.Context, req *models.DriverCashoutRequest) error {
 	return r.db.WithContext(ctx).Create(req).Error
@@ -166,35 +271,88 @@ func (r *logisticsRepository) CreateCashoutRequest(ctx context.Context, req *mod
 
 func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uuid.UUID) (*CashoutSummary, error) {
 	var driver models.Driver
-	if err := r.db.WithContext(ctx).Select("total_earnings").First(&driver, "id = ?", driverID).Error; err != nil {
+	if err := r.db.WithContext(ctx).Select("user_id, total_earnings, bank_account").First(&driver, "id = ?", driverID).Error; err != nil {
 		return nil, err
 	}
 
-	var pendingSum int64
-	r.db.WithContext(ctx).Model(&models.DriverCashoutRequest{}).
-		Where("driver_id = ? AND status IN ('pending','processing')", driverID).
-		Select("COALESCE(SUM(amount), 0)").Row().Scan(&pendingSum)
+	var pendingStats struct {
+		Sum   int64 `gorm:"column:sum"`
+		Count int64 `gorm:"column:cnt"`
+	}
+	r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount), 0)::bigint AS sum, COUNT(*)::bigint AS cnt
+		FROM driver_cashout_requests
+		WHERE driver_id = ? AND status IN ('pending','processing')`, driverID).Scan(&pendingStats)
 
 	var completedSum int64
 	r.db.WithContext(ctx).Model(&models.DriverCashoutRequest{}).
 		Where("driver_id = ? AND status = 'completed'", driverID).
-		Select("COALESCE(SUM(amount), 0)").Row().Scan(&completedSum)
+		Select("COALESCE(SUM(amount), 0)::bigint").Row().Scan(&completedSum)
+
+	_, bstDayStartUTC := bstTodayBounds(time.Now().UTC())
+	var todaySum int64
+	r.db.WithContext(ctx).Model(&models.DriverCashoutRequest{}).
+		Where("driver_id = ? AND status IN ('pending','processing','completed') AND created_at >= ?", driverID, bstDayStartUTC).
+		Select("COALESCE(SUM(amount), 0)::bigint").Row().Scan(&todaySum)
+
+	var walletBalance int64
+	if driver.UserID != uuid.Nil {
+		_ = r.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(balance, 0)::bigint
+			FROM wallets
+			WHERE user_id = ?
+			LIMIT 1`, driver.UserID).Scan(&walletBalance).Error
+	}
+
+	avail := driver.TotalEarnings - pendingStats.Sum - completedSum
+	if avail < 0 {
+		avail = 0
+	}
 
 	return &CashoutSummary{
-		AvailableBalance: driver.TotalEarnings - pendingSum,
-		PendingCashouts:  pendingSum,
-		TotalCashedOut:   completedSum,
+		AvailableBalance:   avail,
+		PendingCashouts:    pendingStats.Sum,
+		PendingCount:       pendingStats.Count,
+		TotalCashedOut:     completedSum,
+		TotalEarnings:      driver.TotalEarnings,
+		WalletBalance:      walletBalance,
+		MinCashout:         minCashoutAmount,
+		MaxDailyCashout:    maxDailyCashoutAmount,
+		TodayCashedOut:     todaySum,
+		SavedPayoutAccount: parseSavedPayoutAccount(driver.BankAccount),
 	}, nil
 }
 
-func (r *logisticsRepository) GetDriverCashoutHistory(ctx context.Context, driverID uuid.UUID, limit int) ([]models.DriverCashoutRequest, error) {
+func (r *logisticsRepository) GetDriverCashoutHistory(ctx context.Context, driverID uuid.UUID, statusFilter string, limit int) ([]models.DriverCashoutRequest, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
 	}
-	var reqs []models.DriverCashoutRequest
-	err := r.db.WithContext(ctx).Where("driver_id = ?", driverID).
-		Order("created_at DESC").Limit(limit).Find(&reqs).Error
+	reqs := make([]models.DriverCashoutRequest, 0)
+	q := r.db.WithContext(ctx).Where("driver_id = ?", driverID)
+	sf := strings.ToLower(strings.TrimSpace(statusFilter))
+	if sf != "" && sf != "all" {
+		q = q.Where("status = ?", sf)
+	}
+	err := q.Order("created_at DESC").Limit(limit).Find(&reqs).Error
 	return reqs, err
+}
+
+func (r *logisticsRepository) GetDriverEarningsLedger(ctx context.Context, driverID uuid.UUID, earningType string, limit int) ([]models.DriverEarning, error) {
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
+	}
+	entries := make([]models.DriverEarning, 0)
+	q := r.db.WithContext(ctx).Where("driver_id = ?", driverID)
+	et := strings.ToLower(strings.TrimSpace(earningType))
+	if et != "" && et != "all" {
+		q = q.Where("type = ?", et)
+	}
+	err := q.Order("created_at DESC").Limit(limit).Find(&entries).Error
+	return entries, err
 }
 
 // ── Batch Orders ────────────────────────────────────────────────────
@@ -235,7 +393,7 @@ func (r *logisticsRepository) CompleteBatch(ctx context.Context, batchID uuid.UU
 
 func (r *logisticsRepository) GetLatestHeatmapData(ctx context.Context, cityID *uuid.UUID) ([]HeatmapPoint, error) {
 	query := r.db.WithContext(ctx).Model(&models.DemandHeatmapSnapshot{}).
-		Select("latitude as lat, longitude as lng, demand_score, active_orders, active_drivers, surge_multiplier").
+		Select("COALESCE(zone_id::text, '') AS zone_id, latitude AS lat, longitude AS lng, demand_score, active_orders, active_drivers, surge_multiplier").
 		Where("recorded_at > ?", time.Now().UTC().Add(-30*time.Minute)).
 		Order("demand_score DESC").Limit(100)
 
@@ -248,42 +406,423 @@ func (r *logisticsRepository) GetLatestHeatmapData(ctx context.Context, cityID *
 	return points, err
 }
 
-func (r *logisticsRepository) GenerateHeatmapSnapshot(ctx context.Context) error {
-	sql := `
-		INSERT INTO demand_heatmap_snapshots (id, latitude, longitude, demand_score, active_orders, active_drivers, surge_multiplier, recorded_at)
+// GetLiveZoneHeatmap computes real-time demand across active delivery zones directly
+// from PostgreSQL: active orders, online/busy drivers, and active surge_zones rules.
+func (r *logisticsRepository) GetLiveZoneHeatmap(ctx context.Context, cityID *uuid.UUID) ([]HeatmapPoint, error) {
+	whereCity := ""
+	args := []interface{}{}
+	if cityID != nil {
+		whereCity = " AND z.city_id = ?"
+		args = append(args, *cityID)
+	}
+
+	sql := fmt.Sprintf(`
+		WITH zone_centroids AS (
+			SELECT
+				z.id,
+				z.city_id,
+				z.name,
+				ST_Y(ST_Centroid(z.boundary::geometry)) AS lat,
+				ST_X(ST_Centroid(z.boundary::geometry)) AS lng,
+				ST_Centroid(z.boundary::geometry)::geography AS centroid_geog
+			FROM zones z
+			WHERE z.is_active = true
+			  AND z.boundary IS NOT NULL
+			  %s
+		),
+		zone_stats AS (
+			SELECT
+				zc.id AS zone_id,
+				zc.name AS zone_name,
+				zc.lat,
+				zc.lng,
+				(
+					SELECT COUNT(*)::int
+					FROM orders o
+					LEFT JOIN merchants m ON m.id = o.merchant_id
+					WHERE o.status IN ('pending', 'confirmed', 'preparing', 'ready', 'picked_up', 'on_the_way')
+					  AND (
+						  m.zone_id = zc.id
+						  OR (
+							  COALESCE(o.delivery_location, m.location) IS NOT NULL
+							  AND ST_DWithin(COALESCE(o.delivery_location, m.location), zc.centroid_geog, 3500)
+						  )
+					  )
+				) AS active_orders,
+				(
+					SELECT COUNT(*)::int
+					FROM drivers d
+					WHERE d.status IN ('online', 'busy')
+					  AND d.deleted_at IS NULL
+					  AND (
+						  d.zone_id = zc.id
+						  OR (
+							  d.current_location IS NOT NULL
+							  AND ST_DWithin(d.current_location, zc.centroid_geog, 3500)
+						  )
+					  )
+				) AS active_drivers,
+				COALESCE(
+					(
+						SELECT MAX(COALESCE(sz.surge_multiplier, sz.multiplier)::float8)
+						FROM surge_zones sz
+						WHERE sz.is_active = true
+						  AND (sz.zone_id = zc.id OR sz.zone_id IS NULL)
+						  AND (sz.starts_at IS NULL OR sz.starts_at <= now())
+						  AND (sz.ends_at IS NULL OR sz.ends_at >= now())
+					),
+					1.0
+				) AS surge_multiplier
+			FROM zone_centroids zc
+		)
 		SELECT
-			gen_random_uuid(),
-			ROUND(CAST(ST_Y(d.current_location::geometry) AS numeric), 3),
-			ROUND(CAST(ST_X(d.current_location::geometry) AS numeric), 3),
-			COALESCE(order_counts.cnt, 0) * 10.0 - COALESCE(driver_counts.cnt, 0) * 5.0,
-			COALESCE(order_counts.cnt, 0),
-			COALESCE(driver_counts.cnt, 0),
+			zone_id::text AS zone_id,
+			zone_name,
+			lat,
+			lng,
+			active_orders,
+			active_drivers,
+			surge_multiplier,
+			(surge_multiplier > 1.0) AS is_surge_active,
 			CASE
-				WHEN COALESCE(driver_counts.cnt, 0) = 0 THEN 2.0
-				WHEN COALESCE(order_counts.cnt, 0)::float / GREATEST(driver_counts.cnt, 1) > 3 THEN 1.5
-				WHEN COALESCE(order_counts.cnt, 0)::float / GREATEST(driver_counts.cnt, 1) > 2 THEN 1.3
-				ELSE 1.0
-			END,
-			now()
-		FROM drivers d
-		LEFT JOIN LATERAL (
-			SELECT COUNT(*) as cnt FROM orders o
-			WHERE o.status IN ('pending','preparing','ready')
-			AND o.delivery_lat IS NOT NULL
-			AND ST_DWithin(
-				ST_SetSRID(ST_MakePoint(o.delivery_lng, o.delivery_lat), 4326)::geography,
-				d.current_location, 3000
-			)
-		) order_counts ON true
-		LEFT JOIN LATERAL (
-			SELECT COUNT(*) as cnt FROM drivers d2
-			WHERE d2.status = 'online' AND d2.id != d.id
-			AND d2.current_location IS NOT NULL
-			AND ST_DWithin(d2.current_location, d.current_location, 3000)
-		) driver_counts ON true
-		WHERE d.status = 'online' AND d.current_location IS NOT NULL
-		LIMIT 200`
-	return r.db.WithContext(ctx).Exec(sql).Error
+				WHEN active_orders = 0 AND surge_multiplier <= 1.0 THEN 0.0
+				ELSE LEAST(100.0, GREATEST(5.0, (active_orders * 14.0) + ((surge_multiplier - 1.0) * 45.0) - (active_drivers * 2.5)))
+			END AS demand_score
+		FROM zone_stats
+		ORDER BY demand_score DESC, active_orders DESC, zone_name ASC
+	`, whereCity)
+
+	var points []HeatmapPoint
+	if err := r.db.WithContext(ctx).Raw(sql, args...).Scan(&points).Error; err != nil {
+		return nil, err
+	}
+	return points, nil
+}
+
+func (r *logisticsRepository) GenerateHeatmapSnapshot(ctx context.Context) error {
+	points, err := r.GetLiveZoneHeatmap(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if len(points) == 0 {
+		return nil
+	}
+	now := time.Now().UTC()
+	for _, pt := range points {
+		var zid *uuid.UUID
+		if parsed, parseErr := uuid.Parse(pt.ZoneID); parseErr == nil {
+			zid = &parsed
+		}
+		snap := models.DemandHeatmapSnapshot{
+			ZoneID:          zid,
+			Latitude:        pt.Latitude,
+			Longitude:       pt.Longitude,
+			DemandScore:     pt.DemandScore,
+			ActiveOrders:    pt.ActiveOrders,
+			ActiveDrivers:   pt.ActiveDrivers,
+			SurgeMultiplier: pt.SurgeMultiplier,
+			RecordedAt:      now,
+		}
+		_ = r.db.WithContext(ctx).Create(&snap).Error
+	}
+	return nil
+}
+
+// ── Shift Scheduling & Bookings ─────────────────────────────────────
+
+type shiftTemplate struct {
+	Title       string
+	TitleBn     string
+	StartTime   string
+	EndTime     string
+	BonusAmount int64
+	Surge       float64
+	IsPeak      bool
+	Capacity    int
+}
+
+var defaultShiftTemplates = []shiftTemplate{
+	{Title: "Morning Shift", TitleBn: "সকালের শিফট", StartTime: "08:00:00", EndTime: "12:00:00", BonusAmount: 15000, Surge: 1.00, IsPeak: false, Capacity: 8},
+	{Title: "Lunch Peak", TitleBn: "দুপুরের পিক আওয়ার", StartTime: "12:00:00", EndTime: "16:00:00", BonusAmount: 30000, Surge: 1.25, IsPeak: true, Capacity: 10},
+	{Title: "Evening Rush", TitleBn: "বিকালের শিফট", StartTime: "16:00:00", EndTime: "19:00:00", BonusAmount: 20000, Surge: 1.10, IsPeak: false, Capacity: 8},
+	{Title: "Dinner Super Peak", TitleBn: "রাতের সুপার পিক", StartTime: "19:00:00", EndTime: "23:00:00", BonusAmount: 45000, Surge: 1.40, IsPeak: true, Capacity: 12},
+}
+
+// EnsureUpcomingShiftSlots idempotently ensures real zone-linked shift slots exist in
+// PostgreSQL for the given dates using active rows from the `zones` table.
+func (r *logisticsRepository) EnsureUpcomingShiftSlots(ctx context.Context, dates []time.Time) error {
+	if len(dates) == 0 {
+		return nil
+	}
+	var activeZones []struct {
+		ID   uuid.UUID `gorm:"column:id"`
+		Name string    `gorm:"column:name"`
+	}
+	if err := r.db.WithContext(ctx).
+		Raw(`SELECT id, name FROM zones WHERE is_active = true ORDER BY name ASC LIMIT 20`).
+		Scan(&activeZones).Error; err != nil {
+		return err
+	}
+	if len(activeZones) == 0 {
+		return nil
+	}
+
+	for _, dt := range dates {
+		dateStr := dt.Format("2006-01-02")
+		var existingCount int64
+		_ = r.db.WithContext(ctx).
+			Raw(`SELECT COUNT(*)::bigint FROM rider_shift_slots WHERE shift_date = ? AND is_active = true`, dateStr).
+			Scan(&existingCount).Error
+		if existingCount > 0 {
+			continue
+		}
+		for _, z := range activeZones {
+			for _, tpl := range defaultShiftTemplates {
+				_ = r.db.WithContext(ctx).Exec(`
+					INSERT INTO rider_shift_slots (
+						zone_id, zone_name, shift_date, title, title_bn,
+						start_time, end_time, bonus_amount, surge_multiplier,
+						is_peak, max_capacity, is_active
+					)
+					VALUES (?, ?, ?::date, ?, ?, ?::time, ?::time, ?, ?, ?, ?, true)
+					ON CONFLICT (zone_id, shift_date, start_time, end_time) DO NOTHING`,
+					z.ID, z.Name, dateStr, tpl.Title, tpl.TitleBn,
+					tpl.StartTime, tpl.EndTime, tpl.BonusAmount, tpl.Surge,
+					tpl.IsPeak, tpl.Capacity,
+				).Error
+			}
+		}
+	}
+	return nil
+}
+
+func (r *logisticsRepository) ListShiftSlotsForDriver(ctx context.Context, driverID uuid.UUID, todayDate, tomorrowDate time.Time) ([]ShiftSlotResponse, error) {
+	todayStr := todayDate.Format("2006-01-02")
+	tomorrowStr := tomorrowDate.Format("2006-01-02")
+
+	type slotRow struct {
+		ID              uuid.UUID  `gorm:"column:id"`
+		ZoneID          *uuid.UUID `gorm:"column:zone_id"`
+		ZoneName        string     `gorm:"column:zone_name"`
+		ShiftDate       string     `gorm:"column:shift_date"`
+		Title           string     `gorm:"column:title"`
+		TitleBn         string     `gorm:"column:title_bn"`
+		StartTime       string     `gorm:"column:start_time"`
+		EndTime         string     `gorm:"column:end_time"`
+		BonusAmount     int64      `gorm:"column:bonus_amount"`
+		SurgeMultiplier float64    `gorm:"column:surge_multiplier"`
+		IsPeak          bool       `gorm:"column:is_peak"`
+		MaxCapacity     int        `gorm:"column:max_capacity"`
+		BookedCount     int        `gorm:"column:booked_count"`
+		BookingID       *uuid.UUID `gorm:"column:booking_id"`
+	}
+
+	var rows []slotRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			s.id,
+			s.zone_id,
+			s.zone_name,
+			to_char(s.shift_date, 'YYYY-MM-DD') AS shift_date,
+			s.title,
+			s.title_bn,
+			to_char(s.start_time, 'HH24:MI') AS start_time,
+			to_char(s.end_time, 'HH24:MI') AS end_time,
+			s.bonus_amount::bigint AS bonus_amount,
+			GREATEST(
+				s.surge_multiplier::float8,
+				COALESCE(
+					(
+						SELECT MAX(COALESCE(sz.surge_multiplier, sz.multiplier)::float8)
+						FROM surge_zones sz
+						WHERE sz.is_active = true
+						  AND (sz.zone_id = s.zone_id OR sz.zone_id IS NULL)
+						  AND (sz.starts_at IS NULL OR sz.starts_at <= now())
+						  AND (sz.ends_at IS NULL OR sz.ends_at >= now())
+					),
+					1.0
+				)
+			) AS surge_multiplier,
+			s.is_peak,
+			s.max_capacity::int AS max_capacity,
+			COALESCE(b_all.cnt, 0)::int AS booked_count,
+			b_me.id AS booking_id
+		FROM rider_shift_slots s
+		LEFT JOIN (
+			SELECT slot_id, COUNT(*)::int AS cnt
+			FROM rider_shift_bookings
+			WHERE status != 'cancelled'
+			GROUP BY slot_id
+		) b_all ON b_all.slot_id = s.id
+		LEFT JOIN rider_shift_bookings b_me
+			ON b_me.slot_id = s.id AND b_me.driver_id = ? AND b_me.status != 'cancelled'
+		WHERE s.is_active = true
+		  AND s.shift_date IN (?::date, ?::date)
+		ORDER BY s.shift_date ASC, s.start_time ASC, s.zone_name ASC
+	`, driverID, todayStr, tomorrowStr).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]ShiftSlotResponse, 0, len(rows))
+	for _, rw := range rows {
+		dayKey := "today"
+		if rw.ShiftDate == tomorrowStr {
+			dayKey = "tomorrow"
+		}
+		spotsLeft := rw.MaxCapacity - rw.BookedCount
+		if spotsLeft < 0 {
+			spotsLeft = 0
+		}
+		out = append(out, ShiftSlotResponse{
+			ID:              rw.ID,
+			ZoneID:          rw.ZoneID,
+			ZoneName:        rw.ZoneName,
+			ShiftDate:       rw.ShiftDate,
+			DayKey:          dayKey,
+			Title:           rw.Title,
+			TitleBn:         rw.TitleBn,
+			StartTime:       rw.StartTime,
+			EndTime:         rw.EndTime,
+			BonusAmount:     rw.BonusAmount,
+			SurgeMultiplier: rw.SurgeMultiplier,
+			IsPeak:          rw.IsPeak,
+			MaxCapacity:     rw.MaxCapacity,
+			BookedCount:     rw.BookedCount,
+			SpotsLeft:       spotsLeft,
+			IsBooked:        rw.BookingID != nil && *rw.BookingID != uuid.Nil,
+			BookingID:       rw.BookingID,
+		})
+	}
+	return out, nil
+}
+
+func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotID uuid.UUID) (*ShiftSlotResponse, error) {
+	var result *ShiftSlotResponse
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var slot struct {
+			ID              uuid.UUID  `gorm:"column:id"`
+			ZoneID          *uuid.UUID `gorm:"column:zone_id"`
+			ZoneName        string     `gorm:"column:zone_name"`
+			ShiftDate       string     `gorm:"column:shift_date"`
+			Title           string     `gorm:"column:title"`
+			TitleBn         string     `gorm:"column:title_bn"`
+			StartTime       string     `gorm:"column:start_time"`
+			EndTime         string     `gorm:"column:end_time"`
+			BonusAmount     int64      `gorm:"column:bonus_amount"`
+			SurgeMultiplier float64    `gorm:"column:surge_multiplier"`
+			IsPeak          bool       `gorm:"column:is_peak"`
+			MaxCapacity     int        `gorm:"column:max_capacity"`
+			IsActive        bool       `gorm:"column:is_active"`
+		}
+		if err := tx.Raw(`
+			SELECT
+				id, zone_id, zone_name,
+				to_char(shift_date, 'YYYY-MM-DD') AS shift_date,
+				title, title_bn,
+				to_char(start_time, 'HH24:MI') AS start_time,
+				to_char(end_time, 'HH24:MI') AS end_time,
+				bonus_amount::bigint AS bonus_amount,
+				surge_multiplier::float8 AS surge_multiplier,
+				is_peak, max_capacity::int AS max_capacity, is_active
+			FROM rider_shift_slots
+			WHERE id = ?
+			FOR UPDATE`, slotID).Scan(&slot).Error; err != nil || slot.ID == uuid.Nil {
+			return errors.New("shift slot not found")
+		}
+		if !slot.IsActive {
+			return errors.New("shift slot is no longer active")
+		}
+
+		// Prevent duplicate active booking on same slot
+		var dupCnt int64
+		_ = tx.Raw(`SELECT COUNT(*)::bigint FROM rider_shift_bookings WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'`, slotID, driverID).Scan(&dupCnt).Error
+		if dupCnt > 0 {
+			return errors.New("you have already booked this shift")
+		}
+
+		// Prevent overlapping shift bookings on the same day
+		var overlapCnt int64
+		_ = tx.Raw(`
+			SELECT COUNT(*)::bigint
+			FROM rider_shift_bookings b
+			JOIN rider_shift_slots s ON s.id = b.slot_id
+			WHERE b.driver_id = ?
+			  AND b.status != 'cancelled'
+			  AND s.shift_date = ?::date
+			  AND s.start_time < ?::time
+			  AND s.end_time > ?::time`,
+			driverID, slot.ShiftDate, slot.EndTime, slot.StartTime,
+		).Scan(&overlapCnt).Error
+		if overlapCnt > 0 {
+			return errors.New("you already have another shift booked during this time window")
+		}
+
+		// Atomic capacity check
+		var bookedCnt int
+		_ = tx.Raw(`SELECT COUNT(*)::int FROM rider_shift_bookings WHERE slot_id = ? AND status != 'cancelled'`, slotID).Scan(&bookedCnt).Error
+		if bookedCnt >= slot.MaxCapacity {
+			return errors.New("this shift slot is full")
+		}
+
+		bookingID := uuid.New()
+		if err := tx.Exec(`
+			INSERT INTO rider_shift_bookings (id, slot_id, driver_id, status, booked_at)
+			VALUES (?, ?, ?, 'booked', now())`, bookingID, slotID, driverID).Error; err != nil {
+			return err
+		}
+
+		newBooked := bookedCnt + 1
+		spotsLeft := slot.MaxCapacity - newBooked
+		if spotsLeft < 0 {
+			spotsLeft = 0
+		}
+		bstToday := time.Now().UTC().Add(6 * time.Hour).Format("2006-01-02")
+		dayKey := "tomorrow"
+		if slot.ShiftDate == bstToday {
+			dayKey = "today"
+		}
+		result = &ShiftSlotResponse{
+			ID:              slot.ID,
+			ZoneID:          slot.ZoneID,
+			ZoneName:        slot.ZoneName,
+			ShiftDate:       slot.ShiftDate,
+			DayKey:          dayKey,
+			Title:           slot.Title,
+			TitleBn:         slot.TitleBn,
+			StartTime:       slot.StartTime,
+			EndTime:         slot.EndTime,
+			BonusAmount:     slot.BonusAmount,
+			SurgeMultiplier: slot.SurgeMultiplier,
+			IsPeak:          slot.IsPeak,
+			MaxCapacity:     slot.MaxCapacity,
+			BookedCount:     newBooked,
+			SpotsLeft:       spotsLeft,
+			IsBooked:        true,
+			BookingID:       &bookingID,
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (r *logisticsRepository) CancelShiftBooking(ctx context.Context, driverID, slotID uuid.UUID) error {
+	res := r.db.WithContext(ctx).Exec(`
+		UPDATE rider_shift_bookings
+		SET status = 'cancelled', cancelled_at = now()
+		WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'`,
+		slotID, driverID,
+	)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("no active booking found for this shift")
+	}
+	return nil
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

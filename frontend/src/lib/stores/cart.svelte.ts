@@ -1,3 +1,5 @@
+import { pixel } from '$lib/utils/pixel';
+
 export interface CartAddon {
 	id: string;
 	name: string;
@@ -116,6 +118,13 @@ class CartStore {
 		}
 
 		this.persist();
+		pixel.trackAddToCart({
+			id: item.id,
+			name: item.name,
+			price: item.price,
+			quantity,
+			restaurantName: restName
+		});
 		return true;
 	}
 

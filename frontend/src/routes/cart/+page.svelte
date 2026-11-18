@@ -4,7 +4,9 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { pixel } from '$lib/utils/pixel';
 	import { t, formatPrice, formatNumber, i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -48,10 +50,17 @@
 	let placingOrder = $state(false);
 	let validatingCoupon = $state(false);
 
+	const DEFAULT_DHAKA_LAT = 23.7461;
+	const DEFAULT_DHAKA_LNG = 90.3742;
+
 	// Checkout fields — initialized from userLocation instead of hardcoded address
-	let deliveryAddress = $state(userLocation.address || '');
-	let deliveryLat = $state(userLocation.lat || 23.7461);
-	let deliveryLng = $state(userLocation.lng || 90.3742);
+	const initialAddress = userLocation.address || '';
+	let deliveryAddress = $state(initialAddress);
+	let deliveryLat = $state(userLocation.lat || DEFAULT_DHAKA_LAT);
+	let deliveryLng = $state(userLocation.lng || DEFAULT_DHAKA_LNG);
+	// Tracks whether deliveryAddress is still the unset/fallback value, so a saved
+	// default address can be applied once without overwriting a real user-entered address
+	let isDefaultAddress = $state(!initialAddress.trim());
 	let deliveryNotes = $state('');
 	let paymentMethod = $state('CASH_ON_DELIVERY');
 	let couponInput = $state('');
@@ -62,6 +71,55 @@
 	let scheduledAt = $state('');
 	let savedAddresses = $state<UserAddress[]>([]);
 	let walletBalance = $state<number | null>(null);
+
+	// Admin-controlled payment-method toggles (GET /settings/public, group "payment-methods").
+	// Defaults to true (fail open) until loaded, or if the fetch fails, so a settings-endpoint
+	// hiccup never hides every payment option at checkout.
+	let paymentMethodFlags = $state<Record<string, boolean>>({
+		cod_enabled: true,
+		wallet_enabled: true,
+		bkash_enabled: true,
+		nagad_enabled: true,
+		sslcommerz_enabled: true
+	});
+
+	const basePaymentMethods = [
+		{ id: 'CASH_ON_DELIVERY', flagKey: 'cod_enabled', title: () => t('cash_on_delivery'), desc: () => t('cod_desc'), icon: Banknote },
+		{ id: 'BKASH', flagKey: 'bkash_enabled', title: () => 'bKash', desc: () => 'তাৎক্ষণিক মোবাইল পেমেন্ট', icon: Smartphone },
+		{ id: 'NAGAD', flagKey: 'nagad_enabled', title: () => 'Nagad', desc: () => 'দ্রুত ও সহজ পেমেন্ট', icon: Smartphone },
+		{ id: 'CARD', flagKey: 'sslcommerz_enabled', title: () => 'Visa / Mastercard', desc: () => 'নিরাপদ কার্ড পেমেন্ট', icon: CreditCard },
+		{
+			id: 'WALLET',
+			flagKey: 'wallet_enabled',
+			title: () => 'KAZI ওয়ালেট',
+			desc: () => (walletBalance !== null ? `ব্যালেন্স: ৳${walletBalance.toFixed(0)}` : 'ওয়ালেট ব্যালেন্স থেকে'),
+			icon: Wallet
+		}
+	];
+
+	let availablePaymentMethods = $derived(
+		basePaymentMethods
+			.filter((pm) => paymentMethodFlags[pm.flagKey] !== false)
+			.map((pm) => ({ id: pm.id, title: pm.title(), desc: pm.desc(), icon: pm.icon }))
+	);
+
+	async function loadPaymentMethodFlags() {
+		try {
+			const res = await api.get<Record<string, Record<string, any>>>('/settings/public');
+			if (res.success && res.data && res.data['payment-methods']) {
+				const g = res.data['payment-methods'];
+				paymentMethodFlags = {
+					cod_enabled: g.cod_enabled !== false,
+					wallet_enabled: g.wallet_enabled !== false,
+					bkash_enabled: g.bkash_enabled !== false,
+					nagad_enabled: g.nagad_enabled !== false,
+					sslcommerz_enabled: g.sslcommerz_enabled !== false
+				};
+			}
+		} catch {
+			// silent fail — keep the fail-open defaults above
+		}
+	}
 
 	let payableTotal = $derived(
 		Math.max(0, cart.grandTotal + (isPriority ? 25 : 0) + tipAmount)
@@ -82,8 +140,9 @@
 			if (addrRes?.success && Array.isArray(addrRes.data) && addrRes.data.length > 0) {
 				savedAddresses = addrRes.data;
 				const def = addrRes.data.find((a) => a.is_default) || addrRes.data[0];
-				if (!deliveryAddress.trim() || deliveryAddress === 'ধানমন্ডি, ঢাকা') {
+				if (isDefaultAddress) {
 					deliveryAddress = def.full_address;
+					isDefaultAddress = false;
 					if (def.latitude && def.longitude) {
 						deliveryLat = def.latitude;
 						deliveryLng = def.longitude;
@@ -103,6 +162,7 @@
 
 	function selectSavedAddress(addr: UserAddress) {
 		deliveryAddress = addr.full_address;
+		isDefaultAddress = false;
 		if (addr.latitude && addr.longitude) {
 			deliveryLat = addr.latitude;
 			deliveryLng = addr.longitude;
@@ -203,8 +263,8 @@
 				merchant_id: cart.restaurantId,
 				items: itemsPayload,
 				delivery_address: deliveryAddress.trim(),
-				delivery_lat: deliveryLat || 23.7461,
-				delivery_lng: deliveryLng || 90.3742,
+				delivery_lat: deliveryLat || DEFAULT_DHAKA_LAT,
+				delivery_lng: deliveryLng || DEFAULT_DHAKA_LNG,
 				special_instructions: notesCombined,
 				payment_method: paymentMethodMap[paymentMethod] || paymentMethod.toLowerCase(),
 				coupon_code: cart.couponCode || '',
@@ -222,6 +282,19 @@
 			}>('/orders', payload);
 
 			if (res.success && res.data) {
+				pixel.trackPurchase({
+					orderId: res.data.id,
+					orderNumber: res.data.order_number,
+					total: cart.grandTotal,
+					items: cart.items.map((i) => ({
+						id: i.menuItemId,
+						name: i.name,
+						price: i.price,
+						quantity: i.quantity
+					})),
+					email: auth.user?.email,
+					phone: auth.user?.phone
+				});
 				toast.success(`অর্ডার #${res.data.order_number} সফলভাবে প্লেস হয়েছে!`);
 				cart.clear();
 				goto(`/orders/track/${res.data.id}`);
@@ -235,8 +308,30 @@
 		}
 	}
 
+	// If the currently-selected payment method gets disabled by admin settings after
+	// loading, fall back to the first still-available option so checkout never submits
+	// a disabled method.
+	$effect(() => {
+		if (availablePaymentMethods.length === 0) return;
+		if (!availablePaymentMethods.some((pm) => pm.id === paymentMethod)) {
+			paymentMethod = availablePaymentMethods[0].id;
+		}
+	});
+
 	onMount(() => {
 		loadCheckoutContext();
+		loadPaymentMethodFlags();
+		if (cart.items.length > 0) {
+			pixel.trackInitiateCheckout({
+				items: cart.items.map((i) => ({
+					id: i.menuItemId,
+					name: i.name,
+					price: i.price,
+					quantity: i.quantity
+				})),
+				total: cart.grandTotal
+			});
+		}
 	});
 </script>
 
@@ -398,6 +493,7 @@
 							<Input
 								id="del-addr"
 								bind:value={deliveryAddress}
+								oninput={() => (isDefaultAddress = false)}
 								placeholder={t('address_placeholder')}
 								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#00EB79]"
 								required
@@ -510,13 +606,7 @@
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-						{#each [
-							{ id: 'CASH_ON_DELIVERY', title: t('cash_on_delivery'), desc: t('cod_desc'), icon: Banknote },
-							{ id: 'BKASH', title: 'bKash', desc: 'তাৎক্ষণিক মোবাইল পেমেন্ট', icon: Smartphone },
-							{ id: 'NAGAD', title: 'Nagad', desc: 'দ্রুত ও সহজ পেমেন্ট', icon: Smartphone },
-							{ id: 'CARD', title: 'Visa / Mastercard', desc: 'নিরাপদ কার্ড পেমেন্ট', icon: CreditCard },
-							{ id: 'WALLET', title: 'KAZI ওয়ালেট', desc: walletBalance !== null ? `ব্যালেন্স: ৳${walletBalance.toFixed(0)}` : 'ওয়ালেট ব্যালেন্স থেকে', icon: Wallet }
-						] as pm}
+						{#each availablePaymentMethods as pm}
 							<button
 								type="button"
 								onclick={() => (paymentMethod = pm.id)}
@@ -585,7 +675,7 @@
 						<button
 							type="button"
 							onclick={() => {
-								
+								removeCurrentPushToken().catch(() => {});
 								auth.logout();
 							}}
 							class="text-[11px] font-bold text-rose-600 hover:underline"

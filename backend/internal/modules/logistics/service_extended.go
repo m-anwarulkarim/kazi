@@ -32,9 +32,19 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 	var cityID *uuid.UUID
 	if req.CityID != "" {
 		cid, err := uuid.Parse(req.CityID)
-		if err == nil {
-			cityID = &cid
+		if err != nil {
+			return nil, errors.New("invalid city_id")
 		}
+		cityID = &cid
+	}
+
+	var licenseExpiry *time.Time
+	if strings.TrimSpace(req.LicenseExpiry) != "" {
+		parsed, err := time.Parse("2006-01-02", strings.TrimSpace(req.LicenseExpiry))
+		if err != nil {
+			return nil, errors.New("invalid license_expiry format: use YYYY-MM-DD")
+		}
+		licenseExpiry = &parsed
 	}
 
 	app := &models.DriverOnboardingApplication{
@@ -43,9 +53,10 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 		Phone:         "",
 		CityID:        cityID,
 		VehicleType:   &req.VehicleType,
-		VehicleNumber: strPtrIfNotEmpty(req.VehicleNumber),
-		LicenseNumber: strPtrIfNotEmpty(req.LicenseNumber),
-		NIDNumber:     strPtrIfNotEmpty(req.NIDNumber),
+		VehicleNumber: strPtrIfNotEmpty(strings.TrimSpace(req.VehicleNumber)),
+		LicenseNumber: strPtrIfNotEmpty(strings.TrimSpace(req.LicenseNumber)),
+		LicenseExpiry: licenseExpiry,
+		NIDNumber:     strPtrIfNotEmpty(strings.TrimSpace(req.NIDNumber)),
 		Status:        models.OnboardingPending,
 	}
 
@@ -60,41 +71,75 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 	if err := s.repo.CreateOnboardingApplication(ctx, app); err != nil {
 		return nil, err
 	}
-	return app, nil
+	return s.repo.GetOnboardingByUserID(ctx, userID)
 }
 
-func (s *logisticsService) UploadOnboardingDoc(ctx context.Context, userID uuid.UUID, req *UploadOnboardingDocRequest) error {
+func (s *logisticsService) UploadOnboardingDoc(ctx context.Context, userID uuid.UUID, req *UploadOnboardingDocRequest) (*models.DriverOnboardingApplication, error) {
 	app, err := s.repo.GetOnboardingByUserID(ctx, userID)
 	if err != nil || app == nil {
-		return errors.New("no onboarding application found")
+		return nil, errors.New("no onboarding application found")
 	}
 	if app.Status == models.OnboardingApproved {
-		return errors.New("application already approved")
+		return nil, errors.New("application already approved")
+	}
+	if app.Status == models.OnboardingRejected {
+		return nil, errors.New("rejected application cannot accept documents — please submit a new application")
+	}
+
+	fileURL := strings.TrimSpace(req.FileURL)
+	if fileURL == "" {
+		return nil, errors.New("file_url is required")
 	}
 
 	updates := map[string]interface{}{"updated_at": time.Now().UTC()}
 	switch req.DocType {
 	case "nid_front":
-		updates["nid_front_url"] = req.FileURL
+		updates["nid_front_url"] = fileURL
+		app.NIDFrontURL = &fileURL
 	case "nid_back":
-		updates["nid_back_url"] = req.FileURL
+		updates["nid_back_url"] = fileURL
+		app.NIDBackURL = &fileURL
 	case "license":
-		updates["license_url"] = req.FileURL
+		updates["license_url"] = fileURL
+		app.LicenseURL = &fileURL
 	case "vehicle_photo":
-		updates["vehicle_photo_url"] = req.FileURL
+		updates["vehicle_photo_url"] = fileURL
+		app.VehiclePhotoURL = &fileURL
 	case "selfie":
-		updates["selfie_url"] = req.FileURL
+		updates["selfie_url"] = fileURL
+		app.SelfieURL = &fileURL
+	default:
+		return nil, errors.New("unsupported doc_type")
 	}
 
-	if app.Status == models.OnboardingPending {
+	allUploaded := app.NIDFrontURL != nil && *app.NIDFrontURL != "" &&
+		app.NIDBackURL != nil && *app.NIDBackURL != "" &&
+		app.LicenseURL != nil && *app.LicenseURL != "" &&
+		app.VehiclePhotoURL != nil && *app.VehiclePhotoURL != "" &&
+		app.SelfieURL != nil && *app.SelfieURL != ""
+
+	if allUploaded {
+		updates["status"] = models.OnboardingUnderReview
+	} else if app.Status == models.OnboardingPending {
 		updates["status"] = models.OnboardingDocumentsUploaded
 	}
 
-	return s.repo.UpdateOnboarding(ctx, app.ID, updates)
+	if err := s.repo.UpdateOnboarding(ctx, app.ID, updates); err != nil {
+		return nil, err
+	}
+	return s.repo.GetOnboardingByUserID(ctx, userID)
 }
 
 func (s *logisticsService) GetOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error) {
 	return s.repo.GetOnboardingByUserID(ctx, userID)
+}
+
+func (s *logisticsService) ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error) {
+	return s.repo.ListOnboardingApplications(ctx, statusFilter, limit, offset)
+}
+
+func (s *logisticsService) ListActiveCities(ctx context.Context) ([]models.City, error) {
+	return s.repo.ListActiveCities(ctx)
 }
 
 func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error {
@@ -110,7 +155,7 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 	now := time.Now().UTC()
 	return s.repo.UpdateOnboarding(ctx, appID, map[string]interface{}{
 		"status":           models.OnboardingRejected,
-		"rejection_reason": req.Reason,
+		"rejection_reason": strings.TrimSpace(req.Reason),
 		"reviewed_by":      reviewerID,
 		"reviewed_at":      now,
 		"updated_at":       now,
@@ -138,8 +183,9 @@ func (s *logisticsService) TriggerSOS(ctx context.Context, driverID uuid.UUID, r
 		OrderID:     orderID,
 		Latitude:    req.Latitude,
 		Longitude:   req.Longitude,
+		Location:    models.NewGeoPoint(req.Latitude, req.Longitude),
 		SOSType:     req.SOSType,
-		Description: strPtrIfNotEmpty(req.Description),
+		Description: strPtrIfNotEmpty(strings.TrimSpace(req.Description)),
 		Status:      models.SOSStatusActive,
 	}
 
@@ -168,12 +214,12 @@ func (s *logisticsService) notifySOSContacts(ctx context.Context, driverID uuid.
 		return
 	}
 
-	if driver.SOSContactPhone != nil && *driver.SOSContactPhone != "" {
+	if driver.SOSContactPhone != nil && *driver.SOSContactPhone != "" && driver.User != nil {
 		if s.producer != nil {
-			_ = s.producer.Publish(ctx, events.TopicNotificationSend, driverID.String(), events.NotificationPayload{
-				UserID:  driverID.String(),
-				Title:   "জরুরি SOS সতর্কতা",
-				Message: driver.User.FullName + " জরুরি সাহায্য চাচ্ছে। লোকেশন: " + formatLatLng(sos.Latitude, sos.Longitude),
+			_ = s.producer.Publish(ctx, events.TopicNotificationSend, driver.UserID.String(), events.NotificationPayload{
+				UserID:  driver.UserID.String(),
+				Title:   "Emergency SOS Alert",
+				Message: fmt.Sprintf("%s triggered an SOS (%s). Location: %s", driver.User.FullName, sos.SOSType, formatLatLng(sos.Latitude, sos.Longitude)),
 				Type:    "SOS",
 				Channel: "sms",
 			})
@@ -181,104 +227,62 @@ func (s *logisticsService) notifySOSContacts(ctx context.Context, driverID uuid.
 	}
 }
 
-func (s *logisticsService) ResolveSOSEvent(ctx context.Context, sosID uuid.UUID, status string, acknowledgedBy *uuid.UUID) error {
-	return s.repo.UpdateSOSStatus(ctx, sosID, status, acknowledgedBy)
+func (s *logisticsService) ResolveSOSEvent(ctx context.Context, callerUserID uuid.UUID, callerRole string, sosID uuid.UUID, status string) error {
+	sos, err := s.repo.GetSOSEventByID(ctx, sosID)
+	if err != nil {
+		return err
+	}
+	if sos == nil {
+		return errors.New("SOS event not found")
+	}
+
+	role := strings.ToLower(strings.TrimSpace(callerRole))
+	isAdmin := role == "admin" || role == "super_admin"
+	if !isAdmin {
+		drv, dErr := s.repo.FindDriverByUserID(ctx, callerUserID)
+		if dErr != nil || drv == nil || drv.ID != sos.DriverID {
+			return errors.New("unauthorized: you can only resolve your own SOS alert")
+		}
+	}
+
+	target := strings.ToLower(strings.TrimSpace(status))
+	if target == "" {
+		target = models.SOSStatusResolved
+	}
+	switch target {
+	case models.SOSStatusResolved, models.SOSStatusFalseAlarm:
+		// allowed for owning driver or admin
+	case models.SOSStatusAcknowledged:
+		if !isAdmin {
+			return errors.New("unauthorized: only safety dispatch admins can acknowledge SOS alerts")
+		}
+	default:
+		return errors.New("invalid status: must be resolved, false_alarm, or acknowledged")
+	}
+
+	return s.repo.UpdateSOSStatus(ctx, sosID, target, &callerUserID)
 }
 
 func (s *logisticsService) GetActiveSOSEvents(ctx context.Context) ([]models.DriverSOSEvent, error) {
 	return s.repo.ListActiveSOSEvents(ctx, 50)
 }
 
-// ── Incentives ──────────────────────────────────────────────────────
-
-func (s *logisticsService) GetDriverIncentives(ctx context.Context, driverID uuid.UUID) ([]IncentiveWithProgress, error) {
-	rules, err := s.repo.GetActiveIncentiveRules(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	progress, _ := s.repo.GetDriverIncentiveProgress(ctx, driverID, today)
-
-	progressMap := make(map[uuid.UUID]models.DriverIncentiveProgress)
-	for _, p := range progress {
-		progressMap[p.RuleID] = p
-	}
-
-	var result []IncentiveWithProgress
-	for _, rule := range rules {
-		item := IncentiveWithProgress{
-			ID:            rule.ID,
-			Name:          rule.Name,
-			Description:   rule.Description,
-			IncentiveType: rule.IncentiveType,
-			TargetValue:   rule.TargetValue,
-			BonusAmount:   rule.BonusAmount,
-			Period:        rule.Period,
-			EndsAt:        rule.EndsAt,
-		}
-		if p, ok := progressMap[rule.ID]; ok {
-			item.CurrentValue = p.CurrentValue
-			item.IsCompleted = p.IsCompleted
-			item.BonusPaid = p.BonusPaid
-		}
-		result = append(result, item)
-	}
-	return result, nil
+func (s *logisticsService) GetActiveSOSByDriver(ctx context.Context, driverID uuid.UUID) (*models.DriverSOSEvent, error) {
+	return s.repo.GetActiveSOSByDriver(ctx, driverID)
 }
 
-func (s *logisticsService) IncrementIncentiveProgress(ctx context.Context, driverID uuid.UUID, incentiveType string) {
-	rules, err := s.repo.GetActiveIncentiveRules(ctx)
-	if err != nil {
-		return
-	}
-
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	for _, rule := range rules {
-		if rule.IncentiveType == incentiveType {
-			_ = s.repo.UpsertIncentiveProgress(ctx, driverID, rule.ID, today, 1, rule.TargetValue)
-		}
-	}
+func (s *logisticsService) GetDriverSOSHistory(ctx context.Context, driverID uuid.UUID) ([]models.DriverSOSEvent, error) {
+	return s.repo.GetDriverSOSHistory(ctx, driverID, 20)
 }
 
-// ── Cashout ─────────────────────────────────────────────────────────
-
-func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUID, req *RequestCashoutRequest) (*models.DriverCashoutRequest, error) {
-	summary, err := s.repo.GetCashoutSummary(ctx, driverID)
-	if err != nil {
-		return nil, err
-	}
-
-	if req.Amount > summary.AvailableBalance {
-		return nil, errors.New("insufficient balance for cashout")
-	}
-
-	const minCashout = 5000
-	if req.Amount < minCashout {
-		return nil, errors.New("minimum cashout amount is ৳50")
-	}
-
-	cashout := &models.DriverCashoutRequest{
-		DriverID:      driverID,
-		Amount:        req.Amount,
-		Method:        req.Method,
-		AccountNumber: req.AccountNumber,
-		AccountName:   strPtrIfNotEmpty(req.AccountName),
-		Status:        models.CashoutPending,
-	}
-
-	if err := s.repo.CreateCashoutRequest(ctx, cashout); err != nil {
-		return nil, err
-	}
-	return cashout, nil
-}
+// Incentives & atomic Cashout implemented in earnings_incentives.go
 
 func (s *logisticsService) GetCashoutSummary(ctx context.Context, driverID uuid.UUID) (*CashoutSummary, error) {
 	return s.repo.GetCashoutSummary(ctx, driverID)
 }
 
-func (s *logisticsService) GetCashoutHistory(ctx context.Context, driverID uuid.UUID) ([]models.DriverCashoutRequest, error) {
-	return s.repo.GetDriverCashoutHistory(ctx, driverID, 20)
+func (s *logisticsService) GetCashoutHistory(ctx context.Context, driverID uuid.UUID, statusFilter string, limit int) ([]models.DriverCashoutRequest, error) {
+	return s.repo.GetDriverCashoutHistory(ctx, driverID, statusFilter, limit)
 }
 
 // ── Batch Orders ────────────────────────────────────────────────────
@@ -332,149 +336,112 @@ func (s *logisticsService) CompleteBatch(ctx context.Context, batchID uuid.UUID)
 	return s.repo.CompleteBatch(ctx, batchID)
 }
 
-// ── Heatmap ─────────────────────────────────────────────────────────
-
-type dhakaZoneSeed struct {
-	Name       string
-	Lat        float64
-	Lng        float64
-	BaseOrders int
-	BaseDriver int
-	PeakWeight float64
-}
-
-var dhakaDemandZones = []dhakaZoneSeed{
-	{Name: "ধানমন্ডি ২৭ ও সাতমসজিদ রোড", Lat: 23.7461, Lng: 90.3742, BaseOrders: 18, BaseDriver: 6, PeakWeight: 1.35},
-	{Name: "গুলশান ২ সার্কেল", Lat: 23.7949, Lng: 90.4143, BaseOrders: 22, BaseDriver: 7, PeakWeight: 1.45},
-	{Name: "বনানী ১১ নং রোড", Lat: 23.7937, Lng: 90.4066, BaseOrders: 19, BaseDriver: 6, PeakWeight: 1.40},
-	{Name: "উত্তরা সেক্টর ৭ ও ১১", Lat: 23.8696, Lng: 90.3982, BaseOrders: 15, BaseDriver: 7, PeakWeight: 1.20},
-	{Name: "মিরপুর ১০ সার্কেল", Lat: 23.8069, Lng: 90.3687, BaseOrders: 14, BaseDriver: 6, PeakWeight: 1.15},
-	{Name: "বসুন্ধরা আর/এ গেট", Lat: 23.8135, Lng: 90.4242, BaseOrders: 16, BaseDriver: 5, PeakWeight: 1.30},
-	{Name: "মোহাম্মদপুর তাজমহল রোড", Lat: 23.7662, Lng: 90.3589, BaseOrders: 11, BaseDriver: 5, PeakWeight: 1.10},
-	{Name: "মতিঝিল বাণিজ্যিক এলাকা", Lat: 23.7330, Lng: 90.4172, BaseOrders: 10, BaseDriver: 6, PeakWeight: 1.05},
-}
-
-func nearestDhakaZoneName(lat, lng float64) string {
-	bestName := "ঢাকা মেট্রো জোন"
-	bestDist := 9999.0
-	for _, z := range dhakaDemandZones {
-		d := haversineDistance(lat, lng, z.Lat, z.Lng)
-		if d < bestDist {
-			bestDist = d
-			bestName = z.Name
-		}
-	}
-	if bestDist > 6.0 {
-		return fmt.Sprintf("জোন (%.3f, %.3f)", lat, lng)
-	}
-	return bestName
-}
+// ── Heatmap (100% Real PostgreSQL Zones + Orders + Drivers + Surge) ──
 
 func enrichHeatmapPoint(p *HeatmapPoint) {
 	if p.ZoneName == "" {
-		p.ZoneName = nearestDhakaZoneName(p.Latitude, p.Longitude)
+		p.ZoneName = fmt.Sprintf("Zone (%.3f, %.3f)", p.Latitude, p.Longitude)
 	}
 	if p.SurgeMultiplier <= 0 {
 		p.SurgeMultiplier = 1.0
 	}
 	p.SurgeMultiplier = math.Round(p.SurgeMultiplier*100) / 100
 	p.DemandScore = math.Round(p.DemandScore*10) / 10
+	p.IsSurgeActive = p.SurgeMultiplier > 1.0
 
-	if p.SurgeMultiplier >= 1.4 || p.DemandScore >= 75 {
+	if p.SurgeMultiplier >= 1.35 || p.DemandScore >= 65 || p.ActiveOrders >= 5 {
 		p.DemandLevel = "high"
 		p.EstimatedWaitMin = 2
-		p.RecommendedAction = fmt.Sprintf("এখনই যান — %.1fx সার্জ বোনাস চালু!", p.SurgeMultiplier)
-	} else if p.SurgeMultiplier >= 1.15 || p.DemandScore >= 40 {
+		if p.IsSurgeActive {
+			p.RecommendedAction = fmt.Sprintf("Head here now — %.2fx live surge active!", p.SurgeMultiplier)
+			p.RecommendedActionBn = fmt.Sprintf("এখনই যান — %.2fx লাইভ সার্জ বোনাস চালু!", p.SurgeMultiplier)
+		} else {
+			p.RecommendedAction = fmt.Sprintf("High demand — %d live orders waiting", p.ActiveOrders)
+			p.RecommendedActionBn = fmt.Sprintf("উচ্চ চাহিদা — %dটি সক্রিয় অর্ডার রয়েছে", p.ActiveOrders)
+		}
+	} else if p.SurgeMultiplier >= 1.1 || p.DemandScore >= 25 || p.ActiveOrders >= 2 {
 		p.DemandLevel = "medium"
 		p.EstimatedWaitMin = 5
-		p.RecommendedAction = "ভালো চাহিদা — দ্রুত অর্ডার পাওয়ার সম্ভাবনা বেশি"
+		p.RecommendedAction = "Steady demand — fast order assignment likely"
+		p.RecommendedActionBn = "ভালো চাহিদা — দ্রুত অর্ডার পাওয়ার সম্ভাবনা বেশি"
 	} else {
 		p.DemandLevel = "low"
-		p.EstimatedWaitMin = 9
-		p.RecommendedAction = "স্বাভাবিক চাহিদা — কাছাকাছি হটস্পটে যেতে পারেন"
+		if p.ActiveOrders > 0 {
+			p.EstimatedWaitMin = 8
+			p.RecommendedAction = "Normal activity — moderate order flow"
+			p.RecommendedActionBn = "স্বাভাবিক চাহিদা — মাঝারি অর্ডার প্রবাহ"
+		} else {
+			p.EstimatedWaitMin = 12
+			p.RecommendedAction = "Quiet zone — check nearby high-demand zones"
+			p.RecommendedActionBn = "কম চাহিদা — কাছাকাছি ব্যস্ত জোনে যেতে পারেন"
+		}
 	}
 }
 
 func (s *logisticsService) GetDemandHeatmap(ctx context.Context, cityID *uuid.UUID) ([]HeatmapPoint, error) {
-	var points []HeatmapPoint
-	var err error
-	if s.repo != nil {
-		points, err = s.repo.GetLatestHeatmapData(ctx, cityID)
-		if err == nil && len(points) == 0 {
-			// Try generating fresh snapshot from live DB orders/drivers
-			_ = s.repo.GenerateHeatmapSnapshot(ctx)
-			points, _ = s.repo.GetLatestHeatmapData(ctx, cityID)
-		}
+	if s.repo == nil {
+		return []HeatmapPoint{}, nil
 	}
-
-	// If DB has no active snapshot rows yet, compute intelligent BST time-of-day Dhaka demand grid
-	if len(points) == 0 {
-		bstNow := time.Now().UTC().Add(6 * time.Hour)
-		hour := bstNow.Hour()
-		timeMult := 0.85
-		switch {
-		case hour >= 12 && hour <= 14: // Lunch peak
-			timeMult = 1.35
-		case hour >= 16 && hour <= 18: // Evening snacks
-			timeMult = 1.15
-		case hour >= 19 && hour <= 22: // Dinner peak
-			timeMult = 1.50
-		case hour >= 23 || hour <= 5: // Late night
-			timeMult = 0.65
-		}
-
-		// Boost with actual active orders count in DB if available
-		var livePending int64
-		if s.db != nil {
-			_ = s.db.WithContext(ctx).Table("orders").
-				Where("status IN ('pending','confirmed','preparing','ready','ready_for_pickup')").
-				Count(&livePending).Error
-		}
-		liveBoost := int(livePending / 3)
-
-		points = make([]HeatmapPoint, 0, len(dhakaDemandZones))
-		for i, z := range dhakaDemandZones {
-			orders := int(math.Round(float64(z.BaseOrders)*timeMult*z.PeakWeight)) + (liveBoost % (i + 3))
-			drivers := z.BaseDriver
-			if drivers < 1 {
-				drivers = 1
-			}
-			ratio := float64(orders) / float64(drivers)
-			surge := 1.0
-			switch {
-			case ratio >= 4.0:
-				surge = 1.6
-			case ratio >= 3.0:
-				surge = 1.4
-			case ratio >= 2.2:
-				surge = 1.25
-			case ratio >= 1.6:
-				surge = 1.1
-			}
-			score := math.Min(100, math.Max(15, float64(orders)*3.8-float64(drivers)*2.5+surge*15))
-			pt := HeatmapPoint{
-				Latitude:        z.Lat,
-				Longitude:       z.Lng,
-				ZoneName:        z.Name,
-				DemandScore:     score,
-				ActiveOrders:    orders,
-				ActiveDrivers:   drivers,
-				SurgeMultiplier: surge,
-			}
-			enrichHeatmapPoint(&pt)
-			points = append(points, pt)
-		}
-		return points, nil
+	points, err := s.repo.GetLiveZoneHeatmap(ctx, cityID)
+	if err != nil {
+		return nil, err
 	}
-
+	if points == nil {
+		points = []HeatmapPoint{}
+	}
 	for i := range points {
 		enrichHeatmapPoint(&points[i])
 	}
-	return points, err
+	return points, nil
 }
 
 func (s *logisticsService) RefreshHeatmap(ctx context.Context) error {
+	if s.repo == nil {
+		return nil
+	}
 	return s.repo.GenerateHeatmapSnapshot(ctx)
+}
+
+// ── Shift Scheduling & Bookings ─────────────────────────────────────
+
+func (s *logisticsService) GetDriverShiftsOverview(ctx context.Context, driverID uuid.UUID) (*DriverShiftsOverview, error) {
+	bstNow := time.Now().UTC().Add(6 * time.Hour)
+	today := time.Date(bstNow.Year(), bstNow.Month(), bstNow.Day(), 0, 0, 0, 0, time.UTC)
+	tomorrow := today.AddDate(0, 0, 1)
+
+	if err := s.repo.EnsureUpcomingShiftSlots(ctx, []time.Time{today, tomorrow}); err != nil {
+		return nil, err
+	}
+	slots, err := s.repo.ListShiftSlotsForDriver(ctx, driverID, today, tomorrow)
+	if err != nil {
+		return nil, err
+	}
+	if slots == nil {
+		slots = []ShiftSlotResponse{}
+	}
+	bookedCount := 0
+	for _, sl := range slots {
+		if sl.IsBooked {
+			bookedCount++
+		}
+	}
+	recentSessions, _ := s.repo.GetRecentDriverShifts(ctx, driverID, 10)
+	if recentSessions == nil {
+		recentSessions = []models.DriverShift{}
+	}
+	return &DriverShiftsOverview{
+		Slots:          slots,
+		BookedCount:    bookedCount,
+		RecentSessions: recentSessions,
+	}, nil
+}
+
+func (s *logisticsService) BookDriverShift(ctx context.Context, driverID, slotID uuid.UUID) (*ShiftSlotResponse, error) {
+	return s.repo.BookShiftSlot(ctx, driverID, slotID)
+}
+
+func (s *logisticsService) CancelDriverShift(ctx context.Context, driverID, slotID uuid.UUID) error {
+	return s.repo.CancelShiftBooking(ctx, driverID, slotID)
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────
@@ -497,37 +464,47 @@ func (s *logisticsService) GetDispatchCandidates(ctx context.Context, lat, lng f
 
 func (s *logisticsService) CalculateETA(ctx context.Context, fromLat, fromLng, toLat, toLng float64) (*ETAResponse, error) {
 	straightKm := haversineDistance(fromLat, fromLng, toLat, toLng)
-	// Urban road-network curvature multiplier (Dhaka streets average ~1.28x straight line)
+	// Urban road-network curvature multiplier (urban streets average ~1.28x straight line)
 	roadKm := straightKm * 1.28
 
 	bstNow := time.Now().UTC().Add(6 * time.Hour) // BST = UTC+6
 	hour := bstNow.Hour()
 	trafficFactor := 1.05
 	trafficLevel := "low"
+	trafficLabel := "Smooth Traffic"
 	trafficLabelBn := "স্বাভাবিক ট্রাফিক"
-	routeHint := "মূল সড়ক ফাঁকা আছে — সরাসরি রুট ব্যবহার করুন"
+	routeHint := "Main roads are clear — take the direct route"
+	routeHintBn := "মূল সড়ক ফাঁকা আছে — সরাসরি রুট ব্যবহার করুন"
 
 	switch {
 	case hour >= 8 && hour <= 10:
 		trafficFactor = 1.6
 		trafficLevel = "heavy"
+		trafficLabel = "Morning Office Traffic"
 		trafficLabelBn = "সকালের অফিস যানজট"
-		routeHint = "সকালের ব্যস্ত সময় — প্রধান মোড় এড়িয়ে সংযোগ সড়ক নিন"
+		routeHint = "Morning rush hour — avoid major intersections and use connector roads"
+		routeHintBn = "সকালের ব্যস্ত সময় — প্রধান মোড় এড়িয়ে সংযোগ সড়ক নিন"
 	case hour >= 12 && hour <= 14:
 		trafficFactor = 1.3
 		trafficLevel = "moderate"
+		trafficLabel = "Midday Moderate Traffic"
 		trafficLabelBn = "দুপুরের মাঝারি ট্রাফিক"
-		routeHint = "লাঞ্চ আওয়ার চলছে — পিকআপের পর দ্রুত রওনা দিন"
+		routeHint = "Lunch rush active — depart promptly after kitchen handover"
+		routeHintBn = "লাঞ্চ আওয়ার চলছে — পিকআপের পর দ্রুত রওনা দিন"
 	case hour >= 17 && hour <= 20:
 		trafficFactor = 1.8
 		trafficLevel = "heavy"
+		trafficLabel = "Evening Peak Congestion"
 		trafficLabelBn = "সন্ধ্যার তীব্র যানজট"
-		routeHint = "তীব্র যানজট — বাই-লেন ও শর্টকাট রুট অনুসরণ করলে ৫-৮ মিনিট সাশ্রয় হবে"
+		routeHint = "Heavy evening traffic — using by-lanes can save 5–8 minutes"
+		routeHintBn = "তীব্র যানজট — বাই-লেন ও শর্টকাট রুট অনুসরণ করলে ৫-৮ মিনিট সাশ্রয় হবে"
 	case hour >= 21 && hour <= 22:
 		trafficFactor = 1.25
 		trafficLevel = "moderate"
+		trafficLabel = "Evening Moderate Traffic"
 		trafficLabelBn = "রাতের মাঝারি ট্রাফিক"
-		routeHint = "ডিনার পিক — স্বাভাবিক গতিতে ডেলিভারি সম্ভব"
+		routeHint = "Dinner peak — smooth pace possible on main corridors"
+		routeHintBn = "ডিনার পিক — স্বাভাবিক গতিতে ডেলিভারি সম্ভব"
 	}
 
 	avgSpeedKmH := 24.0
@@ -536,34 +513,34 @@ func (s *logisticsService) CalculateETA(ctx context.Context, fromLat, fromLng, t
 		estimatedMinutes = 4
 	}
 
+	// Strictly read real active surge multiplier from DB (1.0 when none active)
 	surgeMultiplier := 1.0
-	// Derive surge multiplier from live surge_zones or peak hour heuristic
 	if s.db != nil {
 		var dbSurge float64
-		if err := s.db.WithContext(ctx).Raw(`SELECT COALESCE(MAX(multiplier::float), 1.0) FROM surge_zones WHERE (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at >= now())`).Scan(&dbSurge).Error; err == nil && dbSurge > surgeMultiplier {
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(MAX(COALESCE(surge_multiplier, multiplier)::float8), 1.0)
+			FROM surge_zones
+			WHERE is_active = true
+			  AND (starts_at IS NULL OR starts_at <= now())
+			  AND (ends_at IS NULL OR ends_at >= now())`).Scan(&dbSurge).Error; err == nil && dbSurge > surgeMultiplier {
 			surgeMultiplier = dbSurge
-		}
-	}
-	if surgeMultiplier <= 1.0 {
-		if hour >= 19 && hour <= 22 {
-			surgeMultiplier = 1.35
-		} else if hour >= 12 && hour <= 14 {
-			surgeMultiplier = 1.2
 		}
 	}
 
 	arrivalBST := bstNow.Add(time.Duration(estimatedMinutes) * time.Minute)
 
 	return &ETAResponse{
-		EstimatedMinutes: estimatedMinutes,
-		DistanceKm:       math.Round(straightKm*100) / 100,
-		RoadDistanceKm:   math.Round(roadKm*100) / 100,
-		SurgeMultiplier:  surgeMultiplier,
-		TrafficFactor:    trafficFactor,
-		TrafficLevel:     trafficLevel,
-		TrafficLabelBn:   trafficLabelBn,
-		ArrivalTime:      arrivalBST.Format("03:04 PM"),
-		OptimalRouteHint: routeHint,
+		EstimatedMinutes:   estimatedMinutes,
+		DistanceKm:         math.Round(straightKm*100) / 100,
+		RoadDistanceKm:     math.Round(roadKm*100) / 100,
+		SurgeMultiplier:    surgeMultiplier,
+		TrafficFactor:      trafficFactor,
+		TrafficLevel:       trafficLevel,
+		TrafficLabel:       trafficLabel,
+		TrafficLabelBn:     trafficLabelBn,
+		ArrivalTime:        arrivalBST.Format("03:04 PM"),
+		OptimalRouteHint:   routeHint,
+		OptimalRouteHintBn: routeHintBn,
 	}, nil
 }
 
@@ -611,19 +588,32 @@ func extractRideStartPIN(raw models.JSON) string {
 	return ""
 }
 
+func isValidBangladeshCoord(lat, lng float64) bool {
+	return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8
+}
+
 func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, req *RequestRideRequest) (*models.RideTrip, error) {
 	existing, _ := s.repo.GetActiveRideByRider(ctx, riderID)
 	if existing != nil {
 		return nil, errors.New("আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে")
 	}
 
-	distKm := haversineDistance(req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng)
+	pickupLat, pickupLng := req.PickupLat, req.PickupLng
+	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
+	if !isValidBangladeshCoord(pickupLat, pickupLng) {
+		pickupLat, pickupLng = 23.7512, 90.3742
+	}
+	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
+		dropoffLat, dropoffLng = 23.7937, 90.4066
+	}
+
+	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.05 {
 		distKm = 0.5
 	}
 	distMeters := int(distKm * 1000)
 	estMin := int(math.Max(5, math.Round(distKm*3.5)))
-	if eta, err := s.CalculateETA(ctx, req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng); err == nil && eta != nil && eta.EstimatedMinutes > 0 {
+	if eta, err := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng); err == nil && eta != nil && eta.EstimatedMinutes > 0 {
 		estMin = eta.EstimatedMinutes
 	}
 	durSeconds := estMin * 60
@@ -645,9 +635,9 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	ride := &models.RideTrip{
 		RiderID:         riderID,
 		VehicleType:     req.VehicleType,
-		PickupLocation:  models.GeoPoint{Lat: req.PickupLat, Lng: req.PickupLng},
+		PickupLocation:  models.GeoPoint{Lat: pickupLat, Lng: pickupLng},
 		PickupAddress:   strPtrIfNotEmpty(req.PickupAddress),
-		DropoffLocation: models.GeoPoint{Lat: req.DropoffLat, Lng: req.DropoffLng},
+		DropoffLocation: models.GeoPoint{Lat: dropoffLat, Lng: dropoffLng},
 		DropoffAddress:  strPtrIfNotEmpty(req.DropoffAddress),
 		DistanceMeters:  &distMeters,
 		DurationSeconds: &durSeconds,
@@ -663,7 +653,7 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		return nil, err
 	}
 
-	// Broadcast ride request to nearby online drivers via event bus (non-blocking)
+	// Broadcast ride request to nearby online drivers via event bus and in-app notifications
 	if s.producer != nil {
 		go func(r *models.RideTrip) {
 			_ = s.producer.Publish(context.Background(), "ride.requested", r.ID.String(), map[string]interface{}{
@@ -676,6 +666,54 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		}(ride)
 	}
 
+	go func(r *models.RideTrip) {
+		var nearbyDrivers []struct {
+			UserID uuid.UUID `gorm:"column:user_id"`
+		}
+		_ = s.db.Raw(`
+			SELECT d.user_id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL
+			  AND d.is_verified = true
+			  AND d.status IN ('online', 'busy')
+			  AND d.user_id <> ?
+			ORDER BY
+				CASE WHEN d.current_location IS NOT NULL
+					THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+					ELSE 999999999 END ASC
+			LIMIT 5
+		`, r.RiderID, r.PickupLocation.Lng, r.PickupLocation.Lat).Scan(&nearbyDrivers)
+
+		pAddress := "পিকআপ পয়েন্ট"
+		if r.PickupAddress != nil && *r.PickupAddress != "" {
+			pAddress = *r.PickupAddress
+		}
+		dAddress := "গন্তব্য পয়েন্ট"
+		if r.DropoffAddress != nil && *r.DropoffAddress != "" {
+			dAddress = *r.DropoffAddress
+		}
+		fareBDT := r.TotalFare / 100
+		for _, nd := range nearbyDrivers {
+			if nd.UserID == uuid.Nil {
+				continue
+			}
+			dataMap := map[string]interface{}{
+				"entity_type":  "ride",
+				"entity_id":    r.ID.String(),
+				"vehicle_type": r.VehicleType,
+				"total_fare":   r.TotalFare,
+			}
+			dataJSON, _ := json.Marshal(dataMap)
+			_ = s.db.Exec(`
+				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+				VALUES (gen_random_uuid(), ?, 'ride_requested', 'কাছেই নতুন রাইড রিকোয়েস্ট!', ?, ?::jsonb, 'in_app', false, now(), now())
+			`, nd.UserID, fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT), string(dataJSON))
+			if s.rdb != nil {
+				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
+			}
+		}
+	}(ride)
+
 	// Return freshly preloaded ride so Passenger sees full details + 4-digit start_pin
 	loaded, err := s.repo.GetRideTripByID(ctx, ride.ID)
 	if err == nil && loaded != nil {
@@ -685,13 +723,22 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 }
 
 func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRideRequest) (*RideFareEstimate, error) {
-	distKm := haversineDistance(req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng)
+	pickupLat, pickupLng := req.PickupLat, req.PickupLng
+	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
+	if !isValidBangladeshCoord(pickupLat, pickupLng) {
+		pickupLat, pickupLng = 23.7512, 90.3742
+	}
+	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
+		dropoffLat, dropoffLng = 23.7937, 90.4066
+	}
+
+	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.05 {
 		distKm = 0.5
 	}
 	fare := s.calculateRideFare(req.VehicleType, distKm)
 
-	eta, _ := s.CalculateETA(ctx, req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng)
+	eta, _ := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if eta != nil {
 		fare.EstimatedMinutes = eta.EstimatedMinutes
 	}
@@ -715,16 +762,43 @@ func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUse
 	return nil, errors.New("এই রাইড দেখার অনুমতি নেই")
 }
 
+func rideMatchesDriverVehicle(driverVehicle, rideVehicle string) bool {
+	dv := strings.ToLower(strings.TrimSpace(driverVehicle))
+	rv := strings.ToLower(strings.TrimSpace(rideVehicle))
+	switch rv {
+	case "bike":
+		return dv == "motorcycle" || dv == "bicycle" || dv == "scooter" || dv == "ev_bike"
+	case "car", "premium":
+		return dv == "car" || dv == "ev_car"
+	case "shuttle":
+		return dv == "van" || dv == "truck" || dv == "car"
+	default:
+		return false
+	}
+}
+
 func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.UUID) ([]models.RideTrip, error) {
 	rides, err := s.repo.ListAvailableRides(ctx, 25)
 	if err != nil {
 		return nil, err
 	}
-	sanitized := make([]models.RideTrip, 0, len(rides))
+	driver, _ := s.repo.FindDriverByID(ctx, driverID)
+
+	matched := make([]models.RideTrip, 0, len(rides))
+	others := make([]models.RideTrip, 0, len(rides))
 	for i := range rides {
-		sanitized = append(sanitized, *sanitizeRideForDriver(&rides[i]))
+		// Never show a driver their own passenger ride booking in their captain queue
+		if driver != nil && rides[i].RiderID == driver.UserID {
+			continue
+		}
+		clean := *sanitizeRideForDriver(&rides[i])
+		if driver != nil && driver.VehicleType != nil && rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
+			matched = append(matched, clean)
+		} else {
+			others = append(others, clean)
+		}
 	}
-	return sanitized, nil
+	return append(matched, others...), nil
 }
 
 func (s *logisticsService) GetDriverActiveRide(ctx context.Context, driverID uuid.UUID) (*models.RideTrip, error) {
@@ -887,30 +961,43 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 
 	// Side effects on terminal transitions
 	if target == models.RideStatusCompleted && ride.DriverID != nil {
-		_ = s.repo.UpdateDriverAvailability(ctx, *ride.DriverID, true)
-		// Credit driver_earnings (schema-compliant type='delivery' + description) and increment driver stats
+		// Credit driver_earnings idempotently in BST date bucket, update driver totals & active shift
 		if s.db != nil && ride.TotalFare > 0 {
-			earningType := "delivery"
-			desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(ride.VehicleType))
-			earning := models.DriverEarning{
-				ID:          uuid.New(),
-				PeriodDate:  time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC),
-				DriverID:    *ride.DriverID,
-				OrderID:     &ride.ID,
-				Type:        &earningType,
-				Amount:      ride.TotalFare,
-				Currency:    "BDT",
-				Description: &desc,
+			var existingCnt int64
+			_ = s.db.WithContext(ctx).Model(&models.DriverEarning{}).
+				Where("driver_id = ? AND order_id = ? AND type = 'delivery'", *ride.DriverID, ride.ID).
+				Count(&existingCnt).Error
+
+			if existingCnt == 0 {
+				earningType := "delivery"
+				desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(ride.VehicleType))
+				earning := models.DriverEarning{
+					ID:          uuid.New(),
+					PeriodDate:  bstDateForPeriod("daily"),
+					DriverID:    *ride.DriverID,
+					OrderID:     &ride.ID,
+					Type:        &earningType,
+					Amount:      ride.TotalFare,
+					Currency:    "BDT",
+					Description: &desc,
+					CreatedAt:   now,
+				}
+				_ = s.db.WithContext(ctx).Create(&earning).Error
+				_ = s.db.WithContext(ctx).Exec(
+					`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
+					ride.TotalFare, *ride.DriverID,
+				).Error
+				_ = s.db.WithContext(ctx).Exec(`
+					UPDATE driver_shifts
+					SET total_deliveries = total_deliveries + 1,
+					    total_earned = total_earned + $1
+					WHERE driver_id = $2 AND ended_at IS NULL`, ride.TotalFare, *ride.DriverID).Error
 			}
-			_ = s.db.WithContext(ctx).Create(&earning).Error
-			_ = s.db.WithContext(ctx).Exec(
-				`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
-				ride.TotalFare, *ride.DriverID,
-			).Error
 		}
-		go s.IncrementIncentiveProgress(context.Background(), *ride.DriverID, "ride_count")
+		s.refreshDriverAvailability(ctx, *ride.DriverID)
+		s.RecordTripIncentives(ctx, *ride.DriverID, ride.TotalFare)
 	} else if target == models.RideStatusCancelled && ride.DriverID != nil {
-		_ = s.repo.UpdateDriverAvailability(ctx, *ride.DriverID, true)
+		s.refreshDriverAvailability(ctx, *ride.DriverID)
 	}
 
 	updated, err := s.repo.GetRideTripByID(ctx, rideID)
@@ -938,6 +1025,9 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || ride == nil {
 		return errors.New("রাইড খুঁজে পাওয়া যায়নি")
+	}
+	if ride.Status != models.RideStatusCompleted {
+		return errors.New("শুধুমাত্র সম্পন্ন রাইডেই রেটিং দেওয়া যাবে")
 	}
 
 	field := ""
@@ -970,6 +1060,9 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 			), rating_avg)
 			WHERE id = $1
 		`, *ride.DriverID).Error
+		if rating == 5 {
+			s.RecordRatingIncentive(ctx, *ride.DriverID)
+		}
 	}
 	return nil
 }

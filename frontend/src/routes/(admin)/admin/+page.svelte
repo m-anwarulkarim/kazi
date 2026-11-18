@@ -36,6 +36,9 @@
 			delivered_today: number;
 			net_cod_amount: number;
 			last_synced_at: string;
+			api_connected?: boolean;
+			mode?: string;
+			active_providers?: string[];
 		};
 		sales_trend?: Array<{ date: string; day: string; sales: number; orders: number }>;
 		status_breakdown?: Array<{ status: string; count: number; color: string }>;
@@ -199,15 +202,14 @@
 
 	// Calculate max sales for chart scaling
 	let maxSales = $derived.by(() => {
-		if (!data?.sales_trend || !Array.isArray(data.sales_trend) || data.sales_trend.length === 0) return 1000;
+		if (!data?.sales_trend || !Array.isArray(data.sales_trend) || data.sales_trend.length === 0) return 0;
 		const max = Math.max(...data.sales_trend.map((p) => p.sales || 0));
-		return max > 0 ? max * 1.25 : 1000;
+		return max > 0 ? max * 1.15 : 0;
 	});
 
 	let totalStatusOrders = $derived.by(() => {
-		if (!data?.status_breakdown || !Array.isArray(data.status_breakdown)) return 1;
-		const sum = data.status_breakdown.reduce((acc, curr) => acc + (curr.count || 0), 0);
-		return sum > 0 ? sum : 1;
+		if (!data?.status_breakdown || !Array.isArray(data.status_breakdown)) return 0;
+		return data.status_breakdown.reduce((acc, curr) => acc + (curr.count || 0), 0);
 	});
 </script>
 
@@ -262,8 +264,8 @@
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
 						{data?.total_revenue?.raw_number != null ? formatPrice(data.total_revenue.raw_number) : formatPrice(0)}
 					</div>
-					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{localizeChangeText(data?.total_revenue?.change_text, '+14.8%')}
+					<Badge class="{data?.total_revenue?.is_positive === false ? 'bg-rose-50 text-rose-600 border-rose-200/60' : 'bg-violet-50 text-[#5B4DFF] border-violet-200/60'} font-semibold text-[11px] px-2 py-0.5">
+						{localizeChangeText(data?.total_revenue?.change_text, '0%')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -287,8 +289,8 @@
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
 						{data?.platform_commission?.raw_number != null ? formatPrice(data.platform_commission.raw_number) : formatPrice(0)}
 					</div>
-					<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{localizeChangeText(data?.platform_commission?.change_text, '+8.2%')}
+					<Badge class="{data?.platform_commission?.is_positive === false ? 'bg-rose-50 text-rose-600 border-rose-200/60' : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'} font-semibold text-[11px] px-2 py-0.5">
+						{localizeChangeText(data?.platform_commission?.change_text, '0%')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
@@ -362,13 +364,22 @@
 							<span class="text-lg font-bold text-slate-900 tracking-wide">
 								{data?.courier_banner?.provider || 'Steadfast 3PL Logistics'}
 							</span>
-							<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-								<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-								{t('admin_courier_api_active')}
-							</span>
+							{#if data?.courier_banner?.api_connected}
+								<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+									<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+									{t('admin_courier_api_active')}
+								</span>
+							{:else}
+								<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+									<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+									{data?.courier_banner?.mode === 'not_configured'
+										? (i18n.isBangla ? 'API সেট করা নেই' : 'API Not Set')
+										: (i18n.isBangla ? 'Sandbox মোড' : 'Sandbox Mode')}
+								</span>
+							{/if}
 						</div>
 						<p class="text-xs text-slate-400 mt-0.5">
-							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || t('admin_courier_just_now')}
+							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || (i18n.isBangla ? 'এখনও সিঙ্ক হয়নি' : 'Not synced yet')}
 						</p>
 					</div>
 				</div>
@@ -399,7 +410,7 @@
 						{t('admin_courier_avail_bal')}
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-2 font-mono">
-						{formatPrice(data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal) : 24580)}
+						{formatPrice(data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal) : 0)}
 					</div>
 					<div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
 						<CheckCircle2 class="w-3 h-3" />
@@ -482,19 +493,23 @@
 			<CardContent class="p-6">
 				<!-- SVG Responsive Bar & Trend Chart -->
 				<div class="h-64 w-full flex items-end gap-3 pt-6 pb-2">
-					{#if data?.sales_trend}
+					{#if data?.sales_trend && data.sales_trend.length > 0}
 						{#each data.sales_trend as point}
-							{@const heightPercent = Math.max(8, Math.min(100, (point.sales / maxSales) * 100))}
+							{@const heightPercent = maxSales > 0 && point.sales > 0 ? Math.max(6, Math.min(100, (point.sales / maxSales) * 100)) : 0}
 							<div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
 								<!-- Tooltip on Hover -->
 								<div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 pointer-events-none whitespace-nowrap shadow-md mb-1">
 									{formatPrice(point.sales)} ({formatNumber(point.orders)} {t('orders_count_badge')})
 								</div>
 								<!-- Animated Bar -->
-								<div
-									style="height: {heightPercent}%;"
-									class="w-full max-w-[42px] bg-gradient-to-t from-[#5B4DFF] to-indigo-400 rounded-t-xl transition-all duration-500 group-hover:from-indigo-600 group-hover:to-[#5B4DFF] shadow-xs"
-								></div>
+								{#if heightPercent > 0}
+									<div
+										style="height: {heightPercent}%;"
+										class="w-full max-w-[42px] bg-gradient-to-t from-[#5B4DFF] to-indigo-400 rounded-t-xl transition-all duration-500 group-hover:from-indigo-600 group-hover:to-[#5B4DFF] shadow-xs"
+									></div>
+								{:else}
+									<div class="w-full max-w-[42px] h-1 bg-slate-200 rounded-full"></div>
+								{/if}
 								<!-- Day Label -->
 								<div class="text-center">
 									<div class="text-[11px] font-semibold text-slate-700">{point.day}</div>
@@ -502,6 +517,10 @@
 								</div>
 							</div>
 						{/each}
+					{:else if !loading}
+						<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">
+							{i18n.isBangla ? 'গত ৭ দিনে কোনো বিক্রয়ের তথ্য পাওয়া যায়নি' : 'No sales recorded in the last 7 days'}
+						</div>
 					{/if}
 				</div>
 			</CardContent>
@@ -518,9 +537,9 @@
 				</p>
 			</CardHeader>
 			<CardContent class="p-6 space-y-4">
-				{#if data?.status_breakdown}
+				{#if data?.status_breakdown && data.status_breakdown.length > 0}
 					{#each data.status_breakdown as sb}
-						{@const pct = Math.round((sb.count / totalStatusOrders) * 100)}
+						{@const pct = totalStatusOrders > 0 ? Math.round((sb.count / totalStatusOrders) * 100) : 0}
 						<div>
 							<div class="flex items-center justify-between text-xs mb-1.5">
 								<div class="flex items-center gap-2 font-medium text-slate-700">

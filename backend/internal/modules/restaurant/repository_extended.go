@@ -3,11 +3,14 @@ package restaurant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"gorm.io/gorm"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -47,58 +50,80 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		tx.Rollback()
 		return err
 	}
+	if app.Status == models.MerchantOnboardingApproved {
+		tx.Rollback()
+		return fmt.Errorf("application is already approved")
+	}
 
 	now := time.Now().UTC()
 	if err := tx.Model(&app).Updates(map[string]interface{}{
-		"status":      models.MerchantOnboardingApproved,
-		"reviewer_id": reviewerID,
-		"reviewed_at": now,
-		"updated_at":  now,
+		"status":           models.MerchantOnboardingApproved,
+		"reviewer_id":      reviewerID,
+		"rejection_reason": nil,
+		"reviewed_at":      now,
+		"updated_at":       now,
 	}).Error; err != nil {
 		tx.Rollback()
 		return err
 	}
 
-	merchant := models.Merchant{
-		UserID:       app.UserID,
-		BusinessName: app.BusinessName,
-		Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
-		BusinessType: &app.BusinessType,
-		TaxID:        app.TINNumber,
-		Status:       "active",
-		IsVerified:   true,
-	}
-	if app.BankAccount != nil {
-		bankJSON, _ := json.Marshal(map[string]interface{}{
-			"bank_name":    app.BankName,
-			"account":      app.BankAccount,
-			"routing":      app.BankRouting,
-			"mfs_provider": app.MFSProvider,
-			"mfs_number":   app.MFSNumber,
-		})
-		merchant.BankAccount = bankJSON
+	// Avoid creating duplicate merchant if this user already owns a store with the same name
+	var existingCount int64
+	_ = tx.Model(&models.Merchant{}).Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).Count(&existingCount).Error
+	if existingCount == 0 {
+		merchant := models.Merchant{
+			UserID:       app.UserID,
+			BusinessName: app.BusinessName,
+			Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
+			BusinessType: &app.BusinessType,
+			TaxID:        app.TINNumber,
+			Status:       "active",
+			IsVerified:   true,
+		}
+		if app.BankAccount != nil || app.MFSNumber != nil {
+			bankJSON, _ := json.Marshal(map[string]interface{}{
+				"bank_name":    app.BankName,
+				"account":      app.BankAccount,
+				"routing":      app.BankRouting,
+				"mfs_provider": app.MFSProvider,
+				"mfs_number":   app.MFSNumber,
+			})
+			merchant.BankAccount = bankJSON
+		}
+
+		if err := tx.Create(&merchant).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
 	}
 
-	if err := tx.Create(&merchant).Error; err != nil {
-		tx.Rollback()
-		return err
-	}
+	// Upgrade customer user role to merchant so they can access the Merchant Portal
+	_ = tx.Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ? AND role = 'customer'`, app.UserID).Error
 
 	return tx.Commit().Error
 }
 
 // ── Analytics ───────────────────────────────────────────────────────
 
-func (r *restaurantRepository) GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID) (*AnalyticsSummary, error) {
-	now := time.Now().UTC()
-	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	weekStart := todayStart.AddDate(0, 0, -int(todayStart.Weekday()))
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+func (r *restaurantRepository) GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error) {
+	if days <= 0 {
+		days = 30
+	}
+	dhakaLoc := time.FixedZone("Asia/Dhaka", 6*3600)
+	nowLocal := time.Now().In(dhakaLoc)
+	todayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, dhakaLoc).UTC()
+	weekOffset := int(nowLocal.Weekday())
+	weekStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day()-weekOffset, 0, 0, 0, 0, dhakaLoc).UTC()
+	monthStart := time.Date(nowLocal.Year(), nowLocal.Month(), 1, 0, 0, 0, 0, dhakaLoc).UTC()
+	periodStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day()-days+1, 0, 0, 0, 0, dhakaLoc).UTC()
 
-	summary := &AnalyticsSummary{}
+	summary := &AnalyticsSummary{
+		PeriodDays: days,
+	}
 
+	// Delivered-only revenue & completed order metrics (consistent with revenue chart & top items)
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("merchant_id = ? AND created_at >= ?", merchantID, todayStart).
+		Where("merchant_id = ? AND status = 'delivered' AND created_at >= ?", merchantID, todayStart).
 		Select("COUNT(*) as today_orders, COALESCE(SUM(total_amount), 0) as today_revenue").
 		Row().Scan(&summary.TodayOrders, &summary.TodayRevenue)
 	if summary.TodayOrders > 0 {
@@ -106,19 +131,87 @@ func (r *restaurantRepository) GetAnalyticsSummary(ctx context.Context, merchant
 	}
 
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("merchant_id = ? AND created_at >= ?", merchantID, weekStart).
+		Where("merchant_id = ? AND status = 'delivered' AND created_at >= ?", merchantID, weekStart).
 		Select("COUNT(*) as week_orders, COALESCE(SUM(total_amount), 0) as week_revenue").
 		Row().Scan(&summary.WeekOrders, &summary.WeekRevenue)
 
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("merchant_id = ? AND created_at >= ?", merchantID, monthStart).
+		Where("merchant_id = ? AND status = 'delivered' AND created_at >= ?", merchantID, monthStart).
 		Select("COUNT(*) as month_orders, COALESCE(SUM(total_amount), 0) as month_revenue").
 		Row().Scan(&summary.MonthOrders, &summary.MonthRevenue)
 
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("merchant_id = ?", merchantID).
+		Where("merchant_id = ? AND status = 'delivered'", merchantID).
 		Select("COUNT(*) as total_orders, COALESCE(SUM(total_amount), 0) as total_revenue").
 		Row().Scan(&summary.TotalOrders, &summary.TotalRevenue)
+	if summary.TotalOrders > 0 {
+		summary.OverallAvgOrder = summary.TotalRevenue / int64(summary.TotalOrders)
+	}
+
+	// Selected period metrics (delivered + cancelled in period)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("merchant_id = ? AND status = 'delivered' AND created_at >= ?", merchantID, periodStart).
+		Select("COUNT(*) as period_orders, COALESCE(SUM(total_amount), 0) as period_revenue").
+		Row().Scan(&summary.PeriodOrders, &summary.PeriodRevenue)
+	if summary.PeriodOrders > 0 {
+		summary.PeriodAvgOrder = summary.PeriodRevenue / int64(summary.PeriodOrders)
+	}
+	var periodCancelled int64
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("merchant_id = ? AND status IN ('cancelled', 'refunded') AND created_at >= ?", merchantID, periodStart).
+		Count(&periodCancelled)
+	summary.PeriodCancelled = int(periodCancelled)
+
+	// Active & Cancelled counts across merchant history
+	var activeCnt, cancelledCnt, allOrdersCnt int64
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("merchant_id = ? AND status IN ('pending', 'confirmed', 'preparing', 'ready', 'picked_up', 'on_the_way')", merchantID).
+		Count(&activeCnt)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("merchant_id = ? AND status IN ('cancelled', 'refunded')", merchantID).
+		Count(&cancelledCnt)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("merchant_id = ?", merchantID).
+		Count(&allOrdersCnt)
+	summary.ActiveOrders = int(activeCnt)
+	summary.CancelledOrders = int(cancelledCnt)
+	if allOrdersCnt > 0 {
+		summary.CompletionRate = float64(summary.TotalOrders*1000/int(allOrdersCnt)) / 10.0
+		summary.CancellationRate = float64(summary.CancelledOrders*1000/int(allOrdersCnt)) / 10.0
+	}
+
+	// Average prep time in minutes (from delivered/non-cancelled orders or active product defaults)
+	var avgPrep float64
+	r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(
+			AVG(NULLIF(estimated_prep_time, 0))::float,
+			(SELECT AVG(NULLIF(prep_time_min, 0))::float FROM products WHERE merchant_id = ? AND deleted_at IS NULL),
+			0
+		)
+		FROM orders
+		WHERE merchant_id = ? AND status NOT IN ('cancelled', 'refunded')`,
+		merchantID, merchantID,
+	).Row().Scan(&avgPrep)
+	summary.AvgPrepTime = int(avgPrep + 0.5)
+
+	// Unique & Repeat customer metrics (delivered orders)
+	var uniqueCust, repeatCust int64
+	r.db.WithContext(ctx).Raw(`
+		WITH cust_counts AS (
+			SELECT user_id, COUNT(*) AS cnt
+			FROM orders
+			WHERE merchant_id = ? AND status = 'delivered' AND user_id IS NOT NULL
+			GROUP BY user_id
+		)
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE cnt >= 2)
+		FROM cust_counts`,
+		merchantID,
+	).Row().Scan(&uniqueCust, &repeatCust)
+	summary.UniqueCustomers = int(uniqueCust)
+	summary.RepeatCustomers = int(repeatCust)
+	if uniqueCust > 0 {
+		summary.RepeatCustomerPct = float64(repeatCust*1000/uniqueCust) / 10.0
+	}
 
 	return summary, nil
 }
@@ -144,12 +237,12 @@ func (r *restaurantRepository) GetRevenueChart(ctx context.Context, merchantID u
 	since := time.Now().UTC().AddDate(0, 0, -days)
 	var points []RevenueChartPoint
 	err := r.db.WithContext(ctx).Raw(`
-		SELECT TO_CHAR(created_at::date, 'YYYY-MM-DD') AS date,
+		SELECT TO_CHAR((created_at AT TIME ZONE 'Asia/Dhaka')::date, 'YYYY-MM-DD') AS date,
 		       COALESCE(SUM(total_amount), 0) AS revenue,
 		       COUNT(*) AS orders
 		FROM orders
 		WHERE merchant_id = ? AND created_at >= ? AND status = 'delivered'
-		GROUP BY created_at::date
+		GROUP BY (created_at AT TIME ZONE 'Asia/Dhaka')::date
 		ORDER BY date ASC`, merchantID, since).Scan(&points).Error
 	return points, err
 }
@@ -158,10 +251,10 @@ func (r *restaurantRepository) GetPeakHours(ctx context.Context, merchantID uuid
 	since := time.Now().UTC().AddDate(0, 0, -days)
 	var hours []PeakHourData
 	err := r.db.WithContext(ctx).Raw(`
-		SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE 'Asia/Dhaka') AS hour,
+		SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE 'Asia/Dhaka')::int AS hour,
 		       COUNT(*) AS order_count
 		FROM orders
-		WHERE merchant_id = ? AND created_at >= ?
+		WHERE merchant_id = ? AND created_at >= ? AND status NOT IN ('cancelled', 'refunded')
 		GROUP BY hour
 		ORDER BY hour`, merchantID, since).Scan(&hours).Error
 	return hours, err
@@ -174,40 +267,74 @@ func (r *restaurantRepository) CreateMerchantPayout(ctx context.Context, p *mode
 }
 
 func (r *restaurantRepository) GetPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error) {
-	summary := &PayoutSummary{}
-	monthStart := time.Date(time.Now().Year(), time.Now().Month(), 1, 0, 0, 0, 0, time.UTC)
+	monthStart, todayStart := bstMonthAndDayBounds(time.Now().UTC())
 
-	// This month stats
-	r.db.WithContext(ctx).Model(&models.Order{}).
+	summary := &PayoutSummary{
+		MFSFeePercent:  merchantMFSFeePercent,
+		MinPayout:      minMerchantPayoutAmount,
+		MaxDailyPayout: maxDailyMerchantPayoutAmount,
+	}
+
+	var mInfo struct {
+		UserID         uuid.UUID   `gorm:"column:user_id"`
+		CommissionRate float64     `gorm:"column:commission_rate"`
+		BankAccount    models.JSON `gorm:"column:bank_account"`
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT user_id, COALESCE(commission_rate, 15.00) AS commission_rate, bank_account
+		FROM merchants
+		WHERE id = ?`, merchantID).Scan(&mInfo).Error; err == nil {
+		summary.CommissionRate = mInfo.CommissionRate
+		summary.SavedPayoutAccount = parseSavedMerchantPayoutAccount(mInfo.BankAccount)
+		if mInfo.UserID != uuid.Nil {
+			_ = r.db.WithContext(ctx).Raw(
+				`SELECT COALESCE(balance, 0)::bigint FROM wallets WHERE user_id = ?`,
+				mInfo.UserID,
+			).Row().Scan(&summary.WalletBalance)
+		}
+	}
+
+	// This month stats (BST)
+	_ = r.db.WithContext(ctx).Model(&models.Order{}).
 		Where("merchant_id = ? AND status = 'delivered' AND created_at >= ?", merchantID, monthStart).
-		Select("COALESCE(SUM(total_amount), 0)").Row().Scan(&summary.ThisMonthRevenue)
+		Select("COALESCE(SUM(total_amount), 0)::bigint").Row().Scan(&summary.ThisMonthRevenue)
 
-	r.db.WithContext(ctx).Model(&models.MerchantCommissionLedger{}).
+	_ = r.db.WithContext(ctx).Model(&models.MerchantCommissionLedger{}).
 		Where("merchant_id = ? AND created_at >= ?", merchantID, monthStart).
-		Select("COALESCE(SUM(commission_amt), 0)").Row().Scan(&summary.ThisMonthCommission)
+		Select("COALESCE(SUM(commission_amt), 0)::bigint").Row().Scan(&summary.ThisMonthCommission)
 
-	// Payout stats
-	r.db.WithContext(ctx).Model(&models.MerchantPayout{}).
-		Where("merchant_id = ? AND status = 'pending'", merchantID).
-		Select("COALESCE(SUM(net_amount), 0)").Row().Scan(&summary.PendingPayouts)
+	// Pending + processing payouts (sum GROSS amount to prevent double-spend & fee leakage)
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount), 0)::bigint, COUNT(*)::bigint
+		FROM merchant_payouts
+		WHERE merchant_id = ? AND status IN ('pending', 'processing')`, merchantID).
+		Row().Scan(&summary.PendingPayouts, &summary.PendingCount)
 
-	r.db.WithContext(ctx).Model(&models.MerchantPayout{}).
-		Where("merchant_id = ? AND status = 'completed'", merchantID).
-		Select("COALESCE(SUM(net_amount), 0)").Row().Scan(&summary.TotalPaidOut)
+	// Completed payouts (sum GROSS amount + fees)
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount), 0)::bigint, COALESCE(SUM(fee), 0)::bigint
+		FROM merchant_payouts
+		WHERE merchant_id = ? AND status = 'completed'`, merchantID).
+		Row().Scan(&summary.TotalPaidOut, &summary.TotalFeesPaid)
+
+	// Today's payouts in BST (pending + processing + completed)
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount), 0)::bigint
+		FROM merchant_payouts
+		WHERE merchant_id = ? AND status IN ('pending', 'processing', 'completed') AND created_at >= ?`,
+		merchantID, todayStart).Row().Scan(&summary.TodayPayouts)
 
 	// Lifetime net earnings for accurate available balance
-	var lifetimeRevenue int64
-	var lifetimeCommission int64
-	r.db.WithContext(ctx).Model(&models.Order{}).
+	_ = r.db.WithContext(ctx).Model(&models.Order{}).
 		Where("merchant_id = ? AND status = 'delivered'", merchantID).
-		Select("COALESCE(SUM(total_amount), 0)").Row().Scan(&lifetimeRevenue)
+		Select("COALESCE(SUM(total_amount), 0)::bigint").Row().Scan(&summary.LifetimeRevenue)
 
-	r.db.WithContext(ctx).Model(&models.MerchantCommissionLedger{}).
+	_ = r.db.WithContext(ctx).Model(&models.MerchantCommissionLedger{}).
 		Where("merchant_id = ?", merchantID).
-		Select("COALESCE(SUM(commission_amt), 0)").Row().Scan(&lifetimeCommission)
+		Select("COALESCE(SUM(commission_amt), 0)::bigint").Row().Scan(&summary.LifetimeCommission)
 
-	lifetimeNet := lifetimeRevenue - lifetimeCommission
-	avail := lifetimeNet - summary.TotalPaidOut - summary.PendingPayouts
+	summary.LifetimeNet = summary.LifetimeRevenue - summary.LifetimeCommission
+	avail := summary.LifetimeNet - summary.TotalPaidOut - summary.PendingPayouts
 	if avail < 0 {
 		avail = 0
 	}
@@ -216,47 +343,180 @@ func (r *restaurantRepository) GetPayoutSummary(ctx context.Context, merchantID 
 	return summary, nil
 }
 
-func (r *restaurantRepository) GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantPayout, error) {
+func (r *restaurantRepository) GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, statusFilter string, limit int) ([]models.MerchantPayout, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
 	}
-	var payouts []models.MerchantPayout
-	err := r.db.WithContext(ctx).Where("merchant_id = ?", merchantID).
-		Order("created_at DESC").Limit(limit).Find(&payouts).Error
+	payouts := make([]models.MerchantPayout, 0)
+	q := r.db.WithContext(ctx).Where("merchant_id = ?", merchantID)
+	sf := strings.ToLower(strings.TrimSpace(statusFilter))
+	if sf != "" && sf != "all" {
+		q = q.Where("status = ?", sf)
+	}
+	err := q.Order("created_at DESC").Limit(limit).Find(&payouts).Error
+	if payouts == nil {
+		payouts = make([]models.MerchantPayout, 0)
+	}
 	return payouts, err
 }
 
-func (r *restaurantRepository) GetCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantCommissionLedger, error) {
+func (r *restaurantRepository) GetCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]MerchantCommissionEntry, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
 	}
-	var entries []models.MerchantCommissionLedger
-	err := r.db.WithContext(ctx).Where("merchant_id = ?", merchantID).
-		Order("created_at DESC").Limit(limit).Find(&entries).Error
+	entries := make([]MerchantCommissionEntry, 0)
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT l.id, l.merchant_id, l.order_id,
+		       COALESCE(o.order_number, '') AS order_number,
+		       COALESCE(o.status, '') AS order_status,
+		       COALESCE(o.payment_method, '') AS payment_method,
+		       l.order_total, l.commission_rate, l.commission_amt,
+		       l.tax_on_commission, l.net_to_merchant, l.created_at
+		FROM merchant_commission_ledger l
+		LEFT JOIN orders o ON o.id = l.order_id
+		WHERE l.merchant_id = ?
+		ORDER BY l.created_at DESC
+		LIMIT ?`, merchantID, limit).Scan(&entries).Error
+	if entries == nil {
+		entries = make([]MerchantCommissionEntry, 0)
+	}
 	return entries, err
 }
 
 // ── Inventory ───────────────────────────────────────────────────────
 
-func (r *restaurantRepository) UpdateProductStock(ctx context.Context, productID uuid.UUID, changeQty int) error {
-	return r.db.WithContext(ctx).Exec(`
-		UPDATE products SET
-		       track_stock = true,
-		       stock_quantity = GREATEST(0, COALESCE(stock_quantity, 0) + ?),
-		       is_available = CASE
-		           WHEN GREATEST(0, COALESCE(stock_quantity, 0) + ?) <= 0 THEN false
-		           ELSE true
-		       END,
-		       updated_at = now()
-		WHERE id = ?`, changeQty, changeQty, productID).Error
-}
+var (
+	ErrInventoryProductNotFound = errors.New("product not found for this merchant")
+	ErrInvalidStockRequest      = errors.New("invalid stock update request")
+)
 
-func (r *restaurantRepository) CreateStockLog(ctx context.Context, log *models.MerchantStockLog) error {
-	return r.db.WithContext(ctx).Create(log).Error
+func (r *restaurantRepository) UpdateProductStockAtomic(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) (*UpdateStockResponse, error) {
+	if req == nil || req.ProductID == uuid.Nil {
+		return nil, fmt.Errorf("%w: product_id is required", ErrInvalidStockRequest)
+	}
+
+	reason := strings.ToLower(strings.TrimSpace(req.Reason))
+	if reason == "" {
+		reason = "manual"
+	}
+	switch reason {
+	case "manual", "restock", "order", "return", "expiry":
+	default:
+		return nil, fmt.Errorf("%w: invalid reason %q", ErrInvalidStockRequest, req.Reason)
+	}
+
+	if req.SetQty != nil && *req.SetQty < 0 {
+		return nil, fmt.Errorf("%w: set_qty must be >= 0", ErrInvalidStockRequest)
+	}
+	if req.TrackStock == nil && req.SetQty == nil && req.ChangeQty == 0 {
+		return nil, fmt.Errorf("%w: change_qty must be non-zero when set_qty and track_stock are not provided", ErrInvalidStockRequest)
+	}
+
+	var result *UpdateStockResponse
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row struct {
+			ID            uuid.UUID `gorm:"column:id"`
+			StockQuantity int       `gorm:"column:stock_quantity"`
+			TrackStock    bool      `gorm:"column:track_stock"`
+			IsAvailable   bool      `gorm:"column:is_available"`
+		}
+		res := tx.Raw(`
+			SELECT id,
+			       COALESCE(stock_quantity, 0) AS stock_quantity,
+			       COALESCE(track_stock, false) AS track_stock,
+			       COALESCE(is_available, true) AS is_available
+			FROM products
+			WHERE id = ? AND merchant_id = ? AND deleted_at IS NULL
+			FOR UPDATE`, req.ProductID, merchantID).Scan(&row)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 || row.ID == uuid.Nil {
+			return ErrInventoryProductNotFound
+		}
+
+		oldQty := row.StockQuantity
+		var newQty int
+		var newTrack bool
+		var newAvailable bool
+
+		if req.TrackStock != nil && !*req.TrackStock {
+			newTrack = false
+			newAvailable = true
+			if req.SetQty != nil {
+				newQty = *req.SetQty
+			} else if req.ChangeQty != 0 {
+				newQty = oldQty + req.ChangeQty
+				if newQty < 0 {
+					newQty = 0
+				}
+			} else {
+				newQty = oldQty
+			}
+		} else if req.SetQty != nil {
+			newTrack = true
+			newQty = *req.SetQty
+			newAvailable = newQty > 0
+		} else if req.TrackStock != nil && *req.TrackStock && req.ChangeQty == 0 {
+			newTrack = true
+			newQty = oldQty
+			newAvailable = newQty > 0
+		} else {
+			newTrack = true
+			newQty = oldQty + req.ChangeQty
+			if newQty < 0 {
+				newQty = 0
+			}
+			newAvailable = newQty > 0
+		}
+
+		delta := newQty - oldQty
+
+		if err := tx.Exec(`
+			UPDATE products
+			SET track_stock = ?, stock_quantity = ?, is_available = ?, updated_at = NOW()
+			WHERE id = ? AND merchant_id = ?`,
+			newTrack, newQty, newAvailable, req.ProductID, merchantID,
+		).Error; err != nil {
+			return err
+		}
+
+		if delta != 0 || req.TrackStock != nil {
+			logEntry := &models.MerchantStockLog{
+				ProductID:  req.ProductID,
+				MerchantID: merchantID,
+				ChangeQty:  delta,
+				Reason:     reason,
+			}
+			if trimmedNotes := strings.TrimSpace(req.Notes); trimmedNotes != "" {
+				logEntry.Notes = &trimmedNotes
+			}
+			if err := tx.Create(logEntry).Error; err != nil {
+				return err
+			}
+		}
+
+		result = &UpdateStockResponse{
+			ProductID:     req.ProductID,
+			StockQuantity: newQty,
+			TrackStock:    newTrack,
+			IsAvailable:   newAvailable,
+			ChangeQty:     delta,
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func (r *restaurantRepository) GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error) {
-	var alerts []StockAlert
+	alerts := make([]StockAlert, 0)
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT p.id AS product_id, p.name AS product_name,
 		       COALESCE(p.stock_quantity, 0) AS current_stock,
@@ -264,20 +524,127 @@ func (r *restaurantRepository) GetStockAlerts(ctx context.Context, merchantID uu
 		       CASE WHEN COALESCE(p.stock_quantity, 0) <= 0 THEN true ELSE false END AS is_out_of_stock
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
-		WHERE p.merchant_id = ? AND p.track_stock = true AND p.deleted_at IS NULL
+		WHERE p.merchant_id = ? AND p.status = 'active' AND p.track_stock = true AND p.deleted_at IS NULL
 		  AND COALESCE(p.stock_quantity, 0) <= COALESCE(m.low_stock_threshold, 5)
-		ORDER BY p.stock_quantity ASC`, merchantID).Scan(&alerts).Error
-	return alerts, err
+		ORDER BY COALESCE(p.stock_quantity, 0) ASC, p.name ASC`, merchantID).Scan(&alerts).Error
+	if err != nil {
+		return nil, err
+	}
+	if alerts == nil {
+		alerts = make([]StockAlert, 0)
+	}
+	return alerts, nil
 }
 
-func (r *restaurantRepository) GetStockLogs(ctx context.Context, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error) {
+func (r *restaurantRepository) GetStockLogs(ctx context.Context, merchantID, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error) {
+	var count int64
+	if err := r.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) FROM products WHERE id = ? AND merchant_id = ? AND deleted_at IS NULL`,
+		productID, merchantID,
+	).Scan(&count).Error; err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, ErrInventoryProductNotFound
+	}
+
 	if limit <= 0 {
 		limit = 20
+	} else if limit > 100 {
+		limit = 100
 	}
-	var logs []models.MerchantStockLog
-	err := r.db.WithContext(ctx).Where("product_id = ?", productID).
-		Order("created_at DESC").Limit(limit).Find(&logs).Error
-	return logs, err
+
+	logs := make([]models.MerchantStockLog, 0)
+	err := r.db.WithContext(ctx).
+		Where("product_id = ? AND merchant_id = ?", productID, merchantID).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&logs).Error
+	if err != nil {
+		return nil, err
+	}
+	if logs == nil {
+		logs = make([]models.MerchantStockLog, 0)
+	}
+	return logs, nil
+}
+
+func (r *restaurantRepository) GetInventoryOverview(ctx context.Context, merchantID uuid.UUID) (*InventoryOverviewResponse, error) {
+	threshold := 5
+	var mRow struct {
+		LowStockThreshold int `gorm:"column:low_stock_threshold"`
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(low_stock_threshold, 5) AS low_stock_threshold
+		FROM merchants
+		WHERE id = ?`, merchantID).Scan(&mRow).Error; err != nil {
+		return nil, err
+	}
+	if mRow.LowStockThreshold > 0 {
+		threshold = mRow.LowStockThreshold
+	}
+
+	items := make([]InventoryItem, 0)
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn,
+		       COALESCE(c.name, 'Uncategorized') AS category_name,
+		       COALESCE(c.name_bn, '') AS category_name_bn,
+		       p.price, COALESCE(p.stock_quantity, 0) AS stock_quantity,
+		       COALESCE(p.track_stock, false) AS track_stock,
+		       COALESCE(p.is_available, true) AS is_available,
+		       p.updated_at
+		FROM products p
+		LEFT JOIN product_categories c ON c.id = p.category_id
+		WHERE p.merchant_id = ? AND p.status = 'active' AND p.deleted_at IS NULL
+		ORDER BY COALESCE(p.track_stock, false) DESC, COALESCE(p.stock_quantity, 0) ASC, p.name ASC`,
+		merchantID,
+	).Scan(&items).Error; err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = make([]InventoryItem, 0)
+	}
+
+	alerts := make([]StockAlert, 0)
+	summary := InventorySummary{
+		TotalProducts: len(items),
+	}
+	for _, it := range items {
+		if it.TrackStock {
+			summary.TrackedCount++
+			summary.TotalUnits += it.StockQuantity
+			if it.StockQuantity > 0 && it.StockQuantity <= threshold {
+				summary.LowStockCount++
+			}
+			if it.StockQuantity <= threshold {
+				alerts = append(alerts, StockAlert{
+					ProductID:    it.ID,
+					ProductName:  it.Name,
+					CurrentStock: it.StockQuantity,
+					Threshold:    threshold,
+					IsOutOfStock: it.StockQuantity <= 0,
+				})
+			}
+		}
+		if (it.TrackStock && it.StockQuantity <= 0) || !it.IsAvailable {
+			summary.OutOfStockCount++
+		}
+	}
+
+	return &InventoryOverviewResponse{
+		Items:             items,
+		Alerts:            alerts,
+		LowStockThreshold: threshold,
+		Summary:           summary,
+	}, nil
+}
+
+func (r *restaurantRepository) UpdateLowStockThreshold(ctx context.Context, merchantID uuid.UUID, threshold int) error {
+	return r.db.WithContext(ctx).Exec(`
+		UPDATE merchants
+		SET low_stock_threshold = ?, updated_at = NOW()
+		WHERE id = ?`, threshold, merchantID,
+	).Error
 }
 
 // ── KDS ─────────────────────────────────────────────────────────────
@@ -285,17 +652,35 @@ func (r *restaurantRepository) GetStockLogs(ctx context.Context, productID uuid.
 func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid.UUID) ([]KDSOrder, error) {
 	now := time.Now().UTC()
 	var orders []struct {
-		ID          uuid.UUID `gorm:"column:id"`
-		OrderNumber string    `gorm:"column:order_number"`
-		Status      string    `gorm:"column:status"`
-		PrepTimeMin int       `gorm:"column:prep_time_min"`
-		CreatedAt   time.Time `gorm:"column:created_at"`
+		ID            uuid.UUID  `gorm:"column:id"`
+		OrderNumber   string     `gorm:"column:order_number"`
+		Status        string     `gorm:"column:status"`
+		PrepTimeMin   int        `gorm:"column:prep_time_min"`
+		DriverID      *uuid.UUID `gorm:"column:driver_id"`
+		TotalAmount   int64      `gorm:"column:total_amount"`
+		PaymentMethod string     `gorm:"column:payment_method"`
+		PaymentStatus string     `gorm:"column:payment_status"`
+		DeliveryNote  string     `gorm:"column:delivery_note"`
+		HandoverPIN   string     `gorm:"column:handover_pin"`
+		CreatedAt     time.Time  `gorm:"column:created_at"`
 	}
 
 	err := r.db.WithContext(ctx).Raw(`
-		SELECT id, order_number, status, COALESCE(estimated_prep_time, 20) AS prep_time_min, created_at
+		SELECT
+			id,
+			order_number,
+			status,
+			COALESCE(estimated_prep_time, 20) AS prep_time_min,
+			driver_id,
+			total_amount,
+			COALESCE(payment_method, '') AS payment_method,
+			COALESCE(payment_status, 'pending') AS payment_status,
+			COALESCE(delivery_note, '') AS delivery_note,
+			COALESCE(metadata->>'handover_pin', '') AS handover_pin,
+			created_at
 		FROM orders
-		WHERE merchant_id = ? AND status IN ('placed', 'confirmed', 'preparing', 'ready')
+		WHERE merchant_id = ?
+		  AND status IN ('pending', 'confirmed', 'preparing', 'ready')
 		  AND created_at >= ?
 		ORDER BY created_at ASC`, merchantID, now.Add(-7*24*time.Hour)).Scan(&orders).Error
 	if err != nil {
@@ -305,30 +690,53 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 	kdsOrders := make([]KDSOrder, 0, len(orders))
 	for _, o := range orders {
 		elapsed := int(now.Sub(o.CreatedAt).Seconds())
+		if elapsed < 0 {
+			elapsed = 0
+		}
 		kds := KDSOrder{
-			OrderID:     o.ID,
-			OrderNumber: o.OrderNumber,
-			Status:      o.Status,
-			Items:       make([]KDSItem, 0),
-			ElapsedSec:  elapsed,
-			PrepTimeMin: o.PrepTimeMin,
-			CreatedAt:   o.CreatedAt,
+			OrderID:       o.ID,
+			OrderNumber:   o.OrderNumber,
+			Status:        o.Status,
+			Items:         make([]KDSItem, 0),
+			PrepTimeMin:   o.PrepTimeMin,
+			ElapsedSec:    elapsed,
+			HandoverPIN:   o.HandoverPIN,
+			DeliveryNotes: o.DeliveryNote,
+			DriverID:      o.DriverID,
+			GrandTotal:    float64(o.TotalAmount) / 100.0,
+			PaymentMethod: o.PaymentMethod,
+			PaymentStatus: o.PaymentStatus,
+			CreatedAt:     o.CreatedAt,
 		}
 
 		var items []struct {
-			Name     string `gorm:"column:item_name"`
-			Quantity int    `gorm:"column:quantity"`
-			Notes    string `gorm:"column:special_instructions"`
+			Name   string `gorm:"column:item_name"`
+			Qty    int    `gorm:"column:quantity"`
+			Notes  string `gorm:"column:special_instructions"`
+			Addons string `gorm:"column:addons_text"`
 		}
 		r.db.WithContext(ctx).Raw(`
-			SELECT product_name AS item_name, quantity, COALESCE(special_instructions, '') AS special_instructions
-			FROM order_items WHERE order_id = ?`, o.ID).Scan(&items)
+			SELECT
+				product_name AS item_name,
+				quantity,
+				COALESCE(special_instructions, '') AS special_instructions,
+				COALESCE(
+					(
+						SELECT string_agg(elem->>'addon_name', ', ')
+						FROM jsonb_array_elements(COALESCE(selected_addons, '[]'::jsonb)) elem
+						WHERE elem->>'addon_name' IS NOT NULL
+					),
+					''
+				) AS addons_text
+			FROM order_items
+			WHERE order_id = ?`, o.ID).Scan(&items)
 
 		for _, it := range items {
 			kds.Items = append(kds.Items, KDSItem{
 				Name:     it.Name,
-				Quantity: it.Quantity,
+				Quantity: it.Qty,
 				Notes:    it.Notes,
+				Addons:   it.Addons,
 			})
 		}
 		kdsOrders = append(kdsOrders, kds)
@@ -420,13 +828,28 @@ func (r *restaurantRepository) CreateCategory(ctx context.Context, cat *models.P
 	return r.db.WithContext(ctx).Create(cat).Error
 }
 
-func (r *restaurantRepository) UpdateCategory(ctx context.Context, catID uuid.UUID, updates map[string]interface{}) error {
-	return r.db.WithContext(ctx).Model(&models.ProductCategory{}).Where("id = ?", catID).Updates(updates).Error
+func (r *restaurantRepository) UpdateCategory(ctx context.Context, merchantID, catID uuid.UUID, updates map[string]interface{}) error {
+	res := r.db.WithContext(ctx).Model(&models.ProductCategory{}).
+		Where("id = ? AND merchant_id = ?", catID, merchantID).
+		Updates(updates)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
-func (r *restaurantRepository) DeleteCategory(ctx context.Context, catID uuid.UUID) error {
-	if err := r.db.WithContext(ctx).Exec(`UPDATE products SET category_id = NULL WHERE category_id = ?`, catID).Error; err != nil {
-		return err
-	}
-	return r.db.WithContext(ctx).Delete(&models.ProductCategory{}, "id = ?", catID).Error
+func (r *restaurantRepository) DeleteCategory(ctx context.Context, merchantID, catID uuid.UUID) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cat models.ProductCategory
+		if err := tx.Where("id = ? AND merchant_id = ?", catID, merchantID).First(&cat).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ? AND merchant_id = ?`, catID, merchantID).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.ProductCategory{}, "id = ? AND merchant_id = ?", catID, merchantID).Error
+	})
 }

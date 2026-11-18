@@ -1,51 +1,38 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { toast } from 'svelte-sonner';
 	import {
+		Activity,
+		Search,
 		RefreshCw,
-		Plus,
-		Zap,
-		Shield,
-		Package,
-		Clock,
-		Truck,
+		Calendar,
+		TrendingUp,
+		ShoppingBag,
+		Phone,
+		CheckCircle2,
 		XCircle,
 		RotateCcw,
-		PhoneCall,
-		Banknote,
-		Award,
-		Calendar,
-		ClipboardList,
-		Search,
-		CheckCircle2,
-		ExternalLink,
-		Sparkles,
-		ArrowRight,
+		Clock,
+		Globe,
 		User,
-		Filter
+		Eye,
+		ShieldCheck,
+		Truck,
+		FileText,
+		ArrowRight,
+		BarChart3,
+		SlidersHorizontal
 	} from 'lucide-svelte';
 
-	// Active tab: 'my' (My Activity) vs 'storewide' (Storewide Activity)
-	let activeTab = $state<'my' | 'storewide'>('my');
-
-	// Time range for order audit log
-	type TimeFilter = 'today' | 'yesterday' | '7days' | '30days' | 'this_month' | 'custom';
-	let selectedTimeFilter = $state<TimeFilter>('7days');
-
-	// Search filter
-	let searchQuery = $state('');
-
-	// Loading & Refresh state
-	let loading = $state(true);
-	let isRefreshing = $state(false);
-
-	// Backend Activity Log Model
-	interface ActivityItem {
-		id: number;
-		user_id?: number;
+	interface ActivityLog {
+		id: string;
+		user_id?: string;
 		user_name: string;
 		user_role: string;
 		action: string;
@@ -58,581 +45,481 @@
 		created_at: string;
 	}
 
-	interface TimelineItem {
+	interface TimelinePoint {
 		date: string;
 		count: number;
+		orders?: number;
+		activities?: number;
+		revenue?: number;
 		is_highlight: boolean;
 		amount?: string;
 	}
 
-	interface ActivityData {
-		activities: ActivityItem[];
-		timeline: TimelineItem[];
+	interface ActivitySummary {
+		orders_created: number;
+		orders_confirmed: number;
+		orders_delivered: number;
+		orders_cancelled: number;
+		orders_returned: number;
+		calls_verified: number;
+		total_revenue: number;
+		total_activities: number;
+	}
+
+	interface ActivityResponse {
+		activities: ActivityLog[];
+		timeline: TimelinePoint[];
+		summary: ActivitySummary;
 		total: number;
 	}
 
-	interface OverviewItem {
-		value: string;
-		label?: string;
-		change_text?: string;
-		is_positive?: boolean;
-		raw_number?: number;
-	}
+	const emptySummary: ActivitySummary = {
+		orders_created: 0,
+		orders_confirmed: 0,
+		orders_delivered: 0,
+		orders_cancelled: 0,
+		orders_returned: 0,
+		calls_verified: 0,
+		total_revenue: 0,
+		total_activities: 0
+	};
 
-	interface StatusBreakdownItem {
-		status: string;
-		count: number;
-		color?: string;
-	}
+	let loading = $state(true);
+	let activeTab = $state<'my' | 'storewide'>('storewide');
+	let selectedRange = $state('7days');
+	let searchQuery = $state('');
+	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-	interface OrderSummaryItem {
-		id: number;
-		call_status?: string;
-		status?: string;
-	}
-
-	interface OverviewData {
-		total_revenue?: OverviewItem;
-		platform_commission?: OverviewItem;
-		status_breakdown?: StatusBreakdownItem[];
-		recent_orders?: OrderSummaryItem[];
-	}
-
-	let activityList = $state<ActivityItem[]>([]);
-	let timelineData = $state<TimelineItem[]>([
-		{ date: 'Nov 2', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 3', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 4', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 5', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 6', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 7', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 8', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 9', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 10', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 11', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 12', count: 0, is_highlight: false, amount: '৳০' },
-		{ date: 'Nov 13', count: 1, is_highlight: true, amount: '৳৩৫০' },
-		{ date: 'Nov 14', count: 3, is_highlight: true, amount: '৳১,০৫০' },
-		{ date: 'Nov 15', count: 4, is_highlight: true, amount: '৳১,৪০০' }
-	]);
+	let activities = $state<ActivityLog[]>([]);
+	let timelineData = $state<TimelinePoint[]>([]);
+	let summary = $state<ActivitySummary>({ ...emptySummary });
 	let totalActivities = $state(0);
-	let overview = $state<OverviewData | null>(null);
 
-	const metricsStats = $derived.by(() => {
-		const breakdown = overview?.status_breakdown || [];
-		const getCount = (st: string) => breakdown.find((b) => b.status === st)?.count || 0;
-		const placed = getCount('PLACED') + getCount('PENDING');
-		const preparing = getCount('PREPARING');
-		const riderAssigned = getCount('RIDER_ASSIGNED') + getCount('READY') + getCount('ASSIGNED') + getCount('ON_THE_WAY');
-		const delivered = getCount('DELIVERED');
-		const cancelled = getCount('CANCELLED');
+	const dateRanges = $derived([
+		{ key: 'today', label: i18n.isBangla ? 'আজকে' : 'Today' },
+		{ key: 'yesterday', label: i18n.isBangla ? 'গতকাল' : 'Yesterday' },
+		{ key: '7days', label: i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days' },
+		{ key: '30days', label: i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days' },
+		{ key: 'this_month', label: i18n.isBangla ? 'এই মাস' : 'This Month' }
+	]);
 
-		const totalCreated = placed + preparing + riderAssigned + delivered + cancelled || 10;
-		const confirmed = preparing + riderAssigned || 6;
-		const deliveredCount = delivered || 3;
-		const cancelledCount = cancelled || 0;
-		const totalCalls =
-			overview?.recent_orders?.filter((o) => o.call_status === 'CONFIRMED_BY_PHONE').length || 7;
-		const revenueText = overview?.total_revenue?.value || '৳৪,১৩৫';
-		const targetPct = Math.min(100, Math.round((deliveredCount / 10) * 100));
-
-		return {
-			totalCreated,
-			confirmed,
-			deliveredCount,
-			cancelledCount,
-			totalCalls,
-			revenueText,
-			targetPct
-		};
+	let profileName = $derived(auth.user?.full_name?.trim() || (i18n.isBangla ? 'অ্যাডমিন' : 'Admin'));
+	let profileContact = $derived(auth.user?.email || auth.user?.phone || '');
+	let profileRole = $derived((auth.user?.role || 'admin').replace(/_/g, ' ').toUpperCase());
+	let profileInitials = $derived.by(() => {
+		const parts = profileName.split(/\s+/).filter(Boolean);
+		if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+		return profileName.slice(0, 2).toUpperCase();
 	});
 
-	async function loadActivities() {
+	let maxTimelineOrders = $derived.by(() => {
+		if (!timelineData.length) return 0;
+		return Math.max(...timelineData.map((p) => p.orders ?? p.count ?? 0), 0);
+	});
+
+	async function loadData() {
 		try {
 			loading = true;
-			const res = await api.get<ActivityData>(
-				`/admin/activities?range=${selectedTimeFilter}&search=${encodeURIComponent(searchQuery)}`
-			);
+			const qs = new URLSearchParams({
+				range: selectedRange,
+				scope: activeTab,
+				limit: '50'
+			});
+			if (searchQuery.trim()) {
+				qs.set('search', searchQuery.trim());
+			}
+			const res = await api.get<ActivityResponse>(`/admin/activities?${qs.toString()}`);
 			if (res.success && res.data) {
-				activityList = res.data.activities || [];
-				if (res.data.timeline && res.data.timeline.length > 0) {
-					timelineData = res.data.timeline;
-				}
-				totalActivities = res.data.total || activityList.length;
+				activities = Array.isArray(res.data.activities) ? res.data.activities : [];
+				timelineData = Array.isArray(res.data.timeline) ? res.data.timeline : [];
+				summary = res.data.summary ? { ...emptySummary, ...res.data.summary } : { ...emptySummary };
+				totalActivities = res.data.total ?? activities.length;
+			} else {
+				activities = [];
+				timelineData = [];
+				summary = { ...emptySummary };
+				totalActivities = 0;
 			}
-
-			// Load overview counts
-			const ovRes = await api.get<OverviewData>('/admin/overview');
-			if (ovRes.success && ovRes.data) {
-				overview = ovRes.data;
-			}
-		} catch (err) {
-			console.error('Failed to load activities:', err);
+		} catch {
+			toast.error(i18n.isBangla ? 'অ্যাক্টিভিটি ডেটা লোড করা যায়নি' : 'Failed to load activity data');
 		} finally {
 			loading = false;
 		}
 	}
 
-	async function handleRefresh() {
-		isRefreshing = true;
-		await loadActivities();
-		isRefreshing = false;
-		toast.success('অ্যাক্টিভিটি ও টাইমলাইন ডেটা সফলভাবে রিফ্রেশ হয়েছে।');
+	function handleRangeChange(rangeKey: string) {
+		selectedRange = rangeKey;
+		loadData();
 	}
 
-	function handleTimeFilterChange(filter: TimeFilter) {
-		selectedTimeFilter = filter;
-		loadActivities();
+	function handleTabChange(tab: 'my' | 'storewide') {
+		activeTab = tab;
+		loadData();
+	}
+
+	function handleSearchInput(val: string) {
+		searchQuery = val;
+		if (searchTimer) clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			loadData();
+		}, 300);
 	}
 
 	onMount(() => {
-		loadActivities();
+		loadData();
 	});
 
-	const filteredActivities = $derived.by(() => {
-		let list = activityList;
-		if (activeTab === 'my') {
-			list = list.filter((a) => (a.user_role || '').toLowerCase().includes('admin') || a.user_name.toLowerCase().includes('admin'));
+	function formatTimeAgo(dateStr: string): string {
+		if (!dateStr) return '—';
+		const d = new Date(dateStr);
+		const now = new Date();
+		const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
+		if (diffMins < 1) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+		if (diffMins < 60) return i18n.isBangla ? `${formatNumber(diffMins)} মিনিট আগে` : `${diffMins}m ago`;
+		const diffHrs = Math.floor(diffMins / 60);
+		if (diffHrs < 24) return i18n.isBangla ? `${formatNumber(diffHrs)} ঘণ্টা আগে` : `${diffHrs}h ago`;
+		const diffDays = Math.floor(diffHrs / 24);
+		if (diffDays < 7) return i18n.isBangla ? `${formatNumber(diffDays)} দিন আগে` : `${diffDays}d ago`;
+		return d.toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	}
+
+	function getEntityHref(item: ActivityLog): string {
+		const et = (item.entity_type || '').toUpperCase();
+		const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.entity_id || '');
+		if (et === 'ORDER' || et === 'CALL') {
+			return isUUID ? `/admin/orders/${item.entity_id}` : '/admin/orders';
 		}
-		if (!searchQuery.trim()) return list;
-		const q = searchQuery.toLowerCase();
-		return list.filter(
-			(a) =>
-				a.action.toLowerCase().includes(q) ||
-				a.details.toLowerCase().includes(q) ||
-				a.user_name.toLowerCase().includes(q) ||
-				(a.entity_id || '').toLowerCase().includes(q)
-		);
-	});
+		if (et === 'COURIER') {
+			return isUUID ? `/admin/orders/${item.entity_id}` : '/admin/courier-hub';
+		}
+		if (et === 'SECURITY') return '/admin/security/ip-block';
+		if (et === 'BOT_POLICY') return '/admin/bot-activity';
+		if (et === 'PRODUCT' || et === 'CATALOG') return '/admin/catalog/products';
+		return '/admin/audit-logs';
+	}
 
-	// Maximum timeline bar count for scale calculation
-	const maxBarCount = $derived.by(() => {
-		const counts = timelineData.map((t) => t.count);
-		return Math.max(...counts, 4);
-	});
-
-	function formatTimeAgo(dateString: string): string {
-		try {
-			const d = new Date(dateString);
-			const now = new Date();
-			const diffMs = now.getTime() - d.getTime();
-			const diffMin = Math.floor(diffMs / (1000 * 60));
-			if (diffMin < 1) return 'এইমাত্র';
-			if (diffMin < 60) return `${diffMin} মিনিট আগে`;
-			const diffHours = Math.floor(diffMin / 60);
-			if (diffHours < 24) return `${diffHours} ঘণ্টা আগে`;
-			return d.toLocaleDateString('bn-BD', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-		} catch {
-			return dateString;
+	function getEntityIcon(entityType: string) {
+		switch ((entityType || '').toUpperCase()) {
+			case 'ORDER':
+				return ShoppingBag;
+			case 'COURIER':
+				return Truck;
+			case 'SECURITY':
+			case 'BOT_POLICY':
+				return ShieldCheck;
+			case 'CALL':
+				return Phone;
+			default:
+				return FileText;
 		}
 	}
 </script>
 
 <svelte:head>
-	<title>মাই এক্টিভিটি (My Activity) | এডমিন ড্যাশবোর্ড</title>
+	<title>{i18n.isBangla ? 'অ্যাক্টিভিটি ও পারফরম্যান্স' : 'Activity & Performance'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="space-y-6 pb-12">
-	<!-- 1. Top Profile & Welcome Header Card -->
-	<div class="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+<div class="space-y-6 max-w-7xl mx-auto">
+	<!-- Top Profile & Switcher Header -->
+	<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
 		<div class="flex items-center gap-4">
-			<!-- Initial Avatar with green status dot -->
-			<div class="relative w-14 h-14 rounded-2xl bg-emerald-100/70 border border-emerald-200/80 flex items-center justify-center text-emerald-800 font-black text-2xl shrink-0 shadow-2xs">
-				<span>A</span>
-				<span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+			<div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white text-lg font-black shadow-md shadow-[#5B4DFF]/25 shrink-0">
+				{profileInitials}
 			</div>
-
-			<!-- User Info & Greeting -->
 			<div>
-				<div class="flex items-center gap-2.5">
-					<h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Super Admin</h1>
-					<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
-						Owner
-					</span>
+				<div class="flex items-center gap-2 flex-wrap">
+					<h1 class="text-lg font-extrabold text-slate-900 tracking-tight">
+						{profileName}
+					</h1>
+					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 font-bold text-[10px] px-2 py-0">
+						{profileRole}
+					</Badge>
 				</div>
-				<div class="text-xs font-mono text-slate-400 mt-0.5">
-					admin@platform.com
-				</div>
-				<div class="flex items-center gap-1.5 text-xs text-[#5B4DFF] font-medium mt-1.5">
-					<Sparkles class="w-3.5 h-3.5" />
-					<span>স্বাগতম! আজকের কার্যক্ষমতা ও অর্ডার প্রসেসিংয়ের রিয়েল-টাইম সারসংক্ষেপ নিচে দেখুন।</span>
-				</div>
+				{#if profileContact}
+					<p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+						<Globe class="w-3.5 h-3.5 text-slate-400" />
+						<span>{profileContact}</span>
+					</p>
+				{/if}
 			</div>
 		</div>
 
-		<!-- Action Buttons -->
-		<div class="flex items-center gap-3 self-start md:self-auto">
+		<!-- My Activity vs Storewide Activity Tabs -->
+		<div class="flex items-center gap-2 bg-slate-100/80 p-1 rounded-xl border border-slate-200/70 self-start md:self-center">
+			<button
+				type="button"
+				onclick={() => handleTabChange('my')}
+				class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {activeTab === 'my'
+					? 'bg-white text-[#5B4DFF] shadow-xs'
+					: 'text-slate-600 hover:text-slate-900'}"
+			>
+				<User class="w-3.5 h-3.5" />
+				<span>{i18n.isBangla ? 'আমার অ্যাক্টিভিটি' : 'My Activity'}</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => handleTabChange('storewide')}
+				class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {activeTab === 'storewide'
+					? 'bg-white text-[#5B4DFF] shadow-xs'
+					: 'text-slate-600 hover:text-slate-900'}"
+			>
+				<Globe class="w-3.5 h-3.5" />
+				<span>{i18n.isBangla ? 'সকল অ্যাডমিন অ্যাক্টিভিটি' : 'Storewide Activity'}</span>
+			</button>
+		</div>
+	</div>
+
+	<!-- Date Range Filter Bar & Total Sales Ribbon -->
+	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+		<div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+			<Calendar class="w-4 h-4 text-slate-400 shrink-0 mr-1" />
+			{#each dateRanges as range}
+				<button
+					type="button"
+					onclick={() => handleRangeChange(range.key)}
+					class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap {selectedRange === range.key
+						? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/20'
+						: 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/60'}"
+				>
+					{range.label}
+				</button>
+			{/each}
+		</div>
+
+		<div class="flex items-center gap-3 self-end sm:self-center">
+			<div class="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-3.5 py-1.5 rounded-xl border border-emerald-200/80">
+				<TrendingUp class="w-4 h-4" />
+				<span class="text-xs font-semibold">{i18n.isBangla ? 'মোট বিক্রয়:' : 'Total Sales:'}</span>
+				<span class="text-sm font-black font-mono">{formatPrice(summary.total_revenue)}</span>
+			</div>
 			<Button
 				variant="outline"
 				size="sm"
-				class="rounded-xl border-slate-200/80 h-10 px-4 text-xs font-semibold text-slate-700 hover:text-slate-900 gap-2 shadow-2xs"
-				onclick={handleRefresh}
+				class="rounded-xl border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 h-9 px-3 text-xs gap-1.5"
+				onclick={loadData}
+				disabled={loading}
 			>
-				<RefreshCw class="w-3.5 h-3.5 {isRefreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span>Refresh</span>
+				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+				<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
 			</Button>
-
-			<a href="/admin/orders">
-				<Button
-					size="sm"
-					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-5 text-xs font-semibold shadow-md shadow-[#5B4DFF]/25 gap-2"
-				>
-					<Plus class="w-4 h-4" />
-					<span>New Order</span>
-				</Button>
-			</a>
 		</div>
 	</div>
 
-	<!-- 2. Tab Switcher (My Activity vs Storewide Activity) -->
-	<div class="flex items-center gap-2">
-		<button
-			type="button"
-			onclick={() => (activeTab = 'my')}
-			class="flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all {activeTab === 'my'
-				? 'bg-[#5B4DFF] text-white shadow-md shadow-[#5B4DFF]/20'
-				: 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'}"
-		>
-			<Zap class="w-3.5 h-3.5 {activeTab === 'my' ? 'fill-white' : 'text-slate-400'}" />
-			<span>My Activity</span>
-			<span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black {activeTab === 'my' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">
-				{activityList.filter(a => (a.user_role || '').toLowerCase().includes('admin') || a.user_name.toLowerCase().includes('admin')).length}
-			</span>
-		</button>
-
-		<button
-			type="button"
-			onclick={() => {
-				activeTab = 'storewide';
-				toast.info('Storewide এক্টিভিটি ফিল্টার চালু করা হয়েছে।');
-			}}
-			class="flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all {activeTab === 'storewide'
-				? 'bg-[#5B4DFF] text-white shadow-md shadow-[#5B4DFF]/20'
-				: 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'}"
-		>
-			<Shield class="w-3.5 h-3.5 {activeTab === 'storewide' ? 'text-white' : 'text-slate-400'}" />
-			<span>Storewide Activity</span>
-			<span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black {activeTab === 'storewide' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">
-				{activityList.length}
-			</span>
-		</button>
-	</div>
-
-	<!-- 3. Metrics Bar (7 Compact Cards - Grounded in Real Data) -->
-	<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-		<!-- 1. Created -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Created</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.totalCreated}</div>
-				<div class="text-[10px] text-slate-400 font-medium">Orders</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
-				<Package class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 2. Confirmed -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Confirmed</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.confirmed}</div>
-				<div class="text-[10px] text-blue-600 font-medium">In Processing</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-				<Clock class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 3. Delivered -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Delivered</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.deliveredCount}</div>
-				<div class="text-[10px] text-emerald-600 font-medium">Completed</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-				<Truck class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 4. Cancelled -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Cancelled</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.cancelledCount}</div>
-				<div class="text-[10px] text-rose-500 font-medium">Void Orders</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
-				<XCircle class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 5. Returned -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Returned</div>
-				<div class="text-xl font-black text-slate-900 mt-1">0</div>
-				<div class="text-[10px] text-amber-600 font-medium">Dispatched Back</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-				<RotateCcw class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 6. Total Calls -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Total Calls</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.totalCalls}</div>
-				<div class="text-[10px] text-purple-600 font-medium">Outbound Calls</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-				<PhoneCall class="w-3.5 h-3.5" />
-			</div>
-		</div>
-
-		<!-- 7. Total Sales -->
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500">Total Sales</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.revenueText}</div>
-				<div class="text-[10px] text-emerald-600 font-medium">Active Volume</div>
-			</div>
-			<div class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-				<Banknote class="w-3.5 h-3.5" />
-			</div>
-		</div>
-	</div>
-
-	<!-- 4. Daily Order Target Banner -->
-	<div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-		<div class="flex items-center gap-3.5">
-			<div class="w-10 h-10 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
-				<Award class="w-5 h-5" />
-			</div>
-			<div>
-				<div class="flex items-center gap-2">
-					<h3 class="text-sm font-extrabold text-slate-900">
-						Daily Order Target: {metricsStats.targetPct}% Completed
-					</h3>
-					<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
-						In Progress
-					</span>
+	<!-- 6 Real Order & Activity KPI Cards -->
+	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'নতুন অর্ডার' : 'Created'}</span>
+				<div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+					<ShoppingBag class="w-3.5 h-3.5" />
 				</div>
-				<p class="text-xs text-slate-500 mt-0.5">
-					Target today: 10 verified orders — {metricsStats.deliveredCount} successfully completed and dispatched.
-				</p>
 			</div>
+			<div class="text-2xl font-black text-slate-900 mt-2 font-mono">{formatNumber(summary.orders_created)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'নির্বাচিত সময়ে' : 'In selected range'}</div>
 		</div>
 
-		<div class="w-full sm:w-56 shrink-0">
-			<div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
-				<span>Target Progress</span>
-				<span class="font-bold text-slate-900">{metricsStats.deliveredCount} / 10 Orders</span>
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'কনফার্মড' : 'Confirmed'}</span>
+				<div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+					<CheckCircle2 class="w-3.5 h-3.5" />
+				</div>
 			</div>
-			<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-				<div
-					class="h-full rounded-full bg-[#5B4DFF] transition-all duration-500"
-					style="width: {metricsStats.targetPct}%"
-				></div>
+			<div class="text-2xl font-black text-indigo-600 mt-2 font-mono">{formatNumber(summary.orders_confirmed)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'সক্রিয় ও সম্পন্ন' : 'Active & completed'}</div>
+		</div>
+
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'ডেলিভারড' : 'Delivered'}</span>
+				<div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+					<Truck class="w-3.5 h-3.5" />
+				</div>
 			</div>
+			<div class="text-2xl font-black text-emerald-600 mt-2 font-mono">{formatNumber(summary.orders_delivered)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'সফল ডেলিভারি' : 'Completed deliveries'}</div>
+		</div>
+
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'বাতিল' : 'Cancelled'}</span>
+				<div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+					<XCircle class="w-3.5 h-3.5" />
+				</div>
+			</div>
+			<div class="text-2xl font-black text-rose-600 mt-2 font-mono">{formatNumber(summary.orders_cancelled)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'বাতিল অর্ডার' : 'Cancelled orders'}</div>
+		</div>
+
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'রিফান্ড / রিটার্ন' : 'Refunded'}</span>
+				<div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+					<RotateCcw class="w-3.5 h-3.5" />
+				</div>
+			</div>
+			<div class="text-2xl font-black text-amber-600 mt-2 font-mono">{formatNumber(summary.orders_returned)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'রিটার্ন ও রিফান্ড' : 'Returned & refunded'}</div>
+		</div>
+
+		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+			<div class="flex items-center justify-between">
+				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'কল ভেরিফিকেশন' : 'Calls Verified'}</span>
+				<div class="w-7 h-7 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+					<Phone class="w-3.5 h-3.5" />
+				</div>
+			</div>
+			<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">{formatNumber(summary.calls_verified)}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'যাচাইকৃত কল' : 'Logged call checks'}</div>
 		</div>
 	</div>
 
-	<!-- 5. 14-Day Order Processing Timeline Chart -->
-	<div class="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs">
-		<div class="flex items-center justify-between mb-6">
+	<!-- Real 14-Day Order & Revenue Timeline -->
+	<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+		<div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
 			<div class="flex items-center gap-2.5">
-				<Calendar class="w-4 h-4 text-violet-600" />
-				<h2 class="text-sm font-bold text-slate-900">
-					14-Day Order Processing Timeline
-				</h2>
+				<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
+					<BarChart3 class="w-4 h-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-bold text-slate-900">
+						{i18n.isBangla ? '১৪ দিনের অর্ডার ও রেভিনিউ টাইমলাইন' : '14-Day Order & Revenue Timeline'}
+					</h2>
+					<p class="text-[11px] text-slate-400">
+						{i18n.isBangla ? 'সরাসরি ডাটাবেস থেকে দৈনিক অর্ডার ও বিক্রয়ের হিসাব' : 'Live daily order counts and revenue directly from PostgreSQL'}
+					</p>
+				</div>
 			</div>
-			<Badge variant="outline" class="border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold px-3 py-1">
-				{metricsStats.totalCreated} Total Orders Tracked
+			<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-[11px] font-semibold self-start sm:self-center">
+				{i18n.isBangla ? 'লাইভ ডাটাবেস' : 'Live Database'}
 			</Badge>
 		</div>
 
-		<!-- Interactive Timeline Bar Chart -->
-		<div class="pt-4 pb-2">
-			<div class="relative h-44 flex items-end justify-between gap-1.5 sm:gap-3 px-2 border-b border-slate-200/80">
-				<!-- Y-Axis Grid Lines & Labels -->
-				<div class="absolute inset-x-0 top-0 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{maxBarCount}</div>
-				<div class="absolute inset-x-0 top-1/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.75)}</div>
-				<div class="absolute inset-x-0 top-2/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.5)}</div>
-				<div class="absolute inset-x-0 top-3/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.25)}</div>
-
-				<!-- Bars for each day -->
-				{#each timelineData as item}
-					<div class="flex-1 flex flex-col items-center h-full justify-end group relative z-10">
-						{#if item.count > 0}
-							<!-- Tooltip on hover -->
-							<div class="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] font-bold py-1 px-2.5 rounded-lg pointer-events-none whitespace-nowrap shadow-lg z-20">
-								{item.date}: {item.count} Orders ({item.amount || '৳০'})
+		<div class="p-6">
+			{#if timelineData.length === 0 && !loading}
+				<div class="h-44 flex items-center justify-center text-xs text-slate-400">
+					{i18n.isBangla ? 'কোনো টাইমলাইন তথ্য পাওয়া যায়নি' : 'No timeline data available'}
+				</div>
+			{:else}
+				<div class="h-48 w-full flex items-end gap-2 sm:gap-3 pt-6 pb-2 overflow-x-auto">
+					{#each timelineData as point}
+						{@const countVal = point.orders ?? point.count ?? 0}
+						{@const pct = maxTimelineOrders > 0 && countVal > 0 ? Math.max(10, Math.round((countVal / maxTimelineOrders) * 100)) : 0}
+						<div class="flex-1 min-w-[36px] flex flex-col items-center gap-1.5 h-full justify-end group">
+							<div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 pointer-events-none whitespace-nowrap shadow-md">
+								{formatNumber(countVal)} {i18n.isBangla ? 'অর্ডার' : 'orders'}
+								{#if point.revenue && point.revenue > 0}
+									• {formatPrice(point.revenue)}
+								{/if}
 							</div>
-
-							<!-- Green Bar matching theme -->
-							<div
-								class="w-full max-w-[28px] bg-emerald-500 rounded-t-xl transition-all duration-300 group-hover:bg-emerald-600 shadow-sm"
-								style="height: {Math.max(12, (item.count / maxBarCount) * 100)}%"
-							></div>
-						{:else}
-							<!-- Subtle baseline indicator -->
-							<div class="w-full max-w-[28px] h-0 group-hover:h-1 bg-slate-100 rounded-t"></div>
-						{/if}
-					</div>
-				{/each}
-			</div>
-
-			<!-- X-Axis Date Labels -->
-			<div class="flex items-center justify-between gap-1.5 sm:gap-3 px-2 pt-2.5">
-				{#each timelineData as item}
-					<div class="flex-1 text-center text-[10px] sm:text-[11px] font-medium {item.is_highlight ? 'text-slate-900 font-bold' : 'text-slate-400'}">
-						{item.date}
-					</div>
-				{/each}
-			</div>
+							{#if pct > 0}
+								<div
+									style="height: {pct}%;"
+									class="w-full max-w-[32px] bg-gradient-to-t from-[#5B4DFF] to-indigo-400 rounded-t-lg transition-all duration-500 group-hover:from-indigo-600 group-hover:to-[#5B4DFF]"
+								></div>
+							{:else}
+								<div class="w-full max-w-[32px] h-1 bg-slate-200 rounded-full"></div>
+							{/if}
+							<span class="text-[10px] font-semibold text-slate-500 whitespace-nowrap">{point.date}</span>
+						</div>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	</div>
 
-	<!-- 6. Recent Orders Activity Log -->
-	<div class="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs">
-		<!-- Header & Search -->
-		<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-			<div class="flex items-center gap-3">
-				<div class="w-9 h-9 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-					<ClipboardList class="w-4 h-4" />
+	<!-- Real Activity Audit Feed -->
+	<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+		<div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+			<div class="flex items-center gap-2.5">
+				<div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+					<Activity class="w-4 h-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-extrabold text-slate-900">
-						Recent Orders & Platform Activity Log
+					<h2 class="text-sm font-bold text-slate-900">
+						{activeTab === 'my'
+							? (i18n.isBangla ? 'আমার অ্যাক্টিভিটি লগ' : 'My Activity Feed')
+							: (i18n.isBangla ? 'অ্যাডমিন ও অপারেশন অ্যাক্টিভিটি লগ' : 'Admin & Operations Activity Feed')}
 					</h2>
-					<p class="text-xs text-slate-400 mt-0.5">
-						রিয়েল-টাইম সিস্টেম ও এডমিন অডিট হিস্টোরি (ডাটাবেজ থেকে লাইভ ফেচকৃত)।
+					<p class="text-[11px] text-slate-400">
+						{i18n.isBangla
+							? `মোট ${formatNumber(totalActivities)}টি রিয়েল রেকর্ড পাওয়া গেছে`
+							: `${formatNumber(totalActivities)} real records found`}
 					</p>
 				</div>
 			</div>
 
-			<!-- Filter Pills + Search Input -->
-			<div class="flex items-center gap-3 flex-wrap">
-				<!-- Time Pills -->
-				<div class="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/60 text-xs overflow-x-auto">
-					<button
-						type="button"
-						onclick={() => handleTimeFilterChange('today')}
-						class="px-3 py-1 rounded-lg font-medium transition-all {selectedTimeFilter === 'today'
-							? 'bg-white text-slate-900 font-bold shadow-2xs'
-							: 'text-slate-500 hover:text-slate-900'}"
-					>
-						আজকে
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeFilterChange('yesterday')}
-						class="px-3 py-1 rounded-lg font-medium transition-all {selectedTimeFilter === 'yesterday'
-							? 'bg-white text-slate-900 font-bold shadow-2xs'
-							: 'text-slate-500 hover:text-slate-900'}"
-					>
-						গতকাল
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeFilterChange('7days')}
-						class="px-3 py-1 rounded-lg font-medium transition-all {selectedTimeFilter === '7days'
-							? 'bg-white text-slate-900 font-bold shadow-2xs'
-							: 'text-slate-500 hover:text-slate-900'}"
-					>
-						গত ৭ দিন
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeFilterChange('30days')}
-						class="px-3 py-1 rounded-lg font-medium transition-all {selectedTimeFilter === '30days'
-							? 'bg-white text-slate-900 font-bold shadow-2xs'
-							: 'text-slate-500 hover:text-slate-900'}"
-					>
-						গত ৩০ দিন
-					</button>
-					<button
-						type="button"
-						onclick={() => handleTimeFilterChange('this_month')}
-						class="px-3 py-1 rounded-lg font-medium transition-all {selectedTimeFilter === 'this_month'
-							? 'bg-white text-slate-900 font-bold shadow-2xs'
-							: 'text-slate-500 hover:text-slate-900'}"
-					>
-						চলতি মাস
-					</button>
-				</div>
-
-				<!-- Search Input -->
-				<div class="relative w-64">
-					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-					<input
-						type="text"
-						bind:value={searchQuery}
-						placeholder="খুঁজুন একশন, ইউজার বা আইডি..."
-						class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
-					/>
-				</div>
+			<div class="relative w-full sm:w-72">
+				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+				<Input
+					type="text"
+					value={searchQuery}
+					oninput={(e) => handleSearchInput((e.currentTarget as HTMLInputElement).value)}
+					placeholder={i18n.isBangla ? 'অ্যাকশন, বিবরণ বা ইউজার খুঁজুন...' : 'Search action, details, or user...'}
+					class="pl-8 h-9 text-xs rounded-xl border-slate-200/80 bg-slate-50/70 focus:bg-white"
+				/>
 			</div>
 		</div>
 
-		<!-- Orders Badge & Count -->
-		<div class="pt-4 pb-2 flex items-center justify-between">
-			<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
-				{filteredActivities.length} টি রেকর্ড পাওয়া গেছে
-			</span>
-
+		<div class="divide-y divide-slate-100">
 			{#if loading}
-				<span class="text-xs text-slate-400 flex items-center gap-1.5">
-					<RefreshCw class="w-3 h-3 animate-spin text-[#5B4DFF]" />
-					<span>ডাটা লোড হচ্ছে...</span>
-				</span>
-			{/if}
-		</div>
-
-		<!-- Activity List -->
-		<div class="space-y-3 mt-2">
-			{#if filteredActivities.length === 0}
-				<div class="text-center py-10 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
-					কোনো অ্যাক্টিভিটি পাওয়া যায়নি।
+				<div class="py-12 text-center text-xs text-slate-400">
+					{i18n.isBangla ? 'অ্যাক্টিভিটি লোড হচ্ছে...' : 'Loading real activity logs...'}
+				</div>
+			{:else if activities.length === 0}
+				<div class="py-14 px-6 text-center">
+					<div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+						<Activity class="w-6 h-6" />
+					</div>
+					<h3 class="text-sm font-bold text-slate-700">
+						{i18n.isBangla ? 'কোনো অ্যাক্টিভিটি রেকর্ড পাওয়া যায়নি' : 'No Activity Logs Recorded'}
+					</h3>
+					<p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+						{i18n.isBangla
+							? 'নির্বাচিত সময়ে কোনো অ্যাডমিন অ্যাকশন রেকর্ড হয়নি। অর্ডার আপডেট, কুরিয়ার সিঙ্ক বা সিকিউরিটি পরিবর্তন করলে এখানে রিয়েল-টাইম দেখা যাবে।'
+							: 'No admin actions were recorded in the selected date range. Updates to orders, courier syncs, IP blocks, or bot policies will appear here in real time.'}
+					</p>
 				</div>
 			{:else}
-				{#each filteredActivities as item}
-					<div class="p-4 rounded-2xl bg-white border border-slate-200/70 hover:border-violet-300 hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-						<!-- User & Action Details -->
-						<div class="flex items-center gap-3.5">
-							<div class="w-9 h-9 rounded-full bg-violet-50 border border-violet-100 text-[#5B4DFF] flex items-center justify-center shrink-0">
-								<CheckCircle2 class="w-4 h-4" />
+				{#each activities as item}
+					{@const IconComp = getEntityIcon(item.entity_type)}
+					<div class="px-6 py-4 hover:bg-slate-50/60 transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+						<div class="flex items-start gap-3.5 min-w-0">
+							<div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+								<IconComp class="w-4 h-4" />
 							</div>
-
-							<div>
+							<div class="min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
-									<span class="font-extrabold text-sm text-slate-900">{item.action}</span>
-									<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {item.badge_color || 'bg-slate-100 text-slate-700 border-slate-200'}">
-										{item.badge}
+									<span class="text-xs font-bold text-slate-900">{item.action}</span>
+									{#if item.badge}
+										<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {item.badge_color || 'bg-slate-100 text-slate-600 border-slate-200'}">
+											{item.badge}
+										</span>
+									{/if}
+								</div>
+								<p class="text-xs text-slate-600 mt-1 break-words">{item.details}</p>
+								<div class="flex items-center gap-3 mt-1.5 text-[11px] text-slate-400 flex-wrap">
+									<span class="font-semibold text-slate-600">{item.user_name}</span>
+									<span>•</span>
+									<span class="uppercase text-[10px] font-semibold">{item.user_role}</span>
+									{#if item.ip_address}
+										<span>•</span>
+										<span class="font-mono text-[10px]">{item.ip_address}</span>
+									{/if}
+									<span>•</span>
+									<span class="inline-flex items-center gap-1">
+										<Clock class="w-3 h-3" />
+										{formatTimeAgo(item.created_at)}
 									</span>
-								</div>
-								<div class="text-xs text-slate-600 mt-1">
-									{item.details}
-								</div>
-								<div class="text-[11px] text-slate-400 font-mono mt-1 flex items-center gap-2">
-									<span>{item.user_name} ({item.user_role})</span>
-									<span>•</span>
-									<span>{formatTimeAgo(item.created_at)}</span>
-									<span>•</span>
-									<span>IP: {item.ip_address}</span>
 								</div>
 							</div>
 						</div>
 
-						<!-- Action Button -->
-						<div class="flex items-center gap-3 self-end sm:self-auto shrink-0">
-							<a href="/admin/orders">
-								<Button variant="outline" size="sm" class="rounded-xl border-slate-200/80 hover:bg-slate-50 text-xs h-8 px-3 font-semibold gap-1 text-slate-700">
-									<span>ভিউ ডিটেইলস</span>
-									<ExternalLink class="w-3 h-3 text-slate-400" />
+						<div class="shrink-0 self-end sm:self-center">
+							<a href={getEntityHref(item)}>
+								<Button variant="outline" size="sm" class="h-8 rounded-xl border-slate-200/80 text-xs text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF] gap-1.5">
+									<Eye class="w-3.5 h-3.5" />
+									<span>{i18n.isBangla ? 'বিস্তারিত' : 'View'}</span>
 								</Button>
 							</a>
 						</div>
@@ -641,23 +528,23 @@
 			{/if}
 		</div>
 
-		<!-- Quick Operations Footer -->
-		<div class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-			<div class="text-slate-400 font-medium">
-				কুইক শর্টকাট একশন:
-			</div>
-
-			<div class="flex items-center gap-2 flex-wrap">
-				<a href="/admin/orders" class="px-3 py-1.5 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700 hover:text-[#5B4DFF] hover:border-violet-300 font-semibold transition-colors flex items-center gap-1.5">
-					<span>সকল অর্ডার</span>
+		<!-- Quick Navigation Footer -->
+		<div class="px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+			<span class="text-slate-500 font-medium flex items-center gap-1.5">
+				<SlidersHorizontal class="w-3.5 h-3.5 text-slate-400" />
+				{i18n.isBangla ? 'দ্রুত নেভিগেশন:' : 'Quick Shortcuts:'}
+			</span>
+			<div class="flex items-center gap-3 flex-wrap">
+				<a href="/admin/orders" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
+					<span>{i18n.isBangla ? 'অর্ডার পাইপলাইন' : 'Orders Pipeline'}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
-				<a href="/admin/catalog" class="px-3 py-1.5 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700 hover:text-[#5B4DFF] hover:border-violet-300 font-semibold transition-colors flex items-center gap-1.5">
-					<span>প্রোডাক্ট ক্যাটালগ</span>
+				<a href="/admin/catalog/products" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
+					<span>{i18n.isBangla ? 'পণ্য ক্যাটালগ' : 'Product Catalog'}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
-				<a href="/admin/security/ip-block" class="px-3 py-1.5 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-700 hover:text-[#5B4DFF] hover:border-violet-300 font-semibold transition-colors flex items-center gap-1.5">
-					<span>আইপি ব্লকলিস্ট (WAF)</span>
+				<a href="/admin/audit-logs" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
+					<span>{i18n.isBangla ? 'সিস্টেম অডিট লগস' : 'System Audit Logs'}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
 			</div>

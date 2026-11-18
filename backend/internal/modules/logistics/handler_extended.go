@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
@@ -16,24 +18,39 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware f
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 
-		// Onboarding
+		// Active cities (for onboarding & profile)
+		protected.Get("/cities", h.ListActiveCities)
+
+		// Onboarding (Applicant)
 		protected.Post("/onboarding/apply", h.SubmitOnboarding)
 		protected.Post("/onboarding/upload-doc", h.UploadOnboardingDoc)
 		protected.Get("/onboarding/status", h.GetOnboardingStatus)
 
+		// Onboarding (Admin Review)
+		protected.Group(func(adminOnly chi.Router) {
+			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
+			adminOnly.Get("/onboarding/applications", h.ListOnboardingApplications)
+			adminOnly.Post("/onboarding/review", h.ReviewOnboarding)
+		})
+
 		// SOS
 		protected.Post("/drivers/sos", h.TriggerSOS)
 		protected.Get("/drivers/sos/active", h.GetActiveSOS)
+		protected.Get("/drivers/sos/history", h.GetDriverSOSHistory)
 		protected.Post("/drivers/sos/{id}/resolve", h.ResolveSOS)
 		protected.Put("/drivers/sos/{id}/resolve", h.ResolveSOS)
 
 		// Incentives
 		protected.Get("/drivers/incentives", h.GetDriverIncentives)
+		protected.Post("/drivers/incentives/{id}/claim", h.ClaimIncentiveBonus)
 
-		// Cashout
+		// Cashout & Payout Accounts
 		protected.Post("/drivers/cashout", h.RequestCashout)
+		protected.Post("/drivers/cashout/{id}/cancel", h.CancelCashout)
 		protected.Get("/drivers/cashout/summary", h.GetCashoutSummary)
 		protected.Get("/drivers/cashout/history", h.GetCashoutHistory)
+		protected.Get("/drivers/payout-accounts", h.GetPayoutAccounts)
+		protected.Put("/drivers/payout-accounts", h.UpdatePayoutAccounts)
 
 		// Batch Orders
 		protected.Post("/drivers/batch", h.CreateBatchDelivery)
@@ -43,6 +60,11 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware f
 
 		// Heatmap
 		protected.Get("/drivers/heatmap", h.GetDemandHeatmap)
+
+		// Shift Booking & Schedule
+		protected.Get("/drivers/shifts", h.GetDriverShifts)
+		protected.Post("/drivers/shifts/{id}/book", h.BookDriverShift)
+		protected.Delete("/drivers/shifts/{id}/book", h.CancelDriverShift)
 
 		// Smart Dispatch (admin)
 		protected.Get("/dispatch/candidates", h.GetDispatchCandidates)
@@ -89,6 +111,15 @@ func (h *LogisticsHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Reque
 	response.Success(w, http.StatusCreated, "Onboarding application submitted", app)
 }
 
+func (h *LogisticsHandler) ListActiveCities(w http.ResponseWriter, r *http.Request) {
+	cities, err := h.service.ListActiveCities(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Active cities retrieved", cities)
+}
+
 func (h *LogisticsHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
@@ -100,11 +131,12 @@ func (h *LogisticsHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Re
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UploadOnboardingDoc(r.Context(), userID, &req); err != nil {
+	app, err := h.service.UploadOnboardingDoc(r.Context(), userID, &req)
+	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Document uploaded successfully", nil)
+	response.Success(w, http.StatusOK, "Document uploaded successfully", app)
 }
 
 func (h *LogisticsHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Request) {
@@ -123,6 +155,39 @@ func (h *LogisticsHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Re
 		return
 	}
 	response.Success(w, http.StatusOK, "Onboarding status retrieved", app)
+}
+
+func (h *LogisticsHandler) ListOnboardingApplications(w http.ResponseWriter, r *http.Request) {
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	apps, total, err := h.service.ListOnboardingApplications(r.Context(), statusFilter, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Onboarding applications retrieved", map[string]interface{}{
+		"applications": apps,
+		"total":        total,
+	})
+}
+
+func (h *LogisticsHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Request) {
+	reviewerID := middleware.GetUserID(r)
+	if reviewerID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	var req ReviewOnboardingRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.ReviewOnboarding(r.Context(), reviewerID, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Onboarding application reviewed", nil)
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────
@@ -153,24 +218,72 @@ func (h *LogisticsHandler) TriggerSOS(w http.ResponseWriter, r *http.Request) {
 
 func (h *LogisticsHandler) GetActiveSOS(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	events, err := h.service.GetActiveSOSEvents(r.Context())
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	role := strings.ToLower(strings.TrimSpace(middleware.GetUserRole(r)))
+	isAdmin := role == "admin" || role == "super_admin"
+
+	// Admins calling with ?scope=all see all active SOS alerts across fleet;
+	// Drivers (and admin viewing their own rider portal without scope=all) see only their own active SOS.
+	if isAdmin && strings.EqualFold(r.URL.Query().Get("scope"), "all") {
+		events, err := h.service.GetActiveSOSEvents(r.Context())
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		response.Success(w, http.StatusOK, "Active SOS events", events)
+		return
+	}
+
+	driver, dErr := h.service.GetDriverByUserID(r.Context(), userID)
+	if dErr != nil || driver == nil {
+		if isAdmin {
+			events, err := h.service.GetActiveSOSEvents(r.Context())
+			if err != nil {
+				response.Error(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			response.Success(w, http.StatusOK, "Active SOS events", events)
+			return
+		}
+		response.Error(w, http.StatusForbidden, "Driver profile required")
+		return
+	}
+
+	active, err := h.service.GetActiveSOSByDriver(r.Context(), driver.ID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if userID != uuid.Nil {
-		if driver, dErr := h.service.GetDriverByUserID(r.Context(), userID); dErr == nil && driver != nil {
-			filtered := make([]interface{}, 0)
-			for _, ev := range events {
-				if ev.DriverID == driver.ID {
-					filtered = append(filtered, ev)
-				}
-			}
-			response.Success(w, http.StatusOK, "Active SOS events", filtered)
-			return
-		}
+	out := make([]models.DriverSOSEvent, 0, 1)
+	if active != nil {
+		out = append(out, *active)
 	}
-	response.Success(w, http.StatusOK, "Active SOS events", events)
+	response.Success(w, http.StatusOK, "Active SOS events", out)
+}
+
+func (h *LogisticsHandler) GetDriverSOSHistory(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusForbidden, "Driver profile not found")
+		return
+	}
+	history, err := h.service.GetDriverSOSHistory(r.Context(), driver.ID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if history == nil {
+		history = []models.DriverSOSEvent{}
+	}
+	response.Success(w, http.StatusOK, "SOS history retrieved", history)
 }
 
 func (h *LogisticsHandler) ResolveSOS(w http.ResponseWriter, r *http.Request) {
@@ -192,11 +305,15 @@ func (h *LogisticsHandler) ResolveSOS(w http.ResponseWriter, r *http.Request) {
 	if status == "" {
 		status = "resolved"
 	}
-	if err := h.service.ResolveSOSEvent(r.Context(), sosID, status, &userID); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.ResolveSOSEvent(r.Context(), userID, middleware.GetUserRole(r), sosID, status); err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "SOS event resolved", nil)
+	response.Success(w, http.StatusOK, "SOS event updated", nil)
 }
 
 // ── Incentives ──────────────────────────────────────────────────────
@@ -218,6 +335,30 @@ func (h *LogisticsHandler) GetDriverIncentives(w http.ResponseWriter, r *http.Re
 		return
 	}
 	response.Success(w, http.StatusOK, "Incentives retrieved", incentives)
+}
+
+func (h *LogisticsHandler) ClaimIncentiveBonus(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	ruleID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid incentive rule ID")
+		return
+	}
+	res, err := h.service.ClaimIncentiveBonus(r.Context(), driver.ID, ruleID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, res.Message, res)
 }
 
 // ── Cashout ─────────────────────────────────────────────────────────
@@ -276,12 +417,111 @@ func (h *LogisticsHandler) GetCashoutHistory(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusNotFound, "Driver profile not found")
 		return
 	}
-	history, err := h.service.GetCashoutHistory(r.Context(), driver.ID)
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
+	}
+	history, err := h.service.GetCashoutHistory(r.Context(), driver.ID, statusFilter, limit)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Cashout history", history)
+}
+
+func (h *LogisticsHandler) CancelCashout(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	cashoutID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid cashout ID")
+		return
+	}
+	if err := h.service.CancelCashout(r.Context(), driver.ID, cashoutID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "ক্যাশআউট রিকোয়েস্ট বাতিল করা হয়েছে", nil)
+}
+
+func (h *LogisticsHandler) GetPayoutAccounts(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	acct, err := h.service.GetPayoutAccounts(r.Context(), driver.ID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Payout accounts retrieved", acct)
+}
+
+func (h *LogisticsHandler) UpdatePayoutAccounts(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	var req DriverPayoutAccount
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	updated, err := h.service.UpdatePayoutAccounts(r.Context(), driver.ID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "পেআউট অ্যাকাউন্ট সংরক্ষণ করা হয়েছে", updated)
+}
+
+func (h *LogisticsHandler) GetEarningsLedger(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	earningType := strings.TrimSpace(r.URL.Query().Get("type"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 100 {
+		limit = 100
+	}
+	entries, err := h.service.GetEarningsLedger(r.Context(), driver.ID, earningType, limit)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Earnings ledger retrieved", entries)
 }
 
 // ── Batch Orders ────────────────────────────────────────────────────
@@ -386,6 +626,74 @@ func (h *LogisticsHandler) GetDemandHeatmap(w http.ResponseWriter, r *http.Reque
 	}
 
 	response.Success(w, http.StatusOK, "Demand heatmap data", points)
+}
+
+// ── Shift Booking & Schedule ────────────────────────────────────────
+
+func (h *LogisticsHandler) GetDriverShifts(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	overview, err := h.service.GetDriverShiftsOverview(r.Context(), driver.ID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Driver shifts retrieved", overview)
+}
+
+func (h *LogisticsHandler) BookDriverShift(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	slotID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid shift slot ID")
+		return
+	}
+	slot, err := h.service.BookDriverShift(r.Context(), driver.ID, slotID)
+	if err != nil {
+		response.Error(w, http.StatusConflict, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift booked successfully", slot)
+}
+
+func (h *LogisticsHandler) CancelDriverShift(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	slotID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid shift slot ID")
+		return
+	}
+	if err := h.service.CancelDriverShift(r.Context(), driver.ID, slotID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift booking cancelled", nil)
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

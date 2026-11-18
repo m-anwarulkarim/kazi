@@ -129,7 +129,7 @@
 			muted
 			loop
 			playsinline
-			preload="auto"
+			preload="metadata"
 			class="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none select-none"
 		></video>
 

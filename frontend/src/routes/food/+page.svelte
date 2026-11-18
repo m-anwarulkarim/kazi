@@ -17,6 +17,11 @@
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import LocationModal from "$lib/components/layout/location-modal.svelte";
   import OfferCampaignSlider from "$lib/components/home/offer-campaign-slider.svelte";
+  import PersonalizedForYou from "$lib/components/food/personalized-for-you.svelte";
+  import PremiumPicksRow from "$lib/components/food/premium-picks-row.svelte";
+  import TrendingRestaurantsRow from "$lib/components/food/trending-restaurants-row.svelte";
+  import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
+  import { trackBehavior } from "$lib/utils/personalization";
   import { userLocation } from "$lib/stores/location.svelte";
   import {
     t,
@@ -503,35 +508,35 @@
   // Turbo Mart Categories
   const martCategories: FoodCuisineItem[] = [
     {
-      id: "grocery",
+      id: "dairy",
       title: "ডেইরি ও ডিম",
       subtitle: "দুধ, মাখন ও ডিম",
       imageUrl:
         "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "vegetables",
       title: "তাজা শাকসবজি",
       subtitle: "ক্ষেতের টাটকা সবজি",
       imageUrl:
         "https://images.unsplash.com/photo-1546470427-e26264be0b0d?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "essentials",
       title: "চাল, ডাল ও তেল",
       subtitle: "নিত্য প্রয়োজনীয় চাল ও ডাল",
       imageUrl:
         "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "snacks",
       title: "স্ন্যাক্স ও চিপস",
       subtitle: "চিপস ও কুকিজ",
       imageUrl:
         "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "drinks",
       title: "জুস ও পানীয়",
       subtitle: "ঠান্ডা বেভারেজ",
       imageUrl:
@@ -545,14 +550,14 @@
         "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "personal_care",
       title: "পার্সোনাল কেয়ার",
       subtitle: "সাবান, শ্যাম্পু ও পেস্ট",
       imageUrl:
         "https://images.unsplash.com/photo-1607602132700-068258431c6c?w=500&auto=format&fit=crop&q=80",
     },
     {
-      id: "grocery",
+      id: "drinks",
       title: "চা ও কফি",
       subtitle: "অ্যারোমা কফি ও চা পাতা",
       imageUrl:
@@ -625,6 +630,21 @@
   function handleCuisineItemClick(cuisineId: string) {
     if (hasDragged) {
       hasDragged = false;
+      return;
+    }
+    trackBehavior({
+      event_type: "cuisine_click",
+      cuisine_tag: cuisineId,
+      lat: userLocation.lat,
+      lng: userLocation.lng,
+      area_name: userLocation.areaName,
+    });
+    if (isMartMode) {
+      if (cuisineId === "pharmacy") {
+        goto("/pharmacy");
+      } else {
+        goto(`/turbo-mart?cat=${cuisineId}`);
+      }
       return;
     }
     goto(`/category/${cuisineId}`);
@@ -994,52 +1014,25 @@
       // Restaurants ready immediately without waiting for dish menus
       loading = false;
 
-      // Fetch dish menus asynchronously in background
-      const activeRestaurants =
-        restaurants.length > 0 ? restaurants : fallbackRestaurants;
-      const targetRestaurants = activeRestaurants.slice(0, 8);
-      const dishList: TrendingDish[] = [];
-      const menuPromises = targetRestaurants.map((r) =>
-        api
-          .get<CategoryWithItems[]>(`/restaurants/${r.id}/menu`)
-          .then((mRes) => {
-            if (mRes?.success && Array.isArray(mRes.data)) {
-              mRes.data.forEach((cat) => {
-                cat?.products?.forEach((it) => {
-                  if (it) {
-                    dishList.push({
-                      id: it.id,
-                      restaurantId: r.id,
-                      restaurantName: r.business_name,
-                      name: it.name_bn || it.name,
-                      description: it.description_bn || it.description,
-                      basePrice: Math.round((it.price || 0) / 100),
-                      discountPrice: it.compare_at_price
-                        ? Math.round(it.compare_at_price / 100)
-                        : 0,
-                      imageUrl:
-                        it.image_urls?.[0] ||
-                        "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80",
-                      distanceKm: r.distance_km,
-                      prepTime: r.prep_time_avg || 20,
-                      merchantLat: r.location?.lat,
-                      merchantLng: r.location?.lng,
-                      merchantAddress: r.full_address,
-                    });
-                  }
-                });
-              });
-            }
-          })
-          .catch(() => {}),
-      );
-
-      Promise.all(menuPromises).then(() => {
-        if (dishList.length > 0) {
-          trendingDishes = dishList;
-        }
-        loadingDishes = false;
-      });
+      // Fetch featured dishes in ONE single cached batch query instead of 8 N+1 menu requests!
+      api
+        .get<TrendingDish[]>(
+          `/personalization/featured-dishes?lat=${lat}&lng=${lng}&limit=24`,
+        )
+        .then((dRes) => {
+          if (dRes?.success && Array.isArray(dRes.data) && dRes.data.length > 0) {
+            trendingDishes = dRes.data.map((d) => ({
+              ...d,
+              imageUrl:
+                d.imageUrl ||
+                "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80",
+            }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          loadingDishes = false;
+        });
 
       // AI features (non-blocking)
       Promise.all([
@@ -1067,7 +1060,7 @@
     }
   }
 
-  function trackBannerClick(bannerId: number) {
+  function trackBannerClick(bannerId: string) {
     api.post(`/orders/banners/${bannerId}/click`, {}).catch(() => {});
   }
 
@@ -1110,6 +1103,16 @@
     );
 
     if (added) {
+      trackBehavior({
+        event_type: "add_to_cart",
+        query_text: dish.name,
+        merchant_id: dish.restaurantId,
+        product_id: dish.id,
+        lat: userLocation.lat,
+        lng: userLocation.lng,
+        area_name: userLocation.areaName,
+      });
+      personalizationRefreshKey += 1;
       toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`, {
         action: {
           label: "কার্ট দেখুন",
@@ -1226,8 +1229,26 @@
 
   // Careem-style Food Hero + Sticky Category + Premium/Trending helpers
   let isBn = $derived(i18n.locale === "bn");
-  let premiumSliderRef = $state<HTMLDivElement | null>(null);
-  let trendingSliderRef = $state<HTMLDivElement | null>(null);
+  let personalizationRefreshKey = $state(0);
+  let foodSearchTrackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Automatically track search-intent from /food hero & sticky search inputs (debounced)
+  $effect(() => {
+    const q = searchQuery.trim();
+    if (foodSearchTrackTimer) clearTimeout(foodSearchTrackTimer);
+    if (q.length >= 2) {
+      foodSearchTrackTimer = setTimeout(async () => {
+        await trackBehavior({
+          event_type: "search",
+          query_text: q,
+          lat: userLocation.lat,
+          lng: userLocation.lng,
+          area_name: userLocation.areaName,
+        });
+        personalizationRefreshKey += 1;
+      }, 900);
+    }
+  });
 
   let premiumPicks = $derived.by(() => {
     const base = filteredRestaurants.length > 0 ? filteredRestaurants : restaurants;
@@ -1243,12 +1264,6 @@
       .slice(0, 8);
   });
 
-  function scrollRow(ref: HTMLDivElement | null, dir: "left" | "right") {
-    if (!ref) return;
-    const step = Math.max(ref.clientWidth * 0.75, 320);
-    ref.scrollBy({ left: dir === "right" ? step : -step, behavior: "smooth" });
-  }
-
   function scrollToFoodDiscovery(id = "food-sticky-categories") {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1260,9 +1275,15 @@
   }
 
   onMount(() => {
-    loadPlatformData();
+    const initialQ = page.url.searchParams.get("q");
+    if (initialQ && initialQ.trim()) {
+      searchQuery = initialQ.trim();
+      setTimeout(() => scrollToFoodDiscovery("food-discovery"), 250);
+    }
+    // Note: $effect already triggers loadPlatformData() once on mount; avoid duplicate double-fetch!
 
     brandAutoScrollInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       if (isBrandSliderHovered || isBrandDragging || !brandSliderRef) return;
       if (
         brandSliderRef.scrollLeft + brandSliderRef.clientWidth >=
@@ -1714,192 +1735,29 @@
     {/if}
 
     <!-- ========================================== -->
+    <!-- 3.0 PERSONALIZED "FOR YOU" FEED (Phase 1) -->
+    <!-- ========================================== -->
+    {#if !isMartMode}
+      <PersonalizedForYou
+        lat={userLocation.lat}
+        lng={userLocation.lng}
+        areaName={userLocation.areaName || currentLocationName}
+        refreshKey={personalizationRefreshKey}
+      />
+    {/if}
+
+    <!-- ========================================== -->
     <!-- 3.1 PREMIUM PICKS ROW (Screenshot 2 Top)  -->
     <!-- ========================================== -->
-    {#if !isMartMode && premiumPicks.length > 0}
-      <section class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <h2
-            class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white"
-          >
-            {isBn ? "প্রিমিয়াম পিকস" : "Premium picks"}
-          </h2>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick={() => scrollRow(premiumSliderRef, "left")}
-              aria-label="Previous premium picks"
-              class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <ChevronLeft class="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onclick={() => scrollRow(premiumSliderRef, "right")}
-              aria-label="Next premium picks"
-              class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <ChevronRight class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div
-          bind:this={premiumSliderRef}
-          class="flex gap-4 overflow-x-auto no-scrollbar scrollbar-none pb-2 scroll-smooth"
-        >
-          {#each premiumPicks as rest}
-            {@const eta = getDeliveryEstimate({
-              distanceKm: rest.distance_km,
-              merchantLat: rest.location?.lat,
-              merchantLng: rest.location?.lng,
-              userLat: userLocation.lat,
-              userLng: userLocation.lng,
-              prepTimeMin: rest.prep_time_avg || 20,
-            })}
-            <a
-              href="/restaurants/{rest.slug || rest.id}"
-              class="group w-[265px] sm:w-[290px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all"
-            >
-              <div class="h-40 sm:h-44 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]">
-                <img
-                  src={rest.banner_url ||
-                    rest.cover_image_url ||
-                    "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&auto=format&fit=crop&q=80"}
-                  alt={rest.business_name}
-                  loading="lazy"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-              </div>
-              <div class="p-3.5 space-y-1">
-                <h3
-                  class="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-[#00EB79] transition-colors"
-                >
-                  {rest.business_name}
-                </h3>
-                <div
-                  class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-[#9dc2b5]"
-                >
-                  <span
-                    class="inline-flex items-center gap-0.5 text-emerald-700 dark:text-[#00EB79] font-extrabold"
-                  >
-                    ★ {(rest.rating_avg || 4.7).toFixed(1)}
-                  </span>
-                  <span class="text-slate-400">({rest.rating_count || 120})</span>
-                  <span>·</span>
-                  <span class="font-bold text-slate-800 dark:text-white"
-                    >{eta.minMinutes} min</span
-                  >
-                  <span>·</span>
-                  <span>{(rest.distance_km || 1.2).toFixed(1)} km</span>
-                </div>
-                <p class="text-[11px] text-slate-500 dark:text-[#7ea89a] truncate">
-                  {rest.description || rest.full_address || "Fast Food, Biryani, Grill"}
-                </p>
-              </div>
-            </a>
-          {/each}
-        </div>
-      </section>
+    {#if !isMartMode}
+      <PremiumPicksRow restaurants={premiumPicks} {isBn} />
     {/if}
 
     <!-- ========================================== -->
     <!-- 3.2 TOP TRENDING RESTAURANTS (1, 2, 3, 4)  -->
     <!-- ========================================== -->
-    {#if !isMartMode && topTrendingRestaurants.length > 0}
-      <section class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <h2
-            class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white"
-          >
-            {isBn ? "শীর্ষ ট্রেন্ডিং রেস্তোরাঁ" : "Top trending restaurants"}
-          </h2>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick={() => scrollRow(trendingSliderRef, "left")}
-              aria-label="Previous trending"
-              class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <ChevronLeft class="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onclick={() => scrollRow(trendingSliderRef, "right")}
-              aria-label="Next trending"
-              class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <ChevronRight class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div
-          bind:this={trendingSliderRef}
-          class="flex gap-4 overflow-x-auto no-scrollbar scrollbar-none pb-2 scroll-smooth"
-        >
-          {#each topTrendingRestaurants as rest, idx}
-            {@const eta = getDeliveryEstimate({
-              distanceKm: rest.distance_km,
-              merchantLat: rest.location?.lat,
-              merchantLng: rest.location?.lng,
-              userLat: userLocation.lat,
-              userLng: userLocation.lng,
-              prepTimeMin: rest.prep_time_avg || 20,
-            })}
-            <a
-              href="/restaurants/{rest.slug || rest.id}"
-              class="group w-[265px] sm:w-[290px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all"
-            >
-              <div class="relative h-40 sm:h-44 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]">
-                <img
-                  src={rest.banner_url ||
-                    rest.cover_image_url ||
-                    "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80"}
-                  alt={rest.business_name}
-                  loading="lazy"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div
-                  class="absolute inset-0 bg-gradient-to-br from-black/50 via-transparent to-transparent pointer-events-none"
-                ></div>
-                <!-- Iconic Careem Bold Rank Number (1, 2, 3, 4...) -->
-                <span
-                  class="absolute top-1.5 left-3 text-5xl sm:text-6xl font-black text-white leading-none select-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
-                >
-                  {idx + 1}
-                </span>
-              </div>
-              <div class="p-3.5 space-y-1">
-                <h3
-                  class="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-[#00EB79] transition-colors"
-                >
-                  {rest.business_name}
-                </h3>
-                <div
-                  class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-[#9dc2b5]"
-                >
-                  <span
-                    class="inline-flex items-center gap-0.5 text-emerald-700 dark:text-[#00EB79] font-extrabold"
-                  >
-                    ★ {(rest.rating_avg || 4.8).toFixed(1)}
-                  </span>
-                  <span class="text-slate-400">({rest.rating_count || 250})</span>
-                  <span>·</span>
-                  <span class="font-bold text-slate-800 dark:text-white"
-                    >{eta.minMinutes} min</span
-                  >
-                  <span>·</span>
-                  <span>{(rest.distance_km || 1.5).toFixed(1)} km</span>
-                </div>
-                <p class="text-[11px] text-slate-500 dark:text-[#7ea89a] truncate">
-                  {rest.description || rest.full_address || "Trending Local Favorite"}
-                </p>
-              </div>
-            </a>
-          {/each}
-        </div>
-      </section>
+    {#if !isMartMode}
+      <TrendingRestaurantsRow restaurants={topTrendingRestaurants} {isBn} />
     {/if}
 
     <div id="food-offers-section" class="scroll-mt-40"></div>
@@ -2320,256 +2178,19 @@
     <!-- ========================================== -->
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
     <!-- ========================================== -->
-    <section id="restaurants" class="space-y-4">
-      <div
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-1"
-      >
-        <div>
-          <h2
-            class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
-          >
-            <Store
-              class="w-4 h-4 sm:w-5 sm:h-5 text-violet-600 dark:text-violet-400"
-            />
-            <span
-              >{isMartMode
-                ? t("top_marts_title")
-                : t("featured_restaurants_title")}</span
-            >
-          </h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {#if loading && filteredRestaurants.length === 0}
-              {t("loading")}
-            {:else}
-              {currentLocationName} — {formatNumber(filteredRestaurants.length)}
-              {isMartMode
-                ? t("mart_and_grocery")
-                : t("restaurants_and_outlets")}
-            {/if}
-          </p>
-        </div>
-      </div>
-
-      {#if loading && filteredRestaurants.length === 0}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {#each [1, 2, 3] as _}
-            <div
-              class="h-72 rounded-3xl bg-slate-200/70 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.06] animate-pulse"
-            ></div>
-          {/each}
-        </div>
-      {:else if filteredRestaurants.length === 0}
-        <div
-          class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-12 text-center space-y-3 shadow-xs dark:shadow-none"
-        >
-          <Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
-          <h3 class="font-bold text-slate-700 dark:text-slate-300">
-            {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
-          </h3>
-          <Button
-            onclick={() => {
-              selectedCuisine = "ALL";
-              searchQuery = "";
-              searchModal.searchQuery = "";
-            }}
-            variant="outline"
-            class="rounded-full text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
-          >
-            {t("reset_all_filters")}
-          </Button>
-        </div>
-      {:else}
-        {#if (filteredRestaurants[0]?.distance_km ?? 0) > 30}
-          <div
-            class="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 backdrop-blur-sm border border-amber-500/20 flex items-start gap-3"
-          >
-            <MapPin
-              class="w-5 h-5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5"
-            />
-            <div class="text-xs leading-relaxed space-y-0.5">
-              <p class="font-bold text-slate-900 dark:text-white">
-                বর্তমান লাইভ অবস্থান: <span
-                  class="text-rose-600 dark:text-rose-400"
-                  >{userLocation.address || currentLocationName}</span
-                >
-              </p>
-              <p class="text-slate-600 dark:text-slate-400">
-                {currentLocationName} এলাকায় এখনো সরাসরি স্থানীয় মার্চেন্ট অনবোর্ডিং
-                চলছে। তবে আপনি প্ল্যাটফর্মের সকল রেস্তোরাঁ ও মেনু সরাসরি এক্সপ্লোর
-                ও প্রিভিউ করতে পারছেন।
-              </p>
-            </div>
-          </div>
-        {/if}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {#each filteredRestaurants as r}
-            {@const restEta = getDeliveryEstimate({
-              distanceKm: r.distance_km,
-              merchantLat: r.location?.lat,
-              merchantLng: r.location?.lng,
-              userLat: userLocation.lat,
-              userLng: userLocation.lng,
-              prepTimeMin: r.prep_time_avg || 25,
-            })}
-            <Card
-              class="rounded-3xl border border-slate-200 dark:border-white/[0.08] shadow-xs hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_0_30px_rgba(139,92,246,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl hover:border-violet-400/40"
-            >
-              <div>
-                <!-- Rappi Cover Image with tags & Logo Avatar (Clickable to Restaurant Menu) -->
-                <a
-                  href="/restaurants/{r.slug || r.id}"
-                  class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
-                  title="{r.business_name} - {isMartMode
-                    ? 'পণ্য ও অর্ডার'
-                    : 'মেনু ও অর্ডার'}"
-                >
-                  <img
-                    src={r.cover_image_url ||
-                      r.banner_url ||
-                      (isMartMode
-                        ? "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800"
-                        : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800")}
-                    alt={r.business_name}
-                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
-                  />
-                  <div
-                    class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"
-                  ></div>
-
-                  <!-- Floating Promo Badges -->
-                  <div
-                    class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none"
-                  >
-                    <Badge
-                      class="bg-black/65 backdrop-blur-md text-white border-0 text-[10px] font-bold"
-                    >
-                      <Clock class="w-3 h-3 text-emerald-400 mr-1" />
-                      {restEta.etaText}
-                    </Badge>
-                    {#if restEta.distanceKm < 1.0}
-                      <Badge
-                        class="bg-emerald-500/80 backdrop-blur-md text-white border-0 text-[10px] font-bold"
-                      >
-                        {t("free_delivery")}
-                      </Badge>
-                    {/if}
-                  </div>
-
-                  <!-- Wishlist Heart Button -->
-                  <button
-                    type="button"
-                    onclick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleFavorite(r.id);
-                    }}
-                    class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
-                    title={i18n.isBangla
-                      ? "পছন্দের তালিকায় রাখুন"
-                      : "Add to favorites"}
-                  >
-                    <Heart
-                      class="w-4 h-4 {favoriteStoreIds[r.id]
-                        ? 'fill-rose-500 text-rose-500'
-                        : 'text-white/70'}"
-                    />
-                  </button>
-
-                  <!-- Distance Chip -->
-                  <div class="absolute bottom-3 right-3 pointer-events-none">
-                    <span
-                      class="px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold backdrop-blur-md flex items-center gap-1"
-                    >
-                      <MapPin class="w-3 h-3 text-cyan-400" />
-                      {restEta.distanceText}
-                      {i18n.isBangla ? "দূরে" : "away"}
-                    </span>
-                  </div>
-                </a>
-
-                <!-- Content & Metadata -->
-                <CardContent class="p-5 space-y-3">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <a
-                        href="/restaurants/{r.slug || r.id}"
-                        class="hover:underline block"
-                      >
-                        <h3
-                          class="font-black text-slate-900 dark:text-white text-base leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors"
-                        >
-                          {r.business_name}
-                        </h3>
-                      </a>
-                      <p
-                        class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1"
-                      >
-                        {r.description}
-                      </p>
-                    </div>
-                    <div
-                      class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20 text-xs font-bold shrink-0"
-                    >
-                      <Star
-                        class="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400"
-                      />
-                      <span>{formatNumber(r.rating_avg || "4.8")}</span>
-                    </div>
-                  </div>
-
-                  <!-- Distance & ETA Info Row -->
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/40 text-[10px] font-bold"
-                    >
-                      <MapPin class="w-3 h-3 shrink-0" />
-                      {restEta.distanceText}
-                      {i18n.isBangla ? "দূরে" : "away"}
-                    </span>
-                    <span
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-[10px] font-bold"
-                    >
-                      <Clock class="w-3 h-3 shrink-0" />
-                      {restEta.etaText}
-                    </span>
-                  </div>
-
-                  <p
-                    class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1"
-                  >
-                    <MapPin
-                      class="w-3 h-3 text-slate-400 dark:text-slate-600 shrink-0"
-                    />
-                    <span class="truncate">{r.full_address}</span>
-                  </p>
-                </CardContent>
-              </div>
-
-              <!-- Footer Action -->
-              <div
-                class="px-5 pb-5 pt-0 flex items-center justify-between border-t border-slate-100 dark:border-white/[0.06] pt-3"
-              >
-                <Badge
-                  variant="outline"
-                  class="border-emerald-500/20 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 text-[10px] font-bold"
-                >
-                  {t("halal_food")}
-                </Badge>
-                <a
-                  href="/restaurants/{r.slug || r.id}"
-                  class="inline-flex items-center gap-1.5 text-xs font-black text-violet-600 dark:text-violet-400 hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors cursor-pointer"
-                >
-                  <span>{t("view_menu_and_order")}</span>
-                  <ArrowRight
-                    class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1"
-                  />
-                </a>
-              </div>
-            </Card>
-          {/each}
-        </div>
-      {/if}
-    </section>
+    <RestaurantCardsGrid
+      restaurants={filteredRestaurants}
+      {loading}
+      {isMartMode}
+      {currentLocationName}
+      {favoriteStoreIds}
+      onToggleFavorite={toggleFavorite}
+      onResetFilters={() => {
+        selectedCuisine = "ALL";
+        searchQuery = "";
+        searchModal.searchQuery = "";
+      }}
+    />
 
     <!-- ========================================== -->
     <!-- 8. RAPPI TRENDING DISHES (1-CLICK CART)    -->

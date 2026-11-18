@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -46,19 +47,22 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
 
-		protected.Post("/banners", h.CreateBanner)
-		protected.Put("/banners/{id}", h.UpdateBanner)
-		protected.Delete("/banners/{id}", h.DeleteBanner)
-
 		protected.Post("/support-tickets", h.CreateSupportTicket)
 		protected.Get("/support-tickets", h.GetCustomerTickets)
-		protected.Get("/support-tickets/all", h.GetAllTickets)
 		protected.Get("/support-tickets/{id}", h.GetTicketByID)
-		protected.Put("/support-tickets/{id}", h.UpdateTicket)
-
 		protected.Post("/refund-claims", h.CreateRefundClaim)
-		protected.Get("/refund-claims", h.GetRefundClaims)
-		protected.Put("/refund-claims/{id}", h.UpdateRefundClaim)
+
+		// Admin-only management routes (strict role check to prevent IDOR / privilege escalation)
+		protected.Group(func(adminOnly chi.Router) {
+			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
+			adminOnly.Post("/banners", h.CreateBanner)
+			adminOnly.Put("/banners/{id}", h.UpdateBanner)
+			adminOnly.Delete("/banners/{id}", h.DeleteBanner)
+			adminOnly.Get("/support-tickets/all", h.GetAllTickets)
+			adminOnly.Put("/support-tickets/{id}", h.UpdateTicket)
+			adminOnly.Get("/refund-claims", h.GetRefundClaims)
+			adminOnly.Put("/refund-claims/{id}", h.UpdateRefundClaim)
+		})
 	})
 }
 
@@ -124,9 +128,18 @@ func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
 	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+	if !h.service.CanAccessMerchant(r.Context(), userID, middleware.GetUserRole(r), merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to view this restaurant's orders")
 		return
 	}
 
@@ -140,9 +153,18 @@ func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Re
 }
 
 func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
 	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+	if !h.service.CanAccessMerchant(r.Context(), userID, middleware.GetUserRole(r), merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to view this restaurant's orders")
 		return
 	}
 
@@ -163,21 +185,31 @@ func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
 	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 
-	userID := middleware.GetUserID(r)
-	var actorID *uuid.UUID
-	if userID != uuid.Nil {
-		actorID = &userID
-	}
+	actorID := &userID
 
 	var req UpdateOrderStatusRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := h.service.CanUpdateOrderStatus(r.Context(), userID, middleware.GetUserRole(r), orderID, req.Status); err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -198,7 +230,7 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, http.StatusOK, "Order status updated", map[string]interface{}{
 		"order_id": orderID,
-		"status":   req.Status,
+		"status":   strings.ToLower(strings.TrimSpace(req.Status)),
 	})
 }
 
@@ -541,6 +573,11 @@ func (h *OrderHandler) AddTip(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) UploadDeliveryPhoto(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
@@ -551,8 +588,12 @@ func (h *OrderHandler) UploadDeliveryPhoto(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UploadDeliveryPhoto(r.Context(), id, req.PhotoURL); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.UploadDeliveryPhoto(r.Context(), id, userID, middleware.GetUserRole(r), req.PhotoURL); err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Delivery proof photo saved", map[string]string{"delivery_photo_url": req.PhotoURL})

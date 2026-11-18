@@ -28,24 +28,36 @@ type UploadMerchantDocRequest struct {
 
 type ReviewMerchantOnboardingRequest struct {
 	ApplicationID string `json:"application_id" validate:"required,uuid"`
-	Action        string `json:"action" validate:"required,oneof=approve reject"`
+	Action        string `json:"action" validate:"required,oneof=approve reject under_review"`
 	Reason        string `json:"reason,omitempty"`
 }
 
 // ── Analytics ───────────────────────────────────────────────────────
 
 type AnalyticsSummary struct {
-	TodayOrders      int   `json:"today_orders"`
-	TodayRevenue     int64 `json:"today_revenue"`
-	TodayAvgOrder    int64 `json:"today_avg_order"`
-	WeekOrders       int   `json:"week_orders"`
-	WeekRevenue      int64 `json:"week_revenue"`
-	MonthOrders      int   `json:"month_orders"`
-	MonthRevenue     int64 `json:"month_revenue"`
-	TotalOrders      int   `json:"total_orders"`
-	TotalRevenue     int64 `json:"total_revenue"`
-	AvgPrepTime      int   `json:"avg_prep_time"`
+	TodayOrders       int     `json:"today_orders"`
+	TodayRevenue      int64   `json:"today_revenue"`
+	TodayAvgOrder     int64   `json:"today_avg_order"`
+	WeekOrders        int     `json:"week_orders"`
+	WeekRevenue       int64   `json:"week_revenue"`
+	MonthOrders       int     `json:"month_orders"`
+	MonthRevenue      int64   `json:"month_revenue"`
+	TotalOrders       int     `json:"total_orders"`
+	TotalRevenue      int64   `json:"total_revenue"`
+	OverallAvgOrder   int64   `json:"overall_avg_order"`
+	AvgPrepTime       int     `json:"avg_prep_time"`
 	RepeatCustomerPct float64 `json:"repeat_customer_pct"`
+	UniqueCustomers   int     `json:"unique_customers"`
+	RepeatCustomers   int     `json:"repeat_customers"`
+	ActiveOrders      int     `json:"active_orders"`
+	CancelledOrders   int     `json:"cancelled_orders"`
+	CompletionRate    float64 `json:"completion_rate"`
+	CancellationRate  float64 `json:"cancellation_rate"`
+	PeriodDays        int     `json:"period_days"`
+	PeriodOrders      int     `json:"period_orders"`
+	PeriodRevenue     int64   `json:"period_revenue"`
+	PeriodAvgOrder    int64   `json:"period_avg_order"`
+	PeriodCancelled   int     `json:"period_cancelled"`
 }
 
 type TopSellingItem struct {
@@ -68,19 +80,60 @@ type RevenueChartPoint struct {
 
 // ── Payouts & Commission ────────────────────────────────────────────
 
+type MerchantPayoutAccount struct {
+	DefaultMethod     string `json:"default_method,omitempty"`
+	BkashNumber       string `json:"bkash_number,omitempty"`
+	NagadNumber       string `json:"nagad_number,omitempty"`
+	RocketNumber      string `json:"rocket_number,omitempty"`
+	BankName          string `json:"bank_name,omitempty"`
+	BankBranch        string `json:"bank_branch,omitempty"`
+	BankAccountNumber string `json:"bank_account_number,omitempty"`
+	BankAccountName   string `json:"bank_account_name,omitempty"`
+	RoutingNumber     string `json:"routing_number,omitempty"`
+}
+
 type RequestPayoutRequest struct {
 	Amount        int64  `json:"amount" validate:"required,min=5000"`
-	Method        string `json:"method" validate:"required,oneof=bank bkash nagad wallet"`
-	AccountNumber string `json:"account_number" validate:"required,min=5"`
+	Method        string `json:"method" validate:"required,oneof=bank bkash nagad rocket wallet"`
+	AccountNumber string `json:"account_number"`
 	AccountName   string `json:"account_name,omitempty"`
+	BankName      string `json:"bank_name,omitempty"`
+	SaveAccount   bool   `json:"save_account,omitempty"`
 }
 
 type PayoutSummary struct {
-	AvailableBalance int64 `json:"available_balance"`
-	PendingPayouts   int64 `json:"pending_payouts"`
-	TotalPaidOut     int64 `json:"total_paid_out"`
-	ThisMonthRevenue int64 `json:"this_month_revenue"`
-	ThisMonthCommission int64 `json:"this_month_commission"`
+	AvailableBalance    int64                  `json:"available_balance"`
+	PendingPayouts      int64                  `json:"pending_payouts"`
+	PendingCount        int64                  `json:"pending_count"`
+	TotalPaidOut        int64                  `json:"total_paid_out"`
+	TotalFeesPaid       int64                  `json:"total_fees_paid"`
+	LifetimeRevenue     int64                  `json:"lifetime_revenue"`
+	LifetimeCommission  int64                  `json:"lifetime_commission"`
+	LifetimeNet         int64                  `json:"lifetime_net"`
+	ThisMonthRevenue    int64                  `json:"this_month_revenue"`
+	ThisMonthCommission int64                  `json:"this_month_commission"`
+	CommissionRate      float64                `json:"commission_rate"`
+	MFSFeePercent       float64                `json:"mfs_fee_percent"`
+	WalletBalance       int64                  `json:"wallet_balance"`
+	MinPayout           int64                  `json:"min_payout"`
+	MaxDailyPayout      int64                  `json:"max_daily_payout"`
+	TodayPayouts        int64                  `json:"today_payouts"`
+	SavedPayoutAccount  *MerchantPayoutAccount `json:"saved_payout_account,omitempty"`
+}
+
+type MerchantCommissionEntry struct {
+	ID              uuid.UUID `json:"id"`
+	MerchantID      uuid.UUID `json:"merchant_id"`
+	OrderID         uuid.UUID `json:"order_id"`
+	OrderNumber     string    `json:"order_number"`
+	OrderStatus     string    `json:"order_status"`
+	PaymentMethod   string    `json:"payment_method"`
+	OrderTotal      int64     `json:"order_total"`
+	CommissionRate  float64   `json:"commission_rate"`
+	CommissionAmt   int64     `json:"commission_amt"`
+	TaxOnCommission int64     `json:"tax_on_commission"`
+	NetToMerchant   int64     `json:"net_to_merchant"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type CommissionBreakdown struct {
@@ -95,37 +148,89 @@ type CommissionBreakdown struct {
 // ── Inventory / Stock ───────────────────────────────────────────────
 
 type UpdateStockRequest struct {
-	ProductID uuid.UUID `json:"product_id" validate:"required"`
-	ChangeQty int       `json:"change_qty" validate:"required"`
-	Reason    string    `json:"reason" validate:"required,oneof=manual restock return expiry"`
-	Notes     string    `json:"notes,omitempty"`
+	ProductID  uuid.UUID `json:"product_id" validate:"required"`
+	ChangeQty  int       `json:"change_qty"`
+	SetQty     *int      `json:"set_qty,omitempty"`     // optional: set exact stock count (>= 0)
+	TrackStock *bool     `json:"track_stock,omitempty"` // optional: enable/disable stock tracking
+	Reason     string    `json:"reason,omitempty" validate:"omitempty,oneof=manual restock order return expiry"`
+	Notes      string    `json:"notes,omitempty"`
+}
+
+type UpdateStockResponse struct {
+	ProductID     uuid.UUID `json:"product_id"`
+	StockQuantity int       `json:"stock_quantity"`
+	TrackStock    bool      `json:"track_stock"`
+	IsAvailable   bool      `json:"is_available"`
+	ChangeQty     int       `json:"change_qty"`
 }
 
 type StockAlert struct {
-	ProductID     uuid.UUID `json:"product_id"`
-	ProductName   string    `json:"product_name"`
-	CurrentStock  int       `json:"current_stock"`
-	Threshold     int       `json:"threshold"`
-	IsOutOfStock  bool      `json:"is_out_of_stock"`
+	ProductID    uuid.UUID `json:"product_id"`
+	ProductName  string    `json:"product_name"`
+	CurrentStock int       `json:"current_stock"`
+	Threshold    int       `json:"threshold"`
+	IsOutOfStock bool      `json:"is_out_of_stock"`
+}
+
+type InventoryItem struct {
+	ID             uuid.UUID `json:"id" gorm:"column:id"`
+	Name           string    `json:"name" gorm:"column:name"`
+	NameBn         string    `json:"name_bn" gorm:"column:name_bn"`
+	CategoryName   string    `json:"category_name" gorm:"column:category_name"`
+	CategoryNameBn string    `json:"category_name_bn" gorm:"column:category_name_bn"`
+	Price          int64     `json:"price" gorm:"column:price"`
+	StockQuantity  int       `json:"stock_quantity" gorm:"column:stock_quantity"`
+	TrackStock     bool      `json:"track_stock" gorm:"column:track_stock"`
+	IsAvailable    bool      `json:"is_available" gorm:"column:is_available"`
+	UpdatedAt      time.Time `json:"updated_at" gorm:"column:updated_at"`
+}
+
+type InventorySummary struct {
+	TotalProducts   int `json:"total_products"`
+	TrackedCount    int `json:"tracked_count"`
+	LowStockCount   int `json:"low_stock_count"`
+	OutOfStockCount int `json:"out_of_stock_count"`
+	TotalUnits      int `json:"total_units"`
+}
+
+type InventoryOverviewResponse struct {
+	Items             []InventoryItem  `json:"items"`
+	Alerts            []StockAlert     `json:"alerts"`
+	LowStockThreshold int              `json:"low_stock_threshold"`
+	Summary           InventorySummary `json:"summary"`
+}
+
+type UpdateLowStockThresholdRequest struct {
+	LowStockThreshold int `json:"low_stock_threshold" validate:"required,min=1,max=1000"`
+}
+
+type UpdateLowStockThresholdResponse struct {
+	LowStockThreshold int `json:"low_stock_threshold"`
 }
 
 // ── KDS (Kitchen Display) ───────────────────────────────────────────
 
 type KDSOrder struct {
-	OrderID     uuid.UUID `json:"order_id"`
-	OrderNumber string    `json:"order_number"`
-	Status      string    `json:"status"`
-	Items       []KDSItem `json:"items"`
-	PrepTimeMin int       `json:"prep_time_min"`
-	ElapsedSec  int       `json:"elapsed_sec"`
-	CreatedAt   time.Time `json:"created_at"`
+	OrderID       uuid.UUID  `json:"order_id"`
+	OrderNumber   string     `json:"order_number"`
+	Status        string     `json:"status"`
+	Items         []KDSItem  `json:"items"`
+	PrepTimeMin   int        `json:"prep_time_min"`
+	ElapsedSec    int        `json:"elapsed_sec"`
+	HandoverPIN   string     `json:"handover_pin,omitempty"`
+	DeliveryNotes string     `json:"delivery_notes,omitempty"`
+	DriverID      *uuid.UUID `json:"driver_id,omitempty"`
+	GrandTotal    float64    `json:"grand_total"`
+	PaymentMethod string     `json:"payment_method,omitempty"`
+	PaymentStatus string     `json:"payment_status,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 type KDSItem struct {
-	Name      string `json:"name"`
-	Quantity  int    `json:"quantity"`
-	Notes     string `json:"notes,omitempty"`
-	Addons    string `json:"addons,omitempty"`
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+	Notes    string `json:"notes,omitempty"`
+	Addons   string `json:"addons,omitempty"`
 }
 
 type UpdatePrepTimeRequest struct {

@@ -1,12 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { notifications } from '$lib/stores/notification.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { api } from '$lib/api';
+	import { toast } from 'svelte-sonner';
+	import { initPushNotifications } from '$lib/utils/push-notifications';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import type { Notification } from '$lib/types';
 	import {
 		Bell,
+		BellRing,
 		ArrowLeft,
+		ArrowUpRight,
 		CheckCheck,
 		Loader2,
 		LogIn,
@@ -14,17 +21,48 @@
 		Truck,
 		Tag,
 		Info,
-		BellOff
+		BellOff,
+		Sparkles,
+		Send
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
 	function getIcon(type: string) {
-		switch (type) {
+		switch (type?.toLowerCase()) {
+			case 'smart_craving': return Sparkles;
 			case 'order': return Package;
 			case 'delivery': return Truck;
 			case 'promo': return Tag;
 			default: return Info;
+		}
+	}
+
+	function getLinkUrl(notif: Notification): string {
+		const raw = notif?.data as unknown;
+		if (!raw) return '';
+		if (typeof raw === 'string') {
+			try {
+				const parsed = JSON.parse(raw);
+				return typeof parsed?.link_url === 'string' ? parsed.link_url : '';
+			} catch {
+				return '';
+			}
+		}
+		if (typeof raw === 'object') {
+			const url = (raw as Record<string, unknown>).link_url;
+			return typeof url === 'string' ? url : '';
+		}
+		return '';
+	}
+
+	async function handleNotificationClick(notif: Notification) {
+		if (!notif.is_read) {
+			notifications.markRead(notif.id);
+		}
+		const linkUrl = getLinkUrl(notif);
+		if (linkUrl) {
+			await goto(linkUrl);
 		}
 	}
 
@@ -42,8 +80,42 @@
 		return d.toLocaleDateString(isBn ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' });
 	}
 
+	let isTestingPush = $state(false);
+	let pushPerm = $state(typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default');
+
+	async function handleEnablePush() {
+		const ok = await initPushNotifications();
+		if (typeof window !== 'undefined' && 'Notification' in window) {
+			pushPerm = Notification.permission;
+		}
+		if (ok) {
+			toast.success(isBn ? 'পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!' : 'Push notifications enabled!');
+		} else {
+			toast.info(isBn ? 'ব্রাউজার থেকে নোটিফিকেশন অনুমতি দিন' : 'Please allow notification permission in browser');
+		}
+	}
+
+	async function handleSendTestPush() {
+		try {
+			isTestingPush = true;
+			await initPushNotifications();
+			await api.post('/notifications/test', {});
+			toast.success(isBn ? '🎉 টেস্ট নোটিফিকেশন পাঠানো হয়েছে!' : '🎉 Test push sent!');
+			await notifications.fetch();
+		} catch (e: any) {
+			toast.error(e?.message || (isBn ? 'নোটিফিকেশন পাঠাতে সমস্যা হয়েছে' : 'Failed to send test push'));
+		} finally {
+			isTestingPush = false;
+		}
+	}
+
 	onMount(() => {
-		if (auth.user) notifications.fetch();
+		if (auth.user) {
+			notifications.fetch();
+			if (typeof window !== 'undefined' && 'Notification' in window) {
+				pushPerm = Notification.permission;
+			}
+		}
 	});
 </script>
 
@@ -72,18 +144,61 @@
 					{/if}
 				</div>
 			</div>
-			{#if notifications.items.length > 0 && notifications.unreadCount > 0}
-				<Button
-					onclick={() => notifications.markAllRead()}
-					variant="outline"
-					size="sm"
-					class="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1"
-				>
-					<CheckCheck class="w-3.5 h-3.5" />
-					{isBn ? 'সব পড়া হয়েছে' : 'Mark all read'}
-				</Button>
-			{/if}
+			<div class="flex items-center gap-2">
+				{#if auth.user}
+					<Button
+						onclick={handleSendTestPush}
+						disabled={isTestingPush}
+						variant="outline"
+						size="sm"
+						class="rounded-xl border-[#00EB79]/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00EB79] text-xs font-bold gap-1.5 hover:bg-emerald-500/20"
+					>
+						{#if isTestingPush}
+							<Loader2 class="w-3.5 h-3.5 animate-spin" />
+						{:else}
+							<Send class="w-3.5 h-3.5" />
+						{/if}
+						{isBn ? 'টেস্ট পুশ' : 'Test Push'}
+					</Button>
+				{/if}
+				{#if notifications.items.length > 0 && notifications.unreadCount > 0}
+					<Button
+						onclick={() => notifications.markAllRead()}
+						variant="outline"
+						size="sm"
+						class="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1"
+					>
+						<CheckCheck class="w-3.5 h-3.5" />
+						{isBn ? 'সব পড়া হয়েছে' : 'Mark all read'}
+					</Button>
+				{/if}
+			</div>
 		</div>
+
+		{#if auth.user && pushPerm !== 'granted'}
+			<div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
+				<div class="flex items-center gap-3">
+					<div class="w-10 h-10 rounded-xl bg-[#00EB79]/15 flex items-center justify-center shrink-0">
+						<BellRing class="w-5 h-5 text-[#00EB79]" />
+					</div>
+					<div>
+						<h4 class="text-sm font-bold text-slate-800 dark:text-slate-200">
+							{isBn ? 'ব্রাউজার পুশ নোটিফিকেশন চালু করুন' : 'Enable Browser Push Notifications'}
+						</h4>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							{isBn ? 'অর্ডার আপডেট ও অফার সাথে সাথে স্ক্রিনে পেতে নোটিফিকেশন এলাউ করুন' : 'Get instant real-time alerts for orders and exclusive promos'}
+						</p>
+					</div>
+				</div>
+				<Button
+					onclick={handleEnablePush}
+					size="sm"
+					class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold rounded-xl text-xs shrink-0"
+				>
+					{isBn ? 'অনুমতি দিন' : 'Enable'}
+				</Button>
+			</div>
+		{/if}
 
 		{#if !auth.user}
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
@@ -116,9 +231,10 @@
 			<div class="space-y-2">
 				{#each notifications.items as notif}
 					{@const Icon = getIcon(notif.type)}
+					{@const linkUrl = getLinkUrl(notif)}
 					<button
-						onclick={() => { if (!notif.is_read) notifications.markRead(notif.id); }}
-						class="w-full text-left bg-white dark:bg-slate-900 rounded-2xl border p-4 flex items-start gap-3 transition-all cursor-pointer
+						onclick={() => handleNotificationClick(notif)}
+						class="w-full text-left bg-white dark:bg-slate-900 rounded-2xl border p-4 flex items-start gap-3 transition-all cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-800
 							{notif.is_read
 								? 'border-slate-200 dark:border-slate-800'
 								: 'border-[#00EB79]/30 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs'}"
@@ -138,8 +254,18 @@
 									<span class="w-2 h-2 rounded-full bg-[#00EB79] shrink-0 mt-1.5"></span>
 								{/if}
 							</div>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{notif.message}</p>
-							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">{formatTime(notif.created_at)}</p>
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+								{notif.message || (notif as any).body || ''}
+							</p>
+							<div class="flex items-center justify-between gap-2 mt-2">
+								<p class="text-[11px] text-slate-400 dark:text-slate-500">{formatTime(notif.created_at)}</p>
+								{#if linkUrl}
+									<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-[#00EB79] border border-emerald-200 dark:border-emerald-800/70 text-[11px] font-bold">
+										<span>{isBn ? 'খাবার দেখুন →' : 'Explore →'}</span>
+										<ArrowUpRight class="w-3 h-3" />
+									</span>
+								{/if}
+							</div>
 						</div>
 					</button>
 				{/each}

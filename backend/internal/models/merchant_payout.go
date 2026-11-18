@@ -17,6 +17,7 @@ type MerchantPayout struct {
 	AccountName   *string    `gorm:"size:100" json:"account_name,omitempty"`
 	ReferenceID   *string    `gorm:"size:100" json:"reference_id,omitempty"`
 	Status        string     `gorm:"size:20;not null;default:'pending'" json:"status"`
+	FailureReason *string    `gorm:"type:text" json:"failure_reason,omitempty"`
 	PeriodStart   *time.Time `json:"period_start,omitempty"`
 	PeriodEnd     *time.Time `json:"period_end,omitempty"`
 	SettledAt     *time.Time `json:"settled_at,omitempty"`
@@ -62,9 +63,12 @@ const (
 	PayoutStatusProcessing = "processing"
 	PayoutStatusCompleted  = "completed"
 	PayoutStatusFailed     = "failed"
+	PayoutStatusRejected   = "rejected"
+	PayoutStatusCancelled  = "cancelled"
 
 	PayoutMethodBank   = "bank"
 	PayoutMethodBkash  = "bkash"
 	PayoutMethodNagad  = "nagad"
+	PayoutMethodRocket = "rocket"
 	PayoutMethodWallet = "wallet"
 )

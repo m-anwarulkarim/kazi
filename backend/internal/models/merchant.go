@@ -22,7 +22,7 @@ type Merchant struct {
 	CityID          *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID          *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	TaxID           *string    `gorm:"size:100" json:"tax_id,omitempty"`
-	BankAccount     JSON       `gorm:"type:jsonb" json:"-"`
+	BankAccount     JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
 	CommissionRate  float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
 	IsVerified      bool       `gorm:"default:false" json:"is_verified"`
 	IsFeatured      bool       `gorm:"default:false" json:"is_featured"`

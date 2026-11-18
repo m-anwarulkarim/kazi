@@ -35,9 +35,13 @@ type ChatResponse struct {
 }
 
 type intentResult struct {
-	intent  string
-	action  *ChatAction
-	reply   string
+	intent    string
+	action    *ChatAction
+	reply     string
+	model     string
+	tokensIn  int
+	tokensOut int
+	status    string
 }
 
 func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRequest) (*ChatResponse, error) {
@@ -56,6 +60,16 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 			if lang == "en" {
 				reply = "Your daily AI request limit has been reached. Please try again tomorrow."
 			}
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				UserID:    userID,
+				Feature:   "customer_chat",
+				Model:     "rate_limited",
+				Prompt:    req.Message,
+				Response:  reply,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "rate_limited",
+				Note:      "daily rate limit exceeded",
+			})
 			return &ChatResponse{
 				ConversationID: req.ConversationID,
 				Reply:          reply,
@@ -68,6 +82,17 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	// 2. Cache Check (Exact message match)
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "chat", req.Message); hit && cached != nil {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				UserID:    userID,
+				Feature:   "customer_chat",
+				Model:     cached.Model,
+				Prompt:    req.Message,
+				Response:  cached.Content,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Cached:    true,
+				Status:    "success",
+				Note:      "intent=cached_response",
+			})
 			return &ChatResponse{
 				ConversationID: req.ConversationID,
 				Reply:          cached.Content,
@@ -113,7 +138,7 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 
 	// Cache AI response if it was an open-ended general AI generation
 	if s.cache != nil && result.intent == "general_ai" {
-		_ = s.cache.Set(ctx, "chat", req.Message, &aicore.ChatResponse{Content: result.reply}, 2*time.Hour)
+		_ = s.cache.Set(ctx, "chat", req.Message, &aicore.ChatResponse{Content: result.reply, Model: result.model}, 2*time.Hour)
 	}
 
 	actionPayload, _ := json.Marshal(result.action)
@@ -136,6 +161,28 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 		"message_count":   gorm.Expr("message_count + 2"),
 		"last_message_at": now,
 		"title":           s.generateTitle(req.Message, conv.Title),
+	})
+
+	auditModel := result.model
+	if auditModel == "" {
+		auditModel = "intent-engine"
+	}
+	auditStatus := result.status
+	if auditStatus == "" {
+		auditStatus = "success"
+	}
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserID:    userID,
+		Feature:   "customer_chat",
+		Model:     auditModel,
+		Prompt:    req.Message,
+		Response:  result.reply,
+		TokensIn:  result.tokensIn,
+		TokensOut: result.tokensOut,
+		LatencyMs: int64(latency),
+		Cached:    false,
+		Status:    auditStatus,
+		Note:      "intent=" + result.intent,
 	})
 
 	resp := &ChatResponse{
@@ -461,12 +508,21 @@ func (s *AIService) handleGeneralWithAI(ctx context.Context, msg, lang string) i
 		resp, err := s.provider.Chat(ctx, chatReq)
 		if err == nil && resp != nil && strings.TrimSpace(resp.Content) != "" {
 			return intentResult{
-				intent: "general_ai",
-				reply:  strings.TrimSpace(resp.Content),
+				intent:    "general_ai",
+				reply:     strings.TrimSpace(resp.Content),
+				model:     resp.Model,
+				tokensIn:  resp.TokensUsed.PromptTokens,
+				tokensOut: resp.TokensUsed.CompletionTokens,
+				status:    "success",
 			}
 		}
+		fb := s.handleGeneral(msg, lang)
+		fb.status = "fallback"
+		return fb
 	}
-	return s.handleGeneral(msg, lang)
+	fb := s.handleGeneral(msg, lang)
+	fb.status = "fallback"
+	return fb
 }
 
 func (s *AIService) handleGeneral(msg, lang string) intentResult {

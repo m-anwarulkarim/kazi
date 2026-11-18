@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"gorm.io/gorm"
 )
@@ -22,11 +24,13 @@ type OrderService interface {
 	GetCustomerOrders(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
 	GetMerchantActiveOrders(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error)
 	GetMerchantAllOrders(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
+	CanAccessMerchant(ctx context.Context, userID uuid.UUID, role string, merchantID uuid.UUID) bool
+	CanUpdateOrderStatus(ctx context.Context, userID uuid.UUID, role string, orderID uuid.UUID, newStatus string) error
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
 	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
 	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
-	UploadDeliveryPhoto(ctx context.Context, orderID uuid.UUID, photoURL string) error
+	UploadDeliveryPhoto(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, photoURL string) error
 	GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error)
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
@@ -50,6 +54,8 @@ type OrderService interface {
 	GetRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error)
 	UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error)
 	SetMailer(mailer email.Mailer)
+	SetLoyaltyService(l loyalty.LoyaltyService)
+	AutoCancelStalePendingOrders(ctx context.Context) (int, error)
 }
 
 type orderService struct {
@@ -57,6 +63,7 @@ type orderService struct {
 	db       *gorm.DB
 	producer *events.Producer
 	mailer   email.Mailer
+	loyalty  loyalty.LoyaltyService
 }
 
 func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Producer) OrderService {
@@ -65,6 +72,112 @@ func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Produce
 
 func (s *orderService) SetMailer(mailer email.Mailer) {
 	s.mailer = mailer
+}
+
+func (s *orderService) SetLoyaltyService(l loyalty.LoyaltyService) {
+	s.loyalty = l
+}
+
+// resolveDynamicFees computes live delivery & service fees from active pricing_configs
+// and active surge_zones, falling back safely to ৳30 delivery / ৳5 service fee if none configured.
+func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.UUID) (int64, int64) {
+	deliveryFee := int64(3000)
+	serviceFee := int64(500)
+	if s.db == nil {
+		return deliveryFee, serviceFee
+	}
+
+	var zoneID *uuid.UUID
+	if merchantID != nil && *merchantID != uuid.Nil {
+		var mz struct {
+			ZoneID *uuid.UUID `gorm:"column:zone_id"`
+		}
+		_ = s.db.WithContext(ctx).Table("merchants").Select("zone_id").Where("id = ?", *merchantID).Take(&mz)
+		zoneID = mz.ZoneID
+	}
+
+	type pricingRow struct {
+		BaseFare        int64   `gorm:"column:base_fare"`
+		MinFare         int64   `gorm:"column:min_fare"`
+		MaxFare         *int64  `gorm:"column:max_fare"`
+		NightMultiplier float64 `gorm:"column:night_multiplier"`
+		PeakMultiplier  float64 `gorm:"column:peak_multiplier"`
+	}
+
+	// 1. Active delivery pricing config (zone-specific first, then global)
+	var delCfg pricingRow
+	var hasDelCfg bool
+	if zoneID != nil {
+		if err := s.db.WithContext(ctx).Table("pricing_configs").
+			Where("is_active = true AND config_type = 'delivery' AND zone_id = ?", *zoneID).
+			Order("updated_at DESC").First(&delCfg).Error; err == nil {
+			hasDelCfg = true
+		}
+	}
+	if !hasDelCfg {
+		if err := s.db.WithContext(ctx).Table("pricing_configs").
+			Where("is_active = true AND config_type = 'delivery' AND zone_id IS NULL").
+			Order("updated_at DESC").First(&delCfg).Error; err == nil {
+			hasDelCfg = true
+		}
+	}
+	if hasDelCfg {
+		fee := delCfg.BaseFare
+		if delCfg.MinFare > 0 && fee < delCfg.MinFare {
+			fee = delCfg.MinFare
+		}
+		// Apply night/peak multiplier based on Dhaka time (UTC+6)
+		dhakaHour := (time.Now().UTC().Hour() + 6) % 24
+		if (dhakaHour >= 23 || dhakaHour < 5) && delCfg.NightMultiplier > 1.0 {
+			fee = int64(float64(fee) * delCfg.NightMultiplier)
+		} else if ((dhakaHour >= 12 && dhakaHour <= 14) || (dhakaHour >= 19 && dhakaHour <= 21)) && delCfg.PeakMultiplier > 1.0 {
+			fee = int64(float64(fee) * delCfg.PeakMultiplier)
+		}
+		if delCfg.MaxFare != nil && *delCfg.MaxFare > 0 && fee > *delCfg.MaxFare {
+			fee = *delCfg.MaxFare
+		}
+		if fee >= 0 {
+			deliveryFee = fee
+		}
+	}
+
+	// 2. Active service/platform fee config
+	var svcCfg pricingRow
+	if err := s.db.WithContext(ctx).Table("pricing_configs").
+		Where("is_active = true AND config_type IN ('service_fee', 'platform_fee')").
+		Order("updated_at DESC").First(&svcCfg).Error; err == nil && svcCfg.BaseFare >= 0 {
+		serviceFee = svcCfg.BaseFare
+	}
+
+	// 3. Active surge multiplier (zone-specific first, else global active surge)
+	var surgeMult float64
+	if zoneID != nil {
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(MAX(surge_multiplier), 1.0)
+			FROM surge_zones
+			WHERE is_active = true
+			  AND (zone_id = ? OR zone_id IS NULL)
+			  AND (starts_at IS NULL OR starts_at <= NOW())
+			  AND (ends_at IS NULL OR ends_at >= NOW())
+		`, *zoneID).Scan(&surgeMult)
+	} else {
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(MAX(surge_multiplier), 1.0)
+			FROM surge_zones
+			WHERE is_active = true
+			  AND zone_id IS NULL
+			  AND (starts_at IS NULL OR starts_at <= NOW())
+			  AND (ends_at IS NULL OR ends_at >= NOW())
+		`).Scan(&surgeMult)
+	}
+	if surgeMult > 1.0 {
+		deliveryFee = int64(float64(deliveryFee) * surgeMult)
+		if hasDelCfg && delCfg.MaxFare != nil && *delCfg.MaxFare > 0 && deliveryFee > *delCfg.MaxFare {
+			deliveryFee = *delCfg.MaxFare
+		}
+	}
+
+	return deliveryFee, serviceFee
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
@@ -109,11 +222,10 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		})
 	}
 
-	deliveryFeePaisa := int64(3000)
+	deliveryFeePaisa, serviceFeePaisa := s.resolveDynamicFees(ctx, &req.MerchantID)
 	if req.IsPriority {
 		deliveryFeePaisa += 2500 // ৳25 Priority Express Delivery
 	}
-	serviceFeePaisa := int64(500)
 	tipPaisa := ToPaisa(req.Tip)
 
 	var discountPaisa int64
@@ -189,6 +301,9 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 	if err := s.repo.CreateOrderWithItems(ctx, orderRecord, orderItems); err != nil {
 		return nil, fmt.Errorf("failed to save order: %w", err)
 	}
+
+	// Automatically decrement tracked inventory & record merchant_stock_logs
+	s.adjustTrackedStockForOrder(ctx, req.MerchantID, orderRecord.OrderNumber, orderItems, true)
 
 	if s.producer != nil {
 		_ = s.producer.Publish(ctx, events.TopicOrderPlaced, orderRecord.ID.String(), events.OrderPlacedPayload{
@@ -266,14 +381,93 @@ func (s *orderService) GetMerchantAllOrders(ctx context.Context, merchantID uuid
 	return s.repo.FindAllOrdersByMerchant(ctx, merchantID, status, limit, offset)
 }
 
+var validOrderStatuses = map[string]bool{
+	StatusPending:   true,
+	StatusConfirmed: true,
+	StatusPreparing: true,
+	StatusReady:     true,
+	StatusPickedUp:  true,
+	StatusOnTheWay:  true,
+	StatusDelivered: true,
+	StatusCancelled: true,
+	StatusRefunded:  true,
+}
+
+func (s *orderService) CanAccessMerchant(ctx context.Context, userID uuid.UUID, role string, merchantID uuid.UUID) bool {
+	r := strings.ToLower(strings.TrimSpace(role))
+	if r == "admin" || r == "super_admin" {
+		return true
+	}
+	if userID == uuid.Nil {
+		return false
+	}
+	var cnt int64
+	_ = s.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*)::bigint FROM merchants WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+		merchantID, userID,
+	).Scan(&cnt).Error
+	if cnt > 0 {
+		return true
+	}
+	var staffCnt int64
+	_ = s.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*)::bigint FROM merchant_staff WHERE merchant_id = ? AND user_id = ? AND is_active = true`,
+		merchantID, userID,
+	).Scan(&staffCnt).Error
+	return staffCnt > 0
+}
+
+func (s *orderService) CanUpdateOrderStatus(ctx context.Context, userID uuid.UUID, role string, orderID uuid.UUID, newStatus string) error {
+	target := strings.ToLower(strings.TrimSpace(newStatus))
+	if !validOrderStatuses[target] {
+		return fmt.Errorf("invalid order status: %q", newStatus)
+	}
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return errors.New("order not found")
+	}
+
+	r := strings.ToLower(strings.TrimSpace(role))
+	if r == "admin" || r == "super_admin" {
+		return nil
+	}
+
+	// Non-admins cannot mutate finalized orders
+	if o.Status == StatusDelivered || o.Status == StatusCancelled || o.Status == StatusRefunded {
+		return errors.New("finalized orders cannot be modified")
+	}
+
+	if s.CanAccessMerchant(ctx, userID, role, o.MerchantID) {
+		return nil
+	}
+
+	if o.DriverID != nil && *o.DriverID != uuid.Nil {
+		var drv struct {
+			ID uuid.UUID `gorm:"column:id"`
+		}
+		if err := s.db.WithContext(ctx).Table("drivers").Select("id").
+			Where("user_id = ? AND deleted_at IS NULL", userID).Take(&drv).Error; err == nil && drv.ID == *o.DriverID {
+			if target == StatusPickedUp || target == StatusOnTheWay || target == StatusDelivered {
+				return nil
+			}
+		}
+	}
+
+	return errors.New("unauthorized: you are not allowed to update this order's status")
+}
+
 func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error {
+	target := strings.ToLower(strings.TrimSpace(status))
+	if !validOrderStatuses[target] {
+		return fmt.Errorf("invalid order status: %q", status)
+	}
 	old, _ := s.repo.FindByID(ctx, orderID)
 	oldStatus := ""
 	if old != nil {
 		oldStatus = old.Status
 	}
 
-	if err := s.repo.UpdateStatus(ctx, orderID, status, actorID, notes); err != nil {
+	if err := s.repo.UpdateStatus(ctx, orderID, target, actorID, notes); err != nil {
 		return err
 	}
 
@@ -281,7 +475,7 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 		_ = s.producer.Publish(ctx, events.TopicOrderStatusChanged, orderID.String(), events.OrderStatusPayload{
 			OrderID:   orderID.String(),
 			OldStatus: oldStatus,
-			NewStatus: status,
+			NewStatus: target,
 		})
 	}
 
@@ -563,10 +757,60 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 	if cancelledBy == "" {
 		cancelledBy = "customer"
 	}
-	return s.db.WithContext(ctx).Exec(
+	if err := s.db.WithContext(ctx).Exec(
 		`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ?`,
 		now, reason, cancelledBy, now, orderID,
-	).Error
+	).Error; err != nil {
+		return err
+	}
+
+	// Restore tracked stock for cancelled order items
+	var items []models.OrderItem
+	if err := s.db.WithContext(ctx).Where("order_id = ?", orderID).Find(&items).Error; err == nil && len(items) > 0 {
+		s.adjustTrackedStockForOrder(ctx, orderRecord.MerchantID, orderRecord.OrderNumber, items, false)
+	}
+	return nil
+}
+
+// adjustTrackedStockForOrder atomically decrements (deduct=true) or restores (deduct=false)
+// products with track_stock = true and records merchant_stock_logs entries.
+func (s *orderService) adjustTrackedStockForOrder(ctx context.Context, merchantID uuid.UUID, orderNumber string, items []models.OrderItem, deduct bool) {
+	if s.db == nil || merchantID == uuid.Nil || len(items) == 0 {
+		return
+	}
+	for _, it := range items {
+		if it.ProductID == uuid.Nil || it.Quantity <= 0 {
+			continue
+		}
+		pid := it.ProductID
+		delta := it.Quantity
+		reason := "return"
+		note := fmt.Sprintf("Restored from cancelled order #%s", orderNumber)
+		if deduct {
+			delta = -it.Quantity
+			reason = "order"
+			note = fmt.Sprintf("Customer order #%s", orderNumber)
+		}
+
+		res := s.db.WithContext(ctx).Exec(`
+			UPDATE products
+			SET stock_quantity = GREATEST(0, COALESCE(stock_quantity, 0) + ?),
+			    is_available = CASE
+			        WHEN GREATEST(0, COALESCE(stock_quantity, 0) + ?) <= 0 THEN false
+			        ELSE true
+			    END,
+			    updated_at = NOW()
+			WHERE id = ? AND merchant_id = ? AND track_stock = true AND deleted_at IS NULL`,
+			delta, delta, pid, merchantID,
+		)
+		if res.Error == nil && res.RowsAffected > 0 {
+			_ = s.db.WithContext(ctx).Exec(`
+				INSERT INTO merchant_stock_logs (id, product_id, merchant_id, change_qty, reason, reference_id, notes, created_at)
+				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, NOW())`,
+				pid, merchantID, delta, reason, orderNumber, note,
+			)
+		}
+	}
 }
 
 func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error) {
@@ -591,7 +835,25 @@ func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, ti
 	return s.repo.FindByID(ctx, orderID)
 }
 
-func (s *orderService) UploadDeliveryPhoto(ctx context.Context, orderID uuid.UUID, photoURL string) error {
+func (s *orderService) UploadDeliveryPhoto(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, photoURL string) error {
+	var o struct {
+		ID       uuid.UUID  `gorm:"column:id"`
+		DriverID *uuid.UUID `gorm:"column:driver_id"`
+	}
+	if err := s.db.WithContext(ctx).Table("orders").Select("id, driver_id").Where("id = ?", orderID).Take(&o).Error; err != nil {
+		return errors.New("order not found")
+	}
+
+	role := strings.ToLower(strings.TrimSpace(callerRole))
+	if role != "admin" && role != "super_admin" {
+		var drv struct {
+			ID uuid.UUID `gorm:"column:id"`
+		}
+		if err := s.db.WithContext(ctx).Table("drivers").Select("id").Where("user_id = ? AND deleted_at IS NULL", callerUserID).Take(&drv).Error; err != nil || o.DriverID == nil || *o.DriverID != drv.ID {
+			return errors.New("unauthorized: only the assigned rider or admin can upload delivery proof")
+		}
+	}
+
 	now := time.Now().UTC()
 	return s.db.WithContext(ctx).Exec(
 		`UPDATE orders SET delivery_photo_url = ?, updated_at = ? WHERE id = ?`,
@@ -608,4 +870,19 @@ func (s *orderService) GetReorderPayload(ctx context.Context, orderID, userID uu
 		return nil, errors.New("unauthorized to reorder this order")
 	}
 	return ToOrderResponse(orderRecord), nil
+}
+
+func (s *orderService) AutoCancelStalePendingOrders(ctx context.Context) (int, error) {
+	staleThreshold := time.Now().UTC().Add(-30 * time.Minute)
+	res := s.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status = 'pending' AND created_at < ?", staleThreshold).
+		Updates(map[string]interface{}{
+			"status":              "cancelled",
+			"cancellation_reason": "Auto-cancelled: order remained pending for over 30 minutes",
+			"updated_at":          time.Now().UTC(),
+		})
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	return int(res.RowsAffected), nil
 }

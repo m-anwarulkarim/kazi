@@ -7,6 +7,10 @@
 !**/.env.example
 *.pem
 *.key
+*firebase-adminsdk*.json
+*serviceAccount*.json
+google-services.json
+**/google-services.json
 
 # Operating System
 .DS_Store
@@ -51,4 +55,7 @@ pgdata/
 redisdata/
 *backup*.sql
 videoImgPcV3.mp4
+*.apk
+*.aab
+
 

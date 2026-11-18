@@ -34,6 +34,7 @@ type RestaurantService interface {
 	GetRestaurantByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error)
 	GetRestaurantBySlug(ctx context.Context, slug string) (*models.Merchant, error)
 	GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	GetMerchantMenuAll(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error)
 	UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
@@ -58,25 +59,30 @@ type RestaurantService interface {
 	ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error
 
 	// Analytics
-	GetMerchantAnalytics(ctx context.Context, merchantID uuid.UUID) (*AnalyticsSummary, error)
+	GetMerchantAnalytics(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error)
 	GetMerchantTopItems(ctx context.Context, merchantID uuid.UUID, days, limit int) ([]TopSellingItem, error)
 	GetMerchantRevenueChart(ctx context.Context, merchantID uuid.UUID, days int) ([]RevenueChartPoint, error)
 	GetMerchantPeakHours(ctx context.Context, merchantID uuid.UUID, days int) ([]PeakHourData, error)
 
 	// Payouts
 	RequestPayout(ctx context.Context, merchantID uuid.UUID, req *RequestPayoutRequest) (*models.MerchantPayout, error)
+	CancelPayout(ctx context.Context, merchantID, payoutID uuid.UUID) error
 	GetMerchantPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error)
-	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantPayout, error)
-	GetMerchantCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantCommissionLedger, error)
+	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, statusFilter string, limit int) ([]models.MerchantPayout, error)
+	GetMerchantCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]MerchantCommissionEntry, error)
+	GetPayoutAccounts(ctx context.Context, merchantID uuid.UUID) (*MerchantPayoutAccount, error)
+	UpdatePayoutAccounts(ctx context.Context, merchantID uuid.UUID, req *MerchantPayoutAccount) (*MerchantPayoutAccount, error)
 
 	// Inventory
-	UpdateStock(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) error
+	UpdateStock(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) (*UpdateStockResponse, error)
 	GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error)
-	GetStockLogs(ctx context.Context, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+	GetStockLogs(ctx context.Context, merchantID, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+	GetInventoryItems(ctx context.Context, merchantID uuid.UUID) (*InventoryOverviewResponse, error)
+	UpdateLowStockThreshold(ctx context.Context, merchantID uuid.UUID, threshold int) error
 
 	// KDS
 	GetKDSOrders(ctx context.Context, merchantID uuid.UUID) ([]KDSOrder, error)
-	UpdateOrderPrepTime(ctx context.Context, orderID uuid.UUID, prepMin int) error
+	UpdateOrderPrepTime(ctx context.Context, merchantID, orderID uuid.UUID, prepMin int) error
 
 	// Staff
 	AddStaff(ctx context.Context, merchantID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, error)
@@ -96,8 +102,8 @@ type RestaurantService interface {
 
 	// Categories
 	CreateMerchantCategory(ctx context.Context, merchantID uuid.UUID, req *CreateCategoryRequest) (*models.ProductCategory, error)
-	UpdateMerchantCategory(ctx context.Context, catID uuid.UUID, req *UpdateCategoryRequest) error
-	DeleteMerchantCategory(ctx context.Context, catID uuid.UUID) error
+	UpdateMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID, req *UpdateCategoryRequest) error
+	DeleteMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID) error
 
 	// Store hours & settings
 	UpdateStoreHours(ctx context.Context, merchantID uuid.UUID, req *UpdateStoreHoursRequest) error
@@ -120,7 +126,30 @@ func (s *restaurantService) GetRestaurants(ctx context.Context, zoneID *uuid.UUI
 }
 
 func (s *restaurantService) GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error) {
-	return s.repo.FindNear(ctx, lat, lng, radiusKm, businessType, limit)
+	bt := "all"
+	if businessType != nil && *businessType != "" {
+		bt = *businessType
+	}
+	cacheKey := fmt.Sprintf("rest:nearby:%.2f:%.2f:%.0f:%s:%d", lat, lng, radiusKm, bt, limit)
+	if s.rdb != nil {
+		if raw, err := s.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
+			var cached []NearbyMerchant
+			if json.Unmarshal(raw, &cached) == nil {
+				return cached, nil
+			}
+		}
+	}
+
+	res, err := s.repo.FindNear(ctx, lat, lng, radiusKm, businessType, limit)
+	if err != nil {
+		return nil, err
+	}
+	if s.rdb != nil && len(res) > 0 {
+		if raw, mErr := json.Marshal(res); mErr == nil {
+			_ = s.rdb.Set(ctx, cacheKey, raw, 60*time.Second).Err()
+		}
+	}
+	return res, nil
 }
 
 func (s *restaurantService) GetRestaurantByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
@@ -161,6 +190,10 @@ func (s *restaurantService) GetRestaurantMenu(ctx context.Context, merchantID uu
 	}
 
 	return categories, nil
+}
+
+func (s *restaurantService) GetMerchantMenuAll(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	return s.repo.GetMerchantMenuAll(ctx, merchantID)
 }
 
 func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error) {
@@ -282,6 +315,7 @@ func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, stat
 	if err := s.repo.Update(ctx, merchant); err != nil {
 		return err
 	}
+	s.invalidateMenuCache(ctx, id)
 	go s.indexMerchant(merchant)
 	return nil
 }
@@ -364,7 +398,18 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 		product.ImageURLs = models.StringArr{*req.ImageURL}
 	}
 	if req.Price != nil && *req.Price >= 0 {
-		product.Price = int64(*req.Price * 100)
+		product.Price = int64(*req.Price*100 + 0.5)
+	}
+	if req.CompareAt != nil {
+		if *req.CompareAt > 0 {
+			ca := int64(*req.CompareAt*100 + 0.5)
+			product.CompareAtPrice = &ca
+		} else {
+			product.CompareAtPrice = nil
+		}
+	}
+	if req.DietaryTags != nil {
+		product.DietaryTags = models.StringArr(req.DietaryTags)
 	}
 	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
 		product.PrepTimeMin = req.PrepTimeMin
@@ -406,8 +451,17 @@ func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, produ
 }
 
 func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchantID, productID uuid.UUID, isAvailable bool) error {
-	if err := s.repo.UpdateItemAvailability(ctx, productID, isAvailable); err != nil {
-		return err
+	res := s.db.WithContext(ctx).Model(&models.Product{}).
+		Where("id = ? AND merchant_id = ? AND deleted_at IS NULL", productID, merchantID).
+		Updates(map[string]interface{}{
+			"is_available": isAvailable,
+			"updated_at":   time.Now().UTC(),
+		})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("product not found for this restaurant")
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	go func() {
@@ -443,7 +497,10 @@ func (s *restaurantService) GetMerchantsByCategory(ctx context.Context, category
 
 func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID uuid.UUID) {
 	if s.rdb != nil {
-		_ = s.rdb.Del(ctx, fmt.Sprintf("rest:menu:%s", merchantID.String())).Err()
+		_ = s.rdb.Del(ctx,
+			fmt.Sprintf("rest:menu:%s", merchantID.String()),
+			fmt.Sprintf("restaurant:menu:%s", merchantID.String()),
+		).Err()
 	}
 }
 
@@ -733,7 +790,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	models := []string{"gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"}
+	models := []string{"gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"}
 	var lastErr error
 
 	httpClient := &http.Client{

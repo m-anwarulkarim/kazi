@@ -2,16 +2,14 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/email"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
-	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -19,11 +17,18 @@ type AdminService interface {
 	GetOverview(ctx context.Context) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
-	UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error
+	UpdateOrderStatus(ctx context.Context, id uuid.UUID, req *UpdateOrderStatusRequest) error
+	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error
 	BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error)
 	GetConsignments(ctx context.Context, page, limit int) ([]CourierConsignment, int64, error)
+	GetConsignmentsEnriched(ctx context.Context, q ConsignmentListQuery) (*ConsignmentsResponse, error)
 	SyncConsignments(ctx context.Context) error
+	SyncConsignmentsDetailed(ctx context.Context, simulateAdvance bool) (*CourierSyncResponse, error)
+	TestCourierConnection(ctx context.Context) (*CourierTestResponse, error)
+	UpdateConsignmentStatus(ctx context.Context, consignmentUUID uuid.UUID, req *UpdateConsignmentStatusRequest) (*CourierConsignment, error)
+	GetEligibleOrdersForCourier(ctx context.Context, limit int) ([]EligibleCourierOrder, error)
+	ProcessCourierWebhook(ctx context.Context, provider, authHeader string, payload *CourierWebhookPayload) (*CourierConsignment, error)
 	GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error)
 	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	CreateProduct(ctx context.Context, req *ProductFormInput) (*models.Product, error)
@@ -43,21 +48,32 @@ type AdminService interface {
 	GetSuspiciousIPCandidates(ctx context.Context, limit int) ([]SuspiciousIPCandidate, error)
 	AddBlockedIP(ctx context.Context, req *BlockIPInput, adminUserID uuid.UUID) error
 	RemoveBlockedIP(ctx context.Context, id uuid.UUID) error
+	RemoveBlockedIPByAddress(ctx context.Context, ip string) error
 	GetCourierSettings(ctx context.Context) (*CourierSettingsInput, error)
 	SaveCourierSettings(ctx context.Context, req *CourierSettingsInput) error
 	LoadEmailSettingsIntoMailer(ctx context.Context, mailer email.Mailer)
 	GetEmailSettings(ctx context.Context, mailer email.Mailer) (*EmailSettingsResponse, error)
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
-	GetStores(ctx context.Context) ([]models.Merchant, error)
+	GetStores(ctx context.Context) ([]AdminStoreItem, error)
+	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
+	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
+	UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error)
+	DeleteStore(ctx context.Context, id uuid.UUID) error
+	GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error)
+	CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
+	UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
+	ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
+	DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error
 	GetCustomers(ctx context.Context) ([]models.User, error)
 
-	GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error)
+	GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error)
 	CreateActivity(ctx context.Context, act *ActivityLog) error
 	GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error)
-	GetVisitorLogs(ctx context.Context, limit int, search string) ([]VisitorLog, error)
+	GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error)
+	RecordVisitorEvent(ctx context.Context, log *VisitorLog) error
 	GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error)
-	GetBotLogs(ctx context.Context, limit int, botType string) ([]BotActivityLog, error)
+	GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error)
 	GetBotPolicies(ctx context.Context) ([]BotCrawlerPolicy, error)
 	UpdateBotPolicy(ctx context.Context, key string, isAllowed bool) error
 	ClearBotLogs(ctx context.Context) error
@@ -70,9 +86,11 @@ type AdminService interface {
 
 	// Extended admin features
 	GetCommissionRules(ctx context.Context) ([]CommissionRule, error)
+	GetCommissionTargets(ctx context.Context) (*CommissionTargetsResponse, error)
 	CreateCommissionRule(ctx context.Context, req *CreateCommissionRuleRequest, userID uuid.UUID) (*CommissionRule, error)
-	UpdateCommissionRule(ctx context.Context, id uuid.UUID, req *UpdateCommissionRuleRequest) error
+	UpdateCommissionRule(ctx context.Context, id uuid.UUID, req *UpdateCommissionRuleRequest) (*CommissionRule, error)
 	DeleteCommissionRule(ctx context.Context, id uuid.UUID) error
+	SimulateCommission(ctx context.Context, req *SimulateCommissionRequest) (*CommissionResolution, error)
 
 	GetAdminRoles(ctx context.Context) ([]AdminRole, error)
 	CreateAdminRole(ctx context.Context, req *CreateRoleRequest) (*AdminRole, error)
@@ -93,11 +111,11 @@ type AdminService interface {
 
 	GetPricingConfigs(ctx context.Context) ([]PricingConfig, error)
 	CreatePricingConfig(ctx context.Context, req *CreatePricingConfigRequest, userID uuid.UUID) (*PricingConfig, error)
-	UpdatePricingConfig(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	UpdatePricingConfig(ctx context.Context, id uuid.UUID, req *UpdatePricingConfigRequest) error
 	DeletePricingConfig(ctx context.Context, id uuid.UUID) error
 
-	GetRefundClaims(ctx context.Context, status string) ([]RefundClaim, error)
-	ReviewRefund(ctx context.Context, id uuid.UUID, req *ReviewRefundRequest, reviewerID uuid.UUID) error
+	GetRefundClaims(ctx context.Context, q RefundListQuery) (*RefundListResponse, error)
+	ReviewRefund(ctx context.Context, id uuid.UUID, req *ReviewRefundRequest, reviewerID uuid.UUID) (*ReviewRefundResponse, error)
 
 	GetSupportTickets(ctx context.Context, status string) ([]SupportTicket, error)
 	GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*SupportTicket, error)
@@ -118,7 +136,8 @@ type AdminService interface {
 	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
-	GetMerchantApplications(ctx context.Context, status string) ([]models.MerchantOnboardingApplication, error)
+	GetMerchantApplications(ctx context.Context, status, search string) ([]MerchantApplicationItem, error)
+	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error
 }
 
 type adminService struct {
@@ -142,22 +161,131 @@ func (s *adminService) GetOrderDetail(ctx context.Context, id uuid.UUID) (*Admin
 	return s.repo.GetOrderDetail(ctx, id)
 }
 
-func (s *adminService) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error {
-	if err := s.repo.UpdateOrderStatus(ctx, id, status); err != nil {
-		return err
+type clientIPContextKey struct{}
+type userAgentContextKey struct{}
+
+func WithClientIP(ctx context.Context, ip string) context.Context {
+	return context.WithValue(ctx, clientIPContextKey{}, ip)
+}
+
+func WithUserAgent(ctx context.Context, ua string) context.Context {
+	return context.WithValue(ctx, userAgentContextKey{}, ua)
+}
+
+func getClientIPFromCtx(ctx context.Context) string {
+	if ip, ok := ctx.Value(clientIPContextKey{}).(string); ok {
+		return ip
 	}
+	return ""
+}
+
+func getUserAgentFromCtx(ctx context.Context) string {
+	if ua, ok := ctx.Value(userAgentContextKey{}).(string); ok {
+		return ua
+	}
+	return ""
+}
+
+func getActorIDFromCtx(ctx context.Context) uuid.UUID {
+	if uid, ok := ctx.Value(middleware.UserIDKey).(uuid.UUID); ok {
+		return uid
+	}
+	return uuid.Nil
+}
+
+func (s *adminService) invalidateMerchantMenuCache(ctx context.Context, merchantID uuid.UUID) {
+	if s.rdb == nil || merchantID == uuid.Nil {
+		return
+	}
+	_ = s.rdb.Del(ctx,
+		fmt.Sprintf("rest:menu:%s", merchantID.String()),
+		fmt.Sprintf("restaurant:menu:%s", merchantID.String()),
+	).Err()
+}
+
+func (s *adminService) logAdminAction(ctx context.Context, action, details, entityType, entityID, badge, badgeColor string) {
+	var userIDPtr *uuid.UUID
+	userName := "Admin"
+	userRole := "ADMIN"
+
+	if uid, ok := ctx.Value(middleware.UserIDKey).(uuid.UUID); ok && uid != uuid.Nil {
+		userIDPtr = &uid
+		userName, userRole = s.repo.GetUserDisplay(ctx, uid)
+	}
+
+	clientIP := ""
+	if ip, ok := ctx.Value(clientIPContextKey{}).(string); ok {
+		clientIP = ip
+	}
+
 	_ = s.repo.CreateActivity(ctx, &ActivityLog{
-		UserName:   "Super Admin",
-		UserRole:   "ADMIN",
-		Action:     "Order Status Updated",
-		Details:    fmt.Sprintf("অর্ডার স্ট্যাটাস পরিবর্তিত করে '%s' করা হয়েছে", status),
-		EntityType: "ORDER",
-		EntityID:   id.String()[:8],
-		Badge:      strings.ToUpper(status),
-		BadgeColor: "bg-blue-50 text-blue-700 border-blue-200",
-		IPAddress:  "127.0.0.1",
+		UserID:     userIDPtr,
+		UserName:   userName,
+		UserRole:   userRole,
+		Action:     action,
+		Details:    details,
+		EntityType: entityType,
+		EntityID:   entityID,
+		Badge:      badge,
+		BadgeColor: badgeColor,
+		IPAddress:  clientIP,
 		CreatedAt:  time.Now(),
 	})
+}
+
+func (s *adminService) UpdateOrderStatus(ctx context.Context, id uuid.UUID, req *UpdateOrderStatusRequest) error {
+	var changedBy *uuid.UUID
+	changedByRole := "admin"
+	if uid, ok := ctx.Value(middleware.UserIDKey).(uuid.UUID); ok && uid != uuid.Nil {
+		changedBy = &uid
+		_, role := s.repo.GetUserDisplay(ctx, uid)
+		if role != "" {
+			changedByRole = role
+		}
+	}
+	normalized, err := s.repo.UpdateOrderStatus(ctx, id, req.Status, req.CancelReason, req.Note, changedBy, changedByRole)
+	if err != nil {
+		return err
+	}
+	details := fmt.Sprintf("Updated order status to '%s'", normalized)
+	if strings.TrimSpace(req.CancelReason) != "" {
+		details += " — Reason: " + strings.TrimSpace(req.CancelReason)
+	}
+	s.logAdminAction(
+		ctx,
+		"Order Status Updated",
+		details,
+		"ORDER",
+		id.String(),
+		strings.ToUpper(normalized),
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
+	return nil
+}
+
+func (s *adminService) UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error {
+	var changedBy *uuid.UUID
+	changedByRole := "admin"
+	if uid, ok := ctx.Value(middleware.UserIDKey).(uuid.UUID); ok && uid != uuid.Nil {
+		changedBy = &uid
+		_, role := s.repo.GetUserDisplay(ctx, uid)
+		if role != "" {
+			changedByRole = role
+		}
+	}
+	normalized, err := s.repo.UpdatePaymentStatus(ctx, id, req.PaymentStatus, req.Note, changedBy, changedByRole)
+	if err != nil {
+		return err
+	}
+	s.logAdminAction(
+		ctx,
+		"Payment Status Updated",
+		fmt.Sprintf("Updated payment status to '%s'", normalized),
+		"ORDER",
+		id.String(),
+		strings.ToUpper(normalized),
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
 	return nil
 }
 
@@ -165,72 +293,20 @@ func (s *adminService) UpdateCallStatus(ctx context.Context, id uuid.UUID, req *
 	if err := s.repo.UpdateCallStatus(ctx, id, req.CallStatus, req.StaffNotes); err != nil {
 		return err
 	}
-	_ = s.repo.CreateActivity(ctx, &ActivityLog{
-		UserName:   "Super Admin",
-		UserRole:   "ADMIN",
-		Action:     "Customer Call Verification",
-		Details:    fmt.Sprintf("কল স্ট্যাটাস: %s. নোট: %s", req.CallStatus, req.StaffNotes),
-		EntityType: "ORDER",
-		EntityID:   id.String()[:8],
-		Badge:      req.CallStatus,
-		BadgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
-		IPAddress:  "127.0.0.1",
-		CreatedAt:  time.Now(),
-	})
+	details := fmt.Sprintf("Call status: %s", req.CallStatus)
+	if strings.TrimSpace(req.StaffNotes) != "" {
+		details = fmt.Sprintf("Call status: %s — Note: %s", req.CallStatus, strings.TrimSpace(req.StaffNotes))
+	}
+	s.logAdminAction(
+		ctx,
+		"Customer Call Verification",
+		details,
+		"CALL",
+		id.String(),
+		strings.ToUpper(req.CallStatus),
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
 	return nil
-}
-
-func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error) {
-	ordDetail, err := s.repo.GetOrderDetail(ctx, orderID)
-	if err != nil {
-		return nil, fmt.Errorf("order not found: %w", err)
-	}
-
-	if ordDetail.Consignment != nil {
-		return ordDetail.Consignment, nil
-	}
-
-	tokenBytes := make([]byte, 4)
-	_, _ = rand.Read(tokenBytes)
-	trackingCode := fmt.Sprintf("SF-%s-%s", orderID.String()[:8], hex.EncodeToString(tokenBytes))
-	consignmentID := fmt.Sprintf("CSG-%s-%d", orderID.String()[:8], time.Now().Unix()%100000)
-
-	codAmountPaisa := ToPaisa(ordDetail.TotalAmount)
-	if req.CODAmount > 0 {
-		codAmountPaisa = ToPaisa(req.CODAmount)
-	}
-
-	consignment := &CourierConsignment{
-		OrderID:       orderID,
-		CourierName:   logistics.CourierSteadfast,
-		ConsignmentID: consignmentID,
-		TrackingCode:  trackingCode,
-		CourierStatus: "placed",
-		CODAmount:     codAmountPaisa,
-		CourierCharge: 6000, // 60 BDT in paisa
-		RawResponse:   `{"status":200,"message":"Consignment successfully placed in Steadfast 3PL system"}`,
-	}
-
-	if err := s.repo.CreateConsignment(ctx, consignment); err != nil {
-		return nil, err
-	}
-
-	_ = s.repo.UpdateOrderStatus(ctx, orderID, "assigned")
-
-	_ = s.repo.CreateActivity(ctx, &ActivityLog{
-		UserName:   "Super Admin",
-		UserRole:   "ADMIN",
-		Action:     "Steadfast 3PL Booked",
-		Details:    fmt.Sprintf("কুরিয়ার কনসাইনমেন্ট বুক করা হয়েছে (ট্র্যাকিং: %s)", trackingCode),
-		EntityType: "COURIER",
-		EntityID:   consignmentID,
-		Badge:      "3PL BOOKED",
-		BadgeColor: "bg-purple-50 text-purple-700 border-purple-200",
-		IPAddress:  "127.0.0.1",
-		CreatedAt:  time.Now(),
-	})
-
-	return consignment, nil
 }
 
 func (s *adminService) GetConsignments(ctx context.Context, page, limit int) ([]CourierConsignment, int64, error) {
@@ -245,27 +321,8 @@ func (s *adminService) GetConsignments(ctx context.Context, page, limit int) ([]
 }
 
 func (s *adminService) SyncConsignments(ctx context.Context) error {
-	list, _, err := s.repo.GetConsignments(ctx, 100, 0)
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	for _, c := range list {
-		updated := false
-		if c.CourierStatus == "placed" {
-			c.CourierStatus = "in_transit"
-			c.UpdatedAt = now
-			updated = true
-		} else if c.CourierStatus == "in_transit" {
-			c.CourierStatus = "delivered"
-			c.UpdatedAt = now
-			updated = true
-		}
-		if updated {
-			_ = s.repo.CreateConsignment(ctx, &c)
-		}
-	}
-	return nil
+	_, err := s.SyncConsignmentsDetailed(ctx, false)
+	return err
 }
 
 func (s *adminService) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
@@ -310,6 +367,9 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	}
 
 	err := s.repo.CreateProduct(ctx, item)
+	if err == nil {
+		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+	}
 	return item, err
 }
 
@@ -318,6 +378,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	if err != nil {
 		return nil, err
 	}
+	oldMerchantID := item.MerchantID
 
 	item.MerchantID = req.MerchantID
 	item.CategoryID = req.CategoryID
@@ -350,6 +411,12 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	}
 
 	err = s.repo.UpdateProduct(ctx, item)
+	if err == nil {
+		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+		if oldMerchantID != item.MerchantID {
+			s.invalidateMerchantMenuCache(ctx, oldMerchantID)
+		}
+	}
 	return item, err
 }
 
@@ -360,11 +427,21 @@ func (s *adminService) ToggleProductAvailability(ctx context.Context, id uuid.UU
 	}
 	item.IsAvailable = !item.IsAvailable
 	err = s.repo.UpdateProduct(ctx, item)
+	if err == nil {
+		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+	}
 	return item, err
 }
 
 func (s *adminService) DeleteProduct(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteProduct(ctx, id)
+	item, _ := s.repo.GetProductByID(ctx, id)
+	if err := s.repo.DeleteProduct(ctx, id); err != nil {
+		return err
+	}
+	if item != nil {
+		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
+	}
+	return nil
 }
 
 func (s *adminService) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
@@ -385,8 +462,20 @@ func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInpu
 	if req.NameBn != "" {
 		cat.NameBn = &req.NameBn
 	}
-	err := s.repo.CreateCategory(ctx, cat)
-	return cat, err
+	if err := s.repo.CreateCategory(ctx, cat); err != nil {
+		return nil, err
+	}
+	s.invalidateMerchantMenuCache(ctx, cat.MerchantID)
+	s.logAdminAction(
+		ctx,
+		"Category Created",
+		fmt.Sprintf("Created menu category '%s' (sort order %d)", cat.Name, cat.SortOrder),
+		"CATEGORY",
+		cat.ID.String(),
+		"CREATED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
+	return cat, nil
 }
 
 func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *CategoryFormInput) (*models.ProductCategory, error) {
@@ -394,6 +483,7 @@ func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *Ca
 	if err != nil {
 		return nil, err
 	}
+	oldMerchantID := cat.MerchantID
 
 	cat.Name = req.Name
 	if req.NameBn != "" {
@@ -405,8 +495,26 @@ func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *Ca
 	cat.IsActive = req.IsActive
 	cat.MerchantID = req.MerchantID
 
-	err = s.repo.UpdateCategory(ctx, cat)
-	return cat, err
+	if err := s.repo.UpdateCategory(ctx, cat); err != nil {
+		return nil, err
+	}
+	if oldMerchantID != req.MerchantID {
+		if err := s.repo.ReassignCategoryProductsMerchant(ctx, id, req.MerchantID); err != nil {
+			return nil, err
+		}
+		s.invalidateMerchantMenuCache(ctx, oldMerchantID)
+	}
+	s.invalidateMerchantMenuCache(ctx, req.MerchantID)
+	s.logAdminAction(
+		ctx,
+		"Category Updated",
+		fmt.Sprintf("Updated menu category '%s' (sort order %d)", cat.Name, cat.SortOrder),
+		"CATEGORY",
+		cat.ID.String(),
+		"UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
+	return cat, nil
 }
 
 func (s *adminService) ToggleCategoryStatus(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error) {
@@ -415,12 +523,48 @@ func (s *adminService) ToggleCategoryStatus(ctx context.Context, id uuid.UUID) (
 		return nil, err
 	}
 	cat.IsActive = !cat.IsActive
-	err = s.repo.UpdateCategory(ctx, cat)
-	return cat, err
+	if err := s.repo.UpdateCategory(ctx, cat); err != nil {
+		return nil, err
+	}
+	s.invalidateMerchantMenuCache(ctx, cat.MerchantID)
+	badge := "DISABLED"
+	badgeColor := "bg-amber-50 text-amber-700 border-amber-200"
+	if cat.IsActive {
+		badge = "ACTIVE"
+		badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Category Status Toggled",
+		fmt.Sprintf("Set menu category '%s' status to %s", cat.Name, badge),
+		"CATEGORY",
+		cat.ID.String(),
+		badge,
+		badgeColor,
+	)
+	return cat, nil
 }
 
 func (s *adminService) DeleteCategory(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteCategory(ctx, id)
+	cat, _ := s.repo.GetCategoryByID(ctx, id)
+	if err := s.repo.DeleteCategory(ctx, id); err != nil {
+		return err
+	}
+	name := id.String()
+	if cat != nil {
+		name = cat.Name
+		s.invalidateMerchantMenuCache(ctx, cat.MerchantID)
+	}
+	s.logAdminAction(
+		ctx,
+		"Category Deleted",
+		fmt.Sprintf("Deleted menu category '%s' (linked products unlinked)", name),
+		"CATEGORY",
+		id.String(),
+		"DELETED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
+	return nil
 }
 
 func (s *adminService) GetBlockedIPs(ctx context.Context) ([]BlockedIP, error) {
@@ -475,9 +619,19 @@ func (s *adminService) AddBlockedIP(ctx context.Context, req *BlockIPInput, admi
 	if err := s.repo.AddBlockedIP(ctx, item); err != nil {
 		return err
 	}
+	middleware.InvalidateIPBlockCache(req.IPAddress)
 	if s.rdb != nil {
 		_ = s.rdb.Set(ctx, "blocked_ip:"+req.IPAddress, "1", 24*time.Hour).Err()
 	}
+	s.logAdminAction(
+		ctx,
+		"IP Address Blocked",
+		fmt.Sprintf("Blocked IP %s (%s)", req.IPAddress, req.Reason),
+		"SECURITY",
+		req.IPAddress,
+		"BLOCKED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
 	return nil
 }
 
@@ -486,9 +640,40 @@ func (s *adminService) RemoveBlockedIP(ctx context.Context, id uuid.UUID) error 
 	if err != nil {
 		return err
 	}
+	middleware.InvalidateIPBlockCache(ipStr)
 	if s.rdb != nil && ipStr != "" {
 		_ = s.rdb.Del(ctx, "blocked_ip:"+ipStr).Err()
 	}
+	s.logAdminAction(
+		ctx,
+		"IP Address Unblocked",
+		fmt.Sprintf("Removed IP %s from WAF blocklist", ipStr),
+		"SECURITY",
+		ipStr,
+		"UNBLOCKED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
+	return nil
+}
+
+func (s *adminService) RemoveBlockedIPByAddress(ctx context.Context, ip string) error {
+	cleanIP := strings.TrimSpace(ip)
+	if err := s.repo.RemoveBlockedIPByAddress(ctx, cleanIP); err != nil {
+		return err
+	}
+	middleware.InvalidateIPBlockCache(cleanIP)
+	if s.rdb != nil && cleanIP != "" {
+		_ = s.rdb.Del(ctx, "blocked_ip:"+cleanIP).Err()
+	}
+	s.logAdminAction(
+		ctx,
+		"IP Address Unblocked",
+		fmt.Sprintf("Removed IP %s from WAF blocklist", cleanIP),
+		"SECURITY",
+		cleanIP,
+		"UNBLOCKED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
 	return nil
 }
 
@@ -497,9 +682,11 @@ func (s *adminService) GetCourierSettings(ctx context.Context) (*CourierSettings
 	secret, _ := s.repo.GetSetting(ctx, "courier:steadfast:secret_key")
 	baseUrl, _ := s.repo.GetSetting(ctx, "courier:steadfast:base_url")
 	note, _ := s.repo.GetSetting(ctx, "courier:default_note")
+	webhookSecret, _ := s.repo.GetSetting(ctx, "courier:webhook_secret")
+	_, mode, apiConnected, dhakaCharge, outsideCharge := s.getProviderStatuses(ctx)
 
 	if baseUrl == "" {
-		baseUrl = "https://api.steadfast.com.bd/v1"
+		baseUrl = "https://portal.packzy.com/api/v1"
 	}
 	if note == "" {
 		note = "Handle with care - Food Super-App order"
@@ -510,14 +697,37 @@ func (s *adminService) GetCourierSettings(ctx context.Context) (*CourierSettings
 		SteadfastSecretKey: secret,
 		SteadfastBaseURL:   baseUrl,
 		DefaultNote:        note,
+		DhakaCharge:        dhakaCharge,
+		OutsideDhakaCharge: outsideCharge,
+		WebhookSecret:      webhookSecret,
+		Mode:               mode,
+		APIConnected:       apiConnected,
+		WebhookURL:         "/api/v1/webhooks/courier/steadfast",
 	}, nil
 }
 
 func (s *adminService) SaveCourierSettings(ctx context.Context, req *CourierSettingsInput) error {
-	_ = s.repo.SaveSetting(ctx, "courier:steadfast:api_key", req.SteadfastAPIKey, "Steadfast 3PL API Key")
-	_ = s.repo.SaveSetting(ctx, "courier:steadfast:secret_key", req.SteadfastSecretKey, "Steadfast 3PL Secret Key")
-	_ = s.repo.SaveSetting(ctx, "courier:steadfast:base_url", req.SteadfastBaseURL, "Steadfast 3PL Base Endpoint")
-	_ = s.repo.SaveSetting(ctx, "courier:default_note", req.DefaultNote, "Default delivery note for 3PL parcels")
+	_ = s.repo.SaveSetting(ctx, "courier:steadfast:api_key", strings.TrimSpace(req.SteadfastAPIKey), "Steadfast 3PL API Key")
+	_ = s.repo.SaveSetting(ctx, "courier:steadfast:secret_key", strings.TrimSpace(req.SteadfastSecretKey), "Steadfast 3PL Secret Key")
+	_ = s.repo.SaveSetting(ctx, "courier:steadfast:base_url", strings.TrimSpace(req.SteadfastBaseURL), "Steadfast 3PL Base Endpoint")
+	_ = s.repo.SaveSetting(ctx, "courier:default_note", strings.TrimSpace(req.DefaultNote), "Default delivery note for 3PL parcels")
+	if req.DhakaCharge > 0 {
+		_ = s.repo.SaveSetting(ctx, "courier:dhaka_charge", fmt.Sprintf("%.0f", req.DhakaCharge), "Inside Dhaka 3PL courier charge (BDT)")
+	}
+	if req.OutsideDhakaCharge > 0 {
+		_ = s.repo.SaveSetting(ctx, "courier:outside_dhaka_charge", fmt.Sprintf("%.0f", req.OutsideDhakaCharge), "Outside Dhaka 3PL courier charge (BDT)")
+	}
+	_ = s.repo.SaveSetting(ctx, "courier:webhook_secret", strings.TrimSpace(req.WebhookSecret), "Shared secret token for incoming 3PL webhooks")
+
+	s.logAdminAction(
+		ctx,
+		"Courier Settings Updated",
+		"Updated 3PL courier API credentials, delivery rates, and webhook secret",
+		"COURIER",
+		"settings",
+		"UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
 	return nil
 }
 
@@ -525,16 +735,12 @@ func (s *adminService) GetLiveDrivers(ctx context.Context) ([]models.Driver, err
 	return s.repo.GetLiveDrivers(ctx)
 }
 
-func (s *adminService) GetStores(ctx context.Context) ([]models.Merchant, error) {
-	return s.repo.GetStores(ctx)
-}
-
 func (s *adminService) GetCustomers(ctx context.Context) ([]models.User, error) {
 	return s.repo.GetCustomers(ctx)
 }
 
-func (s *adminService) GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error) {
-	return s.repo.GetActivities(ctx, rangeFilter, search, page, limit)
+func (s *adminService) GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error) {
+	return s.repo.GetActivities(ctx, rangeFilter, scope, userID, search, page, limit)
 }
 
 func (s *adminService) CreateActivity(ctx context.Context, act *ActivityLog) error {
@@ -545,16 +751,20 @@ func (s *adminService) GetVisitorStats(ctx context.Context, rangeFilter string) 
 	return s.repo.GetVisitorStats(ctx, rangeFilter)
 }
 
-func (s *adminService) GetVisitorLogs(ctx context.Context, limit int, search string) ([]VisitorLog, error) {
-	return s.repo.GetVisitorLogs(ctx, limit, search)
+func (s *adminService) GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error) {
+	return s.repo.GetVisitorLogs(ctx, limit, search, rangeFilter)
+}
+
+func (s *adminService) RecordVisitorEvent(ctx context.Context, log *VisitorLog) error {
+	return s.repo.RecordVisitorEvent(ctx, log)
 }
 
 func (s *adminService) GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error) {
 	return s.repo.GetBotMetrics(ctx, rangeFilter)
 }
 
-func (s *adminService) GetBotLogs(ctx context.Context, limit int, botType string) ([]BotActivityLog, error) {
-	return s.repo.GetBotLogs(ctx, limit, botType)
+func (s *adminService) GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error) {
+	return s.repo.GetBotLogs(ctx, limit, botType, rangeFilter, search)
 }
 
 func (s *adminService) GetBotPolicies(ctx context.Context) ([]BotCrawlerPolicy, error) {
@@ -562,11 +772,42 @@ func (s *adminService) GetBotPolicies(ctx context.Context) ([]BotCrawlerPolicy, 
 }
 
 func (s *adminService) UpdateBotPolicy(ctx context.Context, key string, isAllowed bool) error {
-	return s.repo.UpdateBotPolicy(ctx, key, isAllowed)
+	if err := s.repo.UpdateBotPolicy(ctx, key, isAllowed); err != nil {
+		return err
+	}
+	middleware.InvalidateBotPolicyCache()
+	statusLabel := "BLOCKED"
+	badgeColor := "bg-rose-50 text-rose-700 border-rose-200"
+	if isAllowed {
+		statusLabel = "ALLOWED"
+		badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Bot Policy Updated",
+		fmt.Sprintf("Updated edge bot policy '%s' to %s", key, statusLabel),
+		"BOT_POLICY",
+		key,
+		statusLabel,
+		badgeColor,
+	)
+	return nil
 }
 
 func (s *adminService) ClearBotLogs(ctx context.Context) error {
-	return s.repo.ClearBotLogs(ctx)
+	if err := s.repo.ClearBotLogs(ctx); err != nil {
+		return err
+	}
+	s.logAdminAction(
+		ctx,
+		"Bot Logs Cleared",
+		"Cleared bot activity telemetry log table",
+		"BOT_POLICY",
+		"clear",
+		"CLEARED",
+		"bg-amber-50 text-amber-700 border-amber-200",
+	)
+	return nil
 }
 
 func (s *adminService) GetGalleryMedia(ctx context.Context, q GalleryListQuery) (*GalleryListResponse, error) {
@@ -588,4 +829,3 @@ func (s *adminService) DeleteGalleryMedia(ctx context.Context, id uuid.UUID) err
 func (s *adminService) SyncExistingMedia(ctx context.Context) (int, error) {
 	return s.repo.SyncExistingMedia(ctx)
 }
-

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -12,6 +13,7 @@ type SubmitOnboardingRequest struct {
 	VehicleType   string `json:"vehicle_type" validate:"required,oneof=bicycle motorcycle car van truck ev_bike ev_car"`
 	VehicleNumber string `json:"vehicle_number,omitempty"`
 	LicenseNumber string `json:"license_number,omitempty"`
+	LicenseExpiry string `json:"license_expiry,omitempty"` // YYYY-MM-DD
 	NIDNumber     string `json:"nid_number,omitempty"`
 	CityID        string `json:"city_id,omitempty"`
 }
@@ -55,22 +57,52 @@ type IncentiveWithProgress struct {
 	CurrentValue  int        `json:"current_value"`
 	IsCompleted   bool       `json:"is_completed"`
 	BonusPaid     bool       `json:"bonus_paid"`
+	PeakStartHour *int16     `json:"peak_start_hour,omitempty"`
+	PeakEndHour   *int16     `json:"peak_end_hour,omitempty"`
 	EndsAt        *time.Time `json:"ends_at,omitempty"`
+}
+
+type ClaimIncentiveResponse struct {
+	RuleID      uuid.UUID `json:"rule_id"`
+	BonusAmount int64     `json:"bonus_amount"`
+	NewBalance  int64     `json:"new_balance"`
+	Message     string    `json:"message"`
 }
 
 // ── Cashout ─────────────────────────────────────────────────────────
 
+type DriverPayoutAccount struct {
+	DefaultMethod     string `json:"default_method,omitempty"`
+	BkashNumber       string `json:"bkash_number,omitempty"`
+	NagadNumber       string `json:"nagad_number,omitempty"`
+	RocketNumber      string `json:"rocket_number,omitempty"`
+	BankName          string `json:"bank_name,omitempty"`
+	BankBranch        string `json:"bank_branch,omitempty"`
+	BankAccountNumber string `json:"bank_account_number,omitempty"`
+	BankAccountName   string `json:"bank_account_name,omitempty"`
+	RoutingNumber     string `json:"routing_number,omitempty"`
+}
+
 type RequestCashoutRequest struct {
 	Amount        int64  `json:"amount" validate:"required,min=5000"`
-	Method        string `json:"method" validate:"required,oneof=bkash nagad bank wallet"`
-	AccountNumber string `json:"account_number" validate:"required,min=5"`
+	Method        string `json:"method" validate:"required,oneof=bkash nagad rocket bank wallet"`
+	AccountNumber string `json:"account_number"`
 	AccountName   string `json:"account_name,omitempty"`
+	BankName      string `json:"bank_name,omitempty"`
+	SaveAccount   bool   `json:"save_account,omitempty"`
 }
 
 type CashoutSummary struct {
-	AvailableBalance int64 `json:"available_balance"`
-	PendingCashouts  int64 `json:"pending_cashouts"`
-	TotalCashedOut   int64 `json:"total_cashed_out"`
+	AvailableBalance   int64                `json:"available_balance"`
+	PendingCashouts    int64                `json:"pending_cashouts"`
+	PendingCount       int64                `json:"pending_count"`
+	TotalCashedOut     int64                `json:"total_cashed_out"`
+	TotalEarnings      int64                `json:"total_earnings"`
+	WalletBalance      int64                `json:"wallet_balance"`
+	MinCashout         int64                `json:"min_cashout"`
+	MaxDailyCashout    int64                `json:"max_daily_cashout"`
+	TodayCashedOut     int64                `json:"today_cashed_out"`
+	SavedPayoutAccount *DriverPayoutAccount `json:"saved_payout_account,omitempty"`
 }
 
 // ── Batch Orders ────────────────────────────────────────────────────
@@ -101,17 +133,48 @@ type UpdateBatchItemRequest struct {
 // ── Heatmap ─────────────────────────────────────────────────────────
 
 type HeatmapPoint struct {
-	Latitude          float64 `json:"lat"`
-	Longitude         float64 `json:"lng"`
-	ZoneName          string  `json:"zone_name,omitempty"`
-	DemandScore       float64 `json:"demand_score"`
-	DemandLevel       string  `json:"demand_level,omitempty"` // high, medium, low
-	ActiveOrders      int     `json:"active_orders"`
-	ActiveDrivers     int     `json:"active_drivers"`
-	SurgeMultiplier   float64 `json:"surge_multiplier"`
-	DistanceKm        float64 `json:"distance_km,omitempty"`
-	EstimatedWaitMin  int     `json:"estimated_wait_min,omitempty"`
-	RecommendedAction string  `json:"recommended_action,omitempty"`
+	ZoneID              string  `json:"zone_id,omitempty"`
+	Latitude            float64 `json:"lat"`
+	Longitude           float64 `json:"lng"`
+	ZoneName            string  `json:"zone_name,omitempty"`
+	DemandScore         float64 `json:"demand_score"`
+	DemandLevel         string  `json:"demand_level,omitempty"` // high, medium, low
+	ActiveOrders        int     `json:"active_orders"`
+	ActiveDrivers       int     `json:"active_drivers"`
+	SurgeMultiplier     float64 `json:"surge_multiplier"`
+	IsSurgeActive       bool    `json:"is_surge_active"`
+	DistanceKm          float64 `json:"distance_km,omitempty"`
+	EstimatedWaitMin    int     `json:"estimated_wait_min,omitempty"`
+	RecommendedAction   string  `json:"recommended_action,omitempty"`
+	RecommendedActionBn string  `json:"recommended_action_bn,omitempty"`
+}
+
+// ── Shift Booking ───────────────────────────────────────────────────
+
+type ShiftSlotResponse struct {
+	ID              uuid.UUID  `json:"id"`
+	ZoneID          *uuid.UUID `json:"zone_id,omitempty"`
+	ZoneName        string     `json:"zone_name"`
+	ShiftDate       string     `json:"shift_date"` // YYYY-MM-DD (BST)
+	DayKey          string     `json:"day_key"`    // today | tomorrow
+	Title           string     `json:"title"`
+	TitleBn         string     `json:"title_bn"`
+	StartTime       string     `json:"start_time"` // HH:MM
+	EndTime         string     `json:"end_time"`   // HH:MM
+	BonusAmount     int64      `json:"bonus_amount"`
+	SurgeMultiplier float64    `json:"surge_multiplier"`
+	IsPeak          bool       `json:"is_peak"`
+	MaxCapacity     int        `json:"max_capacity"`
+	BookedCount     int        `json:"booked_count"`
+	SpotsLeft       int        `json:"spots_left"`
+	IsBooked        bool       `json:"is_booked"`
+	BookingID       *uuid.UUID `json:"booking_id,omitempty"`
+}
+
+type DriverShiftsOverview struct {
+	Slots          []ShiftSlotResponse  `json:"slots"`
+	BookedCount    int                  `json:"booked_count"`
+	RecentSessions []models.DriverShift `json:"recent_sessions"`
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────
@@ -127,15 +190,17 @@ type SmartDispatchCandidate struct {
 // ── Dynamic ETA ─────────────────────────────────────────────────────
 
 type ETAResponse struct {
-	EstimatedMinutes int     `json:"estimated_minutes"`
-	DistanceKm       float64 `json:"distance_km"`
-	RoadDistanceKm   float64 `json:"road_distance_km"`
-	SurgeMultiplier  float64 `json:"surge_multiplier"`
-	TrafficFactor    float64 `json:"traffic_factor"`
-	TrafficLevel     string  `json:"traffic_level"`    // low, moderate, heavy
-	TrafficLabelBn   string  `json:"traffic_label_bn"` // স্বাভাবিক ট্রাফিক, মাঝারি যানজট, তীব্র যানজট
-	ArrivalTime      string  `json:"arrival_time"`     // e.g. "09:42 PM"
-	OptimalRouteHint string  `json:"optimal_route_hint"`
+	EstimatedMinutes   int     `json:"estimated_minutes"`
+	DistanceKm         float64 `json:"distance_km"`
+	RoadDistanceKm     float64 `json:"road_distance_km"`
+	SurgeMultiplier    float64 `json:"surge_multiplier"`
+	TrafficFactor      float64 `json:"traffic_factor"`
+	TrafficLevel       string  `json:"traffic_level"`       // low, moderate, heavy
+	TrafficLabel       string  `json:"traffic_label"`       // Smooth Traffic, Moderate Traffic, Heavy Traffic
+	TrafficLabelBn     string  `json:"traffic_label_bn"`    // স্বাভাবিক ট্রাফিক, মাঝারি যানজট, তীব্র যানজট
+	ArrivalTime        string  `json:"arrival_time"`        // e.g. "09:42 PM"
+	OptimalRouteHint   string  `json:"optimal_route_hint"`  // English hint
+	OptimalRouteHintBn string  `json:"optimal_route_hint_bn"` // Bengali hint
 }
 
 // ── Ride-hailing ────────────────────────────────────────────────────

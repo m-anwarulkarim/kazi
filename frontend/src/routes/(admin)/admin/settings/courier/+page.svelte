@@ -24,6 +24,10 @@
     EyeOff,
     ExternalLink,
     Sliders,
+    Copy,
+    ShieldCheck,
+    AlertTriangle,
+    Webhook,
   } from "lucide-svelte";
 
   interface CourierSettings {
@@ -31,19 +35,42 @@
     steadfast_secret_key: string;
     steadfast_base_url: string;
     default_note: string;
+    dhaka_charge?: number;
+    outside_dhaka_charge?: number;
+    webhook_secret?: string;
+    mode?: string;
+    api_connected?: boolean;
+    webhook_url?: string;
+  }
+
+  interface CourierTestResult {
+    connected: boolean;
+    mode: string;
+    provider: string;
+    message: string;
+    balance?: number;
+    latency_ms: number;
   }
 
   let loading = $state(true);
   let saving = $state(false);
   let testing = $state(false);
   let showSecret = $state(false);
+  let showWebhookSecret = $state(false);
 
   let apiKey = $state("");
   let secretKey = $state("");
-  let baseUrl = $state("https://api.steadfast.com.bd/v1");
+  let baseUrl = $state("https://portal.packzy.com/api/v1");
   let defaultNote = $state(
     "Handle with care - KAZI SuperApp Priority Delivery",
   );
+  let dhakaCharge = $state(60);
+  let outsideDhakaCharge = $state(120);
+  let webhookSecret = $state("");
+  let webhookPath = $state("/api/v1/webhooks/courier/steadfast");
+  let apiMode = $state("sandbox");
+  let apiConnected = $state(false);
+  let testResult = $state<CourierTestResult | null>(null);
 
   // Pathao & RedX Partner Settings
   let pathaoEnabled = $state(false);
@@ -65,10 +92,16 @@
         apiKey = res.data.steadfast_api_key || "";
         secretKey = res.data.steadfast_secret_key || "";
         baseUrl =
-          res.data.steadfast_base_url || "https://api.steadfast.com.bd/v1";
+          res.data.steadfast_base_url || "https://portal.packzy.com/api/v1";
         defaultNote =
           res.data.default_note ||
           "Handle with care - KAZI SuperApp Priority Delivery";
+        dhakaCharge = res.data.dhaka_charge ?? 60;
+        outsideDhakaCharge = res.data.outside_dhaka_charge ?? 120;
+        webhookSecret = res.data.webhook_secret || "";
+        webhookPath = res.data.webhook_url || "/api/v1/webhooks/courier/steadfast";
+        apiMode = res.data.mode || "sandbox";
+        apiConnected = Boolean(res.data.api_connected);
       }
       if (partnerRes.success && partnerRes.data) {
         pathaoEnabled = Boolean(partnerRes.data.pathao_enabled);
@@ -96,6 +129,9 @@
           steadfast_secret_key: secretKey.trim(),
           steadfast_base_url: baseUrl.trim(),
           default_note: defaultNote.trim(),
+          dhaka_charge: Number(dhakaCharge) || 60,
+          outside_dhaka_charge: Number(outsideDhakaCharge) || 120,
+          webhook_secret: webhookSecret.trim(),
         }),
         api.put("/admin/system-settings/courier-partners", {
           pathao_enabled: pathaoEnabled,
@@ -109,6 +145,7 @@
       ]);
       if (res.success && partnerRes.success) {
         toast.success("Steadfast, Pathao ও RedX কুরিয়ার কনফিগারেশন সংরক্ষিত হয়েছে!");
+        await loadSettings();
       } else {
         toast.error(res.error || partnerRes.error || "সংরক্ষণ ব্যর্থ হয়েছে");
       }
@@ -122,17 +159,30 @@
   async function testConnection() {
     try {
       testing = true;
-      const res = await api.post("/admin/courier/sync", {});
-      if (res.success) {
-        toast.success("Steadfast 3PL কুরিয়ার সার্ভার সফলভাবে রেসপন্ড করেছে!");
+      const res = await api.post<CourierTestResult>("/admin/courier/test", {});
+      if (res.success && res.data) {
+        testResult = res.data;
+        apiMode = res.data.mode || apiMode;
+        apiConnected = Boolean(res.data.connected);
+        if (res.data.connected) {
+          toast.success(res.data.message);
+        } else {
+          toast.info(res.data.message);
+        }
       } else {
-        toast.error("সার্ভারে রেসপন্স পাওয়া যায়নি");
+        toast.error(res.error || "সার্ভারে রেসপন্স পাওয়া যায়নি");
       }
     } catch (err) {
       toast.error("কানেকশন টেস্টে সমস্যা হয়েছে");
     } finally {
       testing = false;
     }
+  }
+
+  function copyWebhookUrl() {
+    const full = `${window.location.origin}${webhookPath}`;
+    navigator.clipboard.writeText(full);
+    toast.success("ওয়েবহুক URL কপি করা হয়েছে!");
   }
 
   onMount(() => {
@@ -201,41 +251,70 @@
     </div>
   </div>
 
-  <!-- Status Card -->
+  <!-- Dynamic Status Card (Never Hardcoded!) -->
   <div
-    class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between"
+    class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
   >
     <div class="flex items-center gap-3.5">
       <div
-        class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold"
+        class="w-11 h-11 rounded-xl {apiConnected ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'} flex items-center justify-center font-bold"
       >
         <Truck class="w-6 h-6" />
       </div>
       <div>
         <div class="flex items-center gap-2">
           <h3 class="font-bold text-slate-900 dark:text-white text-sm">
-            Steadfast 3PL কুরিয়ার সার্ভিস
+            Steadfast / Pathao / RedX ৩পিএল গেটওয়ে
           </h3>
-          <Badge
-            class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-semibold dark:bg-emerald-950/40 dark:text-emerald-400"
-          >
-            সক্রিয় (Primary)
-          </Badge>
+          {#if apiConnected}
+            <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-semibold">
+              Live API সক্রিয়
+            </Badge>
+          {:else if apiMode === "not_configured"}
+            <Badge class="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-semibold">
+              কনফিগার করা নেই
+            </Badge>
+          {:else}
+            <Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-semibold">
+              Sandbox মোড
+            </Badge>
+          {/if}
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          অর্ডার ভেরিফিকেশনের পর ১-ক্লিকে স্টিডফাস্টে পার্সেল বুকিং ও ট্র্যাকিং
-          কোড জেনারেশন সক্রিয়
+          {apiConnected
+            ? "আসল API ক্রেডেনশিয়াল ভেরিফাইড — বুকিং সরাসরি 3PL সার্ভারে যাবে।"
+            : "টেস্ট/স্যান্ডবক্স কী ব্যবহৃত হচ্ছে — প্রোডাকশন বুকিংয়ের জন্য আসল API Key দিন।"}
         </p>
       </div>
     </div>
 
     <div
-      class="hidden sm:flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium"
+      class="flex items-center gap-1.5 text-xs font-semibold {apiConnected ? 'text-emerald-600' : 'text-amber-600'}"
     >
-      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-      <span>ইন্টিগ্রেশন লাইভ</span>
+      <span class="w-2 h-2 rounded-full {apiConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
+      <span>{apiConnected ? "Live ইন্টিগ্রেশন" : "Sandbox নিরাপদ মোড"}</span>
     </div>
   </div>
+
+  {#if testResult}
+    <div
+      class="p-4 rounded-2xl border text-xs flex items-start gap-3 {testResult.connected
+        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        : 'bg-amber-50 border-amber-200 text-amber-900'}"
+    >
+      {#if testResult.connected}
+        <ShieldCheck class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+      {:else}
+        <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      {/if}
+      <div>
+        <div class="font-bold">
+          API টেস্ট ফলাফল ({testResult.mode.toUpperCase()} • {testResult.latency_ms}ms)
+        </div>
+        <p class="mt-0.5">{testResult.message}</p>
+      </div>
+    </div>
+  {/if}
 
   {#if loading}
     <div class="py-20 text-center text-slate-400">
@@ -336,6 +415,70 @@
                   {/if}
                 </button>
               </div>
+            </div>
+          </div>
+
+          <!-- Delivery Zone Charges & Webhook Config -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label for="dhaka-charge-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                ঢাকার ভেতরে কুরিয়ার চার্জ (৳)
+              </label>
+              <Input
+                id="dhaka-charge-input"
+                type="number"
+                bind:value={dhakaCharge}
+                class="h-11 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+              />
+            </div>
+
+            <div>
+              <label for="outside-dhaka-charge-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
+                ঢাকার বাইরে কুরিয়ার চার্জ (৳)
+              </label>
+              <Input
+                id="outside-dhaka-charge-input"
+                type="number"
+                bind:value={outsideDhakaCharge}
+                class="h-11 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+              />
+            </div>
+          </div>
+
+          <!-- Webhook Callback URL & Secret -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white">
+                <Webhook class="w-4 h-4 text-[#5B4DFF]" />
+                <span>3PL Webhook Callback (অটো স্ট্যাটাস আপডেট)</span>
+              </div>
+              <Button type="button" variant="outline" size="sm" class="h-7 text-[11px] rounded-lg" onclick={copyWebhookUrl}>
+                <Copy class="w-3 h-3 mr-1" />
+                <span>URL কপি</span>
+              </Button>
+            </div>
+            <div class="text-[11px] font-mono bg-white dark:bg-slate-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 break-all">
+              POST {webhookPath}
+            </div>
+            <div class="relative">
+              <Input
+                id="webhook-secret-input"
+                type={showWebhookSecret ? "text" : "password"}
+                bind:value={webhookSecret}
+                placeholder="ঐচ্ছিক Webhook Secret Token (Authorization: Bearer ...)"
+                class="pr-10 h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+              />
+              <button
+                type="button"
+                onclick={() => (showWebhookSecret = !showWebhookSecret)}
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                {#if showWebhookSecret}
+                  <EyeOff class="w-4 h-4" />
+                {:else}
+                  <Eye class="w-4 h-4" />
+                {/if}
+              </button>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import { setMode } from 'mode-watcher';
+import { setMode, mode as watchedMode } from 'mode-watcher';
 
 export type PublicThemeMode = 'dark' | 'light';
 
@@ -58,18 +58,18 @@ class PublicThemeStore {
 			root.removeAttribute('data-public-theme');
 			// Admin, Merchant & Rider portals use a unified crisp light surface with soft borders
 			root.classList.remove('dark');
-			setMode('light');
+			if (watchedMode.current !== 'light') setMode('light');
 			return;
 		}
 
 		if (this.mode === 'dark') {
 			root.setAttribute('data-public-theme', 'obsidian');
 			root.classList.add('dark');
-			setMode('dark');
+			if (watchedMode.current !== 'dark') setMode('dark');
 		} else {
 			root.setAttribute('data-public-theme', 'light');
 			root.classList.remove('dark');
-			setMode('light');
+			if (watchedMode.current !== 'light') setMode('light');
 		}
 	}
 }

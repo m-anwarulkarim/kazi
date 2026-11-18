@@ -9,7 +9,31 @@ import (
 
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/middleware"
 )
+
+type merchantAIValidationError string
+
+func (e merchantAIValidationError) Error() string { return string(e) }
+
+type merchantAIGovernanceError string
+
+func (e merchantAIGovernanceError) Error() string { return string(e) }
+
+func isEnglishLang(lang string) bool {
+	l := strings.ToLower(strings.TrimSpace(lang))
+	return l == "en" || strings.HasPrefix(l, "en-") || l == "english"
+}
+
+func userRoleFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	if role, ok := ctx.Value(middleware.UserRoleKey).(string); ok {
+		return strings.TrimSpace(role)
+	}
+	return ""
+}
 
 // ── Merchant Menu Description Generation ─────────────────────────────
 
@@ -33,11 +57,11 @@ type MenuGenResponse struct {
 func (s *AIService) GenerateMenuDescription(ctx context.Context, req MenuGenRequest) (*MenuGenResponse, error) {
 	start := time.Now()
 	if !s.Tracker().IsFeatureEnabled("merchant_menu_gen") {
-		return nil, fmt.Errorf("menu description generation is currently paused by admin governance")
+		return nil, merchantAIGovernanceError("menu description generation is currently paused by admin governance")
 	}
 	itemName := strings.TrimSpace(req.ItemName)
 	if itemName == "" {
-		return nil, fmt.Errorf("item_name is required")
+		return nil, merchantAIValidationError("item_name is required")
 	}
 
 	lang := strings.TrimSpace(req.Language)
@@ -51,6 +75,17 @@ func (s *AIService) GenerateMenuDescription(ctx context.Context, req MenuGenRequ
 			var resp MenuGenResponse
 			if err := json.Unmarshal([]byte(cached.Content), &resp); err == nil && resp.Description != "" {
 				resp.Cached = true
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					UserRole:  "merchant",
+					Feature:   "merchant_menu_gen",
+					Model:     resp.ModelUsed,
+					Prompt:    itemName,
+					Response:  resp.Description,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+					Note:      itemName,
+				})
 				return &resp, nil
 			}
 		}
@@ -61,6 +96,11 @@ func (s *AIService) GenerateMenuDescription(ctx context.Context, req MenuGenRequ
 	if s.provider != nil {
 		result.ModelUsed = s.provider.ModelName()
 	}
+
+	promptTok, outTok := 0, 0
+	status := "fallback"
+	userPrompt := fmt.Sprintf("Dish: %s\nCategory: %s\nFood Type: %s\nSpicy Level: %s\nPrice: ৳%.0f",
+		itemName, req.Category, req.FoodType, req.SpicyLevel, req.Price)
 
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
 		langInstruction := "Bengali (natural Bangladeshi restaurant tone)"
@@ -77,9 +117,6 @@ Return ONLY a raw valid JSON object with these exact keys (no markdown fences):
   "suggested_tags": ["tag1", "tag2", "tag3"]
 }`, langInstruction)
 
-		userPrompt := fmt.Sprintf("Dish: %s\nCategory: %s\nFood Type: %s\nSpicy Level: %s\nPrice: ৳%.0f",
-			itemName, req.Category, req.FoodType, req.SpicyLevel, req.Price)
-
 		resp, err := s.provider.Chat(ctx, aicore.ChatRequest{
 			SystemPrompt: sysPrompt,
 			Messages:     []aicore.Message{{Role: "user", Content: userPrompt}},
@@ -87,6 +124,8 @@ Return ONLY a raw valid JSON object with these exact keys (no markdown fences):
 			Temperature:  0.7,
 		})
 		if err == nil && resp != nil && resp.Content != "" {
+			promptTok = resp.TokensUsed.PromptTokens
+			outTok = resp.TokensUsed.CompletionTokens
 			raw := stripJSONFences(resp.Content)
 			var parsed struct {
 				Description   string   `json:"description"`
@@ -100,7 +139,10 @@ Return ONLY a raw valid JSON object with these exact keys (no markdown fences):
 					result.SuggestedTags = parsed.SuggestedTags
 				}
 				result.ModelUsed = resp.Model
+				status = "success"
 			}
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
@@ -113,12 +155,17 @@ Return ONLY a raw valid JSON object with these exact keys (no markdown fences):
 		}
 	}
 
-	s.Tracker().Record(aicore.AuditEvent{
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserRole:  "merchant",
 		Feature:   "merchant_menu_gen",
 		Model:     result.ModelUsed,
+		Prompt:    userPrompt,
+		Response:  result.Description,
+		TokensIn:  promptTok,
+		TokensOut: outTok,
 		LatencyMs: time.Since(start).Milliseconds(),
 		Cached:    result.Cached,
-		Status:    "success",
+		Status:    status,
 		Note:      itemName,
 	})
 
@@ -191,47 +238,86 @@ type MerchantCopilotResponse struct {
 }
 
 func (s *AIService) HandleMerchantCopilot(ctx context.Context, userID uuid.UUID, req MerchantCopilotRequest) (*MerchantCopilotResponse, error) {
+	return s.HandleMerchantCopilotWithRole(ctx, userID, userRoleFromContext(ctx), req)
+}
+
+func (s *AIService) HandleMerchantCopilotWithRole(ctx context.Context, userID uuid.UUID, userRole string, req MerchantCopilotRequest) (*MerchantCopilotResponse, error) {
 	start := time.Now()
 	if !s.Tracker().IsFeatureEnabled("merchant_copilot") {
-		return nil, fmt.Errorf("Merchant AI Copilot is currently paused by admin governance")
+		return nil, merchantAIGovernanceError("Merchant AI Copilot is currently paused by admin governance")
 	}
 	msg := strings.TrimSpace(req.Message)
 	if msg == "" {
-		return nil, fmt.Errorf("message is required")
+		msg = strings.TrimSpace(req.Question)
+	}
+	if msg == "" {
+		return nil, merchantAIValidationError("message is required")
 	}
 
-	// Rate limit check if available
-	if s.limiter != nil && userID != uuid.Nil {
-		allowed, _, err := s.limiter.Allow(ctx, userID, true)
-		if err == nil && !allowed {
-			return &MerchantCopilotResponse{
-				Reply:       "আজকের AI কো-পাইলট কোটা শেষ হয়ে গেছে। আগামীকাল আবার চেষ্টা করুন।",
-				Suggestions: []string{"মেনু দেখুন", "অ্যানালিটিক্স দেখুন"},
-				ModelUsed:   "rate_limited",
-			}, nil
-		}
+	en := isEnglishLang(req.Language)
+	lang := "bn"
+	if en {
+		lang = "en"
 	}
 
-	metrics := s.loadMerchantMetrics(ctx, userID, req.MerchantID)
+	auditRole := strings.TrimSpace(userRole)
+	if auditRole == "" {
+		auditRole = "merchant"
+	}
+
+	metrics := s.loadMerchantMetrics(ctx, userID, userRole, req.MerchantID, lang)
 
 	topItemsStr := "কোনো ডেটা নেই"
+	if en {
+		topItemsStr = "No sales data yet"
+	}
 	if len(metrics.TopItems) > 0 {
 		topItemsStr = strings.Join(metrics.TopItems, ", ")
 	}
 
-	resp := &MerchantCopilotResponse{
-		Metrics: metrics,
-		Suggestions: []string{
-			"বিক্রি বাড়াতে কী অফার দেব?",
-			"কোন আইটেমগুলো সবচেয়ে জনপ্রিয়?",
-			"মেনু অপটিমাইজেশন পরামর্শ দাও",
-			"গ্রাহকদের রিভিউ কীভাবে ভালো করব?",
-		},
-		ModelUsed: "mock",
+	suggestions := []string{
+		"বিক্রি বাড়াতে কী অফার দেব?",
+		"কোন আইটেমগুলো সবচেয়ে জনপ্রিয়?",
+		"মেনু অপটিমাইজেশন পরামর্শ দাও",
+		"গ্রাহকদের রিভিউ কীভাবে ভালো করব?",
+	}
+	if en {
+		suggestions = []string{
+			"What promotions should I run to boost sales?",
+			"Which menu items are my top sellers?",
+			"Give me menu optimization tips",
+			"How can I improve customer ratings and reviews?",
+		}
 	}
 
+	resp := &MerchantCopilotResponse{
+		Metrics:     metrics,
+		Suggestions: suggestions,
+		ModelUsed:   "mock",
+	}
+
+	fallbackStatus := "fallback"
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
-		sysPrompt := fmt.Sprintf(`You are KAZI Merchant AI Copilot — a sharp, friendly Bangladeshi restaurant growth advisor.
+		var sysPrompt string
+		if en {
+			sysPrompt = fmt.Sprintf(`You are KAZI Merchant AI Copilot — a sharp, executive restaurant growth advisor for Bangladesh food delivery.
+Respond in concise, actionable executive English (structured with bullet points, max 200 words).
+
+Live Restaurant Business Snapshot:
+- Restaurant Name: %s
+- Rating: %.1f★ (%d reviews)
+- Today's Orders: %d
+- Last 7 Days Orders: %d
+- Last 7 Days Revenue: ৳%.0f
+- Avg Order Value: ৳%.0f
+- Top Selling Items: %s
+
+Use these real numbers when answering. Give concrete promotional, pricing, or operational advice tailored for Bangladesh food delivery (Dhaka peak hours: lunch 12-3pm, evening 5-7pm, dinner 8-11pm).`,
+				metrics.BusinessName, metrics.RatingAvg, metrics.RatingCount,
+				metrics.OrdersToday, metrics.Orders7Days, metrics.Revenue7DaysBDT,
+				metrics.AvgOrderValBDT, topItemsStr)
+		} else {
+			sysPrompt = fmt.Sprintf(`You are KAZI Merchant AI Copilot — a sharp, friendly Bangladeshi restaurant growth advisor.
 Respond in natural Bengali (keep answers concise, structured with bullet points, actionable, max 200 words).
 
 Live Restaurant Business Snapshot:
@@ -244,9 +330,10 @@ Live Restaurant Business Snapshot:
 - Top Selling Items: %s
 
 Use these real numbers when answering. Give concrete promotional, pricing, or operational advice tailored for Bangladesh food delivery (Dhaka peak hours: lunch 12-3pm, evening 5-7pm, dinner 8-11pm).`,
-			metrics.BusinessName, metrics.RatingAvg, metrics.RatingCount,
-			metrics.OrdersToday, metrics.Orders7Days, metrics.Revenue7DaysBDT,
-			metrics.AvgOrderValBDT, topItemsStr)
+				metrics.BusinessName, metrics.RatingAvg, metrics.RatingCount,
+				metrics.OrdersToday, metrics.Orders7Days, metrics.Revenue7DaysBDT,
+				metrics.AvgOrderValBDT, topItemsStr)
+		}
 
 		aiResp, err := s.provider.Chat(ctx, aicore.ChatRequest{
 			SystemPrompt: sysPrompt,
@@ -257,39 +344,55 @@ Use these real numbers when answering. Give concrete promotional, pricing, or op
 		if err == nil && aiResp != nil && strings.TrimSpace(aiResp.Content) != "" {
 			resp.Reply = strings.TrimSpace(aiResp.Content)
 			resp.ModelUsed = aiResp.Model
-			resp.Insights = deriveQuickInsights(metrics)
-			s.Tracker().Record(aicore.AuditEvent{
-				Feature:          "merchant_copilot",
-				Model:            aiResp.Model,
-				PromptTokens:     aiResp.TokensUsed.PromptTokens,
-				CompletionTokens: aiResp.TokensUsed.CompletionTokens,
-				LatencyMs:        time.Since(start).Milliseconds(),
-				Status:           "success",
-				Note:             metrics.BusinessName,
+			resp.Insights = deriveQuickInsights(metrics, lang)
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				UserID:    userID,
+				UserRole:  auditRole,
+				Feature:   "merchant_copilot",
+				Model:     aiResp.Model,
+				Prompt:    msg,
+				Response:  resp.Reply,
+				TokensIn:  aiResp.TokensUsed.PromptTokens,
+				TokensOut: aiResp.TokensUsed.CompletionTokens,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "success",
+				Note:      metrics.BusinessName,
 			})
 			return resp, nil
+		}
+		if err != nil {
+			fallbackStatus = "error"
 		}
 	}
 
 	// Rich deterministic fallback powered by real DB metrics
-	resp.Reply = buildFallbackCopilotReply(msg, metrics)
-	resp.Insights = deriveQuickInsights(metrics)
+	resp.Reply = buildFallbackCopilotReply(msg, metrics, lang)
+	resp.Insights = deriveQuickInsights(metrics, lang)
 	if s.provider != nil {
 		resp.ModelUsed = s.provider.ModelName()
 	}
-	s.Tracker().Record(aicore.AuditEvent{
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserID:    userID,
+		UserRole:  auditRole,
 		Feature:   "merchant_copilot",
 		Model:     resp.ModelUsed,
+		Prompt:    msg,
+		Response:  resp.Reply,
 		LatencyMs: time.Since(start).Milliseconds(),
-		Status:    "success",
+		Status:    fallbackStatus,
 		Note:      metrics.BusinessName,
 	})
 	return resp, nil
 }
 
-func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, merchantIDStr string) MerchantBusinessMetrics {
+func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, userRole string, merchantIDStr string, lang string) MerchantBusinessMetrics {
+	en := isEnglishLang(lang)
+	defaultName := "আপনার রেস্তোরাঁ"
+	if en {
+		defaultName = "Your Restaurant"
+	}
 	m := MerchantBusinessMetrics{
-		BusinessName: "আপনার রেস্তোরাঁ",
+		BusinessName: defaultName,
 		TopItems:     []string{},
 	}
 	if s.db == nil {
@@ -303,16 +406,49 @@ func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, m
 		RatingCount  int       `gorm:"column:rating_count"`
 	}
 
+	roleLower := strings.ToLower(strings.TrimSpace(userRole))
+	isAdmin := roleLower == "admin" || roleLower == "super_admin"
+
 	var mid uuid.UUID
-	if parsed, err := uuid.Parse(strings.TrimSpace(merchantIDStr)); err == nil {
-		mid = parsed
-		_ = s.db.WithContext(ctx).Table("merchants").
-			Select("id, business_name, COALESCE(rating_avg, 0) as rating_avg, COALESCE(rating_count, 0) as rating_count").
-			Where("id = ?", mid).First(&merchantRow).Error
-	} else if userID != uuid.Nil {
+	if parsed, err := uuid.Parse(strings.TrimSpace(merchantIDStr)); err == nil && parsed != uuid.Nil {
+		if isAdmin {
+			_ = s.db.WithContext(ctx).Table("merchants").
+				Select("id, business_name, COALESCE(rating_avg, 0) as rating_avg, COALESCE(rating_count, 0) as rating_count").
+				Where("id = ?", parsed).First(&merchantRow).Error
+			mid = merchantRow.ID
+		} else if userID != uuid.Nil {
+			// Prevent cross-merchant IDOR: non-admin callers may only access a requested merchant_id
+			// if they own it (merchants.user_id = userID) or are active staff in merchant_staff.
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT m.id, m.business_name, COALESCE(m.rating_avg, 0) AS rating_avg, COALESCE(m.rating_count, 0) AS rating_count
+				FROM merchants m
+				WHERE m.id = ?
+				  AND (
+				      m.user_id = ?
+				      OR EXISTS (
+				          SELECT 1 FROM merchant_staff ms
+				          WHERE ms.merchant_id = m.id AND ms.user_id = ? AND ms.is_active = true
+				      )
+				  )
+				LIMIT 1`, parsed, userID, userID).Scan(&merchantRow)
+			mid = merchantRow.ID
+		}
+	}
+
+	// Fallback to caller's own merchant (also used if requested merchant_id was unauthorized/ignored)
+	if mid == uuid.Nil && userID != uuid.Nil {
 		_ = s.db.WithContext(ctx).Table("merchants").
 			Select("id, business_name, COALESCE(rating_avg, 0) as rating_avg, COALESCE(rating_count, 0) as rating_count").
 			Where("user_id = ?", userID).First(&merchantRow).Error
+		if merchantRow.ID == uuid.Nil {
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT m.id, m.business_name, COALESCE(m.rating_avg, 0) AS rating_avg, COALESCE(m.rating_count, 0) AS rating_count
+				FROM merchants m
+				JOIN merchant_staff ms ON ms.merchant_id = m.id
+				WHERE ms.user_id = ? AND ms.is_active = true
+				ORDER BY ms.created_at ASC
+				LIMIT 1`, userID).Scan(&merchantRow)
+		}
 		mid = merchantRow.ID
 	}
 
@@ -339,7 +475,6 @@ func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, m
 		Scan(&stats7d).Error
 
 	m.Orders7Days = stats7d.Count
-	// Stored in paisa if > 10000, normalize gracefully
 	if stats7d.Revenue > 0 {
 		m.Revenue7DaysBDT = float64(stats7d.Revenue) / 100.0
 		if m.Orders7Days > 0 {
@@ -368,15 +503,37 @@ func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, m
 
 	for _, r := range topRows {
 		if r.Name != "" {
-			m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%dটি)", r.Name, r.Qty))
+			if en {
+				m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%d sold)", r.Name, r.Qty))
+			} else {
+				m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%dটি)", r.Name, r.Qty))
+			}
 		}
 	}
 
 	return m
 }
 
-func deriveQuickInsights(m MerchantBusinessMetrics) []string {
+func deriveQuickInsights(m MerchantBusinessMetrics, lang string) []string {
 	insights := []string{}
+	if isEnglishLang(lang) {
+		if m.Orders7Days > 0 {
+			insights = append(insights, fmt.Sprintf("%d orders in the last 7 days generated ৳%.0f in revenue.", m.Orders7Days, m.Revenue7DaysBDT))
+		}
+		if m.AvgOrderValBDT > 0 && m.AvgOrderValBDT < 400 {
+			insights = append(insights, "Introduce combo meals and beverage/dessert add-ons to lift your average order value.")
+		}
+		if m.RatingAvg >= 4.5 {
+			insights = append(insights, fmt.Sprintf("Strong %.1f★ rating! Maintaining this quality drives up to 25%% higher organic order conversion.", m.RatingAvg))
+		} else if m.RatingAvg > 0 && m.RatingAvg < 4.2 {
+			insights = append(insights, "Tightening packaging quality and kitchen prep time can help lift your rating above 4.5★.")
+		}
+		if len(insights) == 0 {
+			insights = append(insights, "Running flash deals during Dhaka peak hours (12-3pm & 8-10pm) can boost order volume by up to 30%.")
+		}
+		return insights
+	}
+
 	if m.Orders7Days > 0 {
 		insights = append(insights, fmt.Sprintf("গত ৭ দিনে মোট %dটি অর্ডার থেকে ৳%.0f বিক্রি হয়েছে।", m.Orders7Days, m.Revenue7DaysBDT))
 	}
@@ -394,8 +551,31 @@ func deriveQuickInsights(m MerchantBusinessMetrics) []string {
 	return insights
 }
 
-func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics) string {
+func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics, lang string) string {
 	lower := strings.ToLower(msg)
+	if isEnglishLang(lang) {
+		if strings.Contains(lower, "offer") || strings.Contains(lower, "promo") || strings.Contains(lower, "boost") || strings.Contains(lower, "sales") || strings.Contains(lower, "discount") {
+			return fmt.Sprintf("3 high-impact strategies to grow sales for **%s**:\n\n"+
+				"• **Peak-Hour Combo Deals:** Offer 10-15%% off main + beverage combos during lunch (12:30-3:00pm) and dinner (8:00-10:30pm).\n"+
+				"• **Minimum-Order Threshold Promo:** Free delivery or ৳60 off orders over ৳499 can raise your average order value (currently ৳%.0f) by 20-30%%.\n"+
+				"• **Menu Optimization & Sponsored Search:** High-res dish photos, crisp descriptions, and targeted Sponsored Search ads can lift conversion by up to 18%%.",
+				m.BusinessName, m.AvgOrderValBDT)
+		}
+		if strings.Contains(lower, "top") || strings.Contains(lower, "popular") || strings.Contains(lower, "best") || strings.Contains(lower, "selling") {
+			if len(m.TopItems) > 0 {
+				return fmt.Sprintf("Top-selling items for **%s** over the last 7 days:\n• %s\n\nRecommendation: Pin these bestsellers to the top of your menu as Featured items and pair them with high-margin add-ons.",
+					m.BusinessName, strings.Join(m.TopItems, "\n• "))
+			}
+			return fmt.Sprintf("**%s** does not have enough recent item sales data yet. Launch a featured dish promotion or Sponsored Search campaign to build momentum.", m.BusinessName)
+		}
+		return fmt.Sprintf("**%s — Live Executive Snapshot:**\n"+
+			"• Today's Orders: **%d**\n"+
+			"• Last 7 Days Orders: **%d** (Revenue: **৳%.0f**)\n"+
+			"• Average Rating: **%.1f★** (%d reviews)\n\n"+
+			"**AI Recommendation:** Keep kitchen prep time under 15 minutes during peak hours and bundle top dishes with drinks to lift average ticket size. Ask a specific question for a tailored action plan!",
+			m.BusinessName, m.OrdersToday, m.Orders7Days, m.Revenue7DaysBDT, m.RatingAvg, m.RatingCount)
+	}
+
 	if strings.Contains(lower, "অফার") || strings.Contains(lower, "প্রমো") || strings.Contains(lower, "বিক্রি বাড়াতে") || strings.Contains(lower, "offer") {
 		return fmt.Sprintf("**%s**-এর বিক্রি দ্রুত বাড়াতে ৩টি কার্যকর প্রস্তাব:\n\n"+
 			"• **পিক-আওয়ার কম্বো অফার:** দুপুর ১২:৩০–৩:০০ এবং রাত ৮:০০–১০:৩০ এর মধ্যে মেইন ডিশ + পানীয় কম্বোতে ১০–১৫%% ছাড় দিন।\n"+
@@ -426,6 +606,7 @@ type ReviewReplyRequest struct {
 	CustomerName   string `json:"customer_name"`
 	RestaurantName string `json:"restaurant_name"`
 	Tone           string `json:"tone"` // warm, professional, apologetic
+	Language       string `json:"language"`
 }
 
 type ReviewReplyResponse struct {
@@ -436,8 +617,25 @@ type ReviewReplyResponse struct {
 }
 
 func (s *AIService) GenerateReviewReply(ctx context.Context, req ReviewReplyRequest) (*ReviewReplyResponse, error) {
+	start := time.Now()
+	if !s.Tracker().IsFeatureEnabled("review_reply") {
+		return nil, merchantAIGovernanceError("AI review auto-reply is currently paused by admin governance")
+	}
+
+	reviewText := strings.TrimSpace(req.ReviewText)
+	if reviewText == "" {
+		return nil, merchantAIValidationError("review_text is required")
+	}
+	req.ReviewText = reviewText
+
 	if req.Rating < 1 || req.Rating > 5 {
 		req.Rating = 5
+	}
+
+	en := isEnglishLang(req.Language)
+	lang := "bn"
+	if en {
+		lang = "en"
 	}
 
 	sentiment := "positive"
@@ -447,12 +645,26 @@ func (s *AIService) GenerateReviewReply(ctx context.Context, req ReviewReplyRequ
 		sentiment = "neutral"
 	}
 
-	cacheKey := fmt.Sprintf("%d|%s|%s|%s", req.Rating, strings.TrimSpace(req.ReviewText), req.Tone, req.CustomerName)
+	userPrompt := fmt.Sprintf("Customer: %s\nRating: %d/5\nReview: %s",
+		req.CustomerName, req.Rating, req.ReviewText)
+
+	cacheKey := fmt.Sprintf("%d|%s|%s|%s|%s", req.Rating, req.ReviewText, req.Tone, req.CustomerName, lang)
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "merchant_review_reply", cacheKey); hit && cached != nil {
 			var resp ReviewReplyResponse
 			if err := json.Unmarshal([]byte(cached.Content), &resp); err == nil && resp.Reply != "" {
 				resp.Cached = true
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					UserRole:  "merchant",
+					Feature:   "review_reply",
+					Model:     resp.ModelUsed,
+					Prompt:    userPrompt,
+					Response:  resp.Reply,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+					Note:      fmt.Sprintf("rating=%d sentiment=%s lang=%s", req.Rating, resp.Sentiment, lang),
+				})
 				return &resp, nil
 			}
 		}
@@ -463,7 +675,12 @@ func (s *AIService) GenerateReviewReply(ctx context.Context, req ReviewReplyRequ
 		Sentiment: sentiment,
 		ModelUsed: "mock",
 	}
+	if s.provider != nil {
+		result.ModelUsed = s.provider.ModelName()
+	}
 
+	promptTok, outTok := 0, 0
+	status := "fallback"
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
 		tone := req.Tone
 		if tone == "" {
@@ -474,15 +691,17 @@ func (s *AIService) GenerateReviewReply(ctx context.Context, req ReviewReplyRequ
 			}
 		}
 
+		langInstruction := "natural Bengali"
+		if en {
+			langInstruction = "clear, warm English"
+		}
+
 		sysPrompt := fmt.Sprintf(`You are a polite, customer-first Bangladeshi restaurant owner replying to a customer review on KAZI SuperApp.
-Write a short, genuine reply in natural Bengali (2-3 sentences max, no markdown, no quotes around the reply).
+Write a short, genuine reply in %s (2-3 sentences max, no markdown, no quotes around the reply).
 Tone: %s.
 If rating <= 2: sincerely apologize for the inconvenience, take ownership, and promise immediate improvement on their next order.
 If rating == 3: thank them for honest feedback and mention working to make the next experience 5-star.
-If rating >= 4: warmly thank them by name (if provided) and invite them back soon.`, tone)
-
-		userPrompt := fmt.Sprintf("Customer: %s\nRating: %d/5\nReview: %s",
-			req.CustomerName, req.Rating, req.ReviewText)
+If rating >= 4: warmly thank them by name (if provided) and invite them back soon.`, langInstruction, tone)
 
 		aiResp, err := s.provider.Chat(ctx, aicore.ChatRequest{
 			SystemPrompt: sysPrompt,
@@ -493,6 +712,11 @@ If rating >= 4: warmly thank them by name (if provided) and invite them back soo
 		if err == nil && aiResp != nil && strings.TrimSpace(aiResp.Content) != "" {
 			result.Reply = strings.Trim(strings.TrimSpace(aiResp.Content), `"`)
 			result.ModelUsed = aiResp.Model
+			promptTok = aiResp.TokensUsed.PromptTokens
+			outTok = aiResp.TokensUsed.CompletionTokens
+			status = "success"
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
@@ -505,12 +729,18 @@ If rating >= 4: warmly thank them by name (if provided) and invite them back soo
 		}
 	}
 
-	s.Tracker().Record(aicore.AuditEvent{
-		Feature: "review_reply",
-		Model:   result.ModelUsed,
-		Cached:  result.Cached,
-		Status:  "success",
-		Note:    fmt.Sprintf("rating=%d sentiment=%s", req.Rating, result.Sentiment),
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserRole:  "merchant",
+		Feature:   "review_reply",
+		Model:     result.ModelUsed,
+		Prompt:    userPrompt,
+		Response:  result.Reply,
+		TokensIn:  promptTok,
+		TokensOut: outTok,
+		LatencyMs: time.Since(start).Milliseconds(),
+		Cached:    result.Cached,
+		Status:    status,
+		Note:      fmt.Sprintf("rating=%d sentiment=%s lang=%s", req.Rating, result.Sentiment, lang),
 	})
 
 	return result, nil
@@ -518,6 +748,20 @@ If rating >= 4: warmly thank them by name (if provided) and invite them back soo
 
 func buildFallbackReviewReply(req ReviewReplyRequest) string {
 	name := strings.TrimSpace(req.CustomerName)
+	if isEnglishLang(req.Language) {
+		greeting := "Dear valued customer,"
+		if name != "" {
+			greeting = fmt.Sprintf("Dear %s,", name)
+		}
+		if req.Rating <= 2 {
+			return fmt.Sprintf("%s we sincerely apologize for the disappointing experience with your order. We have shared your feedback directly with our kitchen team to prevent this from happening again, and we promise to deliver a much better experience next time.", greeting)
+		}
+		if req.Rating == 3 {
+			return fmt.Sprintf("%s thank you for your honest feedback! We are continuously working to improve our food quality and delivery speed, and we look forward to earning a 5-star review on your next order.", greeting)
+		}
+		return fmt.Sprintf("%s thank you so much for your kind review and support! We are delighted you enjoyed your meal and look forward to serving you again soon.", greeting)
+	}
+
 	greeting := "প্রিয় গ্রাহক,"
 	if name != "" {
 		greeting = fmt.Sprintf("প্রিয় %s,", name)

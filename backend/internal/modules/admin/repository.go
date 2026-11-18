@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -15,14 +16,24 @@ import (
 	"gorm.io/gorm"
 )
 
+var (
+	ErrInvalidOrderStatus   = errors.New("invalid order status")
+	ErrInvalidPaymentStatus = errors.New("invalid payment status")
+)
+
 type AdminRepository interface {
 	GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
-	UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error
+	UpdateOrderStatus(ctx context.Context, id uuid.UUID, status, cancelReason, note string, changedBy *uuid.UUID, changedByRole string) (string, error)
+	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, paymentStatus, note string, changedBy *uuid.UUID, changedByRole string) (string, error)
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error
 	CreateConsignment(ctx context.Context, c *CourierConsignment) error
 	GetConsignments(ctx context.Context, limit, offset int) ([]CourierConsignment, int64, error)
+	GetConsignmentByID(ctx context.Context, id uuid.UUID) (*CourierConsignment, error)
+	GetConsignmentByExternalRef(ctx context.Context, consignmentID, trackingCode string) (*CourierConsignment, error)
+	GetConsignmentsEnriched(ctx context.Context, q ConsignmentListQuery) ([]ConsignmentView, int64, CourierHubSummary, error)
+	GetEligibleOrdersForCourier(ctx context.Context, limit int) ([]EligibleCourierOrder, error)
 	GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error)
 	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	CreateProduct(ctx context.Context, item *models.Product) error
@@ -32,6 +43,7 @@ type AdminRepository interface {
 	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error)
 	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
 	UpdateCategory(ctx context.Context, cat *models.ProductCategory) error
+	ReassignCategoryProductsMerchant(ctx context.Context, categoryID, newMerchantID uuid.UUID) error
 	DeleteCategory(ctx context.Context, id uuid.UUID) error
 	GetBlockedIPs(ctx context.Context) ([]BlockedIP, error)
 	GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, error)
@@ -40,18 +52,32 @@ type AdminRepository interface {
 	GetSuspiciousIPCandidates(ctx context.Context, limit int) ([]SuspiciousIPCandidate, error)
 	AddBlockedIP(ctx context.Context, ip *BlockedIP) error
 	RemoveBlockedIP(ctx context.Context, id uuid.UUID) (string, error)
+	RemoveBlockedIPByAddress(ctx context.Context, ip string) error
+	GetUserDisplay(ctx context.Context, userID uuid.UUID) (string, string)
 	GetSetting(ctx context.Context, key string) (string, error)
 	SaveSetting(ctx context.Context, key, val, desc string) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
-	GetStores(ctx context.Context) ([]models.Merchant, error)
+	GetStores(ctx context.Context) ([]AdminStoreItem, error)
+	GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error)
+	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
+	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
+	UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error)
+	DeleteStore(ctx context.Context, id uuid.UUID) error
+	GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error)
+	GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
+	CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
+	UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
+	ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
+	DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error
 	GetCustomers(ctx context.Context) ([]models.User, error)
 
-	GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error)
+	GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error)
 	CreateActivity(ctx context.Context, act *ActivityLog) error
 	GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error)
-	GetVisitorLogs(ctx context.Context, limit int, search string) ([]VisitorLog, error)
+	GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error)
+	RecordVisitorEvent(ctx context.Context, log *VisitorLog) error
 	GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error)
-	GetBotLogs(ctx context.Context, limit int, botType string) ([]BotActivityLog, error)
+	GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error)
 	GetBotPolicies(ctx context.Context) ([]BotCrawlerPolicy, error)
 	UpdateBotPolicy(ctx context.Context, key string, isAllowed bool) error
 	ClearBotLogs(ctx context.Context) error
@@ -64,9 +90,13 @@ type AdminRepository interface {
 
 	// Extended admin features
 	GetCommissionRules(ctx context.Context) ([]CommissionRule, error)
+	GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*CommissionRule, error)
+	GetCommissionTargets(ctx context.Context) (*CommissionTargetsResponse, error)
 	CreateCommissionRule(ctx context.Context, rule *CommissionRule) error
 	UpdateCommissionRule(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
 	DeleteCommissionRule(ctx context.Context, id uuid.UUID) error
+	ResolveCommission(ctx context.Context, orderAmountPaisa int64, merchantID, zoneID, categoryID *uuid.UUID) (*CommissionResolution, error)
+	WriteAuditLog(ctx context.Context, actorID uuid.UUID, action, resourceType string, resourceID *uuid.UUID, oldVal, newVal interface{}, clientIP, userAgent string) error
 
 	GetAdminRoles(ctx context.Context) ([]AdminRole, error)
 	GetAdminRoleByID(ctx context.Context, id uuid.UUID) (*AdminRole, error)
@@ -94,9 +124,9 @@ type AdminRepository interface {
 	UpdatePricingConfig(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
 	DeletePricingConfig(ctx context.Context, id uuid.UUID) error
 
-	GetRefundClaims(ctx context.Context, status string, limit int) ([]RefundClaim, error)
-	GetRefundClaimByID(ctx context.Context, id uuid.UUID) (*RefundClaim, error)
-	UpdateRefundClaim(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	GetUnifiedRefunds(ctx context.Context, q RefundListQuery) (*RefundListResponse, error)
+	GetUnifiedRefundByID(ctx context.Context, id uuid.UUID, sourceHint string) (*UnifiedRefundItem, error)
+	ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *ReviewRefundRequest, reviewerID uuid.UUID, clientIP, userAgent string) (*ReviewRefundResponse, error)
 
 	GetSupportTickets(ctx context.Context, status string, limit int) ([]SupportTicket, error)
 	GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*SupportTicket, error)
@@ -118,7 +148,8 @@ type AdminRepository interface {
 	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
-	GetMerchantApplications(ctx context.Context, status string, limit int) ([]models.MerchantOnboardingApplication, error)
+	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
+	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string) error
 	GenerateTicketNumber(ctx context.Context) string
 }
 
@@ -130,103 +161,209 @@ func NewAdminRepository(db *gorm.DB) AdminRepository {
 	return &adminRepo{db: db}
 }
 
+func formatPctChange(current, previous float64) (string, bool) {
+	if previous <= 0 {
+		if current <= 0 {
+			return "0%", true
+		}
+		return "+100%", true
+	}
+	pct := ((current - previous) / previous) * 100.0
+	if pct >= 0 {
+		return fmt.Sprintf("+%.1f%%", pct), true
+	}
+	return fmt.Sprintf("%.1f%%", pct), false
+}
+
+func resolveRangeBounds(rangeFilter string) (time.Time, time.Time) {
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	switch strings.ToLower(strings.TrimSpace(rangeFilter)) {
+	case "today":
+		return todayStart, now.Add(time.Minute)
+	case "yesterday":
+		return todayStart.AddDate(0, 0, -1), todayStart
+	case "7days", "7d":
+		return todayStart.AddDate(0, 0, -6), now.Add(time.Minute)
+	case "30days", "30d":
+		return todayStart.AddDate(0, 0, -29), now.Add(time.Minute)
+	case "this_month", "month":
+		return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()), now.Add(time.Minute)
+	default:
+		return todayStart, now.Add(time.Minute)
+	}
+}
+
 func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error) {
 	resp := &AdminOverviewResponse{}
+	now := time.Now()
+	last7Start := now.AddDate(0, 0, -7)
+	prev7Start := now.AddDate(0, 0, -14)
 
-	var totalRevPaisa int64
+	var totalRevPaisa, revLast7, revPrev7 int64
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status NOT IN ('cancelled')").
+		Where("status NOT IN ('cancelled', 'refunded')").
 		Select("COALESCE(SUM(total_amount), 0)").
 		Scan(&totalRevPaisa)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ?", last7Start).
+		Select("COALESCE(SUM(total_amount), 0)").
+		Scan(&revLast7)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ? AND created_at < ?", prev7Start, last7Start).
+		Select("COALESCE(SUM(total_amount), 0)").
+		Scan(&revPrev7)
 
 	totalRev := FromPaisa(totalRevPaisa)
+	revChangeText, revPositive := formatPctChange(float64(revLast7), float64(revPrev7))
 	resp.TotalRevenue = MetricStat{
 		Value:      fmt.Sprintf("৳%.0f", totalRev),
-		Label:      "মোট বিক্রয় (GMV)",
-		ChangeText: "+14.8% গত সপ্তাহ",
-		IsPositive: true,
+		Label:      "Total Sales (GMV)",
+		ChangeText: revChangeText,
+		IsPositive: revPositive,
 		RawNumber:  totalRev,
 	}
 
-	var commissionPaisa int64
+	var commissionPaisa, commLast7, commPrev7 int64
 	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status NOT IN ('cancelled')").
+		Where("status NOT IN ('cancelled', 'refunded')").
 		Select("COALESCE(SUM(subtotal * 15 / 100 + service_fee), 0)").
 		Scan(&commissionPaisa)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ?", last7Start).
+		Select("COALESCE(SUM(subtotal * 15 / 100 + service_fee), 0)").
+		Scan(&commLast7)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ? AND created_at < ?", prev7Start, last7Start).
+		Select("COALESCE(SUM(subtotal * 15 / 100 + service_fee), 0)").
+		Scan(&commPrev7)
 
 	commission := FromPaisa(commissionPaisa)
+	commChangeText, commPositive := formatPctChange(float64(commLast7), float64(commPrev7))
 	resp.PlatformCommission = MetricStat{
 		Value:      fmt.Sprintf("৳%.0f", commission),
-		Label:      "প্ল্যাটফর্ম কমিশন",
-		ChangeText: "+8.2% প্রবৃদ্ধি",
-		IsPositive: true,
+		Label:      "Platform Commission",
+		ChangeText: commChangeText,
+		IsPositive: commPositive,
 		RawNumber:  commission,
 	}
 
-	var storeCount int64
+	var storeCount, newStoresLast7 int64
 	r.db.WithContext(ctx).Model(&models.Merchant{}).
 		Where("status = 'active'").
 		Count(&storeCount)
+	r.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("status = 'active' AND created_at >= ?", last7Start).
+		Count(&newStoresLast7)
 
+	storeChange := fmt.Sprintf("+%d (7d)", newStoresLast7)
 	resp.ActiveStores = MetricStat{
 		Value:      fmt.Sprintf("%d", storeCount),
-		Label:      "সক্রিয় রেস্তোরাঁ / মার্চেন্ট",
-		ChangeText: "+2 নতুন যুক্ত",
+		Label:      "Active Merchants",
+		ChangeText: storeChange,
 		IsPositive: true,
 		RawNumber:  float64(storeCount),
 	}
 
-	var driverCount int64
+	var activeDriverCount, totalVerifiedDrivers int64
 	r.db.WithContext(ctx).Model(&models.Driver{}).
-		Where("status = 'online'").
-		Count(&driverCount)
-	if driverCount == 0 {
-		r.db.WithContext(ctx).Model(&models.Driver{}).Where("is_verified = true").Count(&driverCount)
-	}
+		Where("status IN ('online', 'busy')").
+		Count(&activeDriverCount)
+	r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("is_verified = true").
+		Count(&totalVerifiedDrivers)
 
 	resp.OnlineDrivers = MetricStat{
-		Value:      fmt.Sprintf("%d", driverCount),
-		Label:      "অনলাইন ড্রাইভার্স",
-		ChangeText: "সকল ফিল্ডে সক্রিয়",
-		IsPositive: true,
-		RawNumber:  float64(driverCount),
+		Value:      fmt.Sprintf("%d", activeDriverCount),
+		Label:      "Online Riders",
+		ChangeText: fmt.Sprintf("%d/%d", activeDriverCount, totalVerifiedDrivers),
+		IsPositive: activeDriverCount > 0,
+		RawNumber:  float64(activeDriverCount),
 	}
 	resp.OnlineRiders = resp.OnlineDrivers
 
-	todayStart := time.Now().Truncate(24 * time.Hour)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	var todayBookings, inTransit, deliveredToday int64
-	var netCODPaisa int64
+	var netCODPaisa, deliveredChargesPaisa int64
 
 	r.db.WithContext(ctx).Model(&CourierConsignment{}).
 		Where("created_at >= ?", todayStart).Count(&todayBookings)
 	r.db.WithContext(ctx).Model(&CourierConsignment{}).
 		Where("courier_status IN ('in_transit', 'picked_up', 'placed')").Count(&inTransit)
 	r.db.WithContext(ctx).Model(&CourierConsignment{}).
-		Where("courier_status = 'delivered'").Count(&deliveredToday)
+		Where("courier_status = 'delivered' AND updated_at >= ?", todayStart).Count(&deliveredToday)
 	r.db.WithContext(ctx).Model(&CourierConsignment{}).
 		Where("courier_status = 'delivered'").
-		Select("COALESCE(SUM(cod_amount), 0)").Scan(&netCODPaisa)
+		Select("COALESCE(SUM(cod_amount), 0), COALESCE(SUM(courier_charge), 0)").
+		Row().Scan(&netCODPaisa, &deliveredChargesPaisa)
+
+	availableBalPaisa := netCODPaisa - deliveredChargesPaisa
+	if availableBalPaisa < 0 {
+		availableBalPaisa = 0
+	}
+
+	lastSyncedAt, _ := r.GetSetting(ctx, "courier:last_synced_at")
+	if lastSyncedAt == "" {
+		var latestConsignment CourierConsignment
+		if err := r.db.WithContext(ctx).Order("updated_at DESC").First(&latestConsignment).Error; err == nil {
+			lastSyncedAt = latestConsignment.UpdatedAt.Format("03:04 PM, 02 Jan")
+		}
+	}
+
+	sfKey, _ := r.GetSetting(ctx, "courier:steadfast:api_key")
+	sfSecret, _ := r.GetSetting(ctx, "courier:steadfast:secret_key")
+	sfLive := isRealCredential(sfKey) && isRealCredential(sfSecret)
+	pEnabledRaw, _ := r.GetSetting(ctx, "courier-partners.pathao_enabled")
+	pClientRaw, _ := r.GetSetting(ctx, "courier-partners.pathao_client_id")
+	pSecretRaw, _ := r.GetSetting(ctx, "courier-partners.pathao_client_secret")
+	pLive := parseJSONBoolSetting(pEnabledRaw) && isRealCredential(parseJSONStringSetting(pClientRaw)) && isRealCredential(parseJSONStringSetting(pSecretRaw))
+	rEnabledRaw, _ := r.GetSetting(ctx, "courier-partners.redx_enabled")
+	rTokenRaw, _ := r.GetSetting(ctx, "courier-partners.redx_api_token")
+	rSandboxRaw, _ := r.GetSetting(ctx, "courier-partners.redx_sandbox")
+	rLive := parseJSONBoolSetting(rEnabledRaw) && !parseJSONBoolSetting(rSandboxRaw) && isRealCredential(parseJSONStringSetting(rTokenRaw))
+
+	activeProviders := []string{"Steadfast"}
+	if parseJSONBoolSetting(pEnabledRaw) {
+		activeProviders = append(activeProviders, "Pathao")
+	}
+	if parseJSONBoolSetting(rEnabledRaw) {
+		activeProviders = append(activeProviders, "RedX")
+	}
+	courierAPIConnected := sfLive || pLive || rLive
+	courierMode := "sandbox"
+	if courierAPIConnected {
+		courierMode = "live"
+	} else if strings.TrimSpace(sfKey) == "" && strings.TrimSpace(sfSecret) == "" && !parseJSONBoolSetting(pEnabledRaw) && !parseJSONBoolSetting(rEnabledRaw) {
+		courierMode = "not_configured"
+	}
+	providerTitle := "Steadfast 3PL Logistics"
+	if len(activeProviders) > 1 {
+		providerTitle = strings.Join(activeProviders, " • ") + " 3PL"
+	}
 
 	resp.CourierBanner = CourierBannerData{
-		Provider:       "Steadfast 3PL Logistics",
-		AvailableBal:   24580.00,
-		TodayBookings:  todayBookings,
-		InTransit:      inTransit,
-		DeliveredToday: deliveredToday,
-		NetCODAmount:   FromPaisa(netCODPaisa),
-		LastSyncedAt:   time.Now().Format("03:04 PM, 02 Jan"),
+		Provider:        providerTitle,
+		AvailableBal:    FromPaisa(availableBalPaisa),
+		TodayBookings:   todayBookings,
+		InTransit:       inTransit,
+		DeliveredToday:  deliveredToday,
+		NetCODAmount:    FromPaisa(netCODPaisa),
+		LastSyncedAt:    lastSyncedAt,
+		APIConnected:    courierAPIConnected,
+		Mode:            courierMode,
+		ActiveProviders: activeProviders,
 	}
 
 	var trend []DailySalesPoint
 	for i := 6; i >= 0; i-- {
-		targetDate := time.Now().AddDate(0, 0, -i)
-		start := targetDate.Truncate(24 * time.Hour)
-		end := start.Add(24 * time.Hour)
+		targetDate := todayStart.AddDate(0, 0, -i)
+		start := targetDate
+		end := start.AddDate(0, 0, 1)
 
 		var daySalesPaisa int64
 		var dayOrders int64
 		r.db.WithContext(ctx).Model(&models.Order{}).
-			Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled')", start, end).
+			Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled', 'refunded')", start, end).
 			Select("COALESCE(SUM(total_amount), 0) as day_sales, COUNT(*) as day_orders").
 			Row().Scan(&daySalesPaisa, &dayOrders)
 
@@ -266,6 +403,8 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	baseTx := r.db.WithContext(ctx).Table("orders").
 		Joins("JOIN users ON users.id = orders.user_id").
 		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id").
+		Joins("LEFT JOIN drivers ON drivers.id = orders.driver_id").
+		Joins("LEFT JOIN users du ON du.id = drivers.user_id").
 		Order("orders.created_at DESC").
 		Limit(10)
 	orders, err := r.fetchOrderItemsWithDetails(ctx, baseTx)
@@ -274,6 +413,104 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	}
 
 	return resp, nil
+}
+
+const (
+	whereTabPlaced        = "(orders.status = 'pending' OR (orders.status = 'confirmed' AND orders.driver_id IS NULL))"
+	whereTabRiderAssigned = "(orders.status = 'confirmed' AND orders.driver_id IS NOT NULL)"
+	whereTabPreparing     = "orders.status = 'preparing'"
+	whereTabReady         = "orders.status = 'ready'"
+	whereTabPickedUp      = "orders.status IN ('picked_up', 'on_the_way')"
+	whereTabDelivered     = "orders.status = 'delivered'"
+	whereTabCancelled     = "orders.status IN ('cancelled', 'refunded')"
+)
+
+func NormalizeOrderStatus(status string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "placed", "pending":
+		return "pending", nil
+	case "accepted_by_restaurant", "accepted", "confirmed", "rider_assigned", "assigned":
+		return "confirmed", nil
+	case "preparing":
+		return "preparing", nil
+	case "ready", "ready_for_pickup":
+		return "ready", nil
+	case "picked_up":
+		return "picked_up", nil
+	case "on_the_way":
+		return "on_the_way", nil
+	case "delivered":
+		return "delivered", nil
+	case "cancelled", "canceled":
+		return "cancelled", nil
+	case "refunded":
+		return "refunded", nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrInvalidOrderStatus, status)
+	}
+}
+
+func NormalizePaymentStatus(paymentStatus string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(paymentStatus)) {
+	case "pending", "paid", "failed", "refunded", "partially_refunded":
+		return strings.ToLower(strings.TrimSpace(paymentStatus)), nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrInvalidPaymentStatus, paymentStatus)
+	}
+}
+
+func formatOrderItemAddons(selectedVariants, selectedAddons models.JSON, specialInstructions *string) string {
+	var parts []string
+
+	extractLabels := func(raw models.JSON) {
+		trimmed := strings.TrimSpace(string(raw))
+		if trimmed == "" || trimmed == "null" || trimmed == "[]" || trimmed == "{}" {
+			return
+		}
+		var arr []interface{}
+		if err := json.Unmarshal([]byte(trimmed), &arr); err == nil {
+			for _, elem := range arr {
+				switch v := elem.(type) {
+				case string:
+					if s := strings.TrimSpace(v); s != "" {
+						parts = append(parts, s)
+					}
+				case map[string]interface{}:
+					label := ""
+					for _, key := range []string{"name", "title", "label", "option_name", "value"} {
+						if s, ok := v[key].(string); ok && strings.TrimSpace(s) != "" {
+							label = strings.TrimSpace(s)
+							break
+						}
+					}
+					if label != "" {
+						parts = append(parts, label)
+					}
+				}
+			}
+			return
+		}
+		var obj map[string]interface{}
+		if err := json.Unmarshal([]byte(trimmed), &obj); err == nil {
+			for k, val := range obj {
+				valStr := strings.TrimSpace(fmt.Sprintf("%v", val))
+				if valStr != "" && valStr != "<nil>" {
+					parts = append(parts, fmt.Sprintf("%s: %s", k, valStr))
+				}
+			}
+		}
+	}
+
+	extractLabels(selectedVariants)
+	extractLabels(selectedAddons)
+
+	if specialInstructions != nil {
+		if note := strings.TrimSpace(*specialInstructions); note != "" {
+			parts = append(parts, "Note: "+note)
+		}
+	}
+
+	return strings.Join(parts, " • ")
 }
 
 func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB) ([]RecentOrderItem, error) {
@@ -288,12 +525,15 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 		PaymentStatus string
 		Status        string
 		OrderType     string
+		CallStatus    string
+		DriverID      *uuid.UUID
+		DriverName    string
 		CreatedAt     time.Time
 	}
 
 	var rows []ResultRow
 	err := tx.
-		Select("orders.id, orders.order_number, users.full_name as customer_name, users.phone as customer_phone, merchants.business_name as merchant_name, orders.total_amount, orders.payment_method, orders.payment_status, orders.status, orders.order_type, orders.created_at").
+		Select("orders.id, orders.order_number, users.full_name as customer_name, users.phone as customer_phone, COALESCE(merchants.business_name, '') as merchant_name, orders.total_amount, orders.payment_method, orders.payment_status, orders.status, orders.order_type, COALESCE(NULLIF(orders.metadata->>'call_status', ''), 'PENDING') as call_status, orders.driver_id, COALESCE(du.full_name, '') as driver_name, orders.created_at").
 		Scan(&rows).Error
 
 	if err != nil {
@@ -310,6 +550,10 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 		if row.PaymentMethod != nil {
 			pm = *row.PaymentMethod
 		}
+		cs := row.CallStatus
+		if cs == "" {
+			cs = "PENDING"
+		}
 		items[i] = RecentOrderItem{
 			ID:             row.ID,
 			OrderNumber:    row.OrderNumber,
@@ -323,6 +567,9 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 			PaymentStatus:  row.PaymentStatus,
 			Status:         row.Status,
 			OrderType:      row.OrderType,
+			CallStatus:     cs,
+			DriverID:       row.DriverID,
+			DriverName:     row.DriverName,
 			CreatedAt:      row.CreatedAt,
 		}
 	}
@@ -337,84 +584,126 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 		q.Page = 1
 	}
 
-	tx := r.db.WithContext(ctx).Table("orders").
-		Joins("JOIN users ON users.id = orders.user_id").
-		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id")
+	loc := time.Now().Location()
 
-	st := strings.ToLower(strings.TrimSpace(q.Status))
-	if st != "" && st != "all" {
+	newBaseQuery := func(includeDriverJoin bool) *gorm.DB {
+		tx := r.db.WithContext(ctx).Table("orders").
+			Joins("JOIN users ON users.id = orders.user_id").
+			Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id")
+
+		if includeDriverJoin {
+			tx = tx.Joins("LEFT JOIN drivers ON drivers.id = orders.driver_id").
+				Joins("LEFT JOIN users du ON du.id = drivers.user_id")
+		}
+
+		if search := strings.TrimSpace(q.Search); search != "" {
+			searchPattern := "%" + search + "%"
+			tx = tx.Where(
+				"(orders.order_number ILIKE ? OR users.phone ILIKE ? OR users.full_name ILIKE ? OR COALESCE(merchants.business_name, '') ILIKE ?)",
+				searchPattern, searchPattern, searchPattern, searchPattern,
+			)
+		}
+
+		if pm := strings.ToLower(strings.TrimSpace(q.PaymentMethod)); pm != "" && pm != "all" {
+			tx = tx.Where("LOWER(COALESCE(orders.payment_method, '')) = ?", pm)
+		}
+
+		if ps := strings.ToLower(strings.TrimSpace(q.PaymentStatus)); ps != "" && ps != "all" {
+			tx = tx.Where("LOWER(orders.payment_status) = ?", ps)
+		}
+
+		if mid := strings.TrimSpace(q.MerchantID); mid != "" && strings.ToLower(mid) != "all" {
+			if parsed, err := uuid.Parse(mid); err == nil {
+				tx = tx.Where("orders.merchant_id = ?", parsed)
+			}
+		}
+
+		if df := strings.TrimSpace(q.DateFrom); df != "" {
+			if t, err := time.ParseInLocation("2006-01-02", df, loc); err == nil {
+				tx = tx.Where("orders.created_at >= ?", t)
+			}
+		}
+
+		if dt := strings.TrimSpace(q.DateTo); dt != "" {
+			if t, err := time.ParseInLocation("2006-01-02", dt, loc); err == nil {
+				tx = tx.Where("orders.created_at < ?", t.AddDate(0, 0, 1))
+			}
+		}
+
+		return tx
+	}
+
+	applyStatusTab := func(tx *gorm.DB, status string) *gorm.DB {
+		st := strings.ToLower(strings.TrimSpace(status))
+		if st == "" || st == "all" {
+			return tx
+		}
 		switch st {
 		case "placed", "new", "pending":
-			tx = tx.Where("orders.status IN ('pending', 'confirmed')")
-		case "preparing":
-			tx = tx.Where("orders.status = 'preparing'")
-		case "ready", "ready_for_pickup":
-			tx = tx.Where("orders.status = 'ready'")
+			return tx.Where(whereTabPlaced)
 		case "assigned", "rider_assigned":
-			tx = tx.Where("orders.status IN ('confirmed', 'assigned')")
+			return tx.Where(whereTabRiderAssigned)
+		case "preparing":
+			return tx.Where(whereTabPreparing)
+		case "ready", "ready_for_pickup":
+			return tx.Where(whereTabReady)
 		case "picked_up", "on_the_way":
-			tx = tx.Where("orders.status IN ('picked_up', 'on_the_way')")
+			return tx.Where(whereTabPickedUp)
 		case "delivered":
-			tx = tx.Where("orders.status = 'delivered'")
+			return tx.Where(whereTabDelivered)
 		case "cancelled", "canceled":
-			tx = tx.Where("orders.status IN ('cancelled', 'refunded')")
+			return tx.Where(whereTabCancelled)
 		default:
-			tx = tx.Where("orders.status = ?", st)
+			return tx.Where("orders.status = ?", st)
 		}
 	}
 
-	if q.Search != "" {
-		searchPattern := "%" + q.Search + "%"
-		tx = tx.Where("(orders.order_number ILIKE ? OR users.phone ILIKE ? OR users.full_name ILIKE ?)",
-			searchPattern, searchPattern, searchPattern)
-	}
-
 	var total int64
-	tx.Count(&total)
+	applyStatusTab(newBaseQuery(false), q.Status).Count(&total)
 
 	offset := (q.Page - 1) * q.Limit
-	items, err := r.fetchOrderItemsWithDetails(ctx, tx.Order("orders.created_at DESC").Offset(offset).Limit(q.Limit))
+	listTx := applyStatusTab(newBaseQuery(true), q.Status).
+		Order("orders.created_at DESC").
+		Offset(offset).
+		Limit(q.Limit)
+
+	items, err := r.fetchOrderItemsWithDetails(ctx, listTx)
 	if err != nil {
 		return nil, err
 	}
 
-	tabCounts := make(map[string]int64)
-	var allCount int64
-	r.db.WithContext(ctx).Model(&models.Order{}).Count(&allCount)
-	tabCounts["all"] = allCount
-	tabCounts["ALL"] = allCount
+	var allCount, placedCount, riderAssignedCount, preparingCount, readyCount, pickedUpCount, deliveredCount, cancelledCount int64
+	newBaseQuery(false).Count(&allCount)
+	newBaseQuery(false).Where(whereTabPlaced).Count(&placedCount)
+	newBaseQuery(false).Where(whereTabRiderAssigned).Count(&riderAssignedCount)
+	newBaseQuery(false).Where(whereTabPreparing).Count(&preparingCount)
+	newBaseQuery(false).Where(whereTabReady).Count(&readyCount)
+	newBaseQuery(false).Where(whereTabPickedUp).Count(&pickedUpCount)
+	newBaseQuery(false).Where(whereTabDelivered).Count(&deliveredCount)
+	newBaseQuery(false).Where(whereTabCancelled).Count(&cancelledCount)
 
-	var pendingCount, preparingCount, readyCount, onTheWayCount, deliveredCount, cancelledCount int64
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('pending', 'confirmed')").Count(&pendingCount)
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'preparing'").Count(&preparingCount)
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'ready'").Count(&readyCount)
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('picked_up', 'on_the_way')").Count(&onTheWayCount)
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status = 'delivered'").Count(&deliveredCount)
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("status IN ('cancelled', 'refunded')").Count(&cancelledCount)
-
-	tabCounts["pending"] = pendingCount
-	tabCounts["PLACED"] = pendingCount
-	tabCounts["placed"] = pendingCount
-
-	tabCounts["preparing"] = preparingCount
-	tabCounts["PREPARING"] = preparingCount
-
-	tabCounts["ready"] = readyCount
-	tabCounts["ready_for_pickup"] = readyCount
-	tabCounts["READY_FOR_PICKUP"] = readyCount
-
-	tabCounts["assigned"] = pendingCount
-	tabCounts["RIDER_ASSIGNED"] = onTheWayCount
-
-	tabCounts["on_the_way"] = onTheWayCount
-	tabCounts["picked_up"] = onTheWayCount
-	tabCounts["PICKED_UP"] = onTheWayCount
-
-	tabCounts["delivered"] = deliveredCount
-	tabCounts["DELIVERED"] = deliveredCount
-
-	tabCounts["cancelled"] = cancelledCount
-	tabCounts["CANCELLED"] = cancelledCount
+	tabCounts := map[string]int64{
+		"ALL":              allCount,
+		"all":              allCount,
+		"PLACED":           placedCount,
+		"placed":           placedCount,
+		"pending":          placedCount,
+		"RIDER_ASSIGNED":   riderAssignedCount,
+		"rider_assigned":   riderAssignedCount,
+		"assigned":         riderAssignedCount,
+		"PREPARING":        preparingCount,
+		"preparing":        preparingCount,
+		"READY_FOR_PICKUP": readyCount,
+		"ready_for_pickup": readyCount,
+		"ready":            readyCount,
+		"PICKED_UP":        pickedUpCount,
+		"picked_up":        pickedUpCount,
+		"on_the_way":       pickedUpCount,
+		"DELIVERED":        deliveredCount,
+		"delivered":        deliveredCount,
+		"CANCELLED":        cancelledCount,
+		"cancelled":        cancelledCount,
+	}
 
 	totalPages := int((total + int64(q.Limit) - 1) / int64(q.Limit))
 
@@ -442,16 +731,52 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	var merch models.Merchant
 	_ = r.db.WithContext(ctx).First(&merch, "id = ?", ord.MerchantID).Error
 
+	var driverSummary *DriverSummary
+	if ord.DriverID != nil {
+		var drv models.Driver
+		if err := r.db.WithContext(ctx).Preload("User").First(&drv, "id = ?", *ord.DriverID).Error; err == nil {
+			vt := ""
+			if drv.VehicleType != nil {
+				vt = *drv.VehicleType
+			}
+			vn := ""
+			if drv.VehicleNumber != nil {
+				vn = *drv.VehicleNumber
+			}
+			dName := ""
+			dPhone := ""
+			if drv.User != nil {
+				dName = drv.User.FullName
+				dPhone = drv.User.Phone
+			}
+			driverSummary = &DriverSummary{
+				ID:            drv.ID,
+				FullName:      dName,
+				Phone:         dPhone,
+				VehicleType:   vt,
+				VehicleNumber: vn,
+				Status:        drv.Status,
+				RatingAvg:     drv.RatingAvg,
+			}
+		}
+	}
+
 	var custOrderCount int64
 	r.db.WithContext(ctx).Model(&models.Order{}).Where("user_id = ?", ord.UserID).Count(&custOrderCount)
 
 	var custReturnCount int64
-	r.db.WithContext(ctx).Model(&models.Order{}).Where("user_id = ? AND status = 'cancelled'", ord.UserID).Count(&custReturnCount)
+	r.db.WithContext(ctx).Model(&models.Order{}).Where("user_id = ? AND status IN ('cancelled', 'refunded')", ord.UserID).Count(&custReturnCount)
 
 	returnRate := 0.0
 	if custOrderCount > 0 {
 		returnRate = (float64(custReturnCount) / float64(custOrderCount)) * 100.0
 	}
+
+	var activeSubCount int64
+	_ = r.db.WithContext(ctx).Model(&models.Subscription{}).
+		Where("user_id = ? AND status = 'active'", ord.UserID).
+		Count(&activeSubCount).Error
+	isVIP := activeSubCount > 0 || (custOrderCount >= 5 && returnRate <= 15.0)
 
 	riskLevel := "LOW"
 	riskColor := "#10B981"
@@ -489,11 +814,37 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	items := make([]OrderItemDetail, len(ord.Items))
 	for i, item := range ord.Items {
 		items[i] = OrderItemDetail{
-			ID:        item.ID,
-			ItemName:  item.ProductName,
-			Quantity:  item.Quantity,
-			UnitPrice: FromPaisa(item.UnitPrice),
-			Subtotal:  FromPaisa(item.TotalPrice),
+			ID:         item.ID,
+			ItemName:   item.ProductName,
+			Quantity:   item.Quantity,
+			UnitPrice:  FromPaisa(item.UnitPrice),
+			Subtotal:   FromPaisa(item.TotalPrice),
+			AddonsText: formatOrderItemAddons(item.SelectedVariants, item.SelectedAddons, item.SpecialInstructions),
+		}
+	}
+
+	var histModels []models.OrderStatusHistory
+	_ = r.db.WithContext(ctx).
+		Where("order_id = ?", ord.ID).
+		Order("created_at ASC").
+		Find(&histModels).Error
+
+	statusHistory := make([]OrderStatusHistoryItem, len(histModels))
+	for i, h := range histModels {
+		role := ""
+		if h.ChangedByRole != nil {
+			role = *h.ChangedByRole
+		}
+		note := ""
+		if h.Note != nil {
+			note = *h.Note
+		}
+		statusHistory[i] = OrderStatusHistoryItem{
+			ID:            h.ID,
+			Status:        h.Status,
+			ChangedByRole: role,
+			Note:          note,
+			CreatedAt:     h.CreatedAt,
 		}
 	}
 
@@ -516,11 +867,29 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	if ord.DeliveryAddress != nil {
 		deliveryAddr = *ord.DeliveryAddress
 	}
+	deliveryNotes := ""
+	if ord.DeliveryNote != nil {
+		deliveryNotes = *ord.DeliveryNote
+	}
+	promoCode := ""
+	if ord.PromoCode != nil {
+		promoCode = *ord.PromoCode
+	}
+	cancelReason := ""
+	if ord.CancelReason != nil {
+		cancelReason = *ord.CancelReason
+	}
+	cancelledBy := ""
+	if ord.CancelledBy != nil {
+		cancelledBy = *ord.CancelledBy
+	}
 
 	callStatus := "PENDING"
 	staffNotes := ""
 	handoverPIN := ""
 	deliveryOTP := ""
+	visitorIP := ""
+	userAgent := ""
 
 	if metadata != nil {
 		if cs, ok := metadata["call_status"].(string); ok && cs != "" {
@@ -534,6 +903,14 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		}
 		if dotp, ok := metadata["delivery_otp"].(string); ok {
 			deliveryOTP = dotp
+		}
+		if ip, ok := metadata["visitor_ip"].(string); ok && ip != "" {
+			visitorIP = ip
+		} else if ip, ok := metadata["ip_address"].(string); ok && ip != "" {
+			visitorIP = ip
+		}
+		if ua, ok := metadata["user_agent"].(string); ok && ua != "" {
+			userAgent = ua
 		}
 	}
 	if handoverPIN == "" {
@@ -553,13 +930,16 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		ID:              ord.ID,
 		OrderNumber:     ord.OrderNumber,
 		Status:          ord.Status,
+		OrderType:       ord.OrderType,
 		Subtotal:        FromPaisa(ord.Subtotal),
 		ItemsTotal:      FromPaisa(ord.Subtotal),
 		DeliveryFee:     FromPaisa(ord.DeliveryFee),
 		ServiceFee:      FromPaisa(ord.ServiceFee),
 		PlatformFee:     FromPaisa(ord.ServiceFee),
+		TaxAmount:       FromPaisa(ord.TaxAmount),
 		Discount:        FromPaisa(ord.DiscountAmount),
 		DiscountAmount:  FromPaisa(ord.DiscountAmount),
+		PromoCode:       promoCode,
 		Tip:             FromPaisa(ord.TipAmount),
 		RiderTip:        FromPaisa(ord.TipAmount),
 		TotalAmount:     FromPaisa(ord.TotalAmount),
@@ -567,6 +947,11 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		PaymentMethod:   pm,
 		PaymentStatus:   ord.PaymentStatus,
 		DeliveryAddress: deliveryAddr,
+		DeliveryNotes:   deliveryNotes,
+		CancelReason:    cancelReason,
+		CancelledBy:     cancelledBy,
+		DriverID:        ord.DriverID,
+		Driver:          driverSummary,
 		CallStatus:      callStatus,
 		StaffNotes:      staffNotes,
 		HandoverPIN:     handoverPIN,
@@ -579,6 +964,9 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 			ReturnRate:  returnRate,
 			RiskLevel:   riskLevel,
 			RiskColor:   riskColor,
+			IsVIP:       isVIP,
+			VisitorIP:   visitorIP,
+			UserAgent:   userAgent,
 		},
 		CustomerName:      customerName,
 		CustomerPhone:     customerPhone,
@@ -590,6 +978,7 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		MerchantAddress:   merchantAddress,
 		RestaurantAddress: merchantAddress,
 		Items:             items,
+		StatusHistory:     statusHistory,
 		Metadata:          metadata,
 		Consignment:       consignmentPtr,
 	}
@@ -597,28 +986,147 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	return resp, nil
 }
 
-func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error {
-	normalized := strings.ToLower(strings.TrimSpace(status))
-	switch normalized {
-	case "accepted_by_restaurant", "accepted":
-		normalized = "confirmed"
-	case "ready_for_pickup":
-		normalized = "ready"
-	case "rider_assigned", "assigned":
-		normalized = "confirmed"
+func (r *adminRepo) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status, cancelReason, note string, changedBy *uuid.UUID, changedByRole string) (string, error) {
+	normalized, err := NormalizeOrderStatus(status)
+	if err != nil {
+		return "", err
 	}
-	return r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("id = ?", id).
-		Updates(map[string]interface{}{
-			"status":     normalized,
-			"updated_at": time.Now(),
-		}).Error
+
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":     normalized,
+		"updated_at": now,
+	}
+
+	cleanReason := strings.TrimSpace(cancelReason)
+	cleanNote := strings.TrimSpace(note)
+
+	switch normalized {
+	case "confirmed":
+		updates["confirmed_at"] = now
+	case "preparing":
+		updates["preparing_at"] = now
+	case "ready":
+		updates["ready_at"] = now
+	case "picked_up":
+		updates["picked_up_at"] = now
+	case "delivered":
+		updates["delivered_at"] = now
+	case "cancelled":
+		updates["cancelled_at"] = now
+		updates["cancelled_by"] = "admin"
+		reason := cleanReason
+		if reason == "" {
+			reason = cleanNote
+		}
+		if reason != "" {
+			updates["cancel_reason"] = reason
+		}
+	}
+
+	role := strings.ToLower(strings.TrimSpace(changedByRole))
+	if role == "" {
+		role = "admin"
+	}
+	if len(role) > 20 {
+		role = role[:20]
+	}
+
+	historyNote := cleanNote
+	if historyNote == "" && cleanReason != "" {
+		historyNote = cleanReason
+	}
+	if historyNote == "" {
+		historyNote = fmt.Sprintf("Status updated to %s by admin", normalized)
+	}
+
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&models.Order{}).
+			Where("id = ?", id).
+			Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+
+		hist := models.OrderStatusHistory{
+			ID:            uuid.New(),
+			OrderID:       id,
+			Status:        normalized,
+			ChangedBy:     changedBy,
+			ChangedByRole: &role,
+			Note:          &historyNote,
+			CreatedAt:     now,
+		}
+		return tx.Create(&hist).Error
+	})
+	if err != nil {
+		return "", err
+	}
+	if normalized == "delivered" {
+		r.recordOrderCommissionLedger(ctx, id)
+	}
+	return normalized, nil
+}
+
+func (r *adminRepo) UpdatePaymentStatus(ctx context.Context, id uuid.UUID, paymentStatus, note string, changedBy *uuid.UUID, changedByRole string) (string, error) {
+	normalized, err := NormalizePaymentStatus(paymentStatus)
+	if err != nil {
+		return "", err
+	}
+
+	now := time.Now()
+	role := strings.ToLower(strings.TrimSpace(changedByRole))
+	if role == "" {
+		role = "admin"
+	}
+	if len(role) > 20 {
+		role = role[:20]
+	}
+
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ord models.Order
+		if err := tx.Select("id, status, payment_status").First(&ord, "id = ?", id).Error; err != nil {
+			return err
+		}
+
+		if err := tx.Model(&models.Order{}).
+			Where("id = ?", id).
+			Updates(map[string]interface{}{
+				"payment_status": normalized,
+				"updated_at":     now,
+			}).Error; err != nil {
+			return err
+		}
+
+		historyNote := fmt.Sprintf("Payment status changed from '%s' to '%s'", ord.PaymentStatus, normalized)
+		if cleanNote := strings.TrimSpace(note); cleanNote != "" {
+			historyNote = historyNote + " — " + cleanNote
+		}
+
+		hist := models.OrderStatusHistory{
+			ID:            uuid.New(),
+			OrderID:       id,
+			Status:        ord.Status,
+			ChangedBy:     changedBy,
+			ChangedByRole: &role,
+			Note:          &historyNote,
+			CreatedAt:     now,
+		}
+		return tx.Create(&hist).Error
+	})
+	if err != nil {
+		return "", err
+	}
+	return normalized, nil
 }
 
 func (r *adminRepo) UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error {
-	metadata := map[string]interface{}{"call_status": callStatus}
-	if notes != "" {
-		metadata["staff_notes"] = notes
+	metadata := map[string]interface{}{
+		"call_status": callStatus,
+		"staff_notes": notes,
 	}
 	metaJSON, _ := json.Marshal(metadata)
 	return r.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", id).
@@ -635,6 +1143,257 @@ func (r *adminRepo) GetConsignments(ctx context.Context, limit, offset int) ([]C
 	r.db.WithContext(ctx).Model(&CourierConsignment{}).Count(&total)
 	err := r.db.WithContext(ctx).Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, total, err
+}
+
+func (r *adminRepo) GetConsignmentByID(ctx context.Context, id uuid.UUID) (*CourierConsignment, error) {
+	var c CourierConsignment
+	if err := r.db.WithContext(ctx).First(&c, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (r *adminRepo) GetConsignmentByExternalRef(ctx context.Context, consignmentID, trackingCode string) (*CourierConsignment, error) {
+	var c CourierConsignment
+	tx := r.db.WithContext(ctx).Model(&CourierConsignment{})
+	if consignmentID != "" && trackingCode != "" {
+		tx = tx.Where("consignment_id = ? OR tracking_code = ?", consignmentID, trackingCode)
+	} else if consignmentID != "" {
+		tx = tx.Where("consignment_id = ?", consignmentID)
+	} else {
+		tx = tx.Where("tracking_code = ?", trackingCode)
+	}
+	if err := tx.First(&c).Error; err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (r *adminRepo) GetConsignmentsEnriched(ctx context.Context, q ConsignmentListQuery) ([]ConsignmentView, int64, CourierHubSummary, error) {
+	var summary CourierHubSummary
+
+	// 1. Server-side summary across ALL consignments (consistent with Dashboard Overview Banner)
+	var statusRows []struct {
+		Status    string
+		Cnt       int64
+		CODSum    int64
+		ChargeSum int64
+	}
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT LOWER(COALESCE(courier_status, 'placed')) AS status,
+		       COUNT(*) AS cnt,
+		       COALESCE(SUM(cod_amount), 0) AS cod_sum,
+		       COALESCE(SUM(courier_charge), 0) AS charge_sum
+		FROM courier_consignments
+		GROUP BY LOWER(COALESCE(courier_status, 'placed'))
+	`).Scan(&statusRows).Error
+
+	var deliveredCODPaisa, deliveredChargesPaisa, pendingCODPaisa, totalChargesPaisa int64
+	for _, row := range statusRows {
+		summary.TotalCount += row.Cnt
+		switch row.Status {
+		case "placed":
+			summary.PlacedCount += row.Cnt
+			pendingCODPaisa += row.CODSum
+			totalChargesPaisa += row.ChargeSum
+		case "in_transit", "picked_up":
+			summary.InTransitCount += row.Cnt
+			pendingCODPaisa += row.CODSum
+			totalChargesPaisa += row.ChargeSum
+		case "delivered":
+			summary.DeliveredCount += row.Cnt
+			deliveredCODPaisa += row.CODSum
+			deliveredChargesPaisa += row.ChargeSum
+			totalChargesPaisa += row.ChargeSum
+		case "cancelled":
+			summary.CancelledCount += row.Cnt
+		}
+	}
+	netSettlementPaisa := deliveredCODPaisa - deliveredChargesPaisa
+	if netSettlementPaisa < 0 {
+		netSettlementPaisa = 0
+	}
+	summary.DeliveredCODTaka = FromPaisa(deliveredCODPaisa)
+	summary.PendingCODTaka = FromPaisa(pendingCODPaisa)
+	summary.TotalChargesTaka = FromPaisa(totalChargesPaisa)
+	summary.NetSettlementTaka = FromPaisa(netSettlementPaisa)
+	summary.LastSyncedAt, _ = r.GetSetting(ctx, "courier:last_synced_at")
+
+	// 2. Filtered & paginated list joined with orders, users, merchants
+	whereClauses := []string{"1=1"}
+	args := []interface{}{}
+
+	if st := strings.ToLower(strings.TrimSpace(q.Status)); st != "" && st != "all" {
+		if st == "in_transit" {
+			whereClauses = append(whereClauses, "LOWER(c.courier_status) IN ('in_transit', 'picked_up')")
+		} else {
+			whereClauses = append(whereClauses, "LOWER(c.courier_status) = ?")
+			args = append(args, st)
+		}
+	}
+	if prov := strings.ToLower(strings.TrimSpace(q.Provider)); prov != "" && prov != "all" {
+		whereClauses = append(whereClauses, "LOWER(c.courier_name) = ?")
+		args = append(args, prov)
+	}
+	if srch := strings.TrimSpace(q.Search); srch != "" {
+		like := "%" + strings.ToLower(srch) + "%"
+		whereClauses = append(whereClauses, `(
+			LOWER(COALESCE(c.tracking_code, '')) LIKE ? OR
+			LOWER(COALESCE(c.consignment_id, '')) LIKE ? OR
+			LOWER(CAST(c.order_id AS TEXT)) LIKE ? OR
+			LOWER(COALESCE(o.order_number, '')) LIKE ? OR
+			LOWER(COALESCE(u.full_name, '')) LIKE ? OR
+			LOWER(COALESCE(u.phone, '')) LIKE ?
+		)`)
+		args = append(args, like, like, like, like, like, like)
+	}
+
+	whereSQL := strings.Join(whereClauses, " AND ")
+	baseFrom := `
+		FROM courier_consignments c
+		LEFT JOIN orders o ON o.id = c.order_id
+		LEFT JOIN users u ON u.id = o.user_id
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		WHERE ` + whereSQL
+
+	var total int64
+	if err := r.db.WithContext(ctx).Raw("SELECT COUNT(*) "+baseFrom, args...).Scan(&total).Error; err != nil {
+		return nil, 0, summary, err
+	}
+
+	offset := (q.Page - 1) * q.Limit
+	type rawRow struct {
+		ID              uuid.UUID
+		OrderID         uuid.UUID
+		OrderNumber     string
+		OrderStatus     string
+		PaymentMethod   string
+		PaymentStatus   string
+		OrderTotalPaisa int64
+		CustomerName    string
+		CustomerPhone   string
+		DeliveryAddress string
+		DeliveryNotes   string
+		MerchantName    string
+		CourierName     string
+		ConsignmentID   string
+		TrackingCode    string
+		CourierStatus   string
+		CODAmount       int64
+		CourierCharge   int64
+		RawResponse     string
+		CreatedAt       time.Time
+		UpdatedAt       time.Time
+	}
+
+	var rows []rawRow
+	selectSQL := `
+		SELECT c.id, c.order_id,
+		       COALESCE(o.order_number, '') AS order_number,
+		       COALESCE(o.status, '') AS order_status,
+		       COALESCE(o.payment_method, '') AS payment_method,
+		       COALESCE(o.payment_status, '') AS payment_status,
+		       COALESCE(o.total_amount, 0) AS order_total_paisa,
+		       COALESCE(u.full_name, '') AS customer_name,
+		       COALESCE(u.phone, '') AS customer_phone,
+		       COALESCE(o.delivery_address, '') AS delivery_address,
+		       COALESCE(o.delivery_note, '') AS delivery_notes,
+		       COALESCE(m.business_name, '') AS merchant_name,
+		       c.courier_name, c.consignment_id, c.tracking_code, c.courier_status,
+		       c.cod_amount, c.courier_charge, COALESCE(c.raw_response, '') AS raw_response,
+		       c.created_at, c.updated_at
+	` + baseFrom + ` ORDER BY c.created_at DESC LIMIT ? OFFSET ?`
+
+	queryArgs := append(append([]interface{}{}, args...), q.Limit, offset)
+	if err := r.db.WithContext(ctx).Raw(selectSQL, queryArgs...).Scan(&rows).Error; err != nil {
+		return nil, 0, summary, err
+	}
+
+	views := make([]ConsignmentView, len(rows))
+	for i, row := range rows {
+		views[i] = ConsignmentView{
+			ID:              row.ID,
+			OrderID:         row.OrderID,
+			OrderNumber:     row.OrderNumber,
+			OrderStatus:     row.OrderStatus,
+			PaymentMethod:   row.PaymentMethod,
+			PaymentStatus:   row.PaymentStatus,
+			OrderTotal:      FromPaisa(row.OrderTotalPaisa),
+			CustomerName:    row.CustomerName,
+			CustomerPhone:   row.CustomerPhone,
+			DeliveryAddress: row.DeliveryAddress,
+			DeliveryNotes:   row.DeliveryNotes,
+			MerchantName:    row.MerchantName,
+			CourierName:     row.CourierName,
+			ConsignmentID:   row.ConsignmentID,
+			TrackingCode:    row.TrackingCode,
+			CourierStatus:   row.CourierStatus,
+			CODAmount:       row.CODAmount,
+			CourierCharge:   row.CourierCharge,
+			Mode:            detectConsignmentMode(row.RawResponse),
+			RawResponse:     row.RawResponse,
+			CreatedAt:       row.CreatedAt,
+			UpdatedAt:       row.UpdatedAt,
+		}
+	}
+
+	return views, total, summary, nil
+}
+
+func (r *adminRepo) GetEligibleOrdersForCourier(ctx context.Context, limit int) ([]EligibleCourierOrder, error) {
+	type rawEligible struct {
+		ID              uuid.UUID
+		OrderNumber     string
+		Status          string
+		CustomerName    string
+		CustomerPhone   string
+		DeliveryAddress string
+		MerchantName    string
+		TotalPaisa      int64
+		PaymentMethod   string
+		CreatedAt       time.Time
+	}
+	var rows []rawEligible
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT o.id,
+		       COALESCE(o.order_number, '') AS order_number,
+		       COALESCE(o.status, '') AS status,
+		       COALESCE(u.full_name, 'Guest Customer') AS customer_name,
+		       COALESCE(u.phone, '') AS customer_phone,
+		       COALESCE(o.delivery_address, '') AS delivery_address,
+		       COALESCE(m.business_name, '') AS merchant_name,
+		       COALESCE(o.total_amount, 0) AS total_paisa,
+		       COALESCE(o.payment_method, 'cod') AS payment_method,
+		       o.created_at
+		FROM orders o
+		LEFT JOIN users u ON u.id = o.user_id
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		LEFT JOIN courier_consignments c ON c.order_id = o.id
+		WHERE c.id IS NULL
+		  AND o.status NOT IN ('delivered', 'cancelled', 'refunded')
+		ORDER BY o.created_at DESC
+		LIMIT ?
+	`, limit).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]EligibleCourierOrder, len(rows))
+	for i, row := range rows {
+		out[i] = EligibleCourierOrder{
+			ID:              row.ID,
+			OrderNumber:     row.OrderNumber,
+			Status:          row.Status,
+			CustomerName:    row.CustomerName,
+			CustomerPhone:   row.CustomerPhone,
+			DeliveryAddress: row.DeliveryAddress,
+			MerchantName:    row.MerchantName,
+			TotalAmount:     FromPaisa(row.TotalPaisa),
+			PaymentMethod:   row.PaymentMethod,
+			CreatedAt:       row.CreatedAt,
+		}
+	}
+	return out, nil
 }
 
 func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
@@ -670,17 +1429,27 @@ func (r *adminRepo) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 
 func (r *adminRepo) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
 	var cats []models.ProductCategory
-	tx := r.db.WithContext(ctx).Preload("Products").Preload("Merchant")
+	tx := r.db.WithContext(ctx).
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL")
+		}).
+		Preload("Merchant")
 	if merchantID != uuid.Nil {
 		tx = tx.Where("merchant_id = ?", merchantID)
 	}
-	err := tx.Order("sort_order DESC, name ASC").Find(&cats).Error
+	err := tx.Order("sort_order ASC, name ASC").Find(&cats).Error
 	return cats, err
 }
 
 func (r *adminRepo) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error) {
 	var cat models.ProductCategory
-	err := r.db.WithContext(ctx).Preload("Products").Preload("Merchant").Where("id = ?", id).First(&cat).Error
+	err := r.db.WithContext(ctx).
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL")
+		}).
+		Preload("Merchant").
+		Where("id = ?", id).
+		First(&cat).Error
 	if err != nil {
 		return nil, err
 	}
@@ -695,8 +1464,25 @@ func (r *adminRepo) UpdateCategory(ctx context.Context, cat *models.ProductCateg
 	return r.db.WithContext(ctx).Save(cat).Error
 }
 
+func (r *adminRepo) ReassignCategoryProductsMerchant(ctx context.Context, categoryID, newMerchantID uuid.UUID) error {
+	return r.db.WithContext(ctx).
+		Exec("UPDATE products SET merchant_id = ?, updated_at = now() WHERE category_id = ?", newMerchantID, categoryID).Error
+}
+
 func (r *adminRepo) DeleteCategory(ctx context.Context, id uuid.UUID) error {
-	return r.db.WithContext(ctx).Where("id = ?", id).Delete(&models.ProductCategory{}).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ?", id).Error; err != nil {
+			return err
+		}
+		res := tx.Where("id = ?", id).Delete(&models.ProductCategory{})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
 }
 
 func (r *adminRepo) GetBlockedIPs(ctx context.Context) ([]BlockedIP, error) {
@@ -971,6 +1757,38 @@ func (r *adminRepo) RemoveBlockedIP(ctx context.Context, id uuid.UUID) (string, 
 	return ipStr, err
 }
 
+func (r *adminRepo) RemoveBlockedIPByAddress(ctx context.Context, ip string) error {
+	cleanIP := strings.TrimSpace(ip)
+	if cleanIP == "" {
+		return fmt.Errorf("ip address is required")
+	}
+	_ = r.db.WithContext(ctx).Model(&VisitorLog{}).Where("ip_address = ?", cleanIP).Update("is_blocked", false).Error
+	_ = r.db.WithContext(ctx).Model(&BotActivityLog{}).Where("ip_address = ?", cleanIP).Update("action_taken", "ALLOWED").Error
+	return r.db.WithContext(ctx).Where("ip_address = ?", cleanIP).Delete(&BlockedIP{}).Error
+}
+
+func (r *adminRepo) GetUserDisplay(ctx context.Context, userID uuid.UUID) (string, string) {
+	if userID == uuid.Nil {
+		return "Admin", "ADMIN"
+	}
+	var user models.User
+	if err := r.db.WithContext(ctx).Select("full_name, role, phone, email").First(&user, "id = ?", userID).Error; err == nil {
+		name := strings.TrimSpace(user.FullName)
+		if name == "" && user.Email != nil {
+			name = strings.TrimSpace(*user.Email)
+		}
+		if name == "" {
+			name = user.Phone
+		}
+		role := strings.ToUpper(strings.TrimSpace(user.Role))
+		if role == "" {
+			role = "ADMIN"
+		}
+		return name, role
+	}
+	return "Admin", "ADMIN"
+}
+
 func (r *adminRepo) GetSetting(ctx context.Context, key string) (string, error) {
 	var s SystemSetting
 	err := r.db.WithContext(ctx).Where("key = ?", key).First(&s).Error
@@ -1001,21 +1819,15 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	return drivers, err
 }
 
-func (r *adminRepo) GetStores(ctx context.Context) ([]models.Merchant, error) {
-	var stores []models.Merchant
-	err := r.db.WithContext(ctx).Order("rating_avg DESC, business_name ASC").Find(&stores).Error
-	return stores, err
-}
-
 func (r *adminRepo) GetCustomers(ctx context.Context) ([]models.User, error) {
 	var users []models.User
 	err := r.db.WithContext(ctx).Where("role = ?", "customer").Order("created_at DESC").Find(&users).Error
 	return users, err
 }
 
-// Activity Logs, Visitor Analytics & Bot Intelligence
+// Activity Logs, Visitor Analytics & Bot Intelligence (100% Real DB Telemetry)
 
-func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, search string, page, limit int) (*ActivityResponse, error) {
+func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -1023,57 +1835,108 @@ func (r *adminRepo) GetActivities(ctx context.Context, rangeFilter, search strin
 		limit = 20
 	}
 	offset := (page - 1) * limit
+	rangeStart, rangeEnd := resolveRangeBounds(rangeFilter)
 
-	query := r.db.WithContext(ctx).Model(&ActivityLog{})
+	query := r.db.WithContext(ctx).Model(&ActivityLog{}).
+		Where("created_at >= ? AND created_at < ?", rangeStart, rangeEnd)
 
-	if search != "" {
-		s := "%" + strings.ToLower(search) + "%"
-		query = query.Where("LOWER(action) LIKE ? OR LOWER(details) LIKE ? OR LOWER(user_name) LIKE ?", s, s, s)
+	if strings.EqualFold(strings.TrimSpace(scope), "my") && userID != uuid.Nil {
+		query = query.Where("user_id = ?", userID)
 	}
 
-	switch rangeFilter {
-	case "today":
-		query = query.Where("created_at >= NOW() - INTERVAL '24 hours'")
-	case "yesterday":
-		query = query.Where("created_at >= NOW() - INTERVAL '48 hours' AND created_at < NOW() - INTERVAL '24 hours'")
-	case "7days":
-		query = query.Where("created_at >= NOW() - INTERVAL '7 days'")
-	case "30days":
-		query = query.Where("created_at >= NOW() - INTERVAL '30 days'")
-	case "this_month":
-		query = query.Where("created_at >= date_trunc('month', NOW())")
+	if search != "" {
+		s := "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
+		query = query.Where("LOWER(action) LIKE ? OR LOWER(details) LIKE ? OR LOWER(user_name) LIKE ? OR LOWER(entity_id) LIKE ?", s, s, s, s)
 	}
 
 	var total int64
 	query.Count(&total)
 
 	var activities []ActivityLog
-	err := query.Order("created_at DESC").Limit(limit).Offset(offset).Find(&activities).Error
-	if err != nil {
+	if err := query.Order("created_at DESC").Limit(limit).Offset(offset).Find(&activities).Error; err != nil {
 		return nil, err
 	}
+	if activities == nil {
+		activities = []ActivityLog{}
+	}
 
+	// Real order & activity summary for the selected date range
+	var summary ActivitySummary
+	summary.TotalActivities = total
+
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ?", rangeStart, rangeEnd).
+		Count(&summary.OrdersCreated)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status IN ('confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'on_the_way', 'delivered')", rangeStart, rangeEnd).
+		Count(&summary.OrdersConfirmed)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status = 'delivered'", rangeStart, rangeEnd).
+		Count(&summary.OrdersDelivered)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status = 'cancelled'", rangeStart, rangeEnd).
+		Count(&summary.OrdersCancelled)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status = 'refunded'", rangeStart, rangeEnd).
+		Count(&summary.OrdersReturned)
+
+	var revPaisa int64
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled', 'refunded')", rangeStart, rangeEnd).
+		Select("COALESCE(SUM(total_amount), 0)").
+		Scan(&revPaisa)
+	summary.TotalRevenue = FromPaisa(revPaisa)
+
+	callQuery := r.db.WithContext(ctx).Model(&ActivityLog{}).
+		Where("created_at >= ? AND created_at < ? AND (UPPER(entity_type) = 'CALL' OR LOWER(action) LIKE '%call%')", rangeStart, rangeEnd)
+	if strings.EqualFold(strings.TrimSpace(scope), "my") && userID != uuid.Nil {
+		callQuery = callQuery.Where("user_id = ?", userID)
+	}
+	callQuery.Count(&summary.CallsVerified)
+
+	// Real 14-day timeline backed strictly by orders & activity_logs
 	timeline := make([]ActivityTimelinePoint, 0, 14)
 	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	for i := 13; i >= 0; i-- {
-		dayStart := now.AddDate(0, 0, -i).Truncate(24 * time.Hour)
-		dayEnd := dayStart.Add(24 * time.Hour)
-		var count int64
-		r.db.WithContext(ctx).Model(&ActivityLog{}).
-			Where("created_at >= ? AND created_at < ?", dayStart, dayEnd).
-			Count(&count)
+		dayStart := todayStart.AddDate(0, 0, -i)
+		dayEnd := dayStart.AddDate(0, 0, 1)
+
+		var orderCount, dayRevPaisa int64
+		r.db.WithContext(ctx).Model(&models.Order{}).
+			Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled', 'refunded')", dayStart, dayEnd).
+			Select("COUNT(*), COALESCE(SUM(total_amount), 0)").
+			Row().Scan(&orderCount, &dayRevPaisa)
+
+		var actCount int64
+		actDayQ := r.db.WithContext(ctx).Model(&ActivityLog{}).
+			Where("created_at >= ? AND created_at < ?", dayStart, dayEnd)
+		if strings.EqualFold(strings.TrimSpace(scope), "my") && userID != uuid.Nil {
+			actDayQ = actDayQ.Where("user_id = ?", userID)
+		}
+		actDayQ.Count(&actCount)
+
+		dayRev := FromPaisa(dayRevPaisa)
+		amtStr := ""
+		if dayRev > 0 {
+			amtStr = fmt.Sprintf("৳%.0f", dayRev)
+		}
 
 		timeline = append(timeline, ActivityTimelinePoint{
 			Date:        dayStart.Format("Jan 2"),
-			Count:       count,
-			IsHighlight: count > 0,
-			Amount:      fmt.Sprintf("৳%d", count*350),
+			Count:       orderCount,
+			Orders:      orderCount,
+			Activities:  actCount,
+			Revenue:     dayRev,
+			IsHighlight: orderCount > 0 || actCount > 0,
+			Amount:      amtStr,
 		})
 	}
 
 	return &ActivityResponse{
 		Activities: activities,
 		Timeline:   timeline,
+		Summary:    summary,
 		Total:      total,
 	}, nil
 }
@@ -1082,94 +1945,185 @@ func (r *adminRepo) CreateActivity(ctx context.Context, act *ActivityLog) error 
 	return r.db.WithContext(ctx).Create(act).Error
 }
 
-func (r *adminRepo) GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error) {
-	query := r.db.WithContext(ctx).Model(&VisitorLog{})
+func (r *adminRepo) RecordVisitorEvent(ctx context.Context, log *VisitorLog) error {
+	if log.EventType == "" {
+		log.EventType = "PAGEVIEW"
+	}
+	if log.TrafficSource == "" {
+		log.TrafficSource = "Direct"
+	}
+	if log.DeviceType == "" {
+		log.DeviceType = "Desktop"
+	}
+	if log.Location == "" {
+		log.Location = "Unknown"
+	}
+	if log.Country == "" {
+		log.Country = "Unknown"
+	}
+	if log.CreatedAt.IsZero() {
+		log.CreatedAt = time.Now()
+	}
+	return r.db.WithContext(ctx).Create(log).Error
+}
 
-	switch rangeFilter {
-	case "yesterday":
-		query = query.Where("created_at >= NOW() - INTERVAL '48 hours' AND created_at < NOW() - INTERVAL '24 hours'")
-	case "7days":
-		query = query.Where("created_at >= NOW() - INTERVAL '7 days'")
-	case "30days":
-		query = query.Where("created_at >= NOW() - INTERVAL '30 days'")
-	case "this_month":
-		query = query.Where("created_at >= date_trunc('month', NOW())")
-	default:
-		query = query.Where("created_at >= NOW() - INTERVAL '24 hours'")
+func (r *adminRepo) GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error) {
+	rangeStart, rangeEnd := resolveRangeBounds(rangeFilter)
+
+	base := func() *gorm.DB {
+		return r.db.WithContext(ctx).Model(&VisitorLog{}).
+			Where("is_bot = false AND created_at >= ? AND created_at < ?", rangeStart, rangeEnd)
 	}
 
 	var totalPV int64
-	query.Count(&totalPV)
-	if totalPV == 0 {
-		totalPV = 95
-	}
+	base().Where("COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW'").Count(&totalPV)
 
 	var uniqueVisitors int64
-	query.Distinct("session_id").Count(&uniqueVisitors)
-	if uniqueVisitors == 0 {
-		uniqueVisitors = 48
-	}
+	base().Distinct("session_id").Count(&uniqueVisitors)
 
 	var liveCount int64
 	r.db.WithContext(ctx).Model(&VisitorLog{}).
-		Where("created_at >= NOW() - INTERVAL '15 minutes'").
+		Where("is_bot = false AND created_at >= NOW() - INTERVAL '5 minutes'").
 		Distinct("session_id").Count(&liveCount)
-	if liveCount < 8 {
-		liveCount = 14
-	}
 
 	var contentRaw, cartRaw, checkoutRaw, orderRaw int64
-	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url = '/' OR path_url LIKE '/restaurants%'").Count(&contentRaw)
-	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url LIKE '/cart%'").Count(&cartRaw)
-	r.db.WithContext(ctx).Model(&VisitorLog{}).Where("path_url LIKE '%checkout%' OR path_url LIKE '/track%'").Count(&checkoutRaw)
-	r.db.WithContext(ctx).Model(&models.Order{}).Count(&orderRaw)
+	base().Where("event_type = 'VIEW_CONTENT' OR (COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW' AND (path_url LIKE '/restaurants/%' OR path_url LIKE '/product/%'))").
+		Count(&contentRaw)
+	base().Where("event_type = 'ADD_TO_CART' OR (COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW' AND path_url LIKE '/cart%')").
+		Count(&cartRaw)
+	base().Where("event_type = 'INITIATE_CHECKOUT' OR (COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW' AND path_url LIKE '%checkout%')").
+		Count(&checkoutRaw)
+	r.db.WithContext(ctx).Model(&models.Order{}).
+		Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled', 'refunded')", rangeStart, rangeEnd).
+		Count(&orderRaw)
 
-	if contentRaw == 0 {
-		contentRaw = totalPV / 2
-	}
-	if cartRaw == 0 {
-		cartRaw = contentRaw / 3
-	}
-	if checkoutRaw == 0 {
-		checkoutRaw = cartRaw / 2
-	}
-
-	conversionRate := "৩.৮% অর্ডার সাকসেস"
+	conversionPct := 0.0
 	if uniqueVisitors > 0 && orderRaw > 0 {
-		pct := float64(orderRaw) / float64(uniqueVisitors) * 100
-		if pct > 10 {
-			pct = 4.2
+		conversionPct = math.Round((float64(orderRaw)/float64(uniqueVisitors))*1000) / 10
+		if conversionPct > 100 {
+			conversionPct = 100
 		}
-		conversionRate = fmt.Sprintf("%.1f%% অর্ডার সাকসেস", pct)
 	}
 
-	trafficSources := []TrafficSourceStat{
-		{Name: "Direct (সরাসরি ইউআরএল ও বুকমার্ক)", Count: int64(float64(totalPV) * 0.75), Percentage: 75, Color: "bg-[#5B4DFF]"},
-		{Name: "Facebook Ads (সোশ্যাল প্রচার)", Count: int64(float64(totalPV) * 0.18), Percentage: 18, Color: "bg-indigo-500"},
-		{Name: "Google Search & Referral (অর্গানিক)", Count: int64(float64(totalPV) * 0.07), Percentage: 7, Color: "bg-violet-400"},
+	// Real Device Breakdown
+	type deviceRow struct {
+		DeviceType string
+		Cnt        int64
+	}
+	var deviceRows []deviceRow
+	base().Select("COALESCE(NULLIF(device_type, ''), 'Desktop') AS device_type, COUNT(DISTINCT session_id) AS cnt").
+		Group("COALESCE(NULLIF(device_type, ''), 'Desktop')").
+		Scan(&deviceRows)
+
+	var devStat DeviceBreakdownStat
+	for _, dr := range deviceRows {
+		switch strings.ToLower(dr.DeviceType) {
+		case "mobile":
+			devStat.Mobile += dr.Cnt
+		case "tablet":
+			devStat.Tablet += dr.Cnt
+		default:
+			devStat.Desktop += dr.Cnt
+		}
+	}
+	devTotal := devStat.Desktop + devStat.Mobile + devStat.Tablet
+	if devTotal > 0 {
+		devStat.DesktopPct = int(math.Round(float64(devStat.Desktop) * 100.0 / float64(devTotal)))
+		devStat.MobilePct = int(math.Round(float64(devStat.Mobile) * 100.0 / float64(devTotal)))
+		devStat.TabletPct = int(math.Round(float64(devStat.Tablet) * 100.0 / float64(devTotal)))
 	}
 
-	popularPages := []PopularPageStat{
-		{Name: "হোমপেজ", Path: "/", Views: int64(float64(totalPV) * 0.45)},
-		{Name: "কাচ্চি ভাই রেস্তোরাঁ মেনু", Path: "/restaurants/1", Views: int64(float64(totalPV) * 0.25)},
-		{Name: "টার্বো এক্সপ্রেস মার্ট", Path: "/?category=GROCERY_MART", Views: int64(float64(totalPV) * 0.15)},
-		{Name: "কার্ট ও চেকআউট", Path: "/cart", Views: int64(float64(totalPV) * 0.10)},
-		{Name: "অর্ডার ট্র্যাকিং", Path: "/track/1", Views: int64(float64(totalPV) * 0.05)},
+	// Real Traffic Sources
+	type sourceRow struct {
+		Name string
+		Cnt  int64
+	}
+	var sourceRows []sourceRow
+	base().Where("COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW'").
+		Select("COALESCE(NULLIF(traffic_source, ''), 'Direct') AS name, COUNT(*) AS cnt").
+		Group("COALESCE(NULLIF(traffic_source, ''), 'Direct')").
+		Order("cnt DESC").
+		Limit(6).
+		Scan(&sourceRows)
+
+	sourceColors := []string{"bg-[#5B4DFF]", "bg-indigo-500", "bg-violet-500", "bg-blue-500", "bg-emerald-500", "bg-slate-400"}
+	trafficSources := make([]TrafficSourceStat, 0, len(sourceRows))
+	for i, sr := range sourceRows {
+		pct := 0
+		if totalPV > 0 {
+			pct = int(math.Round(float64(sr.Cnt) * 100.0 / float64(totalPV)))
+		}
+		trafficSources = append(trafficSources, TrafficSourceStat{
+			Name:       sr.Name,
+			Count:      sr.Cnt,
+			Percentage: pct,
+			Color:      sourceColors[i%len(sourceColors)],
+		})
 	}
 
-	geoLocations := []GeoLocationStat{
-		{Name: "ঢাকা (ধানমন্ডি ও লালমাটিয়া)", Country: "বাংলাদেশ", Visitors: int64(float64(uniqueVisitors) * 0.52), Percentage: 52},
-		{Name: "ঢাকা (গুলশান ও বনানী)", Country: "বাংলাদেশ", Visitors: int64(float64(uniqueVisitors) * 0.28), Percentage: 28},
-		{Name: "চট্টগ্রাম (জিইসি সার্কেল)", Country: "বাংলাদেশ", Visitors: int64(float64(uniqueVisitors) * 0.12), Percentage: 12},
-		{Name: "Ashburn, VA", Country: "United States", Visitors: int64(float64(uniqueVisitors) * 0.05), Percentage: 5},
-		{Name: "Singapore", Country: "Singapore", Visitors: int64(float64(uniqueVisitors) * 0.03), Percentage: 3},
+	// Real Popular Pages
+	type pageRow struct {
+		PathName string
+		PathURL  string
+		Views    int64
+	}
+	var pageRows []pageRow
+	base().Where("COALESCE(event_type, 'PAGEVIEW') = 'PAGEVIEW'").
+		Select("MAX(COALESCE(NULLIF(path_name, ''), path_url)) AS path_name, path_url, COUNT(*) AS views").
+		Group("path_url").
+		Order("views DESC").
+		Limit(8).
+		Scan(&pageRows)
+
+	popularPages := make([]PopularPageStat, 0, len(pageRows))
+	for _, pr := range pageRows {
+		name := pr.PathName
+		if name == "" {
+			name = pr.PathURL
+		}
+		popularPages = append(popularPages, PopularPageStat{
+			Name:  name,
+			Path:  pr.PathURL,
+			Views: pr.Views,
+		})
+	}
+
+	// Real Geo Locations
+	type geoRow struct {
+		Location string
+		Country  string
+		Visitors int64
+	}
+	var geoRows []geoRow
+	base().Select("COALESCE(NULLIF(location, ''), 'Unknown') AS location, COALESCE(NULLIF(country, ''), 'Unknown') AS country, COUNT(DISTINCT session_id) AS visitors").
+		Group("COALESCE(NULLIF(location, ''), 'Unknown'), COALESCE(NULLIF(country, ''), 'Unknown')").
+		Order("visitors DESC").
+		Limit(8).
+		Scan(&geoRows)
+
+	geoLocations := make([]GeoLocationStat, 0, len(geoRows))
+	for _, gr := range geoRows {
+		pct := 0
+		if uniqueVisitors > 0 {
+			pct = int(math.Round(float64(gr.Visitors) * 100.0 / float64(uniqueVisitors)))
+		}
+		geoLocations = append(geoLocations, GeoLocationStat{
+			Name:       gr.Location,
+			Country:    gr.Country,
+			Visitors:   gr.Visitors,
+			Percentage: pct,
+		})
 	}
 
 	return &VisitorStatsResponse{
-		LiveOnlineCount: liveCount,
-		UniqueVisitors:  fmt.Sprintf("%d টি সেশন", uniqueVisitors),
-		Pageviews:       fmt.Sprintf("%d বার ভিউ", totalPV),
-		ConversionRate:  conversionRate,
+		LiveOnlineCount:     liveCount,
+		UniqueVisitorsCount: uniqueVisitors,
+		PageviewsCount:      totalPV,
+		ConversionRatePct:   conversionPct,
+		UniqueVisitors:      fmt.Sprintf("%d", uniqueVisitors),
+		Pageviews:           fmt.Sprintf("%d", totalPV),
+		ConversionRate:      fmt.Sprintf("%.1f%%", conversionPct),
+		DeviceBreakdown:     devStat,
 		Funnel: FunnelStats{
 			PVRaw:       totalPV,
 			ContentRaw:  contentRaw,
@@ -1183,76 +2137,85 @@ func (r *adminRepo) GetVisitorStats(ctx context.Context, rangeFilter string) (*V
 	}, nil
 }
 
-func (r *adminRepo) GetVisitorLogs(ctx context.Context, limit int, search string) ([]VisitorLog, error) {
+func (r *adminRepo) GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error) {
 	if limit < 1 || limit > 100 {
 		limit = 30
 	}
-	query := r.db.WithContext(ctx).Model(&VisitorLog{})
+	query := r.db.WithContext(ctx).Model(&VisitorLog{}).Where("is_bot = false")
+	if rangeFilter != "" {
+		rangeStart, rangeEnd := resolveRangeBounds(rangeFilter)
+		query = query.Where("created_at >= ? AND created_at < ?", rangeStart, rangeEnd)
+	}
 	if search != "" {
-		s := "%" + strings.ToLower(search) + "%"
-		query = query.Where("LOWER(ip_address) LIKE ? OR LOWER(path_name) LIKE ? OR LOWER(location) LIKE ?", s, s, s)
+		s := "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
+		query = query.Where("LOWER(ip_address) LIKE ? OR LOWER(path_name) LIKE ? OR LOWER(path_url) LIKE ? OR LOWER(location) LIKE ? OR LOWER(traffic_source) LIKE ?", s, s, s, s, s)
 	}
 	var logs []VisitorLog
-	err := query.Order("created_at DESC").Limit(limit).Find(&logs).Error
-	return logs, err
+	if err := query.Order("created_at DESC").Limit(limit).Find(&logs).Error; err != nil {
+		return nil, err
+	}
+	if logs == nil {
+		return []VisitorLog{}, nil
+	}
+
+	// Sync live blocked status against blocked_ips table
+	var blockedIPs []string
+	_ = r.db.WithContext(ctx).Table("blocked_ips").Pluck("ip_address", &blockedIPs).Error
+	blockedMap := make(map[string]bool, len(blockedIPs))
+	for _, bip := range blockedIPs {
+		blockedMap[bip] = true
+	}
+	for i := range logs {
+		logs[i].IsBlocked = blockedMap[logs[i].IPAddress]
+	}
+
+	return logs, nil
+}
+
+func formatBandwidthKB(kb float64) string {
+	if kb <= 0 {
+		return "0 KB"
+	}
+	if kb < 1024 {
+		return fmt.Sprintf("%.1f KB", kb)
+	}
+	return fmt.Sprintf("%.2f MB", kb/1024.0)
 }
 
 func (r *adminRepo) GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error) {
-	query := r.db.WithContext(ctx).Model(&BotActivityLog{})
+	if rangeFilter == "" {
+		rangeFilter = "7days"
+	}
+	rangeStart, rangeEnd := resolveRangeBounds(rangeFilter)
 
-	switch rangeFilter {
-	case "today":
-		query = query.Where("created_at >= NOW() - INTERVAL '24 hours'")
-	case "yesterday":
-		query = query.Where("created_at >= NOW() - INTERVAL '48 hours' AND created_at < NOW() - INTERVAL '24 hours'")
-	case "30days":
-		query = query.Where("created_at >= NOW() - INTERVAL '30 days'")
-	case "this_month":
-		query = query.Where("created_at >= date_trunc('month', NOW())")
-	default:
-		query = query.Where("created_at >= NOW() - INTERVAL '7 days'")
+	base := func() *gorm.DB {
+		return r.db.WithContext(ctx).Model(&BotActivityLog{}).
+			Where("created_at >= ? AND created_at < ?", rangeStart, rangeEnd)
 	}
 
-	var totalVisits int64
-	query.Count(&totalVisits)
-	if totalVisits == 0 {
-		totalVisits = 109
-	}
+	var totalVisits, uniqueBots, searchEngines, aiCrawlers, scrapers, blockedVisits, allowedVisits int64
+	var totalBandwidthKB float64
 
-	var uniqueBots int64
-	query.Distinct("bot_name").Count(&uniqueBots)
-	if uniqueBots == 0 {
-		uniqueBots = 18
-	}
-
-	var searchEngines, aiCrawlers, scrapers int64
-	r.db.WithContext(ctx).Model(&BotActivityLog{}).Where("bot_type = 'SEARCH_ENGINE'").Count(&searchEngines)
-	r.db.WithContext(ctx).Model(&BotActivityLog{}).Where("bot_type = 'AI_CRAWLER'").Count(&aiCrawlers)
-	r.db.WithContext(ctx).Model(&BotActivityLog{}).Where("bot_type = 'SCRAPER'").Count(&scrapers)
-
-	if searchEngines == 0 {
-		searchEngines = int64(float64(totalVisits) * 0.70)
-	}
-	if aiCrawlers == 0 {
-		aiCrawlers = int64(float64(totalVisits) * 0.18)
-	}
-	if scrapers == 0 {
-		scrapers = int64(float64(totalVisits) * 0.12)
-	}
+	base().Count(&totalVisits)
+	base().Distinct("bot_name").Count(&uniqueBots)
+	base().Where("bot_type = 'SEARCH_ENGINE'").Count(&searchEngines)
+	base().Where("bot_type = 'AI_CRAWLER'").Count(&aiCrawlers)
+	base().Where("bot_type = 'SCRAPER'").Count(&scrapers)
+	base().Where("action_taken = 'BLOCKED'").Count(&blockedVisits)
+	base().Where("action_taken = 'ALLOWED'").Count(&allowedVisits)
+	base().Select("COALESCE(SUM(bandwidth_kb), 0)").Scan(&totalBandwidthKB)
 
 	dailyChart := make([]BotDailyPoint, 0, 7)
 	now := time.Now()
-	maxVisits := int64(1)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	maxVisits := int64(0)
 	for i := 6; i >= 0; i-- {
-		dayStart := now.AddDate(0, 0, -i).Truncate(24 * time.Hour)
-		dayEnd := dayStart.Add(24 * time.Hour)
+		dayStart := todayStart.AddDate(0, 0, -i)
+		dayEnd := dayStart.AddDate(0, 0, 1)
 		var cnt int64
 		r.db.WithContext(ctx).Model(&BotActivityLog{}).
 			Where("created_at >= ? AND created_at < ?", dayStart, dayEnd).
 			Count(&cnt)
-		if cnt == 0 {
-			cnt = int64(8 + (i*4)%15)
-		}
 		if cnt > maxVisits {
 			maxVisits = cnt
 		}
@@ -1262,9 +2225,14 @@ func (r *adminRepo) GetBotMetrics(ctx context.Context, rangeFilter string) (*Bot
 		})
 	}
 	for i := range dailyChart {
-		dailyChart[i].HeightPct = int((float64(dailyChart[i].Visits) / float64(maxVisits)) * 100)
-		if dailyChart[i].HeightPct < 15 {
-			dailyChart[i].HeightPct = 15
+		if maxVisits > 0 && dailyChart[i].Visits > 0 {
+			pct := int(math.Round((float64(dailyChart[i].Visits) / float64(maxVisits)) * 100.0))
+			if pct < 8 {
+				pct = 8
+			}
+			dailyChart[i].HeightPct = pct
+		} else {
+			dailyChart[i].HeightPct = 0
 		}
 	}
 
@@ -1274,22 +2242,51 @@ func (r *adminRepo) GetBotMetrics(ctx context.Context, rangeFilter string) (*Bot
 		SearchEngines: searchEngines,
 		AICrawlers:    aiCrawlers,
 		Scrapers:      scrapers,
-		Bandwidth:     fmt.Sprintf("%.1f MB", float64(totalVisits)*0.08),
+		BlockedVisits: blockedVisits,
+		AllowedVisits: allowedVisits,
+		BandwidthKB:   math.Round(totalBandwidthKB*100) / 100,
+		Bandwidth:     formatBandwidthKB(totalBandwidthKB),
 		DailyChart:    dailyChart,
 	}, nil
 }
 
-func (r *adminRepo) GetBotLogs(ctx context.Context, limit int, botType string) ([]BotActivityLog, error) {
+func (r *adminRepo) GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error) {
 	if limit < 1 || limit > 100 {
 		limit = 30
 	}
 	query := r.db.WithContext(ctx).Model(&BotActivityLog{})
-	if botType != "" {
+	if rangeFilter != "" {
+		rangeStart, rangeEnd := resolveRangeBounds(rangeFilter)
+		query = query.Where("created_at >= ? AND created_at < ?", rangeStart, rangeEnd)
+	}
+	if botType != "" && botType != "ALL" {
 		query = query.Where("bot_type = ?", botType)
 	}
+	if search != "" {
+		s := "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
+		query = query.Where("LOWER(bot_name) LIKE ? OR LOWER(ip_address) LIKE ? OR LOWER(path_url) LIKE ? OR LOWER(user_agent) LIKE ?", s, s, s, s)
+	}
 	var logs []BotActivityLog
-	err := query.Order("created_at DESC").Limit(limit).Find(&logs).Error
-	return logs, err
+	if err := query.Order("created_at DESC").Limit(limit).Find(&logs).Error; err != nil {
+		return nil, err
+	}
+	if logs == nil {
+		return []BotActivityLog{}, nil
+	}
+
+	var blockedIPs []string
+	_ = r.db.WithContext(ctx).Table("blocked_ips").Pluck("ip_address", &blockedIPs).Error
+	blockedMap := make(map[string]bool, len(blockedIPs))
+	for _, bip := range blockedIPs {
+		blockedMap[bip] = true
+	}
+	for i := range logs {
+		if blockedMap[logs[i].IPAddress] {
+			logs[i].ActionTaken = "BLOCKED"
+		}
+	}
+
+	return logs, nil
 }
 
 func (r *adminRepo) GetBotPolicies(ctx context.Context) ([]BotCrawlerPolicy, error) {

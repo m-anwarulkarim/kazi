@@ -1,4 +1,5 @@
-<script lang="ts">
+﻿<script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -12,12 +13,17 @@
 	]);
 	let input = $state('');
 	let streaming = $state(false);
+	let activeController: AbortController | null = null;
 
 	const SUGGESTIONS = [
 		'৫০০ টাকার মধ্যে সেরা কাচ্চি বিরিয়ানি সাজেস্ট করো',
 		'আজ রাতের ডিনারের জন্য হেলদি লো-কার্ব খাবার কী আছে?',
 		'কাজী প্রাইম মেম্বারশিপের সুবিধাগুলো কী কী?'
 	];
+
+	onDestroy(() => {
+		activeController?.abort();
+	});
 
 	async function sendMessage(textOverride?: string) {
 		const text = (textOverride || input).trim();
@@ -26,6 +32,8 @@
 		messages = [...messages, { role: 'user', content: text }, { role: 'assistant', content: '' }];
 		const idx = messages.length - 1;
 		streaming = true;
+		const controller = new AbortController();
+		activeController = controller;
 
 		try {
 			if (auth.token) {
@@ -35,7 +43,8 @@
 						'Content-Type': 'application/json',
 						Authorization: `Bearer ${auth.token}`
 					},
-					body: JSON.stringify({ message: text, lang: 'bn' })
+					body: JSON.stringify({ message: text, lang: 'bn' }),
+					signal: controller.signal
 				});
 
 				if (res.ok && res.body) {
@@ -69,7 +78,8 @@
 			const pubRes = await fetch('/api/v1/ai/chat/public', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ message: text, language: 'bn' })
+				body: JSON.stringify({ message: text, language: 'bn' }),
+				signal: controller.signal
 			});
 			if (pubRes.ok) {
 				const data = await pubRes.json();
@@ -81,8 +91,11 @@
 				messages[idx].content = 'দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।';
 			}
 		} catch {
-			messages[idx].content = 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।';
+			if (!messages[idx].content.trim()) {
+				messages[idx].content = 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।';
+			}
 		} finally {
+			activeController = null;
 			streaming = false;
 		}
 	}

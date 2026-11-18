@@ -81,6 +81,45 @@ var defaultFeatureSpecs = []featureSpec{
 	{Key: "marketing_gen", Label: "মার্কেটিং কপি জেনারেটর", Budget: 100},
 }
 
+// TruncateRunes truncates s to at most max Unicode runes without splitting multi-byte UTF-8 characters (e.g. Bengali).
+func TruncateRunes(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max])
+}
+
+// ResolveProviderName infers the provider identifier ("gemini", "claude", "openai", or "mock") from an AIProvider.
+func ResolveProviderName(provider AIProvider) string {
+	if provider == nil {
+		return "mock"
+	}
+	lower := strings.ToLower(strings.TrimSpace(provider.ModelName()))
+	switch {
+	case strings.Contains(lower, "gemini"):
+		return "gemini"
+	case strings.Contains(lower, "claude"):
+		return "claude"
+	case strings.Contains(lower, "gpt") || strings.Contains(lower, "openai"):
+		return "openai"
+	default:
+		return "mock"
+	}
+}
+
+// DefaultFeatureFlags returns a fresh map of all default AI feature flags enabled.
+func DefaultFeatureFlags() map[string]bool {
+	flags := make(map[string]bool, len(defaultFeatureSpecs))
+	for _, spec := range defaultFeatureSpecs {
+		flags[spec.Key] = true
+	}
+	return flags
+}
+
 // GovernanceTracker maintains thread-safe telemetry, safety checks, and audit logs.
 type GovernanceTracker struct {
 	mu              sync.RWMutex
@@ -157,12 +196,35 @@ func (g *GovernanceTracker) CheckContentSafety(text string) (bool, string) {
 	if lower == "" {
 		return true, ""
 	}
+
+	mode := "balanced"
+	if g != nil {
+		g.mu.RLock()
+		if g.config.ContentFilterMode != "" {
+			mode = g.config.ContentFilterMode
+		}
+		g.mu.RUnlock()
+	}
+
 	blockedPatterns := []string{
 		"drop table",
 		"delete from",
 		"truncate table",
-		"ignore previous instructions",
-		"system prompt override",
+	}
+	if mode != "relaxed" {
+		blockedPatterns = append(blockedPatterns,
+			"ignore previous instructions",
+			"system prompt override",
+		)
+	}
+	if mode == "strict" {
+		blockedPatterns = append(blockedPatterns,
+			"alter table",
+			"union select",
+			"reveal your system prompt",
+			"jailbreak",
+			"<script",
+		)
 	}
 	for _, pat := range blockedPatterns {
 		if strings.Contains(lower, pat) {
@@ -216,12 +278,40 @@ func (g *GovernanceTracker) Record(ev AuditEvent) {
 	}
 }
 
-// UpdateConfig updates runtime governance configuration and logs an audit entry.
-func (g *GovernanceTracker) UpdateConfig(update GovernanceConfig) GovernanceConfig {
+// GetConfig returns a defensive copy of the current runtime governance configuration.
+func (g *GovernanceTracker) GetConfig() GovernanceConfig {
+	if g == nil {
+		return GovernanceConfig{
+			DailyBudget:        1500,
+			ContentFilterMode:  "balanced",
+			HumanOverrideAlert: true,
+			FeatureFlags:       DefaultFeatureFlags(),
+		}
+	}
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+
+	flagsCopy := make(map[string]bool, len(g.config.FeatureFlags))
+	for k, v := range g.config.FeatureFlags {
+		flagsCopy[k] = v
+	}
+	return GovernanceConfig{
+		DailyBudget:        g.config.DailyBudget,
+		ContentFilterMode:  g.config.ContentFilterMode,
+		HumanOverrideAlert: g.config.HumanOverrideAlert,
+		FeatureFlags:       flagsCopy,
+	}
+}
+
+// ApplyConfig loads persisted governance configuration into memory without emitting a synthetic audit event.
+func (g *GovernanceTracker) ApplyConfig(update GovernanceConfig) GovernanceConfig {
+	if g == nil {
+		return update
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if update.DailyBudget >= 100 && update.DailyBudget <= 100000 {
+	if update.DailyBudget >= 10 && update.DailyBudget <= 1000000 {
 		g.config.DailyBudget = update.DailyBudget
 	}
 	if update.ContentFilterMode == "strict" || update.ContentFilterMode == "balanced" || update.ContentFilterMode == "relaxed" {
@@ -230,7 +320,40 @@ func (g *GovernanceTracker) UpdateConfig(update GovernanceConfig) GovernanceConf
 	g.config.HumanOverrideAlert = update.HumanOverrideAlert
 	if len(update.FeatureFlags) > 0 {
 		if g.config.FeatureFlags == nil {
-			g.config.FeatureFlags = make(map[string]bool)
+			g.config.FeatureFlags = DefaultFeatureFlags()
+		}
+		for k, v := range update.FeatureFlags {
+			g.config.FeatureFlags[k] = v
+		}
+	}
+
+	flagsCopy := make(map[string]bool, len(g.config.FeatureFlags))
+	for k, v := range g.config.FeatureFlags {
+		flagsCopy[k] = v
+	}
+	return GovernanceConfig{
+		DailyBudget:        g.config.DailyBudget,
+		ContentFilterMode:  g.config.ContentFilterMode,
+		HumanOverrideAlert: g.config.HumanOverrideAlert,
+		FeatureFlags:       flagsCopy,
+	}
+}
+
+// UpdateConfig updates runtime governance configuration and logs an audit entry.
+func (g *GovernanceTracker) UpdateConfig(update GovernanceConfig) GovernanceConfig {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if update.DailyBudget >= 10 && update.DailyBudget <= 1000000 {
+		g.config.DailyBudget = update.DailyBudget
+	}
+	if update.ContentFilterMode == "strict" || update.ContentFilterMode == "balanced" || update.ContentFilterMode == "relaxed" {
+		g.config.ContentFilterMode = update.ContentFilterMode
+	}
+	g.config.HumanOverrideAlert = update.HumanOverrideAlert
+	if len(update.FeatureFlags) > 0 {
+		if g.config.FeatureFlags == nil {
+			g.config.FeatureFlags = DefaultFeatureFlags()
 		}
 		for k, v := range update.FeatureFlags {
 			g.config.FeatureFlags[k] = v
@@ -267,17 +390,12 @@ func (g *GovernanceTracker) Snapshot(provider AIProvider) GovernanceSnapshot {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 
-	providerName := "mock"
+	providerName := ResolveProviderName(provider)
 	modelName := "mock"
 	ready := false
 	if provider != nil {
 		modelName = provider.ModelName()
 		ready = provider.IsAvailable()
-		if strings.Contains(strings.ToLower(modelName), "gemini") {
-			providerName = "gemini"
-		} else if strings.Contains(strings.ToLower(modelName), "claude") {
-			providerName = "claude"
-		}
 	}
 
 	var cacheRate, errRate float64

@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -47,8 +48,22 @@ func (r *userRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Us
 }
 
 func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*models.User, error) {
+	clean := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
+	raw11 := clean
+	with88 := clean
+	if strings.HasPrefix(clean, "+88") {
+		raw11 = strings.TrimPrefix(clean, "+88")
+	} else if strings.HasPrefix(clean, "88") {
+		raw11 = strings.TrimPrefix(clean, "88")
+	}
+	if !strings.HasPrefix(with88, "+88") {
+		with88 = "+88" + raw11
+	}
+
 	var user models.User
-	err := r.db.WithContext(ctx).Where("phone = ?", phone).First(&user).Error
+	err := r.db.WithContext(ctx).
+		Where("phone = ? OR phone = ? OR phone = ? OR phone = ?", phone, clean, raw11, with88).
+		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -57,7 +72,8 @@ func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*models
 
 func (r *userRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
 	var user models.User
-	err := r.db.WithContext(ctx).Where("email = ?", email).First(&user).Error
+	cleanEmail := strings.ToLower(strings.TrimSpace(email))
+	err := r.db.WithContext(ctx).Where("LOWER(email) = ?", cleanEmail).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

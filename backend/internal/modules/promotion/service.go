@@ -3,6 +3,7 @@ package promotion
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -56,7 +57,13 @@ func (s *promotionService) ValidateCoupon(ctx context.Context, userID uuid.UUID,
 		return nil, errors.New("অর্ডারের পরিমাণ কুপনের ন্যূনতম সীমার কম")
 	}
 
-	discountAmount := s.calculateDiscount(coupon, req.OrderAmount)
+	minVoucherBDT := s.getSettingFloat64(ctx, "min_cart_for_voucher_bdt", 200)
+	minVoucherPaisa := int64(minVoucherBDT * 100)
+	if req.OrderAmount < minVoucherPaisa {
+		return nil, fmt.Errorf("কুপন ব্যবহারের জন্য সর্বনিম্ন কার্ট মূল্য ৳%.0f হতে হবে", minVoucherBDT)
+	}
+
+	discountAmount := s.calculateDiscount(ctx, coupon, req.OrderAmount)
 	finalAmount := req.OrderAmount - discountAmount
 	if finalAmount < 0 {
 		finalAmount = 0
@@ -69,42 +76,52 @@ func (s *promotionService) ValidateCoupon(ctx context.Context, userID uuid.UUID,
 	}, nil
 }
 
-func (s *promotionService) calculateDiscount(coupon *models.Coupon, orderAmount int64) int64 {
+func (s *promotionService) calculateDiscount(ctx context.Context, coupon *models.Coupon, orderAmount int64) int64 {
 	couponType := ""
 	if coupon.Type != nil {
 		couponType = *coupon.Type
 	}
 
+	var discount int64
 	switch couponType {
 	case models.CouponTypePercentage:
-		discount := orderAmount * coupon.Value / 10000
+		discount = orderAmount * coupon.Value / 10000
 		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
 			discount = *coupon.MaxDiscount
 		}
-		return discount
 
 	case models.CouponTypeFixed:
 		if coupon.Value > orderAmount {
-			return orderAmount
+			discount = orderAmount
+		} else {
+			discount = coupon.Value
 		}
-		return coupon.Value
 
 	case models.CouponTypeFreeDelivery:
-		return coupon.Value
+		discount = coupon.Value
 
 	case models.CouponTypeCashback:
-		discount := orderAmount * coupon.Value / 10000
+		discount = orderAmount * coupon.Value / 10000
 		if coupon.MaxDiscount != nil && discount > *coupon.MaxDiscount {
 			discount = *coupon.MaxDiscount
 		}
-		return discount
 
 	case models.CouponTypeBogo:
-		return coupon.Value
+		discount = coupon.Value
 
 	default:
-		return coupon.Value
+		discount = coupon.Value
 	}
+
+	// Platform-wide policy cap (admin "offers" settings, max_discount_pct):
+	// even a misconfigured/legacy coupon can never discount more than this
+	// percentage of the order, regardless of its own stored discount value.
+	maxDiscountPct := s.getSettingFloat64(ctx, "max_discount_pct", 50)
+	maxAllowed := int64(float64(orderAmount) * maxDiscountPct / 100)
+	if discount > maxAllowed {
+		discount = maxAllowed
+	}
+	return discount
 }
 
 func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, req *ApplyCouponRequest) (*models.CouponUsage, error) {
@@ -120,6 +137,15 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, re
 	orderID, err := uuid.Parse(req.OrderID)
 	if err != nil {
 		return nil, errors.New("অবৈধ অর্ডার আইডি")
+	}
+
+	if !s.getSettingBool(ctx, "allow_coupon_stacking", false) {
+		var existingUsageCount int64
+		if err := s.db.WithContext(ctx).Model(&models.CouponUsage{}).
+			Where("order_id = ?", orderID).
+			Count(&existingUsageCount).Error; err == nil && existingUsageCount > 0 {
+			return nil, errors.New("একই অর্ডারে একাধিক কুপন ব্যবহার অনুমোদিত নয়")
+		}
 	}
 
 	usage := &models.CouponUsage{
@@ -151,5 +177,8 @@ func (s *promotionService) GetActiveCoupons(ctx context.Context, limit, offset i
 }
 
 func (s *promotionService) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {
+	if !s.getSettingBool(ctx, "flash_deals_enabled", true) {
+		return []models.FlashSale{}, nil
+	}
 	return s.repo.GetActiveFlashSales(ctx)
 }

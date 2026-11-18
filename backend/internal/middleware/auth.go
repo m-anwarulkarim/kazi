@@ -73,6 +73,41 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 	}
 }
 
+// OptionalAuth parses a Bearer JWT if present and attaches UserID/Role to the context,
+// but lets unauthenticated guests proceed without returning 401.
+func OptionalAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			authHeader := r.Header.Get("Authorization")
+			if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
+				tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+				blacklisted := false
+				if rdb != nil {
+					ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
+					isBlacklisted, _ := rdb.Exists(ctx, "jwt:blacklist:"+tokenString).Result()
+					cancel()
+					blacklisted = isBlacklisted > 0
+				}
+				if !blacklisted {
+					claims := &JWTClaims{}
+					token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+						return []byte(jwtSecret), nil
+					})
+					if err == nil && token.Valid {
+						if userID, err := uuid.Parse(claims.UserID); err == nil {
+							ctx := context.WithValue(r.Context(), UserIDKey, userID)
+							ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
+							ctx = context.WithValue(ctx, UserPhoneKey, claims.Phone)
+							r = r.WithContext(ctx)
+						}
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

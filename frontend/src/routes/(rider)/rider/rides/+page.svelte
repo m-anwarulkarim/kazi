@@ -77,6 +77,8 @@
 	let completedToRate = $state<RideTrip | null>(null);
 
 	let activeTab = $state<'queue' | 'history'>('queue');
+	let vehicleFilter = $state<'all' | 'bike' | 'car' | 'premium' | 'shuttle'>('all');
+	let historyFilter = $state<'all' | 'completed' | 'cancelled'>('all');
 	let loading = $state(true);
 	let refreshing = $state(false);
 	let acceptingId = $state<string | null>(null);
@@ -89,6 +91,56 @@
 	let submittingRating = $state(false);
 
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
+	let handleExternalDutyChange: ((e: Event) => void) | null = null;
+
+	const VEHICLE_FILTERS: { value: 'all' | 'bike' | 'car' | 'premium' | 'shuttle'; label: string }[] = [
+		{ value: 'all', label: 'সব' },
+		{ value: 'bike', label: 'বাইক' },
+		{ value: 'car', label: 'কার' },
+		{ value: 'premium', label: 'প্রিমিয়াম' },
+		{ value: 'shuttle', label: 'শাটল' }
+	];
+
+	function normalizeVehicleType(v?: string): string {
+		const lower = (v || '').toLowerCase();
+		if (lower === 'motorcycle' || lower === 'scooter' || lower === 'ev_bike' || lower === 'bicycle') {
+			return 'bike';
+		}
+		if (lower === 'ev_car') {
+			return 'car';
+		}
+		return lower;
+	}
+
+	function isVehicleMatch(rideVehicle?: string, driverVehicle?: string): boolean {
+		if (!rideVehicle || !driverVehicle) return false;
+		const r = rideVehicle.toLowerCase();
+		const d = driverVehicle.toLowerCase();
+		return r === d || normalizeVehicleType(r) === normalizeVehicleType(d);
+	}
+
+	let filteredAvailableRides = $derived(
+		vehicleFilter === 'all'
+			? availableRides
+			: availableRides.filter((r) => (r.vehicle_type || '').toLowerCase() === vehicleFilter)
+	);
+
+	let completedCount = $derived(rideHistory.filter((t) => t.status === 'completed').length);
+	let cancelledCount = $derived(rideHistory.filter((t) => t.status === 'cancelled').length);
+
+	let filteredRideHistory = $derived(
+		historyFilter === 'all'
+			? rideHistory
+			: rideHistory.filter((t) => t.status === historyFilter)
+	);
+
+	function openRateTrip(trip: RideTrip) {
+		completedToRate = trip;
+		passengerRating = 5;
+		if (typeof window !== 'undefined') {
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
+	}
 
 	function formatBDT(paisa?: number): string {
 		const val = Number.isFinite(paisa) ? (paisa as number) : 0;
@@ -180,6 +232,14 @@
 			const res = await api.post('/logistics/drivers/duty', { is_online: nextOnline });
 			if (res.success) {
 				isOnline = nextOnline;
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('kazi:rider-duty-changed', { detail: { is_online: nextOnline } })
+					);
+					window.dispatchEvent(
+						new CustomEvent('rider-duty-changed', { detail: { isOnline: nextOnline } })
+					);
+				}
 				toast.success(nextOnline ? 'আপনি এখন অনলাইন! রাইড রিকোয়েস্ট পাবেন।' : 'আপনি অফলাইন হয়েছেন');
 				if (nextOnline) await loadRideData(true);
 			} else {
@@ -291,16 +351,38 @@
 		}
 	}
 
-	onMount(async () => {
-		await loadProfile();
-		await loadRideData(true);
-		pollTimer = setInterval(() => {
-			loadRideData(true);
-		}, 5000);
+	onMount(() => {
+		handleExternalDutyChange = (e: Event) => {
+			const detail = (e as CustomEvent<{ is_online?: boolean; isOnline?: boolean }>).detail;
+			const nextVal =
+				typeof detail?.is_online === 'boolean'
+					? detail.is_online
+					: typeof detail?.isOnline === 'boolean'
+						? detail.isOnline
+						: null;
+			if (nextVal !== null && nextVal !== isOnline) {
+				isOnline = nextVal;
+				if (nextVal) loadRideData(true);
+			}
+		};
+		window.addEventListener('kazi:rider-duty-changed', handleExternalDutyChange);
+		window.addEventListener('rider-duty-changed', handleExternalDutyChange);
+
+		(async () => {
+			await loadProfile();
+			await loadRideData(true);
+			pollTimer = setInterval(() => {
+				loadRideData(true);
+			}, 5000);
+		})();
 	});
 
 	onDestroy(() => {
 		if (pollTimer) clearInterval(pollTimer);
+		if (handleExternalDutyChange && typeof window !== 'undefined') {
+			window.removeEventListener('kazi:rider-duty-changed', handleExternalDutyChange);
+			window.removeEventListener('rider-duty-changed', handleExternalDutyChange);
+		}
 	});
 </script>
 
@@ -566,7 +648,7 @@
 					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}"
 			>
 				<History class="w-3.5 h-3.5" />
-				<span>সম্পন্ন রাইড ({rideHistory.length})</span>
+				<span>রাইড হিস্ট্রি ({rideHistory.length})</span>
 			</button>
 		</div>
 
@@ -581,6 +663,30 @@
 				</div>
 			{/if}
 
+			<!-- Vehicle Type Filter Pills -->
+			<div class="flex items-center gap-1.5 flex-wrap">
+				{#each VEHICLE_FILTERS as vf}
+					{@const count =
+						vf.value === 'all'
+							? availableRides.length
+							: availableRides.filter((r) => (r.vehicle_type || '').toLowerCase() === vf.value).length}
+					<button
+						type="button"
+						onclick={() => (vehicleFilter = vf.value)}
+						class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 {vehicleFilter === vf.value
+							? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs'
+							: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+					>
+						<span>{vf.label}</span>
+						{#if count > 0}
+							<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {vehicleFilter === vf.value ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+								{count}
+							</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+
 			{#if availableRides.length === 0}
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-2">
 					<Car class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
@@ -589,19 +695,31 @@
 						কোনো কাস্টমার `/rides` থেকে রাইড বুক করার ৫ সেকেন্ডের মধ্যেই এখানে চলে আসবে।
 					</p>
 				</div>
+			{:else if filteredAvailableRides.length === 0}
+				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
+					<Car class="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
+					<h3 class="text-sm font-bold text-slate-800 dark:text-white">এই যানের ধরনে কোনো রাইড রিকোয়েস্ট নেই</h3>
+					<p class="text-xs text-slate-500">অন্য ফিল্টার বা "সব" ট্যাব নির্বাচন করে দেখুন।</p>
+				</div>
 			{:else}
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-					{#each availableRides as ride}
-						<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 p-5 shadow-xs transition-all space-y-4">
+					{#each filteredAvailableRides as ride (ride.id)}
+						{@const vehicleMatches = isVehicleMatch(ride.vehicle_type, driverProfile?.vehicle_type)}
+						<div class="bg-white dark:bg-slate-900 rounded-3xl border {vehicleMatches ? 'border-emerald-300 dark:border-emerald-700' : 'border-slate-200 dark:border-slate-800'} hover:border-emerald-400 p-5 shadow-xs transition-all space-y-4">
 							<div class="flex items-start justify-between gap-3">
 								<div>
-									<div class="flex items-center gap-2">
+									<div class="flex items-center gap-1.5 flex-wrap">
 										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-black uppercase">
 											{vehicleLabel(ride.vehicle_type)}
 										</Badge>
 										<Badge variant="outline" class="text-[10px] uppercase">
 											{ride.payment_method || 'cash'}
 										</Badge>
+										{#if vehicleMatches}
+											<Badge class="bg-emerald-600 text-white border-emerald-600 text-[10px] font-bold">
+												আপনার যানের সাথে মিল
+											</Badge>
+										{/if}
 									</div>
 									<p class="text-xs font-bold text-slate-700 dark:text-slate-200 mt-2 flex items-center gap-1.5">
 										<User class="w-3.5 h-3.5 text-emerald-600" />
@@ -652,13 +770,47 @@
 			{/if}
 		{:else}
 			<!-- Driver Ride History -->
+			<div class="flex items-center gap-1.5 flex-wrap">
+				<button
+					type="button"
+					onclick={() => (historyFilter = 'all')}
+					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'all'
+						? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs'
+						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+				>
+					সব ({rideHistory.length})
+				</button>
+				<button
+					type="button"
+					onclick={() => (historyFilter = 'completed')}
+					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'completed'
+						? 'bg-emerald-600 text-white shadow-2xs'
+						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+				>
+					সম্পন্ন ({completedCount})
+				</button>
+				<button
+					type="button"
+					onclick={() => (historyFilter = 'cancelled')}
+					class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all {historyFilter === 'cancelled'
+						? 'bg-rose-600 text-white shadow-2xs'
+						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
+				>
+					বাতিল ({cancelledCount})
+				</button>
+			</div>
+
 			{#if rideHistory.length === 0}
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
-					এখনো কোনো সম্পন্ন রাইড ট্রিপ নেই।
+					এখনো কোনো রাইড হিস্ট্রি নেই।
+				</div>
+			{:else if filteredRideHistory.length === 0}
+				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
+					এই স্ট্যাটাসে কোনো রাইড পাওয়া যায়নি।
 				</div>
 			{:else}
 				<div class="space-y-3">
-					{#each rideHistory as trip}
+					{#each filteredRideHistory as trip (trip.id)}
 						<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-4">
 							<div class="min-w-0 space-y-1">
 								<div class="flex items-center gap-2">
@@ -672,12 +824,24 @@
 									প্যাসেঞ্জার: {trip.rider?.full_name || 'N/A'} · {new Date(trip.created_at).toLocaleString('bn-BD')}
 								</p>
 							</div>
-							<div class="text-right shrink-0">
-								<div class="text-base font-black text-emerald-600 font-mono">{formatBDT(trip.total_fare)}</div>
+							<div class="text-right shrink-0 flex flex-col items-end gap-1">
+								<div class="text-base font-black {trip.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-emerald-600'} font-mono">
+									{formatBDT(trip.total_fare)}
+								</div>
 								{#if trip.rating_by_rider}
 									<div class="text-[11px] text-amber-500 font-bold flex items-center justify-end gap-0.5">
 										<Star class="w-3 h-3 fill-amber-400" /> {trip.rating_by_rider}
 									</div>
+								{/if}
+								{#if trip.status === 'completed' && !trip.rating_by_driver}
+									<button
+										type="button"
+										onclick={() => openRateTrip(trip)}
+										class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-bold transition-colors cursor-pointer"
+									>
+										<Star class="w-3 h-3 fill-amber-400 text-amber-500" />
+										<span>রেটিং দিন</span>
+									</button>
 								{/if}
 							</div>
 						</div>

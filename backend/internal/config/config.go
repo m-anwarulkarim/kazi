@@ -61,7 +61,11 @@ type Config struct {
 	StorageURL     string `mapstructure:"STORAGE_PUBLIC_URL"`
 
 	// FCM Push Notifications
-	FCMServerKey string `mapstructure:"FCM_SERVER_KEY"`
+	FCMServerKey string `mapstructure:"FCM_SERVER_KEY"` // deprecated: legacy FCM API, unused by the v1 sender below
+
+	// Firebase Cloud Messaging (FCM HTTP v1 API)
+	FirebaseProjectID          string `mapstructure:"FIREBASE_PROJECT_ID"`
+	FirebaseServiceAccountJSON string `mapstructure:"FIREBASE_SERVICE_ACCOUNT_JSON"` // raw JSON string, or a path to the downloaded .json file
 
 	// SSLCommerz Payment Gateway
 	SSLStoreID   string `mapstructure:"SSL_STORE_ID"`
@@ -75,6 +79,10 @@ type Config struct {
 	AITemperature      float64 `mapstructure:"AI_TEMPERATURE"`
 	AICacheTTL         int     `mapstructure:"AI_CACHE_TTL"`
 	AIRateLimitPerUser int     `mapstructure:"AI_RATE_LIMIT_PER_USER"`
+
+	// Anthropic Claude API (smart-notification tone personalization)
+	AnthropicAPIKey string `mapstructure:"ANTHROPIC_API_KEY"`
+	AnthropicModel  string `mapstructure:"ANTHROPIC_MODEL"`
 
 	// Google OAuth / Sign-In Client ID
 	GoogleClientID string `mapstructure:"GOOGLE_CLIENT_ID"`
@@ -121,8 +129,10 @@ func LoadConfig() (*Config, error) {
 		"MINIO_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_BUCKET", "MINIO_USE_SSL",
 		"STORAGE_PUBLIC_URL",
 		"FCM_SERVER_KEY",
+		"FIREBASE_PROJECT_ID", "FIREBASE_SERVICE_ACCOUNT_JSON",
 		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX",
 		"AI_PROVIDER", "GEMINI_API_KEY", "AI_MAX_TOKENS", "AI_TEMPERATURE", "AI_CACHE_TTL", "AI_RATE_LIMIT_PER_USER",
+		"ANTHROPIC_API_KEY", "ANTHROPIC_MODEL",
 		"GOOGLE_CLIENT_ID",
 		"SMTP_ENABLED", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
 		"SMTP_FROM_EMAIL", "SMTP_FROM_NAME", "SMTP_ENCRYPTION",

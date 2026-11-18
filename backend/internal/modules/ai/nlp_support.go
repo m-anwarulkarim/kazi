@@ -57,6 +57,7 @@ type NLPSearchResponse struct {
 
 // NLPSearch extracts semantic intent using Gemini 2.0 Flash and executes structured matching.
 func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float64) (*NLPSearchResponse, error) {
+	start := time.Now()
 	cleanQuery := strings.TrimSpace(query)
 	if cleanQuery == "" {
 		return &NLPSearchResponse{
@@ -79,6 +80,16 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 			var resp NLPSearchResponse
 			if err := json.Unmarshal([]byte(cached.Content), &resp); err == nil {
 				resp.Cached = true
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					Feature:   "nlp_search",
+					Model:     cached.Model,
+					Prompt:    cleanQuery,
+					Response:  resp.Explanation,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+					Note:      cleanQuery,
+				})
 				return &resp, nil
 			}
 		}
@@ -90,7 +101,11 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 		Explanation: fmt.Sprintf("'%s' এর জন্য সেরা ফলাফলসমূহ", cleanQuery),
 	}
 
+	modelName := "fallback"
+	promptTok, outTok := 0, 0
+	status := "fallback"
 	if s.provider != nil && s.provider.IsAvailable() {
+		modelName = s.provider.ModelName()
 		sysPrompt := `You are the food search semantic parser for KAZI SuperApp delivery platform in Bangladesh.
 Analyze the user's food query and return a compact JSON object with exact keys:
 {
@@ -114,6 +129,11 @@ Output ONLY raw valid JSON. Do not include markdown codeblocks or quotes around 
 
 		resp, err := s.provider.Chat(ctx, chatReq)
 		if err == nil && resp != nil && resp.Content != "" {
+			modelName = resp.Model
+			promptTok = resp.TokensUsed.PromptTokens
+			outTok = resp.TokensUsed.CompletionTokens
+			status = "success"
+
 			raw := strings.TrimSpace(resp.Content)
 			raw = strings.TrimPrefix(raw, "```json")
 			raw = strings.TrimPrefix(raw, "```")
@@ -124,6 +144,8 @@ Output ONLY raw valid JSON. Do not include markdown codeblocks or quotes around 
 			if jsonErr := json.Unmarshal([]byte(raw), &parsed); jsonErr == nil && parsed.CleanQuery != "" {
 				intent = parsed
 			}
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
@@ -185,20 +207,21 @@ Output ONLY raw valid JSON. Do not include markdown codeblocks or quotes around 
 	// 4. Save to Redis cache
 	if s.cache != nil {
 		if data, err := json.Marshal(result); err == nil {
-			_ = s.cache.Set(ctx, "nlp_search", cacheKey, &aicore.ChatResponse{Content: string(data)}, 1*time.Hour)
+			_ = s.cache.Set(ctx, "nlp_search", cacheKey, &aicore.ChatResponse{Content: string(data), Model: modelName}, 1*time.Hour)
 		}
 	}
 
-	modelName := "fallback"
-	if s.provider != nil {
-		modelName = s.provider.ModelName()
-	}
-	s.Tracker().Record(aicore.AuditEvent{
-		Feature: "nlp_search",
-		Model:   modelName,
-		Cached:  false,
-		Status:  "success",
-		Note:    cleanQuery,
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		Feature:   "nlp_search",
+		Model:     modelName,
+		Prompt:    cleanQuery,
+		Response:  result.Explanation,
+		TokensIn:  promptTok,
+		TokensOut: outTok,
+		LatencyMs: time.Since(start).Milliseconds(),
+		Cached:    false,
+		Status:    status,
+		Note:      cleanQuery,
 	})
 
 	return result, nil
@@ -298,6 +321,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 	supportStart := time.Now()
 	modelName := "fallback"
 	promptTok, outTok := 0, 0
+	status := "fallback"
 	if s.provider != nil && s.provider.IsAvailable() {
 		modelName = s.provider.ModelName()
 		chatReq := aicore.ChatRequest{
@@ -313,15 +337,21 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 			modelName = aiResp.Model
 			promptTok = aiResp.TokensUsed.PromptTokens
 			outTok = aiResp.TokensUsed.CompletionTokens
+			status = "success"
+		} else if err != nil {
+			status = "error"
 		}
 	}
-	s.Tracker().Record(aicore.AuditEvent{
-		Feature:          "support_chat",
-		Model:            modelName,
-		PromptTokens:     promptTok,
-		CompletionTokens: outTok,
-		LatencyMs:        time.Since(supportStart).Milliseconds(),
-		Status:           "success",
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserID:    userID,
+		Feature:   "support_chat",
+		Model:     modelName,
+		Prompt:    cleanMsg,
+		Response:  reply,
+		TokensIn:  promptTok,
+		TokensOut: outTok,
+		LatencyMs: time.Since(supportStart).Milliseconds(),
+		Status:    status,
 	})
 
 	resp := &SupportChatResponse{

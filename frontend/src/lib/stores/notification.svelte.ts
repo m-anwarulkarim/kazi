@@ -1,7 +1,38 @@
+import { goto } from '$app/navigation';
 import { api } from '$lib/api';
 import { auth } from '$lib/stores/auth.svelte';
 import { toast } from 'svelte-sonner';
 import type { Notification } from '$lib/types';
+
+function parseNotificationData(raw: unknown): Record<string, unknown> | undefined {
+	if (raw == null) return undefined;
+	if (typeof raw === 'string') {
+		try {
+			const parsed = JSON.parse(raw);
+			return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+	if (typeof raw === 'object') {
+		return raw as Record<string, unknown>;
+	}
+	return undefined;
+}
+
+function normalizeNotification(raw: any): Notification {
+	return {
+		...raw,
+		id: raw?.id ?? crypto.randomUUID(),
+		user_id: raw?.user_id ?? '',
+		title: raw?.title ?? '',
+		message: raw?.message || raw?.body || '',
+		type: String(raw?.type ?? raw?.notif_type ?? 'info').toLowerCase(),
+		is_read: Boolean(raw?.is_read),
+		data: parseNotificationData(raw?.data),
+		created_at: raw?.created_at ?? new Date().toISOString()
+	};
+}
 
 class NotificationStore {
 	items = $state<Notification[]>([]);
@@ -20,7 +51,7 @@ class NotificationStore {
 		try {
 			const res = await api.get<{ notifications: Notification[]; total: number }>('/notifications');
 			if (res.success && res.data) {
-				this.items = res.data.notifications ?? [];
+				this.items = (res.data.notifications ?? []).map((item) => normalizeNotification(item));
 			}
 		} catch {
 			// silent
@@ -56,16 +87,16 @@ class NotificationStore {
 			try {
 				const data = JSON.parse(event.data);
 				if (data.type === 'notification') {
-					const notif: Notification = {
+					const notif = normalizeNotification({
 						id: data.id ?? crypto.randomUUID(),
 						user_id: '',
 						title: data.title ?? '',
-						message: data.body ?? '',
+						message: data.message || data.body || '',
 						type: (data.notif_type ?? 'info').toLowerCase(),
 						is_read: false,
 						data: data.data,
 						created_at: data.timestamp ? new Date(data.timestamp * 1000).toISOString() : new Date().toISOString()
-					};
+					});
 					this.push(notif);
 				}
 			} catch {
@@ -130,15 +161,32 @@ class NotificationStore {
 	}
 
 	push(notification: Notification) {
-		this.items = [notification, ...this.items];
+		const normalized = normalizeNotification(notification);
+		this.items = [normalized, ...this.items];
 
-		toast.info(notification.title, {
-			description: notification.message,
-			duration: 5000
-		});
+		if (typeof window !== 'undefined') {
+			window.dispatchEvent(new CustomEvent('kazi:new-notification', { detail: normalized }));
+		}
+
+		const linkUrl = typeof normalized.data?.link_url === 'string' ? normalized.data.link_url : '';
+		if (linkUrl) {
+			toast.info(normalized.title, {
+				description: normalized.message,
+				duration: 6000,
+				action: {
+					label: 'দেখুন →',
+					onClick: () => goto(linkUrl)
+				}
+			});
+		} else {
+			toast.info(normalized.title, {
+				description: normalized.message,
+				duration: 5000
+			});
+		}
 
 		if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-			new Notification(notification.title, { body: notification.message });
+			new Notification(normalized.title, { body: normalized.message });
 		}
 	}
 

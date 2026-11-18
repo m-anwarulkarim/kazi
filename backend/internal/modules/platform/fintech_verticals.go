@@ -677,25 +677,87 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 		_ = h.db.WithContext(r.Context()).Exec(
 			`UPDATE parcel_orders SET status = 'delivered', delivered_at = now(), updated_at = now() WHERE id = ?`, id,
 		)
-		// Credit driver_earnings & increment driver counters
+		// Credit driver_earnings idempotently in BST date bucket, update shift & incentive progress
 		if p.DriverID != nil && p.DeliveryFee > 0 {
-			earningType := "delivery"
-			desc := fmt.Sprintf("KAZI Parcel Delivery (%s)", p.TrackingCode)
-			earning := models.DriverEarning{
-				ID:          uuid.New(),
-				PeriodDate:  time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC),
-				DriverID:    *p.DriverID,
-				OrderID:     &p.ID,
-				Type:        &earningType,
-				Amount:      p.DeliveryFee,
-				Currency:    "BDT",
-				Description: &desc,
+			var existingParcelEarning int64
+			_ = h.db.WithContext(r.Context()).Model(&models.DriverEarning{}).
+				Where("driver_id = ? AND order_id = ? AND type = 'delivery'", *p.DriverID, p.ID).
+				Count(&existingParcelEarning).Error
+
+			if existingParcelEarning == 0 {
+				bstNow := now.Add(6 * time.Hour)
+				bstToday := time.Date(bstNow.Year(), bstNow.Month(), bstNow.Day(), 0, 0, 0, 0, time.UTC)
+				bstWeekStart := bstToday.AddDate(0, 0, -int(bstToday.Weekday()))
+				bstMonthStart := time.Date(bstNow.Year(), bstNow.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+				earningType := "delivery"
+				desc := fmt.Sprintf("KAZI Parcel Delivery (%s)", p.TrackingCode)
+				earning := models.DriverEarning{
+					ID:          uuid.New(),
+					PeriodDate:  bstToday,
+					DriverID:    *p.DriverID,
+					OrderID:     &p.ID,
+					Type:        &earningType,
+					Amount:      p.DeliveryFee,
+					Currency:    "BDT",
+					Description: &desc,
+					CreatedAt:   now,
+				}
+				_ = h.db.WithContext(r.Context()).Create(&earning).Error
+				_ = h.db.WithContext(r.Context()).Exec(
+					`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
+					p.DeliveryFee, *p.DriverID,
+				).Error
+				_ = h.db.WithContext(r.Context()).Exec(
+					`UPDATE driver_shifts SET total_deliveries = total_deliveries + 1, total_earned = total_earned + $1 WHERE driver_id = $2 AND ended_at IS NULL`,
+					p.DeliveryFee, *p.DriverID,
+				).Error
+
+				// Update active delivery_count & peak_hour incentives in BST period buckets
+				var activeRules []models.DriverIncentiveRule
+				_ = h.db.WithContext(r.Context()).
+					Where("is_active = true AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at >= ?)", now, now).
+					Find(&activeRules).Error
+				for _, rule := range activeRules {
+					if rule.IncentiveType != models.IncentiveDeliveryCount && rule.IncentiveType != models.IncentivePeakHour {
+						continue
+					}
+					if rule.IncentiveType == models.IncentivePeakHour {
+						sh, eh := 18, 22
+						if rule.PeakStartHour != nil {
+							sh = int(*rule.PeakStartHour)
+						}
+						if rule.PeakEndHour != nil {
+							eh = int(*rule.PeakEndHour)
+						}
+						if bstNow.Hour() < sh || bstNow.Hour() >= eh {
+							continue
+						}
+					}
+					pDate := bstToday
+					if rule.Period == "weekly" {
+						pDate = bstWeekStart
+					} else if rule.Period == "monthly" {
+						pDate = bstMonthStart
+					}
+					isDone := 1 >= rule.TargetValue
+					var doneAt *time.Time
+					if isDone {
+						doneAt = &now
+					}
+					_ = h.db.WithContext(r.Context()).Exec(`
+						INSERT INTO driver_incentive_progress (id, driver_id, rule_id, period_date, current_value, target_value, is_completed, completed_at, created_at)
+						VALUES (gen_random_uuid(), ?, ?, ?, 1, ?, ?, ?, now())
+						ON CONFLICT (driver_id, rule_id, period_date)
+						DO UPDATE SET current_value = driver_incentive_progress.current_value + 1,
+						              is_completed = (driver_incentive_progress.current_value + 1) >= driver_incentive_progress.target_value,
+						              completed_at = CASE WHEN (driver_incentive_progress.current_value + 1) >= driver_incentive_progress.target_value
+						                             THEN COALESCE(driver_incentive_progress.completed_at, now())
+						                             ELSE driver_incentive_progress.completed_at END`,
+						*p.DriverID, rule.ID, pDate, rule.TargetValue, isDone, doneAt,
+					).Error
+				}
 			}
-			_ = h.db.WithContext(r.Context()).Create(&earning).Error
-			_ = h.db.WithContext(r.Context()).Exec(
-				`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
-				p.DeliveryFee, *p.DriverID,
-			).Error
 		}
 
 	case "cancelled":

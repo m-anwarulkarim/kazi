@@ -120,7 +120,7 @@
 				toast.success(i18n.isBangla ? 'পার্সেল পিকআপ গ্রহণ করেছেন! প্রেরকের ঠিকানায় যান।' : 'Parcel pickup accepted! Head to sender location.');
 				await loadAll(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'পার্সেল গ্রহণ করা যায়নি' : 'Could not accept parcel'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'পার্সেল গ্রহণ করা যায়নি' : 'Could not accept parcel'));
 				await loadAll(true);
 			}
 		} finally {
@@ -171,7 +171,7 @@
 				}
 				await loadAll(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
 			}
 		} finally {
 			updatingId = null;
@@ -431,24 +431,30 @@
 			{/if}
 		</div>
 
-		{#if showHistory && historyParcels.length > 0}
+		{#if showHistory}
 			<div class="space-y-2.5 pt-2">
 				<h3 class="text-xs font-black text-slate-500 uppercase tracking-wider">
 					{i18n.isBangla ? 'সম্পন্ন পার্সেল হিস্ট্রি' : 'Completed Parcel History'}
 				</h3>
-				{#each historyParcels as h}
-					{@const st = statusLabel(h.status)}
-					<div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 text-xs">
-						<div class="min-w-0">
-							<div class="flex items-center gap-2">
-								<span class="font-mono font-bold text-slate-900">#{h.tracking_code}</span>
-								<Badge class="text-[10px] {st.cls}">{st.text}</Badge>
-							</div>
-							<p class="text-slate-500 truncate mt-0.5">{h.pickup_address} → {h.dropoff_address}</p>
-						</div>
-						<div class="font-mono font-black text-emerald-600 shrink-0">{formatBDT(h.delivery_fee)}</div>
+				{#if historyParcels.length === 0}
+					<div class="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-xs text-slate-500">
+						{i18n.isBangla ? 'এখনও কোনো পার্সেল হিস্ট্রি নেই' : 'No completed parcels yet'}
 					</div>
-				{/each}
+				{:else}
+					{#each historyParcels as h}
+						{@const st = statusLabel(h.status)}
+						<div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 text-xs">
+							<div class="min-w-0">
+								<div class="flex items-center gap-2">
+									<span class="font-mono font-bold text-slate-900">#{h.tracking_code}</span>
+									<Badge class="text-[10px] {st.cls}">{st.text}</Badge>
+								</div>
+								<p class="text-slate-500 truncate mt-0.5">{h.pickup_address} → {h.dropoff_address}</p>
+							</div>
+							<div class="font-mono font-black text-emerald-600 shrink-0">{formatBDT(h.delivery_fee)}</div>
+						</div>
+					{/each}
+				{/if}
 			</div>
 		{/if}
 	{/if}

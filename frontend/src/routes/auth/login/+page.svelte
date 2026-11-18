@@ -50,7 +50,7 @@
 	// Google OAuth state
 	let googleClientId = $state(
 		(typeof import.meta !== 'undefined' && (import.meta.env?.PUBLIC_GOOGLE_CLIENT_ID || import.meta.env?.VITE_GOOGLE_CLIENT_ID)) ||
-		'934384186684-sb75rm58e4jr5j4phd46rm0a5nj4c7fc.apps.googleusercontent.com'
+		''
 	);
 	let isGoogleLoading = $state(false);
 	let googleButtonRendered = $state(false);
@@ -317,7 +317,7 @@
 							<input
 								bind:value={loginPhone}
 								type="text"
-								placeholder="01XXXXXXXXX অথবা dev.anwarul@gmail.com"
+								placeholder="01XXXXXXXXX অথবা you@example.com"
 								onkeydown={(e) => e.key === 'Enter' && handleLogin()}
 								class="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 focus:bg-white dark:focus:bg-white/[0.08] transition-all"
 							/>

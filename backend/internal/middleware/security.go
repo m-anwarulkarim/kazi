@@ -4,12 +4,57 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
+
+type ipCacheEntry struct {
+	blocked   bool
+	expiresAt int64
+}
+
+var ipBlockLocalCache sync.Map
+
+// ExtractClientIP resolves the true client IP from proxy headers or RemoteAddr.
+func ExtractClientIP(r *http.Request) string {
+	ip := ""
+	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
+		ip = cf
+	} else if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+		parts := strings.Split(xff, ",")
+		if len(parts) > 0 && strings.TrimSpace(parts[0]) != "" {
+			ip = strings.TrimSpace(parts[0])
+		}
+	} else if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		ip = xri
+	} else {
+		ip = r.RemoteAddr
+	}
+	// Strip port if present (handle IPv4:port and [IPv6]:port)
+	if strings.HasPrefix(ip, "[") {
+		if idx := strings.LastIndex(ip, "]:"); idx != -1 {
+			ip = ip[1:idx]
+		} else {
+			ip = strings.Trim(ip, "[]")
+		}
+	} else if strings.Count(ip, ":") == 1 {
+		if colonIdx := strings.LastIndex(ip, ":"); colonIdx != -1 {
+			ip = ip[:colonIdx]
+		}
+	}
+	return strings.TrimSpace(ip)
+}
+
+// InvalidateIPBlockCache evicts an IP immediately from the in-memory WAF cache.
+func InvalidateIPBlockCache(ip string) {
+	if ip != "" {
+		ipBlockLocalCache.Delete(strings.TrimSpace(ip))
+	}
+}
 
 // SecurityHeadersMiddleware injects standard OWASP production headers
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
@@ -28,12 +73,7 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 func IPBlockMiddleware(db *gorm.DB, rdb *redis.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := r.RemoteAddr
-			// Strip port if present
-			if colonIdx := strings.LastIndex(ip, ":"); colonIdx != -1 {
-				ip = ip[:colonIdx]
-			}
-			ip = strings.Trim(ip, "[]")
+			ip := ExtractClientIP(r)
 
 			// Ignore localhost
 			if ip == "127.0.0.1" || ip == "::1" || ip == "localhost" {
@@ -41,28 +81,52 @@ func IPBlockMiddleware(db *gorm.DB, rdb *redis.Client) func(http.Handler) http.H
 				return
 			}
 
-			// 1. Check in Redis cache (sub-millisecond lookup)
-			if rdb != nil {
-				ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-				defer cancel()
-				isBlocked, _ := rdb.Exists(ctx, "blocked_ip:"+ip).Result()
-				if isBlocked > 0 {
-					response.Error(w, http.StatusForbidden, "Access Denied: Your IP address has been blacklisted for security violations")
+			nowUnix := time.Now().Unix()
+			// 0. Ultra-fast in-memory TTL cache (30s) -> avoids hitting Postgres on every request!
+			if cached, ok := ipBlockLocalCache.Load(ip); ok {
+				if entry, ok2 := cached.(ipCacheEntry); ok2 && entry.expiresAt > nowUnix {
+					if entry.blocked {
+						response.Error(w, http.StatusForbidden, "Access Denied: Your IP address has been blacklisted for security violations")
+						return
+					}
+					next.ServeHTTP(w, r)
 					return
 				}
 			}
 
-			// 2. Fallback check in PostgreSQL
+			// 1. Check in Redis cache (both positive "1" and negative "0" cached)
+			if rdb != nil {
+				ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
+				val, err := rdb.Get(ctx, "blocked_ip:"+ip).Result()
+				cancel()
+				if err == nil {
+					blocked := val == "1"
+					ipBlockLocalCache.Store(ip, ipCacheEntry{blocked: blocked, expiresAt: nowUnix + 30})
+					if blocked {
+						response.Error(w, http.StatusForbidden, "Access Denied: Your IP address has been blacklisted for security violations")
+						return
+					}
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+
+			// 2. Fallback check in PostgreSQL (only once per 60s per IP!)
 			if db != nil {
 				var count int64
 				_ = db.WithContext(r.Context()).Table("blocked_ips").Where("ip_address = ?", ip).Count(&count).Error
-				if count > 0 {
-					// Cache in Redis for 15 minutes
-					if rdb != nil {
-						ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-						defer cancel()
+				blocked := count > 0
+				ipBlockLocalCache.Store(ip, ipCacheEntry{blocked: blocked, expiresAt: nowUnix + 30})
+				if rdb != nil {
+					ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
+					if blocked {
 						_ = rdb.Set(ctx, "blocked_ip:"+ip, "1", 15*time.Minute).Err()
+					} else {
+						_ = rdb.Set(ctx, "blocked_ip:"+ip, "0", 60*time.Second).Err()
 					}
+					cancel()
+				}
+				if blocked {
 					response.Error(w, http.StatusForbidden, "Access Denied: Your IP address has been blacklisted for security violations")
 					return
 				}

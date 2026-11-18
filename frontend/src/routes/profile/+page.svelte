@@ -6,6 +6,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { walletStore } from '$lib/stores/wallet.svelte';
+	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import {
@@ -235,43 +236,8 @@
 
 			// Fetch Customer Orders
 			const ordRes = await api.get<CustomerOrder[]>('/orders/customer');
-			if (ordRes.success && ordRes.data && ordRes.data.length > 0) {
+			if (ordRes.success && ordRes.data) {
 				orders = ordRes.data;
-			} else {
-				// Rich Demo Foodpanda orders if fresh account
-				orders = [
-					{
-						id: 'ord-101',
-						order_number: '#KP-94821',
-						status: 'DELIVERED',
-						grand_total: 450,
-						payment_method: 'ক্যাশ অন ডেলিভারি',
-						payment_status: 'PAID',
-						handover_pin: '4821',
-						delivery_otp: '7392',
-						delivery_address: 'বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা',
-						created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
-						items: [
-							{ id: 'it-1', item_name: 'বাসমতি খাসির কাচ্চি বিরিয়ানি', quantity: 1, unit_price: 350 },
-							{ id: 'it-2', item_name: 'শাহী বোরহানি (১ গ্লাস)', quantity: 1, unit_price: 100 }
-						]
-					},
-					{
-						id: 'ord-102',
-						order_number: '#KP-92314',
-						status: 'DELIVERED',
-						grand_total: 620,
-						payment_method: 'কাজি ওয়ালেট',
-						payment_status: 'PAID',
-						handover_pin: '3145',
-						delivery_otp: '8210',
-						delivery_address: 'বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা',
-						created_at: new Date(Date.now() - 3600000 * 72).toISOString(),
-						items: [
-							{ id: 'it-3', item_name: 'বিফ চিজ ব্লাস্টার বার্গার', quantity: 2, unit_price: 310 }
-						]
-					}
-				];
 			}
 
 			// Fetch Wallet
@@ -302,6 +268,7 @@
 	}
 
 	async function handleLogout() {
+		await removeCurrentPushToken().catch(() => {});
 		auth.logout();
 		profile = null;
 		addresses = [];
@@ -538,7 +505,7 @@
 					<Button
 						type="submit"
 						disabled={isLoggingIn}
-						class="w-full bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl h-11 text-xs sm:text-sm font-bold shadow-md shadow-[#00EB79]/25 gap-2 cursor-pointer"
+						class="w-full bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl h-11 text-xs sm:text-sm font-bold shadow-md shadow-[#00EB79]/25 gap-2 cursor-pointer"
 					>
 						{#if isLoggingIn}
 							<RefreshCw class="w-4 h-4 animate-spin" />
@@ -548,10 +515,6 @@
 							<ArrowRight class="w-4 h-4" />
 						{/if}
 					</Button>
-
-					<div class="p-3 bg-pink-50/60 dark:bg-pink-950/20 rounded-xl border border-pink-100 dark:border-pink-900/30 text-[11px] text-[#00EB79] text-center font-medium">
-						ডেমো কাস্টমার টেস্ট লগইন প্রি-ফিল্ড রয়েছে: <strong>+8801733333333</strong>
-					</div>
 				</form>
 			</div>
 		{:else}
@@ -606,7 +569,7 @@
 							<div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex-wrap font-medium">
 								<span class="flex items-center gap-1.5">
 									<Phone class="w-3.5 h-3.5 text-slate-400" />
-									<span>{profile?.phone || '+8801733333333'}</span>
+									<span>{profile?.phone || '—'}</span>
 								</span>
 								{#if profile?.email}
 									<span class="flex items-center gap-1.5">
@@ -906,7 +869,7 @@
 									<h3 class="text-sm font-bold text-slate-700 dark:text-slate-300">কোনো অর্ডার সম্পন্ন করা হয়নি</h3>
 									<p class="text-xs text-slate-400">আপনার পছন্দের খাবার বেছে নিয়ে অর্ডার শুরু করুন।</p>
 									<a href="/">
-										<Button class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 mt-2">
+										<Button class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 mt-2">
 											খাবার ব্রাউজ করুন
 										</Button>
 									</a>
@@ -968,7 +931,7 @@
 													<Button
 														size="sm"
 														onclick={() => handleReorder(ord)}
-														class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl text-xs font-bold h-8.5 px-3.5 shadow-xs gap-1.5 cursor-pointer"
+														class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-8.5 px-3.5 shadow-xs gap-1.5 cursor-pointer"
 													>
 														<RotateCcw class="w-3.5 h-3.5" />
 														<span>পুনরায় অর্ডার (Reorder)</span>
@@ -1040,7 +1003,7 @@
 								<div>
 									<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর (প্রাইমারি লগইন আইডি)</label>
 									<div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
-										<span>{profile?.phone || '+8801733333333'}</span>
+										<span>{profile?.phone || '—'}</span>
 										<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
 											ভেরিফায়েড
 										</span>
@@ -1059,7 +1022,7 @@
 										/>
 									{:else}
 										<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-medium">
-											{profile?.email || 'anwarul@example.com'}
+											{profile?.email || '—'}
 										</div>
 									{/if}
 								</div>
@@ -1069,7 +1032,7 @@
 										<Button
 											type="submit"
 											disabled={savingProfile}
-											class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+											class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
 										>
 											{#if savingProfile}
 												<RefreshCw class="w-3.5 h-3.5 animate-spin" />
@@ -1098,7 +1061,7 @@
 
 								<Button
 									size="sm"
-									class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl h-9 px-4 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+									class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl h-9 px-4 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
 									onclick={() => (showAddAddress = !showAddAddress)}
 								>
 									{#if showAddAddress}
@@ -1177,7 +1140,7 @@
 											<Button
 												type="submit"
 												disabled={savingAddress}
-												class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
+												class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl h-10 px-5 text-xs font-bold shadow-xs gap-1.5 cursor-pointer"
 											>
 												{#if savingAddress}
 													<RefreshCw class="w-3.5 h-3.5 animate-spin" />
@@ -1348,7 +1311,7 @@
 								<Button
 									disabled={applyingPromo}
 									onclick={handleApplyPromo}
-									class="bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-xs cursor-pointer"
+									class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-xs cursor-pointer"
 								>
 									{#if applyingPromo}
 										<RefreshCw class="w-3.5 h-3.5 animate-spin" />
@@ -1450,7 +1413,7 @@
 								</div>
 								<Button
 									onclick={() => copyToClipboard('KAZI-ANW7', 'রেফারেল কোড কপি করা হয়েছে! বন্ধুদের পাঠান।')}
-									class="w-full bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl text-xs font-bold h-10 gap-2 cursor-pointer"
+									class="w-full bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-10 gap-2 cursor-pointer"
 								>
 									<Copy class="w-4 h-4" />
 									<span>রেফারেল কোড কপি করুন</span>
@@ -1615,7 +1578,7 @@
 			<Button
 				disabled={isTopupLoading}
 				onclick={handleExecuteTopup}
-				class="w-full bg-[#00EB79] hover:bg-[#c91461] text-[#04110D] rounded-xl h-11 text-xs font-bold shadow-md shadow-[#00EB79]/25 gap-2 cursor-pointer"
+				class="w-full bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl h-11 text-xs font-bold shadow-md shadow-[#00EB79]/25 gap-2 cursor-pointer"
 			>
 				{#if isTopupLoading}
 					<RefreshCw class="w-4 h-4 animate-spin" />

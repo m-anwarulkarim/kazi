@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Sparkles, UtensilsCrossed, ShoppingBag, Loader2 } from 'lucide-svelte';
+	import { Sparkles, UtensilsCrossed, ShoppingBag, Loader2, LogIn } from 'lucide-svelte';
 
 	let goal = $state('balanced');
 	let days = $state(3);
@@ -15,6 +16,7 @@
 	let plan = $state<any>(null);
 
 	async function generatePlan() {
+		days = Math.min(7, Math.max(1, Math.round(days)));
 		loading = true;
 		try {
 			const res = await api.post('/ai/meal-plan', { goal, days, budget_bdt: budgetBdt, dietary });
@@ -41,6 +43,18 @@
 		<p class="text-xs text-slate-500 mt-1">আপনার বাজেট ও ডায়েট লক্ষ্য দিন — AI পুরো সপ্তাহের মিল প্ল্যান ও এক-ক্লিক কার্ট সাজিয়ে দেবে</p>
 	</div>
 
+	{#if !auth.isLoggedIn}
+		<Card class="rounded-3xl border-slate-200/80">
+			<CardContent class="p-12 text-center space-y-4">
+				<LogIn class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
+				<h3 class="font-bold text-slate-700 dark:text-slate-300">মিল প্ল্যান তৈরি করতে লগইন করুন</h3>
+				<p class="text-xs text-slate-400">AI মিল প্ল্যানার ও রেসিপি-টু-কার্ট সুবিধা ব্যবহার করতে আগে লগইন করুন</p>
+				<a href="/auth/login">
+					<Button class="bg-[#00EB79] text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2 cursor-pointer">লগইন করুন</Button>
+				</a>
+			</CardContent>
+		</Card>
+	{:else}
 	<Card class="rounded-3xl border-violet-200 bg-violet-50/30">
 		<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-xs">
 			<div>
@@ -105,5 +119,6 @@
 				</div>
 			</div>
 		{/if}
+	{/if}
 	{/if}
 </div>

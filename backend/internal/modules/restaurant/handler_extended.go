@@ -2,8 +2,10 @@ package restaurant
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -16,11 +18,16 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 	r.Group(func(p chi.Router) {
 		p.Use(authMiddleware)
 
-		// Onboarding
+		// Onboarding (applicant endpoints)
 		p.Post("/onboarding", h.SubmitOnboarding)
 		p.Post("/onboarding/docs", h.UploadOnboardingDoc)
 		p.Get("/onboarding/status", h.GetOnboardingStatus)
-		p.Post("/onboarding/review", h.ReviewOnboarding)
+
+		// Onboarding review — restricted strictly to admins
+		p.Group(func(adminOnly chi.Router) {
+			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
+			adminOnly.Post("/onboarding/review", h.ReviewOnboarding)
+		})
 
 		// Analytics
 		p.Get("/my/analytics", h.GetAnalytics)
@@ -31,15 +38,21 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		// Payouts
 		p.Get("/my/payouts/summary", h.GetPayoutSummary)
 		p.Post("/my/payouts/request", h.RequestPayout)
+		p.Post("/my/payouts/{id}/cancel", h.CancelPayout)
 		p.Get("/my/payouts/history", h.GetPayoutHistory)
 		p.Get("/my/payouts/commissions", h.GetCommissionHistory)
+		p.Get("/my/payout-accounts", h.GetPayoutAccounts)
+		p.Put("/my/payout-accounts", h.UpdatePayoutAccounts)
 
 		// Inventory
+		p.Get("/my/inventory/items", h.GetInventoryItems)
 		p.Post("/my/inventory/stock", h.UpdateStock)
 		p.Get("/my/inventory/alerts", h.GetStockAlerts)
 		p.Get("/my/inventory/logs/{productId}", h.GetStockLogs)
+		p.Put("/my/inventory/threshold", h.UpdateLowStockThreshold)
 
-		// KDS
+		// KDS & Full Merchant Menu (includes unavailable items for quick toggle)
+		p.Get("/my/menu", h.GetMyMenuAll)
 		p.Get("/my/kds/orders", h.GetKDSOrders)
 		p.Put("/my/kds/orders/{orderId}/prep-time", h.UpdatePrepTime)
 
@@ -173,7 +186,8 @@ func (h *RestaurantHandler) GetAnalytics(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusForbidden, "Merchant not found")
 		return
 	}
-	data, err := h.service.GetMerchantAnalytics(r.Context(), mid)
+	days := queryInt(r, "days", 30)
+	data, err := h.service.GetMerchantAnalytics(r.Context(), mid, days)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -262,14 +276,36 @@ func (h *RestaurantHandler) RequestPayout(w http.ResponseWriter, r *http.Request
 	response.Success(w, http.StatusCreated, "Payout requested", payout)
 }
 
+func (h *RestaurantHandler) CancelPayout(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	payoutID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid payout ID")
+		return
+	}
+	if err := h.service.CancelPayout(r.Context(), mid, payoutID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "পেআউট অনুরোধ বাতিল করা হয়েছে", nil)
+}
+
 func (h *RestaurantHandler) GetPayoutHistory(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)
 	if err != nil || mid == uuid.Nil {
 		response.Error(w, http.StatusForbidden, "Merchant not found")
 		return
 	}
-	limit := queryInt(r, "limit", 20)
-	payouts, err := h.service.GetMerchantPayoutHistory(r.Context(), mid, limit)
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	limit := queryInt(r, "limit", 50)
+	if limit > 100 {
+		limit = 100
+	}
+	payouts, err := h.service.GetMerchantPayoutHistory(r.Context(), mid, statusFilter, limit)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -283,7 +319,10 @@ func (h *RestaurantHandler) GetCommissionHistory(w http.ResponseWriter, r *http.
 		response.Error(w, http.StatusForbidden, "Merchant not found")
 		return
 	}
-	limit := queryInt(r, "limit", 20)
+	limit := queryInt(r, "limit", 50)
+	if limit > 100 {
+		limit = 100
+	}
 	entries, err := h.service.GetMerchantCommissionHistory(r.Context(), mid, limit)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
@@ -292,7 +331,54 @@ func (h *RestaurantHandler) GetCommissionHistory(w http.ResponseWriter, r *http.
 	response.Success(w, http.StatusOK, "Commission history", entries)
 }
 
+func (h *RestaurantHandler) GetPayoutAccounts(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	acct, err := h.service.GetPayoutAccounts(r.Context(), mid)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Payout accounts retrieved", acct)
+}
+
+func (h *RestaurantHandler) UpdatePayoutAccounts(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	var req MerchantPayoutAccount
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	updated, err := h.service.UpdatePayoutAccounts(r.Context(), mid, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "পেআউট অ্যাকাউন্ট সংরক্ষণ করা হয়েছে", updated)
+}
+
 // ── Inventory ───────────────────────────────────────────────────────
+
+func (h *RestaurantHandler) GetInventoryItems(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	data, err := h.service.GetInventoryItems(r.Context(), mid)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Inventory overview", data)
+}
 
 func (h *RestaurantHandler) UpdateStock(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)
@@ -305,11 +391,27 @@ func (h *RestaurantHandler) UpdateStock(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UpdateStock(r.Context(), mid, &req); err != nil {
+	if req.ProductID == uuid.Nil {
+		response.Error(w, http.StatusBadRequest, "product_id is required")
+		return
+	}
+	if strings.TrimSpace(req.Reason) == "" {
+		req.Reason = "manual"
+	}
+	result, err := h.service.UpdateStock(r.Context(), mid, &req)
+	if err != nil {
+		if errors.Is(err, ErrInventoryProductNotFound) {
+			response.Error(w, http.StatusNotFound, "Product not found")
+			return
+		}
+		if errors.Is(err, ErrInvalidStockRequest) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "Stock updated", nil)
+	response.Success(w, http.StatusOK, "Stock updated", result)
 }
 
 func (h *RestaurantHandler) GetStockAlerts(w http.ResponseWriter, r *http.Request) {
@@ -327,21 +429,68 @@ func (h *RestaurantHandler) GetStockAlerts(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *RestaurantHandler) GetStockLogs(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
 	pid, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid product ID")
 		return
 	}
 	limit := queryInt(r, "limit", 20)
-	logs, err := h.service.GetStockLogs(r.Context(), pid, limit)
+	logs, err := h.service.GetStockLogs(r.Context(), mid, pid, limit)
 	if err != nil {
+		if errors.Is(err, ErrInventoryProductNotFound) {
+			response.Error(w, http.StatusNotFound, "Product not found")
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Stock logs", logs)
 }
 
-// ── KDS ─────────────────────────────────────────────────────────────
+func (h *RestaurantHandler) UpdateLowStockThreshold(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	var req UpdateLowStockThresholdRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdateLowStockThreshold(r.Context(), mid, req.LowStockThreshold); err != nil {
+		if errors.Is(err, ErrInvalidStockRequest) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Low stock threshold updated", UpdateLowStockThresholdResponse{
+		LowStockThreshold: req.LowStockThreshold,
+	})
+}
+
+// ── KDS & Merchant Menu ─────────────────────────────────────────────
+
+func (h *RestaurantHandler) GetMyMenuAll(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	menu, err := h.service.GetMerchantMenuAll(r.Context(), mid)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant menu retrieved", menu)
+}
 
 func (h *RestaurantHandler) GetKDSOrders(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)
@@ -358,6 +507,11 @@ func (h *RestaurantHandler) GetKDSOrders(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *RestaurantHandler) UpdatePrepTime(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
 	oid, err := uuid.Parse(chi.URLParam(r, "orderId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
@@ -368,8 +522,8 @@ func (h *RestaurantHandler) UpdatePrepTime(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.service.UpdateOrderPrepTime(r.Context(), oid, req.PrepTimeMin); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.UpdateOrderPrepTime(r.Context(), mid, oid, req.PrepTimeMin); err != nil {
+		response.Error(w, http.StatusForbidden, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Prep time updated", nil)
@@ -572,6 +726,11 @@ func (h *RestaurantHandler) CreateMerchantCategory(w http.ResponseWriter, r *htt
 }
 
 func (h *RestaurantHandler) UpdateMerchantCategory(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
 	cid, err := uuid.Parse(chi.URLParam(r, "catId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid category ID")
@@ -582,21 +741,26 @@ func (h *RestaurantHandler) UpdateMerchantCategory(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if err := h.service.UpdateMerchantCategory(r.Context(), cid, &req); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.UpdateMerchantCategory(r.Context(), mid, cid, &req); err != nil {
+		response.Error(w, http.StatusNotFound, "Category not found or access denied", err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Category updated", nil)
 }
 
 func (h *RestaurantHandler) DeleteMerchantCategory(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
 	cid, err := uuid.Parse(chi.URLParam(r, "catId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid category ID")
 		return
 	}
-	if err := h.service.DeleteMerchantCategory(r.Context(), cid); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.DeleteMerchantCategory(r.Context(), mid, cid); err != nil {
+		response.Error(w, http.StatusNotFound, "Category not found or access denied", err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Category deleted", nil)

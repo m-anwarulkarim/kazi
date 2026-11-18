@@ -23,6 +23,8 @@
 	import { toast } from 'svelte-sonner';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { trackBehavior } from '$lib/utils/personalization';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 
 	interface RestaurantItem {
@@ -266,6 +268,15 @@
 
 	async function runApiSearch(q: string) {
 		isApiSearching = true;
+		if (q.length >= 2) {
+			trackBehavior({
+				event_type: 'search',
+				query_text: q,
+				lat: userLocation.lat,
+				lng: userLocation.lng,
+				area_name: userLocation.areaName
+			});
+		}
 		try {
 			const [prodRes, restRes] = await Promise.allSettled([
 				fetch(`/api/v1/restaurants/search/products?q=${encodeURIComponent(q)}&limit=10`),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import StorefrontVertical from '$lib/components/verticals/storefront-vertical.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 </script>
@@ -18,9 +19,12 @@
 	accent="from-[#072B1F] via-[#0B3F2D] to-[#062218] border border-[#00EB79]/25"
 	categories={[
 		{ key: 'dairy', en: 'Dairy', bn: 'ডেইরি' },
+		{ key: 'vegetables', en: 'Vegetables', bn: 'সবজি' },
 		{ key: 'bakery', en: 'Bakery', bn: 'বেকারি' },
 		{ key: 'drinks', en: 'Drinks', bn: 'পানীয়' },
 		{ key: 'snacks', en: 'Snacks', bn: 'স্ন্যাকস' },
-		{ key: 'essentials', en: 'Essentials', bn: 'নিত্যপণ্য' }
+		{ key: 'essentials', en: 'Essentials', bn: 'নিত্যপণ্য' },
+		{ key: 'personal_care', en: 'Personal Care', bn: 'পার্সোনাল কেয়ার' }
 	]}
+	initialCategory={page.url.searchParams.get('cat') || 'all'}
 />

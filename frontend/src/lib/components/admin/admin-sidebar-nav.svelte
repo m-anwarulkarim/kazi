@@ -15,6 +15,8 @@
 		dashboardSubItems: AdminSubNavItem[];
 		mainNavItems: AdminNavItem[];
 		searchQuery?: string;
+		collapsed?: boolean;
+		onRequestExpand?: () => void;
 		onNavigate?: () => void;
 	}
 
@@ -23,6 +25,8 @@
 		dashboardSubItems,
 		mainNavItems,
 		searchQuery = '',
+		collapsed = false,
+		onRequestExpand,
 		onNavigate
 	}: Props = $props();
 
@@ -45,6 +49,11 @@
 	);
 
 	function toggleSubmenu(key: string) {
+		if (collapsed) {
+			openSubmenu = key;
+			onRequestExpand?.();
+			return;
+		}
 		openSubmenu = openSubmenu === key ? null : key;
 	}
 
@@ -59,34 +68,41 @@
 	}
 </script>
 
-<nav class="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto custom-scrollbar">
+<nav class="flex-1 {collapsed ? 'px-2.5 py-3' : 'px-4 py-4'} space-y-1.5 overflow-y-auto custom-scrollbar">
 	<!-- 1. Dashboard Accordion Group -->
 	{#if showDashboard}
 		{@const dashActive = isAdminDashboardActive(page.url.pathname)}
-		{@const dashOpen = openSubmenu === 'dashboard' || Boolean(normalizedQuery)}
+		{@const dashOpen = !collapsed && (openSubmenu === 'dashboard' || Boolean(normalizedQuery))}
 		<div>
 			<button
 				type="button"
 				onclick={() => toggleSubmenu('dashboard')}
-				class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all cursor-pointer group {dashActive
+				title={t('admin_nav_dashboard')}
+				class="{collapsed
+					? 'w-11 h-11 mx-auto justify-center px-0'
+					: 'w-full justify-between px-3.5 py-2.5'} flex items-center rounded-xl text-sm transition-all cursor-pointer group {dashActive
 					? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
 					: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 			>
-				<div class="flex items-center gap-3 min-w-0">
+				<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3 min-w-0'}">
 					<LayoutDashboard
 						class="w-[18px] h-[18px] stroke-[2] shrink-0 {dashActive
 							? 'text-white'
 							: 'text-slate-500 group-hover:text-slate-800'}"
 					/>
-					<span class="truncate tracking-tight">{t('admin_nav_dashboard')}</span>
-				</div>
-				<div class="transition-transform duration-200 shrink-0">
-					{#if dashOpen}
-						<ChevronUp class="w-4 h-4 {dashActive ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
-					{:else}
-						<ChevronDown class="w-4 h-4 {dashActive ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+					{#if !collapsed}
+						<span class="truncate tracking-tight">{t('admin_nav_dashboard')}</span>
 					{/if}
 				</div>
+				{#if !collapsed}
+					<div class="transition-transform duration-200 shrink-0">
+						{#if dashOpen}
+							<ChevronUp class="w-4 h-4 {dashActive ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+						{:else}
+							<ChevronDown class="w-4 h-4 {dashActive ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+						{/if}
+					</div>
+				{/if}
 			</button>
 
 			{#if dashOpen}
@@ -126,31 +142,38 @@
 	{#each filteredMainItems as item}
 		{@const active = isAdminItemActive(page.url.pathname, item.href)}
 		{#if item.submenu}
-			{@const isOpen = openSubmenu === item.href || Boolean(normalizedQuery)}
+			{@const isOpen = !collapsed && (openSubmenu === item.href || Boolean(normalizedQuery))}
 			<div>
 				<button
 					type="button"
 					onclick={() => toggleSubmenu(item.href)}
-					class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all cursor-pointer group {active
+					title={item.title}
+					class="{collapsed
+						? 'w-11 h-11 mx-auto justify-center px-0'
+						: 'w-full justify-between px-3.5 py-2.5'} flex items-center rounded-xl text-sm transition-all cursor-pointer group {active
 						? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
 						: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 				>
-					<div class="flex items-center gap-3 min-w-0">
+					<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3 min-w-0'}">
 						<item.icon
 							class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
 								? 'text-white'
 								: 'text-slate-500 group-hover:text-slate-800'}"
 						/>
-						<span class="truncate tracking-tight">{item.title}</span>
-					</div>
-
-					<div class="flex items-center gap-2 shrink-0">
-						{#if isOpen}
-							<ChevronUp class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
-						{:else}
-							<ChevronDown class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+						{#if !collapsed}
+							<span class="truncate tracking-tight">{item.title}</span>
 						{/if}
 					</div>
+
+					{#if !collapsed}
+						<div class="flex items-center gap-2 shrink-0">
+							{#if isOpen}
+								<ChevronUp class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+							{:else}
+								<ChevronDown class="w-4 h-4 {active ? 'text-white/80' : 'text-slate-400'} stroke-[2]" />
+							{/if}
+						</div>
+					{/if}
 				</button>
 
 				{#if isOpen}
@@ -179,20 +202,25 @@
 			<a
 				href={item.href}
 				onclick={handleNonSubmenuClick}
-				class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all group {active
+				title={item.title}
+				class="{collapsed
+					? 'w-11 h-11 mx-auto justify-center px-0'
+					: 'w-full justify-between px-3.5 py-2.5'} flex items-center rounded-xl text-sm transition-all group {active
 					? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
 					: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 			>
-				<div class="flex items-center gap-3 min-w-0">
+				<div class="flex items-center {collapsed ? 'justify-center' : 'gap-3 min-w-0'}">
 					<item.icon
 						class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
 							? 'text-white'
 							: 'text-slate-500 group-hover:text-slate-800'}"
 					/>
-					<span class="truncate tracking-tight">{item.title}</span>
+					{#if !collapsed}
+						<span class="truncate tracking-tight">{item.title}</span>
+					{/if}
 				</div>
 
-				{#if item.badge}
+				{#if !collapsed && item.badge}
 					<span
 						class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
 							? 'bg-white/20 text-white'

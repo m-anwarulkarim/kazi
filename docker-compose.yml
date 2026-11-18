@@ -265,6 +265,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes:
       - backend_uploads:/home/kazi/uploads
+      - ./serviceAccountKey.json:/home/kazi/serviceAccountKey.json:ro
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/api/v1/health"]
       interval: 10s

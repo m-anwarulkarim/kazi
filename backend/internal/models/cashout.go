@@ -27,9 +27,11 @@ const (
 	CashoutProcessing = "processing"
 	CashoutCompleted  = "completed"
 	CashoutFailed     = "failed"
+	CashoutCancelled  = "cancelled"
 
 	CashoutBkash  = "bkash"
 	CashoutNagad  = "nagad"
+	CashoutRocket = "rocket"
 	CashoutBank   = "bank"
 	CashoutWallet = "wallet"
 )

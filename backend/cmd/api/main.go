@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/database"
 	"github.com/kazi/delivery-platform/internal/events"
+	"github.com/kazi/delivery-platform/internal/llm"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/ai"
@@ -34,6 +35,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/modules/review"
 	"github.com/kazi/delivery-platform/internal/modules/scheduled"
+	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
 	"github.com/kazi/delivery-platform/internal/modules/support"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/modules/upload"
@@ -128,21 +130,56 @@ func main() {
 		zapLog.Info("MinIO connected", zap.String("bucket", cfg.MinioBucket))
 	}
 
-	// SMS provider
-	var smsProvider sms.Provider
+	// SMS provider — wrapped in DynamicProvider so admin-saved settings
+	// (/admin/system-settings/sms) can swap it live, without a restart.
+	var bootSmsProvider sms.Provider
 	if cfg.SMSProvider == "http" && cfg.SMSAPIURL != "" {
-		smsProvider = sms.NewHTTPProvider(cfg.SMSAPIURL, cfg.SMSAPIKey, cfg.SMSSenderID)
+		bootSmsProvider = sms.NewHTTPProvider(cfg.SMSAPIURL, cfg.SMSAPIKey, cfg.SMSSenderID)
 		zapLog.Info("SMS provider: HTTP gateway", zap.String("url", cfg.SMSAPIURL))
 	} else {
-		smsProvider = sms.NewLogProvider()
+		bootSmsProvider = sms.NewLogProvider()
 		zapLog.Info("SMS provider: log (development)")
 	}
+	smsProvider := sms.NewDynamicProvider(bootSmsProvider)
 
-	// Push notification sender
+	// Push notification sender (FCM HTTP v1 API via service-account auth)
 	var pushSender push.Sender
-	if cfg.FCMServerKey != "" {
-		pushSender = push.NewFCMSender(cfg.FCMServerKey)
-		zapLog.Info("Push: FCM enabled")
+	if cfg.FirebaseProjectID != "" && cfg.FirebaseServiceAccountJSON != "" {
+		var saJSON []byte
+		if strings.HasPrefix(strings.TrimSpace(cfg.FirebaseServiceAccountJSON), "{") {
+			saJSON = []byte(cfg.FirebaseServiceAccountJSON)
+		} else {
+			data, err := os.ReadFile(cfg.FirebaseServiceAccountJSON)
+			if err != nil {
+				for _, c := range []string{
+					filepath.Join("backend", cfg.FirebaseServiceAccountJSON),
+					filepath.Join("..", cfg.FirebaseServiceAccountJSON),
+				} {
+					if d, e := os.ReadFile(c); e == nil {
+						data = d
+						err = nil
+						break
+					}
+				}
+			}
+			if err != nil {
+				zapLog.Warn("Push: failed to read FIREBASE_SERVICE_ACCOUNT_JSON file, falling back to log sender", zap.Error(err))
+			}
+			saJSON = data
+		}
+
+		if len(saJSON) > 0 {
+			if sender, err := push.NewFCMSender(context.Background(), cfg.FirebaseProjectID, saJSON); err != nil {
+				zapLog.Warn("Push: FCM v1 init failed, falling back to log sender", zap.Error(err))
+				pushSender = push.NewLogSender()
+			} else {
+				pushSender = sender
+				zapLog.Info("Push: FCM v1 enabled", zap.String("project", cfg.FirebaseProjectID))
+			}
+		} else {
+			pushSender = push.NewLogSender()
+			zapLog.Info("Push: log (development)")
+		}
 	} else {
 		pushSender = push.NewLogSender()
 		zapLog.Info("Push: log (development)")
@@ -233,8 +270,21 @@ func main() {
 	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
 	aiHandler := ai.NewAIHandler(aiService)
 	platformHandler := platform.NewHandler(db, rdb, aiService)
+	platformHandler.SetNotifHub(notifHub)
+
+	// Smart Weather & Time-of-Day Contextual Notification Engine (Phase 2)
+	smartNotifEngine := smartnotif.NewEngine(db, rdb, notifService, zapLog)
+	if toneCompleter := llm.NewFromConfig(cfg.AnthropicAPIKey, cfg.AnthropicModel, cfg.GeminiAPIKey); toneCompleter != nil {
+		smartNotifEngine.SetToneAdapter(smartnotif.NewToneAdapter(db, toneCompleter, zapLog))
+	}
+	platformHandler.SetSmartNotifEngine(smartNotifEngine)
+	platformHandler.SetSmsProvider(smsProvider)
+	bgCtx, bgCancel := context.WithCancel(context.Background())
+	defer bgCancel()
+	smartNotifEngine.StartScheduler(bgCtx)
 
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
+	optionalAuthMiddleware := middleware.OptionalAuth(cfg.JWTAccessSecret, rdb)
 
 	// Router
 	r := chi.NewRouter()
@@ -243,6 +293,7 @@ func main() {
 	r.Use(chimiddleware.RealIP)
 	r.Use(middleware.SecurityHeadersMiddleware)
 	r.Use(middleware.IPBlockMiddleware(db, rdb))
+	r.Use(middleware.BotTelemetryMiddleware(db, rdb))
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.Timeout(60 * time.Second))
 	r.Use(middleware.CorsMiddleware(cfg.ClientURL))
@@ -305,6 +356,8 @@ func main() {
 
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
+		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
+		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 
 		api.Route("/auth", func(r chi.Router) {
 			authHandler.RegisterRoutes(r, authMiddleware)
@@ -316,9 +369,10 @@ func main() {
 		})
 
 		api.Route("/restaurants", func(r chi.Router) {
-			restHandler.RegisterRoutes(r, authMiddleware)
+			// Register specific /my/* and /onboarding/* routes BEFORE wildcard /{id}/menu & /{idOrSlug}
 			restHandler.RegisterExtendedRoutes(r, authMiddleware)
 			platformHandler.RegisterMerchantRoutes(r, authMiddleware)
+			restHandler.RegisterRoutes(r, authMiddleware)
 		})
 
 		api.Route("/orders", func(r chi.Router) {
@@ -378,8 +432,13 @@ func main() {
 		})
 
 		api.Route("/ai", func(r chi.Router) {
+			r.Use(optionalAuthMiddleware)
 			aiHandler.RegisterRoutes(r, authMiddleware)
 			platformHandler.RegisterAIRoutes(r, authMiddleware)
+		})
+
+		api.Route("/personalization", func(r chi.Router) {
+			platformHandler.RegisterPersonalizationRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
 		api.Route("/verticals", func(r chi.Router) {

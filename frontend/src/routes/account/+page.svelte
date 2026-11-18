@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -35,6 +36,7 @@
 		try {
 			const res = await api.delete('/auth/me');
 			if (res.success) {
+				await removeCurrentPushToken().catch(() => {});
 				auth.logout();
 				toast.success('আপনার অ্যাকাউন্ট GDPR অনুযায়ী নিরাপদে মুছে ফেলা হয়েছে');
 				goto('/');

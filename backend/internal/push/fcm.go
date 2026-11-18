@@ -8,7 +8,9 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"time"
+
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
 )
 
 type Sender interface {
@@ -16,85 +18,99 @@ type Sender interface {
 	SendMulti(ctx context.Context, tokens []string, title, body string, data map[string]string) error
 }
 
+// FCMSender sends push notifications via the FCM HTTP v1 API using
+// OAuth2 service-account authentication. The legacy server-key API
+// (fcm.googleapis.com/fcm/send) was shut down by Google in June 2024.
 type FCMSender struct {
-	serverKey string
+	projectID string
 	client    *http.Client
 }
 
-func NewFCMSender(serverKey string) *FCMSender {
-	return &FCMSender{
-		serverKey: serverKey,
-		client:    &http.Client{Timeout: 10 * time.Second},
+// NewFCMSender builds an FCM v1 sender from a Firebase service-account JSON
+// credential. The returned *http.Client automatically attaches and refreshes
+// OAuth2 access tokens scoped to the firebase.messaging API.
+func NewFCMSender(ctx context.Context, projectID string, serviceAccountJSON []byte) (*FCMSender, error) {
+	if projectID == "" {
+		return nil, fmt.Errorf("fcm: project id is required")
 	}
+
+	creds, err := google.CredentialsFromJSON(ctx, serviceAccountJSON, "https://www.googleapis.com/auth/firebase.messaging")
+	if err != nil {
+		return nil, fmt.Errorf("fcm: invalid service account json: %w", err)
+	}
+
+	httpClient := oauth2.NewClient(ctx, creds.TokenSource)
+
+	return &FCMSender{
+		projectID: projectID,
+		client:    httpClient,
+	}, nil
 }
 
-type fcmRequest struct {
-	To           string            `json:"to,omitempty"`
-	RegIDs       []string          `json:"registration_ids,omitempty"`
+type fcmV1Message struct {
+	Token        string            `json:"token"`
 	Notification *fcmNotification  `json:"notification"`
 	Data         map[string]string `json:"data,omitempty"`
-	Priority     string            `json:"priority"`
+}
+
+type fcmV1Request struct {
+	Message *fcmV1Message `json:"message"`
 }
 
 type fcmNotification struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
-	Sound string `json:"sound"`
 }
 
 func (s *FCMSender) Send(ctx context.Context, token, title, body string, data map[string]string) error {
-	req := &fcmRequest{
-		To: token,
-		Notification: &fcmNotification{
-			Title: title,
-			Body:  body,
-			Sound: "default",
+	payload := &fcmV1Request{
+		Message: &fcmV1Message{
+			Token: token,
+			Notification: &fcmNotification{
+				Title: title,
+				Body:  body,
+			},
+			Data: data,
 		},
-		Data:     data,
-		Priority: "high",
 	}
-	return s.send(ctx, req)
+	return s.send(ctx, payload)
 }
 
+// SendMulti sends the same notification to many tokens. The FCM v1 API has
+// no batch-send endpoint, so each token is sent individually; a failure on
+// one token is logged and does not abort the remaining sends.
 func (s *FCMSender) SendMulti(ctx context.Context, tokens []string, title, body string, data map[string]string) error {
 	if len(tokens) == 0 {
 		return nil
 	}
 
-	for i := 0; i < len(tokens); i += 1000 {
-		end := i + 1000
-		if end > len(tokens) {
-			end = len(tokens)
+	var lastErr error
+	failCount := 0
+	for _, token := range tokens {
+		if err := s.Send(ctx, token, title, body, data); err != nil {
+			failCount++
+			lastErr = err
+			log.Printf("[FCM] send failed for token=%s...: %v", token[:min(len(token), 12)], err)
 		}
+	}
 
-		req := &fcmRequest{
-			RegIDs: tokens[i:end],
-			Notification: &fcmNotification{
-				Title: title,
-				Body:  body,
-				Sound: "default",
-			},
-			Data:     data,
-			Priority: "high",
-		}
-		if err := s.send(ctx, req); err != nil {
-			return err
-		}
+	if failCount > 0 {
+		return fmt.Errorf("fcm: %d/%d sends failed, last error: %w", failCount, len(tokens), lastErr)
 	}
 	return nil
 }
 
-func (s *FCMSender) send(ctx context.Context, payload *fcmRequest) error {
+func (s *FCMSender) send(ctx context.Context, payload *fcmV1Request) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("fcm marshal error: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://fcm.googleapis.com/fcm/send", bytes.NewReader(body))
+	url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", s.projectID)
+	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("fcm request error: %w", err)
 	}
-	req.Header.Set("Authorization", "key="+s.serverKey)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := s.client.Do(req)

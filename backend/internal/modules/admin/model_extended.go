@@ -14,9 +14,12 @@ type CommissionRule struct {
 	Name          string     `gorm:"size:200;not null" json:"name"`
 	RuleType      string     `gorm:"size:30;not null;default:'global'" json:"rule_type"`
 	ZoneID        *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	ZoneName      string     `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
 	MerchantID    *uuid.UUID `gorm:"type:uuid" json:"merchant_id,omitempty"`
+	MerchantName  string     `gorm:"->;column:merchant_name" json:"merchant_name,omitempty"`
 	CategoryID    *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
-	CommissionPct float64    `gorm:"type:numeric(5,2);not null;default:15.00" json:"commission_pct"`
+	CategoryName  string     `gorm:"->;column:category_name" json:"category_name,omitempty"`
+	CommissionPct float64    `gorm:"type:numeric(5,2);not null" json:"commission_pct"`
 	ServiceFee    int64      `gorm:"not null;default:0" json:"service_fee"`
 	MinOrder      int64      `gorm:"not null;default:0" json:"min_order"`
 	IsActive      bool       `gorm:"default:true" json:"is_active"`
@@ -102,6 +105,7 @@ func (ApprovalVote) TableName() string { return "approval_votes" }
 type SurgeZone struct {
 	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	ZoneID           *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	ZoneName         string     `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
 	Name             string     `gorm:"size:200;not null" json:"name"`
 	Multiplier       float64    `gorm:"type:numeric(3,1);not null;default:1.0" json:"multiplier"`
 	SurgeMultiplier  float64    `gorm:"type:numeric(4,2);not null;default:1.00" json:"surge_multiplier"`
@@ -133,6 +137,7 @@ type PricingConfig struct {
 	NightMultiplier float64    `gorm:"type:numeric(4,2);not null;default:1.15" json:"night_multiplier"`
 	PeakMultiplier  float64    `gorm:"type:numeric(4,2);not null;default:1.30" json:"peak_multiplier"`
 	ZoneID          *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	ZoneName        string     `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
 	IsActive        bool       `gorm:"default:true" json:"is_active"`
 	CreatedBy       *uuid.UUID `gorm:"type:uuid" json:"created_by,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
@@ -152,6 +157,8 @@ type RefundClaim struct {
 	ApprovedAmount  int64      `gorm:"column:approved_amount;default:0" json:"approved_amount"`
 	Reason          string     `gorm:"type:text" json:"reason"`
 	Status          string     `gorm:"size:30;not null;default:'pending'" json:"status"`
+	RefundMethod    string     `gorm:"size:30;default:'wallet'" json:"refund_method"`
+	ReviewNotes     *string    `gorm:"type:text" json:"review_notes,omitempty"`
 	ReviewedBy      *uuid.UUID `gorm:"column:approved_by_id;type:uuid" json:"reviewed_by,omitempty"`
 	RefundedAt      *time.Time `gorm:"column:credited_at" json:"refunded_at,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`

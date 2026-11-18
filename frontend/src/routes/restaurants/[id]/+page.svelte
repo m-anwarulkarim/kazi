@@ -5,6 +5,7 @@
 	import { cart, type CartAddon } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+	import { pixel } from '$lib/utils/pixel';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -183,6 +184,13 @@
 			if (!restaurant) {
 				const restRes = await api.get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`).catch(() => null);
 				if (restRes?.success && restRes.data) restaurant = restRes.data;
+			}
+			if (restaurant) {
+				pixel.trackViewContent({
+					id: restId,
+					name: restaurant.business_name,
+					category: restaurant.business_type || 'restaurant'
+				});
 			}
 		} catch (err) {
 			console.warn('loadMenu failed:', err);

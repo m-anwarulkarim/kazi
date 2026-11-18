@@ -5,6 +5,7 @@
   import { cart } from "$lib/stores/cart.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { pixel } from "$lib/utils/pixel";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -77,6 +78,7 @@
 
   async function performSearch() {
     if (!query.trim()) return;
+    pixel.trackSearch(query.trim());
     loading = true;
     searched = true;
     aiIntent = null;
@@ -463,7 +465,7 @@
         {:else}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {#each products as p}
-              {@const price = p.price / 100}
+              {@const price = (p.compare_at_price && p.compare_at_price > 0 ? p.compare_at_price : p.price) / 100}
               {@const prodAny = p as any}
               {@const pEta = getDeliveryEstimate({
                 distanceKm: prodAny.distance_km,

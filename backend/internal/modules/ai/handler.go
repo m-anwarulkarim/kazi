@@ -2,12 +2,14 @@ package ai
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
@@ -31,6 +33,15 @@ func (h *AIHandler) rateLimitMiddleware(next http.Handler) http.Handler {
 				if err == nil {
 					w.Header().Set("X-AI-RateLimit-Remaining", strconv.Itoa(remaining))
 					if !allowed {
+						h.service.RecordAuditLog(r.Context(), AIAuditEntry{
+							UserID:   userID,
+							UserRole: role,
+							Feature:  strings.TrimPrefix(r.URL.Path, "/api/v1/ai/"),
+							Model:    "rate_limited",
+							Prompt:   r.Method + " " + r.URL.Path,
+							Status:   "rate_limited",
+							Note:     "Daily AI quota exceeded",
+						})
 						response.Error(w, http.StatusTooManyRequests, "Daily AI quota exceeded. Please try again tomorrow.")
 						return
 					}
@@ -133,10 +144,10 @@ func (h *AIHandler) PublicChat(w http.ResponseWriter, r *http.Request) {
 
 func (h *AIHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	provider := h.service.Provider()
-	var providerName, modelName string
+	providerName := aicore.ResolveProviderName(provider)
+	var modelName string
 	available := false
 	if provider != nil {
-		providerName = "gemini"
 		modelName = provider.ModelName()
 		available = provider.IsAvailable()
 	}
@@ -323,16 +334,34 @@ func (h *AIHandler) GetTrending(w http.ResponseWriter, r *http.Request) {
 
 // ── Phase 3: Merchant AI Handlers ────────────────────────────────────
 
+func writeMerchantAIError(w http.ResponseWriter, prefix string, err error) {
+	var govErr merchantAIGovernanceError
+	if errors.As(err, &govErr) || strings.Contains(strings.ToLower(err.Error()), "paused by admin governance") {
+		response.Error(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	var valErr merchantAIValidationError
+	if errors.As(err, &valErr) {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Error(w, http.StatusInternalServerError, prefix+": "+err.Error())
+}
+
 func (h *AIHandler) MerchantMenuGen(w http.ResponseWriter, r *http.Request) {
 	var req MenuGenRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ItemName) == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if strings.TrimSpace(req.ItemName) == "" {
 		response.Error(w, http.StatusBadRequest, "item_name is required")
 		return
 	}
 
 	result, err := h.service.GenerateMenuDescription(r.Context(), req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "menu generation error: "+err.Error())
+		writeMerchantAIError(w, "menu generation error", err)
 		return
 	}
 
@@ -341,6 +370,7 @@ func (h *AIHandler) MerchantMenuGen(w http.ResponseWriter, r *http.Request) {
 
 func (h *AIHandler) MerchantCopilot(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
+	userRole := middleware.GetUserRole(r)
 	var req MerchantCopilotRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "invalid request body")
@@ -354,9 +384,9 @@ func (h *AIHandler) MerchantCopilot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.service.HandleMerchantCopilot(r.Context(), userID, req)
+	result, err := h.service.HandleMerchantCopilotWithRole(r.Context(), userID, userRole, req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "copilot error: "+err.Error())
+		writeMerchantAIError(w, "copilot error", err)
 		return
 	}
 
@@ -369,10 +399,14 @@ func (h *AIHandler) MerchantReviewReply(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if strings.TrimSpace(req.ReviewText) == "" {
+		response.Error(w, http.StatusBadRequest, "review_text is required")
+		return
+	}
 
 	result, err := h.service.GenerateReviewReply(r.Context(), req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "review reply error: "+err.Error())
+		writeMerchantAIError(w, "review reply error", err)
 		return
 	}
 

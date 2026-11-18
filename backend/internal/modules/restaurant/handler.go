@@ -1,11 +1,13 @@
 package restaurant
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -250,11 +252,31 @@ func (h *RestaurantHandler) CreateRestaurant(w http.ResponseWriter, r *http.Requ
 	response.Success(w, http.StatusCreated, "Restaurant created successfully (Pending Approval)", rest)
 }
 
+func (h *RestaurantHandler) canManageMerchant(ctx context.Context, r *http.Request, merchantID uuid.UUID) bool {
+	role := middleware.GetUserRole(r)
+	if role == "admin" || role == "super_admin" {
+		return true
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		return false
+	}
+	merchant, err := h.service.GetRestaurantByID(ctx, merchantID)
+	if err != nil || merchant == nil {
+		return false
+	}
+	return merchant.UserID == userID
+}
+
 func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		return
+	}
+	if !h.canManageMerchant(r.Context(), r, id) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
 		return
 	}
 
@@ -280,6 +302,10 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
+	if !h.canManageMerchant(r.Context(), r, id) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		return
+	}
 
 	var req struct {
 		Status string `json:"status"`
@@ -287,6 +313,20 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
+	}
+
+	role := middleware.GetUserRole(r)
+	isAdmin := role == "admin" || role == "super_admin"
+	targetStatus := strings.ToLower(strings.TrimSpace(req.Status))
+	if !isAdmin {
+		if targetStatus == "suspended" {
+			response.Error(w, http.StatusForbidden, "Access denied: only administrators can suspend a store")
+			return
+		}
+		if existing, gErr := h.service.GetRestaurantByID(r.Context(), id); gErr == nil && existing != nil && strings.EqualFold(existing.Status, "suspended") {
+			response.Error(w, http.StatusForbidden, "Access denied: only administrators can reactivate a suspended store")
+			return
+		}
 	}
 
 	if err := h.service.UpdateStatus(r.Context(), id, req.Status); err != nil {
@@ -302,6 +342,10 @@ func (h *RestaurantHandler) UpdateBusy(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		return
+	}
+	if !h.canManageMerchant(r.Context(), r, id) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
 		return
 	}
 
@@ -328,6 +372,10 @@ func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
 		return
 	}
+	if !h.canManageMerchant(r.Context(), r, merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		return
+	}
 
 	var req CreateProductRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
@@ -351,6 +399,10 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 
 	if err1 != nil || err2 != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID")
+		return
+	}
+	if !h.canManageMerchant(r.Context(), r, merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
 		return
 	}
 
@@ -379,6 +431,10 @@ func (h *RestaurantHandler) UpdateProduct(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, "Invalid product ID")
 		return
 	}
+	if !h.canManageMerchant(r.Context(), r, merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		return
+	}
 
 	var req UpdateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -404,6 +460,10 @@ func (h *RestaurantHandler) DeleteProduct(w http.ResponseWriter, r *http.Request
 	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	if !h.canManageMerchant(r.Context(), r, merchantID) {
+		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
 		return
 	}
 

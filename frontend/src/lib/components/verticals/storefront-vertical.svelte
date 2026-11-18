@@ -25,7 +25,8 @@
 		badgeTextBn = '',
 		accent = 'from-[#072B1F] via-[#0B3D2C] to-[#062218]',
 		allowPrescription = false,
-		categories = [] as Array<string | CategoryOption>
+		categories = [] as Array<string | CategoryOption>,
+		initialCategory = 'all'
 	}: {
 		vertical: 'turbo_mart' | 'grocery' | 'pharmacy';
 		title: string;
@@ -37,6 +38,7 @@
 		accent?: string;
 		allowPrescription?: boolean;
 		categories?: Array<string | CategoryOption>;
+		initialCategory?: string;
 	} = $props();
 
 	let isBn = $derived(i18n.isBangla);
@@ -47,7 +49,7 @@
 	let stores = $state<any[]>([]);
 	let loading = $state(true);
 	let query = $state('');
-	let selectedCat = $state('all');
+	let selectedCat = $state(initialCategory);
 	let uploadingRx = $state(false);
 	let rxUrl = $state('');
 
@@ -70,7 +72,9 @@
 			{ id: 'tm-3', name: 'Farm Fresh Eggs (12 pcs)', nameBn: 'দেশি ডিম (১২ পিস)', unit: '1 Dozen', unitBn: '১ ডজন', price: 165, catKey: 'dairy', catEn: 'Dairy', catBn: 'ডেইরি' },
 			{ id: 'tm-4', name: 'Coca-Cola Zero', nameBn: 'কোকাকোলা জিরো', unit: '1.25 Litre', unitBn: '১.২৫ লিটার', price: 90, catKey: 'drinks', catEn: 'Drinks', catBn: 'পানীয়' },
 			{ id: 'tm-5', name: 'PRAN Potato Crackers (4 Pack)', nameBn: 'প্রাণ পটেটো ক্র্যাকার্স (৪ প্যাক)', unit: 'Combo', unitBn: 'কম্বো', price: 80, catKey: 'snacks', catEn: 'Snacks', catBn: 'স্ন্যাকস' },
-			{ id: 'tm-6', name: 'Miniket Premium Rice', nameBn: 'মিনিকেট প্রিমিয়াম চাল', unit: '5 kg', unitBn: '৫ কেজি', price: 390, catKey: 'essentials', catEn: 'Essentials', catBn: 'নিত্যপণ্য' }
+			{ id: 'tm-6', name: 'Miniket Premium Rice', nameBn: 'মিনিকেট প্রিমিয়াম চাল', unit: '5 kg', unitBn: '৫ কেজি', price: 390, catKey: 'essentials', catEn: 'Essentials', catBn: 'নিত্যপণ্য' },
+			{ id: 'tm-7', name: 'Fresh Local Tomato & Cucumber', nameBn: 'তাজা দেশি টমেটো ও শসা', unit: '1 kg', unitBn: '১ কেজি', price: 90, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },
+			{ id: 'tm-8', name: 'Lux Soap & Sunsilk Shampoo Combo', nameBn: 'লাক্স সাবান ও সানসিল্ক শ্যাম্পু কম্বো', unit: 'Combo', unitBn: 'কম্বো', price: 220, catKey: 'personal_care', catEn: 'Personal Care', catBn: 'পার্সোনাল কেয়ার' }
 		],
 		grocery: [
 			{ id: 'gr-1', name: 'Fresh Local Red Onion', nameBn: 'টাটকা দেশি পেঁয়াজ', unit: '1 kg', unitBn: '১ কেজি', price: 95, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },

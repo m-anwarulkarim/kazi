@@ -55,9 +55,12 @@
 	let addPhone = $state('');
 	let addingMember = $state(false);
 	let removingId = $state('');
+	let confirmRemoveId = $state('');
 	let limitUserId = $state('');
 	let limitAmount = $state('');
 	let settingLimit = $state(false);
+
+	const BD_PHONE_RE = /^(?:\+?880|0)1[3-9]\d{8}$/;
 
 	let isOwner = $derived(dashboard?.owner_id === auth.user?.id);
 	let budgetUsedPercent = $derived(
@@ -83,8 +86,13 @@
 	}
 
 	async function addMember() {
-		if (!addPhone.trim()) {
+		const trimmedPhone = addPhone.trim();
+		if (!trimmedPhone) {
 			toast.error(i18n.isBangla ? 'ফোন নম্বর লিখুন' : 'Please enter a phone number');
+			return;
+		}
+		if (!BD_PHONE_RE.test(trimmedPhone)) {
+			toast.error(i18n.isBangla ? 'সঠিক বাংলাদেশি ফোন নম্বর দিন (যেমন: 01XXXXXXXXX)' : 'Enter a valid Bangladeshi phone number (e.g. 01XXXXXXXXX)');
 			return;
 		}
 		addingMember = true;
@@ -105,6 +113,11 @@
 	}
 
 	async function removeMember(userId: string) {
+		if (confirmRemoveId !== userId) {
+			confirmRemoveId = userId;
+			return;
+		}
+		confirmRemoveId = '';
 		removingId = userId;
 		try {
 			const res = await api.delete(`/groups/${groupId}/members/${userId}`);
@@ -123,9 +136,14 @@
 
 	async function setSpendingLimit() {
 		if (!limitUserId || !limitAmount) return;
+		const parsed = parseFloat(limitAmount);
+		if (isNaN(parsed) || parsed < 0) {
+			toast.error(i18n.isBangla ? 'সঠিক পরিমাণ লিখুন' : 'Enter a valid amount');
+			return;
+		}
 		settingLimit = true;
 		try {
-			const amount = parseInt(limitAmount) * 100;
+			const amount = Math.round(parsed * 100);
 			const res = await api.put(`/groups/${groupId}/members/${limitUserId}/limit`, { spending_limit: amount });
 			if (res.success) {
 				toast.success(i18n.isBangla ? 'খরচ সীমা সেট হয়েছে' : 'Spending limit updated');
@@ -326,6 +344,20 @@
 									</div>
 								{/if}
 							</div>
+
+							{#if confirmRemoveId === member.user_id}
+								<div class="ml-13 flex items-center gap-2 mt-1 mb-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-900/20">
+									<p class="text-xs text-red-700 dark:text-red-300 flex-1">
+										{i18n.isBangla ? `${member.full_name || member.phone || 'সদস্য'}-কে সরাতে চান?` : `Remove ${member.full_name || member.phone || 'member'}?`}
+									</p>
+									<Button onclick={() => removeMember(member.user_id)} size="sm" class="rounded-xl bg-red-600 hover:bg-red-700 h-8 text-xs">
+										{i18n.isBangla ? 'নিশ্চিত' : 'Confirm'}
+									</Button>
+									<Button onclick={() => (confirmRemoveId = '')} variant="outline" size="sm" class="rounded-xl h-8 text-xs">
+										{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+									</Button>
+								</div>
+							{/if}
 
 							{#if limitUserId === member.user_id}
 								<div class="ml-13 flex gap-2 mt-1 mb-2">

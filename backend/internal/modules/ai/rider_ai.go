@@ -24,16 +24,25 @@ type RiderZoneInput struct {
 }
 
 type RiderRouteAdviceRequest struct {
-	Lat           float64          `json:"lat"`
-	Lng           float64          `json:"lng"`
-	VehicleType   string           `json:"vehicle_type"`
-	Zones         []RiderZoneInput `json:"zones"`
-	ActiveAddress string           `json:"active_address,omitempty"`
+	Lat              float64          `json:"lat"`
+	Lng              float64          `json:"lng"`
+	CurrentLat       float64          `json:"current_lat,omitempty"`
+	CurrentLng       float64          `json:"current_lng,omitempty"`
+	VehicleType      string           `json:"vehicle_type"`
+	Zones            []RiderZoneInput `json:"zones"`
+	ActiveAddress    string           `json:"active_address,omitempty"`
+	Destination      string           `json:"destination,omitempty"`
+	PickupAddress    string           `json:"pickup_address,omitempty"`
+	DistanceKm       float64          `json:"distance_km,omitempty"`
+	EstimatedMinutes int              `json:"estimated_minutes,omitempty"`
+	TrafficLevel     string           `json:"traffic_level,omitempty"`
+	Language         string           `json:"language,omitempty"` // "en" or "bn"
 }
 
 type RiderRouteAdviceResponse struct {
 	BestZone      string   `json:"best_zone"`
 	Headline      string   `json:"headline"`
+	Advice        string   `json:"advice"`
 	Tips          []string `json:"tips"`
 	PeakWindow    string   `json:"peak_window"`
 	EstimatedGain string   `json:"estimated_gain"`
@@ -44,20 +53,41 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 	start := time.Now()
 	bstNow := time.Now().UTC().Add(6 * time.Hour)
 	hour := bstNow.Hour()
+	isBn := strings.EqualFold(strings.TrimSpace(req.Language), "bn")
 
-	peakWindow := "রাত ৭:৩০ – ১০:৩০ (ডিনার পিক)"
-	if hour >= 11 && hour < 15 {
-		peakWindow = "দুপুর ১২:০০ – ৩:০০ (লাঞ্চ পিক)"
-	} else if hour >= 15 && hour < 19 {
-		peakWindow = "বিকাল ৪:৩০ – ৭:৩০ (ইভিনিং স্ন্যাকস পিক)"
+	if req.Lat == 0 && req.CurrentLat != 0 {
+		req.Lat = req.CurrentLat
+	}
+	if req.Lng == 0 && req.CurrentLng != 0 {
+		req.Lng = req.CurrentLng
+	}
+	dest := strings.TrimSpace(req.ActiveAddress)
+	if dest == "" {
+		dest = strings.TrimSpace(req.Destination)
 	}
 
-	bestZone := "ধানমন্ডি"
+	var peakWindow string
+	if isBn {
+		peakWindow = "রাত ৭:৩০ – ১০:৩০ (ডিনার পিক)"
+		if hour >= 11 && hour < 15 {
+			peakWindow = "দুপুর ১২:০০ – ৩:০০ (লাঞ্চ পিক)"
+		} else if hour >= 15 && hour < 19 {
+			peakWindow = "বিকাল ৪:৩০ – ৭:৩০ (ইভিনিং স্ন্যাকস পিক)"
+		}
+	} else {
+		peakWindow = "7:30 PM – 10:30 PM (Dinner Peak)"
+		if hour >= 11 && hour < 15 {
+			peakWindow = "12:00 PM – 3:00 PM (Lunch Peak)"
+		} else if hour >= 15 && hour < 19 {
+			peakWindow = "4:30 PM – 7:30 PM (Evening Snacks Peak)"
+		}
+	}
+
+	bestZone := dest
 	bestScore := -1.0
 	var topZone *RiderZoneInput
 	for i := range req.Zones {
 		z := &req.Zones[i]
-		// Efficiency score = demand * surge / (distance + 1)
 		eff := (z.DemandScore * math.Max(z.SurgeMultiplier, 1.0)) / (z.DistanceKm + 1.0)
 		if eff > bestScore {
 			bestScore = eff
@@ -65,46 +95,106 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 			topZone = z
 		}
 	}
+	if bestZone == "" {
+		if isBn {
+			bestZone = "বর্তমান এলাকা"
+		} else {
+			bestZone = "Current Area"
+		}
+	}
 
-	estGain := "৳২৫০–৳৪০০ / ঘণ্টা"
-	if topZone != nil && topZone.SurgeMultiplier >= 1.5 {
-		estGain = fmt.Sprintf("৳৩৫০–৳৫৫০ / ঘণ্টা (%.1fx সার্জ)", topZone.SurgeMultiplier)
+	var headline string
+	var tips []string
+	var estGain string
+
+	if isBn {
+		estGain = "৳২৫০–৳৪০০ / ঘণ্টা"
+		if topZone != nil && topZone.SurgeMultiplier >= 1.4 {
+			estGain = fmt.Sprintf("৳৩৫০–৳৫৫০ / ঘণ্টা (%.2fx সার্জ)", topZone.SurgeMultiplier)
+		}
+		if dest != "" {
+			headline = fmt.Sprintf("%s গন্তব্যে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
+			tips = []string{
+				"পিকআপের আগে কিচেন হ্যান্ডওভার পিন প্রস্তুত রাখুন যাতে অপেক্ষার সময় কমে।",
+				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে ডেলিভারি ওটিপি নিশ্চিত করুন।",
+			}
+			if req.TrafficLevel == "heavy" {
+				tips = append([]string{"বর্তমানে ট্রাফিক বেশি — প্রধান মোড় এড়িয়ে সংযোগ সড়ক ও বাই-লেন ব্যবহার করুন।"}, tips...)
+			}
+		} else {
+			headline = fmt.Sprintf("এখন %s জোনে অর্ডারের চাহিদা সবচেয়ে বেশি — দ্রুত অবস্থান নিন!", bestZone)
+			tips = []string{
+				fmt.Sprintf("%s এলাকায় রাইডার কম থাকায় দ্রুত অর্ডার অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
+				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার করুন।",
+				"পিক আওয়ারে শিফট বুক করে রাখলে অগ্রাধিকার অর্ডার ও বোনাস পাবেন।",
+			}
+		}
+	} else {
+		estGain = "৳250–৳400 / hr"
+		if topZone != nil && topZone.SurgeMultiplier >= 1.4 {
+			estGain = fmt.Sprintf("৳350–৳550 / hr (%.2fx surge)", topZone.SurgeMultiplier)
+		}
+		if dest != "" {
+			headline = fmt.Sprintf("Take direct connector corridors toward %s to stay ahead of ETA.", dest)
+			tips = []string{
+				"Keep the 4-digit handover PIN ready at pickup to minimize wait time.",
+				"Call the customer 2 minutes before arrival to verify drop-off landmark and OTP.",
+			}
+			if req.TrafficLevel == "heavy" {
+				tips = append([]string{"Heavy congestion detected — bypass major junctions using inner connector lanes."}, tips...)
+			}
+		} else {
+			headline = fmt.Sprintf("%s currently offers the strongest order demand near you.", bestZone)
+			tips = []string{
+				fmt.Sprintf("Position near %s for faster dispatch and lower idle wait time.", bestZone),
+				"Use parallel connector streets during peak congestion windows.",
+				"Book peak-hour shifts in advance to unlock priority dispatch bonuses.",
+			}
+		}
 	}
 
 	resp := &RiderRouteAdviceResponse{
 		BestZone:      bestZone,
-		Headline:      fmt.Sprintf("এখন %s জোনে অর্ডারের চাপ সবচেয়ে বেশি — দ্রুত অবস্থান নিন!", bestZone),
+		Headline:      headline,
+		Advice:        headline,
 		PeakWindow:    peakWindow,
 		EstimatedGain: estGain,
-		Tips: []string{
-			fmt.Sprintf("%s এলাকায় রাইডার কম থাকায় দ্রুত অর্ডার অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
-			"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার করুন।",
-			"পিক আওয়ারে ব্যাচ ডেলিভারি গ্রহণ করলে প্রতি ট্রিপে ৩০% পর্যন্ত বেশি আয় হয়।",
-		},
-		ModelUsed: "heuristic",
+		Tips:          tips,
+		ModelUsed:     "heuristic",
 	}
 
-	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
-		var zoneLines []string
-		for i, z := range req.Zones {
-			if i >= 4 {
-				break
-			}
-			zoneLines = append(zoneLines, fmt.Sprintf("- %s: %d orders, %d drivers, %.1fx surge, %.1f km away",
-				z.ZoneName, z.ActiveOrders, z.ActiveDrivers, z.SurgeMultiplier, z.DistanceKm))
+	var zoneLines []string
+	for i, z := range req.Zones {
+		if i >= 4 {
+			break
 		}
-		sysPrompt := `You are KAZI Rider AI Coach for Dhaka delivery riders.
-Give 1 crisp Bengali headline (max 15 words) + 2 ultra-short practical Bengali tips (separated by newline, starting with "• ") to maximize earnings and beat Dhaka traffic right now. Do not use markdown bold.`
-		userPrompt := fmt.Sprintf("BST Time: %02d:00\nVehicle: %s\nTop Zones:\n%s",
-			hour, req.VehicleType, strings.Join(zoneLines, "\n"))
+		zoneLines = append(zoneLines, fmt.Sprintf("- %s: %d orders, %d drivers, %.2fx surge, %.1f km away",
+			z.ZoneName, z.ActiveOrders, z.ActiveDrivers, z.SurgeMultiplier, z.DistanceKm))
+	}
+	userPrompt := fmt.Sprintf("BST Time: %02d:00 | Vehicle: %s | Dest: %s | Traffic: %s | Zones: %s",
+		hour, req.VehicleType, dest, req.TrafficLevel, strings.Join(zoneLines, "; "))
+
+	promptTok, outTok := 0, 0
+	status := "fallback"
+	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
+		langInstruction := "English"
+		if isBn {
+			langInstruction = "Bengali"
+		}
+		sysPrompt := fmt.Sprintf(`You are KAZI Rider AI Coach for delivery riders in Bangladesh.
+Give 1 crisp %s headline (max 18 words) + 2 ultra-short practical %s tips (separated by newline, starting with "• ") for routing, traffic, and earnings. Do not use markdown bold.`, langInstruction, langInstruction)
+		chatPrompt := fmt.Sprintf("BST Time: %02d:00\nVehicle: %s\nPickup: %s\nDestination: %s\nDistance: %.1f km\nETA: %d min\nTraffic: %s\nTop Zones:\n%s",
+			hour, req.VehicleType, req.PickupAddress, dest, req.DistanceKm, req.EstimatedMinutes, req.TrafficLevel, strings.Join(zoneLines, "\n"))
 
 		aiResp, err := s.provider.Chat(ctx, aicore.ChatRequest{
 			SystemPrompt: sysPrompt,
-			Messages:     []aicore.Message{{Role: "user", Content: userPrompt}},
-			MaxTokens:    160,
-			Temperature:  0.5,
+			Messages:     []aicore.Message{{Role: "user", Content: chatPrompt}},
+			MaxTokens:    180,
+			Temperature:  0.4,
 		})
 		if err == nil && aiResp != nil && strings.TrimSpace(aiResp.Content) != "" {
+			promptTok = aiResp.TokensUsed.PromptTokens
+			outTok = aiResp.TokensUsed.CompletionTokens
 			lines := strings.Split(strings.TrimSpace(aiResp.Content), "\n")
 			var cleanLines []string
 			for _, l := range lines {
@@ -115,19 +205,28 @@ Give 1 crisp Bengali headline (max 15 words) + 2 ultra-short practical Bengali t
 			}
 			if len(cleanLines) > 0 {
 				resp.Headline = cleanLines[0]
+				resp.Advice = cleanLines[0]
 				if len(cleanLines) > 1 {
 					resp.Tips = cleanLines[1:]
 				}
 				resp.ModelUsed = aiResp.Model
+				status = "success"
 			}
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
-	s.Tracker().Record(aicore.AuditEvent{
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserRole:  "driver",
 		Feature:   "rider_coach",
 		Model:     resp.ModelUsed,
+		Prompt:    userPrompt,
+		Response:  resp.Headline,
+		TokensIn:  promptTok,
+		TokensOut: outTok,
 		LatencyMs: time.Since(start).Milliseconds(),
-		Status:    "success",
+		Status:    status,
 		Note:      fmt.Sprintf("best_zone=%s", resp.BestZone),
 	})
 

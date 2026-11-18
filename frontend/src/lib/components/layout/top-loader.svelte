@@ -1,34 +1,33 @@
 <script lang="ts">
   import { navigating } from "$app/state";
   import { globalLoader } from "$lib/loader";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   let progress = $state(0);
   let opacity = $state(0);
   let active = $state(false);
 
-  // Sync with global loader store
+  // Tie directly to SvelteKit's real route navigation lifecycle
   $effect(() => {
+    const isNav = Boolean(navigating.to);
+    untrack(() => {
+      if (isNav) {
+        globalLoader.start(true);
+      } else {
+        globalLoader.done(true);
+      }
+    });
+  });
+
+  // Tie to real network HTTP requests and global loader store across the entire website
+  onMount(() => {
+    if (typeof window === "undefined") return;
+
     const unsubscribe = globalLoader.subscribe((state) => {
       progress = state.progress;
       opacity = state.opacity;
       active = state.active;
     });
-    return unsubscribe;
-  });
-
-  // Tie directly to SvelteKit's real route navigation lifecycle
-  $effect(() => {
-    if (navigating.to) {
-      globalLoader.start(true);
-    } else {
-      globalLoader.done(true);
-    }
-  });
-
-  // Tie to real network HTTP requests across the entire website
-  onMount(() => {
-    if (typeof window === "undefined") return;
 
     const originalFetch = window.fetch;
     window.fetch = async (...args) => {
@@ -41,6 +40,7 @@
     };
 
     return () => {
+      unsubscribe();
       window.fetch = originalFetch;
     };
   });

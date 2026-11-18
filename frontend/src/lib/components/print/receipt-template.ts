@@ -5,6 +5,7 @@ interface ReceiptItem {
 	total_price?: number;
 	subtotal?: number;
 	addons_text?: string;
+	addons?: Array<{ addon_name?: string; name?: string; price?: number }>;
 	notes?: string;
 }
 
@@ -16,6 +17,7 @@ interface ReceiptOrder {
 	platform_fee?: number;
 	discount_amount?: number;
 	rider_tip?: number;
+	tip_amount?: number;
 	grand_total: number;
 	payment_method: string;
 	payment_status: string;
@@ -23,9 +25,9 @@ interface ReceiptOrder {
 	handover_pin?: string;
 	delivery_otp?: string;
 	items?: ReceiptItem[];
-	// Admin order detail has these
 	customer_name?: string;
 	customer_phone?: string;
+	amountsInTaka?: boolean;
 }
 
 interface RestaurantInfo {
@@ -34,26 +36,30 @@ interface RestaurantInfo {
 	address?: string;
 }
 
-function formatTaka(amount: number): string {
-	if (amount >= 100) {
-		return `৳${Math.round(amount / 100).toLocaleString()}`;
-	}
-	return `৳${amount.toLocaleString()}`;
+function escapeHtml(val: string | undefined | null): string {
+	if (!val) return '';
+	return String(val)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
 }
 
 function detectPaisa(order: ReceiptOrder): boolean {
+	if (order.amountsInTaka === true) return false;
 	return order.grand_total > 10000;
 }
 
-function money(amount: number, isPaisa: boolean): string {
-	if (isPaisa) return `৳${(amount / 100).toLocaleString('en-US', { minimumFractionDigits: 0 })}`;
-	return `৳${amount.toLocaleString()}`;
+function money(amount: number, isPaisa: boolean, isBn: boolean): string {
+	const value = isPaisa ? amount / 100 : amount;
+	return `৳${Math.round(value).toLocaleString(isBn ? 'bn-BD' : 'en-US')}`;
 }
 
-function formatDateTime(iso: string): string {
+function formatDateTime(iso: string, isBn: boolean): string {
 	try {
 		const d = new Date(iso);
-		return d.toLocaleString('bn-BD', {
+		return d.toLocaleString(isBn ? 'bn-BD' : 'en-US', {
 			day: 'numeric',
 			month: 'short',
 			year: 'numeric',
@@ -65,19 +71,19 @@ function formatDateTime(iso: string): string {
 	}
 }
 
-function paymentMethodBn(method: string): string {
+function paymentMethodLabel(method: string, isBn: boolean): string {
 	switch (method?.toUpperCase()) {
 		case 'BKASH':
-			return 'বিকাশ';
+			return isBn ? 'বিকাশ' : 'bKash';
 		case 'COD':
 		case 'CASH':
-			return 'ক্যাশ অন ডেলিভারি';
+			return isBn ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery';
 		case 'CARD':
-			return 'কার্ড';
+			return isBn ? 'কার্ড' : 'Card';
 		case 'NAGAD':
-			return 'নগদ';
+			return isBn ? 'নগদ' : 'Nagad';
 		case 'WALLET':
-			return 'ওয়ালেট';
+			return isBn ? 'ওয়ালেট' : 'Wallet';
 		case 'SSLCOMMERZ':
 			return 'SSLCommerz';
 		default:
@@ -85,7 +91,12 @@ function paymentMethodBn(method: string): string {
 	}
 }
 
-export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo): string {
+export function generateReceipt(
+	order: ReceiptOrder,
+	restaurant?: RestaurantInfo,
+	locale: 'en' | 'bn' = 'en'
+): string {
+	const isBn = locale === 'bn';
 	const items = order.items ?? [];
 	const isPaisa = detectPaisa(order);
 
@@ -94,14 +105,19 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 			const price = item.total_price ?? item.subtotal ?? item.unit_price * item.quantity;
 			let html = `<div class="item-row">
 				<span class="item-qty">${item.quantity}×</span>
-				<span class="item-name">${item.item_name}</span>
-				<span class="item-price">${money(price, isPaisa)}</span>
+				<span class="item-name">${escapeHtml(item.item_name)}</span>
+				<span class="item-price">${money(price, isPaisa, isBn)}</span>
 			</div>`;
-			if (item.addons_text) {
-				html += `<div class="notes">+ ${item.addons_text}</div>`;
+			const addonsText =
+				item.addons_text ||
+				(item.addons && item.addons.length > 0
+					? item.addons.map((a) => a.addon_name || a.name || '').filter(Boolean).join(', ')
+					: '');
+			if (addonsText) {
+				html += `<div class="notes">+ ${escapeHtml(addonsText)}</div>`;
 			}
 			if (item.notes) {
-				html += `<div class="notes">📝 ${item.notes}</div>`;
+				html += `<div class="notes">${isBn ? 'নোট:' : 'Note:'} ${escapeHtml(item.notes)}</div>`;
 			}
 			return html;
 		})
@@ -110,49 +126,50 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 	const deliveryFee = order.delivery_fee ?? 0;
 	const platformFee = order.platform_fee ?? 0;
 	const discount = order.discount_amount ?? 0;
-	const riderTip = order.rider_tip ?? 0;
+	const riderTip = order.tip_amount ?? order.rider_tip ?? 0;
+	const isPaid = order.payment_status === 'PAID' || order.payment_status === 'paid';
 
 	return `
 		<div class="center">
-			<div class="big">${restaurant?.name || 'KAZI SuperApp'}</div>
-			${restaurant?.address ? `<div class="small">${restaurant.address}</div>` : ''}
-			${restaurant?.phone ? `<div class="small">📞 ${restaurant.phone}</div>` : ''}
+			<div class="big">${escapeHtml(restaurant?.name || 'KAZI SuperApp')}</div>
+			${restaurant?.address ? `<div class="small">${escapeHtml(restaurant.address)}</div>` : ''}
+			${restaurant?.phone ? `<div class="small">${escapeHtml(restaurant.phone)}</div>` : ''}
 		</div>
 
 		<hr class="divider">
 
 		<div class="row">
-			<div class="left bold">অর্ডার #${order.order_number}</div>
+			<div class="left bold">${isBn ? 'অর্ডার' : 'Order'} #${escapeHtml(order.order_number)}</div>
 		</div>
-		<div class="small">${formatDateTime(order.created_at)}</div>
+		<div class="small">${formatDateTime(order.created_at, isBn)}</div>
 
 		${
 			order.customer_name
 				? `<div class="row" style="margin-top:3px">
-					<div class="left small">গ্রাহক: <span class="bold">${order.customer_name}</span></div>
+					<div class="left small">${isBn ? 'গ্রাহক:' : 'Customer:'} <span class="bold">${escapeHtml(order.customer_name)}</span></div>
 				</div>`
 				: ''
 		}
-		${order.customer_phone ? `<div class="small">📞 ${order.customer_phone}</div>` : ''}
+		${order.customer_phone ? `<div class="small">${escapeHtml(order.customer_phone)}</div>` : ''}
 
 		<hr class="divider">
 
-		<div style="font-size:10px; font-weight:700; margin-bottom:2px;">আইটেম বিবরণ</div>
+		<div style="font-size:10px; font-weight:700; margin-bottom:2px;">${isBn ? 'আইটেম বিবরণ' : 'Order Items'}</div>
 
 		${itemsHtml}
 
 		<hr class="divider">
 
 		<div class="row">
-			<div class="left">আইটেম মোট</div>
-			<div class="right mono">${money(order.items_total, isPaisa)}</div>
+			<div class="left">${isBn ? 'আইটেম মোট' : 'Subtotal'}</div>
+			<div class="right mono">${money(order.items_total, isPaisa, isBn)}</div>
 		</div>
 
 		${
 			deliveryFee > 0
 				? `<div class="row">
-					<div class="left">ডেলিভারি ফি</div>
-					<div class="right mono">${money(deliveryFee, isPaisa)}</div>
+					<div class="left">${isBn ? 'ডেলিভারি ফি' : 'Delivery Fee'}</div>
+					<div class="right mono">${money(deliveryFee, isPaisa, isBn)}</div>
 				</div>`
 				: ''
 		}
@@ -160,8 +177,8 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 		${
 			platformFee > 0
 				? `<div class="row">
-					<div class="left">সার্ভিস ফি</div>
-					<div class="right mono">${money(platformFee, isPaisa)}</div>
+					<div class="left">${isBn ? 'সার্ভিস ফি' : 'Platform Fee'}</div>
+					<div class="right mono">${money(platformFee, isPaisa, isBn)}</div>
 				</div>`
 				: ''
 		}
@@ -169,8 +186,8 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 		${
 			discount > 0
 				? `<div class="row">
-					<div class="left">ডিসকাউন্ট</div>
-					<div class="right mono" style="color:green">- ${money(discount, isPaisa)}</div>
+					<div class="left">${isBn ? 'ডিসকাউন্ট' : 'Discount'}</div>
+					<div class="right mono" style="color:green">- ${money(discount, isPaisa, isBn)}</div>
 				</div>`
 				: ''
 		}
@@ -178,8 +195,8 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 		${
 			riderTip > 0
 				? `<div class="row">
-					<div class="left">রাইডার টিপ</div>
-					<div class="right mono">${money(riderTip, isPaisa)}</div>
+					<div class="left">${isBn ? 'রাইডার টিপ' : 'Rider Tip'}</div>
+					<div class="right mono">${money(riderTip, isPaisa, isBn)}</div>
 				</div>`
 				: ''
 		}
@@ -187,37 +204,37 @@ export function generateReceipt(order: ReceiptOrder, restaurant?: RestaurantInfo
 		<hr class="divider">
 
 		<div class="total-row">
-			<span>সর্বমোট</span>
-			<span class="mono">${money(order.grand_total, isPaisa)}</span>
+			<span>${isBn ? 'সর্বমোট' : 'Grand Total'}</span>
+			<span class="mono">${money(order.grand_total, isPaisa, isBn)}</span>
 		</div>
 
 		<div class="row small">
-			<div class="left">পেমেন্ট: ${paymentMethodBn(order.payment_method)}</div>
-			<div class="right">${order.payment_status === 'PAID' || order.payment_status === 'paid' ? '✅ পরিশোধিত' : '⏳ বাকি'}</div>
+			<div class="left">${isBn ? 'পেমেন্ট:' : 'Payment:'} ${escapeHtml(paymentMethodLabel(order.payment_method, isBn))}</div>
+			<div class="right">${isPaid ? (isBn ? 'পরিশোধিত' : 'PAID') : (isBn ? 'বাকি' : 'PENDING')}</div>
 		</div>
 
 		${
 			order.delivery_address
-				? `<hr class="divider"><div class="small"><span class="bold">ঠিকানা:</span> ${order.delivery_address}</div>`
+				? `<hr class="divider"><div class="small"><span class="bold">${isBn ? 'ঠিকানা:' : 'Address:'}</span> ${escapeHtml(order.delivery_address)}</div>`
 				: ''
 		}
 
 		${
 			order.handover_pin
-				? `<hr class="divider"><div class="center"><div class="small">হ্যান্ডওভার PIN</div><div class="pin-box">${order.handover_pin}</div></div>`
+				? `<hr class="divider"><div class="center"><div class="small">${isBn ? 'হ্যান্ডওভার পিন' : 'Handover PIN'}</div><div class="pin-box">${escapeHtml(order.handover_pin)}</div></div>`
 				: ''
 		}
 
 		<hr class="divider">
 
 		<div class="center" style="margin-top: 6px;">
-			<div class="bold">ধন্যবাদ! 🙏</div>
-			<div class="small">আবার অর্ডার করুন — KAZI SuperApp</div>
+			<div class="bold">${isBn ? 'ধন্যবাদ!' : 'Thank you!'}</div>
+			<div class="small">${isBn ? 'আবার অর্ডার করুন — KAZI SuperApp' : 'Order again on KAZI SuperApp'}</div>
 			<div class="small" style="margin-top:2px">www.kazi.com.bd</div>
 		</div>
 
 		<div class="footer" style="margin-top:8px">
-			--- রিসিট শেষ ---
+			${isBn ? '--- রিসিট শেষ ---' : '--- End of Receipt ---'}
 		</div>
 	`;
 }

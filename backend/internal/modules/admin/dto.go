@@ -15,13 +15,16 @@ type MetricStat struct {
 }
 
 type CourierBannerData struct {
-	Provider       string  `json:"provider"`
-	AvailableBal   float64 `json:"available_bal"`
-	TodayBookings  int64   `json:"today_bookings"`
-	InTransit      int64   `json:"in_transit"`
-	DeliveredToday int64   `json:"delivered_today"`
-	NetCODAmount   float64 `json:"net_cod_amount"`
-	LastSyncedAt   string  `json:"last_synced_at"`
+	Provider        string   `json:"provider"`
+	AvailableBal    float64  `json:"available_bal"`
+	TodayBookings   int64    `json:"today_bookings"`
+	InTransit       int64    `json:"in_transit"`
+	DeliveredToday  int64    `json:"delivered_today"`
+	NetCODAmount    float64  `json:"net_cod_amount"`
+	LastSyncedAt    string   `json:"last_synced_at"`
+	APIConnected    bool     `json:"api_connected"`
+	Mode            string   `json:"mode"`
+	ActiveProviders []string `json:"active_providers"`
 }
 
 type DailySalesPoint struct {
@@ -38,19 +41,22 @@ type StatusCount struct {
 }
 
 type RecentOrderItem struct {
-	ID             uuid.UUID `json:"id"`
-	OrderNumber    string    `json:"order_number"`
-	CustomerName   string    `json:"customer_name"`
-	CustomerPhone  string    `json:"customer_phone"`
-	MerchantName   string    `json:"merchant_name"`
-	RestaurantName string    `json:"restaurant_name,omitempty"`
-	TotalAmount    float64   `json:"total_amount"`
-	GrandTotal     float64   `json:"grand_total,omitempty"`
-	PaymentMethod  string    `json:"payment_method"`
-	PaymentStatus  string    `json:"payment_status"`
-	Status         string    `json:"status"`
-	OrderType      string    `json:"order_type"`
-	CreatedAt      time.Time `json:"created_at"`
+	ID             uuid.UUID  `json:"id"`
+	OrderNumber    string     `json:"order_number"`
+	CustomerName   string     `json:"customer_name"`
+	CustomerPhone  string     `json:"customer_phone"`
+	MerchantName   string     `json:"merchant_name"`
+	RestaurantName string     `json:"restaurant_name,omitempty"`
+	TotalAmount    float64    `json:"total_amount"`
+	GrandTotal     float64    `json:"grand_total,omitempty"`
+	PaymentMethod  string     `json:"payment_method"`
+	PaymentStatus  string     `json:"payment_status"`
+	Status         string     `json:"status"`
+	OrderType      string     `json:"order_type"`
+	CallStatus     string     `json:"call_status"`
+	DriverID       *uuid.UUID `json:"driver_id,omitempty"`
+	DriverName     string     `json:"driver_name,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 type AdminOverviewResponse struct {
@@ -59,26 +65,31 @@ type AdminOverviewResponse struct {
 	ActiveStores       MetricStat        `json:"active_stores"`
 	OnlineDrivers      MetricStat        `json:"online_drivers"`
 	OnlineRiders       MetricStat        `json:"online_riders"`
-	CourierBanner      CourierBannerData  `json:"courier_banner"`
-	SalesTrend         []DailySalesPoint  `json:"sales_trend"`
-	StatusBreakdown    []StatusCount      `json:"status_breakdown"`
-	RecentOrders       []RecentOrderItem  `json:"recent_orders"`
+	CourierBanner      CourierBannerData `json:"courier_banner"`
+	SalesTrend         []DailySalesPoint `json:"sales_trend"`
+	StatusBreakdown    []StatusCount     `json:"status_breakdown"`
+	RecentOrders       []RecentOrderItem `json:"recent_orders"`
 }
 
 type OrderListQuery struct {
-	Status string `json:"status"`
-	Search string `json:"search"`
-	Page   int    `json:"page"`
-	Limit  int    `json:"limit"`
+	Status        string `json:"status"`
+	Search        string `json:"search"`
+	PaymentMethod string `json:"payment_method"`
+	PaymentStatus string `json:"payment_status"`
+	MerchantID    string `json:"merchant_id"`
+	DateFrom      string `json:"date_from"`
+	DateTo        string `json:"date_to"`
+	Page          int    `json:"page"`
+	Limit         int    `json:"limit"`
 }
 
 type OrderListResponse struct {
-	Orders     []RecentOrderItem `json:"orders"`
-	Total      int64             `json:"total"`
-	Page       int               `json:"page"`
-	Limit      int               `json:"limit"`
-	TotalPages int               `json:"total_pages"`
-	CountsByTab map[string]int64 `json:"counts_by_tab"`
+	Orders      []RecentOrderItem `json:"orders"`
+	Total       int64             `json:"total"`
+	Page        int               `json:"page"`
+	Limit       int               `json:"limit"`
+	TotalPages  int               `json:"total_pages"`
+	CountsByTab map[string]int64  `json:"counts_by_tab"`
 }
 
 type OrderItemDetail struct {
@@ -90,51 +101,92 @@ type OrderItemDetail struct {
 	AddonsText string    `json:"addons_text"`
 }
 
+type DriverSummary struct {
+	ID            uuid.UUID `json:"id"`
+	FullName      string    `json:"full_name"`
+	Phone         string    `json:"phone"`
+	VehicleType   string    `json:"vehicle_type"`
+	VehicleNumber string    `json:"vehicle_number"`
+	Status        string    `json:"status"`
+	RatingAvg     float64   `json:"rating_avg"`
+}
+
+type OrderStatusHistoryItem struct {
+	ID            uuid.UUID `json:"id"`
+	Status        string    `json:"status"`
+	ChangedByRole string    `json:"changed_by_role"`
+	Note          string    `json:"note"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
 type CustomerFraudProfile struct {
 	TotalOrders int64   `json:"total_orders"`
 	ReturnCount int64   `json:"return_count"`
 	ReturnRate  float64 `json:"return_rate"`
 	RiskLevel   string  `json:"risk_level"`
 	RiskColor   string  `json:"risk_color"`
+	IsVIP       bool    `json:"is_vip"`
+	VisitorIP   string  `json:"visitor_ip,omitempty"`
+	UserAgent   string  `json:"user_agent,omitempty"`
 }
 
 type AdminOrderDetailResponse struct {
-	ID                uuid.UUID              `json:"id"`
-	OrderNumber       string                 `json:"order_number"`
-	Status            string                 `json:"status"`
-	Subtotal          float64                `json:"subtotal"`
-	ItemsTotal        float64                `json:"items_total"`
-	DeliveryFee       float64                `json:"delivery_fee"`
-	ServiceFee        float64                `json:"service_fee"`
-	PlatformFee       float64                `json:"platform_fee"`
-	Discount          float64                `json:"discount"`
-	DiscountAmount    float64                `json:"discount_amount"`
-	Tip               float64                `json:"tip"`
-	RiderTip          float64                `json:"rider_tip"`
-	TotalAmount       float64                `json:"total_amount"`
-	GrandTotal        float64                `json:"grand_total"`
-	PaymentMethod     string                 `json:"payment_method"`
-	PaymentStatus     string                 `json:"payment_status"`
-	DeliveryAddress   string                 `json:"delivery_address"`
-	CallStatus        string                 `json:"call_status"`
-	StaffNotes        string                 `json:"staff_notes"`
-	HandoverPIN       string                 `json:"handover_pin"`
-	DeliveryOTP       string                 `json:"delivery_otp"`
-	ScheduledAt       *time.Time             `json:"scheduled_at,omitempty"`
-	CreatedAt         time.Time              `json:"created_at"`
-	Customer          CustomerFraudProfile   `json:"customer"`
-	CustomerName      string                 `json:"customer_name"`
-	CustomerPhone     string                 `json:"customer_phone"`
-	CustomerEmail     string                 `json:"customer_email"`
-	MerchantName      string                 `json:"merchant_name"`
-	RestaurantName    string                 `json:"restaurant_name"`
-	MerchantPhone     string                 `json:"merchant_phone"`
-	RestaurantPhone   string                 `json:"restaurant_phone"`
-	MerchantAddress   string                 `json:"merchant_address"`
-	RestaurantAddress string                 `json:"restaurant_address"`
-	Items             []OrderItemDetail      `json:"items"`
-	Metadata          map[string]interface{} `json:"metadata,omitempty"`
-	Consignment       *CourierConsignment    `json:"consignment,omitempty"`
+	ID                uuid.UUID                `json:"id"`
+	OrderNumber       string                   `json:"order_number"`
+	Status            string                   `json:"status"`
+	OrderType         string                   `json:"order_type"`
+	Subtotal          float64                  `json:"subtotal"`
+	ItemsTotal        float64                  `json:"items_total"`
+	DeliveryFee       float64                  `json:"delivery_fee"`
+	ServiceFee        float64                  `json:"service_fee"`
+	PlatformFee       float64                  `json:"platform_fee"`
+	TaxAmount         float64                  `json:"tax_amount"`
+	Discount          float64                  `json:"discount"`
+	DiscountAmount    float64                  `json:"discount_amount"`
+	PromoCode         string                   `json:"promo_code,omitempty"`
+	Tip               float64                  `json:"tip"`
+	RiderTip          float64                  `json:"rider_tip"`
+	TotalAmount       float64                  `json:"total_amount"`
+	GrandTotal        float64                  `json:"grand_total"`
+	PaymentMethod     string                   `json:"payment_method"`
+	PaymentStatus     string                   `json:"payment_status"`
+	DeliveryAddress   string                   `json:"delivery_address"`
+	DeliveryNotes     string                   `json:"delivery_notes"`
+	CancelReason      string                   `json:"cancel_reason,omitempty"`
+	CancelledBy       string                   `json:"cancelled_by,omitempty"`
+	DriverID          *uuid.UUID               `json:"driver_id,omitempty"`
+	Driver            *DriverSummary           `json:"driver,omitempty"`
+	CallStatus        string                   `json:"call_status"`
+	StaffNotes        string                   `json:"staff_notes"`
+	HandoverPIN       string                   `json:"handover_pin"`
+	DeliveryOTP       string                   `json:"delivery_otp"`
+	ScheduledAt       *time.Time               `json:"scheduled_at,omitempty"`
+	CreatedAt         time.Time                `json:"created_at"`
+	Customer          CustomerFraudProfile     `json:"customer"`
+	CustomerName      string                   `json:"customer_name"`
+	CustomerPhone     string                   `json:"customer_phone"`
+	CustomerEmail     string                   `json:"customer_email"`
+	MerchantName      string                   `json:"merchant_name"`
+	RestaurantName    string                   `json:"restaurant_name"`
+	MerchantPhone     string                   `json:"merchant_phone"`
+	RestaurantPhone   string                   `json:"restaurant_phone"`
+	MerchantAddress   string                   `json:"merchant_address"`
+	RestaurantAddress string                   `json:"restaurant_address"`
+	Items             []OrderItemDetail        `json:"items"`
+	StatusHistory     []OrderStatusHistoryItem `json:"status_history"`
+	Metadata          map[string]interface{}   `json:"metadata,omitempty"`
+	Consignment       *CourierConsignment      `json:"consignment,omitempty"`
+}
+
+type UpdateOrderStatusRequest struct {
+	Status       string `json:"status" validate:"required"`
+	CancelReason string `json:"cancel_reason"`
+	Note         string `json:"note"`
+}
+
+type UpdatePaymentStatusRequest struct {
+	PaymentStatus string `json:"payment_status" validate:"required"`
+	Note          string `json:"note"`
 }
 
 type UpdateCallStatusRequest struct {
@@ -145,6 +197,8 @@ type UpdateCallStatusRequest struct {
 type BookCourierRequest struct {
 	CourierProvider string  `json:"courier_provider"`
 	CODAmount       float64 `json:"cod_amount"`
+	CourierCharge   float64 `json:"courier_charge"`
+	DeliveryZone    string  `json:"delivery_zone"`
 	DeliveryNotes   string  `json:"delivery_notes"`
 }
 
@@ -227,10 +281,16 @@ type SuspiciousIPCandidate struct {
 }
 
 type CourierSettingsInput struct {
-	SteadfastAPIKey    string `json:"steadfast_api_key"`
-	SteadfastSecretKey string `json:"steadfast_secret_key"`
-	SteadfastBaseURL   string `json:"steadfast_base_url"`
-	DefaultNote        string `json:"default_note"`
+	SteadfastAPIKey    string  `json:"steadfast_api_key"`
+	SteadfastSecretKey string  `json:"steadfast_secret_key"`
+	SteadfastBaseURL   string  `json:"steadfast_base_url"`
+	DefaultNote        string  `json:"default_note"`
+	DhakaCharge        float64 `json:"dhaka_charge"`
+	OutsideDhakaCharge float64 `json:"outside_dhaka_charge"`
+	WebhookSecret      string  `json:"webhook_secret"`
+	Mode               string  `json:"mode,omitempty"`
+	APIConnected       bool    `json:"api_connected"`
+	WebhookURL         string  `json:"webhook_url,omitempty"`
 }
 
 // Activity, Visitor Analytics & Bot Activity DTOs & local models
@@ -253,38 +313,74 @@ type ActivityLog struct {
 func (ActivityLog) TableName() string { return "activity_logs" }
 
 type ActivityTimelinePoint struct {
-	Date        string `json:"date"`
-	Count       int64  `json:"count"`
-	IsHighlight bool   `json:"is_highlight"`
-	Amount      string `json:"amount,omitempty"`
+	Date        string  `json:"date"`
+	Count       int64   `json:"count"`
+	Orders      int64   `json:"orders"`
+	Activities  int64   `json:"activities"`
+	Revenue     float64 `json:"revenue"`
+	IsHighlight bool    `json:"is_highlight"`
+	Amount      string  `json:"amount,omitempty"`
+}
+
+type ActivitySummary struct {
+	OrdersCreated   int64   `json:"orders_created"`
+	OrdersConfirmed int64   `json:"orders_confirmed"`
+	OrdersDelivered int64   `json:"orders_delivered"`
+	OrdersCancelled int64   `json:"orders_cancelled"`
+	OrdersReturned  int64   `json:"orders_returned"`
+	CallsVerified   int64   `json:"calls_verified"`
+	TotalRevenue    float64 `json:"total_revenue"`
+	TotalActivities int64   `json:"total_activities"`
 }
 
 type ActivityResponse struct {
 	Activities []ActivityLog           `json:"activities"`
 	Timeline   []ActivityTimelinePoint `json:"timeline"`
+	Summary    ActivitySummary         `json:"summary"`
 	Total      int64                   `json:"total"`
 }
 
 type VisitorLog struct {
-	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	SessionID   string    `gorm:"size:100;index" json:"session_id"`
-	IPAddress   string    `gorm:"size:50;index" json:"ip_address"`
-	PathName    string    `gorm:"size:100" json:"path_name"`
-	PathURL     string    `gorm:"size:255" json:"path_url"`
-	TrafficSource string  `gorm:"size:50;default:'Direct'" json:"traffic_source"`
-	DeviceType  string    `gorm:"size:50;default:'Desktop'" json:"device_type"`
-	Browser     string    `gorm:"size:100" json:"browser"`
-	OS          string    `gorm:"size:100" json:"os"`
-	Location    string    `gorm:"size:100;default:'Dhaka'" json:"location"`
-	Country     string    `gorm:"size:100;default:'Bangladesh'" json:"country"`
-	IsBD        bool      `gorm:"default:true" json:"is_bd"`
-	IsBot       bool      `gorm:"default:false;index" json:"is_bot"`
-	IsBlocked   bool      `gorm:"default:false;index" json:"is_blocked"`
-	DurationSec int       `gorm:"default:45" json:"duration_sec"`
-	CreatedAt   time.Time `gorm:"index" json:"created_at"`
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	SessionID     string    `gorm:"size:100;index" json:"session_id"`
+	IPAddress     string    `gorm:"size:50;index" json:"ip_address"`
+	PathName      string    `gorm:"size:100" json:"path_name"`
+	PathURL       string    `gorm:"size:255" json:"path_url"`
+	EventType     string    `gorm:"size:50;default:'PAGEVIEW';index" json:"event_type"`
+	Referrer      string    `gorm:"size:500;default:''" json:"referrer"`
+	TrafficSource string    `gorm:"size:50;default:'Direct'" json:"traffic_source"`
+	DeviceType    string    `gorm:"size:50;default:'Desktop'" json:"device_type"`
+	Browser       string    `gorm:"size:100" json:"browser"`
+	OS            string    `gorm:"size:100" json:"os"`
+	Location      string    `gorm:"size:100;default:'Unknown'" json:"location"`
+	Country       string    `gorm:"size:100;default:'Unknown'" json:"country"`
+	IsBD          bool      `gorm:"default:false" json:"is_bd"`
+	IsBot         bool      `gorm:"default:false;index" json:"is_bot"`
+	IsBlocked     bool      `gorm:"default:false;index" json:"is_blocked"`
+	DurationSec   int       `gorm:"default:0" json:"duration_sec"`
+	CreatedAt     time.Time `gorm:"index" json:"created_at"`
 }
 
 func (VisitorLog) TableName() string { return "visitor_logs" }
+
+type TrackAnalyticsRequest struct {
+	SessionID     string `json:"session_id"`
+	PathURL       string `json:"path_url"`
+	PathName      string `json:"path_name"`
+	EventType     string `json:"event_type"`
+	Referrer      string `json:"referrer"`
+	TrafficSource string `json:"traffic_source"`
+	DurationSec   int    `json:"duration_sec"`
+}
+
+type DeviceBreakdownStat struct {
+	Desktop    int64 `json:"desktop"`
+	Mobile     int64 `json:"mobile"`
+	Tablet     int64 `json:"tablet"`
+	DesktopPct int   `json:"desktop_pct"`
+	MobilePct  int   `json:"mobile_pct"`
+	TabletPct  int   `json:"tablet_pct"`
+}
 
 type TrafficSourceStat struct {
 	Name       string `json:"name"`
@@ -315,14 +411,18 @@ type FunnelStats struct {
 }
 
 type VisitorStatsResponse struct {
-	LiveOnlineCount int64               `json:"live_online_count"`
-	UniqueVisitors  string              `json:"unique_visitors"`
-	Pageviews       string              `json:"pageviews"`
-	ConversionRate  string              `json:"conversion_rate"`
-	Funnel          FunnelStats         `json:"funnel"`
-	TrafficSources  []TrafficSourceStat `json:"traffic_sources"`
-	PopularPages    []PopularPageStat   `json:"popular_pages"`
-	GeoLocations    []GeoLocationStat   `json:"geo_locations"`
+	LiveOnlineCount     int64               `json:"live_online_count"`
+	UniqueVisitorsCount int64               `json:"unique_visitors_count"`
+	PageviewsCount      int64               `json:"pageviews_count"`
+	ConversionRatePct   float64             `json:"conversion_rate_pct"`
+	UniqueVisitors      string              `json:"unique_visitors"`
+	Pageviews           string              `json:"pageviews"`
+	ConversionRate      string              `json:"conversion_rate"`
+	DeviceBreakdown     DeviceBreakdownStat `json:"device_breakdown"`
+	Funnel              FunnelStats         `json:"funnel"`
+	TrafficSources      []TrafficSourceStat `json:"traffic_sources"`
+	PopularPages        []PopularPageStat   `json:"popular_pages"`
+	GeoLocations        []GeoLocationStat   `json:"geo_locations"`
 }
 
 type BotActivityLog struct {
@@ -365,6 +465,9 @@ type BotMetricsResponse struct {
 	SearchEngines int64           `json:"search_engines"`
 	AICrawlers    int64           `json:"ai_crawlers"`
 	Scrapers      int64           `json:"scrapers"`
+	BlockedVisits int64           `json:"blocked_visits"`
+	AllowedVisits int64           `json:"allowed_visits"`
+	BandwidthKB   float64         `json:"bandwidth_kb"`
 	Bandwidth     string          `json:"bandwidth"`
 	DailyChart    []BotDailyPoint `json:"daily_chart"`
 }
@@ -442,5 +545,90 @@ type UploadImageInput struct {
 	Base64Data        string     `json:"base64_data"`
 }
 
-func ToPaisa(f float64) int64  { return int64(f * 100) }
+// Admin Stores CRUD & Global Categories DTOs
+
+type AdminStoreZone struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+type AdminStoreItem struct {
+	ID                uuid.UUID       `json:"id"`
+	UserID            uuid.UUID       `json:"user_id"`
+	BusinessName      string          `json:"business_name"`
+	Slug              string          `json:"slug"`
+	BusinessType      *string         `json:"business_type,omitempty"`
+	Description       *string         `json:"description,omitempty"`
+	LogoURL           *string         `json:"logo_url,omitempty"`
+	CoverImageURL     *string         `json:"cover_image_url,omitempty"`
+	Phone             *string         `json:"phone,omitempty"`
+	Email             *string         `json:"email,omitempty"`
+	FullAddress       *string         `json:"full_address,omitempty"`
+	CityID            *uuid.UUID      `json:"city_id,omitempty"`
+	ZoneID            *uuid.UUID      `json:"zone_id,omitempty"`
+	CommissionRate    float64         `json:"commission_rate"`
+	IsVerified        bool            `json:"is_verified"`
+	IsFeatured        bool            `json:"is_featured"`
+	IsBusy            bool            `json:"is_busy"`
+	Status            string          `json:"status"`
+	RatingAvg         float64         `json:"rating_avg"`
+	RatingCount       int             `json:"rating_count"`
+	PrepTimeAvg       *int            `json:"prep_time_avg,omitempty"`
+	AutoAcceptOrders  bool            `json:"auto_accept_orders"`
+	KDSEnabled        bool            `json:"kds_enabled"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+	Zone              *AdminStoreZone `json:"zone,omitempty"`
+	ZoneName          string          `json:"zone_name"`
+	CityName          string          `json:"city_name"`
+	CategoryCount     int64           `json:"category_count"`
+	ProductCount      int64           `json:"product_count"`
+	OrderCount        int64           `json:"order_count"`
+	GlobalCategoryIDs []string        `json:"global_category_ids"`
+}
+
+type AdminStoreFormInput struct {
+	BusinessName      string      `json:"business_name" validate:"required,min=2,max=200"`
+	BusinessType      string      `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen dark_store"`
+	Description       string      `json:"description"`
+	Phone             string      `json:"phone"`
+	Email             string      `json:"email"`
+	FullAddress       string      `json:"full_address"`
+	ZoneID            *uuid.UUID  `json:"zone_id"`
+	CommissionRate    float64     `json:"commission_rate" validate:"gte=0,lte=60"`
+	PrepTimeAvg       int         `json:"prep_time_avg" validate:"gte=1,lte=180"`
+	Status            string      `json:"status" validate:"omitempty,oneof=pending active suspended closed"`
+	IsVerified        *bool       `json:"is_verified"`
+	IsFeatured        *bool       `json:"is_featured"`
+	IsBusy            *bool       `json:"is_busy"`
+	LogoURL           string      `json:"logo_url"`
+	CoverImageURL     string      `json:"cover_image_url"`
+	GlobalCategoryIDs []uuid.UUID `json:"global_category_ids"`
+}
+
+type AdminStoreStatusInput struct {
+	Status string `json:"status" validate:"required,oneof=pending active suspended closed"`
+}
+
+type GlobalCategoryItem struct {
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	NameBn     string    `json:"name_bn"`
+	Slug       string    `json:"slug"`
+	IconURL    string    `json:"icon_url"`
+	SortOrder  int       `json:"sort_order"`
+	IsActive   bool      `json:"is_active"`
+	StoreCount int64     `json:"store_count"`
+}
+
+type GlobalCategoryFormInput struct {
+	Name      string `json:"name" validate:"required,min=2,max=100"`
+	NameBn    string `json:"name_bn"`
+	Slug      string `json:"slug"`
+	IconURL   string `json:"icon_url"`
+	SortOrder int    `json:"sort_order"`
+	IsActive  bool   `json:"is_active"`
+}
+
+func ToPaisa(f float64) int64   { return int64(f * 100) }
 func FromPaisa(p int64) float64 { return float64(p) / 100.0 }

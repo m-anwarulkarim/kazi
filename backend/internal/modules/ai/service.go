@@ -2,16 +2,72 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"gorm.io/gorm"
 )
+
+type skipAuditCtxKey struct{}
+
+// WithSkipAudit marks a context so inner helper calls (e.g. Summarize/GenerateContent)
+// do not emit duplicate audit rows when an outer handler records a specialized feature audit.
+func WithSkipAudit(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, skipAuditCtxKey{}, true)
+}
+
+func shouldSkipAudit(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, ok := ctx.Value(skipAuditCtxKey{}).(bool)
+	return ok && v
+}
+
+// TruncateRunes truncates s to at most max Unicode runes without corrupting multi-byte UTF-8 (e.g. Bengali).
+func TruncateRunes(s string, max int) string {
+	return aicore.TruncateRunes(s, max)
+}
+
+// AIAuditEntry captures the complete audit payload for an AI invocation.
+type AIAuditEntry struct {
+	UserID     uuid.UUID
+	UserRole   string
+	Feature    string
+	Provider   string
+	Model      string
+	Prompt     string
+	Response   string
+	TokensIn   int
+	TokensOut  int
+	LatencyMs  int64
+	Cached     bool
+	Flagged    bool
+	FlagReason string
+	Status     string // success, error, blocked, rate_limited, fallback
+	Note       string
+}
+
+// GovernancePolicy represents the persisted row in ai_governance_policies (id = 1).
+type GovernancePolicy struct {
+	DailyBudget        int             `json:"daily_budget"`
+	ContentFilterMode  string          `json:"content_filter_mode"`
+	HumanOverrideAlert bool            `json:"human_override_alert"`
+	FeatureFlags       map[string]bool `json:"feature_flags"`
+	UpdatedBy          *uuid.UUID      `json:"updated_by,omitempty"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
 
 type RecommendationItem struct {
 	RestaurantID   uuid.UUID `json:"restaurant_id"`
@@ -34,26 +90,34 @@ type AIService struct {
 }
 
 func NewAIService(db *gorm.DB) *AIService {
-	return &AIService{
+	svc := &AIService{
 		db:       db,
 		provider: aicore.NewMockProvider(),
 		cache:    nil,
 		limiter:  nil,
 		tracker:  aicore.NewGovernanceTracker(1500),
 	}
+	if db != nil {
+		_, _ = svc.LoadGovernancePolicy(context.Background())
+	}
+	return svc
 }
 
 func NewAIServiceWithProvider(db *gorm.DB, provider aicore.AIProvider, cache *aicore.AICache, limiter *aicore.AIRateLimiter) *AIService {
 	if provider == nil {
 		provider = aicore.NewMockProvider()
 	}
-	return &AIService{
+	svc := &AIService{
 		db:       db,
 		provider: provider,
 		cache:    cache,
 		limiter:  limiter,
 		tracker:  aicore.NewGovernanceTracker(1500),
 	}
+	if db != nil {
+		_, _ = svc.LoadGovernancePolicy(context.Background())
+	}
+	return svc
 }
 
 // Tracker returns the AI GovernanceTracker.
@@ -79,73 +143,439 @@ func (s *AIService) Limiter() *aicore.AIRateLimiter {
 	return s.limiter
 }
 
+// RecordAuditLog updates in-memory governance telemetry and persists an audit row into ai_audit_logs.
+func (s *AIService) RecordAuditLog(ctx context.Context, entry AIAuditEntry) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	if entry.UserID == uuid.Nil {
+		if val := ctx.Value(middleware.UserIDKey); val != nil {
+			if uid, ok := val.(uuid.UUID); ok {
+				entry.UserID = uid
+			}
+		}
+	}
+	if strings.TrimSpace(entry.UserRole) == "" {
+		if val := ctx.Value(middleware.UserRoleKey); val != nil {
+			if role, ok := val.(string); ok && strings.TrimSpace(role) != "" {
+				entry.UserRole = strings.TrimSpace(role)
+			}
+		}
+	}
+	if strings.TrimSpace(entry.UserRole) == "" {
+		if entry.UserID == uuid.Nil {
+			entry.UserRole = "guest"
+		} else {
+			entry.UserRole = "customer"
+		}
+	}
+	if strings.TrimSpace(entry.Feature) == "" {
+		entry.Feature = "unknown"
+	}
+	if strings.TrimSpace(entry.Provider) == "" {
+		entry.Provider = aicore.ResolveProviderName(s.provider)
+	}
+	if strings.TrimSpace(entry.Model) == "" {
+		if s.provider != nil {
+			entry.Model = s.provider.ModelName()
+		} else {
+			entry.Model = "mock"
+		}
+	}
+	if strings.TrimSpace(entry.Status) == "" {
+		entry.Status = "success"
+	}
+	if entry.LatencyMs < 0 {
+		entry.LatencyMs = 0
+	}
+
+	if !entry.Flagged && strings.TrimSpace(entry.Prompt) != "" {
+		if safe, reason := s.Tracker().CheckContentSafety(entry.Prompt); !safe {
+			entry.Flagged = true
+			entry.FlagReason = reason
+			entry.Status = "blocked"
+		}
+	}
+
+	note := strings.TrimSpace(entry.Note)
+	if note == "" && strings.TrimSpace(entry.FlagReason) != "" {
+		note = entry.FlagReason
+	} else if note == "" {
+		note = TruncateRunes(strings.TrimSpace(entry.Prompt), 120)
+	}
+
+	s.Tracker().Record(aicore.AuditEvent{
+		Feature:          entry.Feature,
+		Model:            entry.Model,
+		PromptTokens:     entry.TokensIn,
+		CompletionTokens: entry.TokensOut,
+		LatencyMs:        entry.LatencyMs,
+		Cached:           entry.Cached,
+		Status:           entry.Status,
+		Note:             note,
+	})
+	middleware.RecordAIRequest(entry.Feature)
+
+	if s.db == nil {
+		return
+	}
+
+	var userPtr *uuid.UUID
+	if entry.UserID != uuid.Nil {
+		u := entry.UserID
+		userPtr = &u
+	}
+	var flagReasonPtr *string
+	if fr := strings.TrimSpace(entry.FlagReason); fr != "" {
+		truncated := TruncateRunes(fr, 500)
+		flagReasonPtr = &truncated
+	}
+
+	promptPreview := TruncateRunes(strings.TrimSpace(entry.Prompt), 300)
+	responsePreview := TruncateRunes(strings.TrimSpace(entry.Response), 300)
+
+	_ = s.db.WithContext(ctx).Exec(`
+		INSERT INTO ai_audit_logs (
+			id, user_id, user_role, feature, provider, model,
+			prompt_preview, response_preview, tokens_in, tokens_out,
+			latency_ms, cached, flagged, flag_reason, status, created_at
+		) VALUES (
+			gen_random_uuid(), ?, ?, ?, ?, ?,
+			?, ?, ?, ?,
+			?, ?, ?, ?, ?, now()
+		)`,
+		userPtr,
+		TruncateRunes(entry.UserRole, 30),
+		TruncateRunes(entry.Feature, 60),
+		TruncateRunes(entry.Provider, 30),
+		TruncateRunes(entry.Model, 80),
+		promptPreview,
+		responsePreview,
+		entry.TokensIn,
+		entry.TokensOut,
+		int(entry.LatencyMs),
+		entry.Cached,
+		entry.Flagged,
+		flagReasonPtr,
+		TruncateRunes(entry.Status, 20),
+	).Error
+}
+
+// LoadGovernancePolicy loads row id = 1 from ai_governance_policies and syncs it into GovernanceTracker.
+func (s *AIService) LoadGovernancePolicy(ctx context.Context) (*GovernancePolicy, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	current := s.Tracker().GetConfig()
+	policy := &GovernancePolicy{
+		DailyBudget:        current.DailyBudget,
+		ContentFilterMode:  current.ContentFilterMode,
+		HumanOverrideAlert: current.HumanOverrideAlert,
+		FeatureFlags:       current.FeatureFlags,
+		UpdatedAt:          time.Now().UTC(),
+	}
+
+	if s.db == nil {
+		return policy, nil
+	}
+
+	var row struct {
+		DailyBudget        int        `gorm:"column:daily_budget"`
+		ContentFilterMode  string     `gorm:"column:content_filter_mode"`
+		HumanOverrideAlert bool       `gorm:"column:human_override_alert"`
+		FeatureFlagsRaw    []byte     `gorm:"column:feature_flags"`
+		UpdatedBy          *uuid.UUID `gorm:"column:updated_by"`
+		UpdatedAt          time.Time  `gorm:"column:updated_at"`
+	}
+	res := s.db.WithContext(ctx).Raw(`
+		SELECT daily_budget, content_filter_mode, human_override_alert,
+		       COALESCE(feature_flags, '{}'::jsonb) AS feature_flags,
+		       updated_by, updated_at
+		FROM ai_governance_policies
+		WHERE id = 1
+		LIMIT 1`,
+	).Scan(&row)
+	if res.Error != nil {
+		return policy, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return policy, nil
+	}
+
+	flags := aicore.DefaultFeatureFlags()
+	if len(row.FeatureFlagsRaw) > 0 {
+		var dbFlags map[string]bool
+		if err := json.Unmarshal(row.FeatureFlagsRaw, &dbFlags); err == nil {
+			for k, v := range dbFlags {
+				flags[k] = v
+			}
+		}
+	}
+
+	applied := s.Tracker().ApplyConfig(aicore.GovernanceConfig{
+		DailyBudget:        row.DailyBudget,
+		ContentFilterMode:  row.ContentFilterMode,
+		HumanOverrideAlert: row.HumanOverrideAlert,
+		FeatureFlags:       flags,
+	})
+
+	policy.DailyBudget = applied.DailyBudget
+	policy.ContentFilterMode = applied.ContentFilterMode
+	policy.HumanOverrideAlert = applied.HumanOverrideAlert
+	policy.FeatureFlags = applied.FeatureFlags
+	policy.UpdatedBy = row.UpdatedBy
+	if !row.UpdatedAt.IsZero() {
+		policy.UpdatedAt = row.UpdatedAt
+	}
+	return policy, nil
+}
+
+// SaveGovernancePolicy updates GovernanceTracker live and persists row id = 1 in ai_governance_policies.
+func (s *AIService) SaveGovernancePolicy(ctx context.Context, cfg aicore.GovernanceConfig, updatedBy uuid.UUID) (*GovernancePolicy, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	updated := s.Tracker().UpdateConfig(cfg)
+	now := time.Now().UTC()
+
+	var updatedByPtr *uuid.UUID
+	if updatedBy != uuid.Nil {
+		u := updatedBy
+		updatedByPtr = &u
+	}
+
+	policy := &GovernancePolicy{
+		DailyBudget:        updated.DailyBudget,
+		ContentFilterMode:  updated.ContentFilterMode,
+		HumanOverrideAlert: updated.HumanOverrideAlert,
+		FeatureFlags:       updated.FeatureFlags,
+		UpdatedBy:          updatedByPtr,
+		UpdatedAt:          now,
+	}
+
+	if s.db == nil {
+		return policy, nil
+	}
+
+	flagsJSON, err := json.Marshal(updated.FeatureFlags)
+	if err != nil {
+		flagsJSON = []byte("{}")
+	}
+
+	if err := s.db.WithContext(ctx).Exec(`
+		INSERT INTO ai_governance_policies (
+			id, daily_budget, content_filter_mode, human_override_alert,
+			feature_flags, updated_by, updated_at
+		) VALUES (1, ?, ?, ?, ?::jsonb, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			daily_budget = EXCLUDED.daily_budget,
+			content_filter_mode = EXCLUDED.content_filter_mode,
+			human_override_alert = EXCLUDED.human_override_alert,
+			feature_flags = EXCLUDED.feature_flags,
+			updated_by = EXCLUDED.updated_by,
+			updated_at = EXCLUDED.updated_at`,
+		updated.DailyBudget,
+		updated.ContentFilterMode,
+		updated.HumanOverrideAlert,
+		string(flagsJSON),
+		updatedByPtr,
+		now,
+	).Error; err != nil {
+		return nil, fmt.Errorf("persist ai governance policy: %w", err)
+	}
+
+	return policy, nil
+}
+
 // Translate translates text using the configured AIProvider with Redis caching.
 func (s *AIService) Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error) {
+	start := time.Now()
 	if s.provider == nil || !s.provider.IsAvailable() {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "translate",
+				Prompt:    text,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      "ai provider is not available",
+			})
+		}
 		return "", errors.New("ai provider is not available")
 	}
 
 	cacheKey := fmt.Sprintf("%s:%s:%s", sourceLang, targetLang, text)
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "translate", cacheKey); hit && cached != nil {
+			if !shouldSkipAudit(ctx) {
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					Feature:   "translate",
+					Prompt:    text,
+					Response:  cached.Content,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+					Note:      fmt.Sprintf("%s->%s", sourceLang, targetLang),
+				})
+			}
 			return cached.Content, nil
 		}
 	}
 
 	res, err := s.provider.Translate(ctx, text, sourceLang, targetLang)
 	if err != nil {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "translate",
+				Prompt:    text,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      err.Error(),
+			})
+		}
 		return "", err
 	}
 
 	if s.cache != nil {
 		_ = s.cache.Set(ctx, "translate", cacheKey, &aicore.ChatResponse{Content: res}, 24*time.Hour)
 	}
+	if !shouldSkipAudit(ctx) {
+		s.RecordAuditLog(ctx, AIAuditEntry{
+			Feature:   "translate",
+			Prompt:    text,
+			Response:  res,
+			LatencyMs: time.Since(start).Milliseconds(),
+			Cached:    false,
+			Status:    "success",
+			Note:      fmt.Sprintf("%s->%s", sourceLang, targetLang),
+		})
+	}
 	return res, nil
 }
 
 // Summarize generates a summary of the text using AIProvider with Redis caching.
 func (s *AIService) Summarize(ctx context.Context, text string, maxTokens int) (string, error) {
+	start := time.Now()
 	if s.provider == nil || !s.provider.IsAvailable() {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "summarize",
+				Prompt:    text,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      "ai provider is not available",
+			})
+		}
 		return "", errors.New("ai provider is not available")
 	}
 
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "summarize", text); hit && cached != nil {
+			if !shouldSkipAudit(ctx) {
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					Feature:   "summarize",
+					Prompt:    text,
+					Response:  cached.Content,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+				})
+			}
 			return cached.Content, nil
 		}
 	}
 
 	res, err := s.provider.Summarize(ctx, text, maxTokens)
 	if err != nil {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "summarize",
+				Prompt:    text,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      err.Error(),
+			})
+		}
 		return "", err
 	}
 
 	if s.cache != nil {
 		_ = s.cache.Set(ctx, "summarize", text, &aicore.ChatResponse{Content: res}, 24*time.Hour)
 	}
+	if !shouldSkipAudit(ctx) {
+		s.RecordAuditLog(ctx, AIAuditEntry{
+			Feature:   "summarize",
+			Prompt:    text,
+			Response:  res,
+			LatencyMs: time.Since(start).Milliseconds(),
+			Cached:    false,
+			Status:    "success",
+		})
+	}
 	return res, nil
 }
 
 // GenerateContent creates creative text using AIProvider with Redis caching.
 func (s *AIService) GenerateContent(ctx context.Context, prompt string, systemInstruction string) (string, error) {
+	start := time.Now()
 	if s.provider == nil || !s.provider.IsAvailable() {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "generate_content",
+				Prompt:    prompt,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      "ai provider is not available",
+			})
+		}
 		return "", errors.New("ai provider is not available")
 	}
 
 	cacheKey := prompt + ":" + systemInstruction
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "content", cacheKey); hit && cached != nil {
+			if !shouldSkipAudit(ctx) {
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					Feature:   "generate_content",
+					Prompt:    prompt,
+					Response:  cached.Content,
+					LatencyMs: time.Since(start).Milliseconds(),
+					Cached:    true,
+					Status:    "success",
+				})
+			}
 			return cached.Content, nil
 		}
 	}
 
 	res, err := s.provider.GenerateContent(ctx, prompt, systemInstruction)
 	if err != nil {
+		if !shouldSkipAudit(ctx) {
+			s.RecordAuditLog(ctx, AIAuditEntry{
+				Feature:   "generate_content",
+				Prompt:    prompt,
+				LatencyMs: time.Since(start).Milliseconds(),
+				Status:    "error",
+				Note:      err.Error(),
+			})
+		}
 		return "", err
 	}
 
 	if s.cache != nil {
 		_ = s.cache.Set(ctx, "content", cacheKey, &aicore.ChatResponse{Content: res}, 24*time.Hour)
+	}
+	if !shouldSkipAudit(ctx) {
+		s.RecordAuditLog(ctx, AIAuditEntry{
+			Feature:   "generate_content",
+			Prompt:    prompt,
+			Response:  res,
+			LatencyMs: time.Since(start).Milliseconds(),
+			Cached:    false,
+			Status:    "success",
+		})
 	}
 	return res, nil
 }

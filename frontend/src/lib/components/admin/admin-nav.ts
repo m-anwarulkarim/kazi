@@ -19,7 +19,8 @@ import {
 	BadgeDollarSign,
 	Sparkles,
 	TrendingUp,
-	Bike
+	Bike,
+	CloudRain
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -49,10 +50,11 @@ export function getDashboardSubItems(): AdminSubNavItem[] {
 	];
 }
 
-export function getAdminMainNavItems(): AdminNavItem[] {
+export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[] {
 	const isBn = i18n.locale === 'bn';
+	const ordersBadge = pendingOrdersCount && pendingOrdersCount > 0 ? formatNumber(pendingOrdersCount) : '';
 	return [
-		{ title: t('admin_nav_orders'), href: '/admin/orders', icon: ShoppingBag, badge: formatNumber(1) },
+		{ title: t('admin_nav_orders'), href: '/admin/orders', icon: ShoppingBag, badge: ordersBadge },
 		{
 			title: isBn ? 'ডিসপ্যাচ কন্ট্রোল' : 'Dispatch Center',
 			href: '/admin/dispatch',
@@ -60,9 +62,16 @@ export function getAdminMainNavItems(): AdminNavItem[] {
 			badge: isBn ? 'লাইভ' : 'LIVE',
 			badgeType: 'hub'
 		},
+		{
+			title: isBn ? 'স্মার্ট ট্রিগার ও আবহাওয়া' : 'Smart Triggers & Weather',
+			href: '/admin/smart-triggers',
+			icon: CloudRain,
+			badge: 'AUTO',
+			badgeType: 'hub'
+		},
 		{ title: t('admin_nav_courier_hub'), href: '/admin/courier-hub', icon: Truck, badge: isBn ? 'হাব' : 'Hub', badgeType: 'hub' },
-		{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package, badge: formatNumber(1) },
-		{ title: t('admin_nav_merchant_stores'), href: '/admin/stores', icon: Store, badge: '' },
+		{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
+		{ title: t('admin_nav_merchant_stores'), href: '/admin/stores', icon: Store },
 		{
 			title: t('admin_nav_customization'),
 			href: '/admin/customization',
@@ -78,9 +87,9 @@ export function getAdminMainNavItems(): AdminNavItem[] {
 		{ title: t('admin_nav_holo_demo'), href: '/admin/demo', icon: Sparkles, badge: isBn ? 'ডেমো' : 'DEMO', badgeType: 'hub' },
 		{ title: t('admin_nav_settings'), href: '/admin/settings', icon: Settings },
 		{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
-		{ title: t('admin_nav_ip_block'), href: '/admin/security/ip-block', icon: ShieldAlert, badge: formatNumber(0) },
-		{ title: t('admin_nav_gallery'), href: '/admin/gallery', icon: ImageIcon, badge: formatNumber(26) },
-		{ title: t('admin_nav_customers'), href: '/admin/customers', icon: Users, badge: formatNumber(1) },
+		{ title: t('admin_nav_ip_block'), href: '/admin/security/ip-block', icon: ShieldAlert },
+		{ title: t('admin_nav_gallery'), href: '/admin/gallery', icon: ImageIcon },
+		{ title: t('admin_nav_customers'), href: '/admin/customers', icon: Users },
 		{ title: t('admin_nav_promo_banners'), href: '/admin/banners', icon: Megaphone, badge: '' },
 		{ title: t('admin_nav_campaigns'), href: '/admin/campaigns', icon: BadgeDollarSign, badge: '' },
 		{ title: t('admin_nav_support_tickets'), href: '/admin/support-tickets', icon: Headphones, badge: '' },

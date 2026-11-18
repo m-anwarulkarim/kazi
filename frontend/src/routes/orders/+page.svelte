@@ -6,6 +6,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Card } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -23,7 +24,6 @@
 		Phone,
 		Search,
 		LogOut,
-		Sparkles,
 		PackageCheck
 	} from 'lucide-svelte';
 
@@ -176,13 +176,8 @@
 		}
 	}
 
-	async function handleQuickDemoLogin() {
-		loginPhone = '+8801733333333';
-		loginPassword = 'Password@123';
-		await handleLogin();
-	}
-
 	function handleLogout() {
+		removeCurrentPushToken().catch(() => {});
 		auth.logout();
 		orders = [];
 		toast.info(i18n.isBangla ? 'লগআউট সফল হয়েছে' : 'Signed out successfully');
@@ -343,22 +338,6 @@
 							{/if}
 						</Button>
 					</form>
-
-					<div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-						<button
-							type="button"
-							onclick={handleQuickDemoLogin}
-							disabled={isLoggingIn}
-							class="w-full py-2.5 px-3 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-[#00EB79] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-						>
-							<Sparkles class="w-3.5 h-3.5" />
-							<span>
-								{i18n.isBangla
-									? '⚡ আসিফ আহমেদ হিসেবে দ্রুত ১-ক্লিকে লগইন (+8801733333333)'
-									: '⚡ 1-Click Demo Sign In as Asif Ahmed (+8801733333333)'}
-							</span>
-						</button>
-					</div>
 				</div>
 
 				<div class="md:col-span-5 bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-7 shadow-md flex flex-col justify-between space-y-6">

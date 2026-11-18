@@ -66,8 +66,10 @@ type UpdateProductRequest struct {
 	DescriptionBn *string    `json:"description_bn,omitempty"`
 	ImageURL      *string    `json:"image_url,omitempty"`
 	Price         *float64   `json:"price,omitempty"`
+	CompareAt     *float64   `json:"compare_at_price,omitempty"`
 	PrepTimeMin   *int       `json:"prep_time_min,omitempty"`
 	StockQty      *int       `json:"stock_quantity,omitempty"`
+	DietaryTags   []string   `json:"dietary_tags,omitempty"`
 	IsAvailable   *bool      `json:"is_available,omitempty"`
 }
 

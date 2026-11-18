@@ -22,6 +22,7 @@ type RestaurantRepository interface {
 	FindByUserID(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
 	FindBySlug(ctx context.Context, slug string) (*models.Merchant, error)
 	GetMenuWithItems(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	GetMerchantMenuAll(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error)
 	UpdateItemAvailability(ctx context.Context, productID uuid.UUID, isAvailable bool) error
 	Create(ctx context.Context, merchant *models.Merchant) error
@@ -40,7 +41,7 @@ type RestaurantRepository interface {
 	ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error
 
 	// Analytics
-	GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID) (*AnalyticsSummary, error)
+	GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error)
 	GetTopSellingItems(ctx context.Context, merchantID uuid.UUID, days, limit int) ([]TopSellingItem, error)
 	GetRevenueChart(ctx context.Context, merchantID uuid.UUID, days int) ([]RevenueChartPoint, error)
 	GetPeakHours(ctx context.Context, merchantID uuid.UUID, days int) ([]PeakHourData, error)
@@ -48,14 +49,15 @@ type RestaurantRepository interface {
 	// Payouts
 	CreateMerchantPayout(ctx context.Context, p *models.MerchantPayout) error
 	GetPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error)
-	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantPayout, error)
-	GetCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantCommissionLedger, error)
+	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, statusFilter string, limit int) ([]models.MerchantPayout, error)
+	GetCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]MerchantCommissionEntry, error)
 
 	// Inventory
-	UpdateProductStock(ctx context.Context, productID uuid.UUID, changeQty int) error
-	CreateStockLog(ctx context.Context, log *models.MerchantStockLog) error
+	UpdateProductStockAtomic(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) (*UpdateStockResponse, error)
 	GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error)
-	GetStockLogs(ctx context.Context, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+	GetStockLogs(ctx context.Context, merchantID, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+	GetInventoryOverview(ctx context.Context, merchantID uuid.UUID) (*InventoryOverviewResponse, error)
+	UpdateLowStockThreshold(ctx context.Context, merchantID uuid.UUID, threshold int) error
 
 	// KDS
 	GetKDSOrders(ctx context.Context, merchantID uuid.UUID) ([]KDSOrder, error)
@@ -79,8 +81,8 @@ type RestaurantRepository interface {
 
 	// Categories
 	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
-	UpdateCategory(ctx context.Context, catID uuid.UUID, updates map[string]interface{}) error
-	DeleteCategory(ctx context.Context, catID uuid.UUID) error
+	UpdateCategory(ctx context.Context, merchantID, catID uuid.UUID, updates map[string]interface{}) error
+	DeleteCategory(ctx context.Context, merchantID, catID uuid.UUID) error
 }
 
 type restaurantRepository struct {
@@ -245,6 +247,45 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 		Preload("Products.Addons").
 		Find(&categories).Error
 	return categories, err
+}
+
+// GetMerchantMenuAll returns all active products including temporarily unavailable items
+// so merchants can toggle items both OFF and back ON in the dashboard.
+func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	var categories []models.ProductCategory
+	err := r.db.WithContext(ctx).Where("merchant_id = ? AND is_active = ?", merchantID, true).
+		Order("sort_order ASC").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Where("status = 'active' AND deleted_at IS NULL").Order("sort_order ASC")
+		}).
+		Preload("Products.Variants.Options").
+		Preload("Products.Addons").
+		Find(&categories).Error
+	if err != nil {
+		return nil, err
+	}
+
+	// Include any active uncategorized products so dishes are never orphaned when a category is deleted
+	var uncategorized []models.Product
+	_ = r.db.WithContext(ctx).
+		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL", merchantID).
+		Order("sort_order ASC, created_at DESC").
+		Preload("Variants.Options").
+		Preload("Addons").
+		Find(&uncategorized).Error
+	if len(uncategorized) > 0 {
+		nameBn := "অন্যান্য"
+		categories = append(categories, models.ProductCategory{
+			ID:         uuid.Nil,
+			MerchantID: merchantID,
+			Name:       "Uncategorized",
+			NameBn:     &nameBn,
+			SortOrder:  999,
+			IsActive:   true,
+			Products:   uncategorized,
+		})
+	}
+	return categories, nil
 }
 
 func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error) {

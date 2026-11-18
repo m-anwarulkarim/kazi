@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/middleware"
 )
 
 // ── 1. AI Governance Dashboard & Config ──────────────────────────────
@@ -17,7 +19,23 @@ func (s *AIService) GetGovernanceDashboard(ctx context.Context) aicore.Governanc
 }
 
 func (s *AIService) UpdateGovernanceConfig(ctx context.Context, cfg aicore.GovernanceConfig) aicore.GovernanceConfig {
-	return s.Tracker().UpdateConfig(cfg)
+	var updatedBy uuid.UUID
+	if ctx != nil {
+		if val := ctx.Value(middleware.UserIDKey); val != nil {
+			if uid, ok := val.(uuid.UUID); ok {
+				updatedBy = uid
+			}
+		}
+	}
+	if policy, err := s.SaveGovernancePolicy(ctx, cfg, updatedBy); err == nil && policy != nil {
+		return aicore.GovernanceConfig{
+			DailyBudget:        policy.DailyBudget,
+			ContentFilterMode:  policy.ContentFilterMode,
+			HumanOverrideAlert: policy.HumanOverrideAlert,
+			FeatureFlags:       policy.FeatureFlags,
+		}
+	}
+	return s.Tracker().GetConfig()
 }
 
 // ── 2. Admin NL BI Queries (Safe Parameterized Analytics) ────────────
@@ -94,12 +112,16 @@ func (s *AIService) HandleAdminNLBI(ctx context.Context, req AdminNLBIRequest) (
 
 	// Security guardrail: block SQL injection / destructive attempts immediately
 	if safe, reason := s.Tracker().CheckContentSafety(q); !safe {
-		s.Tracker().Record(aicore.AuditEvent{
-			Feature:   "admin_nl_bi",
-			Model:     "guardrail",
-			LatencyMs: time.Since(start).Milliseconds(),
-			Status:    "blocked",
-			Note:      reason,
+		s.RecordAuditLog(ctx, AIAuditEntry{
+			UserRole:   "admin",
+			Feature:    "admin_nl_bi",
+			Model:      "guardrail",
+			Prompt:     q,
+			LatencyMs:  time.Since(start).Milliseconds(),
+			Flagged:    true,
+			FlagReason: reason,
+			Status:     "blocked",
+			Note:       reason,
 		})
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -121,6 +143,7 @@ func (s *AIService) HandleAdminNLBI(ctx context.Context, req AdminNLBIRequest) (
 	modelUsed := "sql-engine"
 	promptTok := 0
 	outputTok := 0
+	status := "fallback"
 
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
 		sysPrompt := fmt.Sprintf(`You are KAZI SuperApp Chief Data Analyst assisting the Super Admin in Bangladesh.
@@ -157,18 +180,24 @@ Provide a clear answer + 1 concrete operational recommendation.`,
 			modelUsed = aiResp.Model
 			promptTok = aiResp.TokensUsed.PromptTokens
 			outputTok = aiResp.TokensUsed.CompletionTokens
+			status = "success"
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
 	latency := time.Since(start).Milliseconds()
-	s.Tracker().Record(aicore.AuditEvent{
-		Feature:          "admin_nl_bi",
-		Model:            modelUsed,
-		PromptTokens:     promptTok,
-		CompletionTokens: outputTok,
-		LatencyMs:        latency,
-		Status:           "success",
-		Note:             fmt.Sprintf("intent=%s, window=%dd", intent, days),
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserRole:  "admin",
+		Feature:   "admin_nl_bi",
+		Model:     modelUsed,
+		Prompt:    q,
+		Response:  answer,
+		TokensIn:  promptTok,
+		TokensOut: outputTok,
+		LatencyMs: latency,
+		Status:    status,
+		Note:      fmt.Sprintf("intent=%s, window=%dd", intent, days),
 	})
 
 	return &AdminNLBIResponse{
@@ -438,15 +467,21 @@ func (s *AIService) GenerateMarketingContent(ctx context.Context, req MarketingG
 		offer = "৩০% ছাড় + ফ্রি ডেলিভারি"
 	}
 
+	userPrompt := fmt.Sprintf("Channel: %s\nGoal: %s\nTarget Audience: %s\nTone: %s\nOffer Details: %s",
+		req.Channel, req.CampaignGoal, req.TargetAudience, req.Tone, offer)
+
 	cacheKey := fmt.Sprintf("%s|%s|%s|%s|%s|%s", req.Channel, req.CampaignGoal, req.TargetAudience, req.Tone, req.Language, offer)
 	if s.cache != nil {
 		if cached, hit := s.cache.Get(ctx, "admin_marketing_gen", cacheKey); hit && cached != nil {
 			var out MarketingGenResponse
 			if err := json.Unmarshal([]byte(cached.Content), &out); err == nil && len(out.Variants) > 0 {
 				out.Cached = true
-				s.Tracker().Record(aicore.AuditEvent{
+				s.RecordAuditLog(ctx, AIAuditEntry{
+					UserRole:  "admin",
 					Feature:   "marketing_gen",
 					Model:     out.ModelUsed,
+					Prompt:    userPrompt,
+					Response:  out.Variants[0].Title,
 					LatencyMs: time.Since(start).Milliseconds(),
 					Cached:    true,
 					Status:    "success",
@@ -460,6 +495,7 @@ func (s *AIService) GenerateMarketingContent(ctx context.Context, req MarketingG
 	result := buildFallbackMarketingVariants(req, offer)
 	promptTok := 0
 	outputTok := 0
+	status := "fallback"
 
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
 		langDesc := "natural, high-converting Bangladeshi Bengali"
@@ -482,9 +518,6 @@ Return ONLY raw valid JSON (no markdown fences) matching this exact schema:
   ]
 }`, langDesc)
 
-		userPrompt := fmt.Sprintf("Channel: %s\nGoal: %s\nTarget Audience: %s\nTone: %s\nOffer Details: %s",
-			req.Channel, req.CampaignGoal, req.TargetAudience, req.Tone, offer)
-
 		aiResp, err := s.provider.Chat(ctx, aicore.ChatRequest{
 			SystemPrompt: sysPrompt,
 			Messages:     []aicore.Message{{Role: "user", Content: userPrompt}},
@@ -501,7 +534,10 @@ Return ONLY raw valid JSON (no markdown fences) matching this exact schema:
 				result.ModelUsed = aiResp.Model
 				promptTok = aiResp.TokensUsed.PromptTokens
 				outputTok = aiResp.TokensUsed.CompletionTokens
+				status = "success"
 			}
+		} else if err != nil {
+			status = "error"
 		}
 	}
 
@@ -514,15 +550,22 @@ Return ONLY raw valid JSON (no markdown fences) matching this exact schema:
 		}
 	}
 
-	s.Tracker().Record(aicore.AuditEvent{
-		Feature:          "marketing_gen",
-		Model:            result.ModelUsed,
-		PromptTokens:     promptTok,
-		CompletionTokens: outputTok,
-		LatencyMs:        time.Since(start).Milliseconds(),
-		Cached:           false,
-		Status:           "success",
-		Note:             fmt.Sprintf("channel=%s, goal=%s", req.Channel, req.CampaignGoal),
+	respPreview := ""
+	if len(result.Variants) > 0 {
+		respPreview = result.Variants[0].Title + " — " + result.Variants[0].Body
+	}
+	s.RecordAuditLog(ctx, AIAuditEntry{
+		UserRole:  "admin",
+		Feature:   "marketing_gen",
+		Model:     result.ModelUsed,
+		Prompt:    userPrompt,
+		Response:  respPreview,
+		TokensIn:  promptTok,
+		TokensOut: outputTok,
+		LatencyMs: time.Since(start).Milliseconds(),
+		Cached:    false,
+		Status:    status,
+		Note:      fmt.Sprintf("channel=%s, goal=%s", req.Channel, req.CampaignGoal),
 	})
 
 	return result, nil

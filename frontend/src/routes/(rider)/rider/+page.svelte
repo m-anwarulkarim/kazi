@@ -28,7 +28,11 @@
 		History,
 		ChevronDown,
 		Trophy,
-		TrendingUp
+		TrendingUp,
+		Navigation,
+		Loader2,
+		Phone,
+		Car
 	} from 'lucide-svelte';
 
 	interface OrderItem {
@@ -49,11 +53,14 @@
 		merchant?: {
 			id?: string;
 			business_name?: string;
+			full_address?: string;
 			address?: string;
+			phone?: string;
 		};
 		rider_id?: string;
 		status: string;
 		items_total?: number;
+		delivery_fee?: number;
 		grand_total: number;
 		total_amount?: number;
 		payment_method: string;
@@ -94,6 +101,9 @@
 		id: string;
 		order_number: string;
 		delivery_address: string;
+		merchant?: {
+			business_name?: string;
+		};
 		grand_total: number;
 		total_amount?: number;
 		created_at: string;
@@ -109,6 +119,7 @@
 	let earnings = $state<EarningsSummary | null>(null);
 
 	let activeOrders = $state<Order[]>([]);       // rider's assigned/in-progress orders
+	let selectedActiveOrderId = $state<string | null>(null);
 	let availableOrders = $state<Order[]>([]);    // marketplace — nearby unassigned
 	let deliveryHistory = $state<DeliveryHistory[]>([]);
 
@@ -117,6 +128,7 @@
 	let loadingHistory = $state(false);
 	let showHistory = $state(false);
 	let historyLoaded = $state(false);
+	let acceptingOrderId = $state<string | null>(null);
 
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let geoWatchId: number | null = null;
@@ -124,6 +136,7 @@
 
 	let lastLat = $state(0);
 	let lastLng = $state(0);
+	let initialGpsLocked = false;
 
 	let currentPin = $state('');
 	let currentOtp = $state('');
@@ -134,11 +147,40 @@
 	let parcelCounts = $state({ active: 0, available: 0 });
 
 	// ─── Derived ─────────────────────────────────────────────────────
-	let activeOrder = $derived(
-		activeOrders.find((o) =>
-			['PREPARING', 'RIDER_ASSIGNED', 'PICKED_UP', 'READY_FOR_PICKUP'].includes(o.status)
-		) ?? null
+	let activeInProgressOrders = $derived(
+		activeOrders.filter((o) =>
+			!['DELIVERED', 'CANCELLED'].includes(o.status)
+		)
 	);
+
+	let activeOrder = $derived(
+		(selectedActiveOrderId
+			? activeInProgressOrders.find((o) => o.id === selectedActiveOrderId)
+			: null) ??
+			activeInProgressOrders[0] ??
+			null
+	);
+
+	function vehicleLabel(v?: string): string {
+		const bn = i18n.isBangla;
+		switch ((v || '').toLowerCase()) {
+			case 'bicycle':
+				return bn ? 'সাইকেল' : 'Bicycle';
+			case 'scooter':
+				return bn ? 'স্কুটার' : 'Scooter';
+			case 'ev_bike':
+				return bn ? 'ইভি বাইক' : 'EV Bike';
+			case 'car':
+			case 'ev_car':
+				return bn ? 'কার' : 'Car';
+			case 'van':
+				return bn ? 'ভ্যান' : 'Van';
+			case 'truck':
+				return bn ? 'ট্রাক' : 'Truck';
+			default:
+				return bn ? 'মোটরসাইকেল' : 'Motorcycle';
+		}
+	}
 
 	// ─── API calls ───────────────────────────────────────────────────
 	async function loadDriverProfile() {
@@ -159,6 +201,21 @@
 			if (res.success && res.data) earnings = res.data;
 		} catch {
 			console.warn('Failed to load earnings');
+		}
+	}
+
+	async function loadParcelCounts() {
+		try {
+			const [actRes, avRes] = await Promise.all([
+				api.get<unknown[]>('/verticals/drivers/parcels/active'),
+				api.get<unknown[]>('/verticals/drivers/parcels/available')
+			]);
+			parcelCounts = {
+				active: actRes.success && Array.isArray(actRes.data) ? actRes.data.length : 0,
+				available: avRes.success && Array.isArray(avRes.data) ? avRes.data.length : 0
+			};
+		} catch {
+			// non-blocking badge count
 		}
 	}
 
@@ -190,11 +247,11 @@
 			return;
 		}
 		try {
-			const lat = lastLat || 23.7461;
-			const lng = lastLng || 90.3742;
-			const res = await api.get<Order[]>(
-				`/logistics/drivers/available-orders?lat=${lat}&lng=${lng}&radius_km=10`
-			);
+			const query =
+				lastLat !== 0 && lastLng !== 0
+					? `/logistics/drivers/available-orders?lat=${lastLat}&lng=${lastLng}&radius_km=10`
+					: `/logistics/drivers/available-orders`;
+			const res = await api.get<Order[]>(query);
 			if (res.success && Array.isArray(res.data)) {
 				availableOrders = res.data.map((o) => ({
 					...o,
@@ -246,6 +303,8 @@
 					stopLocationTracking();
 					availableOrders = [];
 				}
+			} else {
+				toast.error(res.message || res.error || (i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status'));
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status');
@@ -261,6 +320,11 @@
 			(pos) => {
 				lastLat = pos.coords.latitude;
 				lastLng = pos.coords.longitude;
+				if (!initialGpsLocked) {
+					initialGpsLocked = true;
+					sendLocation();
+					fetchAvailableOrders();
+				}
 			},
 			() => {},
 			{ enableHighAccuracy: true, maximumAge: 5000 }
@@ -289,16 +353,22 @@
 
 	// ─── Order actions ───────────────────────────────────────────────
 	async function acceptOrder(orderId: string) {
+		if (acceptingOrderId) return;
+		acceptingOrderId = orderId;
 		try {
 			const res = await api.post(`/logistics/drivers/orders/${orderId}/accept`, {});
 			if (res.success) {
 				toast.success(i18n.isBangla ? 'ডেলিভারি টাস্ক সফলভাবে গ্রহণ করা হয়েছে!' : 'Delivery task accepted!');
-				await Promise.all([fetchRiderOrders(true), fetchAvailableOrders()]);
+				selectedActiveOrderId = orderId;
+				await Promise.all([fetchRiderOrders(true), fetchAvailableOrders(), loadDriverProfile()]);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'অর্ডার গ্রহণ ব্যর্থ হয়েছে' : 'Failed to accept order'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'অর্ডার গ্রহণ ব্যর্থ হয়েছে' : 'Failed to accept order'));
+				await fetchAvailableOrders();
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+		} finally {
+			acceptingOrderId = null;
 		}
 	}
 
@@ -316,7 +386,7 @@
 				currentPin = '';
 				await fetchRiderOrders(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ভুল হ্যান্ডওভার পিন! কিচেন কর্মীদের পিন চেক করুন' : 'Invalid handover PIN! Check with kitchen staff'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল হ্যান্ডওভার পিন! কিচেন কর্মীদের পিন চেক করুন' : 'Invalid handover PIN! Check with kitchen staff'));
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করা সম্ভব হয়নি' : 'Verification failed');
@@ -337,10 +407,12 @@
 			if (res.success) {
 				toast.success(i18n.isBangla ? 'অভিনন্দন! অর্ডার ডেলিভারি সফলভাবে সম্পন্ন হয়েছে' : 'Order delivered successfully!');
 				currentOtp = '';
-				await Promise.all([fetchRiderOrders(true), loadEarnings()]);
+				selectedActiveOrderId = null;
+				await Promise.all([fetchRiderOrders(true), loadEarnings(), loadDriverProfile()]);
 				historyLoaded = false; // force history refresh after new delivery
+				if (showHistory) await loadDeliveryHistory();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ভুল ওটিপি কোড! গ্রাহকের স্ক্রিন থেকে ওটিপি চেক করুন' : 'Invalid OTP! Check with customer'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল ওটিপি কোড! গ্রাহকের স্ক্রিন থেকে ওটিপি চেক করুন' : 'Invalid OTP! Check with customer'));
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'ডেলিভারি কনফার্মেশন ব্যর্থ হয়েছে' : 'Delivery confirmation failed');
@@ -350,6 +422,37 @@
 	}
 
 	// ─── Lifecycle ───────────────────────────────────────────────────
+	function playChime() {
+		try {
+			const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+			osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1); // A5
+			gain.gain.setValueAtTime(0.2, ctx.currentTime);
+			gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+			osc.start();
+			osc.stop(ctx.currentTime + 0.4);
+		} catch {
+			// user gesture policy
+		}
+	}
+
+	function handleLiveNotification(e: Event) {
+		const notif = (e as CustomEvent<any>).detail;
+		playChime();
+		fetchRiderOrders(true);
+		loadParcelCounts();
+		if (isOnline) fetchAvailableOrders();
+
+		const t = (notif?.type || notif?.notif_type || '').toLowerCase();
+		if ((t === 'parcel_assigned' || t === 'new_dispatch_job') && activeInProgressOrders.length === 0) {
+			jobTab = 'parcel';
+		}
+	}
+
 	function handleExternalDutyChange(e: Event) {
 		const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
 		if (!detail || typeof detail.isOnline !== 'boolean') return;
@@ -366,21 +469,24 @@
 
 	onMount(async () => {
 		window.addEventListener('rider-duty-changed', handleExternalDutyChange);
+		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
-		await Promise.all([fetchRiderOrders(), loadEarnings()]);
+		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts()]);
 		if (isOnline) {
 			startLocationTracking();
 			fetchAvailableOrders();
 		}
 		pollInterval = setInterval(() => {
 			fetchRiderOrders(true);
+			loadParcelCounts();
 			if (isOnline) fetchAvailableOrders();
-		}, 5000);
+		}, 6000);
 	});
 
 	onDestroy(() => {
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('rider-duty-changed', handleExternalDutyChange);
+			window.removeEventListener('kazi:new-notification', handleLiveNotification);
 		}
 		if (pollInterval) clearInterval(pollInterval);
 		stopLocationTracking();
@@ -409,7 +515,7 @@
 					</div>
 					<div class="flex items-center gap-2 mt-0.5 flex-wrap">
 						{#if driverProfile?.vehicle_type}
-							<span class="text-[11px] text-slate-500 capitalize">{driverProfile.vehicle_type}</span>
+							<span class="text-[11px] text-slate-500">{vehicleLabel(driverProfile.vehicle_type)}</span>
 							<span class="text-slate-300">·</span>
 						{/if}
 						<span class="text-[11px] text-slate-500">{t('total_completed_deliveries', { count: formatNumber(driverProfile?.total_deliveries ?? 0) })}</span>
@@ -525,7 +631,7 @@
 				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
 		>
 			<UtensilsCrossed class="w-4 h-4" />
-			<span>{i18n.isBangla ? 'ফুড ও স্টোর অর্ডার' : 'Food & Store Orders'} ({formatNumber(availableOrders.length + (activeOrder ? 1 : 0))})</span>
+			<span>{i18n.isBangla ? 'ফুড ও স্টোর অর্ডার' : 'Food & Store Orders'} ({formatNumber(availableOrders.length + activeInProgressOrders.length)})</span>
 		</button>
 		<button
 			type="button"
@@ -537,7 +643,38 @@
 			<Package class="w-4 h-4" />
 			<span>{i18n.isBangla ? 'পার্সেল ও এক্সপ্রেস পিকআপ' : 'Parcel & Express Pickup'} ({formatNumber(parcelCounts.active + parcelCounts.available)})</span>
 		</button>
+		<a
+			href="/rider/rides"
+			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50"
+		>
+			<Car class="w-4 h-4 text-indigo-600" />
+			<span>{i18n.isBangla ? 'রাইড হেইলিং' : 'Ride Hailing'}</span>
+		</a>
 	</div>
+
+	<!-- Active Parcel Alert Banner when on Food tab -->
+	{#if parcelCounts.active > 0 && jobTab !== 'parcel'}
+		<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-3 shadow-xs">
+			<div class="flex items-center gap-3">
+				<span class="w-3 h-3 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+				<div>
+					<p class="text-xs font-black text-emerald-950">
+						{i18n.isBangla ? `আপনার ${formatNumber(parcelCounts.active)}টি সক্রিয় পার্সেল ডেলিভারি চলছে!` : `You have ${parcelCounts.active} active parcel delivery!`}
+					</p>
+					<p class="text-[11px] text-emerald-700 mt-0.5">
+						{i18n.isBangla ? 'পিকআপ PIN বা ডেলিভারি OTP ভেরিফাই করে ট্রিপ সম্পন্ন করতে পার্সেল প্যানেলে যান।' : 'Open the parcel panel to verify pickup PIN or delivery OTP.'}
+					</p>
+				</div>
+			</div>
+			<button
+				type="button"
+				onclick={() => (jobTab = 'parcel')}
+				class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer shadow-xs transition-colors"
+			>
+				{i18n.isBangla ? 'পার্সেল দেখুন →' : 'View Parcel →'}
+			</button>
+		</div>
+	{/if}
 
 	{#if jobTab === 'parcel'}
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />
@@ -553,6 +690,24 @@
 	{:else if activeOrder}
 		{@const isPickedUp = activeOrder.status === 'PICKED_UP'}
 		{@const orderTotal = activeOrder.grand_total ?? activeOrder.total_amount ?? 0}
+		{#if activeInProgressOrders.length > 1}
+			<div class="flex items-center gap-2 flex-wrap">
+				<span class="text-[11px] font-bold text-slate-500">
+					{i18n.isBangla ? 'চলমান অর্ডারসমূহ:' : 'Active Orders:'}
+				</span>
+				{#each activeInProgressOrders as ao}
+					<button
+						type="button"
+						onclick={() => (selectedActiveOrderId = ao.id)}
+						class="px-3 py-1 rounded-full text-xs font-mono font-bold transition-all cursor-pointer {activeOrder.id === ao.id
+							? 'bg-[#5B4DFF] text-white shadow-xs'
+							: 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'}"
+					>
+						#{ao.order_number}
+					</button>
+				{/each}
+			</div>
+		{/if}
 		<div class="rounded-3xl border {isPickedUp ? 'border-emerald-200/90 bg-emerald-50/30' : 'border-amber-200/90 bg-amber-50/20'} p-6 space-y-5 shadow-xs transition-all">
 			<!-- Header -->
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b {isPickedUp ? 'border-emerald-200' : 'border-amber-200'}">
@@ -567,9 +722,18 @@
 						</p>
 					</div>
 				</div>
-				<Badge class="font-mono text-xs font-bold bg-white text-slate-800 border-slate-200 px-3 py-1.5 shadow-2xs self-start sm:self-auto shrink-0">
-					# {activeOrder.order_number}
-				</Badge>
+				<div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
+					<a
+						href="/rider/navigation"
+						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+					>
+						<Navigation class="w-3.5 h-3.5" />
+						{i18n.isBangla ? 'লাইভ নেভিগেশন' : 'Navigate'}
+					</a>
+					<Badge class="font-mono text-xs font-bold bg-white text-slate-800 border-slate-200 px-3 py-1.5 shadow-2xs">
+						# {activeOrder.order_number}
+					</Badge>
+				</div>
 			</div>
 
 			<!-- Details grid -->
@@ -592,10 +756,20 @@
 						{/if}
 					</div>
 					{#if activeOrder.merchant?.business_name}
-						<div class="text-xs font-bold text-slate-800">
-							{activeOrder.merchant.business_name}
-							{#if activeOrder.merchant.address}
-								<p class="text-[11px] font-normal text-slate-500 mt-0.5">{activeOrder.merchant.address}</p>
+						<div class="flex items-start justify-between gap-2">
+							<div class="text-xs font-bold text-slate-800">
+								{activeOrder.merchant.business_name}
+								{#if activeOrder.merchant.full_address || activeOrder.merchant.address}
+									<p class="text-[11px] font-normal text-slate-500 mt-0.5">{activeOrder.merchant.full_address || activeOrder.merchant.address}</p>
+								{/if}
+							</div>
+							{#if activeOrder.merchant.phone}
+								<a
+									href="tel:{activeOrder.merchant.phone}"
+									class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+								>
+									<Phone class="w-3 h-3" /> {i18n.isBangla ? 'কল' : 'Call'}
+								</a>
 							{/if}
 						</div>
 					{/if}
@@ -647,7 +821,8 @@
 					<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
 						<Input
 							bind:value={currentPin}
-							placeholder="e.g. 4821"
+							placeholder="••••"
+							inputmode="numeric"
 							maxlength={4}
 							class="h-12 max-w-xs rounded-xl bg-slate-50 border-amber-200 font-mono text-center text-xl tracking-widest font-black text-amber-900 placeholder:text-slate-400 focus-visible:ring-amber-500"
 						/>
@@ -675,7 +850,8 @@
 					<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
 						<Input
 							bind:value={currentOtp}
-							placeholder="e.g. 9104"
+							placeholder="••••"
+							inputmode="numeric"
 							maxlength={4}
 							class="h-12 max-w-xs rounded-xl bg-slate-50 border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-slate-400 focus-visible:ring-emerald-500"
 						/>
@@ -708,6 +884,32 @@
 	<!-- ═══════════════════════════════════════════════════════════════ -->
 	{#if isOnline}
 		<div class="space-y-4">
+			<!-- Available Parcels Notice Banner when on Food Tab -->
+			{#if parcelCounts.available > 0 && jobTab !== 'parcel'}
+				<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 shadow-xs">
+					<div class="flex items-center gap-3">
+						<div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+							<Package class="w-5 h-5" />
+						</div>
+						<div>
+							<p class="text-xs font-black text-amber-950">
+								{i18n.isBangla ? `কাছেই ${formatNumber(parcelCounts.available)}টি অন-ডিমান্ড পার্সেল পিকআপ রিকোয়েস্ট অপেক্ষা করছে!` : `${parcelCounts.available} nearby on-demand parcel pickups available!`}
+							</p>
+							<p class="text-[11px] text-amber-700 mt-0.5">
+								{i18n.isBangla ? 'কাস্টমার বা স্টোর থেকে পার্সেল পৌঁছে দিয়ে বাড়তি আয় নিশ্চিত করুন।' : 'Pick up and deliver parcels to increase your daily earnings.'}
+							</p>
+						</div>
+					</div>
+					<button
+						type="button"
+						onclick={() => (jobTab = 'parcel')}
+						class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer shadow-xs transition-colors"
+					>
+						{i18n.isBangla ? 'পার্সেল গ্রহণ করুন →' : 'Accept Parcels →'}
+					</button>
+				</div>
+			{/if}
+
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
 					<Package class="w-4 h-4 text-[#5B4DFF]" />
@@ -729,35 +931,60 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each availableOrders as job (job.id)}
 						{@const jobTotal = job.grand_total ?? job.total_amount ?? 0}
+						{@const jobFee = Math.max(job.delivery_fee ?? 0, 8000)}
 						<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-[#5B4DFF]/30 hover:shadow-md transition-all flex flex-col gap-3">
-							<div class="flex items-center justify-between">
-								<span class="font-mono text-xs font-bold text-slate-900">#{job.order_number}</span>
-								<div class="flex items-center gap-2">
-									{#if job.distance_km}
+							<div class="flex items-center justify-between gap-2">
+								<div class="min-w-0">
+									<span class="font-mono text-xs font-bold text-slate-900">#{job.order_number}</span>
+									{#if job.merchant?.business_name}
+										<p class="text-[11px] font-semibold text-[#5B4DFF] truncate">{job.merchant.business_name}</p>
+									{/if}
+								</div>
+								<div class="flex items-center gap-2 shrink-0">
+									{#if job.distance_km != null}
 										<span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">{formatNumber(job.distance_km.toFixed(1))} {i18n.locale === 'bn' ? 'কিমি' : 'km'}</span>
 									{/if}
 									<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">{t('ready')}</Badge>
 								</div>
 							</div>
 
-							<div class="text-xs text-slate-600 flex items-start gap-1.5">
-								<MapPin class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-								<span class="line-clamp-2 leading-snug">{job.delivery_address}</span>
+							<div class="text-xs text-slate-600 space-y-1">
+								{#if job.merchant?.full_address || job.merchant?.address}
+									<div class="flex items-start gap-1.5 text-[11px] text-slate-500">
+										<UtensilsCrossed class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0 mt-0.5" />
+										<span class="line-clamp-1">{job.merchant.full_address || job.merchant.address}</span>
+									</div>
+								{/if}
+								<div class="flex items-start gap-1.5">
+									<MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+									<span class="line-clamp-2 leading-snug">{job.delivery_address}</span>
+								</div>
 							</div>
 
-							<div class="flex items-center justify-between pt-1 border-t border-slate-100">
+							<div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
 								<div class="text-xs font-mono font-bold text-slate-700">
-									{t('total')}: <span class="text-emerald-600">{formatPrice(Math.round(jobTotal / 100))}</span>
-									{#if job.payment_method === 'cod'}
-										<span class="text-[10px] ml-1 text-orange-600 font-bold">({t('cod_tag')})</span>
-									{/if}
+									<div>
+										{i18n.isBangla ? 'আয়:' : 'Est. Pay:'} <span class="text-emerald-600">{formatPrice(Math.round(jobFee / 100))}</span>
+									</div>
+									<div class="text-[10px] text-slate-400 font-normal">
+										{t('total')}: {formatPrice(Math.round(jobTotal / 100))}
+										{#if job.payment_method === 'cod'}
+											<span class="ml-1 text-orange-600 font-bold">({t('cod_tag')})</span>
+										{/if}
+									</div>
 								</div>
 								<Button
-									class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-9 px-4 gap-1.5 shadow-sm shadow-[#5B4DFF]/20"
+									class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold rounded-xl text-xs h-9 px-4 gap-1.5 shadow-sm shadow-[#5B4DFF]/20 cursor-pointer"
+									disabled={acceptingOrderId === job.id}
 									onclick={() => acceptOrder(job.id)}
 								>
-									{t('accept_job')}
-									<ArrowRight class="w-3.5 h-3.5" />
+									{#if acceptingOrderId === job.id}
+										<Loader2 class="w-3.5 h-3.5 animate-spin" />
+										{t('loading')}
+									{:else}
+										{t('accept_job')}
+										<ArrowRight class="w-3.5 h-3.5" />
+									{/if}
 								</Button>
 							</div>
 						</div>
@@ -814,8 +1041,11 @@
 										<CheckCircle2 class="w-4 h-4" />
 									</div>
 									<div class="min-w-0">
-										<div class="flex items-center gap-2">
+										<div class="flex items-center gap-2 flex-wrap">
 											<span class="text-xs font-mono font-bold text-slate-900">#{hist.order_number}</span>
+											{#if hist.merchant?.business_name}
+												<span class="text-[11px] font-semibold text-[#5B4DFF]">{hist.merchant.business_name}</span>
+											{/if}
 											<span class="text-[10px] text-slate-400 font-mono">
 												{new Date(hist.delivered_at ?? hist.created_at).toLocaleDateString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US')}
 											</span>

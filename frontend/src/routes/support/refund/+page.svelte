@@ -24,7 +24,9 @@
 		order_id?: string;
 		user_id: string;
 		amount: number;
+		approved_amount?: number;
 		reason?: string;
+		review_notes?: string;
 		status: string;
 		approved_by?: string;
 		refund_to?: string;
@@ -100,7 +102,8 @@
 				return { text: bn ? 'অপেক্ষমান' : 'Pending', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
 			case 'approved':
 			case 'processed':
-				return { text: bn ? 'অনুমোদিত' : 'Approved', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+			case 'completed':
+				return { text: bn ? 'প্রদান হয়েছে' : 'Completed', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
 			case 'rejected':
 				return { text: bn ? 'প্রত্যাখ্যাত' : 'Rejected', class: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
 			case 'credited':
@@ -289,7 +292,12 @@
 											{/if}
 										</div>
 										{#if claim.reason}
-											<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{claim.reason}</p>
+											<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{claim.reason}</p>
+										{/if}
+										{#if claim.review_notes}
+											<p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-slate-200/70 dark:border-slate-700">
+												<span class="font-bold">{i18n.isBangla ? 'অ্যাডমিন নোট:' : 'Admin Note:'}</span> {claim.review_notes}
+											</p>
 										{/if}
 									</div>
 

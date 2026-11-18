@@ -1,0 +1,788 @@
+package admin
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+	"gorm.io/gorm"
+)
+
+func slugifyAdmin(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.ReplaceAll(s, "&", " and ")
+	var b strings.Builder
+	prevDash := false
+	for _, ch := range s {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		out = "item"
+	}
+	if len(out) > 85 {
+		out = strings.TrimRight(out[:85], "-")
+	}
+	return out
+}
+
+func nullIfEmptyString(s string) *string {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return nil
+	}
+	return &t
+}
+
+func (r *adminRepo) ensureUniqueSlug(ctx context.Context, table, base string, excludeID *uuid.UUID) string {
+	slug := slugifyAdmin(base)
+	candidate := slug
+	for attempt := 0; attempt < 10; attempt++ {
+		var cnt int64
+		q := r.db.WithContext(ctx).Table(table).Where("slug = ?", candidate)
+		if excludeID != nil && *excludeID != uuid.Nil {
+			q = q.Where("id != ?", *excludeID)
+		}
+		_ = q.Count(&cnt).Error
+		if cnt == 0 {
+			return candidate
+		}
+		if attempt < 5 {
+			candidate = fmt.Sprintf("%s-%d", slug, attempt+2)
+		} else {
+			candidate = fmt.Sprintf("%s-%s", slug, uuid.New().String()[:6])
+		}
+	}
+	return fmt.Sprintf("%s-%s", slug, uuid.New().String()[:8])
+}
+
+// ── Global Store Categories (merchant_categories) ───────────────────────────
+
+func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error) {
+	var items []GlobalCategoryItem
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			mc.id,
+			mc.name,
+			COALESCE(mc.name_bn, '') AS name_bn,
+			mc.slug,
+			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.sort_order, 0) AS sort_order,
+			COALESCE(mc.is_active, true) AS is_active,
+			COALESCE(cnt.store_count, 0) AS store_count
+		FROM merchant_categories mc
+		LEFT JOIN (
+			SELECT mcm.category_id, COUNT(DISTINCT m.id) AS store_count
+			FROM merchant_category_map mcm
+			JOIN merchants m ON m.id = mcm.merchant_id AND m.deleted_at IS NULL
+			GROUP BY mcm.category_id
+		) cnt ON cnt.category_id = mc.id
+		ORDER BY mc.sort_order ASC, mc.name ASC
+	`).Scan(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []GlobalCategoryItem{}
+	}
+	return items, nil
+}
+
+func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
+	var item GlobalCategoryItem
+	res := r.db.WithContext(ctx).Raw(`
+		SELECT
+			mc.id,
+			mc.name,
+			COALESCE(mc.name_bn, '') AS name_bn,
+			mc.slug,
+			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.sort_order, 0) AS sort_order,
+			COALESCE(mc.is_active, true) AS is_active,
+			COALESCE(cnt.store_count, 0) AS store_count
+		FROM merchant_categories mc
+		LEFT JOIN (
+			SELECT mcm.category_id, COUNT(DISTINCT m.id) AS store_count
+			FROM merchant_category_map mcm
+			JOIN merchants m ON m.id = mcm.merchant_id AND m.deleted_at IS NULL
+			GROUP BY mcm.category_id
+		) cnt ON cnt.category_id = mc.id
+		WHERE mc.id = ?
+	`, id).Scan(&item)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 || item.ID == uuid.Nil {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return &item, nil
+}
+
+func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
+	slugBase := strings.TrimSpace(req.Slug)
+	if slugBase == "" {
+		slugBase = req.Name
+	}
+	slug := r.ensureUniqueSlug(ctx, "merchant_categories", slugBase, nil)
+	cat := &models.MerchantCategory{
+		ID:        uuid.New(),
+		Name:      strings.TrimSpace(req.Name),
+		NameBn:    nullIfEmptyString(req.NameBn),
+		Slug:      slug,
+		IconURL:   nullIfEmptyString(req.IconURL),
+		SortOrder: req.SortOrder,
+		IsActive:  req.IsActive,
+	}
+	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
+		return nil, err
+	}
+	return r.GetGlobalCategoryByID(ctx, cat.ID)
+}
+
+func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
+	var existing models.MerchantCategory
+	if err := r.db.WithContext(ctx).First(&existing, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	slug := existing.Slug
+	if strings.TrimSpace(req.Slug) != "" {
+		slug = r.ensureUniqueSlug(ctx, "merchant_categories", req.Slug, &id)
+	}
+	updates := map[string]interface{}{
+		"name":       strings.TrimSpace(req.Name),
+		"name_bn":    nullIfEmptyString(req.NameBn),
+		"slug":       slug,
+		"icon_url":   nullIfEmptyString(req.IconURL),
+		"sort_order": req.SortOrder,
+		"is_active":  req.IsActive,
+	}
+	if err := r.db.WithContext(ctx).Model(&models.MerchantCategory{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	return r.GetGlobalCategoryByID(ctx, id)
+}
+
+func (r *adminRepo) ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
+	res := r.db.WithContext(ctx).
+		Exec("UPDATE merchant_categories SET is_active = NOT COALESCE(is_active, true) WHERE id = ?", id)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return r.GetGlobalCategoryByID(ctx, id)
+}
+
+func (r *adminRepo) DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("UPDATE commission_rules SET category_id = NULL WHERE category_id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("UPDATE merchant_categories SET parent_id = NULL WHERE parent_id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec("DELETE FROM merchant_category_map WHERE category_id = ?", id).Error; err != nil {
+			return err
+		}
+		res := tx.Exec("DELETE FROM merchant_categories WHERE id = ?", id)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
+}
+
+// ── Admin Stores CRUD (enriched AdminStoreItem) ─────────────────────────────
+
+type adminStoreScanRow struct {
+	ID               uuid.UUID  `gorm:"column:id"`
+	UserID           uuid.UUID  `gorm:"column:user_id"`
+	BusinessName     string     `gorm:"column:business_name"`
+	Slug             string     `gorm:"column:slug"`
+	BusinessType     *string    `gorm:"column:business_type"`
+	Description      *string    `gorm:"column:description"`
+	LogoURL          *string    `gorm:"column:logo_url"`
+	CoverImageURL    *string    `gorm:"column:cover_image_url"`
+	Phone            *string    `gorm:"column:phone"`
+	Email            *string    `gorm:"column:email"`
+	FullAddress      *string    `gorm:"column:full_address"`
+	CityID           *uuid.UUID `gorm:"column:city_id"`
+	ZoneID           *uuid.UUID `gorm:"column:zone_id"`
+	CommissionRate   float64    `gorm:"column:commission_rate"`
+	IsVerified       bool       `gorm:"column:is_verified"`
+	IsFeatured       bool       `gorm:"column:is_featured"`
+	IsBusy           bool       `gorm:"column:is_busy"`
+	Status           string     `gorm:"column:status"`
+	RatingAvg        float64    `gorm:"column:rating_avg"`
+	RatingCount      int        `gorm:"column:rating_count"`
+	PrepTimeAvg      *int       `gorm:"column:prep_time_avg"`
+	AutoAcceptOrders bool       `gorm:"column:auto_accept_orders"`
+	KDSEnabled       bool       `gorm:"column:kds_enabled"`
+	CreatedAt        time.Time  `gorm:"column:created_at"`
+	UpdatedAt        time.Time  `gorm:"column:updated_at"`
+	ZoneName         string     `gorm:"column:zone_name"`
+	CityName         string     `gorm:"column:city_name"`
+	CategoryCount    int64      `gorm:"column:category_count"`
+	ProductCount     int64      `gorm:"column:product_count"`
+	OrderCount       int64      `gorm:"column:order_count"`
+}
+
+func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreScanRow) []AdminStoreItem {
+	items := make([]AdminStoreItem, 0, len(rows))
+	if len(rows) == 0 {
+		return items
+	}
+
+	merchantIDs := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		merchantIDs[i] = row.ID
+	}
+
+	type catMapRow struct {
+		MerchantID uuid.UUID `gorm:"column:merchant_id"`
+		CategoryID uuid.UUID `gorm:"column:category_id"`
+	}
+	var catMaps []catMapRow
+	_ = r.db.WithContext(ctx).Table("merchant_category_map").
+		Select("merchant_id, category_id").
+		Where("merchant_id IN ?", merchantIDs).
+		Scan(&catMaps).Error
+
+	globalCatByMerchant := make(map[uuid.UUID][]string, len(rows))
+	for _, cm := range catMaps {
+		globalCatByMerchant[cm.MerchantID] = append(globalCatByMerchant[cm.MerchantID], cm.CategoryID.String())
+	}
+
+	for _, row := range rows {
+		var zoneObj *AdminStoreZone
+		if row.ZoneID != nil && *row.ZoneID != uuid.Nil && row.ZoneName != "" {
+			zoneObj = &AdminStoreZone{
+				ID:   *row.ZoneID,
+				Name: row.ZoneName,
+			}
+		}
+		gCats := globalCatByMerchant[row.ID]
+		if gCats == nil {
+			gCats = []string{}
+		}
+		items = append(items, AdminStoreItem{
+			ID:                row.ID,
+			UserID:            row.UserID,
+			BusinessName:      row.BusinessName,
+			Slug:              row.Slug,
+			BusinessType:      row.BusinessType,
+			Description:       row.Description,
+			LogoURL:           row.LogoURL,
+			CoverImageURL:     row.CoverImageURL,
+			Phone:             row.Phone,
+			Email:             row.Email,
+			FullAddress:       row.FullAddress,
+			CityID:            row.CityID,
+			ZoneID:            row.ZoneID,
+			CommissionRate:    row.CommissionRate,
+			IsVerified:        row.IsVerified,
+			IsFeatured:        row.IsFeatured,
+			IsBusy:            row.IsBusy,
+			Status:            row.Status,
+			RatingAvg:         row.RatingAvg,
+			RatingCount:       row.RatingCount,
+			PrepTimeAvg:       row.PrepTimeAvg,
+			AutoAcceptOrders:  row.AutoAcceptOrders,
+			KDSEnabled:        row.KDSEnabled,
+			CreatedAt:         row.CreatedAt,
+			UpdatedAt:         row.UpdatedAt,
+			Zone:              zoneObj,
+			ZoneName:          row.ZoneName,
+			CityName:          row.CityName,
+			CategoryCount:     row.CategoryCount,
+			ProductCount:      row.ProductCount,
+			OrderCount:        row.OrderCount,
+			GlobalCategoryIDs: gCats,
+		})
+	}
+	return items
+}
+
+const adminStoreSelectSQL = `
+	SELECT
+		m.id,
+		m.user_id,
+		m.business_name,
+		m.slug,
+		m.business_type,
+		m.description,
+		m.logo_url,
+		m.cover_image_url,
+		m.phone,
+		m.email,
+		m.full_address,
+		m.city_id,
+		m.zone_id,
+		COALESCE(m.commission_rate, 20.00) AS commission_rate,
+		COALESCE(m.is_verified, false) AS is_verified,
+		COALESCE(m.is_featured, false) AS is_featured,
+		COALESCE(m.is_busy, false) AS is_busy,
+		COALESCE(m.status, 'pending') AS status,
+		COALESCE(m.rating_avg, 0) AS rating_avg,
+		COALESCE(m.rating_count, 0) AS rating_count,
+		m.prep_time_avg,
+		COALESCE(m.auto_accept_orders, false) AS auto_accept_orders,
+		COALESCE(m.kds_enabled, false) AS kds_enabled,
+		m.created_at,
+		m.updated_at,
+		COALESCE(z.name, '') AS zone_name,
+		COALESCE(c.name, '') AS city_name,
+		COALESCE(pc.cnt, 0) AS category_count,
+		COALESCE(pr.cnt, 0) AS product_count,
+		COALESCE(od.cnt, 0) AS order_count
+	FROM merchants m
+	LEFT JOIN zones z ON z.id = m.zone_id
+	LEFT JOIN cities c ON c.id = m.city_id
+	LEFT JOIN (
+		SELECT merchant_id, COUNT(*) AS cnt
+		FROM product_categories
+		GROUP BY merchant_id
+	) pc ON pc.merchant_id = m.id
+	LEFT JOIN (
+		SELECT merchant_id, COUNT(*) AS cnt
+		FROM products
+		WHERE deleted_at IS NULL
+		GROUP BY merchant_id
+	) pr ON pr.merchant_id = m.id
+	LEFT JOIN (
+		SELECT merchant_id, COUNT(*) AS cnt
+		FROM orders
+		WHERE merchant_id IS NOT NULL
+		GROUP BY merchant_id
+	) od ON od.merchant_id = m.id
+	WHERE m.deleted_at IS NULL
+`
+
+func (r *adminRepo) GetStores(ctx context.Context) ([]AdminStoreItem, error) {
+	var rows []adminStoreScanRow
+	err := r.db.WithContext(ctx).Raw(adminStoreSelectSQL + `
+		ORDER BY m.is_featured DESC, m.rating_avg DESC, m.business_name ASC
+	`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return r.buildAdminStoreItems(ctx, rows), nil
+}
+
+func (r *adminRepo) GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error) {
+	var rows []adminStoreScanRow
+	err := r.db.WithContext(ctx).Raw(adminStoreSelectSQL+`
+		AND m.id = ?
+	`, id).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	items := r.buildAdminStoreItems(ctx, rows)
+	return &items[0], nil
+}
+
+func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UUID) (cityID *uuid.UUID, lng, lat float64) {
+	lng, lat = 90.3742, 23.7465
+	if zoneID != nil && *zoneID != uuid.Nil {
+		type zoneGeoRow struct {
+			CityID *uuid.UUID `gorm:"column:city_id"`
+			Lng    float64    `gorm:"column:lng"`
+			Lat    float64    `gorm:"column:lat"`
+		}
+		var zg zoneGeoRow
+		res := r.db.WithContext(ctx).Raw(`
+			SELECT
+				city_id,
+				COALESCE(ST_X(ST_Centroid(boundary::geometry)), 90.3742) AS lng,
+				COALESCE(ST_Y(ST_Centroid(boundary::geometry)), 23.7465) AS lat
+			FROM zones
+			WHERE id = ?
+		`, *zoneID).Scan(&zg)
+		if res.Error == nil && res.RowsAffected > 0 {
+			cityID = zg.CityID
+			if zg.Lng != 0 && zg.Lat != 0 {
+				lng, lat = zg.Lng, zg.Lat
+			}
+		}
+	}
+	if cityID == nil {
+		var defaultCityID uuid.UUID
+		res := r.db.WithContext(ctx).Raw(`
+			SELECT id FROM cities
+			WHERE LOWER(slug) = 'dhaka' OR LOWER(name) LIKE '%dhaka%'
+			ORDER BY is_active DESC
+			LIMIT 1
+		`).Scan(&defaultCityID)
+		if res.Error == nil && defaultCityID != uuid.Nil {
+			cityID = &defaultCityID
+		} else {
+			res2 := r.db.WithContext(ctx).Raw(`SELECT id FROM cities LIMIT 1`).Scan(&defaultCityID)
+			if res2.Error == nil && defaultCityID != uuid.Nil {
+				cityID = &defaultCityID
+			}
+		}
+	}
+	return cityID, lng, lat
+}
+
+func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	newID := uuid.New()
+	slug := r.ensureUniqueSlug(ctx, "merchants", req.BusinessName, nil)
+	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
+
+	status := strings.TrimSpace(req.Status)
+	if status == "" {
+		status = "active"
+	}
+	isVerified := req.IsVerified != nil && *req.IsVerified
+	isFeatured := req.IsFeatured != nil && *req.IsFeatured
+	isBusy := req.IsBusy != nil && *req.IsBusy
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Exec(`
+			INSERT INTO merchants (
+				id, user_id, business_name, slug, business_type, description,
+				logo_url, cover_image_url, phone, email, location, full_address,
+				city_id, zone_id, commission_rate, is_verified, is_featured, is_busy,
+				status, prep_time_avg, created_at, updated_at
+			) VALUES (
+				?, ?, ?, ?, ?, ?,
+				?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?,
+				?, ?, ?, ?, ?, ?,
+				?, ?, now(), now()
+			)
+		`,
+			newID,
+			ownerID,
+			strings.TrimSpace(req.BusinessName),
+			slug,
+			strings.TrimSpace(req.BusinessType),
+			nullIfEmptyString(req.Description),
+			nullIfEmptyString(req.LogoURL),
+			nullIfEmptyString(req.CoverImageURL),
+			nullIfEmptyString(req.Phone),
+			nullIfEmptyString(req.Email),
+			lng, lat,
+			nullIfEmptyString(req.FullAddress),
+			cityID,
+			req.ZoneID,
+			req.CommissionRate,
+			isVerified,
+			isFeatured,
+			isBusy,
+			status,
+			req.PrepTimeAvg,
+		).Error
+		if err != nil {
+			return err
+		}
+
+		for _, catID := range req.GlobalCategoryIDs {
+			if catID == uuid.Nil {
+				continue
+			}
+			if err := tx.Exec(`
+				INSERT INTO merchant_category_map (merchant_id, category_id)
+				VALUES (?, ?)
+				ON CONFLICT (merchant_id, category_id) DO NOTHING
+			`, newID, catID).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return r.GetStoreByID(ctx, newID)
+}
+
+func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	updates := map[string]interface{}{
+		"business_name":   strings.TrimSpace(req.BusinessName),
+		"business_type":   strings.TrimSpace(req.BusinessType),
+		"description":     nullIfEmptyString(req.Description),
+		"phone":           nullIfEmptyString(req.Phone),
+		"email":           nullIfEmptyString(req.Email),
+		"full_address":    nullIfEmptyString(req.FullAddress),
+		"zone_id":         req.ZoneID,
+		"commission_rate": req.CommissionRate,
+		"prep_time_avg":   req.PrepTimeAvg,
+		"logo_url":        nullIfEmptyString(req.LogoURL),
+		"cover_image_url": nullIfEmptyString(req.CoverImageURL),
+		"updated_at":      time.Now(),
+	}
+	if req.ZoneID != nil && *req.ZoneID != uuid.Nil {
+		cityID, _, _ := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
+		if cityID != nil {
+			updates["city_id"] = cityID
+		}
+	}
+	if strings.TrimSpace(req.Status) != "" {
+		updates["status"] = strings.TrimSpace(req.Status)
+	}
+	if req.IsVerified != nil {
+		updates["is_verified"] = *req.IsVerified
+	}
+	if req.IsFeatured != nil {
+		updates["is_featured"] = *req.IsFeatured
+	}
+	if req.IsBusy != nil {
+		updates["is_busy"] = *req.IsBusy
+	}
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&models.Merchant{}).
+			Where("id = ? AND deleted_at IS NULL", id).
+			Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		if req.GlobalCategoryIDs != nil {
+			if err := tx.Exec("DELETE FROM merchant_category_map WHERE merchant_id = ?", id).Error; err != nil {
+				return err
+			}
+			for _, catID := range req.GlobalCategoryIDs {
+				if catID == uuid.Nil {
+					continue
+				}
+				if err := tx.Exec(`
+					INSERT INTO merchant_category_map (merchant_id, category_id)
+					VALUES (?, ?)
+					ON CONFLICT (merchant_id, category_id) DO NOTHING
+				`, id, catID).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return r.GetStoreByID(ctx, id)
+}
+
+func (r *adminRepo) UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error) {
+	clean := strings.ToLower(strings.TrimSpace(status))
+	switch clean {
+	case "pending", "active", "suspended", "closed":
+	default:
+		return nil, fmt.Errorf("invalid store status: %q", status)
+	}
+	res := r.db.WithContext(ctx).
+		Exec("UPDATE merchants SET status = ?, updated_at = now() WHERE id = ? AND deleted_at IS NULL", clean, id)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return r.GetStoreByID(ctx, id)
+}
+
+func (r *adminRepo) DeleteStore(ctx context.Context, id uuid.UUID) error {
+	res := r.db.WithContext(ctx).
+		Exec("UPDATE merchants SET deleted_at = now(), status = 'closed', updated_at = now() WHERE id = ? AND deleted_at IS NULL", id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// ── Service wrappers (with Redis cache invalidation & audit logging) ────────
+
+func (s *adminService) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error) {
+	return s.repo.GetGlobalCategories(ctx)
+}
+
+func (s *adminService) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
+	item, err := s.repo.CreateGlobalCategory(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	s.logAdminAction(
+		ctx,
+		"Global Category Created",
+		fmt.Sprintf("Created global store category '%s' (slug: %s)", item.Name, item.Slug),
+		"GLOBAL_CATEGORY",
+		item.ID.String(),
+		"CREATED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
+	return item, nil
+}
+
+func (s *adminService) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
+	item, err := s.repo.UpdateGlobalCategory(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	s.logAdminAction(
+		ctx,
+		"Global Category Updated",
+		fmt.Sprintf("Updated global store category '%s' (slug: %s)", item.Name, item.Slug),
+		"GLOBAL_CATEGORY",
+		item.ID.String(),
+		"UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
+	return item, nil
+}
+
+func (s *adminService) ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
+	item, err := s.repo.ToggleGlobalCategoryStatus(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	badge := "DISABLED"
+	badgeColor := "bg-amber-50 text-amber-700 border-amber-200"
+	if item.IsActive {
+		badge = "ACTIVE"
+		badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Global Category Status Toggled",
+		fmt.Sprintf("Set global category '%s' to %s", item.Name, badge),
+		"GLOBAL_CATEGORY",
+		item.ID.String(),
+		badge,
+		badgeColor,
+	)
+	return item, nil
+}
+
+func (s *adminService) DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error {
+	existing, _ := s.repo.GetGlobalCategoryByID(ctx, id)
+	if err := s.repo.DeleteGlobalCategory(ctx, id); err != nil {
+		return err
+	}
+	name := id.String()
+	if existing != nil {
+		name = existing.Name
+	}
+	s.logAdminAction(
+		ctx,
+		"Global Category Deleted",
+		fmt.Sprintf("Deleted global store category '%s'", name),
+		"GLOBAL_CATEGORY",
+		id.String(),
+		"DELETED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
+	return nil
+}
+
+func (s *adminService) GetStores(ctx context.Context) ([]AdminStoreItem, error) {
+	return s.repo.GetStores(ctx)
+}
+
+func (s *adminService) CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	store, err := s.repo.CreateStore(ctx, ownerID, req)
+	if err != nil {
+		return nil, err
+	}
+	s.logAdminAction(
+		ctx,
+		"Store Created",
+		fmt.Sprintf("Created store '%s' (%s)", store.BusinessName, req.BusinessType),
+		"STORE",
+		store.ID.String(),
+		"CREATED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
+	return store, nil
+}
+
+func (s *adminService) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	store, err := s.repo.UpdateStore(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMerchantMenuCache(ctx, id)
+	s.logAdminAction(
+		ctx,
+		"Store Updated",
+		fmt.Sprintf("Updated store '%s' (%s, commission %.2f%%)", store.BusinessName, req.BusinessType, req.CommissionRate),
+		"STORE",
+		store.ID.String(),
+		"UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
+	return store, nil
+}
+
+func (s *adminService) UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error) {
+	store, err := s.repo.UpdateStoreStatus(ctx, id, status)
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMerchantMenuCache(ctx, id)
+	badge := strings.ToUpper(store.Status)
+	badgeColor := "bg-blue-50 text-blue-700 border-blue-200"
+	switch store.Status {
+	case "active":
+		badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200"
+	case "suspended":
+		badgeColor = "bg-rose-50 text-rose-700 border-rose-200"
+	case "closed":
+		badgeColor = "bg-slate-100 text-slate-700 border-slate-200"
+	case "pending":
+		badgeColor = "bg-amber-50 text-amber-700 border-amber-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Store Status Updated",
+		fmt.Sprintf("Changed store '%s' status to '%s'", store.BusinessName, store.Status),
+		"STORE",
+		store.ID.String(),
+		badge,
+		badgeColor,
+	)
+	return store, nil
+}
+
+func (s *adminService) DeleteStore(ctx context.Context, id uuid.UUID) error {
+	existing, _ := s.repo.GetStoreByID(ctx, id)
+	if err := s.repo.DeleteStore(ctx, id); err != nil {
+		return err
+	}
+	s.invalidateMerchantMenuCache(ctx, id)
+	name := id.String()
+	if existing != nil {
+		name = existing.BusinessName
+	}
+	s.logAdminAction(
+		ctx,
+		"Store Deleted",
+		fmt.Sprintf("Soft-deleted store '%s' and marked closed", name),
+		"STORE",
+		id.String(),
+		"DELETED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
+	return nil
+}
