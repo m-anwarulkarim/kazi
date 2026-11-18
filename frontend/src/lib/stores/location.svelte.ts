@@ -16,25 +16,55 @@ export interface HubLocation {
 }
 
 export const POPULAR_HUBS: HubLocation[] = [
-	{ name: 'ডোমার (নীলফামারী)', lat: 26.1044, lng: 88.8354 },
-	{ name: 'নীলফামারী সদর', lat: 25.9318, lng: 88.8475 },
-	{ name: 'দেবীগঞ্জ', lat: 26.1214, lng: 88.7591 },
-	{ name: 'সৈয়দপুর', lat: 25.7787, lng: 88.8974 },
-	{ name: 'রংপুর', lat: 25.7439, lng: 89.2752 },
-	{ name: 'ধানমন্ডি', lat: 23.7461, lng: 90.3742 },
-	{ name: 'বনানী ও গুলশান', lat: 23.7942, lng: 90.4045 },
-	{ name: 'মিরপুর', lat: 23.8041, lng: 90.3654 },
-	{ name: 'উত্তরা', lat: 23.8759, lng: 90.3795 },
-	{ name: 'পুরান ঢাকা', lat: 23.7104, lng: 90.4074 }
+	{ name: 'Domar (Nilphamari)', lat: 26.1044, lng: 88.8354 },
+	{ name: 'Nilphamari Sadar', lat: 25.9318, lng: 88.8475 },
+	{ name: 'Debiganj', lat: 26.1214, lng: 88.7591 },
+	{ name: 'Saidpur', lat: 25.7787, lng: 88.8974 },
+	{ name: 'Rangpur', lat: 25.7439, lng: 89.2752 },
+	{ name: 'Dhanmondi', lat: 23.7461, lng: 90.3742 },
+	{ name: 'Banani & Gulshan', lat: 23.7942, lng: 90.4045 },
+	{ name: 'Mirpur', lat: 23.8041, lng: 90.3654 },
+	{ name: 'Uttara', lat: 23.8759, lng: 90.3795 },
+	{ name: 'Old Dhaka', lat: 23.7104, lng: 90.4074 }
 ];
 
 export const DHAKA_HUBS = POPULAR_HUBS;
 
+const BN_TO_EN_AREA: Record<string, string> = {
+	'ডোমার': 'Domar',
+	'ডোমার (নীলফামারী)': 'Domar (Nilphamari)',
+	'নীলফামারী সদর': 'Nilphamari Sadar',
+	'নীলফামারী': 'Nilphamari',
+	'দেবীগঞ্জ': 'Debiganj',
+	'সৈয়দপুর': 'Saidpur',
+	'সৈয়দপুর': 'Saidpur',
+	'রংপুর': 'Rangpur',
+	'ধানমন্ডি': 'Dhanmondi',
+	'বনানী ও গুলশান': 'Banani & Gulshan',
+	'গুলশান': 'Gulshan',
+	'বনানী': 'Banani',
+	'মিরপুর': 'Mirpur',
+	'উত্তরা': 'Uttara',
+	'পুরান ঢাকা': 'Old Dhaka',
+	'ঢাকা': 'Dhaka',
+	'আপনার এলাকা': 'Your Area'
+};
+
+function normalizeAreaToEnglish(name: string): string {
+	if (!name) return 'Dhanmondi';
+	const trimmed = name.trim();
+	if (BN_TO_EN_AREA[trimmed]) return BN_TO_EN_AREA[trimmed];
+	for (const [bn, en] of Object.entries(BN_TO_EN_AREA)) {
+		if (trimmed.includes(bn)) return trimmed.replaceAll(bn, en);
+	}
+	return trimmed;
+}
+
 class LocationStore {
 	lat = $state<number>(23.7461);
 	lng = $state<number>(90.3742);
-	address = $state<string>('ধানমন্ডি, ঢাকা');
-	areaName = $state<string>('ধানমন্ডি');
+	address = $state<string>('Dhanmondi, Dhaka');
+	areaName = $state<string>('Dhanmondi');
 	isLocating = $state<boolean>(false);
 	locationDetected = $state<boolean>(false);
 	watchId: number | null = null;
@@ -43,7 +73,7 @@ class LocationStore {
 			id: 'home-1',
 			label: 'Home',
 			address: 'Road 27, Dhanmondi, Dhaka 1209',
-			areaName: 'ধানমন্ডি',
+			areaName: 'Dhanmondi',
 			lat: 23.7461,
 			lng: 90.3742,
 			details: 'House 45, Apt 5B'
@@ -52,7 +82,7 @@ class LocationStore {
 			id: 'work-1',
 			label: 'Work',
 			address: 'Gulshan Avenue, Gulshan-2, Dhaka 1212',
-			areaName: 'গুলশান',
+			areaName: 'Gulshan',
 			lat: 23.7942,
 			lng: 90.4045,
 			details: 'Tower 7, Level 9'
@@ -67,10 +97,14 @@ class LocationStore {
 					const data = JSON.parse(saved);
 					if (data.lat) this.lat = data.lat;
 					if (data.lng) this.lng = data.lng;
-					if (data.address) this.address = data.address;
-					if (data.areaName) this.areaName = data.areaName;
+					if (data.address) this.address = normalizeAreaToEnglish(data.address);
+					if (data.areaName) this.areaName = normalizeAreaToEnglish(data.areaName);
 					if (data.savedAddresses && Array.isArray(data.savedAddresses)) {
-						this.savedAddresses = data.savedAddresses;
+						this.savedAddresses = data.savedAddresses.map((a: SavedAddress) => ({
+							...a,
+							areaName: normalizeAreaToEnglish(a.areaName),
+							address: normalizeAreaToEnglish(a.address)
+						}));
 					}
 					this.locationDetected = true;
 				} catch (e) {
@@ -100,10 +134,10 @@ class LocationStore {
 	}
 
 	setLocation(address: string, lat: number, lng: number, areaName?: string) {
-		this.address = address;
+		this.address = normalizeAreaToEnglish(address);
 		this.lat = lat;
 		this.lng = lng;
-		this.areaName = areaName || this.extractAreaFromAddress(address);
+		this.areaName = normalizeAreaToEnglish(areaName || this.extractAreaFromAddress(address));
 		this.locationDetected = true;
 		this.persist();
 	}
@@ -111,6 +145,8 @@ class LocationStore {
 	addSavedAddress(addr: Omit<SavedAddress, 'id'>) {
 		const newAddr: SavedAddress = {
 			...addr,
+			areaName: normalizeAreaToEnglish(addr.areaName),
+			address: normalizeAreaToEnglish(addr.address),
 			id: 'addr_' + Date.now()
 		};
 		this.savedAddresses = [newAddr, ...this.savedAddresses];
@@ -124,32 +160,27 @@ class LocationStore {
 	}
 
 	extractAreaFromAddress(fullAddr: string): string {
-		if (!fullAddr) return 'আপনার এলাকা';
+		if (!fullAddr) return 'Your Area';
+		const normalized = normalizeAreaToEnglish(fullAddr);
 		for (const hub of DHAKA_HUBS) {
-			if (fullAddr.includes(hub.name)) return hub.name;
+			if (normalized.includes(hub.name)) return hub.name;
 		}
-		const parts = fullAddr.split(',');
+		const parts = normalized.split(',');
 		if (parts.length > 0) {
 			for (const rawPart of parts) {
 				let part = rawPart.trim();
-				// If part contains pipe (e.g. "Domar | ডোমার"), prefer Bengali part
 				if (part.includes('|')) {
 					const sub = part.split('|');
-					part = (sub[1] || sub[0]).trim();
+					part = (sub[0] || sub[1]).trim();
 				}
-				// Skip road codes (e.g. Z5706, N5, R555)
 				if (/^[A-Za-z]\d+/.test(part)) continue;
-				// Skip country
 				if (part === 'বাংলাদেশ' || part === 'Bangladesh') continue;
 				if (part.length > 0) return part;
 			}
 		}
-		return fullAddr.slice(0, 15);
+		return normalized.slice(0, 15);
 	}
 
-	/**
-	 * Detect browser's live GPS coordinates automatically
-	 */
 	startAutoLocation(
 		onResolved?: (res: { address: string; area: string; lat: number; lng: number }) => void,
 		onError?: (err: GeolocationPositionError) => void
@@ -223,7 +254,7 @@ class LocationStore {
 
 		this.isLocating = true;
 		return new Promise((resolve) => {
-			this.startAutoLocation((res) => {
+			this.startAutoLocation(() => {
 				resolve(true);
 			});
 			setTimeout(() => resolve(true), 4000);
@@ -235,7 +266,7 @@ class LocationStore {
 			const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
 			const res = await fetch(url, {
 				headers: {
-					'Accept-Language': 'bn,en;q=0.8'
+					'Accept-Language': 'en,bn;q=0.8'
 				}
 			});
 			if (res.ok) {
@@ -245,10 +276,9 @@ class LocationStore {
 
 					const rawResidential = addr.residential || '';
 					const cleanResidential = rawResidential.includes('|')
-						? rawResidential.split('|')[1].trim()
+						? rawResidential.split('|')[0].trim()
 						: rawResidential;
 
-					// Prefer named town/city/suburb over road numbers (e.g. Z5706)
 					const localName =
 						addr.town ||
 						addr.city ||
@@ -272,8 +302,8 @@ class LocationStore {
 					const formatted = parts.length > 0 ? parts.join(', ') : data.display_name;
 
 					return {
-						address: formatted,
-						area: cleanArea || district || 'আপনার এলাকা'
+						address: normalizeAreaToEnglish(formatted),
+						area: normalizeAreaToEnglish(cleanArea || district || 'Your Area')
 					};
 				}
 			}
@@ -281,7 +311,6 @@ class LocationStore {
 			console.warn('Reverse geocode fetch failed, using nearest landmark fallback', err);
 		}
 
-		// Fallback: Calculate nearest Dhaka Hub
 		let closest = DHAKA_HUBS[0];
 		let minDistance = Number.MAX_VALUE;
 		for (const hub of DHAKA_HUBS) {
@@ -293,7 +322,7 @@ class LocationStore {
 		}
 
 		return {
-			address: `${closest.name}, ঢাকা`,
+			address: `${closest.name}, Bangladesh`,
 			area: closest.name
 		};
 	}

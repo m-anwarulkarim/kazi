@@ -1,0 +1,219 @@
+package restaurant
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ── Onboarding (KYB) ───────────────────────────────────────────────
+
+type SubmitMerchantOnboardingRequest struct {
+	BusinessName string `json:"business_name" validate:"required,min=2"`
+	BusinessType string `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen"`
+	TradeLicense string `json:"trade_license,omitempty"`
+	TINNumber    string `json:"tin_number,omitempty"`
+	NIDNumber    string `json:"nid_number,omitempty"`
+	BankName     string `json:"bank_name,omitempty"`
+	BankAccount  string `json:"bank_account,omitempty"`
+	BankRouting  string `json:"bank_routing,omitempty"`
+	MFSProvider  string `json:"mfs_provider,omitempty"`
+	MFSNumber    string `json:"mfs_number,omitempty"`
+}
+
+type UploadMerchantDocRequest struct {
+	DocType string `json:"doc_type" validate:"required,oneof=trade_license tin_cert nid_front nid_back bank_cheque store_photo"`
+	FileURL string `json:"file_url" validate:"required,url"`
+}
+
+type ReviewMerchantOnboardingRequest struct {
+	ApplicationID string `json:"application_id" validate:"required,uuid"`
+	Action        string `json:"action" validate:"required,oneof=approve reject"`
+	Reason        string `json:"reason,omitempty"`
+}
+
+// ── Analytics ───────────────────────────────────────────────────────
+
+type AnalyticsSummary struct {
+	TodayOrders      int   `json:"today_orders"`
+	TodayRevenue     int64 `json:"today_revenue"`
+	TodayAvgOrder    int64 `json:"today_avg_order"`
+	WeekOrders       int   `json:"week_orders"`
+	WeekRevenue      int64 `json:"week_revenue"`
+	MonthOrders      int   `json:"month_orders"`
+	MonthRevenue     int64 `json:"month_revenue"`
+	TotalOrders      int   `json:"total_orders"`
+	TotalRevenue     int64 `json:"total_revenue"`
+	AvgPrepTime      int   `json:"avg_prep_time"`
+	RepeatCustomerPct float64 `json:"repeat_customer_pct"`
+}
+
+type TopSellingItem struct {
+	ProductID   uuid.UUID `json:"product_id"`
+	ProductName string    `json:"product_name"`
+	Quantity    int       `json:"quantity"`
+	Revenue     int64     `json:"revenue"`
+}
+
+type PeakHourData struct {
+	Hour       int `json:"hour"`
+	OrderCount int `json:"order_count"`
+}
+
+type RevenueChartPoint struct {
+	Date    string `json:"date"`
+	Revenue int64  `json:"revenue"`
+	Orders  int    `json:"orders"`
+}
+
+// ── Payouts & Commission ────────────────────────────────────────────
+
+type RequestPayoutRequest struct {
+	Amount        int64  `json:"amount" validate:"required,min=5000"`
+	Method        string `json:"method" validate:"required,oneof=bank bkash nagad wallet"`
+	AccountNumber string `json:"account_number" validate:"required,min=5"`
+	AccountName   string `json:"account_name,omitempty"`
+}
+
+type PayoutSummary struct {
+	AvailableBalance int64 `json:"available_balance"`
+	PendingPayouts   int64 `json:"pending_payouts"`
+	TotalPaidOut     int64 `json:"total_paid_out"`
+	ThisMonthRevenue int64 `json:"this_month_revenue"`
+	ThisMonthCommission int64 `json:"this_month_commission"`
+}
+
+type CommissionBreakdown struct {
+	OrderID        uuid.UUID `json:"order_id"`
+	OrderTotal     int64     `json:"order_total"`
+	CommissionRate float64   `json:"commission_rate"`
+	CommissionAmt  int64     `json:"commission_amt"`
+	NetToMerchant  int64     `json:"net_to_merchant"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// ── Inventory / Stock ───────────────────────────────────────────────
+
+type UpdateStockRequest struct {
+	ProductID uuid.UUID `json:"product_id" validate:"required"`
+	ChangeQty int       `json:"change_qty" validate:"required"`
+	Reason    string    `json:"reason" validate:"required,oneof=manual restock return expiry"`
+	Notes     string    `json:"notes,omitempty"`
+}
+
+type StockAlert struct {
+	ProductID     uuid.UUID `json:"product_id"`
+	ProductName   string    `json:"product_name"`
+	CurrentStock  int       `json:"current_stock"`
+	Threshold     int       `json:"threshold"`
+	IsOutOfStock  bool      `json:"is_out_of_stock"`
+}
+
+// ── KDS (Kitchen Display) ───────────────────────────────────────────
+
+type KDSOrder struct {
+	OrderID     uuid.UUID `json:"order_id"`
+	OrderNumber string    `json:"order_number"`
+	Status      string    `json:"status"`
+	Items       []KDSItem `json:"items"`
+	PrepTimeMin int       `json:"prep_time_min"`
+	ElapsedSec  int       `json:"elapsed_sec"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type KDSItem struct {
+	Name      string `json:"name"`
+	Quantity  int    `json:"quantity"`
+	Notes     string `json:"notes,omitempty"`
+	Addons    string `json:"addons,omitempty"`
+}
+
+type UpdatePrepTimeRequest struct {
+	PrepTimeMin int `json:"prep_time_min" validate:"required,min=1,max=120"`
+}
+
+// ── Staff ───────────────────────────────────────────────────────────
+
+type AddStaffRequest struct {
+	UserID      string   `json:"user_id" validate:"required"`
+	Role        string   `json:"role" validate:"required,oneof=manager cashier staff kitchen"`
+	Permissions []string `json:"permissions,omitempty"`
+}
+
+type UpdateStaffRequest struct {
+	Role        string   `json:"role,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	IsActive    *bool    `json:"is_active,omitempty"`
+}
+
+// ── Promotions ──────────────────────────────────────────────────────
+
+type CreatePromotionRequest struct {
+	Title         string    `json:"title" validate:"required,min=2"`
+	PromoType     string    `json:"promo_type" validate:"required,oneof=percentage flat bogo free_delivery"`
+	DiscountValue int       `json:"discount_value" validate:"required,min=1"`
+	MinOrder      int64     `json:"min_order,omitempty"`
+	MaxDiscount   *int64    `json:"max_discount,omitempty"`
+	UsageLimit    *int      `json:"usage_limit,omitempty"`
+	AppliesTo     string    `json:"applies_to,omitempty"`
+	StartsAt      time.Time `json:"starts_at" validate:"required"`
+	EndsAt        time.Time `json:"ends_at" validate:"required"`
+}
+
+// ── Review Response ─────────────────────────────────────────────────
+
+type ReviewResponseRequest struct {
+	ResponseText string `json:"response_text" validate:"required,min=5"`
+}
+
+type ReviewWithResponse struct {
+	ReviewID     uuid.UUID  `json:"review_id"`
+	UserName     string     `json:"user_name"`
+	Rating       float64    `json:"rating"`
+	Comment      string     `json:"comment"`
+	CreatedAt    time.Time  `json:"created_at"`
+	ResponseText *string    `json:"response_text,omitempty"`
+	RespondedAt  *time.Time `json:"responded_at,omitempty"`
+}
+
+// ── Category Management ─────────────────────────────────────────────
+
+type UpdateCategoryRequest struct {
+	Name      string `json:"name,omitempty"`
+	NameBn    string `json:"name_bn,omitempty"`
+	SortOrder *int   `json:"sort_order,omitempty"`
+	IsActive  *bool  `json:"is_active,omitempty"`
+}
+
+// ── Store Hours / Holidays ──────────────────────────────────────────
+
+type StoreHoursEntry struct {
+	Day   string `json:"day"`
+	Open  string `json:"open"`
+	Close string `json:"close"`
+}
+
+type HolidayEntry struct {
+	Date   string `json:"date"`
+	Reason string `json:"reason"`
+}
+
+type UpdateStoreHoursRequest struct {
+	Hours    []StoreHoursEntry `json:"hours"`
+	Holidays []HolidayEntry    `json:"holidays,omitempty"`
+}
+
+// ── AI Features ─────────────────────────────────────────────────────
+
+type AIMenuSuggestion struct {
+	ProductID   uuid.UUID `json:"product_id"`
+	ProductName string    `json:"product_name"`
+	Suggestion  string    `json:"suggestion"`
+	Type        string    `json:"type"`
+}
+
+type GenerateDescriptionRequest struct {
+	ProductName string `json:"product_name" validate:"required"`
+	Category    string `json:"category,omitempty"`
+	Keywords    string `json:"keywords,omitempty"`
+}

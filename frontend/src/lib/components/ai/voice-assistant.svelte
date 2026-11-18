@@ -103,25 +103,25 @@
 		<div class="relative">
 			<!-- Pulse ring -->
 			{#if voiceAI.isWakeListening}
-				<div class="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 opacity-30 animate-ping"></div>
+				<div class="absolute inset-0 rounded-full bg-gradient-to-r from-[#5B4DFF] to-cyan-500 dark:from-[#00EB79] dark:to-teal-400 opacity-30 animate-ping"></div>
 			{/if}
 			<!-- Glow -->
-			<div class="absolute -inset-1 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 opacity-40 blur-md group-hover:opacity-60 transition-opacity"></div>
+			<div class="absolute -inset-1 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-500 dark:from-[#00EB79] dark:to-emerald-400 opacity-35 blur-md group-hover:opacity-60 transition-opacity"></div>
 			<!-- Button -->
-			<div class="relative w-14 h-14 rounded-full bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center shadow-[0_0_30px_rgba(139,92,246,0.4)] group-hover:shadow-[0_0_40px_rgba(139,92,246,0.6)] transition-all group-hover:scale-110 cursor-pointer border border-white/20">
+			<div class="relative w-14 h-14 rounded-full bg-gradient-to-br from-[#5B4DFF] via-indigo-600 to-cyan-500 dark:from-[#00EB79] dark:via-emerald-400 dark:to-teal-400 flex items-center justify-center shadow-[0_0_28px_rgba(91,77,255,0.38)] dark:shadow-[0_0_28px_rgba(0,235,121,0.35)] transition-all group-hover:scale-110 cursor-pointer border border-white/30">
 				{#if voiceAI.isWakeListening}
-					<Mic class="w-6 h-6 text-white" />
+					<Mic class="w-6 h-6 text-white dark:text-[#04110D]" />
 				{:else}
-					<Sparkles class="w-6 h-6 text-white" />
+					<Sparkles class="w-6 h-6 text-white dark:text-[#04110D]" />
 				{/if}
 			</div>
 		</div>
 		<!-- Label -->
-		<div class="absolute -top-8 right-0 px-2.5 py-1 rounded-lg bg-black/80 backdrop-blur-sm text-white text-[10px] font-bold whitespace-nowrap border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
+		<div class="absolute -top-8 right-0 px-2.5 py-1 rounded-lg bg-[#071913]/95 backdrop-blur-sm text-[#00EB79] text-[10px] font-bold whitespace-nowrap border border-[#00EB79]/25 opacity-0 group-hover:opacity-100 transition-opacity">
 			{#if voiceAI.isWakeListening}
-				"হেই কাজী" বলুন
+				{voiceAI.language === 'bn' ? '"হেই কাজী" বলুন' : 'Say "Hey KAZI"'}
 			{:else}
-				ক্লিক করে শুরু করুন
+				{voiceAI.language === 'bn' ? 'ক্লিক করে শুরু করুন' : 'Click to start'}
 			{/if}
 		</div>
 	</button>
@@ -139,26 +139,32 @@
 	></div>
 
 	<!-- Panel -->
-	<div class="fixed bottom-0 right-0 lg:bottom-6 lg:right-6 z-50 w-full lg:w-[420px] h-[85vh] lg:h-[600px] lg:max-h-[80vh] flex flex-col rounded-t-3xl lg:rounded-3xl overflow-hidden border border-white/[0.1] shadow-[0_0_60px_rgba(139,92,246,0.2)]"
-		style="background: linear-gradient(145deg, rgba(15,15,35,0.97), rgba(10,10,26,0.99)); backdrop-filter: blur(40px);"
+	<div class="fixed bottom-0 right-0 lg:bottom-6 lg:right-6 z-50 w-full lg:w-[420px] h-[85vh] lg:h-[600px] lg:max-h-[80vh] flex flex-col rounded-t-3xl lg:rounded-3xl overflow-hidden border border-white/[0.1] shadow-[0_0_60px_rgba(0,235,121,0.16)]"
+		style="background: linear-gradient(145deg, rgba(7,25,19,0.98), rgba(4,17,13,0.99)); backdrop-filter: blur(40px);"
 	>
 		<!-- Header -->
-		<div class="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.06]">
+		<div class="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
 			<div class="flex items-center gap-3">
 				<div class="relative">
-					<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-[0_0_15px_rgba(139,92,246,0.3)]">
-						<Sparkles class="w-4.5 h-4.5 text-white" />
+					<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#00EB79] to-teal-400 flex items-center justify-center shadow-[0_0_15px_rgba(0,235,121,0.3)]">
+						<Sparkles class="w-4.5 h-4.5 text-[#04110D]" />
 					</div>
 					{#if voiceAI.isListening}
-						<div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 border-2 border-[#0a0a1a] animate-pulse"></div>
+						<div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 border-2 border-[#071913] animate-pulse"></div>
 					{:else}
-						<div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0a0a1a]"></div>
+						<div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#00EB79] border-2 border-[#071913]"></div>
 					{/if}
 				</div>
 				<div>
 					<h3 class="text-sm font-black text-white">KAZI AI</h3>
 					<p class="text-[10px] text-slate-500">
-						{voiceAI.isListening ? 'শুনছি...' : voiceAI.isProcessing ? 'ভাবছি...' : voiceAI.isSpeaking ? 'বলছি...' : 'অনলাইন'}
+						{voiceAI.isListening
+							? (voiceAI.language === 'bn' ? 'শুনছি...' : 'Listening...')
+							: voiceAI.isProcessing
+								? (voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...')
+								: voiceAI.isSpeaking
+									? (voiceAI.language === 'bn' ? 'বলছি...' : 'Speaking...')
+									: (voiceAI.language === 'bn' ? 'অনলাইন' : 'Online')}
 					</p>
 				</div>
 			</div>
@@ -174,7 +180,7 @@
 				<button
 					onclick={() => voiceAI.newConversation()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
-					title="নতুন কথোপকথন"
+					title={voiceAI.language === 'bn' ? 'নতুন কথোপকথন' : 'New conversation'}
 				>
 					<RotateCcw class="w-3.5 h-3.5" />
 				</button>
@@ -195,14 +201,14 @@
 			{#if voiceAI.isWakeListening}
 				<span class="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
 					<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-					"হেই কাজী" শুনছি
+					{voiceAI.language === 'bn' ? '"হেই কাজী" শুনছি' : 'Listening for "Hey KAZI"'}
 				</span>
 			{:else if voiceAI.micPermission !== 'granted'}
 				<button
 					onclick={() => voiceAI.enableWakeWord()}
 					class="text-[10px] text-violet-400 font-bold hover:text-violet-300 cursor-pointer"
 				>
-					Wake word চালু করুন
+					{voiceAI.language === 'bn' ? 'Wake word চালু করুন' : 'Enable wake word'}
 				</button>
 			{/if}
 		</div>
@@ -225,7 +231,7 @@
 				{#if msg.role === 'user'}
 					<!-- User message -->
 					<div class="flex justify-end">
-						<div class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs leading-relaxed shadow-[0_0_10px_rgba(139,92,246,0.2)]">
+						<div class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-[#00EB79] text-[#04110D] font-semibold text-xs leading-relaxed shadow-[0_0_10px_rgba(0,235,121,0.2)]">
 							{msg.content}
 						</div>
 					</div>
@@ -233,8 +239,8 @@
 					<!-- Assistant message -->
 					<div class="flex justify-start">
 						<div class="max-w-[85%] space-y-2">
-							<div class="px-4 py-3 rounded-2xl rounded-bl-sm bg-white/[0.05] backdrop-blur-sm border border-white/[0.08] text-xs text-slate-300 leading-relaxed whitespace-pre-line">
-								{@html msg.content.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>').replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 text-[10px] font-mono">$1</code>')}
+							<div class="px-4 py-3 rounded-2xl rounded-bl-sm bg-white/[0.05] backdrop-blur-sm border border-white/[0.08] text-xs text-emerald-100/90 leading-relaxed whitespace-pre-line">
+								{@html msg.content.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>').replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#00EB79]/15 text-[#00EB79] text-[10px] font-mono">$1</code>')}
 							</div>
 
 							<!-- Action buttons -->
@@ -242,21 +248,21 @@
 								{#if msg.action.type === 'navigate'}
 									<button
 										onclick={() => msg.action && handleActionClick(msg.action)}
-										class="ml-1 px-3 py-1.5 rounded-xl bg-violet-500/15 text-violet-400 text-[11px] font-bold border border-violet-500/20 hover:bg-violet-500/25 transition-all cursor-pointer"
+										class="ml-1 px-3 py-1.5 rounded-xl bg-[#00EB79]/15 text-[#00EB79] text-[11px] font-bold border border-[#00EB79]/25 hover:bg-[#00EB79]/25 transition-all cursor-pointer"
 									>
 										{voiceAI.language === 'bn' ? 'পেজে যান →' : 'Go to page →'}
 									</button>
 								{:else if msg.action.type === 'show_restaurants'}
 									<button
 										onclick={() => msg.action && handleActionClick(msg.action)}
-										class="ml-1 px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-400 text-[11px] font-bold border border-cyan-500/20 hover:bg-cyan-500/25 transition-all cursor-pointer"
+										class="ml-1 px-3 py-1.5 rounded-xl bg-teal-500/15 text-teal-300 text-[11px] font-bold border border-teal-400/25 hover:bg-teal-500/25 transition-all cursor-pointer"
 									>
 										{voiceAI.language === 'bn' ? 'রেস্তোরাঁ দেখুন →' : 'View restaurants →'}
 									</button>
 								{:else if msg.action.type === 'search_results'}
 									<button
 										onclick={() => msg.action && handleActionClick(msg.action)}
-										class="ml-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 text-[11px] font-bold border border-emerald-500/20 hover:bg-emerald-500/25 transition-all cursor-pointer"
+										class="ml-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-[11px] font-bold border border-emerald-500/25 hover:bg-emerald-500/25 transition-all cursor-pointer"
 									>
 										{voiceAI.language === 'bn' ? 'সার্চ রেজাল্ট দেখুন →' : 'View search results →'}
 									</button>
@@ -269,7 +275,7 @@
 									{#each msg.suggestions as suggestion}
 										<button
 											onclick={() => handleSuggestionClick(suggestion)}
-											class="px-3 py-1.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-slate-400 border border-white/[0.08] hover:bg-white/[0.1] hover:text-white hover:border-violet-400/30 transition-all cursor-pointer"
+											class="px-3 py-1.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-emerald-100/75 border border-white/[0.08] hover:bg-[#00EB79]/10 hover:text-white hover:border-[#00EB79]/40 transition-all cursor-pointer"
 										>
 											{suggestion}
 										</button>
@@ -286,11 +292,11 @@
 				<div class="flex justify-start">
 					<div class="px-4 py-3 rounded-2xl rounded-bl-sm bg-white/[0.05] border border-white/[0.08] flex items-center gap-2">
 						<div class="flex gap-1">
-							<span class="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style="animation-delay: 0ms"></span>
-							<span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-delay: 150ms"></span>
-							<span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-bounce" style="animation-delay: 300ms"></span>
+							<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-bounce" style="animation-delay: 0ms"></span>
+							<span class="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" style="animation-delay: 150ms"></span>
+							<span class="w-2 h-2 rounded-full bg-teal-400 animate-bounce" style="animation-delay: 300ms"></span>
 						</div>
-						<span class="text-[11px] text-slate-500">{voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...'}</span>
+						<span class="text-[11px] text-white/60">{voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...'}</span>
 					</div>
 				</div>
 			{/if}
@@ -365,7 +371,7 @@
 					<button
 						onclick={handleSend}
 						disabled={!inputText.trim() || voiceAI.isProcessing}
-						class="w-10 h-10 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 flex items-center justify-center text-white transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-[0_0_15px_rgba(139,92,246,0.3)] active:scale-95"
+						class="w-10 h-10 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] flex items-center justify-center text-[#04110D] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:shadow-[0_0_15px_rgba(0,235,121,0.35)] active:scale-95"
 					>
 						<Send class="w-4 h-4" />
 					</button>

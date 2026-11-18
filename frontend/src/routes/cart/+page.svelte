@@ -4,6 +4,8 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { t, formatPrice, formatNumber, i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -26,22 +28,87 @@
 		CreditCard,
 		Banknote,
 		User,
-		Smartphone
+		Smartphone,
+		Wallet,
+		Zap,
+		Heart,
+		Clock,
+		Gift
 	} from 'lucide-svelte';
+
+	interface UserAddress {
+		id: string;
+		label: string;
+		full_address: string;
+		latitude?: number;
+		longitude?: number;
+		is_default?: boolean;
+	}
 
 	let placingOrder = $state(false);
 	let validatingCoupon = $state(false);
 
-	// Checkout fields
-	let deliveryAddress = $state('বাড়ি ১২, রোড ৭, ধানমন্ডি, ঢাকা');
-	let deliveryNotes = $state('দারোয়ান মামার কাছে দিয়ে কল দিন');
+	// Checkout fields — initialized from userLocation instead of hardcoded address
+	let deliveryAddress = $state(userLocation.address || '');
+	let deliveryLat = $state(userLocation.lat || 23.7461);
+	let deliveryLng = $state(userLocation.lng || 90.3742);
+	let deliveryNotes = $state('');
 	let paymentMethod = $state('CASH_ON_DELIVERY');
-	let couponInput = $state('KAZI50');
+	let couponInput = $state('');
+	let tipAmount = $state(0);
+	let isPriority = $state(false);
+	let isGift = $state(false);
+	let giftMessage = $state('');
+	let scheduledAt = $state('');
+	let savedAddresses = $state<UserAddress[]>([]);
+	let walletBalance = $state<number | null>(null);
+
+	let payableTotal = $derived(
+		Math.max(0, cart.grandTotal + (isPriority ? 25 : 0) + tipAmount)
+	);
 
 	// Auth — uses shared store
 	let customerPhone = $state('');
 	let customerPassword = $state('');
 	let loggingIn = $state(false);
+
+	async function loadCheckoutContext() {
+		if (!auth.isLoggedIn) return;
+		try {
+			const [addrRes, walRes] = await Promise.all([
+				api.get<UserAddress[]>('/auth/addresses').catch(() => null),
+				api.get<{ balance?: number; balance_bdt?: number }>('/wallet/balance').catch(() => null)
+			]);
+			if (addrRes?.success && Array.isArray(addrRes.data) && addrRes.data.length > 0) {
+				savedAddresses = addrRes.data;
+				const def = addrRes.data.find((a) => a.is_default) || addrRes.data[0];
+				if (!deliveryAddress.trim() || deliveryAddress === 'ধানমন্ডি, ঢাকা') {
+					deliveryAddress = def.full_address;
+					if (def.latitude && def.longitude) {
+						deliveryLat = def.latitude;
+						deliveryLng = def.longitude;
+					}
+				}
+			}
+			if (walRes?.success && walRes.data) {
+				walletBalance =
+					walRes.data.balance_bdt !== undefined
+						? walRes.data.balance_bdt
+						: (walRes.data.balance || 0) / 100;
+			}
+		} catch {
+			// non-blocking
+		}
+	}
+
+	function selectSavedAddress(addr: UserAddress) {
+		deliveryAddress = addr.full_address;
+		if (addr.latitude && addr.longitude) {
+			deliveryLat = addr.latitude;
+			deliveryLng = addr.longitude;
+		}
+		toast.success(`${addr.label} ঠিকানা সিলেক্ট করা হয়েছে`);
+	}
 
 	async function loginCustomer() {
 		try {
@@ -125,18 +192,28 @@
 				WALLET: 'wallet'
 			};
 
-			const payload = {
+			const notesCombined = [
+				deliveryNotes.trim(),
+				isGift && giftMessage.trim() ? `🎁 গিফট মেসেজ: ${giftMessage.trim()}` : ''
+			]
+				.filter(Boolean)
+				.join(' | ');
+
+			const payload: Record<string, any> = {
 				merchant_id: cart.restaurantId,
 				items: itemsPayload,
 				delivery_address: deliveryAddress.trim(),
-				delivery_lat: 23.7461,
-				delivery_lng: 90.3742,
-				special_instructions: deliveryNotes.trim(),
+				delivery_lat: deliveryLat || 23.7461,
+				delivery_lng: deliveryLng || 90.3742,
+				special_instructions: notesCombined,
 				payment_method: paymentMethodMap[paymentMethod] || paymentMethod.toLowerCase(),
 				coupon_code: cart.couponCode || '',
-				is_priority: false,
-				tip: 0
+				is_priority: isPriority,
+				tip: tipAmount
 			};
+			if (scheduledAt) {
+				payload.scheduled_at = new Date(scheduledAt).toISOString();
+			}
 
 			const res = await api.post<{
 				id: string;
@@ -159,12 +236,12 @@
 	}
 
 	onMount(() => {
-		
+		loadCheckoutContext();
 	});
 </script>
 
 <svelte:head>
-	<title>কার্ট ও চেকআউট | KAZI SuperApp</title>
+	<title>{t('cart')} & {t('checkout')} | {t('app_name')}</title>
 </svelte:head>
 
 <div class="space-y-8 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20">
@@ -178,11 +255,11 @@
 			</a>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-					<ShoppingBag class="w-6 h-6 text-[#5B4DFF]" />
-					<span>আপনার শপিং কার্ট ও চেকআউট</span>
+					<ShoppingBag class="w-6 h-6 text-[#00EB79]" />
+					<span>{t('cart_and_checkout')}</span>
 				</h1>
-				<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
-					{cart.restaurantName ? `রেস্তোরাঁ: ${cart.restaurantName}` : 'অর্ডার রিভিউ ও ডেলিভারি বিবরণ'}
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					{cart.restaurantName ? `${t('restaurants')}: ${cart.restaurantName}` : t('order_review_details')}
 				</p>
 			</div>
 		</div>
@@ -194,23 +271,23 @@
 				onclick={() => cart.clear()}
 			>
 				<Trash2 class="w-3.5 h-3.5 mr-1" />
-				<span>কার্ট খালি করুন</span>
+				<span>{t('clear_cart')}</span>
 			</Button>
 		{/if}
 	</div>
 
 	{#if cart.items.length === 0}
 		<div class="py-24 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 p-8 space-y-4">
-			<div class="w-16 h-16 rounded-full bg-violet-50 text-[#5B4DFF] flex items-center justify-center mx-auto">
-				<ShoppingBag class="w-8 h-8 text-[#5B4DFF]" />
+			<div class="w-16 h-16 rounded-full bg-violet-50 text-[#00EB79] flex items-center justify-center mx-auto">
+				<ShoppingBag class="w-8 h-8 text-[#00EB79]" />
 			</div>
-			<h2 class="text-xl font-bold text-slate-900 dark:text-white">আপনার কার্ট খালি</h2>
-			<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 max-w-sm mx-auto">
-				রেস্তোরাঁ বা টার্বো মার্ট থেকে পছন্দের খাবার ও নিত্যপণ্য কার্টে যুক্ত করুন।
+			<h2 class="text-xl font-bold text-slate-900 dark:text-white">{t('empty_cart')}</h2>
+			<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+				{t('empty_cart_desc')}
 			</p>
 			<a href="/">
-				<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl px-6 text-xs font-bold h-11 mt-2">
-					মেনু ব্রাউজ করুন
+				<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl px-6 text-xs font-bold h-11 mt-2">
+					{t('browse_menu')}
 				</Button>
 			</a>
 		</div>
@@ -223,11 +300,11 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900 overflow-hidden">
 					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-							<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
-							<span>অর্ডারকৃত খাবার ও আইটেম</span>
+							<ShoppingBag class="w-4 h-4 text-[#00EB79]" />
+							<span>{t('ordered_items')}</span>
 						</CardTitle>
-						<Badge variant="outline" class="border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 dark:text-slate-500 text-xs font-bold">
-							{cart.totalCount} টি আইটেম
+						<Badge variant="outline" class="border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs font-bold">
+							{t('items_count', { count: cart.totalCount })}
 						</Badge>
 					</CardHeader>
 					<div class="divide-y divide-slate-100 p-6 space-y-4">
@@ -237,12 +314,12 @@
 							<div class="flex items-start justify-between gap-4 pt-4 first:pt-0">
 								<div class="flex-1">
 									<div class="font-bold text-slate-900 dark:text-white text-sm">{item.name}</div>
-									<div class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">একক মূল্য: ৳{item.price}</div>
+									<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('unit_price')}: {formatPrice(item.price)}</div>
 									{#if item.addons.length > 0}
-										<div class="text-[11px] text-[#5B4DFF] mt-1 flex flex-wrap gap-1">
+										<div class="text-[11px] text-[#00EB79] mt-1 flex flex-wrap gap-1">
 											{#each item.addons as ad}
 												<span class="bg-violet-50 px-2 py-0.5 rounded-md font-semibold">
-													+ {ad.name} (৳{ad.price})
+													+ {ad.name} ({formatPrice(ad.price)})
 												</span>
 											{/each}
 										</div>
@@ -259,7 +336,7 @@
 										>
 											<Minus class="w-3 h-3" />
 										</button>
-										<span class="w-5 text-center text-xs font-bold text-slate-900 dark:text-white">{item.quantity}</span>
+										<span class="w-5 text-center text-xs font-bold text-slate-900 dark:text-white">{formatNumber(item.quantity)}</span>
 										<button
 											type="button"
 											onclick={() => cart.updateQuantity(item.id, 1)}
@@ -270,7 +347,7 @@
 									</div>
 
 									<div class="text-right min-w-[65px]">
-										<div class="font-black text-slate-900 dark:text-white text-sm">৳{itemSubtotal}</div>
+										<div class="font-black text-slate-900 dark:text-white text-sm">{formatPrice(itemSubtotal)}</div>
 									</div>
 
 									<button
@@ -290,78 +367,172 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-							<MapPin class="w-4 h-4 text-[#5B4DFF]" />
-							<span>ডেলিভারি ঠিকানা ও দিকনির্দেশনা</span>
+							<MapPin class="w-4 h-4 text-[#00EB79]" />
+							<span>{t('delivery_address_and_notes')}</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
+						{#if savedAddresses.length > 0}
+							<div class="space-y-1.5">
+								<span class="text-[11px] font-bold text-slate-500">সংরক্ষিত ঠিকানা থেকে বেছে নিন:</span>
+								<div class="flex flex-wrap gap-2">
+									{#each savedAddresses as addr}
+										<button
+											type="button"
+											onclick={() => selectSavedAddress(addr)}
+											class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {deliveryAddress === addr.full_address
+												? 'bg-violet-50 border-[#00EB79] text-[#00EB79]'
+												: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+										>
+											📍 {addr.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+
 						<div>
 							<label for="del-addr" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-								সম্পূর্ণ ঠিকানা *
+								{t('full_address')} *
 							</label>
 							<Input
 								id="del-addr"
 								bind:value={deliveryAddress}
-								placeholder="বাড়ি নম্বর, রোড নম্বর, এলাকা, ঢাকা"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#5B4DFF]"
+								placeholder={t('address_placeholder')}
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#00EB79]"
 								required
 							/>
 						</div>
 
-						<div>
-							<label for="del-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-								রাইডারের জন্য বিশেষ নির্দেশনা (Optional)
-							</label>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							<div>
+								<label for="del-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+									{t('delivery_instructions_opt')}
+								</label>
+								<Input
+									id="del-notes"
+									bind:value={deliveryNotes}
+									placeholder={t('notes_placeholder')}
+									class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#00EB79]"
+								/>
+							</div>
+							<div>
+								<label for="del-sched" class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1.5">
+									<Clock class="w-3.5 h-3.5 text-[#00EB79]" /> শিডিউল ডেলিভারি (ঐচ্ছিক)
+								</label>
+								<input
+									id="del-sched"
+									type="datetime-local"
+									bind:value={scheduledAt}
+									class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+								/>
+							</div>
+						</div>
+
+						<!-- Priority Delivery & Gift Toggle -->
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+							<button
+								type="button"
+								onclick={() => (isPriority = !isPriority)}
+								class="p-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer {isPriority
+									? 'bg-amber-50 border-amber-400 text-amber-900'
+									: 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+							>
+								<div class="flex items-center gap-2">
+									<Zap class="w-4 h-4 text-amber-500" />
+									<div>
+										<div class="text-xs font-bold">প্রাইওরিটি এক্সপ্রেস ডেলিভারি</div>
+										<div class="text-[10px] text-slate-500">সরাসরি দ্রুত ডেলিভারি (+৳২৫)</div>
+									</div>
+								</div>
+								<span class="text-xs font-black">{isPriority ? '✓ চালু' : 'যোগ করুন'}</span>
+							</button>
+
+							<button
+								type="button"
+								onclick={() => (isGift = !isGift)}
+								class="p-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer {isGift
+									? 'bg-rose-50 border-rose-300 text-rose-900'
+									: 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+							>
+								<div class="flex items-center gap-2">
+									<Gift class="w-4 h-4 text-rose-500" />
+									<div>
+										<div class="text-xs font-bold">গিফট হিসেবে পাঠান</div>
+										<div class="text-[10px] text-slate-500">প্রিয়জনের জন্য বিশেষ মেসেজ</div>
+									</div>
+								</div>
+								<span class="text-xs font-black">{isGift ? '✓ চালু' : 'যোগ করুন'}</span>
+							</button>
+						</div>
+
+						{#if isGift}
 							<Input
-								id="del-notes"
-								bind:value={deliveryNotes}
-								placeholder="e.g. দারোয়ান মামার কাছে দিয়ে কল দিন"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs focus-visible:ring-[#5B4DFF]"
+								bind:value={giftMessage}
+								placeholder="প্রিয়জনের জন্য শুভেচ্ছা বার্তা লিখুন..."
+								class="h-10 rounded-xl bg-rose-50/50 border-rose-200 text-xs"
 							/>
+						{/if}
+
+						<!-- Rider Tip Selector -->
+						<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+							<div class="flex items-center justify-between">
+								<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+									<Heart class="w-3.5 h-3.5 text-rose-500" /> রাইডারকে টিপস দিন (১০০% রাইডার পাবেন)
+								</span>
+								{#if tipAmount > 0}
+									<span class="text-xs font-black text-emerald-600">+৳{tipAmount}</span>
+								{/if}
+							</div>
+							<div class="flex flex-wrap gap-2">
+								{#each [0, 20, 30, 50, 100] as amt}
+									<button
+										type="button"
+										onclick={() => (tipAmount = amt)}
+										class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {tipAmount === amt
+											? 'bg-[#00EB79] border-[#00EB79] text-[#04110D] shadow-xs'
+											: 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-violet-300'}"
+									>
+										{amt === 0 ? 'এখন নয়' : `৳${amt}`}
+									</button>
+								{/each}
+							</div>
 						</div>
 					</CardContent>
 				</Card>
 
-				<!-- 3. Payment Method Card -->
+				<!-- 3. Payment Method Card (5 Methods) -->
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-							<Banknote class="w-4 h-4 text-[#5B4DFF]" />
-							<span>পেমেন্ট পদ্ধতি নির্বাচন করুন</span>
+							<Banknote class="w-4 h-4 text-[#00EB79]" />
+							<span>{t('payment_method_title')}</span>
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<button
-							type="button"
-							onclick={() => (paymentMethod = 'CASH_ON_DELIVERY')}
-							class="p-4 rounded-2xl border text-left transition-all flex items-center gap-3 {paymentMethod === 'CASH_ON_DELIVERY'
-								? 'bg-violet-50 border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
-								: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800'}"
-						>
-							<div class="w-10 h-10 rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center shrink-0">
-								<Banknote class="w-5 h-5" />
-							</div>
-							<div>
-								<div class="font-bold text-xs">ক্যাশ অন ডেলিভারি (COD)</div>
-								<div class="text-[10px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">খাবার হাতে পেয়ে টাকা পরিশোধ করুন</div>
-							</div>
-						</button>
-
-						<button
-							type="button"
-							onclick={() => (paymentMethod = 'BKASH')}
-							class="p-4 rounded-2xl border text-left transition-all flex items-center gap-3 {paymentMethod === 'BKASH'
-								? 'bg-violet-50 border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
-								: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800'}"
-						>
-							<div class="w-10 h-10 rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center shrink-0">
-								<Smartphone class="w-5 h-5" />
-							</div>
-							<div>
-								<div class="font-bold text-xs">বিকাশ অনলাইন পেমেন্ট</div>
-								<div class="text-[10px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">টোকেনাইজড ইনস্ট্যান্ট পেমেন্ট গেটওয়ে</div>
-							</div>
-						</button>
+					<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+						{#each [
+							{ id: 'CASH_ON_DELIVERY', title: t('cash_on_delivery'), desc: t('cod_desc'), icon: Banknote },
+							{ id: 'BKASH', title: 'bKash', desc: 'তাৎক্ষণিক মোবাইল পেমেন্ট', icon: Smartphone },
+							{ id: 'NAGAD', title: 'Nagad', desc: 'দ্রুত ও সহজ পেমেন্ট', icon: Smartphone },
+							{ id: 'CARD', title: 'Visa / Mastercard', desc: 'নিরাপদ কার্ড পেমেন্ট', icon: CreditCard },
+							{ id: 'WALLET', title: 'KAZI ওয়ালেট', desc: walletBalance !== null ? `ব্যালেন্স: ৳${walletBalance.toFixed(0)}` : 'ওয়ালেট ব্যালেন্স থেকে', icon: Wallet }
+						] as pm}
+							<button
+								type="button"
+								onclick={() => (paymentMethod = pm.id)}
+								class="p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer {paymentMethod === pm.id
+									? 'bg-violet-50 border-[#00EB79] text-[#00EB79] shadow-xs'
+									: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+							>
+								<div class="w-9 h-9 rounded-xl bg-violet-100/70 text-[#00EB79] flex items-center justify-center shrink-0">
+									<pm.icon class="w-4 h-4" />
+								</div>
+								<div class="min-w-0">
+									<div class="font-bold text-xs truncate">{pm.title}</div>
+									<div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{pm.desc}</div>
+								</div>
+							</button>
+						{/each}
 					</CardContent>
 				</Card>
 			</div>
@@ -373,14 +544,14 @@
 					<Card class="rounded-3xl border-violet-200 shadow-md bg-gradient-to-br from-violet-50 to-white">
 						<CardHeader class="p-6 border-b border-violet-100">
 							<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-								<User class="w-4 h-4 text-[#5B4DFF]" />
-								<span>কাস্টমার লগইন</span>
+								<User class="w-4 h-4 text-[#00EB79]" />
+								<span>{t('customer_login')}</span>
 							</CardTitle>
-							<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">অর্ডার সম্পন্ন করার জন্য একাউন্টে লগইন করুন</p>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('customer_login_prompt')}</p>
 						</CardHeader>
 						<CardContent class="p-6 space-y-3">
 							<div>
-								<label for="cust-phone" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">মোবাইল নম্বর</label>
+								<label for="cust-phone" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('phone')}</label>
 								<Input
 									id="cust-phone"
 									bind:value={customerPhone}
@@ -388,7 +559,7 @@
 								/>
 							</div>
 							<div>
-								<label for="cust-pwd" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">পাসওয়ার্ড</label>
+								<label for="cust-pwd" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('password')}</label>
 								<Input
 									id="cust-pwd"
 									type="password"
@@ -397,11 +568,11 @@
 								/>
 							</div>
 							<Button
-								class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 mt-1 shadow-sm"
+								class="w-full bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 mt-1 shadow-sm"
 								onclick={loginCustomer}
 								disabled={loggingIn}
 							>
-								{loggingIn ? 'লগইন হচ্ছে...' : 'লগইন করুন ও এগিয়ে যান'}
+								{loggingIn ? t('logging_in') : t('login_and_continue')}
 							</Button>
 						</CardContent>
 					</Card>
@@ -409,7 +580,7 @@
 					<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
 						<div class="flex items-center gap-2">
 							<CheckCircle2 class="w-4 h-4 text-emerald-600" />
-							<span>কাস্টমার ভেরিফায়েড (+৮৮০১৭৩৩৩৩৩৩৩৩)</span>
+							<span>{t('customer_verified')} ({auth.user?.phone || auth.user?.full_name || ''})</span>
 						</div>
 						<button
 							type="button"
@@ -419,7 +590,7 @@
 							}}
 							class="text-[11px] font-bold text-rose-600 hover:underline"
 						>
-							লগআউট
+							{t('logout')}
 						</button>
 					</div>
 				{/if}
@@ -427,19 +598,19 @@
 				<!-- Coupon Card -->
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 					<CardContent class="p-6 space-y-3">
-						<div class="flex items-center gap-2 text-xs font-bold text-slate-800">
-							<Tag class="w-4 h-4 text-[#5B4DFF]" />
-							<span>প্রোমো কোড বা কুপন</span>
+						<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+							<Tag class="w-4 h-4 text-[#00EB79]" />
+							<span>{t('promo_coupon')}</span>
 						</div>
 						{#if cart.couponCode}
-							<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs text-emerald-700 font-bold">
-								<span>কুপন কোড: {cart.couponCode} (-৳{cart.discountAmount})</span>
+							<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-bold">
+								<span>{t('coupon_applied', { code: cart.couponCode, amount: formatPrice(cart.discountAmount) })}</span>
 								<button
 									type="button"
 									onclick={() => cart.removeCoupon()}
-									class="text-rose-600 hover:underline text-[11px]"
+									class="text-rose-600 dark:text-rose-400 hover:underline text-[11px]"
 								>
-									মুছুন
+									{t('remove')}
 								</button>
 							</div>
 						{:else}
@@ -447,15 +618,15 @@
 								<Input
 									bind:value={couponInput}
 									placeholder="KAZI50"
-									class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono text-xs uppercase"
+									class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono text-xs uppercase text-slate-900 dark:text-white"
 								/>
 								<Button
 									variant="outline"
-									class="h-10 px-4 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF] hover:text-[#5B4DFF]"
+									class="h-10 px-4 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:border-[#00EB79] hover:text-[#00EB79]"
 									onclick={applyCoupon}
 									disabled={validatingCoupon}
 								>
-									প্রয়োগ
+									{t('apply')}
 								</Button>
 							</div>
 						{/if}
@@ -466,42 +637,54 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 					<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white">
-							বিলিং ও ইনভয়েস হিসাব
+							{t('order_summary')}
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-3 text-xs">
-						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>খাবারের মোট মূল্য:</span>
-							<span class="font-bold text-slate-800">৳{cart.itemsTotal}</span>
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
+							<span>{t('subtotal')}:</span>
+							<span class="font-bold text-slate-800 dark:text-white">{formatPrice(cart.itemsTotal)}</span>
 						</div>
-						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>ডেলিভারি ফি:</span>
-							<span class="font-bold text-slate-800">৳{cart.deliveryFee}</span>
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
+							<span>{t('delivery_fee')}:</span>
+							<span class="font-bold text-slate-800 dark:text-white">{formatPrice(cart.deliveryFee)}</span>
 						</div>
-						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>প্ল্যাটফর্ম সার্ভিস ফি:</span>
-							<span class="font-bold text-slate-800">৳{cart.platformFee}</span>
+						<div class="flex items-center justify-between text-slate-600 dark:text-slate-400">
+							<span>{t('platform_fee')}:</span>
+							<span class="font-bold text-slate-800 dark:text-white">{formatPrice(cart.platformFee)}</span>
 						</div>
+						{#if isPriority}
+							<div class="flex items-center justify-between text-amber-600 font-bold">
+								<span>প্রাইওরিটি এক্সপ্রেস ফি:</span>
+								<span>+ {formatPrice(25)}</span>
+							</div>
+						{/if}
+						{#if tipAmount > 0}
+							<div class="flex items-center justify-between text-rose-600 font-bold">
+								<span>রাইডার টিপস:</span>
+								<span>+ {formatPrice(tipAmount)}</span>
+							</div>
+						{/if}
 						{#if cart.discountAmount > 0}
 							<div class="flex items-center justify-between text-emerald-600 font-bold">
-								<span>কুপন ডিসকাউন্ট:</span>
-								<span>- ৳{cart.discountAmount}</span>
+								<span>{t('discount')}:</span>
+								<span>- {formatPrice(cart.discountAmount)}</span>
 							</div>
 						{/if}
 
 						<div class="pt-3 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
-							<span class="text-base font-extrabold text-slate-900 dark:text-white">সর্বমোট প্রদেয় টাকা:</span>
-							<span class="text-2xl font-black text-[#5B4DFF]">৳{cart.grandTotal}</span>
+							<span class="text-base font-extrabold text-slate-900 dark:text-white">{t('total')}:</span>
+							<span class="text-2xl font-black text-[#00EB79]">{formatPrice(payableTotal)}</span>
 						</div>
 
 						<!-- Place Order Button -->
 						<Button
-							class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-12 text-sm font-bold shadow-lg shadow-[#5B4DFF]/30 flex items-center justify-center gap-2 mt-4"
+							class="w-full bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl h-12 text-sm font-bold shadow-lg shadow-[#00EB79]/30 flex items-center justify-center gap-2 mt-4"
 							onclick={placeOrder}
 							disabled={placingOrder}
 						>
 							<CheckCircle2 class="w-4 h-4" />
-							<span>{placingOrder ? 'অর্ডার প্রক্রিয়াধীন...' : 'অর্ডার নিশ্চিত করুন'}</span>
+							<span>{placingOrder ? t('loading') : t('place_order')}</span>
 						</Button>
 					</CardContent>
 				</Card>

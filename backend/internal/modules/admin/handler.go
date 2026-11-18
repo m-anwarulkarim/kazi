@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -24,64 +25,81 @@ import (
 type AdminHandler struct {
 	service  AdminService
 	s3Client *storage.S3Client
+	mailer   email.Mailer
 }
 
 func NewAdminHandler(service AdminService, s3Client *storage.S3Client) *AdminHandler {
 	return &AdminHandler{service: service, s3Client: s3Client}
 }
 
+func (h *AdminHandler) SetMailer(mailer email.Mailer) {
+	h.mailer = mailer
+}
+
 func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	r.Get("/overview", h.GetOverview)
+	r.Group(func(r chi.Router) {
+		r.Use(authMiddleware)
+		r.Use(middleware.RequireRole("admin", "super_admin"))
 
-	r.Get("/orders", h.GetOrders)
-	r.Get("/orders/{id}", h.GetOrderDetail)
-	r.Put("/orders/{id}/status", h.UpdateOrderStatus)
-	r.Put("/orders/{id}/call-status", h.UpdateCallStatus)
-	r.Post("/orders/{id}/book-courier", h.BookCourier)
+		r.Get("/overview", h.GetOverview)
 
-	r.Get("/courier/consignments", h.GetConsignments)
-	r.Post("/courier/sync", h.SyncConsignments)
-	r.Get("/courier/settings", h.GetCourierSettings)
-	r.Put("/courier/settings", h.SaveCourierSettings)
+		r.Get("/orders", h.GetOrders)
+		r.Get("/orders/{id}", h.GetOrderDetail)
+		r.Put("/orders/{id}/status", h.UpdateOrderStatus)
+		r.Put("/orders/{id}/call-status", h.UpdateCallStatus)
+		r.Post("/orders/{id}/book-courier", h.BookCourier)
 
-	r.Get("/catalog/products", h.GetProducts)
-	r.Get("/catalog/products/{id}", h.GetProductByID)
-	r.Post("/catalog/products", h.CreateProduct)
-	r.Put("/catalog/products/{id}", h.UpdateProduct)
-	r.Put("/catalog/products/{id}/availability", h.ToggleProductAvailability)
-	r.Delete("/catalog/products/{id}", h.DeleteProduct)
+		r.Get("/courier/consignments", h.GetConsignments)
+		r.Post("/courier/sync", h.SyncConsignments)
+		r.Get("/courier/settings", h.GetCourierSettings)
+		r.Put("/courier/settings", h.SaveCourierSettings)
 
-	r.Get("/catalog/categories", h.GetCategories)
-	r.Post("/catalog/categories", h.CreateCategory)
-	r.Put("/catalog/categories/{id}", h.UpdateCategory)
+		r.Get("/email/settings", h.GetEmailSettings)
+		r.Put("/email/settings", h.SaveEmailSettings)
+		r.Post("/email/test", h.SendTestEmail)
 
-	r.Get("/security/blocked-ips", h.GetBlockedIPs)
-	r.Get("/security/stats", h.GetSecurityStats)
-	r.Get("/security/check-ip", h.CheckIPStatus)
-	r.Get("/security/suspicious-ips", h.GetSuspiciousIPs)
-	r.Post("/security/blocked-ips", h.AddBlockedIP)
-	r.Delete("/security/blocked-ips/{id}", h.RemoveBlockedIP)
+		r.Get("/catalog/products", h.GetProducts)
+		r.Get("/catalog/products/{id}", h.GetProductByID)
+		r.Post("/catalog/products", h.CreateProduct)
+		r.Put("/catalog/products/{id}", h.UpdateProduct)
+		r.Put("/catalog/products/{id}/availability", h.ToggleProductAvailability)
+		r.Delete("/catalog/products/{id}", h.DeleteProduct)
 
-	r.Get("/activities", h.GetActivities)
+		r.Get("/catalog/categories", h.GetCategories)
+		r.Get("/catalog/categories/{id}", h.GetCategoryByID)
+		r.Post("/catalog/categories", h.CreateCategory)
+		r.Put("/catalog/categories/{id}", h.UpdateCategory)
+		r.Put("/catalog/categories/{id}/status", h.ToggleCategoryStatus)
+		r.Delete("/catalog/categories/{id}", h.DeleteCategory)
 
-	r.Get("/visitors/stats", h.GetVisitorStats)
-	r.Get("/visitors/logs", h.GetVisitorLogs)
+		r.Get("/security/blocked-ips", h.GetBlockedIPs)
+		r.Get("/security/stats", h.GetSecurityStats)
+		r.Get("/security/check-ip", h.CheckIPStatus)
+		r.Get("/security/suspicious-ips", h.GetSuspiciousIPs)
+		r.Post("/security/blocked-ips", h.AddBlockedIP)
+		r.Delete("/security/blocked-ips/{id}", h.RemoveBlockedIP)
 
-	r.Get("/bots/stats", h.GetBotMetrics)
-	r.Get("/bots/logs", h.GetBotLogs)
-	r.Get("/bots/policies", h.GetBotPolicies)
-	r.Put("/bots/policies/{key}", h.UpdateBotPolicy)
-	r.Post("/bots/clear", h.ClearBotLogs)
+		r.Get("/activities", h.GetActivities)
 
-	r.Get("/fleet/drivers", h.GetLiveDrivers)
-	r.Get("/stores", h.GetStores)
-	r.Get("/customers", h.GetCustomers)
+		r.Get("/visitors/stats", h.GetVisitorStats)
+		r.Get("/visitors/logs", h.GetVisitorLogs)
 
-	r.Get("/gallery", h.GetGalleryMedia)
-	r.Get("/gallery/stats", h.GetGalleryStats)
-	r.Post("/gallery/upload", h.UploadGalleryMedia)
-	r.Post("/gallery/sync", h.SyncExistingMedia)
-	r.Delete("/gallery/{id}", h.DeleteGalleryMedia)
+		r.Get("/bots/stats", h.GetBotMetrics)
+		r.Get("/bots/logs", h.GetBotLogs)
+		r.Get("/bots/policies", h.GetBotPolicies)
+		r.Put("/bots/policies/{key}", h.UpdateBotPolicy)
+		r.Post("/bots/clear", h.ClearBotLogs)
+
+		r.Get("/fleet/drivers", h.GetLiveDrivers)
+		r.Get("/stores", h.GetStores)
+		r.Get("/customers", h.GetCustomers)
+
+		r.Get("/gallery", h.GetGalleryMedia)
+		r.Get("/gallery/stats", h.GetGalleryStats)
+		r.Post("/gallery/upload", h.UploadGalleryMedia)
+		r.Post("/gallery/sync", h.SyncExistingMedia)
+		r.Delete("/gallery/{id}", h.DeleteGalleryMedia)
+	})
 }
 
 func (h *AdminHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
@@ -345,6 +363,20 @@ func (h *AdminHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusCreated, "Category created successfully", cat)
 }
 
+func (h *AdminHandler) GetCategoryByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	cat, err := h.service.GetCategoryByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, "Category not found", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category fetched successfully", cat)
+}
+
 func (h *AdminHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -362,6 +394,33 @@ func (h *AdminHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Category updated successfully", cat)
+}
+
+func (h *AdminHandler) ToggleCategoryStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	cat, err := h.service.ToggleCategoryStatus(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle category status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category status updated", cat)
+}
+
+func (h *AdminHandler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	if err := h.service.DeleteCategory(r.Context(), id); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to delete category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category deleted successfully", nil)
 }
 
 func (h *AdminHandler) GetBlockedIPs(w http.ResponseWriter, r *http.Request) {

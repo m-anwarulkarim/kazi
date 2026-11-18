@@ -266,7 +266,7 @@
 	});
 
 	// Filtered Logs
-	const filteredVisitorLogs = $derived(() => {
+	const filteredVisitorLogs = $derived.by(() => {
 		return visitorLogs.filter((log) => {
 			if (activeStreamFilter === 'bd' && !log.is_bd) return false;
 			if (activeStreamFilter === 'ads' && !log.traffic_source.includes('Ads')) return false;
@@ -275,10 +275,10 @@
 			if (tableSearch.trim()) {
 				const q = tableSearch.toLowerCase();
 				return (
-					log.path_name.toLowerCase().includes(q) ||
-					log.path_url.toLowerCase().includes(q) ||
-					log.location.toLowerCase().includes(q) ||
-					log.ip_address.toLowerCase().includes(q)
+					(log.path_name || '').toLowerCase().includes(q) ||
+					(log.path_url || '').toLowerCase().includes(q) ||
+					(log.location || '').toLowerCase().includes(q) ||
+					(log.ip_address || '').toLowerCase().includes(q)
 				);
 			}
 			return true;
@@ -814,14 +814,14 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100">
-					{#if filteredVisitorLogs().length === 0}
+					{#if filteredVisitorLogs.length === 0}
 						<tr>
 							<td colspan="7" class="py-8 text-center text-slate-400">
 								কোনো ভিজিটর রেকর্ড পাওয়া যায়নি
 							</td>
 						</tr>
 					{:else}
-						{#each filteredVisitorLogs() as visitor}
+						{#each filteredVisitorLogs as visitor}
 							<tr class="hover:bg-slate-50/60 transition-colors {visitor.is_blocked ? 'bg-rose-50/40' : ''}">
 								<!-- Time -->
 								<td class="py-3.5 px-5 font-medium text-slate-600 whitespace-nowrap">

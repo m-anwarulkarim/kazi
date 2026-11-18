@@ -1,0 +1,1597 @@
+<script lang="ts">
+	import { onMount, onDestroy } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
+	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { toast } from 'svelte-sonner';
+	import {
+		Car,
+		Bike,
+		Clock,
+		ShieldCheck,
+		Phone,
+		Star,
+		MapPin,
+		KeyRound,
+		CheckCircle2,
+		XCircle,
+		Loader2,
+		LocateFixed,
+		History,
+		Copy,
+		Wallet,
+		Banknote,
+		Smartphone,
+		Crown,
+		Bus,
+		RefreshCw,
+		Search,
+		ChevronDown,
+		ArrowRight,
+		Baby,
+		Users
+	} from 'lucide-svelte';
+
+	interface GeoPoint {
+		lat: number;
+		lng: number;
+	}
+
+	interface RideTrip {
+		id: string;
+		status: string;
+		vehicle_type: string;
+		pickup_location?: GeoPoint;
+		pickup_address?: string;
+		dropoff_location?: GeoPoint;
+		dropoff_address?: string;
+		distance_meters?: number;
+		duration_seconds?: number;
+		base_fare?: number;
+		surge_multiplier?: number;
+		total_fare: number;
+		payment_method?: string;
+		driver_id?: string;
+		rating_by_rider?: number;
+		created_at: string;
+		accepted_at?: string;
+		picked_up_at?: string;
+		completed_at?: string;
+		metadata?: {
+			start_pin?: string;
+			estimated_minutes?: number;
+			distance_km?: number;
+		};
+		driver?: {
+			id: string;
+			vehicle_type?: string;
+			vehicle_number?: string;
+			rating_avg?: number;
+			current_location?: GeoPoint;
+			user?: {
+				full_name?: string;
+				phone?: string;
+			};
+		};
+	}
+
+	interface FareEstimate {
+		base_fare: number;
+		distance_fare: number;
+		surge_multiplier: number;
+		total_fare: number;
+		estimated_minutes: number;
+		distance_km: number;
+	}
+
+	let isBn = $derived(i18n.locale === 'bn');
+
+	const DHAKA_PRESETS = [
+		{ label: 'ধানমন্ডি ২৭', labelEn: 'Dhanmondi 27', lat: 23.7512, lng: 90.3742 },
+		{ label: 'গুলশান ১', labelEn: 'Gulshan 1', lat: 23.7808, lng: 90.4168 },
+		{ label: 'বনানী ১১', labelEn: 'Banani 11', lat: 23.7937, lng: 90.4066 },
+		{ label: 'মিরপুর ১০', labelEn: 'Mirpur 10', lat: 23.8069, lng: 90.3687 },
+		{ label: 'উত্তরা ৭', labelEn: 'Uttara Sector 7', lat: 23.8696, lng: 90.4005 },
+		{ label: 'মতিঝিল', labelEn: 'Motijheel', lat: 23.733, lng: 90.4172 },
+		{ label: 'বসুন্ধরা R/A', labelEn: 'Bashundhara R/A', lat: 23.8151, lng: 90.4255 },
+		{ label: 'এয়ারপোর্ট', labelEn: 'HSIA Airport', lat: 23.8433, lng: 90.3978 }
+	];
+
+	const VEHICLES = [
+		{ id: 'bike', label: 'কাজী বাইক', labelEn: 'Bike Express', desc: 'সবচেয়ে দ্রুত', descEn: 'Fastest commute', icon: Bike },
+		{ id: 'car', label: 'কমফোর্ট কার', labelEn: 'Comfort', desc: 'এসি প্রিমিয়াম', descEn: 'Everyday AC sedan', icon: Car },
+		{ id: 'premium', label: 'এক্সিকিউটিভ', labelEn: 'Executive', desc: 'বিজনেস ক্লাস', descEn: 'Business class', icon: Crown },
+		{ id: 'shuttle', label: 'ম্যাক্স / শাটল', labelEn: 'Max (6 Seats)', desc: 'গ্রুপ ও ফ্যামিলি', descEn: 'Up to 6 seats', icon: Bus }
+	] as const;
+
+	const PAYMENT_METHODS = [
+		{ id: 'cash', label: 'ক্যাশ', labelEn: 'Cash', icon: Banknote },
+		{ id: 'wallet', label: 'কাজী ওয়ালেট', labelEn: 'KAZI Wallet', icon: Wallet },
+		{ id: 'bkash', label: 'বিকাশ', labelEn: 'bKash', icon: Smartphone }
+	] as const;
+
+	const STATUS_STEPS = [
+		{ key: 'requested', label: 'ড্রাইভার খোঁজা হচ্ছে' },
+		{ key: 'accepted', label: 'ড্রাইভার নিশ্চিত' },
+		{ key: 'driver_arriving', label: 'পিকআপে পৌঁছেছে' },
+		{ key: 'in_progress', label: 'যাত্রা চলছে' },
+		{ key: 'completed', label: 'সম্পন্ন' }
+	];
+
+	type CategoryTabKey = 'rides' | 'bike' | 'airport' | 'school';
+	let activeCategory = $state<CategoryTabKey>('rides');
+	let heroSearchQuery = $state('');
+	let showHeroSuggestions = $state(false);
+	let openFaqIndex = $state<number | null>(0);
+	let activeFleetPill = $state('comfort');
+
+	const CATEGORY_TABS = $derived([
+		{
+			key: 'rides' as CategoryTabKey,
+			title: isBn ? 'রাইডস' : 'Rides',
+			subtitle: isBn ? 'প্রতিদিনের এসি কার, অন-ডিমান্ড' : 'Everyday cars, on demand',
+			bannerTitle: isBn ? 'রাইডস' : 'Rides',
+			bannerDesc: isBn
+				? 'কাজী-তে রাইড অর্ডার করুন এবং নিরাপদে ও দ্রুত গন্তব্যে পৌঁছান।'
+				: 'Order a ride with KAZI, and go further, faster.',
+			bannerImage: '/images/rides/banner-rides.jpg',
+			vehicle: 'car' as const,
+			showTitleInBanner: true
+		},
+		{
+			key: 'bike' as CategoryTabKey,
+			title: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
+			subtitle: isBn ? 'ঢাকার সবচেয়ে সাশ্রয়ী দ্রুত রাইড' : "Dhaka's most affordable rides",
+			bannerTitle: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
+			bannerDesc: isBn
+				? 'যানজট এড়িয়ে মুহূর্তেই পৌঁছান অফিস বা ক্লাসে — একদম সাশ্রয়ী ভাড়ায়।'
+				: 'Beat city traffic in minutes with verified KAZI bike captains at upfront fares.',
+			bannerImage: '/images/rides/fleet-bike.jpg',
+			vehicle: 'bike' as const,
+			showTitleInBanner: true
+		},
+		{
+			key: 'airport' as CategoryTabKey,
+			title: isBn ? 'সিটি ও এয়ারপোর্ট' : 'City & Airport',
+			subtitle: isBn ? 'এখন কাজী-তেই প্রিমিয়াম ট্রান্সফার' : 'Now on KAZI',
+			bannerTitle: isBn ? 'এয়ারপোর্ট ও ইন্টারসিটি' : 'City & Airport',
+			bannerDesc: isBn
+				? 'হযরত শাহজালাল আন্তর্জাতিক বিমানবন্দর ও ইন্টারসিটি যাত্রায় প্রশস্ত এসি সেডান।'
+				: 'Spacious, reliable pickups and seamless drop-offs at every airport terminal and city route.',
+			bannerImage: '/images/rides/need-airport.jpg',
+			vehicle: 'premium' as const,
+			showTitleInBanner: true
+		},
+		{
+			key: 'school' as CategoryTabKey,
+			title: isBn ? 'স্কুল রাইডস' : 'School Rides',
+			subtitle: isBn ? 'শিশুদের জন্য নিরাপদ প্যাকেজ' : 'Safe packages for kids',
+			bannerTitle: '',
+			bannerDesc: isBn
+				? 'মাত্র এক ট্যাপেই কাস্টমাইজড স্কুল রাইডস প্যাকেজ নিন — আপনার সন্তানের নিরাপদ ও নিশ্চিন্ত যাতায়াতের জন্য।'
+				: "With just a tap, you can purchase a School Rides package that's exclusively customised to meet yours and your child's needs.",
+			bannerImage: '/images/rides/banner-school.jpg',
+			vehicle: 'car' as const,
+			showTitleInBanner: false
+		}
+	]);
+
+	let currentTab = $derived(CATEGORY_TABS.find((t) => t.key === activeCategory) || CATEGORY_TABS[0]);
+
+	const SCHOOL_HIGHLIGHTS = $derived([
+		{
+			title: isBn ? 'প্যাকেজ বুক করুন' : 'Book packages',
+			desc: isBn ? '২০টি স্কুল রাইড প্যাকেজ, শুরু মাত্র ৳৩,৫০০ থেকে।' : '20 school rides, starting at just ৳3,500.'
+		},
+		{
+			title: isBn ? '৩৫% পর্যন্ত সাশ্রয়' : 'Save up to 35%',
+			desc: isBn
+				? 'প্যাকেজ রাইডে কোনো পিক-আওয়ার বা অতিরিক্ত সার্জ চার্জ ছাড়াই বাড়তি সাশ্রয়।'
+				: 'Extra savings with no peak charges and hidden surge fees on package rides.'
+		},
+		{
+			title: isBn ? 'সন্তান থাকুক নিরাপদ হাতে' : 'Your kids are in the safest hands',
+			desc: isBn
+				? 'রিয়েল-টাইম GPS ট্র্যাকিং, ৪-ডিজিট PIN ও লাইভ নোটিফিকেশনে প্রতিটি মুহূর্তের আপডেট।'
+				: "Real-time tracking, 4-digit Safety PIN, and notifications to keep you updated on your child's journey."
+		}
+	]);
+
+	const RIDE_NEEDS = $derived([
+		{
+			id: 'effortless',
+			title: isBn ? 'সহজ রাইড বুকিং' : 'Effortless ride booking',
+			desc: isBn
+				? 'ইকোনমি বাইক থেকে প্রিমিয়াম সেডান — অগ্রিম ভাড়া দেখে মুহূর্তেই রাইড বেছে নিন।'
+				: 'From economy to premium options — pick the ride that fits the moment, with upfront fares.',
+			image: '/images/rides/fleet-comfort.jpg',
+			vehicle: 'car' as const,
+			presetDropoff: null as (typeof DHAKA_PRESETS)[number] | null
+		},
+		{
+			id: 'airport',
+			title: isBn ? 'এয়ারপোর্ট রাইডস' : 'Airport rides',
+			desc: isBn
+				? 'প্রশস্ত ও আরামদায়ক গাড়িতে বিমানবন্দরের যেকোনো টার্মিনালে ঝামেলামুক্ত ড্রপ-অফ।'
+				: 'Comfortable and spacious rides with seamless drop-offs at every airport terminal.',
+			image: '/images/rides/need-airport.jpg',
+			vehicle: 'premium' as const,
+			presetDropoff: DHAKA_PRESETS[7]
+		},
+		{
+			id: 'intercity',
+			title: isBn ? 'ইন্টারসিটি রুটস' : 'Intercity routes',
+			desc: isBn
+				? 'ঢাকা থেকে গাজীপুর, নারায়ণগঞ্জ, সাভার বা আশেপাশের শহরে আরামদায়ক ভ্রমণ।'
+				: 'Convenient city-to-city travel across Dhaka, Gazipur, Narayanganj, and beyond.',
+			image: '/images/rides/need-intercity.jpg',
+			vehicle: 'shuttle' as const,
+			presetDropoff: DHAKA_PRESETS[4]
+		},
+		{
+			id: 'flexible',
+			title: isBn ? 'ফ্লেক্সিবল ট্রাভেল অপশন' : 'Flexible travel options',
+			desc: isBn
+				? 'অফিস যাতায়াত, গেস্ট বুকিং ও ৪-ডিজিট সেফটি পিন সহ সম্পূর্ণ নিরাপদ রাইড।'
+				: 'On-demand pickups, guest bookings, and 4-digit Safety Start PIN protection.',
+			image: '/images/rides/need-flexible.jpg',
+			vehicle: 'bike' as const,
+			presetDropoff: DHAKA_PRESETS[1]
+		}
+	]);
+
+	const FLEET_ITEMS = $derived([
+		{
+			id: 'comfort',
+			name: isBn ? 'কমফোর্ট' : 'Comfort',
+			pillSub: isBn ? 'প্রতিদিনের প্রিমিয়াম' : 'Everyday premium',
+			desc: isBn
+				? 'প্রতিদিনের অফিস ও শহরের ভ্রমণের জন্য আমাদের প্রিমিয়াম এসি সেডান ব্যবহার করুন। আরামে ও নিশ্চিন্তে পৌঁছে যান আপনার গন্তব্যে।'
+				: "Use our Premium AC rides for everyday trips and commutes. We'll get you where you need to go so you don't have to.",
+			cta: isBn ? 'কমফোর্ট বুক করুন' : 'Book Comfort',
+			image: '/images/rides/fleet-comfort.jpg',
+			vehicle: 'car' as const,
+			icon: Car
+		},
+		{
+			id: 'executive',
+			name: isBn ? 'এক্সিকিউটিভ' : 'Executive',
+			pillSub: isBn ? 'বিজনেস ক্লাস' : 'Business class',
+			desc: isBn
+				? 'মাত্র কয়েক ক্লিকেই উপভোগ করুন সর্বোচ্চ আরাম ও আভিজাত্য। কর্পোরেট মিটিং বা বিশেষ উপলক্ষে স্টাইলে ভ্রমণ করুন।'
+				: 'Enjoy the ultimate convenience in a ride, with just a few clicks. Travel in comfort and in style.',
+			cta: isBn ? 'এক্সিকিউটিভ বুক করুন' : 'Book Executive',
+			image: '/images/rides/fleet-executive.jpg',
+			vehicle: 'premium' as const,
+			icon: Crown
+		},
+		{
+			id: 'max',
+			name: isBn ? 'ম্যাক্স' : 'Max',
+			pillSub: isBn ? '৬ সিট পর্যন্ত' : 'Up to 6 seats',
+			desc: isBn
+				? 'বন্ধু বা বড় পরিবারের সাথে ভ্রমণ করছেন? আমাদের প্রশস্ত ম্যাক্স রাইডে একসাথে ৬ জন পর্যন্ত আরামে যেতে পারবেন।'
+				: 'Are you traveling in a big group? Take our spacious Max rides; we can take up to six people to their next destination.',
+			cta: isBn ? 'ম্যাক্স বুক করুন' : 'Book Max',
+			image: '/images/rides/fleet-max.jpg',
+			vehicle: 'shuttle' as const,
+			icon: Users
+		},
+		{
+			id: 'premier-max',
+			name: isBn ? 'প্রিমিয়ার ম্যাক্স' : 'Premier Max',
+			pillSub: isBn ? 'লাক্সারি ৬+ সিট' : 'Luxury 6 seats',
+			desc: isBn
+				? 'লাক্সারি ইন্টেরিয়র, অতিরিক্ত সিট এবং বড় লাগেজ স্পেস সহ প্রিমিয়াম মিনিভ্যান — এয়ারপোর্ট ও ফ্যামিলি ট্রিপের সেরা পছন্দ।'
+				: 'Premium minivan vehicles with luxurious interiors, additional seats and luggage space, compared to other ride options.',
+			cta: isBn ? 'প্রিমিয়ার ম্যাক্স বুক করুন' : 'Book Premier Max',
+			image: '/images/rides/fleet-premier-max.jpg',
+			vehicle: 'premium' as const,
+			icon: Bus
+		},
+		{
+			id: 'kids',
+			name: isBn ? 'কিডস ও ফ্যামিলি' : 'Kids',
+			pillSub: isBn ? 'চাইল্ড সিট সহ' : 'With child seat',
+			desc: isBn
+				? 'শিশুদের নিরাপদ ভ্রমণের জন্য চাইল্ড সিট যুক্ত কিডস রাইড বুক করুন। আমাদের ভেরিফায়েড ক্যাপ্টেনরা সর্বোচ্চ যত্নশীল।'
+				: 'Kids are on the move too. Book a Kids ride that includes a child seat. Our wonderful Captains will also help you with those tricky buckles if you need it.',
+			cta: isBn ? 'কিডস রাইড বুক করুন' : 'Book Kids',
+			image: '/images/rides/fleet-kids.jpg',
+			vehicle: 'car' as const,
+			icon: Baby
+		},
+		{
+			id: 'bike',
+			name: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
+			pillSub: isBn ? 'দ্রুত ও সাশ্রয়ী' : 'Fast & affordable',
+			desc: isBn
+				? 'ঢাকার যানজট কাটিয়ে সবচেয়ে কম সময়ে ও কম খরচে গন্তব্যে পৌঁছানোর সেরা মাধ্যম — প্রতিটি রাইডে হেলমেট ও লাইভ ট্র্যাকিং নিশ্চিত।'
+				: 'Zip through city traffic in half the time with verified KAZI bike riders, protective helmets, and upfront fares.',
+			cta: isBn ? 'বাইক বুক করুন' : 'Book Bike Express',
+			image: '/images/rides/fleet-bike.jpg',
+			vehicle: 'bike' as const,
+			icon: Bike
+		}
+	]);
+
+	const FAQS = $derived([
+		{
+			q: isBn ? 'কাজী সুপারঅ্যাপে কীভাবে রাইড বুক করব?' : 'How do I book a ride on KAZI?',
+			a: isBn
+				? 'উপরের "কোথায় যাবেন?" সার্চ বারে অথবা লাইভ বুকিং ম্যাপে পিকআপ ও গন্তব্য নির্বাচন করুন, পছন্দের গাড়ি/বাইক বেছে অগ্রিম ভাড়া দেখে "রাইড কনফার্ম করুন" বাটনে ক্লিক করুন। কাছাকাছি অনলাইন ক্যাপ্টেন সাথে সাথেই গ্রহণ করবেন।'
+				: 'Enter your destination in the "Where to?" search bar or pin your pickup and dropoff on the live map, choose your vehicle type, check the upfront fare estimate, and tap Confirm Ride.'
+		},
+		{
+			q: isBn ? 'কাজী কি ইন্টারসিটি ও এয়ারপোর্ট ট্রাভেল সেবা দেয়?' : 'Does KAZI offer Airport and Intercity travel?',
+			a: isBn
+				? 'হ্যাঁ! হযরত শাহজালাল আন্তর্জাতিক বিমানবন্দর পিকআপ/ড্রপ-অফ ছাড়াও ঢাকা থেকে গাজীপুর, নারায়ণগঞ্জ, সাভার ও আশেপাশের রুটে কমফোর্ট, এক্সিকিউটিভ ও প্রিমিয়ার ম্যাক্স গাড়ি বুক করা যায়।'
+				: 'Yes! You can book Comfort, Executive, or Premier Max vehicles for seamless Airport transfers and intercity trips around Dhaka, Gazipur, Narayanganj, and beyond.'
+		},
+		{
+			q: isBn ? 'বাইক এক্সপ্রেস ও কমফোর্ট কারের মধ্যে পার্থক্য কী?' : "What's the difference between Bike Express and Comfort rides?",
+			a: isBn
+				? 'বাইক এক্সপ্রেস একজনের দ্রুত ও সাশ্রয়ী যাতায়াতের জন্য আদর্শ, আর কমফোর্ট/এক্সিকিউটিভ হলো শীতাতপ নিয়ন্ত্রিত (AC) প্রিমিয়াম সেডান যা পরিবার, অফিস বা বৃষ্টির দিনের জন্য আরামদায়ক।'
+				: 'Bike Express is designed for ultra-fast, budget-friendly solo city commutes, while Comfort and Executive offer air-conditioned sedans with extra legroom and luggage space.'
+		},
+		{
+			q: isBn ? 'কাজী রাইডের ভাড়া কীভাবে হিসাব করা হয়?' : 'How is my KAZI ride fare calculated?',
+			a: isBn
+				? 'রাইড কনফার্ম করার আগেই বেস ফেয়ার ও GPS দূরত্ব অনুযায়ী স্বচ্ছ অগ্রিম ভাড়া (Upfront Fare) দেখানো হয়। আপনি ক্যাশ, কাজী ওয়ালেট বা বিকাশে পেমেন্ট করতে পারবেন।'
+				: 'Your fare is calculated transparently before booking using a base fare plus GPS route distance, with zero hidden charges. Pay via Cash, KAZI Wallet, or bKash.'
+		},
+		{
+			q: isBn ? 'যাত্রীদের নিরাপত্তার জন্য কাজী কী ব্যবস্থা রেখেছে?' : 'How does KAZI ensure passenger safety?',
+			a: isBn
+				? 'প্রতিটি বুকিংয়ে একটি ইউনিক ৪-ডিজিট সেফটি স্টার্ট পিন তৈরি হয় — আপনি গাড়িতে উঠে পিন বললে তবেই ট্রিপ শুরু হবে। এছাড়াও প্রতিটি ড্রাইভার NID ভেরিফায়েড এবং পুরো যাত্রা লাইভ GPS-এ ট্র্যাক হয়।'
+				: 'Every booking generates a unique 4-digit Safety Start PIN that only you can share with the Captain to begin the trip, backed by verified driver profiles and real-time GPS tracking.'
+		}
+	]);
+
+	// ── Real Phase 1 Booking State ─────────────────────────────────────
+	let pickupAddress = $state('ধানমন্ডি ২৭, ঢাকা');
+	let dropoffAddress = $state('বনানী ১১, ঢাকা');
+	let pickup = $state<[number, number]>([23.7512, 90.3742]);
+	let dropoff = $state<[number, number]>([23.7937, 90.4066]);
+	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
+	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('car');
+	let paymentMethod = $state<'cash' | 'wallet' | 'bkash'>('cash');
+
+	let estimate = $state<FareEstimate | null>(null);
+	let activeRide = $state<RideTrip | null>(null);
+	let completedToRate = $state<RideTrip | null>(null);
+	let rideHistory = $state<RideTrip[]>([]);
+
+	let estimating = $state(false);
+	let booking = $state(false);
+	let cancelling = $state(false);
+	let cancelReason = $state('');
+	let showCancelBox = $state(false);
+	let selectedRating = $state(5);
+	let submittingRating = $state(false);
+	let showHistory = $state(false);
+
+	let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+	function formatBDT(paisa?: number): string {
+		const val = Number.isFinite(paisa) ? (paisa as number) : 0;
+		return '৳' + Math.round(val / 100).toLocaleString('bn-BD');
+	}
+
+	function stepIndex(status?: string): number {
+		const idx = STATUS_STEPS.findIndex((s) => s.key === status);
+		return idx >= 0 ? idx : 0;
+	}
+
+	function statusBadgeText(status?: string): string {
+		switch (status) {
+			case 'requested':
+				return 'নিকটস্থ ড্রাইভার খোঁজা হচ্ছে...';
+			case 'accepted':
+				return 'ড্রাইভার নিশ্চিত হয়েছেন!';
+			case 'driver_arriving':
+				return 'ড্রাইভার পিকআপ পয়েন্টে পৌঁছেছেন';
+			case 'in_progress':
+				return 'আপনার যাত্রা চলছে';
+			case 'completed':
+				return 'যাত্রা সম্পন্ন হয়েছে';
+			case 'cancelled':
+				return 'রাইড বাতিল হয়েছে';
+			default:
+				return status || 'প্রসেসিং';
+		}
+	}
+
+	let mapCenter = $derived<[number, number]>(
+		activeRide?.pickup_location?.lat
+			? [activeRide.pickup_location.lat, activeRide.pickup_location.lng]
+			: pickup
+	);
+
+	let markers = $derived.by<MapMarker[]>(() => {
+		const pLat = activeRide?.pickup_location?.lat ?? pickup[0];
+		const pLng = activeRide?.pickup_location?.lng ?? pickup[1];
+		const dLat = activeRide?.dropoff_location?.lat ?? dropoff[0];
+		const dLng = activeRide?.dropoff_location?.lng ?? dropoff[1];
+
+		const list: MapMarker[] = [
+			{ id: 'p', lat: pLat, lng: pLng, kind: 'restaurant', label: 'পিকআপ' },
+			{ id: 'd', lat: dLat, lng: dLng, kind: 'customer', label: 'গন্তব্য' }
+		];
+
+		if (
+			activeRide?.driver?.current_location &&
+			(activeRide.driver.current_location.lat !== 0 || activeRide.driver.current_location.lng !== 0)
+		) {
+			list.push({
+				id: 'driver',
+				lat: activeRide.driver.current_location.lat,
+				lng: activeRide.driver.current_location.lng,
+				kind: 'rider',
+				label: activeRide.driver.user?.full_name || 'আপনার ড্রাইভার'
+			});
+		}
+		return list;
+	});
+
+	let polyline = $derived<[number, number][]>([
+		[activeRide?.pickup_location?.lat ?? pickup[0], activeRide?.pickup_location?.lng ?? pickup[1]],
+		[activeRide?.dropoff_location?.lat ?? dropoff[0], activeRide?.dropoff_location?.lng ?? dropoff[1]]
+	]);
+
+	function scrollToElement(id: string) {
+		const el = document.getElementById(id);
+		if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	function selectAndBook(
+		vType: 'bike' | 'car' | 'premium' | 'shuttle',
+		label: string,
+		presetDrop?: (typeof DHAKA_PRESETS)[number] | null
+	) {
+		vehicleType = vType;
+		if (presetDrop && !activeRide) {
+			dropoff = [presetDrop.lat, presetDrop.lng];
+			dropoffAddress = `${presetDrop.label}, ঢাকা`;
+		}
+		getEstimate();
+		toast.info(`${label} নির্বাচিত হয়েছে — ভাড়া দেখে কনফার্ম করুন`);
+		scrollToElement('ride-booking-studio');
+	}
+
+	function handleHeroSearchSubmit(e?: Event) {
+		e?.preventDefault();
+		const q = heroSearchQuery.trim();
+		if (q && !activeRide) {
+			const matched = DHAKA_PRESETS.find(
+				(p) => p.label.toLowerCase().includes(q.toLowerCase()) || p.labelEn.toLowerCase().includes(q.toLowerCase())
+			);
+			if (matched) {
+				dropoff = [matched.lat, matched.lng];
+				dropoffAddress = `${matched.label}, ঢাকা`;
+			} else {
+				dropoffAddress = q;
+			}
+			getEstimate();
+		}
+		showHeroSuggestions = false;
+		scrollToElement('ride-booking-studio');
+	}
+
+	function pickHeroPreset(preset: (typeof DHAKA_PRESETS)[number]) {
+		heroSearchQuery = isBn ? preset.label : preset.labelEn;
+		if (!activeRide) {
+			dropoff = [preset.lat, preset.lng];
+			dropoffAddress = `${preset.label}, ঢাকা`;
+			getEstimate();
+		}
+		showHeroSuggestions = false;
+		scrollToElement('ride-booking-studio');
+	}
+
+	function handleMapClick(lat: number, lng: number) {
+		if (activeRide) return;
+		if (pinMode === 'pickup') {
+			pickup = [lat, lng];
+			pickupAddress = `পিন লোকেশন (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+		} else {
+			dropoff = [lat, lng];
+			dropoffAddress = `পিন লোকেশন (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+		}
+		getEstimate();
+	}
+
+	function applyPreset(preset: (typeof DHAKA_PRESETS)[number]) {
+		if (activeRide) return;
+		if (pinMode === 'pickup') {
+			pickup = [preset.lat, preset.lng];
+			pickupAddress = `${preset.label}, ঢাকা`;
+		} else {
+			dropoff = [preset.lat, preset.lng];
+			dropoffAddress = `${preset.label}, ঢাকা`;
+		}
+		getEstimate();
+	}
+
+	function useMyLocation() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			toast.error('আপনার ব্রাউজার GPS সাপোর্ট করে না');
+			return;
+		}
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				pickup = [pos.coords.latitude, pos.coords.longitude];
+				pickupAddress = `আমার বর্তমান লোকেশন (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
+				toast.success('বর্তমান GPS লোকেশন পিকআপ হিসেবে সেট হয়েছে');
+				getEstimate();
+			},
+			() => toast.error('লোকেশন পারমিশন পাওয়া যায়নি')
+		);
+	}
+
+	async function getEstimate() {
+		if (!auth.isLoggedIn) {
+			const dLat = (dropoff[0] - pickup[0]) * 111;
+			const dLng = (dropoff[1] - pickup[1]) * 101;
+			const dist = Math.max(1.2, Math.sqrt(dLat * dLat + dLng * dLng));
+			const baseMap = { bike: 2500, car: 6000, premium: 10000, shuttle: 1500 };
+			const kmMap = { bike: 1200, car: 2000, premium: 3500, shuttle: 800 };
+			const base = baseMap[vehicleType];
+			const distFare = Math.round(dist * kmMap[vehicleType]);
+			estimate = {
+				base_fare: base,
+				distance_fare: distFare,
+				surge_multiplier: 1,
+				total_fare: base + distFare,
+				estimated_minutes: Math.max(6, Math.round(dist * 3.5)),
+				distance_km: Math.round(dist * 10) / 10
+			};
+			return;
+		}
+		estimating = true;
+		try {
+			const res = await api.post<FareEstimate>('/logistics/rides/estimate', {
+				vehicle_type: vehicleType,
+				pickup_lat: pickup[0],
+				pickup_lng: pickup[1],
+				dropoff_lat: dropoff[0],
+				dropoff_lng: dropoff[1],
+				pickup_address: pickupAddress,
+				dropoff_address: dropoffAddress
+			});
+			if (res.success && res.data) estimate = res.data;
+		} finally {
+			estimating = false;
+		}
+	}
+
+	async function syncActiveRide(silent = false) {
+		if (!auth.isLoggedIn) return;
+		try {
+			const prevRide = activeRide;
+			const res = await api.get<RideTrip | null>('/logistics/rides/active');
+			if (res.success) {
+				if (res.data) {
+					if (prevRide && prevRide.status !== res.data.status) {
+						toast.info(statusBadgeText(res.data.status));
+					}
+					activeRide = res.data;
+				} else {
+					if (prevRide) {
+						activeRide = null;
+						await loadHistory();
+						const finished = rideHistory.find((t) => t.id === prevRide.id);
+						if (finished && finished.status === 'completed' && !finished.rating_by_rider) {
+							completedToRate = finished;
+							toast.success('🎉 আপনার যাত্রা সফলভাবে সম্পন্ন হয়েছে! অনুগ্রহ করে ড্রাইভারকে রেটিং দিন।');
+						} else if (finished && finished.status === 'cancelled') {
+							toast.warning('রাইডটি বাতিল করা হয়েছে');
+						}
+					} else {
+						activeRide = null;
+					}
+				}
+			}
+		} catch {
+			if (!silent) toast.error('লাইভ স্ট্যাটাস চেক করা যায়নি');
+		}
+	}
+
+	async function loadHistory() {
+		if (!auth.isLoggedIn) return;
+		try {
+			const res = await api.get<RideTrip[]>('/logistics/rides/history?limit=12');
+			if (res.success && Array.isArray(res.data)) {
+				rideHistory = res.data;
+			}
+		} catch {
+			// ignore
+		}
+	}
+
+	async function requestRide() {
+		if (!auth.isLoggedIn) {
+			toast.error('রাইড বুক করতে অনুগ্রহ করে লগইন করুন');
+			goto('/auth/login?redirect=/rides');
+			return;
+		}
+		if (!pickupAddress.trim() || !dropoffAddress.trim()) {
+			toast.error('পিকআপ ও গন্তব্যের ঠিকানা দিন');
+			return;
+		}
+		booking = true;
+		try {
+			const res = await api.post<RideTrip>('/logistics/rides/request', {
+				vehicle_type: vehicleType,
+				pickup_lat: pickup[0],
+				pickup_lng: pickup[1],
+				dropoff_lat: dropoff[0],
+				dropoff_lng: dropoff[1],
+				pickup_address: pickupAddress.trim(),
+				dropoff_address: dropoffAddress.trim(),
+				payment_method: paymentMethod
+			});
+			if (res.success && res.data) {
+				activeRide = res.data;
+				toast.success('রাইড রিকোয়েস্ট পাঠানো হয়েছে! অনলাইন ড্রাইভার গ্রহণ করলেই কনফার্ম হবে।');
+			} else {
+				toast.error(res.error || 'রাইড বুক করা যায়নি');
+			}
+		} finally {
+			booking = false;
+		}
+	}
+
+	async function cancelActiveRide() {
+		if (!activeRide) return;
+		cancelling = true;
+		try {
+			const res = await api.post(`/logistics/rides/${activeRide.id}/cancel`, {
+				reason: cancelReason.trim() || 'প্যাসেঞ্জার বাতিল করেছেন'
+			});
+			if (res.success) {
+				toast.success('রাইড বাতিল করা হয়েছে');
+				activeRide = null;
+				showCancelBox = false;
+				cancelReason = '';
+				await loadHistory();
+			} else {
+				toast.error(res.error || 'বাতিল করা যায়নি');
+			}
+		} finally {
+			cancelling = false;
+		}
+	}
+
+	async function submitRating(rideId: string) {
+		submittingRating = true;
+		try {
+			const res = await api.post(`/logistics/rides/${rideId}/rate`, { rating: selectedRating });
+			if (res.success) {
+				toast.success(`ধন্যবাদ! আপনি ${selectedRating}★ রেটিং দিয়েছেন।`);
+				completedToRate = null;
+				await loadHistory();
+			} else {
+				toast.error(res.error || 'রেটিং দেওয়া যায়নি');
+			}
+		} finally {
+			submittingRating = false;
+		}
+	}
+
+	function copyPIN(pin: string) {
+		navigator.clipboard?.writeText(pin);
+		toast.success(`স্টার্ট পিন কপি হয়েছে: ${pin}`);
+	}
+
+	onMount(async () => {
+		await getEstimate();
+		if (auth.isLoggedIn) {
+			await Promise.all([syncActiveRide(true), loadHistory()]);
+			pollTimer = setInterval(() => {
+				if (activeRide) syncActiveRide(true);
+			}, 4000);
+		}
+	});
+
+	onDestroy(() => {
+		if (pollTimer) clearInterval(pollTimer);
+	});
+</script>
+
+<svelte:head>
+	<title>{isBn ? 'কাজী রাইডস ও ট্যাক্সি | KAZI SuperApp' : 'Book Rides & Taxis | KAZI SuperApp'}</title>
+</svelte:head>
+
+<div class="w-full overflow-x-clip">
+	<!-- ================================================================= -->
+	<!-- 1. FULL-BLEED CINEMATIC NIGHT HERO (Careem-style Screenshot 1)    -->
+	<!-- ================================================================= -->
+	<section
+		class="kazi-hero-always-dark relative w-full h-[calc(100vh-4rem)] min-h-[540px] max-h-[820px] bg-[#04110D] text-white overflow-hidden flex flex-col items-center justify-center"
+	>
+		<!-- Luxury Night Sedan Background -->
+		<img
+			src="/images/rides/hero-car.jpg"
+			alt="KAZI Rides & Taxis"
+			class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01] select-none pointer-events-none"
+		/>
+
+		<!-- Rich Cinematic Vignette -->
+		<div
+			class="absolute inset-0 bg-gradient-to-b from-[#04110D]/70 via-[#04110D]/35 to-[#04110D]/85 pointer-events-none"
+		></div>
+		<div
+			class="absolute inset-0 pointer-events-none"
+			style="background: radial-gradient(circle at 50% 48%, rgba(4, 17, 13, 0.45) 0%, rgba(4, 17, 13, 0.15) 55%, rgba(4, 17, 13, 0.72) 100%);"
+		></div>
+
+		<!-- Centered Eyebrow + Headline + "Where to?" Pill Search -->
+		<div class="relative z-10 w-full max-w-3xl mx-auto px-5 text-center flex flex-col items-center">
+			<!-- Eyebrow Badge -->
+			<div class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00EB79] tracking-wide mb-3 drop-shadow">
+				<Car class="w-4 h-4" />
+				<span>{isBn ? 'কাজী রাইডস' : 'Rides'}</span>
+			</div>
+
+			<!-- Big Display Title -->
+			<h1 class="text-4xl sm:text-6xl md:text-[68px] font-black tracking-tight leading-[1.08] mb-7 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
+				<span class="text-white">{isBn ? 'বুক করুন' : 'Book'}</span>
+				<span class="text-[#00EB79]"> {isBn ? 'রাইডস ও ট্যাক্সি' : 'Rides & Taxis'}</span>
+			</h1>
+
+			<!-- Careem Signature White Pill Search Bar ("Where to?") -->
+			<div class="relative w-full max-w-[540px]">
+				<form
+					onsubmit={handleHeroSearchSubmit}
+					data-keep-light
+					class="w-full h-14 sm:h-[60px] rounded-full bg-white shadow-[0_18px_45px_rgba(0,0,0,0.45)] flex items-center pl-6 pr-2 border border-white/80 focus-within:ring-4 focus-within:ring-[#00EB79]/35 transition-all"
+				>
+					<input
+						type="text"
+						bind:value={heroSearchQuery}
+						onfocus={() => (showHeroSuggestions = true)}
+						onblur={() => setTimeout(() => (showHeroSuggestions = false), 180)}
+						placeholder={isBn ? 'কোথায় যাবেন? (যেমন: বনানী ১১, এয়ারপোর্ট...)' : 'Where to?'}
+						data-keep-light
+						class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base font-medium text-slate-800 placeholder:text-slate-400"
+					/>
+					<button
+						type="submit"
+						aria-label="Search destination"
+						class="w-11 h-11 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-sm"
+					>
+						<Search class="w-5 h-5" />
+					</button>
+				</form>
+
+				<!-- Instant Dhaka Destination Suggestions Dropdown -->
+				{#if showHeroSuggestions}
+					<div
+						data-keep-light
+						class="absolute left-0 right-0 top-[calc(100%+10px)] rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-100 p-2 z-30 text-left"
+					>
+						<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+							{isBn ? 'জনপ্রিয় গন্তব্য (ঢাকা)' : 'Popular destinations in Dhaka'}
+						</p>
+						<div class="grid grid-cols-2 gap-1">
+							{#each DHAKA_PRESETS as preset}
+								<button
+									type="button"
+									onmousedown={() => pickHeroPreset(preset)}
+									class="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer"
+								>
+									<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+									<span class="truncate">{isBn ? preset.label : preset.labelEn}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			</div>
+
+			{#if activeRide}
+				<button
+					type="button"
+					onclick={() => scrollToElement('ride-booking-studio')}
+					class="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shadow-lg hover:bg-[#00d16b] transition-colors cursor-pointer"
+				>
+					<span class="w-2 h-2 rounded-full bg-[#04110D] animate-ping"></span>
+					<span>চলমান রাইড দেখুন ({statusBadgeText(activeRide.status)}) →</span>
+				</button>
+			{/if}
+		</div>
+
+		<!-- Bottom Explore Indicator -->
+		<button
+			type="button"
+			onclick={() => scrollToElement('ride-services')}
+			class="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-white/85 hover:text-[#00EB79] transition-colors cursor-pointer"
+		>
+			<span class="text-xs font-semibold tracking-wider">{isBn ? 'এক্সপ্লোর করুন' : 'Explore'}</span>
+			<span class="w-[1.5px] h-7 bg-gradient-to-b from-[#00EB79] to-transparent"></span>
+		</button>
+	</section>
+
+	<!-- ================================================================= -->
+	<!-- 2. CATEGORY TABS + ANGLED SPLIT BANNER + RIDES FOR EVERY NEED     -->
+	<!--    (Screenshots 2 & 3)                                            -->
+	<!-- ================================================================= -->
+	<section id="ride-services" class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-6">
+		<!-- 4 Rounded Category Selector Cards -->
+		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+			{#each CATEGORY_TABS as tab}
+				{@const isActive = activeCategory === tab.key}
+				<button
+					type="button"
+					onclick={() => (activeCategory = tab.key)}
+					class="text-left p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer {isActive
+						? 'bg-emerald-50 dark:bg-[#00EB79]/12 border-[#00EB79] shadow-sm'
+						: 'bg-white dark:bg-[#091d16] border-slate-200/80 dark:border-white/10 hover:border-emerald-300 dark:hover:border-[#00EB79]/40'}"
+				>
+					<h3
+						class="text-base sm:text-lg font-extrabold tracking-tight {isActive
+							? 'text-[#052e22] dark:text-[#00EB79]'
+							: 'text-slate-900 dark:text-white'}"
+					>
+						{tab.title}
+					</h3>
+					<p class="text-xs text-slate-500 dark:text-[#8fb8a8] mt-1 leading-snug">
+						{tab.subtitle}
+					</p>
+				</button>
+			{/each}
+		</div>
+
+		<!-- Iconic Careem Angled Split Feature Banner -->
+		<div
+			class="kazi-hero-always-dark relative rounded-[28px] overflow-hidden bg-[#061813] text-white min-h-[290px] sm:min-h-[340px] shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12"
+		>
+			<!-- Right Side Full-Bleed Lifestyle Photo -->
+			<div class="relative md:col-span-7 md:col-start-6 h-56 md:h-auto order-1 md:order-2 overflow-hidden">
+				<img
+					src={currentTab.bannerImage}
+					alt={currentTab.title}
+					class="w-full h-full object-cover object-center transition-all duration-500"
+				/>
+			</div>
+
+			<!-- Left Side Obsidian-Emerald Panel with Diagonal Chevron Edge -->
+			<div
+				class="relative z-10 md:col-span-6 md:row-start-1 md:col-start-1 order-2 md:order-1 bg-[#061813] px-7 sm:px-11 py-8 sm:py-12 flex flex-col justify-center items-start md:pr-20 kazi-banner-wedge"
+			>
+				{#if currentTab.showTitleInBanner}
+					<h2 class="text-3xl sm:text-5xl font-black text-[#00EB79] tracking-tight mb-3">
+						{currentTab.bannerTitle}
+					</h2>
+				{/if}
+				<p class="text-sm sm:text-base text-white/90 leading-relaxed max-w-md font-medium">
+					{currentTab.bannerDesc}
+				</p>
+				<button
+					type="button"
+					onclick={() => selectAndBook(currentTab.vehicle, currentTab.title)}
+					class="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] text-xs sm:text-sm font-black transition-all cursor-pointer shadow-md"
+				>
+					<span>{isBn ? 'এখনই বুক করুন' : 'Book now'}</span>
+					<ArrowRight class="w-4 h-4" />
+				</button>
+			</div>
+		</div>
+
+		<!-- Dynamic Below-Banner Section: School 3-Card Highlights OR 4-Card "Rides for every need" -->
+		{#if activeCategory === 'school'}
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+				{#each SCHOOL_HIGHLIGHTS as item}
+					<div
+						class="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 text-center space-y-2 shadow-xs"
+					>
+						<h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+							{item.title}
+						</h3>
+						<p class="text-xs sm:text-[13px] text-slate-500 dark:text-[#8fb8a8] leading-relaxed">
+							{item.desc}
+						</p>
+					</div>
+				{/each}
+			</div>
+		{:else}
+			<div class="pt-4 space-y-5">
+				<h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+					{isBn ? 'সকল প্রয়োজনের জন্য রাইড' : 'Rides for every need'}
+				</h2>
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+					{#each RIDE_NEEDS as card}
+						<button
+							type="button"
+							onclick={() => selectAndBook(card.vehicle, card.title, card.presetDropoff)}
+							class="group relative h-[280px] sm:h-[310px] rounded-2xl overflow-hidden text-left shadow-md border border-slate-200/60 dark:border-white/10 cursor-pointer"
+						>
+							<img
+								src={card.image}
+								alt={card.title}
+								class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+							/>
+							<div
+								class="absolute inset-0 bg-gradient-to-b from-[#04110D]/85 via-[#04110D]/35 to-[#04110D]/70"
+							></div>
+							<div class="relative z-10 p-5 flex flex-col justify-between h-full text-white">
+								<div>
+									<h3 class="text-lg font-extrabold leading-snug drop-shadow-sm">
+										{card.title}
+									</h3>
+									<p class="text-xs text-white/85 mt-2 leading-relaxed">
+										{card.desc}
+									</p>
+								</div>
+								<span
+									class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] group-hover:translate-x-1 transition-transform"
+								>
+									<span>{isBn ? 'বুক করুন' : 'Book ride'}</span>
+									<ArrowRight class="w-3.5 h-3.5" />
+								</span>
+							</div>
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+	</section>
+
+	<!-- ================================================================= -->
+	<!-- 3. LIVE INTERACTIVE RIDE BOOKING STUDIO & ACTIVE RIDE TRACKER     -->
+	<!-- ================================================================= -->
+	<section id="ride-booking-studio" class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-5 scroll-mt-20">
+		<!-- Section Header -->
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<div class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00EB79] mb-1">
+					<ShieldCheck class="w-4 h-4" />
+					<span>{isBn ? 'লাইভ GPS ও ৪-ডিজিট সেফটি পিন' : 'LIVE GPS & 4-DIGIT SAFETY PIN'}</span>
+				</div>
+				<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+					{activeRide
+						? isBn
+							? 'আপনার চলমান রাইড ট্র্যাকার'
+							: 'Your Live Ride Tracker'
+						: isBn
+							? 'ম্যাপে রাইড বুক করুন ও অগ্রিম ভাড়া দেখুন'
+							: 'Book Your Ride & Check Upfront Fare'}
+				</h2>
+			</div>
+			<div class="flex items-center gap-2">
+				{#if auth.isLoggedIn}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => (showHistory = !showHistory)}
+						class="rounded-xl text-xs font-bold cursor-pointer gap-1.5"
+					>
+						<History class="w-3.5 h-3.5" />
+						<span>{isBn ? `ট্রিপ হিস্ট্রি (${rideHistory.length})` : `Trip History (${rideHistory.length})`}</span>
+					</Button>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Post-trip 5-Star Rating Card -->
+		{#if completedToRate}
+			<Card class="rounded-3xl border-emerald-500/40 bg-emerald-50/50 shadow-lg">
+				<CardContent class="p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+					<div class="space-y-1 text-center md:text-left">
+						<div class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-[#00EB79] text-xs font-black">
+							<CheckCircle2 class="w-4 h-4" /> যাত্রা সম্পন্ন হয়েছে ({formatBDT(completedToRate.total_fare)})
+						</div>
+						<h3 class="text-lg font-black text-slate-900 dark:text-white">
+							{completedToRate.driver?.user?.full_name || 'আপনার ড্রাইভার'}-এর সাথে যাত্রা কেমন ছিল?
+						</h3>
+						<p class="text-xs text-slate-500">
+							{completedToRate.pickup_address} → {completedToRate.dropoff_address}
+						</p>
+					</div>
+					<div class="flex items-center gap-3 flex-wrap justify-center">
+						<div class="flex items-center gap-1">
+							{#each [1, 2, 3, 4, 5] as star}
+								<button
+									type="button"
+									onclick={() => (selectedRating = star)}
+									class="p-1.5 cursor-pointer transition-transform hover:scale-110"
+									aria-label="{star} star"
+								>
+									<Star
+										class="w-6 h-6 {star <= selectedRating
+											? 'fill-amber-400 text-amber-400'
+											: 'text-slate-300 dark:text-white/25'}"
+									/>
+								</button>
+							{/each}
+						</div>
+						<Button
+							onclick={() => completedToRate && submitRating(completedToRate.id)}
+							disabled={submittingRating}
+							class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs cursor-pointer"
+						>
+							{submittingRating ? 'সাবমিট হচ্ছে...' : 'রেটিং সাবমিট করুন'}
+						</Button>
+						<button
+							type="button"
+							onclick={() => (completedToRate = null)}
+							class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+						>
+							পরে
+						</button>
+					</div>
+				</CardContent>
+			</Card>
+		{/if}
+
+		<!-- Map + Booking Form / Live Tracker Grid -->
+		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+			<!-- Left: Interactive Route Map -->
+			<Card class="lg:col-span-7 rounded-3xl border-slate-200/80 dark:border-white/10 overflow-hidden shadow-xs">
+				<CardHeader class="pb-2 flex flex-row items-center justify-between flex-wrap gap-2">
+					<CardTitle class="text-sm font-bold flex items-center gap-2">
+						<MapPin class="w-4 h-4 text-[#00EB79]" />
+						<span>{isBn ? 'লাইভ রুট ম্যাপ' : 'Live Route Map'}</span>
+					</CardTitle>
+					{#if !activeRide}
+						<div class="flex items-center gap-1.5 flex-wrap">
+							<button
+								type="button"
+								onclick={useMyLocation}
+								class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
+							>
+								<LocateFixed class="w-3 h-3" /> {isBn ? 'আমার GPS' : 'My GPS'}
+							</button>
+							<button
+								type="button"
+								onclick={() => (pinMode = 'pickup')}
+								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'pickup'
+									? 'bg-[#00EB79] text-[#04110D]'
+									: 'bg-slate-100 text-slate-600'}"
+							>
+								{isBn ? 'পিকআপ পিন' : 'Pickup Pin'}
+							</button>
+							<button
+								type="button"
+								onclick={() => (pinMode = 'dropoff')}
+								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'dropoff'
+									? 'bg-emerald-600 text-white'
+									: 'bg-slate-100 text-slate-600'}"
+							>
+								{isBn ? 'গন্তব্য পিন' : 'Dropoff Pin'}
+							</button>
+						</div>
+					{:else}
+						<button
+							type="button"
+							onclick={() => syncActiveRide(false)}
+							class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79] hover:underline cursor-pointer"
+						>
+							<RefreshCw class="w-3 h-3" /> লাইভ আপডেট
+						</button>
+					{/if}
+				</CardHeader>
+				<CardContent class="p-3 space-y-3">
+					<LeafletMap
+						center={mapCenter}
+						zoom={13}
+						{markers}
+						{polyline}
+						height="h-[390px]"
+						onMapClick={handleMapClick}
+					/>
+					{#if !activeRide}
+						<div class="px-1">
+							<p class="text-[11px] font-bold text-slate-500 mb-1.5">
+								{isBn
+									? `দ্রুত নির্বাচন করুন (${pinMode === 'pickup' ? 'পিকআপ' : 'গন্তব্য'}):`
+									: `Quick pick (${pinMode}):`}
+							</p>
+							<div class="flex flex-wrap gap-1.5">
+								{#each DHAKA_PRESETS as preset}
+									<button
+										type="button"
+										onclick={() => applyPreset(preset)}
+										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-[#00EB79]/20 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+									>
+										{isBn ? preset.label : preset.labelEn}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
+
+			<!-- Right: Active Ride Tracker OR Booking Form -->
+			<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
+				<CardContent class="p-6 space-y-5">
+					{#if activeRide}
+						<!-- ACTIVE RIDE LIVE CONSOLE -->
+						<div class="space-y-4">
+							<div class="flex items-center justify-between gap-2">
+								<Badge class="bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] border-[#00EB79]/30 text-xs font-black px-3 py-1">
+									{#if activeRide.status === 'requested'}
+										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+									{:else}
+										<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
+									{/if}
+									{statusBadgeText(activeRide.status)}
+								</Badge>
+								<span class="text-xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
+									{formatBDT(activeRide.total_fare)}
+								</span>
+							</div>
+
+							<!-- 4-Step Progress -->
+							<div class="grid grid-cols-4 gap-1.5 pt-1">
+								{#each STATUS_STEPS.slice(0, 4) as step, idx}
+									{@const active = stepIndex(activeRide.status) >= idx}
+									<div class="space-y-1">
+										<div
+											class="h-1.5 rounded-full transition-all {active
+												? 'bg-[#00EB79]'
+												: 'bg-slate-200 dark:bg-white/10'}"
+										></div>
+										<p class="text-[10px] font-bold truncate {active ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-400'}">
+											{step.label}
+										</p>
+									</div>
+								{/each}
+							</div>
+
+							<!-- 4-Digit Safety Start PIN -->
+							{#if activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
+								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+									<div>
+										<p class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+											<KeyRound class="w-3.5 h-3.5 text-[#00EB79]" />
+											<span>৪-ডিজিট সেফটি স্টার্ট পিন</span>
+										</p>
+										<p class="text-[10px] text-slate-500 mt-0.5">
+											গাড়িতে ওঠার সময় ড্রাইভারকে এই পিনটি বলুন
+										</p>
+									</div>
+									<button
+										type="button"
+										onclick={() => activeRide?.metadata?.start_pin && copyPIN(activeRide.metadata.start_pin)}
+										class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-lg tracking-[0.2em] cursor-pointer shadow-sm"
+										title="কপি করুন"
+									>
+										<span>{activeRide.metadata.start_pin}</span>
+										<Copy class="w-3.5 h-3.5" />
+									</button>
+								</div>
+							{/if}
+
+							<!-- Assigned Driver Card -->
+							{#if activeRide.driver}
+								<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+									<div class="flex items-center justify-between gap-3">
+										<div class="flex items-center gap-3">
+											<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-black flex items-center justify-center text-base">
+												{(activeRide.driver.user?.full_name || 'D').charAt(0)}
+											</div>
+											<div>
+												<p class="text-sm font-black text-slate-900 dark:text-white">
+													{activeRide.driver.user?.full_name || 'KAZI ক্যাপ্টেন'}
+												</p>
+												<p class="text-[11px] text-slate-500 flex items-center gap-1.5">
+													<span class="uppercase font-bold">{activeRide.driver.vehicle_type || activeRide.vehicle_type}</span>
+													{#if activeRide.driver.vehicle_number}
+														<span>• {activeRide.driver.vehicle_number}</span>
+													{/if}
+													<span class="inline-flex items-center gap-0.5 text-amber-500 font-bold">
+														<Star class="w-3 h-3 fill-amber-400" />
+														{(activeRide.driver.rating_avg || 4.9).toFixed(1)}
+													</span>
+												</p>
+											</div>
+										</div>
+										{#if activeRide.driver.user?.phone}
+											<a
+												href="tel:{activeRide.driver.user.phone}"
+												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black"
+											>
+												<Phone class="w-3.5 h-3.5" /> কল
+											</a>
+										{/if}
+									</div>
+								</div>
+							{:else}
+								<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
+									<Loader2 class="w-5 h-5 animate-spin shrink-0" />
+									<div>
+										<p class="font-bold">কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে</p>
+										<p class="text-[11px] opacity-80 mt-0.5">
+											যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।
+										</p>
+									</div>
+								</div>
+							{/if}
+
+							<!-- Route Summary -->
+							<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+								<div class="flex items-start gap-2">
+									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
+									<div>
+										<p class="text-[10px] text-slate-500 font-bold">পিকআপ</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
+									</div>
+								</div>
+								<div class="flex items-start gap-2">
+									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
+									<div>
+										<p class="text-[10px] text-slate-500 font-bold">গন্তব্য</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
+									</div>
+								</div>
+								<div class="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+									<span>পেমেন্ট: <b class="uppercase text-slate-800 dark:text-white">{activeRide.payment_method || 'cash'}</b></span>
+									{#if activeRide.distance_meters}
+										<span>দূরত্ব: <b>{(activeRide.distance_meters / 1000).toFixed(1)} কিমি</b></span>
+									{/if}
+								</div>
+							</div>
+
+							<!-- Cancel Action -->
+							{#if activeRide.status !== 'in_progress'}
+								{#if !showCancelBox}
+									<Button
+										variant="outline"
+										onclick={() => (showCancelBox = true)}
+										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
+									>
+										<XCircle class="w-4 h-4 mr-1.5" /> রাইড বাতিল করুন
+									</Button>
+								{:else}
+									<div class="p-3 rounded-2xl border border-rose-500/30 space-y-2">
+										<input
+											bind:value={cancelReason}
+											placeholder="বাতিল করার কারণ (ঐচ্ছিক)"
+											class="w-full h-9 px-3 rounded-xl border text-xs"
+										/>
+										<div class="flex gap-2">
+											<Button
+												variant="outline"
+												size="sm"
+												onclick={() => (showCancelBox = false)}
+												class="flex-1 rounded-xl text-xs cursor-pointer"
+											>
+												ফিরে যান
+											</Button>
+											<Button
+												size="sm"
+												onclick={cancelActiveRide}
+												disabled={cancelling}
+												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+											>
+												{cancelling ? 'বাতিল হচ্ছে...' : 'নিশ্চিত বাতিল'}
+											</Button>
+										</div>
+									</div>
+								{/if}
+							{/if}
+						</div>
+					{:else}
+						<!-- NEW RIDE BOOKING FORM -->
+						<div class="space-y-4">
+							<div class="space-y-2.5">
+								<div>
+									<label for="ride-pickup" class="text-[11px] font-bold text-slate-500 block mb-1">
+										{isBn ? 'পিকআপ ঠিকানা' : 'Pickup location'}
+									</label>
+									<input
+										id="ride-pickup"
+										bind:value={pickupAddress}
+										onfocus={() => (pinMode = 'pickup')}
+										placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন' : 'Enter pickup address'}
+										class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm"
+									/>
+								</div>
+								<div>
+									<label for="ride-dropoff" class="text-[11px] font-bold text-slate-500 block mb-1">
+										{isBn ? 'গন্তব্যের ঠিকানা' : 'Dropoff destination'}
+									</label>
+									<input
+										id="ride-dropoff"
+										bind:value={dropoffAddress}
+										onfocus={() => (pinMode = 'dropoff')}
+										placeholder={isBn ? 'গন্তব্যের ঠিকানা লিখুন' : 'Enter destination'}
+										class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm"
+									/>
+								</div>
+							</div>
+
+							<!-- Vehicle Selector -->
+							<div>
+								<p class="text-[11px] font-bold text-slate-500 mb-2">
+									{isBn ? 'যানবাহন নির্বাচন করুন' : 'Select ride class'}
+								</p>
+								<div class="grid grid-cols-2 gap-2.5">
+									{#each VEHICLES as v}
+										<button
+											type="button"
+											onclick={() => {
+												vehicleType = v.id;
+												getEstimate();
+											}}
+											class="p-3 rounded-2xl border text-left transition-all cursor-pointer {vehicleType === v.id
+												? 'bg-[#00EB79]/12 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
+												: 'bg-white border-slate-200'}"
+										>
+											<v.icon class="w-5 h-5 mb-1" />
+											<div class="text-xs font-bold">{isBn ? v.label : v.labelEn}</div>
+											<div class="text-[10px] text-slate-500">{isBn ? v.desc : v.descEn}</div>
+										</button>
+									{/each}
+								</div>
+							</div>
+
+							<!-- Payment Method -->
+							<div>
+								<p class="text-[11px] font-bold text-slate-500 mb-2">
+									{isBn ? 'পেমেন্ট মেথড' : 'Payment method'}
+								</p>
+								<div class="grid grid-cols-3 gap-2">
+									{#each PAYMENT_METHODS as pm}
+										<button
+											type="button"
+											onclick={() => (paymentMethod = pm.id)}
+											class="py-2 px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all {paymentMethod === pm.id
+												? 'bg-[#00EB79]/12 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
+												: 'bg-slate-50 border-slate-200 text-slate-600'}"
+										>
+											<pm.icon class="w-3.5 h-3.5" />
+											<span>{isBn ? pm.label : pm.labelEn}</span>
+										</button>
+									{/each}
+								</div>
+							</div>
+
+							<!-- Fare Estimate Card -->
+							{#if estimate}
+								<div class="p-4 rounded-2xl bg-[#00EB79]/10 border border-[#00EB79]/35 flex items-center justify-between">
+									<div>
+										<p class="text-xs font-bold text-slate-800 dark:text-white">
+											{isBn ? 'আনুমানিক ভাড়া' : 'Upfront Fare'}
+										</p>
+										<p class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+											<Clock class="w-3 h-3" />
+											<span>{estimate.estimated_minutes} মি. · {(estimate.distance_km || 0).toFixed(1)} কিমি</span>
+											{#if estimate.surge_multiplier > 1}
+												<span class="text-amber-500 font-bold">· {estimate.surge_multiplier}x পিক</span>
+											{/if}
+										</p>
+									</div>
+									<div class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
+										{formatBDT(estimate.total_fare)}
+									</div>
+								</div>
+							{/if}
+
+							<div class="flex gap-2">
+								<Button
+									variant="outline"
+									onclick={getEstimate}
+									disabled={estimating || booking}
+									class="flex-1 h-11 rounded-2xl text-xs font-bold cursor-pointer"
+								>
+									{estimating ? 'হিসাব হচ্ছে...' : isBn ? 'ভাড়া দেখুন' : 'Refresh Fare'}
+								</Button>
+								<Button
+									onclick={requestRide}
+									disabled={booking}
+									class="flex-1 h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black cursor-pointer"
+								>
+									{booking ? 'বুকিং হচ্ছে...' : isBn ? 'রাইড কনফার্ম করুন' : 'Confirm Ride'}
+								</Button>
+							</div>
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
+		</div>
+
+		<!-- Expandable Trip History -->
+		{#if showHistory && auth.isLoggedIn}
+			<Card class="rounded-3xl border-slate-200/80 dark:border-white/10">
+				<CardHeader class="pb-3 flex flex-row items-center justify-between">
+					<CardTitle class="text-base font-black flex items-center gap-2">
+						<History class="w-4 h-4 text-[#00EB79]" />
+						<span>সাম্প্রতিক রাইড হিস্ট্রি</span>
+					</CardTitle>
+					<button
+						type="button"
+						onclick={() => (showHistory = false)}
+						class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+					>
+						বন্ধ করুন ✕
+					</button>
+				</CardHeader>
+				<CardContent>
+					{#if rideHistory.length === 0}
+						<p class="text-xs text-slate-500 text-center py-6">এখনো কোনো রাইড হিস্ট্রি নেই।</p>
+					{:else}
+						<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+							{#each rideHistory as trip}
+								<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+									<div class="min-w-0 space-y-1">
+										<div class="flex items-center gap-2">
+											<Badge class="text-[10px] uppercase font-bold">{trip.vehicle_type}</Badge>
+											<Badge
+												class="text-[10px] font-bold {trip.status === 'completed'
+													? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+													: trip.status === 'cancelled'
+														? 'bg-rose-50 text-rose-600 border-rose-200'
+														: 'bg-amber-50 text-amber-700 border-amber-200'}"
+											>
+												{trip.status}
+											</Badge>
+										</div>
+										<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
+											{trip.pickup_address || 'পিকআপ'} → {trip.dropoff_address || 'গন্তব্য'}
+										</p>
+										<p class="text-[11px] text-slate-500">
+											{trip.driver?.user?.full_name ? `ড্রাইভার: ${trip.driver.user.full_name} · ` : ''}
+											{new Date(trip.created_at).toLocaleString('bn-BD')}
+										</p>
+									</div>
+									<div class="text-right shrink-0 space-y-1">
+										<div class="text-sm font-black font-mono text-emerald-600 dark:text-[#00EB79]">{formatBDT(trip.total_fare)}</div>
+										{#if trip.rating_by_rider}
+											<div class="text-[11px] text-amber-500 font-bold flex items-center justify-end gap-0.5">
+												<Star class="w-3 h-3 fill-amber-400" /> {trip.rating_by_rider}
+											</div>
+										{:else if trip.status === 'completed'}
+											<button
+												type="button"
+												onclick={() => (completedToRate = trip)}
+												class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline cursor-pointer"
+											>
+												রেটিং দিন
+											</button>
+										{/if}
+									</div>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
+		{/if}
+	</section>
+
+	<!-- ================================================================= -->
+	<!-- 4. "OUR CAR FLEET" — PILL SELECTOR + ALTERNATING SHOWCASE CARDS   -->
+	<!--    (Screenshots 4, 5 & 6)                                         -->
+	<!-- ================================================================= -->
+	<section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+			{isBn ? 'আমাদের গাড়ি ও রাইড ফ্লিট' : 'Our car fleet'}
+		</h2>
+
+		<!-- Horizontal Fleet Pill Strip -->
+		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+			{#each FLEET_ITEMS as fleet}
+				{@const selected = activeFleetPill === fleet.id}
+				<button
+					type="button"
+					onclick={() => {
+						activeFleetPill = fleet.id;
+						scrollToElement(`fleet-card-${fleet.id}`);
+					}}
+					class="flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-all cursor-pointer {selected
+						? 'bg-emerald-50 dark:bg-[#00EB79]/12 border-[#00EB79] shadow-xs'
+						: 'bg-white dark:bg-[#091d16] border-slate-200/80 dark:border-white/10 hover:border-emerald-300 dark:hover:border-[#00EB79]/40'}"
+				>
+					<div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+						<img src={fleet.image} alt={fleet.name} class="w-full h-full object-cover" />
+					</div>
+					<div class="min-w-0">
+						<div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+							{fleet.name}
+						</div>
+						<div class="text-[11px] text-slate-500 dark:text-[#8fb8a8] truncate">
+							{fleet.pillSub}
+						</div>
+					</div>
+				</button>
+			{/each}
+		</div>
+
+		<!-- Alternating Left/Right Large Fleet Feature Cards -->
+		<div class="space-y-6 pt-2">
+			{#each FLEET_ITEMS as fleet, idx}
+				{@const imageOnLeft = idx % 2 === 0}
+				<article
+					id="fleet-card-{fleet.id}"
+					class="scroll-mt-24 rounded-[28px] bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 p-5 sm:p-8 shadow-xs hover:shadow-md transition-shadow"
+				>
+					<div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center">
+						<!-- Photo Column -->
+						<div class="md:col-span-6 {imageOnLeft ? 'md:order-1' : 'md:order-2'}">
+							<div class="rounded-2xl overflow-hidden aspect-[16/10] bg-slate-100 dark:bg-[#04110D]">
+								<img
+									src={fleet.image}
+									alt={fleet.name}
+									loading="lazy"
+									class="w-full h-full object-cover object-center hover:scale-[1.03] transition-transform duration-500"
+								/>
+							</div>
+						</div>
+
+						<!-- Copy + CTA Column -->
+						<div class="md:col-span-6 {imageOnLeft ? 'md:order-2 md:pl-4' : 'md:order-1 md:pr-4'} space-y-4">
+							<h3 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+								{fleet.name}
+							</h3>
+							<p class="text-sm sm:text-[15px] text-slate-600 dark:text-[#9dc2b5] leading-relaxed max-w-md">
+								{fleet.desc}
+							</p>
+							<div class="pt-1">
+								<button
+									type="button"
+									onclick={() => selectAndBook(fleet.vehicle, fleet.name)}
+									class="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-[#00EB79] hover:bg-[#00EB79] text-slate-900 dark:text-white hover:text-[#04110D] text-sm font-bold transition-all cursor-pointer shadow-2xs"
+								>
+									{fleet.cta}
+								</button>
+							</div>
+						</div>
+					</div>
+				</article>
+			{/each}
+		</div>
+	</section>
+
+	<!-- ================================================================= -->
+	<!-- 5. FREQUENTLY ASKED QUESTIONS ACCORDION (Screenshot 7)            -->
+	<!-- ================================================================= -->
+	<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-20 space-y-5">
+		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+			{isBn ? 'সাধারণ জিজ্ঞাসা' : 'Frequently asked questions'}
+		</h2>
+
+		<div
+			class="rounded-3xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/80 dark:divide-white/10 overflow-hidden shadow-xs"
+		>
+			{#each FAQS as faq, i}
+				{@const isOpen = openFaqIndex === i}
+				<div>
+					<button
+						type="button"
+						onclick={() => (openFaqIndex = isOpen ? null : i)}
+						class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+					>
+						<span class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+							{faq.q}
+						</span>
+						<ChevronDown
+							class="w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 {isOpen ? 'rotate-180 text-[#00EB79]' : ''}"
+						/>
+					</button>
+					{#if isOpen}
+						<div class="px-6 pb-5 text-sm text-slate-600 dark:text-[#9dc2b5] leading-relaxed">
+							{faq.a}
+						</div>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+</div>
+
+<style>
+	@media (min-width: 768px) {
+		.kazi-banner-wedge {
+			clip-path: polygon(0 0, 84% 0, 100% 50%, 84% 100%, 0 100%);
+		}
+	}
+</style>

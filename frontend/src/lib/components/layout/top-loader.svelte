@@ -1,76 +1,76 @@
 <script lang="ts">
-	import { navigating } from '$app/state';
-	import { globalLoader } from '$lib/loader';
-	import { onMount } from 'svelte';
+  import { navigating } from "$app/state";
+  import { globalLoader } from "$lib/loader";
+  import { onMount } from "svelte";
 
-	let progress = $state(0);
-	let opacity = $state(0);
-	let active = $state(false);
+  let progress = $state(0);
+  let opacity = $state(0);
+  let active = $state(false);
 
-	// Sync with global loader store
-	$effect(() => {
-		const unsubscribe = globalLoader.subscribe((state) => {
-			progress = state.progress;
-			opacity = state.opacity;
-			active = state.active;
-		});
-		return unsubscribe;
-	});
+  // Sync with global loader store
+  $effect(() => {
+    const unsubscribe = globalLoader.subscribe((state) => {
+      progress = state.progress;
+      opacity = state.opacity;
+      active = state.active;
+    });
+    return unsubscribe;
+  });
 
-	// Tie directly to SvelteKit's real route navigation lifecycle
-	$effect(() => {
-		if (navigating.to) {
-			globalLoader.start(true);
-		} else {
-			globalLoader.done(true);
-		}
-	});
+  // Tie directly to SvelteKit's real route navigation lifecycle
+  $effect(() => {
+    if (navigating.to) {
+      globalLoader.start(true);
+    } else {
+      globalLoader.done(true);
+    }
+  });
 
-	// Tie to real network HTTP requests across the entire website
-	onMount(() => {
-		if (typeof window === 'undefined') return;
+  // Tie to real network HTTP requests across the entire website
+  onMount(() => {
+    if (typeof window === "undefined") return;
 
-		const originalFetch = window.fetch;
-		window.fetch = async (...args) => {
-			globalLoader.start(false);
-			try {
-				return await originalFetch(...args);
-			} finally {
-				globalLoader.done(false);
-			}
-		};
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      globalLoader.start(false);
+      try {
+        return await originalFetch(...args);
+      } finally {
+        globalLoader.done(false);
+      }
+    };
 
-		return () => {
-			window.fetch = originalFetch;
-		};
-	});
+    return () => {
+      window.fetch = originalFetch;
+    };
+  });
 </script>
 
 {#if active || opacity > 0 || progress > 0}
-	<div
-		class="fixed top-0 left-0 right-0 z-[99999] pointer-events-none h-[2.5px] bg-transparent"
-		role="progressbar"
-		aria-valuemin="0"
-		aria-valuemax="100"
-		aria-valuenow={Math.round(progress)}
-	>
-		<!-- Real Loading Progress Bar with SuperApp Gradient & Soft Dissolve -->
-		<div
-			class="h-full bg-gradient-to-r from-[#5B4DFF] via-indigo-500 to-[#6366F1] relative rounded-r-full"
-			style="
+  <div
+    class="fixed top-0 left-0 right-0 z-[99999] pointer-events-none h-[2.5px] bg-transparent"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={Math.round(progress)}
+  >
+    <!-- Real Loading Progress Bar (Dual Mode: Royal Violet Light | Neon Emerald Dark) -->
+    <div
+      class="h-full bg-gradient-to-r from-[#5B4DFF] via-indigo-500 to-[#6366F1] dark:from-[#00A856] dark:via-[#00EB79] dark:to-emerald-300 relative rounded-r-full"
+      style="
 				width: {progress}%;
 				opacity: {opacity};
 				transition: width 380ms cubic-bezier(0.2, 0.8, 0.25, 1), opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
-				box-shadow: 0 0 10px rgba(91, 77, 255, 0.65), 0 0 4px rgba(99, 102, 241, 0.45);
+				box-shadow: 0 0 10px var(--color-primary);
 			"
-		>
-			<!-- Leading Edge Glowing Peg / Soft Light -->
-			<div
-				class="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-white/80 blur-[0.5px] rounded-r-full"
-			></div>
-			<div
-				class="absolute -right-1 -top-[1.5px] w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#ffffff,0_0_12px_#5B4DFF]"
-			></div>
-		</div>
-	</div>
+    >
+      <!-- Leading Edge Glowing Peg / Soft Light -->
+      <div
+        class="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-white/80 blur-[0.5px] rounded-r-full"
+      ></div>
+      <div
+        class="absolute -right-1 -top-[1.5px] w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#ffffff,0_0_12px_var(--color-primary)]"
+      ></div>
+    </div>
+  </div>
 {/if}

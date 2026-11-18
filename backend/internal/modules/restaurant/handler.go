@@ -49,7 +49,10 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 		protected.Post("/", h.CreateRestaurant)
 		protected.Put("/{id}", h.UpdateRestaurant)
 		protected.Put("/{id}/status", h.UpdateStatus)
+		protected.Put("/{id}/busy", h.UpdateBusy)
 		protected.Post("/{id}/products", h.CreateProduct)
+		protected.Put("/{id}/products/{productId}", h.UpdateProduct)
+		protected.Delete("/{id}/products/{productId}", h.DeleteProduct)
 		protected.Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
 	})
 }
@@ -294,6 +297,30 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 	response.Success(w, http.StatusOK, "Restaurant status updated", map[string]string{"status": req.Status})
 }
 
+func (h *RestaurantHandler) UpdateBusy(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		return
+	}
+
+	var req struct {
+		IsBusy bool `json:"is_busy"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if err := h.service.UpdateBusy(r.Context(), id, req.IsBusy); err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Busy status updated", map[string]bool{"is_busy": req.IsBusy})
+}
+
 func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	merchantID, err := uuid.Parse(idStr)
@@ -339,6 +366,53 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 	}
 
 	response.Success(w, http.StatusOK, "Item availability updated", map[string]bool{"is_available": req.IsAvailable})
+}
+
+func (h *RestaurantHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		return
+	}
+	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+
+	var req UpdateProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	product, err := h.service.UpdateProduct(r.Context(), merchantID, productID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Product updated successfully", product)
+}
+
+func (h *RestaurantHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		return
+	}
+	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+
+	if err := h.service.DeleteProduct(r.Context(), merchantID, productID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Product deleted successfully", nil)
 }
 
 func (h *RestaurantHandler) GetFavorites(w http.ResponseWriter, r *http.Request) {
@@ -439,8 +513,10 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 	if limit <= 0 {
 		limit = 20
 	}
+	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
-	result, err := h.service.SearchMerchants(r.Context(), q, limit, offset)
+	result, err := h.service.SearchMerchants(r.Context(), q, limit, offset, lat, lng)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
 		return
@@ -465,8 +541,10 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 	if limit <= 0 {
 		limit = 20
 	}
+	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
-	result, err := h.service.SearchProducts(r.Context(), q, merchantID, limit, offset)
+	result, err := h.service.SearchProducts(r.Context(), q, merchantID, limit, offset, lat, lng)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
 		return

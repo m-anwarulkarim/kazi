@@ -23,6 +23,7 @@
 	import { toast } from 'svelte-sonner';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 
 	interface RestaurantItem {
 		id: string;
@@ -91,7 +92,7 @@
 	// Voice search state
 	let isListening = $state(false);
 	let voiceSupported = $state(false);
-	let voiceLang = $state<'bn-BD' | 'en-US'>('bn-BD');
+	let voiceLang = $state<'bn-BD' | 'en-US'>('en-US');
 	let micPermissionBlocked = $state(false);
 	let recognition: any = null;
 
@@ -159,26 +160,50 @@
 		}
 	];
 
-	const trendingSearches = [
-		{ name: 'কাচ্চি বিরিয়ানি', category: 'বিরিয়ানি', icon: '🍛', count: '1.2k+ অর্ডার' },
-		{ name: 'জুসি বিফ বার্গার', category: 'বার্গার', icon: '🍔', count: '850+ অর্ডার' },
-		{ name: 'চিকেন চিজ পিজ্জা', category: 'পিজ্জা', icon: '🍕', count: '640+ অর্ডার' },
-		{ name: 'টার্বো দুধ ও ডিম', category: '১০-মি. গ্রোসারি', icon: '⚡', count: '2.1k+ অর্ডার' },
-		{ name: 'ক্রিস্পি ফ্রাইড চিকেন', category: 'চিকেন', icon: '🍗', count: '520+ অর্ডার' },
-		{ name: 'শাহী মোরগ পোলাও', category: 'পোলাও', icon: '🍲', count: '410+ অর্ডার' },
-		{ name: 'কোল্ড কফি ও পানীয়', category: 'পানীয়', icon: '🥤', count: '380+ অর্ডার' },
-		{ name: 'টাটকা মিষ্টি ও দই', category: 'বেকারি', icon: '🍰', count: '290+ অর্ডার' }
-	];
+	const trendingSearches = $derived(
+		i18n.isBangla
+			? [
+					{ name: 'কাচ্চি বিরিয়ানি', query: 'Kacchi Biryani', category: 'বিরিয়ানি', icon: '🍛', count: '1.2k+ অর্ডার' },
+					{ name: 'জুসি বিফ বার্গার', query: 'Beef Burger', category: 'বার্গার', icon: '🍔', count: '850+ অর্ডার' },
+					{ name: 'চিকেন চিজ পিজ্জা', query: 'Chicken Pizza', category: 'পিজ্জা', icon: '🍕', count: '640+ অর্ডার' },
+					{ name: 'টার্বো দুধ ও ডিম', query: 'Milk', category: '১০-মি. গ্রোসারি', icon: '⚡', count: '2.1k+ অর্ডার' },
+					{ name: 'ক্রিস্পি ফ্রাইড চিকেন', query: 'Fried Chicken', category: 'চিকেন', icon: '🍗', count: '520+ অর্ডার' },
+					{ name: 'শাহী মোরগ পোলাও', query: 'Morog Polao', category: 'পোলাও', icon: '🍲', count: '410+ অর্ডার' },
+					{ name: 'কোল্ড কফি ও পানীয়', query: 'Coffee', category: 'পানীয়', icon: '🥤', count: '380+ অর্ডার' },
+					{ name: 'টাটকা মিষ্টি ও দই', query: 'Dessert', category: 'বেকারি', icon: '🍰', count: '290+ অর্ডার' }
+				]
+			: [
+					{ name: 'Kacchi Biryani', query: 'Kacchi Biryani', category: 'Biryani', icon: '🍛', count: '1.2k+ orders' },
+					{ name: 'Juicy Beef Burger', query: 'Beef Burger', category: 'Burger', icon: '🍔', count: '850+ orders' },
+					{ name: 'Chicken Cheese Pizza', query: 'Chicken Pizza', category: 'Pizza', icon: '🍕', count: '640+ orders' },
+					{ name: 'Turbo Milk & Eggs', query: 'Milk', category: '10-min Grocery', icon: '⚡', count: '2.1k+ orders' },
+					{ name: 'Crispy Fried Chicken', query: 'Fried Chicken', category: 'Chicken', icon: '🍗', count: '520+ orders' },
+					{ name: 'Shahi Morog Polao', query: 'Morog Polao', category: 'Polao', icon: '🍲', count: '410+ orders' },
+					{ name: 'Cold Coffee & Drinks', query: 'Coffee', category: 'Drinks', icon: '🥤', count: '380+ orders' },
+					{ name: 'Fresh Sweets & Yogurt', query: 'Dessert', category: 'Bakery', icon: '🍰', count: '290+ orders' }
+				]
+	);
 
 	// Smart fallback suggestions (shown when nothing found)
-	const fallbackCategories = [
-		{ label: 'বিরিয়ানি', query: 'biryani', icon: '🍛' },
-		{ label: 'বার্গার', query: 'burger', icon: '🍔' },
-		{ label: 'পিজ্জা', query: 'pizza', icon: '🍕' },
-		{ label: 'চিকেন', query: 'chicken', icon: '🍗' },
-		{ label: 'ভর্তা-ভাজি', query: 'rice', icon: '🍚' },
-		{ label: 'ডেজার্ট', query: 'dessert', icon: '🍰' }
-	];
+	const fallbackCategories = $derived(
+		i18n.isBangla
+			? [
+					{ label: 'বিরিয়ানি', query: 'biryani', icon: '🍛' },
+					{ label: 'বার্গার', query: 'burger', icon: '🍔' },
+					{ label: 'পিজ্জা', query: 'pizza', icon: '🍕' },
+					{ label: 'চিকেন', query: 'chicken', icon: '🍗' },
+					{ label: 'ভর্তা-ভাজি', query: 'rice', icon: '🍚' },
+					{ label: 'ডেজার্ট', query: 'dessert', icon: '🍰' }
+				]
+			: [
+					{ label: 'Biryani', query: 'biryani', icon: '🍛' },
+					{ label: 'Burger', query: 'burger', icon: '🍔' },
+					{ label: 'Pizza', query: 'pizza', icon: '🍕' },
+					{ label: 'Chicken', query: 'chicken', icon: '🍗' },
+					{ label: 'Rice & Curry', query: 'rice', icon: '🍚' },
+					{ label: 'Dessert', query: 'dessert', icon: '🍰' }
+				]
+	);
 
 	// Local filter on prop data
 	const filteredRestaurants = $derived.by(() => {
@@ -278,7 +303,7 @@
 		const SpeechRec =
 			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 		if (!SpeechRec) {
-			toast.error('আপনার ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Google Chrome বা Edge ব্যবহার করুন।');
+			toast.error(i18n.isBangla ? 'আপনার ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Google Chrome বা Edge ব্যবহার করুন।' : 'Voice search is not supported in your browser. Please use Google Chrome or Edge.');
 			return;
 		}
 
@@ -304,7 +329,7 @@
 			} catch (permErr: any) {
 				console.warn('Microphone permission check error:', permErr);
 				micPermissionBlocked = true;
-				toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+				toast.error(i18n.isBangla ? 'মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।' : 'Microphone permission denied! Allow it from the address bar lock icon.', { duration: 6000 });
 				return;
 			}
 		}
@@ -356,7 +381,7 @@
 					searchQuery = spokenText;
 					searchModal.searchQuery = spokenText;
 					if (onSelectKeyword) onSelectKeyword(spokenText);
-					toast.success(`"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...`);
+					toast.success(i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`);
 					runApiSearch(spokenText);
 				}
 			};
@@ -370,21 +395,21 @@
 				if (capturedVoiceText.trim() && !hasExecutedSearch) {
 					hasExecutedSearch = true;
 					runApiSearch(capturedVoiceText.trim());
-					toast.success(`"${capturedVoiceText.trim()}" দিয়ে সার্চ করা হচ্ছে...`);
+					toast.success(i18n.isBangla ? `"${capturedVoiceText.trim()}" দিয়ে সার্চ করা হচ্ছে...` : `Searching for "${capturedVoiceText.trim()}"...`);
 					return;
 				}
 
 				if (err === 'not-allowed' || err === 'service-not-allowed') {
 					micPermissionBlocked = true;
-					toast.error('মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।', { duration: 6000 });
+					toast.error(i18n.isBangla ? 'মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।' : 'Microphone permission denied! Allow it from the address bar.', { duration: 6000 });
 				} else if (err === 'no-speech') {
-					toast.info(`কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।`);
+					toast.info(i18n.isBangla ? `কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।` : `No speech detected. Tap the mic again (${voiceLang === 'bn-BD' ? 'Bangla' : 'English'}).`);
 				} else if (err === 'audio-capture') {
-					toast.error('কোনো কার্যকর মাইক্রোফোন পাওয়া যায়নি। মাইক্রোফোন অন করুন।');
+					toast.error(i18n.isBangla ? 'কোনো কার্যকর মাইক্রোফোন পাওয়া যায়নি। মাইক্রোফোন অন করুন।' : 'No working microphone found. Please enable your mic.');
 				} else if (err === 'network') {
-					toast.error('স্পিচ সার্ভার সংযোগে সমস্যা। ইন্টারনেট সংযোগ চেক করুন।');
+					toast.error(i18n.isBangla ? 'স্পিচ সার্ভার সংযোগে সমস্যা। ইন্টারনেট সংযোগ চেক করুন।' : 'Speech server network error. Please check your connection.');
 				} else if (err !== 'aborted') {
-					toast.info('ভয়েস শুনতে পাইনি। আবার মাইকে চাপুন।');
+					toast.info(i18n.isBangla ? 'ভয়েস শুনতে পাইনি। আবার মাইকে চাপুন।' : 'Could not hear your voice. Please tap the mic again.');
 				}
 			};
 
@@ -397,7 +422,7 @@
 					searchQuery = spokenText;
 					searchModal.searchQuery = spokenText;
 					if (onSelectKeyword) onSelectKeyword(spokenText);
-					toast.success(`"${spokenText}" দিয়ে খুঁজছি...`);
+					toast.success(i18n.isBangla ? `"${spokenText}" দিয়ে খুঁজছি...` : `Searching for "${spokenText}"...`);
 					runApiSearch(spokenText);
 				}
 			};
@@ -407,7 +432,7 @@
 		} catch (err: any) {
 			console.error('Failed to start speech recognition:', err);
 			isListening = false;
-			toast.error('ভয়েস সার্চ চালু করতে সমস্যা হয়েছে।');
+			toast.error(i18n.isBangla ? 'ভয়েস সার্চ চালু করতে সমস্যা হয়েছে।' : 'Failed to start voice search.');
 		}
 	}
 
@@ -430,7 +455,7 @@
 		if (!file) return;
 
 		if (!file.type.startsWith('image/')) {
-			toast.error('শুধু ছবির ফাইল দিন (JPG, PNG, WEBP)');
+			toast.error(i18n.isBangla ? 'শুধু ছবির ফাইল দিন (JPG, PNG, WEBP)' : 'Please upload an image file (JPG, PNG, WEBP)');
 			return;
 		}
 
@@ -457,9 +482,11 @@
 			if (!res.ok || !data) {
 				const raw = data?.message || data?.error || '';
 				if (raw.includes('{') || raw.includes('API error') || res.status >= 500) {
-					imageSearchError = 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে ব্যস্ত। অনুগ্রহ করে আবার চেষ্টা করুন।';
+					imageSearchError = i18n.isBangla
+						? 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে ব্যস্ত। অনুগ্রহ করে আবার চেষ্টা করুন।'
+						: 'AI image analysis is temporarily busy. Please try again.';
 				} else {
-					imageSearchError = raw || 'AI বিশ্লেষণ ব্যর্থ হয়েছে';
+					imageSearchError = raw || (i18n.isBangla ? 'AI বিশ্লেষণ ব্যর্থ হয়েছে' : 'AI analysis failed');
 				}
 				toast.error(imageSearchError);
 				return;
@@ -484,13 +511,17 @@
 					apiMerchants = result.merchants.hits;
 				}
 
-				toast.success(`AI ছবি শনাক্ত করেছে: ${detectedFoods.slice(0, 3).join(', ')}`);
+				toast.success(
+					i18n.isBangla
+						? `AI ছবি শনাক্ত করেছে: ${detectedFoods.slice(0, 3).join(', ')}`
+						: `AI detected: ${detectedFoods.slice(0, 3).join(', ')}`
+				);
 			} else {
-				imageSearchError = 'ছবিতে কোনো খাবার শনাক্ত করা যায়নি';
+				imageSearchError = i18n.isBangla ? 'ছবিতে কোনো খাবার শনাক্ত করা যায়নি' : 'No food items detected in the image';
 				toast.error(imageSearchError);
 			}
 		} catch {
-			imageSearchError = 'সংযোগ ব্যর্থ হয়েছে';
+			imageSearchError = i18n.isBangla ? 'সংযোগ ব্যর্থ হয়েছে' : 'Connection failed';
 			toast.error(imageSearchError);
 		} finally {
 			isImageSearching = false;
@@ -519,7 +550,7 @@
 			1,
 			[]
 		);
-		if (added) toast.success(`"${dish.name}" কার্টে যোগ করা হয়েছে!`);
+		if (added) toast.success(i18n.isBangla ? `"${dish.name}" কার্টে যোগ করা হয়েছে!` : `Added "${dish.name}" to cart!`);
 	}
 
 	function getRestaurantName(r: RestaurantItem) {
@@ -581,16 +612,16 @@
 
 	<!-- Modal -->
 	<div
-		class="fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/10"
+		class="public-main fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white dark:bg-[#081C15] rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-white/15 ring-1 ring-slate-900/10 dark:ring-[#00EB79]/10"
 	>
 		<!-- ── HEADER: Search input + Voice + Image + Close ── -->
 		<div class="p-3 sm:p-3.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 shrink-0">
 			<!-- Search pill -->
 			<div
-				class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 focus-within:bg-white dark:focus-within:bg-slate-800/90 focus-within:ring-2 focus-within:ring-[#5B4DFF]/30 rounded-2xl border border-slate-200/80 dark:border-slate-700 transition-all px-3 py-2"
+				class="flex-1 relative flex items-center bg-slate-100/90 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 focus-within:bg-white dark:focus-within:bg-slate-800/90 focus-within:ring-2 focus-within:ring-[#00EB79]/30 rounded-2xl border border-slate-200/80 dark:border-slate-700 transition-all px-3 py-2"
 			>
 				<div
-					class="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#5B4DFF] to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs mr-2"
+					class="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#072B1F] to-[#0B3D2C] border border-[#00EB79]/20 text-white flex items-center justify-center shrink-0 shadow-2xs mr-2"
 				>
 					<Flame class="w-3.5 h-3.5" />
 				</div>
@@ -599,7 +630,7 @@
 					bind:this={inputEl}
 					type="text"
 					bind:value={searchQuery}
-					placeholder="খাবার, রেস্তোরাঁ বা গ্রোসারি খুঁজুন..."
+					placeholder={i18n.isBangla ? 'খাবার, রেস্তোরাঁ বা গ্রোসারি খুঁজুন...' : 'Search food, restaurants, or groceries...'}
 					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
 				/>
 
@@ -626,13 +657,13 @@
 				<button
 					type="button"
 					onclick={isListening ? stopVoice : startVoice}
-					title={isListening ? 'থামান' : 'ভয়েসে বলুন (যেমন: কাচ্চি)'}
+					title={isListening ? (i18n.isBangla ? 'থামান' : 'Stop') : (i18n.isBangla ? 'ভয়েসে বলুন (যেমন: কাচ্চি)' : 'Voice search (e.g. Biryani)')}
 					aria-label="Voice search"
 					class={[
 						'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
 						isListening
 							? 'bg-red-500 text-white animate-pulse shadow-lg shadow-red-200 dark:shadow-red-950'
-							: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-violet-300'
+							: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#00EB79] dark:hover:text-violet-300'
 					].join(' ')}
 				>
 					{#if isListening}
@@ -648,17 +679,17 @@
 				type="button"
 				onclick={triggerImageUpload}
 				disabled={isImageSearching}
-				title="ছবি দিয়ে খাবার খুঁজুন"
+				title={i18n.isBangla ? 'ছবি দিয়ে খাবার খুঁজুন' : 'Search food by photo'}
 				aria-label="Image search"
 				class={[
 					'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
 					isImageSearching
-						? 'bg-violet-100 dark:bg-violet-900/40 text-[#5B4DFF] dark:text-violet-300'
-						: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-violet-300'
+						? 'bg-violet-100 dark:bg-violet-900/40 text-[#00EB79] dark:text-violet-300'
+						: 'bg-slate-100 dark:bg-slate-800 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-slate-500 dark:text-slate-400 hover:text-[#00EB79] dark:hover:text-violet-300'
 				].join(' ')}
 			>
 				{#if isImageSearching}
-					<Loader class="w-4 h-4 animate-spin text-[#5B4DFF] dark:text-violet-400" />
+					<Loader class="w-4 h-4 animate-spin text-[#00EB79] dark:text-violet-400" />
 				{:else}
 					<Camera class="w-4 h-4" />
 				{/if}
@@ -678,9 +709,9 @@
 		<!-- ── Image searching indicator ── -->
 		{#if isImageSearching}
 			<div class="px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 flex items-center gap-2 shrink-0">
-				<Loader class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400 animate-spin shrink-0" />
-				<span class="text-xs text-[#5B4DFF] dark:text-violet-300 font-bold">
-					AI ছবি বিশ্লেষণ করছে... খাবার শনাক্ত করা হচ্ছে...
+				<Loader class="w-4 h-4 text-[#00EB79] dark:text-violet-400 animate-spin shrink-0" />
+				<span class="text-xs text-[#00EB79] dark:text-violet-300 font-bold">
+					{i18n.isBangla ? 'AI ছবি বিশ্লেষণ করছে... খাবার শনাক্ত করা হচ্ছে...' : 'AI is analyzing the image... detecting dishes...'}
 				</span>
 			</div>
 		{/if}
@@ -688,11 +719,11 @@
 		<!-- ── AI-detected foods label ── -->
 		{#if detectedFoods.length > 0}
 			<div class="px-4 py-2 bg-violet-50 border-b border-violet-100 flex items-center gap-2 shrink-0">
-				<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
-				<span class="text-xs text-[#5B4DFF] font-semibold">AI ধরেছে:</span>
+				<Sparkles class="w-3.5 h-3.5 text-[#00EB79] shrink-0" />
+				<span class="text-xs text-[#00EB79] font-semibold">{i18n.isBangla ? 'AI ধরেছে:' : 'AI detected:'}</span>
 				<div class="flex flex-wrap gap-1">
 					{#each detectedFoods as food}
-						<span class="text-[11px] bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold px-2 py-0.5 rounded-full">
+						<span class="text-[11px] bg-[#00EB79]/10 text-[#00EB79] font-bold px-2 py-0.5 rounded-full">
 							{food}
 						</span>
 					{/each}
@@ -706,7 +737,7 @@
 				<div class="flex items-center gap-2">
 					<div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></div>
 					<span class="text-xs text-red-600 dark:text-red-400 font-bold">
-						শুনছি... {voiceLang === 'bn-BD' ? 'বাংলায় বলুন' : 'Speak in English'}
+						{voiceLang === 'bn-BD' ? 'শুনছি... বাংলায় বলুন' : 'Listening... Speak in English'}
 					</span>
 				</div>
 				<div class="flex items-center gap-1.5">
@@ -714,7 +745,7 @@
 						type="button"
 						onclick={toggleVoiceLang}
 						class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
-						title="ভাষা পরিবর্তন করতে ক্লিক করুন"
+						title={i18n.isBangla ? 'ভাষা পরিবর্তন করতে ক্লিক করুন' : 'Click to switch language'}
 					>
 						{voiceLang === 'bn-BD' ? '🗣️ বাংলা' : '🗣️ English'}
 					</button>
@@ -723,7 +754,7 @@
 						onclick={stopVoice}
 						class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
 					>
-						থামান
+						{i18n.isBangla ? 'থামান' : 'Stop'}
 					</button>
 				</div>
 			</div>
@@ -735,10 +766,17 @@
 				<div class="flex items-start gap-2.5">
 					<span class="text-base leading-none shrink-0 mt-0.5">🔒</span>
 					<div class="space-y-1.5">
-						<p class="font-bold text-amber-900 dark:text-amber-100">মাইক্রোফোন অনুমতি প্রয়োজন:</p>
+						<p class="font-bold text-amber-900 dark:text-amber-100">
+							{i18n.isBangla ? 'মাইক্রোফোন অনুমতি প্রয়োজন:' : 'Microphone permission required:'}
+						</p>
 						<ol class="list-decimal list-inside text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
-							<li>অ্যাড্রেস বারের শুরুতে থাকা <b>(i)</b> বা তালার আইকন থেকে <b>Microphone: Allow</b> করুন</li>
-							<li>অথবা নিচের বাটনে ক্লিক করে ব্রাউজারকে সরাসরি অনুমতি দিন</li>
+							{#if i18n.isBangla}
+								<li>অ্যাড্রেস বারের শুরুতে থাকা <b>(i)</b> বা তালার আইকন থেকে <b>Microphone: Allow</b> করুন</li>
+								<li>অথবা নিচের বাটনে ক্লিক করে ব্রাউজারকে সরাসরি অনুমতি দিন</li>
+							{:else}
+								<li>Click the <b>(i)</b> or lock icon in the address bar and set <b>Microphone: Allow</b></li>
+								<li>Or click the button below to grant permission directly</li>
+							{/if}
 						</ol>
 						<button
 							type="button"
@@ -746,7 +784,7 @@
 							class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
 						>
 							<Mic class="w-3.5 h-3.5" />
-							<span>মাইক্রোফোন চালু করুন (Allow)</span>
+							<span>{i18n.isBangla ? 'মাইক্রোফোন চালু করুন (Allow)' : 'Allow Microphone'}</span>
 						</button>
 					</div>
 				</div>
@@ -766,8 +804,8 @@
 			<!-- Brand carousel (always visible) -->
 			<div class="p-4 bg-slate-50/50 dark:bg-slate-800/40">
 				<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
-					<span>জনপ্রিয় ব্র্যান্ড ও রেস্তোরাঁ</span>
+					<Sparkles class="w-3.5 h-3.5 text-[#00EB79]" />
+					<span>{i18n.isBangla ? 'জনপ্রিয় ব্র্যান্ড ও রেস্তোরাঁ' : 'Popular Brands & Restaurants'}</span>
 				</div>
 				<div class="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
 					{#each featuredBrands as brand (brand.id)}
@@ -776,14 +814,14 @@
 							onclick={() => handleSelectKeyword(brand.name)}
 							class="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none"
 						>
-							<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-violet-100 dark:border-slate-700 group-hover:border-[#5B4DFF] transition-all overflow-hidden bg-white dark:bg-slate-800 shadow-2xs">
+							<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-violet-100 dark:border-slate-700 group-hover:border-[#00EB79] transition-all overflow-hidden bg-white dark:bg-slate-800 shadow-2xs">
 								<img
 									src={brand.logoUrl}
 									alt={brand.name}
 									class="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform"
 								/>
 							</div>
-							<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors truncate max-w-[68px] text-center">
+							<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors truncate max-w-[68px] text-center">
 								{brand.name}
 							</span>
 						</button>
@@ -796,15 +834,15 @@
 				{#if apiMerchants.length > 0}
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-							<Store class="w-4 h-4 text-[#5B4DFF]" />
-							<span>রেস্তোরাঁ ({apiMerchants.length})</span>
+							<Store class="w-4 h-4 text-[#00EB79]" />
+							<span>{i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurants'} ({apiMerchants.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each apiMerchants.slice(0, 4) as r}
 								<a
 									href="/restaurants/{r.slug || r.id}"
 									onclick={handleClose}
-									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
+									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#00EB79]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
 								>
 									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
@@ -814,7 +852,7 @@
 										/>
 									</div>
 									<div class="min-w-0 flex-1">
-										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
+										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors">
 											{r.business_name || ''}
 										</h4>
 										{#if r.rating_avg}
@@ -834,15 +872,15 @@
 				{#if filteredRestaurants.length > 0 && apiMerchants.length === 0}
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-							<Store class="w-4 h-4 text-[#5B4DFF]" />
-							<span>রেস্তোরাঁ ({filteredRestaurants.length})</span>
+							<Store class="w-4 h-4 text-[#00EB79]" />
+							<span>{i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurants'} ({filteredRestaurants.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each filteredRestaurants.slice(0, 4) as r}
 								<a
 									href="/restaurants/{r.slug || r.id}"
 									onclick={handleClose}
-									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B4DFF]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
+									class="p-2.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 hover:border-[#00EB79]/40 hover:shadow-xs transition-all flex items-center gap-3 group"
 								>
 									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
@@ -852,7 +890,7 @@
 										/>
 									</div>
 									<div class="min-w-0 flex-1">
-										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
+										<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors">
 											{getRestaurantName(r)}
 										</h4>
 										<div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -864,7 +902,7 @@
 												<span>•</span>
 											{/if}
 											{#if getRestaurantPrepTime(r)}
-												<span>{getRestaurantPrepTime(r)} মিনিট</span>
+												<span>{getRestaurantPrepTime(r)} {i18n.isBangla ? 'মিনিট' : 'min'}</span>
 											{/if}
 										</div>
 									</div>
@@ -880,7 +918,9 @@
 						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-emerald-600" />
 							<span>
-								{detectedFoods.length > 0 ? 'AI-পাওয়া আইটেমস' : 'খাবার আইটেমস'}
+								{detectedFoods.length > 0
+									? (i18n.isBangla ? 'AI-পাওয়া আইটেমস' : 'AI-Detected Items')
+									: (i18n.isBangla ? 'খাবার আইটেমস' : 'Menu Items')}
 								({apiProducts.length})
 							</span>
 						</div>
@@ -896,7 +936,7 @@
 											{/if}
 										</div>
 										<div class="min-w-0">
-											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#5B4DFF] dark:group-hover:text-violet-400 transition-colors">
+											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors">
 												{product.name}
 											</h4>
 											{#if product.description}
@@ -912,15 +952,15 @@
 										onclick={() => handleAddToCart({
 											id: product.id,
 											restaurantId: product.merchant_id || '',
-											restaurantName: 'রেস্তোরাঁ',
+											restaurantName: i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant',
 											name: product.name,
 											basePrice: Math.round(product.price / 100),
 											discountPrice: 0,
 											imageUrl: product.image_urls?.[0]
 										})}
-										class="w-8 h-8 rounded-full bg-[#5B4DFF]/10 dark:bg-violet-950/60 hover:bg-[#5B4DFF] text-[#5B4DFF] dark:text-violet-300 hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
+										class="w-8 h-8 rounded-full bg-[#00EB79]/10 dark:bg-violet-950/60 hover:bg-[#00EB79] text-[#00EB79] dark:text-violet-300 hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
 										aria-label="Add to cart"
-										title="কার্টে যোগ করুন"
+										title={i18n.isBangla ? 'কার্টে যোগ করুন' : 'Add to cart'}
 									>
 										<Plus class="w-4 h-4" />
 									</button>
@@ -935,7 +975,7 @@
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-emerald-600" />
-							<span>খাবার ({filteredDishes.length})</span>
+							<span>{i18n.isBangla ? 'খাবার' : 'Dishes'} ({filteredDishes.length})</span>
 						</div>
 						<div class="divide-y divide-slate-100">
 							{#each filteredDishes.slice(0, 8) as dish}
@@ -965,7 +1005,7 @@
 									<button
 										type="button"
 										onclick={() => handleAddToCart(dish)}
-										class="w-8 h-8 rounded-full bg-[#5B4DFF]/10 hover:bg-[#5B4DFF] text-[#5B4DFF] hover:text-white flex items-center justify-center transition-all shrink-0"
+										class="w-8 h-8 rounded-full bg-[#00EB79]/10 hover:bg-[#00EB79] text-[#00EB79] hover:text-[#04110D] flex items-center justify-center transition-all shrink-0"
 										aria-label="Add to cart"
 									>
 										<Plus class="w-4 h-4" />
@@ -983,25 +1023,25 @@
 							<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
 								🔍
 							</div>
-							<h3 class="text-sm font-bold text-slate-800">
-								"{searchQuery}" এর জন্য কিছু পাওয়া যায়নি
+							<h3 class="text-sm font-bold text-slate-800 dark:text-white">
+								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
 							</h3>
 							<p class="text-xs text-slate-400">
-								হয়তো এটি আপনার এলাকায় নেই। নিচের বিকল্পগুলো দেখুন:
+								{i18n.isBangla ? 'হয়তো এটি আপনার এলাকায় নেই। নিচের বিকল্পগুলো দেখুন:' : 'It may not be available in your area. Try these popular options:'}
 							</p>
 						</div>
 
 						<!-- Fallback category chips -->
 						<div>
 							<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-								আপনার পছন্দ হতে পারে
+								{i18n.isBangla ? 'আপনার পছন্দ হতে পারে' : 'You might like'}
 							</div>
 							<div class="flex flex-wrap gap-2">
 								{#each fallbackCategories as cat}
 									<button
 										type="button"
 										onclick={() => handleSelectKeyword(cat.query)}
-										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#5B4DFF]/10 hover:text-[#5B4DFF] text-slate-700 text-xs font-semibold transition-colors"
+										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 text-xs font-semibold transition-colors"
 									>
 										<span>{cat.icon}</span>
 										<span>{cat.label}</span>
@@ -1012,18 +1052,23 @@
 
 						<!-- Tip for image/voice -->
 						<div class="bg-violet-50 rounded-2xl p-3 flex items-start gap-2.5">
-							<Sparkles class="w-4 h-4 text-[#5B4DFF] mt-0.5 shrink-0" />
+							<Sparkles class="w-4 h-4 text-[#00EB79] mt-0.5 shrink-0" />
 							<div class="text-xs text-slate-600">
-								<span class="font-bold text-[#5B4DFF]">AI টিপস:</span>
-								খাবারের ছবি তুলে
-								<button
-									type="button"
-									onclick={triggerImageUpload}
-									class="font-bold text-[#5B4DFF] underline underline-offset-2"
-								>
-									ক্যামেরা আইকনে
-								</button>
-								দিন অথবা মাইক চেপে মুখে বলুন — AI খুঁজে দেবে!
+								{#if i18n.isBangla}
+									<span class="font-bold text-[#00EB79]">AI টিপস:</span>
+									খাবারের ছবি তুলে
+									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
+										ক্যামেরা আইকনে
+									</button>
+									দিন অথবা মাইক চেপে মুখে বলুন — AI খুঁজে দেবে!
+								{:else}
+									<span class="font-bold text-[#00EB79]">AI Tip:</span>
+									Tap the
+									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
+										camera icon
+									</button>
+									to upload a dish photo or use the mic to search by voice!
+								{/if}
 							</div>
 						</div>
 					</div>
@@ -1031,29 +1076,29 @@
 			{:else}
 				<!-- ── Default: Trending Searches ── -->
 				<div class="p-4 space-y-2.5">
-					<div class="text-xs font-bold text-slate-900 tracking-tight flex items-center gap-1.5 pb-1">
+					<div class="text-xs font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 pb-1">
 						<TrendingUp class="w-4 h-4 text-rose-500" />
-						<span>জনপ্রিয় অনুসন্ধান</span>
+						<span>{i18n.isBangla ? 'জনপ্রিয় অনুসন্ধান' : 'Trending Searches'}</span>
 					</div>
-					<div class="divide-y divide-slate-100">
+					<div class="divide-y divide-slate-100 dark:divide-slate-800">
 						{#each trendingSearches as item}
 							<button
 								type="button"
-								onclick={() => handleSelectKeyword(item.name)}
-								class="w-full py-3 flex items-center justify-between text-left hover:bg-slate-50/80 px-2 rounded-xl transition-colors group"
+								onclick={() => handleSelectKeyword(item.query)}
+								class="w-full py-3 flex items-center justify-between text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 px-2 rounded-xl transition-colors group"
 							>
 								<div class="flex items-center gap-3">
 									<span class="text-xl shrink-0 group-hover:scale-110 transition-transform">
 										{item.icon}
 									</span>
 									<div>
-										<div class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#5B4DFF] transition-colors">
+										<div class="text-xs sm:text-sm font-bold text-slate-800 dark:text-white group-hover:text-[#00EB79] transition-colors">
 											{item.name}
 										</div>
 										<div class="text-[10px] text-slate-400">{item.category}</div>
 									</div>
 								</div>
-								<span class="text-[11px] font-semibold text-slate-400 group-hover:text-[#5B4DFF] transition-colors">
+								<span class="text-[11px] font-semibold text-slate-400 group-hover:text-[#00EB79] transition-colors">
 									{item.count}
 								</span>
 							</button>
@@ -1062,36 +1107,36 @@
 				</div>
 
 				<!-- AI features hint (shown on initial state) -->
-				<div class="p-4 bg-gradient-to-r from-violet-50 to-indigo-50 mx-3 mb-3 rounded-2xl border border-violet-100">
-					<div class="text-xs font-bold text-[#5B4DFF] mb-2 flex items-center gap-1.5">
+				<div class="p-4 bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-emerald-950/40 dark:to-teal-950/40 mx-3 mb-3 rounded-2xl border border-violet-100 dark:border-emerald-900/40">
+					<div class="text-xs font-bold text-[#00EB79] mb-2 flex items-center gap-1.5">
 						<Sparkles class="w-3.5 h-3.5" />
-						AI দিয়ে খুঁজুন
+						{i18n.isBangla ? 'AI দিয়ে খুঁজুন' : 'Search with AI'}
 					</div>
 					<div class="grid grid-cols-2 gap-2">
 						<button
 							type="button"
 							onclick={isListening ? stopVoice : startVoice}
-							class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-violet-200 hover:border-[#5B4DFF] hover:shadow-sm transition-all group"
+							class="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-violet-200 dark:border-slate-700 hover:border-[#00EB79] hover:shadow-sm transition-all group"
 						>
-							<div class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
+							<div class="w-7 h-7 rounded-lg bg-[#00EB79]/10 text-[#00EB79] flex items-center justify-center shrink-0">
 								<Mic class="w-3.5 h-3.5" />
 							</div>
 							<div class="text-left">
-								<div class="text-[11px] font-bold text-slate-800">ভয়েসে বলুন</div>
-								<div class="text-[10px] text-slate-400">বাংলায় বলুন</div>
+								<div class="text-[11px] font-bold text-slate-800 dark:text-white">{i18n.isBangla ? 'ভয়েসে বলুন' : 'Voice Search'}</div>
+								<div class="text-[10px] text-slate-400">{i18n.isBangla ? 'বাংলায় বলুন' : 'Speak naturally'}</div>
 							</div>
 						</button>
 						<button
 							type="button"
 							onclick={triggerImageUpload}
-							class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-violet-200 hover:border-[#5B4DFF] hover:shadow-sm transition-all group"
+							class="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-violet-200 dark:border-slate-700 hover:border-[#00EB79] hover:shadow-sm transition-all group"
 						>
-							<div class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
+							<div class="w-7 h-7 rounded-lg bg-[#00EB79]/10 text-[#00EB79] flex items-center justify-center shrink-0">
 								<Camera class="w-3.5 h-3.5" />
 							</div>
 							<div class="text-left">
-								<div class="text-[11px] font-bold text-slate-800">ছবি দিয়ে খুঁজুন</div>
-								<div class="text-[10px] text-slate-400">AI চিনবে</div>
+								<div class="text-[11px] font-bold text-slate-800 dark:text-white">{i18n.isBangla ? 'ছবি দিয়ে খুঁজুন' : 'Photo Search'}</div>
+								<div class="text-[10px] text-slate-400">{i18n.isBangla ? 'AI চিনবে' : 'AI recognition'}</div>
 							</div>
 						</button>
 					</div>
@@ -1100,10 +1145,10 @@
 		</div>
 
 		<!-- ── FOOTER ── -->
-		<div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
-			<span>২৫-৩৫ মিনিটে দ্রুততম ডেলিভারি</span>
-			<button type="button" onclick={handleClose} class="font-bold text-[#5B4DFF] hover:underline">
-				বন্ধ করুন
+		<div class="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
+			<span>{i18n.isBangla ? '২৫-৩৫ মিনিটে দ্রুততম ডেলিভারি' : 'Fast delivery in 25–35 mins'}</span>
+			<button type="button" onclick={handleClose} class="font-bold text-[#00EB79] hover:underline">
+				{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
 			</button>
 		</div>
 	</div>

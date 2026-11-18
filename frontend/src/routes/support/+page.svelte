@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -15,7 +16,12 @@
 		Loader2,
 		ArrowRight,
 		TicketCheck,
-		RefreshCw
+		RefreshCw,
+		Sparkles,
+		Send,
+		MessageSquare,
+		Bot,
+		ShieldCheck
 	} from 'lucide-svelte';
 
 	interface SupportTicket {
@@ -34,6 +40,22 @@
 		created_at: string;
 	}
 
+	interface SupportMessage {
+		id: string;
+		role: 'user' | 'assistant';
+		content: string;
+		suggestions?: string[];
+		action?: { type: string; payload?: any };
+		time: string;
+	}
+
+	interface SupportApiResponse {
+		reply: string;
+		action?: { type: string; payload?: any };
+		suggestions?: string[];
+		order_context?: string;
+	}
+
 	const categories = [
 		{ value: 'FOOD_QUALITY', label: 'খাবারের মান সমস্যা' },
 		{ value: 'DELIVERY_ISSUE', label: 'ডেলিভারি সমস্যা' },
@@ -42,6 +64,7 @@
 		{ value: 'OTHER', label: 'অন্যান্য' }
 	];
 
+	let activeView = $state<'ai' | 'tickets'>('ai');
 	let tickets = $state<SupportTicket[]>([]);
 	let loading = $state(true);
 	let submitting = $state(false);
@@ -50,6 +73,78 @@
 	let formSubject = $state('');
 	let formDescription = $state('');
 	let formOrderId = $state('');
+
+	let supportInput = $state('');
+	let supportLoading = $state(false);
+	let supportMessages = $state<SupportMessage[]>([
+		{
+			id: 'welcome',
+			role: 'assistant',
+			content: 'আসসালামু আলাইকুম! আমি KAZI Care ২৪/৭ AI কাস্টমার সাপোর্ট। আপনার অর্ডার, ডেলিভারি বা রিফান্ড সম্পর্কিত যেকোনো প্রশ্ন জিজ্ঞাসা করুন — আমি এখনই সমাধান করছি।',
+			suggestions: ['আমার অর্ডার কোথায়?', 'দেরি হচ্ছে কেন?', 'রিফান্ড পলিসি কী?', 'সাপোর্ট টিকিট খুলুন'],
+			time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		}
+	]);
+
+	async function sendSupportMessage(customText?: string) {
+		const text = customText || supportInput;
+		if (!text.trim() || supportLoading) return;
+
+		const userMsg: SupportMessage = {
+			id: 'usr_' + Date.now(),
+			role: 'user',
+			content: text.trim(),
+			time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		};
+
+		supportMessages = [...supportMessages, userMsg];
+		if (!customText) supportInput = '';
+		supportLoading = true;
+
+		try {
+			const res = await api.post<SupportApiResponse>('/ai/support/chat', {
+				message: text.trim(),
+				language: i18n.locale
+			});
+
+			if (res.success && res.data) {
+				const botMsg: SupportMessage = {
+					id: 'bot_' + Date.now(),
+					role: 'assistant',
+					content: res.data.reply,
+					suggestions: res.data.suggestions,
+					action: res.data.action,
+					time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+				};
+				supportMessages = [...supportMessages, botMsg];
+			} else {
+				throw new Error('Support API error');
+			}
+		} catch {
+			supportMessages = [
+				...supportMessages,
+				{
+					id: 'err_' + Date.now(),
+					role: 'assistant',
+					content: 'দুঃখিত, সংযোগে সামান্য সমস্যা হয়েছে। নিচের বোতাম চেপে সরাসরি সাপোর্ট টিকিট তৈরি করতে পারেন।',
+					action: { type: 'create_ticket', payload: { subject: text } },
+					time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+				}
+			];
+		} finally {
+			supportLoading = false;
+		}
+	}
+
+	function handleActionClick(action: { type: string; payload?: any }) {
+		if (action.type === 'create_ticket') {
+			activeView = 'tickets';
+			if (action.payload?.subject) {
+				formSubject = action.payload.subject;
+			}
+			toast.info('সাপোর্ট টিকেট ফর্মে নিয়ে আসা হয়েছে। অনুগ্রহ করে বিবরণ দিন।');
+		}
+	}
 
 	async function loadTickets() {
 		try {
@@ -155,7 +250,7 @@
 		<!-- Header -->
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 			<div class="flex items-center gap-3">
-				<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25">
+				<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#072B1F] to-[#0B3D2C] border border-[#00EB79]/20 flex items-center justify-center text-white shadow-sm shadow-[#00EB79]/25">
 					<Headphones class="w-6 h-6" />
 				</div>
 				<div>
@@ -172,11 +267,180 @@
 			</a>
 		</div>
 
+		<!-- Tabs: 24/7 AI Support vs Tickets -->
+		<div class="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+			<button
+				type="button"
+				onclick={() => (activeView = 'ai')}
+				class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer {activeView === 'ai' ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-sm border border-slate-200/50 dark:border-slate-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+			>
+				<Sparkles class="w-4 h-4 text-violet-600" />
+				<span>KAZI Care ২৪/৭ AI সাপোর্ট (ইনস্ট্যান্ট)</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => (activeView = 'tickets')}
+				class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer {activeView === 'tickets' ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-sm border border-slate-200/50 dark:border-slate-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+			>
+				<TicketCheck class="w-4 h-4" />
+				<span>সাপোর্ট টিকেট ও রিফান্ড ({tickets.length})</span>
+			</button>
+		</div>
+
+		{#if activeView === 'ai'}
+			<!-- 24/7 AI Support Assistant Container -->
+			<div class="space-y-6">
+				<!-- Quick Highlights -->
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+					<div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3 shadow-2xs">
+						<div class="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-600 flex items-center justify-center shrink-0">
+							<Clock class="w-4.5 h-4.5" />
+						</div>
+						<div>
+							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">তাৎক্ষণিক সহায়তা</p>
+							<p class="text-[11px] text-slate-500">বিনা অপেক্ষায় ২৪/৭ উত্তর</p>
+						</div>
+					</div>
+
+					<div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3 shadow-2xs">
+						<div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+							<ShieldCheck class="w-4.5 h-4.5" />
+						</div>
+						<div>
+							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">সহজ রিফান্ড পলিসি</p>
+							<p class="text-[11px] text-slate-500">ডেলিভারির ২ ঘণ্টার মধ্যে দাবি</p>
+						</div>
+					</div>
+
+					<div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3 shadow-2xs">
+						<div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+							<Headphones class="w-4.5 h-4.5" />
+						</div>
+						<div>
+							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">হিউম্যান এসকেলেশন</p>
+							<p class="text-[11px] text-slate-500">প্রয়োজনে ১ ক্লিকে টিকিট</p>
+						</div>
+					</div>
+				</div>
+
+				<!-- Chat Box -->
+				<div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col h-[520px]">
+					<!-- Chat Header -->
+					<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+						<div class="flex items-center gap-3">
+							<div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#072B1F] via-[#0B3D2C] to-[#062218] text-white flex items-center justify-center shadow-xs">
+								<Bot class="w-4 h-4" />
+							</div>
+							<div>
+								<h3 class="text-xs font-black text-slate-900 dark:text-white">KAZI Care AI Assistant</h3>
+								<p class="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
+									<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+									অনলাইন ও সক্রিয় (Gemini 2.0 Flash)
+								</p>
+							</div>
+						</div>
+						<Button
+							variant="outline"
+							size="sm"
+							class="text-xs rounded-xl h-8 text-slate-600 cursor-pointer"
+							onclick={() => (activeView = 'tickets')}
+						>
+							সাপোর্ট টিকিট ফর্ম
+						</Button>
+					</div>
+
+					<!-- Message Stream -->
+					<div class="flex-1 overflow-y-auto p-4 space-y-4">
+						{#each supportMessages as msg (msg.id)}
+							{#if msg.role === 'user'}
+								<div class="flex justify-end">
+									<div class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-xs bg-[#00EB79] text-[#04110D] text-xs leading-relaxed shadow-xs">
+										{msg.content}
+										<div class="text-[9px] text-indigo-200 text-right mt-1">{msg.time}</div>
+									</div>
+								</div>
+							{:else}
+								<div class="flex justify-start">
+									<div class="max-w-[85%] space-y-2">
+										<div class="px-4 py-3 rounded-2xl rounded-bl-xs bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 text-xs leading-relaxed whitespace-pre-line border border-slate-200/50 dark:border-slate-700/50">
+											{msg.content}
+											<div class="text-[9px] text-slate-400 mt-1">{msg.time}</div>
+										</div>
+
+										{#if msg.action}
+											<div class="ml-1">
+												<button
+													type="button"
+													onclick={() => msg.action && handleActionClick(msg.action)}
+													class="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+												>
+													<Plus class="w-3.5 h-3.5" />
+													<span>সাপোর্ট টিকেট ফর্মে যান</span>
+												</button>
+											</div>
+										{/if}
+
+										{#if msg.suggestions && msg.suggestions.length > 0}
+											<div class="flex flex-wrap gap-1.5 ml-1 pt-1">
+												{#each msg.suggestions as sug}
+													<button
+														type="button"
+														onclick={() => sendSupportMessage(sug)}
+														class="px-3 py-1 rounded-full bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-violet-400 hover:text-violet-600 transition-all cursor-pointer shadow-2xs"
+													>
+														{sug}
+													</button>
+												{/each}
+											</div>
+										{/if}
+									</div>
+								</div>
+							{/if}
+						{/each}
+
+						{#if supportLoading}
+							<div class="flex justify-start">
+								<div class="px-4 py-2.5 rounded-2xl rounded-bl-xs bg-slate-100 dark:bg-slate-800 flex items-center gap-2">
+									<Loader2 class="w-3.5 h-3.5 animate-spin text-violet-600" />
+									<span class="text-xs text-slate-500">KAZI Care সমাধান খুঁজছে...</span>
+								</div>
+							</div>
+						{/if}
+					</div>
+
+					<!-- Chat Input Bar -->
+					<div class="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+						<form
+							onsubmit={(e) => {
+								e.preventDefault();
+								sendSupportMessage();
+							}}
+							class="flex items-center gap-2"
+						>
+							<input
+								type="text"
+								bind:value={supportInput}
+								placeholder="আপনার প্রশ্ন বা সমস্যা লিখুন (যেমন: 'আমার অর্ডার কোথায়?')..."
+								class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30"
+								disabled={supportLoading}
+							/>
+							<Button
+								type="submit"
+								disabled={!supportInput.trim() || supportLoading}
+								class="rounded-xl bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] h-10 px-4 text-xs font-bold cursor-pointer"
+							>
+								<Send class="w-3.5 h-3.5" />
+							</Button>
+						</form>
+					</div>
+				</div>
+			</div>
+		{:else}
 		<!-- Create Ticket Form -->
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 			<CardHeader class="pb-3">
 				<CardTitle class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-					<Plus class="w-4 h-4 text-[#5B4DFF]" />
+					<Plus class="w-4 h-4 text-[#00EB79]" />
 					নতুন সাপোর্ট টিকেট তৈরি করুন
 				</CardTitle>
 			</CardHeader>
@@ -188,7 +452,7 @@
 						<select
 							id="category"
 							bind:value={formCategory}
-							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all"
+							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:bg-white transition-all"
 						>
 							{#each categories as cat}
 								<option value={cat.value}>{cat.label}</option>
@@ -228,14 +492,14 @@
 						bind:value={formDescription}
 						placeholder="আপনার সমস্যার বিস্তারিত বিবরণ দিন (কমপক্ষে ১০ অক্ষর)..."
 						rows="4"
-						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:bg-white transition-all resize-none"
+						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:bg-white transition-all resize-none"
 					></textarea>
 				</div>
 
 				<Button
 					onclick={createTicket}
 					disabled={submitting}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-indigo-700 text-white text-xs font-bold px-6 py-2.5 shadow-sm"
+					class="rounded-xl bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] text-xs font-bold px-6 py-2.5 shadow-sm"
 				>
 					{#if submitting}
 						<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
@@ -252,12 +516,12 @@
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-					<Clock class="w-4.5 h-4.5 text-[#5B4DFF]" />
+					<Clock class="w-4.5 h-4.5 text-[#00EB79]" />
 					আমার টিকেটসমূহ
 				</h2>
 				<button
 					onclick={loadTickets}
-					class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] flex items-center gap-1.5 transition-colors"
+					class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#00EB79] flex items-center gap-1.5 transition-colors"
 				>
 					<RefreshCw class="w-3.5 h-3.5" />
 					রিফ্রেশ
@@ -287,7 +551,7 @@
 								<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 									<div class="flex-1 min-w-0 space-y-1.5">
 										<div class="flex items-center gap-2 flex-wrap">
-											<span class="text-xs font-mono font-bold text-[#5B4DFF]">
+											<span class="text-xs font-mono font-bold text-[#00EB79]">
 												{ticket.ticket_number}
 											</span>
 											<Badge variant="outline" class="text-[10px] font-bold {badge.class}">
@@ -332,5 +596,6 @@
 				</div>
 			{/if}
 		</div>
+		{/if}
 	</div>
 </div>

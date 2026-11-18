@@ -260,15 +260,15 @@
 
 <div class="min-h-[calc(100vh-140px)] flex items-center justify-center py-10 sm:py-16 px-4 relative overflow-hidden">
 	<!-- Decorative ambient gradient blobs matching homepage -->
-	<div class="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-violet-400/20 dark:bg-violet-600/15 blur-3xl pointer-events-none"></div>
-	<div class="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-pink-400/20 dark:bg-pink-600/15 blur-3xl pointer-events-none"></div>
-	<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-indigo-400/10 dark:bg-indigo-600/10 blur-3xl pointer-events-none"></div>
+	<div class="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#00EB79]/15 blur-3xl pointer-events-none"></div>
+	<div class="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
+	<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
 
 	<div class="relative w-full max-w-md">
 		<!-- Brand header -->
 		<div class="text-center mb-6">
 			<a href="/" class="inline-flex items-center gap-3 group">
-				<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-[#5B4DFF] flex items-center justify-center text-white shadow-lg shadow-violet-500/25 group-hover:scale-105 transition-transform">
+				<div class="w-12 h-12 rounded-2xl bg-[#00EB79] flex items-center justify-center text-[#04110D] shadow-lg shadow-[#00EB79]/25 group-hover:scale-105 transition-transform">
 					<Flame class="w-6 h-6" />
 				</div>
 				<div class="text-left">
@@ -325,7 +325,10 @@
 					</div>
 
 					<div class="space-y-1.5">
-						<label class="text-xs font-bold text-slate-700 dark:text-slate-300">পাসওয়ার্ড</label>
+						<div class="flex items-center justify-between">
+							<label class="text-xs font-bold text-slate-700 dark:text-slate-300">পাসওয়ার্ড</label>
+							<a href="/forgot-password" class="text-[11px] font-bold text-violet-600 dark:text-violet-400 hover:underline">পাসওয়ার্ড ভুলে গেছেন?</a>
+						</div>
 						<div class="relative">
 							<Lock class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
 							<input
@@ -352,7 +355,7 @@
 					<Button
 						onclick={handleLogin}
 						disabled={auth.loading}
-						class="w-full h-11 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all mt-2 cursor-pointer"
+						class="w-full h-11 rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all mt-2 cursor-pointer"
 					>
 						{#if auth.loading}
 							<Loader2 class="w-4 h-4 mr-2 animate-spin" />
@@ -390,7 +393,7 @@
 						<Button
 							onclick={handleSendOtp}
 							disabled={auth.loading}
-							class="w-full h-11 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all cursor-pointer"
+							class="w-full h-11 rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all cursor-pointer"
 						>
 							{#if auth.loading}
 								<Loader2 class="w-4 h-4 mr-2 animate-spin" />
@@ -430,7 +433,7 @@
 						<Button
 							onclick={handleVerifyOtp}
 							disabled={auth.loading}
-							class="w-full h-11 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all cursor-pointer"
+							class="w-full h-11 rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition-all cursor-pointer"
 						>
 							{#if auth.loading}
 								<Loader2 class="w-4 h-4 mr-2 animate-spin" />
@@ -506,7 +509,7 @@
 								<button
 									type="button"
 									onclick={() => (regRole = role)}
-									class="py-2.5 rounded-2xl text-xs font-bold transition-all border cursor-pointer {regRole === role ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow-xs font-black' : 'bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/20 hover:text-slate-900 dark:hover:text-white'}"
+									class="py-2.5 rounded-2xl text-xs font-bold transition-all border cursor-pointer {regRole === role ? 'bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] text-white border-transparent shadow-xs font-black' : 'bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/20 hover:text-slate-900 dark:hover:text-white'}"
 								>
 									<div class="text-base mb-0.5">{emoji}</div>
 									{label}
@@ -518,7 +521,7 @@
 					<Button
 						onclick={handleRegister}
 						disabled={auth.loading}
-						class="w-full h-11 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 mt-1 transition-all cursor-pointer"
+						class="w-full h-11 rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 mt-1 transition-all cursor-pointer"
 					>
 						{#if auth.loading}
 							<Loader2 class="w-4 h-4 mr-2 animate-spin" />

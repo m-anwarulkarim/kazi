@@ -229,7 +229,7 @@
 	});
 
 	// Filtered Bot Logs
-	const filteredBots = $derived(() => {
+	const filteredBots = $derived.by(() => {
 		return botLogs.filter((b) => {
 			if (selectedCategory === 'search' && b.bot_type !== 'SEARCH_ENGINE') return false;
 			if (selectedCategory === 'ai' && b.bot_type !== 'AI_CRAWLER') return false;
@@ -239,17 +239,17 @@
 			if (searchQuery.trim()) {
 				const q = searchQuery.toLowerCase();
 				return (
-					b.bot_name.toLowerCase().includes(q) ||
-					b.ip_address.toLowerCase().includes(q) ||
-					b.path_url.toLowerCase().includes(q) ||
-					b.user_agent.toLowerCase().includes(q)
+					(b.bot_name || '').toLowerCase().includes(q) ||
+					(b.ip_address || '').toLowerCase().includes(q) ||
+					(b.path_url || '').toLowerCase().includes(q) ||
+					(b.user_agent || '').toLowerCase().includes(q)
 				);
 			}
 			return true;
 		});
 	});
 
-	const blockedCount = $derived(() => botLogs.filter((b) => b.action_taken === 'BLOCKED').length);
+	const blockedCount = $derived(botLogs.filter((b) => b.action_taken === 'BLOCKED').length);
 
 	function formatTimeAgo(dateString: string): string {
 		try {
@@ -447,10 +447,10 @@
 				</div>
 			</div>
 			<div class="text-2xl lg:text-3xl font-black text-slate-900 mt-2">
-				{blockedCount()}
+				{blockedCount}
 			</div>
 			<div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-				<span class="text-rose-600 font-bold">{blockedCount()} আইপি</span>
+				<span class="text-rose-600 font-bold">{blockedCount} আইপি</span>
 				<span>সক্রিয়ভাবে অবরুদ্ধ</span>
 			</div>
 		</div>
@@ -639,7 +639,7 @@
 							? 'bg-slate-900 text-white font-bold shadow-2xs'
 							: 'text-slate-600 hover:text-slate-900'}"
 					>
-						Blocked ({blockedCount()})
+						Blocked ({blockedCount})
 					</button>
 				</div>
 
@@ -671,14 +671,14 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100 bg-white">
-					{#if filteredBots().length === 0}
+					{#if filteredBots.length === 0}
 						<tr>
 							<td colspan="7" class="py-8 text-center text-slate-400">
 								কোনো বট রেকর্ড পাওয়া যায়নি।
 							</td>
 						</tr>
 					{:else}
-						{#each filteredBots() as bot (bot.id)}
+						{#each filteredBots as bot (bot.id)}
 							<tr class="hover:bg-slate-50/60 transition-colors {bot.action_taken === 'BLOCKED' ? 'bg-rose-50/40' : ''}">
 								<!-- Bot Name & User-Agent -->
 								<td class="py-3.5 px-4">

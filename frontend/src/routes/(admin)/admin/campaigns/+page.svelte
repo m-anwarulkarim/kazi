@@ -45,25 +45,104 @@
 	}
 
 	let coupons = $state<Coupon[]>([]);
+	let adminCampaigns = $state<any[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
 	let page = $state(1);
 	const limit = 20;
+	let showCreateModal = $state(false);
+	let savingCampaign = $state(false);
+	let campForm = $state({
+		name: '',
+		code: '',
+		discount_type: 'percentage',
+		discount_value: 15,
+		budget: 500000
+	});
 
-	let activeCount = $derived(coupons.filter((c) => c.is_active).length);
+	async function createCampaign() {
+		if (!campForm.name.trim() || !campForm.code.trim()) {
+			toast.error('ক্যাম্পেইনের নাম এবং কুপন কোড লিখুন');
+			return;
+		}
+		savingCampaign = true;
+		try {
+			const now = new Date();
+			const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+			const res = await api.post('/admin/campaigns', {
+				name: campForm.name.trim(),
+				coupon_code: campForm.code.trim().toUpperCase(),
+				campaign_type: campForm.discount_type === 'free_delivery' ? 'free_delivery' : 'discount',
+				discount_type: campForm.discount_type,
+				discount_value: Number(campForm.discount_value) || 0,
+				budget: Number(campForm.budget) || 0,
+				starts_at: now.toISOString(),
+				ends_at: nextMonth.toISOString()
+			});
+			if (res.success) {
+				toast.success('নতুন ক্যাম্পেইন তৈরি হয়েছে!');
+				showCreateModal = false;
+				campForm.name = '';
+				campForm.code = '';
+				await loadCoupons();
+			} else {
+				toast.error(res.error || 'তৈরি করা যায়নি');
+			}
+		} catch {
+			toast.error('সার্ভার ত্রুটি');
+		} finally {
+			savingCampaign = false;
+		}
+	}
+
+	async function toggleCampaign(camp: any) {
+		try {
+			const res = await api.put(`/admin/campaigns/${camp.id}`, { is_active: !camp.is_active });
+			if (res.success) {
+				camp.is_active = !camp.is_active;
+				toast.success(camp.is_active ? 'ক্যাম্পেইন সক্রিয় করা হয়েছে' : 'ক্যাম্পেইন নিষ্ক্রিয় করা হয়েছে');
+			}
+		} catch {
+			toast.error('স্ট্যাটাস আপডেট ব্যর্থ');
+		}
+	}
+
+	async function deleteCampaign(id: string) {
+		if (!confirm('এই ক্যাম্পেইনটি মুছে ফেলতে চান?')) return;
+		try {
+			const res = await api.delete(`/admin/campaigns/${id}`);
+			if (res.success) {
+				adminCampaigns = adminCampaigns.filter((c) => c.id !== id);
+				toast.success('ক্যাম্পেইন মুছে ফেলা হয়েছে');
+			}
+		} catch {
+			toast.error('মুছতে ব্যর্থ');
+		}
+	}
+
+	let activeCount = $derived(coupons.filter((c) => c.is_active).length + adminCampaigns.filter((c) => c.is_active).length);
 	let expiredCount = $derived(
 		coupons.filter((c) => new Date(c.expires_at) < new Date()).length
 	);
-	let totalUsed = $derived(coupons.reduce((sum, c) => sum + c.used_count, 0));
+	let totalUsed = $derived(
+		coupons.reduce((sum, c) => sum + c.used_count, 0) + adminCampaigns.reduce((sum, c) => sum + (c.used_count || 0), 0)
+	);
 
 	async function loadCoupons() {
 		try {
 			loading = true;
 			const offset = (page - 1) * limit;
-			const res = await api.get<CouponListResponse>(`/promotions/coupons?limit=${limit}&offset=${offset}`);
-			if (res.success && res.data) {
-				coupons = res.data.coupons ?? [];
-				total = res.data.total ?? 0;
+			const [couponRes, campRes] = await Promise.all([
+				api.get<CouponListResponse>(`/promotions/coupons?limit=${limit}&offset=${offset}`),
+				api.get<any[]>('/admin/campaigns')
+			]);
+			if (couponRes.success && couponRes.data) {
+				coupons = couponRes.data.coupons ?? [];
+				total = couponRes.data.total ?? coupons.length;
+			}
+			if (campRes.success && Array.isArray(campRes.data)) {
+				adminCampaigns = campRes.data;
+				total = coupons.length + adminCampaigns.length;
 			}
 		} catch {
 			toast.error('ক্যাম্পেইন লোড করতে সমস্যা হয়েছে');
@@ -123,14 +202,36 @@
 				রিফ্রেশ
 			</Button>
 			<Button
-				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-4 text-xs gap-2 shadow-md shadow-[#5B4DFF]/25"
-				onclick={() => toast.info('কুপন তৈরির ফিচার শীঘ্রই আসছে')}
+				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-4 text-xs gap-2 shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
+				onclick={() => (showCreateModal = !showCreateModal)}
 			>
 				<PlusCircle class="w-3.5 h-3.5" />
 				নতুন ক্যাম্পেইন
 			</Button>
 		</div>
 	</div>
+
+	{#if showCreateModal}
+		<div class="p-6 rounded-2xl bg-white border border-violet-200 shadow-sm space-y-4">
+			<h2 class="text-sm font-black text-slate-900">নতুন প্রমোশনাল ক্যাম্পেইন ও কুপন</h2>
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+				<input bind:value={campForm.name} placeholder="ক্যাম্পেইনের নাম *" class="h-10 px-3 rounded-xl border border-slate-200 text-xs" />
+				<input bind:value={campForm.code} placeholder="কুপন কোড (যেমন: EID50) *" class="h-10 px-3 rounded-xl border border-slate-200 text-xs uppercase font-mono" />
+				<select bind:value={campForm.discount_type} class="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white">
+					<option value="percentage">শতাংশ (%)</option>
+					<option value="fixed">ফ্ল্যাট (৳)</option>
+					<option value="free_delivery">ফ্রি ডেলিভারি</option>
+				</select>
+				<input type="number" bind:value={campForm.discount_value} placeholder="ডিসকাউন্ট মান" class="h-10 px-3 rounded-xl border border-slate-200 text-xs" />
+			</div>
+			<div class="flex justify-end gap-2">
+				<Button variant="outline" size="sm" onclick={() => (showCreateModal = false)} class="rounded-xl text-xs cursor-pointer">বাতিল</Button>
+				<Button size="sm" onclick={createCampaign} disabled={savingCampaign} class="rounded-xl bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer">
+					{savingCampaign ? 'সংরক্ষণ হচ্ছে...' : 'ক্যাম্পেইন চালু করুন'}
+				</Button>
+			</div>
+		</div>
+	{/if}
 
 	<!-- Stats -->
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -174,6 +275,48 @@
 			<div class="text-3xl font-black text-amber-600 font-mono">{totalUsed}</div>
 		</div>
 	</div>
+
+	{#if adminCampaigns.length > 0}
+		<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+			<div class="p-5 border-b border-slate-100 flex items-center justify-between">
+				<h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+					<BadgeDollarSign class="w-4 h-4 text-[#5B4DFF]" />
+					অ্যাডমিন প্রমোশনাল ক্যাম্পেইনসমূহ
+					<Badge variant="outline" class="border-slate-200 text-slate-500 text-[10px]">{adminCampaigns.length}টি</Badge>
+				</h2>
+			</div>
+			<div class="divide-y divide-slate-100">
+				{#each adminCampaigns as camp}
+					<div class="p-4 flex flex-wrap items-center justify-between gap-3">
+						<div>
+							<div class="flex items-center gap-2">
+								<span class="font-bold text-sm text-slate-900">{camp.name}</span>
+								{#if camp.coupon_code}
+									<button type="button" onclick={() => copyCode(camp.coupon_code)} class="px-2 py-0.5 rounded bg-violet-50 text-[#5B4DFF] font-mono text-xs font-bold cursor-pointer">
+										{camp.coupon_code}
+									</button>
+								{/if}
+								<Badge class={camp.is_active ? 'bg-emerald-100 text-emerald-700 text-[10px]' : 'bg-slate-100 text-slate-500 text-[10px]'}>
+									{camp.is_active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+								</Badge>
+							</div>
+							<p class="text-xs text-slate-500 mt-0.5">
+								ধরন: {camp.campaign_type} · ছাড়: {camp.discount_value}{camp.discount_type === 'percentage' ? '%' : '৳'} · বাজেট: ৳{((camp.budget || 0) / 100).toLocaleString()}
+							</p>
+						</div>
+						<div class="flex items-center gap-2">
+							<Button variant="outline" size="sm" onclick={() => toggleCampaign(camp)} class="rounded-xl text-xs cursor-pointer">
+								{camp.is_active ? 'বন্ধ করুন' : 'চালু করুন'}
+							</Button>
+							<Button variant="outline" size="sm" onclick={() => deleteCampaign(camp.id)} class="rounded-xl text-xs text-rose-600 border-rose-200 cursor-pointer">
+								মুছুন
+							</Button>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
 
 	<!-- Table -->
 	<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">

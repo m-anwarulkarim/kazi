@@ -1,10 +1,12 @@
-# Environment variables
+# Environment variables & Secrets
 .env
 .env.*
 *.env
 **/.env
 **/.env.*
 !**/.env.example
+*.pem
+*.key
 
 # Operating System
 .DS_Store
@@ -20,6 +22,7 @@ Thumbs.db
 # Go build output & vendor
 backend/bin/
 backend/tmp/
+backend/server
 *.exe
 *.exe~
 *.dll
@@ -47,4 +50,5 @@ docker/data/
 pgdata/
 redisdata/
 *backup*.sql
+videoImgPcV3.mp4
 

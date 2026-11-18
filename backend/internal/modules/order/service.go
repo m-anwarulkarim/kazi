@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
@@ -23,6 +24,10 @@ type OrderService interface {
 	GetMerchantAllOrders(ctx context.Context, merchantID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
+	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
+	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
+	UploadDeliveryPhoto(ctx context.Context, orderID uuid.UUID, photoURL string) error
+	GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error)
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
 
@@ -44,16 +49,22 @@ type OrderService interface {
 	CreateRefundClaim(ctx context.Context, userID uuid.UUID, req *CreateRefundClaimRequest) (*RefundClaim, error)
 	GetRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error)
 	UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error)
+	SetMailer(mailer email.Mailer)
 }
 
 type orderService struct {
 	repo     OrderRepository
 	db       *gorm.DB
 	producer *events.Producer
+	mailer   email.Mailer
 }
 
 func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Producer) OrderService {
 	return &orderService{repo: repo, db: db, producer: producer}
+}
+
+func (s *orderService) SetMailer(mailer email.Mailer) {
+	s.mailer = mailer
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
@@ -99,6 +110,9 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 	}
 
 	deliveryFeePaisa := int64(3000)
+	if req.IsPriority {
+		deliveryFeePaisa += 2500 // ৳25 Priority Express Delivery
+	}
 	serviceFeePaisa := int64(500)
 	tipPaisa := ToPaisa(req.Tip)
 
@@ -186,6 +200,47 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 			Lat:        req.DeliveryLat,
 			Lng:        req.DeliveryLng,
 		})
+	}
+
+	if s.mailer != nil && s.db != nil {
+		go func(o models.Order, items []models.OrderItem, custID, merchID uuid.UUID, addr string) {
+			bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			var user models.User
+			if err := s.db.WithContext(bgCtx).Select("full_name", "email").Where("id = ?", custID).First(&user).Error; err != nil || user.Email == nil || *user.Email == "" {
+				return
+			}
+			merchantName := "KAZI Partner"
+			var merchant models.Merchant
+			if err := s.db.WithContext(bgCtx).Select("business_name").Where("id = ?", merchID).First(&merchant).Error; err == nil && merchant.BusinessName != "" {
+				merchantName = merchant.BusinessName
+			}
+			emailItems := make([]email.OrderEmailItem, 0, len(items))
+			for _, it := range items {
+				emailItems = append(emailItems, email.OrderEmailItem{
+					Name:     it.ProductName,
+					Quantity: it.Quantity,
+					Price:    float64(it.TotalPrice) / 100.0,
+				})
+			}
+			payMethod := "COD"
+			if o.PaymentMethod != nil && *o.PaymentMethod != "" {
+				payMethod = *o.PaymentMethod
+			}
+			_ = s.mailer.SendOrderConfirmation(bgCtx, *user.Email, email.OrderEmailData{
+				CustomerName:    user.FullName,
+				OrderNumber:     o.OrderNumber,
+				MerchantName:    merchantName,
+				DeliveryAddress: addr,
+				PaymentMethod:   payMethod,
+				SubtotalTaka:    float64(o.Subtotal) / 100.0,
+				DeliveryFeeTaka: float64(o.DeliveryFee) / 100.0,
+				DiscountTaka:    float64(o.DiscountAmount) / 100.0,
+				TotalTaka:       float64(o.TotalAmount) / 100.0,
+				Items:           emailItems,
+				CreatedAt:       o.CreatedAt,
+			})
+		}(*orderRecord, orderItems, customerID, req.MerchantID, req.DeliveryAddress)
 	}
 
 	return orderRecord, nil
@@ -483,4 +538,74 @@ func (s *orderService) UpdateRefundClaim(ctx context.Context, id uuid.UUID, req 
 		return nil, fmt.Errorf("failed to update refund claim: %w", err)
 	}
 	return &claim, nil
+}
+
+func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error {
+	orderRecord, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || orderRecord == nil {
+		return errors.New("order not found")
+	}
+	if role != "admin" && role != "super_admin" && role != "merchant" && orderRecord.UserID != userID {
+		return errors.New("unauthorized to cancel this order")
+	}
+	switch orderRecord.Status {
+	case "pending", "placed", "confirmed", "PLACED":
+		// allowed
+	default:
+		return fmt.Errorf("order cannot be cancelled once status is %s", orderRecord.Status)
+	}
+
+	now := time.Now().UTC()
+	if reason == "" {
+		reason = "Cancelled by customer"
+	}
+	cancelledBy := role
+	if cancelledBy == "" {
+		cancelledBy = "customer"
+	}
+	return s.db.WithContext(ctx).Exec(
+		`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ?`,
+		now, reason, cancelledBy, now, orderID,
+	).Error
+}
+
+func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error) {
+	orderRecord, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || orderRecord == nil {
+		return nil, errors.New("order not found")
+	}
+	if orderRecord.UserID != userID {
+		return nil, errors.New("unauthorized to tip on this order")
+	}
+	tipPaisa := ToPaisa(tipBDT)
+	if tipPaisa <= 0 {
+		return nil, errors.New("tip must be positive")
+	}
+	now := time.Now().UTC()
+	if err := s.db.WithContext(ctx).Exec(
+		`UPDATE orders SET tip_amount = tip_amount + ?, total_amount = total_amount + ?, updated_at = ? WHERE id = ?`,
+		tipPaisa, tipPaisa, now, orderID,
+	).Error; err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(ctx, orderID)
+}
+
+func (s *orderService) UploadDeliveryPhoto(ctx context.Context, orderID uuid.UUID, photoURL string) error {
+	now := time.Now().UTC()
+	return s.db.WithContext(ctx).Exec(
+		`UPDATE orders SET delivery_photo_url = ?, updated_at = ? WHERE id = ?`,
+		photoURL, now, orderID,
+	).Error
+}
+
+func (s *orderService) GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error) {
+	orderRecord, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || orderRecord == nil {
+		return nil, errors.New("order not found")
+	}
+	if orderRecord.UserID != userID {
+		return nil, errors.New("unauthorized to reorder this order")
+	}
+	return ToOrderResponse(orderRecord), nil
 }

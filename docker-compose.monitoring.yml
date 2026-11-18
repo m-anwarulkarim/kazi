@@ -1,0 +1,71 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: kazi_prometheus
+    restart: always
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus-alerts.yml:/etc/prometheus/prometheus-alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - kazi_net
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: kazi_grafana
+    restart: always
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-kazi_grafana_secure}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - kazi_net
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: kazi_loki
+    restart: always
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks:
+      - kazi_net
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: kazi_pg_exporter
+    restart: always
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-delivery_db}?sslmode=disable"
+    networks:
+      - kazi_net
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    container_name: kazi_redis_exporter
+    restart: always
+    environment:
+      REDIS_ADDR: "redis://redis:6379"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    networks:
+      - kazi_net
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: kazi_node_exporter
+    restart: always
+    networks:
+      - kazi_net
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  kazi_net:
+    external: true

@@ -40,7 +40,7 @@
 		MONTHLY: {
 			label: 'মাসিক',
 			icon: Star,
-			accent: 'from-violet-600 to-indigo-600',
+			accent: 'from-[#072B1F] via-[#0B3D2C] to-[#062218]',
 			badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
 			ring: 'ring-violet-200',
 			popular: false
@@ -192,7 +192,7 @@
 				</div>
 
 				<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
-					আনলিমিটেড <span class="text-[#5B4DFF] dark:text-amber-400">ফ্রি ডেলিভারি</span> ও<br />
+					আনলিমিটেড <span class="text-[#00EB79] dark:text-amber-400">ফ্রি ডেলিভারি</span> ও<br />
 					এক্সক্লুসিভ সুবিধা উপভোগ করুন
 				</h1>
 
@@ -252,7 +252,7 @@
 						<div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
 							<div class="space-y-3">
 								<div class="flex items-center gap-3">
-									<div class="w-12 h-12 rounded-2xl bg-gradient-to-br {planMeta[currentSub.plan]?.accent || 'from-violet-600 to-indigo-600'} flex items-center justify-center text-white shadow-sm">
+									<div class="w-12 h-12 rounded-2xl bg-gradient-to-br {planMeta[currentSub.plan]?.accent || 'from-[#072B1F] via-[#0B3D2C] to-[#062218]'} flex items-center justify-center text-white shadow-sm">
 										<Crown class="w-6 h-6" />
 									</div>
 									<div>
@@ -313,7 +313,7 @@
 		<section class="space-y-4">
 			<div class="text-center space-y-2">
 				<h2 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-2">
-					<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
+					<Sparkles class="w-5 h-5 text-[#00EB79]" />
 					<span>প্ল্যান বেছে নিন</span>
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার প্রয়োজন অনুযায়ী সবচেয়ে উপযুক্ত প্ল্যান সিলেক্ট করুন</p>
@@ -331,7 +331,7 @@
 						{@const meta = planMeta[plan.plan] || planMeta.MONTHLY}
 						{@const IconComp = meta.icon}
 						{@const isCurrentPlan = isActive && currentSub?.plan === plan.plan}
-						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {meta.popular ? 'ring-2 ring-[#5B4DFF]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
+						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {meta.popular ? 'ring-2 ring-[#00EB79]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
 							{#if meta.popular}
 								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {meta.accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
 									সবচেয়ে জনপ্রিয়
@@ -418,7 +418,7 @@
 		{#if history.length > 0}
 			<section class="space-y-4">
 				<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-					<History class="w-5 h-5 text-[#5B4DFF]" />
+					<History class="w-5 h-5 text-[#00EB79]" />
 					<span>সাবস্ক্রিপশন ইতিহাস</span>
 				</h2>
 
@@ -467,7 +467,7 @@
 		<!-- ============================================ -->
 		<section class="rounded-3xl bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] p-8 sm:p-10 space-y-6 shadow-xs dark:shadow-none">
 			<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight text-center flex items-center justify-center gap-2">
-				<Shield class="w-5 h-5 text-[#5B4DFF]" />
+				<Shield class="w-5 h-5 text-[#00EB79]" />
 				<span>প্রায়শই জিজ্ঞাসিত প্রশ্নাবলী</span>
 			</h2>
 

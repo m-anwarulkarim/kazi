@@ -4,6 +4,8 @@
 	import { api } from '$lib/api';
 	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -15,17 +17,13 @@
 		Clock,
 		CookingPot,
 		Bike,
-		Home,
-		ShieldCheck,
 		KeyRound,
-		PhoneCall,
 		MapPin,
 		RotateCw,
 		ArrowLeft,
 		Sparkles,
 		AlertCircle,
-		UtensilsCrossed,
-		ExternalLink
+		UtensilsCrossed
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -72,7 +70,15 @@
 		delivery_otp: string;
 		handover_pin?: string;
 		delivery_address: string;
+		delivery_lat?: number;
+		delivery_lng?: number;
 		delivery_notes?: string;
+		delivery_photo_url?: string;
+		cancel_reason?: string;
+		merchant_name?: string;
+		merchant_lat?: number;
+		merchant_lng?: number;
+		tip_amount?: number;
 		prep_time_minutes: number;
 		is_priority_delivery: boolean;
 		created_at: string;
@@ -94,21 +100,141 @@
 	let refreshing = $state(false);
 	let error = $state<string | null>(null);
 
-	// Real-time tracking
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let riderLocation = $state<{ lat: number; lng: number } | null>(null);
 	let unsubStatus: (() => void) | null = null;
 	let unsubLocation: (() => void) | null = null;
+	let cancelling = $state(false);
+	let tipping = $state(false);
 
-	// Status progression logic
-	const STATUS_STEPS = [
-		{ key: 'PLACED', title: 'অর্ডার প্লেসড', desc: 'অর্ডার সফলভাবে সিস্টেমে রেকর্ড হয়েছে', icon: Clock },
-		{ key: 'ACCEPTED_BY_RESTAURANT', title: 'অর্ডার গৃহীত', desc: 'রেস্তোরাঁ কিচেন অর্ডার গ্রহণ করেছে', icon: CookingPot },
-		{ key: 'PREPARING', title: 'রান্না চলছে', desc: 'খাবার রান্না ও প্যাকেজিং হচ্ছে', icon: UtensilsCrossed },
-		{ key: 'RIDER_ASSIGNED', title: 'রাইডার প্রস্তুত', desc: 'ডেলিভারি পার্টনার প্রস্তুত', icon: Bike },
-		{ key: 'PICKED_UP', title: 'অন দ্য ওয়ে', desc: 'রাইডার আপনার ঠিকানার পথে', icon: Bike },
-		{ key: 'DELIVERED', title: 'ডেলিভারি সম্পন্ন', desc: 'অর্ডার সফলভাবে পৌঁছে দেওয়া হয়েছে', icon: CheckCircle2 }
-	];
+	let restCoord = $derived<[number, number]>([
+		order?.merchant_lat || 23.7465,
+		order?.merchant_lng || 90.3742
+	]);
+	let destCoord = $derived<[number, number]>([
+		order?.delivery_lat || 23.7548,
+		order?.delivery_lng || 90.3852
+	]);
+
+	let liveRiderCoord = $derived<[number, number] | null>(
+		riderLocation && (riderLocation.lat !== 0 || riderLocation.lng !== 0)
+			? [riderLocation.lat, riderLocation.lng]
+			: order && ['RIDER_ASSIGNED', 'PICKED_UP'].includes(order.status)
+				? [
+						restCoord[0] + (destCoord[0] - restCoord[0]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15),
+						restCoord[1] + (destCoord[1] - restCoord[1]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15)
+					]
+				: null
+	);
+
+	let trackingMarkers = $derived<MapMarker[]>(
+		order
+			? [
+					{
+						id: 'restaurant',
+						lat: restCoord[0],
+						lng: restCoord[1],
+						kind: 'restaurant',
+						label: restaurant?.name || order.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant'),
+						popup: `<b>${restaurant?.name || order.merchant_name || (i18n.isBangla ? 'পিকআপ পয়েন্ট' : 'Pickup Point')}</b>`
+					},
+					{
+						id: 'customer',
+						lat: destCoord[0],
+						lng: destCoord[1],
+						kind: 'customer',
+						label: i18n.isBangla ? 'আপনার ঠিকানা' : 'Your Address',
+						popup: `<b>${i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}</b><br/>${order.delivery_address}`
+					},
+					...(liveRiderCoord
+						? [
+								{
+									id: 'rider',
+									lat: liveRiderCoord[0],
+									lng: liveRiderCoord[1],
+									kind: 'rider' as const,
+									label: i18n.isBangla ? 'রাইডার লাইভ' : 'Rider Live',
+									popup: i18n.isBangla
+										? '<b>কাজী এক্সপ্রেস রাইডার</b><br/>লাইভ GPS অবস্থান'
+										: '<b>KAZI Express Rider</b><br/>Live GPS location'
+								}
+							]
+						: [])
+				]
+			: []
+	);
+
+	let trackingPolyline = $derived<[number, number][]>(
+		liveRiderCoord ? [restCoord, liveRiderCoord, destCoord] : [restCoord, destCoord]
+	);
+
+	let canCancel = $derived(
+		order ? ['PLACED', 'ACCEPTED_BY_RESTAURANT'].includes(order.status) : false
+	);
+
+	async function handleCancelOrder() {
+		if (!order || !canCancel) return;
+		const msg = i18n.isBangla ? 'আপনি কি নিশ্চিতভাবে এই অর্ডারটি বাতিল করতে চান?' : 'Are you sure you want to cancel this order?';
+		if (!confirm(msg)) return;
+		cancelling = true;
+		try {
+			const res = await api.put(`/orders/${order.id}/cancel`, {
+				reason: i18n.isBangla ? 'কাস্টমার অর্ডার বাতিল করেছেন' : 'Cancelled by customer'
+			});
+			if (res.success) {
+				toast.success(i18n.isBangla ? 'অর্ডার সফলভাবে বাতিল করা হয়েছে' : 'Order cancelled successfully');
+				fetchOrderDetails(true);
+			} else {
+				toast.error(res.error || (i18n.isBangla ? 'অর্ডার বাতিল করা সম্ভব হয়নি' : 'Could not cancel order'));
+			}
+		} catch (e: any) {
+			toast.error(e?.message || (i18n.isBangla ? 'অর্ডার বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel order'));
+		} finally {
+			cancelling = false;
+		}
+	}
+
+	async function handleAddTip(amount: number) {
+		if (!order) return;
+		tipping = true;
+		try {
+			const res = await api.post<OrderData>(`/orders/${order.id}/tip`, { tip: amount });
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? `রাইডারকে ৳${amount} টিপস যুক্ত করা হয়েছে! ধন্যবাদ`
+						: `Added ৳${amount} tip for your rider! Thank you`
+				);
+				fetchOrderDetails(true);
+			} else {
+				toast.error(res.error || (i18n.isBangla ? 'টিপস যুক্ত করা যায়নি' : 'Could not add tip'));
+			}
+		} catch (e: any) {
+			toast.error(e?.message || (i18n.isBangla ? 'টিপস যুক্ত করতে সমস্যা হয়েছে' : 'Failed to add tip'));
+		} finally {
+			tipping = false;
+		}
+	}
+
+	const STATUS_STEPS = $derived(
+		i18n.isBangla
+			? [
+					{ key: 'PLACED', title: 'অর্ডার প্লেসড', desc: 'অর্ডার সফলভাবে সিস্টেমে রেকর্ড হয়েছে', icon: Clock },
+					{ key: 'ACCEPTED_BY_RESTAURANT', title: 'অর্ডার গৃহীত', desc: 'রেস্তোরাঁ কিচেন অর্ডার গ্রহণ করেছে', icon: CookingPot },
+					{ key: 'PREPARING', title: 'রান্না চলছে', desc: 'খাবার রান্না ও প্যাকেজিং হচ্ছে', icon: UtensilsCrossed },
+					{ key: 'RIDER_ASSIGNED', title: 'রাইডার প্রস্তুত', desc: 'ডেলিভারি পার্টনার প্রস্তুত', icon: Bike },
+					{ key: 'PICKED_UP', title: 'অন দ্য ওয়ে', desc: 'রাইডার আপনার ঠিকানার পথে', icon: Bike },
+					{ key: 'DELIVERED', title: 'ডেলিভারি সম্পন্ন', desc: 'অর্ডার সফলভাবে পৌঁছে দেওয়া হয়েছে', icon: CheckCircle2 }
+				]
+			: [
+					{ key: 'PLACED', title: 'Order Placed', desc: 'Your order has been received', icon: Clock },
+					{ key: 'ACCEPTED_BY_RESTAURANT', title: 'Accepted', desc: 'Restaurant kitchen confirmed', icon: CookingPot },
+					{ key: 'PREPARING', title: 'Preparing', desc: 'Cooking & packing your meal', icon: UtensilsCrossed },
+					{ key: 'RIDER_ASSIGNED', title: 'Rider Ready', desc: 'Delivery partner assigned', icon: Bike },
+					{ key: 'PICKED_UP', title: 'On the Way', desc: 'Rider is heading to you', icon: Bike },
+					{ key: 'DELIVERED', title: 'Delivered', desc: 'Order delivered safely', icon: CheckCircle2 }
+				]
+	);
 
 	function getStepStatus(stepKey: string, currentStatus: string) {
 		const orderFlow = ['PLACED', 'ACCEPTED_BY_RESTAURANT', 'PREPARING', 'RIDER_ASSIGNED', 'PICKED_UP', 'DELIVERED'];
@@ -123,23 +249,24 @@
 	}
 
 	function getStatusBadge(status: string) {
+		const bn = i18n.isBangla;
 		switch (status) {
 			case 'PLACED':
-				return { label: 'অর্ডার প্রাপ্ত', class: 'bg-amber-100 text-amber-800 border-amber-200' };
+				return { label: bn ? 'অর্ডার প্রাপ্ত' : 'Order Placed', class: 'bg-amber-100 text-amber-800 border-amber-200' };
 			case 'ACCEPTED_BY_RESTAURANT':
-				return { label: 'কিচেনে গৃহীত', class: 'bg-blue-100 text-blue-800 border-blue-200' };
+				return { label: bn ? 'কিচেনে গৃহীত' : 'Accepted', class: 'bg-blue-100 text-blue-800 border-blue-200' };
 			case 'PREPARING':
-				return { label: 'রান্না চলছে', class: 'bg-purple-100 text-purple-800 border-purple-200 animate-pulse' };
+				return { label: bn ? 'রান্না চলছে' : 'Preparing', class: 'bg-purple-100 text-purple-800 border-purple-200 animate-pulse' };
 			case 'READY_FOR_PICKUP':
-				return { label: 'পিকআপের জন্য তৈরি', class: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
+				return { label: bn ? 'পিকআপের জন্য তৈরি' : 'Ready for Pickup', class: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
 			case 'RIDER_ASSIGNED':
-				return { label: 'রাইডার অ্যাসাইনড', class: 'bg-cyan-100 text-cyan-800 border-cyan-200' };
+				return { label: bn ? 'রাইডার অ্যাসাইনড' : 'Rider Assigned', class: 'bg-cyan-100 text-cyan-800 border-cyan-200' };
 			case 'PICKED_UP':
-				return { label: 'রাইডার রওনা দিয়েছে', class: 'bg-emerald-100 text-emerald-800 border-emerald-200 animate-bounce' };
+				return { label: bn ? 'রাইডার রওনা দিয়েছে' : 'On the Way', class: 'bg-emerald-100 text-emerald-800 border-emerald-200 animate-bounce' };
 			case 'DELIVERED':
-				return { label: 'ডেলিভারি সম্পন্ন', class: 'bg-green-100 text-green-800 border-green-200' };
+				return { label: bn ? 'ডেলিভারি সম্পন্ন' : 'Delivered', class: 'bg-green-100 text-green-800 border-green-200' };
 			case 'CANCELLED':
-				return { label: 'বাতিলকৃত', class: 'bg-rose-100 text-rose-800 border-rose-200' };
+				return { label: bn ? 'বাতিলকৃত' : 'Cancelled', class: 'bg-rose-100 text-rose-800 border-rose-200' };
 			default:
 				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
@@ -157,10 +284,10 @@
 					fetchRestaurant(order.restaurant_id);
 				}
 			} else {
-				error = res.error || 'অর্ডারের বিবরণ লোড করা যায়নি';
+				error = res.error || (i18n.isBangla ? 'অর্ডারের বিবরণ লোড করা যায়নি' : 'Could not load order details');
 			}
-		} catch (e) {
-			error = 'সার্ভার যোগাযোগে সমস্যা হয়েছে';
+		} catch {
+			error = i18n.isBangla ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error';
 		} finally {
 			if (!silent) loading = false;
 			refreshing = false;
@@ -184,7 +311,9 @@
 			const newStatus = msg.status ? normalizeStatus(msg.status) : '';
 			if (order && newStatus) order.status = newStatus;
 			fetchOrderDetails(true);
-			if (newStatus) toast.info(`অর্ডার স্ট্যাটাস আপডেট: ${newStatus}`);
+			if (newStatus) {
+				toast.info(i18n.isBangla ? `অর্ডার স্ট্যাটাস আপডেট: ${newStatus}` : `Order status updated: ${newStatus}`);
+			}
 		});
 		unsubLocation = ws.on('LOCATION_UPDATE', (msg) => {
 			if (msg.driver_lat != null && msg.driver_lng != null) {
@@ -210,12 +339,11 @@
 </script>
 
 <svelte:head>
-	<title>লাইভ অর্ডার ট্র্যাকিং | #{order?.order_number || orderId} | KAZI</title>
+	<title>{i18n.isBangla ? 'লাইভ অর্ডার ট্র্যাকিং' : 'Live Order Tracking'} | #{order?.order_number || orderId} | KAZI</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-4xl mx-auto space-y-6">
-		<!-- Header Navigation -->
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-3">
 				<a href="/">
@@ -225,16 +353,16 @@
 				</a>
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<span>অর্ডার লাইভ ট্র্যাকিং</span>
+						<span>{i18n.isBangla ? 'অর্ডার লাইভ ট্র্যাকিং' : 'Live Order Tracking'}</span>
 						{#if order?.is_priority_delivery}
 							<Badge class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
 								<Sparkles class="w-3 h-3" />
-								<span>টার্বো ডেলিভারি</span>
+								<span>{i18n.isBangla ? 'টার্বো ডেলিভারি' : 'Turbo Delivery'}</span>
 							</Badge>
 						{/if}
 					</h1>
-					<p class="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5">
-						রিয়েল-টাইম কিচেন আপডেট ও জিপিএস ট্র্যাকিং
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						{i18n.isBangla ? 'রিয়েল-টাইম কিচেন আপডেট ও জিপিএস ট্র্যাকিং' : 'Real-time kitchen updates & live GPS tracking'}
 					</p>
 				</div>
 			</div>
@@ -249,17 +377,21 @@
 				}}
 				disabled={refreshing}
 			>
-				<RotateCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span class="text-xs">রিফ্রেশ</span>
+				<RotateCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin text-[#00EB79]' : ''}" />
+				<span class="text-xs">{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
 			</Button>
 		</div>
 
 		{#if loading}
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 				<div class="flex flex-col items-center justify-center space-y-3">
-					<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
-					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">অর্ডারের লাইভ তথ্য সংগ্রহ করা হচ্ছে...</p>
-					<p class="text-xs text-slate-400 dark:text-slate-500">অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন</p>
+					<div class="w-10 h-10 border-4 border-[#00EB79] border-t-transparent rounded-full animate-spin"></div>
+					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">
+						{i18n.isBangla ? 'অর্ডারের লাইভ তথ্য সংগ্রহ করা হচ্ছে...' : 'Loading live order tracking...'}
+					</p>
+					<p class="text-xs text-slate-400">
+						{i18n.isBangla ? 'অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন' : 'Please wait a moment'}
+					</p>
 				</div>
 			</Card>
 		{:else if error}
@@ -267,37 +399,40 @@
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<AlertCircle class="w-10 h-10 text-rose-500" />
 					<p class="text-base font-bold text-rose-800">{error}</p>
-					<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 max-w-md">
-						অর্ডারের তথ্য পাওয়া যায়নি অথবা আপনি লগইন করেননি। কার্ট থেকে পুনরায় চেষ্টা করুন।
+					<p class="text-xs text-slate-600 max-w-md">
+						{i18n.isBangla
+							? 'অর্ডারের তথ্য পাওয়া যায়নি অথবা আপনি লগইন করেননি। কার্ট থেকে পুনরায় চেষ্টা করুন।'
+							: 'Order details could not be found or you are not signed in. Please try again.'}
 					</p>
 					<div class="flex items-center gap-3 pt-2">
 						<a href="/cart">
-							<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs h-9">
-								কার্টে ফিরে যান
+							<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9">
+								{i18n.isBangla ? 'কার্টে ফিরে যান' : 'Back to Cart'}
 							</Button>
 						</a>
 						<a href="/">
 							<Button variant="outline" class="rounded-xl text-xs h-9">
-								হোম পেজ
+								{i18n.isBangla ? 'হোম পেজ' : 'Home'}
 							</Button>
 						</a>
 					</div>
 				</div>
 			</Card>
 		{:else if order}
-			<!-- Top Hero Order Status Card -->
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<div class="bg-gradient-to-r from-violet-600 to-indigo-700 px-6 py-5 text-white">
 					<div class="flex flex-wrap items-center justify-between gap-4">
 						<div>
 							<div class="flex items-center gap-2">
-								<span class="text-xs font-semibold text-violet-200 uppercase tracking-wider">অর্ডার নাম্বার</span>
+								<span class="text-xs font-semibold text-violet-200 uppercase tracking-wider">
+									{i18n.isBangla ? 'অর্ডার নাম্বার' : 'Order Number'}
+								</span>
 								<Badge class="bg-white/20 hover:bg-white/30 text-white font-mono text-xs border-0">
 									#{order.order_number}
 								</Badge>
 							</div>
 							<h2 class="text-xl sm:text-2xl font-black mt-1">
-								{restaurant?.name || 'রেস্তোরাঁ খাবার প্রস্তুত করছে'}
+								{restaurant?.name || order.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ খাবার প্রস্তুত করছে' : 'Restaurant is preparing your order')}
 							</h2>
 							<p class="text-xs text-violet-100 flex items-center gap-1.5 mt-1">
 								<MapPin class="w-3.5 h-3.5" />
@@ -310,13 +445,14 @@
 								{getStatusBadge(order.status).label}
 							</Badge>
 							<p class="text-xs text-violet-200 mt-2">
-								আনুমানিক প্রস্তুতি: ~{order.prep_time_minutes || 25} মিনিট
+								{i18n.isBangla
+									? `আনুমানিক প্রস্তুতি: ~${order.prep_time_minutes || 25} মিনিট`
+									: `Est. prep time: ~${order.prep_time_minutes || 25} min`}
 							</p>
 						</div>
 					</div>
 				</div>
 
-				<!-- CUSTOMER DELIVERY OTP BANNER (CRITICAL SECURITY) -->
 				<div class="p-6 bg-amber-50/70 border-b border-amber-200/80">
 					<div class="flex flex-col sm:flex-row items-center justify-between gap-4">
 						<div class="flex items-start gap-3.5">
@@ -326,21 +462,22 @@
 							<div>
 								<div class="flex items-center gap-2">
 									<h3 class="text-sm font-bold text-amber-950 uppercase tracking-wide">
-										কাস্টমার ডেলিভারি সিকিউরিটি ওটিপি (OTP)
+										{i18n.isBangla ? 'কাস্টমার ডেলিভারি সিকিউরিটি ওটিপি (OTP)' : 'Customer Delivery Security OTP'}
 									</h3>
 									<span class="px-2 py-0.5 text-[10px] font-bold bg-amber-200 text-amber-900 rounded-full">
-										জরুরি
+										{i18n.isBangla ? 'জরুরি' : 'Required'}
 									</span>
 								</div>
 								<p class="text-xs text-amber-800 mt-1 max-w-lg">
-									রাইডার মামা ডেলিভারি দিতে আপনার কাছে এলে এই ৪ ডিজিটের কোডটি জানাবেন। এটি যাচাই ছাড়া ডেলিভারি নিশ্চিত হবে না।
+									{i18n.isBangla
+										? 'রাইডার ডেলিভারি দিতে আপনার কাছে এলে এই ৪ ডিজিটের কোডটি জানাবেন। এটি যাচাই ছাড়া ডেলিভারি নিশ্চিত হবে না।'
+										: 'Share this 4-digit code with your rider upon delivery to verify and complete the handover.'}
 								</p>
 							</div>
 						</div>
 
-						<!-- Big Glowing OTP Display -->
 						<div class="flex items-center gap-2 bg-white dark:bg-slate-900 px-5 py-3 rounded-2xl border-2 border-amber-400 shadow-sm">
-							<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase">ওটিপি:</span>
+							<span class="text-xs font-semibold text-slate-500 uppercase">OTP:</span>
 							<span class="text-2xl sm:text-3xl font-black font-mono tracking-widest text-amber-600" data-testid="delivery-otp-display">
 								{order.delivery_otp || '----'}
 							</span>
@@ -348,48 +485,46 @@
 					</div>
 				</div>
 
-				<!-- Live Interactive Status Stepper -->
 				<div class="p-6">
-					<h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-6">
-						ডেলিভারির লাইভ অগ্রগতি
+					<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
+						{i18n.isBangla ? 'ডেলিভারির লাইভ অগ্রগতি' : 'Live Delivery Progress'}
 					</h3>
 
 					<div class="relative">
 						<div class="grid grid-cols-2 md:grid-cols-6 gap-4">
-							{#each STATUS_STEPS as step, index}
+							{#each STATUS_STEPS as step}
 								{@const stepState = getStepStatus(step.key, order.status)}
+								{@const StepIcon = step.icon}
 								<div class="flex flex-col items-center text-center space-y-2 relative">
-									<!-- Step Icon Circle -->
 									<div
 										class="w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-300 {
 											stepState === 'completed'
 												? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
 												: stepState === 'current'
-													? 'bg-[#5B4DFF] text-white shadow-lg shadow-violet-500/30 scale-105 ring-4 ring-violet-100'
-													: 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700'
+													? 'bg-[#00EB79] text-[#04110D] shadow-lg shadow-violet-500/30 scale-105 ring-4 ring-violet-100'
+													: 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700'
 										}"
 									>
 										{#if stepState === 'completed'}
 											<CheckCircle2 class="w-6 h-6" />
 										{:else}
-											<step.icon class="w-5 h-5 {stepState === 'current' ? 'animate-pulse' : ''}" />
+											<StepIcon class="w-5 h-5 {stepState === 'current' ? 'animate-pulse' : ''}" />
 										{/if}
 									</div>
 
-									<!-- Step Labels -->
 									<div>
 										<p
 											class="text-xs font-bold {
 												stepState === 'current'
-													? 'text-[#5B4DFF]'
+													? 'text-[#00EB79]'
 													: stepState === 'completed'
 														? 'text-emerald-700'
-														: 'text-slate-500 dark:text-slate-400 dark:text-slate-500'
+														: 'text-slate-500'
 											}"
 										>
 											{step.title}
 										</p>
-										<p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-tight line-clamp-2">
+										<p class="text-[10px] text-slate-400 mt-0.5 leading-tight line-clamp-2">
 											{step.desc}
 										</p>
 									</div>
@@ -400,67 +535,43 @@
 				</div>
 			</Card>
 
-			<!-- Live Map & Rider Visualizer Card -->
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
 						<div class="flex items-center gap-2">
-							<MapPin class="w-4 h-4 text-[#5B4DFF]" />
-							<span>ডেলিভারি রুট ও লাইভ ট্র্যাকিং</span>
+							<MapPin class="w-4 h-4 text-[#00EB79]" />
+							<span>{i18n.isBangla ? 'ডেলিভারি রুট ও লাইভ ট্র্যাকিং' : 'Delivery Route & Live Tracking'}</span>
 						</div>
 						<Badge variant="outline" class="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">
 							<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-ping"></span>
-							জিপিএস কানেক্টেড
+							{i18n.isBangla ? 'জিপিএস কানেক্টেড' : 'GPS Connected'}
 						</Badge>
 					</CardTitle>
 				</CardHeader>
-				<CardContent class="p-6">
-					<!-- Simulated Interactive Visual Route -->
-					<div class="relative w-full h-48 bg-slate-900 rounded-xl overflow-hidden flex items-center justify-between px-8 text-white">
-						<!-- Background Grid Lines -->
-						<div class="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
-
-						<!-- Restaurant Point -->
-						<div class="relative z-10 flex flex-col items-center">
-							<div class="w-10 h-10 rounded-full bg-violet-600 border-2 border-white flex items-center justify-center shadow-lg">
-								<UtensilsCrossed class="w-5 h-5 text-white" />
-							</div>
-							<span class="text-xs font-bold mt-2">{restaurant?.name || 'কাচ্চি ভাই'}</span>
-							<span class="text-[10px] text-slate-400 dark:text-slate-500">পিকআপ পয়েন্ট</span>
-						</div>
-
-						<!-- Connecting Animated Route Line -->
-						<div class="flex-1 mx-4 relative h-1 bg-slate-700 rounded-full overflow-hidden">
-							<div class="absolute inset-0 bg-gradient-to-r from-violet-500 via-indigo-400 to-emerald-400 animate-pulse"></div>
-							<!-- Moving Rider Marker -->
-							<div
-								class="absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-amber-400 border-2 border-slate-900 flex items-center justify-center shadow-md animate-[bounce_2s_infinite]"
-								style="left: {order.status === 'DELIVERED' ? '95%' : order.status === 'PICKED_UP' ? '65%' : order.status === 'PREPARING' ? '30%' : '10%'}; transition: left 1s ease-in-out;"
-							>
-								<Bike class="w-3.5 h-3.5 text-slate-900 dark:text-white" />
-							</div>
-						</div>
-
-						<!-- Customer Destination Point -->
-						<div class="relative z-10 flex flex-col items-center">
-							<div class="w-10 h-10 rounded-full bg-emerald-600 border-2 border-white flex items-center justify-center shadow-lg">
-								<Home class="w-5 h-5 text-white" />
-							</div>
-							<span class="text-xs font-bold mt-2">আপনার ঠিকানা</span>
-							<span class="text-[10px] text-slate-400 dark:text-slate-500">ধানমন্ডি, ঢাকা</span>
-						</div>
-					</div>
+				<CardContent class="p-4 sm:p-6">
+					<LeafletMap
+						center={liveRiderCoord || restCoord}
+						zoom={14}
+						markers={trackingMarkers}
+						polyline={trackingPolyline}
+						height="h-72 sm:h-80"
+						fitBounds={true}
+					/>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
 						<div class="flex items-start gap-3">
-							<div class="w-8 h-8 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
+							<div class="w-8 h-8 rounded-lg bg-violet-50 text-[#00EB79] flex items-center justify-center shrink-0">
 								<MapPin class="w-4 h-4" />
 							</div>
 							<div>
-								<p class="text-xs font-bold text-slate-800">ডেলিভারি ঠিকানা</p>
-								<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">{order.delivery_address}</p>
+								<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
+									{i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+								</p>
+								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{order.delivery_address}</p>
 								{#if order.delivery_notes}
-									<p class="text-[11px] text-amber-700 italic mt-0.5">নির্দেশনা: "{order.delivery_notes}"</p>
+									<p class="text-[11px] text-amber-700 dark:text-amber-400 italic mt-0.5">
+										{i18n.isBangla ? 'নির্দেশনা:' : 'Note:'} "{order.delivery_notes}"
+									</p>
 								{/if}
 							</div>
 						</div>
@@ -469,25 +580,80 @@
 							<div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
 								<Bike class="w-4 h-4" />
 							</div>
-							<div>
-								<p class="text-xs font-bold text-slate-800">ডেলিভারি পার্টনার</p>
-								<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">
-									{order.rider_id ? 'কাজী এক্সপ্রেস রাইডার (অ্যাসাইন করা হয়েছে)' : 'রাইডার খোঁজা হচ্ছে...'}
+							<div class="flex-1">
+								<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
+									{i18n.isBangla ? 'ডেলিভারি পার্টনার' : 'Delivery Partner'}
 								</p>
-								<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">যোগাযোগ: ০১৭২২২২২২২২</p>
+								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+									{order.rider_id
+										? (i18n.isBangla ? `কাজী এক্সপ্রেস রাইডার (#${order.rider_id.slice(0, 6)})` : `KAZI Express Rider (#${order.rider_id.slice(0, 6)})`)
+										: (i18n.isBangla ? 'নিকটস্থ রাইডার খোঁজা হচ্ছে...' : 'Searching for nearby rider...')}
+								</p>
+								{#if riderLocation}
+									<p class="text-[10px] font-mono text-emerald-600 mt-0.5">
+										{i18n.isBangla ? 'লাইভ GPS:' : 'Live GPS:'} {riderLocation.lat.toFixed(4)}, {riderLocation.lng.toFixed(4)}
+									</p>
+								{/if}
 							</div>
 						</div>
 					</div>
+
+					<div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+						{#if order.status !== 'CANCELLED'}
+							<div class="flex items-center gap-2 flex-wrap">
+								<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
+									{i18n.isBangla ? 'রাইডার টিপস দিন:' : 'Tip Rider:'}
+								</span>
+								{#each [20, 50, 100] as amt}
+									<button
+										type="button"
+										disabled={tipping}
+										onclick={() => handleAddTip(amt)}
+										class="px-2.5 py-1 rounded-lg text-xs font-bold border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#00EB79] transition-colors cursor-pointer"
+									>
+										+৳{amt}
+									</button>
+								{/each}
+								{#if order.tip_amount && order.tip_amount > 0}
+									<span class="text-xs font-semibold text-emerald-600">
+										({i18n.isBangla ? 'মোট টিপস:' : 'Total Tip:'} ৳{order.tip_amount})
+									</span>
+								{/if}
+							</div>
+						{/if}
+
+						{#if canCancel}
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={cancelling}
+								onclick={handleCancelOrder}
+								class="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer"
+							>
+								{cancelling
+									? (i18n.isBangla ? 'বাতিল হচ্ছে...' : 'Cancelling...')
+									: (i18n.isBangla ? 'অর্ডার বাতিল করুন' : 'Cancel Order')}
+							</Button>
+						{/if}
+					</div>
+
+					{#if order.delivery_photo_url}
+						<div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+							<p class="text-xs font-bold text-emerald-700 mb-2">
+								{i18n.isBangla ? 'ডেলিভারি প্রুফ ফটো' : 'Delivery Proof Photo'}
+							</p>
+							<img src={order.delivery_photo_url} alt="Delivery proof" class="w-48 h-32 object-cover rounded-xl border border-slate-200" />
+						</div>
+					{/if}
 				</CardContent>
 			</Card>
 
-			<!-- Order Items & Invoice Breakdown Card -->
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
-						<span>অর্ডার আইটেম ও বিল বিবরণ</span>
+						<span>{i18n.isBangla ? 'অর্ডার আইটেম ও বিল বিবরণ' : 'Order Items & Invoice Summary'}</span>
 						<Badge variant="outline" class="text-xs font-mono">
-							পেমেন্ট: {order.payment_method} ({order.payment_status})
+							{i18n.isBangla ? 'পেমেন্ট:' : 'Payment:'} {order.payment_method} ({order.payment_status})
 						</Badge>
 					</CardTitle>
 				</CardHeader>
@@ -495,10 +661,10 @@
 					<Table.Root>
 						<Table.TableHeader>
 							<Table.TableRow class="bg-slate-50/70 hover:bg-slate-50/70">
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300">আইটেম</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">পরিমাণ</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">মূল্য</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">মোট</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300">{i18n.isBangla ? 'আইটেম' : 'Item'}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">{i18n.isBangla ? 'পরিমাণ' : 'Qty'}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{i18n.isBangla ? 'মূল্য' : 'Price'}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{i18n.isBangla ? 'মোট' : 'Total'}</Table.TableHead>
 							</Table.TableRow>
 						</Table.TableHeader>
 						<Table.TableBody>
@@ -508,12 +674,12 @@
 										<Table.TableCell class="py-3.5">
 											<p class="text-xs font-bold text-slate-900 dark:text-white">{item.item_name}</p>
 											{#if item.notes}
-												<p class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 italic mt-0.5">"{item.notes}"</p>
+												<p class="text-[11px] text-slate-500 italic mt-0.5">"{item.notes}"</p>
 											{/if}
 											{#if item.addons && item.addons.length > 0}
 												<div class="flex flex-wrap gap-1 mt-1">
 													{#each item.addons as addon}
-														<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 dark:text-slate-500 px-1.5 py-0.5 rounded">
+														<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded">
 															+ {addon.addon_name} (৳{addon.price})
 														</span>
 													{/each}
@@ -521,7 +687,7 @@
 											{/if}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-center font-mono py-3.5">
-											{item.quantity}টি
+											{item.quantity}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-right font-mono py-3.5">
 											৳{item.unit_price}
@@ -533,65 +699,63 @@
 								{/each}
 							{:else}
 								<Table.TableRow>
-									<Table.TableCell colspan={4} class="text-center py-6 text-xs text-slate-400 dark:text-slate-500">
-										কোনো আইটেমের তথ্য পাওয়া যায়নি
+									<Table.TableCell colspan={4} class="text-center py-6 text-xs text-slate-400">
+										{i18n.isBangla ? 'কোনো আইটেমের তথ্য পাওয়া যায়নি' : 'No item details available'}
 									</Table.TableCell>
 								</Table.TableRow>
 							{/if}
 						</Table.TableBody>
 					</Table.Root>
 
-					<!-- Bill Summary Footer -->
-					<div class="p-6 bg-slate-50/70 border-t border-slate-100 dark:border-slate-800 space-y-2">
-						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>আইটেম সাবটোটাল:</span>
+					<div class="p-6 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-2">
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+							<span>{i18n.isBangla ? 'আইটেম সাবটোটাল:' : 'Items Subtotal:'}</span>
 							<span class="font-mono">৳{order.items_total}</span>
 						</div>
-						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>ডেলিভারি ফি:</span>
-							<span class="font-mono">{order.delivery_fee === 0 ? 'ফ্রি' : `৳${order.delivery_fee}`}</span>
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+							<span>{i18n.isBangla ? 'ডেলিভারি ফি:' : 'Delivery Fee:'}</span>
+							<span class="font-mono">{order.delivery_fee === 0 ? (i18n.isBangla ? 'ফ্রি' : 'Free') : `৳${order.delivery_fee}`}</span>
 						</div>
-						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500">
-							<span>প্ল্যাটফর্ম ফি:</span>
+						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+							<span>{i18n.isBangla ? 'প্ল্যাটফর্ম ফি:' : 'Platform Fee:'}</span>
 							<span class="font-mono">৳{order.platform_fee}</span>
 						</div>
 						{#if order.discount_amount > 0}
 							<div class="flex justify-between text-xs text-emerald-600 font-bold">
-								<span>কুপন ডিসকাউন্ট ({order.coupon_code}):</span>
+								<span>{i18n.isBangla ? `কুপন ডিসকাউন্ট (${order.coupon_code}):` : `Coupon Discount (${order.coupon_code}):`}</span>
 								<span class="font-mono">-৳{order.discount_amount}</span>
 							</div>
 						{/if}
-						<Separator class="my-2 bg-slate-200" />
+						<Separator class="my-2 bg-slate-200 dark:bg-slate-700" />
 						<div class="flex justify-between text-sm font-black text-slate-900 dark:text-white">
-							<span>সর্বমোট বিল:</span>
-							<span class="font-mono text-base text-[#5B4DFF]">৳{order.grand_total}</span>
+							<span>{i18n.isBangla ? 'সর্বমোট বিল:' : 'Grand Total:'}</span>
+							<span class="font-mono text-base text-[#00EB79]">৳{order.grand_total}</span>
 						</div>
 					</div>
 				</CardContent>
 			</Card>
 
-			<!-- Status Audit Log Timeline Card -->
 			{#if order.status_logs && order.status_logs.length > 0}
 				<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-							<Clock class="w-4 h-4 text-slate-500 dark:text-slate-400 dark:text-slate-500" />
-							<span>অর্ডার অ্যাক্টিভিটি টাইমলাইন</span>
+							<Clock class="w-4 h-4 text-slate-500" />
+							<span>{i18n.isBangla ? 'অর্ডার অ্যাক্টিভিটি টাইমলাইন' : 'Order Activity Timeline'}</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6">
 						<div class="space-y-4">
 							{#each order.status_logs as log}
 								<div class="flex items-start gap-3">
-									<div class="w-2 h-2 rounded-full bg-[#5B4DFF] mt-1.5 shrink-0"></div>
+									<div class="w-2 h-2 rounded-full bg-[#00EB79] mt-1.5 shrink-0"></div>
 									<div class="flex-1">
 										<div class="flex items-center justify-between">
-											<span class="text-xs font-bold text-slate-800">{log.new_status}</span>
-											<span class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-												{new Date(log.created_at).toLocaleTimeString('bn-BD')}
+											<span class="text-xs font-bold text-slate-800 dark:text-white">{log.new_status}</span>
+											<span class="text-[10px] text-slate-400 font-mono">
+												{new Date(log.created_at).toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 											</span>
 										</div>
-										<p class="text-xs text-slate-600 dark:text-slate-400 dark:text-slate-500 mt-0.5">{log.notes}</p>
+										<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{log.notes}</p>
 									</div>
 								</div>
 							{/each}

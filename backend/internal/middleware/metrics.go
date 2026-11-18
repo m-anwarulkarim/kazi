@@ -26,7 +26,37 @@ var (
 		Name: "kazi_http_active_requests",
 		Help: "Currently active HTTP requests",
 	})
+
+	aiRequestsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "kazi_ai_requests_total",
+		Help: "Total AI requests by feature",
+	}, []string{"feature"})
+
+	ordersCreatedTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "kazi_orders_created_total",
+		Help: "Total orders created by type",
+	}, []string{"order_type"})
+
+	activeWebSocketConnections = promauto.NewGauge(prometheus.GaugeOpts{
+		Name: "kazi_active_websocket_connections",
+		Help: "Active WebSocket tracking connections",
+	})
 )
+
+func RecordAIRequest(feature string) {
+	aiRequestsTotal.WithLabelValues(feature).Inc()
+}
+
+func RecordOrderCreated(orderType string) {
+	if orderType == "" {
+		orderType = "food"
+	}
+	ordersCreatedTotal.WithLabelValues(orderType).Inc()
+}
+
+func SetActiveWebSocketConnections(count float64) {
+	activeWebSocketConnections.Set(count)
+}
 
 func PrometheusMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -68,11 +68,26 @@ type Config struct {
 	SSLStorePass string `mapstructure:"SSL_STORE_PASS"`
 	SSLSandbox   bool   `mapstructure:"SSL_SANDBOX"`
 
-	// Google Gemini AI (Image Search & AI Features)
-	GeminiAPIKey string `mapstructure:"GEMINI_API_KEY"`
+	// AI Configuration (Gemini 2.0 Flash / LLM Engine)
+	AIProvider         string  `mapstructure:"AI_PROVIDER"`
+	GeminiAPIKey       string  `mapstructure:"GEMINI_API_KEY"`
+	AIMaxTokens        int     `mapstructure:"AI_MAX_TOKENS"`
+	AITemperature      float64 `mapstructure:"AI_TEMPERATURE"`
+	AICacheTTL         int     `mapstructure:"AI_CACHE_TTL"`
+	AIRateLimitPerUser int     `mapstructure:"AI_RATE_LIMIT_PER_USER"`
 
 	// Google OAuth / Sign-In Client ID
 	GoogleClientID string `mapstructure:"GOOGLE_CLIENT_ID"`
+
+	// SMTP Email Configuration
+	SMTPEnabled    bool   `mapstructure:"SMTP_ENABLED"`
+	SMTPHost       string `mapstructure:"SMTP_HOST"`
+	SMTPPort       int    `mapstructure:"SMTP_PORT"`
+	SMTPUsername   string `mapstructure:"SMTP_USERNAME"`
+	SMTPPassword   string `mapstructure:"SMTP_PASSWORD"`
+	SMTPFromEmail  string `mapstructure:"SMTP_FROM_EMAIL"`
+	SMTPFromName   string `mapstructure:"SMTP_FROM_NAME"`
+	SMTPEncryption string `mapstructure:"SMTP_ENCRYPTION"` // "starttls", "ssl", "none"
 }
 
 func LoadConfig() (*Config, error) {
@@ -107,8 +122,10 @@ func LoadConfig() (*Config, error) {
 		"STORAGE_PUBLIC_URL",
 		"FCM_SERVER_KEY",
 		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX",
-		"GEMINI_API_KEY",
+		"AI_PROVIDER", "GEMINI_API_KEY", "AI_MAX_TOKENS", "AI_TEMPERATURE", "AI_CACHE_TTL", "AI_RATE_LIMIT_PER_USER",
 		"GOOGLE_CLIENT_ID",
+		"SMTP_ENABLED", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
+		"SMTP_FROM_EMAIL", "SMTP_FROM_NAME", "SMTP_ENCRYPTION",
 	} {
 		viper.BindEnv(key)
 	}
@@ -159,6 +176,33 @@ func LoadConfig() (*Config, error) {
 	}
 	if cfg.DBReadPort == "" {
 		cfg.DBReadPort = cfg.DBPort
+	}
+	if cfg.AIProvider == "" {
+		cfg.AIProvider = "gemini"
+	}
+	if cfg.AIMaxTokens <= 0 {
+		cfg.AIMaxTokens = 2048
+	}
+	if cfg.AITemperature <= 0 {
+		cfg.AITemperature = 0.7
+	}
+	if cfg.AICacheTTL <= 0 {
+		cfg.AICacheTTL = 3600
+	}
+	if cfg.AIRateLimitPerUser <= 0 {
+		cfg.AIRateLimitPerUser = 20
+	}
+	if cfg.SMTPPort <= 0 {
+		cfg.SMTPPort = 587
+	}
+	if cfg.SMTPFromName == "" {
+		cfg.SMTPFromName = "KAZI SuperApp"
+	}
+	if cfg.SMTPEncryption == "" {
+		cfg.SMTPEncryption = "starttls"
+	}
+	if cfg.SMTPHost != "" && cfg.SMTPUsername != "" && cfg.SMTPPassword != "" {
+		cfg.SMTPEnabled = true
 	}
 
 	return &cfg, nil

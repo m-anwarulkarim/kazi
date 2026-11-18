@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -48,7 +49,7 @@
 </script>
 
 <svelte:head>
-	<title>কাস্টমার ও ভিআইপি মেম্বারশিপ | KAZI SuperApp Admin</title>
+	<title>{t('admin_cust_title')} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -57,10 +58,10 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
 				<Users class="w-7 h-7 text-[#5B4DFF]" />
-				<span>গ্রাহক তালিকা ও ভিআইপি স্ট্যাটাস (Customers)</span>
+				<span>{t('admin_cust_title')}</span>
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				রেজিস্টার্ড কাস্টমার প্রোফাইল, অর্ডার হিস্টোরি ও ভিআইপি মেম্বারশিপ
+				{t('admin_cust_subtitle')}
 			</p>
 		</div>
 
@@ -71,7 +72,7 @@
 			disabled={loading}
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			<span>রিফ্রেশ কাস্টমারস</span>
+			<span>{t('admin_cust_refresh')}</span>
 		</Button>
 	</div>
 
@@ -81,12 +82,12 @@
 			<Table.Root>
 				<Table.Header class="bg-slate-50/70 border-b border-slate-100">
 					<Table.Row>
-						<Table.Head class="font-bold text-slate-700 text-xs">কাস্টমার নাম</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">মোবাইল নম্বর</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">ইমেইল</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">ভিআইপি স্ট্যাটাস</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">যুক্ত হওয়ার তারিখ</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs text-right">অ্যাকাউন্ট অবস্থা</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_cust_name')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_phone')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_email')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_vip_status')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_joined_date')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs text-right">{t('admin_col_account_status')}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -94,7 +95,7 @@
 						<Table.Row>
 							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-								<span>কাস্টমার লোড হচ্ছে...</span>
+								<span>{t('loading')}</span>
 							</Table.Cell>
 						</Table.Row>
 					{:else if customers.length > 0}
@@ -109,30 +110,30 @@
 								</Table.Cell>
 
 								<Table.Cell class="text-xs text-slate-500">
-									{c.email || 'কোনো ইমেইল নেই'}
+									{c.email || t('admin_no_email')}
 								</Table.Cell>
 
 								<Table.Cell>
 									{#if c.is_vip}
 										<Badge class="bg-amber-500 text-white border-0 text-[10px] font-bold inline-flex items-center gap-1">
 											<Star class="w-3 h-3 fill-white" />
-											<span>VIP গ্রাহক</span>
+											<span>{t('admin_vip_customer')}</span>
 										</Badge>
 									{:else}
 										<Badge variant="outline" class="border-slate-200 text-slate-500 text-[10px]">
-											সাধারণ গ্রাহক
+											{t('admin_regular_customer')}
 										</Badge>
 									{/if}
 								</Table.Cell>
 
 								<Table.Cell class="text-xs text-slate-400">
-									{new Date(c.created_at).toLocaleDateString('bn-BD')}
+									{new Date(c.created_at).toLocaleDateString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US')}
 								</Table.Cell>
 
 								<Table.Cell class="text-right">
 									<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border {c.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
 										<span class="w-1.5 h-1.5 rounded-full {c.is_active ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-										<span>{c.is_active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</span>
+										<span>{c.is_active ? t('admin_status_active') : t('admin_status_disabled')}</span>
 									</span>
 								</Table.Cell>
 							</Table.Row>
@@ -140,7 +141,7 @@
 					{:else}
 						<Table.Row>
 							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
-								কোনো কাস্টমার পাওয়া যায়নি
+								{t('admin_no_recent_orders')}
 							</Table.Cell>
 						</Table.Row>
 					{/if}

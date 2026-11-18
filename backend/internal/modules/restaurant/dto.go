@@ -18,32 +18,37 @@ type CreateRestaurantRequest struct {
 }
 
 type UpdateRestaurantRequest struct {
-	Name           string   `json:"name,omitempty"`
-	Description    string   `json:"description,omitempty"`
-	CoverImageURL  string   `json:"cover_image_url,omitempty"`
-	LogoURL        string   `json:"logo_url,omitempty"`
-	FullAddress    string   `json:"full_address,omitempty"`
-	AvgPrepTime    int      `json:"avg_prep_time,omitempty"`
-	MinOrderAmount float64  `json:"min_order_amount,omitempty"`
-	IsFeatured     *bool    `json:"is_featured,omitempty"`
+	Name             string  `json:"name,omitempty"`
+	Description      string  `json:"description,omitempty"`
+	CoverImageURL    string  `json:"cover_image_url,omitempty"`
+	BannerURL        string  `json:"banner_url,omitempty"`
+	LogoURL          string  `json:"logo_url,omitempty"`
+	FullAddress      string  `json:"full_address,omitempty"`
+	AvgPrepTime      int     `json:"avg_prep_time,omitempty"`
+	MinOrderAmount   float64 `json:"min_order_amount,omitempty"`
+	AutoAcceptOrders *bool   `json:"auto_accept_orders,omitempty"`
+	IsFeatured       *bool   `json:"is_featured,omitempty"`
 }
 
 type CreateCategoryRequest struct {
-	MerchantID uuid.UUID `json:"merchant_id" validate:"required"`
-	Name       string    `json:"name" validate:"required"`
+	MerchantID uuid.UUID `json:"merchant_id,omitempty"`
+	Name       string    `json:"name" validate:"required,min=2"`
+	NameBn     string    `json:"name_bn,omitempty"`
 	SortOrder  int       `json:"sort_order,omitempty"`
 }
 
 type CreateProductRequest struct {
-	MerchantID  uuid.UUID  `json:"merchant_id" validate:"required"`
+	MerchantID  uuid.UUID  `json:"merchant_id,omitempty"`
 	CategoryID  *uuid.UUID `json:"category_id,omitempty"`
 	Name        string     `json:"name" validate:"required,min=2,max=200"`
 	Description string     `json:"description,omitempty"`
+	ImageURL    string     `json:"image_url,omitempty"`
 	Price       float64    `json:"price" validate:"required,min=0"`
 	CompareAt   float64    `json:"compare_at_price,omitempty"`
 	CostPrice   float64    `json:"cost_price,omitempty"`
 	SKU         string     `json:"sku,omitempty"`
 	StockQty    int        `json:"stock_quantity,omitempty"`
+	PrepTimeMin int        `json:"prep_time_min,omitempty"`
 	TrackStock  bool       `json:"track_stock,omitempty"`
 	DietaryTags []string   `json:"dietary_tags,omitempty"`
 	SortOrder   int        `json:"sort_order,omitempty"`
@@ -51,6 +56,19 @@ type CreateProductRequest struct {
 
 type UpdateItemAvailabilityRequest struct {
 	IsAvailable bool `json:"is_available"`
+}
+
+type UpdateProductRequest struct {
+	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
+	Name          *string    `json:"name,omitempty"`
+	NameBn        *string    `json:"name_bn,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	DescriptionBn *string    `json:"description_bn,omitempty"`
+	ImageURL      *string    `json:"image_url,omitempty"`
+	Price         *float64   `json:"price,omitempty"`
+	PrepTimeMin   *int       `json:"prep_time_min,omitempty"`
+	StockQty      *int       `json:"stock_quantity,omitempty"`
+	IsAvailable   *bool      `json:"is_available,omitempty"`
 }
 
 type LinkCategoryRequest struct {

@@ -14,34 +14,36 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/database"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
+	"github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
+	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
+	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
+	"github.com/kazi/delivery-platform/internal/modules/platform"
 	"github.com/kazi/delivery-platform/internal/modules/promotion"
+	"github.com/kazi/delivery-platform/internal/modules/referral"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/modules/review"
+	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/support"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/modules/upload"
 	"github.com/kazi/delivery-platform/internal/modules/wallet"
-	"github.com/kazi/delivery-platform/internal/modules/loyalty"
-	"github.com/kazi/delivery-platform/internal/modules/referral"
-	"github.com/kazi/delivery-platform/internal/modules/scheduled"
-	"github.com/kazi/delivery-platform/internal/modules/ai"
-	"github.com/kazi/delivery-platform/internal/modules/group"
+	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/kazi/delivery-platform/internal/shared/response"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/kazi/delivery-platform/internal/storage"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 )
 
@@ -217,8 +219,20 @@ func main() {
 	groupService := group.NewGroupService(groupRepo, db)
 	groupHandler := group.NewGroupHandler(groupService)
 
-	aiService := ai.NewAIService(db)
+	// AI Core Engine (Gemini 2.0 Flash + Redis Caching + Rate Limiter)
+	aiProvider, err := aicore.NewProvider(cfg)
+	if err != nil {
+		zapLog.Warn("AI provider initialization failed, using mock fallback", zap.Error(err))
+		aiProvider = aicore.NewMockProvider()
+	} else {
+		zapLog.Info("AI Core provider initialized successfully", zap.String("model", aiProvider.ModelName()))
+	}
+	aiCache := aicore.NewAICache(rdb, time.Duration(cfg.AICacheTTL)*time.Second)
+	aiLimiter := aicore.NewAIRateLimiter(rdb, cfg.AIRateLimitPerUser)
+
+	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
 	aiHandler := ai.NewAIHandler(aiService)
+	platformHandler := platform.NewHandler(db, rdb, aiService)
 
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
 
@@ -290,9 +304,11 @@ func main() {
 		})
 
 		trackingHub.RegisterRoutes(api)
+		platformHandler.RegisterPublicSettingsRoutes(api)
 
 		api.Route("/auth", func(r chi.Router) {
 			authHandler.RegisterRoutes(r, authMiddleware)
+			platformHandler.RegisterAuthRoutes(r, authMiddleware)
 		})
 
 		api.Route("/upload", func(r chi.Router) {
@@ -301,6 +317,8 @@ func main() {
 
 		api.Route("/restaurants", func(r chi.Router) {
 			restHandler.RegisterRoutes(r, authMiddleware)
+			restHandler.RegisterExtendedRoutes(r, authMiddleware)
+			platformHandler.RegisterMerchantRoutes(r, authMiddleware)
 		})
 
 		api.Route("/orders", func(r chi.Router) {
@@ -318,6 +336,8 @@ func main() {
 
 		api.Route("/admin", func(r chi.Router) {
 			adminHandler.RegisterRoutes(r, authMiddleware)
+			adminHandler.RegisterExtendedRoutes(r, authMiddleware)
+			platformHandler.RegisterAdminRoutes(r, authMiddleware)
 		})
 
 		api.Route("/notifications", func(r chi.Router) {
@@ -334,6 +354,7 @@ func main() {
 
 		api.Route("/wallet", func(r chi.Router) {
 			walletHandler.RegisterRoutes(r, authMiddleware)
+			platformHandler.RegisterWalletRoutes(r, authMiddleware)
 		})
 
 		api.Route("/promotions", func(r chi.Router) {
@@ -358,6 +379,11 @@ func main() {
 
 		api.Route("/ai", func(r chi.Router) {
 			aiHandler.RegisterRoutes(r, authMiddleware)
+			platformHandler.RegisterAIRoutes(r, authMiddleware)
+		})
+
+		api.Route("/verticals", func(r chi.Router) {
+			platformHandler.RegisterVerticalsRoutes(r, authMiddleware)
 		})
 	})
 

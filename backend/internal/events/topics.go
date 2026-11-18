@@ -12,6 +12,10 @@ const (
 
 	TopicDriverAssigned        = "driver.assigned"
 	TopicDriverLocationUpdated = "driver.location_updated"
+	TopicDriverSOSTriggered    = "driver.sos_triggered"
+	TopicDriverOnboarded       = "driver.onboarded"
+	TopicRideRequested         = "ride.requested"
+	TopicRideStatusChanged     = "ride.status_changed"
 
 	TopicUserRegistered = "user.registered"
 	TopicUserVerified   = "user.verified"
@@ -74,4 +78,20 @@ type SearchSyncPayload struct {
 	EntityType string `json:"entity_type"`
 	EntityID   string `json:"entity_id"`
 	Action     string `json:"action"`
+}
+
+type SOSPayload struct {
+	DriverID  string  `json:"driver_id"`
+	SOSID     string  `json:"sos_id"`
+	SOSType   string  `json:"sos_type"`
+	Lat       float64 `json:"lat"`
+	Lng       float64 `json:"lng"`
+}
+
+type RidePayload struct {
+	RideID     string `json:"ride_id"`
+	RiderID    string `json:"rider_id"`
+	DriverID   string `json:"driver_id,omitempty"`
+	Status     string `json:"status"`
+	FareAmount int64  `json:"fare_amount,omitempty"`
 }

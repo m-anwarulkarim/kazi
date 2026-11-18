@@ -4,6 +4,9 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -148,6 +151,10 @@
 		spicyLevel: string;
 		rating: number;
 		prepTime: number;
+		distanceKm?: number;
+		merchantLat?: number;
+		merchantLng?: number;
+		merchantAddress?: string;
 	}
 
 	let loading = $state(true);
@@ -179,7 +186,9 @@
 	async function loadCategoryDishes() {
 		try {
 			loading = true;
-			const restRes = await api.get<any[]>('/restaurants/nearby?lat=23.7461&lng=90.3742&radius=25');
+			const lat = userLocation.lat ?? 23.7461;
+			const lng = userLocation.lng ?? 90.3742;
+			const restRes = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`);
 			const dishes: CategoryProduct[] = [];
 
 			if (restRes.success && restRes.data) {
@@ -190,25 +199,33 @@
 						.then((mRes) => {
 							if (mRes.success && mRes.data) {
 								mRes.data.forEach((cat) => {
-									cat.items?.forEach((it: any) => {
+									const items = cat.products || cat.items || [];
+									items.forEach((it: any) => {
 										const searchStr = `${it.name} ${it.description || ''} ${cat.name || ''}`.toLowerCase();
 										const matches = keywords.some((kw) => searchStr.includes(kw.toLowerCase()));
 										if (matches) {
+											const basePrice = it.price ? Math.round(it.price / 100) : (it.base_price || 250);
+											const discountPrice = it.compare_at_price ? Math.round(it.compare_at_price / 100) : (it.discount_price || 0);
 											dishes.push({
 												id: it.id,
 												restaurantId: r.id,
-												restaurantName: r.name,
+												restaurantName: r.business_name || r.name,
 												name: it.name,
 												description: it.description || '',
-												basePrice: it.base_price,
-												discountPrice: it.discount_price,
+												basePrice,
+												discountPrice,
 												imageUrl:
+													(it.image_urls && it.image_urls[0]) ||
 													it.image_url ||
 													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80',
 												foodType: it.food_type || 'HALAL',
 												spicyLevel: it.spicy_level || 'MEDIUM',
-												rating: r.rating || 4.8,
-												prepTime: r.avg_prep_time || 25
+												rating: r.rating_avg || r.rating || 4.8,
+												prepTime: r.prep_time_avg || r.avg_prep_time || 25,
+												distanceKm: r.distance_km,
+												merchantLat: r.location?.lat,
+												merchantLng: r.location?.lng,
+												merchantAddress: r.full_address
 											});
 										}
 									});
@@ -566,7 +583,7 @@
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
 						{meta.title}
 					</h1>
-					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[11px] font-bold">
+					<Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[11px] font-bold">
 						{meta.titleEn}
 					</Badge>
 				</div>
@@ -580,7 +597,7 @@
 		<!-- Direct Link to Cart if items present -->
 		{#if cart.totalCount > 0}
 			<a href="/cart">
-				<Button class="bg-[#5B4DFF] hover:bg-indigo-600 text-white rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2">
+				<Button class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2">
 					<ShoppingBag class="w-4 h-4" />
 					<span>কার্ট ({toBengaliNum(cart.totalCount)})</span>
 				</Button>
@@ -647,7 +664,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder="{meta.title}-এর মধ্যে খুঁজুন (খাবার বা রেস্তোরাঁ)..."
-					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 transition-all text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800"
+					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 transition-all text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800"
 				/>
 			</div>
 
@@ -661,7 +678,7 @@
 				<button
 					onclick={() => (sortBy = 'serial')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'serial'
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					সিরিয়াল অনুযায়ী
@@ -670,7 +687,7 @@
 				<button
 					onclick={() => (sortBy = 'price_asc')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'price_asc'
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					দাম: কম থেকে বেশি
@@ -679,7 +696,7 @@
 				<button
 					onclick={() => (sortBy = 'price_desc')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'price_desc'
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					দাম: বেশি থেকে কম
@@ -688,7 +705,7 @@
 				<button
 					onclick={() => (sortBy = 'rating')}
 					class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border {sortBy === 'rating'
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
 					সেরা রেটিং
@@ -700,7 +717,7 @@
 	<!-- Serial Product Cards Grid -->
 	{#if loading}
 		<div class="py-24 text-center space-y-3">
-			<div class="w-8 h-8 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
+			<div class="w-8 h-8 border-3 border-[#00EB79] border-t-transparent rounded-full animate-spin mx-auto"></div>
 			<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{meta.title}-এর প্রোডাক্টসমূহ লোড হচ্ছে...</p>
 		</div>
 	{:else if processedDishes.length > 0}
@@ -708,8 +725,16 @@
 			{#each processedDishes as dish, idx}
 				{@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
 				{@const cartQty = getCartItemQuantity(dish.id)}
+				{@const dishEta = getDeliveryEstimate({
+					distanceKm: dish.distanceKm,
+					merchantLat: dish.merchantLat,
+					merchantLng: dish.merchantLng,
+					userLat: userLocation.lat,
+					userLng: userLocation.lng,
+					prepTimeMin: dish.prepTime
+				})}
 
-				<div class="rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-900 hover:border-[#5B4DFF]/40 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
+				<div class="rounded-2xl border border-slate-200/80 bg-white dark:bg-slate-900 hover:border-[#00EB79]/40 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
 					<!-- Top Image Container with Serial Badge -->
 					<div>
 						<div class="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -728,11 +753,15 @@
 								</div>
 							</div>
 
-							<!-- Halal / Prep Time Badges on Top Right -->
+							<!-- Distance & ETA Badges on Top Right -->
 							<div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+								<div class="px-2 py-0.5 rounded-lg bg-slate-950/80 backdrop-blur-md text-cyan-300 text-[10px] font-bold border border-cyan-400/30 flex items-center gap-1">
+									<MapPin class="w-3 h-3" />
+									<span>{dishEta.distanceText}</span>
+								</div>
 								<div class="px-2 py-0.5 rounded-lg bg-slate-950/80 backdrop-blur-md text-emerald-400 text-[10px] font-bold border border-emerald-400/30 flex items-center gap-1">
 									<Clock class="w-3 h-3" />
-									<span>{toBengaliNum(dish.prepTime)} মি.</span>
+									<span>{dishEta.etaShortText}</span>
 								</div>
 							</div>
 
@@ -756,7 +785,7 @@
 						<!-- Content Details -->
 						<div class="p-3.5 space-y-2">
 							<div class="flex items-start justify-between gap-2">
-								<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors leading-snug line-clamp-1">
+								<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#00EB79] transition-colors leading-snug line-clamp-1">
 									{dish.name}
 								</h3>
 							</div>
@@ -764,6 +793,16 @@
 							<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
 								{dish.description}
 							</p>
+							<div class="flex flex-wrap items-center gap-1.5 pt-1">
+								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
+									<MapPin class="w-3 h-3 shrink-0" />
+									{dishEta.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+								</span>
+								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+									<Clock class="w-3 h-3 shrink-0" />
+									{dishEta.etaText}
+								</span>
+							</div>
 						</div>
 					</div>
 
@@ -786,18 +825,18 @@
 									<button
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, -1)}
-										class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-[#5B4DFF] hover:bg-violet-100 transition-colors shadow-2xs font-bold cursor-pointer"
+										class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-[#00EB79] hover:bg-violet-100 transition-colors shadow-2xs font-bold cursor-pointer"
 										title="কমান"
 									>
 										<Minus class="w-3 h-3" />
 									</button>
-									<span class="w-5 text-center text-xs font-black text-[#5B4DFF]">
+									<span class="w-5 text-center text-xs font-black text-[#00EB79]">
 										{toBengaliNum(cartQty)}
 									</span>
 									<button
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, 1)}
-										class="w-6 h-6 rounded-lg bg-[#5B4DFF] flex items-center justify-center text-white hover:bg-indigo-600 transition-colors shadow-2xs font-bold cursor-pointer"
+										class="w-6 h-6 rounded-lg bg-[#00EB79] flex items-center justify-center text-[#04110D] hover:bg-indigo-600 transition-colors shadow-2xs font-bold cursor-pointer"
 										title="বাড়ান"
 									>
 										<Plus class="w-3 h-3" />
@@ -806,7 +845,7 @@
 							{:else}
 								<Button
 									onclick={() => handleAddToCart(dish)}
-									class="bg-[#5B4DFF] hover:bg-indigo-600 text-white rounded-xl text-xs font-bold h-8 px-3.5 shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+									class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-8 px-3.5 shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
 								>
 									<Plus class="w-3.5 h-3.5" />
 									<span>কার্টে যোগ</span>
@@ -843,7 +882,7 @@
 		<div class="fixed bottom-20 lg:bottom-6 inset-x-4 max-w-2xl mx-auto z-40">
 			<div class="bg-[#0F172A] text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 gap-4">
 				<div class="flex items-center gap-3">
-					<div class="w-10 h-10 rounded-xl bg-[#5B4DFF] flex items-center justify-center text-white font-bold shrink-0">
+					<div class="w-10 h-10 rounded-xl bg-[#00EB79] flex items-center justify-center text-[#04110D] font-bold shrink-0">
 						<ShoppingBag class="w-5 h-5" />
 					</div>
 					<div>
@@ -857,7 +896,7 @@
 				</div>
 
 				<a href="/cart">
-					<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 px-5 shadow-lg shadow-[#5B4DFF]/30 cursor-pointer">
+					<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-lg shadow-[#00EB79]/30 cursor-pointer">
 						<span>কার্ট দেখুন ও অর্ডার করুন →</span>
 					</Button>
 				</a>

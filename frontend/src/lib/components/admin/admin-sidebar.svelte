@@ -1,0 +1,106 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { Flame, PanelLeftClose, Search, Eye, LogOut } from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
+	import AdminSidebarNav from './admin-sidebar-nav.svelte';
+	import type { AdminNavItem, AdminSubNavItem } from './admin-nav';
+
+	interface Props {
+		openSubmenu: string | null;
+		sidebarOpen?: boolean;
+		onToggleSidebar?: () => void;
+		dashboardSubItems: AdminSubNavItem[];
+		mainNavItems: AdminNavItem[];
+	}
+
+	let {
+		openSubmenu = $bindable<string | null>(null),
+		sidebarOpen = true,
+		onToggleSidebar,
+		dashboardSubItems,
+		mainNavItems
+	}: Props = $props();
+
+	let searchQuery = $state('');
+
+	function handleLogout() {
+		auth.logout();
+		toast.success(i18n.isBangla ? 'অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Admin Panel');
+		goto('/admin/login');
+	}
+</script>
+
+<aside
+	class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-transform duration-200 ease-out {sidebarOpen
+		? 'translate-x-0'
+		: '-translate-x-full pointer-events-none'}"
+>
+	<!-- Brand Header -->
+	<div class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0">
+		<a href="/admin" class="flex items-center gap-3 group min-w-0">
+			<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
+				<Flame class="w-5 h-5" />
+			</div>
+			<div class="min-w-0">
+				<div class="font-extrabold text-slate-900 leading-tight flex items-center gap-1.5 text-[15px] tracking-tight">
+					<span class="truncate">KAZI SUPERAPP</span>
+					<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 text-[#5B4DFF] font-black shrink-0">PRO</span>
+				</div>
+				<div class="text-[11px] text-slate-400 font-medium mt-0.5 truncate">
+					{t('admin_dashboard_title')}
+				</div>
+			</div>
+		</a>
+		<button
+			type="button"
+			onclick={() => onToggleSidebar?.()}
+			class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+			title={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
+			aria-label={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
+		>
+			<PanelLeftClose class="w-4 h-4" />
+		</button>
+	</div>
+
+	<!-- Search Input Box -->
+	<div class="px-4 pt-4 pb-2">
+		<div class="relative">
+			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+			<input
+				type="text"
+				bind:value={searchQuery}
+				placeholder={t('admin_search_placeholder')}
+				class="w-full pl-10 pr-14 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] focus:bg-white transition-all shadow-2xs"
+			/>
+			<span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400 bg-slate-200/70 px-1.5 py-0.5 rounded-md font-semibold">
+				Ctrl K
+			</span>
+		</div>
+	</div>
+
+	<!-- Shared Accordion Navigation -->
+	<AdminSidebarNav bind:openSubmenu {dashboardSubItems} {mainNavItems} {searchQuery} />
+
+	<!-- Bottom Website View & Logout -->
+	<div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
+		<a
+			href="/"
+			target="_blank"
+			class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
+		>
+			<Eye class="w-4 h-4" />
+			<span>{t('admin_website')}</span>
+		</a>
+
+		<button
+			type="button"
+			onclick={handleLogout}
+			class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
+		>
+			<LogOut class="w-4 h-4" />
+			<span>{t('logout')}</span>
+		</button>
+	</div>
+</aside>

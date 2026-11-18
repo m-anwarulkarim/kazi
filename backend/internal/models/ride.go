@@ -43,11 +43,12 @@ type RideTrip struct {
 func (RideTrip) TableName() string { return "ride_trips" }
 
 const (
-	RideStatusRequested  = "requested"
-	RideStatusAccepted   = "accepted"
-	RideStatusInProgress = "in_progress"
-	RideStatusCompleted  = "completed"
-	RideStatusCancelled  = "cancelled"
+	RideStatusRequested      = "requested"
+	RideStatusAccepted       = "accepted"
+	RideStatusDriverArriving = "driver_arriving"
+	RideStatusInProgress     = "in_progress"
+	RideStatusCompleted      = "completed"
+	RideStatusCancelled      = "cancelled"
 )
 
 const (

@@ -29,8 +29,10 @@ type AdminRepository interface {
 	UpdateProduct(ctx context.Context, item *models.Product) error
 	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error)
 	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
 	UpdateCategory(ctx context.Context, cat *models.ProductCategory) error
+	DeleteCategory(ctx context.Context, id uuid.UUID) error
 	GetBlockedIPs(ctx context.Context) ([]BlockedIP, error)
 	GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, error)
 	GetSecurityStats(ctx context.Context, redisActive bool) (*SecurityStatsResponse, error)
@@ -59,6 +61,65 @@ type AdminRepository interface {
 	SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*GalleryMedia, error)
 	DeleteGalleryMedia(ctx context.Context, id uuid.UUID) error
 	SyncExistingMedia(ctx context.Context) (int, error)
+
+	// Extended admin features
+	GetCommissionRules(ctx context.Context) ([]CommissionRule, error)
+	CreateCommissionRule(ctx context.Context, rule *CommissionRule) error
+	UpdateCommissionRule(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteCommissionRule(ctx context.Context, id uuid.UUID) error
+
+	GetAdminRoles(ctx context.Context) ([]AdminRole, error)
+	GetAdminRoleByID(ctx context.Context, id uuid.UUID) (*AdminRole, error)
+	CreateAdminRole(ctx context.Context, role *AdminRole) error
+	UpdateAdminRole(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteAdminRole(ctx context.Context, id uuid.UUID) error
+	GetUserRoles(ctx context.Context, userID uuid.UUID) ([]AdminUserRole, error)
+	GetAllUserRoles(ctx context.Context) ([]AdminUserRole, error)
+	AssignRole(ctx context.Context, ur *AdminUserRole) error
+	RevokeRole(ctx context.Context, userID, roleID uuid.UUID) error
+	ResolveUserIDByIdentifier(ctx context.Context, identifier string) (uuid.UUID, error)
+
+	GetApprovalRequests(ctx context.Context, status string, limit int) ([]ApprovalRequest, error)
+	GetApprovalRequestByID(ctx context.Context, id uuid.UUID) (*ApprovalRequest, error)
+	CreateApprovalRequest(ctx context.Context, req *ApprovalRequest) error
+	CastApprovalVote(ctx context.Context, vote *ApprovalVote) error
+
+	GetSurgeZones(ctx context.Context) ([]SurgeZone, error)
+	CreateSurgeZone(ctx context.Context, sz *SurgeZone) error
+	UpdateSurgeZone(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteSurgeZone(ctx context.Context, id uuid.UUID) error
+
+	GetPricingConfigs(ctx context.Context) ([]PricingConfig, error)
+	CreatePricingConfig(ctx context.Context, cfg *PricingConfig) error
+	UpdatePricingConfig(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeletePricingConfig(ctx context.Context, id uuid.UUID) error
+
+	GetRefundClaims(ctx context.Context, status string, limit int) ([]RefundClaim, error)
+	GetRefundClaimByID(ctx context.Context, id uuid.UUID) (*RefundClaim, error)
+	UpdateRefundClaim(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+
+	GetSupportTickets(ctx context.Context, status string, limit int) ([]SupportTicket, error)
+	GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*SupportTicket, error)
+	CreateSupportTicket(ctx context.Context, ticket *SupportTicket) error
+	UpdateSupportTicket(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	AddTicketMessage(ctx context.Context, msg *SupportTicketMessage) error
+
+	GetBanners(ctx context.Context) ([]Banner, error)
+	CreateBanner(ctx context.Context, b *Banner) error
+	UpdateBanner(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteBanner(ctx context.Context, id uuid.UUID) error
+
+	GetCampaigns(ctx context.Context) ([]Campaign, error)
+	CreateCampaign(ctx context.Context, c *Campaign) error
+	UpdateCampaign(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteCampaign(ctx context.Context, id uuid.UUID) error
+
+	GetAnomalyAlerts(ctx context.Context, acknowledged *bool, limit int) ([]AnomalyAlert, error)
+	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
+
+	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
+	GetMerchantApplications(ctx context.Context, status string, limit int) ([]models.MerchantOnboardingApplication, error)
+	GenerateTicketNumber(ctx context.Context) string
 }
 
 type adminRepo struct {
@@ -178,20 +239,23 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	}
 	resp.SalesTrend = trend
 
-	statuses := []struct {
+	type statusDef struct {
 		Status string
 		Color  string
-	}{
-		{"pending", "#3B82F6"},
-		{"preparing", "#8B5CF6"},
-		{"assigned", "#F59E0B"},
-		{"delivered", "#10B981"},
-		{"cancelled", "#EF4444"},
+		Where  string
+	}
+	statuses := []statusDef{
+		{"pending", "#3B82F6", "status IN ('pending', 'confirmed')"},
+		{"preparing", "#8B5CF6", "status = 'preparing'"},
+		{"ready", "#F59E0B", "status = 'ready'"},
+		{"on_the_way", "#06B6D4", "status IN ('picked_up', 'on_the_way', 'assigned')"},
+		{"delivered", "#10B981", "status = 'delivered'"},
+		{"cancelled", "#EF4444", "status IN ('cancelled', 'refunded')"},
 	}
 
 	for _, s := range statuses {
 		var cnt int64
-		r.db.WithContext(ctx).Model(&models.Order{}).Where("status = ?", s.Status).Count(&cnt)
+		r.db.WithContext(ctx).Model(&models.Order{}).Where(s.Where).Count(&cnt)
 		resp.StatusBreakdown = append(resp.StatusBreakdown, StatusCount{
 			Status: s.Status,
 			Count:  cnt,
@@ -481,34 +545,34 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		}
 	}
 	if deliveryOTP == "" {
-		otpVal := (int(ord.ID[0])<<8 | int(ord.ID[1]))%9000 + 1000
+		otpVal := (int(ord.ID[0])<<8|int(ord.ID[1]))%9000 + 1000
 		deliveryOTP = fmt.Sprintf("%04d", otpVal)
 	}
 
 	resp := &AdminOrderDetailResponse{
-		ID:                ord.ID,
-		OrderNumber:       ord.OrderNumber,
-		Status:            ord.Status,
-		Subtotal:          FromPaisa(ord.Subtotal),
-		ItemsTotal:        FromPaisa(ord.Subtotal),
-		DeliveryFee:       FromPaisa(ord.DeliveryFee),
-		ServiceFee:        FromPaisa(ord.ServiceFee),
-		PlatformFee:       FromPaisa(ord.ServiceFee),
-		Discount:          FromPaisa(ord.DiscountAmount),
-		DiscountAmount:    FromPaisa(ord.DiscountAmount),
-		Tip:               FromPaisa(ord.TipAmount),
-		RiderTip:          FromPaisa(ord.TipAmount),
-		TotalAmount:       FromPaisa(ord.TotalAmount),
-		GrandTotal:        FromPaisa(ord.TotalAmount),
-		PaymentMethod:     pm,
-		PaymentStatus:     ord.PaymentStatus,
-		DeliveryAddress:   deliveryAddr,
-		CallStatus:        callStatus,
-		StaffNotes:        staffNotes,
-		HandoverPIN:       handoverPIN,
-		DeliveryOTP:       deliveryOTP,
-		ScheduledAt:       ord.ScheduledAt,
-		CreatedAt:         ord.CreatedAt,
+		ID:              ord.ID,
+		OrderNumber:     ord.OrderNumber,
+		Status:          ord.Status,
+		Subtotal:        FromPaisa(ord.Subtotal),
+		ItemsTotal:      FromPaisa(ord.Subtotal),
+		DeliveryFee:     FromPaisa(ord.DeliveryFee),
+		ServiceFee:      FromPaisa(ord.ServiceFee),
+		PlatformFee:     FromPaisa(ord.ServiceFee),
+		Discount:        FromPaisa(ord.DiscountAmount),
+		DiscountAmount:  FromPaisa(ord.DiscountAmount),
+		Tip:             FromPaisa(ord.TipAmount),
+		RiderTip:        FromPaisa(ord.TipAmount),
+		TotalAmount:     FromPaisa(ord.TotalAmount),
+		GrandTotal:      FromPaisa(ord.TotalAmount),
+		PaymentMethod:   pm,
+		PaymentStatus:   ord.PaymentStatus,
+		DeliveryAddress: deliveryAddr,
+		CallStatus:      callStatus,
+		StaffNotes:      staffNotes,
+		HandoverPIN:     handoverPIN,
+		DeliveryOTP:     deliveryOTP,
+		ScheduledAt:     ord.ScheduledAt,
+		CreatedAt:       ord.CreatedAt,
 		Customer: CustomerFraudProfile{
 			TotalOrders: custOrderCount,
 			ReturnCount: custReturnCount,
@@ -606,12 +670,21 @@ func (r *adminRepo) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 
 func (r *adminRepo) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
 	var cats []models.ProductCategory
-	tx := r.db.WithContext(ctx).Preload("Products")
+	tx := r.db.WithContext(ctx).Preload("Products").Preload("Merchant")
 	if merchantID != uuid.Nil {
 		tx = tx.Where("merchant_id = ?", merchantID)
 	}
 	err := tx.Order("sort_order DESC, name ASC").Find(&cats).Error
 	return cats, err
+}
+
+func (r *adminRepo) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error) {
+	var cat models.ProductCategory
+	err := r.db.WithContext(ctx).Preload("Products").Preload("Merchant").Where("id = ?", id).First(&cat).Error
+	if err != nil {
+		return nil, err
+	}
+	return &cat, nil
 }
 
 func (r *adminRepo) CreateCategory(ctx context.Context, cat *models.ProductCategory) error {
@@ -620,6 +693,10 @@ func (r *adminRepo) CreateCategory(ctx context.Context, cat *models.ProductCateg
 
 func (r *adminRepo) UpdateCategory(ctx context.Context, cat *models.ProductCategory) error {
 	return r.db.WithContext(ctx).Save(cat).Error
+}
+
+func (r *adminRepo) DeleteCategory(ctx context.Context, id uuid.UUID) error {
+	return r.db.WithContext(ctx).Where("id = ?", id).Delete(&models.ProductCategory{}).Error
 }
 
 func (r *adminRepo) GetBlockedIPs(ctx context.Context) ([]BlockedIP, error) {
@@ -1385,7 +1462,7 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 
 	type SeedMedia struct {
 		Title, FileName, FileURL, MimeType, Dimensions, SourceType, SourceName string
-		SizeBytes                                                               int64
+		SizeBytes                                                              int64
 	}
 
 	seeds := []SeedMedia{

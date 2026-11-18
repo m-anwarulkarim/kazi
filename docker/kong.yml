@@ -37,14 +37,15 @@ services:
         paths:
           - /
         strip_path: false
+        preserve_host: true
 
     plugins:
       # Global rate limiting (per consumer IP)
       - name: rate-limiting
         config:
-          second: 50
-          minute: 500
-          hour: 10000
+          second: 500
+          minute: 5000
+          hour: 50000
           policy: local
           fault_tolerant: true
           hide_client_headers: false
@@ -55,7 +56,9 @@ services:
           origins:
             - "http://localhost"
             - "http://localhost:3000"
+            - "https://kazi.areabazar.com"
             - "https://kazi.com.bd"
+            - "^https?://.*$"
           methods:
             - GET
             - POST
@@ -127,9 +130,9 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          second: 3
-          minute: 15
-          hour: 100
+          second: 20
+          minute: 300
+          hour: 5000
           policy: local
           fault_tolerant: true
 

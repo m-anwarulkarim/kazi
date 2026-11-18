@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -60,16 +61,16 @@
 	let selectedStatus = $state('ALL');
 	let searchQuery = $state('');
 
-	const tabs = [
-		{ id: 'ALL', label: 'সব অর্ডার' },
-		{ id: 'PLACED', label: 'নতুন অর্ডার' },
-		{ id: 'PREPARING', label: 'রান্না হচ্ছে' },
-		{ id: 'READY_FOR_PICKUP', label: 'পিকআপ প্রস্তুত' },
-		{ id: 'RIDER_ASSIGNED', label: 'রাইডার নির্ধারিত' },
-		{ id: 'PICKED_UP', label: 'ডেলিভারিতে আছে' },
-		{ id: 'DELIVERED', label: 'ডেলিভার্ড' },
-		{ id: 'CANCELLED', label: 'বাতিল' }
-	];
+	const tabs = $derived([
+		{ id: 'ALL', label: t('admin_tab_all') },
+		{ id: 'PLACED', label: t('status_placed') },
+		{ id: 'PREPARING', label: t('status_preparing') },
+		{ id: 'READY_FOR_PICKUP', label: t('status_ready') },
+		{ id: 'RIDER_ASSIGNED', label: t('status_rider_assigned') },
+		{ id: 'PICKED_UP', label: t('status_on_the_way') },
+		{ id: 'DELIVERED', label: t('status_delivered') },
+		{ id: 'CANCELLED', label: t('status_cancelled') }
+	]);
 
 	function getTabCount(id: string): number {
 		if (tabCounts[id] !== undefined) return tabCounts[id];
@@ -150,52 +151,52 @@
 		}
 	}
 
-	function getStatusBangla(status: string): string {
+	function getStatusLabel(status: string): string {
 		const s = (status || '').toUpperCase();
 		switch (s) {
 			case 'PENDING':
 			case 'PLACED':
-				return 'নতুন অর্ডার';
+				return t('status_placed');
 			case 'CONFIRMED':
-				return 'নিশ্চিত করা হয়েছে';
+				return t('status_confirmed');
 			case 'PREPARING':
-				return 'প্রস্তুত হচ্ছে';
+				return t('status_preparing');
 			case 'READY':
 			case 'READY_FOR_PICKUP':
-				return 'পিকআপ প্রস্তুত';
+				return t('status_ready');
 			case 'RIDER_ASSIGNED':
 			case 'ASSIGNED':
-				return 'রাইডার নির্ধারিত';
+				return t('status_rider_assigned');
 			case 'PICKED_UP':
-				return 'পিকআপ সম্পন্ন';
+				return t('status_picked_up');
 			case 'ON_THE_WAY':
-				return 'ডেলিভারিতে আছে';
+				return t('status_on_the_way');
 			case 'DELIVERED':
-				return 'ডেলিভার্ড';
+				return t('status_delivered');
 			case 'CANCELLED':
-				return 'বাতিল';
+				return t('status_cancelled');
 			case 'REFUNDED':
-				return 'রিফান্ড করা হয়েছে';
+				return t('status_refunded');
 			default:
 				return status;
 		}
 	}
 
-	function getPaymentMethodBangla(pm: string): string {
+	function getPaymentMethodLabel(pm: string): string {
 		const m = (pm || '').toLowerCase();
 		switch (m) {
 			case 'bkash':
-				return 'বিকাশ অনলাইন';
+				return t('pm_bkash');
 			case 'nagad':
-				return 'নগদ অনলাইন';
+				return t('pm_nagad');
 			case 'card':
-				return 'কার্ড পেমেন্ট';
+				return t('pm_card');
 			case 'wallet':
-				return 'কাজী ওয়ালেট';
+				return t('pm_wallet');
 			case 'cod':
-				return 'ক্যাশ অন ডেলিভারি';
+				return t('pm_cod');
 			default:
-				return pm ? pm.toUpperCase() : 'ক্যাশ অন ডেলিভারি';
+				return pm ? pm.toUpperCase() : t('pm_cod');
 		}
 	}
 
@@ -203,19 +204,19 @@
 		const cs = (callStatus || '').toUpperCase();
 		switch (cs) {
 			case 'CONFIRMED_BY_PHONE':
-				return { label: 'ফোন কনফার্মড', class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+				return { label: t('admin_call_confirmed'), class: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'BUSY':
-				return { label: 'ব্যস্ত', class: 'bg-amber-50 text-amber-700 border-amber-200' };
+				return { label: t('admin_call_busy'), class: 'bg-amber-50 text-amber-700 border-amber-200' };
 			case 'NO_RESPONSE':
-				return { label: 'রিসিভ করেনি', class: 'bg-rose-50 text-rose-700 border-rose-200' };
+				return { label: t('admin_call_no_resp'), class: 'bg-rose-50 text-rose-700 border-rose-200' };
 			default:
-				return { label: 'কল বাকি', class: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { label: t('admin_call_pending'), class: 'bg-slate-100 text-slate-600 border-slate-200' };
 		}
 	}
 </script>
 
 <svelte:head>
-	<title>অর্ডার পাইপলাইন | KAZI SuperApp Admin</title>
+	<title>{t('admin_title_orders')} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -224,10 +225,10 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
 				<ShoppingBag class="w-7 h-7 text-[#5B4DFF]" />
-				<span>অর্ডার পাইপলাইন ও ম্যানেজমেন্ট</span>
+				<span>{t('admin_orders_title')}</span>
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				খাবার, গ্রোসারি এবং পার্সেল অর্ডারের সার্বিক লাইভ স্ট্যাটাস মনিটরিং
+				{t('admin_orders_subtitle')}
 			</p>
 		</div>
 
@@ -238,7 +239,7 @@
 			disabled={loading}
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			<span>রিফ্রেশ করুন</span>
+			<span>{t('refresh')}</span>
 		</Button>
 	</div>
 
@@ -261,7 +262,7 @@
 							? 'bg-white/20 text-white font-bold'
 							: 'bg-slate-100 text-slate-500'}"
 					>
-						{count}
+						{formatNumber(count)}
 					</span>
 				</button>
 			{/each}
@@ -276,13 +277,13 @@
 					<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 					<Input
 						bind:value={searchQuery}
-						placeholder="অর্ডার নম্বর (e.g. ORD-202611-1001), কাস্টমার নাম বা মোবাইল নম্বর দিয়ে সার্চ করুন..."
+						placeholder={t('admin_orders_search_ph')}
 						class="pl-10 h-11 bg-slate-50/70 border-slate-200/80 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
 					/>
 				</div>
 				<Button type="submit" class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-11 px-6 rounded-xl text-xs font-medium w-full sm:w-auto">
 					<Search class="w-4 h-4 mr-1.5" />
-					<span>অনুসন্ধান করুন</span>
+					<span>{t('admin_search_btn')}</span>
 				</Button>
 			</form>
 		</CardContent>
@@ -294,15 +295,15 @@
 			<Table.Root>
 				<Table.Header class="bg-slate-50/70 border-b border-slate-100">
 					<Table.Row>
-						<Table.Head class="font-bold text-slate-700 text-xs">অর্ডার নম্বর</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">তারিখ ও সময়</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">কাস্টমার</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">রেস্তোরাঁ / টাইপ</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">মোট টাকা</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">পেমেন্ট</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">কল ভেরিফিকেশন</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs">স্ট্যাটাস</Table.Head>
-						<Table.Head class="font-bold text-slate-700 text-xs text-right">অ্যাকশন</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_order_no')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_date_time')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_customer')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_store_type')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_total_amount')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_payment')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_call_verify')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_status')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs text-right">{t('admin_col_action')}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -310,7 +311,7 @@
 						<Table.Row>
 							<Table.Cell colspan={9} class="text-center py-12 text-slate-400 text-xs">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-								<span>অর্ডার ডাটা লোড হচ্ছে...</span>
+								<span>{t('loading')}</span>
 							</Table.Cell>
 						</Table.Row>
 					{:else if orders.length > 0}
@@ -326,8 +327,8 @@
 
 								<!-- Date -->
 								<Table.Cell class="text-xs text-slate-500 whitespace-nowrap">
-									<div>{new Date(ord.created_at).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' })}</div>
-									<div class="text-[10px] text-slate-400">{new Date(ord.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}</div>
+									<div>{new Date(ord.created_at).toLocaleDateString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short' })}</div>
+									<div class="text-[10px] text-slate-400">{new Date(ord.created_at).toLocaleTimeString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</div>
 								</Table.Cell>
 
 								<!-- Customer -->
@@ -338,24 +339,24 @@
 
 								<!-- Restaurant / Merchant -->
 								<Table.Cell class="text-xs text-slate-700">
-									<div class="font-medium">{ord.restaurant_name || ord.merchant_name || 'সাধারণ অর্ডার'}</div>
+									<div class="font-medium">{ord.restaurant_name || ord.merchant_name || t('restaurants')}</div>
 									<Badge variant="outline" class="text-[9px] px-1.5 py-0 mt-0.5 border-slate-200 text-slate-500">
-										{ord.order_type === 'delivery' ? 'ডেলিভারি' : ord.order_type === 'pickup' ? 'পিকআপ' : ord.order_type}
+										{ord.order_type === 'delivery' ? t('otype_delivery') : ord.order_type === 'pickup' ? t('otype_pickup') : ord.order_type}
 									</Badge>
 								</Table.Cell>
 
 								<!-- Grand Total -->
 								<Table.Cell class="font-extrabold text-slate-900 text-xs">
-									৳{ord.grand_total ?? ord.total_amount ?? 0}
+									{formatPrice(ord.grand_total ?? ord.total_amount ?? 0)}
 								</Table.Cell>
 
 								<!-- Payment -->
 								<Table.Cell class="text-xs">
 									<div class="font-medium text-slate-700">
-										{getPaymentMethodBangla(ord.payment_method)}
+										{getPaymentMethodLabel(ord.payment_method)}
 									</div>
 									<span class="text-[10px] font-bold {ord.payment_status?.toUpperCase() === 'PAID' ? 'text-emerald-600' : 'text-amber-600'}">
-										{ord.payment_status?.toUpperCase() === 'PAID' ? 'পরিশোধিত' : 'অপরিশোধিত'}
+										{ord.payment_status?.toUpperCase() === 'PAID' ? t('paid') : t('admin_unpaid')}
 									</span>
 								</Table.Cell>
 
@@ -369,7 +370,7 @@
 								<!-- Status -->
 								<Table.Cell>
 									<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border {getStatusBadgeClass(ord.status)}">
-										{getStatusBangla(ord.status)}
+										{getStatusLabel(ord.status)}
 									</span>
 								</Table.Cell>
 
@@ -380,7 +381,7 @@
 										class="inline-flex items-center justify-center rounded-xl border border-slate-200 hover:border-[#5B4DFF] bg-white text-slate-700 hover:text-[#5B4DFF] h-8 px-2.5 text-xs font-medium transition-colors shadow-2xs"
 									>
 										<Eye class="w-3.5 h-3.5 mr-1" />
-										<span>ভিউ ও প্রসেস</span>
+										<span>{t('admin_details')}</span>
 									</a>
 								</Table.Cell>
 							</Table.Row>
@@ -388,7 +389,7 @@
 					{:else}
 						<Table.Row>
 							<Table.Cell colspan={9} class="text-center py-12 text-slate-400 text-xs">
-								কোনো অর্ডার পাওয়া যায়নি
+								{t('admin_no_recent_orders')}
 							</Table.Cell>
 						</Table.Row>
 					{/if}
@@ -399,7 +400,7 @@
 		<!-- Pagination Footer -->
 		<div class="p-4 border-t border-slate-100 flex items-center justify-between">
 			<div class="text-xs text-slate-500">
-				মোট <span class="font-bold text-slate-800">{total}</span> টি অর্ডারের মধ্যে পাতা {currentPage} / {totalPages || 1}
+				{t('admin_page_of', { current: formatNumber(currentPage), total: formatNumber(totalPages || 1) })} ({formatNumber(total)})
 			</div>
 			<div class="flex items-center gap-2">
 				<Button
@@ -410,7 +411,7 @@
 					disabled={currentPage <= 1 || loading}
 				>
 					<ChevronLeft class="w-3.5 h-3.5 mr-1" />
-					<span>পূর্ববর্তী</span>
+					<span>{t('admin_prev')}</span>
 				</Button>
 				<Button
 					variant="outline"
@@ -419,7 +420,7 @@
 					onclick={() => loadOrders(currentPage + 1)}
 					disabled={currentPage >= totalPages || loading}
 				>
-					<span>পরবর্তী</span>
+					<span>{t('admin_next')}</span>
 					<ChevronRight class="w-3.5 h-3.5 ml-1" />
 				</Button>
 			</div>

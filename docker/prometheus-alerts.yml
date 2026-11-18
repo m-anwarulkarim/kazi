@@ -1,0 +1,45 @@
+groups:
+  - name: kazi_platform_alerts
+    rules:
+      - alert: HighAPIErrorRate
+        expr: sum(rate(kazi_http_requests_total{status=~"5.."}[5m])) / sum(rate(kazi_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "KAZI API 5xx error rate > 5%"
+      - alert: HighAPILatencyP95
+        expr: histogram_quantile(0.95, sum(rate(kazi_http_request_duration_seconds_bucket[5m])) by (le)) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "KAZI API p95 latency exceeded 1.5s"
+      - alert: BackendServiceDown
+        expr: up{job="kazi-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "KAZI Backend service is unreachable"
+      - alert: HighHostMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host memory usage exceeded 85%"
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Root filesystem free space below 15%"
+      - alert: HighAIUsageSpike
+        expr: sum(rate(kazi_ai_requests_total[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unusual AI API request rate detected"

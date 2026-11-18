@@ -1,12 +1,6 @@
-<script lang="ts">
-	import ComingSoon from '$lib/components/common/coming-soon.svelte';
-	import { ShieldCheck } from 'lucide-svelte';
+﻿<script lang="ts">
+	import SettingsEditor from '$lib/components/admin/settings-editor.svelte';
+	import { SETTINGS_SCHEMAS } from '$lib/config/settings-schemas';
 </script>
 
-<ComingSoon
-	title="Advance Payment Settings"
-	englishTitle="Advance COD Payment Rules"
-	category="পেমেন্ট পলিসি"
-	description="ক্যাশ অন ডেলিভারি (COD) অর্ডারে আংশিক বা ডেলিভারি চার্জ অগ্রিম গ্রহণের নিয়মাবলী এবং সিকিউরিটি পলিসি কনফিগারেশন শীঘ্রই চালু হচ্ছে।"
-	icon={ShieldCheck}
-/>
+<SettingsEditor schema={SETTINGS_SCHEMAS['advance-payment']} />

@@ -14,15 +14,26 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: ThemePreset[] = [
 	{
+		id: 'kazi-obsidian-emerald',
+		name: 'KAZI Obsidian Emerald',
+		nameBn: 'কাজি অবসিডিয়ান এমেরাল্ড (ডিফল্ট)',
+		primary: '#00EB79',
+		primaryHover: '#00D16B',
+		accentBg: '#0A291E',
+		description: 'কাজি সুপার-অ্যাপের অফিসিয়াল ডার্ক অবসিডিয়ান ও নিয়ন এমেরাল্ড প্রিমিয়াম থিম',
+		icon: '💚',
+		tag: 'Official'
+	},
+	{
 		id: 'kazi-violet',
 		name: 'KAZI Royal Violet',
-		nameBn: 'কাজি রয়্যাল ভায়োলেট (ডিফল্ট)',
+		nameBn: 'কাজি রয়্যাল ভায়োলেট',
 		primary: '#5B4DFF',
 		primaryHover: '#4838F5',
 		accentBg: '#ECEAFE',
-		description: 'কাজি সুপার-অ্যাপের অফিসিয়াল ক্লাসিক ও আধুনিক ফিনটেক-ফুড বেগুনি থিম',
+		description: 'কাজি সুপার-অ্যাপের ক্লাসিক ফিনটেক-ফুড বেগুনি থিম',
 		icon: '👑',
-		tag: 'Official'
+		tag: 'Classic'
 	},
 	{
 		id: 'panda-pink',
@@ -123,25 +134,25 @@ export interface CustomizationSettings {
 }
 
 const DEFAULT_SETTINGS: CustomizationSettings = {
-	themeId: 'custom',
-	primaryColor: '#c8007c',
-	primaryHoverColor: '#a80068',
-	secondaryColor: '#00c153',
-	tertiaryColor: '#ff00ac',
-	accentBgColor: '#fce7f3',
+	themeId: 'kazi-obsidian-emerald',
+	primaryColor: '#00EB79',
+	primaryHoverColor: '#00D16B',
+	secondaryColor: '#071913',
+	tertiaryColor: '#10B981',
+	accentBgColor: '#0A291E',
 	mode: 'light',
 	radius: 'xl' as any,
 	fontFamily: 'hind',
 	enableGlow: true,
 	glassIntensity: 'medium',
 	dashboardStyle: 'professional',
-	searchHints: 'lipstick, foundation, face serum, moisturizer',
+	searchHints: 'biryani, burger, rides, groceries, medicine',
 	checkoutLanguage: 'bn',
-	lastSavedText: 'Nov 16, 2026, 5:48:05 PM',
+	lastSavedText: 'Nov 18, 2026, 2:00:00 PM',
 	activeTab: 'appearanceColors'
 };
 
-const STORAGE_KEY = 'kazi_customization_v1';
+const STORAGE_KEY = 'kazi_customization_v2';
 const STYLE_TAG_ID = 'kazi-dynamic-theme-style';
 
 class CustomizationStore {
@@ -266,45 +277,14 @@ class CustomizationStore {
 		}
 
 		styleEl.innerHTML = `
-			:root {
-				--color-primary: ${primaryColor} !important;
-				--color-primary-hover: ${primaryHoverColor} !important;
-				--color-secondary: ${secondaryColor || '#00c153'} !important;
-				--color-tertiary: ${tertiaryColor || '#ff00ac'} !important;
-				--color-ring: ${primaryColor} !important;
-				--color-primary-light: ${accentBgColor} !important;
-			}
-			/* Dynamic override for brand primary elements */
-			.bg-\\[\\#5B4DFF\\],
-			.bg-\\[\\#5b4dff\\],
-			[data-brand-primary="bg"] {
-				background-color: ${primaryColor} !important;
-			}
-			.text-\\[\\#5B4DFF\\],
-			.text-\\[\\#5b4dff\\],
-			[data-brand-primary="text"] {
-				color: ${primaryColor} !important;
-			}
-			.border-\\[\\#5B4DFF\\],
-			.border-\\[\\#5b4dff\\],
-			[data-brand-primary="border"] {
-				border-color: ${primaryColor} !important;
-			}
-			.hover\\:bg-\\[\\#4838F5\\]:hover,
-			.hover\\:bg-\\[\\#4838f5\\]:hover {
-				background-color: ${primaryHoverColor} !important;
-			}
-			.hover\\:text-\\[\\#5B4DFF\\]:hover,
-			.hover\\:text-\\[\\#5b4dff\\]:hover {
-				color: ${primaryColor} !important;
-			}
-			.hover\\:border-\\[\\#5B4DFF\\]:hover,
-			.hover\\:border-\\[\\#5b4dff\\]:hover {
-				border-color: ${primaryColor} !important;
-			}
-			.focus\\:ring-\\[\\#5B4DFF\\]:focus,
-			.focus\\:ring-\\[\\#5b4dff\\]:focus {
-				--tw-ring-color: ${primaryColor} !important;
+			/* Only apply admin customization color overrides when not using dual public light/obsidian theme */
+			html:not([data-public-theme]) {
+				--color-primary: ${primaryColor};
+				--color-primary-hover: ${primaryHoverColor};
+				--color-secondary: ${secondaryColor || '#00c153'};
+				--color-tertiary: ${tertiaryColor || '#ff00ac'};
+				--color-ring: ${primaryColor};
+				--color-primary-light: ${accentBgColor};
 			}
 		`;
 	}

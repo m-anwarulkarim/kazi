@@ -16,6 +16,7 @@ type NearbyDriver struct {
 }
 
 type LogisticsRepository interface {
+	// Core driver
 	FindDriverByID(ctx context.Context, id uuid.UUID) (*models.Driver, error)
 	FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
 	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
@@ -24,6 +25,54 @@ type LogisticsRepository interface {
 	FindAvailableDriversNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
 	StartDriverShift(ctx context.Context, driverID uuid.UUID) (*models.DriverShift, error)
 	EndDriverShift(ctx context.Context, shiftID uuid.UUID) error
+
+	// Onboarding
+	CreateOnboardingApplication(ctx context.Context, app *models.DriverOnboardingApplication) error
+	GetOnboardingByUserID(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error)
+	GetOnboardingByID(ctx context.Context, id uuid.UUID) (*models.DriverOnboardingApplication, error)
+	UpdateOnboarding(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	ListPendingOnboardings(ctx context.Context, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
+	ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error
+
+	// SOS
+	CreateSOSEvent(ctx context.Context, sos *models.DriverSOSEvent) error
+	GetActiveSOSByDriver(ctx context.Context, driverID uuid.UUID) (*models.DriverSOSEvent, error)
+	UpdateSOSStatus(ctx context.Context, sosID uuid.UUID, status string, acknowledgedBy *uuid.UUID) error
+	ListActiveSOSEvents(ctx context.Context, limit int) ([]models.DriverSOSEvent, error)
+
+	// Incentives
+	GetActiveIncentiveRules(ctx context.Context) ([]models.DriverIncentiveRule, error)
+	GetDriverIncentiveProgress(ctx context.Context, driverID uuid.UUID, periodDate time.Time) ([]models.DriverIncentiveProgress, error)
+	UpsertIncentiveProgress(ctx context.Context, driverID, ruleID uuid.UUID, periodDate time.Time, increment int, target int) error
+
+	// Cashout
+	CreateCashoutRequest(ctx context.Context, req *models.DriverCashoutRequest) error
+	GetCashoutSummary(ctx context.Context, driverID uuid.UUID) (*CashoutSummary, error)
+	GetDriverCashoutHistory(ctx context.Context, driverID uuid.UUID, limit int) ([]models.DriverCashoutRequest, error)
+
+	// Batch delivery
+	CreateBatchGroup(ctx context.Context, batch *models.BatchDeliveryGroup) error
+	GetActiveBatchByDriver(ctx context.Context, driverID uuid.UUID) (*models.BatchDeliveryGroup, error)
+	UpdateBatchItemStatus(ctx context.Context, itemID uuid.UUID, status string) error
+	CompleteBatch(ctx context.Context, batchID uuid.UUID) error
+
+	// Heatmap
+	GetLatestHeatmapData(ctx context.Context, cityID *uuid.UUID) ([]HeatmapPoint, error)
+	GenerateHeatmapSnapshot(ctx context.Context) error
+
+	// Smart dispatch
+	FindSmartDispatchCandidates(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]SmartDispatchCandidate, error)
+
+	// Ride-hailing
+	CreateRideTrip(ctx context.Context, ride *models.RideTrip) error
+	GetRideTripByID(ctx context.Context, id uuid.UUID) (*models.RideTrip, error)
+	UpdateRideTrip(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	AcceptRideAtomic(ctx context.Context, rideID, driverID uuid.UUID) (bool, error)
+	ListAvailableRides(ctx context.Context, limit int) ([]models.RideTrip, error)
+	GetActiveRideByRider(ctx context.Context, riderID uuid.UUID) (*models.RideTrip, error)
+	GetActiveRideByDriver(ctx context.Context, driverID uuid.UUID) (*models.RideTrip, error)
+	GetRiderTrips(ctx context.Context, riderID uuid.UUID, limit, offset int) ([]models.RideTrip, error)
+	GetDriverTrips(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.RideTrip, error)
 }
 
 type logisticsRepository struct {
@@ -36,7 +85,7 @@ func NewLogisticsRepository(db *gorm.DB) LogisticsRepository {
 
 func (r *logisticsRepository) FindDriverByID(ctx context.Context, id uuid.UUID) (*models.Driver, error) {
 	var driver models.Driver
-	err := r.db.WithContext(ctx).First(&driver, "id = ?", id).Error
+	err := r.db.WithContext(ctx).Preload("User").First(&driver, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -45,7 +94,7 @@ func (r *logisticsRepository) FindDriverByID(ctx context.Context, id uuid.UUID) 
 
 func (r *logisticsRepository) FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
 	var driver models.Driver
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&driver).Error
+	err := r.db.WithContext(ctx).Preload("User").Where("user_id = ?", userID).First(&driver).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

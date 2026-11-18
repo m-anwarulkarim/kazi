@@ -31,6 +31,56 @@ type RestaurantRepository interface {
 	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
 	GetAllMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error)
 	FindMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
+
+	// Onboarding
+	CreateMerchantOnboarding(ctx context.Context, app *models.MerchantOnboardingApplication) error
+	GetMerchantOnboardingByUserID(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
+	GetMerchantOnboardingByID(ctx context.Context, id uuid.UUID) (*models.MerchantOnboardingApplication, error)
+	UpdateMerchantOnboarding(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error
+
+	// Analytics
+	GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID) (*AnalyticsSummary, error)
+	GetTopSellingItems(ctx context.Context, merchantID uuid.UUID, days, limit int) ([]TopSellingItem, error)
+	GetRevenueChart(ctx context.Context, merchantID uuid.UUID, days int) ([]RevenueChartPoint, error)
+	GetPeakHours(ctx context.Context, merchantID uuid.UUID, days int) ([]PeakHourData, error)
+
+	// Payouts
+	CreateMerchantPayout(ctx context.Context, p *models.MerchantPayout) error
+	GetPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error)
+	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantPayout, error)
+	GetCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantCommissionLedger, error)
+
+	// Inventory
+	UpdateProductStock(ctx context.Context, productID uuid.UUID, changeQty int) error
+	CreateStockLog(ctx context.Context, log *models.MerchantStockLog) error
+	GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error)
+	GetStockLogs(ctx context.Context, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+
+	// KDS
+	GetKDSOrders(ctx context.Context, merchantID uuid.UUID) ([]KDSOrder, error)
+
+	// Staff
+	AddStaff(ctx context.Context, staff *models.MerchantStaff) error
+	GetStaffByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantStaff, error)
+	UpdateStaff(ctx context.Context, staffID uuid.UUID, updates map[string]interface{}) error
+	RemoveStaff(ctx context.Context, staffID uuid.UUID) error
+
+	// Promotions
+	CreatePromotion(ctx context.Context, promo *models.MerchantPromotion) error
+	GetPromotionsByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantPromotion, error)
+	UpdatePromotion(ctx context.Context, promoID uuid.UUID, updates map[string]interface{}) error
+	DeletePromotion(ctx context.Context, promoID uuid.UUID) error
+
+	// Reviews
+	GetMerchantReviews(ctx context.Context, merchantID uuid.UUID, limit, offset int) ([]ReviewWithResponse, error)
+	CreateReviewResponse(ctx context.Context, resp *models.MerchantReviewResponse) error
+	UpdateReviewResponse(ctx context.Context, reviewID uuid.UUID, text string) error
+
+	// Categories
+	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
+	UpdateCategory(ctx context.Context, catID uuid.UUID, updates map[string]interface{}) error
+	DeleteCategory(ctx context.Context, catID uuid.UUID) error
 }
 
 type restaurantRepository struct {

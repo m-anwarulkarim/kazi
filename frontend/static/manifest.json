@@ -1,0 +1,18 @@
+{
+  "name": "KAZI SuperApp — ফুড, মার্ট ও পার্সেল",
+  "short_name": "KAZI",
+  "description": "বাংলাদেশের অল-ইন-ওয়ান ফুড ডেলিভারি, টার্বো মার্ট, পার্সেল ও সুপার-অ্যাপ প্ল্যাটফর্ম",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#04110D",
+  "theme_color": "#071913",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

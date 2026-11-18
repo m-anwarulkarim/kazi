@@ -97,6 +97,10 @@ class AuthStore {
 			localStorage.setItem('access_token', data.access_token);
 			if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
 			localStorage.setItem('kazi_user', JSON.stringify(data.user));
+			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax; Max-Age=604800`;
+			if (data.user?.role) {
+				document.cookie = `kazi_role=${encodeURIComponent(data.user.role)}; Path=/; SameSite=Lax; Max-Age=604800`;
+			}
 		}
 	}
 
@@ -109,7 +113,6 @@ class AuthStore {
 			};
 			if (trimmed.includes('@')) {
 				payload.email = trimmed;
-				payload.phone = trimmed;
 			} else {
 				payload.phone = trimmed;
 			}
@@ -220,7 +223,7 @@ class AuthStore {
 
 	async updateProfile(payload: Partial<Pick<User, 'full_name' | 'email' | 'avatar_url' | 'language'>>): Promise<{ success: boolean; error?: string }> {
 		try {
-			const res = await api.put<User>('/auth/profile', payload);
+			const res = await api.put<User>('/auth/me', payload);
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
@@ -243,6 +246,8 @@ class AuthStore {
 			localStorage.removeItem('access_token');
 			localStorage.removeItem('refresh_token');
 			localStorage.removeItem('kazi_user');
+			document.cookie = 'kazi_auth=; Path=/; Max-Age=0';
+			document.cookie = 'kazi_role=; Path=/; Max-Age=0';
 		}
 	}
 

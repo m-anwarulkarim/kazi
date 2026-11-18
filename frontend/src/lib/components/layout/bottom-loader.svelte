@@ -47,7 +47,7 @@
 		<!-- Real-time Loading Progress Thumb tied to real page loading & network speed -->
 		<div
 			class="h-full rounded-full transition-all ease-out {visible
-				? 'bg-gradient-to-r from-[#5B4DFF] via-indigo-500 to-emerald-400'
+				? 'bg-gradient-to-r from-[#00EB79] via-indigo-500 to-emerald-400'
 				: 'bg-slate-300'}"
 			style="
 				width: {visible ? Math.max(progress, 15) : 38}%;

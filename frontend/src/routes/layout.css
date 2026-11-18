@@ -49,9 +49,11 @@
 	--color-input: #1e293b;
 }
 
-/* Global Border Fallback: Uses variable so light and dark modes adapt correctly */
-*, ::after, ::before, ::backdrop, ::file-selector-button {
-	border-color: var(--color-border);
+/* Global Border Fallback inside @layer base so Tailwind border-* utilities always win */
+@layer base {
+	*, ::after, ::before, ::backdrop, ::file-selector-button {
+		border-color: var(--color-border);
+	}
 }
 
 body {
@@ -138,4 +140,299 @@ body {
 	-ms-overflow-style: none !important;
 	scrollbar-width: none !important;
 }
+
+/* ========================================================
+   PUBLIC OBSIDIAN-EMERALD SUPERAPP THEME (Careem-inspired)
+   Applies ONLY to public customer routes (Admin/Merchant/Rider untouched)
+   ======================================================== */
+html[data-public-theme='obsidian'],
+.public-obsidian {
+	color-scheme: dark;
+	--color-primary: #00eb79;
+	--color-primary-hover: #00d16b;
+	--color-primary-foreground: #04110d;
+	--color-background: #04110d;
+	--color-foreground: #f0fdf7;
+	--color-card: #091d16;
+	--color-card-foreground: #f0fdf7;
+	--color-popover: #091d16;
+	--color-popover-foreground: #f0fdf7;
+	--color-secondary: #0f2920;
+	--color-secondary-foreground: #d1fae5;
+	--color-muted: #0c221b;
+	--color-muted-foreground: #8fb8a8;
+	--color-muted-bg: #0c221b;
+	--color-accent: #102e23;
+	--color-accent-foreground: #f0fdf7;
+	--color-border: rgba(255, 255, 255, 0.1);
+	--color-input: rgba(255, 255, 255, 0.14);
+	--color-ring: #00eb79;
+
+	/* Shift Tailwind v4 dark slate/gray tones to Obsidian-Emerald */
+	--color-slate-950: #04110d;
+	--color-slate-900: #081c15;
+	--color-slate-800: #0f2a21;
+	--color-slate-700: #173a2e;
+	--color-slate-600: #295244;
+	--color-slate-500: #7da698;
+	--color-slate-400: #9bc0b3;
+	--color-slate-300: #c4dfd5;
+	--color-gray-950: #04110d;
+	--color-gray-900: #081c15;
+	--color-gray-800: #0f2a21;
+	--color-gray-700: #173a2e;
+	--color-gray-600: #295244;
+	--color-gray-500: #7da698;
+	--color-gray-400: #9bc0b3;
+	--color-zinc-950: #04110d;
+	--color-zinc-900: #081c15;
+	--color-zinc-800: #0f2a21;
+
+	/* Harmonize legacy violet/indigo/purple tokens on public pages to Careem Emerald/Teal */
+	--color-violet-50: rgba(0, 235, 121, 0.09);
+	--color-violet-100: rgba(0, 235, 121, 0.16);
+	--color-violet-200: rgba(0, 235, 121, 0.28);
+	--color-violet-300: #5ef5a8;
+	--color-violet-400: #26f08c;
+	--color-violet-500: #00eb79;
+	--color-violet-600: #00c967;
+	--color-violet-700: #00a354;
+	--color-violet-800: #066e3c;
+	--color-violet-900: #074428;
+	--color-violet-950: #042516;
+
+	--color-indigo-50: rgba(16, 185, 129, 0.09);
+	--color-indigo-100: rgba(16, 185, 129, 0.16);
+	--color-indigo-200: rgba(16, 185, 129, 0.28);
+	--color-indigo-300: #5eead4;
+	--color-indigo-400: #2dd4bf;
+	--color-indigo-500: #10b981;
+	--color-indigo-600: #059669;
+	--color-indigo-700: #047857;
+	--color-indigo-800: #065f46;
+	--color-indigo-900: #064e3b;
+	--color-indigo-950: #032a20;
+
+	--color-purple-50: rgba(0, 235, 121, 0.08);
+	--color-purple-100: rgba(0, 235, 121, 0.15);
+	--color-purple-500: #10b981;
+	--color-purple-600: #059669;
+	--color-purple-700: #047857;
+}
+
+html[data-public-theme='obsidian'] body {
+	background-color: #04110d;
+	color: #f0fdf7;
+}
+
+html[data-public-theme='obsidian'] ::-webkit-scrollbar-thumb {
+	background-color: #173a2e;
+}
+
+html[data-public-theme='obsidian'] ::-webkit-scrollbar-thumb:hover {
+	background-color: #00eb79;
+}
+
+html[data-public-theme='obsidian'] * {
+	scrollbar-color: #173a2e transparent;
+}
+
+/* Surgical dark-surface adaptation for legacy light-only classes inside public pages (DARK MODE ONLY) */
+.public-obsidian .public-main :is(div, section, article, aside, form, table, thead, tbody, tr, nav, header, footer, label, ul, li, span).bg-white:not([data-keep-light]):not(.leaflet-container *),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-white\/95:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-white\/90:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-white\/80:not([data-keep-light]) {
+	background-color: #091d16;
+	border-color: rgba(255, 255, 255, 0.09);
+}
+
+.public-obsidian .public-main :is(div, section, article, aside, form, input, textarea, select, button, a, span, tr, th, td).bg-slate-50:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form, input, textarea, select).bg-slate-50\/50:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form, input, textarea, select).bg-gray-50:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-\[\#F8F9FD\]:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-\[\#f8f9fd\]:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, form).bg-\[\#F4F5F7\]:not([data-keep-light]) {
+	background-color: #0b221a;
+}
+
+.public-obsidian .public-main :is(div, section, article, aside, button, a, span, input, textarea, select).bg-slate-100:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, button, a, span).bg-gray-100:not([data-keep-light]),
+.public-obsidian .public-main :is(div, section, article, aside, button, a, span).bg-slate-200:not([data-keep-light]) {
+	background-color: #102d22;
+}
+
+/* Soft tinted pill badges inside public pages (DARK MODE ONLY) */
+.public-obsidian .public-main .bg-emerald-50 {
+	background-color: rgba(0, 235, 121, 0.12);
+}
+.public-obsidian .public-main .bg-amber-50,
+.public-obsidian .public-main .bg-yellow-50,
+.public-obsidian .public-main .bg-orange-50 {
+	background-color: rgba(245, 158, 11, 0.14);
+}
+.public-obsidian .public-main .bg-rose-50,
+.public-obsidian .public-main .bg-red-50,
+.public-obsidian .public-main .bg-pink-50 {
+	background-color: rgba(244, 63, 94, 0.14);
+}
+.public-obsidian .public-main .bg-blue-50,
+.public-obsidian .public-main .bg-sky-50,
+.public-obsidian .public-main .bg-cyan-50 {
+	background-color: rgba(45, 212, 191, 0.12);
+}
+
+/* Text contrast safety inside public pages (DARK MODE ONLY) */
+.public-obsidian .public-main .text-slate-900:not(a.bg-white):not(button.bg-white):not([data-keep-light]):not(.bg-\[\#00EB79\]),
+.public-obsidian .public-main .text-slate-800:not(a.bg-white):not(button.bg-white):not([data-keep-light]),
+.public-obsidian .public-main .text-gray-900:not(a.bg-white):not(button.bg-white):not([data-keep-light]),
+.public-obsidian .public-main .text-gray-800:not(a.bg-white):not(button.bg-white):not([data-keep-light]) {
+	color: #f0fdf7;
+}
+
+.public-obsidian .public-main .text-slate-700:not(a.bg-white):not(button.bg-white):not([data-keep-light]),
+.public-obsidian .public-main .text-gray-700:not(a.bg-white):not(button.bg-white):not([data-keep-light]) {
+	color: #c8e3d9;
+}
+
+.public-obsidian .public-main .text-slate-600:not(a.bg-white):not(button.bg-white):not([data-keep-light]),
+.public-obsidian .public-main .text-gray-600:not(a.bg-white):not(button.bg-white):not([data-keep-light]) {
+	color: #9dc2b5;
+}
+
+.public-obsidian .public-main .text-slate-500:not(a.bg-white):not(button.bg-white):not([data-keep-light]),
+.public-obsidian .public-main .text-gray-500:not(a.bg-white):not(button.bg-white):not([data-keep-light]) {
+	color: #7ea89a;
+}
+
+.public-obsidian .public-main .text-emerald-700,
+.public-obsidian .public-main .text-emerald-800 {
+	color: #34d399;
+}
+
+/* Borders inside public pages (DARK MODE ONLY) */
+.public-obsidian .public-main .border-slate-100,
+.public-obsidian .public-main .border-slate-200,
+.public-obsidian .public-main .border-slate-200\/80,
+.public-obsidian .public-main .border-slate-200\/60,
+.public-obsidian .public-main .border-gray-100,
+.public-obsidian .public-main .border-gray-200 {
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+.public-obsidian .public-main .border-emerald-200,
+.public-obsidian .public-main .border-emerald-100 {
+	border-color: rgba(0, 235, 121, 0.25);
+}
+
+/* Form controls inside public pages (DARK MODE ONLY) */
+.public-obsidian .public-main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([data-keep-light]),
+.public-obsidian .public-main textarea:not([data-keep-light]),
+.public-obsidian .public-main select:not([data-keep-light]) {
+	background-color: #0b221a;
+	color: #f0fdf7;
+	border-color: rgba(255, 255, 255, 0.14);
+}
+
+.public-obsidian .public-main input::placeholder,
+.public-obsidian .public-main textarea::placeholder {
+	color: rgba(157, 194, 181, 0.65);
+}
+
+.public-obsidian .public-main input:focus,
+.public-obsidian .public-main textarea:focus,
+.public-obsidian .public-main select:focus {
+	border-color: rgba(0, 235, 121, 0.65);
+	outline-color: #00eb79;
+}
+
+.public-obsidian .public-main select option {
+	background-color: #071913;
+	color: #f0fdf7;
+}
+
+/* ========================================================
+   PUBLIC CLASSIC LIGHT THEME (Restores Classic Crisp Light Design)
+   Active when user toggles to Light Mode on public routes
+   ======================================================== */
+html[data-public-theme='light'],
+.public-light {
+	color-scheme: light;
+	--color-primary: #5b4dff;
+	--color-primary-hover: #4838f5;
+	--color-primary-foreground: #ffffff;
+	--color-background: #f8f9fd;
+	--color-foreground: #0f172a;
+	--color-card: #ffffff;
+	--color-card-foreground: #0f172a;
+	--color-popover: #ffffff;
+	--color-popover-foreground: #0f172a;
+	--color-secondary: #f1f5f9;
+	--color-secondary-foreground: #1e293b;
+	--color-muted: #f8fafc;
+	--color-muted-foreground: #64748b;
+	--color-muted-bg: #f1f5f9;
+	--color-accent: #f1f5f9;
+	--color-accent-foreground: #0f172a;
+	--color-border: #e2e8f0;
+	--color-input: #e2e8f0;
+	--color-ring: #5b4dff;
+}
+
+html[data-public-theme='light'] body {
+	background-color: #f8f9fd;
+	color: #0f172a;
+}
+
+/* Restore classic KAZI Royal Violet (#5B4DFF) & crisp light backgrounds inside public pages when Light Mode is active (preserves cinematic dark video hero on /) */
+.public-light .public-main .bg-\[\#00EB79\]:not(.kazi-hero-always-dark *):not(.kazi-hero-always-dark) {
+	background-color: #5b4dff;
+	color: #ffffff;
+}
+.public-light .public-main .hover\:bg-\[\#00D16B\]:not(.kazi-hero-always-dark *):hover {
+	background-color: #4838f5;
+}
+.public-light .public-main .bg-\[\#00EB79\]\/10:not(.kazi-hero-always-dark *),
+.public-light .public-main .bg-\[\#00EB79\]\/15:not(.kazi-hero-always-dark *),
+.public-light .public-main .bg-\[\#00EB79\]\/20:not(.kazi-hero-always-dark *),
+.public-light .public-main .bg-\[\#0A291E\]:not(.kazi-hero-always-dark *) {
+	background-color: #eceafe;
+}
+.public-light .public-main .text-\[\#00EB79\]:not(.kazi-hero-always-dark *),
+.public-light .public-main .hover\:text-\[\#00EB79\]:not(.kazi-hero-always-dark *):hover,
+.public-light .public-main .group:hover .group-hover\:text-\[\#00EB79\]:not(.kazi-hero-always-dark *) {
+	color: #5b4dff;
+}
+.public-light .public-main .border-\[\#00EB79\]:not(.kazi-hero-always-dark *),
+.public-light .public-main .hover\:border-\[\#00EB79\]:not(.kazi-hero-always-dark *):hover,
+.public-light .public-main .focus\:border-\[\#00EB79\]:not(.kazi-hero-always-dark *):focus {
+	border-color: #5b4dff;
+}
+.public-light .public-main .border-\[\#00EB79\]\/20:not(.kazi-hero-always-dark *),
+.public-light .public-main .border-\[\#00EB79\]\/25:not(.kazi-hero-always-dark *),
+.public-light .public-main .border-\[\#00EB79\]\/30:not(.kazi-hero-always-dark *),
+.public-light .public-main .border-\[\#00EB79\]\/40:not(.kazi-hero-always-dark *) {
+	border-color: rgba(91, 77, 255, 0.25);
+}
+.public-light .public-main .bg-\[\#04110D\]:not(.kazi-hero-always-dark *):not(.kazi-hero-always-dark) {
+	background-color: #f8f9fd;
+}
+.public-light .public-main .bg-\[\#081C15\]:not(.kazi-hero-always-dark *):not(.kazi-hero-always-dark) {
+	background-color: #f4f5f7;
+}
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#072B1F\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#062A20\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#072B22\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#062A25\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#072C1E\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#092B1E\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#07281F\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-r.from-\[\#072B20\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-tr.from-\[\#072B1F\]:not(.kazi-hero-always-dark *),
+.public-light .public-main :is(div, section).bg-gradient-to-br.from-\[\#072B1F\]:not(.kazi-hero-always-dark *) {
+	background-image: linear-gradient(135deg, #5b4dff 0%, #4f46e5 55%, #7c3aed 100%) !important;
+	border-color: rgba(91, 77, 255, 0.2) !important;
+	color: #ffffff;
+}
+
+
 

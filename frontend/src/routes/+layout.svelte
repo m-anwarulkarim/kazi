@@ -12,8 +12,8 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { notifications } from '$lib/stores/notification.svelte';
 	import { customization } from '$lib/stores/customization.svelte';
+	import { publicTheme } from '$lib/stores/public-theme.svelte';
 	import VoiceAssistant from '$lib/components/ai/voice-assistant.svelte';
-	import HolographicBg from '$lib/components/ui/holographic-bg.svelte';
 	import type { LayoutProps } from './$types';
 
 	const PROTECTED_PATHS = [
@@ -43,14 +43,23 @@
 		page.url.pathname.startsWith('/rider')
 	);
 
+	// Sync dual Public Theme (Dark = Obsidian-Emerald | Light = Classic Light) without touching Admin/Merchant/Rider
+	$effect(() => {
+		if (typeof document === 'undefined') return;
+		// Track reactive dependencies
+		const _mode = publicTheme.mode;
+		const _portal = isStandalonePortal;
+		if (publicTheme.initialized) {
+			publicTheme.applyToDocument(_portal);
+		}
+	});
+
 	onMount(() => {
 		customization.init();
-		// Default to light mode: reset previously cached 'system' or uninitialized mode
-		const lightModeInitialized = localStorage.getItem('kazi-theme-initialized-v1');
-		if (!lightModeInitialized) {
-			setMode('light');
-			localStorage.setItem('kazi-theme-initialized-v1', 'true');
-		} else {
+		publicTheme.init();
+		publicTheme.applyToDocument(isStandalonePortal);
+
+		if (isStandalonePortal) {
 			const savedMode = localStorage.getItem('mode-watcher-mode');
 			if (!savedMode || savedMode === 'system') {
 				setMode('light');
@@ -67,17 +76,20 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<ModeWatcher defaultMode="light" track={false} />
+<ModeWatcher defaultMode="dark" track={false} />
 <TopLoader />
-<Toaster position="top-right" richColors />
+<Toaster position="bottom-right" richColors />
 
 {#if isStandalonePortal}
 	{@render children()}
 {:else}
-	<div class="min-h-screen flex flex-col bg-slate-50/50 dark:bg-slate-950">
-		<HolographicBg />
+	<div
+		class="min-h-screen flex flex-col transition-colors duration-200 {publicTheme.isDark
+			? 'public-obsidian dark bg-[#04110D] text-[#F0FDF7] selection:bg-[#00EB79] selection:text-[#04110D]'
+			: 'public-light bg-[#F8F9FD] text-slate-900 selection:bg-[#5B4DFF]/20 selection:text-[#5B4DFF]'}"
+	>
 		<Navbar />
-		<main class="flex-1 pb-20 lg:pb-0">
+		<main class="public-main flex-1">
 			{@render children()}
 		</main>
 		<Footer />

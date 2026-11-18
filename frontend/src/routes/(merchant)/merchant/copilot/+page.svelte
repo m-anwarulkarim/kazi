@@ -1,0 +1,309 @@
+<script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { toast } from 'svelte-sonner';
+	import {
+		Sparkles,
+		Send,
+		TrendingUp,
+		ShoppingBag,
+		Star,
+		Lightbulb,
+		Bot,
+		User,
+		Loader2,
+		BarChart3
+	} from 'lucide-svelte';
+
+	interface MerchantMetrics {
+		business_name: string;
+		rating_avg: number;
+		rating_count: number;
+		orders_7_days: number;
+		revenue_7_days_bdt: number;
+		orders_today: number;
+		avg_order_value_bdt: number;
+		top_items: string[];
+	}
+
+	interface CopilotMsg {
+		id: string;
+		role: 'user' | 'assistant';
+		content: string;
+		insights?: string[];
+		suggestions?: string[];
+		timestamp: string;
+	}
+
+	const QUICK_PROMPTS = [
+		'গত ৭ দিনের বিক্রি কেমন?',
+		'বিক্রি বাড়াতে কী অফার দেব?',
+		'কোন আইটেমগুলো সবচেয়ে জনপ্রিয়?',
+		'মেনু অপটিমাইজেশন পরামর্শ দাও',
+		'গ্রাহকদের রেটিং কীভাবে ৪.৮+ করব?'
+	];
+
+	let merchantId = $state<string>('');
+	let metrics = $state<MerchantMetrics | null>(null);
+	let messages = $state<CopilotMsg[]>([
+		{
+			id: 'welcome',
+			role: 'assistant',
+			content:
+				'আসসালামু আলাইকুম! আমি **KAZI Merchant AI Copilot**। আপনার রেস্তোরাঁর লাইভ অর্ডার, বিক্রি, জনপ্রিয় মেনু ও প্রমোশন স্ট্র্যাটেজি নিয়ে যেকোনো প্রশ্ন বাংলায় করুন।',
+			suggestions: QUICK_PROMPTS.slice(0, 4),
+			timestamp: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+		}
+	]);
+	let inputMsg = $state('');
+	let sending = $state(false);
+	let chatContainer = $state<HTMLDivElement | null>(null);
+
+	async function scrollToBottom() {
+		await tick();
+		if (chatContainer) {
+			chatContainer.scrollTop = chatContainer.scrollHeight;
+		}
+	}
+
+	async function loadMerchantContext() {
+		try {
+			const res = await api.get<{ id: string; business_name?: string; rating_avg?: number; rating_count?: number }>('/restaurants/my');
+			if (res.success && res.data) {
+				merchantId = res.data.id;
+			}
+		} catch {
+			// handled silently; backend resolves by JWT user_id too
+		}
+	}
+
+	async function sendPrompt(text?: string) {
+		const query = (text ?? inputMsg).trim();
+		if (!query || sending) return;
+
+		inputMsg = '';
+		const nowTime = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+		messages = [
+			...messages,
+			{ id: `u-${Date.now()}`, role: 'user', content: query, timestamp: nowTime }
+		];
+		await scrollToBottom();
+
+		sending = true;
+		try {
+			const res = await api.post<{
+				reply: string;
+				insights?: string[];
+				suggestions?: string[];
+				metrics?: MerchantMetrics;
+				model_used?: string;
+			}>('/ai/merchant/copilot', {
+				message: query,
+				merchant_id: merchantId,
+				language: i18n.locale
+			});
+
+			if (res.success && res.data) {
+				if (res.data.metrics) {
+					metrics = res.data.metrics;
+				}
+				messages = [
+					...messages,
+					{
+						id: `a-${Date.now()}`,
+						role: 'assistant',
+						content: res.data.reply,
+						insights: res.data.insights,
+						suggestions: res.data.suggestions,
+						timestamp: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+					}
+				];
+			} else {
+				toast.error(res.error || 'AI কো-পাইলট উত্তর দিতে পারেনি');
+			}
+		} catch {
+			toast.error('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে');
+		} finally {
+			sending = false;
+			await scrollToBottom();
+		}
+	}
+
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter' && !e.shiftKey) {
+			e.preventDefault();
+			sendPrompt();
+		}
+	}
+
+	onMount(async () => {
+		await loadMerchantContext();
+	});
+</script>
+
+<div class="space-y-5 max-w-5xl">
+	<!-- Header -->
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+		<div>
+			<div class="flex items-center gap-2">
+				<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-violet-600 text-white flex items-center justify-center shadow-sm">
+					<Sparkles class="w-5 h-5" />
+				</div>
+				<div>
+					<h1 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+						<span>মার্চেন্ট AI কো-পাইলট</span>
+						<Badge class="bg-violet-100 text-[#5B4DFF] border border-violet-200 text-[10px] font-bold">Gemini 2.0</Badge>
+					</h1>
+					<p class="text-xs text-slate-500">আপনার লাইভ সেলস ডেটা বিশ্লেষণ করে বিক্রি বাড়ানোর স্মার্ট বিজনেস পরামর্শ</p>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Live Business Snapshot Banner (updates from Copilot DB context) -->
+	{#if metrics}
+		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+					<span>আজকের অর্ডার</span>
+					<ShoppingBag class="w-3.5 h-3.5 text-[#5B4DFF]" />
+				</div>
+				<div class="text-xl font-black text-slate-900 font-mono mt-1">{metrics.orders_today}টি</div>
+			</div>
+			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+					<span>৭ দিনের বিক্রি</span>
+					<TrendingUp class="w-3.5 h-3.5 text-emerald-600" />
+				</div>
+				<div class="text-xl font-black text-emerald-600 font-mono mt-1">৳{Math.round(metrics.revenue_7_days_bdt)}</div>
+			</div>
+			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+					<span>গড় অর্ডার ভ্যালু</span>
+					<BarChart3 class="w-3.5 h-3.5 text-amber-600" />
+				</div>
+				<div class="text-xl font-black text-slate-900 font-mono mt-1">৳{Math.round(metrics.avg_order_value_bdt)}</div>
+			</div>
+			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+					<span>স্টোর রেটিং</span>
+					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+				</div>
+				<div class="text-xl font-black text-amber-600 font-mono mt-1">{metrics.rating_avg.toFixed(1)}★</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Quick Prompt Chips -->
+	<div class="flex flex-wrap gap-2">
+		{#each QUICK_PROMPTS as chip}
+			<button
+				type="button"
+				onclick={() => sendPrompt(chip)}
+				disabled={sending}
+				class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] hover:bg-violet-50/50 text-slate-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+			>
+				✨ {chip}
+			</button>
+		{/each}
+	</div>
+
+	<!-- Chat Workspace -->
+	<div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden flex flex-col h-[540px]">
+		<div bind:this={chatContainer} class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40">
+			{#each messages as msg (msg.id)}
+				<div class="flex gap-3 {msg.role === 'user' ? 'justify-end' : 'justify-start'}">
+					{#if msg.role === 'assistant'}
+						<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+							<Bot class="w-4 h-4" />
+						</div>
+					{/if}
+
+					<div class="max-w-[82%] space-y-2.5">
+						<div class="rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-line {
+							msg.role === 'user'
+								? 'bg-[#5B4DFF] text-white rounded-tr-sm shadow-sm'
+								: 'bg-white text-slate-800 border border-slate-200/80 rounded-tl-sm shadow-2xs'
+						}">
+							{msg.content}
+						</div>
+
+						{#if msg.insights && msg.insights.length > 0}
+							<div class="rounded-2xl bg-amber-50/80 border border-amber-200/70 p-3 space-y-1.5">
+								<div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-800">
+									<Lightbulb class="w-3.5 h-3.5 text-amber-600" />
+									<span>দ্রুত ডেটা ইনসাইট</span>
+								</div>
+								{#each msg.insights as ins}
+									<p class="text-xs text-amber-900">• {ins}</p>
+								{/each}
+							</div>
+						{/if}
+
+						{#if msg.suggestions && msg.suggestions.length > 0 && msg.role === 'assistant'}
+							<div class="flex flex-wrap gap-1.5">
+								{#each msg.suggestions as sug}
+									<button
+										type="button"
+										onclick={() => sendPrompt(sug)}
+										disabled={sending}
+										class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-[#5B4DFF] border border-violet-200/80 hover:bg-violet-100 transition-colors cursor-pointer"
+									>
+										{sug}
+									</button>
+								{/each}
+							</div>
+						{/if}
+
+						<div class="text-[10px] text-slate-400 {msg.role === 'user' ? 'text-right' : 'text-left'}">
+							{msg.timestamp}
+						</div>
+					</div>
+
+					{#if msg.role === 'user'}
+						<div class="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+							<User class="w-4 h-4" />
+						</div>
+					{/if}
+				</div>
+			{/each}
+
+			{#if sending}
+				<div class="flex items-center gap-3">
+					<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] text-white flex items-center justify-center shrink-0">
+						<Loader2 class="w-4 h-4 animate-spin" />
+					</div>
+					<div class="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-500">
+						আপনার রেস্তোরাঁর ডেটা বিশ্লেষণ করা হচ্ছে...
+					</div>
+				</div>
+			{/if}
+		</div>
+
+		<!-- Input bar -->
+		<div class="p-4 bg-white border-t border-slate-200/80 flex items-center gap-3">
+			<input
+				type="text"
+				bind:value={inputMsg}
+				onkeydown={handleKeydown}
+				placeholder="আপনার ব্যবসা, বিক্রি বা মেনু নিয়ে প্রশ্ন লিখুন..."
+				class="flex-1 h-11 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white transition-all"
+			/>
+			<Button
+				onclick={() => sendPrompt()}
+				disabled={sending || !inputMsg.trim()}
+				class="h-11 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold gap-2 shadow-sm shadow-[#5B4DFF]/20"
+			>
+				{#if sending}
+					<Loader2 class="w-4 h-4 animate-spin" />
+				{:else}
+					<Send class="w-4 h-4" />
+				{/if}
+				<span class="hidden sm:inline">জিজ্ঞাসা করুন</span>
+			</Button>
+		</div>
+	</div>
+</div>

@@ -47,6 +47,29 @@
 	let loading = $state(true);
 	let activeFilter = $state<'all' | 'open' | 'in_progress' | 'resolved' | 'closed'>('all');
 	let searchQuery = $state('');
+	let selectedTicket = $state<Ticket | null>(null);
+	let replyText = $state('');
+	let sendingReply = $state(false);
+
+	async function sendTicketReply(resolveAfter = false) {
+		if (!selectedTicket || !replyText.trim()) return;
+		sendingReply = true;
+		try {
+			await api.post(`/admin/support-tickets/${selectedTicket.id}/reply`, { message: replyText.trim() });
+			if (resolveAfter) {
+				await api.put(`/admin/support-tickets/${selectedTicket.id}`, { status: 'resolved' });
+				selectedTicket.status = 'resolved';
+			}
+			toast.success(resolveAfter ? 'রিপ্লাই পাঠানো ও টিকেট সমাধান সম্পন্ন!' : 'রিপ্লাই পাঠানো হয়েছে');
+			replyText = '';
+			if (resolveAfter) selectedTicket = null;
+			await loadTickets();
+		} catch {
+			toast.error('রিপ্লাই পাঠানো যায়নি');
+		} finally {
+			sendingReply = false;
+		}
+	}
 
 	let openCount = $derived(tickets.filter((t) => t.status === 'open').length);
 	let inProgressCount = $derived(tickets.filter((t) => t.status === 'in_progress').length);
@@ -70,13 +93,18 @@
 	async function loadTickets() {
 		try {
 			loading = true;
-			const res = await api.get<TicketListResponse>('/support/tickets?limit=50');
+			const res = await api.get<Ticket[] | TicketListResponse>('/admin/support-tickets');
 			if (res.success && res.data) {
-				tickets = res.data.tickets ?? [];
-				total = res.data.total ?? 0;
+				if (Array.isArray(res.data)) {
+					tickets = res.data;
+					total = res.data.length;
+				} else {
+					tickets = res.data.tickets ?? [];
+					total = res.data.total ?? tickets.length;
+				}
 			}
 		} catch {
-			console.warn('Support tickets endpoint not available yet');
+			toast.error('সাপোর্ট টিকেট লোড করতে সমস্যা হয়েছে');
 			tickets = [];
 			total = 0;
 		} finally {
@@ -271,10 +299,10 @@
 								<Table.Cell class="text-right">
 									<button
 										type="button"
-										onclick={() => toast.info('টিকেট বিস্তারিত দেখার ফিচার শীঘ্রই আসছে')}
-										class="inline-flex items-center gap-1 text-xs text-[#5B4DFF] font-semibold hover:underline"
+										onclick={() => (selectedTicket = ticket)}
+										class="inline-flex items-center gap-1 text-xs text-[#5B4DFF] font-semibold hover:underline cursor-pointer"
 									>
-										বিস্তারিত
+										রিপ্লাই / সমাধান
 										<ChevronRight class="w-3.5 h-3.5" />
 									</button>
 								</Table.Cell>
@@ -285,4 +313,25 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if selectedTicket}
+		<div class="p-6 rounded-2xl bg-white border border-violet-200 shadow-lg space-y-4">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<h3 class="text-sm font-black text-slate-900">টিকেট #{selectedTicket.ticket_number ?? selectedTicket.id.slice(0, 8)} — {selectedTicket.subject}</h3>
+					<p class="text-xs text-slate-600 mt-1">{selectedTicket.description || 'কাস্টমার সাপোর্ট অনুরোধ'}</p>
+				</div>
+				<button type="button" onclick={() => (selectedTicket = null)} class="text-xs font-bold text-slate-400 hover:text-slate-700 cursor-pointer">বন্ধ করুন ✕</button>
+			</div>
+			<textarea bind:value={replyText} rows="3" placeholder="কাস্টমারের জন্য আপনার উত্তর লিখুন..." class="w-full p-3 rounded-xl border border-slate-200 text-xs"></textarea>
+			<div class="flex justify-end gap-2">
+				<Button variant="outline" size="sm" disabled={sendingReply} onclick={() => sendTicketReply(false)} class="rounded-xl text-xs cursor-pointer">
+					শুধু রিপ্লাই পাঠান
+				</Button>
+				<Button size="sm" disabled={sendingReply} onclick={() => sendTicketReply(true)} class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+					রিপ্লাই ও সমাধান (Resolve)
+				</Button>
+			</div>
+		</div>
+	{/if}
 </div>

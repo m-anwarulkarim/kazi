@@ -46,6 +46,18 @@ type UpdateStaffNotesRequest struct {
 	CallStatus string `json:"call_status,omitempty"`
 }
 
+type CancelOrderRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+type AddTipRequest struct {
+	Tip float64 `json:"tip" validate:"required,min=1,max=5000"`
+}
+
+type DeliveryPhotoRequest struct {
+	PhotoURL string `json:"photo_url" validate:"required"`
+}
+
 type CreateReviewRequest struct {
 	OrderID     uuid.UUID `json:"order_id" validate:"required"`
 	MerchantID  uuid.UUID `json:"merchant_id,omitempty"`
@@ -133,7 +145,14 @@ type OrderResponse struct {
 	DeliveryOTP        string              `json:"delivery_otp"`
 	HandoverPIN        string              `json:"handover_pin"`
 	DeliveryAddress    string              `json:"delivery_address"`
+	DeliveryLat        *float64            `json:"delivery_lat,omitempty"`
+	DeliveryLng        *float64            `json:"delivery_lng,omitempty"`
 	DeliveryNotes      string              `json:"delivery_notes"`
+	DeliveryPhotoURL   string              `json:"delivery_photo_url,omitempty"`
+	CancelReason       string              `json:"cancel_reason,omitempty"`
+	MerchantName       string              `json:"merchant_name,omitempty"`
+	MerchantLat        *float64            `json:"merchant_lat,omitempty"`
+	MerchantLng        *float64            `json:"merchant_lng,omitempty"`
 	PrepTimeMinutes    int                 `json:"prep_time_minutes"`
 	IsPriorityDelivery bool                `json:"is_priority_delivery"`
 	CouponCode         string              `json:"coupon_code,omitempty"`
@@ -145,6 +164,7 @@ type OrderResponse struct {
 
 type OrderItemResponse struct {
 	ID         string                   `json:"id"`
+	ProductID  string                   `json:"product_id,omitempty"`
 	ItemName   string                   `json:"item_name"`
 	Quantity   int                      `json:"quantity"`
 	UnitPrice  float64                  `json:"unit_price"`

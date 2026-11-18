@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -19,15 +20,202 @@ func NewAIHandler(service *AIService) *AIHandler {
 	return &AIHandler{service: service}
 }
 
+func (h *AIHandler) rateLimitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.service != nil && h.service.Limiter() != nil {
+			userID := middleware.GetUserID(r)
+			if userID != uuid.Nil {
+				role := middleware.GetUserRole(r)
+				isPremium := role == "admin" || role == "super_admin" || role == "merchant"
+				allowed, remaining, err := h.service.Limiter().Allow(r.Context(), userID, isPremium)
+				if err == nil {
+					w.Header().Set("X-AI-RateLimit-Remaining", strconv.Itoa(remaining))
+					if !allowed {
+						response.Error(w, http.StatusTooManyRequests, "Daily AI quota exceeded. Please try again tomorrow.")
+						return
+					}
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
+	r.Get("/status", h.GetStatus)
 	r.Get("/trending", h.GetTrending)
 	r.Get("/suggestions", h.GetSuggestions)
 	r.Get("/recommendations", h.GetRecommendations)
+	r.Post("/search/nlp", h.NLPSearch)
+	r.Post("/support/chat", h.SupportChat)
+	r.Post("/chat/public", h.PublicChat)
 
 	r.Group(func(r chi.Router) {
 		r.Use(authMw)
-		r.Post("/chat", h.Chat)
 		r.Get("/chat/{conversationId}/history", h.GetChatHistory)
+
+		r.Group(func(limited chi.Router) {
+			limited.Use(h.rateLimitMiddleware)
+			limited.Post("/chat", h.Chat)
+			limited.Post("/translate", h.Translate)
+			limited.Post("/summarize", h.Summarize)
+			limited.Post("/generate", h.GenerateContent)
+
+			// Phase 3: Merchant Portal AI (role-restricted)
+			limited.Group(func(m chi.Router) {
+				m.Use(middleware.RequireRole("merchant", "admin", "super_admin"))
+				m.Post("/merchant/menu-gen", h.MerchantMenuGen)
+				m.Post("/merchant/copilot", h.MerchantCopilot)
+				m.Post("/merchant/review-reply", h.MerchantReviewReply)
+			})
+
+			// Phase 4: Rider Portal AI (role-restricted)
+			limited.Group(func(d chi.Router) {
+				d.Use(middleware.RequireRole("driver", "rider", "admin", "super_admin"))
+				d.Post("/rider/route-advice", h.RiderRouteAdvice)
+			})
+		})
+	})
+}
+
+func (h *AIHandler) NLPSearch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query string  `json:"query"`
+		Lat   float64 `json:"lat"`
+		Lng   float64 `json:"lng"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Query) == "" {
+		response.Error(w, http.StatusBadRequest, "query is required")
+		return
+	}
+
+	result, err := h.service.NLPSearch(r.Context(), req.Query, req.Lat, req.Lng)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "nlp search error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "NLP Search Results", result)
+}
+
+func (h *AIHandler) SupportChat(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	var req SupportChatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	result, err := h.service.HandleSupportChat(r.Context(), userID, req.Message, req.Language)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "support chat error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "support chat response", result)
+}
+
+func (h *AIHandler) PublicChat(w http.ResponseWriter, r *http.Request) {
+	var req ChatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Message == "" {
+		response.Error(w, http.StatusBadRequest, "message is required")
+		return
+	}
+
+	resp, err := h.service.HandleChat(r.Context(), uuid.Nil, req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "chat error")
+		return
+	}
+
+	response.Success(w, http.StatusOK, "chat response", resp)
+}
+
+func (h *AIHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
+	provider := h.service.Provider()
+	var providerName, modelName string
+	available := false
+	if provider != nil {
+		providerName = "gemini"
+		modelName = provider.ModelName()
+		available = provider.IsAvailable()
+	}
+
+	response.Success(w, http.StatusOK, "AI Core Status", map[string]interface{}{
+		"provider":     providerName,
+		"model":        modelName,
+		"is_available": available,
+		"cache":        h.service.Cache() != nil,
+		"rate_limit":   h.service.Limiter() != nil,
+	})
+}
+
+func (h *AIHandler) Translate(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text       string `json:"text"`
+		SourceLang string `json:"source_lang"`
+		TargetLang string `json:"target_lang"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Text == "" {
+		response.Error(w, http.StatusBadRequest, "text is required")
+		return
+	}
+	if req.SourceLang == "" {
+		req.SourceLang = "en"
+	}
+	if req.TargetLang == "" {
+		req.TargetLang = "bn"
+	}
+
+	translated, err := h.service.Translate(r.Context(), req.Text, req.SourceLang, req.TargetLang)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "translated text", map[string]string{
+		"translated":  translated,
+		"source_lang": req.SourceLang,
+		"target_lang": req.TargetLang,
+	})
+}
+
+func (h *AIHandler) Summarize(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text      string `json:"text"`
+		MaxTokens int    `json:"max_tokens"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Text == "" {
+		response.Error(w, http.StatusBadRequest, "text is required")
+		return
+	}
+
+	summary, err := h.service.Summarize(r.Context(), req.Text, req.MaxTokens)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "summary", map[string]string{
+		"summary": summary,
+	})
+}
+
+func (h *AIHandler) GenerateContent(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Prompt            string `json:"prompt"`
+		SystemInstruction string `json:"system_instruction"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Prompt == "" {
+		response.Error(w, http.StatusBadRequest, "prompt is required")
+		return
+	}
+
+	content, err := h.service.GenerateContent(r.Context(), req.Prompt, req.SystemInstruction)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "generated content", map[string]string{
+		"content": content,
 	})
 }
 
@@ -122,11 +310,89 @@ func (h *AIHandler) GetSuggestions(w http.ResponseWriter, r *http.Request) {
 
 func (h *AIHandler) GetTrending(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	items, err := h.service.GetTrendingItems(r.Context(), limit)
+	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	items, err := h.service.GetTrendingItems(r.Context(), limit, lat, lng)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "trending error")
 		return
 	}
 
 	response.Success(w, http.StatusOK, "trending items", items)
+}
+
+// ── Phase 3: Merchant AI Handlers ────────────────────────────────────
+
+func (h *AIHandler) MerchantMenuGen(w http.ResponseWriter, r *http.Request) {
+	var req MenuGenRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ItemName) == "" {
+		response.Error(w, http.StatusBadRequest, "item_name is required")
+		return
+	}
+
+	result, err := h.service.GenerateMenuDescription(r.Context(), req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "menu generation error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "menu description generated", result)
+}
+
+func (h *AIHandler) MerchantCopilot(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	var req MerchantCopilotRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" && strings.TrimSpace(req.Question) != "" {
+		req.Message = req.Question
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		response.Error(w, http.StatusBadRequest, "message is required")
+		return
+	}
+
+	result, err := h.service.HandleMerchantCopilot(r.Context(), userID, req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "copilot error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "copilot response", result)
+}
+
+func (h *AIHandler) MerchantReviewReply(w http.ResponseWriter, r *http.Request) {
+	var req ReviewReplyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	result, err := h.service.GenerateReviewReply(r.Context(), req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "review reply error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "review reply generated", result)
+}
+
+// ── Phase 4: Rider AI Handler ────────────────────────────────────────
+
+func (h *AIHandler) RiderRouteAdvice(w http.ResponseWriter, r *http.Request) {
+	var req RiderRouteAdviceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	result, err := h.service.GetRiderRouteAdvice(r.Context(), req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "route advice error: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "rider route advice", result)
 }

@@ -32,6 +32,12 @@ type RefreshTokenRequest struct {
 	RefreshToken string `json:"refresh_token" validate:"required"`
 }
 
+type ResetPasswordRequest struct {
+	Phone       string `json:"phone" validate:"required"`
+	Code        string `json:"code" validate:"required,len=6"`
+	NewPassword string `json:"new_password" validate:"required,min=6,max=72"`
+}
+
 type GoogleLoginRequest struct {
 	IDToken   string `json:"id_token,omitempty"`
 	Email     string `json:"email" validate:"required,email"`

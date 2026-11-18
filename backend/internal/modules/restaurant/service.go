@@ -37,16 +37,71 @@ type RestaurantService interface {
 	CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error)
 	UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
+	UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error
 	CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error)
+	UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error)
+	DeleteProduct(ctx context.Context, merchantID, productID uuid.UUID) error
 	UpdateItemAvailability(ctx context.Context, merchantID, productID uuid.UUID, isAvailable bool) error
 	ToggleFavorite(ctx context.Context, userID, merchantID uuid.UUID, add bool) error
 	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
 	GetMerchantCategories(ctx context.Context) ([]models.MerchantCategory, error)
 	GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
-	SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error)
-	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error)
+	SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error)
+	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error)
 	SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error)
 	GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
+
+	// Onboarding
+	SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error)
+	UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error
+	GetMyOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
+	ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error
+
+	// Analytics
+	GetMerchantAnalytics(ctx context.Context, merchantID uuid.UUID) (*AnalyticsSummary, error)
+	GetMerchantTopItems(ctx context.Context, merchantID uuid.UUID, days, limit int) ([]TopSellingItem, error)
+	GetMerchantRevenueChart(ctx context.Context, merchantID uuid.UUID, days int) ([]RevenueChartPoint, error)
+	GetMerchantPeakHours(ctx context.Context, merchantID uuid.UUID, days int) ([]PeakHourData, error)
+
+	// Payouts
+	RequestPayout(ctx context.Context, merchantID uuid.UUID, req *RequestPayoutRequest) (*models.MerchantPayout, error)
+	GetMerchantPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error)
+	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantPayout, error)
+	GetMerchantCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]models.MerchantCommissionLedger, error)
+
+	// Inventory
+	UpdateStock(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) error
+	GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error)
+	GetStockLogs(ctx context.Context, productID uuid.UUID, limit int) ([]models.MerchantStockLog, error)
+
+	// KDS
+	GetKDSOrders(ctx context.Context, merchantID uuid.UUID) ([]KDSOrder, error)
+	UpdateOrderPrepTime(ctx context.Context, orderID uuid.UUID, prepMin int) error
+
+	// Staff
+	AddStaff(ctx context.Context, merchantID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, error)
+	GetStaff(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantStaff, error)
+	UpdateStaffMember(ctx context.Context, staffID uuid.UUID, req *UpdateStaffRequest) error
+	RemoveStaff(ctx context.Context, staffID uuid.UUID) error
+
+	// Promotions
+	CreatePromotion(ctx context.Context, merchantID uuid.UUID, req *CreatePromotionRequest) (*models.MerchantPromotion, error)
+	GetPromotions(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantPromotion, error)
+	TogglePromotion(ctx context.Context, promoID uuid.UUID, active bool) error
+	DeletePromotion(ctx context.Context, promoID uuid.UUID) error
+
+	// Reviews
+	GetMerchantReviews(ctx context.Context, merchantID uuid.UUID, limit, offset int) ([]ReviewWithResponse, error)
+	RespondToReview(ctx context.Context, merchantID, reviewID uuid.UUID, text string) error
+
+	// Categories
+	CreateMerchantCategory(ctx context.Context, merchantID uuid.UUID, req *CreateCategoryRequest) (*models.ProductCategory, error)
+	UpdateMerchantCategory(ctx context.Context, catID uuid.UUID, req *UpdateCategoryRequest) error
+	DeleteMerchantCategory(ctx context.Context, catID uuid.UUID) error
+
+	// Store hours & settings
+	UpdateStoreHours(ctx context.Context, merchantID uuid.UUID, req *UpdateStoreHoursRequest) error
+	UpdateMerchantSettings(ctx context.Context, merchantID uuid.UUID, settings map[string]interface{}) error
 }
 
 type restaurantService struct {
@@ -180,6 +235,8 @@ func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, 
 	}
 	if req.CoverImageURL != "" {
 		merchant.CoverImageURL = &req.CoverImageURL
+	} else if req.BannerURL != "" {
+		merchant.CoverImageURL = &req.BannerURL
 	}
 	if req.LogoURL != "" {
 		merchant.LogoURL = &req.LogoURL
@@ -189,6 +246,19 @@ func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, 
 	}
 	if req.AvgPrepTime > 0 {
 		merchant.PrepTimeAvg = &req.AvgPrepTime
+	}
+	if req.AutoAcceptOrders != nil {
+		merchant.AutoAcceptOrders = *req.AutoAcceptOrders
+	}
+	if req.MinOrderAmount > 0 {
+		cfg := make(map[string]interface{})
+		if len(merchant.Config) > 0 {
+			_ = json.Unmarshal(merchant.Config, &cfg)
+		}
+		cfg["min_order_amount"] = req.MinOrderAmount
+		if b, err := json.Marshal(cfg); err == nil {
+			merchant.Config = models.JSON(b)
+		}
 	}
 	if req.IsFeatured != nil {
 		merchant.IsFeatured = *req.IsFeatured
@@ -216,6 +286,10 @@ func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, stat
 	return nil
 }
 
+func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error {
+	return s.db.WithContext(ctx).Model(&models.Merchant{}).Where("id = ?", id).Update("is_busy", isBusy).Error
+}
+
 func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
 	pricePaisa := int64(req.Price * 100)
 
@@ -232,11 +306,17 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if req.Description != "" {
 		product.Description = &req.Description
 	}
+	if req.ImageURL != "" {
+		product.ImageURLs = models.StringArr{req.ImageURL}
+	}
 	if req.SKU != "" {
 		product.SKU = &req.SKU
 	}
 	if req.StockQty > 0 {
 		product.StockQuantity = &req.StockQty
+	}
+	if req.PrepTimeMin > 0 {
+		product.PrepTimeMin = &req.PrepTimeMin
 	}
 	if req.CompareAt > 0 {
 		cp := int64(req.CompareAt * 100)
@@ -257,6 +337,72 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
 	return product, nil
+}
+
+func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error) {
+	var product models.Product
+	if err := s.db.WithContext(ctx).First(&product, "id = ? AND merchant_id = ?", productID, merchantID).Error; err != nil {
+		return nil, errors.New("product not found for this restaurant")
+	}
+
+	if req.CategoryID != nil {
+		product.CategoryID = req.CategoryID
+	}
+	if req.Name != nil && *req.Name != "" {
+		product.Name = *req.Name
+	}
+	if req.NameBn != nil {
+		product.NameBn = req.NameBn
+	}
+	if req.Description != nil {
+		product.Description = req.Description
+	}
+	if req.DescriptionBn != nil {
+		product.DescriptionBn = req.DescriptionBn
+	}
+	if req.ImageURL != nil && *req.ImageURL != "" {
+		product.ImageURLs = models.StringArr{*req.ImageURL}
+	}
+	if req.Price != nil && *req.Price >= 0 {
+		product.Price = int64(*req.Price * 100)
+	}
+	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
+		product.PrepTimeMin = req.PrepTimeMin
+	}
+	if req.StockQty != nil && *req.StockQty >= 0 {
+		product.StockQuantity = req.StockQty
+	}
+	if req.IsAvailable != nil {
+		product.IsAvailable = *req.IsAvailable
+	}
+
+	if err := s.db.WithContext(ctx).Save(&product).Error; err != nil {
+		return nil, fmt.Errorf("failed to update product: %w", err)
+	}
+
+	s.invalidateMenuCache(ctx, merchantID)
+	go s.indexProduct(&product)
+	return &product, nil
+}
+
+func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, productID uuid.UUID) error {
+	now := time.Now().UTC()
+	res := s.db.WithContext(ctx).Model(&models.Product{}).
+		Where("id = ? AND merchant_id = ? AND deleted_at IS NULL", productID, merchantID).
+		Updates(map[string]interface{}{
+			"deleted_at":   &now,
+			"is_available": false,
+			"status":       "archived",
+			"updated_at":   now,
+		})
+	if res.Error != nil {
+		return fmt.Errorf("failed to delete product: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("product not found for this restaurant")
+	}
+	s.invalidateMenuCache(ctx, merchantID)
+	return nil
 }
 
 func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchantID, productID uuid.UUID, isAvailable bool) error {
@@ -301,74 +447,98 @@ func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID 
 	}
 }
 
-func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int) (*search.SearchResult, error) {
+func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-	var res *search.SearchResult
-	if s.searchClient != nil {
-		res, _ = s.searchClient.SearchMerchants(ctx, search.SearchOpts{
-			Query:   query,
-			Filters: "status = active AND is_active = true",
-			Limit:   int64(limit),
-			Offset:  int64(offset),
-		})
-	}
-	if res != nil && res.TotalHits > 0 {
-		return res, nil
+	lat, lng := 23.7461, 90.3742
+	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
+		lat = coords[0]
+		lng = coords[1]
 	}
 
-	// Fallback to PostgreSQL database search
-	var merchants []models.Merchant
+	var hits []NearbyMerchant
 	q := "%" + strings.TrimSpace(query) + "%"
-	_ = s.db.WithContext(ctx).
-		Where("status = 'active' AND (business_name ILIKE ? OR description ILIKE ?)", q, q).
-		Limit(limit).Offset(offset).
-		Find(&merchants).Error
+	_ = s.db.WithContext(ctx).Raw(`
+		SELECT *,
+			CASE WHEN location IS NOT NULL THEN
+				ROUND((ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+			ELSE 2.5 END AS distance_km
+		FROM merchants
+		WHERE status = 'active' AND deleted_at IS NULL
+			AND (business_name ILIKE ? OR description ILIKE ? OR full_address ILIKE ?)
+		ORDER BY distance_km ASC, rating_avg DESC
+		LIMIT ? OFFSET ?
+	`, lng, lat, q, q, q, limit, offset).Scan(&hits).Error
 
 	return &search.SearchResult{
-		Hits:      merchants,
-		TotalHits: int64(len(merchants)),
+		Hits:      hits,
+		TotalHits: int64(len(hits)),
 		Query:     query,
 	}, nil
 }
 
-func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int) (*search.SearchResult, error) {
+func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-	var res *search.SearchResult
-	if s.searchClient != nil {
-		filters := "status = active AND is_available = true"
-		if merchantID != nil {
-			filters = fmt.Sprintf("%s AND merchant_id = \"%s\"", filters, merchantID.String())
-		}
-		res, _ = s.searchClient.SearchProducts(ctx, search.SearchOpts{
-			Query:   query,
-			Filters: filters,
-			Limit:   int64(limit),
-			Offset:  int64(offset),
-		})
-	}
-	if res != nil && res.TotalHits > 0 {
-		return res, nil
+	lat, lng := 23.7461, 90.3742
+	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
+		lat = coords[0]
+		lng = coords[1]
 	}
 
-	// Fallback to PostgreSQL database search
-	var products []models.Product
-	dbQuery := s.db.WithContext(ctx).Where("status = 'active' AND is_available = true")
+	type productSearchHit struct {
+		ID              uuid.UUID `json:"id" gorm:"column:id"`
+		MerchantID      uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
+		MerchantName    string    `json:"merchant_name" gorm:"column:merchant_name"`
+		MerchantAddress string    `json:"merchant_address,omitempty" gorm:"column:merchant_address"`
+		PrepTimeAvg     int       `json:"prep_time_avg" gorm:"column:prep_time_avg"`
+		DistanceKm      float64   `json:"distance_km" gorm:"column:distance_km"`
+		Name            string    `json:"name" gorm:"column:name"`
+		NameBn          string    `json:"name_bn,omitempty" gorm:"column:name_bn"`
+		Description     string    `json:"description,omitempty" gorm:"column:description"`
+		Price           int64     `json:"price" gorm:"column:price"`
+		CompareAtPrice  int64     `json:"compare_at_price,omitempty" gorm:"column:compare_at_price"`
+		ImageURL        string    `json:"image_url,omitempty" gorm:"column:image_url"`
+		IsAvailable     bool      `json:"is_available" gorm:"column:is_available"`
+	}
+
+	var hits []productSearchHit
+	sqlQuery := `
+		SELECT p.id, p.merchant_id, COALESCE(m.business_name, '') as merchant_name,
+			COALESCE(m.full_address, '') as merchant_address,
+			COALESCE(m.prep_time_avg, 25) as prep_time_avg,
+			CASE WHEN m.location IS NOT NULL THEN
+				ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+			ELSE 2.5 END as distance_km,
+			p.name, COALESCE(p.name_bn, '') as name_bn,
+			COALESCE(p.description, '') as description,
+			p.price, COALESCE(p.compare_at_price, 0) as compare_at_price,
+			COALESCE(p.image_urls[1], '') as image_url,
+			p.is_available
+		FROM products p
+		LEFT JOIN merchants m ON m.id = p.merchant_id
+		WHERE p.is_available = true AND p.deleted_at IS NULL
+	`
+	args := []interface{}{lng, lat}
 	if merchantID != nil {
-		dbQuery = dbQuery.Where("merchant_id = ?", *merchantID)
+		sqlQuery += " AND p.merchant_id = ?"
+		args = append(args, *merchantID)
 	}
 	if strings.TrimSpace(query) != "" {
 		q := "%" + strings.TrimSpace(query) + "%"
-		dbQuery = dbQuery.Where("(name ILIKE ? OR name_bn ILIKE ? OR description ILIKE ?)", q, q, q)
+		sqlQuery += " AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ?)"
+		args = append(args, q, q, q)
 	}
-	_ = dbQuery.Limit(limit).Offset(offset).Find(&products).Error
+	sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
+	args = append(args, limit, offset)
+
+	_ = s.db.WithContext(ctx).Raw(sqlQuery, args...).Scan(&hits).Error
 
 	return &search.SearchResult{
-		Hits:      products,
-		TotalHits: int64(len(products)),
+		Hits:      hits,
+		TotalHits: int64(len(hits)),
 		Query:     query,
 	}, nil
 }

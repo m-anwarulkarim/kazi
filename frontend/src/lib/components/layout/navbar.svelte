@@ -5,14 +5,18 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import SearchModal from '$lib/components/layout/search-modal.svelte';
+	import NavbarMegaMenu from '$lib/components/layout/navbar-mega-menu.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
+	import { publicTheme } from '$lib/stores/public-theme.svelte';
 	import { page } from '$app/state';
+	import { toast } from 'svelte-sonner';
 	import {
 		ShoppingBag,
 		MapPin,
 		Search,
 		User,
 		ChevronDown,
+		ChevronUp,
 		Store,
 		Zap,
 		Package,
@@ -22,47 +26,67 @@
 		Receipt,
 		Menu,
 		X,
-		ArrowRight,
 		Bell,
-		Sun,
-		Moon,
-		Trophy,
-		Users2,
+		Globe,
+		Layers,
+		Car,
 		Wallet,
+		Trophy,
 		Gift,
-		Mic,
-		Camera
+		HeartPulse,
+		Briefcase,
+		Bike,
+		Sun,
+		Moon
 	} from 'lucide-svelte';
-	import { toggleMode, mode } from 'mode-watcher';
-	import { theme } from '$lib/stores/theme.svelte';
-
-	const isDark = $derived(mode.current === 'dark');
+	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
 	let showLocationModal = $state(false);
 	let isMobileMenuOpen = $state(false);
+	let isServicesOpen = $state(false);
 
-	function closeMobileMenu() {
+	function closeAll() {
 		isMobileMenuOpen = false;
+		isServicesOpen = false;
+	}
+
+	function handleLanguageToggle() {
+		const next = i18n.toggleLocale();
+		toast.success(next === 'en' ? 'Language switched to English' : 'ভাষা পরিবর্তন করা হয়েছে: বাংলা', {
+			duration: 1500
+		});
+	}
+
+	function handleThemeToggle() {
+		const next = publicTheme.toggle();
+		toast.success(
+			next === 'dark'
+				? isBn
+					? 'ডার্ক মোড চালু করা হয়েছে'
+					: 'Switched to Dark Mode'
+				: isBn
+					? 'লাইট মোড চালু করা হয়েছে'
+					: 'Switched to Light Mode',
+			{ duration: 1500 }
+		);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && isMobileMenuOpen) {
-			closeMobileMenu();
+		if (e.key === 'Escape') {
+			if (isServicesOpen) isServicesOpen = false;
+			if (isMobileMenuOpen) isMobileMenuOpen = false;
 		}
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
+			isServicesOpen = false;
 			searchModal.toggle();
 		}
 	}
 
-	// Lock body scroll when mobile sidebar drawer is open
+	// Lock body scroll when mobile drawer is open
 	$effect(() => {
 		if (typeof document !== 'undefined') {
-			if (isMobileMenuOpen) {
-				document.body.style.overflow = 'hidden';
-			} else {
-				document.body.style.overflow = '';
-			}
+			document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
 		}
 		return () => {
 			if (typeof document !== 'undefined') {
@@ -71,202 +95,223 @@
 		};
 	});
 
-	// Active route checkers for navigation & bottom bar
-	const isHomeActive = $derived(page.url.pathname === '/' && !page.url.searchParams.get('type'));
-	const isMartActive = $derived(page.url.searchParams.get('type') === 'GROCERY_MART');
+	// Active route states
+	const isBn = $derived(i18n.locale === 'bn');
+	const isHomeActive = $derived(page.url.pathname === '/');
+	const isRidesActive = $derived(page.url.pathname.startsWith('/rides'));
+	const isFoodActive = $derived(
+		page.url.pathname.startsWith('/food') ||
+			page.url.pathname.startsWith('/restaurants')
+	);
+	const isMartActive = $derived(
+		page.url.pathname.startsWith('/turbo-mart') ||
+			page.url.pathname.startsWith('/grocery') ||
+			page.url.searchParams.get('type') === 'GROCERY_MART'
+	);
 	const isCartActive = $derived(page.url.pathname.startsWith('/cart'));
 	const isOrdersActive = $derived(page.url.pathname.startsWith('/orders'));
-	const isPrimeActive = $derived(page.url.pathname.startsWith('/prime'));
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<!-- 1. Top Navbar Header (Sticky) -->
-<header class="sticky top-0 z-30 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 shadow-2xs">
-	<div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-15 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
-		<!-- 1. Left: Brand Logo & GPS Location Selector -->
-		<div class="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
-			<!-- Brand Logo -->
-			<a href="/" class="flex items-center gap-2 sm:gap-2.5 group shrink-0" onclick={closeMobileMenu}>
-				<div class="w-8.5 h-8.5 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-black text-base sm:text-lg shadow-sm shadow-[#5B4DFF]/25 group-hover:scale-105 transition-transform shrink-0">
-					<Flame class="w-4 h-4 sm:w-5 sm:h-5" />
+<!-- 1. Top Navbar Header (Dual Mode: Crisp Classic Light | Obsidian-Emerald Dark) -->
+<header class="sticky top-0 z-30 w-full bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white transition-colors">
+	<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+		<!-- Left: KAZI Brand Logo + Horizontal Primary Nav Links -->
+		<div class="flex items-center gap-6 lg:gap-8 min-w-0">
+			<!-- KAZI Brand Logo -->
+			<a href="/" onclick={closeAll} class="flex items-center gap-2 group shrink-0">
+				<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 dark:from-[#00EB79] dark:to-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center shadow-sm shadow-[#5B4DFF]/25 dark:shadow-[#00EB79]/25 group-hover:scale-105 transition-transform">
+					<Flame class="w-4.5 h-4.5 stroke-[2.5]" />
 				</div>
-				<div class="flex flex-col">
-					<span class="font-black text-slate-900 dark:text-white tracking-tight text-xs sm:text-base leading-tight">
-						KAZI <span class="text-[#5B4DFF]">SUPERAPP</span>
-					</span>
-					<span class="text-[9px] sm:text-[10px] text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wider hidden sm:block">
-						ফুড, মার্ট ও পার্সেল
-					</span>
-				</div>
+				<span class="text-xl font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79] leading-none">
+					KAZI
+				</span>
 			</a>
 
-			<!-- Location Selector Pill (Responsive size on all screens, never squished) -->
-			<button
-				type="button"
-				onclick={() => (showLocationModal = true)}
-				class="flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-3 sm:py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-300 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer border border-slate-200 dark:border-slate-700/70 shrink-0 max-w-[120px] xs:max-w-[155px] sm:max-w-[210px]"
-				title="ডেলিভারি ঠিকানা পরিবর্তন করুন"
-			>
-				<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
-				<span class="truncate">
-					{userLocation.areaName || 'ধানমন্ডি'}
-				</span>
-				<ChevronDown class="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-			</button>
+			<!-- Primary Desktop Links -->
+			<nav class="hidden lg:flex items-center gap-1 text-[14px] font-semibold" aria-label="Primary Navigation">
+				<a
+					href="/rides"
+					onclick={() => (isServicesOpen = false)}
+					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isRidesActive
+						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
+						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+				>
+					{isBn ? 'রাইডস' : 'Rides'}
+				</a>
+
+				<a
+					href="/food"
+					onclick={() => (isServicesOpen = false)}
+					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isFoodActive
+						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
+						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+				>
+					{isBn ? 'ফুড' : 'Food'}
+				</a>
+
+				<a
+					href="/turbo-mart"
+					onclick={() => (isServicesOpen = false)}
+					class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {isMartActive
+						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
+						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
+				>
+					{isBn ? 'টার্বো মার্ট' : 'Turbo Mart'}
+				</a>
+
+				<!-- All Services Mega-Menu Trigger -->
+				<button
+					type="button"
+					onclick={() => (isServicesOpen = !isServicesOpen)}
+					aria-expanded={isServicesOpen}
+					class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap {isServicesOpen
+						? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-[#0C3D2E] dark:text-white'
+						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-white/5'}"
+				>
+					<Layers class="w-4 h-4 {isServicesOpen ? 'text-[#5B4DFF] dark:text-[#00EB79]' : 'text-slate-500 dark:text-white/80'}" />
+					<span>{isBn ? 'সব সার্ভিস' : 'All Services'}</span>
+					{#if isServicesOpen}
+						<ChevronUp class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-white/90" />
+					{:else}
+						<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
+					{/if}
+				</button>
+			</nav>
 		</div>
 
-		<!-- 2. Center: Desktop Navigation Categories (Visible on xl+) -->
-		<nav class="hidden xl:flex items-center gap-0.5 2xl:gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
-			<a
-				href="/"
-				class="px-2.5 2xl:px-3 py-1.5 rounded-xl hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors flex items-center gap-1.5 {isHomeActive ? 'text-[#5B4DFF] bg-violet-50/90 dark:bg-violet-900/25 font-bold' : ''}"
+		<!-- Right: Utility Icons + Get App / AI Pill + Sign In Button + Location + Theme + Language -->
+		<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+			<!-- Search Trigger (Ctrl K) -->
+			<button
+				type="button"
+				onclick={() => {
+					isServicesOpen = false;
+					searchModal.open();
+				}}
+				title="{t('search')} (Ctrl+K)"
+				aria-label={t('search')}
+				class="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer"
 			>
-				<Store class="w-4 h-4 text-[#5B4DFF] shrink-0" />
-				<span class="whitespace-nowrap">রেস্তোরাঁ ও মার্ট</span>
-			</a>
-			<a
-				href="/?type=GROCERY_MART"
-				class="px-2.5 2xl:px-3 py-1.5 rounded-xl hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors flex items-center gap-1.5 {isMartActive ? 'text-emerald-600 font-bold bg-emerald-50/90 dark:bg-emerald-950/25' : ''}"
-			>
-				<Zap class="w-4 h-4 text-emerald-500 shrink-0" />
-				<span class="whitespace-nowrap">টার্বো মার্ট <span class="hidden 2xl:inline">(১০ মি.)</span></span>
-			</a>
+				<Search class="w-4 h-4" />
+			</button>
+
+			<!-- Cart Trigger (Desktop) -->
 			<a
 				href="/cart"
-				class="px-2.5 2xl:px-3 py-1.5 rounded-xl hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors flex items-center gap-1.5"
+				onclick={() => (isServicesOpen = false)}
+				title={t('cart')}
+				aria-label={t('cart')}
+				class="hidden sm:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors"
 			>
-				<Package class="w-4 h-4 text-indigo-500 shrink-0" />
-				<span class="whitespace-nowrap">পার্সেল</span>
-			</a>
-			<a
-				href="/prime"
-				class="px-2.5 2xl:px-3 py-1.5 rounded-xl hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors flex items-center gap-1.5 {isPrimeActive ? 'text-amber-600 font-bold bg-amber-50/90 dark:bg-amber-950/25' : ''}"
-			>
-				<Sparkles class="w-4 h-4 text-amber-500 shrink-0" />
-				<span class="whitespace-nowrap">কাজী প্রাইম</span>
-			</a>
-		</nav>
-
-		<!-- 3. Right: Action Controls (Responsive & uncluttered) -->
-		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-			<!-- Search Bar with Direct Voice & Image Search triggers -->
-			<div class="flex items-center rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/70 p-0.5 shadow-2xs hover:border-[#5B4DFF]/40 transition-all">
-				<button
-					type="button"
-					onclick={() => searchModal.open()}
-					title="খাবার বা রেস্তোরাঁ খুঁজুন (Ctrl+K)"
-					class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors cursor-pointer text-xs"
-					aria-label="অনুসন্ধান করুন"
-				>
-					<Search class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-					<span class="hidden md:inline font-medium text-[11px] text-slate-500 dark:text-slate-400 max-w-[90px] lg:max-w-[130px] truncate">
-						{searchModal.searchQuery || 'খাবার খুঁজুন...'}
-					</span>
-				</button>
-				<div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
-				<!-- Voice Search Button (Microphone) -->
-				<button
-					type="button"
-					onclick={() => searchModal.openWithVoice()}
-					title="ভয়েসে খুঁজুন (যেমন: কাচ্চি)"
-					class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-					aria-label="ভয়েস সার্চ"
-				>
-					<Mic class="w-3.5 h-3.5" />
-				</button>
-				<!-- Image Search Button (Camera) -->
-				<button
-					type="button"
-					onclick={() => searchModal.openWithImage()}
-					title="ছবি দিয়ে খাবার খুঁজুন"
-					class="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer"
-					aria-label="ইমেজ সার্চ"
-				>
-					<Camera class="w-3.5 h-3.5" />
-				</button>
-			</div>
-
-			<!-- Support Link (Desktop: lg+) -->
-			<a
-				href="/support"
-				title="সাপোর্ট ও সাহায্য"
-				class="hidden lg:inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
-			>
-				<Headphones class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-				<span class="hidden 2xl:inline">সাপোর্ট</span>
-			</a>
-
-			<!-- My Orders Link (Desktop: lg+) -->
-			<a
-				href="/orders"
-				title="আমার অর্ডারসমূহ"
-				class="hidden lg:inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
-			>
-				<Receipt class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-				<span class="hidden 2xl:inline">আমার অর্ডার</span>
-			</a>
-
-			<!-- Profile Link (Desktop: lg+) -->
-			<a
-				href="/profile"
-				title="কাস্টমার প্রোফাইল"
-				class="hidden lg:inline-flex items-center justify-center h-9 w-9 2xl:w-auto 2xl:px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors text-xs font-bold gap-1.5 shrink-0"
-			>
-				<User class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-				<span class="hidden 2xl:inline">
-					{auth.isLoggedIn ? (auth.user?.full_name?.split(' ')[0] || 'প্রোফাইল') : 'প্রোফাইল'}
-				</span>
-			</a>
-
-			<!-- Notification Bell (Always visible) -->
-			<a
-				href="/notifications"
-				title="নোটিফিকেশন"
-				class="relative inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0"
-			>
-				<Bell class="w-4 h-4 text-slate-500 dark:text-slate-400" />
-				{#if notifications.unreadCount > 0}
-					<span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-xs">
-						{notifications.unreadCount > 9 ? '9+' : notifications.unreadCount}
+				<ShoppingBag class="w-4 h-4" />
+				{#if cart.totalCount > 0}
+					<span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] text-[10px] font-black flex items-center justify-center shadow-xs">
+						{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
 					</span>
 				{/if}
 			</a>
 
-			<!-- Theme Toggle (Always visible) -->
+			<!-- Notifications Bell (Desktop, when logged in) -->
+			{#if auth.isLoggedIn}
+				<a
+					href="/notifications"
+					onclick={() => (isServicesOpen = false)}
+					title={t('admin_notifications')}
+					class="hidden md:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors"
+				>
+					<Bell class="w-4 h-4" />
+					{#if notifications.unreadCount > 0}
+						<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#5B4DFF] dark:bg-[#00EB79] ring-2 ring-white dark:ring-[#071913]"></span>
+					{/if}
+				</a>
+			{/if}
+
+			<!-- Accent Pill CTA -->
+			<a
+				href="/ai/assistant"
+				onclick={() => (isServicesOpen = false)}
+				class="hidden xl:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF]/10 hover:bg-[#5B4DFF]/15 text-[#5B4DFF] dark:bg-[#0B3828] dark:hover:bg-[#104C37] dark:text-[#00EB79] text-[13px] font-bold transition-colors whitespace-nowrap"
+			>
+				<Sparkles class="w-3.5 h-3.5" />
+				<span>AI</span>
+			</a>
+
+			<!-- Primary Pill CTA: Sign In / Account -->
+			{#if auth.isLoggedIn}
+				<a
+					href="/profile"
+					onclick={() => (isServicesOpen = false)}
+					class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap"
+				>
+					<User class="w-3.5 h-3.5 text-white dark:text-[#071913]" />
+					<span class="max-w-[90px] truncate">
+						{auth.user?.full_name?.split(' ')[0] || t('profile')}
+					</span>
+				</a>
+			{:else}
+				<a
+					href="/auth/login"
+					onclick={() => (isServicesOpen = false)}
+					class="hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap"
+				>
+					{isBn ? 'সাইন ইন' : 'Sign In'}
+				</a>
+			{/if}
+
+			<!-- Bangladesh Flag & Delivery Location Selector -->
 			<button
 				type="button"
-				onclick={() => theme.toggle()}
-				title="থিম পরিবর্তন"
-				class="inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-violet-900/30 transition-colors shrink-0 cursor-pointer"
+				onclick={() => {
+					isServicesOpen = false;
+					showLocationModal = true;
+				}}
+				title={userLocation.areaName || (isBn ? 'ডেলিভারি এলাকা নির্বাচন করুন' : 'Select delivery location')}
+				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
-				{#if isDark}
-					<Sun class="w-4 h-4 text-amber-400" />
+				<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
+					<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
+				</span>
+				<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[85px] truncate">
+					{userLocation.areaName || (isBn ? 'ঢাকা' : 'Dhaka')}
+				</span>
+				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
+			</button>
+
+			<!-- Light / Dark Mode Toggle -->
+			<button
+				type="button"
+				onclick={handleThemeToggle}
+				title={publicTheme.isDark
+					? isBn ? 'লাইট মোডে যান' : 'Switch to Light Mode'
+					: isBn ? 'ডার্ক মোডে যান' : 'Switch to Dark Mode'}
+				aria-label={publicTheme.isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+				class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-[#5B4DFF] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-[#00EB79] transition-all cursor-pointer shrink-0"
+			>
+				{#if publicTheme.isDark}
+					<Sun class="w-4 h-4" />
 				{:else}
-					<Moon class="w-4 h-4 text-slate-500" />
+					<Moon class="w-4 h-4" />
 				{/if}
 			</button>
 
-			<!-- Cart Button (Desktop: lg+ with counter badge) -->
-			<a
-				href="/cart"
-				title="শপিং কার্ট"
-				class="hidden lg:inline-flex relative items-center justify-center h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-violet-50 dark:hover:bg-violet-900/30 hover:text-[#5B4DFF] text-slate-700 dark:text-slate-300 transition-colors gap-1.5 text-xs font-bold shrink-0 shadow-2xs"
+			<!-- Language Toggle -->
+			<button
+				type="button"
+				onclick={handleLanguageToggle}
+				title={isBn ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-[13px] font-bold transition-colors cursor-pointer shrink-0"
 			>
-				<ShoppingBag class="w-4 h-4" />
-				<span>কার্ট</span>
-				{#if cart.totalCount > 0}
-					<span class="w-4.5 h-4.5 rounded-full bg-[#5B4DFF] text-white text-[11px] font-bold flex items-center justify-center shadow-xs">
-						{cart.totalCount}
-					</span>
-				{/if}
-			</a>
+				<Globe class="w-4 h-4 text-slate-500 dark:text-white/85" />
+				<span>{isBn ? 'EN' : 'বাং'}</span>
+			</button>
 
-			<!-- Mobile / Tablet Hamburger Menu Trigger (< lg) -->
+			<!-- Mobile Hamburger Trigger (< lg) -->
 			<button
 				type="button"
 				onclick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
-				class="lg:hidden inline-flex items-center justify-center h-8.5 w-8.5 sm:h-9 sm:w-9 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] transition-colors cursor-pointer shrink-0 ml-0.5"
+				class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 				aria-label="Toggle navigation menu"
 			>
 				{#if isMobileMenuOpen}
@@ -277,365 +322,254 @@
 			</button>
 		</div>
 	</div>
+
+	<!-- Full-Width All Services Mega-Menu Dropdown -->
+	<NavbarMegaMenu open={isServicesOpen} onClose={() => (isServicesOpen = false)} />
 </header>
 
-<!-- 2. Smooth Slide-Over Sidebar Drawer (< lg) -->
+<!-- 2. Mobile Slide-Over Drawer (< lg, Dual Light & Obsidian-Emerald Dark) -->
 {#if isMobileMenuOpen}
-	<!-- Backdrop with smooth fade -->
 	<div
-		class="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300 animate-in fade-in"
-		onclick={closeMobileMenu}
+		class="lg:hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200"
+		onclick={closeAll}
 		aria-hidden="true"
 	></div>
 
-	<!-- Drawer panel sliding in from right -->
 	<aside
-		class="lg:hidden fixed top-0 bottom-0 right-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-slate-900 shadow-2xl flex flex-col transition-transform duration-300 ease-out border-l border-slate-200/90 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+		class="lg:hidden fixed top-0 bottom-0 right-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-[#071913] text-slate-900 dark:text-white shadow-2xl flex flex-col border-l border-slate-200 dark:border-white/10 animate-in slide-in-from-right duration-200"
 		aria-label="Mobile Navigation Drawer"
 	>
 		<!-- Drawer Header -->
-		<div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-			<div class="flex items-center gap-2.5">
-				<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-xs">
-					<Flame class="w-4 h-4" />
+		<div class="p-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between">
+			<a href="/" onclick={closeAll} class="flex items-center gap-2">
+				<div class="w-8 h-8 rounded-xl bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center">
+					<Flame class="w-4 h-4 stroke-[2.5]" />
 				</div>
-				<div>
-					<h3 class="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-						KAZI <span class="text-[#5B4DFF]">SUPERAPP</span>
-					</h3>
-					<p class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wider">
-						ফুড, মার্ট ও পার্সেল
-					</p>
-				</div>
+				<span class="text-lg font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79]">KAZI</span>
+			</a>
+			<div class="flex items-center gap-1.5">
+				<button
+					type="button"
+					onclick={handleThemeToggle}
+					class="px-2.5 h-8 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+				>
+					{#if publicTheme.isDark}
+						<Sun class="w-3.5 h-3.5" />
+						<span>{isBn ? 'লাইট' : 'Light'}</span>
+					{:else}
+						<Moon class="w-3.5 h-3.5" />
+						<span>{isBn ? 'ডার্ক' : 'Dark'}</span>
+					{/if}
+				</button>
+				<button
+					type="button"
+					onclick={closeAll}
+					class="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 flex items-center justify-center cursor-pointer"
+					aria-label="Close menu"
+				>
+					<X class="w-5 h-5" />
+				</button>
 			</div>
-
-			<button
-				type="button"
-				onclick={closeMobileMenu}
-				class="w-8.5 h-8.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
-				aria-label="Close menu"
-			>
-				<X class="w-5 h-5" />
-			</button>
 		</div>
 
-		<!-- User Greeting / Profile Card -->
-		<div class="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+		<!-- User / Auth Card -->
+		<div class="p-4 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03]">
 			{#if auth.isLoggedIn}
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs shrink-0">
-							{auth.user?.full_name?.charAt(0) || 'ক'}
+						<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/15 dark:bg-[#0B3828] text-[#5B4DFF] dark:text-[#00EB79] font-black flex items-center justify-center text-sm shrink-0">
+							{auth.user?.full_name?.charAt(0) || 'K'}
 						</div>
 						<div class="min-w-0">
-							<p class="text-sm font-bold text-slate-900 dark:text-white truncate">
-								{auth.user?.full_name || 'সম্মানিত কাস্টমার'}
-							</p>
-							<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-								{auth.user?.phone || ''}
-							</p>
+							<p class="text-sm font-bold text-slate-900 dark:text-white truncate">{auth.user?.full_name || t('profile')}</p>
+							<p class="text-xs text-slate-500 dark:text-white/60 truncate">{auth.user?.phone || ''}</p>
 						</div>
 					</div>
-					<a
-						href="/profile"
-						onclick={closeMobileMenu}
-						class="text-xs text-[#5B4DFF] dark:text-indigo-400 font-bold hover:underline shrink-0 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50"
-					>
-						প্রোফাইল
+					<a href="/profile" onclick={closeAll} class="px-3 py-1.5 rounded-lg bg-[#5B4DFF]/10 dark:bg-[#0B3828] text-[#5B4DFF] dark:text-[#00EB79] text-xs font-bold shrink-0">
+						{t('profile')}
 					</a>
 				</div>
 			{:else}
 				<div class="flex items-center justify-between gap-3">
 					<div>
-						<p class="text-xs font-bold text-slate-900 dark:text-white">স্বাগতম কাজী সুপারঅ্যাপে!</p>
-						<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">অর্ডার করতে লগইন করুন</p>
+						<p class="text-xs font-bold text-slate-900 dark:text-white">{t('welcome_kazi')}</p>
+						<p class="text-[11px] text-slate-500 dark:text-white/60 mt-0.5">{t('login_to_order')}</p>
 					</div>
-					<a
-						href="/auth/login"
-						onclick={closeMobileMenu}
-						class="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#5B4DFF] text-white hover:bg-[#4838F5] transition-colors shadow-xs"
-					>
-						লগইন
+					<a href="/auth/login" onclick={closeAll} class="px-4 py-2 rounded-xl bg-[#5B4DFF] dark:bg-white text-white dark:text-[#071913] text-xs font-bold shrink-0">
+						{isBn ? 'সাইন ইন' : 'Sign In'}
 					</a>
 				</div>
 			{/if}
 		</div>
 
-		<!-- Scrollable Menu Content -->
-		<div class="flex-1 overflow-y-auto px-4 py-3 space-y-4 custom-scrollbar">
-			<!-- Delivery Location Selector Card in Drawer -->
+		<!-- Scrollable Mobile Links -->
+		<div class="flex-1 overflow-y-auto p-4 space-y-5">
+			<!-- Delivery Location Card -->
 			<button
 				type="button"
 				onclick={() => {
-					closeMobileMenu();
+					closeAll();
 					showLocationModal = true;
 				}}
-				class="w-full p-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-2.5 transition-colors text-left cursor-pointer"
+				class="w-full p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10 flex items-center justify-between gap-2 text-left cursor-pointer"
 			>
 				<div class="flex items-center gap-2.5 min-w-0">
-					<div class="w-7 h-7 rounded-lg bg-rose-100 dark:bg-rose-950/40 text-[#E21A70] flex items-center justify-center shrink-0">
-						<MapPin class="w-4 h-4" />
-					</div>
+					<MapPin class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
 					<div class="min-w-0">
-						<p class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">ডেলিভারি ঠিকানা</p>
-						<p class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-							{userLocation.areaName || 'ধানমন্ডি'}
-						</p>
+						<p class="text-[10px] text-slate-500 dark:text-white/50">{t('delivery_address')}</p>
+						<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{userLocation.areaName || (isBn ? 'ধানমন্ডি, ঢাকা' : 'Dhanmondi, Dhaka')}</p>
 					</div>
 				</div>
-				<span class="text-[10px] text-[#5B4DFF] font-bold shrink-0">পরিবর্তন</span>
+				<span class="text-[11px] font-bold text-[#5B4DFF] dark:text-[#00EB79] shrink-0">{t('change')}</span>
 			</button>
 
-			<!-- 1. মূল সার্ভিসসমূহ -->
+			<!-- Core Services -->
+			<div class="space-y-2.5">
+				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79]">
+					{isBn ? 'মূল সার্ভিসসমূহ' : 'Services'}
+				</h4>
+				<div class="grid grid-cols-2 gap-2">
+					<a href="/rides" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<Car class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'রাইডস' : 'Rides'}</span>
+					</a>
+					<a href="/food" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'ফুড' : 'Food'}</span>
+					</a>
+					<a href="/turbo-mart" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<Zap class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'টার্বো মার্ট' : 'Turbo Mart'}</span>
+					</a>
+					<a href="/parcel" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<Package class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'পার্সেল' : 'Parcel'}</span>
+					</a>
+					<a href="/pharmacy" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<HeartPulse class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'ফার্মেসি' : 'Pharmacy'}</span>
+					</a>
+					<a href="/services" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
+						<Sparkles class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+						<span>{isBn ? 'হোম সার্ভিস' : 'Services'}</span>
+					</a>
+				</div>
+			</div>
+
+			<!-- Account & More -->
 			<div class="space-y-1.5">
-				<span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-					সার্ভিসসমূহ
-				</span>
-				<div class="grid grid-cols-2 gap-1.5">
-					<a
-						href="/"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:text-[#5B4DFF] text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Store class="w-4 h-4 text-[#5B4DFF] shrink-0" />
-						<span class="truncate">রেস্তোরাঁ ও মার্ট</span>
-					</a>
-
-					<a
-						href="/?type=GROCERY_MART"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Zap class="w-4 h-4 text-emerald-500 shrink-0" />
-						<span class="truncate">টার্বো মার্ট</span>
-					</a>
-
-					<a
-						href="/cart"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Package class="w-4 h-4 text-indigo-500 shrink-0" />
-						<span class="truncate">পার্সেল কুরিয়ার</span>
-					</a>
-
-					<a
-						href="/prime"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Sparkles class="w-4 h-4 text-amber-500 shrink-0" />
-						<span class="truncate">কাজী প্রাইম</span>
-					</a>
-				</div>
-			</div>
-
-			<!-- 2. অন্যান্য ফিচারসমূহ -->
-			<div class="space-y-1.5">
-				<span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-					অন্যান্য ফিচার
-				</span>
-				<div class="grid grid-cols-2 gap-1.5">
-					<a
-						href="/wallet"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Wallet class="w-4 h-4 text-emerald-500 shrink-0" />
-						<span class="truncate">ওয়ালেট</span>
-					</a>
-
-					<a
-						href="/loyalty"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Trophy class="w-4 h-4 text-amber-500 shrink-0" />
-						<span class="truncate">লয়ালটি পয়েন্ট</span>
-					</a>
-
-					<a
-						href="/referrals"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-pink-50 dark:hover:bg-pink-950/40 hover:text-pink-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Gift class="w-4 h-4 text-pink-500 shrink-0" />
-						<span class="truncate">রেফারেল বোনাস</span>
-					</a>
-
-					<a
-						href="/groups"
-						onclick={closeMobileMenu}
-						class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:text-violet-600 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
-					>
-						<Users2 class="w-4 h-4 text-violet-500 shrink-0" />
-						<span class="truncate">গ্রুপ অ্যাকাউন্ট</span>
-					</a>
-				</div>
-			</div>
-
-			<!-- 3. অ্যাকাউন্ট ও সহায়তা -->
-			<div class="space-y-1">
-				<span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-					সহায়তা ও তথ্য
-				</span>
-				<div class="space-y-1 pt-0.5">
-					<a
-						href="/orders"
-						onclick={closeMobileMenu}
-						class="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-					>
-						<div class="flex items-center gap-2.5">
-							<Receipt class="w-4 h-4 text-slate-400" />
-							<span>আমার অর্ডারসমূহ</span>
-						</div>
-						<ArrowRight class="w-3.5 h-3.5 text-slate-400" />
-					</a>
-
-					<a
-						href="/support"
-						onclick={closeMobileMenu}
-						class="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-					>
-						<div class="flex items-center gap-2.5">
-							<Headphones class="w-4 h-4 text-slate-400" />
-							<span>২৪/৭ হেল্পলাইন ও সাপোর্ট</span>
-						</div>
-						<span class="text-[11px] font-bold text-[#5B4DFF]">১৬২১৬</span>
-					</a>
-
-					<a
-						href="/notifications"
-						onclick={closeMobileMenu}
-						class="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-					>
-						<div class="flex items-center gap-2.5">
-							<Bell class="w-4 h-4 text-slate-400" />
-							<span>নোটিফিকেশন সেন্টার</span>
-						</div>
-						{#if notifications.unreadCount > 0}
-							<span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
-								{notifications.unreadCount} টি নতুন
-							</span>
-						{/if}
-					</a>
-				</div>
-			</div>
-		</div>
-
-		<!-- Drawer Footer: Theme Switcher & Actions -->
-		<div class="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 shrink-0">
-			<!-- Theme Switcher Pill -->
-			<button
-				type="button"
-				onclick={() => theme.toggle()}
-				class="w-full flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs"
-			>
-				<div class="flex items-center gap-2">
-					{#if isDark}
-						<Sun class="w-4 h-4 text-amber-400" />
-						<span>লাইট মোডে পরিবর্তন করুন</span>
-					{:else}
-						<Moon class="w-4 h-4 text-slate-500" />
-						<span>ডার্ক মোডে পরিবর্তন করুন</span>
-					{/if}
-				</div>
-				<span class="text-[10px] px-2 py-0.5 rounded-full {isDark ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-100 text-slate-600'}">
-					{isDark ? 'ডার্ক মোড সক্রিয়' : 'লাইট মোড সক্রিয়'}
-				</span>
-			</button>
-
-			{#if auth.isLoggedIn}
-				<a
-					href="/auth/logout"
-					onclick={closeMobileMenu}
-					class="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold transition-colors"
-				>
-					<span>অ্যাকাউন্ট থেকে লগআউট</span>
+				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79] pb-1">
+					{isBn ? 'অ্যাকাউন্ট ও রিওয়ার্ডস' : 'Account & Rewards'}
+				</h4>
+				<a href="/wallet" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Wallet class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'কাজী ওয়ালেট' : 'KAZI Pay'}</span>
 				</a>
-			{/if}
+				<a href="/orders" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Receipt class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('my_orders')}</span>
+				</a>
+				<a href="/rewards/games" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Trophy class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রিওয়ার্ডস' : 'Rewards'}</span>
+				</a>
+				<a href="/referrals" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Gift class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রেফারেল' : 'Refer & Earn'}</span>
+				</a>
+				<a href="/support" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Headphones class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? '২৪/৭ সাপোর্ট' : '24/7 Support'}</span>
+				</a>
+			</div>
+
+			<!-- Partners -->
+			<div class="space-y-1.5 pt-2 border-t border-slate-200 dark:border-white/10">
+				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79] pb-1">
+					{isBn ? 'পার্টনার পোর্টাল' : 'For Partners'}
+				</h4>
+				<a href="/corporate" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Briefcase class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>KAZI for Business</span>
+				</a>
+				<a href="/merchant/login" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'মার্চেন্ট পোর্টাল' : 'Merchant Portal'}</span>
+				</a>
+				<a href="/rider/login" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
+					<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রাইডার পোর্টাল' : 'Rider Portal'}</span>
+				</a>
+			</div>
 		</div>
 	</aside>
 {/if}
 
-<!-- 3. Mobile Sticky Bottom Navigation Bar (Foodpanda/Superapp style, < lg) -->
+<!-- 3. Mobile Sticky Bottom Navigation Bar (< lg) -->
 <nav
-	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex items-center justify-around select-none"
+	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-t border-slate-200 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.25)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex items-center justify-around select-none"
 	aria-label="Mobile Navigation"
 >
-	<!-- Item 1: Home -->
 	<a
 		href="/"
-		onclick={closeMobileMenu}
+		onclick={closeAll}
 		class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isHomeActive
-			? 'text-[#5B4DFF]'
-			: 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}"
+			? 'text-[#5B4DFF] dark:text-[#00EB79]'
+			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
 	>
-		<Store class="w-5 h-5 {isHomeActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
-		<span class="text-[10px] font-bold mt-1 tracking-tight">হোম</span>
+		<Flame class="w-5 h-5 {isHomeActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('home')}</span>
 	</a>
 
-	<!-- Item 2: Turbo Mart -->
 	<a
-		href="/?type=GROCERY_MART"
-		onclick={closeMobileMenu}
-		class="relative flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isMartActive
-			? 'text-emerald-600 dark:text-emerald-400'
-			: 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}"
+		href="/food"
+		onclick={closeAll}
+		class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isFoodActive
+			? 'text-[#5B4DFF] dark:text-[#00EB79]'
+			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
 	>
-		<Zap class="w-5 h-5 {isMartActive ? 'stroke-[2.5] text-emerald-500' : 'stroke-[1.8] text-emerald-500/80'}" />
-		<span class="text-[10px] font-bold mt-1 tracking-tight">টার্বো মার্ট</span>
+		<Store class="w-5 h-5 {isFoodActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{isBn ? 'ফুড' : 'Food'}</span>
 	</a>
 
-	<!-- Item 3: Cart with Live Count Badge -->
 	<a
 		href="/cart"
-		onclick={closeMobileMenu}
+		onclick={closeAll}
 		class="relative flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isCartActive
-			? 'text-[#5B4DFF]'
-			: 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}"
+			? 'text-[#5B4DFF] dark:text-[#00EB79]'
+			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
 	>
 		<div class="relative">
 			<ShoppingBag class="w-5 h-5 {isCartActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
 			{#if cart.totalCount > 0}
-				<span class="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#5B4DFF] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs animate-in zoom-in-50 duration-150">
-					{cart.totalCount > 99 ? '99+' : cart.totalCount}
+				<span class="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#071913] text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-[#071913]">
+					{cart.totalCount > 99 ? '99+' : formatNumber(cart.totalCount)}
 				</span>
 			{/if}
 		</div>
-		<span class="text-[10px] font-bold mt-1 tracking-tight">কার্ট</span>
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('cart')}</span>
 	</a>
 
-	<!-- Item 4: Orders -->
 	<a
 		href="/orders"
-		onclick={closeMobileMenu}
+		onclick={closeAll}
 		class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] {isOrdersActive
-			? 'text-[#5B4DFF]'
-			: 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}"
+			? 'text-[#5B4DFF] dark:text-[#00EB79]'
+			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
 	>
 		<Receipt class="w-5 h-5 {isOrdersActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
-		<span class="text-[10px] font-bold mt-1 tracking-tight">অর্ডার</span>
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('orders')}</span>
 	</a>
 
-	<!-- Item 5: Menu (Triggers Sidebar Drawer) -->
 	<button
 		type="button"
 		onclick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
 		class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors min-w-[56px] cursor-pointer {isMobileMenuOpen
-			? 'text-[#5B4DFF]'
-			: 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}"
-		aria-label="মেনু খুলুন"
+			? 'text-[#5B4DFF] dark:text-[#00EB79]'
+			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
+		aria-label={t('menu')}
 	>
 		<Menu class="w-5 h-5 {isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
-		<span class="text-[10px] font-bold mt-1 tracking-tight">মেনু</span>
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('menu')}</span>
 	</button>
 </nav>
 
 <!-- Location Modal Dialog -->
 <LocationModal bind:isOpen={showLocationModal} />
 
-<!-- Search Modal Dialog (Opens when top or bottom search is clicked) -->
+<!-- Search Modal Dialog -->
 <SearchModal
 	bind:isOpen={searchModal.isOpen}
 	bind:searchQuery={searchModal.searchQuery}

@@ -111,7 +111,7 @@
 	<title>লয়ালটি ও পয়েন্ট | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-lg mx-auto space-y-6">
 		<div class="flex items-center gap-3">
 			<a href="/">

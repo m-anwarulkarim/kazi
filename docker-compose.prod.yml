@@ -31,7 +31,9 @@ services:
       - -c
       - archive_mode=on
       - -c
-      - archive_command=/bin/true
+      - archive_command='test ! -f /backups/wal/%f && cp %p /backups/wal/%f'
+    volumes:
+      - /opt/kazi/backups/pg:/backups
     deploy:
       resources:
         limits:
@@ -133,6 +135,8 @@ services:
 
   backend:
     restart: always
+    security_opt:
+      - no-new-privileges:true
     environment:
       APP_ENV: production
     deploy:
@@ -140,7 +144,6 @@ services:
         limits:
           memory: 1G
           cpus: '2.0'
-      replicas: 2
     logging:
       driver: json-file
       options:

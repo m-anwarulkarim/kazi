@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -26,7 +27,6 @@
 	let loading = $state(true);
 	let activeTab = $state<'pending' | 'done'>('pending');
 
-	// Review form state
 	let reviewingOrder = $state<Order | null>(null);
 	let rating = $state(0);
 	let hoverRating = $state(0);
@@ -54,7 +54,7 @@
 					.map((order) => ({ order }));
 			}
 		} catch {
-			toast.error('রিভিউ লোড করতে সমস্যা');
+			toast.error(i18n.isBangla ? 'রিভিউ লোড করতে সমস্যা' : 'Failed to load reviews');
 		} finally {
 			loading = false;
 		}
@@ -82,15 +82,15 @@
 		const files = Array.from(input.files);
 		for (const f of files) {
 			if (reviewPhotos.length >= 3) {
-				toast.error('সর্বোচ্চ ৩টি ফটো যোগ করা যায়');
+				toast.error(i18n.isBangla ? 'সর্বোচ্চ ৩টি ফটো যোগ করা যায়' : 'You can attach up to 3 photos');
 				break;
 			}
 			if (f.size > 5 * 1024 * 1024) {
-				toast.error(`${f.name} — ৫MB এর বেশি`);
+				toast.error(i18n.isBangla ? `${f.name} — ৫MB এর বেশি` : `${f.name} exceeds 5MB`);
 				continue;
 			}
 			if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-				toast.error(`${f.name} — শুধু JPEG/PNG/WebP`);
+				toast.error(i18n.isBangla ? `${f.name} — শুধু JPEG/PNG/WebP` : `${f.name} — JPEG/PNG/WebP only`);
 				continue;
 			}
 			reviewPhotos = [...reviewPhotos, f];
@@ -107,7 +107,7 @@
 
 	async function submitReview() {
 		if (!reviewingOrder || rating === 0) {
-			toast.error('রেটিং দিন');
+			toast.error(i18n.isBangla ? 'রেটিং দিন' : 'Please select a star rating');
 			return;
 		}
 		submitting = true;
@@ -134,19 +134,19 @@
 			if (res.success && res.data) {
 				myReviews = [res.data, ...myReviews];
 				pendingOrders = pendingOrders.filter((p) => p.order.id !== reviewingOrder!.id);
-				toast.success('রিভিউ সফলভাবে জমা হয়েছে!');
+				toast.success(i18n.isBangla ? 'রিভিউ সফলভাবে জমা হয়েছে!' : 'Review submitted successfully!');
 				closeReviewForm();
 				activeTab = 'done';
 			}
 		} catch {
-			toast.error('রিভিউ জমা দিতে ব্যর্থ');
+			toast.error(i18n.isBangla ? 'রিভিউ জমা দিতে ব্যর্থ' : 'Failed to submit review');
 		} finally {
 			submitting = false;
 		}
 	}
 
 	function formatDate(iso: string): string {
-		return new Date(iso).toLocaleDateString('bn-BD', {
+		return new Date(iso).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', {
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric'
@@ -160,12 +160,11 @@
 </script>
 
 <svelte:head>
-	<title>আমার রিভিউ | KAZI SuperApp</title>
+	<title>{i18n.isBangla ? 'আমার রিভিউ' : 'My Reviews'} | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-3xl mx-auto space-y-6">
-		<!-- Header -->
 		<div class="flex items-center gap-3">
 			<a href="/">
 				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 dark:border-slate-700 h-10 w-10">
@@ -175,59 +174,60 @@
 			<div>
 				<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<Star class="w-5 h-5 text-amber-500 fill-amber-500" />
-					আমার রিভিউ
+					{i18n.isBangla ? 'আমার রিভিউ' : 'My Reviews'}
 				</h1>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার রিভিউ ও রেটিং</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					{i18n.isBangla ? 'আপনার রিভিউ ও রেটিং' : 'Manage your ratings and feedback'}
+				</p>
 			</div>
 		</div>
 
 		{#if !auth.user}
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
 				<LogIn class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
-				<h3 class="font-bold text-slate-700 dark:text-slate-300">রিভিউ দেখতে লগইন করুন</h3>
+				<h3 class="font-bold text-slate-700 dark:text-slate-300">
+					{i18n.isBangla ? 'রিভিউ দেখতে লগইন করুন' : 'Sign in to view your reviews'}
+				</h3>
 				<a href="/profile">
-					<Button class="bg-[#5B4DFF] hover:bg-indigo-700 text-white rounded-xl px-6 text-sm font-bold mt-2">
-						লগইন করুন
+					<Button class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
+						{i18n.isBangla ? 'লগইন করুন' : 'Sign In'}
 					</Button>
 				</a>
 			</div>
 		{:else if loading}
 			<div class="py-20 text-center">
-				<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto" />
-				<p class="text-sm text-slate-500 mt-3">রিভিউ লোড হচ্ছে...</p>
+				<Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
+				<p class="text-sm text-slate-500 mt-3">{i18n.isBangla ? 'রিভিউ লোড হচ্ছে...' : 'Loading reviews...'}</p>
 			</div>
 		{:else}
-			<!-- Tabs -->
 			<div class="flex items-center gap-2 text-sm font-semibold">
 				<button
 					onclick={() => (activeTab = 'pending')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'pending' ? 'bg-[#5B4DFF] text-white shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'pending' ? 'bg-[#00EB79] text-[#04110D] shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 				>
-					রিভিউ দিন ({pendingOrders.length})
+					{i18n.isBangla ? `রিভিউ দিন (${pendingOrders.length})` : `To Review (${pendingOrders.length})`}
 				</button>
 				<button
 					onclick={() => (activeTab = 'done')}
-					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'done' ? 'bg-[#5B4DFF] text-white shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'done' ? 'bg-[#00EB79] text-[#04110D] shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 				>
-					দেওয়া হয়েছে ({myReviews.length})
+					{i18n.isBangla ? `দেওয়া হয়েছে (${myReviews.length})` : `Submitted (${myReviews.length})`}
 				</button>
 			</div>
 
-			<!-- Review Form Modal -->
 			{#if reviewingOrder}
 				<div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" role="dialog">
 					<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 w-full max-w-md space-y-5">
 						<div>
-							<h3 class="font-bold text-slate-900 dark:text-white">রিভিউ দিন</h3>
+							<h3 class="font-bold text-slate-900 dark:text-white">{i18n.isBangla ? 'রিভিউ দিন' : 'Write a Review'}</h3>
 							<p class="text-xs text-slate-500 mt-1">
-								অর্ডার #{reviewingOrder.order_number}
+								{i18n.isBangla ? 'অর্ডার' : 'Order'} #{reviewingOrder.order_number}
 								{#if reviewingOrder.merchant?.business_name}
 									— {reviewingOrder.merchant.business_name}
 								{/if}
 							</p>
 						</div>
 
-						<!-- Star Rating -->
 						<div class="flex items-center justify-center gap-2">
 							{#each [1, 2, 3, 4, 5] as star}
 								<button
@@ -245,24 +245,28 @@
 							{/each}
 						</div>
 						<p class="text-center text-xs text-slate-500">
-							{#if rating === 1}খুব খারাপ{:else if rating === 2}খারাপ{:else if rating === 3}ঠিক আছে{:else if rating === 4}ভালো{:else if rating === 5}অসাধারণ!{:else}রেটিং দিন{/if}
+							{#if i18n.isBangla}
+								{#if rating === 1}খুব খারাপ{:else if rating === 2}খারাপ{:else if rating === 3}ঠিক আছে{:else if rating === 4}ভালো{:else if rating === 5}অসাধারণ!{:else}রেটিং দিন{/if}
+							{:else}
+								{#if rating === 1}Very Bad{:else if rating === 2}Poor{:else if rating === 3}Okay{:else if rating === 4}Good{:else if rating === 5}Excellent!{:else}Tap a star to rate{/if}
+							{/if}
 						</p>
 
-						<!-- Comment -->
 						<textarea
 							bind:value={comment}
 							rows={3}
-							placeholder="আপনার অভিজ্ঞতা শেয়ার করুন (ঐচ্ছিক)..."
-							class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] resize-none"
+							placeholder={i18n.isBangla ? 'আপনার অভিজ্ঞতা শেয়ার করুন (ঐচ্ছিক)...' : 'Share your experience (optional)...'}
+							class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] resize-none"
 						></textarea>
 
-						<!-- Photo Upload -->
 						<div class="space-y-2">
-							<p class="text-xs font-medium text-slate-500 dark:text-slate-400">ফটো যোগ করুন (সর্বোচ্চ ৩টি)</p>
+							<p class="text-xs font-medium text-slate-500 dark:text-slate-400">
+								{i18n.isBangla ? 'ফটো যোগ করুন (সর্বোচ্চ ৩টি)' : 'Add photos (up to 3)'}
+							</p>
 							<div class="flex gap-2 flex-wrap">
 								{#each photoPreviews as preview, i}
 									<div class="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-										<img src={preview} alt="রিভিউ ফটো" class="w-full h-full object-cover" />
+										<img src={preview} alt="Review photo" class="w-full h-full object-cover" />
 										<button
 											onclick={() => removePhoto(i)}
 											class="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center"
@@ -272,7 +276,7 @@
 									</div>
 								{/each}
 								{#if reviewPhotos.length < 3}
-									<label class="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center cursor-pointer hover:border-[#5B4DFF] hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+									<label class="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center cursor-pointer hover:border-[#00EB79] hover:bg-slate-50 dark:hover:bg-slate-800 transition">
 										<ImagePlus class="w-5 h-5 text-slate-400" />
 										<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange={handlePhotoSelect} />
 									</label>
@@ -281,35 +285,34 @@
 						</div>
 
 						<div class="flex gap-3">
-							<Button
-								onclick={closeReviewForm}
-								variant="outline"
-								class="flex-1 rounded-xl border-slate-200 dark:border-slate-700"
-							>
-								বাতিল
+							<Button onclick={closeReviewForm} variant="outline" class="flex-1 rounded-xl border-slate-200 dark:border-slate-700">
+								{i18n.isBangla ? 'বাতিল' : 'Cancel'}
 							</Button>
 							<Button
 								onclick={submitReview}
 								disabled={rating === 0 || submitting}
-								class="flex-1 rounded-xl bg-[#5B4DFF] hover:bg-indigo-700 text-white font-bold"
+								class="flex-1 rounded-xl bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] font-bold"
 							>
 								{#if submitting}
 									<Loader2 class="w-4 h-4 animate-spin mr-1" />
 								{/if}
-								জমা দিন
+								{i18n.isBangla ? 'জমা দিন' : 'Submit'}
 							</Button>
 						</div>
 					</div>
 				</div>
 			{/if}
 
-			<!-- Pending Tab -->
 			{#if activeTab === 'pending'}
 				{#if pendingOrders.length === 0}
 					<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
 						<CheckCircle class="w-12 h-12 text-emerald-400 mx-auto" />
-						<h3 class="font-bold text-slate-700 dark:text-slate-300">সব অর্ডারে রিভিউ দেওয়া হয়ে গেছে!</h3>
-						<p class="text-xs text-slate-400">নতুন ডেলিভারি পেলে এখানে দেখতে পাবেন</p>
+						<h3 class="font-bold text-slate-700 dark:text-slate-300">
+							{i18n.isBangla ? 'সব অর্ডারে রিভিউ দেওয়া হয়ে গেছে!' : 'All delivered orders reviewed!'}
+						</h3>
+						<p class="text-xs text-slate-400">
+							{i18n.isBangla ? 'নতুন ডেলিভারি পেলে এখানে দেখতে পাবেন' : 'New deliveries will appear here once completed'}
+						</p>
 					</div>
 				{:else}
 					<div class="space-y-3">
@@ -319,10 +322,10 @@
 									<div class="flex items-center gap-2 mb-1">
 										<Store class="w-4 h-4 text-slate-400 shrink-0" />
 										<span class="font-bold text-sm text-slate-900 dark:text-white truncate">
-											{order.merchant?.business_name || 'রেস্তোরাঁ'}
+											{order.merchant?.business_name || (i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant')}
 										</span>
 									</div>
-									<p class="text-xs text-slate-500">অর্ডার #{order.order_number}</p>
+									<p class="text-xs text-slate-500">{i18n.isBangla ? 'অর্ডার' : 'Order'} #{order.order_number}</p>
 									<p class="text-[11px] text-slate-400 mt-0.5">{formatDate(order.created_at)}</p>
 								</div>
 								<Button
@@ -331,7 +334,7 @@
 									class="shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold px-4"
 								>
 									<Star class="w-3.5 h-3.5 mr-1" />
-									রিভিউ দিন
+									{i18n.isBangla ? 'রিভিউ দিন' : 'Rate Order'}
 								</Button>
 							</div>
 						{/each}
@@ -339,13 +342,16 @@
 				{/if}
 			{/if}
 
-			<!-- Done Tab -->
 			{#if activeTab === 'done'}
 				{#if myReviews.length === 0}
 					<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
 						<MessageSquare class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
-						<h3 class="font-bold text-slate-700 dark:text-slate-300">এখনো কোনো রিভিউ দেননি</h3>
-						<p class="text-xs text-slate-400">ডেলিভারি পাওয়ার পর রিভিউ দিন</p>
+						<h3 class="font-bold text-slate-700 dark:text-slate-300">
+							{i18n.isBangla ? 'এখনো কোনো রিভিউ দেননি' : 'No reviews submitted yet'}
+						</h3>
+						<p class="text-xs text-slate-400">
+							{i18n.isBangla ? 'ডেলিভারি পাওয়ার পর রিভিউ দিন' : 'Leave a review after receiving an order'}
+						</p>
 					</div>
 				{:else}
 					<div class="space-y-3">
@@ -367,10 +373,10 @@
 									<p class="text-sm text-slate-700 dark:text-slate-300">{review.comment}</p>
 								{/if}
 								<p class="text-[11px] text-slate-400">
-									অর্ডার #{review.order_id.slice(0, 8)}...
+									{i18n.isBangla ? 'অর্ডার' : 'Order'} #{review.order_id.slice(0, 8)}...
 									{#if review.is_verified}
 										<span class="inline-flex items-center gap-0.5 ml-2 text-emerald-600 dark:text-emerald-400">
-											<CheckCircle class="w-3 h-3" /> যাচাইকৃত
+											<CheckCircle class="w-3 h-3" /> {i18n.isBangla ? 'যাচাইকৃত' : 'Verified'}
 										</span>
 									{/if}
 								</p>

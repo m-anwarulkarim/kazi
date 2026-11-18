@@ -1,0 +1,175 @@
+package ai
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"google.golang.org/genai"
+)
+
+const (
+	DefaultGeminiModel = "gemini-2.0-flash"
+)
+
+// GeminiProvider implements AIProvider using the official google.golang.org/genai SDK.
+type GeminiProvider struct {
+	client *genai.Client
+	model  string
+	apiKey string
+}
+
+// NewGeminiProvider initializes a new Gemini AI client.
+func NewGeminiProvider(apiKey string, model string) (*GeminiProvider, error) {
+	if apiKey == "" {
+		return nil, errors.New("gemini api key is required")
+	}
+
+	if model == "" {
+		model = DefaultGeminiModel
+	}
+
+	client, err := genai.NewClient(context.Background(), &genai.ClientConfig{
+		APIKey:  apiKey,
+		Backend: genai.BackendGeminiAPI,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create gemini client: %w", err)
+	}
+
+	return &GeminiProvider{
+		client: client,
+		model:  model,
+		apiKey: apiKey,
+	}, nil
+}
+
+func (g *GeminiProvider) ModelName() string {
+	return g.model
+}
+
+func (g *GeminiProvider) IsAvailable() bool {
+	return g.client != nil && g.apiKey != ""
+}
+
+func (g *GeminiProvider) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
+	if !g.IsAvailable() {
+		return nil, errors.New("gemini provider is not available")
+	}
+
+	contents := make([]*genai.Content, 0, len(req.Messages))
+	for _, msg := range req.Messages {
+		role := genai.Role(genai.RoleUser)
+		if msg.Role == "model" || msg.Role == "assistant" {
+			role = genai.Role(genai.RoleModel)
+		}
+		contents = append(contents, genai.NewContentFromText(msg.Content, role))
+	}
+
+	// Fallback if no messages
+	if len(contents) == 0 {
+		return nil, errors.New("chat request has no messages")
+	}
+
+	config := &genai.GenerateContentConfig{}
+
+	if req.SystemPrompt != "" {
+		config.SystemInstruction = genai.NewContentFromText(req.SystemPrompt, "")
+	}
+
+	if req.MaxTokens > 0 {
+		config.MaxOutputTokens = int32(req.MaxTokens)
+	} else {
+		config.MaxOutputTokens = 2048
+	}
+
+	if req.Temperature > 0 {
+		config.Temperature = genai.Ptr(float32(req.Temperature))
+	}
+
+	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, config)
+	if err != nil {
+		return nil, fmt.Errorf("gemini generate content failed: %w", err)
+	}
+
+	text := resp.Text()
+	usage := TokenUsage{}
+	if resp.UsageMetadata != nil {
+		usage.PromptTokens = int(resp.UsageMetadata.PromptTokenCount)
+		usage.CompletionTokens = int(resp.UsageMetadata.CandidatesTokenCount)
+		usage.TotalTokens = int(resp.UsageMetadata.TotalTokenCount)
+	}
+
+	return &ChatResponse{
+		Content:    text,
+		TokensUsed: usage,
+		Cached:     false,
+		Model:      g.model,
+	}, nil
+}
+
+func (g *GeminiProvider) Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error) {
+	systemPrompt := fmt.Sprintf(
+		"You are a professional translator for the KAZI SuperApp delivery platform. Translate the given text accurately from %s to %s. Preserve food item names, currency symbols, and tone. Output ONLY the translated text without commentary.",
+		sourceLang, targetLang,
+	)
+
+	req := ChatRequest{
+		SystemPrompt: systemPrompt,
+		Messages: []Message{
+			{Role: "user", Content: text},
+		},
+		Temperature: 0.2,
+		MaxTokens:   1024,
+	}
+
+	resp, err := g.Chat(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	return resp.Content, nil
+}
+
+func (g *GeminiProvider) Summarize(ctx context.Context, text string, maxTokens int) (string, error) {
+	if maxTokens <= 0 {
+		maxTokens = 200
+	}
+
+	systemPrompt := "You are an analytical assistant for KAZI SuperApp. Provide a concise, clear, and objective summary of the user's input. Highlight the key points, customer sentiment, and notable highlights in Bengali or English based on the input language."
+
+	req := ChatRequest{
+		SystemPrompt: systemPrompt,
+		Messages: []Message{
+			{Role: "user", Content: text},
+		},
+		Temperature: 0.3,
+		MaxTokens:   maxTokens,
+	}
+
+	resp, err := g.Chat(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	return resp.Content, nil
+}
+
+func (g *GeminiProvider) GenerateContent(ctx context.Context, prompt string, systemInstruction string) (string, error) {
+	if systemInstruction == "" {
+		systemInstruction = "You are a creative marketing and food menu content generator for KAZI SuperApp in Bangladesh. Create enticing, appetizing, and culturally relevant descriptions in Bengali or English as requested."
+	}
+
+	req := ChatRequest{
+		SystemPrompt: systemInstruction,
+		Messages: []Message{
+			{Role: "user", Content: prompt},
+		},
+		Temperature: 0.7,
+		MaxTokens:   1024,
+	}
+
+	resp, err := g.Chat(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	return resp.Content, nil
+}

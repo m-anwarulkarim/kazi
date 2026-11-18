@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/redis/go-redis/v9"
@@ -29,8 +31,11 @@ type AdminService interface {
 	ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error)
 	DeleteProduct(ctx context.Context, id uuid.UUID) error
 	GetCategories(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
+	GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error)
 	CreateCategory(ctx context.Context, req *CategoryFormInput) (*models.ProductCategory, error)
 	UpdateCategory(ctx context.Context, id uuid.UUID, req *CategoryFormInput) (*models.ProductCategory, error)
+	ToggleCategoryStatus(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error)
+	DeleteCategory(ctx context.Context, id uuid.UUID) error
 	GetBlockedIPs(ctx context.Context) ([]BlockedIP, error)
 	GetBlockedIPList(ctx context.Context) ([]BlockedIPItem, error)
 	GetSecurityStats(ctx context.Context) (*SecurityStatsResponse, error)
@@ -40,6 +45,9 @@ type AdminService interface {
 	RemoveBlockedIP(ctx context.Context, id uuid.UUID) error
 	GetCourierSettings(ctx context.Context) (*CourierSettingsInput, error)
 	SaveCourierSettings(ctx context.Context, req *CourierSettingsInput) error
+	LoadEmailSettingsIntoMailer(ctx context.Context, mailer email.Mailer)
+	GetEmailSettings(ctx context.Context, mailer email.Mailer) (*EmailSettingsResponse, error)
+	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	GetStores(ctx context.Context) ([]models.Merchant, error)
 	GetCustomers(ctx context.Context) ([]models.User, error)
@@ -59,6 +67,58 @@ type AdminService interface {
 	SaveGalleryMedia(ctx context.Context, item *GalleryMedia) (*GalleryMedia, error)
 	DeleteGalleryMedia(ctx context.Context, id uuid.UUID) error
 	SyncExistingMedia(ctx context.Context) (int, error)
+
+	// Extended admin features
+	GetCommissionRules(ctx context.Context) ([]CommissionRule, error)
+	CreateCommissionRule(ctx context.Context, req *CreateCommissionRuleRequest, userID uuid.UUID) (*CommissionRule, error)
+	UpdateCommissionRule(ctx context.Context, id uuid.UUID, req *UpdateCommissionRuleRequest) error
+	DeleteCommissionRule(ctx context.Context, id uuid.UUID) error
+
+	GetAdminRoles(ctx context.Context) ([]AdminRole, error)
+	CreateAdminRole(ctx context.Context, req *CreateRoleRequest) (*AdminRole, error)
+	UpdateAdminRole(ctx context.Context, id uuid.UUID, req *UpdateRoleRequest) error
+	DeleteAdminRole(ctx context.Context, id uuid.UUID) error
+	GetAllUserRoles(ctx context.Context) ([]AdminUserRole, error)
+	AssignRole(ctx context.Context, req *AssignRoleRequest, assignedBy uuid.UUID) error
+	RevokeRole(ctx context.Context, userID, roleID uuid.UUID) error
+
+	GetApprovalRequests(ctx context.Context, status string) ([]ApprovalRequest, error)
+	CreateApprovalRequest(ctx context.Context, req *CreateApprovalRequest, userID uuid.UUID) (*ApprovalRequest, error)
+	VoteApproval(ctx context.Context, requestID uuid.UUID, req *VoteApprovalRequest, voterID uuid.UUID) error
+
+	GetSurgeZones(ctx context.Context) ([]SurgeZone, error)
+	CreateSurgeZone(ctx context.Context, req *CreateSurgeZoneRequest, userID uuid.UUID) (*SurgeZone, error)
+	UpdateSurgeZone(ctx context.Context, id uuid.UUID, req *UpdateSurgeZoneRequest) error
+	DeleteSurgeZone(ctx context.Context, id uuid.UUID) error
+
+	GetPricingConfigs(ctx context.Context) ([]PricingConfig, error)
+	CreatePricingConfig(ctx context.Context, req *CreatePricingConfigRequest, userID uuid.UUID) (*PricingConfig, error)
+	UpdatePricingConfig(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeletePricingConfig(ctx context.Context, id uuid.UUID) error
+
+	GetRefundClaims(ctx context.Context, status string) ([]RefundClaim, error)
+	ReviewRefund(ctx context.Context, id uuid.UUID, req *ReviewRefundRequest, reviewerID uuid.UUID) error
+
+	GetSupportTickets(ctx context.Context, status string) ([]SupportTicket, error)
+	GetSupportTicketByID(ctx context.Context, id uuid.UUID) (*SupportTicket, error)
+	UpdateSupportTicket(ctx context.Context, id uuid.UUID, req *UpdateTicketRequest) error
+	ReplyToTicket(ctx context.Context, ticketID uuid.UUID, req *TicketReplyRequest, senderID uuid.UUID) error
+
+	GetBanners(ctx context.Context) ([]Banner, error)
+	CreateBanner(ctx context.Context, req *CreateBannerRequest, userID uuid.UUID) (*Banner, error)
+	UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdateBannerRequest) error
+	DeleteBanner(ctx context.Context, id uuid.UUID) error
+
+	GetCampaigns(ctx context.Context) ([]Campaign, error)
+	CreateCampaign(ctx context.Context, req *CreateCampaignRequest, userID uuid.UUID) (*Campaign, error)
+	UpdateCampaign(ctx context.Context, id uuid.UUID, req *UpdateCampaignRequest) error
+	DeleteCampaign(ctx context.Context, id uuid.UUID) error
+
+	GetAnomalyAlerts(ctx context.Context, acknowledged *bool) ([]AnomalyAlert, error)
+	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error
+
+	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
+	GetMerchantApplications(ctx context.Context, status string) ([]models.MerchantOnboardingApplication, error)
 }
 
 type adminService struct {
@@ -83,11 +143,41 @@ func (s *adminService) GetOrderDetail(ctx context.Context, id uuid.UUID) (*Admin
 }
 
 func (s *adminService) UpdateOrderStatus(ctx context.Context, id uuid.UUID, status string) error {
-	return s.repo.UpdateOrderStatus(ctx, id, status)
+	if err := s.repo.UpdateOrderStatus(ctx, id, status); err != nil {
+		return err
+	}
+	_ = s.repo.CreateActivity(ctx, &ActivityLog{
+		UserName:   "Super Admin",
+		UserRole:   "ADMIN",
+		Action:     "Order Status Updated",
+		Details:    fmt.Sprintf("অর্ডার স্ট্যাটাস পরিবর্তিত করে '%s' করা হয়েছে", status),
+		EntityType: "ORDER",
+		EntityID:   id.String()[:8],
+		Badge:      strings.ToUpper(status),
+		BadgeColor: "bg-blue-50 text-blue-700 border-blue-200",
+		IPAddress:  "127.0.0.1",
+		CreatedAt:  time.Now(),
+	})
+	return nil
 }
 
 func (s *adminService) UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error {
-	return s.repo.UpdateCallStatus(ctx, id, req.CallStatus, req.StaffNotes)
+	if err := s.repo.UpdateCallStatus(ctx, id, req.CallStatus, req.StaffNotes); err != nil {
+		return err
+	}
+	_ = s.repo.CreateActivity(ctx, &ActivityLog{
+		UserName:   "Super Admin",
+		UserRole:   "ADMIN",
+		Action:     "Customer Call Verification",
+		Details:    fmt.Sprintf("কল স্ট্যাটাস: %s. নোট: %s", req.CallStatus, req.StaffNotes),
+		EntityType: "ORDER",
+		EntityID:   id.String()[:8],
+		Badge:      req.CallStatus,
+		BadgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
+		IPAddress:  "127.0.0.1",
+		CreatedAt:  time.Now(),
+	})
+	return nil
 }
 
 func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error) {
@@ -126,6 +216,19 @@ func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UU
 	}
 
 	_ = s.repo.UpdateOrderStatus(ctx, orderID, "assigned")
+
+	_ = s.repo.CreateActivity(ctx, &ActivityLog{
+		UserName:   "Super Admin",
+		UserRole:   "ADMIN",
+		Action:     "Steadfast 3PL Booked",
+		Details:    fmt.Sprintf("কুরিয়ার কনসাইনমেন্ট বুক করা হয়েছে (ট্র্যাকিং: %s)", trackingCode),
+		EntityType: "COURIER",
+		EntityID:   consignmentID,
+		Badge:      "3PL BOOKED",
+		BadgeColor: "bg-purple-50 text-purple-700 border-purple-200",
+		IPAddress:  "127.0.0.1",
+		CreatedAt:  time.Now(),
+	})
 
 	return consignment, nil
 }
@@ -268,6 +371,10 @@ func (s *adminService) GetCategories(ctx context.Context, merchantID uuid.UUID) 
 	return s.repo.GetCategories(ctx, merchantID)
 }
 
+func (s *adminService) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error) {
+	return s.repo.GetCategoryByID(ctx, id)
+}
+
 func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInput) (*models.ProductCategory, error) {
 	cat := &models.ProductCategory{
 		MerchantID: req.MerchantID,
@@ -275,33 +382,45 @@ func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInpu
 		SortOrder:  req.SortOrder,
 		IsActive:   req.IsActive,
 	}
+	if req.NameBn != "" {
+		cat.NameBn = &req.NameBn
+	}
 	err := s.repo.CreateCategory(ctx, cat)
 	return cat, err
 }
 
 func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *CategoryFormInput) (*models.ProductCategory, error) {
-	cats, err := s.repo.GetCategories(ctx, uuid.Nil)
+	cat, err := s.repo.GetCategoryByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	var target *models.ProductCategory
-	for _, c := range cats {
-		if c.ID == id {
-			target = &c
-			break
-		}
-	}
-	if target == nil {
-		return nil, fmt.Errorf("category not found")
-	}
 
-	target.Name = req.Name
-	target.SortOrder = req.SortOrder
-	target.IsActive = req.IsActive
-	target.MerchantID = req.MerchantID
+	cat.Name = req.Name
+	if req.NameBn != "" {
+		cat.NameBn = &req.NameBn
+	} else {
+		cat.NameBn = nil
+	}
+	cat.SortOrder = req.SortOrder
+	cat.IsActive = req.IsActive
+	cat.MerchantID = req.MerchantID
 
-	err = s.repo.UpdateCategory(ctx, target)
-	return target, err
+	err = s.repo.UpdateCategory(ctx, cat)
+	return cat, err
+}
+
+func (s *adminService) ToggleCategoryStatus(ctx context.Context, id uuid.UUID) (*models.ProductCategory, error) {
+	cat, err := s.repo.GetCategoryByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	cat.IsActive = !cat.IsActive
+	err = s.repo.UpdateCategory(ctx, cat)
+	return cat, err
+}
+
+func (s *adminService) DeleteCategory(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteCategory(ctx, id)
 }
 
 func (s *adminService) GetBlockedIPs(ctx context.Context) ([]BlockedIP, error) {

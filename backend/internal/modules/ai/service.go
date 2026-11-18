@@ -2,11 +2,14 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
+	"time"
 
 	"github.com/google/uuid"
+	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"gorm.io/gorm"
 )
 
@@ -23,11 +26,128 @@ type SearchSuggestion struct {
 }
 
 type AIService struct {
-	db *gorm.DB
+	db       *gorm.DB
+	provider aicore.AIProvider
+	cache    *aicore.AICache
+	limiter  *aicore.AIRateLimiter
+	tracker  *aicore.GovernanceTracker
 }
 
 func NewAIService(db *gorm.DB) *AIService {
-	return &AIService{db: db}
+	return &AIService{
+		db:       db,
+		provider: aicore.NewMockProvider(),
+		cache:    nil,
+		limiter:  nil,
+		tracker:  aicore.NewGovernanceTracker(1500),
+	}
+}
+
+func NewAIServiceWithProvider(db *gorm.DB, provider aicore.AIProvider, cache *aicore.AICache, limiter *aicore.AIRateLimiter) *AIService {
+	if provider == nil {
+		provider = aicore.NewMockProvider()
+	}
+	return &AIService{
+		db:       db,
+		provider: provider,
+		cache:    cache,
+		limiter:  limiter,
+		tracker:  aicore.NewGovernanceTracker(1500),
+	}
+}
+
+// Tracker returns the AI GovernanceTracker.
+func (s *AIService) Tracker() *aicore.GovernanceTracker {
+	if s.tracker == nil {
+		s.tracker = aicore.NewGovernanceTracker(1500)
+	}
+	return s.tracker
+}
+
+// Provider returns the underlying aicore.AIProvider.
+func (s *AIService) Provider() aicore.AIProvider {
+	return s.provider
+}
+
+// Cache returns the underlying AICache.
+func (s *AIService) Cache() *aicore.AICache {
+	return s.cache
+}
+
+// Limiter returns the underlying AIRateLimiter.
+func (s *AIService) Limiter() *aicore.AIRateLimiter {
+	return s.limiter
+}
+
+// Translate translates text using the configured AIProvider with Redis caching.
+func (s *AIService) Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error) {
+	if s.provider == nil || !s.provider.IsAvailable() {
+		return "", errors.New("ai provider is not available")
+	}
+
+	cacheKey := fmt.Sprintf("%s:%s:%s", sourceLang, targetLang, text)
+	if s.cache != nil {
+		if cached, hit := s.cache.Get(ctx, "translate", cacheKey); hit && cached != nil {
+			return cached.Content, nil
+		}
+	}
+
+	res, err := s.provider.Translate(ctx, text, sourceLang, targetLang)
+	if err != nil {
+		return "", err
+	}
+
+	if s.cache != nil {
+		_ = s.cache.Set(ctx, "translate", cacheKey, &aicore.ChatResponse{Content: res}, 24*time.Hour)
+	}
+	return res, nil
+}
+
+// Summarize generates a summary of the text using AIProvider with Redis caching.
+func (s *AIService) Summarize(ctx context.Context, text string, maxTokens int) (string, error) {
+	if s.provider == nil || !s.provider.IsAvailable() {
+		return "", errors.New("ai provider is not available")
+	}
+
+	if s.cache != nil {
+		if cached, hit := s.cache.Get(ctx, "summarize", text); hit && cached != nil {
+			return cached.Content, nil
+		}
+	}
+
+	res, err := s.provider.Summarize(ctx, text, maxTokens)
+	if err != nil {
+		return "", err
+	}
+
+	if s.cache != nil {
+		_ = s.cache.Set(ctx, "summarize", text, &aicore.ChatResponse{Content: res}, 24*time.Hour)
+	}
+	return res, nil
+}
+
+// GenerateContent creates creative text using AIProvider with Redis caching.
+func (s *AIService) GenerateContent(ctx context.Context, prompt string, systemInstruction string) (string, error) {
+	if s.provider == nil || !s.provider.IsAvailable() {
+		return "", errors.New("ai provider is not available")
+	}
+
+	cacheKey := prompt + ":" + systemInstruction
+	if s.cache != nil {
+		if cached, hit := s.cache.Get(ctx, "content", cacheKey); hit && cached != nil {
+			return cached.Content, nil
+		}
+	}
+
+	res, err := s.provider.GenerateContent(ctx, prompt, systemInstruction)
+	if err != nil {
+		return "", err
+	}
+
+	if s.cache != nil {
+		_ = s.cache.Set(ctx, "content", cacheKey, &aicore.ChatResponse{Content: res}, 24*time.Hour)
+	}
+	return res, nil
 }
 
 func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID uuid.UUID, lat, lng float64, limit int) ([]RecommendationItem, error) {
@@ -141,77 +261,80 @@ func (s *AIService) GetSmartSuggestions(ctx context.Context, query string, limit
 	return suggestions, nil
 }
 
-func (s *AIService) GetTrendingItems(ctx context.Context, limit int) ([]map[string]interface{}, error) {
+func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...float64) ([]map[string]interface{}, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-
-	var results []struct {
-		MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
-		ItemName   string    `gorm:"column:item_name"`
-		RestName   string    `gorm:"column:rest_name"`
-		OrderCount int64     `gorm:"column:order_count"`
+	lat, lng := 23.7461, 90.3742
+	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
+		lat = coords[0]
+		lng = coords[1]
 	}
 
+	type trendingRow struct {
+		MenuItemID      uuid.UUID `gorm:"column:menu_item_id"`
+		MerchantID      uuid.UUID `gorm:"column:merchant_id"`
+		ItemName        string    `gorm:"column:item_name"`
+		RestName        string    `gorm:"column:rest_name"`
+		MerchantAddress string    `gorm:"column:merchant_address"`
+		PrepTimeAvg     int       `gorm:"column:prep_time_avg"`
+		DistanceKm      float64   `gorm:"column:distance_km"`
+		OrderCount      int64     `gorm:"column:order_count"`
+	}
+
+	var results []trendingRow
+
 	query := `
-		SELECT oi.product_id as menu_item_id, oi.product_name as item_name, m.business_name as rest_name, COUNT(*) as order_count
+		SELECT oi.product_id as menu_item_id, m.id as merchant_id, oi.product_name as item_name,
+			m.business_name as rest_name, COALESCE(m.full_address, '') as merchant_address,
+			COALESCE(m.prep_time_avg, 25) as prep_time_avg,
+			CASE WHEN m.location IS NOT NULL THEN
+				ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+			ELSE 2.5 END as distance_km,
+			COUNT(*) as order_count
 		FROM order_items oi
 		JOIN orders o ON o.id = oi.order_id
 		JOIN merchants m ON m.id = o.merchant_id
 		WHERE o.status NOT IN ('cancelled')
-		GROUP BY oi.product_id, oi.product_name, m.business_name
+		GROUP BY oi.product_id, m.id, oi.product_name, m.business_name, m.full_address, m.prep_time_avg, m.location
 		ORDER BY order_count DESC
 		LIMIT ?
 	`
 
-	if err := s.db.WithContext(ctx).Raw(query, limit).Scan(&results).Error; err != nil {
-		// Fallback if no order items exist yet: return top active products
-		var fallbackResults []struct {
-			MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
-			ItemName   string    `gorm:"column:item_name"`
-			RestName   string    `gorm:"column:rest_name"`
-			OrderCount int64     `gorm:"column:order_count"`
-		}
+	if err := s.db.WithContext(ctx).Raw(query, lng, lat, limit).Scan(&results).Error; err != nil || len(results) == 0 {
 		fallbackQuery := `
-			SELECT p.id as menu_item_id, p.name as item_name, m.business_name as rest_name, 10 as order_count
+			SELECT p.id as menu_item_id, m.id as merchant_id, p.name as item_name,
+				m.business_name as rest_name, COALESCE(m.full_address, '') as merchant_address,
+				COALESCE(m.prep_time_avg, 25) as prep_time_avg,
+				CASE WHEN m.location IS NOT NULL THEN
+					ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+				ELSE 2.5 END as distance_km,
+				10 as order_count
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
-			WHERE p.is_available = true
+			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
+			ORDER BY distance_km ASC
 			LIMIT ?
 		`
-		if fErr := s.db.WithContext(ctx).Raw(fallbackQuery, limit).Scan(&fallbackResults).Error; fErr == nil {
+		var fallbackResults []trendingRow
+		if fErr := s.db.WithContext(ctx).Raw(fallbackQuery, lng, lat, limit).Scan(&fallbackResults).Error; fErr == nil {
 			results = fallbackResults
 		} else {
 			return []map[string]interface{}{}, nil
 		}
 	}
 
-	// If results are empty (new database with no orders), populate with available products
-	if len(results) == 0 {
-		var fallbackResults []struct {
-			MenuItemID uuid.UUID `gorm:"column:menu_item_id"`
-			ItemName   string    `gorm:"column:item_name"`
-			RestName   string    `gorm:"column:rest_name"`
-			OrderCount int64     `gorm:"column:order_count"`
-		}
-		fallbackQuery := `
-			SELECT p.id as menu_item_id, p.name as item_name, m.business_name as rest_name, 10 as order_count
-			FROM products p
-			JOIN merchants m ON m.id = p.merchant_id
-			WHERE p.is_available = true
-			LIMIT ?
-		`
-		_ = s.db.WithContext(ctx).Raw(fallbackQuery, limit).Scan(&fallbackResults).Error
-		results = fallbackResults
-	}
-
 	items := make([]map[string]interface{}, 0, len(results))
 	for _, r := range results {
 		items = append(items, map[string]interface{}{
-			"menu_item_id":    r.MenuItemID,
-			"name":            r.ItemName,
-			"restaurant_name": r.RestName,
-			"order_count":     r.OrderCount,
+			"menu_item_id":     r.MenuItemID,
+			"merchant_id":      r.MerchantID,
+			"name":             r.ItemName,
+			"restaurant_name":  r.RestName,
+			"merchant_address": r.MerchantAddress,
+			"prep_time_avg":    r.PrepTimeAvg,
+			"distance_km":      r.DistanceKm,
+			"order_count":      r.OrderCount,
 		})
 	}
 

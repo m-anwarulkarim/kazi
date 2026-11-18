@@ -11,27 +11,29 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		Bike,
-		MapPin,
 		Power,
 		DollarSign,
 		User,
 		LogOut,
-		ShieldCheck,
 		Compass,
 		Star,
 		Menu as MenuIcon,
 		X,
-		Bell,
 		Navigation,
-		CheckCircle2,
-		Radio,
 		Headphones,
-		Globe,
-		Flame
+		Flame,
+		Trophy,
+		Wallet,
+		Car,
+		ShieldAlert,
+		ClipboardCheck,
+		PanelLeftClose,
+		PanelLeftOpen
 	} from 'lucide-svelte';
 	import BottomLoader from '$lib/components/layout/bottom-loader.svelte';
+	import LanguageSwitcher from '$lib/components/layout/language-switcher.svelte';
+	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import type { LayoutProps } from './$types';
-
 	import { auth } from '$lib/stores/auth.svelte';
 
 	let { children }: LayoutProps = $props();
@@ -50,7 +52,7 @@
 		if (!auth.isLoggedIn) {
 			goto(`/rider/login?redirect=${encodeURIComponent(page.url.pathname)}`);
 		} else if (!auth.isRider) {
-			toast.error('রাইডার অ্যাক্সেস নেই');
+			toast.error(i18n.isBangla ? 'রাইডার অ্যাক্সেস নেই' : 'Rider access required');
 			goto('/rider/login');
 		} else {
 			authChecked = true;
@@ -58,40 +60,101 @@
 	});
 
 	interface RiderProfile {
-		id: number;
-		user_id: number;
-		is_online: boolean;
-		is_busy: boolean;
-		vehicle_type: string;
-		rating: number;
-		total_deliveries: number;
+		id: string;
+		user_id: string;
+		status?: string;
+		is_online?: boolean;
+		is_busy?: boolean;
+		vehicle_type?: string;
+		vehicle_number?: string;
+		rating_avg?: number;
+		rating?: number;
+		rating_count?: number;
+		total_deliveries?: number;
+		total_earnings?: number;
 	}
 
 	let rider = $state<RiderProfile | null>(null);
 	let isOnline = $state(true);
 	let isTogglingDuty = $state(false);
 	let mobileMenuOpen = $state(false);
+	let sidebarOpen = $state(true);
 
-	const NAV_ITEMS = [
+	function toggleSidebar() {
+		sidebarOpen = !sidebarOpen;
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem('kazi_portal_sidebar_open', String(sidebarOpen));
+		}
+	}
+
+	const NAV_ITEMS = $derived([
 		{
-			title: 'চলমান ডেলিভারি (Active Runs)',
+			title: i18n.isBangla ? 'চলমান ডেলিভারি' : 'Active Runs',
 			href: '/rider',
 			icon: Bike,
-			badge: 'Live'
+			badge: i18n.isBangla ? 'লাইভ' : 'Live'
 		},
 		{
-			title: 'উপার্জন ও হিসাব (Earnings)',
+			title: i18n.isBangla ? 'এআই ডিমান্ড হিটম্যাপ' : 'AI Demand Heatmap',
+			href: '/rider/heatmap',
+			icon: Flame,
+			badge: 'AI'
+		},
+		{
+			title: i18n.isBangla ? 'লাইভ নেভিগেশন' : 'Live Navigation',
+			href: '/rider/navigation',
+			icon: Navigation,
+			badge: 'GPS'
+		},
+		{
+			title: i18n.isBangla ? 'শিফট বুকিং' : 'Shift Booking',
+			href: '/rider/shifts',
+			icon: Compass,
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'উপার্জন ও হিসাব' : 'Earnings & Accounts',
 			href: '/rider/earnings',
 			icon: DollarSign,
-			badge: '৳৩২০'
+			badge: null
 		},
 		{
-			title: 'রাইডার প্রোফাইল (Profile)',
+			title: i18n.isBangla ? 'ইনসেন্টিভ ও বোনাস' : 'Incentives & Bonus',
+			href: '/rider/incentives',
+			icon: Trophy,
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'ক্যাশআউট' : 'Cashout',
+			href: '/rider/cashout',
+			icon: Wallet,
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'রাইড হেইলিং' : 'Ride Hailing',
+			href: '/rider/rides',
+			icon: Car,
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'রাইডার প্রোফাইল' : 'Rider Profile',
 			href: '/rider/profile',
 			icon: User,
-			badge: '৪.৯'
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'অনবোর্ডিং' : 'Onboarding',
+			href: '/rider/onboarding',
+			icon: ClipboardCheck,
+			badge: null
+		},
+		{
+			title: i18n.isBangla ? 'জরুরি সহায়তা' : 'SOS Emergency',
+			href: '/rider/sos',
+			icon: ShieldAlert,
+			badge: null
 		}
-	];
+	]);
 
 	function isActive(href: string): boolean {
 		if (href === '/rider') {
@@ -101,11 +164,15 @@
 	}
 
 	async function loadRiderProfile() {
+		if (isLoginPage || !auth.isLoggedIn || !auth.isRider) return;
 		try {
-			const res = await api.get<RiderProfile>('/logistics/riders/profile');
+			const res = await api.get<RiderProfile>('/logistics/drivers/profile');
 			if (res.success && res.data) {
 				rider = res.data;
-				isOnline = res.data.is_online;
+				isOnline =
+					res.data.status === 'online' ||
+					res.data.status === 'busy' ||
+					res.data.is_online === true;
 			}
 		} catch (e) {
 			console.warn('Failed to load rider profile', e);
@@ -116,40 +183,79 @@
 		try {
 			isTogglingDuty = true;
 			const nextState = !isOnline;
-			const res = await api.post<{ is_online: boolean }>('/logistics/riders/duty', {
+			const res = await api.post<{ is_online: boolean }>('/logistics/drivers/duty', {
 				is_online: nextState
 			});
 
 			if (res.success) {
 				isOnline = nextState;
+				if (rider) {
+					rider.status = nextState ? 'online' : 'offline';
+					rider.is_online = nextState;
+				}
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('rider-duty-changed', { detail: { isOnline: nextState } })
+					);
+				}
 				if (isOnline) {
-					toast.success('আপনি এখন অন-ডিউটি! নতুন অর্ডারের নোটিফিকেশন পাবেন');
+					toast.success(
+						i18n.isBangla
+							? 'আপনি এখন অন-ডিউটি! নতুন অর্ডারের নোটিফিকেশন পাবেন'
+							: 'You are now On-Duty! Receiving live delivery requests'
+					);
 				} else {
-					toast.warning('আপনি এখন অফ-ডিউটি। নতুন ডেলিভারি পাওয়া স্থগিত রয়েছে');
+					toast.warning(
+						i18n.isBangla
+							? 'আপনি এখন অফ-ডিউটি। নতুন ডেলিভারি পাওয়া স্থগিত রয়েছে'
+							: 'You are now Off-Duty. New delivery requests paused'
+					);
 				}
 			} else {
-				toast.error(res.error || 'শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে');
+				toast.error(res.error || (i18n.isBangla ? 'শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to update duty status'));
 			}
-		} catch (e) {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+		} catch {
+			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
 		} finally {
 			isTogglingDuty = false;
 		}
 	}
 
 	function handleLogout() {
-		localStorage.removeItem('access_token');
-		toast.success('রাইডার পোর্টাল থেকে লগআউট সম্পন্ন হয়েছে');
-		goto('/cart');
+		if (auth && typeof auth.logout === 'function') {
+			auth.logout();
+		} else {
+			localStorage.removeItem('access_token');
+		}
+		toast.success(i18n.isBangla ? 'রাইডার পোর্টাল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Rider Portal');
+		goto('/rider/login');
 	}
 
 	onMount(() => {
-		loadRiderProfile();
+		if (typeof localStorage !== 'undefined') {
+			const saved = localStorage.getItem('kazi_portal_sidebar_open');
+			if (saved === 'false') sidebarOpen = false;
+		}
+		if (!isLoginPage && auth.isLoggedIn && auth.isRider) {
+			loadRiderProfile();
+		}
+		const handleDutyEvent = (e: Event) => {
+			const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
+			if (detail && typeof detail.isOnline === 'boolean') {
+				isOnline = detail.isOnline;
+				if (rider) {
+					rider.status = detail.isOnline ? 'online' : 'offline';
+					rider.is_online = detail.isOnline;
+				}
+			}
+		};
+		window.addEventListener('rider-duty-changed', handleDutyEvent);
+		return () => window.removeEventListener('rider-duty-changed', handleDutyEvent);
 	});
 </script>
 
 <svelte:head>
-	<title>রাইডার এক্সপ্রেস অ্যাপ | KAZI SuperApp</title>
+	<title>{t('rider_express')} | {t('app_name')}</title>
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
@@ -160,52 +266,61 @@
 		<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 	</div>
 {:else}
-<div class="min-h-screen bg-[#F8F9FD] flex font-sans">
-	<!-- Desktop Sidebar (Same dimensions & style as Admin Dashboard) -->
-	<aside class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-sm">
+<div class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800">
+	<!-- Desktop Sidebar (Unified Design with Admin & Merchant) -->
+	<aside
+		class="hidden lg:flex flex-col w-72 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-transform duration-200 ease-out {sidebarOpen
+			? 'translate-x-0'
+			: '-translate-x-full pointer-events-none'}"
+	>
 		<!-- Brand Header -->
-		<div class="h-20 flex items-center justify-between px-6 border-b border-slate-100">
-			<a href="/rider" class="flex items-center gap-3">
-				<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25">
+		<div class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0">
+			<a href="/rider" class="flex items-center gap-3 min-w-0">
+				<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
 					<Bike class="w-5 h-5" />
 				</div>
-				<div class="flex flex-col">
-					<span class="font-extrabold text-slate-900 tracking-tight text-base leading-tight">
-						রাইডার <span class="text-[#5B4DFF]">এক্সপ্রেস</span>
+				<div class="flex flex-col min-w-0">
+					<span class="font-extrabold text-slate-900 tracking-tight text-[15px] leading-tight truncate">
+						{t('rider_express')}
 					</span>
-					<span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-						লজিস্টিকস পোর্টাল
+					<span class="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+						{t('logistics_portal')}
 					</span>
 				</div>
 			</a>
-			<Badge class="{isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'} text-[10px] font-bold px-2 py-0.5">
-				<span class="w-1.5 h-1.5 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'} mr-1"></span>
-				{isOnline ? 'অন-ডিউটি' : 'অফ-ডিউটি'}
-			</Badge>
+			<button
+				type="button"
+				onclick={toggleSidebar}
+				class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+				title={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
+				aria-label={i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Collapse sidebar'}
+			>
+				<PanelLeftClose class="w-4 h-4" />
+			</button>
 		</div>
 
 		<!-- Navigation Items -->
-		<div class="flex-1 overflow-y-auto px-4 py-6 space-y-1.5">
-			<div class="px-3 pb-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-				রাইডার অপারেশন
+		<div class="flex-1 overflow-y-auto px-4 py-4 space-y-1.5">
+			<div class="px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+				{t('rider_ops')}
 			</div>
 			{#each NAV_ITEMS as item}
 				{@const active = isActive(item.href)}
 				<a
 					href={item.href}
-					class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs transition-all {active
-						? 'bg-[#5B4DFF] text-white shadow-md shadow-[#5B4DFF]/25 font-bold'
-						: 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'}"
+					class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all group {active
+						? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
+						: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 				>
-					<div class="flex items-center gap-3">
-						<item.icon class="w-4 h-4 {active ? 'text-white' : 'text-slate-400'}" />
-						<span>{item.title}</span>
+					<div class="flex items-center gap-3 min-w-0">
+						<item.icon class="w-[18px] h-[18px] stroke-[2] shrink-0 {active ? 'text-white' : 'text-slate-500 group-hover:text-slate-800'}" />
+						<span class="truncate tracking-tight">{item.title}</span>
 					</div>
 					{#if item.badge}
 						<span
-							class="text-[10px] px-2 py-0.5 rounded-full font-bold {active
+							class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
 								? 'bg-white/20 text-white'
-								: 'bg-slate-100 text-slate-600'}"
+								: 'bg-[#ECEAFE] text-[#5B4DFF]'}"
 						>
 							{item.badge}
 						</span>
@@ -220,7 +335,7 @@
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2">
 						<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
-						<span class="text-xs font-bold text-slate-800">শিফট ডিউটি মোড</span>
+						<span class="text-xs font-bold text-slate-800">{t('shift_duty_mode')}</span>
 					</div>
 					<Switch
 						checked={isOnline}
@@ -229,7 +344,7 @@
 					/>
 				</div>
 				<p class="text-[11px] text-slate-500 leading-snug">
-					{isOnline ? 'আপনি নতুন ডেলিভারি অ্যাসাইনমেন্ট পাচ্ছেন।' : 'ডিউটি বন্ধ আছে। অর্ডার আসবে না।'}
+					{isOnline ? t('duty_online_msg') : t('duty_offline_msg')}
 				</p>
 			</div>
 		</div>
@@ -238,20 +353,20 @@
 		<div class="p-4 border-t border-slate-100 bg-white">
 			<div class="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors">
 				<div class="flex items-center gap-2.5">
-					<Avatar class="w-9 h-9 border border-slate-200">
+					<Avatar class="w-9 h-9 border border-slate-200/80">
 						<AvatarFallback class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs">
-							RK
+							{(auth.user?.full_name || 'Rider').slice(0, 2).toUpperCase()}
 						</AvatarFallback>
 					</Avatar>
 					<div class="flex flex-col text-left">
 						<span class="text-xs font-bold text-slate-900 truncate max-w-[110px]">
-							রাকিবুল হাসান
+							{auth.user?.full_name || (i18n.isBangla ? 'রাইডার' : 'Rider')}
 						</span>
 						<div class="flex items-center gap-1 text-[10px] text-slate-500 font-medium">
-							<span>মোটরসাইকেল</span>
+							<span>{rider?.vehicle_type === 'bicycle' ? (i18n.isBangla ? 'সাইকেল' : 'Bicycle') : rider?.vehicle_type === 'scooter' ? (i18n.isBangla ? 'স্কুটার' : 'Scooter') : (i18n.isBangla ? 'মোটরসাইকেল' : 'Motorbike')}</span>
 							<span>•</span>
 							<span class="text-amber-500 flex items-center font-bold">
-								৪.৯ <Star class="w-2.5 h-2.5 fill-amber-500 ml-0.5 inline" />
+								{formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '5.0')} <Star class="w-2.5 h-2.5 fill-amber-500 ml-0.5 inline" />
 							</span>
 						</div>
 					</div>
@@ -262,7 +377,7 @@
 					size="icon"
 					class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
 					onclick={handleLogout}
-					title="লগআউট"
+					title={t('logout')}
 				>
 					<LogOut class="w-4 h-4" />
 				</Button>
@@ -280,17 +395,16 @@
 			onkeydown={(e) => e.key === 'Escape' && (mobileMenuOpen = false)}
 		></div>
 		<div class="fixed inset-y-0 left-0 w-72 bg-white z-50 lg:hidden flex flex-col shadow-2xl animate-in slide-in-from-left duration-200">
-			<!-- Mobile Brand Header -->
-			<div class="h-20 flex items-center justify-between px-6 border-b border-slate-100">
+			<div class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0">
 				<div class="flex items-center gap-3">
-					<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25">
+					<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
 						<Bike class="w-5 h-5" />
 					</div>
-					<div class="flex flex-col">
-						<span class="font-extrabold text-slate-900 text-base leading-tight">
-							রাইডার <span class="text-[#5B4DFF]">এক্সপ্রেস</span>
+					<div class="flex flex-col min-w-0">
+						<span class="font-extrabold text-slate-900 text-[15px] leading-tight truncate">
+							{t('rider_express')}
 						</span>
-						<span class="text-[10px] text-slate-400 font-semibold uppercase">লজিস্টিকস পোর্টাল</span>
+						<span class="text-[11px] text-slate-400 font-medium truncate mt-0.5">{t('logistics_portal')}</span>
 					</div>
 				</div>
 				<Button
@@ -303,26 +417,25 @@
 				</Button>
 			</div>
 
-			<!-- Mobile Nav Items -->
-			<div class="flex-1 overflow-y-auto px-4 py-6 space-y-1.5">
+			<div class="flex-1 overflow-y-auto px-4 py-4 space-y-1.5">
 				{#each NAV_ITEMS as item}
 					{@const active = isActive(item.href)}
 					<a
 						href={item.href}
-						class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs transition-all {active
-							? 'bg-[#5B4DFF] text-white font-bold shadow-md shadow-[#5B4DFF]/25'
-							: 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'}"
+						class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all group {active
+							? 'bg-[#5B4DFF] text-white font-bold shadow-sm shadow-[#5B4DFF]/25'
+							: 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 						onclick={() => (mobileMenuOpen = false)}
 					>
-						<div class="flex items-center gap-3">
-							<item.icon class="w-4 h-4 {active ? 'text-white' : 'text-slate-400'}" />
-							<span>{item.title}</span>
+						<div class="flex items-center gap-3 min-w-0">
+							<item.icon class="w-[18px] h-[18px] stroke-[2] shrink-0 {active ? 'text-white' : 'text-slate-500'}" />
+							<span class="truncate">{item.title}</span>
 						</div>
 						{#if item.badge}
 							<span
-								class="text-[10px] px-2 py-0.5 rounded-full font-bold {active
+								class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
 									? 'bg-white/20 text-white'
-									: 'bg-slate-100 text-slate-600'}"
+									: 'bg-[#ECEAFE] text-[#5B4DFF]'}"
 							>
 								{item.badge}
 							</span>
@@ -336,7 +449,7 @@
 					<div class="flex items-center justify-between">
 						<div class="flex items-center gap-2">
 							<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
-							<span class="text-xs font-bold text-slate-800">শিফট ডিউটি মোড</span>
+							<span class="text-xs font-bold text-slate-800">{t('shift_duty_mode')}</span>
 						</div>
 						<Switch
 							checked={isOnline}
@@ -347,18 +460,19 @@
 				</div>
 			</div>
 
-			<!-- Mobile Profile Footer -->
 			<div class="p-4 border-t border-slate-100 bg-white">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2.5">
-						<Avatar class="w-8 h-8 border border-slate-200">
+						<Avatar class="w-8 h-8 border border-slate-200/80">
 							<AvatarFallback class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs">
-								RK
+								{(auth.user?.full_name || 'Rider').slice(0, 2).toUpperCase()}
 							</AvatarFallback>
 						</Avatar>
 						<div class="flex flex-col text-left">
-							<span class="text-xs font-bold text-slate-900">রাকিবুল হাসান</span>
-							<span class="text-[10px] text-slate-500">মোটরসাইকেল • ৪.৯ রেটিং</span>
+							<span class="text-xs font-bold text-slate-900">{auth.user?.full_name || (i18n.isBangla ? 'রাইডার' : 'Rider')}</span>
+							<span class="text-[10px] text-slate-500">
+								{rider?.vehicle_type === 'bicycle' ? (i18n.isBangla ? 'সাইকেল' : 'Bicycle') : rider?.vehicle_type === 'scooter' ? (i18n.isBangla ? 'স্কুটার' : 'Scooter') : (i18n.isBangla ? 'মোটরসাইকেল' : 'Motorbike')} • {formatNumber(rider?.rating_avg ? rider.rating_avg.toFixed(1) : '5.0')} {t('rating_label')}
+							</span>
 						</div>
 					</div>
 					<Button
@@ -375,92 +489,106 @@
 	{/if}
 
 	<!-- Canvas Wrapper -->
-	<div class="flex-1 lg:pl-72 flex flex-col min-h-screen">
-		<!-- Mobile Top Header (Matching user mobile screenshot) -->
+	<div class="flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-200 {sidebarOpen ? 'lg:pl-72' : 'lg:pl-0'}">
+		<!-- Mobile Top Header -->
 		<header class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 shadow-2xs select-none">
-			<!-- Left: Home Brand Logo with "RIDER" underneath -->
-			<a href="/rider" class="flex flex-col items-center justify-center shrink-0 group">
-				<div class="w-7 h-7 flex items-center justify-center text-slate-800 group-hover:text-[#5B4DFF] transition-colors">
-					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-						<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-						<polyline points="9 22 9 12 15 12 15 22"/>
-					</svg>
-				</div>
-				<span class="text-[7.5px] font-black tracking-widest text-[#5B4DFF] uppercase -mt-0.5">
-					RIDER
-				</span>
-			</a>
-
-			<!-- Right: Circular Quick Action Buttons for Rider -->
 			<div class="flex items-center gap-2">
-				<!-- Support button (purple circle) -->
 				<button
 					type="button"
-					onclick={() => toast.info('রাইডার হেল্পলাইন ও সাপোর্ট: ১৬২১৬')}
+					onclick={() => (mobileMenuOpen = true)}
+					class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+					aria-label={i18n.isBangla ? 'মেনু খুলুন' : 'Open menu'}
+				>
+					<MenuIcon class="w-4 h-4" />
+				</button>
+				<a href="/rider" class="flex items-center gap-2 shrink-0 group">
+					<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25">
+						<Bike class="w-4 h-4" />
+					</div>
+					<span class="text-xs font-black tracking-tight text-slate-900 uppercase">
+						KAZI RIDER
+					</span>
+				</a>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<LanguageSwitcher variant="compact" />
+
+				<button
+					type="button"
+					onclick={() => toast.info(i18n.isBangla ? 'রাইডার হেল্পলাইন ও সাপোর্ট: ১৬২১৬' : 'Rider Helpline & Support: 16216')}
 					class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
-					title="Support"
+					title={t('admin_support')}
 				>
 					<Headphones class="w-4 h-4" />
 				</button>
 
-				<!-- Shift Duty Toggle Circle -->
 				<button
 					type="button"
 					onclick={toggleDutyShift}
 					class="w-8 h-8 rounded-full {isOnline ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30' : 'bg-slate-100/90 text-slate-500'} flex items-center justify-center active:scale-95 transition-all"
-					title="Shift Duty"
+					title={t('shift_duty_mode')}
 				>
 					<Power class="w-4 h-4 {isOnline ? 'animate-pulse' : ''}" />
 				</button>
 
-				<!-- GPS Status Circle -->
 				<button
 					type="button"
-					onclick={() => toast.info('GPS রাডার সংকেত সক্রিয় (হাই প্রিসিশন ৩ মিটার)')}
+					onclick={() => toast.info(i18n.isBangla ? 'জিপিএস সংকেত সক্রিয় (উচ্চ নির্ভুলতা)' : 'GPS radar signal active (High precision 3m)')}
 					class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center active:scale-95 transition-all"
 					title="GPS"
 				>
 					<Compass class="w-4 h-4 text-[#5B4DFF]" />
 				</button>
 
-				<!-- Rider Avatar -->
-				<div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all">
-					RK
-				</div>
+				<a href="/rider/profile" class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all" title={t('profile')}>
+					{(auth.user?.full_name || 'Rider').slice(0, 2).toUpperCase()}
+				</a>
 			</div>
 		</header>
 
 		<!-- Desktop Top Sticky Navigation Bar -->
-		<header class="hidden lg:flex h-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-4 sm:px-8 items-center justify-between shadow-xs">
+		<header class="hidden lg:flex h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-6 lg:px-8 items-center justify-between shadow-2xs">
 			<div class="flex items-center gap-3">
+				<button
+					type="button"
+					onclick={toggleSidebar}
+					class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+					title={sidebarOpen ? (i18n.isBangla ? 'সাইডবার বন্ধ করুন' : 'Hide sidebar') : (i18n.isBangla ? 'সাইডবার খুলুন' : 'Open sidebar')}
+					aria-label={sidebarOpen ? 'Hide sidebar' : 'Open sidebar'}
+				>
+					{#if sidebarOpen}
+						<PanelLeftClose class="w-4 h-4" />
+					{:else}
+						<PanelLeftOpen class="w-4 h-4 text-[#5B4DFF]" />
+					{/if}
+				</button>
 				<div class="flex flex-col">
 					<div class="flex items-center gap-2">
-						<h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-							রাইডার এক্সপ্রেস
+						<h1 class="text-base font-extrabold text-slate-900 tracking-tight">
+							{t('rider_express')}
 						</h1>
-						<Badge class="{isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'} text-[11px] font-bold px-2 py-0.5">
-							<span class="w-1.5 h-1.5 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'} mr-1.5"></span>
-							{isOnline ? 'অন-ডিউটি' : 'অফ-ডিউটি'}
+						<Badge class="{isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'} text-[10px] font-bold px-2 py-0.5">
+							<span class="w-1.5 h-1.5 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'} mr-1"></span>
+							{isOnline ? t('on_duty') : t('off_duty')}
 						</Badge>
 					</div>
-					<span class="text-xs text-slate-400 hidden sm:block">
-						রিয়েলটাইম জিপিএস ট্র্যাকিং ও এক্সপ্রেস ডেলিভারি হাব
+					<span class="text-[11px] text-slate-500 hidden sm:block">
+						{t('logistics_portal')}
 					</span>
 				</div>
 			</div>
 
-			<!-- Top Actions (Duty switch, GPS indicator, Refresh) -->
-			<div class="flex items-center gap-3">
-				<!-- GPS Signal Badge -->
+			<!-- Top Actions -->
+			<div class="flex items-center gap-2.5">
 				<div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600">
-					<Compass class="w-3.5 h-3.5 text-[#5B4DFF]" />
-					<span>GPS সিগন্যাল: সক্রিয়</span>
+					<Compass class="w-4 h-4 text-[#5B4DFF]" />
+					<span>{t('gps_tracking_active')}</span>
 				</div>
 
-				<!-- Quick Shift Duty Toggle -->
 				<div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">
-					<Power class="w-3.5 h-3.5 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
-					<span class="text-xs font-semibold text-slate-700 hidden sm:inline">ডিউটি</span>
+					<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
+					<span class="text-xs font-semibold text-slate-700 hidden sm:inline">{t('shift_duty_mode')}</span>
 					<Switch
 						checked={isOnline}
 						onCheckedChange={toggleDutyShift}
@@ -468,28 +596,28 @@
 					/>
 				</div>
 
+				<LanguageSwitcher variant="pill" />
+
 				<Button
 					variant="ghost"
 					size="icon"
 					class="w-9 h-9 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50"
 					onclick={handleLogout}
-					title="লগআউট"
+					title={t('logout')}
 				>
 					<LogOut class="w-4 h-4" />
 				</Button>
 			</div>
 		</header>
 
-		<!-- Main Workspace Canvas with padding bottom on mobile -->
-		<main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24 lg:pb-8">
+		<!-- Main Workspace Canvas -->
+		<main class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto pb-24 lg:pb-7">
 			{@render children()}
 		</main>
 
-		<!-- Mobile Sticky Bottom Navigation Bar with Real-time Load Indicator -->
-		<nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/90 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-2 pt-1.5 pb-0.5 flex flex-col select-none">
-			<!-- 4 Main Navigation Items for Rider -->
+		<!-- Mobile Sticky Bottom Navigation Bar -->
+		<nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-2 pt-1.5 pb-0.5 flex flex-col select-none">
 			<div class="flex items-center justify-around">
-				<!-- Item 1: Active Runs -->
 				<a
 					href="/rider"
 					class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/rider')
@@ -497,10 +625,9 @@
 						: 'text-slate-500 hover:text-slate-800'}"
 				>
 					<Bike class="w-5 h-5 {isActive('/rider') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
-					<span class="text-[10px] font-bold mt-1 tracking-tight">Active Runs</span>
+					<span class="text-[10px] font-bold mt-1 tracking-tight">{t('active_runs')}</span>
 				</a>
 
-				<!-- Item 2: Earnings -->
 				<a
 					href="/rider/earnings"
 					class="relative flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/rider/earnings')
@@ -508,10 +635,9 @@
 						: 'text-slate-500 hover:text-slate-800'}"
 				>
 					<DollarSign class="w-5 h-5 {isActive('/rider/earnings') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
-					<span class="text-[10px] font-bold mt-1 tracking-tight">Earnings</span>
+					<span class="text-[10px] font-bold mt-1 tracking-tight">{t('earnings_and_accounts')}</span>
 				</a>
 
-				<!-- Item 3: Profile -->
 				<a
 					href="/rider/profile"
 					class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive('/rider/profile')
@@ -519,10 +645,9 @@
 						: 'text-slate-500 hover:text-slate-800'}"
 				>
 					<User class="w-5 h-5 {isActive('/rider/profile') ? 'stroke-[2.5]' : 'stroke-[1.75]'}" />
-					<span class="text-[10px] font-bold mt-1 tracking-tight">Profile</span>
+					<span class="text-[10px] font-bold mt-1 tracking-tight">{t('profile')}</span>
 				</a>
 
-				<!-- Item 4: Menu / More -->
 				<button
 					type="button"
 					onclick={() => (mobileMenuOpen = true)}
@@ -531,11 +656,9 @@
 						: 'text-slate-500 hover:text-slate-800'}"
 				>
 					<MenuIcon class="w-5 h-5 stroke-[1.75]" />
-					<span class="text-[10px] font-bold mt-1 tracking-tight">More</span>
+					<span class="text-[10px] font-bold mt-1 tracking-tight">{i18n.isBangla ? 'আরও' : 'More'}</span>
 				</button>
 			</div>
-
-			<!-- Real-time Page Loading Capsule Progress Bar -->
 			<BottomLoader />
 		</nav>
 	</div>

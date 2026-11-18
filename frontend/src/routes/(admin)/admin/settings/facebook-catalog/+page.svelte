@@ -1,12 +1,6 @@
-<script lang="ts">
-	import ComingSoon from '$lib/components/common/coming-soon.svelte';
-	import { Layers } from 'lucide-svelte';
+﻿<script lang="ts">
+	import SettingsEditor from '$lib/components/admin/settings-editor.svelte';
+	import { SETTINGS_SCHEMAS } from '$lib/config/settings-schemas';
 </script>
 
-<ComingSoon
-	title="Facebook Catalog Settings"
-	englishTitle="Meta Commerce Dynamic Product Feed"
-	category="মার্কেটিং ও ক্যাটালগ"
-	description="মেটা কমার্স ম্যানেজার ডায়নামিক প্রোডাক্ট ফিড (XML/CSV) জেনারেশন ও ফেসবুক শপ স্বয়ংক্রিয় ইনভেন্টরি সিঙ্ক ফিচার নির্মাণাধীন রয়েছে।"
-	icon={Layers}
-/>
+<SettingsEditor schema={SETTINGS_SCHEMAS['facebook-catalog']} />

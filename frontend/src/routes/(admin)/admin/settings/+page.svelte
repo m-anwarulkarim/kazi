@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import {
 		Search,
 		Truck,
@@ -26,10 +30,45 @@
 		Award,
 		PhoneCall,
 		RefreshCw,
-		ArrowRight
+		ArrowRight,
+		CheckCircle2
 	} from 'lucide-svelte';
 
 	let searchQuery = $state('');
+	let activeCategory = $state('all');
+	let configuredGroups = $state<Set<string>>(new Set());
+
+	const CATEGORY_TABS = [
+		{ id: 'all', label: 'সব (২৫)' },
+		{ id: 'logistics', label: 'লজিস্টিকস' },
+		{ id: 'payment', label: 'পেমেন্ট' },
+		{ id: 'marketing', label: 'মার্কেটিং ও ট্র্যাকিং' },
+		{ id: 'notification', label: 'SMS ও ইমেইল' },
+		{ id: 'store', label: 'অর্ডার ও স্টোর' },
+		{ id: 'general', label: 'জেনারেল ও সিকিউরিটি' }
+	];
+
+	onMount(async () => {
+		try {
+			const [sysRes, emailRes] = await Promise.all([
+				api.get<Array<{ key: string; setting_group: string }>>('/admin/system-settings'),
+				api.get<{ is_configured?: boolean; enabled?: boolean }>('/admin/email/settings')
+			]);
+			const set = new Set<string>();
+			if (sysRes.success && Array.isArray(sysRes.data)) {
+				for (const row of sysRes.data) {
+					if (row.setting_group && row.setting_group !== 'general') set.add(row.setting_group);
+					if (row.key?.startsWith('courier:')) set.add('courier');
+				}
+			}
+			if (emailRes.success && emailRes.data?.is_configured) {
+				set.add('email');
+			}
+			configuredGroups = set;
+		} catch {
+			// non-fatal
+		}
+	});
 
 	interface SettingOption {
 		id: string;
@@ -233,7 +272,7 @@
 		},
 		{
 			id: 'domains',
-			title: 'Domain Mange',
+			title: 'Domain Manage',
 			href: '/admin/settings/domains',
 			icon: Globe,
 			iconBg: 'bg-[#D97706]',
@@ -338,11 +377,19 @@
 		}
 	];
 
-	// Filter settings reactively based on live search
+	// Filter settings reactively based on live search & category tab
 	const filteredSettings = $derived(() => {
-		if (!searchQuery.trim()) return settingsList;
+		let list = settingsList;
+		if (activeCategory !== 'all') {
+			if (activeCategory === 'general') {
+				list = list.filter((s) => ['general', 'security', 'auth', 'support', 'seo', 'cms', 'integration'].includes(s.category));
+			} else {
+				list = list.filter((s) => s.category === activeCategory);
+			}
+		}
+		if (!searchQuery.trim()) return list;
 		const q = searchQuery.toLowerCase().trim();
-		return settingsList.filter(
+		return list.filter(
 			(s) =>
 				s.title.toLowerCase().includes(q) ||
 				s.description.toLowerCase().includes(q) ||
@@ -352,50 +399,70 @@
 </script>
 
 <svelte:head>
-	<title>System Settings | Admin Panel</title>
+	<title>{t('admin_title_settings')} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6">
-	<!-- Top Search Bar (Exact replica of screenshot) -->
-	<div class="w-full max-w-sm sm:max-w-md">
-		<div class="relative flex items-center">
-			<input
-				type="text"
-				bind:value={searchQuery}
-				placeholder="Search"
-				class="w-full pl-4 pr-12 py-2.5 text-xs sm:text-sm rounded-2xl bg-white/90 border border-violet-100 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] placeholder:text-slate-400 transition-all"
-			/>
-			<div class="absolute right-1 top-1 bottom-1 flex items-center">
-				<button
-					type="button"
-					aria-label="Search Settings"
-					class="w-9 h-full rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center hover:bg-violet-200/80 transition-colors"
-				>
-					<Search class="w-4 h-4" />
-				</button>
+	<!-- Top Search Bar & Status Counter -->
+	<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+		<div class="w-full max-w-sm sm:max-w-md">
+			<div class="relative flex items-center">
+				<input
+					type="text"
+					bind:value={searchQuery}
+					placeholder={t('admin_settings_search_ph')}
+					class="w-full pl-4 pr-12 py-2.5 text-xs sm:text-sm rounded-2xl bg-white/90 border border-violet-100 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] placeholder:text-slate-400 transition-all"
+				/>
+				<div class="absolute right-1 top-1 bottom-1 flex items-center">
+					<button
+						type="button"
+						aria-label={t('admin_settings_search_ph')}
+						class="w-9 h-full rounded-xl bg-violet-100/70 text-[#5B4DFF] flex items-center justify-center hover:bg-violet-200/80 transition-colors"
+					>
+						<Search class="w-4 h-4" />
+					</button>
+				</div>
 			</div>
+		</div>
+		<div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-2xl border border-slate-200/80 self-start">
+			<CheckCircle2 class="w-4 h-4 text-emerald-500" />
+			<span>মোট <b>{settingsList.length}</b>টি সেটিংস মডিউল · <b class="text-emerald-600">{configuredGroups.size}</b>টি কাস্টম কনফিগারড</span>
 		</div>
 	</div>
 
-	<!-- 3-Column Settings Grid (Matching screenshot layout & pastel color cards) -->
+	<!-- Category Filter Tabs -->
+	<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+		{#each CATEGORY_TABS as tab}
+			<button
+				type="button"
+				onclick={() => (activeCategory = tab.id)}
+				class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer {activeCategory === tab.id ? 'bg-[#5B4DFF] text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}"
+			>
+				{tab.label}
+			</button>
+		{/each}
+	</div>
+
+	<!-- 3-Column Settings Grid -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
 		{#if filteredSettings().length === 0}
 			<div class="col-span-full py-16 text-center bg-white rounded-3xl border border-slate-200/80">
 				<div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
 					<Search class="w-6 h-6" />
 				</div>
-				<h3 class="text-sm font-bold text-slate-800">কোনো সেটিংস অপশন পাওয়া যায়নি</h3>
-				<p class="text-xs text-slate-400 mt-1">অন্য কিওয়ার্ড দিয়ে অনুসন্ধান করুন</p>
+				<h3 class="text-sm font-bold text-slate-800">{t('admin_settings_no_results')}</h3>
+				<p class="text-xs text-slate-400 mt-1">{t('admin_settings_try_another')}</p>
 			</div>
 		{:else}
 			{#each filteredSettings() as item (item.id)}
+				{@const isConfigured = configuredGroups.has(item.id)}
 				<a
 					href={item.href}
-					class="{item.cardBg} border {item.borderColor} rounded-3xl p-4 sm:p-5 flex items-center gap-4 hover:shadow-sm hover:scale-[1.01] transition-all group block select-none"
+					class="{item.cardBg} border {item.borderColor} rounded-3xl p-4 sm:p-5 flex items-start gap-4 hover:shadow-sm hover:scale-[1.01] transition-all group block select-none"
 				>
 					<!-- Circular Icon Badge -->
 					<div
-						class="w-11 h-11 sm:w-12 sm:h-12 rounded-full {item.iconBg} flex items-center justify-center text-white shrink-0 shadow-xs group-hover:scale-105 transition-transform"
+						class="w-11 h-11 sm:w-12 sm:h-12 rounded-full {item.iconBg} flex items-center justify-center text-white shrink-0 shadow-xs group-hover:scale-105 transition-transform mt-0.5"
 					>
 						{#if item.id === 'social-login'}
 							<span class="font-bold text-base sm:text-lg">G</span>
@@ -404,15 +471,21 @@
 						{/if}
 					</div>
 
-					<!-- Title & Manage Link -->
+					<!-- Title, Description & Manage Link -->
 					<div class="min-w-0 flex-1">
-						<h3 class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
-							{item.title}
-						</h3>
+						<div class="flex items-center justify-between gap-2">
+							<h3 class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+								{item.title}
+							</h3>
+							{#if isConfigured}
+								<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">সক্রিয়</Badge>
+							{/if}
+						</div>
+						<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{item.description}</p>
 						<div
-							class="text-[11px] sm:text-xs font-semibold text-slate-500 group-hover:text-[#5B4DFF] flex items-center gap-1 mt-0.5 transition-colors"
+							class="text-[11px] font-bold text-slate-600 group-hover:text-[#5B4DFF] flex items-center gap-1 mt-1.5 transition-colors"
 						>
-							<span>Manage</span>
+							<span>{t('admin_settings_manage')}</span>
 							<span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
 						</div>
 					</div>

@@ -30,7 +30,9 @@
 		Copy,
 		ExternalLink,
 		Star,
-		Receipt
+		Receipt,
+		Bike,
+		UserCheck
 	} from 'lucide-svelte';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
@@ -105,6 +107,9 @@
 	let savingNotes = $state(false);
 	let bookingCourier = $state(false);
 	let order = $state<OrderDetail | null>(null);
+	let fleetDrivers = $state<Array<{ id: string; status: string; full_name?: string; phone?: string; vehicle_type?: string; vehicle_number?: string; rating_avg?: number; user?: { full_name?: string; phone?: string } }>>([]);
+	let selectedRiderId = $state('');
+	let assigningRider = $state(false);
 
 	// Editable forms
 	let callStatus = $state('PENDING');
@@ -129,6 +134,7 @@
 				callStatus = d.call_status || 'PENDING';
 				staffNotes = d.staff_notes || '';
 				courierCOD = order.grand_total;
+				if ((d as any).driver_id) selectedRiderId = (d as any).driver_id;
 			} else {
 				toast.error('অর্ডার তথ্য লোড করা যায়নি');
 			}
@@ -136,6 +142,44 @@
 			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadFleetDrivers() {
+		try {
+			const res = await api.get<{ drivers?: any[] }>('/admin/dispatch/overview');
+			if (res.success && Array.isArray(res.data?.drivers)) {
+				fleetDrivers = res.data.drivers;
+				if (!selectedRiderId) {
+					const online = fleetDrivers.find((d) => d.status === 'online');
+					selectedRiderId = online?.id || fleetDrivers[0]?.id || '';
+				}
+			}
+		} catch {
+			// ignore
+		}
+	}
+
+	async function assignKaziRider() {
+		if (!selectedRiderId) {
+			toast.error('অনুগ্রহ করে একজন রাইডার নির্বাচন করুন');
+			return;
+		}
+		assigningRider = true;
+		try {
+			const res = await api.post('/admin/dispatch/assign', {
+				entity_type: 'order',
+				entity_id: orderId,
+				driver_id: selectedRiderId
+			});
+			if (res.success) {
+				toast.success(res.message || 'নিজস্ব KAZI রাইডার অ্যাসাইন হয়েছে!');
+				await loadOrderDetail();
+			} else {
+				toast.error(res.error || 'রাইডার অ্যাসাইন ব্যর্থ');
+			}
+		} finally {
+			assigningRider = false;
 		}
 	}
 
@@ -204,6 +248,7 @@
 
 	onMount(() => {
 		loadOrderDetail();
+		loadFleetDrivers();
 	});
 
 	function getStatusBadgeClass(status: string): string {
@@ -676,6 +721,43 @@
 						>
 							<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
 							<span>নোট ও স্ট্যাটাস সংরক্ষণ করুন</span>
+						</Button>
+					</CardContent>
+				</Card>
+
+				<!-- 2.5 In-House KAZI Rider Assignment Card -->
+				<Card class="rounded-2xl border-emerald-200/80 shadow-xs bg-white text-slate-900">
+					<CardHeader class="p-5 border-b border-slate-100">
+						<CardTitle class="text-sm font-bold text-slate-900 flex items-center justify-between gap-2">
+							<span class="flex items-center gap-2">
+								<Bike class="w-4 h-4 text-emerald-600" />
+								<span>নিজস্ব KAZI রাইডার অ্যাসাইন</span>
+							</span>
+							<a href="/admin/dispatch" class="text-[11px] font-bold text-[#5B4DFF] hover:underline">ডিসপ্যাচ বোর্ড →</a>
+						</CardTitle>
+						<p class="text-xs text-slate-500 mt-0.5">
+							যেকোনো অনলাইন বা ভেরিফায়েড KAZI রাইডারকে সরাসরি এই অর্ডারে অ্যাসাইন করুন
+						</p>
+					</CardHeader>
+					<CardContent class="p-5 space-y-3">
+						<select
+							bind:value={selectedRiderId}
+							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800"
+						>
+							<option value="">রাইডার নির্বাচন করুন...</option>
+							{#each fleetDrivers as drv}
+								<option value={drv.id}>
+									{drv.status === 'online' ? '🟢' : drv.status === 'busy' ? '🟡' : '⚪'} {drv.full_name || drv.user?.full_name || 'KAZI Rider'} ({drv.vehicle_type || 'bike'}{drv.vehicle_number ? ' · ' + drv.vehicle_number : ''}) ★{Number(drv.rating_avg || 5).toFixed(1)}
+								</option>
+							{/each}
+						</select>
+						<Button
+							class="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs h-10 font-bold cursor-pointer"
+							onclick={assignKaziRider}
+							disabled={assigningRider || !selectedRiderId}
+						>
+							<UserCheck class="w-4 h-4 mr-1.5" />
+							<span>{assigningRider ? 'অ্যাসাইন হচ্ছে...' : 'নিজস্ব রাইডার অ্যাসাইন / পরিবর্তন করুন'}</span>
 						</Button>
 					</CardContent>
 				</Card>

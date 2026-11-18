@@ -28,6 +28,7 @@ func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Hand
 	r.Post("/google", h.LoginWithGoogle)
 	r.Post("/otp/send", h.SendOTP)
 	r.Post("/otp/verify", h.VerifyOTP)
+	r.Post("/reset-password", h.ResetPassword)
 	r.Post("/refresh", h.RefreshToken)
 
 	r.Group(func(protected chi.Router) {
@@ -260,4 +261,19 @@ func (h *AuthHandler) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Auth configuration", map[string]interface{}{
 		"google_client_id": h.service.GetGoogleClientID(),
 	})
+}
+
+func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req ResetPasswordRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := h.service.ResetPassword(r.Context(), &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Password reset successfully", nil)
 }

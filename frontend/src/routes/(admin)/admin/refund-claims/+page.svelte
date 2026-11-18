@@ -40,6 +40,27 @@
 	let refunds = $state<Refund[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
+	let reviewingId = $state<string | null>(null);
+
+	async function reviewRefund(refund: Refund, decision: 'approved' | 'rejected') {
+		reviewingId = refund.id;
+		try {
+			const res = await api.put(`/admin/refund-claims/${refund.id}/review`, {
+				status: decision,
+				review_notes: decision === 'approved' ? 'অ্যাডমিন কর্তৃক অনুমোদিত' : 'অ্যাডমিন কর্তৃক প্রত্যাখ্যাত'
+			});
+			if (res.success) {
+				refund.status = decision;
+				toast.success(decision === 'approved' ? 'রিফান্ড অনুমোদিত হয়েছে!' : 'রিফান্ড প্রত্যাখ্যান করা হয়েছে');
+			} else {
+				toast.error(res.error || 'প্রক্রিয়াকরণ ব্যর্থ');
+			}
+		} catch {
+			toast.error('সার্ভার ত্রুটি');
+		} finally {
+			reviewingId = null;
+		}
+	}
 	let activeFilter = $state<'all' | 'pending' | 'approved' | 'processed' | 'rejected'>('all');
 	let searchQuery = $state('');
 
@@ -68,13 +89,18 @@
 	async function loadRefunds() {
 		try {
 			loading = true;
-			const res = await api.get<RefundListResponse>('/support/refunds?limit=50');
+			const res = await api.get<Refund[] | RefundListResponse>('/admin/refund-claims');
 			if (res.success && res.data) {
-				refunds = res.data.refunds ?? [];
-				total = res.data.total ?? 0;
+				if (Array.isArray(res.data)) {
+					refunds = res.data;
+					total = res.data.length;
+				} else {
+					refunds = res.data.refunds ?? [];
+					total = res.data.total ?? refunds.length;
+				}
 			}
 		} catch {
-			console.warn('Refunds endpoint not available yet');
+			toast.error('রিফান্ড ক্লেইম লোড করতে সমস্যা হয়েছে');
 			refunds = [];
 			total = 0;
 		} finally {
@@ -269,14 +295,28 @@
 									</span>
 								</Table.Cell>
 								<Table.Cell class="text-right">
-									<button
-										type="button"
-										onclick={() => toast.info('রিফান্ড প্রক্রিয়াকরণ ফিচার শীঘ্রই আসছে')}
-										class="inline-flex items-center gap-1 text-xs text-[#5B4DFF] font-semibold hover:underline"
-									>
-										{refund.status === 'pending' ? 'পর্যালোচনা করুন' : 'বিস্তারিত'}
-										<ChevronRight class="w-3.5 h-3.5" />
-									</button>
+									{#if refund.status === 'pending'}
+										<div class="inline-flex items-center gap-1.5">
+											<button
+												type="button"
+												disabled={reviewingId === refund.id}
+												onclick={() => reviewRefund(refund, 'approved')}
+												class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+											>
+												অনুমোদন
+											</button>
+											<button
+												type="button"
+												disabled={reviewingId === refund.id}
+												onclick={() => reviewRefund(refund, 'rejected')}
+												class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold cursor-pointer"
+											>
+												বাতিল
+											</button>
+										</div>
+									{:else}
+										<span class="text-xs text-slate-400 font-semibold">সম্পন্ন</span>
+									{/if}
 								</Table.Cell>
 							</Table.Row>
 						{/each}

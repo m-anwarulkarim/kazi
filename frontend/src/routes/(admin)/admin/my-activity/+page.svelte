@@ -118,12 +118,12 @@
 	let totalActivities = $state(0);
 	let overview = $state<OverviewData | null>(null);
 
-	const metricsStats = $derived(() => {
+	const metricsStats = $derived.by(() => {
 		const breakdown = overview?.status_breakdown || [];
 		const getCount = (st: string) => breakdown.find((b) => b.status === st)?.count || 0;
-		const placed = getCount('PLACED');
+		const placed = getCount('PLACED') + getCount('PENDING');
 		const preparing = getCount('PREPARING');
-		const riderAssigned = getCount('RIDER_ASSIGNED');
+		const riderAssigned = getCount('RIDER_ASSIGNED') + getCount('READY') + getCount('ASSIGNED') + getCount('ON_THE_WAY');
 		const delivered = getCount('DELIVERED');
 		const cancelled = getCount('CANCELLED');
 
@@ -189,10 +189,10 @@
 		loadActivities();
 	});
 
-	const filteredActivities = $derived(() => {
+	const filteredActivities = $derived.by(() => {
 		let list = activityList;
 		if (activeTab === 'my') {
-			list = list.filter((a) => a.user_role === 'ADMIN' || a.user_name.toLowerCase().includes('admin'));
+			list = list.filter((a) => (a.user_role || '').toLowerCase().includes('admin') || a.user_name.toLowerCase().includes('admin'));
 		}
 		if (!searchQuery.trim()) return list;
 		const q = searchQuery.toLowerCase();
@@ -201,12 +201,12 @@
 				a.action.toLowerCase().includes(q) ||
 				a.details.toLowerCase().includes(q) ||
 				a.user_name.toLowerCase().includes(q) ||
-				a.entity_id.toLowerCase().includes(q)
+				(a.entity_id || '').toLowerCase().includes(q)
 		);
 	});
 
 	// Maximum timeline bar count for scale calculation
-	const maxBarCount = $derived(() => {
+	const maxBarCount = $derived.by(() => {
 		const counts = timelineData.map((t) => t.count);
 		return Math.max(...counts, 4);
 	});
@@ -296,7 +296,7 @@
 			<Zap class="w-3.5 h-3.5 {activeTab === 'my' ? 'fill-white' : 'text-slate-400'}" />
 			<span>My Activity</span>
 			<span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black {activeTab === 'my' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">
-				{activityList.filter(a => a.user_role === 'ADMIN').length}
+				{activityList.filter(a => (a.user_role || '').toLowerCase().includes('admin') || a.user_name.toLowerCase().includes('admin')).length}
 			</span>
 		</button>
 
@@ -324,7 +324,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Created</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().totalCreated}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.totalCreated}</div>
 				<div class="text-[10px] text-slate-400 font-medium">Orders</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
@@ -336,7 +336,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Confirmed</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().confirmed}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.confirmed}</div>
 				<div class="text-[10px] text-blue-600 font-medium">In Processing</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -348,7 +348,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Delivered</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().deliveredCount}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.deliveredCount}</div>
 				<div class="text-[10px] text-emerald-600 font-medium">Completed</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -360,7 +360,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Cancelled</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().cancelledCount}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.cancelledCount}</div>
 				<div class="text-[10px] text-rose-500 font-medium">Void Orders</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
@@ -384,7 +384,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Total Calls</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().totalCalls}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.totalCalls}</div>
 				<div class="text-[10px] text-purple-600 font-medium">Outbound Calls</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -396,7 +396,7 @@
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-sm transition-all">
 			<div>
 				<div class="text-[11px] font-bold text-slate-500">Total Sales</div>
-				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats().revenueText}</div>
+				<div class="text-xl font-black text-slate-900 mt-1">{metricsStats.revenueText}</div>
 				<div class="text-[10px] text-emerald-600 font-medium">Active Volume</div>
 			</div>
 			<div class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -414,14 +414,14 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h3 class="text-sm font-extrabold text-slate-900">
-						Daily Order Target: {metricsStats().targetPct}% Completed
+						Daily Order Target: {metricsStats.targetPct}% Completed
 					</h3>
 					<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
 						In Progress
 					</span>
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					Target today: 10 verified orders — {metricsStats().deliveredCount} successfully completed and dispatched.
+					Target today: 10 verified orders — {metricsStats.deliveredCount} successfully completed and dispatched.
 				</p>
 			</div>
 		</div>
@@ -429,12 +429,12 @@
 		<div class="w-full sm:w-56 shrink-0">
 			<div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
 				<span>Target Progress</span>
-				<span class="font-bold text-slate-900">{metricsStats().deliveredCount} / 10 Orders</span>
+				<span class="font-bold text-slate-900">{metricsStats.deliveredCount} / 10 Orders</span>
 			</div>
 			<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
 				<div
 					class="h-full rounded-full bg-[#5B4DFF] transition-all duration-500"
-					style="width: {metricsStats().targetPct}%"
+					style="width: {metricsStats.targetPct}%"
 				></div>
 			</div>
 		</div>
@@ -450,7 +450,7 @@
 				</h2>
 			</div>
 			<Badge variant="outline" class="border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold px-3 py-1">
-				{metricsStats().totalCreated} Total Orders Tracked
+				{metricsStats.totalCreated} Total Orders Tracked
 			</Badge>
 		</div>
 
@@ -458,10 +458,10 @@
 		<div class="pt-4 pb-2">
 			<div class="relative h-44 flex items-end justify-between gap-1.5 sm:gap-3 px-2 border-b border-slate-200/80">
 				<!-- Y-Axis Grid Lines & Labels -->
-				<div class="absolute inset-x-0 top-0 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{maxBarCount()}</div>
-				<div class="absolute inset-x-0 top-1/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount() * 0.75)}</div>
-				<div class="absolute inset-x-0 top-2/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount() * 0.5)}</div>
-				<div class="absolute inset-x-0 top-3/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount() * 0.25)}</div>
+				<div class="absolute inset-x-0 top-0 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{maxBarCount}</div>
+				<div class="absolute inset-x-0 top-1/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.75)}</div>
+				<div class="absolute inset-x-0 top-2/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.5)}</div>
+				<div class="absolute inset-x-0 top-3/4 border-b border-dashed border-slate-100 text-[10px] font-mono text-slate-300 pl-1">{Math.round(maxBarCount * 0.25)}</div>
 
 				<!-- Bars for each day -->
 				{#each timelineData as item}
@@ -475,7 +475,7 @@
 							<!-- Green Bar matching theme -->
 							<div
 								class="w-full max-w-[28px] bg-emerald-500 rounded-t-xl transition-all duration-300 group-hover:bg-emerald-600 shadow-sm"
-								style="height: {Math.max(12, (item.count / maxBarCount()) * 100)}%"
+								style="height: {Math.max(12, (item.count / maxBarCount) * 100)}%"
 							></div>
 						{:else}
 							<!-- Subtle baseline indicator -->
@@ -581,7 +581,7 @@
 		<!-- Orders Badge & Count -->
 		<div class="pt-4 pb-2 flex items-center justify-between">
 			<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
-				{filteredActivities().length} টি রেকর্ড পাওয়া গেছে
+				{filteredActivities.length} টি রেকর্ড পাওয়া গেছে
 			</span>
 
 			{#if loading}
@@ -594,12 +594,12 @@
 
 		<!-- Activity List -->
 		<div class="space-y-3 mt-2">
-			{#if filteredActivities().length === 0}
+			{#if filteredActivities.length === 0}
 				<div class="text-center py-10 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
 					কোনো অ্যাক্টিভিটি পাওয়া যায়নি।
 				</div>
 			{:else}
-				{#each filteredActivities() as item}
+				{#each filteredActivities as item}
 					<div class="p-4 rounded-2xl bg-white border border-slate-200/70 hover:border-violet-300 hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 						<!-- User & Action Details -->
 						<div class="flex items-center gap-3.5">

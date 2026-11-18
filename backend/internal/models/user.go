@@ -13,7 +13,7 @@ type User struct {
 	PasswordHash  string     `gorm:"size:255" json:"-"`
 	FullName      string     `gorm:"size:100;not null" json:"full_name"`
 	AvatarURL     *string    `gorm:"size:500" json:"avatar_url,omitempty"`
-	Locale        string     `gorm:"size:10;default:'bn'" json:"locale"`
+	Locale        string     `gorm:"size:10;default:'en'" json:"locale"`
 	Currency      string     `gorm:"size:3;default:'BDT'" json:"currency"`
 	Timezone      string     `gorm:"size:50;default:'Asia/Dhaka'" json:"timezone"`
 	Role          string     `gorm:"size:20;not null" json:"role"`
@@ -38,7 +38,7 @@ type UserProfile struct {
 	DateOfBirth       *string   `gorm:"type:date" json:"date_of_birth,omitempty"`
 	Gender            *string   `gorm:"size:10" json:"gender,omitempty"`
 	DietaryPrefs      StringArr `gorm:"type:varchar[]" json:"dietary_prefs,omitempty"`
-	LanguagePref      string    `gorm:"size:10;default:'bn'" json:"language_pref"`
+	LanguagePref      string    `gorm:"size:10;default:'en'" json:"language_pref"`
 	NotificationPrefs JSON      `gorm:"type:jsonb;default:'{}'" json:"notification_prefs"`
 	PrivacySettings   JSON      `gorm:"type:jsonb;default:'{}'" json:"privacy_settings"`
 	CreatedAt         time.Time `gorm:"default:now()" json:"created_at"`

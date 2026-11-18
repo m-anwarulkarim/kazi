@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -65,7 +68,7 @@
 	<title>আমার ফেভারিট রেস্তোরাঁ | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#F8F9FD] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
+<div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
 	<div class="max-w-5xl mx-auto space-y-6">
 		<!-- Header -->
 		<div class="flex items-center gap-3">
@@ -90,14 +93,14 @@
 				<h3 class="font-bold text-slate-700 dark:text-slate-300">ফেভারিট দেখতে লগইন করুন</h3>
 				<p class="text-xs text-slate-400">আপনার প্রিয় রেস্তোরাঁ সেভ ও দ্রুত অ্যাক্সেস করুন</p>
 				<a href="/profile">
-					<Button class="bg-[#5B4DFF] hover:bg-indigo-700 text-white rounded-xl px-6 text-sm font-bold mt-2">
+					<Button class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
 						লগইন করুন
 					</Button>
 				</a>
 			</div>
 		{:else if loading}
 			<div class="py-20 text-center">
-				<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto" />
+				<Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
 				<p class="text-sm text-slate-500 mt-3">ফেভারিট লোড হচ্ছে...</p>
 			</div>
 		{:else if favorites.length === 0}
@@ -109,7 +112,7 @@
 					পরবর্তীতে দ্রুত অর্ডার দিতে পারবেন!
 				</p>
 				<a href="/">
-					<Button class="bg-[#5B4DFF] hover:bg-indigo-700 text-white rounded-xl px-6 text-sm font-bold mt-2">
+					<Button class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
 						রেস্তোরাঁ খুঁজুন
 					</Button>
 				</a>
@@ -118,19 +121,37 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">{favorites.length}টি ফেভারিট রেস্তোরাঁ</p>
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
 				{#each favorites as fav}
-					{@const m = fav.merchant}
-					<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-md hover:border-[#5B4DFF]/40 transition-all group relative">
+					{@const m = fav.merchant as any}
+					{@const favEta = getDeliveryEstimate({
+						distanceKm: m?.distance_km,
+						merchantLat: m?.location?.lat ?? m?.latitude,
+						merchantLng: m?.location?.lng ?? m?.longitude,
+						userLat: userLocation.lat,
+						userLng: userLocation.lng,
+						prepTimeMin: m?.prep_time_avg || 25
+					})}
+					<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-md hover:border-[#00EB79]/40 transition-all group relative">
 						<a href="/restaurants/{fav.merchant_id}">
-							<div class="h-36 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+							<div class="relative h-36 bg-slate-100 dark:bg-slate-800 overflow-hidden">
 								<img
 									src={m?.cover_image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80'}
 									alt={m?.business_name || 'রেস্তোরাঁ'}
 									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
 								/>
+								<div class="absolute bottom-2 left-2 flex items-center gap-1.5">
+									<span class="px-2 py-0.5 rounded-full bg-slate-950/75 text-cyan-300 text-[10px] font-bold backdrop-blur-sm flex items-center gap-1">
+										<MapPin class="w-3 h-3" />
+										{favEta.distanceText}
+									</span>
+									<span class="px-2 py-0.5 rounded-full bg-slate-950/75 text-emerald-300 text-[10px] font-bold backdrop-blur-sm flex items-center gap-1">
+										<Clock class="w-3 h-3" />
+										{favEta.etaShortText}
+									</span>
+								</div>
 							</div>
 							<div class="p-4 space-y-2">
 								<div class="flex items-start justify-between gap-2">
-									<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B4DFF] transition-colors">
+									<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#00EB79] transition-colors">
 										{m?.business_name || 'রেস্তোরাঁ'}
 									</h3>
 									{#if m?.rating_avg}
@@ -140,16 +161,20 @@
 										</div>
 									{/if}
 								</div>
+								<div class="flex flex-wrap items-center gap-1.5">
+									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
+										<MapPin class="w-3 h-3 shrink-0" />
+										{favEta.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+									</span>
+									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+										<Clock class="w-3 h-3 shrink-0" />
+										{favEta.etaText}
+									</span>
+								</div>
 								{#if m?.full_address}
 									<p class="text-[11px] text-slate-400 flex items-center gap-1">
 										<MapPin class="w-3 h-3 shrink-0" />
 										<span class="truncate">{m.full_address}</span>
-									</p>
-								{/if}
-								{#if m?.prep_time_avg}
-									<p class="text-[11px] text-slate-400 flex items-center gap-1">
-										<Clock class="w-3 h-3 shrink-0" />
-										<span>{m.prep_time_avg} মিনিট</span>
 									</p>
 								{/if}
 							</div>

@@ -15,6 +15,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/config"
+	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"github.com/kazi/delivery-platform/internal/sms"
@@ -28,6 +29,7 @@ type AuthService interface {
 	LoginWithGoogle(ctx context.Context, req *GoogleLoginRequest, userAgent, ip string) (*AuthResponse, error)
 	SendOTP(ctx context.Context, phone string) (string, error)
 	VerifyOTP(ctx context.Context, req *VerifyOTPRequest, userAgent, ip string) (*AuthResponse, error)
+	ResetPassword(ctx context.Context, req *ResetPasswordRequest) error
 	RefreshToken(ctx context.Context, refreshToken string) (*AuthResponse, error)
 	Logout(ctx context.Context, accessToken, refreshToken string) error
 	GetProfile(ctx context.Context, userID uuid.UUID) (*UserPublicResponse, error)
@@ -36,6 +38,7 @@ type AuthService interface {
 	GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
 	DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error
 	GetGoogleClientID() string
+	SetMailer(mailer email.Mailer)
 }
 
 type authService struct {
@@ -43,10 +46,15 @@ type authService struct {
 	rdb         *redis.Client
 	cfg         *config.Config
 	smsProvider sms.Provider
+	mailer      email.Mailer
 }
 
 func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config, smsProvider sms.Provider) AuthService {
 	return &authService{repo: repo, rdb: rdb, cfg: cfg, smsProvider: smsProvider}
+}
+
+func (s *authService) SetMailer(mailer email.Mailer) {
+	s.mailer = mailer
 }
 
 type TokenClaims struct {
@@ -92,6 +100,16 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 
 	if err := s.repo.Create(ctx, user); err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
+	}
+
+	if s.mailer != nil && user.Email != nil && *user.Email != "" {
+		toEmail := *user.Email
+		fullName := user.FullName
+		go func() {
+			bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = s.mailer.SendWelcomeEmail(bgCtx, toEmail, fullName)
+		}()
 	}
 
 	return s.generateAuthResponse(ctx, user, "", "")
@@ -524,4 +542,42 @@ func (s *authService) GetGoogleClientID() string {
 		return s.cfg.GoogleClientID
 	}
 	return ""
+}
+
+func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordRequest) error {
+	if s.rdb == nil {
+		return errors.New("redis cache is unavailable")
+	}
+
+	otpKey := fmt.Sprintf("otp:%s", req.Phone)
+	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
+	if err != nil || storedCode == "" {
+		return errors.New("OTP has expired or is invalid")
+	}
+	if storedCode != req.Code {
+		return errors.New("incorrect OTP verification code")
+	}
+
+	user, err := s.repo.FindByPhone(ctx, req.Phone)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("no account found with this phone number")
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("failed to hash password: %w", err)
+	}
+	hashStr := string(hashed)
+	user.PasswordHash = hashStr
+	user.UpdatedAt = time.Now().UTC()
+
+	if err := s.repo.Update(ctx, user); err != nil {
+		return fmt.Errorf("failed to update password: %w", err)
+	}
+
+	_ = s.rdb.Del(ctx, otpKey)
+	return nil
 }

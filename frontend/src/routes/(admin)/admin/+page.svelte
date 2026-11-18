@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, type ApiResponse } from '$lib/api';
+	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -67,10 +68,10 @@
 			if (res.success && res.data) {
 				data = res.data;
 			} else {
-				toast.error('ওভারভিউ ডাটা লোড করতে সমস্যা হয়েছে');
+				toast.error(i18n.isBangla ? 'ওভারভিউ ডাটা লোড করতে সমস্যা হয়েছে' : 'Failed to load overview data');
 			}
 		} catch (err) {
-			toast.error('সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
 		} finally {
 			loading = false;
 		}
@@ -81,13 +82,13 @@
 			syncingCourier = true;
 			const res = await api.post('/admin/courier/sync', {});
 			if (res.success) {
-				toast.success('Steadfast 3PL কুরিয়ার স্ট্যাটাস সফলভাবে সিঙ্ক হয়েছে!');
+				toast.success(i18n.isBangla ? 'কুরিয়ার স্ট্যাটাস সফলভাবে সিঙ্ক হয়েছে!' : 'Courier status synced successfully!');
 				await loadOverview();
 			} else {
-				toast.error('সিঙ্ক ব্যর্থ হয়েছে');
+				toast.error(i18n.isBangla ? 'সিঙ্ক ব্যর্থ হয়েছে' : 'Sync failed');
 			}
 		} catch (err) {
-			toast.error('সিঙ্ক করার সময় ত্রুটি ঘটেছে');
+			toast.error(i18n.isBangla ? 'সিঙ্ক করার সময় ত্রুটি ঘটেছে' : 'Error occurred during sync');
 		} finally {
 			syncingCourier = false;
 		}
@@ -105,6 +106,7 @@
 			case 'PREPARING':
 				return 'bg-purple-50 text-purple-700 border-purple-200';
 			case 'CONFIRMED':
+			case 'READY':
 			case 'READY_FOR_PICKUP':
 				return 'bg-amber-50 text-amber-700 border-amber-200';
 			case 'ASSIGNED':
@@ -122,28 +124,76 @@
 		}
 	}
 
-	function getStatusBangla(status?: string): string {
+	function localizeChangeText(text?: string, fallback?: string): string {
+		const raw = text || fallback || '';
+		if (i18n.locale === 'bn') return formatNumber(raw);
+		return raw
+			.replace(/গত সপ্তাহ/g, 'last week')
+			.replace(/প্রবৃদ্ধি/g, 'growth')
+			.replace(/অনবোর্ডেড/g, 'Onboarded')
+			.replace(/সক্রিয়/g, 'Active')
+			.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+	}
+
+	function getStatusLabel(status?: string): string {
 		switch ((status || '').toUpperCase()) {
 			case 'PENDING':
 			case 'PLACED':
-				return 'নতুন অর্ডার';
+				return t('status_placed');
 			case 'PREPARING':
-				return 'প্রস্তুত হচ্ছে';
+				return t('status_preparing');
 			case 'CONFIRMED':
+				return t('status_confirmed');
+			case 'READY':
 			case 'READY_FOR_PICKUP':
-				return 'পিকআপের জন্য প্রস্তুত';
+				return t('status_ready');
 			case 'ASSIGNED':
 			case 'RIDER_ASSIGNED':
-				return 'রাইডার নির্ধারিত';
+				return t('status_rider_assigned');
 			case 'ON_THE_WAY':
 			case 'PICKED_UP':
-				return 'ডেলিভারিতে আছে';
+				return t('status_on_the_way');
 			case 'DELIVERED':
-				return 'ডেলিভার্ড';
+				return t('status_delivered');
 			case 'CANCELLED':
-				return 'বাতিল';
+				return t('status_cancelled');
 			default:
 				return status || '';
+		}
+	}
+
+	function getPaymentMethodLabel(method?: string): string {
+		switch ((method || '').toUpperCase()) {
+			case 'BKASH':
+				return t('pm_bkash');
+			case 'NAGAD':
+				return t('pm_nagad');
+			case 'ROCKET':
+				return t('pm_rocket');
+			case 'CARD':
+				return t('pm_card');
+			case 'WALLET':
+				return t('pm_wallet');
+			case 'COD':
+			case 'CASH':
+			default:
+				return t('pm_cod');
+		}
+	}
+
+	function getOrderTypeLabel(type?: string): string {
+		switch ((type || '').toUpperCase()) {
+			case 'DELIVERY':
+				return t('otype_delivery');
+			case 'PICKUP':
+				return t('otype_pickup');
+			case 'DINE_IN':
+				return t('otype_dine_in');
+			case 'GROCERY_MART':
+			case 'MART':
+				return t('otype_mart');
+			default:
+				return type || t('otype_delivery');
 		}
 	}
 
@@ -162,7 +212,7 @@
 </script>
 
 <svelte:head>
-	<title>এডমিন ড্যাশবোর্ড | KAZI SuperApp</title>
+	<title>{t('admin_dashboard_title')} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="space-y-8 max-w-7xl mx-auto">
@@ -170,10 +220,10 @@
 	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-				ড্যাশবোর্ড ওভারভিউ
+				{t('admin_title_overview')}
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				রিয়েলটাইম সেলস মেট্রিক্স, কুরিয়ার ব্যালেন্স ও ডেলিভারি পারফরম্যান্স
+				{t('admin_overview_subtitle')}
 			</p>
 		</div>
 		<div class="flex items-center gap-3">
@@ -184,11 +234,11 @@
 				disabled={loading}
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				<span>রিফ্রেশ ডাটা</span>
+				<span>{t('admin_refresh_data')}</span>
 			</Button>
 			<a href="/admin/orders">
 				<Button class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white shadow-md shadow-[#5B4DFF]/25 h-10 px-4 flex items-center gap-2 text-xs font-medium">
-					<span>সব অর্ডার দেখুন</span>
+					<span>{t('admin_view_all_orders')}</span>
 					<ArrowUpRight class="w-3.5 h-3.5" />
 				</Button>
 			</a>
@@ -202,7 +252,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.total_revenue?.label || 'মোট বিক্রয় (GMV)'}
+						{t('admin_kpi_total_gmv')}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 						<TrendingUp class="w-5 h-5" />
@@ -210,14 +260,14 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.total_revenue?.value || '৳০'}
+						{data?.total_revenue?.raw_number != null ? formatPrice(data.total_revenue.raw_number) : formatPrice(0)}
 					</div>
 					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.total_revenue?.change_text || '+14.8%'}
+						{localizeChangeText(data?.total_revenue?.change_text, '+14.8%')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
-					লাইভ সকল ডেলিভার্ড ও পেইড অর্ডার সমূহের যোগফল
+					{t('admin_kpi_total_gmv_desc')}
 				</div>
 			</CardContent>
 		</Card>
@@ -227,7 +277,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.platform_commission?.label || 'প্ল্যাটফর্ম কমিশন'}
+						{t('admin_kpi_commission')}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 						<Wallet class="w-5 h-5" />
@@ -235,14 +285,14 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.platform_commission?.value || '৳০'}
+						{data?.platform_commission?.raw_number != null ? formatPrice(data.platform_commission.raw_number) : formatPrice(0)}
 					</div>
 					<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.platform_commission?.change_text || '+8.2%'}
+						{localizeChangeText(data?.platform_commission?.change_text, '+8.2%')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
-					মার্চেন্ট কমিশন (১৫%) + প্ল্যাটফর্ম সার্ভিস ফি
+					{t('admin_kpi_commission_desc')}
 				</div>
 			</CardContent>
 		</Card>
@@ -252,7 +302,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{data?.active_stores?.label || 'সক্রিয় রেস্তোরাঁ'}
+						{t('admin_kpi_active_stores')}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 						<Store class="w-5 h-5" />
@@ -260,14 +310,14 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.active_stores?.value || '০'}
+						{data?.active_stores?.raw_number != null ? formatNumber(data.active_stores.raw_number) : formatNumber(0)}
 					</div>
 					<Badge class="bg-blue-50 text-blue-700 border-blue-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{data?.active_stores?.change_text || 'অনবোর্ডেড'}
+						{t('admin_kpi_onboarded')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
-					ধানমন্ডি, বনানী ও গুলশান ডেলিভারি জোনে লাইভ
+					{t('admin_kpi_active_stores_desc')}
 				</div>
 			</CardContent>
 		</Card>
@@ -277,7 +327,7 @@
 			<CardContent class="p-6">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{(data?.online_riders || data?.online_drivers)?.label || 'অনলাইন রাইডার্স'}
+						{t('admin_kpi_online_riders')}
 					</span>
 					<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 						<Bike class="w-5 h-5" />
@@ -285,14 +335,14 @@
 				</div>
 				<div class="mt-4 flex items-baseline justify-between">
 					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{(data?.online_riders || data?.online_drivers)?.value || '০'}
+						{(data?.online_riders || data?.online_drivers)?.raw_number != null ? formatNumber((data?.online_riders || data?.online_drivers)?.raw_number ?? 0) : formatNumber(0)}
 					</div>
 					<Badge class="bg-amber-50 text-amber-700 border-amber-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{(data?.online_riders || data?.online_drivers)?.change_text || 'সক্রিয়'}
+						{t('admin_kpi_active')}
 					</Badge>
 				</div>
 				<div class="mt-3 text-xs text-slate-400">
-					Redis GEO ট্র্যাকিংয়ে সংযুক্ত অন-ডিউটি ফ্লিট
+					{t('admin_kpi_online_riders_desc')}
 				</div>
 			</CardContent>
 		</Card>
@@ -314,11 +364,11 @@
 							</span>
 							<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
 								<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-								API সক্রিয়
+								{t('admin_courier_api_active')}
 							</span>
 						</div>
 						<p class="text-xs text-slate-400 mt-0.5">
-							শেষ সিঙ্ক: {data?.courier_banner?.last_synced_at || 'কিছুক্ষণ আগে'}
+							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || t('admin_courier_just_now')}
 						</p>
 					</div>
 				</div>
@@ -331,11 +381,11 @@
 						disabled={syncingCourier}
 					>
 						<RefreshCw class="w-3.5 h-3.5 {syncingCourier ? 'animate-spin' : ''}" />
-						<span>স্ট্যাটাস সিঙ্ক করুন</span>
+						<span>{t('admin_courier_sync_btn')}</span>
 					</Button>
 					<a href="/admin/courier-hub">
 						<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-medium shadow-md shadow-[#5B4DFF]/25">
-							<span>কুরিয়ার হাব দেখুন</span>
+							<span>{t('admin_courier_hub_btn')}</span>
 						</Button>
 					</a>
 				</div>
@@ -346,66 +396,66 @@
 				<!-- Available Balance -->
 				<div class="col-span-2 lg:col-span-1 bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
 					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						প্রাপ্য ব্যালেন্স
+						{t('admin_courier_avail_bal')}
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-2 font-mono">
-						৳{data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal).toLocaleString('bn-BD') : '২৪,৫৮০'}
+						{formatPrice(data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal) : 24580)}
 					</div>
 					<div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
 						<CheckCircle2 class="w-3 h-3" />
-						<span>পরবর্তী সেটেলমেন্টে জমা</span>
+						<span>{t('admin_courier_next_settlement')}</span>
 					</div>
 				</div>
 
 				<!-- Today Bookings -->
 				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
 					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						আজকের বুকিং
+						{t('admin_courier_today_bookings')}
 					</div>
 					<div class="text-2xl font-black text-blue-600 mt-2 font-mono">
-						{data?.courier_banner?.today_bookings ?? '০'}
+						{formatNumber(data?.courier_banner?.today_bookings ?? 0)}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						নতুন কনসাইনমেন্ট
+						{t('admin_courier_new_consignments')}
 					</div>
 				</div>
 
 				<!-- In-Transit -->
 				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
 					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						ট্রানজিটে আছে
+						{t('admin_courier_in_transit')}
 					</div>
 					<div class="text-2xl font-black text-amber-600 mt-2 font-mono">
-						{data?.courier_banner?.in_transit ?? '০'}
+						{formatNumber(data?.courier_banner?.in_transit ?? 0)}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						ডেলিভারির পথে
+						{t('admin_courier_on_the_way')}
 					</div>
 				</div>
 
 				<!-- Delivered Today -->
 				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
 					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						সফল ডেলিভারি
+						{t('admin_courier_delivered_today')}
 					</div>
 					<div class="text-2xl font-black text-emerald-600 mt-2 font-mono">
-						{data?.courier_banner?.delivered_today ?? '০'}
+						{formatNumber(data?.courier_banner?.delivered_today ?? 0)}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						আজকের ক্লোজড
+						{t('admin_courier_today_closed')}
 					</div>
 				</div>
 
 				<!-- Net COD Amount -->
 				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
 					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						নেট COD কালেকশন
+						{t('admin_courier_net_cod')}
 					</div>
 					<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">
-						৳{data?.courier_banner?.net_cod_amount != null ? Number(data.courier_banner.net_cod_amount).toLocaleString('bn-BD') : '০'}
+						{formatPrice(data?.courier_banner?.net_cod_amount != null ? Number(data.courier_banner.net_cod_amount) : 0)}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						ক্যাশ অন ডেলিভারি
+						{t('pm_cod')}
 					</div>
 				</div>
 			</div>
@@ -419,14 +469,14 @@
 			<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
 				<div>
 					<CardTitle class="text-base font-bold text-slate-900">
-						৭ দিনের বিক্রয় চিত্র (7-Day Sales Trend)
+						{t('admin_sales_trend_title')}
 					</CardTitle>
 					<p class="text-xs text-slate-400 mt-0.5">
-						প্রতিদিনের মোট জিএমভি ও অর্ডার সংখ্যা
+						{t('admin_sales_trend_sub')}
 					</p>
 				</div>
 				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold">
-					সরাসরি ডাটাবেস
+					{t('admin_live_database')}
 				</Badge>
 			</CardHeader>
 			<CardContent class="p-6">
@@ -438,7 +488,7 @@
 							<div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
 								<!-- Tooltip on Hover -->
 								<div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 pointer-events-none whitespace-nowrap shadow-md mb-1">
-									৳{point.sales} ({point.orders} অর্ডার)
+									{formatPrice(point.sales)} ({formatNumber(point.orders)} {t('orders_count_badge')})
 								</div>
 								<!-- Animated Bar -->
 								<div
@@ -461,10 +511,10 @@
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardHeader class="p-6 border-b border-slate-100">
 				<CardTitle class="text-base font-bold text-slate-900">
-					অর্ডার অবস্থা বিভাজন
+					{t('admin_status_breakdown_title')}
 				</CardTitle>
 				<p class="text-xs text-slate-400 mt-0.5">
-					চলতি সকল অর্ডারের অনুপাত
+					{t('admin_status_breakdown_sub')}
 				</p>
 			</CardHeader>
 			<CardContent class="p-6 space-y-4">
@@ -475,10 +525,10 @@
 							<div class="flex items-center justify-between text-xs mb-1.5">
 								<div class="flex items-center gap-2 font-medium text-slate-700">
 									<span class="w-2.5 h-2.5 rounded-full" style="background-color: {sb.color}"></span>
-									<span>{getStatusBangla(sb.status)}</span>
+									<span>{getStatusLabel(sb.status)}</span>
 								</div>
 								<div class="font-bold text-slate-900">
-									{sb.count} ({pct}%)
+									{formatNumber(sb.count)} ({formatNumber(pct)}%)
 								</div>
 							</div>
 							<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -499,15 +549,15 @@
 		<CardHeader class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div>
 				<CardTitle class="text-base font-bold text-slate-900">
-					সাম্প্রতিক অর্ডারসমূহ (Live Orders)
+					{t('admin_recent_orders_title')}
 				</CardTitle>
 				<p class="text-xs text-slate-400 mt-0.5">
-					কাস্টমার ও রেস্তোরাঁ থেকে আসা নতুন অর্ডার
+					{t('admin_recent_orders_sub')}
 				</p>
 			</div>
 			<a href="/admin/orders">
 				<Button variant="ghost" class="text-[#5B4DFF] hover:bg-violet-50 text-xs font-semibold gap-1.5 h-9 rounded-xl">
-					<span>সম্পূর্ণ পাইপলাইন ওপেন করুন</span>
+					<span>{t('admin_open_pipeline')}</span>
 					<ArrowUpRight class="w-4 h-4" />
 				</Button>
 			</a>
@@ -516,13 +566,13 @@
 			<Table.Root>
 				<Table.Header class="bg-slate-50/70 border-b border-slate-100">
 					<Table.Row>
-						<Table.Head class="font-bold text-slate-600 text-xs">অর্ডার নম্বর</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs">কাস্টমার</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs">রেস্তোরাঁ / টাইপ</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs">মোট টাকা</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs">পেমেন্ট</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs">অর্ডার স্ট্যাটাস</Table.Head>
-						<Table.Head class="font-bold text-slate-600 text-xs text-right">অ্যাকশন</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_order_no')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_customer')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_store_type')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_total_amount')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_payment')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs">{t('admin_col_order_status')}</Table.Head>
+						<Table.Head class="font-bold text-slate-600 text-xs text-right">{t('admin_col_action')}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -535,7 +585,7 @@
 										<span>{order.order_number}</span>
 									</a>
 									<span class="text-[10px] text-slate-400 block font-normal">
-										{order.created_at ? new Date(order.created_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) : ''}
+										{order.created_at ? new Date(order.created_at).toLocaleTimeString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''}
 									</span>
 								</Table.Cell>
 
@@ -547,31 +597,31 @@
 
 								<!-- Restaurant -->
 								<Table.Cell class="text-xs text-slate-700">
-									<div class="font-medium">{order.restaurant_name || order.merchant_name || 'রেস্তোরাঁ'}</div>
+									<div class="font-medium">{order.restaurant_name || order.merchant_name || t('restaurants')}</div>
 									<Badge variant="outline" class="text-[9px] px-1.5 py-0 mt-0.5 border-slate-200 text-slate-500">
-										{order.order_type}
+										{getOrderTypeLabel(order.order_type)}
 									</Badge>
 								</Table.Cell>
 
 								<!-- Total -->
 								<Table.Cell class="font-extrabold text-slate-900 text-xs">
-									৳{order.grand_total ?? order.total_amount ?? 0}
+									{formatPrice(order.grand_total ?? order.total_amount ?? 0)}
 								</Table.Cell>
 
 								<!-- Payment -->
 								<Table.Cell class="text-xs">
 									<span class="inline-flex items-center gap-1 font-medium text-slate-700">
-										{order.payment_method === 'BKASH' ? 'বিকাশ' : 'ক্যাশ অন ডেলিভারি'}
+										{getPaymentMethodLabel(order.payment_method)}
 									</span>
-									<span class="text-[10px] block font-semibold {order.payment_status === 'PAID' ? 'text-emerald-600' : 'text-amber-600'}">
-										{order.payment_status === 'PAID' ? 'পরিশোধিত' : 'অপরিশোধিত'}
+									<span class="text-[10px] block font-semibold {(order.payment_status || '').toLowerCase() === 'paid' ? 'text-emerald-600' : 'text-amber-600'}">
+										{(order.payment_status || '').toLowerCase() === 'paid' ? t('paid') : t('admin_unpaid')}
 									</span>
 								</Table.Cell>
 
 								<!-- Status -->
 								<Table.Cell>
 									<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border {getStatusBadgeClass(order.status)}">
-										{getStatusBangla(order.status)}
+										{getStatusLabel(order.status)}
 									</span>
 								</Table.Cell>
 
@@ -584,7 +634,7 @@
 										class="rounded-xl border-slate-200 text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF] h-8 px-2.5 text-xs font-medium"
 									>
 										<Eye class="w-3.5 h-3.5 mr-1" />
-										<span>বিস্তারিত</span>
+										<span>{t('admin_details')}</span>
 									</Button>
 								</Table.Cell>
 							</Table.Row>
@@ -592,7 +642,7 @@
 					{:else}
 						<Table.Row>
 							<Table.Cell colspan={7} class="text-center py-8 text-slate-400 text-xs">
-								কোনো সাম্প্রতিক অর্ডার পাওয়া যায়নি
+								{t('admin_no_recent_orders')}
 							</Table.Cell>
 						</Table.Row>
 					{/if}

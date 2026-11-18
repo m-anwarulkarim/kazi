@@ -39,6 +39,10 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		protected.Get("/restaurant/{merchantId}", h.GetMerchantActiveOrders)
 		protected.Get("/{id}", h.GetOrderByID)
 		protected.Put("/{id}/status", h.UpdateStatus)
+		protected.Put("/{id}/cancel", h.CancelOrder)
+		protected.Post("/{id}/reorder", h.Reorder)
+		protected.Post("/{id}/tip", h.AddTip)
+		protected.Post("/{id}/photo", h.UploadDeliveryPhoto)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
 
@@ -484,4 +488,91 @@ func (h *OrderHandler) UpdateRefundClaim(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	response.Success(w, http.StatusOK, "Refund claim updated", claim)
+}
+
+func (h *OrderHandler) CancelOrder(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req CancelOrderRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	role := middleware.GetUserRole(r)
+	if err := h.service.CancelOrder(r.Context(), id, userID, role, req.Reason); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if h.hub != nil {
+		h.hub.BroadcastStatusChange(id, "cancelled", "")
+	}
+	response.Success(w, http.StatusOK, "Order cancelled successfully", map[string]string{"status": "cancelled"})
+}
+
+func (h *OrderHandler) AddTip(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req AddTipRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	updated, err := h.service.AddTip(r.Context(), id, userID, req.Tip)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Tip added successfully", ToOrderResponse(updated))
+}
+
+func (h *OrderHandler) UploadDeliveryPhoto(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req DeliveryPhotoRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UploadDeliveryPhoto(r.Context(), id, req.PhotoURL); err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Delivery proof photo saved", map[string]string{"delivery_photo_url": req.PhotoURL})
+}
+
+func (h *OrderHandler) Reorder(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	payload, err := h.service.GetReorderPayload(r.Context(), id, userID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Reorder items ready", payload)
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
@@ -47,6 +48,35 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 		lang = "bn"
 	}
 
+	// 1. Rate Limiting Check
+	if s.limiter != nil && userID != uuid.Nil {
+		allowed, _, err := s.limiter.Allow(ctx, userID, false)
+		if err == nil && !allowed {
+			reply := "আজকের জন্য আপনার দৈনিক AI রিকোয়েস্ট সীমা শেষ হয়েছে। অনুগ্রহ করে আগামীকাল চেষ্টা করুন।"
+			if lang == "en" {
+				reply = "Your daily AI request limit has been reached. Please try again tomorrow."
+			}
+			return &ChatResponse{
+				ConversationID: req.ConversationID,
+				Reply:          reply,
+				Intent:         "rate_limited",
+				Suggestions:    s.getSuggestions("help", lang),
+			}, nil
+		}
+	}
+
+	// 2. Cache Check (Exact message match)
+	if s.cache != nil {
+		if cached, hit := s.cache.Get(ctx, "chat", req.Message); hit && cached != nil {
+			return &ChatResponse{
+				ConversationID: req.ConversationID,
+				Reply:          cached.Content,
+				Intent:         "cached_response",
+				Suggestions:    s.getSuggestions("general", lang),
+			}, nil
+		}
+	}
+
 	var conv models.AIConversation
 	if req.ConversationID != "" {
 		convID, err := uuid.Parse(req.ConversationID)
@@ -80,6 +110,11 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	result := s.processIntent(ctx, userID, req.Message, lang, lat, lng)
 
 	latency := int(time.Since(start).Milliseconds())
+
+	// Cache AI response if it was an open-ended general AI generation
+	if s.cache != nil && result.intent == "general_ai" {
+		_ = s.cache.Set(ctx, "chat", req.Message, &aicore.ChatResponse{Content: result.reply}, 2*time.Hour)
+	}
 
 	actionPayload, _ := json.Marshal(result.action)
 	intent := result.intent
@@ -149,7 +184,7 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 		return s.handleHelp(lang)
 
 	default:
-		return s.handleGeneral(msg, lang)
+		return s.handleGeneralWithAI(ctx, msg, lang)
 	}
 }
 
@@ -410,6 +445,28 @@ func (s *AIService) handleOffers(ctx context.Context, lang string) intentResult 
 	}
 
 	return intentResult{intent: "offers", reply: sb.String()}
+}
+
+func (s *AIService) handleGeneralWithAI(ctx context.Context, msg, lang string) intentResult {
+	if s.provider != nil && s.provider.IsAvailable() {
+		sysPrompt := "You are KAZI AI, the official intelligent voice and chat assistant for KAZI SuperApp delivery platform in Bangladesh. Answer user queries helpfully, politely, and concisely. If the user writes or speaks in Bengali, reply in natural conversational Bengali. If in English, reply in English. Prioritize food, menus, recommendations, and delivery assistance."
+		chatReq := aicore.ChatRequest{
+			SystemPrompt: sysPrompt,
+			Messages: []aicore.Message{
+				{Role: "user", Content: msg},
+			},
+			MaxTokens:   512,
+			Temperature: 0.7,
+		}
+		resp, err := s.provider.Chat(ctx, chatReq)
+		if err == nil && resp != nil && strings.TrimSpace(resp.Content) != "" {
+			return intentResult{
+				intent: "general_ai",
+				reply:  strings.TrimSpace(resp.Content),
+			}
+		}
+	}
+	return s.handleGeneral(msg, lang)
 }
 
 func (s *AIService) handleGeneral(msg, lang string) intentResult {

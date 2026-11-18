@@ -42,7 +42,7 @@ class VoiceAIStore {
 	isProcessing = $state(false);
 	messages = $state<ChatMessage[]>([]);
 	conversationId = $state<string | null>(null);
-	language = $state<'bn' | 'en'>('bn');
+	language = $state<'bn' | 'en'>('en');
 	transcript = $state('');
 	error = $state<string | null>(null);
 	wakeWordSupported = $state(false);
@@ -321,18 +321,6 @@ class VoiceAIStore {
 		this.error = null;
 
 		try {
-			if (!auth.isLoggedIn) {
-				this.addAssistantMessage(
-					this.language === 'bn'
-						? 'আমার সাথে কথা বলতে প্রথমে লগইন করুন।'
-						: 'Please log in first to chat with me.',
-					'auth_required',
-					{ type: 'navigate', payload: { route: '/auth/login' } },
-					[]
-				);
-				return;
-			}
-
 			let lat = 0, lng = 0;
 			try {
 				const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
@@ -342,7 +330,8 @@ class VoiceAIStore {
 				lng = pos.coords.longitude;
 			} catch {}
 
-			const res = await api.post<ChatApiResponse>('/ai/chat', {
+			const endpoint = auth.isLoggedIn ? '/ai/chat' : '/ai/chat/public';
+			const res = await api.post<ChatApiResponse>(endpoint, {
 				conversation_id: this.conversationId || undefined,
 				message: text,
 				language: this.language,

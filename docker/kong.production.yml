@@ -1,0 +1,38 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: kazi-backend-prod
+    url: http://backend:8000
+    routes:
+      - name: api-v1-prod
+        paths:
+          - /api/v1
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 600
+          hour: 10000
+          policy: local
+      - name: cors
+        config:
+          origins:
+            - https://kazi.com.bd
+            - https://www.kazi.com.bd
+          methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+          headers: [Accept, Authorization, Content-Type, X-Request-ID]
+          credentials: true
+      - name: prometheus
+        config:
+          per_consumer: false
+          status_code_metrics: true
+          latency_metrics: true
+
+  - name: kazi-frontend-prod
+    url: http://frontend:3000
+    routes:
+      - name: frontend-root-prod
+        paths:
+          - /
+        strip_path: false

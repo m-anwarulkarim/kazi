@@ -191,8 +191,26 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		HandoverPIN:        meta.HandoverPIN,
 		DeliveryAddress:    DerefStr(o.DeliveryAddress),
 		DeliveryNotes:      DerefStr(o.DeliveryNote),
+		DeliveryPhotoURL:   DerefStr(o.DeliveryPhotoURL),
+		CancelReason:       DerefStr(o.CancelReason),
 		IsPriorityDelivery: meta.IsPriority,
 		CreatedAt:          o.CreatedAt.Format(time.RFC3339),
+	}
+
+	if o.DeliveryLocation != nil && (o.DeliveryLocation.Lat != 0 || o.DeliveryLocation.Lng != 0) {
+		lat := o.DeliveryLocation.Lat
+		lng := o.DeliveryLocation.Lng
+		resp.DeliveryLat = &lat
+		resp.DeliveryLng = &lng
+	}
+	if o.Merchant != nil {
+		resp.MerchantName = o.Merchant.BusinessName
+		if o.Merchant.Location.Lat != 0 || o.Merchant.Location.Lng != 0 {
+			mlat := o.Merchant.Location.Lat
+			mlng := o.Merchant.Location.Lng
+			resp.MerchantLat = &mlat
+			resp.MerchantLng = &mlng
+		}
 	}
 
 	if o.DriverID != nil {
@@ -211,6 +229,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 	for _, item := range o.Items {
 		ir := OrderItemResponse{
 			ID:         item.ID.String(),
+			ProductID:  item.ProductID.String(),
 			ItemName:   item.ProductName,
 			Quantity:   item.Quantity,
 			UnitPrice:  FromPaisa(item.UnitPrice),

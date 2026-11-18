@@ -27,10 +27,13 @@
 		description: string;
 		full_address: string;
 		logo_url: string;
-		banner_url: string;
-		avg_prep_time: number;
-		min_order_amount: number;
-		auto_accept_orders: boolean;
+		cover_image_url?: string;
+		banner_url?: string;
+		prep_time_avg?: number;
+		avg_prep_time?: number;
+		min_order_amount?: number;
+		config?: { min_order_amount?: number };
+		auto_accept_orders?: boolean;
 		commission_rate: number;
 	}
 
@@ -52,10 +55,13 @@
 			const res = await api.get<RestaurantDetails>('/restaurants/my');
 			if (res.success && res.data) {
 				merchantId = res.data.id;
-				restaurant = res.data;
-				prepTime = res.data.avg_prep_time || 25;
-				minOrder = res.data.min_order_amount || 150;
-				autoAccept = res.data.auto_accept_orders || false;
+				restaurant = {
+					...res.data,
+					banner_url: res.data.cover_image_url || res.data.banner_url || ''
+				};
+				prepTime = res.data.prep_time_avg ?? res.data.avg_prep_time ?? 25;
+				minOrder = res.data.config?.min_order_amount ?? res.data.min_order_amount ?? 150;
+				autoAccept = res.data.auto_accept_orders ?? false;
 			}
 		} catch (e) {
 			toast.error('সেটিংস লোড করতে সমস্যা হয়েছে');
@@ -68,16 +74,21 @@
 		if (!merchantId) return;
 		try {
 			saving = true;
-			const res = await api.put(`/restaurants/${merchantId}`, {
-				avg_prep_time: prepTime,
-				min_order_amount: minOrder,
-				auto_accept_orders: autoAccept
-			});
+			const [res1, res2] = await Promise.all([
+				api.put(`/restaurants/${merchantId}`, {
+					avg_prep_time: Number(prepTime) || 20,
+					min_order_amount: Number(minOrder) || 0,
+					auto_accept_orders: autoAccept
+				}),
+				api.put('/restaurants/my/settings', {
+					auto_accept_orders: autoAccept
+				})
+			]);
 
-			if (res.success) {
+			if (res1.success && res2.success) {
 				toast.success('রেস্তোরাঁ কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে!');
 			} else {
-				toast.error(res.error || 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে');
+				toast.error(res1.error || res2.error || 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে');
 			}
 		} catch (e) {
 			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
@@ -117,16 +128,19 @@
 				return;
 			}
 
-			const field = isLogo ? 'logo_url' : 'banner_url';
+			const field = isLogo ? 'logo_url' : 'cover_image_url';
 			const updateRes = await api.put<RestaurantDetails>(`/restaurants/${merchantId}`, { [field]: uploadRes.data.url });
 			if (updateRes.success) {
 				if (restaurant) {
 					if (isLogo) restaurant.logo_url = uploadRes.data.url;
-					else restaurant.banner_url = uploadRes.data.url;
+					else {
+						restaurant.cover_image_url = uploadRes.data.url;
+						restaurant.banner_url = uploadRes.data.url;
+					}
 				}
 				toast.success(isLogo ? 'রেস্তোরাঁ লোগো আপডেট হয়েছে!' : 'ব্যানার ছবি আপডেট হয়েছে!');
 			} else {
-				toast.error('আপডেট ব্যর্থ হয়েছে');
+				toast.error(updateRes.error || 'আপডেট ব্যর্থ হয়েছে');
 			}
 		} catch {
 			toast.error('সার্ভার এরর');

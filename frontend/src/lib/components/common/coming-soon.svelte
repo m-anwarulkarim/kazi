@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		ArrowLeft,
@@ -22,20 +23,20 @@
 	}
 
 	let {
-		title = 'এই ফিচারটি শীঘ্রই আসছে',
+		title = 'This feature is coming soon',
 		englishTitle = 'Coming Soon',
-		category = 'মডিউল আপডেট',
-		description = 'আমরা আপনার ই-কমার্স অভিজ্ঞতাকে আরও গতিশীল ও স্বয়ংক্রিয় করতে এই ফিচারটির উন্নয়ন কার্যক্রম সম্পন্ন করছি। পরবর্তী আপডেটে এই অপশনটি সম্পূর্ণ লাইভ হবে।',
+		category = 'Module Update',
+		description = 'We are actively building this module to make your experience faster and smarter. It will go live in our upcoming release.',
 		icon: CustomIcon,
 		backUrl = '/admin/settings',
-		backLabel = 'সেটিংস তালিকায় ফিরুন'
+		backLabel = 'Back to Settings'
 	}: Props = $props();
 
 	let notified = $state(false);
 
 	function handleNotify() {
 		notified = true;
-		toast.success('ধন্যবাদ! এই মডিউলটি উন্মুক্ত হওয়ার সাথে সাথে আপনাকে নোটিফিকেশন পাঠানো হবে।');
+		toast.success(i18n.isBangla ? 'ধন্যবাদ! এই মডিউলটি উন্মুক্ত হওয়ার সাথে সাথে আপনাকে নোটিফিকেশন পাঠানো হবে।' : 'Thanks! We will notify you as soon as this module goes live.');
 	}
 </script>
 
@@ -116,8 +117,8 @@
 						<Clock class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">অগ্রগতি</div>
-						<div class="text-[10px] text-slate-500">নির্মাণাধীন (In Dev)</div>
+						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'অগ্রগতি' : 'Progress'}</div>
+						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'নির্মাণাধীন (In Dev)' : 'In Development'}</div>
 					</div>
 				</div>
 
@@ -126,8 +127,8 @@
 						<ShieldCheck class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">নিরাপত্তা</div>
-						<div class="text-[10px] text-slate-500">এন্টারপ্রাইজ রেডি</div>
+						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'নিরাপত্তা' : 'Security'}</div>
+						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'এন্টারপ্রাইজ রেডি' : 'Enterprise Ready'}</div>
 					</div>
 				</div>
 
@@ -136,8 +137,8 @@
 						<Layers class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">সংস্করণ</div>
-						<div class="text-[10px] text-slate-500">ভার্সন v2.4 শিডিউল</div>
+						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'সংস্করণ' : 'Release'}</div>
+						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'ভার্সন v2.4 শিডিউল' : 'Scheduled for v2.4'}</div>
 					</div>
 				</div>
 			</div>
@@ -161,10 +162,10 @@
 				>
 					{#if notified}
 						<CheckCircle2 class="w-4 h-4 text-emerald-600" />
-						<span class="text-emerald-600">নোটিফিকেশন সক্রিয় হয়েছে</span>
+						<span class="text-emerald-600">{i18n.isBangla ? 'নোটিফিকেশন সক্রিয় হয়েছে' : 'Notification Enabled'}</span>
 					{:else}
 						<Bell class="w-4 h-4 text-slate-500" />
-						<span>আপডেট হলে আমাকে জানান</span>
+						<span>{i18n.isBangla ? 'আপডেট হলে আমাকে জানান' : 'Notify Me on Launch'}</span>
 					{/if}
 				</Button>
 			</div>

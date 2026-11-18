@@ -26,12 +26,18 @@ type Merchant struct {
 	CommissionRate  float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
 	IsVerified      bool       `gorm:"default:false" json:"is_verified"`
 	IsFeatured      bool       `gorm:"default:false" json:"is_featured"`
+	IsBusy          bool       `gorm:"default:false" json:"is_busy"`
 	Status          string     `gorm:"size:20;default:'pending'" json:"status"`
 	RatingAvg       float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
 	RatingCount     int        `gorm:"default:0" json:"rating_count"`
-	PrepTimeAvg     *int       `json:"prep_time_avg,omitempty"`
-	OperatingHours  JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
-	Config          JSON       `gorm:"type:jsonb" json:"config,omitempty"`
+	PrepTimeAvg       *int       `json:"prep_time_avg,omitempty"`
+	AutoAcceptOrders  bool       `gorm:"default:false" json:"auto_accept_orders"`
+	KDSEnabled        bool       `gorm:"default:false" json:"kds_enabled"`
+	LowStockThreshold int        `gorm:"default:5" json:"low_stock_threshold"`
+	PayoutMethod      string     `gorm:"size:20;default:'bank'" json:"payout_method"`
+	PayoutSchedule    string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
+	OperatingHours    JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
+	Config            JSON       `gorm:"type:jsonb" json:"config,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       *time.Time `gorm:"index" json:"-"`
@@ -68,6 +74,7 @@ type ProductCategory struct {
 	Schedule   JSON      `gorm:"type:jsonb" json:"schedule,omitempty"`
 
 	Products []Product `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
+	Merchant *Merchant `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
 }
 
 func (ProductCategory) TableName() string { return "product_categories" }

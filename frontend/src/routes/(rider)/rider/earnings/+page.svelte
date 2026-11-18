@@ -28,7 +28,8 @@
 		id: string;
 		order_number: string;
 		delivery_address: string;
-		grand_total: number;
+		grand_total?: number;
+		total_amount?: number;
 		updated_at: string;
 	}
 
@@ -38,6 +39,30 @@
 
 	function paisa(amount: number): string {
 		return (amount / 100).toFixed(0);
+	}
+
+	function downloadStatement() {
+		if (!deliveries.length) {
+			toast.info('ডাউনলোড করার মতো কোনো ট্রিপ হিস্ট্রি পাওয়া যায়নি');
+			return;
+		}
+		const headers = ['Order Number', 'Delivery Address', 'Amount (BDT)', 'Date', 'Status'];
+		const rows = deliveries.map(d => [
+			`#${d.order_number}`,
+			`"${(d.delivery_address || '').replace(/"/g, '""')}"`,
+			(((d.total_amount ?? d.grand_total ?? 0) / 100)).toFixed(2),
+			new Date(d.updated_at).toLocaleDateString('bn-BD'),
+			'Completed'
+		]);
+		const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+		const encodedUri = encodeURI(csvContent);
+		const link = document.createElement('a');
+		link.setAttribute('href', encodedUri);
+		link.setAttribute('download', `rider_earnings_statement_${new Date().toISOString().slice(0, 10)}.csv`);
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+		toast.success('স্টেটমেন্ট সফলভাবে ডাউনলোড হয়েছে!');
 	}
 
 	async function loadEarnings() {
@@ -90,7 +115,8 @@
 		<div class="flex items-center gap-2">
 			<Button
 				variant="outline"
-				class="h-10 rounded-xl border-slate-200 text-xs font-bold gap-2 text-slate-700 bg-white hover:bg-slate-50"
+				class="h-10 rounded-xl border-slate-200 text-xs font-bold gap-2 text-slate-700 bg-white hover:bg-slate-50 cursor-pointer"
+				onclick={downloadStatement}
 			>
 				<Download class="w-4 h-4 text-slate-500" />
 				<span>স্টেটমেন্ট ডাউনলোড</span>
@@ -152,9 +178,16 @@
 					<p class="text-xs text-slate-500 mt-0.5">প্রোফাইল সেটিংস থেকে ব্যাংক অ্যাকাউন্ট কনফিগার করুন</p>
 				</div>
 			</div>
-			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-xs px-3 py-1 self-start sm:self-auto">
-				স্বয়ংক্রিয় উইকলি ট্রান্সফার সক্রিয়
-			</Badge>
+			<div class="flex items-center gap-2.5 self-start sm:self-auto">
+				<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-xs px-3 py-1">
+					স্বয়ংক্রিয় উইকলি ট্রান্সফার সক্রিয়
+				</Badge>
+				<a href="/rider/cashout">
+					<Button size="sm" class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-9 px-4 cursor-pointer">
+						ক্যাশআউট করুন
+					</Button>
+				</a>
+			</div>
 		</div>
 
 		<!-- Completed Deliveries Table -->
@@ -196,7 +229,7 @@
 										</span>
 									</td>
 									<td class="py-3.5 px-5 font-mono font-bold text-[#5B4DFF]">
-										৳{delivery.grand_total}
+										৳{(((delivery.total_amount ?? delivery.grand_total ?? 0) / 100)).toFixed(0)}
 									</td>
 									<td class="py-3.5 px-5 text-slate-500 font-medium">
 										{new Date(delivery.updated_at).toLocaleDateString('bn-BD')}

@@ -168,6 +168,7 @@ type ProductFormInput struct {
 type CategoryFormInput struct {
 	MerchantID uuid.UUID `json:"merchant_id" validate:"required"`
 	Name       string    `json:"name" validate:"required,min=2,max=100"`
+	NameBn     string    `json:"name_bn"`
 	SortOrder  int       `json:"sort_order"`
 	IsActive   bool      `json:"is_active"`
 }
