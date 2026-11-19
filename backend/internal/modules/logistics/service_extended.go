@@ -556,8 +556,8 @@ func generateRideStartPIN() string {
 }
 
 // sanitizeRideForDriver hides the passenger's 4-digit start_pin from the driver
-// so the driver must verify it in person from the passenger before starting the trip.
-func sanitizeRideForDriver(ride *models.RideTrip) *models.RideTrip {
+// and hides passenger phone & email until the ride has been accepted.
+func sanitizeRideForDriver(ride *models.RideTrip, isAccepted bool) *models.RideTrip {
 	if ride == nil {
 		return nil
 	}
@@ -571,6 +571,42 @@ func sanitizeRideForDriver(ride *models.RideTrip) *models.RideTrip {
 				copied.Metadata = models.JSON(b)
 			}
 		}
+	}
+	if copied.Rider != nil {
+		rCopied := *copied.Rider
+		if !isAccepted {
+			rCopied.Phone = ""
+			rCopied.Email = nil
+		}
+		copied.Rider = &rCopied
+	}
+	return &copied
+}
+
+// sanitizeRideForPassenger removes the driver's confidential documents, NID, license number,
+// bank details, total earnings, and personal email from passenger-facing responses.
+func sanitizeRideForPassenger(ride *models.RideTrip) *models.RideTrip {
+	if ride == nil {
+		return nil
+	}
+	copied := *ride
+	if ride.Driver != nil {
+		dCopied := *ride.Driver
+		dCopied.NIDNumber = nil
+		dCopied.LicenseNumber = nil
+		dCopied.LicenseExpiry = nil
+		dCopied.TotalEarnings = 0
+		dCopied.BankAccount = nil
+		dCopied.SOSContactName = nil
+		dCopied.SOSContactPhone = nil
+		dCopied.Documents = nil
+
+		if ride.Driver.User != nil {
+			uCopied := *ride.Driver.User
+			uCopied.Email = nil
+			dCopied.User = &uCopied
+		}
+		copied.Driver = &dCopied
 	}
 	return &copied
 }
@@ -602,34 +638,57 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		pickupLat, pickupLng = 23.7512, 90.3742
+		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		dropoffLat, dropoffLng = 23.7937, 90.4066
+		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
-	if distKm < 0.05 {
-		distKm = 0.5
+	if distKm < 0.20 {
+		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
 	}
-	distMeters := int(distKm * 1000)
-	estMin := int(math.Max(5, math.Round(distKm*3.5)))
+	if distKm > 250.0 {
+		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+	}
+
+	// Approximate realistic road routing distance for Bangladesh cities
+	roadDistKm := math.Round(distKm*1.30*100) / 100
+	distMeters := int(roadDistKm * 1000)
+	estMin := int(math.Max(5, math.Round(roadDistKm*3.5)))
 	if eta, err := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng); err == nil && eta != nil && eta.EstimatedMinutes > 0 {
 		estMin = eta.EstimatedMinutes
 	}
 	durSeconds := estMin * 60
 
-	fare := s.calculateRideFare(req.VehicleType, distKm)
-	payMethod := req.PaymentMethod
-	if strings.TrimSpace(payMethod) == "" {
+	fare := s.calculateRideFare(req.VehicleType, roadDistKm)
+
+	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
+	if payMethod == "" {
 		payMethod = "cash"
+	}
+	switch payMethod {
+	case "cash", "wallet", "bkash", "nagad", "card":
+		// valid
+	default:
+		return nil, errors.New("অবৈধ পেমেন্ট মেথড (ক্যাশ, কাজী ওয়ালেট বা বিকাশ নির্বাচন করুন)")
+	}
+
+	if payMethod == "wallet" {
+		var w models.Wallet
+		if err := s.db.WithContext(ctx).Where("user_id = ? AND is_active = true", riderID).First(&w).Error; err != nil {
+			return nil, errors.New("আপনার কোনো সক্রিয় ওয়ালেট নেই — ওয়ালেট তৈরি বা টপ-আপ করুন")
+		}
+		if w.Balance < fare.TotalFare {
+			return nil, fmt.Errorf("আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ওয়ালেট টপ-আপ করুন অথবা ক্যাশ বেছে নিন।", fare.TotalFare/100, w.Balance/100)
+		}
 	}
 
 	startPIN := generateRideStartPIN()
 	metaBytes, _ := json.Marshal(map[string]interface{}{
 		"start_pin":         startPIN,
 		"estimated_minutes": estMin,
-		"distance_km":       math.Round(distKm*100) / 100,
+		"distance_km":       roadDistKm,
 	})
 	meta := models.JSON(metaBytes)
 
@@ -742,32 +801,39 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	// Return freshly preloaded ride so Passenger sees full details + 4-digit start_pin
 	loaded, err := s.repo.GetRideTripByID(ctx, ride.ID)
 	if err == nil && loaded != nil {
-		return loaded, nil
+		return sanitizeRideForPassenger(loaded), nil
 	}
-	return ride, nil
+	return sanitizeRideForPassenger(ride), nil
 }
 
 func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRideRequest) (*RideFareEstimate, error) {
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		pickupLat, pickupLng = 23.7512, 90.3742
+		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		dropoffLat, dropoffLng = 23.7937, 90.4066
+		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
-	if distKm < 0.05 {
-		distKm = 0.5
+	if distKm < 0.20 {
+		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
 	}
-	fare := s.calculateRideFare(req.VehicleType, distKm)
+	if distKm > 250.0 {
+		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+	}
+
+	roadDistKm := math.Round(distKm*1.30*100) / 100
+	fare := s.calculateRideFare(req.VehicleType, roadDistKm)
 
 	eta, _ := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng)
-	if eta != nil {
+	if eta != nil && eta.EstimatedMinutes > 0 {
 		fare.EstimatedMinutes = eta.EstimatedMinutes
+	} else {
+		fare.EstimatedMinutes = int(math.Max(5, math.Round(roadDistKm*3.5)))
 	}
-	fare.DistanceKm = math.Round(distKm*100) / 100
+	fare.DistanceKm = roadDistKm
 
 	return &fare, nil
 }
@@ -778,11 +844,11 @@ func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUse
 		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
 	}
 	if ride.RiderID == requesterUserID {
-		return ride, nil
+		return sanitizeRideForPassenger(ride), nil
 	}
 	driver, _ := s.repo.FindDriverByUserID(ctx, requesterUserID)
 	if driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID {
-		return sanitizeRideForDriver(ride), nil
+		return sanitizeRideForDriver(ride, true), nil
 	}
 	return nil, errors.New("এই রাইড দেখার অনুমতি নেই")
 }
@@ -810,20 +876,29 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 	driver, _ := s.repo.FindDriverByID(ctx, driverID)
 
 	matched := make([]models.RideTrip, 0, len(rides))
-	others := make([]models.RideTrip, 0, len(rides))
 	for i := range rides {
 		// Never show a driver their own passenger ride booking in their captain queue
 		if driver != nil && rides[i].RiderID == driver.UserID {
 			continue
 		}
-		clean := *sanitizeRideForDriver(&rides[i])
-		if driver != nil && driver.VehicleType != nil && rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
-			matched = append(matched, clean)
-		} else {
-			others = append(others, clean)
+		// Privacy: driver hasn't accepted yet, strip passenger phone & email
+		clean := *sanitizeRideForDriver(&rides[i], false)
+		if driver != nil && driver.VehicleType != nil {
+			// Strict vehicle compatibility
+			if !rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
+				continue
+			}
+			// Distance filter: If driver has GPS location, only show within 15 km
+			if driver.CurrentLocation != nil && (driver.CurrentLocation.Lat != 0 || driver.CurrentLocation.Lng != 0) {
+				dKm := haversineDistance(driver.CurrentLocation.Lat, driver.CurrentLocation.Lng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)
+				if dKm > 15.0 {
+					continue
+				}
+			}
 		}
+		matched = append(matched, clean)
 	}
-	return append(matched, others...), nil
+	return matched, nil
 }
 
 func (s *logisticsService) GetDriverActiveRide(ctx context.Context, driverID uuid.UUID) (*models.RideTrip, error) {
@@ -831,7 +906,7 @@ func (s *logisticsService) GetDriverActiveRide(ctx context.Context, driverID uui
 	if err != nil || ride == nil {
 		return nil, err
 	}
-	return sanitizeRideForDriver(ride), nil
+	return sanitizeRideForDriver(ride, true), nil
 }
 
 func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error) {
@@ -852,6 +927,11 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 	}
 	if ride.RiderID == driver.UserID {
 		return nil, errors.New("নিজের বুক করা রাইড নিজে গ্রহণ করা যাবে না")
+	}
+
+	// Verify vehicle type compatibility
+	if driver.VehicleType != nil && !rideMatchesDriverVehicle(*driver.VehicleType, ride.VehicleType) {
+		return nil, fmt.Errorf("আপনার নিবন্ধিত বাহনের ধরন (%s) দিয়ে এই %s রাইড গ্রহণ করা যাবে না", *driver.VehicleType, ride.VehicleType)
 	}
 
 	// Atomic compare-and-swap accept (race-condition safe)
@@ -887,7 +967,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 	if err != nil || updated == nil {
 		return nil, errors.New("রাইড লোড করা যায়নি")
 	}
-	return sanitizeRideForDriver(updated), nil
+	return sanitizeRideForDriver(updated, true), nil
 }
 
 func (s *logisticsService) GetDriverRideHistory(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.RideTrip, error) {
@@ -897,7 +977,7 @@ func (s *logisticsService) GetDriverRideHistory(ctx context.Context, driverID uu
 	}
 	out := make([]models.RideTrip, 0, len(trips))
 	for i := range trips {
-		out = append(out, *sanitizeRideForDriver(&trips[i]))
+		out = append(out, *sanitizeRideForDriver(&trips[i], true))
 	}
 	return out, nil
 }
@@ -966,6 +1046,42 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		if ride.Status == models.RideStatusInProgress && isPassenger {
 			return nil, errors.New("চলমান যাত্রা প্যাসেঞ্জার বাতিল করতে পারবে না")
 		}
+		if isAssignedDriver && !isPassenger && (ride.Status == models.RideStatusAccepted || ride.Status == models.RideStatusDriverArriving) {
+			// Driver is cancelling after accepting, but before trip starts.
+			// Do NOT cancel the passenger's whole ride; reset to requested so other drivers can pick it up!
+			updates["status"] = models.RideStatusRequested
+			updates["driver_id"] = nil
+			updates["accepted_at"] = nil
+			reason := "ড্রাইভার রাইড বাতিল করেছেন"
+			if strings.TrimSpace(req.Reason) != "" {
+				reason = strings.TrimSpace(req.Reason)
+			}
+			updates["cancel_reason"] = reason
+
+			if err := s.repo.UpdateRideTrip(ctx, rideID, updates); err != nil {
+				return nil, err
+			}
+			if ride.DriverID != nil {
+				s.refreshDriverAvailability(ctx, *ride.DriverID)
+			}
+
+			// Notify passenger that another driver is being searched
+			if s.producer != nil {
+				go func(passengerID uuid.UUID) {
+					_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
+						UserID:  passengerID.String(),
+						Title:   "ড্রাইভার পুনরায় খোঁজা হচ্ছে",
+						Message: "আপনার পূর্বের ড্রাইভার রাইডটি বাতিল করেছেন। নিকটস্থ অন্য ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হচ্ছে।",
+						Type:    "RIDE_REDISPATCH",
+						Channel: "push",
+					})
+				}(ride.RiderID)
+			}
+
+			updated, _ := s.repo.GetRideTripByID(ctx, rideID)
+			return sanitizeRideForDriver(updated, false), nil
+		}
+
 		updates["cancelled_at"] = now
 		if isAssignedDriver && !isPassenger {
 			updates["cancelled_by"] = "driver"
@@ -986,7 +1102,45 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 
 	// Side effects on terminal transitions
 	if target == models.RideStatusCompleted && ride.DriverID != nil {
-		// Credit driver_earnings idempotently in BST date bucket, update driver totals & active shift
+		// 1. Process Passenger Wallet deduction if payment method is wallet
+		if ride.PaymentMethod != nil && strings.EqualFold(*ride.PaymentMethod, "wallet") && ride.TotalFare > 0 && s.db != nil {
+			var w models.Wallet
+			if err := s.db.WithContext(ctx).Where("user_id = ? AND is_active = true", ride.RiderID).First(&w).Error; err == nil {
+				balanceAfter := w.Balance - ride.TotalFare
+				if err := s.db.WithContext(ctx).Model(&w).Update("balance", balanceAfter).Error; err == nil {
+					refType := "ride"
+					desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(ride.VehicleType))
+					txLog := models.WalletTransaction{
+						ID:            uuid.New(),
+						WalletID:      w.ID,
+						Type:          models.WalletTxDebit,
+						Amount:        ride.TotalFare,
+						BalanceAfter:  balanceAfter,
+						ReferenceType: &refType,
+						ReferenceID:   &ride.ID,
+						Description:   &desc,
+						CreatedAt:     now,
+					}
+					_ = s.db.WithContext(ctx).Create(&txLog).Error
+					if s.rdb != nil {
+						_ = s.rdb.Del(ctx, fmt.Sprintf("wallet:balance:%s", ride.RiderID.String()))
+					}
+					if s.producer != nil {
+						go func(pID uuid.UUID, fare int64) {
+							_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
+								UserID:  pID.String(),
+								Title:   "ওয়ালেট থেকে ভাড়া পরিশোধ",
+								Message: fmt.Sprintf("আপনার রাইডের ভাড়া ৳%d ওয়ালেট থেকে সফলভাবে কাটা হয়েছে।", fare/100),
+								Type:    "PAYMENT_SUCCESS",
+								Channel: "push",
+							})
+						}(ride.RiderID, ride.TotalFare)
+					}
+				}
+			}
+		}
+
+		// 2. Credit driver_earnings idempotently in BST date bucket, update driver totals & active shift
 		if s.db != nil && ride.TotalFare > 0 {
 			var existingCnt int64
 			_ = s.db.WithContext(ctx).Model(&models.DriverEarning{}).
@@ -1032,17 +1186,29 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		return nil, err
 	}
 	if isAssignedDriver && !isPassenger {
-		return sanitizeRideForDriver(updated), nil
+		return sanitizeRideForDriver(updated, true), nil
 	}
-	return updated, nil
+	return sanitizeRideForPassenger(updated), nil
 }
 
 func (s *logisticsService) GetActiveRide(ctx context.Context, riderID uuid.UUID) (*models.RideTrip, error) {
-	return s.repo.GetActiveRideByRider(ctx, riderID)
+	ride, err := s.repo.GetActiveRideByRider(ctx, riderID)
+	if err != nil || ride == nil {
+		return nil, err
+	}
+	return sanitizeRideForPassenger(ride), nil
 }
 
 func (s *logisticsService) GetRiderTrips(ctx context.Context, riderID uuid.UUID, limit, offset int) ([]models.RideTrip, error) {
-	return s.repo.GetRiderTrips(ctx, riderID, limit, offset)
+	trips, err := s.repo.GetRiderTrips(ctx, riderID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.RideTrip, 0, len(trips))
+	for i := range trips {
+		out = append(out, *sanitizeRideForPassenger(&trips[i]))
+	}
+	return out, nil
 }
 
 func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, rating int16, raterUserID uuid.UUID) error {
@@ -1062,10 +1228,16 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 	if ride.RiderID == raterUserID {
 		field = "rating_by_rider"
 		isPassengerRatingDriver = true
+		if ride.RatingByRider != nil {
+			return errors.New("আপনি ইতিমধ্যে এই রাইডে রেটিং দিয়েছেন")
+		}
 	} else {
 		driver, _ := s.repo.FindDriverByUserID(ctx, raterUserID)
 		if driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID {
 			field = "rating_by_driver"
+			if ride.RatingByDriver != nil {
+				return errors.New("আপনি ইতিমধ্যে এই প্যাসেঞ্জারকে রেটিং দিয়েছেন")
+			}
 		}
 	}
 	if field == "" {
@@ -1098,18 +1270,20 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 
 func (s *logisticsService) calculateRideFare(vehicleType string, distKm float64) RideFareEstimate {
 	var baseFare, perKmFare int64
+	var minFare int64
 	switch vehicleType {
 	case models.RideVehicleBike:
-		baseFare, perKmFare = 2500, 1200
+		baseFare, perKmFare, minFare = 3000, 1500, 4000
 	case models.RideVehicleCar:
-		baseFare, perKmFare = 6000, 2000
+		baseFare, perKmFare, minFare = 7000, 2500, 10000
 	case models.RideVehiclePremium:
-		baseFare, perKmFare = 10000, 3500
-	default: // shuttle
-		baseFare, perKmFare = 1500, 800
+		baseFare, perKmFare, minFare = 12000, 4000, 18000
+	case models.RideVehicleShuttle:
+		baseFare, perKmFare, minFare = 15000, 3500, 20000
+	default:
+		baseFare, perKmFare, minFare = 3000, 1500, 4000
 	}
 
-	var minFare int64 = baseFare
 	if s.db != nil {
 		var cfg struct {
 			BaseFare  int64
@@ -1151,10 +1325,20 @@ func (s *logisticsService) calculateRideFare(vehicleType string, distKm float64)
 			surgeMultiplier = liveSurge
 		}
 	}
-	if surgeMultiplier <= 1.0 {
-		hour := time.Now().UTC().Add(6 * time.Hour).Hour()
-		if (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) {
-			surgeMultiplier = 1.3
+
+	// Dynamic peak surge is only applied if configured in pricing_configs (peak_multiplier > 1.0)
+	if surgeMultiplier <= 1.0 && s.db != nil {
+		var peakCfg float64
+		_ = s.db.Raw(`
+			SELECT COALESCE(MAX(peak_multiplier::float8), 1.0)
+			FROM pricing_configs
+			WHERE config_type LIKE 'ride%' AND is_active = true
+		`).Scan(&peakCfg)
+		if peakCfg > 1.0 {
+			hour := time.Now().UTC().Add(6 * time.Hour).Hour()
+			if (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) {
+				surgeMultiplier = peakCfg
+			}
 		}
 	}
 

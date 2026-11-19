@@ -15,6 +15,9 @@ import (
 )
 
 func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	// Public ride fare estimate for both logged-in and guest users
+	r.Post("/rides/estimate", h.GetRideEstimate)
+
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 
@@ -73,7 +76,6 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware f
 		protected.Get("/eta", h.CalculateETA)
 
 		// Ride-hailing (Customer)
-		protected.Post("/rides/estimate", h.GetRideEstimate)
 		protected.Post("/rides/request", h.RequestRide)
 		protected.Get("/rides/active", h.GetActiveRide)
 		protected.Get("/rides/history", h.GetRiderTrips)
@@ -763,7 +765,7 @@ func (h *LogisticsHandler) GetRideEstimate(w http.ResponseWriter, r *http.Reques
 	}
 	estimate, err := h.service.GetRideEstimate(r.Context(), &req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Fare estimate", estimate)
