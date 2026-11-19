@@ -214,6 +214,7 @@ type RequestRideRequest struct {
 	DropoffLng     float64 `json:"dropoff_lng" validate:"required"`
 	DropoffAddress string  `json:"dropoff_address,omitempty"`
 	PaymentMethod  string  `json:"payment_method,omitempty"`
+	ExpectedFare   *int64  `json:"expected_fare,omitempty"`
 }
 
 type RideFareEstimate struct {
@@ -237,4 +238,10 @@ type CancelRideRequest struct {
 
 type RateRideRequest struct {
 	Rating int16  `json:"rating" validate:"required,min=1,max=5"`
+}
+
+type GeocodeLocation struct {
+	DisplayName string  `json:"display_name"`
+	Lat         float64 `json:"lat"`
+	Lng         float64 `json:"lng"`
 }

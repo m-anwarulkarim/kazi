@@ -15,8 +15,9 @@ import (
 )
 
 func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
-	// Public ride fare estimate for both logged-in and guest users
+	// Public endpoints for both logged-in and guest users
 	r.Post("/rides/estimate", h.GetRideEstimate)
+	r.Get("/geocode", h.GeocodeSearch)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
@@ -974,4 +975,18 @@ func (h *LogisticsHandler) GetDriverRideHistory(w http.ResponseWriter, r *http.R
 		return
 	}
 	response.Success(w, http.StatusOK, "Driver ride history", trips)
+}
+
+func (h *LogisticsHandler) GeocodeSearch(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len(q) < 2 {
+		response.Success(w, http.StatusOK, "Locations", []GeocodeLocation{})
+		return
+	}
+	results, err := h.service.GeocodeSearch(r.Context(), q)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Locations", results)
 }

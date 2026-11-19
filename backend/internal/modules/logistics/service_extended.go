@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -15,6 +18,9 @@ import (
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/modules/payment"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -629,10 +635,218 @@ func isValidBangladeshCoord(lat, lng float64) bool {
 	return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8
 }
 
+func isDriverInCancelledList(metadata models.JSON, driverID uuid.UUID) bool {
+	if len(metadata) == 0 {
+		return false
+	}
+	var metaMap map[string]interface{}
+	if err := json.Unmarshal(metadata, &metaMap); err != nil {
+		return false
+	}
+	raw, ok := metaMap["cancelled_driver_ids"].([]interface{})
+	if !ok {
+		return false
+	}
+	dStr := driverID.String()
+	for _, item := range raw {
+		if s, ok := item.(string); ok && s == dStr {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]GeocodeLocation, error) {
+	trimmed := strings.TrimSpace(query)
+	if len(trimmed) < 2 {
+		return []GeocodeLocation{}, nil
+	}
+
+	cacheKey := fmt.Sprintf("geocode:search:%s", url.QueryEscape(strings.ToLower(trimmed)))
+	if s.rdb != nil {
+		if cached, err := s.rdb.Get(ctx, cacheKey).Result(); err == nil && cached != "" {
+			var results []GeocodeLocation
+			if err := json.Unmarshal([]byte(cached), &results); err == nil && len(results) > 0 {
+				return results, nil
+			}
+		}
+	}
+
+	searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&countrycodes=bd&limit=6&addressdetails=1",
+		url.QueryEscape(trimmed+", Bangladesh"))
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
+	req.Header.Set("Accept-Language", "bn,en;q=0.8")
+
+	client := &http.Client{Timeout: 4 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return []GeocodeLocation{}, nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return []GeocodeLocation{}, nil
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return []GeocodeLocation{}, nil
+	}
+
+	var rawList []struct {
+		DisplayName string `json:"display_name"`
+		Lat         string `json:"lat"`
+		Lon         string `json:"lon"`
+	}
+	if err := json.Unmarshal(bodyBytes, &rawList); err != nil {
+		return []GeocodeLocation{}, nil
+	}
+
+	results := make([]GeocodeLocation, 0, len(rawList))
+	for _, item := range rawList {
+		var lat, lng float64
+		fmt.Sscanf(item.Lat, "%f", &lat)
+		fmt.Sscanf(item.Lon, "%f", &lng)
+		if isValidBangladeshCoord(lat, lng) {
+			parts := strings.Split(item.DisplayName, ",")
+			shortName := item.DisplayName
+			if len(parts) > 3 {
+				shortName = strings.TrimSpace(strings.Join(parts[:3], ", "))
+			}
+			results = append(results, GeocodeLocation{
+				DisplayName: shortName,
+				Lat:         lat,
+				Lng:         lng,
+			})
+		}
+	}
+
+	if s.rdb != nil && len(results) > 0 {
+		if bytes, err := json.Marshal(results); err == nil {
+			_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+		}
+	}
+
+	return results, nil
+}
+
+func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *models.RideTrip, excludeDriverID *uuid.UUID) {
+	if s.producer != nil {
+		go func(ride *models.RideTrip) {
+			_ = s.producer.Publish(context.Background(), "ride.requested", ride.ID.String(), map[string]interface{}{
+				"ride_id":      ride.ID.String(),
+				"vehicle_type": ride.VehicleType,
+				"pickup_lat":   ride.PickupLocation.Lat,
+				"pickup_lng":   ride.PickupLocation.Lng,
+				"total_fare":   ride.TotalFare,
+			})
+		}(r)
+	}
+
+	go func(ride *models.RideTrip) {
+		if s.db == nil {
+			return
+		}
+		var nearbyDrivers []struct {
+			UserID   uuid.UUID `gorm:"column:user_id"`
+			DriverID uuid.UUID `gorm:"column:id"`
+		}
+		excludeClause := "d.user_id <> ?"
+		args := []interface{}{ride.RiderID}
+		if excludeDriverID != nil && *excludeDriverID != uuid.Nil {
+			excludeClause += " AND d.id <> ?"
+			args = append(args, *excludeDriverID)
+		}
+		args = append(args, ride.PickupLocation.Lng, ride.PickupLocation.Lat)
+
+		_ = s.db.Raw(fmt.Sprintf(`
+			SELECT d.user_id, d.id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL
+			  AND d.is_verified = true
+			  AND d.status IN ('online', 'busy')
+			  AND %s
+			ORDER BY
+				CASE WHEN d.current_location IS NOT NULL
+					THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+					ELSE 999999999 END ASC
+			LIMIT 8
+		`, excludeClause), args...).Scan(&nearbyDrivers)
+
+		pAddress := "পিকআপ পয়েন্ট"
+		if ride.PickupAddress != nil && *ride.PickupAddress != "" {
+			pAddress = *ride.PickupAddress
+		}
+		dAddress := "গন্তব্য পয়েন্ট"
+		if ride.DropoffAddress != nil && *ride.DropoffAddress != "" {
+			dAddress = *ride.DropoffAddress
+		}
+		fareBDT := ride.TotalFare / 100
+		for _, nd := range nearbyDrivers {
+			if nd.UserID == uuid.Nil {
+				continue
+			}
+			dataMap := map[string]interface{}{
+				"entity_type":  "ride",
+				"entity_id":    ride.ID.String(),
+				"vehicle_type": ride.VehicleType,
+				"total_fare":   ride.TotalFare,
+			}
+			dataJSON, _ := json.Marshal(dataMap)
+			title := "কাছেই নতুন রাইড রিকোয়েস্ট!"
+			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT)
+			_ = s.db.Exec(`
+				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
+			`, nd.UserID, title, bodyText, string(dataJSON))
+			if s.rdb != nil {
+				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
+				notification.PublishRealtime(context.Background(), s.rdb, nd.UserID, notification.NotifWSMessage{
+					Type:      "notification",
+					NotifType: "ride_requested",
+					Title:     title,
+					Body:      bodyText,
+					Data:      json.RawMessage(dataJSON),
+					Timestamp: time.Now().UTC().Unix(),
+				})
+			}
+			if s.pusher != nil {
+				pctx, pcancel := context.WithTimeout(context.Background(), 10*time.Second)
+				var tokens []string
+				if err := s.db.WithContext(pctx).Model(&models.PushToken{}).
+					Where("user_id = ? AND is_active = true", nd.UserID).Pluck("token", &tokens).Error; err == nil && len(tokens) > 0 {
+					pushData := map[string]string{
+						"type":      "ride_requested",
+						"ride_id":   ride.ID.String(),
+						"click_url": "/rider/rides",
+					}
+					_ = s.pusher.SendMulti(pctx, tokens, title, bodyText, pushData)
+				}
+				pcancel()
+			}
+		}
+	}(r)
+}
+
 func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, req *RequestRideRequest) (*models.RideTrip, error) {
 	existing, _ := s.repo.GetActiveRideByRider(ctx, riderID)
 	if existing != nil {
-		return nil, errors.New("আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে")
+		if existing.Status == models.RideStatusRequested && time.Since(existing.RequestedAt) > 5*time.Minute {
+			now := time.Now().UTC()
+			_ = s.repo.UpdateRideTrip(ctx, existing.ID, map[string]interface{}{
+				"status":        models.RideStatusCancelled,
+				"cancelled_at":  now,
+				"cancelled_by":  "system",
+				"cancel_reason": "no_driver_found",
+			})
+		} else {
+			return nil, errors.New("আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে")
+		}
 	}
 
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
@@ -662,6 +876,14 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	durSeconds := estMin * 60
 
 	fare := s.calculateRideFare(req.VehicleType, roadDistKm)
+
+	// Price-change protection: if surge kicked in and fare increased significantly since user checked estimate
+	if req.ExpectedFare != nil && *req.ExpectedFare > 0 {
+		diff := fare.TotalFare - *req.ExpectedFare
+		if diff > 500 { // more than ৳5 increase
+			return nil, fmt.Errorf("ভাড়া পরিবর্তিত হয়েছে (পূর্বে ছিল ৳%d, বর্তমানে ৳%d)। নতুন ভাড়ায় নিশ্চিত করতে আবার ক্লিক করুন।", *req.ExpectedFare/100, fare.TotalFare/100)
+		}
+	}
 
 	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
 	if payMethod == "" {
@@ -713,90 +935,8 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		return nil, err
 	}
 
-	// Broadcast ride request to nearby online drivers via event bus and in-app notifications
-	if s.producer != nil {
-		go func(r *models.RideTrip) {
-			_ = s.producer.Publish(context.Background(), "ride.requested", r.ID.String(), map[string]interface{}{
-				"ride_id":      r.ID.String(),
-				"vehicle_type": r.VehicleType,
-				"pickup_lat":   r.PickupLocation.Lat,
-				"pickup_lng":   r.PickupLocation.Lng,
-				"total_fare":   r.TotalFare,
-			})
-		}(ride)
-	}
-
-	go func(r *models.RideTrip) {
-		var nearbyDrivers []struct {
-			UserID uuid.UUID `gorm:"column:user_id"`
-		}
-		_ = s.db.Raw(`
-			SELECT d.user_id
-			FROM drivers d
-			WHERE d.deleted_at IS NULL
-			  AND d.is_verified = true
-			  AND d.status IN ('online', 'busy')
-			  AND d.user_id <> ?
-			ORDER BY
-				CASE WHEN d.current_location IS NOT NULL
-					THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
-					ELSE 999999999 END ASC
-			LIMIT 5
-		`, r.RiderID, r.PickupLocation.Lng, r.PickupLocation.Lat).Scan(&nearbyDrivers)
-
-		pAddress := "পিকআপ পয়েন্ট"
-		if r.PickupAddress != nil && *r.PickupAddress != "" {
-			pAddress = *r.PickupAddress
-		}
-		dAddress := "গন্তব্য পয়েন্ট"
-		if r.DropoffAddress != nil && *r.DropoffAddress != "" {
-			dAddress = *r.DropoffAddress
-		}
-		fareBDT := r.TotalFare / 100
-		for _, nd := range nearbyDrivers {
-			if nd.UserID == uuid.Nil {
-				continue
-			}
-			dataMap := map[string]interface{}{
-				"entity_type":  "ride",
-				"entity_id":    r.ID.String(),
-				"vehicle_type": r.VehicleType,
-				"total_fare":   r.TotalFare,
-			}
-			dataJSON, _ := json.Marshal(dataMap)
-			title := "কাছেই নতুন রাইড রিকোয়েস্ট!"
-			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT)
-			_ = s.db.Exec(`
-				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
-				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
-			`, nd.UserID, title, bodyText, string(dataJSON))
-			if s.rdb != nil {
-				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
-				notification.PublishRealtime(context.Background(), s.rdb, nd.UserID, notification.NotifWSMessage{
-					Type:      "notification",
-					NotifType: "ride_requested",
-					Title:     title,
-					Body:      bodyText,
-					Data:      json.RawMessage(dataJSON),
-					Timestamp: time.Now().UTC().Unix(),
-				})
-			}
-			if s.pusher != nil {
-				pctx, pcancel := context.WithTimeout(context.Background(), 10*time.Second)
-				var tokens []string
-				if err := s.db.WithContext(pctx).Model(&models.PushToken{}).
-					Where("user_id = ? AND is_active = true", nd.UserID).Pluck("token", &tokens).Error; err == nil && len(tokens) > 0 {
-					pushData := map[string]string{
-						"type":      "ride_requested",
-						"ride_id":   r.ID.String(),
-						"click_url": "/rider/rides",
-					}
-					_ = s.pusher.SendMulti(pctx, tokens, title, bodyText, pushData)
-				}
-				pcancel()
-			}
-		}
-	}(ride)
+	// Broadcast ride request to nearby online drivers
+	s.notifyNearbyDriversForRide(ctx, ride, nil)
 
 	// Return freshly preloaded ride so Passenger sees full details + 4-digit start_pin
 	loaded, err := s.repo.GetRideTripByID(ctx, ride.ID)
@@ -877,6 +1017,14 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 
 	matched := make([]models.RideTrip, 0, len(rides))
 	for i := range rides {
+		// Skip expired requests older than 5 minutes
+		if time.Since(rides[i].RequestedAt) > 5*time.Minute {
+			continue
+		}
+		// Do not show rides this driver previously cancelled
+		if isDriverInCancelledList(rides[i].Metadata, driverID) {
+			continue
+		}
 		// Never show a driver their own passenger ride booking in their captain queue
 		if driver != nil && rides[i].RiderID == driver.UserID {
 			continue
@@ -918,6 +1066,14 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 
 	// Prevent driver from accepting their own passenger booking
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
+	if err != nil || ride == nil {
+		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
+	}
+
+	// Check if this driver previously cancelled this ride
+	if isDriverInCancelledList(ride.Metadata, driverID) {
+		return nil, errors.New("আপনি পূর্বে এই রাইডটি বাতিল করেছেন, তাই পুনরায় গ্রহণ করতে পারবেন না")
+	}
 	if err != nil || ride == nil {
 		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
 	}
@@ -1052,18 +1208,39 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 			updates["status"] = models.RideStatusRequested
 			updates["driver_id"] = nil
 			updates["accepted_at"] = nil
+			updates["cancelled_by"] = "driver"
 			reason := "ড্রাইভার রাইড বাতিল করেছেন"
 			if strings.TrimSpace(req.Reason) != "" {
 				reason = strings.TrimSpace(req.Reason)
 			}
 			updates["cancel_reason"] = reason
 
+			// Record cancelled driver ID in metadata to prevent accept loop
+			var metaMap map[string]interface{}
+			if len(ride.Metadata) > 0 {
+				_ = json.Unmarshal(ride.Metadata, &metaMap)
+			}
+			if metaMap == nil {
+				metaMap = make(map[string]interface{})
+			}
+			var cancelledIDs []string
+			if rawList, ok := metaMap["cancelled_driver_ids"].([]interface{}); ok {
+				for _, item := range rawList {
+					if sItem, ok := item.(string); ok {
+						cancelledIDs = append(cancelledIDs, sItem)
+					}
+				}
+			}
+			cancellingDriverID := *ride.DriverID
+			cancelledIDs = append(cancelledIDs, cancellingDriverID.String())
+			metaMap["cancelled_driver_ids"] = cancelledIDs
+			metaBytes, _ := json.Marshal(metaMap)
+			updates["metadata"] = models.JSON(metaBytes)
+
 			if err := s.repo.UpdateRideTrip(ctx, rideID, updates); err != nil {
 				return nil, err
 			}
-			if ride.DriverID != nil {
-				s.refreshDriverAvailability(ctx, *ride.DriverID)
-			}
+			s.refreshDriverAvailability(ctx, cancellingDriverID)
 
 			// Notify passenger that another driver is being searched
 			if s.producer != nil {
@@ -1077,6 +1254,9 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 					})
 				}(ride.RiderID)
 			}
+
+			// Broadcast ride redispatch to other nearby drivers (excluding the cancelling driver)
+			s.notifyNearbyDriversForRide(ctx, ride, &cancellingDriverID)
 
 			updated, _ := s.repo.GetRideTripByID(ctx, rideID)
 			return sanitizeRideForDriver(updated, false), nil
@@ -1096,87 +1276,177 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		return nil, errors.New("অবৈধ রাইড স্ট্যাটাস")
 	}
 
-	if err := s.repo.UpdateRideTrip(ctx, rideID, updates); err != nil {
-		return nil, err
-	}
+	if target == models.RideStatusCompleted {
+		if s.db == nil {
+			return nil, errors.New("ডাটাবেস কানেকশন অনুপলব্ধ")
+		}
 
-	// Side effects on terminal transitions
-	if target == models.RideStatusCompleted && ride.DriverID != nil {
-		// 1. Process Passenger Wallet deduction if payment method is wallet
-		if ride.PaymentMethod != nil && strings.EqualFold(*ride.PaymentMethod, "wallet") && ride.TotalFare > 0 && s.db != nil {
-			var w models.Wallet
-			if err := s.db.WithContext(ctx).Where("user_id = ? AND is_active = true", ride.RiderID).First(&w).Error; err == nil {
-				balanceAfter := w.Balance - ride.TotalFare
-				if err := s.db.WithContext(ctx).Model(&w).Update("balance", balanceAfter).Error; err == nil {
+		payMethod := "cash"
+		if ride.PaymentMethod != nil {
+			payMethod = strings.ToLower(strings.TrimSpace(*ride.PaymentMethod))
+		}
+
+		err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			var locked models.RideTrip
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", rideID).First(&locked).Error; err != nil {
+				return err
+			}
+			if locked.Status == models.RideStatusCompleted {
+				return errors.New("এই রাইডটি ইতিমধ্যে সম্পন্ন হয়ে গেছে")
+			}
+
+			var paymentID *uuid.UUID
+
+			switch payMethod {
+			case "wallet":
+				if locked.TotalFare > 0 {
+					var w models.Wallet
+					if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+						Where("user_id = ? AND is_active = true", locked.RiderID).First(&w).Error; err != nil {
+						return errors.New("প্যাসেঞ্জারের সক্রিয় ওয়ালেট পাওয়া যায়নি")
+					}
+					if w.Balance < locked.TotalFare {
+						return fmt.Errorf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ব্যালেন্স টপ-আপ করুন।", locked.TotalFare/100, w.Balance/100)
+					}
+					balanceAfter := w.Balance - locked.TotalFare
+					if err := tx.Model(&w).Update("balance", balanceAfter).Error; err != nil {
+						return fmt.Errorf("ওয়ালেট ব্যালেন্স আপডেট ব্যর্থ: %w", err)
+					}
+					txID := uuid.New()
+					paymentID = &txID
 					refType := "ride"
-					desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(ride.VehicleType))
+					desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(locked.VehicleType))
 					txLog := models.WalletTransaction{
-						ID:            uuid.New(),
+						ID:            txID,
 						WalletID:      w.ID,
 						Type:          models.WalletTxDebit,
-						Amount:        ride.TotalFare,
+						Amount:        locked.TotalFare,
 						BalanceAfter:  balanceAfter,
 						ReferenceType: &refType,
-						ReferenceID:   &ride.ID,
+						ReferenceID:   &locked.ID,
 						Description:   &desc,
 						CreatedAt:     now,
 					}
-					_ = s.db.WithContext(ctx).Create(&txLog).Error
-					if s.rdb != nil {
-						_ = s.rdb.Del(ctx, fmt.Sprintf("wallet:balance:%s", ride.RiderID.String()))
-					}
-					if s.producer != nil {
-						go func(pID uuid.UUID, fare int64) {
-							_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
-								UserID:  pID.String(),
-								Title:   "ওয়ালেট থেকে ভাড়া পরিশোধ",
-								Message: fmt.Sprintf("আপনার রাইডের ভাড়া ৳%d ওয়ালেট থেকে সফলভাবে কাটা হয়েছে।", fare/100),
-								Type:    "PAYMENT_SUCCESS",
-								Channel: "push",
-							})
-						}(ride.RiderID, ride.TotalFare)
+					if err := tx.Create(&txLog).Error; err != nil {
+						return fmt.Errorf("ওয়ালেট ট্রানজ্যাকশন ব্যর্থ: %w", err)
 					}
 				}
-			}
-		}
 
-		// 2. Credit driver_earnings idempotently in BST date bucket, update driver totals & active shift
-		if s.db != nil && ride.TotalFare > 0 {
-			var existingCnt int64
-			_ = s.db.WithContext(ctx).Model(&models.DriverEarning{}).
-				Where("driver_id = ? AND order_id = ? AND type = 'delivery'", *ride.DriverID, ride.ID).
-				Count(&existingCnt).Error
-
-			if existingCnt == 0 {
-				earningType := "delivery"
-				desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(ride.VehicleType))
-				earning := models.DriverEarning{
-					ID:          uuid.New(),
-					PeriodDate:  bstDateForPeriod("daily"),
-					DriverID:    *ride.DriverID,
-					OrderID:     &ride.ID,
-					Type:        &earningType,
-					Amount:      ride.TotalFare,
-					Currency:    "BDT",
-					Description: &desc,
-					CreatedAt:   now,
+			case "bkash", "nagad", "card":
+				if locked.TotalFare > 0 {
+					pgID := uuid.New()
+					paymentID = &pgID
+					trxID := fmt.Sprintf("%s-%s-%s", strings.ToUpper(payMethod), now.Format("20060102"), pgID.String()[:8])
+					gatewayLog := payment.PaymentGatewayLog{
+						ID:        pgID,
+						OrderID:   locked.ID,
+						Gateway:   payMethod,
+						PaymentID: fmt.Sprintf("PAY-RIDE-%s", locked.ID.String()[:8]),
+						TrxID:     &trxID,
+						Amount:    locked.TotalFare,
+						Status:    "success",
+						CreatedAt: now,
+					}
+					if err := tx.Create(&gatewayLog).Error; err != nil {
+						return fmt.Errorf("ডিজিটাল পেমেন্ট লগ সংরক্ষণ ব্যর্থ: %w", err)
+					}
 				}
-				_ = s.db.WithContext(ctx).Create(&earning).Error
-				_ = s.db.WithContext(ctx).Exec(
-					`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
-					ride.TotalFare, *ride.DriverID,
-				).Error
-				_ = s.db.WithContext(ctx).Exec(`
-					UPDATE driver_shifts
-					SET total_deliveries = total_deliveries + 1,
-					    total_earned = total_earned + $1
-					WHERE driver_id = $2 AND ended_at IS NULL`, ride.TotalFare, *ride.DriverID).Error
+
+			case "cash":
+				if locked.DriverID != nil && locked.TotalFare > 0 {
+					_ = tx.Exec(`
+						INSERT INTO rider_cash_limits (id, rider_id, collected_cash, max_cash_limit, is_blocked, updated_at)
+						VALUES (gen_random_uuid(), $1, $2, 500000, false, now())
+						ON CONFLICT (rider_id) DO UPDATE SET
+							collected_cash = rider_cash_limits.collected_cash + EXCLUDED.collected_cash,
+							updated_at = now()
+					`, *locked.DriverID, locked.TotalFare).Error
+				}
 			}
+
+			// Update ride trip status to completed with payment_id
+			rideUpdates := map[string]interface{}{
+				"status":       models.RideStatusCompleted,
+				"completed_at": now,
+			}
+			if paymentID != nil {
+				rideUpdates["payment_id"] = paymentID
+			}
+			if err := tx.Model(&models.RideTrip{}).Where("id = ?", locked.ID).Updates(rideUpdates).Error; err != nil {
+				return err
+			}
+
+			// Credit Driver Earnings in same transaction
+			if locked.DriverID != nil && locked.TotalFare > 0 {
+				var existingCnt int64
+				_ = tx.Model(&models.DriverEarning{}).
+					Where("driver_id = ? AND order_id = ? AND type = 'delivery'", *locked.DriverID, locked.ID).
+					Count(&existingCnt).Error
+
+				if existingCnt == 0 {
+					earningType := "delivery"
+					desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(locked.VehicleType))
+					earning := models.DriverEarning{
+						ID:          uuid.New(),
+						PeriodDate:  bstDateForPeriod("daily"),
+						DriverID:    *locked.DriverID,
+						OrderID:     &locked.ID,
+						Type:        &earningType,
+						Amount:      locked.TotalFare,
+						Currency:    "BDT",
+						Description: &desc,
+						CreatedAt:   now,
+					}
+					if err := tx.Create(&earning).Error; err != nil {
+						return err
+					}
+					if err := tx.Exec(
+						`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
+						locked.TotalFare, *locked.DriverID,
+					).Error; err != nil {
+						return err
+					}
+					_ = tx.Exec(`
+						UPDATE driver_shifts
+						SET total_deliveries = total_deliveries + 1,
+						    total_earned = total_earned + $1
+						WHERE driver_id = $2 AND ended_at IS NULL`, locked.TotalFare, *locked.DriverID).Error
+				}
+			}
+
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
-		s.refreshDriverAvailability(ctx, *ride.DriverID)
-		s.RecordTripIncentives(ctx, *ride.DriverID, ride.TotalFare)
-	} else if target == models.RideStatusCancelled && ride.DriverID != nil {
-		s.refreshDriverAvailability(ctx, *ride.DriverID)
+
+		// Post-commit async side effects
+		if s.rdb != nil {
+			_ = s.rdb.Del(ctx, fmt.Sprintf("wallet:balance:%s", ride.RiderID.String()))
+		}
+		if s.producer != nil && ride.TotalFare > 0 {
+			go func(pID uuid.UUID, fare int64, method string) {
+				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
+					UserID:  pID.String(),
+					Title:   "ভাড়া পরিশোধ সফল হয়েছে",
+					Message: fmt.Sprintf("আপনার রাইডের ভাড়া ৳%d (%s) সফলভাবে পরিশোধ হয়েছে। কাজী ব্যবহারের জন্য ধন্যবাদ!", fare/100, strings.ToUpper(method)),
+					Type:    "PAYMENT_SUCCESS",
+					Channel: "push",
+				})
+			}(ride.RiderID, ride.TotalFare, payMethod)
+		}
+		if ride.DriverID != nil {
+			s.refreshDriverAvailability(ctx, *ride.DriverID)
+			s.RecordTripIncentives(ctx, *ride.DriverID, ride.TotalFare)
+		}
+	} else {
+		// Non-completed status updates
+		if err := s.repo.UpdateRideTrip(ctx, rideID, updates); err != nil {
+			return nil, err
+		}
+		if target == models.RideStatusCancelled && ride.DriverID != nil {
+			s.refreshDriverAvailability(ctx, *ride.DriverID)
+		}
 	}
 
 	s.notifyRideTransition(ctx, ride, target, isPassenger)
@@ -1195,6 +1465,28 @@ func (s *logisticsService) GetActiveRide(ctx context.Context, riderID uuid.UUID)
 	ride, err := s.repo.GetActiveRideByRider(ctx, riderID)
 	if err != nil || ride == nil {
 		return nil, err
+	}
+	// Auto-expire requests that have remained unmatched for > 5 minutes
+	if ride.Status == models.RideStatusRequested && time.Since(ride.RequestedAt) > 5*time.Minute {
+		now := time.Now().UTC()
+		_ = s.repo.UpdateRideTrip(ctx, ride.ID, map[string]interface{}{
+			"status":        models.RideStatusCancelled,
+			"cancelled_at":  now,
+			"cancelled_by":  "system",
+			"cancel_reason": "no_driver_found",
+		})
+		if s.producer != nil {
+			go func(pID uuid.UUID) {
+				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
+					UserID:  pID.String(),
+					Title:   "কোনো ড্রাইভার পাওয়া যায়নি",
+					Message: "দুঃখিত, এই মুহূর্তে কাছাকাছি কোনো চালক পাওয়া যায়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।",
+					Type:    "RIDE_EXPIRED",
+					Channel: "push",
+				})
+			}(riderID)
+		}
+		return nil, nil
 	}
 	return sanitizeRideForPassenger(ride), nil
 }

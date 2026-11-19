@@ -1,3 +1,5 @@
+import { i18n } from '$lib/i18n/index.svelte.js';
+
 const envApiUrl =
 	(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PUBLIC_API_URL) ||
 	'/api/v1';
@@ -139,7 +141,14 @@ class ApiClient {
 		try {
 			res = await fetch(url, opts);
 		} catch (err: unknown) {
-			throw new ApiError(0, err instanceof Error ? err.message : 'Network error — সার্ভার যোগাযোগে ত্রুটি');
+			throw new ApiError(
+				0,
+				err instanceof Error
+					? err.message
+					: i18n.isBangla
+						? 'সার্ভার যোগাযোগে ত্রুটি'
+						: 'Network error — could not reach server'
+			);
 		}
 
 		if (res.status === 401 && retry && this.getRefreshToken()) {
@@ -156,7 +165,12 @@ class ApiClient {
 			if (typeof window !== 'undefined') {
 				window.dispatchEvent(new CustomEvent('auth:expired'));
 			}
-			throw new ApiError(401, 'Session expired — পুনরায় লগইন করুন');
+			throw new ApiError(
+				401,
+				i18n.isBangla
+					? 'সেশন শেষ হয়েছে — পুনরায় লগইন করুন'
+					: 'Session expired — please sign in again'
+			);
 		}
 
 		return this.handleResponse<T>(res);

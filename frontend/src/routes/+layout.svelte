@@ -15,6 +15,7 @@
   import { publicTheme } from "$lib/stores/public-theme.svelte";
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
+  import { installToastI18n } from "$lib/utils/toast-i18n";
   import VoiceAssistant from "$lib/components/ai/voice-assistant.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
   import type { LayoutProps } from "./$types";
@@ -90,6 +91,7 @@
   });
 
   onMount(() => {
+    installToastI18n();
     customization.init();
     publicTheme.init();
     publicTheme.applyToDocument(isStandalonePortal);

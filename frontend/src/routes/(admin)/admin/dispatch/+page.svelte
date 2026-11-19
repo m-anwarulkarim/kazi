@@ -36,7 +36,9 @@
 		ShieldCheck,
 		FileText,
 		ChevronUp,
-		ChevronDown
+		ChevronDown,
+		LayoutList,
+		LayoutGrid
 	} from 'lucide-svelte';
 
 	interface DispatchDriver {
@@ -181,6 +183,8 @@
 	let activeTab = $state<VerticalTab>('orders');
 	let statusFilter = $state<StatusFilter>('all');
 	let searchQuery = $state('');
+	let viewMode = $state<'table' | 'cards'>('table');
+	let expandedRowId = $state<string | null>(null);
 	let nowTick = $state(Date.now());
 
 	let stats = $state<DispatchStats>({
@@ -1361,6 +1365,32 @@
 						<X class="w-3.5 h-3.5" />
 					</button>
 				{/if}
+			</div>
+
+			<!-- View Mode Toggle (Table / Card) -->
+			<div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+				<button
+					type="button"
+					onclick={() => (viewMode = 'table')}
+					class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'table'
+						? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+						: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+					title={isBn ? 'টেবিল ভিউ (এক লাইনে)' : 'Table View'}
+				>
+					<LayoutList class="w-3.5 h-3.5" />
+					<span class="text-[11px]">{isBn ? 'টেবিল' : 'Table'}</span>
+				</button>
+				<button
+					type="button"
+					onclick={() => (viewMode = 'cards')}
+					class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'cards'
+						? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+						: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+					title={isBn ? 'কার্ড ভিউ' : 'Card View'}
+				>
+					<LayoutGrid class="w-3.5 h-3.5" />
+					<span class="text-[11px]">{isBn ? 'কার্ড' : 'Cards'}</span>
+				</button>
 			</div>
 		</div>
 

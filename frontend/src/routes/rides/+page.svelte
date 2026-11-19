@@ -62,6 +62,9 @@
 		accepted_at?: string;
 		picked_up_at?: string;
 		completed_at?: string;
+		cancelled_at?: string;
+		cancel_reason?: string;
+		cancelled_by?: string;
 		metadata?: {
 			start_pin?: string;
 			estimated_minutes?: number;
@@ -93,13 +96,45 @@
 
 	const DHAKA_PRESETS = [
 		{ label: 'ধানমন্ডি ২৭', labelEn: 'Dhanmondi 27', lat: 23.7512, lng: 90.3742 },
-		{ label: 'গুলশান ১', labelEn: 'Gulshan 1', lat: 23.7808, lng: 90.4168 },
+		{ label: 'ধানমন্ডি ৩২ (লেকপার)', labelEn: 'Dhanmondi 32', lat: 23.7525, lng: 90.3789 },
+		{ label: 'সীমান্ত স্কয়ার (ধানমন্ডি)', labelEn: 'Shimanto Square Dhanmondi', lat: 23.7397, lng: 90.3752 },
+		{ label: 'গুলশান ১ (সার্কেল)', labelEn: 'Gulshan 1 Circle', lat: 23.7808, lng: 90.4168 },
+		{ label: 'গুলশান ২ (সার্কেল)', labelEn: 'Gulshan 2 Circle', lat: 23.7925, lng: 90.4144 },
 		{ label: 'বনানী ১১', labelEn: 'Banani 11', lat: 23.7937, lng: 90.4066 },
-		{ label: 'মিরপুর ১০', labelEn: 'Mirpur 10', lat: 23.8069, lng: 90.3687 },
-		{ label: 'উত্তরা ৭', labelEn: 'Uttara Sector 7', lat: 23.8696, lng: 90.4005 },
-		{ label: 'মতিঝিল', labelEn: 'Motijheel', lat: 23.733, lng: 90.4172 },
-		{ label: 'বসুন্ধরা R/A', labelEn: 'Bashundhara R/A', lat: 23.8151, lng: 90.4255 },
-		{ label: 'এয়ারপোর্ট', labelEn: 'HSIA Airport', lat: 23.8433, lng: 90.3978 }
+		{ label: 'কামাল আতাতুর্ক এভিনিউ', labelEn: 'Kemal Ataturk Ave Banani', lat: 23.7933, lng: 90.4045 },
+		{ label: 'মিরপুর ১০ (গোলচত্বর)', labelEn: 'Mirpur 10 Circle', lat: 23.8069, lng: 90.3687 },
+		{ label: 'মিরপুর ১', labelEn: 'Mirpur 1', lat: 23.7956, lng: 90.3537 },
+		{ label: 'মিরপুর ১২', labelEn: 'Mirpur 12', lat: 23.8272, lng: 90.3644 },
+		{ label: 'মিরপুর ডিওএইচএস', labelEn: 'Mirpur DOHS', lat: 23.8341, lng: 90.3678 },
+		{ label: 'উত্তরা সেক্টর ৭', labelEn: 'Uttara Sector 7', lat: 23.8696, lng: 90.4005 },
+		{ label: 'উত্তরা সেক্টর ৩ (ফ্রেন্ডস ক্লাব)', labelEn: 'Uttara Sector 3', lat: 23.8654, lng: 90.3952 },
+		{ label: 'উত্তরা সেক্টর ১০', labelEn: 'Uttara Sector 10', lat: 23.8821, lng: 90.3884 },
+		{ label: 'মতিঝিল শাপলা চত্বর', labelEn: 'Motijheel Shapla Chattar', lat: 23.733, lng: 90.4172 },
+		{ label: 'বসুন্ধরা R/A (গেট)', labelEn: 'Bashundhara Main Gate', lat: 23.8151, lng: 90.4255 },
+		{ label: 'বসুন্ধরা ব্লক সি', labelEn: 'Bashundhara Block C', lat: 23.8188, lng: 90.4312 },
+		{ label: 'শাহজালাল আন্তর্জাতিক বিমানবন্দর', labelEn: 'HSIA Airport Terminal 1 & 2', lat: 23.8433, lng: 90.3978 },
+		{ label: 'মহাখালী বাস টার্মিনাল', labelEn: 'Mohakhali Bus Terminal', lat: 23.7777, lng: 90.4005 },
+		{ label: 'মহাখালী আমতলী', labelEn: 'Mohakhali Amtoli', lat: 23.7801, lng: 90.4035 },
+		{ label: 'ফার্মগেট (আনন্দ সিনেমা)', labelEn: 'Farmgate Ananda', lat: 23.7571, lng: 90.3888 },
+		{ label: 'শাহবাগ (পিজি হাসপাতাল)', labelEn: 'Shahbagh BSMMU', lat: 23.7388, lng: 90.3958 },
+		{ label: 'কারওয়ান বাজার', labelEn: 'Karwan Bazar', lat: 23.7516, lng: 90.3934 },
+		{ label: 'পান্থপথ (স্কয়ার হাসপাতাল)', labelEn: 'Panthapath Square Hospital', lat: 23.7519, lng: 90.3855 },
+		{ label: 'তেজগাঁও শিল্পাঞ্চল', labelEn: 'Tejgaon Industrial Area', lat: 23.7644, lng: 90.4048 },
+		{ label: 'শ্যামলী স্কয়ার', labelEn: 'Shyamoli Square', lat: 23.7717, lng: 90.3625 },
+		{ label: 'মোহাম্মদপুর টাউন হল', labelEn: 'Mohammadpur Town Hall', lat: 23.7594, lng: 90.3621 },
+		{ label: 'মোহাম্মদপুর রিং রোড', labelEn: 'Mohammadpur Ring Road', lat: 23.7661, lng: 90.3582 },
+		{ label: 'বারিধারা ডিপ্লোম্যাটিক জোন', labelEn: 'Baridhara Diplomatic Zone', lat: 23.8005, lng: 90.4218 },
+		{ label: 'বাড্ডা লিংক রোড', labelEn: 'Badda Link Road', lat: 23.7802, lng: 90.4261 },
+		{ label: 'রামপুরা ব্রিজ', labelEn: 'Rampura Bridge', lat: 23.7628, lng: 90.4244 },
+		{ label: 'খিলগাঁও তালতলা', labelEn: 'Khilgaon Taltola', lat: 23.7518, lng: 90.4228 },
+		{ label: 'মালিবাগ মোড়', labelEn: 'Malibagh Mor', lat: 23.7478, lng: 90.4132 },
+		{ label: 'যাত্রাবাড়ী চৌরাস্তা', labelEn: 'Jatrabari Chowrasta', lat: 23.7118, lng: 90.4344 },
+		{ label: 'সদরঘাট লঞ্চ টার্মিনাল', labelEn: 'Sadarghat Launch Terminal', lat: 23.7045, lng: 90.4125 },
+		{ label: 'লালবাগ কেল্লা', labelEn: 'Lalbagh Fort', lat: 23.7196, lng: 90.3881 },
+		{ label: 'গাবতলী বাস টার্মিনাল', labelEn: 'Gabtoli Bus Terminal', lat: 23.7845, lng: 90.3448 },
+		{ label: 'সায়েদাবাদ বাস টার্মিনাল', labelEn: 'Sayedabad Bus Terminal', lat: 23.7192, lng: 90.4278 },
+		{ label: 'কুড়িল বিশ্বরোড ফ্লাইওভার', labelEn: 'Kuril Bishwa Road', lat: 23.8185, lng: 90.4195 },
+		{ label: 'আগারগাঁও নির্বাচন কমিশন ভবন', labelEn: 'Agargaon EC Bhaban', lat: 23.7788, lng: 90.3785 }
 	];
 
 	const VEHICLES = [
@@ -354,10 +389,10 @@
 	]);
 
 	// ── Real Phase 1 Booking State ─────────────────────────────────────
-	let pickupAddress = $state('ধানমন্ডি ২৭, ঢাকা');
-	let dropoffAddress = $state('বনানী ১১, ঢাকা');
-	let pickup = $state<[number, number]>([23.7512, 90.3742]);
-	let dropoff = $state<[number, number]>([23.7937, 90.4066]);
+	let pickupAddress = $state('');
+	let dropoffAddress = $state('');
+	let pickup = $state<[number, number] | null>(null);
+	let dropoff = $state<[number, number] | null>(null);
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
 	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('car');
 	let paymentMethod = $state<'cash' | 'wallet' | 'bkash'>('cash');
@@ -404,11 +439,16 @@
 	let isSearchingPickup = $state(false);
 	let pickupDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
+	function isInsideBangladesh(lat?: number | null, lng?: number | null): boolean {
+		if (lat == null || lng == null) return false;
+		return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+	}
+
 	async function queryNominatim(q: string): Promise<LocationSuggestion[]> {
 		const trimmed = q.trim();
 		if (!trimmed || trimmed.length < 2) return [];
 
-		// Match presets first
+		// Match local high-speed presets first (zero latency & compliant)
 		const presetMatches: LocationSuggestion[] = DHAKA_PRESETS.filter(
 			(p) =>
 				p.label.toLowerCase().includes(trimmed.toLowerCase()) ||
@@ -419,26 +459,25 @@
 			lng: p.lng
 		}));
 
-		try {
-			const encoded = encodeURIComponent(trimmed + ', Bangladesh');
-			const res = await fetch(
-				`https://nominatim.openstreetmap.org/search?format=json&q=${encoded}&countrycodes=bd&limit=5&addressdetails=1`,
-				{ headers: { 'Accept-Language': isBn ? 'bn,en;q=0.8' : 'en,bn;q=0.8' } }
-			);
-			if (res.ok) {
-				const data = await res.json();
-				const remote: LocationSuggestion[] = (data || []).map((item: any) => ({
-					display_name: item.display_name.split(',').slice(0, 3).join(', '),
-					lat: parseFloat(item.lat),
-					lng: parseFloat(item.lon)
-				}));
-				const uniqueRemote = remote.filter(
-					(r) => !presetMatches.some((p) => Math.abs(p.lat - r.lat) < 0.005 && Math.abs(p.lng - r.lng) < 0.005)
-				);
-				return [...presetMatches, ...uniqueRemote];
+		if (presetMatches.length >= 4) {
+			return presetMatches;
+		}
+
+		// Controlled backend proxy with Redis cache & compliant User-Agent
+		if (trimmed.length >= 3) {
+			try {
+				const res = await api.get<LocationSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(trimmed)}`);
+				if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+					const uniqueRemote = res.data
+						.filter((r) => isInsideBangladesh(r.lat, r.lng))
+						.filter(
+							(r) => !presetMatches.some((p) => Math.abs(p.lat - r.lat) < 0.005 && Math.abs(p.lng - r.lng) < 0.005)
+						);
+					return [...presetMatches, ...uniqueRemote];
+				}
+			} catch {
+				// fallback to preset matches on network error
 			}
-		} catch (err) {
-			console.warn('Geocoding error', err);
 		}
 		return presetMatches;
 	}
@@ -458,12 +497,20 @@
 	}
 
 	function selectHeroSuggestion(item: LocationSuggestion) {
+		if (!isInsideBangladesh(item.lat, item.lng)) {
+			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			return;
+		}
 		dropoff = [item.lat, item.lng];
 		dropoffAddress = item.display_name;
 		heroSearchQuery = item.display_name;
 		showHeroSuggestions = false;
 		heroSuggestions = [];
-		getEstimate();
+		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+			getEstimate();
+		} else {
+			toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup point.');
+		}
 		scrollToElement('ride-booking-studio');
 	}
 
@@ -482,10 +529,18 @@
 	}
 
 	function selectDropoffSuggestion(item: LocationSuggestion) {
+		if (!isInsideBangladesh(item.lat, item.lng)) {
+			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			return;
+		}
 		dropoff = [item.lat, item.lng];
 		dropoffAddress = item.display_name;
 		dropoffSuggestions = [];
-		getEstimate();
+		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+			getEstimate();
+		} else {
+			toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup point.');
+		}
 	}
 
 	function handlePickupInput(query: string) {
@@ -503,10 +558,18 @@
 	}
 
 	function selectPickupSuggestion(item: LocationSuggestion) {
+		if (!isInsideBangladesh(item.lat, item.lng)) {
+			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			return;
+		}
 		pickup = [item.lat, item.lng];
 		pickupAddress = item.display_name;
 		pickupSuggestions = [];
-		getEstimate();
+		if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
+			getEstimate();
+		} else {
+			toast.info(isBn ? 'পিকআপ সেট হয়েছে। এখন কোথায় যাবেন (গন্তব্য) নির্বাচন করুন।' : 'Pickup set. Now select your destination.');
+		}
 	}
 
 	function formatBDT(paisa?: number): string {
@@ -562,18 +625,22 @@
 		activeRide?.pickup_location?.lat
 			? [activeRide.pickup_location.lat, activeRide.pickup_location.lng]
 			: pickup
+				? pickup
+				: [23.7808, 90.4168]
 	);
 
 	let markers = $derived.by<MapMarker[]>(() => {
-		const pLat = activeRide?.pickup_location?.lat ?? pickup[0];
-		const pLng = activeRide?.pickup_location?.lng ?? pickup[1];
-		const dLat = activeRide?.dropoff_location?.lat ?? dropoff[0];
-		const dLng = activeRide?.dropoff_location?.lng ?? dropoff[1];
-
-		const list: MapMarker[] = [
-			{ id: 'p', lat: pLat, lng: pLng, kind: 'customer', label: 'পিকআপ' },
-			{ id: 'd', lat: dLat, lng: dLng, kind: 'customer', label: 'গন্তব্য' }
-		];
+		const list: MapMarker[] = [];
+		const pLat = activeRide?.pickup_location?.lat ?? pickup?.[0];
+		const pLng = activeRide?.pickup_location?.lng ?? pickup?.[1];
+		if (pLat != null && pLng != null) {
+			list.push({ id: 'p', lat: pLat, lng: pLng, kind: 'customer', label: 'পিকআপ' });
+		}
+		const dLat = activeRide?.dropoff_location?.lat ?? dropoff?.[0];
+		const dLng = activeRide?.dropoff_location?.lng ?? dropoff?.[1];
+		if (dLat != null && dLng != null) {
+			list.push({ id: 'd', lat: dLat, lng: dLng, kind: 'customer', label: 'গন্তব্য' });
+		}
 
 		if (
 			activeRide?.driver?.current_location &&
@@ -590,10 +657,19 @@
 		return list;
 	});
 
-	let polyline = $derived<[number, number][]>([
-		[activeRide?.pickup_location?.lat ?? pickup[0], activeRide?.pickup_location?.lng ?? pickup[1]],
-		[activeRide?.dropoff_location?.lat ?? dropoff[0], activeRide?.dropoff_location?.lng ?? dropoff[1]]
-	]);
+	let polyline = $derived.by<[number, number][]>(() => {
+		const pLat = activeRide?.pickup_location?.lat ?? pickup?.[0];
+		const pLng = activeRide?.pickup_location?.lng ?? pickup?.[1];
+		const dLat = activeRide?.dropoff_location?.lat ?? dropoff?.[0];
+		const dLng = activeRide?.dropoff_location?.lng ?? dropoff?.[1];
+		if (pLat != null && pLng != null && dLat != null && dLng != null) {
+			return [
+				[pLat, pLng],
+				[dLat, dLng]
+			];
+		}
+		return [];
+	});
 
 	let driverDistanceKm = $derived.by<number | null>(() => {
 		if (!activeRide?.driver?.current_location || !activeRide.pickup_location) return null;
@@ -627,38 +703,62 @@
 		vehicleType = vType;
 		if (presetDrop && !activeRide) {
 			dropoff = [presetDrop.lat, presetDrop.lng];
-			dropoffAddress = `${presetDrop.label}, ঢাকা`;
+			dropoffAddress = isBn ? `${presetDrop.label}, ঢাকা` : `${presetDrop.labelEn}, Dhaka`;
 		}
-		getEstimate();
-		toast.info(`${label} নির্বাচিত হয়েছে — ভাড়া দেখে কনফার্ম করুন`);
+		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
+			getEstimate();
+			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — ভাড়া দেখে কনফার্ম করুন` : `${label} selected — check fare`);
+		} else if (!pickup) {
+			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন` : `${label} selected — enter pickup location`);
+		} else {
+			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — গন্তব্য নির্বাচন করুন` : `${label} selected — enter destination`);
+		}
 		scrollToElement('ride-booking-studio');
 	}
 
 	function handleHeroSearchSubmit(e?: Event) {
 		e?.preventDefault();
 		const q = heroSearchQuery.trim();
-		if (q && !activeRide) {
-			const matched = DHAKA_PRESETS.find(
-				(p) => p.label.toLowerCase().includes(q.toLowerCase()) || p.labelEn.toLowerCase().includes(q.toLowerCase())
-			);
-			if (matched) {
-				dropoff = [matched.lat, matched.lng];
-				dropoffAddress = `${matched.label}, ঢাকা`;
+		if (!q || activeRide) return;
+
+		// 1. Check presets
+		const matched = DHAKA_PRESETS.find(
+			(p) => p.label.toLowerCase().includes(q.toLowerCase()) || p.labelEn.toLowerCase().includes(q.toLowerCase())
+		);
+		if (matched) {
+			dropoff = [matched.lat, matched.lng];
+			dropoffAddress = isBn ? `${matched.label}, ঢাকা` : `${matched.labelEn}, Dhaka`;
+			showHeroSuggestions = false;
+			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+				getEstimate();
 			} else {
-				dropoffAddress = q;
+				toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set pickup location.');
 			}
-			getEstimate();
+			scrollToElement('ride-booking-studio');
+			return;
 		}
-		showHeroSuggestions = false;
-		scrollToElement('ride-booking-studio');
+
+		// 2. If suggestions were loaded, pick top suggestion
+		if (heroSuggestions.length > 0) {
+			selectHeroSuggestion(heroSuggestions[0]);
+			return;
+		}
+
+		// 3. Otherwise warn user to select an exact location from dropdown
+		toast.warning(isBn ? 'তালিকা থেকে সুনির্দিষ্ট গন্তব্য নির্বাচন করুন' : 'Please select an exact location from the list');
+		showHeroSuggestions = true;
 	}
 
 	function pickHeroPreset(preset: (typeof DHAKA_PRESETS)[number]) {
 		heroSearchQuery = isBn ? preset.label : preset.labelEn;
 		if (!activeRide) {
 			dropoff = [preset.lat, preset.lng];
-			dropoffAddress = `${preset.label}, ঢাকা`;
-			getEstimate();
+			dropoffAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
+			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+				getEstimate();
+			} else {
+				toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set pickup location.');
+			}
 		}
 		showHeroSuggestions = false;
 		scrollToElement('ride-booking-studio');
@@ -666,46 +766,81 @@
 
 	function handleMapClick(lat: number, lng: number) {
 		if (activeRide) return;
+		if (!isInsideBangladesh(lat, lng)) {
+			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected point is outside Bangladesh');
+			return;
+		}
 		if (pinMode === 'pickup') {
 			pickup = [lat, lng];
-			pickupAddress = `পিন লোকেশন (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+			pickupAddress = isBn ? `ম্যাপ পিকআপ পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Map Pickup Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 		} else {
 			dropoff = [lat, lng];
-			dropoffAddress = `পিন লোকেশন (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+			dropoffAddress = isBn ? `ম্যাপ গন্তব্য পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Map Destination Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 		}
-		getEstimate();
+		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
+			getEstimate();
+		}
 	}
 
 	function applyPreset(preset: (typeof DHAKA_PRESETS)[number]) {
 		if (activeRide) return;
 		if (pinMode === 'pickup') {
 			pickup = [preset.lat, preset.lng];
-			pickupAddress = `${preset.label}, ঢাকা`;
+			pickupAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
 		} else {
 			dropoff = [preset.lat, preset.lng];
-			dropoffAddress = `${preset.label}, ঢাকা`;
+			dropoffAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
 		}
-		getEstimate();
+		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
+			getEstimate();
+		}
 	}
 
 	function useMyLocation() {
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			toast.error('আপনার ব্রাউজার GPS সাপোর্ট করে না');
+			toast.error(isBn ? 'আপনার ব্রাউজার GPS সাপোর্ট করে না' : 'Browser does not support GPS');
 			return;
 		}
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
-				pickup = [pos.coords.latitude, pos.coords.longitude];
-				pickupAddress = `বর্তমান লোকেশন (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
-				toast.success('বর্তমান GPS লোকেশন পিকআপ হিসেবে সেট হয়েছে');
-				getEstimate();
+				const { latitude, longitude } = pos.coords;
+				if (!isInsideBangladesh(latitude, longitude)) {
+					toast.warning(
+						isBn
+							? 'আপনার ডিভাইসের বর্তমান অবস্থান বাংলাদেশ সার্ভিস জোনের বাইরে। অনুগ্রহ করে সার্চ বা ম্যাপ থেকে পিকআপ নির্বাচন করুন।'
+							: 'Current device position is outside Bangladesh service zone. Please search or pin on map.'
+					);
+					return;
+				}
+				pickup = [latitude, longitude];
+				pickupAddress = isBn ? 'আমার বর্তমান GPS অবস্থান' : 'My Current GPS Location';
+				toast.success(isBn ? 'বর্তমান GPS অবস্থান পিকআপ হিসেবে সেট হয়েছে' : 'Current GPS location set as pickup');
+				if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
+					getEstimate();
+				} else {
+					toast.info(isBn ? 'এখন কোথায় যাবেন (গন্তব্য) নির্বাচন করুন' : 'Now select your dropoff destination');
+				}
 			},
-			() => toast.error('লোকেশন পারমিশন পাওয়া যায়নি')
+			() => toast.error(isBn ? 'লোকেশন পারমিশন পাওয়া যায়নি' : 'Location permission denied'),
+			{ timeout: 8000, enableHighAccuracy: true }
 		);
 	}
 
 	async function getEstimate(silent?: boolean | unknown) {
 		const isSilent = typeof silent === 'boolean' ? silent : false;
+		if (!pickup || !dropoff) {
+			estimate = null;
+			estimating = false;
+			return;
+		}
+		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
+			estimate = null;
+			estimating = false;
+			if (!isSilent) {
+				toast.error(isBn ? 'পিকআপ বা গন্তব্য বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ' : 'Location outside Bangladesh service zone');
+			}
+			return;
+		}
 		estimating = true;
 		try {
 			const res = await api.post<FareEstimate>('/logistics/rides/estimate', {
@@ -748,7 +883,11 @@
 							completedToRate = finished;
 							toast.success('🎉 আপনার যাত্রা সফলভাবে সম্পন্ন হয়েছে! অনুগ্রহ করে ড্রাইভারকে রেটিং দিন।');
 						} else if (finished && finished.status === 'cancelled') {
-							toast.warning('রাইডটি বাতিল করা হয়েছে');
+							if (finished.cancel_reason === 'no_driver_found') {
+								toast.warning('কাছাকাছি কোনো সক্রিয় ক্যাপ্টেন পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+							} else {
+								toast.warning('রাইডটি বাতিল করা হয়েছে');
+							}
 						}
 					} else {
 						activeRide = null;
@@ -774,12 +913,20 @@
 
 	async function requestRide() {
 		if (!auth.isLoggedIn) {
-			toast.error('রাইড বুক করতে অনুগ্রহ করে লগইন করুন');
+			toast.error(isBn ? 'রাইড বুক করতে অনুগ্রহ করে লগইন করুন' : 'Please login to book a ride');
 			goto('/auth/login?redirect=/rides');
 			return;
 		}
-		if (!pickupAddress.trim() || !dropoffAddress.trim()) {
-			toast.error('পিকআপ ও গন্তব্যের ঠিকানা দিন');
+		if (!pickup || !dropoff || !pickupAddress.trim() || !dropoffAddress.trim()) {
+			toast.error(isBn ? 'অনুগ্রহ করে পিকআপ এবং গন্তব্য নির্বাচন করুন' : 'Please select both pickup and destination');
+			return;
+		}
+		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
+			toast.error(isBn ? 'পিকআপ বা গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Location is outside Bangladesh service zone');
+			return;
+		}
+		if (!estimate) {
+			toast.error(isBn ? 'ভাড়া নির্ধারণ করা যায়নি, অনুগ্রহ করে আবার চেষ্টা করুন' : 'Fare not calculated, please retry');
 			return;
 		}
 		booking = true;
@@ -792,16 +939,22 @@
 				dropoff_lng: dropoff[1],
 				pickup_address: pickupAddress.trim(),
 				dropoff_address: dropoffAddress.trim(),
-				payment_method: paymentMethod
+				payment_method: paymentMethod,
+				expected_fare: estimate?.total_fare
 			});
 			if (res.success && res.data) {
 				activeRide = res.data;
-				toast.success('রাইড রিকোয়েস্ট পাঠানো হয়েছে! অনলাইন ড্রাইভার গ্রহণ করলেই কনফার্ম হবে।');
+				toast.success(isBn ? 'রাইড রিকোয়েস্ট পাঠানো হয়েছে! অনলাইন ড্রাইভার গ্রহণ করলেই কনফার্ম হবে।' : 'Ride requested! A nearby driver will accept soon.');
 			} else {
-				toast.error(res.error || 'রাইড বুক করা যায়নি');
+				toast.error(res.error || (isBn ? 'রাইড বুক করা যায়নি' : 'Could not book ride'));
 			}
 		} catch (err: any) {
-			toast.error(err.message || 'রাইড বুক করা যায়নি');
+			if (err.message && err.message.includes('ভাড়া পরিবর্তিত')) {
+				toast.warning(err.message);
+				getEstimate(true);
+			} else {
+				toast.error(err.message || (isBn ? 'রাইড বুক করা যায়নি' : 'Could not book ride'));
+			}
 		} finally {
 			booking = false;
 		}
@@ -854,27 +1007,31 @@
 	}
 
 	onMount(async () => {
-		if (typeof navigator !== 'undefined' && navigator.geolocation) {
-			navigator.geolocation.getCurrentPosition(
-				(pos) => {
-					pickup = [pos.coords.latitude, pos.coords.longitude];
-					pickupAddress = `বর্তমান অবস্থান (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
-					getEstimate();
-				},
-				() => {
-					getEstimate();
-				},
-				{ timeout: 4000 }
-			);
-		} else {
-			await getEstimate();
-		}
-
 		if (auth.isLoggedIn) {
 			await Promise.all([syncActiveRide(true), loadHistory()]);
 			pollTimer = setInterval(() => {
 				if (activeRide) syncActiveRide(true);
 			}, 4000);
+		}
+
+		// Gently detect GPS only if inside Bangladesh; never set invalid coordinates and never fire estimate without dropoff
+		if (typeof navigator !== 'undefined' && navigator.geolocation) {
+			navigator.geolocation.getCurrentPosition(
+				(pos) => {
+					const { latitude, longitude } = pos.coords;
+					if (isInsideBangladesh(latitude, longitude)) {
+						pickup = [latitude, longitude];
+						pickupAddress = isBn ? 'আমার বর্তমান অবস্থান (GPS)' : 'Current Location (GPS)';
+						if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
+							getEstimate(true);
+						}
+					}
+				},
+				() => {
+					// Ignore permission deny/timeout silently
+				},
+				{ timeout: 5000, enableHighAccuracy: false }
+			);
 		}
 	});
 
@@ -1250,25 +1407,25 @@
 							<button
 								type="button"
 								onclick={useMyLocation}
-								class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
+								class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center gap-1 cursor-pointer transition-colors"
 							>
 								<LocateFixed class="w-3 h-3" /> {isBn ? 'আমার GPS' : 'My GPS'}
 							</button>
 							<button
 								type="button"
 								onclick={() => (pinMode = 'pickup')}
-								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'pickup'
+								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {pinMode === 'pickup'
 									? 'bg-[#00EB79] text-[#04110D]'
-									: 'bg-slate-100 text-slate-600'}"
+									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
 							>
 								{isBn ? 'পিকআপ পিন' : 'Pickup Pin'}
 							</button>
 							<button
 								type="button"
 								onclick={() => (pinMode = 'dropoff')}
-								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'dropoff'
-									? 'bg-emerald-600 text-white'
-									: 'bg-slate-100 text-slate-600'}"
+								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {pinMode === 'dropoff'
+									? 'bg-emerald-600 dark:bg-[#00EB79] text-white dark:text-[#04110D]'
+									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
 							>
 								{isBn ? 'গন্তব্য পিন' : 'Dropoff Pin'}
 							</button>
@@ -1289,12 +1446,12 @@
 						zoom={13}
 						{markers}
 						{polyline}
-						height="h-[390px]"
+						height="h-[280px] sm:h-[350px] lg:h-[440px]"
 						onMapClick={handleMapClick}
 					/>
 					{#if !activeRide}
 						<div class="px-1">
-							<p class="text-[11px] font-bold text-slate-500 mb-1.5">
+							<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
 								{isBn
 									? `দ্রুত নির্বাচন করুন (${pinMode === 'pickup' ? 'পিকআপ' : 'গন্তব্য'}):`
 									: `Quick pick (${pinMode}):`}
@@ -1304,7 +1461,7 @@
 									<button
 										type="button"
 										onclick={() => applyPreset(preset)}
-										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-[#00EB79]/20 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/5 hover:bg-[#00EB79]/20 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-[#00EB79] border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
 									>
 										{isBn ? preset.label : preset.labelEn}
 									</button>
@@ -1378,7 +1535,7 @@
 
 							<!-- Assigned Driver Card -->
 							{#if activeRide.driver}
-								<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+								<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
 									<div class="flex items-center justify-between gap-3">
 										<div class="flex items-center gap-3">
 											<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-black flex items-center justify-center text-base">
@@ -1388,7 +1545,7 @@
 												<p class="text-sm font-black text-slate-900 dark:text-white">
 													{activeRide.driver.user?.full_name || 'KAZI ক্যাপ্টেন'}
 												</p>
-												<p class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
+												<p class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
 													<span class="uppercase font-bold">{activeRide.driver.vehicle_type || activeRide.vehicle_type}</span>
 													{#if activeRide.driver.vehicle_number}
 														<span>• {activeRide.driver.vehicle_number}</span>
@@ -1415,45 +1572,45 @@
 										{#if activeRide.driver.user?.phone}
 											<a
 												href="tel:{activeRide.driver.user.phone}"
-												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black"
+												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors"
 											>
-												<Phone class="w-3.5 h-3.5" /> কল
+												<Phone class="w-3.5 h-3.5" /> {isBn ? 'কল' : 'Call'}
 											</a>
 										{/if}
 									</div>
 								</div>
 							{:else}
-								<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
-									<Loader2 class="w-5 h-5 animate-spin shrink-0" />
+								<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
+									<Loader2 class="w-5 h-5 animate-spin shrink-0 text-amber-500" />
 									<div>
-										<p class="font-bold">কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে</p>
+										<p class="font-bold">{isBn ? 'কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে' : 'Request sent to nearby online drivers'}</p>
 										<p class="text-[11px] opacity-80 mt-0.5">
-											যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।
+											{isBn ? 'যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।' : 'Once a driver accepts, driver details and real-time tracking will appear here.'}
 										</p>
 									</div>
 								</div>
 							{/if}
 
 							<!-- Route Summary -->
-							<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+							<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2 text-xs">
 								<div class="flex items-start gap-2">
 									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
 									<div>
-										<p class="text-[10px] text-slate-500 font-bold">পিকআপ</p>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'পিকআপ' : 'Pickup'}</p>
 										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
 									</div>
 								</div>
 								<div class="flex items-start gap-2">
 									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
 									<div>
-										<p class="text-[10px] text-slate-500 font-bold">গন্তব্য</p>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'গন্তব্য' : 'Dropoff'}</p>
 										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
 									</div>
 								</div>
-								<div class="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-									<span>পেমেন্ট: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
+								<div class="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+									<span>{isBn ? 'পেমেন্ট' : 'Payment'}: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
 									{#if activeRide.distance_meters}
-										<span>দূরত্ব: <b>{(activeRide.distance_meters / 1000).toFixed(1)} কিমি</b></span>
+										<span>{isBn ? 'দূরত্ব' : 'Distance'}: <b>{(activeRide.distance_meters / 1000).toFixed(1)} {isBn ? 'কিমি' : 'km'}</b></span>
 									{/if}
 								</div>
 							</div>
@@ -1466,11 +1623,11 @@
 										onclick={() => (showCancelBox = true)}
 										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
 									>
-										<XCircle class="w-4 h-4 mr-1.5" /> রাইড বাতিল করুন
+										<XCircle class="w-4 h-4 mr-1.5" /> {isBn ? 'রাইড বাতিল করুন' : 'Cancel Ride'}
 									</Button>
 								{:else}
-									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20">
-										<p class="text-xs font-bold text-slate-800 dark:text-white">রাইড বাতিলের কারণ নির্বাচন করুন:</p>
+									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20 dark:bg-rose-950/20">
+										<p class="text-xs font-bold text-slate-800 dark:text-white">{isBn ? 'রাইড বাতিলের কারণ নির্বাচন করুন:' : 'Select cancellation reason:'}</p>
 										<div class="space-y-1.5">
 											{#each CANCEL_REASONS as reason}
 												<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -1487,17 +1644,17 @@
 										</div>
 										<input
 											bind:value={cancelReason}
-											placeholder="অথবা অন্য কোনো কারণ লিখুন"
-											class="w-full h-8 px-3 rounded-xl border text-xs bg-white dark:bg-[#04110D]"
+											placeholder={isBn ? 'অথবা অন্য কোনো কারণ লিখুন' : 'Or enter custom reason'}
+											class="w-full h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#04110D] text-slate-900 dark:text-white"
 										/>
 										<div class="flex gap-2 pt-1">
 											<Button
 												variant="outline"
 												size="sm"
 												onclick={() => (showCancelBox = false)}
-												class="flex-1 rounded-xl text-xs cursor-pointer"
+												class="flex-1 rounded-xl text-xs cursor-pointer border-slate-200 dark:border-white/10 dark:text-white"
 											>
-												ফিরে যান
+												{isBn ? 'ফিরে যান' : 'Back'}
 											</Button>
 											<Button
 												size="sm"
@@ -1505,7 +1662,7 @@
 												disabled={cancelling}
 												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
 											>
-												{cancelling ? 'বাতিল হচ্ছে...' : 'নিশ্চিত বাতিল'}
+												{cancelling ? (isBn ? 'বাতিল হচ্ছে...' : 'Cancelling...') : isBn ? 'নিশ্চিত বাতিল' : 'Confirm Cancel'}
 											</Button>
 										</div>
 									</div>
@@ -1517,7 +1674,7 @@
 						<div class="space-y-4">
 							<div class="space-y-2.5">
 								<div class="relative">
-									<label for="ride-pickup" class="text-[11px] font-bold text-slate-500 block mb-1">
+									<label for="ride-pickup" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">
 										{isBn ? 'পিকআপ ঠিকানা' : 'Pickup location'}
 									</label>
 									<input
@@ -1525,8 +1682,16 @@
 										bind:value={pickupAddress}
 										onfocus={() => (pinMode = 'pickup')}
 										oninput={(e) => handlePickupInput(e.currentTarget.value)}
-										placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন' : 'Enter pickup address'}
-										class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm"
+										onkeydown={(e) => {
+											if (e.key === 'Enter') {
+												e.preventDefault();
+												if (pickupSuggestions.length > 0) {
+													selectPickupSuggestion(pickupSuggestions[0]);
+												}
+											}
+										}}
+										placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup location (e.g. Dhanmondi 27)'}
+										class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
 									/>
 									{#if pickupSuggestions.length > 0}
 										<div class="absolute z-20 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto">
@@ -1534,7 +1699,7 @@
 												<button
 													type="button"
 													onclick={() => selectPickupSuggestion(item)}
-													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer"
+													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200"
 												>
 													<MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
 													<span class="truncate">{item.display_name}</span>
@@ -1544,7 +1709,7 @@
 									{/if}
 								</div>
 								<div class="relative">
-									<label for="ride-dropoff" class="text-[11px] font-bold text-slate-500 block mb-1">
+									<label for="ride-dropoff" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">
 										{isBn ? 'গন্তব্যের ঠিকানা' : 'Dropoff destination'}
 									</label>
 									<input
@@ -1552,8 +1717,16 @@
 										bind:value={dropoffAddress}
 										onfocus={() => (pinMode = 'dropoff')}
 										oninput={(e) => handleDropoffInput(e.currentTarget.value)}
-										placeholder={isBn ? 'গন্তব্যের ঠিকানা লিখুন' : 'Enter destination'}
-										class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm"
+										onkeydown={(e) => {
+											if (e.key === 'Enter') {
+												e.preventDefault();
+												if (dropoffSuggestions.length > 0) {
+													selectDropoffSuggestion(dropoffSuggestions[0]);
+												}
+											}
+										}}
+										placeholder={isBn ? 'গন্তব্যের ঠিকানা লিখুন (যেমন: গুলশান ১, বনানী ১১)' : 'Enter destination (e.g. Gulshan 1, Banani 11)'}
+										class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
 									/>
 									{#if dropoffSuggestions.length > 0}
 										<div class="absolute z-20 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto">
@@ -1561,7 +1734,7 @@
 												<button
 													type="button"
 													onclick={() => selectDropoffSuggestion(item)}
-													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer"
+													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200"
 												>
 													<MapPin class="w-3.5 h-3.5 text-rose-500 shrink-0" />
 													<span class="truncate">{item.display_name}</span>
@@ -1574,24 +1747,41 @@
 
 							<!-- Vehicle Selector -->
 							<div>
-								<p class="text-[11px] font-bold text-slate-500 mb-2">
-									{isBn ? 'যানবাহন নির্বাচন করুন' : 'Select ride class'}
-								</p>
-								<div class="grid grid-cols-2 gap-2.5">
+								<div class="flex items-center justify-between mb-2">
+									<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+										{isBn ? 'যানবাহন নির্বাচন করুন' : 'Select ride class'}
+									</p>
+									<span class="text-[10px] font-semibold text-emerald-600 dark:text-[#00EB79]">
+										{VEHICLES.find((v) => v.id === vehicleType)?.[isBn ? 'label' : 'labelEn'] || ''}
+									</span>
+								</div>
+								<div class="grid grid-cols-2 gap-2 sm:gap-2.5">
 									{#each VEHICLES as v}
+										{@const isSelected = vehicleType === v.id}
 										<button
 											type="button"
 											onclick={() => {
 												vehicleType = v.id;
 												getEstimate();
 											}}
-											class="p-3 rounded-2xl border text-left transition-all cursor-pointer {vehicleType === v.id
-												? 'bg-[#00EB79]/12 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
-												: 'bg-white border-slate-200'}"
+											class="group relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[76px] sm:min-h-[82px] {isSelected
+												? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] shadow-sm ring-1 ring-emerald-500/40 dark:ring-[#00EB79]/40'
+												: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-50/80 dark:hover:bg-white/10'}"
 										>
-											<v.icon class="w-5 h-5 mb-1" />
-											<div class="text-xs font-bold">{isBn ? v.label : v.labelEn}</div>
-											<div class="text-[10px] text-slate-500">{isBn ? v.desc : v.descEn}</div>
+											<div class="flex items-center justify-between w-full mb-1">
+												<v.icon class="w-5 h-5 transition-colors {isSelected ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'}" />
+												{#if isSelected}
+													<span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00EB79] animate-pulse"></span>
+												{/if}
+											</div>
+											<div class="min-w-0">
+												<div class="text-xs sm:text-[13px] font-black leading-tight truncate {isSelected ? 'text-emerald-900 dark:text-[#00EB79]' : 'text-slate-800 dark:text-white group-hover:text-slate-950 dark:group-hover:text-white'}">
+													{isBn ? v.label : v.labelEn}
+												</div>
+												<div class="text-[10px] sm:text-[11px] mt-0.5 leading-tight truncate {isSelected ? 'text-emerald-700 dark:text-[#8fb8a8] font-medium' : 'text-slate-500 dark:text-slate-400'}">
+													{isBn ? v.desc : v.descEn}
+												</div>
+											</div>
 										</button>
 									{/each}
 								</div>
@@ -1599,20 +1789,21 @@
 
 							<!-- Payment Method -->
 							<div>
-								<p class="text-[11px] font-bold text-slate-500 mb-2">
+								<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
 									{isBn ? 'পেমেন্ট মেথড' : 'Payment method'}
 								</p>
 								<div class="grid grid-cols-3 gap-2">
 									{#each PAYMENT_METHODS as pm}
+										{@const isSelected = paymentMethod === pm.id}
 										<button
 											type="button"
 											onclick={() => (paymentMethod = pm.id)}
-											class="py-2 px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all {paymentMethod === pm.id
-												? 'bg-[#00EB79]/12 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
-												: 'bg-slate-50 border-slate-200 text-slate-600'}"
+											class="py-2.5 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all {isSelected
+												? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] text-emerald-800 dark:text-[#00EB79] shadow-xs ring-1 ring-emerald-500/30 dark:ring-[#00EB79]/30'
+												: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'}"
 										>
-											<pm.icon class="w-3.5 h-3.5" />
-											<span>{isBn ? pm.label : pm.labelEn}</span>
+											<pm.icon class="w-3.5 h-3.5 shrink-0 {isSelected ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-500 dark:text-slate-400'}" />
+											<span class="truncate">{isBn ? pm.label : pm.labelEn}</span>
 										</button>
 									{/each}
 								</div>
@@ -1620,40 +1811,72 @@
 
 							<!-- Fare Estimate Card -->
 							{#if estimate}
-								<div class="p-4 rounded-2xl bg-[#00EB79]/10 border border-[#00EB79]/35 flex items-center justify-between">
-									<div>
+								<div class="p-4 rounded-2xl bg-[#00EB79]/10 border border-[#00EB79]/35 flex items-center justify-between gap-3">
+									<div class="min-w-0">
 										<p class="text-xs font-bold text-slate-800 dark:text-white">
 											{isBn ? 'আনুমানিক ভাড়া' : 'Upfront Fare'}
 										</p>
-										<p class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-											<Clock class="w-3 h-3" />
+										<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
+											<Clock class="w-3 h-3 shrink-0" />
 											<span>{estimate.estimated_minutes} মি. · {(estimate.distance_km || 0).toFixed(1)} কিমি</span>
 											{#if estimate.surge_multiplier > 1}
 												<span class="text-amber-500 font-bold">· {estimate.surge_multiplier}x পিক</span>
 											{/if}
 										</p>
 									</div>
-									<div class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
+									<div class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono shrink-0">
 										{formatBDT(estimate.total_fare)}
 									</div>
 								</div>
+							{:else}
+								{#if !pickup && !dropoff}
+									<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center space-y-1">
+										<p class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5">
+											<MapPin class="w-3.5 h-3.5 text-emerald-500" />
+											<span>{isBn ? 'পিকআপ ও গন্তব্য নির্ধারণ করুন' : 'Select Pickup & Destination'}</span>
+										</p>
+										<p class="text-[11px] text-slate-500 dark:text-slate-400">
+											{isBn ? 'পিকআপ ও গন্তব্য উভয়টি নির্বাচন করার পর স্বচ্ছ অগ্রিম ভাড়া দেখতে পাবেন।' : 'Upfront fare will appear once both locations are chosen.'}
+										</p>
+									</div>
+								{:else if pickup && !dropoff}
+									<div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+										<MapPin class="w-4 h-4 text-amber-500 shrink-0" />
+										<span>{isBn ? 'পিকআপ নির্ধারিত হয়েছে। এবার কোথায় যাবেন (গন্তব্য) লিখুন।' : 'Pickup set. Now enter your dropoff destination.'}</span>
+									</div>
+								{:else if !pickup && dropoff}
+									<div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+										<MapPin class="w-4 h-4 text-emerald-500 shrink-0" />
+										<span>{isBn ? 'গন্তব্য নির্ধারিত হয়েছে। কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup location.'}</span>
+									</div>
+								{/if}
 							{/if}
 
-							<div class="flex gap-2">
-								<Button
-									variant="outline"
-									onclick={getEstimate}
-									disabled={estimating || booking}
-									class="flex-1 h-11 rounded-2xl text-xs font-bold cursor-pointer"
-								>
-									{estimating ? 'হিসাব হচ্ছে...' : isBn ? 'ভাড়া দেখুন' : 'Refresh Fare'}
-								</Button>
+							<div class="flex flex-col sm:flex-row gap-2 pt-1">
+								{#if estimate}
+									<Button
+										variant="outline"
+										onclick={getEstimate}
+										disabled={estimating || booking}
+										class="flex-1 h-11 rounded-2xl text-xs font-bold border-slate-200 dark:border-white/10 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+									>
+										{estimating ? (isBn ? 'হিসাব হচ্ছে...' : 'Calculating...') : isBn ? 'ভাড়া রিফ্রেশ' : 'Refresh Fare'}
+									</Button>
+								{/if}
 								<Button
 									onclick={requestRide}
-									disabled={booking}
-									class="flex-1 h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black cursor-pointer"
+									disabled={booking || !pickup || !dropoff || !estimate}
+									class="flex-1 h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black cursor-pointer shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed"
 								>
-									{booking ? 'বুকিং হচ্ছে...' : isBn ? 'রাইড কনফার্ম করুন' : 'Confirm Ride'}
+									{#if booking}
+										{isBn ? 'বুকিং হচ্ছে...' : 'Booking...'}
+									{:else if !pickup || !dropoff}
+										{isBn ? 'পিকআপ ও গন্তব্য নির্ধারণ করুন' : 'Set Pickup & Destination'}
+									{:else if estimating}
+										{isBn ? 'ভাড়া হিসাব হচ্ছে...' : 'Calculating Fare...'}
+									{:else}
+										{isBn ? 'রাইড কনফার্ম করুন' : 'Confirm Ride'}
+									{/if}
 								</Button>
 							</div>
 						</div>
@@ -1668,43 +1891,43 @@
 				<CardHeader class="pb-3 flex flex-row items-center justify-between">
 					<CardTitle class="text-base font-black flex items-center gap-2">
 						<History class="w-4 h-4 text-[#00EB79]" />
-						<span>সাম্প্রতিক রাইড হিস্ট্রি</span>
+						<span>{isBn ? 'সাম্প্রতিক রাইড হিস্ট্রি' : 'Recent Ride History'}</span>
 					</CardTitle>
 					<button
 						type="button"
 						onclick={() => (showHistory = false)}
-						class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+						class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
 					>
-						বন্ধ করুন ✕
+						{isBn ? 'বন্ধ করুন ✕' : 'Close ✕'}
 					</button>
 				</CardHeader>
 				<CardContent>
 					{#if rideHistory.length === 0}
-						<p class="text-xs text-slate-500 text-center py-6">এখনো কোনো রাইড হিস্ট্রি নেই।</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">{isBn ? 'এখনো কোনো রাইড হিস্ট্রি নেই।' : 'No ride history found.'}</p>
 					{:else}
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 							{#each rideHistory as trip}
-								<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+								<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
 									<div class="min-w-0 space-y-1">
-										<div class="flex items-center gap-2">
+										<div class="flex items-center gap-2 flex-wrap">
 											<Badge class="text-[10px] uppercase font-bold">{trip.vehicle_type}</Badge>
 											<Badge
 												class="text-[10px] font-bold {trip.status === 'completed'
-													? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+													? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
 													: trip.status === 'cancelled'
-														? 'bg-rose-50 text-rose-600 border-rose-200'
-														: 'bg-amber-50 text-amber-700 border-amber-200'}"
+														? 'bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30'
+														: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'}"
 											>
 												{statusLabelBn(trip.status)}
 											</Badge>
-											<span class="text-[10px] text-slate-500">
+											<span class="text-[10px] text-slate-500 dark:text-slate-400">
 												{paymentMethodLabel(trip.payment_method)}
 											</span>
 										</div>
 										<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
 											{trip.pickup_address || 'পিকআপ'} → {trip.dropoff_address || 'গন্তব্য'}
 										</p>
-										<p class="text-[11px] text-slate-500">
+										<p class="text-[11px] text-slate-500 dark:text-slate-400">
 											{trip.driver?.user?.full_name ? `ড্রাইভার: ${trip.driver.user.full_name} · ` : ''}
 											{new Date(trip.created_at).toLocaleString('bn-BD')}
 										</p>
@@ -1721,7 +1944,7 @@
 												onclick={() => (completedToRate = trip)}
 												class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline cursor-pointer"
 											>
-												রেটিং দিন
+												{isBn ? 'রেটিং দিন' : 'Rate Ride'}
 											</button>
 										{/if}
 									</div>

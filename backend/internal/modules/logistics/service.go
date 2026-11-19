@@ -84,8 +84,9 @@ type LogisticsService interface {
 	SmartDispatch(ctx context.Context, orderID uuid.UUID, lat, lng float64) error
 	GetDispatchCandidates(ctx context.Context, lat, lng float64) ([]SmartDispatchCandidate, error)
 
-	// ETA
+	// ETA & Geocode
 	CalculateETA(ctx context.Context, fromLat, fromLng, toLat, toLng float64) (*ETAResponse, error)
+	GeocodeSearch(ctx context.Context, query string) ([]GeocodeLocation, error)
 
 	// Ride-hailing (Customer + Driver End-to-End)
 	RequestRide(ctx context.Context, riderID uuid.UUID, req *RequestRideRequest) (*models.RideTrip, error)
