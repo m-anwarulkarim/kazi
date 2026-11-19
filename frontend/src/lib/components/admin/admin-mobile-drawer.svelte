@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Flame, X, LogOut } from 'lucide-svelte';
+	import { Flame, X, LogOut, Eye } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import AdminSidebarNav from './admin-sidebar-nav.svelte';
 	import type { AdminNavItem, AdminSubNavItem } from './admin-nav';
 
@@ -25,7 +25,7 @@
 	function handleLogout() {
 		open = false;
 		auth.logout();
-		toast.success('অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে');
+		toast.success(i18n.isBangla ? 'অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Admin Panel');
 		goto('/admin/login');
 	}
 </script>
@@ -52,11 +52,20 @@
 				onNavigate={() => (open = false)}
 			/>
 
-			<div class="p-3 border-t border-slate-100 shrink-0">
+			<div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
+				<a
+					href="/"
+					target="_blank"
+					class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
+				>
+					<Eye class="w-4 h-4" />
+					<span>{t('admin_website')}</span>
+				</a>
+
 				<button
 					type="button"
 					onclick={handleLogout}
-					class="w-full flex items-center justify-center gap-2 text-rose-600 hover:bg-rose-50 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
+					class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
 				>
 					<LogOut class="w-4 h-4" />
 					<span>{t('logout')}</span>

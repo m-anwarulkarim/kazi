@@ -237,16 +237,6 @@
 				await Promise.all(menuPromises);
 			}
 
-			// If fewer than 4 items found in mock DB, supplement with curated category dishes
-			if (dishes.length < 4) {
-				const curated = getCuratedDishes(slug);
-				curated.forEach((c) => {
-					if (!dishes.some((d) => d.name === c.name)) {
-						dishes.push(c);
-					}
-				});
-			}
-
 			allDishes = dishes;
 		} catch {
 			toast.error('ক্যাটাগরি ডাটা লোড করতে সমস্যা হয়েছে');

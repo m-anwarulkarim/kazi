@@ -347,16 +347,6 @@
 				await Promise.all(menuPromises);
 			}
 
-			// If fewer than 4 items found in live DB for this brand, supplement with rich curated dishes
-			if (dishes.length < 4) {
-				const curated = getCuratedBrandDishes(slug);
-				curated.forEach((c) => {
-					if (!dishes.some((d) => d.name === c.name)) {
-						dishes.push(c);
-					}
-				});
-			}
-
 			allDishes = dishes;
 		} catch (err) {
 			console.error('Failed to load brand products:', err);

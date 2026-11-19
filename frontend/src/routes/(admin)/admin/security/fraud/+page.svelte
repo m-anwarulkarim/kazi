@@ -6,6 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import {
 		ShieldAlert,
 		ShieldCheck,
@@ -81,18 +82,24 @@
 		coupon_attempts_24h: number;
 	}
 
+	let isBn = $derived(i18n.isBangla);
+
 	interface SimulatorPreset {
 		id: string;
-		label: string;
-		badge: string;
+		labelBn: string;
+		labelEn: string;
+		badgeBn: string;
+		badgeEn: string;
 		values: SimulatorInput;
 	}
 
 	const SIM_PRESETS: SimulatorPreset[] = [
 		{
 			id: 'normal',
-			label: 'সাধারণ অর্ডার',
-			badge: 'নিরাপদ',
+			labelBn: 'সাধারণ অর্ডার',
+			labelEn: 'Normal Order',
+			badgeBn: 'নিরাপদ',
+			badgeEn: 'Safe',
 			values: {
 				amount_bdt: 1450,
 				payment_method: 'bkash',
@@ -104,8 +111,10 @@
 		},
 		{
 			id: 'high_cod_velocity',
-			label: 'হাই-ভ্যালু COD + ভেলোসিটি',
-			badge: 'হাই-রিস্ক',
+			labelBn: 'হাই-ভ্যালু COD + ভেলোসিটি',
+			labelEn: 'High-Value COD + Velocity',
+			badgeBn: 'হাই-রিস্ক',
+			badgeEn: 'High Risk',
 			values: {
 				amount_bdt: 8500,
 				payment_method: 'cod',
@@ -117,8 +126,10 @@
 		},
 		{
 			id: 'coupon_abuse',
-			label: 'কুপন অপব্যবহার',
-			badge: 'রিভিউ',
+			labelBn: 'কুপন অপব্যবহার',
+			labelEn: 'Coupon Abuse',
+			badgeBn: 'রিভিউ',
+			badgeEn: 'Review',
 			values: {
 				amount_bdt: 2600,
 				payment_method: 'cod',
@@ -130,8 +141,10 @@
 		},
 		{
 			id: 'geo_extreme',
-			label: 'জিও-মিসম্যাচ + সব রুল',
-			badge: 'ব্লক',
+			labelBn: 'জিও-মিসম্যাচ + সব রুল',
+			labelEn: 'Geo-Mismatch + All Rules',
+			badgeBn: 'ব্লক',
+			badgeEn: 'Block',
 			values: {
 				amount_bdt: 12500,
 				payment_method: 'cod',
@@ -143,62 +156,73 @@
 		}
 	];
 
-	const ALERT_TYPE_META: Record<string, { label: string; color: string }> = {
+	const ALERT_TYPE_META: Record<string, { labelBn: string; labelEn: string; color: string }> = {
 		velocity: {
-			label: 'ভেলোসিটি অ্যালার্ট',
+			labelBn: 'ভেলোসিটি অ্যালার্ট',
+			labelEn: 'Velocity Alert',
 			color:
 				'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/70'
 		},
 		promo_abuse: {
-			label: 'কুপন অপব্যবহার',
+			labelBn: 'কুপন অপব্যবহার',
+			labelEn: 'Promo Abuse',
 			color:
 				'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/70'
 		},
 		high_value_cod: {
-			label: 'হাই-ভ্যালু COD',
+			labelBn: 'হাই-ভ্যালু COD',
+			labelEn: 'High-Value COD',
 			color:
 				'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
 		},
 		geo_mismatch: {
-			label: 'জিও-মিসম্যাচ',
+			labelBn: 'জিও-মিসম্যাচ',
+			labelEn: 'Geo-Mismatch',
 			color:
 				'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/70'
 		},
 		manual_flag: {
-			label: 'ম্যানুয়াল ফ্ল্যাগ',
+			labelBn: 'ম্যানুয়াল ফ্ল্যাগ',
+			labelEn: 'Manual Flag',
 			color:
 				'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70'
 		},
 		new_device: {
-			label: 'অপরিচিত ডিভাইস',
+			labelBn: 'অপরিচিত ডিভাইস',
+			labelEn: 'Unknown Device',
 			color:
 				'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
 		},
 		risk_engine: {
-			label: 'অটো রিস্ক স্কোর',
+			labelBn: 'অটো রিস্ক স্কোর',
+			labelEn: 'Auto Risk Engine',
 			color:
 				'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
 		}
 	};
 
-	const STATUS_META: Record<AlertStatus, { label: string; badge: string }> = {
+	const STATUS_META: Record<AlertStatus, { labelBn: string; labelEn: string; badge: string }> = {
 		open: {
-			label: 'ওপেন',
+			labelBn: 'ওপেন',
+			labelEn: 'Open',
 			badge:
 				'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
 		},
 		investigating: {
-			label: 'তদন্তাধীন',
+			labelBn: 'তদন্তাধীন',
+			labelEn: 'Investigating',
 			badge:
 				'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70'
 		},
 		resolved: {
-			label: 'সমাধানকৃত',
+			labelBn: 'সমাধানকৃত',
+			labelEn: 'Resolved',
 			badge:
 				'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
 		},
 		dismissed: {
-			label: 'বাতিলকৃত',
+			labelBn: 'বাতিলকৃত',
+			labelEn: 'Dismissed',
 			badge:
 				'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 		}
@@ -273,7 +297,7 @@
 	function getAlertTypeMeta(type: string) {
 		const key = (type || '').toLowerCase();
 		if (ALERT_TYPE_META[key]) return ALERT_TYPE_META[key];
-		const readable = (type || 'অজানা অ্যালার্ট')
+		const readable = (type || (isBn ? 'অজানা অ্যালার্ট' : 'Unknown Alert'))
 			.replace(/_/g, ' ')
 			.replace(/\b\w/g, (c) => c.toUpperCase());
 		return {
@@ -318,30 +342,30 @@
 			if (lk === 'ip' || lk === 'ip_address') {
 				badges.push({ key: k, label: 'IP', value: String(v), mono: true, highlight: true });
 			} else if (lk === 'rule') {
-				badges.push({ key: k, label: 'রুল', value: String(v), mono: true });
+				badges.push({ key: k, label: isBn ? 'রুল' : 'Rule', value: String(v), mono: true });
 			} else if (lk === 'attempts' || lk === 'coupon_attempts_24h') {
-				badges.push({ key: k, label: 'চেষ্টা', value: `${v} বার` });
+				badges.push({ key: k, label: isBn ? 'চেষ্টা' : 'Attempts', value: isBn ? `${v} বার` : `${v} times` });
 			} else if (lk === 'amount_bdt' || lk === 'amount' || lk === 'order_amount') {
 				const num = Number(v);
 				badges.push({
 					key: k,
-					label: 'অর্ডার মূল্য',
+					label: isBn ? 'অর্ডার মূল্য' : 'Order Value',
 					value: Number.isFinite(num) ? `৳${num.toLocaleString('en-BD')}` : `৳${v}`
 				});
 			} else if (lk === 'orders_last_10m' || lk === 'orders_count') {
-				badges.push({ key: k, label: '১০ মি. অর্ডার', value: `${v}টি` });
+				badges.push({ key: k, label: isBn ? '১০ মি. অর্ডার' : '10m Orders', value: isBn ? `${v}টি` : `${v}` });
 			} else if (lk === 'geo_distance_km' || lk === 'distance_km') {
-				badges.push({ key: k, label: 'জিও দূরত্ব', value: `${v} কিমি` });
+				badges.push({ key: k, label: isBn ? 'জিও দূরত্ব' : 'Geo Distance', value: isBn ? `${v} কিমি` : `${v} km` });
 			} else if (lk === 'payment_method') {
-				badges.push({ key: k, label: 'পেমেন্ট', value: String(v).toUpperCase() });
+				badges.push({ key: k, label: isBn ? 'পেমেন্ট' : 'Payment', value: String(v).toUpperCase() });
 			} else if (lk === 'new_device') {
-				badges.push({ key: k, label: 'নতুন ডিভাইস', value: v ? 'হ্যাঁ' : 'না' });
+				badges.push({ key: k, label: isBn ? 'নতুন ডিভাইস' : 'New Device', value: v ? (isBn ? 'হ্যাঁ' : 'Yes') : (isBn ? 'না' : 'No') });
 			} else if (lk === 'verdict') {
-				badges.push({ key: k, label: 'সিদ্ধান্ত', value: String(v).toUpperCase() });
+				badges.push({ key: k, label: isBn ? 'সিদ্ধান্ত' : 'Verdict', value: String(v).toUpperCase() });
 			} else if (lk === 'note' || lk === 'reason' || lk === 'message') {
-				badges.push({ key: k, label: 'নোট', value: String(v) });
+				badges.push({ key: k, label: isBn ? 'নোট' : 'Notes', value: String(v) });
 			} else if (lk === 'reasons' && Array.isArray(v) && v.length > 0) {
-				badges.push({ key: k, label: 'কারণ', value: v.map(String).join(' · ') });
+				badges.push({ key: k, label: isBn ? 'কারণ' : 'Reasons', value: v.map(String).join(' · ') });
 			} else if (Array.isArray(v)) {
 				if (v.length > 0) {
 					badges.push({
@@ -351,7 +375,7 @@
 					});
 				}
 			} else if (typeof v === 'boolean') {
-				badges.push({ key: k, label: k.replace(/_/g, ' '), value: v ? 'হ্যাঁ' : 'না' });
+				badges.push({ key: k, label: k.replace(/_/g, ' '), value: v ? (isBn ? 'হ্যাঁ' : 'Yes') : (isBn ? 'না' : 'No') });
 			} else if (typeof v !== 'object') {
 				badges.push({ key: k, label: k.replace(/_/g, ' '), value: String(v) });
 			}
@@ -361,17 +385,17 @@
 	}
 
 	function formatRelativeTime(iso?: string): string {
-		if (!iso) return 'অজানা সময়';
+		if (!iso) return isBn ? 'অজানা সময়' : 'Unknown time';
 		const date = new Date(iso);
 		if (Number.isNaN(date.getTime())) return iso;
 		const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-		if (diffSec < 60) return 'এইমাত্র';
+		if (diffSec < 60) return isBn ? 'এইমাত্র' : 'Just now';
 		const diffMin = Math.floor(diffSec / 60);
-		if (diffMin < 60) return `${diffMin} মিনিট আগে`;
+		if (diffMin < 60) return isBn ? `${diffMin} মিনিট আগে` : `${diffMin}m ago`;
 		const diffHr = Math.floor(diffMin / 60);
-		if (diffHr < 24) return `${diffHr} ঘণ্টা আগে`;
+		if (diffHr < 24) return isBn ? `${diffHr} ঘণ্টা আগে` : `${diffHr}h ago`;
 		const diffDay = Math.floor(diffHr / 24);
-		if (diffDay < 7) return `${diffDay} দিন আগে`;
+		if (diffDay < 7) return isBn ? `${diffDay} দিন আগে` : `${diffDay}d ago`;
 		return date.toLocaleDateString('bn-BD', {
 			day: 'numeric',
 			month: 'short',
@@ -401,31 +425,31 @@
 		return [
 			{
 				rule: 'high_value_cod',
-				label: 'হাই-ভ্যালু COD (≥৳৫,০০০)',
+				label: isBn ? 'হাই-ভ্যালু COD (≥৳৫,০০০)' : 'High-Value COD (≥৳5,000)',
 				points: 30,
 				triggered: sim.amount_bdt >= 5000 && sim.payment_method === 'cod'
 			},
 			{
 				rule: 'velocity',
-				label: '১০ মিনিটে অতিরিক্ত অর্ডার (≥৩)',
+				label: isBn ? '১০ মিনিটে অতিরিক্ত অর্ডার (≥৩)' : 'High Velocity Orders (≥3 in 10m)',
 				points: 35,
 				triggered: sim.orders_last_10m >= 3
 			},
 			{
 				rule: 'new_device',
-				label: 'অপরিচিত নতুন ডিভাইস',
+				label: isBn ? 'অপরিচিত নতুন ডিভাইস' : 'Unknown New Device',
 				points: 15,
 				triggered: sim.new_device
 			},
 			{
 				rule: 'geo_mismatch',
-				label: 'জিও-মিসম্যাচ (>২৫ কিমি)',
+				label: isBn ? 'জিও-মিসম্যাচ (>২৫ কিমি)' : 'Geo-Mismatch (>25 km)',
 				points: 25,
 				triggered: sim.geo_distance_km > 25
 			},
 			{
 				rule: 'coupon_abuse',
-				label: '২৪ ঘণ্টায় কুপন অপব্যবহার (≥৪)',
+				label: isBn ? '২৪ ঘণ্টায় কুপন অপব্যবহার (≥৪)' : 'Coupon Abuse in 24h (≥4 attempts)',
 				points: 20,
 				triggered: sim.coupon_attempts_24h >= 4
 			}
@@ -485,14 +509,14 @@
 			const res = await api.get<FraudAlert[]>('/admin/fraud/alerts');
 			if (res.success && Array.isArray(res.data)) {
 				alerts = res.data;
-				if (showToast) toast.success('ফ্রড অ্যালার্ট তালিকা রিফ্রেশ হয়েছে');
+				if (showToast) toast.success(isBn ? 'ফ্রড অ্যালার্ট তালিকা রিফ্রেশ হয়েছে' : 'Fraud alerts refreshed');
 			} else if (res.success && !res.data) {
 				alerts = [];
 			} else {
-				toast.error(res.error || 'অ্যালার্ট তালিকা লোড করতে ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'অ্যালার্ট তালিকা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load alerts'));
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -505,13 +529,13 @@
 			const res = await api.put(`/admin/fraud/alerts/${id}`, { status });
 			if (res.success) {
 				const label = STATUS_META[status]?.label || status;
-				toast.success(`অ্যালার্ট স্ট্যাটাস "${label}" হিসেবে আপডেট হয়েছে`);
+				toast.success(isBn ? `অ্যালার্ট স্ট্যাটাস "${label}" হিসেবে আপডেট হয়েছে` : `Alert status updated to "${label}"`);
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || 'অ্যালার্ট আপডেট করতে ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'অ্যালার্ট আপডেট করতে ব্যর্থ হয়েছে' : 'Failed to update alert'));
 			}
 		} catch {
-			toast.error('অ্যালার্ট আপডেট করার সময় সার্ভারে সমস্যা হয়েছে');
+			toast.error(isBn ? 'অ্যালার্ট আপডেট করার সময় সার্ভারে সমস্যা হয়েছে' : 'Server error while updating alert');
 		} finally {
 			updatingAlertId = null;
 		}
@@ -524,16 +548,16 @@
 			const res = await api.post('/admin/security/blocked-ips', {
 				ip_address: ip,
 				block_type: 'Permanent',
-				reason: `ফ্রড অ্যালার্ট (${typeLabel}, রিস্ক ${al.risk_score}/100) থেকে ১-ক্লিক ব্লক`
+				reason: isBn ? `ফ্রড অ্যালার্ট (${typeLabel}, রিস্ক ${al.risk_score}/100) থেকে ১-ক্লিক ব্লক` : `1-click block from fraud alert (${typeLabel}, risk ${al.risk_score}/100)`
 			});
 			if (res.success) {
 				blockedIPs = { ...blockedIPs, [ip]: true };
-				toast.success(`IP ${ip} স্থায়ীভাবে ব্লকলিস্টে যুক্ত হয়েছে`);
+				toast.success(isBn ? `IP ${ip} স্থায়ীভাবে ব্লকলিস্টে যুক্ত হয়েছে` : `IP ${ip} added to permanent blocklist`);
 			} else {
-				toast.error(res.error || `IP ${ip} ব্লক করতে ব্যর্থ হয়েছে`);
+				toast.error(res.error || (isBn ? `IP ${ip} ব্লক করতে ব্যর্থ হয়েছে` : `Failed to block IP ${ip}`));
 			}
 		} catch {
-			toast.error('IP ব্লক করার সময় সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(isBn ? 'IP ব্লক করার সময় সার্ভারে যোগাযোগ করা যায়নি' : 'Failed to reach server while blocking IP');
 		} finally {
 			blockingIPForAlert = null;
 		}
@@ -559,14 +583,14 @@
 			if (res.success && res.data) {
 				scoreResult = res.data;
 				if (saveAlert) {
-					toast.success('সিমুলেশন ফলাফল ফ্রড অ্যালার্ট হিসেবে সংরক্ষিত হয়েছে');
+					toast.success(isBn ? 'সিমুলেশন ফলাফল ফ্রড অ্যালার্ট হিসেবে সংরক্ষিত হয়েছে' : 'Simulation result saved as fraud alert');
 					await loadAlerts(false);
 				}
 			} else {
-				toast.error(res.error || 'রিস্ক স্কোর হিসাব করতে ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'রিস্ক স্কোর হিসাব করতে ব্যর্থ হয়েছে' : 'Failed to calculate risk score'));
 			}
 		} catch {
-			toast.error('স্কোর ইঞ্জিনের সাথে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'স্কোর ইঞ্জিনের সাথে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to connect to risk engine');
 		} finally {
 			scoring = false;
 			savingScoreAlert = false;
@@ -612,14 +636,14 @@
 				details
 			});
 			if (res.success) {
-				toast.success('নতুন ম্যানুয়াল ফ্রড অ্যালার্ট যুক্ত হয়েছে');
+				toast.success(isBn ? 'নতুন ম্যানুয়াল ফ্রড অ্যালার্ট যুক্ত হয়েছে' : 'New manual fraud alert added');
 				showManualModal = false;
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || 'ম্যানুয়াল অ্যালার্ট তৈরি করতে ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'ম্যানুয়াল অ্যালার্ট তৈরি করতে ব্যর্থ হয়েছে' : 'Failed to create manual alert'));
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 		} finally {
 			creatingManual = false;
 		}
@@ -645,7 +669,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
-	<title>ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন | KAZI Admin</title>
+	<title>{isBn ? 'ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন | KAZI Admin' : 'Fraud Detection & 5-Rule Risk Engine | KAZI Admin'}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6 pb-10">
@@ -663,17 +687,16 @@
 				<div>
 					<div class="flex items-center gap-2.5 flex-wrap">
 						<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-							ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন
+							{isBn ? 'ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন' : 'Fraud Detection & 5-Rule Risk Engine'}
 						</h1>
 						<Badge
 							class="bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/80 text-[11px] font-bold"
 						>
-							{openCount} ওপেন অ্যালার্ট
+							{openCount} {isBn ? 'ওপেন অ্যালার্ট' : 'Open Alerts'}
 						</Badge>
 					</div>
 					<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-						হাই-ভ্যালু COD, ভেলোসিটি, নতুন ডিভাইস, জিও-মিসম্যাচ এবং কুপন অপব্যবহার রিয়েলটাইম মনিটরিং ও
-						রিস্ক স্কোরিং
+						{isBn ? 'হাই-ভ্যালু COD, ভেলোসিটি, নতুন ডিভাইস, জিও-মিসম্যাচ এবং কুপন অপব্যবহার রিয়েলটাইম মনিটরিং ও রিস্ক স্কোরিং' : 'Real-time monitoring and risk scoring for high-value COD, velocity, new devices, geo-mismatches, and coupon abuse'}
 					</p>
 				</div>
 			</div>
@@ -684,7 +707,7 @@
 					class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
 				>
 					<SlidersHorizontal class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-					<span>ফ্রড রুল সেটিংস</span>
+					<span>{isBn ? 'ফ্রড রুল সেটিংস' : 'Fraud Rule Settings'}</span>
 				</a>
 
 				<a
@@ -692,7 +715,7 @@
 					class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
 				>
 					<ShieldBan class="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
-					<span>IP ব্লকলিস্ট</span>
+					<span>{isBn ? 'IP ব্লকলিস্ট' : 'IP Blocklist'}</span>
 				</a>
 
 				<Button
@@ -703,7 +726,7 @@
 					class="h-9 px-3.5 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
 				>
 					<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin text-rose-500' : ''}" />
-					<span>রিফ্রেশ</span>
+					<span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
 				</Button>
 
 				<Button
@@ -712,7 +735,7 @@
 					class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm shadow-rose-600/20 cursor-pointer"
 				>
 					<Plus class="w-4 h-4 mr-1" />
-					<span>ম্যানুয়াল অ্যালার্ট</span>
+					<span>{isBn ? 'ম্যানুয়াল অ্যালার্ট' : 'Manual Alert'}</span>
 				</Button>
 			</div>
 		</div>
@@ -730,7 +753,7 @@
 				: 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">মোট অ্যালার্ট</span>
+				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "মোট অ্যালার্ট" : "Total Alerts"}</span>
 				<span
 					class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300"
 				>
@@ -741,7 +764,7 @@
 				<span class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
 					{totalCount}
 				</span>
-				<span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500">সব ফিল্টার রিসেট</span>
+				<span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "সব ফিল্টার রিসেট" : "Reset all filters"}</span>
 			</div>
 		</button>
 
@@ -758,7 +781,7 @@
 				: 'border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-800'}"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">ওপেন / জরুরি</span>
+				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "ওপেন / জরুরি" : "Open / Urgent"}</span>
 				<span
 					class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center text-rose-600 dark:text-rose-400"
 				>
@@ -769,7 +792,7 @@
 				<span class="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400">
 					{openCount}
 				</span>
-				<span class="text-[11px] font-semibold text-rose-500 dark:text-rose-400">তাৎক্ষণিক নজর</span>
+				<span class="text-[11px] font-semibold text-rose-500 dark:text-rose-400">{isBn ? "তাৎক্ষণিক নজর" : "Needs attention"}</span>
 			</div>
 		</button>
 
@@ -786,7 +809,7 @@
 				: 'border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-800'}"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">তদন্তাধীন</span>
+				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "তদন্তাধীন" : "Investigating"}</span>
 				<span
 					class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center text-amber-600 dark:text-amber-400"
 				>
@@ -797,7 +820,7 @@
 				<span class="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
 					{investigatingCount}
 				</span>
-				<span class="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80">যাচাই চলছে</span>
+				<span class="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80">{isBn ? "যাচাই চলছে" : "In review"}</span>
 			</div>
 		</button>
 
@@ -813,7 +836,7 @@
 				: 'border-slate-200/80 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-800'}"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">হাই-রিস্ক (৭০+)</span>
+				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "হাই-রিস্ক (৭০+)" : "High-Risk (70+)"}</span>
 				<span
 					class="w-8 h-8 rounded-xl bg-orange-50 dark:bg-orange-950/60 flex items-center justify-center text-orange-600 dark:text-orange-400"
 				>
@@ -828,7 +851,7 @@
 					class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1"
 				>
 					<ShieldCheck class="w-3.5 h-3.5" />
-					সমাধানকৃত: {resolvedCount}
+					{isBn ? `সমাধানকৃত: ${resolvedCount}` : `Resolved: ${resolvedCount}`}
 				</span>
 			</div>
 		</button>
@@ -845,10 +868,10 @@
 						class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2"
 					>
 						<Zap class="w-4 h-4 text-rose-600 dark:text-rose-400" />
-						<span>৫-রুল লাইভ ফ্রড স্কোর সিমুলেটর</span>
+						<span>{isBn ? '৫-রুল লাইভ ফ্রড স্কোর সিমুলেটর' : '5-Rule Live Fraud Score Simulator'}</span>
 					</CardTitle>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						যেকোনো অর্ডারের ৫টি রিস্ক সিগন্যাল টেস্ট করুন এবং প্রয়োজনে সরাসরি অ্যালার্ট কিউতে সেভ করুন
+						{isBn ? 'যেকোনো অর্ডারের ৫টি রিস্ক সিগন্যাল টেস্ট করুন এবং প্রয়োজনে সরাসরি অ্যালার্ট কিউতে সেভ করুন' : 'Test 5 risk signals for any order and directly save to alert queue if needed'}
 					</p>
 				</div>
 
@@ -857,7 +880,7 @@
 					<span
 						class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 inline-flex items-center gap-1 mr-1"
 					>
-						<Sparkles class="w-3 h-3" /> কুইক টেস্ট:
+						<Sparkles class="w-3 h-3" /> {isBn ? "কুইক টেস্ট:" : "Quick Test:"}
 					</span>
 					{#each SIM_PRESETS as preset (preset.id)}
 						<button
@@ -869,7 +892,7 @@
 								? 'bg-rose-600 text-white border-rose-600 shadow-xs'
 								: 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-700 hover:text-rose-600 dark:hover:text-rose-300'}"
 						>
-							{preset.label}
+							{isBn ? preset.labelBn : preset.labelEn}
 						</button>
 					{/each}
 				</div>
@@ -884,13 +907,13 @@
 					class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 				>
 					<div class="flex items-center justify-between">
-						<span class="font-bold text-slate-700 dark:text-slate-200">১. অর্ডার মূল্য ও পেমেন্ট</span>
-						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">হাই-ভ্যালু COD</span>
+						<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "১. অর্ডার মূল্য ও পেমেন্ট" : "1. Order Amount & Payment"}</span>
+						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "হাই-ভ্যালু COD" : "High-Value COD"}</span>
 					</div>
 					<div class="grid grid-cols-2 gap-2">
 						<div>
 							<label for="sim-amount" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-								অর্ডার মূল্য (৳)
+								{isBn ? 'অর্ডার মূল্য (৳)' : 'Order Value (৳)'}
 							</label>
 							<input
 								id="sim-amount"
@@ -904,7 +927,7 @@
 						</div>
 						<div>
 							<label for="sim-payment" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-								পেমেন্ট মাধ্যম
+								{isBn ? 'পেমেন্ট মাধ্যম' : 'Payment Method'}
 							</label>
 							<select
 								id="sim-payment"
@@ -912,7 +935,7 @@
 								onchange={() => (activePreset = null)}
 								class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 							>
-								<option value="cod">COD (ক্যাশ অন ডেলিভারি)</option>
+								<option value="cod">{isBn ? "COD (ক্যাশ অন ডেলিভারি)" : "COD (Cash on Delivery)"}</option>
 								<option value="bkash">bKash</option>
 								<option value="nagad">Nagad</option>
 								<option value="card">Card</option>
@@ -927,8 +950,8 @@
 					class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 				>
 					<div class="flex items-center justify-between">
-						<span class="font-bold text-slate-700 dark:text-slate-200">২ ও ৩. ভেলোসিটি ও জিও</span>
-						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">গতি ও অবস্থান</span>
+						<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "২ ও ৩. ভেলোসিটি ও জিও" : "2 & 3. Velocity & Geo"}</span>
+						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "গতি ও অবস্থান" : "Speed & Location"}</span>
 					</div>
 					<div class="grid grid-cols-2 gap-2">
 						<div>
@@ -936,7 +959,7 @@
 								for="sim-velocity"
 								class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 							>
-								<Clock class="w-3 h-3" /> ১০ মি. অর্ডার
+								<Clock class="w-3 h-3" /> {isBn ? "১০ মি. অর্ডার" : "10m Orders"}
 							</label>
 							<input
 								id="sim-velocity"
@@ -953,7 +976,7 @@
 								for="sim-geo"
 								class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 							>
-								<MapPin class="w-3 h-3" /> জিও দূরত্ব (km)
+								<MapPin class="w-3 h-3" /> {isBn ? "জিও দূরত্ব (km)" : "Geo Distance (km)"}
 							</label>
 							<input
 								id="sim-geo"
@@ -973,8 +996,8 @@
 					class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 				>
 					<div class="flex items-center justify-between">
-						<span class="font-bold text-slate-700 dark:text-slate-200">৪ ও ৫. কুপন ও নতুন ডিভাইস</span>
-						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">অপব্যবহার ও ফিঙ্গারপ্রিন্ট</span>
+						<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "৪ ও ৫. কুপন ও নতুন ডিভাইস" : "4 & 5. Coupon & New Device"}</span>
+						<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "অপব্যবহার ও ফিঙ্গারপ্রিন্ট" : "Abuse & Fingerprint"}</span>
 					</div>
 					<div class="grid grid-cols-2 gap-2 items-end">
 						<div>
@@ -982,7 +1005,7 @@
 								for="sim-coupon"
 								class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 							>
-								<Ticket class="w-3 h-3" /> ২৪ ঘণ্টায় কুপন চেষ্টা
+								<Ticket class="w-3 h-3" /> {isBn ? "২৪ ঘণ্টায় কুপন চেষ্টা" : "24h Coupon Attempts"}
 							</label>
 							<input
 								id="sim-coupon"
@@ -1003,7 +1026,7 @@
 								class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer select-none truncate"
 							>
 								<Smartphone class="w-3.5 h-3.5 shrink-0 {sim.new_device ? 'text-rose-500' : 'text-slate-400'}" />
-								<span>{sim.new_device ? 'নতুন ডিভাইস' : 'পরিচিত'}</span>
+								<span>{sim.new_device ? (isBn ? 'নতুন ডিভাইস' : 'New Device') : (isBn ? 'পরিচিত' : 'Known')}</span>
 							</label>
 							<Switch
 								id="sim-new-device"
@@ -1020,7 +1043,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
 				<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 					<Info class="w-3.5 h-3.5 text-slate-400 shrink-0" />
-					<span>অপরিচিত নতুন ডিভাইস: <strong class="text-slate-700 dark:text-slate-200">{sim.new_device ? 'সক্রিয় (হ্যাঁ)' : 'নিষ্ক্রিয় (না)'}</strong></span>
+					<span>{isBn ? 'অপরিচিত নতুন ডিভাইস:' : 'Unknown New Device:'} <strong class="text-slate-700 dark:text-slate-200">{sim.new_device ? (isBn ? 'সক্রিয় (হ্যাঁ)' : 'Active (Yes)') : (isBn ? 'নিষ্ক্রিয় (না)' : 'Inactive (No)')}</strong></span>
 				</div>
 				<div class="flex items-center gap-2.5 flex-wrap">
 					<Button
@@ -1031,10 +1054,10 @@
 					>
 						{#if scoring}
 							<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-							<span>যাচাই হচ্ছে...</span>
+							<span>{isBn ? 'যাচাই হচ্ছে...' : 'Checking...'}</span>
 						{:else}
 							<Zap class="w-3.5 h-3.5 mr-1.5" />
-							<span>স্কোর যাচাই করুন</span>
+							<span>{isBn ? 'স্কোর যাচাই করুন' : 'Check Score'}</span>
 						{/if}
 					</Button>
 
@@ -1047,10 +1070,10 @@
 					>
 						{#if savingScoreAlert}
 							<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-							<span>সেভ হচ্ছে...</span>
+							<span>{isBn ? 'সেভ হচ্ছে...' : 'Saving...'}</span>
 						{:else}
 							<BookmarkPlus class="w-3.5 h-3.5 mr-1.5" />
-							<span>অ্যালার্ট হিসেবে সেভ করুন</span>
+							<span>{isBn ? 'অ্যালার্ট হিসেবে সেভ করুন' : 'Save as Alert'}</span>
 						{/if}
 					</Button>
 				</div>
@@ -1065,7 +1088,7 @@
 						<div class="flex items-center gap-3 flex-wrap">
 							<div>
 								<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-									কম্পিউটেড রিস্ক স্কোর
+									{isBn ? 'কম্পিউটেড রিস্ক স্কোর' : 'Computed Risk Score'}
 								</div>
 								<div class="flex items-baseline gap-2 mt-0.5">
 									<span
@@ -1086,19 +1109,19 @@
 								<Badge
 									class="px-3 py-1 rounded-xl text-xs font-black bg-rose-600 text-white border-rose-600"
 								>
-									BLOCK · অটো-ব্লক সুপারিশ
+									{isBn ? 'BLOCK · অটো-ব্লক সুপারিশ' : 'BLOCK · Auto-block Recommended'}
 								</Badge>
 							{:else if scoreResult.verdict === 'review'}
 								<Badge
 									class="px-3 py-1 rounded-xl text-xs font-black bg-amber-500 text-white border-amber-500"
 								>
-									REVIEW · ম্যানুয়াল যাচাই
+									{isBn ? 'REVIEW · ম্যানুয়াল যাচাই' : 'REVIEW · Manual Review'}
 								</Badge>
 							{:else}
 								<Badge
 									class="px-3 py-1 rounded-xl text-xs font-black bg-emerald-600 text-white border-emerald-600"
 								>
-									ALLOW · নিরাপদ অর্ডার
+									{isBn ? 'ALLOW · নিরাপদ অর্ডার' : 'ALLOW · Safe Order'}
 								</Badge>
 							{/if}
 
@@ -1107,13 +1130,13 @@
 									variant="outline"
 									class="rounded-xl text-[11px] font-semibold border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50"
 								>
-									<CheckCircle2 class="w-3 h-3 mr-1" /> অ্যালার্ট কিউতে সেভ হয়েছে
+									<CheckCircle2 class="w-3 h-3 mr-1" /> {isBn ? "অ্যালার্ট কিউতে সেভ হয়েছে" : "Saved to alert queue"}
 								</Badge>
 							{/if}
 						</div>
 
 						<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-							ব্লক থ্রেশহোল্ড:
+							{isBn ? 'ব্লক থ্রেশহোল্ড:' : 'Block Threshold:'}
 							<span class="font-mono font-black text-slate-800 dark:text-slate-200">
 								{blockThreshold}/100
 							</span>
@@ -1134,13 +1157,13 @@
 							<div
 								class="absolute top-0 bottom-0 w-0.5 bg-slate-900/70 dark:bg-white/80"
 								style="left: {Math.min(100, Math.max(0, blockThreshold))}%"
-								title="ব্লক থ্রেশহোল্ড: {blockThreshold}"
+								title="{isBn ? 'ব্লক থ্রেশহোল্ড:' : 'Block Threshold:'} {blockThreshold}"
 							></div>
 						</div>
 						<div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 dark:text-slate-500 font-mono">
-							<span>0 (নিরাপদ)</span>
-							<span>45 (রিভিউ)</span>
-							<span>{blockThreshold} (ব্লক থ্রেশহোল্ড)</span>
+							<span>0 ({isBn ? 'নিরাপদ' : 'Safe'})</span>
+							<span>45 ({isBn ? 'রিভিউ' : 'Review'})</span>
+							<span>{blockThreshold} ({isBn ? 'ব্লক থ্রেশহোল্ড' : 'Block Threshold'})</span>
 							<span>100</span>
 						</div>
 					</div>
@@ -1148,7 +1171,7 @@
 					<!-- 5-Rule Breakdown Pills -->
 					<div class="space-y-2">
 						<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-							৫-রুল বিশ্লেষণ (Rule Breakdown):
+							{isBn ? '৫-রুল বিশ্লেষণ (Rule Breakdown):' : '5-Rule Breakdown:'}
 						</div>
 						<div class="flex flex-wrap gap-2">
 							{#each breakdownItems as item (item.rule)}
@@ -1179,7 +1202,7 @@
 						<div
 							class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 rounded-xl px-3.5 py-2.5"
 						>
-							<span class="font-bold text-slate-700 dark:text-slate-200">চিহ্নিত কারণসমূহ:</span>
+							<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "চিহ্নিত কারণসমূহ:" : "Triggered Reasons:"}</span>
 							<span class="ml-1.5">{scoreResult.reasons.join(' · ')}</span>
 						</div>
 					{/if}
@@ -1202,7 +1225,7 @@
 					? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 			>
-				সব ({totalCount})
+				{isBn ? `সব (${totalCount})` : `All (${totalCount})`}
 			</button>
 
 			<button
@@ -1213,7 +1236,7 @@
 					? 'bg-rose-600 text-white shadow-xs'
 					: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950'}"
 			>
-				ওপেন ({openCount})
+				{isBn ? `ওপেন (${openCount})` : `Open (${openCount})`}
 			</button>
 
 			<button
@@ -1224,7 +1247,7 @@
 					? 'bg-amber-500 text-white shadow-xs'
 					: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950'}"
 			>
-				তদন্তাধীন ({investigatingCount})
+				{isBn ? `তদন্তাধীন (${investigatingCount})` : `Investigating (${investigatingCount})`}
 			</button>
 
 			<button
@@ -1235,7 +1258,7 @@
 					? 'bg-emerald-600 text-white shadow-xs'
 					: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950'}"
 			>
-				সমাধান ({resolvedCount})
+				{isBn ? `সমাধান (${resolvedCount})` : `Resolved (${resolvedCount})`}
 			</button>
 
 			<button
@@ -1246,7 +1269,7 @@
 					? 'bg-slate-700 text-white dark:bg-slate-300 dark:text-slate-900 shadow-xs'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 			>
-				বাতিল ({dismissedCount})
+				{isBn ? `বাতিল (${dismissedCount})` : `Dismissed (${dismissedCount})`}
 			</button>
 
 			<button
@@ -1257,7 +1280,7 @@
 					: 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-900/70 hover:bg-orange-50 dark:hover:bg-orange-950/40'}"
 			>
 				<Flame class="w-3.5 h-3.5" />
-				<span>হাই-রিস্ক ৭০+</span>
+				<span>{isBn ? 'হাই-রিস্ক ৭০+' : 'High-Risk 70+'}</span>
 			</button>
 		</div>
 
@@ -1267,15 +1290,15 @@
 			<input
 				type="text"
 				bind:value={searchQuery}
-				placeholder="IP, কাস্টমার, ফোন, অর্ডার বা রুল খুঁজুন..."
-				aria-label="অ্যালার্ট খুঁজুন"
+				placeholder={isBn ? "IP, কাস্টমার, ফোন, অর্ডার বা রুল খুঁজুন..." : "Search by IP, customer, phone, order or rule..."}
+				aria-label={isBn ? "অ্যালার্ট খুঁজুন" : "Search alerts"}
 				class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 			/>
 			{#if searchQuery}
 				<button
 					type="button"
 					onclick={() => (searchQuery = '')}
-					aria-label="সার্চ মুছুন"
+					aria-label={isBn ? "সার্চ মুছুন" : "Clear search"}
 					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
 				>
 					<X class="w-3.5 h-3.5" />
@@ -1288,9 +1311,9 @@
 	<div class="space-y-3">
 		<div class="flex items-center justify-between px-1">
 			<h2 class="text-sm font-black text-slate-800 dark:text-slate-200">
-				ফ্রড অ্যালার্ট কিউ
+				{isBn ? 'ফ্রড অ্যালার্ট কিউ' : 'Fraud Alert Queue'}
 				<span class="text-xs font-semibold text-slate-400 dark:text-slate-500 ml-1">
-					({filteredAlerts.length}টি দেখানো হচ্ছে)
+					({filteredAlerts.length} {isBn ? 'টি দেখানো হচ্ছে' : 'shown'})
 				</span>
 			</h2>
 			{#if hasActiveFilters}
@@ -1299,7 +1322,7 @@
 					onclick={resetFilters}
 					class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
 				>
-					সব ফিল্টার মুছুন
+					{isBn ? 'সব ফিল্টার মুছুন' : 'Clear all filters'}
 				</button>
 			{/if}
 		</div>
@@ -1308,7 +1331,7 @@
 			<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
 				<CardContent class="py-16 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 gap-3">
 					<Loader2 class="w-7 h-7 animate-spin text-rose-500" />
-					<p class="text-xs font-semibold">ফ্রড অ্যালার্ট তালিকা লোড হচ্ছে...</p>
+					<p class="text-xs font-semibold">{isBn ? "ফ্রড অ্যালার্ট তালিকা লোড হচ্ছে..." : "Loading fraud alerts..."}</p>
 				</CardContent>
 			</Card>
 		{:else if filteredAlerts.length === 0}
@@ -1322,13 +1345,13 @@
 					<div>
 						<p class="text-sm font-bold text-slate-800 dark:text-slate-100">
 							{hasActiveFilters
-								? 'আপনার সার্চ বা ফিল্টারের সাথে কোনো অ্যালার্ট মেলেনি'
-								: 'কোনো ফ্রড অ্যালার্ট পাওয়া যায়নি'}
+								? (isBn ? 'আপনার সার্চ বা ফিল্টারের সাথে কোনো অ্যালার্ট মেলেনি' : 'No alerts matched your search or filters')
+								: (isBn ? 'কোনো ফ্রড অ্যালার্ট পাওয়া যায়নি' : 'No fraud alerts found')}
 						</p>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 							{hasActiveFilters
-								? 'অন্য স্ট্যাটাস নির্বাচন করুন অথবা ফিল্টার রিসেট করুন।'
-								: 'বর্তমানে আপনার সিস্টেমে কোনো সন্দেহজনক অ্যালার্ট নেই।'}
+								? (isBn ? 'অন্য স্ট্যাটাস নির্বাচন করুন অথবা ফিল্টার রিসেট করুন।' : 'Try selecting another status or reset filters.')
+								: (isBn ? 'বর্তমানে আপনার সিস্টেমে কোনো সন্দেহজনক অ্যালার্ট নেই।' : 'No suspicious alerts currently detected.')}
 						</p>
 					</div>
 					{#if hasActiveFilters}
@@ -1368,7 +1391,7 @@
 											al.risk_score
 										)}"
 									>
-										রিস্ক {al.risk_score}/100
+										{isBn ? 'রিস্ক' : 'Risk'} {al.risk_score}/100
 									</span>
 
 									<span
@@ -1415,7 +1438,7 @@
 									</div>
 								{:else}
 									<p class="text-xs text-slate-400 dark:text-slate-500 italic">
-										অতিরিক্ত বিবরণ সংযুক্ত নেই
+										{isBn ? 'অতিরিক্ত বিবরণ সংযুক্ত নেই' : 'No additional details attached'}
 									</p>
 								{/if}
 
@@ -1458,7 +1481,7 @@
 										{#if al.resolved_by_name}
 											<span class="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
 												<ShieldCheck class="w-3.5 h-3.5" />
-												<span>পর্যালোচনা: {al.resolved_by_name}</span>
+												<span>{isBn ? 'পর্যালোচনা' : 'Reviewed by'}: {al.resolved_by_name}</span>
 											</span>
 										{/if}
 									</div>
@@ -1474,20 +1497,20 @@
 										variant="outline"
 										disabled={isBlocking || isIPBlocked}
 										onclick={() => blockAlertIP(al, alertIP)}
-										title="এই IP স্থায়ীভাবে WAF ব্লকলিস্টে যুক্ত করুন"
+										title={isBn ? "এই IP স্থায়ীভাবে WAF ব্লকলিস্টে যুক্ত করুন" : "Add this IP permanently to WAF blocklist"}
 										class="h-8 rounded-xl text-xs font-bold cursor-pointer {isIPBlocked
 											? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
 											: 'border-rose-300 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950'}"
 									>
 										{#if isBlocking}
 											<Loader2 class="w-3.5 h-3.5 mr-1 animate-spin" />
-											<span>ব্লক হচ্ছে...</span>
+											<span>{isBn ? 'ব্লক হচ্ছে...' : 'Blocking...'}</span>
 										{:else if isIPBlocked}
 											<ShieldCheck class="w-3.5 h-3.5 mr-1" />
-											<span>ব্লকড ({alertIP})</span>
+											<span>{isBn ? 'ব্লকড' : 'Blocked'} ({alertIP})</span>
 										{:else}
 											<ShieldBan class="w-3.5 h-3.5 mr-1" />
-											<span>IP ব্লক করুন ({alertIP})</span>
+											<span>{isBn ? 'IP ব্লক করুন' : 'Block IP'} ({alertIP})</span>
 										{/if}
 									</Button>
 								{/if}
@@ -1502,7 +1525,7 @@
 										class="h-8 rounded-xl text-xs font-bold border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 cursor-pointer"
 									>
 										<Eye class="w-3.5 h-3.5 mr-1" />
-										<span>তদন্ত শুরু</span>
+										<span>{isBn ? 'তদন্ত শুরু' : 'Investigate'}</span>
 									</Button>
 								{/if}
 
@@ -1516,7 +1539,7 @@
 										class="h-8 rounded-xl text-xs font-bold border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer"
 									>
 										<CheckCircle2 class="w-3.5 h-3.5 mr-1" />
-										<span>সমাধান</span>
+										<span>{isBn ? 'সমাধান' : 'Resolve'}</span>
 									</Button>
 
 									<Button
@@ -1528,7 +1551,7 @@
 										class="h-8 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 									>
 										<XCircle class="w-3.5 h-3.5 mr-1" />
-										<span>বাতিল</span>
+										<span>{isBn ? 'বাতিল' : 'Dismiss'}</span>
 									</Button>
 								{/if}
 
@@ -1542,7 +1565,7 @@
 										class="h-8 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 									>
 										<RotateCcw class="w-3.5 h-3.5 mr-1" />
-										<span>পুনরায় খুলুন</span>
+										<span>{isBn ? 'পুনরায় খুলুন' : 'Reopen'}</span>
 									</Button>
 								{/if}
 							</div>
@@ -1560,7 +1583,7 @@
 		<!-- Backdrop -->
 		<button
 			type="button"
-			aria-label="মোডাল বন্ধ করুন"
+			aria-label={isBn ? "মোডাল বন্ধ করুন" : "Close modal"}
 			onclick={closeManualModal}
 			class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
 		></button>
@@ -1586,10 +1609,10 @@
 							id="manual-alert-modal-title"
 							class="text-sm font-black text-slate-900 dark:text-white"
 						>
-							নতুন ম্যানুয়াল ফ্রড অ্যালার্ট তৈরি করুন
+							{isBn ? 'নতুন ম্যানুয়াল ফ্রড অ্যালার্ট তৈরি করুন' : 'Create New Manual Fraud Alert'}
 						</h3>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400">
-							সন্দেহজনক অর্ডার, IP বা আচরণ ম্যানুয়ালি ফ্ল্যাগ করুন
+							{isBn ? 'সন্দেহজনক অর্ডার, IP বা আচরণ ম্যানুয়ালি ফ্ল্যাগ করুন' : 'Manually flag suspicious orders, IPs or behaviors'}
 						</p>
 					</div>
 				</div>
@@ -1597,7 +1620,7 @@
 				<button
 					type="button"
 					onclick={closeManualModal}
-					aria-label="বন্ধ করুন"
+					aria-label={isBn ? "বন্ধ করুন" : "Close"}
 					class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
 				>
 					<X class="w-4 h-4" />
@@ -1611,25 +1634,25 @@
 							for="manual-alert-type"
 							class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5"
 						>
-							অ্যালার্টের ধরন *
+							{isBn ? 'অ্যালার্টের ধরন *' : 'Alert Type *'}
 						</label>
 						<select
 							id="manual-alert-type"
 							bind:value={manualForm.alert_type}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 						>
-							<option value="manual_flag">ম্যানুয়াল ফ্ল্যাগ (manual_flag)</option>
-							<option value="velocity">ভেলোসিটি অ্যালার্ট (velocity)</option>
-							<option value="promo_abuse">কুপন অপব্যবহার (promo_abuse)</option>
-							<option value="high_value_cod">হাই-ভ্যালু COD (high_value_cod)</option>
-							<option value="geo_mismatch">জিও-মিসম্যাচ (geo_mismatch)</option>
+							<option value="manual_flag">{isBn ? "ম্যানুয়াল ফ্ল্যাগ (manual_flag)" : "Manual Flag (manual_flag)"}</option>
+							<option value="velocity">{isBn ? "ভেলোসিটি অ্যালার্ট (velocity)" : "Velocity Alert (velocity)"}</option>
+							<option value="promo_abuse">{isBn ? "কুপন অপব্যবহার (promo_abuse)" : "Promo Abuse (promo_abuse)"}</option>
+							<option value="high_value_cod">{isBn ? "হাই-ভ্যালু COD (high_value_cod)" : "High-Value COD (high_value_cod)"}</option>
+							<option value="geo_mismatch">{isBn ? "জিও-মিসম্যাচ (geo_mismatch)" : "Geo-Mismatch (geo_mismatch)"}</option>
 						</select>
 					</div>
 
 					<div>
 						<div class="flex items-center justify-between mb-1.5">
 							<label for="manual-risk-score" class="font-bold text-slate-700 dark:text-slate-200">
-								রিস্ক স্কোর (০–১০০) *
+								{isBn ? 'রিস্ক স্কোর (০–১০০) *' : 'Risk Score (0–100) *'}
 							</label>
 							<span
 								class="px-2 py-0.5 rounded-md text-[11px] font-mono font-black border {getRiskPillClass(
@@ -1653,7 +1676,7 @@
 								type="range"
 								min="0"
 								max="100"
-								aria-label="রিস্ক স্কোর স্লাইডার"
+								aria-label={isBn ? "রিস্ক স্কোর স্লাইডার" : "Risk score slider"}
 								bind:value={manualForm.risk_score}
 								class="flex-1 accent-rose-600 cursor-pointer"
 							/>
@@ -1664,26 +1687,26 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 					<div>
 						<label for="manual-ip" class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-							IP অ্যাড্রেস (ঐচ্ছিক)
+							{isBn ? 'IP অ্যাড্রেস (ঐচ্ছিক)' : 'IP Address (Optional)'}
 						</label>
 						<input
 							id="manual-ip"
 							type="text"
 							bind:value={manualForm.ip}
-							placeholder="যেমন: 103.42.19.88"
+							placeholder={isBn ? "যেমন: 103.42.19.88" : "e.g. 103.42.19.88"}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 						/>
 					</div>
 
 					<div>
 						<label for="manual-rule" class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-							রুল কোড (ঐচ্ছিক)
+							{isBn ? 'রুল কোড (ঐচ্ছিক)' : 'Rule Code (Optional)'}
 						</label>
 						<input
 							id="manual-rule"
 							type="text"
 							bind:value={manualForm.rule}
-							placeholder="যেমন: multiple_coupons_same_ip"
+							placeholder={isBn ? "যেমন: multiple_coupons_same_ip" : "e.g. multiple_coupons_same_ip"}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 						/>
 					</div>
@@ -1691,13 +1714,13 @@
 
 				<div>
 					<label for="manual-note" class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-						নোট / পর্যবেক্ষণ (ঐচ্ছিক)
+						{isBn ? 'নোট / পর্যবেক্ষণ (ঐচ্ছিক)' : 'Notes / Observations (Optional)'}
 					</label>
 					<textarea
 						id="manual-note"
 						rows="3"
 						bind:value={manualForm.note}
-						placeholder="সন্দেহজনক কার্যকলাপের বিস্তারিত লিখুন..."
+						placeholder={isBn ? "সন্দেহজনক কার্যকলাপের বিস্তারিত লিখুন..." : "Enter details of suspicious activity..."}
 						class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500/40 resize-none"
 					></textarea>
 				</div>
@@ -1721,10 +1744,10 @@
 					>
 						{#if creatingManual}
 							<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-							<span>সংরক্ষণ হচ্ছে...</span>
+							<span>{isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...'}</span>
 						{:else}
 							<Plus class="w-4 h-4 mr-1" />
-							<span>অ্যালার্ট তৈরি করুন</span>
+							<span>{isBn ? 'অ্যালার্ট তৈরি করুন' : 'Create Alert'}</span>
 						{/if}
 					</Button>
 				</div>

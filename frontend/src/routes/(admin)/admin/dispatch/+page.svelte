@@ -6,6 +6,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import {
 		Bike,
 		Car,
@@ -71,49 +72,55 @@
 	type EntityType = 'order' | 'ride' | 'parcel';
 	type StatusFilter = 'all' | 'unassigned' | 'active' | 'done' | 'cancelled';
 
+	let isBn = $derived(i18n.isBangla);
+
 	interface DhakaPreset {
-		name: string;
-		address: string;
+		nameBn: string;
+		nameEn: string;
+		addressBn: string;
+		addressEn: string;
 		lat: number;
 		lng: number;
 		aliases: string[];
 	}
 
 	const DHAKA_PRESETS: DhakaPreset[] = [
-		{ name: 'ধানমন্ডি ২৭', address: 'ধানমন্ডি ২৭, ঢাকা', lat: 23.7512, lng: 90.3742, aliases: ['ধানমন্ডি', 'dhanmondi'] },
-		{ name: 'গুলশান ১', address: 'গুলশান ১, ঢাকা', lat: 23.7808, lng: 90.4168, aliases: ['গুলশান ১', 'গুলশান 1', 'gulshan 1', 'gulshan-1'] },
-		{ name: 'গুলশান ২', address: 'গুলশান ২, ঢাকা', lat: 23.7925, lng: 90.4078, aliases: ['গুলশান ২', 'গুলশান 2', 'gulshan 2', 'gulshan-2'] },
-		{ name: 'বনানী ১১', address: 'বনানী ১১, ঢাকা', lat: 23.7937, lng: 90.4066, aliases: ['বনানী', 'banani'] },
-		{ name: 'মিরপুর ১০', address: 'মিরপুর ১০, ঢাকা', lat: 23.8069, lng: 90.3687, aliases: ['মিরপুর', 'mirpur'] },
-		{ name: 'উত্তরা সেক্টর ৭', address: 'উত্তরা সেক্টর ৭, ঢাকা', lat: 23.8682, lng: 90.4003, aliases: ['উত্তরা', 'uttara'] },
-		{ name: 'মতিঝিল', address: 'মতিঝিল, ঢাকা', lat: 23.733, lng: 90.4172, aliases: ['মতিঝিল', 'motijheel'] },
-		{ name: 'বসুন্ধরা R/A', address: 'বসুন্ধরা R/A, ঢাকা', lat: 23.8151, lng: 90.4255, aliases: ['বসুন্ধরা', 'bashundhara'] },
-		{ name: 'মোহাম্মদপুর', address: 'মোহাম্মদপুর, ঢাকা', lat: 23.7662, lng: 90.3589, aliases: ['মোহাম্মদপুর', 'mohammadpur'] },
-		{ name: 'পুরান ঢাকা', address: 'পুরান ঢাকা, ঢাকা', lat: 23.7104, lng: 90.4074, aliases: ['পুরান ঢাকা', 'old dhaka', 'puran dhaka', 'সদরঘাট'] }
+		{ nameBn: 'ধানমন্ডি ২৭', nameEn: 'Dhanmondi 27', addressBn: 'ধানমন্ডি ২৭, ঢাকা', addressEn: 'Dhanmondi 27, Dhaka', lat: 23.7512, lng: 90.3742, aliases: ['ধানমন্ডি', 'dhanmondi'] },
+		{ nameBn: 'গুলশান ১', nameEn: 'Gulshan 1', addressBn: 'গুলশান ১, ঢাকা', addressEn: 'Gulshan 1, Dhaka', lat: 23.7808, lng: 90.4168, aliases: ['গুলশান ১', 'গুলশান 1', 'gulshan 1', 'gulshan-1'] },
+		{ nameBn: 'গুলশান ২', nameEn: 'Gulshan 2', addressBn: 'গুলশান ২, ঢাকা', addressEn: 'Gulshan 2, Dhaka', lat: 23.7925, lng: 90.4078, aliases: ['গুলশান ২', 'গুলশান 2', 'gulshan 2', 'gulshan-2'] },
+		{ nameBn: 'বনানী ১১', nameEn: 'Banani 11', addressBn: 'বনানী ১১, ঢাকা', addressEn: 'Banani 11, Dhaka', lat: 23.7937, lng: 90.4066, aliases: ['বনানী', 'banani'] },
+		{ nameBn: 'মিরপুর ১০', nameEn: 'Mirpur 10', addressBn: 'মিরপুর ১০, ঢাকা', addressEn: 'Mirpur 10, Dhaka', lat: 23.8069, lng: 90.3687, aliases: ['মিরপুর', 'mirpur'] },
+		{ nameBn: 'উত্তরা সেক্টর ৭', nameEn: 'Uttara Sector 7', addressBn: 'উত্তরা সেক্টর ৭, ঢাকা', addressEn: 'Uttara Sector 7, Dhaka', lat: 23.8682, lng: 90.4003, aliases: ['উত্তরা', 'uttara'] },
+		{ nameBn: 'মতিঝিল', nameEn: 'Motijheel', addressBn: 'মতিঝিল, ঢাকা', addressEn: 'Motijheel, Dhaka', lat: 23.733, lng: 90.4172, aliases: ['মতিঝিল', 'motijheel'] },
+		{ nameBn: 'বসুন্ধরা R/A', nameEn: 'Bashundhara R/A', addressBn: 'বসুন্ধরা R/A, ঢাকা', addressEn: 'Bashundhara R/A, Dhaka', lat: 23.8151, lng: 90.4255, aliases: ['বসুন্ধরা', 'bashundhara'] },
+		{ nameBn: 'মোহাম্মদপুর', nameEn: 'Mohammadpur', addressBn: 'মোহাম্মদপুর, ঢাকা', addressEn: 'Mohammadpur, Dhaka', lat: 23.7662, lng: 90.3589, aliases: ['মোহাম্মদপুর', 'mohammadpur'] },
+		{ nameBn: 'পুরান ঢাকা', nameEn: 'Old Dhaka', addressBn: 'পুরান ঢাকা, ঢাকা', addressEn: 'Old Dhaka, Dhaka', lat: 23.7104, lng: 90.4074, aliases: ['পুরান ঢাকা', 'old dhaka', 'puran dhaka', 'সদরঘাট'] }
 	];
 
-	const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
-		{ key: 'all', label: 'সব' },
-		{ key: 'unassigned', label: 'অ্যাসাইন বাকি' },
-		{ key: 'active', label: 'অ্যাক্টিভ' },
-		{ key: 'done', label: 'সম্পন্ন' },
-		{ key: 'cancelled', label: 'বাতিল' }
+	const STATUS_CHIPS: { key: StatusFilter; labelBn: string; labelEn: string }[] = [
+		{ key: 'all', labelBn: 'সব', labelEn: 'All' },
+		{ key: 'unassigned', labelBn: 'অ্যাসাইন বাকি', labelEn: 'Unassigned' },
+		{ key: 'active', labelBn: 'অ্যাক্টিভ', labelEn: 'Active' },
+		{ key: 'done', labelBn: 'সম্পন্ন', labelEn: 'Done' },
+		{ key: 'cancelled', labelBn: 'বাতিল', labelEn: 'Cancelled' }
 	];
 
-	const PARCEL_CATEGORIES: Record<string, string> = {
-		document: 'ডকুমেন্ট',
-		food: 'খাবার',
-		electronics: 'ইলেকট্রনিক্স',
-		medicine: 'ওষুধ',
-		clothing: 'পোশাক',
-		other: 'অন্যান্য'
+	const PARCEL_CATEGORIES: Record<string, { bn: string; en: string }> = {
+		document: { bn: 'ডকুমেন্ট', en: 'Document' },
+		food: { bn: 'খাবার', en: 'Food' },
+		electronics: { bn: 'ইলেকট্রনিক্স', en: 'Electronics' },
+		medicine: { bn: 'ওষুধ', en: 'Medicine' },
+		clothing: { bn: 'পোশাক', en: 'Clothing' },
+		other: { bn: 'অন্যান্য', en: 'Other' }
 	};
 
 	const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 
-	function toBnDigits(val: number | string): string {
+	function formatDigits(val: number | string): string {
+		if (!isBn) return String(val);
 		return String(val).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
 	}
+	const toBnDigits = formatDigits;
 
 	function escapeHtml(str: unknown): string {
 		return String(str ?? '')
@@ -134,10 +141,10 @@
 		return {
 			customer_phone: '',
 			vehicle_type: 'bike',
-			pickup_address: 'ধানমন্ডি ২৭, ঢাকা',
+			pickup_address: isBn ? 'ধানমন্ডি ২৭, ঢাকা' : 'Dhanmondi 27, Dhaka',
 			pickup_lat: 23.7512,
 			pickup_lng: 90.3742,
-			dropoff_address: 'বনানী ১১, ঢাকা',
+			dropoff_address: isBn ? 'বনানী ১১, ঢাকা' : 'Banani 11, Dhaka',
 			dropoff_lat: 23.7937,
 			dropoff_lng: 90.4066,
 			payment_method: 'cash',
@@ -149,12 +156,12 @@
 		return {
 			sender_name: '',
 			sender_phone: '',
-			pickup_address: 'ধানমন্ডি ২৭, ঢাকা',
+			pickup_address: isBn ? 'ধানমন্ডি ২৭, ঢাকা' : 'Dhanmondi 27, Dhaka',
 			pickup_lat: 23.7512,
 			pickup_lng: 90.3742,
 			receiver_name: '',
 			receiver_phone: '',
-			dropoff_address: 'গুলশান ২, ঢাকা',
+			dropoff_address: isBn ? 'গুলশান ২, ঢাকা' : 'Gulshan 2, Dhaka',
 			dropoff_lat: 23.7925,
 			dropoff_lng: 90.4078,
 			parcel_category: 'document',
@@ -214,11 +221,17 @@
 	let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 	function formatBDT(paisa?: number): string {
-		return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('bn-BD');
+		if (isBn) {
+			return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('bn-BD');
+		}
+		return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('en-US');
 	}
 
 	function formatBDTPlain(bdt?: number): string {
-		return '৳' + Math.round(Number(bdt || 0)).toLocaleString('bn-BD');
+		if (isBn) {
+			return '৳' + Math.round(Number(bdt || 0)).toLocaleString('bn-BD');
+		}
+		return '৳' + Math.round(Number(bdt || 0)).toLocaleString('en-US');
 	}
 
 	function driverWorkload(d: DispatchDriver): number {
@@ -232,22 +245,24 @@
 		const icon = d.status === 'online' ? '🟢' : d.status === 'busy' ? '🟡' : '⚪';
 		const load = driverWorkload(d);
 		const plate = d.vehicle_number ? ` · ${d.vehicle_number}` : '';
-		return `${icon} ${d.full_name} (${d.vehicle_type}${plate}) ★${Number(d.rating_avg || 5).toFixed(1)} (অ্যাক্টিভ: ${toBnDigits(load)})`;
+		const actLabel = isBn ? 'অ্যাক্টিভ' : 'Active';
+		return `${icon} ${d.full_name} (${d.vehicle_type}${plate}) ★${Number(d.rating_avg || 5).toFixed(1)} (${actLabel}: ${formatDigits(load)})`;
 	}
 
-	function timeAgoBn(iso?: string, referenceMs = nowTick): string {
+	function timeAgo(iso?: string, referenceMs = nowTick): string {
 		if (!iso) return '';
 		const ts = Date.parse(iso);
 		if (!Number.isFinite(ts)) return '';
 		const diffSec = Math.max(0, Math.floor((referenceMs - ts) / 1000));
-		if (diffSec < 60) return 'এইমাত্র';
+		if (diffSec < 60) return isBn ? 'এইমাত্র' : 'Just now';
 		const diffMin = Math.floor(diffSec / 60);
-		if (diffMin < 60) return `${toBnDigits(diffMin)} মি. আগে`;
+		if (diffMin < 60) return isBn ? `${formatDigits(diffMin)} মি. আগে` : `${diffMin}m ago`;
 		const diffHr = Math.floor(diffMin / 60);
-		if (diffHr < 24) return `${toBnDigits(diffHr)} ঘণ্টা আগে`;
+		if (diffHr < 24) return isBn ? `${formatDigits(diffHr)} ঘণ্টা আগে` : `${diffHr}h ago`;
 		const diffDay = Math.floor(diffHr / 24);
-		return `${toBnDigits(diffDay)} দিন আগে`;
+		return isBn ? `${formatDigits(diffDay)} দিন আগে` : `${diffDay}d ago`;
 	}
+	const timeAgoBn = timeAgo;
 
 	function isSlaDelayed(iso?: string, isUnassigned = false, referenceMs = nowTick): boolean {
 		if (!isUnassigned || !iso) return false;
@@ -282,7 +297,7 @@
 		if (!normalized) return null;
 		// Check specific aliases first (e.g., গুলশান ২ before গুলশান ১)
 		for (const p of DHAKA_PRESETS) {
-			if (normalized.includes(p.name.toLowerCase())) return p;
+			if (normalized.includes(p.nameBn.toLowerCase()) || normalized.includes(p.nameEn.toLowerCase())) return p;
 			for (const alias of p.aliases) {
 				if (normalized.includes(alias.toLowerCase())) return p;
 			}
@@ -292,11 +307,11 @@
 
 	function applyRidePreset(field: 'pickup' | 'dropoff', preset: DhakaPreset) {
 		if (field === 'pickup') {
-			rideForm.pickup_address = preset.address;
+			rideForm.pickup_address = isBn ? preset.addressBn : preset.addressEn;
 			rideForm.pickup_lat = preset.lat;
 			rideForm.pickup_lng = preset.lng;
 		} else {
-			rideForm.dropoff_address = preset.address;
+			rideForm.dropoff_address = isBn ? preset.addressBn : preset.addressEn;
 			rideForm.dropoff_lat = preset.lat;
 			rideForm.dropoff_lng = preset.lng;
 		}
@@ -304,11 +319,11 @@
 
 	function applyParcelPreset(field: 'pickup' | 'dropoff', preset: DhakaPreset) {
 		if (field === 'pickup') {
-			parcelForm.pickup_address = preset.address;
+			parcelForm.pickup_address = isBn ? preset.addressBn : preset.addressEn;
 			parcelForm.pickup_lat = preset.lat;
 			parcelForm.pickup_lng = preset.lng;
 		} else {
-			parcelForm.dropoff_address = preset.address;
+			parcelForm.dropoff_address = isBn ? preset.addressBn : preset.addressEn;
 			parcelForm.dropoff_lat = preset.lat;
 			parcelForm.dropoff_lng = preset.lng;
 		}
@@ -361,19 +376,19 @@
 
 	function driverStatusLabel(status?: string): string {
 		const st = (status || '').toLowerCase();
-		if (st === 'online') return 'অনলাইন';
-		if (st === 'busy') return 'ব্যস্ত';
-		return 'অফলাইন';
+		if (st === 'online') return isBn ? 'অনলাইন' : 'Online';
+		if (st === 'busy') return isBn ? 'ব্যস্ত' : 'Busy';
+		return isBn ? 'অফলাইন' : 'Offline';
 	}
 
 	function getOrderNextAction(status?: string): { status: string; label: string } | null {
 		const st = (status || '').toLowerCase();
-		if (st === 'pending') return { status: 'confirmed', label: 'কনফার্ম' };
-		if (st === 'confirmed') return { status: 'preparing', label: 'প্রস্তুতি' };
-		if (st === 'preparing') return { status: 'ready', label: 'প্রস্তুত' };
-		if (st === 'ready') return { status: 'picked_up', label: 'পিকআপ' };
+		if (st === 'pending') return { status: 'confirmed', label: isBn ? 'কনফার্ম' : 'Confirm' };
+		if (st === 'confirmed') return { status: 'preparing', label: isBn ? 'প্রস্তুতি' : 'Preparing' };
+		if (st === 'preparing') return { status: 'ready', label: isBn ? 'প্রস্তুত' : 'Ready' };
+		if (st === 'ready') return { status: 'picked_up', label: isBn ? 'পিকআপ' : 'Pickup' };
 		if (['picked_up', 'in_transit', 'out_for_delivery'].includes(st)) {
-			return { status: 'delivered', label: 'ডেলিভারড' };
+			return { status: 'delivered', label: isBn ? 'ডেলিভারড' : 'Delivered' };
 		}
 		return null;
 	}
@@ -419,13 +434,13 @@
 		if (!drv) return [];
 		const warns: string[] = [];
 		if ((drv.status || '').toLowerCase() === 'offline') {
-			warns.push('নির্বাচিত রাইডার অফলাইন আছেন');
+			warns.push(isBn ? 'নির্বাচিত রাইডার অফলাইন আছেন' : 'Selected rider is currently offline');
 		}
 		if (rideVehicleType) {
 			const reqV = rideVehicleType.toLowerCase();
 			const drvV = (drv.vehicle_type || '').toLowerCase();
 			if (['car', 'premium'].includes(reqV) && ['bicycle', 'motorcycle', 'bike'].includes(drvV)) {
-				warns.push(`যানবাহন অমিল: ${reqV} রাইডে ${drvV} রাইডার`);
+				warns.push(isBn ? `যানবাহন অমিল: ${reqV} রাইডে ${drvV} রাইডার` : `Vehicle mismatch: ${drvV} rider for ${reqV} ride`);
 			}
 		}
 		return warns;
@@ -469,9 +484,9 @@
 				label: d.full_name,
 				popup: `<div style="font-size:12px;line-height:1.45;min-width:160px;">
 					<div style="font-weight:800;color:#0f172a;">${escapeHtml(d.full_name)}</div>
-					<div style="color:#475569;margin-top:2px;">স্ট্যাটাস: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
-					<div style="color:#475569;">যানবাহন: ${escapeHtml(d.vehicle_type)}${plate}</div>
-					<div style="color:#475569;">অ্যাক্টিভ কাজ: <b>${escapeHtml(toBnDigits(load))}</b> (অর্ডার: ${escapeHtml(toBnDigits(d.active_orders ?? 0))}, রাইড: ${escapeHtml(toBnDigits(d.active_rides ?? 0))}, পার্সেল: ${escapeHtml(toBnDigits(d.active_parcels ?? 0))})</div>
+					<div style="color:#475569;margin-top:2px;">${isBn ? 'স্ট্যাটাস' : 'Status'}: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
+					<div style="color:#475569;">${isBn ? 'যানবাহন' : 'Vehicle'}: ${escapeHtml(d.vehicle_type)}${plate}</div>
+					<div style="color:#475569;">${isBn ? 'অ্যাক্টিভ কাজ' : 'Active Tasks'}: <b>${escapeHtml(formatDigits(load))}</b> (${isBn ? 'অর্ডার' : 'Orders'}: ${escapeHtml(formatDigits(d.active_orders ?? 0))}, ${isBn ? 'রাইড' : 'Rides'}: ${escapeHtml(formatDigits(d.active_rides ?? 0))}, ${isBn ? 'পার্সেল' : 'Parcels'}: ${escapeHtml(formatDigits(d.active_parcels ?? 0))})</div>
 					${phoneHtml}
 				</div>`
 			});
@@ -489,9 +504,9 @@
 					kind: 'restaurant',
 					label: `#${o.order_number}`,
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#5B4DFF;">অর্ডার #${escapeHtml(o.order_number)} (পিকআপ)</div>
-						<div>মার্চেন্ট: <b>${escapeHtml(o.merchant_name)}</b></div>
-						<div>স্ট্যাটাস: ${escapeHtml(o.status)}</div>
+						<div style="font-weight:800;color:#5B4DFF;">${isBn ? 'অর্ডার' : 'Order'} #${escapeHtml(o.order_number)} (${isBn ? 'পিকআপ' : 'Pickup'})</div>
+						<div>${isBn ? 'মার্চেন্ট' : 'Merchant'}: <b>${escapeHtml(o.merchant_name)}</b></div>
+						<div>${isBn ? 'স্ট্যাটাস' : 'Status'}: ${escapeHtml(o.status)}</div>
 					</div>`
 				});
 			}
@@ -503,8 +518,8 @@
 					lng: dropCoord[1],
 					kind: 'customer',
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#059669;">অর্ডার #${escapeHtml(o.order_number)} (ডেলিভারি)</div>
-						<div>কাস্টমার: <b>${escapeHtml(o.customer_name)}</b></div>
+						<div style="font-weight:800;color:#059669;">${isBn ? 'অর্ডার' : 'Order'} #${escapeHtml(o.order_number)} (${isBn ? 'ডেলিভারি' : 'Delivery'})</div>
+						<div>${isBn ? 'কাস্টমার' : 'Customer'}: <b>${escapeHtml(o.customer_name)}</b></div>
 						<div>${escapeHtml(o.delivery_address)}</div>
 					</div>`
 				});
@@ -522,10 +537,10 @@
 					lng: pickupCoord[1],
 					kind: 'restaurant',
 					color: '#6366F1',
-					label: `রাইড · ${r.passenger_name}`,
+					label: `${isBn ? 'রাইড' : 'Ride'} · ${r.passenger_name}`,
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#4F46E5;">প্যাসেঞ্জার রাইড পিকআপ</div>
-						<div>প্যাসেঞ্জার: <b>${escapeHtml(r.passenger_name)}</b></div>
+						<div style="font-weight:800;color:#4F46E5;">${isBn ? 'প্যাসেঞ্জার রাইড পিকআপ' : 'Passenger Ride Pickup'}</div>
+						<div>${isBn ? 'প্যাসেঞ্জার' : 'Passenger'}: <b>${escapeHtml(r.passenger_name)}</b></div>
 						<div>${escapeHtml(r.pickup_address)}</div>
 					</div>`
 				});
@@ -538,7 +553,7 @@
 					lng: dropCoord[1],
 					kind: 'customer',
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#059669;">রাইড গন্তব্য</div>
+						<div style="font-weight:800;color:#059669;">${isBn ? 'রাইড গন্তব্য' : 'Ride Destination'}</div>
 						<div>${escapeHtml(r.dropoff_address)}</div>
 					</div>`
 				});
@@ -558,8 +573,8 @@
 					color: '#EC4899',
 					label: `#${p.tracking_code}`,
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#DB2777;">পার্সেল #${escapeHtml(p.tracking_code)} (পিকআপ)</div>
-						<div>প্রেরক: <b>${escapeHtml(p.sender_name)}</b></div>
+						<div style="font-weight:800;color:#DB2777;">${isBn ? 'পার্সেল' : 'Parcel'} #${escapeHtml(p.tracking_code)} (${isBn ? 'পিকআপ' : 'Pickup'})</div>
+						<div>${isBn ? 'প্রেরক' : 'Sender'}: <b>${escapeHtml(p.sender_name)}</b></div>
 						<div>${escapeHtml(p.pickup_address)}</div>
 					</div>`
 				});
@@ -572,8 +587,8 @@
 					lng: dropCoord[1],
 					kind: 'customer',
 					popup: `<div style="font-size:12px;line-height:1.45;">
-						<div style="font-weight:800;color:#059669;">পার্সেল #${escapeHtml(p.tracking_code)} (ড্রপ-অফ)</div>
-						<div>প্রাপক: <b>${escapeHtml(p.receiver_name)}</b></div>
+						<div style="font-weight:800;color:#059669;">${isBn ? 'পার্সেল' : 'Parcel'} #${escapeHtml(p.tracking_code)} (${isBn ? 'ড্রপ-অফ' : 'Drop-off'})</div>
+						<div>${isBn ? 'প্রাপক' : 'Receiver'}: <b>${escapeHtml(p.receiver_name)}</b></div>
 						<div>${escapeHtml(p.dropoff_address)}</div>
 					</div>`
 				});
@@ -821,7 +836,7 @@
 				}
 			}
 		} catch (err) {
-			if (!silent) toast.error(extractErrorMessage(err, 'ডিসপ্যাচ ডাটা লোড করা যায়নি'));
+			if (!silent) toast.error(extractErrorMessage(err, isBn ? 'ডিসপ্যাচ ডাটা লোড করা যায়নি' : 'Failed to load dispatch data'));
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -831,7 +846,7 @@
 	async function assignRider(entityType: EntityType, entityId: string) {
 		const driverId = selectedDriverMap[entityId];
 		if (!driverId) {
-			toast.error('অনুগ্রহ করে একজন রাইডার নির্বাচন করুন');
+			toast.error(isBn ? 'অনুগ্রহ করে একজন রাইডার নির্বাচন করুন' : 'Please select a rider');
 			return;
 		}
 		busyActionMap[entityId] = 'assign';
@@ -842,13 +857,13 @@
 				driver_id: driverId
 			});
 			if (res.success) {
-				toast.success(res.message || 'রাইডার সফলভাবে অ্যাসাইন হয়েছে!');
+				toast.success(res.message || (isBn ? 'রাইডার সফলভাবে অ্যাসাইন হয়েছে!' : 'Rider assigned successfully!'));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || res.message || 'রাইডার অ্যাসাইন করা যায়নি');
+				toast.error(res.error || res.message || (isBn ? 'রাইডার অ্যাসাইন করা যায়নি' : 'Failed to assign rider'));
 			}
 		} catch (err) {
-			toast.error(extractErrorMessage(err, 'রাইডার অ্যাসাইন করা যায়নি'));
+			toast.error(extractErrorMessage(err, isBn ? 'রাইডার অ্যাসাইন করা যায়নি' : 'Failed to assign rider'));
 		} finally {
 			delete busyActionMap[entityId];
 		}
@@ -862,13 +877,13 @@
 				entity_id: entityId
 			});
 			if (res.success) {
-				toast.success(res.message || 'অটো রাইডার অ্যাসাইন সফল হয়েছে!');
+				toast.success(res.message || (isBn ? 'অটো রাইডার অ্যাসাইন সফল হয়েছে!' : 'Auto-dispatch successfully assigned rider!'));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || res.message || 'অটো অ্যাসাইন করা যায়নি');
+				toast.error(res.error || res.message || (isBn ? 'অটো অ্যাসাইন করা যায়নি' : 'Failed to auto-assign rider'));
 			}
 		} catch (err) {
-			toast.error(extractErrorMessage(err, 'অটো অ্যাসাইন করা যায়নি'));
+			toast.error(extractErrorMessage(err, isBn ? 'অটো অ্যাসাইন করা যায়নি' : 'Failed to auto-assign rider'));
 		} finally {
 			delete busyActionMap[entityId];
 		}
@@ -882,13 +897,13 @@
 				entity_id: entityId
 			});
 			if (res.success) {
-				toast.success(res.message || 'রাইডার আন-অ্যাসাইন করা হয়েছে');
+				toast.success(res.message || (isBn ? 'রাইডার আন-অ্যাসাইন করা হয়েছে' : 'Rider unassigned successfully'));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || res.message || 'আন-অ্যাসাইন করা যায়নি');
+				toast.error(res.error || res.message || (isBn ? 'আন-অ্যাসাইন করা যায়নি' : 'Failed to unassign rider'));
 			}
 		} catch (err) {
-			toast.error(extractErrorMessage(err, 'আন-অ্যাসাইন করা যায়নি'));
+			toast.error(extractErrorMessage(err, isBn ? 'আন-অ্যাসাইন করা যায়নি' : 'Failed to unassign rider'));
 		} finally {
 			delete busyActionMap[entityId];
 		}
@@ -904,13 +919,13 @@
 				reason: reason.trim() || undefined
 			});
 			if (res.success) {
-				toast.success(res.message || 'স্ট্যাটাস সফলভাবে আপডেট হয়েছে!');
+				toast.success(res.message || (isBn ? 'স্ট্যাটাস সফলভাবে আপডেট হয়েছে!' : 'Status updated successfully!'));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || res.message || 'স্ট্যাটাস আপডেট করা যায়নি');
+				toast.error(res.error || res.message || (isBn ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Failed to update status'));
 			}
 		} catch (err) {
-			toast.error(extractErrorMessage(err, 'স্ট্যাটাস আপডেট করা যায়নি'));
+			toast.error(extractErrorMessage(err, isBn ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Failed to update status'));
 		} finally {
 			delete busyActionMap[entityId];
 		}
@@ -947,7 +962,7 @@
 		try {
 			if (bookMode === 'ride') {
 				if (!rideForm.pickup_address.trim() || !rideForm.dropoff_address.trim()) {
-					toast.error('পিকআপ ও গন্তব্যের ঠিকানা দিন');
+					toast.error(isBn ? 'পিকআপ ও গন্তব্যের ঠিকানা দিন' : 'Please provide pickup and destination address');
 					return;
 				}
 				const res = await api.post<any>('/admin/dispatch/book-ride', {
@@ -963,18 +978,18 @@
 					driver_id: rideForm.driver_id
 				});
 				if (res.success && res.data) {
-					toast.success(`রাইড বুকিং সফল! স্টার্ট PIN: ${res.data.start_pin}`);
+					toast.success(isBn ? `রাইড বুকিং সফল! স্টার্ট PIN: ${res.data.start_pin}` : `Ride booked successfully! Start PIN: ${res.data.start_pin}`);
 					rideForm = createDefaultRideForm();
 					showBookModal = false;
 					activeTab = 'rides';
 					statusFilter = 'all';
 					await loadOverview(true);
 				} else {
-					toast.error(res.error || res.message || 'রাইড বুক করা যায়নি');
+					toast.error(res.error || res.message || (isBn ? 'রাইড বুক করা যায়নি' : 'Failed to book ride'));
 				}
 			} else {
 				if (!parcelForm.pickup_address.trim() || !parcelForm.receiver_name.trim() || !parcelForm.receiver_phone.trim() || !parcelForm.dropoff_address.trim()) {
-					toast.error('পিকআপ ঠিকানা এবং প্রাপকের নাম, ফোন ও ঠিকানা দিন');
+					toast.error(isBn ? 'পিকআপ ঠিকানা এবং প্রাপকের নাম, ফোন ও ঠিকানা দিন' : 'Please provide pickup address and receiver name, phone & address');
 					return;
 				}
 				const res = await api.post<any>('/admin/dispatch/book-parcel', {
@@ -996,18 +1011,18 @@
 					notes: parcelForm.notes.trim()
 				});
 				if (res.success && res.data) {
-					toast.success(`পার্সেল বুকিং সফল (#${res.data.tracking_code})! পিকআপ PIN: ${res.data.pickup_pin}`);
+					toast.success(isBn ? `পার্সেল বুকিং সফল (#${res.data.tracking_code})! পিকআপ PIN: ${res.data.pickup_pin}` : `Parcel booked successfully (#${res.data.tracking_code})! Pickup PIN: ${res.data.pickup_pin}`);
 					parcelForm = createDefaultParcelForm();
 					showBookModal = false;
 					activeTab = 'parcels';
 					statusFilter = 'all';
 					await loadOverview(true);
 				} else {
-					toast.error(res.error || res.message || 'পার্সেল বুক করা যায়নি');
+					toast.error(res.error || res.message || (isBn ? 'পার্সেল বুক করা যায়নি' : 'Failed to book parcel'));
 				}
 			}
 		} catch (err) {
-			toast.error(extractErrorMessage(err, 'ম্যানুয়াল বুকিং সম্পন্ন করা যায়নি'));
+			toast.error(extractErrorMessage(err, isBn ? 'ম্যানুয়াল বুকিং সম্পন্ন করা যায়নি' : 'Failed to complete manual booking'));
 		} finally {
 			bookingSubmitting = false;
 		}
@@ -1032,7 +1047,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
-	<title>অ্যাডমিন ডিসপ্যাচ কন্ট্রোল সেন্টার | KAZI Admin</title>
+	<title>{isBn ? 'অ্যাডমিন ডিসপ্যাচ কন্ট্রোল সেন্টার | KAZI Admin' : 'Admin Dispatch Control Center | KAZI Admin'}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6">
@@ -1041,10 +1056,10 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<Bike class="w-7 h-7 text-[#5B4DFF]" />
-				<span>অ্যাডমিন ডিসপ্যাচ কন্ট্রোল সেন্টার</span>
+				<span>{isBn ? 'অ্যাডমিন ডিসপ্যাচ কন্ট্রোল সেন্টার' : 'Admin Dispatch Control Center'}</span>
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-				ফুড অর্ডার, প্যাসেঞ্জার রাইড ও পার্সেল — সব ভার্টিক্যালে ১-ক্লিক অটো/ম্যানুয়াল ডিসপ্যাচ, লাইভ ম্যাপ ও ফোন বুকিং
+				{isBn ? 'ফুড অর্ডার, প্যাসেঞ্জার রাইড ও পার্সেল — সব ভার্টিক্যালে ১-ক্লিক অটো/ম্যানুয়াল ডিসপ্যাচ, লাইভ ম্যাপ ও ফোন বুকিং' : 'Food orders, passenger rides & parcels — 1-click auto/manual dispatch, live map & phone booking across all verticals'}
 			</p>
 		</div>
 
@@ -1053,7 +1068,7 @@
 				onclick={() => (showBookModal = true)}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-black h-9 px-4 cursor-pointer shadow-sm"
 			>
-				<Plus class="w-4 h-4 mr-1.5" /> নতুন রাইডার বুক করুন
+				<Plus class="w-4 h-4 mr-1.5" /> {isBn ? "নতুন রাইডার বুক করুন" : "Book New Rider"}
 			</Button>
 			<Button
 				variant="outline"
@@ -1064,7 +1079,7 @@
 					: ''}"
 			>
 				<MapIcon class="w-3.5 h-3.5 mr-1.5" />
-				ম্যাপ ও ফ্লিট
+				{isBn ? 'ম্যাপ ও ফ্লিট' : 'Map & Fleet'}
 				{#if showMapPanel}
 					<ChevronUp class="w-3.5 h-3.5 ml-1" />
 				{:else}
@@ -1077,7 +1092,7 @@
 				onclick={() => (autoRefresh = !autoRefresh)}
 				class="rounded-xl text-xs h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
-				<Clock class="w-3.5 h-3.5 mr-1.5" /> অটো: {autoRefresh ? 'চালু' : 'বন্ধ'}
+				<Clock class="w-3.5 h-3.5 mr-1.5" /> {isBn ? 'অটো' : 'Auto'}: {autoRefresh ? (isBn ? 'চালু' : 'ON') : (isBn ? 'বন্ধ' : 'OFF')}
 			</Button>
 			<Button
 				variant="outline"
@@ -1085,7 +1100,7 @@
 				onclick={() => loadOverview(false)}
 				disabled={refreshing}
 				class="h-9 w-9 rounded-xl cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-				aria-label="ডাটা রিফ্রেশ করুন"
+				aria-label={isBn ? "ডাটা রিফ্রেশ করুন" : "Refresh data"}
 			>
 				<RefreshCw class="w-4 h-4 {refreshing ? 'animate-spin' : ''}" />
 			</Button>
@@ -1105,11 +1120,11 @@
 				: ''}"
 		>
 			<p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-				<Radio class="w-3.5 h-3.5 animate-pulse" /> অনলাইন রাইডার
+				<Radio class="w-3.5 h-3.5 animate-pulse" /> {isBn ? "অনলাইন রাইডার" : "Online Riders"}
 			</p>
 			<p class="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1">{stats.online_drivers}</p>
 			<p class="text-[10px] text-slate-500 dark:text-slate-400">
-				মোট: {stats.total_drivers} · অফলাইন: {offlineDriverCount}
+				{isBn ? `মোট: ${formatDigits(stats.total_drivers)} · অফলাইন: ${formatDigits(offlineDriverCount)}` : `Total: ${stats.total_drivers} · Offline: ${offlineDriverCount}`}
 			</p>
 		</button>
 
@@ -1123,9 +1138,9 @@
 				? 'ring-2 ring-amber-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 				: ''}"
 		>
-			<p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">ব্যস্ত রাইডার</p>
+			<p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">{isBn ? 'ব্যস্ত রাইডার' : 'Busy Riders'}</p>
 			<p class="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono mt-1">{stats.busy_drivers}</p>
-			<p class="text-[10px] text-slate-500 dark:text-slate-400">ট্রিপ/ডেলিভারিতে আছে</p>
+			<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? 'ট্রিপ/ডেলিভারিতে আছে' : 'On trip / delivery'}</p>
 		</button>
 
 		<button
@@ -1138,9 +1153,9 @@
 				? 'ring-2 ring-[#5B4DFF] ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 				: ''}"
 		>
-			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">অ্যাসাইন বাকি অর্ডার</p>
+			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি অর্ডার' : 'Unassigned Orders'}</p>
 			<p class="text-2xl font-black text-[#5B4DFF] dark:text-indigo-400 font-mono mt-1">{stats.unassigned_orders}</p>
-			<p class="text-[10px] text-slate-500 dark:text-slate-400">মোট: {orders.length}</p>
+			<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `মোট: ${formatDigits(orders.length)}` : `Total: ${orders.length}`}</p>
 		</button>
 
 		<button
@@ -1153,9 +1168,9 @@
 				? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 				: ''}"
 		>
-			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">অ্যাসাইন বাকি রাইড</p>
+			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি রাইড' : 'Unassigned Rides'}</p>
 			<p class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono mt-1">{stats.unassigned_rides}</p>
-			<p class="text-[10px] text-slate-500 dark:text-slate-400">মোট: {rides.length}</p>
+			<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `মোট: ${formatDigits(rides.length)}` : `Total: ${rides.length}`}</p>
 		</button>
 
 		<button
@@ -1168,9 +1183,9 @@
 				? 'ring-2 ring-rose-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 				: ''}"
 		>
-			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">অ্যাসাইন বাকি পার্সেল</p>
+			<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি পার্সেল' : 'Unassigned Parcels'}</p>
 			<p class="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono mt-1">{stats.unassigned_parcels}</p>
-			<p class="text-[10px] text-slate-500 dark:text-slate-400">মোট: {parcels.length}</p>
+			<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `মোট: ${formatDigits(parcels.length)}` : `Total: ${parcels.length}`}</p>
 		</button>
 	</div>
 
@@ -1183,17 +1198,17 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<div class="flex items-center gap-2">
 							<Navigation class="w-4 h-4 text-[#5B4DFF]" />
-							<h2 class="text-sm font-black text-slate-900 dark:text-white">লাইভ ফ্লিট ও ডিসপ্যাচ ম্যাপ</h2>
+							<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? "লাইভ ফ্লিট ও ডিসপ্যাচ ম্যাপ" : "Live Fleet & Dispatch Map"}</h2>
 						</div>
 						<div class="flex items-center gap-2 text-[11px] font-bold flex-wrap">
 							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-								🏍️ রাইডার ({mapCounts.ridersOnMap})
+								🏍️ {isBn ? 'রাইডার' : 'Riders'} ({formatDigits(mapCounts.ridersOnMap)})
 							</span>
 							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-								🍽️ পিকআপ ({mapCounts.pickupsOnMap})
+								🍽️ {isBn ? 'পিকআপ' : 'Pickups'} ({formatDigits(mapCounts.pickupsOnMap)})
 							</span>
 							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-								🏠 ড্রপ-অফ ({mapCounts.dropoffsOnMap})
+								🏠 {isBn ? 'ড্রপ-অফ' : 'Drop-offs'} ({formatDigits(mapCounts.dropoffsOnMap)})
 							</span>
 						</div>
 					</div>
@@ -1207,7 +1222,7 @@
 					<div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
 						<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
 							<Radio class="w-4 h-4 text-emerald-500" />
-							রাইডার ফ্লিট স্ট্যাটাস
+							{isBn ? 'রাইডার ফ্লিট স্ট্যাটাস' : 'Rider Fleet Status'}
 						</h2>
 						<span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
 							{filteredFleetDrivers.length}/{drivers.length}
@@ -1216,10 +1231,10 @@
 
 					<div class="flex items-center gap-1.5 py-2 flex-wrap">
 						{#each [
-							{ k: 'all', l: 'সব' },
-							{ k: 'online', l: 'অনলাইন' },
-							{ k: 'busy', l: 'ব্যস্ত' },
-							{ k: 'offline', l: 'অফলাইন' }
+							{ k: 'all', l: isBn ? 'সব' : 'All' },
+							{ k: 'online', l: isBn ? 'অনলাইন' : 'Online' },
+							{ k: 'busy', l: isBn ? 'ব্যস্ত' : 'Busy' },
+							{ k: 'offline', l: isBn ? 'অফলাইন' : 'Offline' }
 						] as tab (tab.k)}
 							<button
 								type="button"
@@ -1236,7 +1251,7 @@
 					<div class="space-y-2 overflow-y-auto max-h-[296px] pr-1">
 						{#if filteredFleetDrivers.length === 0}
 							<div class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-								কোনো রাইডার পাওয়া যায়নি।
+								{isBn ? 'কোনো রাইডার পাওয়া যায়নি।' : 'No riders found.'}
 							</div>
 						{:else}
 							{#each filteredFleetDrivers as d (d.id)}
@@ -1272,16 +1287,16 @@
 											<a
 												href="tel:{d.phone}"
 												class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70 text-[10px] font-bold border border-emerald-200/80 dark:border-emerald-800"
-												title="রাইডারকে কল করুন"
+												title={isBn ? "রাইডারকে কল করুন" : "Call rider"}
 											>
-												<Phone class="w-3 h-3" /> কল
+												<Phone class="w-3 h-3" /> {isBn ? "কল" : "Call"}
 											</a>
 										{/if}
 									</div>
 
 									<div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
 										<span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-											অর্ডার: {toBnDigits(d.active_orders ?? 0)} · রাইড: {toBnDigits(d.active_rides ?? 0)} · পার্সেল: {toBnDigits(d.active_parcels ?? 0)}
+											{isBn ? `অর্ডার: ${formatDigits(d.active_orders ?? 0)} · রাইড: ${formatDigits(d.active_rides ?? 0)} · পার্সেল: ${formatDigits(d.active_parcels ?? 0)}` : `Orders: ${d.active_orders ?? 0} · Rides: ${d.active_rides ?? 0} · Parcels: ${d.active_parcels ?? 0}`}
 										</span>
 										{#if toValidCoord(d.lat, d.lng)}
 											<span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">GPS</span>
@@ -1307,7 +1322,7 @@
 						? 'bg-[#5B4DFF] text-white shadow-sm'
 						: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800'}"
 				>
-					<ShoppingBag class="w-3.5 h-3.5" /> ফুড অর্ডার ({orders.length})
+					<ShoppingBag class="w-3.5 h-3.5" /> {isBn ? `ফুড অর্ডার (${formatDigits(orders.length)})` : `Food Orders (${orders.length})`}
 				</button>
 				<button
 					type="button"
@@ -1316,7 +1331,7 @@
 						? 'bg-[#5B4DFF] text-white shadow-sm'
 						: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800'}"
 				>
-					<Car class="w-3.5 h-3.5" /> প্যাসেঞ্জার রাইডস ({rides.length})
+					<Car class="w-3.5 h-3.5" /> {isBn ? `প্যাসেঞ্জার রাইডস (${formatDigits(rides.length)})` : `Passenger Rides (${rides.length})`}
 				</button>
 				<button
 					type="button"
@@ -1325,7 +1340,7 @@
 						? 'bg-[#5B4DFF] text-white shadow-sm'
 						: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800'}"
 				>
-					<Package class="w-3.5 h-3.5" /> পার্সেল ও মার্চেন্ট ({parcels.length})
+					<Package class="w-3.5 h-3.5" /> {isBn ? `পার্সেল ও মার্চেন্ট (${formatDigits(parcels.length)})` : `Parcels & 3PL (${parcels.length})`}
 				</button>
 			</div>
 
@@ -1333,7 +1348,7 @@
 				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 				<input
 					bind:value={searchQuery}
-					placeholder="সার্চ (নম্বর, ফোন, নাম, ঠিকানা, PIN/OTP)..."
+					placeholder={isBn ? "সার্চ (নম্বর, ফোন, নাম, ঠিকানা, PIN/OTP)..." : "Search (number, phone, name, address, PIN/OTP)..."}
 					class="h-9 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs w-full focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/40"
 				/>
 				{#if searchQuery}
@@ -1341,7 +1356,7 @@
 						type="button"
 						onclick={() => (searchQuery = '')}
 						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-						aria-label="সার্চ মুছুন"
+						aria-label={isBn ? "সার্চ মুছুন" : "Clear search"}
 					>
 						<X class="w-3.5 h-3.5" />
 					</button>
@@ -1359,7 +1374,7 @@
 						? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
 						: 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800'}"
 				>
-					<span>{chip.label}</span>
+					<span>{isBn ? chip.labelBn : chip.labelEn}</span>
 					<span
 						class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {statusFilter === chip.key
 							? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-900'
@@ -1376,13 +1391,13 @@
 	{#if loading}
 		<div class="py-16 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
 			<Loader2 class="w-8 h-8 animate-spin text-[#5B4DFF] mx-auto" />
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">ডিসপ্যাচ বোর্ড লোড হচ্ছে...</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{isBn ? "ডিসপ্যাচ বোর্ড লোড হচ্ছে..." : "Loading dispatch board..."}</p>
 		</div>
 	{:else if activeTab === 'orders'}
 		<div class="space-y-3">
 			{#if filteredOrders.length === 0}
 				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					কোনো অর্ডার পাওয়া যায়নি।
+					{isBn ? 'কোনো অর্ডার পাওয়া যায়নি।' : 'No orders found.'}
 				</div>
 			{:else}
 				{#each filteredOrders as o (o.id)}
@@ -1423,7 +1438,7 @@
 										{/if}
 										{#if delayed}
 											<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 inline-flex items-center gap-1 animate-pulse">
-												<AlertTriangle class="w-3 h-3" /> বিলম্বিত
+												<AlertTriangle class="w-3 h-3" /> {isBn ? "বিলম্বিত" : "Delayed"}
 											</span>
 										{/if}
 									</div>
@@ -1459,7 +1474,7 @@
 											</div>
 										{:else}
 											<Badge class="bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 text-[10px] font-bold">
-												রাইডার নেই
+												{isBn ? 'রাইডার নেই' : 'No Rider'}
 											</Badge>
 										{/if}
 
@@ -1477,7 +1492,7 @@
 													{:else}
 														<Zap class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													অটো
+													{isBn ? 'অটো' : 'Auto'}
 												</Button>
 											{/if}
 
@@ -1496,11 +1511,11 @@
 											<Button
 												size="sm"
 												variant="outline"
-												onclick={() => requestCancel('order', o.id, `অর্ডার #${o.order_number}`)}
+												onclick={() => requestCancel('order', o.id, isBn ? `অর্ডার #${o.order_number}` : `Order #${o.order_number}`)}
 												disabled={busy}
 												class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60 text-xs font-bold cursor-pointer"
 											>
-												<XCircle class="w-3.5 h-3.5 mr-1" /> বাতিল
+												<XCircle class="w-3.5 h-3.5 mr-1" /> {isBn ? "বাতিল" : "Cancel"}
 											</Button>
 										{/if}
 									</div>
@@ -1511,7 +1526,7 @@
 												bind:value={selectedDriverMap[o.id]}
 												class="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs max-w-[260px]"
 											>
-												<option value="">রাইডার নির্বাচন করুন</option>
+												<option value="">{isBn ? 'রাইডার নির্বাচন করুন' : 'Select a rider'}</option>
 												{#each drivers as d (d.id)}
 													<option value={d.id}>{driverOptionLabel(d)}</option>
 												{/each}
@@ -1527,7 +1542,7 @@
 												{:else}
 													<UserCheck class="w-3.5 h-3.5 mr-1" />
 												{/if}
-												{o.driver_id ? 'পরিবর্তন' : 'অ্যাসাইন'}
+												{o.driver_id ? (isBn ? 'পরিবর্তন' : 'Change') : (isBn ? 'অ্যাসাইন' : 'Assign')}
 											</Button>
 											{#if o.driver_id}
 												<Button
@@ -1542,7 +1557,7 @@
 													{:else}
 														<UserMinus class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													আন-অ্যাসাইন
+													{isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
 												</Button>
 											{/if}
 										</div>
@@ -1567,7 +1582,7 @@
 		<div class="space-y-3">
 			{#if filteredRides.length === 0}
 				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					কোনো প্যাসেঞ্জার রাইড পাওয়া যায়নি।
+					{isBn ? 'কোনো প্যাসেঞ্জার রাইড পাওয়া যায়নি।' : 'No passenger rides found.'}
 				</div>
 			{:else}
 				{#each filteredRides as r (r.id)}
@@ -1593,7 +1608,7 @@
 										</span>
 										{#if Number(r.distance_meters) > 0}
 											<span class="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md font-bold">
-												{(Number(r.distance_meters) / 1000).toFixed(1)} কিমি
+												{isBn ? `${formatDigits((Number(r.distance_meters) / 1000).toFixed(1))} কিমি` : `${(Number(r.distance_meters) / 1000).toFixed(1)} km`}
 											</span>
 										{/if}
 										{#if r.start_pin}
@@ -1608,12 +1623,12 @@
 										{/if}
 										{#if delayed}
 											<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 inline-flex items-center gap-1 animate-pulse">
-												<AlertTriangle class="w-3 h-3" /> বিলম্বিত
+												<AlertTriangle class="w-3 h-3" /> {isBn ? "বিলম্বিত" : "Delayed"}
 											</span>
 										{/if}
 									</div>
 									<p class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
-										<span>প্যাসেঞ্জার: <b class="text-slate-900 dark:text-white">{r.passenger_name}</b></span>
+										<span>{isBn ? 'প্যাসেঞ্জার' : 'Passenger'}: <b class="text-slate-900 dark:text-white">{r.passenger_name}</b></span>
 										{#if r.passenger_phone}
 											<a
 												href="tel:{r.passenger_phone}"
@@ -1647,7 +1662,7 @@
 											</div>
 										{:else}
 											<Badge class="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 text-[10px] font-bold">
-												ড্রাইভার অপেক্ষমাণ
+												{isBn ? 'ড্রাইভার অপেক্ষমাণ' : 'Awaiting Driver'}
 											</Badge>
 										{/if}
 
@@ -1665,7 +1680,7 @@
 													{:else}
 														<Zap class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													অটো
+													{isBn ? 'অটো' : 'Auto'}
 												</Button>
 											{/if}
 
@@ -1677,7 +1692,7 @@
 													disabled={busy}
 													class="h-8 rounded-xl border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950 text-xs font-bold cursor-pointer"
 												>
-													<Play class="w-3.5 h-3.5 mr-1" /> যাত্রা শুরু
+													<Play class="w-3.5 h-3.5 mr-1" /> {isBn ? "যাত্রা শুরু" : "Start Trip"}
 												</Button>
 											{/if}
 
@@ -1689,18 +1704,18 @@
 													disabled={busy}
 													class="h-8 rounded-xl border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950 text-xs font-bold cursor-pointer"
 												>
-													<Check class="w-3.5 h-3.5 mr-1" /> সম্পন্ন
+													<Check class="w-3.5 h-3.5 mr-1" /> {isBn ? "সম্পন্ন" : "Complete"}
 												</Button>
 											{/if}
 
 											<Button
 												size="sm"
 												variant="outline"
-												onclick={() => requestCancel('ride', r.id, `${r.passenger_name}-এর রাইড`)}
+												onclick={() => requestCancel('ride', r.id, isBn ? `${r.passenger_name}-এর রাইড` : `Ride for ${r.passenger_name}`)}
 												disabled={busy}
 												class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60 text-xs font-bold cursor-pointer"
 											>
-												<XCircle class="w-3.5 h-3.5 mr-1" /> বাতিল
+												<XCircle class="w-3.5 h-3.5 mr-1" /> {isBn ? "বাতিল" : "Cancel"}
 											</Button>
 										{/if}
 									</div>
@@ -1711,7 +1726,7 @@
 												bind:value={selectedDriverMap[r.id]}
 												class="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs max-w-[260px]"
 											>
-												<option value="">ড্রাইভার নির্বাচন করুন</option>
+												<option value="">{isBn ? 'ড্রাইভার নির্বাচন করুন' : 'Select a driver'}</option>
 												{#each drivers as d (d.id)}
 													<option value={d.id}>{driverOptionLabel(d)}</option>
 												{/each}
@@ -1727,7 +1742,7 @@
 												{:else}
 													<UserCheck class="w-3.5 h-3.5 mr-1" />
 												{/if}
-												{r.driver_id ? 'পরিবর্তন' : 'অ্যাসাইন'}
+												{r.driver_id ? (isBn ? 'পরিবর্তন' : 'Change') : (isBn ? 'অ্যাসাইন' : 'Assign')}
 											</Button>
 											{#if r.driver_id}
 												<Button
@@ -1742,7 +1757,7 @@
 													{:else}
 														<UserMinus class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													আন-অ্যাসাইন
+													{isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
 												</Button>
 											{/if}
 										</div>
@@ -1767,7 +1782,7 @@
 		<div class="space-y-3">
 			{#if filteredParcels.length === 0}
 				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					কোনো পার্সেল পাওয়া যায়নি।
+					{isBn ? 'কোনো পার্সেল পাওয়া যায়নি।' : 'No parcels found.'}
 				</div>
 			{:else}
 				{#each filteredParcels as p (p.id)}
@@ -1792,7 +1807,7 @@
 											{p.status}
 										</Badge>
 										<span class="text-xs font-black font-mono text-emerald-700 dark:text-emerald-400">
-											ফি: {formatBDT(p.delivery_fee)}
+											{isBn ? 'ফি' : 'Fee'}: {formatBDT(p.delivery_fee)}
 										</span>
 										{#if Number(p.cod_amount) > 0}
 											<span class="text-[10px] font-mono bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md font-bold">
@@ -1801,22 +1816,22 @@
 										{/if}
 										{#if p.pickup_pin}
 											<span class="text-[10px] font-mono bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded-md font-bold">
-												পিকআপ PIN: {p.pickup_pin}
+												{isBn ? 'পিকআপ PIN' : 'Pickup PIN'}: {p.pickup_pin}
 											</span>
 										{/if}
 										{#if p.delivery_otp}
 											<span class="text-[10px] font-mono bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-md font-bold">
-												ডেলিভারি OTP: {p.delivery_otp}
+												{isBn ? 'ডেলিভারি OTP' : 'Delivery OTP'}: {p.delivery_otp}
 											</span>
 										{/if}
 										{#if p.parcel_category || p.weight_kg}
 											<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md font-bold">
-												{PARCEL_CATEGORIES[p.parcel_category] || p.parcel_category || 'পার্সেল'} · {p.weight_kg ?? 1} কেজি
+												{(isBn ? PARCEL_CATEGORIES[p.parcel_category]?.bn : PARCEL_CATEGORIES[p.parcel_category]?.en) || p.parcel_category || (isBn ? 'পার্সেল' : 'Parcel')} · {isBn ? `${formatDigits(p.weight_kg ?? 1)} কেজি` : `${p.weight_kg ?? 1} kg`}
 											</span>
 										{/if}
 										{#if p.is_fragile}
 											<span class="text-[10px] font-black bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-md">
-												ভঙ্গুর
+												{isBn ? 'ভঙ্গুর' : 'Fragile'}
 											</span>
 										{/if}
 										{#if p.created_at}
@@ -1826,7 +1841,7 @@
 										{/if}
 										{#if delayed}
 											<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 inline-flex items-center gap-1 animate-pulse">
-												<AlertTriangle class="w-3 h-3" /> বিলম্বিত
+												<AlertTriangle class="w-3 h-3" /> {isBn ? "বিলম্বিত" : "Delayed"}
 											</span>
 										{/if}
 									</div>
@@ -1850,7 +1865,7 @@
 									</p>
 									{#if p.notes}
 										<p class="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 italic">
-											<FileText class="w-3 h-3 text-slate-400 shrink-0" /> নোট: {p.notes}
+											<FileText class="w-3 h-3 text-slate-400 shrink-0" /> {isBn ? 'নোট' : 'Notes'}: {p.notes}
 										</p>
 									{/if}
 								</div>
@@ -1869,7 +1884,7 @@
 											</div>
 										{:else}
 											<Badge class="bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 text-[10px] font-bold">
-												রাইডার নেই
+												{isBn ? 'রাইডার নেই' : 'No Rider'}
 											</Badge>
 										{/if}
 
@@ -1887,7 +1902,7 @@
 													{:else}
 														<Zap class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													অটো
+													{isBn ? 'অটো' : 'Auto'}
 												</Button>
 											{/if}
 
@@ -1899,7 +1914,7 @@
 													disabled={busy}
 													class="h-8 rounded-xl border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950 text-xs font-bold cursor-pointer"
 												>
-													<Play class="w-3.5 h-3.5 mr-1" /> পিকআপ
+													<Play class="w-3.5 h-3.5 mr-1" /> {isBn ? "পিকআপ" : "Pickup"}
 												</Button>
 											{/if}
 
@@ -1911,18 +1926,18 @@
 													disabled={busy}
 													class="h-8 rounded-xl border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950 text-xs font-bold cursor-pointer"
 												>
-													<Check class="w-3.5 h-3.5 mr-1" /> ডেলিভারড
+													<Check class="w-3.5 h-3.5 mr-1" /> {isBn ? "ডেলিভারড" : "Delivered"}
 												</Button>
 											{/if}
 
 											<Button
 												size="sm"
 												variant="outline"
-												onclick={() => requestCancel('parcel', p.id, `পার্সেল #${p.tracking_code}`)}
+												onclick={() => requestCancel('parcel', p.id, isBn ? `পার্সেল #${p.tracking_code}` : `Parcel #${p.tracking_code}`)}
 												disabled={busy}
 												class="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60 text-xs font-bold cursor-pointer"
 											>
-												<XCircle class="w-3.5 h-3.5 mr-1" /> বাতিল
+												<XCircle class="w-3.5 h-3.5 mr-1" /> {isBn ? "বাতিল" : "Cancel"}
 											</Button>
 										{/if}
 									</div>
@@ -1933,7 +1948,7 @@
 												bind:value={selectedDriverMap[p.id]}
 												class="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs max-w-[260px]"
 											>
-												<option value="">রাইডার নির্বাচন করুন</option>
+												<option value="">{isBn ? 'রাইডার নির্বাচন করুন' : 'Select a rider'}</option>
 												{#each drivers as d (d.id)}
 													<option value={d.id}>{driverOptionLabel(d)}</option>
 												{/each}
@@ -1949,7 +1964,7 @@
 												{:else}
 													<UserCheck class="w-3.5 h-3.5 mr-1" />
 												{/if}
-												{p.driver_id ? 'পরিবর্তন' : 'অ্যাসাইন'}
+												{p.driver_id ? (isBn ? 'পরিবর্তন' : 'Change') : (isBn ? 'অ্যাসাইন' : 'Assign')}
 											</Button>
 											{#if p.driver_id}
 												<Button
@@ -1964,7 +1979,7 @@
 													{:else}
 														<UserMinus class="w-3.5 h-3.5 mr-1" />
 													{/if}
-													আন-অ্যাসাইন
+													{isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
 												</Button>
 											{/if}
 										</div>
@@ -1993,36 +2008,36 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title">
 		<button
 			type="button"
-			aria-label="বন্ধ করুন"
+			aria-label={isBn ? "বন্ধ করুন" : "Close"}
 			onclick={() => (cancelConfirm = null)}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
 		<div class="relative z-10 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md overflow-hidden">
 			<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
 				<h2 id="cancel-dialog-title" class="text-sm font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
-					<AlertTriangle class="w-4 h-4" /> বাতিল নিশ্চিত করুন
+					<AlertTriangle class="w-4 h-4" /> {isBn ? "বাতিল নিশ্চিত করুন" : "Confirm Cancellation"}
 				</h2>
 				<button
 					type="button"
 					onclick={() => (cancelConfirm = null)}
 					class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400"
-					aria-label="মডাল বন্ধ করুন"
+					aria-label={isBn ? "মডাল বন্ধ করুন" : "Close modal"}
 				>
 					<X class="w-4 h-4" />
 				</button>
 			</div>
 			<div class="p-5 space-y-4 text-xs">
 				<p class="text-slate-700 dark:text-slate-300">
-					আপনি কি নিশ্চিতভাবে <b class="text-slate-900 dark:text-white">{cancelConfirm.label}</b> বাতিল করতে চান? অ্যাসাইন করা রাইডার স্বয়ংক্রিয়ভাবে মুক্ত হয়ে যাবেন।
+					{isBn ? 'আপনি কি নিশ্চিতভাবে' : 'Are you sure you want to cancel'} <b class="text-slate-900 dark:text-white">{cancelConfirm.label}</b>{isBn ? ' বাতিল করতে চান? অ্যাসাইন করা রাইডার স্বয়ংক্রিয়ভাবে মুক্ত হয়ে যাবেন।' : '? The assigned rider will be automatically unassigned.'}
 				</p>
 				<div>
 					<label for="cancel-reason-input" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-						বাতিলের কারণ (ঐচ্ছিক)
+						{isBn ? 'বাতিলের কারণ (ঐচ্ছিক)' : 'Cancellation reason (optional)'}
 					</label>
 					<input
 						id="cancel-reason-input"
 						bind:value={cancelConfirm.reason}
-						placeholder="যেমন: কাস্টমার অনুরোধ, রাইডার পাওয়া যায়নি..."
+						placeholder={isBn ? "যেমন: কাস্টমার অনুরোধ, রাইডার পাওয়া যায়নি..." : "E.g., Customer request, rider unavailable..."}
 						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 					/>
 				</div>
@@ -2032,13 +2047,13 @@
 						onclick={() => (cancelConfirm = null)}
 						class="flex-1 h-9 rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700 dark:text-slate-200"
 					>
-						ফিরে যান
+						{isBn ? 'ফিরে যান' : 'Go Back'}
 					</Button>
 					<Button
 						onclick={confirmCancelAction}
 						class="flex-1 h-9 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
 					>
-						হ্যাঁ, বাতিল করুন
+						{isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel'}
 					</Button>
 				</div>
 			</div>
@@ -2051,20 +2066,20 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
 		<button
 			type="button"
-			aria-label="মডাল বন্ধ করুন"
+			aria-label={isBn ? "মডাল বন্ধ করুন" : "Close modal"}
 			onclick={closeBookModal}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
 		<div class="relative z-10 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
 			<div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
 				<h2 id="book-modal-title" class="text-base font-black text-slate-900 dark:text-white">
-					অ্যাডমিন ম্যানুয়াল রাইডার বুকিং
+					{isBn ? 'অ্যাডমিন ম্যানুয়াল রাইডার বুকিং' : 'Admin Manual Rider Booking'}
 				</h2>
 				<button
 					type="button"
 					onclick={closeBookModal}
 					class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400"
-					aria-label="বন্ধ করুন"
+					aria-label={isBn ? "বন্ধ করুন" : "Close"}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -2079,7 +2094,7 @@
 							? 'bg-[#5B4DFF] text-white shadow-xs'
 							: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
 					>
-						<Car class="w-4 h-4 inline mr-1" /> প্যাসেঞ্জার রাইড
+						<Car class="w-4 h-4 inline mr-1" /> {isBn ? "প্যাসেঞ্জার রাইড" : "Passenger Ride"}
 					</button>
 					<button
 						type="button"
@@ -2088,7 +2103,7 @@
 							? 'bg-[#5B4DFF] text-white shadow-xs'
 							: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
 					>
-						<Package class="w-4 h-4 inline mr-1" /> পার্সেল রাইডার
+						<Package class="w-4 h-4 inline mr-1" /> {isBn ? "পার্সেল রাইডার" : "Parcel Rider"}
 					</button>
 				</div>
 
@@ -2097,51 +2112,51 @@
 						<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
 							<input
 								bind:value={rideForm.customer_phone}
-								placeholder="কাস্টমারের ফোন (ঐচ্ছিক)"
+								placeholder={isBn ? "কাস্টমারের ফোন (ঐচ্ছিক)" : "Customer phone (optional)"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<select
 								bind:value={rideForm.vehicle_type}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
 							>
-								<option value="bike">বাইক</option>
-								<option value="car">কার</option>
-								<option value="premium">প্রিমিয়াম</option>
-								<option value="shuttle">শাটল</option>
+								<option value="bike">{isBn ? 'বাইক' : 'Bike'}</option>
+								<option value="car">{isBn ? 'কার' : 'Car'}</option>
+								<option value="premium">{isBn ? 'প্রিমিয়াম' : 'Premium'}</option>
+								<option value="shuttle">{isBn ? 'শাটল' : 'Shuttle'}</option>
 							</select>
 							<select
 								bind:value={rideForm.payment_method}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
 							>
-								<option value="cash">নগদ (Cash)</option>
-								<option value="bkash">বিকাশ (bKash)</option>
-								<option value="nagad">নগদ MFS (Nagad)</option>
-								<option value="wallet">ওয়ালেট (Wallet)</option>
+								<option value="cash">{isBn ? 'নগদ (Cash)' : 'Cash'}</option>
+								<option value="bkash">{isBn ? 'বিকাশ (bKash)' : 'bKash'}</option>
+								<option value="nagad">{isBn ? 'নগদ MFS (Nagad)' : 'Nagad'}</option>
+								<option value="wallet">{isBn ? 'ওয়ালেট (Wallet)' : 'Wallet'}</option>
 							</select>
 						</div>
 
 						<!-- Pickup with Dhaka Presets -->
 						<div class="space-y-1.5">
 							<label for="ride-pickup" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
-								পিকআপ ঠিকানা *
+								{isBn ? 'পিকআপ ঠিকানা *' : 'Pickup Address *'}
 							</label>
 							<input
 								id="ride-pickup"
 								bind:value={rideForm.pickup_address}
 								oninput={() => syncRideAddressCoords('pickup')}
-								placeholder="পিকআপ ঠিকানা *"
+								placeholder={isBn ? "পিকআপ ঠিকানা *" : "Pickup Address *"}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<div class="flex flex-wrap gap-1">
-								{#each DHAKA_PRESETS as preset (preset.name)}
+								{#each DHAKA_PRESETS as preset (preset.nameEn)}
 									<button
 										type="button"
 										onclick={() => applyRidePreset('pickup', preset)}
-										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {rideForm.pickup_address === preset.address
+										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {rideForm.pickup_address === (isBn ? preset.addressBn : preset.addressEn)
 											? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
 											: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'}"
 									>
-										{preset.name}
+										{isBn ? preset.nameBn : preset.nameEn}
 									</button>
 								{/each}
 							</div>
@@ -2150,25 +2165,25 @@
 						<!-- Dropoff with Dhaka Presets -->
 						<div class="space-y-1.5">
 							<label for="ride-dropoff" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
-								গন্তব্য ঠিকানা *
+								{isBn ? 'গন্তব্য ঠিকানা *' : 'Destination Address *'}
 							</label>
 							<input
 								id="ride-dropoff"
 								bind:value={rideForm.dropoff_address}
 								oninput={() => syncRideAddressCoords('dropoff')}
-								placeholder="গন্তব্য ঠিকানা *"
+								placeholder={isBn ? "গন্তব্য ঠিকানা *" : "Destination Address *"}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<div class="flex flex-wrap gap-1">
-								{#each DHAKA_PRESETS as preset (preset.name)}
+								{#each DHAKA_PRESETS as preset (preset.nameEn)}
 									<button
 										type="button"
 										onclick={() => applyRidePreset('dropoff', preset)}
-										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {rideForm.dropoff_address === preset.address
+										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {rideForm.dropoff_address === (isBn ? preset.addressBn : preset.addressEn)
 											? 'bg-emerald-600 text-white border-emerald-600'
 											: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'}"
 									>
-										{preset.name}
+										{isBn ? preset.nameBn : preset.nameEn}
 									</button>
 								{/each}
 							</div>
@@ -2177,13 +2192,13 @@
 						<!-- Live Ride Estimate Preview -->
 						<div class="rounded-2xl border border-indigo-200 dark:border-indigo-900/80 bg-indigo-50/70 dark:bg-indigo-950/40 p-3 flex items-center justify-between gap-3">
 							<div class="space-y-0.5">
-								<p class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase">আনুমানিক দূরত্ব ও সময়</p>
+								<p class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase">{isBn ? 'আনুমানিক দূরত্ব ও সময়' : 'Estimated Distance & Time'}</p>
 								<p class="text-xs font-black text-slate-900 dark:text-white font-mono">
-									{rideEstimate.distKm.toFixed(1)} কিমি · ~{toBnDigits(rideEstimate.durationMin)} মিনিট
+									{isBn ? `${formatDigits(rideEstimate.distKm.toFixed(1))} কিমি · ~${formatDigits(rideEstimate.durationMin)} মিনিট` : `${rideEstimate.distKm.toFixed(1)} km · ~${rideEstimate.durationMin} min`}
 								</p>
 							</div>
 							<div class="text-right">
-								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">আনুমানিক ভাড়া</p>
+								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{isBn ? 'আনুমানিক ভাড়া' : 'Estimated Fare'}</p>
 								<p class="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
 									{formatBDTPlain(rideEstimate.fareBDT)}
 								</p>
@@ -2192,14 +2207,14 @@
 
 						<div>
 							<label for="adm-ride-drv" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-								সরাসরি ড্রাইভার অ্যাসাইন করুন (ঐচ্ছিক)
+								{isBn ? 'সরাসরি ড্রাইভার অ্যাসাইন করুন (ঐচ্ছিক)' : 'Directly Assign Driver (Optional)'}
 							</label>
 							<select
 								id="adm-ride-drv"
 								bind:value={rideForm.driver_id}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
 							>
-								<option value="">অটো কিউ (সব অনলাইন ড্রাইভার দেখতে পাবে)</option>
+								<option value="">{isBn ? 'অটো কিউ (সব অনলাইন ড্রাইভার দেখতে পাবে)' : 'Auto Queue (Visible to all online drivers)'}</option>
 								{#each drivers as d (d.id)}
 									<option value={d.id}>{driverOptionLabel(d)}</option>
 								{/each}
@@ -2211,12 +2226,12 @@
 						<div class="grid grid-cols-2 gap-2">
 							<input
 								bind:value={parcelForm.sender_name}
-								placeholder="প্রেরকের নাম"
+								placeholder={isBn ? "প্রেরকের নাম" : "Sender name"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<input
 								bind:value={parcelForm.sender_phone}
-								placeholder="প্রেরকের ফোন"
+								placeholder={isBn ? "প্রেরকের ফোন" : "Sender phone"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 						</div>
@@ -2225,19 +2240,19 @@
 							<input
 								bind:value={parcelForm.pickup_address}
 								oninput={() => syncParcelAddressCoords('pickup')}
-								placeholder="পিকআপ ঠিকানা *"
+								placeholder={isBn ? "পিকআপ ঠিকানা *" : "Pickup Address *"}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<div class="flex flex-wrap gap-1">
-								{#each DHAKA_PRESETS as preset (preset.name)}
+								{#each DHAKA_PRESETS as preset (preset.nameEn)}
 									<button
 										type="button"
 										onclick={() => applyParcelPreset('pickup', preset)}
-										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {parcelForm.pickup_address === preset.address
+										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {parcelForm.pickup_address === (isBn ? preset.addressBn : preset.addressEn)
 											? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
 											: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'}"
 									>
-										{preset.name}
+										{isBn ? preset.nameBn : preset.nameEn}
 									</button>
 								{/each}
 							</div>
@@ -2246,12 +2261,12 @@
 						<div class="grid grid-cols-2 gap-2">
 							<input
 								bind:value={parcelForm.receiver_name}
-								placeholder="প্রাপকের নাম *"
+								placeholder={isBn ? "প্রাপকের নাম *" : "Receiver name *"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<input
 								bind:value={parcelForm.receiver_phone}
-								placeholder="প্রাপকের ফোন *"
+								placeholder={isBn ? "প্রাপকের ফোন *" : "Receiver phone *"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 						</div>
@@ -2260,19 +2275,19 @@
 							<input
 								bind:value={parcelForm.dropoff_address}
 								oninput={() => syncParcelAddressCoords('dropoff')}
-								placeholder="ড্রপ-অফ ঠিকানা *"
+								placeholder={isBn ? "ড্রপ-অফ ঠিকানা *" : "Drop-off address *"}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<div class="flex flex-wrap gap-1">
-								{#each DHAKA_PRESETS as preset (preset.name)}
+								{#each DHAKA_PRESETS as preset (preset.nameEn)}
 									<button
 										type="button"
 										onclick={() => applyParcelPreset('dropoff', preset)}
-										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {parcelForm.dropoff_address === preset.address
+										class="px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {parcelForm.dropoff_address === (isBn ? preset.addressBn : preset.addressEn)
 											? 'bg-emerald-600 text-white border-emerald-600'
 											: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'}"
 									>
-										{preset.name}
+										{isBn ? preset.nameBn : preset.nameEn}
 									</button>
 								{/each}
 							</div>
@@ -2283,19 +2298,19 @@
 								bind:value={parcelForm.parcel_category}
 								class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
 							>
-								<option value="document">ডকুমেন্ট</option>
-								<option value="food">খাবার</option>
-								<option value="electronics">ইলেকট্রনিক্স</option>
-								<option value="medicine">ওষুধ</option>
-								<option value="clothing">পোশাক</option>
-								<option value="other">অন্যান্য</option>
+								<option value="document">{isBn ? 'ডকুমেন্ট' : 'Document'}</option>
+								<option value="food">{isBn ? 'খাবার' : 'Food'}</option>
+								<option value="electronics">{isBn ? 'ইলেকট্রনিক্স' : 'Electronics'}</option>
+								<option value="medicine">{isBn ? 'ওষুধ' : 'Medicine'}</option>
+								<option value="clothing">{isBn ? 'পোশাক' : 'Clothing'}</option>
+								<option value="other">{isBn ? 'অন্যান্য' : 'Other'}</option>
 							</select>
 							<input
 								type="number"
 								min="0.5"
 								step="0.5"
 								bind:value={parcelForm.weight_kg}
-								placeholder="ওজন (কেজি)"
+								placeholder={isBn ? "ওজন (কেজি)" : "Weight (kg)"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 							<input
@@ -2303,7 +2318,7 @@
 								min="0"
 								step="10"
 								bind:value={parcelForm.cod_amount_bdt}
-								placeholder="COD (৳)"
+								placeholder={isBn ? "COD (৳)" : "COD (৳)"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 						</div>
@@ -2311,11 +2326,11 @@
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
 							<label class="inline-flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">
 								<input type="checkbox" bind:checked={parcelForm.is_fragile} class="rounded" />
-								<span>ভঙ্গুর পণ্য (+৳৩০)</span>
+								<span>{isBn ? 'ভঙ্গুর' : 'Fragile'} পণ্য (+৳৩০)</span>
 							</label>
 							<input
 								bind:value={parcelForm.notes}
-								placeholder="অতিরিক্ত নোট (ঐচ্ছিক)"
+								placeholder={isBn ? "অতিরিক্ত নোট (ঐচ্ছিক)" : "Additional notes (optional)"}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 							/>
 						</div>
@@ -2323,13 +2338,15 @@
 						<!-- Live Parcel Estimate Preview -->
 						<div class="rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/40 p-3 flex items-center justify-between gap-3">
 							<div class="space-y-0.5">
-								<p class="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase">আনুমানিক দূরত্ব ও পার্সেল</p>
+								<p class="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase">{isBn ? 'আনুমানিক দূরত্ব ও পার্সেল' : 'Estimated Distance & Parcel'}</p>
 								<p class="text-xs font-black text-slate-900 dark:text-white font-mono">
-									{parcelEstimate.distKm.toFixed(1)} কিমি · {parcelEstimate.weight} কেজি{parcelForm.is_fragile ? ' · ভঙ্গুর' : ''}
+									{isBn
+										? `${formatDigits(parcelEstimate.distKm.toFixed(1))} কিমি · ${formatDigits(parcelEstimate.weight)} কেজি${parcelForm.is_fragile ? ' · ভঙ্গুর' : ''}`
+										: `${parcelEstimate.distKm.toFixed(1)} km · ${parcelEstimate.weight} kg${parcelForm.is_fragile ? ' · Fragile' : ''}`}
 								</p>
 							</div>
 							<div class="text-right">
-								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">আনুমানিক ডেলিভারি ফি</p>
+								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{isBn ? 'আনুমানিক ডেলিভারি ফি' : 'Estimated Delivery Fee'}</p>
 								<p class="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
 									{formatBDTPlain(parcelEstimate.feeBDT)}
 								</p>
@@ -2338,14 +2355,14 @@
 
 						<div>
 							<label for="adm-par-drv" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-								সরাসরি রাইডার অ্যাসাইন করুন (ঐচ্ছিক)
+								{isBn ? 'সরাসরি রাইডার অ্যাসাইন করুন (ঐচ্ছিক)' : 'Directly Assign Rider (Optional)'}
 							</label>
 							<select
 								id="adm-par-drv"
 								bind:value={parcelForm.driver_id}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
 							>
-								<option value="">অটো কিউ (সব অনলাইন রাইডার দেখতে পাবে)</option>
+								<option value="">{isBn ? 'অটো কিউ (সব অনলাইন রাইডার দেখতে পাবে)' : 'Auto Queue (Visible to all online riders)'}</option>
 								{#each drivers as d (d.id)}
 									<option value={d.id}>{driverOptionLabel(d)}</option>
 								{/each}
@@ -2360,14 +2377,14 @@
 						onclick={closeBookModal}
 						class="flex-1 h-10 rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700 dark:text-slate-200"
 					>
-						বাতিল
+						{isBn ? 'বাতিল' : 'Cancel'}
 					</Button>
 					<Button
 						onclick={submitManualBooking}
 						disabled={bookingSubmitting}
 						class="flex-1 h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-black cursor-pointer"
 					>
-						{bookingSubmitting ? 'বুকিং হচ্ছে...' : 'কনফার্ম বুকিং'}
+						{bookingSubmitting ? (isBn ? 'বুকিং হচ্ছে...' : 'Booking...') : (isBn ? 'কনফার্ম বুকিং' : 'Confirm Booking')}
 					</Button>
 				</div>
 			</div>

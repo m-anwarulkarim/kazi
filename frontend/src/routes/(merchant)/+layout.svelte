@@ -17,6 +17,7 @@
     Volume2,
     VolumeX,
     LogOut,
+    Eye,
     Flame,
     ExternalLink,
     X,
@@ -459,45 +460,57 @@
         {/if}
       </div>
 
-      <!-- Bottom Merchant User Profile Card -->
+      <!-- Bottom Merchant User Profile Card & Actions (Website + Logout) -->
       {#if sidebarOpen}
-        <div class="p-4 border-t border-slate-100 bg-slate-50/50">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <Avatar class="w-9 h-9 border border-violet-100">
+        <div class="border-t border-slate-100 bg-white shrink-0">
+          <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100/70">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <Avatar class="w-8 h-8 border border-violet-100 shrink-0">
                 <AvatarFallback
                   class="bg-violet-100 text-[#5B4DFF] font-bold text-xs"
                 >
                   {merchantInitials}
                 </AvatarFallback>
               </Avatar>
-              <div class="flex flex-col">
+              <div class="flex flex-col min-w-0">
                 <span
-                  class="text-xs font-bold text-slate-800 truncate max-w-[120px]"
+                  class="text-xs font-bold text-slate-800 truncate"
                 >
                   {merchantName ||
                     auth.user?.full_name ||
                     t("merchant_manager")}
                 </span>
-                <span class="text-[10px] text-slate-400 font-mono"
+                <span class="text-[10px] text-slate-400 font-mono truncate"
                   >{auth.user?.phone || auth.user?.email || ""}</span
                 >
               </div>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+          </div>
+
+          <!-- Bottom Website View & Logout -->
+          <div class="p-3.5 flex items-center justify-between text-sm">
+            <a
+              href="/"
+              target="_blank"
+              class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
+            >
+              <Eye class="w-4 h-4" />
+              <span>{t("admin_website")}</span>
+            </a>
+
+            <button
+              type="button"
               onclick={handleLogout}
-              title={t("logout")}
+              class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
             >
               <LogOut class="w-4 h-4" />
-            </Button>
+              <span>{t("logout")}</span>
+            </button>
           </div>
         </div>
       {:else}
         <div
-          class="p-2.5 border-t border-slate-100 bg-slate-50/50 flex flex-col items-center gap-1.5"
+          class="p-2.5 border-t border-slate-100 bg-white flex flex-col items-center gap-1.5 shrink-0"
         >
           <a
             href="/merchant/settings"
@@ -511,11 +524,19 @@
               </AvatarFallback>
             </Avatar>
           </a>
+          <a
+            href="/"
+            target="_blank"
+            title={t("admin_website")}
+            class="w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 transition-colors"
+          >
+            <Eye class="w-[18px] h-[18px]" />
+          </a>
           <button
             type="button"
             onclick={handleLogout}
             title={t("logout")}
-            class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+            class="w-11 h-11 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
           >
             <LogOut class="w-[18px] h-[18px]" />
           </button>
@@ -592,15 +613,25 @@
             {/each}
           </div>
 
-          <div class="p-4 border-t border-slate-100">
-            <Button
-              variant="outline"
-              class="w-full text-xs text-rose-600 border-rose-200 hover:bg-rose-50 h-9 justify-center gap-2"
+          <!-- Bottom Website View & Logout -->
+          <div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
+            <a
+              href="/"
+              target="_blank"
+              class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
+            >
+              <Eye class="w-4 h-4" />
+              <span>{t("admin_website")}</span>
+            </a>
+
+            <button
+              type="button"
               onclick={handleLogout}
+              class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
             >
               <LogOut class="w-4 h-4" />
               <span>{t("logout")}</span>
-            </Button>
+            </button>
           </div>
         </div>
       </div>
