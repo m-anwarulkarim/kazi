@@ -155,10 +155,10 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 			{ key: 'google_enabled', label: 'Google Sign-In চালু', type: 'boolean', defaultValue: true },
 			{ key: 'google_client_id', label: 'Google Client ID', type: 'text', defaultValue: '934384186684-sb75rm58e4jr5j4phd46rm0a5nj4c7fc.apps.googleusercontent.com' },
 			{ key: 'google_client_secret', label: 'Google Client Secret', type: 'password', defaultValue: '' },
-			{ key: 'facebook_enabled', label: 'Facebook Login চালু', type: 'boolean', defaultValue: false },
+			{ key: 'facebook_enabled', label: 'Facebook Login চালু', type: 'boolean', defaultValue: false, hint: 'এই ফিচারটি এখনও ব্যাকএন্ডে ইমপ্লিমেন্ট করা হয়নি — শুধু কনফিগারেশন সংরক্ষিত হবে (Not yet implemented — stores configuration only)' },
 			{ key: 'facebook_app_id', label: 'Facebook App ID', type: 'text', defaultValue: '' },
 			{ key: 'facebook_app_secret', label: 'Facebook App Secret', type: 'password', defaultValue: '' },
-			{ key: 'apple_enabled', label: 'Sign in with Apple (iOS) চালু', type: 'boolean', defaultValue: false }
+			{ key: 'apple_enabled', label: 'Sign in with Apple (iOS) চালু', type: 'boolean', defaultValue: false, hint: 'এই ফিচারটি এখনও ব্যাকএন্ডে ইমপ্লিমেন্ট করা হয়নি — শুধু কনফিগারেশন সংরক্ষিত হবে (Not yet implemented — stores configuration only)' }
 		]
 	},
 	'facebook-pixel': {
@@ -378,6 +378,7 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 		group: 'blog',
 		title: 'ব্লগ ও কনটেন্ট CMS',
 		englishTitle: 'Blog & Content Settings',
+		relatedLink: { label: 'ব্লগ পোস্ট লিখুন ও ম্যানেজ করুন →', href: '/admin/blog-posts' },
 		description: 'ফুড ব্লগ, রেসিপি আর্টিকেল, SEO স্কিমা এবং ইউজার কমেন্ট মডারেশন সেটিংস।',
 		testLabel: 'ব্লগ কনফিগ যাচাই করুন',
 		fields: [

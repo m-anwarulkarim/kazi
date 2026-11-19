@@ -367,6 +367,14 @@
 				</div>
 			</div>
 
+			<div class="flex items-center gap-2">
+			{#if order}
+				<a href="/orders/{orderId}/invoice">
+					<Button variant="outline" size="sm" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5">
+						<span class="text-xs">{i18n.isBangla ? 'ইনভয়েস দেখুন' : 'View Invoice'}</span>
+					</Button>
+				</a>
+			{/if}
 			<Button
 				variant="outline"
 				size="sm"
@@ -380,6 +388,7 @@
 				<RotateCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin text-[#00EB79]' : ''}" />
 				<span class="text-xs">{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
 			</Button>
+			</div>
 		</div>
 
 		{#if loading}

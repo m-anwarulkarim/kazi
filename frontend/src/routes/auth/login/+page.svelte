@@ -53,6 +53,8 @@
 		''
 	);
 	let isGoogleLoading = $state(false);
+	// Admin-controlled (GET /settings/public -> social-login.google_enabled); fails open so login never breaks
+	let googleLoginEnabled = $state(true);
 	let googleButtonRendered = $state(false);
 
 	let redirectTo = $derived(page.url.searchParams.get('redirect') || null);
@@ -250,7 +252,15 @@
 				console.warn('Failed to load auth config:', e);
 			}
 		}
-		setupGoogleSignIn();
+		try {
+			const settingsRes = await api.get<Record<string, Record<string, any>>>('/settings/public');
+			if (settingsRes.success && settingsRes.data?.['social-login']) {
+				googleLoginEnabled = settingsRes.data['social-login'].google_enabled !== false;
+			}
+		} catch {
+			// keep fail-open default
+		}
+		if (googleLoginEnabled) setupGoogleSignIn();
 	});
 </script>
 
@@ -534,6 +544,7 @@
 				</div>
 			{/if}
 
+			{#if googleLoginEnabled}
 			<!-- OR Divider -->
 			<div class="relative my-6">
 				<div class="absolute inset-0 flex items-center">
@@ -570,6 +581,7 @@
 					</button>
 				{/if}
 			</div>
+			{/if}
 		</div>
 
 		<!-- Features strip -->

@@ -247,8 +247,17 @@ func (s *adminService) getProviderStatuses(ctx context.Context) ([]CourierProvid
 	pEnabledRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_enabled")
 	pClientIDRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_client_id")
 	pSecretRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_client_secret")
+	pUserRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_username")
+	pPassRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_password")
+	pStoreRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_store_id")
 	pEnabled := parseJSONBoolSetting(pEnabledRaw)
-	pLive := pEnabled && isRealCredential(parseJSONStringSetting(pClientIDRaw)) && isRealCredential(parseJSONStringSetting(pSecretRaw))
+	// Pathao issues tokens via OAuth2 password grant, so all four credentials plus a store id are required for live booking.
+	pLive := pEnabled &&
+		isRealCredential(parseJSONStringSetting(pClientIDRaw)) &&
+		isRealCredential(parseJSONStringSetting(pSecretRaw)) &&
+		isRealCredential(parseJSONStringSetting(pUserRaw)) &&
+		isRealCredential(parseJSONStringSetting(pPassRaw)) &&
+		strings.TrimSpace(parseJSONStringSetting(pStoreRaw)) != ""
 	pMode := "not_configured"
 	if pLive {
 		pMode = "live"
@@ -260,8 +269,10 @@ func (s *adminService) getProviderStatuses(ctx context.Context) ([]CourierProvid
 	rTokenRaw, _ := s.repo.GetSetting(ctx, "courier-partners.redx_api_token")
 	rSandboxRaw, _ := s.repo.GetSetting(ctx, "courier-partners.redx_sandbox")
 	rEnabled := parseJSONBoolSetting(rEnabledRaw)
-	rSandbox := parseJSONBoolSetting(rSandboxRaw)
-	rLive := rEnabled && !rSandbox && isRealCredential(parseJSONStringSetting(rTokenRaw))
+	_ = rSandboxRaw
+	_ = rTokenRaw
+	// RedX booking is not implemented (no verified public API client), so it must never be reported as live.
+	rLive := false
 	rMode := "not_configured"
 	if rLive {
 		rMode = "live"
@@ -421,6 +432,216 @@ func callSteadfastStatus(ctx context.Context, baseURL, apiKey, secretKey, consig
 	return normalizeCourierStatus(parsed.DeliveryStatus)
 }
 
+const pathaoDefaultBaseURL = "https://courier-api-hermes.pathao.com/aladdin/api/v1"
+
+// pathaoCreds holds the Pathao merchant API credentials saved under the "courier-partners" settings group.
+type pathaoCreds struct {
+	enabled      bool
+	baseURL      string
+	clientID     string
+	clientSecret string
+	username     string
+	password     string
+	storeID      string
+}
+
+// live reports whether every credential Pathao's OAuth2 password grant needs is a real (non-placeholder) value.
+func (c pathaoCreds) live() bool {
+	return c.enabled &&
+		isRealCredential(c.clientID) && isRealCredential(c.clientSecret) &&
+		isRealCredential(c.username) && isRealCredential(c.password) &&
+		c.storeID != ""
+}
+
+func (s *adminService) loadPathaoCreds(ctx context.Context) pathaoCreds {
+	get := func(k string) string {
+		raw, _ := s.repo.GetSetting(ctx, "courier-partners."+k)
+		return parseJSONStringSetting(raw)
+	}
+	enabledRaw, _ := s.repo.GetSetting(ctx, "courier-partners.pathao_enabled")
+	base := get("pathao_base_url")
+	if base == "" {
+		base = pathaoDefaultBaseURL
+	}
+	return pathaoCreds{
+		enabled:      parseJSONBoolSetting(enabledRaw),
+		baseURL:      strings.TrimRight(base, "/"),
+		clientID:     get("pathao_client_id"),
+		clientSecret: get("pathao_client_secret"),
+		username:     get("pathao_username"),
+		password:     get("pathao_password"),
+		storeID:      get("pathao_store_id"),
+	}
+}
+
+// pathaoRequest performs one JSON request against the Pathao merchant API and returns the raw body.
+func pathaoRequest(ctx context.Context, method, endpoint, token string, payload interface{}) ([]byte, error) {
+	var body io.Reader
+	if payload != nil {
+		b, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(b)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	if token != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("pathao API unreachable: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return respBody, fmt.Errorf("pathao API error (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+	}
+	return respBody, nil
+}
+
+// getPathaoAccessToken exchanges merchant credentials for a bearer token (OAuth2 password grant, POST /issue-token).
+func getPathaoAccessToken(ctx context.Context, c pathaoCreds) (string, error) {
+	respBody, err := pathaoRequest(ctx, http.MethodPost, c.baseURL+"/issue-token", "", map[string]string{
+		"client_id":     c.clientID,
+		"client_secret": c.clientSecret,
+		"username":      c.username,
+		"password":      c.password,
+		"grant_type":    "password",
+	})
+	if err != nil {
+		return "", err
+	}
+	var parsed struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal(respBody, &parsed); err != nil {
+		return "", fmt.Errorf("invalid pathao token response JSON: %w", err)
+	}
+	if strings.TrimSpace(parsed.AccessToken) == "" {
+		return "", fmt.Errorf("pathao returned no access_token")
+	}
+	return parsed.AccessToken, nil
+}
+
+// pathaoResolveCityZone maps a free-form delivery address to Pathao's numeric city/zone ids via
+// GET /city-list and GET /cities/{id}/zone-list. Matching is a best-effort substring match against the address;
+// zoneMatched=false means the first zone of the city was used because no zone name appeared in the address.
+func pathaoResolveCityZone(ctx context.Context, c pathaoCreds, token, address string) (cityID, zoneID int, zoneMatched bool, err error) {
+	addr := strings.ToLower(address)
+
+	cityBody, err := pathaoRequest(ctx, http.MethodGet, c.baseURL+"/city-list", token, nil)
+	if err != nil {
+		return 0, 0, false, fmt.Errorf("pathao city lookup failed: %w", err)
+	}
+	var cities struct {
+		Data struct {
+			Data []struct {
+				CityID   int    `json:"city_id"`
+				CityName string `json:"city_name"`
+			} `json:"data"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(cityBody, &cities); err != nil || len(cities.Data.Data) == 0 {
+		return 0, 0, false, fmt.Errorf("pathao city list empty or invalid")
+	}
+	for _, ct := range cities.Data.Data {
+		name := strings.ToLower(strings.TrimSpace(ct.CityName))
+		if name != "" && strings.Contains(addr, name) {
+			cityID = ct.CityID
+			break
+		}
+	}
+	if cityID == 0 {
+		// KAZI operates Dhaka-first; default to Dhaka when the address names no other Pathao city.
+		for _, ct := range cities.Data.Data {
+			if strings.EqualFold(strings.TrimSpace(ct.CityName), "dhaka") {
+				cityID = ct.CityID
+				break
+			}
+		}
+	}
+	if cityID == 0 {
+		return 0, 0, false, fmt.Errorf("could not determine pathao city for address")
+	}
+
+	zoneBody, err := pathaoRequest(ctx, http.MethodGet, fmt.Sprintf("%s/cities/%d/zone-list", c.baseURL, cityID), token, nil)
+	if err != nil {
+		return 0, 0, false, fmt.Errorf("pathao zone lookup failed: %w", err)
+	}
+	var zones struct {
+		Data struct {
+			Data []struct {
+				ZoneID   int    `json:"zone_id"`
+				ZoneName string `json:"zone_name"`
+			} `json:"data"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(zoneBody, &zones); err != nil || len(zones.Data.Data) == 0 {
+		return 0, 0, false, fmt.Errorf("pathao zone list empty or invalid")
+	}
+	for _, z := range zones.Data.Data {
+		name := strings.ToLower(strings.TrimSpace(z.ZoneName))
+		if name != "" && strings.Contains(addr, name) {
+			return cityID, z.ZoneID, true, nil
+		}
+	}
+	return cityID, zones.Data.Data[0].ZoneID, false, nil
+}
+
+// normalizeBDPhone converts +8801XXXXXXXXX / 8801XXXXXXXXX / spaced forms into Pathao's 11-digit 01XXXXXXXXX format.
+func normalizeBDPhone(p string) string {
+	var digits strings.Builder
+	for _, r := range p {
+		if r >= '0' && r <= '9' {
+			digits.WriteRune(r)
+		}
+	}
+	d := digits.String()
+	if strings.HasPrefix(d, "880") && len(d) == 13 {
+		d = d[2:]
+	}
+	return d
+}
+
+// callPathaoCreateOrder books a real parcel via POST /orders (token from getPathaoAccessToken).
+func callPathaoCreateOrder(ctx context.Context, c pathaoCreds, token string, payload map[string]interface{}) (consignmentID string, trackingCode string, rawResp string, err error) {
+	respBody, err := pathaoRequest(ctx, http.MethodPost, c.baseURL+"/orders", token, payload)
+	if err != nil {
+		return "", "", string(respBody), err
+	}
+	var parsed struct {
+		Message string `json:"message"`
+		Code    int    `json:"code"`
+		Data    struct {
+			ConsignmentID interface{} `json:"consignment_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(respBody, &parsed); err != nil {
+		return "", "", string(respBody), fmt.Errorf("invalid pathao response JSON: %w", err)
+	}
+	cid := strings.TrimSpace(fmt.Sprintf("%v", parsed.Data.ConsignmentID))
+	if cid == "" || cid == "<nil>" {
+		return "", "", string(respBody), fmt.Errorf("pathao rejected booking: %s", parsed.Message)
+	}
+
+	wrapped, _ := json.Marshal(map[string]interface{}{
+		"mode":     "live",
+		"provider": "pathao",
+		"response": json.RawMessage(respBody),
+	})
+	// Pathao's consignment_id doubles as the public tracking code.
+	return cid, cid, string(wrapped), nil
+}
+
 func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error) {
 	ordDetail, err := s.repo.GetOrderDetail(ctx, orderID)
 	if err != nil {
@@ -502,6 +723,67 @@ func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UU
 			trackingCode = tc
 			rawResp = raw
 			mode = "live"
+		}
+	}
+
+	if provider == "pathao" {
+		pc := s.loadPathaoCreds(ctx)
+		if pc.live() {
+			recipientName := ordDetail.CustomerName
+			if recipientName == "" {
+				recipientName = "KAZI Customer"
+			}
+			recipientAddr := ordDetail.DeliveryAddress
+			if recipientAddr == "" {
+				recipientAddr = "Dhaka, Bangladesh"
+			}
+			invoice := ordDetail.OrderNumber
+			if invoice == "" {
+				invoice = orderID.String()[:12]
+			}
+
+			token, tokErr := getPathaoAccessToken(ctx, pc)
+			if tokErr != nil {
+				return nil, fmt.Errorf("Pathao Live API failed: %w", tokErr)
+			}
+			cityID, zoneID, zoneMatched, zErr := pathaoResolveCityZone(ctx, pc, token, recipientAddr)
+			if zErr != nil {
+				return nil, fmt.Errorf("Pathao Live API failed: %w", zErr)
+			}
+			storeID, _ := strconv.Atoi(pc.storeID)
+
+			cid, tc, raw, apiErr := callPathaoCreateOrder(ctx, pc, token, map[string]interface{}{
+				"store_id":            storeID,
+				"merchant_order_id":   invoice,
+				"recipient_name":      recipientName,
+				"recipient_phone":     normalizeBDPhone(ordDetail.CustomerPhone),
+				"recipient_address":   recipientAddr,
+				"recipient_city":      cityID,
+				"recipient_zone":      zoneID,
+				"delivery_type":       48,
+				"item_type":           2,
+				"special_instruction": note,
+				"item_quantity":       1,
+				"item_weight":         0.5,
+				"amount_to_collect":   int(FromPaisa(codAmountPaisa) + 0.5),
+			})
+			if apiErr != nil {
+				return nil, fmt.Errorf("Pathao Live API failed: %w", apiErr)
+			}
+			consignmentID = cid
+			trackingCode = tc
+			mode = "live"
+			// Record whether the zone came from a real address match or the city's first-zone fallback.
+			var wrapped map[string]interface{}
+			if json.Unmarshal([]byte(raw), &wrapped) == nil {
+				wrapped["zone_matched"] = zoneMatched
+				wrapped["city_id"] = cityID
+				wrapped["zone_id"] = zoneID
+				if b, mErr := json.Marshal(wrapped); mErr == nil {
+					raw = string(b)
+				}
+			}
+			rawResp = raw
 		}
 	}
 
@@ -639,6 +921,29 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 		}, nil
 	}
 
+	if pc := s.loadPathaoCreds(ctx); pc.live() {
+		_, tokErr := getPathaoAccessToken(ctx, pc)
+		latency := time.Since(start).Milliseconds()
+		if tokErr != nil {
+			return &CourierTestResponse{
+				Connected: false,
+				Mode:      "live",
+				Provider:  "pathao",
+				Message:   fmt.Sprintf("Pathao Live API কানেকশন ব্যর্থ হয়েছে: %v", tokErr),
+				LatencyMs: latency,
+				Providers: providers,
+			}, nil
+		}
+		return &CourierTestResponse{
+			Connected: true,
+			Mode:      "live",
+			Provider:  "pathao",
+			Message:   "Pathao Live API কানেক্টেড! OAuth টোকেন সফলভাবে ইস্যু হয়েছে।",
+			LatencyMs: latency,
+			Providers: providers,
+		}, nil
+	}
+
 	latency := time.Since(start).Milliseconds()
 	msg := "বর্তমানে Sandbox Mode চালু আছে (টেস্ট কী ব্যবহৃত হচ্ছে)। লাইভ Steadfast পার্সেল বুকিংয়ের জন্য আসল API Key ও Secret Key সংরক্ষণ করুন। এই টেস্টে কোনো কনসাইনমেন্ট পরিবর্তন করা হয়নি।"
 	if overallMode == "not_configured" {
@@ -697,6 +1002,11 @@ func (s *adminService) SyncConsignmentsDetailed(ctx context.Context, simulateAdv
 					}
 				}
 			}
+			continue
+		}
+
+		if cMode == "live" {
+			// Live consignments from partners without a status-poll client (e.g. Pathao) are updated by webhook only; never simulate them.
 			continue
 		}
 

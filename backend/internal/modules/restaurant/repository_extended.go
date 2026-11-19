@@ -517,16 +517,17 @@ func (r *restaurantRepository) UpdateProductStockAtomic(ctx context.Context, mer
 
 func (r *restaurantRepository) GetStockAlerts(ctx context.Context, merchantID uuid.UUID) ([]StockAlert, error) {
 	alerts := make([]StockAlert, 0)
+	defaultThreshold := productSettingInt(ctx, r.db, "default_low_stock_alert", 5)
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT p.id AS product_id, p.name AS product_name,
 		       COALESCE(p.stock_quantity, 0) AS current_stock,
-		       COALESCE(m.low_stock_threshold, 5) AS threshold,
+		       COALESCE(m.low_stock_threshold, ?) AS threshold,
 		       CASE WHEN COALESCE(p.stock_quantity, 0) <= 0 THEN true ELSE false END AS is_out_of_stock
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.merchant_id = ? AND p.status = 'active' AND p.track_stock = true AND p.deleted_at IS NULL
-		  AND COALESCE(p.stock_quantity, 0) <= COALESCE(m.low_stock_threshold, 5)
-		ORDER BY COALESCE(p.stock_quantity, 0) ASC, p.name ASC`, merchantID).Scan(&alerts).Error
+		  AND COALESCE(p.stock_quantity, 0) <= COALESCE(m.low_stock_threshold, ?)
+		ORDER BY COALESCE(p.stock_quantity, 0) ASC, p.name ASC`, defaultThreshold, merchantID, defaultThreshold).Scan(&alerts).Error
 	if err != nil {
 		return nil, err
 	}
@@ -570,14 +571,14 @@ func (r *restaurantRepository) GetStockLogs(ctx context.Context, merchantID, pro
 }
 
 func (r *restaurantRepository) GetInventoryOverview(ctx context.Context, merchantID uuid.UUID) (*InventoryOverviewResponse, error) {
-	threshold := 5
+	threshold := productSettingInt(ctx, r.db, "default_low_stock_alert", 5)
 	var mRow struct {
 		LowStockThreshold int `gorm:"column:low_stock_threshold"`
 	}
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT COALESCE(low_stock_threshold, 5) AS low_stock_threshold
+		SELECT COALESCE(low_stock_threshold, ?) AS low_stock_threshold
 		FROM merchants
-		WHERE id = ?`, merchantID).Scan(&mRow).Error; err != nil {
+		WHERE id = ?`, threshold, merchantID).Scan(&mRow).Error; err != nil {
 		return nil, err
 	}
 	if mRow.LowStockThreshold > 0 {

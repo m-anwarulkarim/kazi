@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -56,6 +57,7 @@ type OrderService interface {
 	SetMailer(mailer email.Mailer)
 	SetLoyaltyService(l loyalty.LoyaltyService)
 	AutoCancelStalePendingOrders(ctx context.Context) (int, error)
+	AwardDeliveryLoyaltyPoints(ctx context.Context, orderID uuid.UUID) error
 }
 
 type orderService struct {
@@ -79,10 +81,11 @@ func (s *orderService) SetLoyaltyService(l loyalty.LoyaltyService) {
 }
 
 // resolveDynamicFees computes live delivery & service fees from active pricing_configs
-// and active surge_zones, falling back safely to ৳30 delivery / ৳5 service fee if none configured.
+// and active surge_zones. When no pricing_configs row applies, the fallbacks come from the admin
+// settings (delivery-charge.base_fee_bdt / currency.service_fee_bdt), defaulting to ৳30 / ৳5.
 func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.UUID) (int64, int64) {
-	deliveryFee := int64(3000)
-	serviceFee := int64(500)
+	deliveryFee := s.getSettingInt64(ctx, "delivery-charge", "base_fee_bdt", 30) * 100
+	serviceFee := s.getSettingInt64(ctx, "currency", "service_fee_bdt", 5) * 100
 	if s.db == nil {
 		return deliveryFee, serviceFee
 	}
@@ -222,9 +225,23 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		})
 	}
 
+	// Admin order policy: minimum cart subtotal (order-settings.min_order_bdt)
+	if minOrderBdt := s.getSettingInt64(ctx, "order-settings", "min_order_bdt", 100); minOrderBdt > 0 && subtotalPaisa < minOrderBdt*100 {
+		return nil, fmt.Errorf("minimum order amount is ৳%d", minOrderBdt)
+	}
+
+	// Admin fraud guard: reject checkouts from IPs on the WAF blocklist (fraud-check.enabled)
+	fraudEnabled := s.getSettingBool(ctx, "fraud-check", "enabled", true)
+	if fraudEnabled && s.db != nil && strings.TrimSpace(visitorIP) != "" {
+		var blockedCnt int64
+		if err := s.db.WithContext(ctx).Raw(`SELECT COUNT(*)::bigint FROM blocked_ips WHERE ip_address = ?`, strings.TrimSpace(visitorIP)).Scan(&blockedCnt).Error; err == nil && blockedCnt > 0 {
+			return nil, errors.New("orders from this network are blocked for security reasons, please contact support")
+		}
+	}
+
 	deliveryFeePaisa, serviceFeePaisa := s.resolveDynamicFees(ctx, &req.MerchantID)
 	if req.IsPriority {
-		deliveryFeePaisa += 2500 // ৳25 Priority Express Delivery
+		deliveryFeePaisa += s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100 //৳25 Priority Express Delivery
 	}
 	tipPaisa := ToPaisa(req.Tip)
 
@@ -246,7 +263,20 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		}
 	}
 
-	totalPaisa := subtotalPaisa + deliveryFeePaisa + serviceFeePaisa + tipPaisa - discountPaisa
+	// VAT (currency.vat_percent / currency.tax_inclusive_prices). When menu prices are
+	// tax-inclusive the VAT component is extracted for the receipt breakdown only; when
+	// they are tax-exclusive the VAT is charged on top of the subtotal.
+	var taxPaisa, taxAddedPaisa int64
+	if vatPercent := s.getSettingFloat64(ctx, "currency", "vat_percent", 5); vatPercent > 0 {
+		if s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true) {
+			taxPaisa = int64(float64(subtotalPaisa) * vatPercent / (100 + vatPercent))
+		} else {
+			taxPaisa = int64(float64(subtotalPaisa) * vatPercent / 100)
+			taxAddedPaisa = taxPaisa
+		}
+	}
+
+	totalPaisa := subtotalPaisa + deliveryFeePaisa + serviceFeePaisa + taxAddedPaisa + tipPaisa - discountPaisa
 	if totalPaisa < 0 {
 		totalPaisa = 0
 	}
@@ -263,6 +293,39 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 	payMethod := req.PaymentMethod
 	if payMethod == "" {
 		payMethod = PaymentMethodCOD
+	}
+
+	// Admin payment policy: reject a method the admin has switched off (payment-methods.<method>_enabled).
+	// A method that was never configured stays allowed.
+	if flag := paymentMethodSettingKey(payMethod); flag != "" && !s.getSettingBool(ctx, "payment-methods", flag, true) {
+		return nil, fmt.Errorf("payment method %q is currently unavailable, please choose another payment method", payMethod)
+	}
+
+	if strings.EqualFold(payMethod, PaymentMethodCOD) {
+		// Admin order policy: cap on Cash-on-Delivery order value (order-settings.max_cod_limit_bdt)
+		if maxCodBdt := s.getSettingInt64(ctx, "order-settings", "max_cod_limit_bdt", 10000); maxCodBdt > 0 && totalPaisa > maxCodBdt*100 {
+			return nil, fmt.Errorf("cash on delivery is limited to ৳%d per order, please choose another payment method", maxCodBdt)
+		}
+
+		// Admin fraud guard: COD velocity per customer (fraud-check.max_cod_orders_per_hour)
+		if fraudEnabled && s.db != nil {
+			if maxCodPerHour := s.getSettingInt64(ctx, "fraud-check", "max_cod_orders_per_hour", 3); maxCodPerHour > 0 {
+				var recentCod int64
+				if err := s.db.WithContext(ctx).Raw(`
+					SELECT COUNT(*)::bigint FROM orders
+					WHERE user_id = ? AND LOWER(COALESCE(payment_method, '')) = 'cod'
+					  AND status <> 'cancelled' AND created_at > NOW() - INTERVAL '1 hour'`,
+					customerID,
+				).Scan(&recentCod).Error; err == nil && recentCod >= maxCodPerHour {
+					return nil, errors.New("too many cash-on-delivery orders in the last hour, please use another payment method or try again later")
+				}
+			}
+		}
+	}
+
+	initialStatus := StatusPending
+	if s.getSettingBool(ctx, "order-settings", "auto_confirm_orders", false) {
+		initialStatus = StatusConfirmed
 	}
 
 	meta := OrderMetadata{
@@ -282,10 +345,11 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		CouponID:         couponID,
 		OrderNumber:      orderNumber,
 		OrderType:        orderType,
-		Status:           StatusPending,
+		Status:           initialStatus,
 		Subtotal:         subtotalPaisa,
 		DeliveryFee:      deliveryFeePaisa,
 		ServiceFee:       serviceFeePaisa,
+		TaxAmount:        taxPaisa,
 		DiscountAmount:   discountPaisa,
 		TipAmount:        tipPaisa,
 		TotalAmount:      totalPaisa,
@@ -471,6 +535,12 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 		return err
 	}
 
+	if target == StatusDelivered && oldStatus != StatusDelivered {
+		if err := s.AwardDeliveryLoyaltyPoints(ctx, orderID); err != nil {
+			log.Printf("[order] loyalty points award failed for order %s: %v", orderID, err)
+		}
+	}
+
 	if s.producer != nil {
 		_ = s.producer.Publish(ctx, events.TopicOrderStatusChanged, orderID.String(), events.OrderStatusPayload{
 			OrderID:   orderID.String(),
@@ -514,6 +584,10 @@ func (s *orderService) ValidateCoupon(ctx context.Context, code string, amountBD
 }
 
 func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error) {
+	if !s.getSettingBool(ctx, "products", "allow_customer_reviews", true) {
+		return nil, errors.New("customer reviews are currently disabled")
+	}
+
 	order, err := s.repo.FindByID(ctx, req.OrderID)
 	if err != nil || order == nil {
 		return nil, errors.New("order not found")
@@ -523,8 +597,14 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 		return nil, errors.New("unauthorized to review this order")
 	}
 
-	if order.Status != StatusDelivered {
+	// products.verified_purchase_only: when on, only delivered orders can be reviewed; when off,
+	// any order that was not cancelled/refunded may be (it is then stored as unverified).
+	verifiedOnly := s.getSettingBool(ctx, "products", "verified_purchase_only", true)
+	if verifiedOnly && order.Status != StatusDelivered {
 		return nil, errors.New("only delivered orders can be reviewed")
+	}
+	if order.Status == StatusCancelled || order.Status == StatusRefunded {
+		return nil, errors.New("cancelled or refunded orders cannot be reviewed")
 	}
 
 	targetType := "merchant"
@@ -541,7 +621,7 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 		TargetID:   targetID,
 		Rating:     float64(req.StoreRating),
 		Comment:    StrPtr(req.Comment),
-		IsVerified: true,
+		IsVerified: order.Status == StatusDelivered,
 	}
 
 	if err := s.repo.CreateReview(ctx, review); err != nil {
@@ -749,6 +829,18 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 		return fmt.Errorf("order cannot be cancelled once status is %s", orderRecord.Status)
 	}
 
+	// order-settings.customer_cancel_window_min: once a merchant has accepted the order, a customer
+	// may only cancel within this many minutes of placing it. Pending orders stay freely cancellable,
+	// and staff (admin/merchant) are never limited by the customer window.
+	callerRole := strings.ToLower(strings.TrimSpace(role))
+	isStaff := callerRole == "admin" || callerRole == "super_admin" || callerRole == "merchant"
+	if !isStaff && orderRecord.Status != StatusPending && orderRecord.Status != "placed" && orderRecord.Status != "PLACED" {
+		window := s.getSettingInt64(ctx, "order-settings", "customer_cancel_window_min", 5)
+		if window >= 0 && time.Since(orderRecord.CreatedAt) > time.Duration(window)*time.Minute {
+			return fmt.Errorf("the %d-minute free cancellation window has passed, please contact support", window)
+		}
+	}
+
 	now := time.Now().UTC()
 	if reason == "" {
 		reason = "Cancelled by customer"
@@ -873,16 +965,85 @@ func (s *orderService) GetReorderPayload(ctx context.Context, orderID, userID uu
 }
 
 func (s *orderService) AutoCancelStalePendingOrders(ctx context.Context) (int, error) {
-	staleThreshold := time.Now().UTC().Add(-30 * time.Minute)
-	res := s.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status = 'pending' AND created_at < ?", staleThreshold).
-		Updates(map[string]interface{}{
-			"status":              "cancelled",
-			"cancellation_reason": "Auto-cancelled: order remained pending for over 30 minutes",
-			"updated_at":          time.Now().UTC(),
-		})
-	if res.Error != nil {
-		return 0, res.Error
+	if s.db == nil {
+		return 0, errors.New("database not configured")
 	}
-	return int(res.RowsAffected), nil
+	// order-settings.auto_cancel_minutes: a value <= 0 disables auto-cancellation.
+	minutes := s.getSettingInt64(ctx, "order-settings", "auto_cancel_minutes", 15)
+	if minutes <= 0 {
+		return 0, nil
+	}
+	now := time.Now().UTC()
+	cutoff := now.Add(-time.Duration(minutes) * time.Minute)
+
+	// Scheduled orders are timed from their scheduled slot, not from when they were placed.
+	var stale []models.Order
+	if err := s.db.WithContext(ctx).
+		Where("status = ? AND COALESCE(scheduled_at, created_at) < ?", StatusPending, cutoff).
+		Order("created_at ASC").Limit(200).
+		Find(&stale).Error; err != nil {
+		return 0, err
+	}
+
+	reason := fmt.Sprintf("Auto-cancelled: merchant did not respond within %d minutes", minutes)
+	cancelled := 0
+	for _, o := range stale {
+		// Re-check status in the UPDATE so a merchant accepting at the same moment wins the race.
+		res := s.db.WithContext(ctx).Exec(
+			`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ? AND status = ?`,
+			now, reason, "system", now, o.ID, StatusPending,
+		)
+		if res.Error != nil || res.RowsAffected == 0 {
+			continue
+		}
+		cancelled++
+
+		var items []models.OrderItem
+		if err := s.db.WithContext(ctx).Where("order_id = ?", o.ID).Find(&items).Error; err == nil && len(items) > 0 {
+			s.adjustTrackedStockForOrder(ctx, o.MerchantID, o.OrderNumber, items, false)
+		}
+		if s.producer != nil {
+			_ = s.producer.Publish(ctx, events.TopicOrderStatusChanged, o.ID.String(), events.OrderStatusPayload{
+				OrderID:   o.ID.String(),
+				OldStatus: StatusPending,
+				NewStatus: StatusCancelled,
+			})
+		}
+	}
+	return cancelled, nil
+}
+
+// AwardDeliveryLoyaltyPoints credits reward points for a delivered order using the admin-configured
+// earn rate (reward-points.points_per_100_bdt). It is idempotent per order and a no-op until a
+// loyalty service has been attached via SetLoyaltyService.
+func (s *orderService) AwardDeliveryLoyaltyPoints(ctx context.Context, orderID uuid.UUID) error {
+	if s.loyalty == nil || s.db == nil {
+		return nil
+	}
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return errors.New("order not found")
+	}
+	if o.Status != StatusDelivered {
+		return nil
+	}
+	per100 := s.getSettingInt64(ctx, "reward-points", "points_per_100_bdt", 10)
+	if per100 <= 0 {
+		return nil
+	}
+	points := int(o.TotalAmount * per100 / 10000) // total is in paisa: ৳100 == 10000 paisa
+	if points <= 0 {
+		return nil
+	}
+
+	var already int64
+	if err := s.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*)::bigint FROM loyalty_transactions WHERE reference_id = ? AND type = 'earn'`, o.ID,
+	).Scan(&already).Error; err != nil {
+		return err
+	}
+	if already > 0 {
+		return nil
+	}
+	return s.loyalty.EarnPoints(ctx, o.UserID, points, "order_delivered", &o.ID)
 }

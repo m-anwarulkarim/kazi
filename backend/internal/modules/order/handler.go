@@ -12,15 +12,17 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"gorm.io/gorm"
 )
 
 type OrderHandler struct {
 	service OrderService
 	hub     *tracking.Hub
+	db      *gorm.DB
 }
 
-func NewOrderHandler(service OrderService, hub *tracking.Hub) *OrderHandler {
-	return &OrderHandler{service: service, hub: hub}
+func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB) *OrderHandler {
+	return &OrderHandler{service: service, hub: hub, db: db}
 }
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -39,6 +41,7 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		protected.Get("/merchant/{merchantId}/all", h.GetMerchantAllOrders)
 		protected.Get("/restaurant/{merchantId}", h.GetMerchantActiveOrders)
 		protected.Get("/{id}", h.GetOrderByID)
+		protected.Get("/{id}/invoice", h.GetOrderInvoice)
 		protected.Put("/{id}/status", h.UpdateStatus)
 		protected.Put("/{id}/cancel", h.CancelOrder)
 		protected.Post("/{id}/reorder", h.Reorder)
@@ -89,6 +92,11 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
@@ -98,6 +106,11 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 	orderRecord, err := h.service.GetOrderByID(r.Context(), id)
 	if err != nil || orderRecord == nil {
 		response.Error(w, http.StatusNotFound, "Order not found")
+		return
+	}
+
+	if !h.canViewOrder(r, userID, orderRecord) {
+		response.Error(w, http.StatusForbidden, "Access denied: you cannot view this order")
 		return
 	}
 

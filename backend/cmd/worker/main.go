@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"os"
 	"os/signal"
@@ -15,11 +14,11 @@ import (
 	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/llm"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
 	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 )
 
 func main() {
@@ -118,11 +117,10 @@ func main() {
 		}
 	}()
 
-	// Order auto-cancel sweep: cancels orders still "pending" past the
-	// admin-configured order-settings.auto_cancel_minutes window. This is a
-	// pragmatic direct-SQL stopgap (bypassing the order service layer,
-	// which a parallel task owns right now) — worth consolidating into a
-	// proper OrderService method later.
+	// Order auto-cancel sweep: cancels orders a merchant hasn't answered within the
+	// admin-configured order-settings.auto_cancel_minutes window. It goes through the
+	// order service so stock is restored and the status event is published.
+	sweepOrderSvc := order.NewOrderService(order.NewOrderRepository(db), db, producer)
 	go func() {
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
@@ -131,7 +129,11 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				autoCancelStaleOrders(ctx, db, zapLog)
+				if n, err := sweepOrderSvc.AutoCancelStalePendingOrders(ctx); err != nil {
+					zapLog.Warn("auto-cancel sweep failed", zap.Error(err))
+				} else if n > 0 {
+					zapLog.Info("auto-cancel sweep cancelled stale pending orders", zap.Int("count", n))
+				}
 			}
 		}
 	}()
@@ -148,37 +150,4 @@ func main() {
 	zapLog.Info("Worker shutting down...")
 	cancel()
 	zapLog.Info("Worker stopped.")
-}
-
-// autoCancelStaleOrders reads order-settings.auto_cancel_minutes from
-// system_settings (falling back to 15 if unset/unparseable) and cancels any
-// order still in "pending" status older than that window. Direct SQL is
-// used deliberately here — see the comment at this ticker's registration.
-func autoCancelStaleOrders(ctx context.Context, db *gorm.DB, zapLog *zap.Logger) {
-	minutes := 15
-	var row struct{ Value string }
-	if err := db.WithContext(ctx).Raw(
-		`SELECT value FROM system_settings WHERE key = 'order-settings.auto_cancel_minutes'`,
-	).Scan(&row).Error; err == nil && row.Value != "" {
-		var v int
-		if err := json.Unmarshal([]byte(row.Value), &v); err == nil && v > 0 {
-			minutes = v
-		}
-	}
-
-	result := db.WithContext(ctx).Exec(
-		`UPDATE orders SET status = 'cancelled', updated_at = now()
-		 WHERE status = 'pending' AND created_at < now() - (?||' minutes')::interval`,
-		minutes,
-	)
-	if result.Error != nil {
-		zapLog.Warn("auto-cancel sweep failed", zap.Error(result.Error))
-		return
-	}
-	if result.RowsAffected > 0 {
-		zapLog.Info("auto-cancel sweep cancelled stale pending orders",
-			zap.Int64("count", result.RowsAffected),
-			zap.Int("window_minutes", minutes),
-		)
-	}
 }

@@ -3,7 +3,29 @@ package order
 import (
 	"context"
 	"encoding/json"
+	"strings"
 )
+
+// paymentMethodSettingKey maps a checkout payment method id to its
+// payment-methods.<key> admin on/off flag. Returns "" for methods that have no
+// admin toggle, which are left allowed.
+func paymentMethodSettingKey(method string) string {
+	switch strings.ToLower(strings.TrimSpace(method)) {
+	case "cod":
+		return "cod_enabled"
+	case "wallet":
+		return "wallet_enabled"
+	case "bkash":
+		return "bkash_enabled"
+	case "nagad":
+		return "nagad_enabled"
+	case "rocket":
+		return "rocket_enabled"
+	case "card", "sslcommerz":
+		return "sslcommerz_enabled"
+	}
+	return ""
+}
 
 // getSettingRaw reads one admin-configured value from system_settings, stored
 // under key "<group>.<field>" as an individually JSON-marshaled value (see

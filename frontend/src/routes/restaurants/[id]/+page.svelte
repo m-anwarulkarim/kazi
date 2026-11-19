@@ -219,6 +219,10 @@
 	}
 
 	function handleAddToCart(item: MenuItem) {
+		if (item.is_available === false) {
+			toast.error(i18n.isBangla ? 'এই আইটেমটি এখন স্টকে নেই' : 'This item is currently out of stock');
+			return;
+		}
 		const pricePaisa = item.compare_at_price && item.compare_at_price > 0 ? item.compare_at_price : item.price;
 		const price = priceTaka(pricePaisa);
 		const qty = itemQuantities[item.id] || 1;
@@ -454,7 +458,7 @@
 								{@const qty = itemQuantities[item.id] || 1}
 								{@const dishImg = getItemImage(item)}
 
-								<Card class="rounded-2xl border-slate-200/80 shadow-2xs bg-white dark:bg-slate-900 hover:border-[#00EB79]/40 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group">
+								<Card class="rounded-2xl border-slate-200/80 shadow-2xs bg-white dark:bg-slate-900 hover:border-[#00EB79]/40 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group {item.is_available === false ? 'opacity-60 grayscale' : ''}">
 									<CardContent class="p-4 sm:p-5 space-y-3.5">
 										<!-- Top Row: Thumbnail + Serial + Info + Price -->
 										<div class="flex items-start gap-3.5">
@@ -579,9 +583,10 @@
 											<Button
 												class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
 												onclick={() => handleAddToCart(item)}
+												disabled={item.is_available === false}
 											>
 												<Plus class="w-3.5 h-3.5" />
-												<span>{t('add_to_cart')}</span>
+												<span>{item.is_available === false ? (i18n.isBangla ? 'স্টক আউট' : 'Out of stock') : t('add_to_cart')}</span>
 											</Button>
 										</div>
 									</CardContent>
@@ -705,6 +710,7 @@
 						<Button
 							class="flex-1 bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 shadow-sm cursor-pointer"
 							onclick={() => { handleAddToCart(modalItem); detailItem = null; }}
+							disabled={modalItem.is_available === false}
 						>
 							<Plus class="w-4 h-4 mr-1" />
 							{t('add_to_cart')} • {formatPrice(modalPrice * modalQty)}

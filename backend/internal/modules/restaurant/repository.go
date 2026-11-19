@@ -241,7 +241,7 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 	err := r.db.WithContext(ctx).Where("merchant_id = ? AND is_active = ?", merchantID, true).
 		Order("sort_order ASC").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Where("status = 'active' AND is_available = true").Order("sort_order ASC")
+			return db.Where("status = 'active'").Order("sort_order ASC")
 		}).
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").

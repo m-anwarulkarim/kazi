@@ -232,6 +232,20 @@ func (s *logisticsService) VerifyHandover(ctx context.Context, callerUserID uuid
 	return nil
 }
 
+// orderSettingBool reads a boolean admin setting from system_settings under the
+// "order-settings" group (stored as an individually JSON-encoded value).
+func (s *logisticsService) orderSettingBool(ctx context.Context, key string, fallback bool) bool {
+	var raw string
+	if err := s.db.WithContext(ctx).Raw(`SELECT value FROM system_settings WHERE key = ?`, "order-settings."+key).Scan(&raw).Error; err != nil || raw == "" {
+		return fallback
+	}
+	var v bool
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return fallback
+	}
+	return v
+}
+
 func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, otp string) error {
 	var o models.Order
 	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil {
@@ -254,12 +268,19 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 	if len(o.Metadata) > 0 {
 		_ = json.Unmarshal([]byte(o.Metadata), &meta)
 	}
-	expectedOTP := strings.TrimSpace(meta.DeliveryOTP)
-	if expectedOTP == "" {
-		return errors.New("delivery OTP is not configured for this order")
+	// Admin order policy (order-settings): OTP and drop-off proof photo requirements.
+	if s.orderSettingBool(ctx, "require_delivery_otp", true) {
+		expectedOTP := strings.TrimSpace(meta.DeliveryOTP)
+		if expectedOTP == "" {
+			return errors.New("delivery OTP is not configured for this order")
+		}
+		if expectedOTP != strings.TrimSpace(otp) {
+			return errors.New("invalid delivery OTP")
+		}
 	}
-	if expectedOTP != strings.TrimSpace(otp) {
-		return errors.New("invalid delivery OTP")
+	if s.orderSettingBool(ctx, "require_dropoff_photo", false) &&
+		(o.DeliveryPhotoURL == nil || strings.TrimSpace(*o.DeliveryPhotoURL) == "") {
+		return errors.New("a drop-off proof photo must be uploaded before completing this delivery")
 	}
 
 	now := time.Now().UTC()

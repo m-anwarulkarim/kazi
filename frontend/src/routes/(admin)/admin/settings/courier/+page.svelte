@@ -76,6 +76,8 @@
   let pathaoEnabled = $state(false);
   let pathaoClientId = $state("");
   let pathaoClientSecret = $state("");
+  let pathaoUsername = $state("");
+  let pathaoPassword = $state("");
   let pathaoStoreId = $state("");
   let redxEnabled = $state(false);
   let redxApiToken = $state("");
@@ -107,6 +109,8 @@
         pathaoEnabled = Boolean(partnerRes.data.pathao_enabled);
         pathaoClientId = partnerRes.data.pathao_client_id || "";
         pathaoClientSecret = partnerRes.data.pathao_client_secret || "";
+        pathaoUsername = partnerRes.data.pathao_username || "";
+        pathaoPassword = partnerRes.data.pathao_password || "";
         pathaoStoreId = partnerRes.data.pathao_store_id || "";
         redxEnabled = Boolean(partnerRes.data.redx_enabled);
         redxApiToken = partnerRes.data.redx_api_token || "";
@@ -137,6 +141,8 @@
           pathao_enabled: pathaoEnabled,
           pathao_client_id: pathaoClientId.trim(),
           pathao_client_secret: pathaoClientSecret.trim(),
+          pathao_username: pathaoUsername.trim(),
+          pathao_password: pathaoPassword.trim(),
           pathao_store_id: pathaoStoreId.trim(),
           redx_enabled: redxEnabled,
           redx_api_token: redxApiToken.trim(),
@@ -539,6 +545,8 @@
             </div>
             <Input bind:value={pathaoClientId} placeholder="Pathao Client ID" class="h-10 bg-white rounded-xl text-xs font-mono" />
             <Input type="password" bind:value={pathaoClientSecret} placeholder="Pathao Client Secret" class="h-10 bg-white rounded-xl text-xs font-mono" />
+            <Input bind:value={pathaoUsername} placeholder="Pathao Merchant Username (email)" class="h-10 bg-white rounded-xl text-xs font-mono" />
+            <Input type="password" bind:value={pathaoPassword} placeholder="Pathao Merchant Password" class="h-10 bg-white rounded-xl text-xs font-mono" />
             <Input bind:value={pathaoStoreId} placeholder="Pathao Store ID (e.g. 123456)" class="h-10 bg-white rounded-xl text-xs font-mono" />
           </div>
 

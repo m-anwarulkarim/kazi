@@ -49,6 +49,8 @@ func (h *Handler) SetSmartNotifEngine(engine *smartnotif.Engine) {
 // /admin/system-settings/sms changes take effect immediately.
 func (h *Handler) SetSmsProvider(p *sms.DynamicProvider) {
 	h.smsProvider = p
+	// Persisted admin settings override .env boot defaults across restarts.
+	h.applySMSSettings(context.Background())
 }
 
 func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
@@ -183,8 +185,60 @@ func (h *Handler) SaveSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
+	if group == "sms" {
+		h.applySMSSettings(r.Context())
+	}
 	h.writeAudit(r, "update_settings", "system_settings", group, payload)
 	response.Success(w, http.StatusOK, "Settings saved successfully", payload)
+}
+
+// loadGroupConfig reads every saved key of a settings group into a map
+// keyed by the short (un-prefixed) key name.
+func (h *Handler) loadGroupConfig(ctx context.Context, group string) map[string]interface{} {
+	var rows []struct {
+		Key   string
+		Value string
+	}
+	_ = h.db.WithContext(ctx).Raw(
+		`SELECT key, value FROM system_settings WHERE setting_group = ? OR key LIKE ?`,
+		group, group+".%",
+	).Scan(&rows)
+	cfg := make(map[string]interface{}, len(rows))
+	prefix := group + "."
+	for _, row := range rows {
+		shortKey := strings.TrimPrefix(row.Key, prefix)
+		var parsed interface{}
+		if err := json.Unmarshal([]byte(row.Value), &parsed); err == nil {
+			cfg[shortKey] = parsed
+		} else {
+			cfg[shortKey] = row.Value
+		}
+	}
+	return cfg
+}
+
+// applySMSSettings pushes the persisted sms.* admin settings into the live
+// SMS provider. A no-op when nothing is saved yet, so .env boot defaults
+// keep working until an admin saves the SMS settings page for the first time.
+func (h *Handler) applySMSSettings(ctx context.Context) {
+	if h.smsProvider == nil {
+		return
+	}
+	cfg := h.loadGroupConfig(ctx, "sms")
+	if len(cfg) == 0 {
+		return
+	}
+	enabled := true
+	if v, ok := cfg["enabled"].(bool); ok {
+		enabled = v
+	}
+	h.smsProvider.UpdateConfig(
+		cfgString(cfg, "provider"),
+		cfgString(cfg, "api_url"),
+		cfgString(cfg, "api_key"),
+		cfgString(cfg, "sender_id"),
+		enabled,
+	)
 }
 
 func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Request) {
@@ -243,7 +297,25 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 			response.Error(w, http.StatusBadRequest, fmt.Sprintf("%s প্রোভাইডারের জন্য API Key সেট করা নেই — আগে API Key দিয়ে সেভ করুন", prov))
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("SMS গেটওয়ে (%s) কনফিগারেশন ভেরিফায়েড ও OTP পাঠানোর জন্য প্রস্তুত!", prov), details)
+		var adminPhone string
+		if uid := middleware.GetUserID(r); uid != uuid.Nil {
+			_ = h.db.WithContext(r.Context()).Raw(`SELECT COALESCE(phone, '') FROM users WHERE id = ?`, uid).Scan(&adminPhone)
+		}
+		adminPhone = strings.TrimSpace(adminPhone)
+
+		if h.smsProvider != nil && adminPhone != "" {
+			h.applySMSSettings(r.Context())
+			testMsg := "KAZI SuperApp: এটি একটি SMS গেটওয়ে টেস্ট মেসেজ। আপনার সেটিংস সঠিকভাবে কনফিগার করা হয়েছে।"
+			if err := h.smsProvider.Send(adminPhone, testMsg); err != nil {
+				response.Error(w, http.StatusBadGateway, "SMS টেস্ট ব্যর্থ: "+err.Error())
+				return
+			}
+			details["test_sent_to"] = adminPhone
+			response.Success(w, http.StatusOK, fmt.Sprintf("টেস্ট SMS আপনার নম্বরে (%s) পাঠানো হয়েছে — গেটওয়ে (%s) সঠিকভাবে কাজ করছে!", adminPhone, prov), details)
+			return
+		}
+
+		response.Success(w, http.StatusOK, fmt.Sprintf("SMS গেটওয়ে (%s) কনফিগারেশন যাচাই হয়েছে। (টেস্ট SMS পাঠানো যায়নি: আপনার অ্যাডমিন প্রোফাইলে ফোন নম্বর নেই)", prov), details)
 		return
 	case "payment-methods":
 		enabledMethods := []string{}

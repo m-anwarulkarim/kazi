@@ -23,6 +23,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/admin"
 	"github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
+	"github.com/kazi/delivery-platform/internal/modules/blog"
 	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
@@ -199,7 +200,7 @@ func main() {
 
 	orderRepo := order.NewOrderRepository(db)
 	orderService := order.NewOrderService(orderRepo, db, producer)
-	orderHandler := order.NewOrderHandler(orderService, trackingHub)
+	orderHandler := order.NewOrderHandler(orderService, trackingHub, db)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
@@ -242,6 +243,7 @@ func main() {
 
 	loyaltyRepo := loyalty.NewLoyaltyRepository(db)
 	loyaltyService := loyalty.NewLoyaltyService(loyaltyRepo, db)
+	orderService.SetLoyaltyService(loyaltyService)
 	loyaltyHandler := loyalty.NewLoyaltyHandler(loyaltyService)
 
 	referralRepo := referral.NewReferralRepository(db)
@@ -255,6 +257,7 @@ func main() {
 	groupRepo := group.NewGroupRepository(db)
 	groupService := group.NewGroupService(groupRepo, db)
 	groupHandler := group.NewGroupHandler(groupService)
+	blogHandler := blog.NewHandler(blog.NewService(blog.NewRepository(db), db))
 
 	// AI Core Engine (Gemini 2.0 Flash + Redis Caching + Rate Limiter)
 	aiProvider, err := aicore.NewProvider(cfg)
@@ -356,6 +359,7 @@ func main() {
 
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
+		blogHandler.RegisterPublicRoutes(api)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 
@@ -391,6 +395,7 @@ func main() {
 		api.Route("/admin", func(r chi.Router) {
 			adminHandler.RegisterRoutes(r, authMiddleware)
 			adminHandler.RegisterExtendedRoutes(r, authMiddleware)
+			blogHandler.RegisterAdminRoutes(r, authMiddleware)
 			platformHandler.RegisterAdminRoutes(r, authMiddleware)
 		})
 

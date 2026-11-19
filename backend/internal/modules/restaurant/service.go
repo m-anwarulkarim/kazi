@@ -165,6 +165,28 @@ func (s *restaurantService) GetMyRestaurant(ctx context.Context, userID uuid.UUI
 }
 
 func (s *restaurantService) GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	categories, err := s.loadMenuCached(ctx, merchantID)
+	if err != nil {
+		return nil, err
+	}
+	if !productSettingBool(ctx, s.db, "show_out_of_stock", false) {
+		for i := range categories {
+			available := make([]models.Product, 0, len(categories[i].Products))
+			for _, p := range categories[i].Products {
+				if p.IsAvailable {
+					available = append(available, p)
+				}
+			}
+			categories[i].Products = available
+		}
+	}
+	return categories, nil
+}
+
+// loadMenuCached returns the full active menu (including temporarily unavailable
+// items); availability filtering happens per-request so the admin
+// "show_out_of_stock" setting takes effect immediately despite the cache.
+func (s *restaurantService) loadMenuCached(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
 	cacheKey := fmt.Sprintf("rest:menu:%s", merchantID.String())
 
 	if s.rdb != nil {

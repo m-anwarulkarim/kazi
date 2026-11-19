@@ -34,7 +34,7 @@ type VerifyHandoverRequest struct {
 
 type VerifyDeliveryRequest struct {
 	OrderID uuid.UUID `json:"order_id" validate:"required"`
-	OTP     string    `json:"otp" validate:"required,len=4"`
+	OTP     string    `json:"otp" validate:"omitempty,len=4"`
 }
 
 type CourierWebhookPayload struct {

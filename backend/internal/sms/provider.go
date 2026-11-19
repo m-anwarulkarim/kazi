@@ -31,8 +31,8 @@ func (p *LogProvider) Send(phone, message string) error {
 // HTTPProvider sends SMS via an external HTTP API (production).
 // Compatible with BulkSMSBD, SSL Wireless, and similar Bangladesh SMS gateways.
 type HTTPProvider struct {
-	apiURL  string
-	apiKey  string
+	apiURL   string
+	apiKey   string
 	senderID string
 	client   *http.Client
 }
