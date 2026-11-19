@@ -1,0 +1,70 @@
+package platform
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/events/handlers"
+)
+
+// SetNotifier wires the shared delivery path (DB + realtime + FCM) used for parcel alerts.
+func (h *Handler) SetNotifier(n *handlers.Notifier) { h.notifier = n }
+
+func parcelStatusText(status string) (string, string) {
+	switch status {
+	case "rider_assigned":
+		return "রাইডার অ্যাসাইন হয়েছে", "আপনার পার্সেল পিকআপের জন্য রাইডার নিযুক্ত হয়েছে।"
+	case "picked_up":
+		return "পার্সেল পিকআপ হয়েছে", "রাইডার আপনার পার্সেল সংগ্রহ করেছে।"
+	case "in_transit":
+		return "পার্সেল পথে আছে", "আপনার পার্সেল গন্তব্যের দিকে যাচ্ছে।"
+	case "delivered":
+		return "পার্সেল ডেলিভারি সম্পন্ন", "আপনার পার্সেল সফলভাবে পৌঁছে গেছে।"
+	case "cancelled":
+		return "পার্সেল বাতিল হয়েছে", "আপনার পার্সেল বুকিং বাতিল করা হয়েছে।"
+	}
+	return "", ""
+}
+
+// notifyParcelRiders alerts the closest online riders that a new parcel awaits pickup.
+func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress string, lat, lng float64, owner uuid.UUID) {
+	if h.notifier == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		riders := h.notifier.NearbyDriverUsers(ctx, lat, lng, 8, owner)
+		h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ!",
+			fmt.Sprintf("পার্সেল %s — পিকআপ: %s", code, pickupAddress),
+			map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String()})
+	}()
+}
+
+// notifyParcelParties tells the customer (and optionally the assigned rider) about a status change.
+func (h *Handler) notifyParcelParties(parcelID uuid.UUID, title, body string, includeRider bool) {
+	if h.notifier == nil || title == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var row struct {
+			UserID     uuid.UUID
+			RiderUser  uuid.UUID
+			TrackingNo string
+		}
+		if err := h.db.WithContext(ctx).Raw(`
+			SELECT p.user_id, COALESCE(d.user_id, '00000000-0000-0000-0000-000000000000') AS rider_user, p.tracking_code AS tracking_no
+			FROM parcel_orders p LEFT JOIN drivers d ON d.id = p.driver_id WHERE p.id = ?`, parcelID).Scan(&row).Error; err != nil {
+			return
+		}
+		data := map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String(), "tracking_code": row.TrackingNo}
+		h.notifier.Notify(ctx, row.UserID, "PARCEL", title, body, data)
+		if includeRider {
+			h.notifier.Notify(ctx, row.RiderUser, "PARCEL", title, body, data)
+		}
+	}()
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -704,12 +705,36 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 				"total_fare":   r.TotalFare,
 			}
 			dataJSON, _ := json.Marshal(dataMap)
+			title := "কাছেই নতুন রাইড রিকোয়েস্ট!"
+			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT)
 			_ = s.db.Exec(`
 				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
-				VALUES (gen_random_uuid(), ?, 'ride_requested', 'কাছেই নতুন রাইড রিকোয়েস্ট!', ?, ?::jsonb, 'in_app', false, now(), now())
-			`, nd.UserID, fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT), string(dataJSON))
+				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
+			`, nd.UserID, title, bodyText, string(dataJSON))
 			if s.rdb != nil {
 				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
+				notification.PublishRealtime(context.Background(), s.rdb, nd.UserID, notification.NotifWSMessage{
+					Type:      "notification",
+					NotifType: "ride_requested",
+					Title:     title,
+					Body:      bodyText,
+					Data:      json.RawMessage(dataJSON),
+					Timestamp: time.Now().UTC().Unix(),
+				})
+			}
+			if s.pusher != nil {
+				pctx, pcancel := context.WithTimeout(context.Background(), 10*time.Second)
+				var tokens []string
+				if err := s.db.WithContext(pctx).Model(&models.PushToken{}).
+					Where("user_id = ? AND is_active = true", nd.UserID).Pluck("token", &tokens).Error; err == nil && len(tokens) > 0 {
+					pushData := map[string]string{
+						"type":      "ride_requested",
+						"ride_id":   r.ID.String(),
+						"click_url": "/rider/rides",
+					}
+					_ = s.pusher.SendMulti(pctx, tokens, title, bodyText, pushData)
+				}
+				pcancel()
 			}
 		}
 	}(ride)
@@ -1000,6 +1025,8 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		s.refreshDriverAvailability(ctx, *ride.DriverID)
 	}
 
+	s.notifyRideTransition(ctx, ride, target, isPassenger)
+
 	updated, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil {
 		return nil, err
@@ -1082,17 +1109,58 @@ func (s *logisticsService) calculateRideFare(vehicleType string, distKm float64)
 		baseFare, perKmFare = 1500, 800
 	}
 
+	var minFare int64 = baseFare
+	if s.db != nil {
+		var cfg struct {
+			BaseFare  int64
+			PerKmRate int64
+			MinFare   int64
+		}
+		cfgType := "ride_" + vehicleType
+		if err := s.db.Raw(`
+			SELECT base_fare, per_km_rate, min_fare
+			FROM pricing_configs
+			WHERE (config_type = ? OR config_type = ?) AND is_active = true
+			ORDER BY CASE WHEN config_type = ? THEN 0 ELSE 1 END, created_at DESC
+			LIMIT 1
+		`, cfgType, "ride", cfgType).Scan(&cfg).Error; err == nil && cfg.BaseFare > 0 {
+			baseFare = cfg.BaseFare
+			if cfg.PerKmRate > 0 {
+				perKmFare = cfg.PerKmRate
+			}
+			if cfg.MinFare > 0 {
+				minFare = cfg.MinFare
+			} else {
+				minFare = baseFare
+			}
+		}
+	}
+
 	distanceFare := int64(distKm * float64(perKmFare))
 	surgeMultiplier := 1.0
 
-	hour := time.Now().UTC().Add(6 * time.Hour).Hour()
-	if hour >= 8 && hour <= 10 || hour >= 17 && hour <= 20 {
-		surgeMultiplier = 1.3
+	if s.db != nil {
+		var liveSurge float64
+		if err := s.db.Raw(`
+			SELECT COALESCE(MAX(COALESCE(surge_multiplier, multiplier)::float8), 1.0)
+			FROM surge_zones
+			WHERE is_active = true
+			  AND (starts_at IS NULL OR starts_at <= now())
+			  AND (ends_at IS NULL OR ends_at >= now())
+		`).Scan(&liveSurge).Error; err == nil && liveSurge > 1.0 {
+			surgeMultiplier = liveSurge
+		}
+	}
+	if surgeMultiplier <= 1.0 {
+		hour := time.Now().UTC().Add(6 * time.Hour).Hour()
+		if (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) {
+			surgeMultiplier = 1.3
+		}
 	}
 
 	totalFare := int64(float64(baseFare+distanceFare) * surgeMultiplier)
-	if totalFare < baseFare {
-		totalFare = baseFare
+	if totalFare < minFare {
+		totalFare = minFare
 	}
 
 	return RideFareEstimate{
@@ -1125,4 +1193,50 @@ func haversineDistance(lat1, lng1, lat2, lng2 float64) float64 {
 
 func formatLatLng(lat, lng float64) string {
 	return fmt.Sprintf("%.4f, %.4f", lat, lng)
+}
+
+// notifyRideTransition tells the other party about a ride status change. The generic
+// notification.send topic is persisted, pushed and streamed by the worker.
+func (s *logisticsService) notifyRideTransition(ctx context.Context, ride *models.RideTrip, target string, byPassenger bool) {
+	if s.producer == nil || ride == nil {
+		return
+	}
+	var title, body string
+	toPassenger := !byPassenger
+	switch target {
+	case models.RideStatusDriverArriving:
+		title, body = "ড্রাইভার আসছেন", "আপনার ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন।"
+	case models.RideStatusInProgress:
+		title, body = "রাইড শুরু হয়েছে", "আপনার যাত্রা শুরু হয়েছে। নিরাপদ যাত্রা কামনা করছি!"
+	case models.RideStatusCompleted:
+		title, body = "রাইড সম্পন্ন!", fmt.Sprintf("আপনার রাইড শেষ হয়েছে। মোট ভাড়া ৳%d। ড্রাইভারকে রেটিং দিন।", ride.TotalFare/100)
+		toPassenger = true
+	case models.RideStatusCancelled:
+		title, body = "রাইড বাতিল হয়েছে", "রাইডটি বাতিল করা হয়েছে।"
+	default:
+		return
+	}
+
+	var recipient uuid.UUID
+	if toPassenger {
+		recipient = ride.RiderID
+	} else if ride.DriverID != nil {
+		var users []uuid.UUID
+		_ = s.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *ride.DriverID).Scan(&users).Error
+		if len(users) > 0 {
+			recipient = users[0]
+		}
+	}
+	if recipient == uuid.Nil {
+		return
+	}
+	go func(uid uuid.UUID) {
+		_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, uid.String(), events.NotificationPayload{
+			UserID:  uid.String(),
+			Title:   title,
+			Message: body,
+			Type:    "RIDE_STATUS",
+			Channel: "push",
+		})
+	}(recipient)
 }

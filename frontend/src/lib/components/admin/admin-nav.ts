@@ -55,6 +55,7 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 	const ordersBadge = pendingOrdersCount && pendingOrdersCount > 0 ? formatNumber(pendingOrdersCount) : '';
 	return [
 		{ title: t('admin_nav_orders'), href: '/admin/orders', icon: ShoppingBag, badge: ordersBadge },
+		{ title: isBn ? 'সব বুকিং (খাবার/রাইড/পার্সেল)' : 'All Bookings', href: '/admin/bookings', icon: ShoppingBag },
 		{
 			title: isBn ? 'ডিসপ্যাচ কন্ট্রোল' : 'Dispatch Center',
 			href: '/admin/dispatch',

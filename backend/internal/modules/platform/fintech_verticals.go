@@ -290,6 +290,33 @@ func (h *Handler) lookupDriverID(ctx context.Context, userID uuid.UUID) (uuid.UU
 	return drv.ID, true
 }
 
+func (h *Handler) getParcelPricing(ctx context.Context) (baseFareBDT, perKmRateBDT, minFareBDT float64) {
+	baseFareBDT = 60.0
+	perKmRateBDT = 8.0
+	minFareBDT = 60.0
+
+	var cfg struct {
+		BaseFare  int64
+		PerKmRate int64
+		MinFare   int64
+	}
+	if err := h.db.WithContext(ctx).Raw(`
+		SELECT base_fare, per_km_rate, min_fare
+		FROM pricing_configs
+		WHERE config_type = 'parcel' AND is_active = true
+		ORDER BY created_at DESC LIMIT 1
+	`).Scan(&cfg).Error; err == nil && cfg.BaseFare > 0 {
+		baseFareBDT = float64(cfg.BaseFare) / 100.0
+		if cfg.PerKmRate > 0 {
+			perKmRateBDT = float64(cfg.PerKmRate) / 100.0
+		}
+		if cfg.MinFare > 0 {
+			minFareBDT = float64(cfg.MinFare) / 100.0
+		}
+	}
+	return
+}
+
 func (h *Handler) ListMyParcels(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var rows []map[string]interface{}
@@ -342,14 +369,25 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 		req.DropoffLat, req.DropoffLng = 23.7925, 90.4078
 	}
 
+	baseFareBDT, perKmRateBDT, minFareBDT := h.getParcelPricing(r.Context())
 	distKm := parcelHaversineKm(req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng)
-	extraDist := math.Max(0, distKm-3.0) * 8.0
-	feeBDT := math.Round(60.0 + extraDist + math.Max(0, req.WeightKg-1.0)*20.0)
-	if feeBDT < 60 {
-		feeBDT = 60
+	extraDist := math.Max(0, distKm-3.0) * perKmRateBDT
+	feeBDT := math.Round(baseFareBDT + extraDist + math.Max(0, req.WeightKg-1.0)*20.0)
+	if feeBDT < minFareBDT {
+		feeBDT = minFareBDT
 	}
 	if req.IsFragile {
 		feeBDT += 30
+	}
+	// Honour the admin's live surge-pricing zones, same rule the ride fare engine uses.
+	var liveSurge float64
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT COALESCE(MAX(COALESCE(surge_multiplier, multiplier)::float8), 1.0)
+		FROM surge_zones
+		WHERE is_active = true
+		  AND (starts_at IS NULL OR starts_at <= now())
+		  AND (ends_at IS NULL OR ends_at >= now())`).Scan(&liveSurge).Error; err == nil && liveSurge > 1.0 {
+		feeBDT = math.Round(feeBDT * liveSurge)
 	}
 	feePaisa := int64(feeBDT * 100)
 	codPaisa := int64(math.Max(0, req.CODAmountBDT) * 100)
@@ -393,6 +431,8 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+
+	h.notifyParcelRiders(id, code, req.PickupAddress, req.PickupLat, req.PickupLng, uid)
 
 	response.Success(w, http.StatusCreated, "পার্সেল বুকিং সফল হয়েছে! নিকটস্থ রাইডারদের কাছে পিকআপ রিকোয়েস্ট পাঠানো হয়েছে।", map[string]interface{}{
 		"id":            id,
@@ -479,6 +519,8 @@ func (h *Handler) CancelParcel(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	t, b := parcelStatusText("cancelled")
+	h.notifyParcelParties(id, t, b, true)
 	response.Success(w, http.StatusOK, "পার্সেল বাতিল করা হয়েছে", map[string]string{"status": "cancelled"})
 }
 
@@ -559,6 +601,9 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusConflict, "দুঃখিত! পার্সেলটি ইতিমধ্যে অন্য রাইডার গ্রহণ করেছে বা বাতিল হয়ে গেছে")
 		return
 	}
+
+	t, b := parcelStatusText("rider_assigned")
+	h.notifyParcelParties(id, t, b, false)
 
 	var row map[string]interface{}
 	_ = h.db.WithContext(r.Context()).Raw(parcelSelectWithDriverSQL+` WHERE p.id = ? LIMIT 1`, id).Scan(&row)
@@ -774,6 +819,9 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "অবৈধ পার্সেল স্ট্যাটাস")
 		return
 	}
+
+	t, b := parcelStatusText(strings.ToLower(strings.TrimSpace(req.Status)))
+	h.notifyParcelParties(id, t, b, strings.EqualFold(strings.TrimSpace(req.Status), "cancelled"))
 
 	var updated map[string]interface{}
 	_ = h.db.WithContext(r.Context()).Raw(parcelSelectWithDriverSQL+` WHERE p.id = ? LIMIT 1`, id).Scan(&updated)

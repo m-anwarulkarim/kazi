@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"math"
 	"math/rand"
 	"net/http"
@@ -31,6 +32,7 @@ type Handler struct {
 	smartNotif  *smartnotif.Engine
 	smsProvider *sms.DynamicProvider
 	notifHub    *notification.NotificationHub
+	notifier    *handlers.Notifier
 }
 
 func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler {
@@ -101,6 +103,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/ai-governance/policy", h.UpdateAIGovernancePolicy)
 
 		// Phase 4: Admin Dispatch Control Center (Orders + Rides + Parcels + Manual Booking)
+		p.Get("/bookings", h.GetAdminBookings)
 		p.Get("/dispatch/overview", h.GetAdminDispatchOverview)
 		p.Post("/dispatch/assign", h.AdminAssignRider)
 		p.Post("/dispatch/auto-assign", h.AdminAutoAssignRider)
@@ -265,9 +268,9 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 	}
 
 	details := map[string]interface{}{
-		"group":          group,
-		"saved_keys":     len(cfg),
-		"checked_at":     time.Now().UTC().Format(time.RFC3339),
+		"group":      group,
+		"saved_keys": len(cfg),
+		"checked_at": time.Now().UTC().Format(time.RFC3339),
 	}
 
 	switch group {
@@ -3176,10 +3179,11 @@ func (h *Handler) AdminManualBookParcel(w http.ResponseWriter, r *http.Request) 
 		req.ParcelCategory = "document"
 	}
 
+	baseFareBDT, perKmRateBDT, minFareBDT := h.getParcelPricing(ctx)
 	distKm := parcelHaversineKm(req.PickupLat, req.PickupLng, req.DropoffLat, req.DropoffLng)
-	feeBDT := math.Round(60.0 + math.Max(0, distKm-3.0)*8.0 + math.Max(0, req.WeightKg-1.0)*20.0)
-	if feeBDT < 60 {
-		feeBDT = 60
+	feeBDT := math.Round(baseFareBDT + math.Max(0, distKm-3.0)*perKmRateBDT + math.Max(0, req.WeightKg-1.0)*20.0)
+	if feeBDT < minFareBDT {
+		feeBDT = minFareBDT
 	}
 	if req.IsFragile {
 		feeBDT += 30

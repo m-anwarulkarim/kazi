@@ -304,6 +304,8 @@ services:
       KAFKA_BROKERS: kafka:9092
       NATS_URL: nats://nats:4222
       MEILISEARCH_URL: http://meilisearch:7700
+    volumes:
+      - ./serviceAccountKey.json:/home/kazi/serviceAccountKey.json:ro
     deploy:
       resources:
         limits:

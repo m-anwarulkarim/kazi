@@ -3,11 +3,10 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"time"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
-	"github.com/kazi/delivery-platform/internal/models"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
@@ -16,27 +15,61 @@ type OrderEventHandler struct {
 	db       *gorm.DB
 	producer *events.Producer
 	log      *zap.Logger
-	hub      NotifHubSender
+	notifier *Notifier
+	// OnDelivered runs after an order reaches "delivered" (idempotent hooks such as
+	// loyalty points). It is optional.
+	OnDelivered func(ctx context.Context, orderID uuid.UUID)
 }
 
-func NewOrderEventHandler(db *gorm.DB, producer *events.Producer, log *zap.Logger, hub NotifHubSender) *OrderEventHandler {
-	return &OrderEventHandler{db: db, producer: producer, log: log, hub: hub}
+// NewOrderEventHandler keeps its original signature; the legacy hub argument is
+// ignored because realtime frames now travel through Notifier -> Redis -> API hub.
+func NewOrderEventHandler(db *gorm.DB, producer *events.Producer, log *zap.Logger, _ NotifHubSender) *OrderEventHandler {
+	return &OrderEventHandler{db: db, producer: producer, log: log}
 }
 
-func (h *OrderEventHandler) pushRealtime(userID uuid.UUID, notif *models.Notification) {
-	if h.hub == nil {
+func (h *OrderEventHandler) SetNotifier(n *Notifier) { h.notifier = n }
+
+// orderEligibleForRiders reports whether riders may already pick the order up.
+func orderEligibleForRiders(status string) bool {
+	return status == "confirmed" || status == "preparing" || status == "ready"
+}
+
+type orderRow struct {
+	UserID     uuid.UUID `gorm:"column:user_id"`
+	MerchantID uuid.UUID `gorm:"column:merchant_id"`
+	DriverID   *uuid.UUID
+	Status     string
+	Number     string  `gorm:"column:order_number"`
+	MLat       float64 `gorm:"column:mlat"`
+	MLng       float64 `gorm:"column:mlng"`
+}
+
+func (h *OrderEventHandler) loadOrder(ctx context.Context, orderID string) (*orderRow, error) {
+	var o orderRow
+	err := h.db.WithContext(ctx).Raw(`
+		SELECT o.user_id, o.merchant_id, o.driver_id, o.status, o.order_number,
+		       COALESCE(ST_Y(m.location::geometry), 0) AS mlat,
+		       COALESCE(ST_X(m.location::geometry), 0) AS mlng
+		FROM orders o LEFT JOIN merchants m ON m.id = o.merchant_id
+		WHERE o.id = ?`, orderID).Scan(&o).Error
+	if err != nil {
+		return nil, err
+	}
+	if o.UserID == uuid.Nil {
+		return nil, fmt.Errorf("order %s not found", orderID)
+	}
+	return &o, nil
+}
+
+// notifyRidersOfOpenOrder alerts the nearest online riders that an order is up for grabs.
+func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID string, o *orderRow) {
+	if h.notifier == nil || o.DriverID != nil {
 		return
 	}
-	msg := realtimeNotifMessage{
-		Type:      "notification",
-		NotifType: notif.Type,
-		Title:     notif.Title,
-		Body:      notif.Body,
-		Timestamp: time.Now().UTC().Unix(),
-	}
-	if data, err := json.Marshal(msg); err == nil {
-		h.hub.SendToUser(userID, data)
-	}
+	riders := h.notifier.NearbyDriverUsers(ctx, o.MLat, o.MLng, 8, uuid.Nil)
+	h.notifier.NotifyMany(ctx, riders, "delivery_available", "নতুন ডেলিভারি জব!",
+		fmt.Sprintf("অর্ডার #%s পিকআপের জন্য প্রস্তুত। দ্রুত গ্রহণ করুন।", o.Number),
+		map[string]interface{}{"entity_type": "order", "entity_id": orderID})
 }
 
 func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.Event) error {
@@ -52,58 +85,30 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 		zap.String("merchant_id", payload.MerchantID),
 		zap.Int64("total", payload.Total),
 	)
-
-	now := time.Now()
-	customerNotif := &models.Notification{
-		ID:        uuid.New(),
-		UserID:    uuidParse(payload.UserID),
-		Type:      "ORDER",
-		Title:     "অর্ডার কনফার্মড!",
-		Body:      "আপনার অর্ডার গৃহীত হয়েছে। রেস্তোরাঁ প্রস্তুত করছে।",
-		Channel:   strPtr("push"),
-		CreatedAt: now,
-		SentAt:    &now,
-		Data:      models.JSON(`{"order_id":"` + payload.OrderID + `"}`),
-	}
-	if err := h.db.WithContext(ctx).Create(customerNotif).Error; err != nil {
-		h.log.Error("failed to create customer notification", zap.Error(err))
-	} else {
-		h.pushRealtime(customerNotif.UserID, customerNotif)
+	if h.notifier == nil {
+		return nil
 	}
 
-	merchantNotif := &models.Notification{
-		ID:        uuid.New(),
-		UserID:    uuidParse(payload.MerchantID),
-		Type:      "ORDER",
-		Title:     "নতুন অর্ডার এসেছে!",
-		Body:      "একটি নতুন অর্ডার এসেছে, দ্রুত প্রস্তুত করুন।",
-		Channel:   strPtr("push"),
-		CreatedAt: now,
-		SentAt:    &now,
-		Data:      models.JSON(`{"order_id":"` + payload.OrderID + `"}`),
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID}
+	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "অর্ডার গৃহীত হয়েছে!",
+		"আপনার অর্ডারটি পাঠানো হয়েছে। মার্চেন্টের কনফার্মেশনের অপেক্ষায় আছি।", data)
+
+	// Merchant notifications must go to the merchant's owner/staff USER ids — the
+	// merchant id itself is not a user id and violates notifications.user_id's FK.
+	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, uuidParse(payload.MerchantID)),
+		"ORDER", "নতুন অর্ডার এসেছে!", "একটি নতুন অর্ডার এসেছে, দ্রুত কনফার্ম করে প্রস্তুত করুন।", data)
+
+	// Notify Admins about the new incoming order
+	if o, err := h.loadOrder(ctx, payload.OrderID); err == nil {
+		h.notifier.NotifyMany(ctx, h.notifier.AdminRecipients(ctx),
+			"ORDER", "নতুন অর্ডার প্লেস হয়েছে!",
+			fmt.Sprintf("অর্ডার #%s গৃহীত হয়েছে (মোট: ৳%.2f)", o.Number, float64(payload.Total)/100.0), data)
+
+		// Orders that skip the confirmation step (auto-confirm) are immediately rider-visible.
+		if orderEligibleForRiders(o.Status) {
+			h.notifyRidersOfOpenOrder(ctx, payload.OrderID, o)
+		}
 	}
-	if err := h.db.WithContext(ctx).Create(merchantNotif).Error; err != nil {
-		h.log.Error("failed to create merchant notification", zap.Error(err))
-	} else {
-		h.pushRealtime(merchantNotif.UserID, merchantNotif)
-	}
-
-	_ = h.producer.Publish(ctx, events.TopicNotificationSend, payload.UserID, events.NotificationPayload{
-		UserID:  payload.UserID,
-		Title:   customerNotif.Title,
-		Message: customerNotif.Body,
-		Type:    "ORDER",
-		Channel: "push",
-	})
-
-	_ = h.producer.Publish(ctx, events.TopicNotificationSend, payload.MerchantID, events.NotificationPayload{
-		UserID:  payload.MerchantID,
-		Title:   merchantNotif.Title,
-		Message: merchantNotif.Body,
-		Type:    "ORDER",
-		Channel: "push",
-	})
-
 	return nil
 }
 
@@ -120,38 +125,47 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 		zap.String("new", payload.NewStatus),
 	)
 
-	title, body := statusNotificationText(payload.NewStatus)
-	if title == "" {
+	if payload.NewStatus == "delivered" && h.OnDelivered != nil {
+		if id, err := uuid.Parse(payload.OrderID); err == nil {
+			h.OnDelivered(ctx, id)
+		}
+	}
+	if h.notifier == nil {
 		return nil
 	}
 
-	var order struct {
-		UserID     uuid.UUID `gorm:"column:user_id"`
-		MerchantID uuid.UUID `gorm:"column:merchant_id"`
-	}
-	if err := h.db.WithContext(ctx).Table("orders").Select("user_id, merchant_id").Where("id = ?", payload.OrderID).Scan(&order).Error; err != nil {
+	o, err := h.loadOrder(ctx, payload.OrderID)
+	if err != nil {
 		h.log.Warn("could not look up order for notification", zap.String("order_id", payload.OrderID), zap.Error(err))
 		return nil
 	}
 
-	now := time.Now()
-	notif := &models.Notification{
-		ID:        uuid.New(),
-		UserID:    order.UserID,
-		Type:      "ORDER",
-		Title:     title,
-		Body:      body,
-		Channel:   strPtr("push"),
-		CreatedAt: now,
-		SentAt:    &now,
-		Data:      models.JSON(`{"order_id":"` + payload.OrderID + `","status":"` + payload.NewStatus + `"}`),
-	}
-	if err := h.db.WithContext(ctx).Create(notif).Error; err != nil {
-		h.log.Error("failed to create status notification", zap.Error(err))
-	} else {
-		h.pushRealtime(notif.UserID, notif)
+	if title, body := statusNotificationText(payload.NewStatus); title != "" {
+		h.notifier.Notify(ctx, o.UserID, "ORDER", title, body, map[string]interface{}{
+			"entity_type": "order", "order_id": payload.OrderID, "status": payload.NewStatus})
 	}
 
+	// Rider alert: fires once, when the order first becomes pickable.
+	if orderEligibleForRiders(payload.NewStatus) && !orderEligibleForRiders(payload.OldStatus) {
+		h.notifyRidersOfOpenOrder(ctx, payload.OrderID, o)
+	}
+
+	if payload.NewStatus == "cancelled" {
+		data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
+		h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল হয়েছে",
+			"আপনার অর্ডারটি বাতিল করা হয়েছে। রিফান্ড (প্রযোজ্য হলে) শীঘ্রই প্রক্রিয়া করা হবে।", data)
+		h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
+			"অর্ডার বাতিল হয়েছে", fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে।", o.Number), data)
+	}
+
+	// Keep the assigned rider informed if the order is cancelled under them.
+	if payload.NewStatus == "cancelled" && o.DriverID != nil {
+		var riderUsers []uuid.UUID
+		_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&riderUsers).Error
+		h.notifier.NotifyMany(ctx, riderUsers, "ORDER", "অর্ডার বাতিল হয়েছে",
+			fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে। পিকআপে যাওয়ার প্রয়োজন নেই।", o.Number),
+			map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID})
+	}
 	return nil
 }
 
@@ -163,30 +177,18 @@ func (h *OrderEventHandler) HandleOrderCancelled(ctx context.Context, event even
 	}
 
 	h.log.Info("order.cancelled", zap.String("order_id", payload.OrderID))
-
-	var order struct {
-		UserID     uuid.UUID `gorm:"column:user_id"`
-		MerchantID uuid.UUID `gorm:"column:merchant_id"`
-	}
-	if err := h.db.WithContext(ctx).Table("orders").Select("user_id, merchant_id").Where("id = ?", payload.OrderID).Scan(&order).Error; err != nil {
+	if h.notifier == nil {
 		return nil
 	}
-
-	now := time.Now()
-	notif := &models.Notification{
-		ID:        uuid.New(),
-		UserID:    order.UserID,
-		Type:      "ORDER",
-		Title:     "অর্ডার বাতিল হয়েছে",
-		Body:      "আপনার অর্ডারটি বাতিল করা হয়েছে। রিফান্ড শীঘ্রই প্রক্রিয়া করা হবে।",
-		Channel:   strPtr("push"),
-		CreatedAt: now,
-		SentAt:    &now,
-		Data:      models.JSON(`{"order_id":"` + payload.OrderID + `","status":"cancelled"}`),
+	o, err := h.loadOrder(ctx, payload.OrderID)
+	if err != nil {
+		return nil
 	}
-	if err := h.db.WithContext(ctx).Create(notif).Error; err == nil {
-		h.pushRealtime(notif.UserID, notif)
-	}
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
+	h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল হয়েছে",
+		"আপনার অর্ডারটি বাতিল করা হয়েছে। রিফান্ড শীঘ্রই প্রক্রিয়া করা হবে।", data)
+	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
+		"অর্ডার বাতিল হয়েছে", fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে।", o.Number), data)
 	return nil
 }
 

@@ -8,17 +8,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
-	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
 
 type DriverEventHandler struct {
-	db  *gorm.DB
-	rdb *redis.Client
-	log *zap.Logger
+	db       *gorm.DB
+	rdb      *redis.Client
+	log      *zap.Logger
+	notifier *Notifier
 }
+
+func (h *DriverEventHandler) SetNotifier(n *Notifier) { h.notifier = n }
 
 func NewDriverEventHandler(db *gorm.DB, rdb *redis.Client, log *zap.Logger) *DriverEventHandler {
 	return &DriverEventHandler{db: db, rdb: rdb, log: log}
@@ -36,26 +38,37 @@ func (h *DriverEventHandler) HandleDriverAssigned(ctx context.Context, event eve
 		zap.String("driver_id", payload.DriverID),
 	)
 
-	var order struct {
-		UserID uuid.UUID `gorm:"column:user_id"`
+	if h.notifier == nil {
+		return nil
 	}
-	if err := h.db.WithContext(ctx).Table("orders").Select("user_id").Where("id = ?", payload.OrderID).Scan(&order).Error; err != nil {
+	var order struct {
+		UserID      uuid.UUID `gorm:"column:user_id"`
+		MerchantID  uuid.UUID `gorm:"column:merchant_id"`
+		OrderNumber string    `gorm:"column:order_number"`
+		DriverName  string    `gorm:"column:driver_name"`
+	}
+	if err := h.db.WithContext(ctx).Raw(`
+		SELECT o.user_id, o.merchant_id, o.order_number, COALESCE(u.full_name, '') AS driver_name
+		FROM orders o
+		LEFT JOIN drivers d ON d.id = ?
+		LEFT JOIN users u ON u.id = d.user_id
+		WHERE o.id = ?`, payload.DriverID, payload.OrderID).Scan(&order).Error; err != nil || order.UserID == uuid.Nil {
 		return nil
 	}
 
-	now := time.Now()
-	notif := &models.Notification{
-		ID:        uuid.New(),
-		UserID:    order.UserID,
-		Type:      "ORDER",
-		Title:     "রাইডার অ্যাসাইন হয়েছে",
-		Body:      "আপনার অর্ডারের জন্য রাইডার নিযুক্ত হয়েছে।",
-		Channel:   strPtr("push"),
-		CreatedAt: now,
-		SentAt:    &now,
-		Data:      models.JSON(fmt.Sprintf(`{"order_id":"%s","driver_id":"%s"}`, payload.OrderID, payload.DriverID)),
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "driver_id": payload.DriverID}
+	body := "আপনার অর্ডারের জন্য রাইডার নিযুক্ত হয়েছে।"
+	if order.DriverName != "" {
+		body = order.DriverName + " আপনার অর্ডারের জন্য রাইডার হিসেবে নিযুক্ত হয়েছেন।"
 	}
-	_ = h.db.WithContext(ctx).Create(notif).Error
+	h.notifier.Notify(ctx, order.UserID, "ORDER", "রাইডার অ্যাসাইন হয়েছে", body, data)
+
+	// The kitchen should know who is coming to collect the order.
+	merchantBody := fmt.Sprintf("অর্ডার #%s পিকআপের জন্য রাইডার আসছেন।", order.OrderNumber)
+	if order.DriverName != "" {
+		merchantBody = fmt.Sprintf("অর্ডার #%s পিকআপের জন্য %s আসছেন।", order.OrderNumber, order.DriverName)
+	}
+	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, order.MerchantID), "ORDER", "রাইডার অ্যাসাইন হয়েছে", merchantBody, data)
 	return nil
 }
 

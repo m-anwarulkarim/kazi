@@ -150,7 +150,7 @@ type UpdateSurgeZoneRequest struct {
 
 type CreatePricingConfigRequest struct {
 	Name            string     `json:"name" validate:"required,min=2,max=200"`
-	ConfigType      string     `json:"config_type" validate:"required,oneof=delivery service_fee platform_fee"`
+	ConfigType      string     `json:"config_type" validate:"required,oneof=delivery service_fee platform_fee parcel ride ride_bike ride_car ride_premium ride_shuttle"`
 	BaseFare        int64      `json:"base_fare" validate:"min=0"`
 	PerKmRate       int64      `json:"per_km_rate" validate:"min=0"`
 	PerMinRate      int64      `json:"per_min_rate" validate:"min=0"`
@@ -164,7 +164,7 @@ type CreatePricingConfigRequest struct {
 
 type UpdatePricingConfigRequest struct {
 	Name            *string    `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
-	ConfigType      *string    `json:"config_type,omitempty" validate:"omitempty,oneof=delivery service_fee platform_fee"`
+	ConfigType      *string    `json:"config_type,omitempty" validate:"omitempty,oneof=delivery service_fee platform_fee parcel ride ride_bike ride_car ride_premium ride_shuttle"`
 	BaseFare        *int64     `json:"base_fare,omitempty" validate:"omitempty,min=0"`
 	PerKmRate       *int64     `json:"per_km_rate,omitempty" validate:"omitempty,min=0"`
 	PerMinRate      *int64     `json:"per_min_rate,omitempty" validate:"omitempty,min=0"`

@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/database"
 	"github.com/kazi/delivery-platform/internal/events"
+	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/llm"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/admin"
@@ -144,47 +145,7 @@ func main() {
 	smsProvider := sms.NewDynamicProvider(bootSmsProvider)
 
 	// Push notification sender (FCM HTTP v1 API via service-account auth)
-	var pushSender push.Sender
-	if cfg.FirebaseProjectID != "" && cfg.FirebaseServiceAccountJSON != "" {
-		var saJSON []byte
-		if strings.HasPrefix(strings.TrimSpace(cfg.FirebaseServiceAccountJSON), "{") {
-			saJSON = []byte(cfg.FirebaseServiceAccountJSON)
-		} else {
-			data, err := os.ReadFile(cfg.FirebaseServiceAccountJSON)
-			if err != nil {
-				for _, c := range []string{
-					filepath.Join("backend", cfg.FirebaseServiceAccountJSON),
-					filepath.Join("..", cfg.FirebaseServiceAccountJSON),
-				} {
-					if d, e := os.ReadFile(c); e == nil {
-						data = d
-						err = nil
-						break
-					}
-				}
-			}
-			if err != nil {
-				zapLog.Warn("Push: failed to read FIREBASE_SERVICE_ACCOUNT_JSON file, falling back to log sender", zap.Error(err))
-			}
-			saJSON = data
-		}
-
-		if len(saJSON) > 0 {
-			if sender, err := push.NewFCMSender(context.Background(), cfg.FirebaseProjectID, saJSON); err != nil {
-				zapLog.Warn("Push: FCM v1 init failed, falling back to log sender", zap.Error(err))
-				pushSender = push.NewLogSender()
-			} else {
-				pushSender = sender
-				zapLog.Info("Push: FCM v1 enabled", zap.String("project", cfg.FirebaseProjectID))
-			}
-		} else {
-			pushSender = push.NewLogSender()
-			zapLog.Info("Push: log (development)")
-		}
-	} else {
-		pushSender = push.NewLogSender()
-		zapLog.Info("Push: log (development)")
-	}
+	pushSender := push.NewSenderFromConfig(context.Background(), cfg.FirebaseProjectID, cfg.FirebaseServiceAccountJSON, zapLog)
 	// Module initialization
 	authRepo := auth.NewUserRepository(db)
 	authService := auth.NewAuthService(authRepo, rdb, cfg, smsProvider)
@@ -204,6 +165,7 @@ func main() {
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
+	logisticsService.SetPusher(pushSender)
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
 
 	paymentRepo := payment.NewPaymentRepository(db)
@@ -285,6 +247,9 @@ func main() {
 	bgCtx, bgCancel := context.WithCancel(context.Background())
 	defer bgCancel()
 	smartNotifEngine.StartScheduler(bgCtx)
+	// Realtime frames published by the Kafka worker (order/ride/parcel alerts) reach connected sockets via Redis.
+	notifHub.StartRedisBridge(bgCtx)
+	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
 	optionalAuthMiddleware := middleware.OptionalAuth(cfg.JWTAccessSecret, rdb)

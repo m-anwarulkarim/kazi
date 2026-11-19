@@ -14,6 +14,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -100,6 +101,9 @@ type LogisticsService interface {
 	GetDriverActiveRide(ctx context.Context, driverID uuid.UUID) (*models.RideTrip, error)
 	AcceptRide(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error)
 	GetDriverRideHistory(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.RideTrip, error)
+
+	// Push Notifications
+	SetPusher(p push.Sender)
 }
 
 type logisticsService struct {
@@ -107,10 +111,15 @@ type logisticsService struct {
 	db       *gorm.DB
 	rdb      *redis.Client
 	producer *events.Producer
+	pusher   push.Sender
 }
 
 func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client, producer *events.Producer) LogisticsService {
 	return &logisticsService{repo: repo, db: db, rdb: rdb, producer: producer}
+}
+
+func (s *logisticsService) SetPusher(p push.Sender) {
+	s.pusher = p
 }
 
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
@@ -229,7 +238,26 @@ func (s *logisticsService) VerifyHandover(ctx context.Context, callerUserID uuid
 		Note:          &note,
 		CreatedAt:     now,
 	}).Error
+	s.publishOrderStatus(ctx, &o, o.Status, order.StatusPickedUp)
 	return nil
+}
+
+// publishOrderStatus emits order.status_changed so the customer, merchant and loyalty
+// pipeline learn about rider-driven transitions (these bypass order.UpdateStatus).
+func (s *logisticsService) publishOrderStatus(ctx context.Context, o *models.Order, oldStatus, newStatus string) {
+	if s.producer == nil {
+		return
+	}
+	payload := events.OrderStatusPayload{
+		OrderID:    o.ID.String(),
+		OldStatus:  oldStatus,
+		NewStatus:  newStatus,
+		MerchantID: o.MerchantID.String(),
+	}
+	if o.DriverID != nil {
+		payload.DriverID = o.DriverID.String()
+	}
+	_ = s.producer.Publish(ctx, events.TopicOrderStatusChanged, o.ID.String(), payload)
 }
 
 // orderSettingBool reads a boolean admin setting from system_settings under the
@@ -309,6 +337,7 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 		Note:          &note,
 		CreatedAt:     now,
 	}).Error
+	s.publishOrderStatus(ctx, &o, o.Status, order.StatusDelivered)
 
 	// Auto-credit merchant_commission_ledger idempotently upon delivery
 	if o.MerchantID != uuid.Nil && o.TotalAmount > 0 {

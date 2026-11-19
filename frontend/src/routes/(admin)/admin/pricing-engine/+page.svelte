@@ -19,7 +19,7 @@
 	interface PricingConfig {
 		id: string;
 		name: string;
-		config_type: 'delivery' | 'service_fee' | 'platform_fee';
+		config_type: string;
 		base_fare: number;
 		per_km_rate: number;
 		per_min_rate: number;
@@ -44,7 +44,7 @@
 	// Admin edits in BDT (৳) for clarity; converted to paisa (x100) for API
 	let form = $state({
 		name: '',
-		config_type: 'delivery' as 'delivery' | 'service_fee' | 'platform_fee',
+		config_type: 'delivery' as string,
 		zone_id: '',
 		base_fare_bdt: 30,
 		per_km_bdt: 5,
@@ -251,10 +251,26 @@
 	}
 
 	function getTypeLabel(type: string): string {
-		if (type === 'delivery') return i18n.isBangla ? 'ডেলিভারি ফি' : 'Delivery Fee';
-		if (type === 'service_fee') return i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee';
-		if (type === 'platform_fee') return i18n.isBangla ? 'প্ল্যাটফর্ম ফি' : 'Platform Fee';
-		return type;
+		switch (type) {
+			case 'delivery':
+				return i18n.isBangla ? 'ডেলিভারি ফি' : 'Delivery Fee';
+			case 'parcel':
+				return i18n.isBangla ? 'পার্সেল ডেলিভারি' : 'Parcel Delivery';
+			case 'ride_bike':
+				return i18n.isBangla ? 'বাইক রাইড' : 'Bike Ride';
+			case 'ride_car':
+				return i18n.isBangla ? 'কার রাইড' : 'Car Ride';
+			case 'ride_premium':
+				return i18n.isBangla ? 'প্রিমিয়াম রাইড' : 'Premium Ride';
+			case 'ride_shuttle':
+				return i18n.isBangla ? 'শাটল রাইড' : 'Shuttle Ride';
+			case 'service_fee':
+				return i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee';
+			case 'platform_fee':
+				return i18n.isBangla ? 'প্ল্যাটফর্ম ফি' : 'Platform Fee';
+			default:
+				return type;
+		}
 	}
 
 	onMount(loadConfigs);
@@ -317,7 +333,12 @@
 							{i18n.isBangla ? 'ধরন *' : 'Fee Type *'}
 						</label>
 						<select id="cfg-type" bind:value={form.config_type} class="w-full h-10 rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800">
-							<option value="delivery">{i18n.isBangla ? 'ডেলিভারি ফি' : 'Delivery Fee'}</option>
+							<option value="delivery">{i18n.isBangla ? 'ফুড / ডেলিভারি ফি' : 'Food Delivery Fee'}</option>
+							<option value="parcel">{i18n.isBangla ? 'পার্সেল ডেলিভারি (Parcel)' : 'Parcel Delivery'}</option>
+							<option value="ride_bike">{i18n.isBangla ? 'বাইক রাইড (Bike Ride)' : 'Bike Ride'}</option>
+							<option value="ride_car">{i18n.isBangla ? 'কার রাইড (Car Ride)' : 'Car Ride'}</option>
+							<option value="ride_premium">{i18n.isBangla ? 'প্রিমিয়াম রাইড (Premium Ride)' : 'Premium Ride'}</option>
+							<option value="ride_shuttle">{i18n.isBangla ? 'শাটল রাইড (Shuttle Ride)' : 'Shuttle Ride'}</option>
 							<option value="service_fee">{i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee'}</option>
 							<option value="platform_fee">{i18n.isBangla ? 'প্ল্যাটফর্ম ফি' : 'Platform Fee'}</option>
 						</select>

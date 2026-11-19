@@ -8,16 +8,19 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/database"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/llm"
+	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
 	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
+	"github.com/kazi/delivery-platform/internal/push"
 	"go.uber.org/zap"
 )
 
@@ -59,10 +62,17 @@ func main() {
 
 	consumer := events.NewConsumer(cfg.KafkaBrokers, cfg.KafkaConsumerGroup, zapLog)
 
+	pushSender := push.NewSenderFromConfig(context.Background(), cfg.FirebaseProjectID, cfg.FirebaseServiceAccountJSON, zapLog)
+	notifier := handlers.NewNotifier(db, rdb, pushSender, zapLog)
+
 	orderHandler := handlers.NewOrderEventHandler(db, producer, zapLog, nil)
+	orderHandler.SetNotifier(notifier)
 	paymentHandler := handlers.NewPaymentEventHandler(db, producer, zapLog)
+	paymentHandler.SetNotifier(notifier)
 	notifHandler := handlers.NewNotificationHandler(zapLog, nil)
+	notifHandler.SetNotifier(notifier)
 	driverHandler := handlers.NewDriverEventHandler(db, rdb, zapLog)
+	driverHandler.SetNotifier(notifier)
 
 	consumer.Register(events.TopicOrderPlaced, orderHandler.HandleOrderPlaced)
 	consumer.Register(events.TopicOrderStatusChanged, orderHandler.HandleOrderStatusChanged)
@@ -121,6 +131,29 @@ func main() {
 	// admin-configured order-settings.auto_cancel_minutes window. It goes through the
 	// order service so stock is restored and the status event is published.
 	sweepOrderSvc := order.NewOrderService(order.NewOrderRepository(db), db, producer)
+	sweepOrderSvc.SetLoyaltyService(loyalty.NewLoyaltyService(loyalty.NewLoyaltyRepository(db), db))
+	// Rider-driven deliveries (verify-delivery) never pass through order.UpdateStatus, so
+	// reward points are granted here, on the delivered event. The award is idempotent.
+	orderHandler.OnDelivered = func(ctx context.Context, orderID uuid.UUID) {
+		if err := sweepOrderSvc.AwardDeliveryLoyaltyPoints(ctx, orderID); err != nil {
+			zapLog.Warn("loyalty award failed", zap.String("order_id", orderID.String()), zap.Error(err))
+		}
+	}
+
+	// Alert admins to bookings no rider has accepted (orders, rides, parcels).
+	dispatchWatcher := handlers.NewDispatchWatcher(db, rdb, notifier, zapLog)
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				dispatchWatcher.Run(ctx)
+			}
+		}
+	}()
 	go func() {
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
