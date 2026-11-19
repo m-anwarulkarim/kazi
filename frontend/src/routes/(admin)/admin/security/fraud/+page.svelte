@@ -296,12 +296,22 @@
 
 	function getAlertTypeMeta(type: string) {
 		const key = (type || '').toLowerCase();
-		if (ALERT_TYPE_META[key]) return ALERT_TYPE_META[key];
+		if (ALERT_TYPE_META[key]) {
+			const meta = ALERT_TYPE_META[key];
+			return {
+				label: isBn ? meta.labelBn : meta.labelEn,
+				labelBn: meta.labelBn,
+				labelEn: meta.labelEn,
+				color: meta.color
+			};
+		}
 		const readable = (type || (isBn ? 'অজানা অ্যালার্ট' : 'Unknown Alert'))
 			.replace(/_/g, ' ')
 			.replace(/\b\w/g, (c) => c.toUpperCase());
 		return {
 			label: readable,
+			labelBn: readable,
+			labelEn: readable,
 			color:
 				'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 		};
@@ -473,7 +483,10 @@
 			const q = searchQuery.trim().toLowerCase();
 			if (!q) return true;
 
-			const typeLabel = getAlertTypeMeta(al.alert_type).label.toLowerCase();
+			const meta = getAlertTypeMeta(al.alert_type);
+			const typeLabel = (meta.label || '').toLowerCase();
+			const typeLabelBn = (meta.labelBn || '').toLowerCase();
+			const typeLabelEn = (meta.labelEn || '').toLowerCase();
 			const detailsStr =
 				typeof al.details === 'string'
 					? al.details.toLowerCase()
@@ -482,6 +495,8 @@
 			return (
 				(al.alert_type || '').toLowerCase().includes(q) ||
 				typeLabel.includes(q) ||
+				typeLabelBn.includes(q) ||
+				typeLabelEn.includes(q) ||
 				(al.user_name || '').toLowerCase().includes(q) ||
 				(al.user_phone || '').toLowerCase().includes(q) ||
 				(al.order_number || '').toLowerCase().includes(q) ||
@@ -528,7 +543,8 @@
 			updatingAlertId = id;
 			const res = await api.put(`/admin/fraud/alerts/${id}`, { status });
 			if (res.success) {
-				const label = STATUS_META[status]?.label || status;
+				const sMeta = STATUS_META[status];
+				const label = sMeta ? (isBn ? sMeta.labelBn : sMeta.labelEn) : status;
 				toast.success(isBn ? `অ্যালার্ট স্ট্যাটাস "${label}" হিসেবে আপডেট হয়েছে` : `Alert status updated to "${label}"`);
 				await loadAlerts(false);
 			} else {
@@ -1403,7 +1419,7 @@
 									<span
 										class="inline-flex items-center px-2.5 py-0.5 rounded-lg border text-[11px] font-bold {statusMeta.badge}"
 									>
-										{statusMeta.label}
+										{isBn ? statusMeta.labelBn : statusMeta.labelEn}
 									</span>
 
 									<span

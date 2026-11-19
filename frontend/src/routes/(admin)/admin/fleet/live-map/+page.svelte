@@ -49,44 +49,34 @@
 	let busyCount = $derived(drivers.filter((d) => d.status === 'busy').length);
 	let offlineCount = $derived(drivers.filter((d) => d.status === 'offline').length);
 
-	// Fallback Dhaka coordinates distributed smoothly if a seeded driver has no GPS ping yet
-	const DHAKA_SLOTS: [number, number][] = [
-		[23.7465, 90.3742],
-		[23.7925, 90.4078],
-		[23.8103, 90.4125],
-		[23.7516, 90.3915],
-		[23.8759, 90.3795],
-		[23.7639, 90.4256]
-	];
-
 	let mapMarkers = $derived<MapMarker[]>(
-		filteredDrivers.map((d, idx) => {
-			const hasRealLoc = d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0);
-			const [lat, lng] = hasRealLoc
-				? [d.current_location!.lat, d.current_location!.lng]
-				: DHAKA_SLOTS[idx % DHAKA_SLOTS.length];
-			const name = d.user?.full_name || `রাইডার #${d.id.slice(0, 6)}`;
-			const color =
-				d.status === 'online' ? '#10B981' : d.status === 'busy' ? '#F59E0B' : '#64748B';
-			const statusLabel =
-				d.status === 'online' ? 'অনলাইন' : d.status === 'busy' ? 'অর্ডারে ব্যস্ত' : 'অফলাইন';
-			return {
-				id: d.id,
-				lat,
-				lng,
-				kind: 'rider',
-				color,
-				label: `${name} (${statusLabel})`,
-				popup: `<div style="font-size:12px;min-width:170px;">
-					<div style="font-weight:700;margin-bottom:4px;">${name}</div>
-					<div>স্ট্যাটাস: <b>${statusLabel}</b></div>
-					<div>গাড়ি: ${d.vehicle_type || 'bike'} ${d.vehicle_number ? `(${d.vehicle_number})` : ''}</div>
-					<div>ফোন: ${d.user?.phone || 'N/A'}</div>
-					<div>রেটিং: ⭐ ${(d.rating_avg || 5).toFixed(1)} | ট্রিপ: ${d.total_deliveries || 0}</div>
-					<div style="color:#64748b;font-size:10px;margin-top:4px;">${hasRealLoc ? 'লাইভ GPS' : 'সর্বশেষ জোন'} (${lat.toFixed(4)}, ${lng.toFixed(4)})</div>
-				</div>`
-			};
-		})
+		filteredDrivers
+			.filter((d) => d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0))
+			.map((d) => {
+				const lat = d.current_location!.lat;
+				const lng = d.current_location!.lng;
+				const name = d.user?.full_name || `রাইডার #${d.id.slice(0, 6)}`;
+				const color =
+					d.status === 'online' ? '#10B981' : d.status === 'busy' ? '#F59E0B' : '#64748B';
+				const statusLabel =
+					d.status === 'online' ? 'অনলাইন' : d.status === 'busy' ? 'অর্ডারে ব্যস্ত' : 'অফলাইন';
+				return {
+					id: d.id,
+					lat,
+					lng,
+					kind: 'rider',
+					color,
+					label: `${name} (${statusLabel})`,
+					popup: `<div style="font-size:12px;min-width:170px;">
+						<div style="font-weight:700;margin-bottom:4px;">${name}</div>
+						<div>স্ট্যাটাস: <b>${statusLabel}</b></div>
+						<div>গাড়ি: ${d.vehicle_type || 'bike'} ${d.vehicle_number ? `(${d.vehicle_number})` : ''}</div>
+						<div>ফোন: ${d.user?.phone || 'N/A'}</div>
+						<div>রেটিং: ⭐ ${(d.rating_avg || 5).toFixed(1)} | ট্রিপ: ${d.total_deliveries || 0}</div>
+						<div style="color:#64748b;font-size:10px;margin-top:4px;">লাইভ GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})</div>
+					</div>`
+				};
+			})
 	);
 
 	async function loadFleet() {
@@ -288,7 +278,7 @@
 									{#if d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)}
 										{d.current_location.lat.toFixed(4)}, {d.current_location.lng.toFixed(4)}
 									{:else}
-										অপেক্ষমাণ
+										<span class="text-slate-400 italic">GPS সিগন্যাল নেই</span>
 									{/if}
 								</Table.TableCell>
 							</Table.TableRow>

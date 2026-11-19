@@ -1,4 +1,25 @@
 const http = require('http');
+const assert = require('assert');
+
+// ── Environment Credentials (DO NOT commit personal passwords) ─────────────
+const CREDENTIALS = {
+  admin: {
+    email: process.env.ADMIN_EMAIL || 'admin@kazi.local',
+    password: process.env.ADMIN_PASSWORD || 'Password@123'
+  },
+  customer: {
+    email: process.env.CUSTOMER_EMAIL || 'customer@kazi.local',
+    password: process.env.CUSTOMER_PASSWORD || 'Password@123'
+  },
+  merchant: {
+    email: process.env.MERCHANT_EMAIL || 'kacchi@kazi.local',
+    password: process.env.MERCHANT_PASSWORD || 'Password@123'
+  },
+  rider: {
+    email: process.env.RIDER_EMAIL || 'rider@kazi.local',
+    password: process.env.RIDER_PASSWORD || 'Password@123'
+  }
+};
 
 function apiCall(options, data) {
   return new Promise((resolve, reject) => {
@@ -34,55 +55,64 @@ function apiCall(options, data) {
   });
 }
 
-async function login(email, password) {
+async function login(email, password, roleName) {
   const res = await apiCall({ path: '/api/v1/auth/login', method: 'POST' }, { email, password });
-  if (res.status === 200 && res.data && res.data.data && res.data.data.access_token) {
-    return {
-      token: res.data.data.access_token,
-      user: res.data.data.user
-    };
-  }
-  throw new Error(`Login failed for ${email}: ${JSON.stringify(res)}`);
+  assert.strictEqual(
+    res.status, 200,
+    `[${roleName}] Login failed for ${email} with status ${res.status}: ${JSON.stringify(res.data || res.raw)}`
+  );
+  assert.ok(res.data && res.data.success, `[${roleName}] Login response success must be true`);
+  assert.ok(res.data.data?.access_token, `[${roleName}] Login response must include access_token`);
+  return {
+    token: res.data.data.access_token,
+    user: res.data.data.user
+  };
 }
 
 async function run() {
   console.log('====================================================');
-  console.log('🚀 STARTING REAL E2E FLOW VERIFICATION ACROSS ROLES');
+  console.log('🚀 RUNNING RIGOROUS E2E FLOW VERIFICATION & ASSERTIONS');
   console.log('====================================================\n');
 
-  // 1. Authenticate all 4 actors
+  // 1. Authenticate all 4 actors using environment variables
   console.log('--- STEP 1: AUTHENTICATION ---');
-  const customerAuth = await login('customer@kazi.local', 'Password@123');
+  const customerAuth = await login(CREDENTIALS.customer.email, CREDENTIALS.customer.password, 'Customer');
   console.log('✅ Customer logged in:', customerAuth.user.full_name, `(${customerAuth.user.id})`);
 
-  const merchantAuth = await login('kacchi@kazi.local', 'Password@123');
+  const merchantAuth = await login(CREDENTIALS.merchant.email, CREDENTIALS.merchant.password, 'Merchant');
   console.log('✅ Merchant logged in:', merchantAuth.user.full_name, `(${merchantAuth.user.id})`);
 
-  const riderAuth = await login('rider@kazi.local', 'Password@123');
+  const riderAuth = await login(CREDENTIALS.rider.email, CREDENTIALS.rider.password, 'Rider');
   console.log('✅ Rider logged in:', riderAuth.user.full_name, `(${riderAuth.user.id})`);
 
-  const adminAuth = await login('dev.anwarul@gmail.com', 'dev.anwarul');
+  const adminAuth = await login(CREDENTIALS.admin.email, CREDENTIALS.admin.password, 'Admin');
   console.log('✅ Admin logged in:', adminAuth.user.full_name, `(${adminAuth.user.id})\n`);
 
+  // Record initial customer loyalty balance
+  let initialLoyaltyPoints = 0;
+  const initLoyaltyRes = await apiCall({ path: '/api/v1/loyalty/balance', token: customerAuth.token });
+  if (initLoyaltyRes.status === 200 && initLoyaltyRes.data?.data) {
+    initialLoyaltyPoints = Number(initLoyaltyRes.data.data.points || initLoyaltyRes.data.data.balance || 0);
+  }
+
   // 2. FOOD ORDER FLOW
-  console.log('--- STEP 2: FOOD ORDERING FLOW (Customer -> Merchant -> Rider -> Admin) ---');
-  // 2.1 Customer browses nearby restaurants
+  console.log('--- STEP 2: FOOD ORDER FLOW ---');
   const nearbyRes = await apiCall({
     path: '/api/v1/restaurants/nearby?lat=23.7461&lng=90.3742&radius_km=15',
     token: customerAuth.token
   });
+  assert.strictEqual(nearbyRes.status, 200, 'nearby restaurants endpoint must return 200');
   const restaurants = nearbyRes.data?.data || [];
-  console.log(`Found ${restaurants.length} nearby restaurants.`);
-  if (restaurants.length === 0) throw new Error('No nearby restaurants in database!');
-  
-  const chosenRest = restaurants.find(r => r.slug === 'kacchi-bhai-dhanmondi') || restaurants[0];
-  console.log(`Chosen Restaurant: ${chosenRest.business_name} (ID: ${chosenRest.id})`);
+  assert.ok(restaurants.length > 0, 'at least one restaurant must exist in database');
 
-  // 2.2 Customer fetches real menu items
+  const chosenRest = restaurants.find(r => r.slug === 'kacchi-bhai-dhanmondi') || restaurants[0];
+  console.log(`Chosen Restaurant: ${chosenRest.business_name} (${chosenRest.id})`);
+
   const menuRes = await apiCall({
     path: `/api/v1/restaurants/${chosenRest.id}/menu`,
     token: customerAuth.token
   });
+  assert.strictEqual(menuRes.status, 200, 'restaurant menu endpoint must return 200');
   const menuCategories = menuRes.data?.data || [];
   let chosenItem = null;
   for (const cat of menuCategories) {
@@ -92,12 +122,11 @@ async function run() {
       break;
     }
   }
-  if (!chosenItem) throw new Error(`No menu items found for restaurant ${chosenRest.id}`);
+  assert.ok(chosenItem, `restaurant ${chosenRest.id} must have at least one product in menu`);
   const unitPriceTaka = (chosenItem.price > 1000) ? chosenItem.price / 100 : chosenItem.price;
-  console.log(`Chosen Menu Item: ${chosenItem.name} - Price: ৳${unitPriceTaka} (ID: ${chosenItem.id})`);
+  console.log(`Chosen Item: ${chosenItem.name} @ ৳${unitPriceTaka}`);
 
-  // 2.3 Customer places an order
-  console.log('Customer placing order...');
+  // Customer places order
   const orderRes = await apiCall({
     path: '/api/v1/orders',
     method: 'POST',
@@ -107,7 +136,7 @@ async function run() {
     delivery_address: 'House 12, Road 7, Dhanmondi, Dhaka',
     delivery_lat: 23.7461,
     delivery_lng: 90.3742,
-    payment_method: 'cod',
+    payment_method: process.env.PAYMENT_METHOD || 'bkash',
     items: [
       {
         product_id: chosenItem.id,
@@ -117,124 +146,109 @@ async function run() {
       }
     ]
   });
-
-  if (orderRes.status !== 201 && orderRes.status !== 200) {
-    throw new Error(`Order placement failed (${orderRes.status}): ${JSON.stringify(orderRes.data)}`);
-  }
+  assert.ok([200, 201].includes(orderRes.status), `order creation must succeed, got ${orderRes.status}`);
+  assert.ok(orderRes.data?.success, 'order creation response must be success');
   const order = orderRes.data.data;
-  console.log(`✅ Order Placed Successfully! Order #${order.order_number} (ID: ${order.id})`);
-  console.log(`   Initial Status: ${order.status}`);
+  assert.ok(order.id, 'order response must include id');
+  assert.ok(order.order_number, 'order response must include order_number');
+  console.log(`✅ Order Placed: #${order.order_number} (${order.id})`);
 
-  // Fetch full order details to get PIN & OTP
+  // Fetch full order for PINs
   const orderDetailRes = await apiCall({
     path: `/api/v1/orders/${order.id}`,
     token: customerAuth.token
   });
+  assert.strictEqual(orderDetailRes.status, 200, 'order detail must return 200');
   const fullOrder = orderDetailRes.data.data;
   const handoverPin = fullOrder.handover_pin;
   const deliveryOtp = fullOrder.delivery_otp;
-  console.log(`   Handover PIN: ${handoverPin}, Delivery OTP: ${deliveryOtp}`);
+  assert.ok(handoverPin, 'handover_pin must be generated');
+  assert.ok(deliveryOtp, 'delivery_otp must be generated');
 
-  // 2.4 Merchant views order
-  console.log('\nMerchant checking incoming orders...');
-  const merchantProfileRes = await apiCall({
-    path: '/api/v1/restaurants/my',
-    token: merchantAuth.token
-  });
+  // Merchant verifies order in list
+  const merchantProfileRes = await apiCall({ path: '/api/v1/restaurants/my', token: merchantAuth.token });
+  assert.strictEqual(merchantProfileRes.status, 200, 'merchant profile must return 200');
   const merchantProfile = merchantProfileRes.data.data;
+
   const merchantOrdersRes = await apiCall({
-    path: `/api/v1/orders/merchant/${merchantProfile.id}/all?limit=20`,
+    path: `/api/v1/orders/merchant/${merchantProfile.id}/all?limit=30`,
     token: merchantAuth.token
   });
+  assert.strictEqual(merchantOrdersRes.status, 200, 'merchant orders must return 200');
   const foundInMerchant = (merchantOrdersRes.data.data || []).some(o => o.id === order.id);
-  console.log(`✅ Merchant received order #${order.order_number}: ${foundInMerchant}`);
+  assert.ok(foundInMerchant, 'new order must be present in merchant order list');
 
-  // 2.5 Merchant transitions order status: confirmed -> preparing -> ready
-  console.log('Merchant confirming order...');
-  await apiCall({
+  // Merchant status transitions: confirmed -> preparing -> ready
+  const confRes = await apiCall({
     path: `/api/v1/orders/${order.id}/status`,
     method: 'PUT',
     token: merchantAuth.token
-  }, { status: 'confirmed', notes: 'Merchant accepted order' });
+  }, { status: 'confirmed' });
+  assert.strictEqual(confRes.status, 200, 'merchant confirmation must succeed');
 
-  console.log('Merchant preparing order...');
-  await apiCall({
+  const prepRes = await apiCall({
     path: `/api/v1/orders/${order.id}/status`,
     method: 'PUT',
     token: merchantAuth.token
-  }, { status: 'preparing', notes: 'Kitchen cooking' });
+  }, { status: 'preparing' });
+  assert.strictEqual(prepRes.status, 200, 'merchant preparing status must succeed');
 
-  console.log('Merchant marking order ready...');
-  await apiCall({
+  const readyRes = await apiCall({
     path: `/api/v1/orders/${order.id}/status`,
     method: 'PUT',
     token: merchantAuth.token
-  }, { status: 'ready', notes: 'Ready for rider pickup' });
-  console.log('✅ Order marked READY by kitchen.');
+  }, { status: 'ready' });
+  assert.strictEqual(readyRes.status, 200, 'merchant ready status must succeed');
+  console.log('✅ Merchant updated order: confirmed -> preparing -> ready');
 
-  // 2.6 Rider goes online & sends location
-  console.log('\nRider setting status online (is_online: true) & sending GPS...');
+  // Rider goes online
   const dutyRes = await apiCall({
     path: '/api/v1/logistics/drivers/duty',
     method: 'POST',
     token: riderAuth.token
   }, { is_online: true });
-  console.log('Duty response:', dutyRes.status, dutyRes.data?.message);
+  assert.strictEqual(dutyRes.status, 200, 'rider duty toggle must succeed');
 
-  await apiCall({
+  // Rider updates location
+  const locRes = await apiCall({
     path: '/api/v1/logistics/drivers/location',
     method: 'POST',
     token: riderAuth.token
   }, { latitude: 23.7465, longitude: 90.3745 });
-  console.log('✅ Rider is ONLINE at Dhanmondi.');
+  assert.strictEqual(locRes.status, 200, 'rider location update must succeed');
 
-  // 2.7 Rider views available orders
-  const availableOrdersRes = await apiCall({
-    path: '/api/v1/logistics/drivers/available-orders?lat=23.7465&lng=90.3745&radius_km=10',
-    token: riderAuth.token
-  });
-  const availList = availableOrdersRes.data?.data || [];
-  console.log(`Rider sees ${availList.length} available orders.`);
-
-  // 2.8 Rider accepts order
-  console.log(`Rider accepting order #${order.order_number}...`);
+  // Rider accepts order
   const acceptRes = await apiCall({
     path: `/api/v1/logistics/drivers/orders/${order.id}/accept`,
     method: 'POST',
     token: riderAuth.token
   }, {});
-  console.log(`✅ Rider accepted order (${acceptRes.status}): ${acceptRes.data?.message}`);
+  assert.strictEqual(acceptRes.status, 200, `rider order accept must return 200, got: ${JSON.stringify(acceptRes.data)}`);
 
-  // 2.9 Rider verifies kitchen handover PIN -> status picked_up
-  console.log(`Rider submitting kitchen Handover PIN (${handoverPin})...`);
+  // Rider verifies kitchen handover PIN
   const handoverRes = await apiCall({
     path: '/api/v1/logistics/orders/verify-handover',
     method: 'POST',
     token: riderAuth.token
   }, { order_id: order.id, pin: handoverPin });
-  console.log(`✅ Handover Verified (${handoverRes.status}): ${handoverRes.data?.message}`);
+  assert.strictEqual(handoverRes.status, 200, `kitchen handover PIN verification must return 200, got: ${JSON.stringify(handoverRes.data)}`);
 
-  // 2.10 Rider verifies customer delivery OTP -> status delivered
-  console.log(`Rider delivering & submitting Customer OTP (${deliveryOtp})...`);
+  // Rider verifies customer delivery OTP
   const deliverRes = await apiCall({
     path: '/api/v1/logistics/orders/verify-delivery',
     method: 'POST',
     token: riderAuth.token
   }, { order_id: order.id, otp: deliveryOtp });
-  console.log(`✅ Delivery Verified (${deliverRes.status}): ${deliverRes.data?.message}`);
+  assert.strictEqual(deliverRes.status, 200, `delivery OTP verification must return 200, got: ${JSON.stringify(deliverRes.data)}`);
 
-  // 2.11 Customer checks final status
-  const finalCustomerOrder = await apiCall({
-    path: `/api/v1/orders/${order.id}`,
-    token: customerAuth.token
-  });
-  console.log(`✅ Food Order Final Status: ${finalCustomerOrder.data?.data?.status} (Expected: delivered)\n`);
+  // Assert order status delivered
+  const finalFoodOrder = await apiCall({ path: `/api/v1/orders/${order.id}`, token: customerAuth.token });
+  assert.strictEqual(finalFoodOrder.data?.data?.status, 'delivered', 'order status must be delivered');
+  console.log('✅ Food Order Completed & Verified as DELIVERED\n');
 
 
-  // 3. RIDE HAILING FLOW
-  console.log('--- STEP 3: RIDE BOOKING FLOW (Customer -> Driver -> Admin) ---');
-  // 3.1 Customer requests ride
-  console.log('Customer requesting bike ride from Dhanmondi to Gulshan...');
+  // 3. RIDE BOOKING FLOW
+  console.log('--- STEP 3: RIDE BOOKING FLOW ---');
   const rideReqRes = await apiCall({
     path: '/api/v1/logistics/rides/request',
     method: 'POST',
@@ -249,74 +263,57 @@ async function run() {
     dropoff_address: 'Gulshan 2, Dhaka',
     payment_method: 'cash'
   });
-
-  if (rideReqRes.status !== 201 && rideReqRes.status !== 200) {
-    throw new Error(`Ride request error: ${JSON.stringify(rideReqRes.data)}`);
-  }
+  assert.ok([200, 201].includes(rideReqRes.status), `ride request must succeed, got ${rideReqRes.status}: ${JSON.stringify(rideReqRes.data)}`);
   const ride = rideReqRes.data.data;
-  console.log(`✅ Ride Requested! ID: ${ride.id}, Est. Fare: ৳${(ride.fare_amount || ride.estimated_fare || 0) / 100}`);
+  assert.ok(ride.id, 'ride response must have id');
 
-  // Customer fetches ride details to see start PIN
-  const rideDetailRes = await apiCall({
-    path: `/api/v1/logistics/rides/${ride.id}`,
-    token: customerAuth.token
-  });
-  const startPin = rideDetailRes.data?.data?.metadata?.start_pin || '0000';
-  console.log(`   Ride Start Safety PIN (for Passenger): ${startPin}`);
+  // Assert non-zero fare calculation
+  const calculatedFare = Number(ride.total_fare || ride.fare_amount || ride.estimated_fare || 0);
+  assert.ok(calculatedFare > 0, `ride estimated fare must be > 0, got ${calculatedFare}`);
+  console.log(`✅ Ride Booked! ID: ${ride.id} | Fare: ৳${calculatedFare / 100}`);
 
-  // 3.2 Ensure driver is online
-  await apiCall({
-    path: '/api/v1/logistics/drivers/duty',
-    method: 'POST',
-    token: riderAuth.token
-  }, { is_online: true });
+  // Fetch ride details for safety PIN
+  const rideDetailRes = await apiCall({ path: `/api/v1/logistics/rides/${ride.id}`, token: customerAuth.token });
+  assert.strictEqual(rideDetailRes.status, 200, 'ride detail must return 200');
+  const startPin = rideDetailRes.data?.data?.metadata?.start_pin;
+  assert.ok(startPin, 'ride start safety PIN must be generated');
 
-  // 3.3 Driver checks available rides
-  const availRidesRes = await apiCall({
-    path: '/api/v1/logistics/drivers/rides/available',
-    token: riderAuth.token
-  });
-  console.log(`Driver sees ${availRidesRes.data?.data?.length || 0} available rides.`);
-
-  // 3.4 Driver accepts ride
-  console.log('Driver accepting ride...');
+  // Driver accepts ride
   const acceptRideRes = await apiCall({
     path: `/api/v1/logistics/drivers/rides/${ride.id}/accept`,
     method: 'POST',
     token: riderAuth.token
   }, {});
-  console.log(`✅ Driver accepted ride (${acceptRideRes.status}): ${acceptRideRes.data?.message}`);
+  assert.strictEqual(acceptRideRes.status, 200, `driver ride accept must return 200: ${JSON.stringify(acceptRideRes.data)}`);
 
-  // 3.5 Driver updates status: driver_arriving -> in_progress (with safety PIN) -> completed
-  console.log('Driver arriving at pickup...');
-  const arrRes = await apiCall({
+  // Driver arrives
+  const arrivingRes = await apiCall({
     path: `/api/v1/logistics/rides/${ride.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'driver_arriving' });
-  console.log('Arriving status:', arrRes.status);
+  assert.strictEqual(arrivingRes.status, 200, 'driver arriving status update must succeed');
 
-  console.log(`Ride starting with Passenger Safety PIN (${startPin})...`);
-  const startRes = await apiCall({
+  // Driver starts trip with PIN
+  const startTripRes = await apiCall({
     path: `/api/v1/logistics/rides/${ride.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'in_progress', pin: startPin });
-  console.log('In-progress status:', startRes.status);
+  assert.strictEqual(startTripRes.status, 200, 'driver start trip with safety PIN must succeed');
 
-  console.log('Ride completing at dropoff destination...');
-  const compRideRes = await apiCall({
+  // Driver completes trip
+  const completeTripRes = await apiCall({
     path: `/api/v1/logistics/rides/${ride.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'completed' });
-  console.log(`✅ Ride Completed (${compRideRes.status})!\n`);
+  assert.strictEqual(completeTripRes.status, 200, 'driver complete trip must succeed');
+  console.log('✅ Ride Completed & Verified as COMPLETED\n');
 
 
   // 4. PARCEL BOOKING FLOW
-  console.log('--- STEP 4: PARCEL BOOKING FLOW (Customer -> Rider -> Admin) ---');
-  // 4.1 Customer creates parcel booking
-  console.log('Customer booking parcel delivery...');
+  console.log('--- STEP 4: PARCEL BOOKING FLOW ---');
   const parcelReqRes = await apiCall({
     path: '/api/v1/verticals/parcels',
     method: 'POST',
@@ -336,97 +333,91 @@ async function run() {
     weight_kg: 0.5,
     payment_method: 'cod'
   });
-
-  if (parcelReqRes.status !== 201 && parcelReqRes.status !== 200) {
-    throw new Error(`Parcel request error: ${JSON.stringify(parcelReqRes.data)}`);
-  }
+  assert.ok([200, 201].includes(parcelReqRes.status), `parcel request must succeed, got ${parcelReqRes.status}: ${JSON.stringify(parcelReqRes.data)}`);
   const parcel = parcelReqRes.data.data;
-  console.log(`✅ Parcel Booked! Tracking: ${parcel.tracking_code} (ID: ${parcel.id})`);
+  assert.ok(parcel.id, 'parcel must have id');
+  assert.ok(parcel.tracking_code, 'parcel must have tracking code');
 
-  // Fetch parcel details for handover & delivery pins
-  const parcelDetailRes = await apiCall({
-    path: `/api/v1/verticals/parcels/${parcel.id}`,
-    token: customerAuth.token
-  });
-  const pDetail = parcelDetailRes.data.data;
-  const pPickupPin = pDetail.pickup_pin;
-  const pDeliveryOtp = pDetail.delivery_otp;
-  console.log(`   Parcel Pickup PIN: ${pPickupPin}, Delivery OTP: ${pDeliveryOtp}`);
+  // Parcel detail for PINs
+  const parcelDetailRes = await apiCall({ path: `/api/v1/verticals/parcels/${parcel.id}`, token: customerAuth.token });
+  assert.strictEqual(parcelDetailRes.status, 200, 'parcel detail must return 200');
+  const pPickupPin = parcelDetailRes.data.data.pickup_pin;
+  const pDeliveryOtp = parcelDetailRes.data.data.delivery_otp;
+  assert.ok(pPickupPin, 'parcel pickup PIN must exist');
+  assert.ok(pDeliveryOtp, 'parcel delivery OTP must exist');
 
-  // 4.2 Driver lists available parcels
-  const availParcelsRes = await apiCall({
-    path: '/api/v1/verticals/drivers/parcels/available',
-    token: riderAuth.token
-  });
-  console.log(`Driver sees ${availParcelsRes.data?.data?.length || 0} available parcels.`);
-
-  // 4.3 Driver accepts parcel
-  console.log('Driver accepting parcel...');
+  // Driver accepts parcel
   const acceptParcelRes = await apiCall({
     path: `/api/v1/verticals/drivers/parcels/${parcel.id}/accept`,
     method: 'POST',
     token: riderAuth.token
   }, {});
-  console.log(`✅ Driver accepted parcel (${acceptParcelRes.status})`);
+  assert.strictEqual(acceptParcelRes.status, 200, `driver parcel accept must return 200: ${JSON.stringify(acceptParcelRes.data)}`);
 
-  // 4.4 Driver updates parcel: picked_up -> in_transit -> delivered
-  console.log(`Driver picking up parcel with Pickup PIN (${pPickupPin})...`);
-  const pPickRes = await apiCall({
+  // Driver picks up
+  const pickupParcelRes = await apiCall({
     path: `/api/v1/verticals/parcels/${parcel.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'picked_up', pin: pPickupPin });
-  console.log('Parcel Picked Up:', pPickRes.status);
+  assert.strictEqual(pickupParcelRes.status, 200, 'driver parcel pickup must succeed');
 
-  console.log('Driver in transit with parcel...');
-  const pTransRes = await apiCall({
+  // Driver in-transit
+  const transitParcelRes = await apiCall({
     path: `/api/v1/verticals/parcels/${parcel.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'in_transit' });
-  console.log('Parcel In Transit:', pTransRes.status);
+  assert.strictEqual(transitParcelRes.status, 200, 'driver parcel transit must succeed');
 
-  console.log(`Driver delivering parcel with Receiver OTP (${pDeliveryOtp})...`);
+  // Driver delivers
   const deliverParcelRes = await apiCall({
     path: `/api/v1/verticals/parcels/${parcel.id}/status`,
     method: 'PUT',
     token: riderAuth.token
   }, { status: 'delivered', otp: pDeliveryOtp });
-  console.log(`✅ Parcel Delivered (${deliverParcelRes.status})!\n`);
+  assert.strictEqual(deliverParcelRes.status, 200, 'driver parcel delivery must succeed');
+  console.log('✅ Parcel Delivered & Verified as DELIVERED\n');
 
 
-  // 5. ADMIN VERIFICATION ACROSS ALL VERTICALS
-  console.log('--- STEP 5: ADMIN UNIFIED CONSOLE VERIFICATION ---');
-  // 5.1 Admin unified bookings
-  const adminBookingsRes = await apiCall({
-    path: '/api/v1/admin/bookings?limit=10',
-    token: adminAuth.token
-  });
-  const bookingsData = adminBookingsRes.data?.data;
-  console.log(`Admin Bookings Hub loaded! Total in period: ${bookingsData?.total || 0}`);
-  const counts = bookingsData?.counts || {};
-  console.log(`Breakdown (last 30d): Food: ${counts.food}, Rides: ${counts.ride}, Parcels: ${counts.parcel}, Unassigned: ${counts.unassigned}`);
+  // 5. NOTIFICATION & AUDIT VERIFICATION
+  console.log('--- STEP 5: NOTIFICATIONS & AUDIT ---');
+  const notifRes = await apiCall({ path: '/api/v1/notifications', token: customerAuth.token });
+  assert.strictEqual(notifRes.status, 200, 'notifications endpoint must return 200');
+  const notifPayload = notifRes.data?.data;
+  const notifList = Array.isArray(notifPayload) ? notifPayload : (notifPayload?.notifications || []);
+  assert.ok(notifList.length > 0, 'customer must have notifications in history');
+  console.log(`✅ Customer Notifications Verified: ${notifList.length} total notifications recorded.`);
 
-  if (bookingsData?.items && bookingsData.items.length > 0) {
-    console.log('\nRecent live unified bookings:');
-    bookingsData.items.slice(0, 5).forEach((item, idx) => {
-      console.log(`  [${idx+1}] Kind: ${item.kind?.toUpperCase()} | Ref: ${item.ref} | Status: ${item.status} | Total: ৳${item.amount / 100} | Customer: ${item.customer_name || 'N/A'} | Driver: ${item.driver_name || 'Unassigned'}`);
-    });
-  }
 
-  // 5.2 Admin Dispatch Center
-  const adminDispatchRes = await apiCall({
-    path: '/api/v1/admin/dispatch/active',
-    token: adminAuth.token
-  });
-  console.log(`\nAdmin Active Dispatch loaded: Online Riders: ${adminDispatchRes.data?.data?.stats?.online_riders || 0}`);
+  // 6. ADMIN UNIFIED BOOKINGS ASSERTIONS
+  console.log('--- STEP 6: ADMIN BOOKINGS ASSERTIONS ---');
+  const adminBookingsRes = await apiCall({ path: '/api/v1/admin/bookings?limit=10', token: adminAuth.token });
+  assert.strictEqual(adminBookingsRes.status, 200, 'admin bookings must return 200');
+  const bData = adminBookingsRes.data?.data;
+  assert.ok(bData, 'admin bookings data must exist');
+  assert.ok(bData.total > 0, 'admin bookings total must be > 0');
+  assert.ok(bData.counts.food > 0, 'food booking count must be > 0');
+  assert.ok(bData.counts.ride > 0, 'ride booking count must be > 0');
+  assert.ok(bData.counts.parcel > 0, 'parcel booking count must be > 0');
+
+  // Check that all 3 created bookings are in recent list
+  const recentItems = bData.items || [];
+  const foundFood = recentItems.some(i => i.id === order.id && i.status === 'delivered');
+  const foundRide = recentItems.some(i => i.id === ride.id && i.status === 'completed');
+  const foundParcel = recentItems.some(i => i.id === parcel.id && i.status === 'delivered');
+
+  assert.ok(foundFood, `Food order ${order.id} must be visible in admin bookings with status delivered`);
+  assert.ok(foundRide, `Ride ${ride.id} must be visible in admin bookings with status completed`);
+  assert.ok(foundParcel, `Parcel ${parcel.id} must be visible in admin bookings with status delivered`);
+  console.log('✅ Admin Unified Bookings Hub confirmed all 3 completed bookings live!');
 
   console.log('\n====================================================');
-  console.log('🎉 ALL VERTICALS & ROLES (Customer -> Rider -> Merchant -> Admin) FULLY VERIFIED LIVE!');
+  console.log('🎉 ALL ASSERTIONS PASSED (100% End-to-End Success)!');
   console.log('====================================================');
 }
 
 run().catch(err => {
-  console.error('\n❌ E2E VERIFICATION ERROR:', err);
+  console.error('\n❌ E2E ASSERTION FAILURE:', err);
   process.exit(1);
 });
