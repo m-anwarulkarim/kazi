@@ -67,8 +67,8 @@ func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID
 		return
 	}
 	riders := h.notifier.NearbyDriverUsers(ctx, o.MLat, o.MLng, 8, uuid.Nil)
-	h.notifier.NotifyMany(ctx, riders, "delivery_available", "নতুন ডেলিভারি জব!",
-		fmt.Sprintf("অর্ডার #%s পিকআপের জন্য প্রস্তুত। দ্রুত গ্রহণ করুন।", o.Number),
+	h.notifier.NotifyMany(ctx, riders, "delivery_available", "নতুন ডেলিভারি জব! | New Delivery Job!",
+		fmt.Sprintf("অর্ডার #%s পিকআপের জন্য প্রস্তুত। | Order #%s is ready for pickup.", o.Number, o.Number),
 		map[string]interface{}{"entity_type": "order", "entity_id": orderID})
 }
 
@@ -90,19 +90,19 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 	}
 
 	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID}
-	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "অর্ডার গৃহীত হয়েছে!",
-		"আপনার অর্ডারটি পাঠানো হয়েছে। মার্চেন্টের কনফার্মেশনের অপেক্ষায় আছি।", data)
+	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "অর্ডার গৃহীত! | Order Received!",
+		"আপনার অর্ডার পাঠানো হয়েছে। কনফার্মেশনের অপেক্ষায় আছি। | Your order has been placed. Waiting for merchant confirmation.", data)
 
 	// Merchant notifications must go to the merchant's owner/staff USER ids — the
 	// merchant id itself is not a user id and violates notifications.user_id's FK.
 	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, uuidParse(payload.MerchantID)),
-		"ORDER", "নতুন অর্ডার এসেছে!", "একটি নতুন অর্ডার এসেছে, দ্রুত কনফার্ম করে প্রস্তুত করুন।", data)
+		"ORDER", "নতুন অর্ডার! | New Order!", "নতুন অর্ডার এসেছে। | A new order arrived. Please confirm quickly.", data)
 
 	// Notify Admins about the new incoming order
 	if o, err := h.loadOrder(ctx, payload.OrderID); err == nil {
 		h.notifier.NotifyMany(ctx, h.notifier.AdminRecipients(ctx),
-			"ORDER", "নতুন অর্ডার প্লেস হয়েছে!",
-			fmt.Sprintf("অর্ডার #%s গৃহীত হয়েছে (মোট: ৳%.2f)", o.Number, float64(payload.Total)/100.0), data)
+			"ORDER", "নতুন অর্ডার | New Order Placed",
+			fmt.Sprintf("অর্ডার #%s (মোট: ৳%.2f) | Order #%s placed (Total: ৳%.2f)", o.Number, float64(payload.Total)/100.0, o.Number, float64(payload.Total)/100.0), data)
 
 		// Orders that skip the confirmation step (auto-confirm) are immediately rider-visible.
 		if orderEligibleForRiders(o.Status) {
@@ -152,18 +152,18 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 
 	if payload.NewStatus == "cancelled" {
 		data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
-		h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল হয়েছে",
-			"আপনার অর্ডারটি বাতিল করা হয়েছে। রিফান্ড (প্রযোজ্য হলে) শীঘ্রই প্রক্রিয়া করা হবে।", data)
+		h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল | Order Cancelled",
+			"আপনার অর্ডারটি বাতিল হয়েছে। রিফান্ড প্রক্রিয়া হবে। | Your order has been cancelled. Refund (if applicable) will be processed soon.", data)
 		h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
-			"অর্ডার বাতিল হয়েছে", fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে।", o.Number), data)
+			"অর্ডার বাতিল | Order Cancelled", fmt.Sprintf("অর্ডার #%s বাতিল হয়েছে। | Order #%s has been cancelled.", o.Number, o.Number), data)
 	}
 
 	// Keep the assigned rider informed if the order is cancelled under them.
 	if payload.NewStatus == "cancelled" && o.DriverID != nil {
 		var riderUsers []uuid.UUID
 		_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&riderUsers).Error
-		h.notifier.NotifyMany(ctx, riderUsers, "ORDER", "অর্ডার বাতিল হয়েছে",
-			fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে। পিকআপে যাওয়ার প্রয়োজন নেই।", o.Number),
+		h.notifier.NotifyMany(ctx, riderUsers, "ORDER", "অর্ডার বাতিল | Order Cancelled",
+			fmt.Sprintf("অর্ডার #%s বাতিল। পিকআপে যাওয়ার প্রয়োজন নেই। | Order #%s cancelled. No need to go to pickup.", o.Number, o.Number),
 			map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID})
 	}
 	return nil
@@ -185,27 +185,27 @@ func (h *OrderEventHandler) HandleOrderCancelled(ctx context.Context, event even
 		return nil
 	}
 	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
-	h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল হয়েছে",
-		"আপনার অর্ডারটি বাতিল করা হয়েছে। রিফান্ড শীঘ্রই প্রক্রিয়া করা হবে।", data)
+	h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল | Order Cancelled",
+		"আপনার অর্ডারটি বাতিল হয়েছে। রিফান্ড শীঘ্রই হবে। | Your order has been cancelled. Refund will be processed shortly.", data)
 	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
-		"অর্ডার বাতিল হয়েছে", fmt.Sprintf("অর্ডার #%s বাতিল করা হয়েছে।", o.Number), data)
+		"অর্ডার বাতিল | Order Cancelled", fmt.Sprintf("অর্ডার #%s বাতিল হয়েছে। | Order #%s has been cancelled.", o.Number, o.Number), data)
 	return nil
 }
 
 func statusNotificationText(status string) (string, string) {
 	switch status {
 	case "confirmed":
-		return "অর্ডার কনফার্মড", "রেস্তোরাঁ আপনার অর্ডার গ্রহণ করেছে।"
+		return "অর্ডার কনফার্মড | Order Confirmed", "মার্চেন্ট আপনার অর্ডার গ্রহণ করেছে। | The restaurant has accepted your order."
 	case "preparing":
-		return "রান্না শুরু হয়েছে", "আপনার অর্ডার প্রস্তুত হচ্ছে।"
+		return "রান্না হচ্ছে | Preparing", "আপনার অর্ডার প্রস্তুত হচ্ছে। | Your order is being prepared."
 	case "ready":
-		return "অর্ডার রেডি!", "আপনার খাবার তৈরি, রাইডার পিকআপ করতে আসছে।"
+		return "অর্ডার রেডি! | Order Ready!", "আপনার খাবার তৈরি। | Your food is ready. Rider is on the way."
 	case "picked_up":
-		return "রাইডার পিকআপ করেছে", "আপনার অর্ডার রাইডারের কাছে, আপনার দিকে আসছে।"
+		return "রাইডার পিকআপ করেছে | Picked Up", "আপনার অর্ডার রাইডারের কাছে, আসছে। | Your order is with the rider and on the way."
 	case "on_the_way":
-		return "খাবার আসছে!", "রাইডার আপনার ঠিকানায় যাচ্ছে।"
+		return "খাবার আসছে! | On the Way!", "রাইডার আপনার ঠিকানায় যাচ্ছে। | The rider is heading to your address."
 	case "delivered":
-		return "ডেলিভারি সম্পন্ন!", "আপনার অর্ডার সফলভাবে ডেলিভার হয়েছে। শুভ ভোজন!"
+		return "ডেলিভারি সম্পন্ন! | Delivered!", "আপনার অর্ডার সফলভাবে ডেলিভার হয়েছে। | Your order has been delivered. Enjoy your meal!"
 	default:
 		return "", ""
 	}

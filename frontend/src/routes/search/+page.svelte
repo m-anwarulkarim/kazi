@@ -171,6 +171,14 @@
   }
 
   onMount(initFromUrl);
+
+  $effect(() => {
+    const q = page.url.searchParams.get("q");
+    if (q && q !== query) {
+      query = q;
+      performSearch();
+    }
+  });
 </script>
 
 <svelte:head>

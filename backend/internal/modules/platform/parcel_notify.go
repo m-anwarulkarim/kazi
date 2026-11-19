@@ -15,15 +15,15 @@ func (h *Handler) SetNotifier(n *handlers.Notifier) { h.notifier = n }
 func parcelStatusText(status string) (string, string) {
 	switch status {
 	case "rider_assigned":
-		return "রাইডার অ্যাসাইন হয়েছে", "আপনার পার্সেল পিকআপের জন্য রাইডার নিযুক্ত হয়েছে।"
+		return "রাইডার নিযুক্ত | Rider Assigned", "আপনার পার্সেল পিকআপের জন্য রাইডার নিযুক্ত। | A rider has been assigned to pick up your parcel."
 	case "picked_up":
-		return "পার্সেল পিকআপ হয়েছে", "রাইডার আপনার পার্সেল সংগ্রহ করেছে।"
+		return "পার্সেল পিকআপ | Parcel Picked Up", "রাইডার আপনার পার্সেল সংগ্রহ করেছে। | The rider has picked up your parcel."
 	case "in_transit":
-		return "পার্সেল পথে আছে", "আপনার পার্সেল গন্তব্যের দিকে যাচ্ছে।"
+		return "পার্সেল পথে | In Transit", "আপনার পার্সেল গন্তব্যের দিকে যাচ্ছে। | Your parcel is on its way to the destination."
 	case "delivered":
-		return "পার্সেল ডেলিভারি সম্পন্ন", "আপনার পার্সেল সফলভাবে পৌঁছে গেছে।"
+		return "পার্সেল ডেলিভারি! | Delivered!", "আপনার পার্সেল সফলভাবে পৌঁছে গেছে। | Your parcel has been delivered successfully."
 	case "cancelled":
-		return "পার্সেল বাতিল হয়েছে", "আপনার পার্সেল বুকিং বাতিল করা হয়েছে।"
+		return "পার্সেল বাতিল | Parcel Cancelled", "আপনার পার্সেল বুকিং বাতিল হয়েছে। | Your parcel booking has been cancelled."
 	}
 	return "", ""
 }
@@ -37,8 +37,8 @@ func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress str
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		riders := h.notifier.NearbyDriverUsers(ctx, lat, lng, 8, owner)
-		h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ!",
-			fmt.Sprintf("পার্সেল %s — পিকআপ: %s", code, pickupAddress),
+		h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ! | New Parcel Pickup!",
+			fmt.Sprintf("পার্সেল %s — পিকআপ: %s | Parcel %s — Pickup: %s", code, pickupAddress, code, pickupAddress),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String()})
 	}()
 }

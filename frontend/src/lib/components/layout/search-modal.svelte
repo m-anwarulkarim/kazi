@@ -17,8 +17,10 @@
 		ImageIcon,
 		Loader,
 		AlertCircle,
-		ChevronRight
+		ChevronRight,
+		ArrowRight
 	} from 'lucide-svelte';
+	import { goto } from '$app/navigation';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { toast } from 'svelte-sonner';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
@@ -109,54 +111,75 @@
 	let isApiSearching = $state(false);
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-	// Featured Brands
+	// Featured Brands with direct navigation targets
 	const featuredBrands = [
 		{
 			id: 'sultans',
 			name: "Sultan's Dine",
-			query: 'সুলতান',
+			query: "Sultan's Dine",
+			slug: 'sultans-dine',
+			href: '/brand/sultans-dine',
+			keywords: ['sultan', 'সুলতান', 'কাচ্চি', 'বিরিয়ানি', 'dine'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'kacchi',
 			name: 'Kacchi Bhai',
-			query: 'কাচ্চি ভাই',
+			query: 'Kacchi Bhai',
+			slug: 'kacchi-bhai',
+			href: '/brand/kacchi-bhai',
+			keywords: ['kacchi', 'কাচ্চি', 'ভাই', 'bhai', 'biryani'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'chillox',
 			name: 'Chillox',
-			query: 'চিলক্স',
+			query: 'Chillox',
+			slug: 'chillox',
+			href: '/brand/chillox',
+			keywords: ['chillox', 'চিলক্স', 'burger', 'বার্গার'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'turbo',
 			name: 'Turbo Mart',
-			query: 'টার্বো',
+			query: 'Turbo Mart',
+			slug: 'turbo-mart',
+			href: '/turbo-mart',
+			keywords: ['turbo', 'টার্বো', 'mart', 'মার্ট', 'grocery', 'দুধ', 'ডিম'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1542838132-92c53300491e?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'pizza',
 			name: 'Pizza Hut',
-			query: 'পিজ্জা',
+			query: 'Pizza Hut',
+			slug: 'pizza-hut',
+			href: '/brand/pizza-hut',
+			keywords: ['pizza', 'পিজ্জা', 'hut', 'হাট'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'madchef',
 			name: 'Madchef',
-			query: 'ম্যাডশেফ',
+			query: 'Madchef',
+			slug: 'madchef',
+			href: '/brand/madchef',
+			keywords: ['madchef', 'ম্যাডশেফ', 'burger', 'বার্গার'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1550547660-d9450f859349?w=120&auto=format&fit=crop&q=80'
 		},
 		{
 			id: 'star',
 			name: 'Star Kabab',
-			query: 'স্টার কাবাব',
+			query: 'Star Kabab',
+			slug: 'star-kabab',
+			href: '/brand/star-kabab',
+			keywords: ['star', 'স্টার', 'kabab', 'কাবাব'],
 			logoUrl:
 				'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=120&auto=format&fit=crop&q=80'
 		}
@@ -540,10 +563,52 @@
 		}
 	}
 
-	// ── Shared helpers ────────────────────────────────────────────────────────
+	// ── Shared helpers & Navigation ──────────────────────────────────────────
 	function handleClose() {
 		isOpen = false;
 		if (recognition) recognition.abort();
+	}
+
+	function handleBrandClick(brand: (typeof featuredBrands)[0]) {
+		handleClose();
+		if (brand.href) {
+			goto(brand.href);
+		} else if (brand.slug) {
+			goto(`/brand/${brand.slug}`);
+		} else {
+			goto(`/search?q=${encodeURIComponent(brand.name)}`);
+		}
+	}
+
+	function handleSearchSubmit(customQuery?: string) {
+		const q = (customQuery !== undefined ? customQuery : searchQuery).trim();
+		if (!q) return;
+
+		handleClose();
+
+		// Check if query matches a known brand
+		const qLower = q.toLowerCase();
+		const matchedBrand = featuredBrands.find(
+			(b) =>
+				b.name.toLowerCase() === qLower ||
+				b.slug.toLowerCase() === qLower ||
+				(b.keywords && b.keywords.some((k) => k.toLowerCase() === qLower))
+		);
+
+		if (matchedBrand) {
+			goto(matchedBrand.href);
+		} else {
+			goto(`/search?q=${encodeURIComponent(q)}`);
+		}
+	}
+
+	function handleProductClick(product: any) {
+		handleClose();
+		if (product.merchant_id || product.restaurantId) {
+			goto(`/restaurants/${product.merchant_id || product.restaurantId}`);
+		} else {
+			goto(`/search?q=${encodeURIComponent(product.name)}`);
+		}
 	}
 
 	function handleSelectKeyword(kw: string) {
@@ -641,6 +706,12 @@
 					bind:this={inputEl}
 					type="text"
 					bind:value={searchQuery}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							handleSearchSubmit();
+						}
+					}}
 					placeholder={i18n.isBangla ? 'খাবার, রেস্তোরাঁ বা গ্রোসারি খুঁজুন...' : 'Search food, restaurants, or groceries...'}
 					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
 				/>
@@ -659,6 +730,16 @@
 						class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs shrink-0 transition-colors ml-1 cursor-pointer"
 					>
 						<X class="w-3 h-3" />
+					</button>
+
+					<button
+						type="button"
+						onclick={() => handleSearchSubmit()}
+						aria-label="Search"
+						title={i18n.isBangla ? 'খুঁজুন (Enter)' : 'Search (Enter)'}
+						class="w-7 h-7 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] flex items-center justify-center text-xs shrink-0 transition-all ml-1 cursor-pointer shadow-xs"
+					>
+						<Search class="w-3.5 h-3.5" />
 					</button>
 				{/if}
 			</div>
@@ -822,8 +903,8 @@
 					{#each featuredBrands as brand (brand.id)}
 						<button
 							type="button"
-							onclick={() => handleSelectKeyword(brand.name)}
-							class="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none"
+							onclick={() => handleBrandClick(brand)}
+							class="flex flex-col items-center gap-1.5 shrink-0 group focus:outline-none cursor-pointer"
 						>
 							<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-violet-100 dark:border-slate-700 group-hover:border-[#00EB79] transition-all overflow-hidden bg-white dark:bg-slate-800 shadow-2xs">
 								<img
@@ -832,7 +913,7 @@
 									class="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform"
 								/>
 							</div>
-							<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors truncate max-w-[68px] text-center">
+							<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#00EB79] dark:group-hover:text-emerald-400 transition-colors truncate max-w-[68px] text-center">
 								{brand.name}
 							</span>
 						</button>
@@ -938,7 +1019,11 @@
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each apiProducts.slice(0, 10) as product}
 								<div class="py-3 flex items-center justify-between gap-3 group">
-									<div class="flex items-center gap-3 min-w-0">
+									<button
+										type="button"
+										onclick={() => handleProductClick(product)}
+										class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group-hover:opacity-90 transition-opacity"
+									>
 										<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-xl">
 											{#if product.image_urls && product.image_urls.length > 0}
 												<img src={product.image_urls[0]} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -947,7 +1032,7 @@
 											{/if}
 										</div>
 										<div class="min-w-0">
-											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-violet-400 transition-colors">
+											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-emerald-400 transition-colors">
 												{product.name}
 											</h4>
 											{#if product.description}
@@ -957,19 +1042,22 @@
 												৳{Math.round(product.price / 100).toLocaleString()}
 											</div>
 										</div>
-									</div>
+									</button>
 									<button
 										type="button"
-										onclick={() => handleAddToCart({
-											id: product.id,
-											restaurantId: product.merchant_id || '',
-											restaurantName: i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant',
-											name: product.name,
-											basePrice: Math.round(product.price / 100),
-											discountPrice: 0,
-											imageUrl: product.image_urls?.[0]
-										})}
-										class="w-8 h-8 rounded-full bg-[#00EB79]/10 dark:bg-violet-950/60 hover:bg-[#00EB79] text-[#00EB79] dark:text-violet-300 hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
+										onclick={(e) => {
+											e.stopPropagation();
+											handleAddToCart({
+												id: product.id,
+												restaurantId: product.merchant_id || '',
+												restaurantName: i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant',
+												name: product.name,
+												basePrice: Math.round(product.price / 100),
+												discountPrice: 0,
+												imageUrl: product.image_urls?.[0]
+											});
+										}}
+										class="w-8 h-8 rounded-full bg-[#00EB79]/10 dark:bg-emerald-950/60 hover:bg-[#00EB79] text-[#00EB79] dark:text-emerald-300 hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
 										aria-label="Add to cart"
 										title={i18n.isBangla ? 'কার্টে যোগ করুন' : 'Add to cart'}
 									>
@@ -988,10 +1076,14 @@
 							<Sparkles class="w-4 h-4 text-emerald-600" />
 							<span>{i18n.isBangla ? 'খাবার' : 'Dishes'} ({filteredDishes.length})</span>
 						</div>
-						<div class="divide-y divide-slate-100">
+						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each filteredDishes.slice(0, 8) as dish}
 								<div class="py-3 flex items-center justify-between gap-3 group">
-									<div class="flex items-center gap-3 min-w-0">
+									<button
+										type="button"
+										onclick={() => handleProductClick(dish)}
+										class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group-hover:opacity-90 transition-opacity"
+									>
 										<div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60">
 											<img
 												src={dish.imageUrl ||
@@ -1001,7 +1093,7 @@
 											/>
 										</div>
 										<div class="min-w-0">
-											<h4 class="text-xs font-bold text-slate-900 truncate">{dish.name}</h4>
+											<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#00EB79] transition-colors">{dish.name}</h4>
 											<div class="text-[11px] text-slate-400 truncate">{dish.restaurantName}</div>
 											<div class="text-xs font-black text-slate-900 mt-0.5">
 												৳{(dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice).toLocaleString()}
@@ -1012,11 +1104,14 @@
 												{/if}
 											</div>
 										</div>
-									</div>
+									</button>
 									<button
 										type="button"
-										onclick={() => handleAddToCart(dish)}
-										class="w-8 h-8 rounded-full bg-[#00EB79]/10 hover:bg-[#00EB79] text-[#00EB79] hover:text-[#04110D] flex items-center justify-center transition-all shrink-0"
+										onclick={(e) => {
+											e.stopPropagation();
+											handleAddToCart(dish);
+										}}
+										class="w-8 h-8 rounded-full bg-[#00EB79]/10 hover:bg-[#00EB79] text-[#00EB79] hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer"
 										aria-label="Add to cart"
 									>
 										<Plus class="w-4 h-4" />
@@ -1027,19 +1122,49 @@
 					</div>
 				{/if}
 
+				{#if hasResults}
+					<!-- ── View all results banner ── -->
+					<div class="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
+							{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ মেনু ও ফলাফল` : `View full menu & results for "${searchQuery}"`}
+						</span>
+						<button
+							type="button"
+							onclick={() => handleSearchSubmit()}
+							class="py-1.5 px-3 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] font-black text-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs"
+						>
+							<span>{i18n.isBangla ? 'সব ফলাফল দেখুন' : 'View All'}</span>
+							<ArrowRight class="w-3.5 h-3.5" />
+						</button>
+					</div>
+				{/if}
+
 				<!-- ── Smart Fallback: No results ── -->
 				{#if showNoResults}
 					<div class="p-6 space-y-4">
 						<div class="text-center space-y-2">
-							<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+							<div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto text-2xl">
 								🔍
 							</div>
 							<h3 class="text-sm font-bold text-slate-800 dark:text-white">
 								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
 							</h3>
 							<p class="text-xs text-slate-400">
-								{i18n.isBangla ? 'হয়তো এটি আপনার এলাকায় নেই। নিচের বিকল্পগুলো দেখুন:' : 'It may not be available in your area. Try these popular options:'}
+								{i18n.isBangla ? 'হয়তো এটি আপনার এলাকায় সরাসরি নেই। সম্পূর্ণ সার্চ পেজে দেখতে নিচের বাটনে ক্লিক করুন:' : 'It may not be available in your area. View all matches on the Search page:'}
 							</p>
+
+							<!-- Direct navigation button to Search page -->
+							<div class="pt-2">
+								<button
+									type="button"
+									onclick={() => handleSearchSubmit()}
+									class="w-full py-2.5 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#00EB79]/20 transition-all cursor-pointer"
+								>
+									<Search class="w-4 h-4" />
+									<span>{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ সার্চ পেজে যান` : `View all results for "${searchQuery}"`}</span>
+									<ArrowRight class="w-4 h-4" />
+								</button>
+							</div>
 						</div>
 
 						<!-- Fallback category chips -->
@@ -1051,8 +1176,11 @@
 								{#each fallbackCategories as cat}
 									<button
 										type="button"
-										onclick={() => handleSelectKeyword(cat.query)}
-										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 text-xs font-semibold transition-colors"
+										onclick={() => {
+											handleClose();
+											goto(`/category/${cat.query}`);
+										}}
+										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
 									>
 										<span>{cat.icon}</span>
 										<span>{cat.label}</span>
@@ -1095,8 +1223,11 @@
 						{#each trendingSearches as item}
 							<button
 								type="button"
-								onclick={() => handleSelectKeyword(item.query)}
-								class="w-full py-3 flex items-center justify-between text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 px-2 rounded-xl transition-colors group"
+								onclick={() => {
+									handleClose();
+									goto(`/search?q=${encodeURIComponent(item.query)}`);
+								}}
+								class="w-full py-3 flex items-center justify-between text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 px-2 rounded-xl transition-colors group cursor-pointer"
 							>
 								<div class="flex items-center gap-3">
 									<span class="text-xl shrink-0 group-hover:scale-110 transition-transform">

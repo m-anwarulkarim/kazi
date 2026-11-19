@@ -78,7 +78,10 @@ func (s *paymentService) GetTransactions(ctx context.Context, userID uuid.UUID, 
 func (s *paymentService) InitiateBKashCheckout(ctx context.Context, req *BKashCheckoutRequest) (map[string]interface{}, error) {
 	var o models.Order
 	if err := s.db.WithContext(ctx).First(&o, "id = ?", req.OrderID).Error; err != nil {
-		return nil, errors.New("order not found")
+		var ride models.RideTrip
+		if errRide := s.db.WithContext(ctx).First(&ride, "id = ?", req.OrderID).Error; errRide != nil {
+			return nil, errors.New("order or ride not found")
+		}
 	}
 
 	paymentID := fmt.Sprintf("BKASH-PAY-%d-%04d", time.Now().Unix(), rand.Intn(10000))
@@ -119,11 +122,39 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 		return err
 	}
 
-	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
+	// Update Order if orderID belongs to an order
+	_ = s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
 		Updates(map[string]interface{}{
 			"payment_status": "paid",
-		}).Error; err != nil {
-		return err
+		}).Error
+
+	// Update RideTrip if orderID belongs to a ride
+	var ride models.RideTrip
+	if err := s.db.WithContext(ctx).First(&ride, "id = ?", gatewayLog.OrderID).Error; err == nil {
+		payMethod := GatewayBKash
+		_ = s.db.WithContext(ctx).Model(&models.RideTrip{}).Where("id = ?", ride.ID).Updates(map[string]interface{}{
+			"payment_id":     &gatewayLog.ID,
+			"payment_method": &payMethod,
+		})
+
+		// Notify passenger & driver of successful bKash payment
+		go func() {
+			title := "রাইড বিকাশ পেমেন্ট সম্পন্ন"
+			bodyText := fmt.Sprintf("৳%d বিকাশ পেমেন্ট সফলভাবে সম্পন্ন হয়েছে (TrxID: %s)", gatewayLog.Amount/100, trxID)
+			_ = s.db.Exec(`
+				INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
+				VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
+			`, ride.RiderID, title, bodyText)
+			if ride.DriverID != nil {
+				var d models.Driver
+				if err := s.db.First(&d, "id = ?", *ride.DriverID).Error; err == nil {
+					_ = s.db.Exec(`
+						INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
+						VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
+					`, d.UserID, title, bodyText)
+				}
+			}
+		}()
 	}
 
 	if s.producer != nil {

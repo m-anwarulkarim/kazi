@@ -1,4 +1,4 @@
-package logistics
+﻿package logistics
 
 import (
 	"context"
@@ -798,8 +798,8 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 				"total_fare":   ride.TotalFare,
 			}
 			dataJSON, _ := json.Marshal(dataMap)
-			title := "কাছেই নতুন রাইড রিকোয়েস্ট!"
-			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s (ভাড়া: ৳%d)", pAddress, dAddress, fareBDT)
+			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
+			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
 			_ = s.db.Exec(`
 				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
 				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
@@ -1111,8 +1111,8 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 		go func(passengerID uuid.UUID, dName string) {
 			_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
 				UserID:  passengerID.String(),
-				Title:   "রাইড কনফার্ম হয়েছে!",
-				Message: dName + " আপনার রাইডটি গ্রহণ করেছেন এবং পিকআপে আসছেন।",
+				Title:   "রাইড কনফার্ম! | Ride Confirmed!",
+				Message: dName + " আপনার রাইডটি গ্রহণ করেছেন। | " + dName + " has accepted your ride and is on the way.",
 				Type:    "RIDE_ACCEPTED",
 				Channel: "push",
 			})
@@ -1247,8 +1247,8 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 				go func(passengerID uuid.UUID) {
 					_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
 						UserID:  passengerID.String(),
-						Title:   "ড্রাইভার পুনরায় খোঁজা হচ্ছে",
-						Message: "আপনার পূর্বের ড্রাইভার রাইডটি বাতিল করেছেন। নিকটস্থ অন্য ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হচ্ছে।",
+						Title:   "নতুন ড্রাইভার খোঁজা হচ্ছে | Finding New Driver",
+						Message: "আপনার পূর্বের ড্রাইভার রাইডটি বাতিল করেছেন। নতুন ড্রাইভার খোঁজা হচ্ছে। | Your previous driver cancelled. Finding you a new driver.",
 						Type:    "RIDE_REDISPATCH",
 						Channel: "push",
 					})
@@ -1428,8 +1428,8 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 			go func(pID uuid.UUID, fare int64, method string) {
 				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
 					UserID:  pID.String(),
-					Title:   "ভাড়া পরিশোধ সফল হয়েছে",
-					Message: fmt.Sprintf("আপনার রাইডের ভাড়া ৳%d (%s) সফলভাবে পরিশোধ হয়েছে। কাজী ব্যবহারের জন্য ধন্যবাদ!", fare/100, strings.ToUpper(method)),
+					Title:   "পেমেন্ট সম্পন্ন | Payment Successful",
+					Message: fmt.Sprintf("রাইডের ভাড়া ৳%d (%s) পরিশোধ হয়েছে। ধন্যবাদ! | Ride fare ৳%d (%s) paid successfully. Thank you!", fare/100, strings.ToUpper(method), fare/100, strings.ToUpper(method)),
 					Type:    "PAYMENT_SUCCESS",
 					Channel: "push",
 				})
@@ -1479,8 +1479,8 @@ func (s *logisticsService) GetActiveRide(ctx context.Context, riderID uuid.UUID)
 			go func(pID uuid.UUID) {
 				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
 					UserID:  pID.String(),
-					Title:   "কোনো ড্রাইভার পাওয়া যায়নি",
-					Message: "দুঃখিত, এই মুহূর্তে কাছাকাছি কোনো চালক পাওয়া যায়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।",
+					Title:   "ড্রাইভার পাওয়া যা৚নি | No Driver Found",
+					Message: "দুঃখিত, কাছাকাছি কোনো চালক পাওয়া যা৚নি। কিছুক্ষণ পর আবার চেষ্টা করুন। | Sorry, no driver available nearby. Please try again shortly.",
 					Type:    "RIDE_EXPIRED",
 					Channel: "push",
 				})
@@ -1681,14 +1681,18 @@ func (s *logisticsService) notifyRideTransition(ctx context.Context, ride *model
 	toPassenger := !byPassenger
 	switch target {
 	case models.RideStatusDriverArriving:
-		title, body = "ড্রাইভার আসছেন", "আপনার ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন।"
+		title = "ড্রাইভার পৌঁছেছেন | Driver Arrived"
+		body = "আপনার ড্রাইভার পিকআপ পয়েন্টে পৌঁছেছেন। নিচে আসুন। | Your driver has arrived at the pickup point. Please come down."
 	case models.RideStatusInProgress:
-		title, body = "রাইড শুরু হয়েছে", "আপনার যাত্রা শুরু হয়েছে। নিরাপদ যাত্রা কামনা করছি!"
+		title = "যাত্রা শুরু হয়েছে | Trip Started"
+		body = "আপনার যাত্রা শুরু হয়েছে। নিরাপদ যাত্রা কামনা করছি! | Your trip has started. Have a safe journey!"
 	case models.RideStatusCompleted:
-		title, body = "রাইড সম্পন্ন!", fmt.Sprintf("আপনার রাইড শেষ হয়েছে। মোট ভাড়া ৳%d। ড্রাইভারকে রেটিং দিন।", ride.TotalFare/100)
+		title = "রাইড সম্পন্ন! | Ride Completed!"
+		body = fmt.Sprintf("রাইড শেষ হয়েছে। মোট ভাড়া ৳%d। ড্রাইভারকে রেটিং দিন। | Ride complete. Total fare: ৳%d. Please rate your driver.", ride.TotalFare/100, ride.TotalFare/100)
 		toPassenger = true
 	case models.RideStatusCancelled:
-		title, body = "রাইড বাতিল হয়েছে", "রাইডটি বাতিল করা হয়েছে।"
+		title = "রাইড বাতিল হয়েছে | Ride Cancelled"
+		body = "রাইডটি বাতিল করা হয়েছে। | The ride has been cancelled."
 	default:
 		return
 	}

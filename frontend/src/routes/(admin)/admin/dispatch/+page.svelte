@@ -1424,12 +1424,329 @@
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{isBn ? "ডিসপ্যাচ বোর্ড লোড হচ্ছে..." : "Loading dispatch board..."}</p>
 		</div>
 	{:else if activeTab === 'orders'}
-		<div class="space-y-3">
-			{#if filteredOrders.length === 0}
-				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					{isBn ? 'কোনো অর্ডার পাওয়া যায়নি।' : 'No orders found.'}
+		{#if filteredOrders.length === 0}
+			<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+				{isBn ? 'কোনো অর্ডার পাওয়া যায়নি।' : 'No orders found.'}
+			</div>
+		{:else if viewMode === 'table'}
+			<!-- SEEDBD LINE-BY-LINE TABLE FOR FOOD ORDERS -->
+			<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+				<!-- Desktop Table View (≥ lg) -->
+				<div class="hidden lg:block overflow-x-auto">
+					<table class="w-full text-left border-collapse text-xs">
+						<thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+							<tr>
+								<th class="py-3 px-3.5 whitespace-nowrap">{isBn ? 'অর্ডার নং ও সময়' : 'Order ID & Time'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'স্টোর ও ড্রপঅফ' : 'Store & Dropoff'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'বিল ও পিন' : 'Bill & Codes'}</th>
+								<th class="py-3 px-3 text-center whitespace-nowrap">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'নির্ধারিত রাইডার' : 'Assigned Rider'}</th>
+								<th class="py-3 px-3.5 text-right whitespace-nowrap">{isBn ? 'অ্যাকশন' : 'Actions'}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							{#each filteredOrders as o (o.id)}
+								{@const isTerminal = isOrderTerminal(o)}
+								{@const isUnassigned = isOrderUnassigned(o)}
+								{@const delayed = isSlaDelayed(o.created_at, isUnassigned)}
+								{@const nextStep = getOrderNextAction(o.status)}
+								{@const warnings = !isTerminal ? getSelectionWarnings(selectedDriverMap[o.id]) : []}
+								{@const busy = Boolean(busyActionMap[o.id])}
+								{@const isExpanded = expandedRowId === o.id}
+								<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/30 dark:bg-rose-950/20' : ''}">
+									<!-- Order # & Time -->
+									<td class="py-3 px-3.5 align-top">
+										<div class="flex items-center gap-1.5 flex-wrap">
+											<a href="/admin/orders/{o.id}" class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">
+												#{o.order_number}
+											</a>
+											{#if delayed}
+												<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" title={isBn ? "বিলম্বিত" : "Delayed"}></span>
+											{/if}
+										</div>
+										<div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 flex items-center gap-1">
+											<Clock class="w-3 h-3" />
+											<span>{timeAgoBn(o.created_at)}</span>
+										</div>
+									</td>
+
+									<!-- Store & Customer -->
+									<td class="py-3 px-3 align-top max-w-[260px]">
+										<div class="font-bold text-slate-900 dark:text-white truncate" title={o.merchant_name}>
+											{o.merchant_name}
+										</div>
+										<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1 mt-0.5" title={o.delivery_address}>
+											<MapPin class="w-3 h-3 text-slate-400 shrink-0" />
+											<span class="truncate">{o.delivery_address}</span>
+										</div>
+										<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+											<span class="font-medium text-slate-800 dark:text-slate-200">{o.customer_name}</span>
+											{#if o.customer_phone}
+												<a href="tel:{o.customer_phone}" class="text-[#5B4DFF] dark:text-indigo-400 hover:underline font-mono inline-flex items-center gap-0.5">
+													<Phone class="w-2.5 h-2.5" />{o.customer_phone}
+												</a>
+											{/if}
+										</div>
+									</td>
+
+									<!-- Bill Amount & Verification Codes -->
+									<td class="py-3 px-3 align-top whitespace-nowrap">
+										<div class="font-black font-mono text-slate-900 dark:text-white">
+											{formatBDT(o.total_amount)}
+										</div>
+										<div class="flex items-center gap-1 flex-wrap mt-1">
+											{#if o.handover_pin}
+												<span class="text-[9px] font-mono bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded font-bold">
+													PIN: {o.handover_pin}
+												</span>
+											{/if}
+											{#if o.delivery_otp}
+												<span class="text-[9px] font-mono bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded font-bold">
+													OTP: {o.delivery_otp}
+												</span>
+											{/if}
+										</div>
+									</td>
+
+									<!-- Status -->
+									<td class="py-3 px-3 align-top text-center whitespace-nowrap">
+										<Badge variant="outline" class="text-[10px] uppercase font-bold {statusBadgeClass(o.status)}">
+											{o.status}
+										</Badge>
+										{#if delayed}
+											<div class="mt-1">
+												<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+													{isBn ? "বিলম্বিত" : "Delayed"}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Assigned Rider & Selector -->
+									<td class="py-3 px-3 align-top">
+										{#if o.driver_id}
+											<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+												<CheckCircle2 class="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+												<span class="truncate max-w-[110px]">{o.driver_name || 'Assigned'}</span>
+												{#if o.driver_phone}
+													<a href="tel:{o.driver_phone}" class="text-emerald-700 dark:text-emerald-300 hover:underline">
+														<Phone class="w-2.5 h-2.5" />
+													</a>
+												{/if}
+											</div>
+										{:else}
+											<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800">
+												{isBn ? 'রাইডার নেই' : 'No Rider'}
+											</span>
+										{/if}
+
+										{#if !isTerminal}
+											<div class="mt-1.5 flex items-center gap-1">
+												<select
+													bind:value={selectedDriverMap[o.id]}
+													class="h-7 px-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-[10px] max-w-[130px]"
+												>
+													<option value="">{isBn ? 'রাইডার...' : 'Driver...'}</option>
+													{#each drivers as d (d.id)}
+														<option value={d.id}>{d.full_name} ({d.vehicle_type})</option>
+													{/each}
+												</select>
+												<Button
+													size="sm"
+													onclick={() => assignRider('order', o.id)}
+													disabled={busy}
+													class="h-7 px-2 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'অ্যাসাইন করুন' : 'Assign'}
+												>
+													{#if busyActionMap[o.id] === 'assign'}
+														<Loader2 class="w-3 h-3 animate-spin" />
+													{:else}
+														<UserCheck class="w-3 h-3" />
+													{/if}
+												</Button>
+												{#if o.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => unassignRider('order', o.id)}
+														disabled={busy}
+														class="h-7 px-1.5 rounded-lg border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold cursor-pointer"
+														title={isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
+													>
+														<UserMinus class="w-3 h-3" />
+													</Button>
+												{/if}
+											</div>
+											{#if warnings.length > 0}
+												<div class="text-[9px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1 truncate max-w-[180px]">
+													<AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+													<span class="truncate">{warnings[0]}</span>
+												</div>
+											{/if}
+										{/if}
+									</td>
+
+									<!-- Action Buttons & Drawer Toggle -->
+									<td class="py-3 px-3.5 align-top text-right whitespace-nowrap">
+										<div class="flex items-center justify-end gap-1.5">
+											{#if !isTerminal}
+												{#if !o.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => autoAssignRider('order', o.id)}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-black cursor-pointer"
+														title={isBn ? 'স্বয়ংক্রিয় অ্যাসাইন' : 'Auto Assign'}
+													>
+														{#if busyActionMap[o.id] === 'auto'}
+															<Loader2 class="w-3 h-3 animate-spin mr-0.5" />
+														{:else}
+															<Zap class="w-3 h-3 mr-0.5" />
+														{/if}
+														{isBn ? 'অটো' : 'Auto'}
+													</Button>
+												{/if}
+
+												{#if nextStep}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => updateStatus('order', o.id, nextStep.status)}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
+													>
+														<Check class="w-3 h-3 mr-0.5" /> {nextStep.label}
+													</Button>
+												{/if}
+
+												<Button
+													size="sm"
+													variant="outline"
+													onclick={() => requestCancel('order', o.id, isBn ? `অর্ডার #${o.order_number}` : `Order #${o.order_number}`)}
+													disabled={busy}
+													class="h-7 px-1.5 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'বাতিল করুন' : 'Cancel'}
+												>
+													<XCircle class="w-3 h-3" />
+												</Button>
+											{/if}
+
+											<button
+												type="button"
+												onclick={() => (expandedRowId = isExpanded ? null : o.id)}
+												class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+												title={isExpanded ? 'সংক্ষেপ করুন' : 'বিস্তারিত দেখুন'}
+											>
+												{#if isExpanded}
+													<ChevronUp class="w-4 h-4" />
+												{:else}
+													<ChevronDown class="w-4 h-4" />
+												{/if}
+											</button>
+										</div>
+									</td>
+								</tr>
+
+								<!-- Expandable Details Drawer Row -->
+								{#if isExpanded}
+									<tr class="bg-slate-50/50 dark:bg-slate-800/30">
+										<td colspan="6" class="p-3.5 border-t border-slate-100 dark:border-slate-800">
+											<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'পিকআপ ও ডেলিভারি বিস্তারিত:' : 'Delivery Details:'}</div>
+													<div class="text-slate-500 dark:text-slate-400">
+														<div><b>{isBn ? 'দোকান:' : 'Store:'}</b> {o.merchant_name}</div>
+														<div><b>{isBn ? 'ঠিকানা:' : 'Address:'}</b> {o.delivery_address}</div>
+														<div><b>{isBn ? 'গ্রাহক:' : 'Customer:'}</b> {o.customer_name} ({o.customer_phone || 'N/A'})</div>
+													</div>
+												</div>
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'নিরাপত্তা ও কোড:' : 'Security & Verification:'}</div>
+													<div class="flex items-center gap-2 flex-wrap">
+														{#if o.handover_pin}
+															<span class="px-2 py-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 font-mono font-bold text-[11px]">
+																Handover PIN: {o.handover_pin}
+															</span>
+														{/if}
+														{#if o.delivery_otp}
+															<span class="px-2 py-1 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200 font-mono font-bold text-[11px]">
+																Delivery OTP: {o.delivery_otp}
+															</span>
+														{/if}
+													</div>
+												</div>
+												<div class="space-y-1 text-right">
+													<a
+														href="/admin/orders/{o.id}"
+														class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs hover:opacity-90 transition-opacity"
+													>
+														<span>{isBn ? 'সম্পূর্ণ অর্ডার পেজ দেখুন' : 'View Full Order'}</span>
+														<span>→</span>
+													</a>
+												</div>
+											</div>
+										</td>
+									</tr>
+								{/if}
+							{/each}
+						</tbody>
+					</table>
 				</div>
-			{:else}
+
+				<!-- Mobile Micro-Rows (< lg) -->
+				<div class="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+					{#each filteredOrders as o (o.id)}
+						{@const isTerminal = isOrderTerminal(o)}
+						{@const isUnassigned = isOrderUnassigned(o)}
+						{@const delayed = isSlaDelayed(o.created_at, isUnassigned)}
+						{@const nextStep = getOrderNextAction(o.status)}
+						{@const busy = Boolean(busyActionMap[o.id])}
+						<div class="p-3 flex flex-col gap-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/20 dark:bg-rose-950/10' : ''}">
+							<div class="flex items-center justify-between gap-2">
+								<div class="flex items-center gap-1.5 flex-wrap min-w-0">
+									<a href="/admin/orders/{o.id}" class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400">#{o.order_number}</a>
+									<Badge variant="outline" class="text-[9px] uppercase font-bold {statusBadgeClass(o.status)}">
+										{o.status}
+									</Badge>
+									{#if delayed}
+										<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+									{/if}
+								</div>
+								<div class="font-black font-mono text-xs text-slate-900 dark:text-white">
+									{formatBDT(o.total_amount)}
+								</div>
+							</div>
+							<div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+								<b>{o.merchant_name}</b> → {o.customer_name} ({o.delivery_address})
+							</div>
+							<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+								<div class="text-[10px] text-slate-500 dark:text-slate-400">
+									{o.driver_name ? `Rider: ${o.driver_name}` : (isBn ? 'রাইডার নেই' : 'No Rider')}
+								</div>
+								<div class="flex items-center gap-1">
+									{#if !isTerminal && nextStep}
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => updateStatus('order', o.id, nextStep.status)}
+											disabled={busy}
+											class="h-6 px-2 rounded-md border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] font-bold"
+										>
+											{nextStep.label}
+										</Button>
+									{/if}
+									<a href="/admin/orders/{o.id}" class="text-[10px] font-bold text-[#5B4DFF] dark:text-indigo-400">
+										{isBn ? 'ডিটেইলস' : 'Details'} →
+									</a>
+								</div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{:else}
+			<div class="space-y-3">
 				{#each filteredOrders as o (o.id)}
 					{@const isTerminal = isOrderTerminal(o)}
 					{@const isUnassigned = isOrderUnassigned(o)}
@@ -1606,15 +1923,356 @@
 						</CardContent>
 					</Card>
 				{/each}
-			{/if}
-		</div>
+			</div>
+		{/if}
 	{:else if activeTab === 'rides'}
-		<div class="space-y-3">
-			{#if filteredRides.length === 0}
-				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					{isBn ? 'কোনো প্যাসেঞ্জার রাইড পাওয়া যায়নি।' : 'No passenger rides found.'}
+		{#if filteredRides.length === 0}
+			<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+				{isBn ? 'কোনো প্যাসেঞ্জার রাইড পাওয়া যায়নি।' : 'No passenger rides found.'}
+			</div>
+		{:else if viewMode === 'table'}
+			<!-- SEEDBD LINE-BY-LINE TABLE FOR RIDES -->
+			<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+				<!-- Desktop Table View (≥ lg) -->
+				<div class="hidden lg:block overflow-x-auto">
+					<table class="w-full text-left border-collapse text-xs">
+						<thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+							<tr>
+								<th class="py-3 px-3.5 whitespace-nowrap">{isBn ? 'ট্রিপ আইডি ও ক্লাস' : 'Trip ID & Class'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'প্যাসেঞ্জার' : 'Passenger'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'রুট ও দূরত্ব' : 'Route & Distance'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'ভাড়া ও পিন' : 'Fare & PIN'}</th>
+								<th class="py-3 px-3 text-center whitespace-nowrap">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'ড্রাইভার' : 'Driver'}</th>
+								<th class="py-3 px-3.5 text-right whitespace-nowrap">{isBn ? 'অ্যাকশন' : 'Actions'}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							{#each filteredRides as r (r.id)}
+								{@const st = (r.status || '').toLowerCase()}
+								{@const isTerminal = isRideTerminal(r)}
+								{@const isUnassigned = isRideUnassigned(r)}
+								{@const delayed = isSlaDelayed(r.created_at, isUnassigned)}
+								{@const warnings = !isTerminal ? getSelectionWarnings(selectedDriverMap[r.id], r.vehicle_type) : []}
+								{@const busy = Boolean(busyActionMap[r.id])}
+								{@const isExpanded = expandedRowId === r.id}
+								<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/30 dark:bg-rose-950/20' : ''}">
+									<!-- Trip ID & Vehicle -->
+									<td class="py-3 px-3.5 align-top">
+										<div class="flex items-center gap-1.5 flex-wrap">
+											<span class="font-mono text-xs font-black text-slate-900 dark:text-white">
+												#{r.id.slice(0, 8)}
+											</span>
+											<Badge class="bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 text-[9px] uppercase font-bold">
+												{r.vehicle_type}
+											</Badge>
+											{#if delayed}
+												<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" title={isBn ? "বিলম্বিত" : "Delayed"}></span>
+											{/if}
+										</div>
+										<div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 flex items-center gap-1">
+											<Clock class="w-3 h-3" />
+											<span>{timeAgoBn(r.created_at)}</span>
+										</div>
+									</td>
+
+									<!-- Passenger -->
+									<td class="py-3 px-3 align-top whitespace-nowrap">
+										<div class="font-bold text-slate-900 dark:text-white">{r.passenger_name}</div>
+										{#if r.passenger_phone}
+											<div class="text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 mt-0.5">
+												<a href="tel:{r.passenger_phone}" class="hover:underline inline-flex items-center gap-1">
+													<Phone class="w-2.5 h-2.5" />{r.passenger_phone}
+												</a>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Route & Distance -->
+									<td class="py-3 px-3 align-top max-w-[240px]">
+										<div class="text-[11px] text-slate-700 dark:text-slate-300 truncate" title={`${r.pickup_address} → ${r.dropoff_address}`}>
+											<span class="font-semibold">{r.pickup_address}</span>
+											<span class="text-slate-400 mx-1">→</span>
+											<span class="text-slate-500 dark:text-slate-400">{r.dropoff_address}</span>
+										</div>
+										{#if Number(r.distance_meters) > 0}
+											<div class="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
+												{isBn ? `${formatDigits((Number(r.distance_meters) / 1000).toFixed(1))} কিমি` : `${(Number(r.distance_meters) / 1000).toFixed(1)} km`}
+											</div>
+										{/if}
+									</td>
+
+									<!-- Fare & Start PIN -->
+									<td class="py-3 px-3 align-top whitespace-nowrap">
+										<div class="font-black font-mono text-emerald-700 dark:text-emerald-400">
+											{formatBDT(r.total_fare)}
+										</div>
+										{#if r.start_pin}
+											<div class="mt-1">
+												<span class="text-[9px] font-mono bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded font-bold">
+													PIN: {r.start_pin}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Status -->
+									<td class="py-3 px-3 align-top text-center whitespace-nowrap">
+										<Badge variant="outline" class="text-[10px] uppercase font-bold {statusBadgeClass(r.status)}">
+											{r.status}
+										</Badge>
+										{#if delayed}
+											<div class="mt-1">
+												<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+													{isBn ? "বিলম্বিত" : "Delayed"}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Driver & Selector -->
+									<td class="py-3 px-3 align-top">
+										{#if r.driver_id}
+											<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+												<CheckCircle2 class="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+												<span class="truncate max-w-[100px]">{r.driver_name || 'Assigned'}</span>
+												{#if r.driver_vehicle_number}
+													<span class="text-[9px] font-mono opacity-75">({r.driver_vehicle_number})</span>
+												{/if}
+												{#if r.driver_phone}
+													<a href="tel:{r.driver_phone}" class="text-emerald-700 dark:text-emerald-300 hover:underline">
+														<Phone class="w-2.5 h-2.5" />
+													</a>
+												{/if}
+											</div>
+										{:else}
+											<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+												{isBn ? 'ড্রাইভার অপেক্ষমাণ' : 'Awaiting Driver'}
+											</span>
+										{/if}
+
+										{#if !isTerminal}
+											<div class="mt-1.5 flex items-center gap-1">
+												<select
+													bind:value={selectedDriverMap[r.id]}
+													class="h-7 px-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-[10px] max-w-[130px]"
+												>
+													<option value="">{isBn ? 'ড্রাইভার...' : 'Driver...'}</option>
+													{#each drivers as d (d.id)}
+														<option value={d.id}>{d.full_name} ({d.vehicle_type})</option>
+													{/each}
+												</select>
+												<Button
+													size="sm"
+													onclick={() => assignRider('ride', r.id)}
+													disabled={busy}
+													class="h-7 px-2 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'অ্যাসাইন করুন' : 'Assign'}
+												>
+													{#if busyActionMap[r.id] === 'assign'}
+														<Loader2 class="w-3 h-3 animate-spin" />
+													{:else}
+														<UserCheck class="w-3 h-3" />
+													{/if}
+												</Button>
+												{#if r.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => unassignRider('ride', r.id)}
+														disabled={busy}
+														class="h-7 px-1.5 rounded-lg border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold cursor-pointer"
+														title={isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
+													>
+														<UserMinus class="w-3 h-3" />
+													</Button>
+												{/if}
+											</div>
+											{#if warnings.length > 0}
+												<div class="text-[9px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1 truncate max-w-[180px]">
+													<AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+													<span class="truncate">{warnings[0]}</span>
+												</div>
+											{/if}
+										{/if}
+									</td>
+
+									<!-- Action Buttons & Drawer Toggle -->
+									<td class="py-3 px-3.5 align-top text-right whitespace-nowrap">
+										<div class="flex items-center justify-end gap-1.5">
+											{#if !isTerminal}
+												{#if !r.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => autoAssignRider('ride', r.id)}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-black cursor-pointer"
+														title={isBn ? 'স্বয়ংক্রিয় অ্যাসাইন' : 'Auto Assign'}
+													>
+														{#if busyActionMap[r.id] === 'auto'}
+															<Loader2 class="w-3 h-3 animate-spin mr-0.5" />
+														{:else}
+															<Zap class="w-3 h-3 mr-0.5" />
+														{/if}
+														{isBn ? 'অটো' : 'Auto'}
+													</Button>
+												{/if}
+
+												{#if ['accepted', 'arrived'].includes(st)}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => updateStatus('ride', r.id, 'in_progress')}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold cursor-pointer"
+													>
+														<Play class="w-3 h-3 mr-0.5" /> {isBn ? "শুরু" : "Start"}
+													</Button>
+												{/if}
+
+												{#if ['accepted', 'arrived', 'in_progress'].includes(st)}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => updateStatus('ride', r.id, 'completed')}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
+													>
+														<Check class="w-3 h-3 mr-0.5" /> {isBn ? "সম্পন্ন" : "Done"}
+													</Button>
+												{/if}
+
+												<Button
+													size="sm"
+													variant="outline"
+													onclick={() => requestCancel('ride', r.id, isBn ? `${r.passenger_name}-এর রাইড` : `Ride for ${r.passenger_name}`)}
+													disabled={busy}
+													class="h-7 px-1.5 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'বাতিল করুন' : 'Cancel'}
+												>
+													<XCircle class="w-3 h-3" />
+												</Button>
+											{/if}
+
+											<button
+												type="button"
+												onclick={() => (expandedRowId = isExpanded ? null : r.id)}
+												class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+												title={isExpanded ? 'সংক্ষেপ করুন' : 'বিস্তারিত দেখুন'}
+											>
+												{#if isExpanded}
+													<ChevronUp class="w-4 h-4" />
+												{:else}
+													<ChevronDown class="w-4 h-4" />
+												{/if}
+											</button>
+										</div>
+									</td>
+								</tr>
+
+								<!-- Expandable Details Drawer Row -->
+								{#if isExpanded}
+									<tr class="bg-slate-50/50 dark:bg-slate-800/30">
+										<td colspan="7" class="p-3.5 border-t border-slate-100 dark:border-slate-800">
+											<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'যাত্রার বিবরণ:' : 'Trip Details:'}</div>
+													<div class="text-slate-500 dark:text-slate-400">
+														<div><b>{isBn ? 'পিকআপ:' : 'Pickup:'}</b> {r.pickup_address}</div>
+														<div><b>{isBn ? 'গন্তব্য:' : 'Dropoff:'}</b> {r.dropoff_address}</div>
+														<div><b>{isBn ? 'যানবাহনের শ্রেণি:' : 'Ride Class:'}</b> {r.vehicle_type}</div>
+													</div>
+												</div>
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'প্যাসেঞ্জার ও কোড:' : 'Passenger & Security:'}</div>
+													<div class="text-slate-500 dark:text-slate-400 space-y-1">
+														<div><b>{isBn ? 'প্যাসেঞ্জার:' : 'Passenger:'}</b> {r.passenger_name} ({r.passenger_phone || 'N/A'})</div>
+														{#if r.start_pin}
+															<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 font-mono font-bold text-[11px]">
+																Safety Start PIN: {r.start_pin}
+															</span>
+														{/if}
+													</div>
+												</div>
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'ড্রাইভার ইনফো:' : 'Driver Info:'}</div>
+													<div class="text-slate-500 dark:text-slate-400">
+														{#if r.driver_id}
+															<div><b>{isBn ? 'নাম:' : 'Name:'}</b> {r.driver_name}</div>
+															{#if r.driver_vehicle_number}<div><b>{isBn ? 'যানবাহন নং:' : 'Vehicle #:'}</b> {r.driver_vehicle_number}</div>{/if}
+															{#if r.driver_phone}<div><b>{isBn ? 'ফোন:' : 'Phone:'}</b> {r.driver_phone}</div>{/if}
+														{:else}
+															<div class="text-amber-600 dark:text-amber-400">{isBn ? 'এখনো কোনো ড্রাইভার নির্ধারণ করা হয়নি।' : 'No driver assigned yet.'}</div>
+														{/if}
+													</div>
+												</div>
+											</div>
+										</td>
+									</tr>
+								{/if}
+							{/each}
+						</tbody>
+					</table>
 				</div>
-			{:else}
+
+				<!-- Mobile Micro-Rows (< lg) -->
+				<div class="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+					{#each filteredRides as r (r.id)}
+						{@const st = (r.status || '').toLowerCase()}
+						{@const isTerminal = isRideTerminal(r)}
+						{@const delayed = isSlaDelayed(r.created_at, isRideUnassigned(r))}
+						{@const busy = Boolean(busyActionMap[r.id])}
+						<div class="p-3 flex flex-col gap-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/20 dark:bg-rose-950/10' : ''}">
+							<div class="flex items-center justify-between gap-2">
+								<div class="flex items-center gap-1.5 flex-wrap min-w-0">
+									<span class="font-mono text-xs font-black text-slate-900 dark:text-white">#{r.id.slice(0, 8)}</span>
+									<Badge class="text-[9px] uppercase font-bold">{r.vehicle_type}</Badge>
+									<Badge variant="outline" class="text-[9px] uppercase font-bold {statusBadgeClass(r.status)}">{r.status}</Badge>
+									{#if delayed}<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>{/if}
+								</div>
+								<div class="font-black font-mono text-xs text-emerald-700 dark:text-emerald-400">
+									{formatBDT(r.total_fare)}
+								</div>
+							</div>
+							<div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+								<b>{r.passenger_name}</b>: {r.pickup_address} → {r.dropoff_address}
+							</div>
+							<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+								<div class="text-[10px] text-slate-500 dark:text-slate-400">
+									{r.driver_name ? `Driver: ${r.driver_name}` : (isBn ? 'ড্রাইভার নেই' : 'No Driver')}
+								</div>
+								<div class="flex items-center gap-1">
+									{#if !isTerminal && ['accepted', 'arrived'].includes(st)}
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => updateStatus('ride', r.id, 'in_progress')}
+											disabled={busy}
+											class="h-6 px-2 rounded-md border-indigo-300 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold"
+										>
+											{isBn ? 'শুরু' : 'Start'}
+										</Button>
+									{/if}
+									{#if !isTerminal && ['accepted', 'arrived', 'in_progress'].includes(st)}
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => updateStatus('ride', r.id, 'completed')}
+											disabled={busy}
+											class="h-6 px-2 rounded-md border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] font-bold"
+										>
+											{isBn ? 'সম্পন্ন' : 'Done'}
+										</Button>
+									{/if}
+								</div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{:else}
+			<div class="space-y-3">
 				{#each filteredRides as r (r.id)}
 					{@const st = (r.status || '').toLowerCase()}
 					{@const isTerminal = isRideTerminal(r)}
@@ -1806,15 +2464,383 @@
 						</CardContent>
 					</Card>
 				{/each}
-			{/if}
-		</div>
+			</div>
+		{/if}
 	{:else}
-		<div class="space-y-3">
-			{#if filteredParcels.length === 0}
-				<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-					{isBn ? 'কোনো পার্সেল পাওয়া যায়নি।' : 'No parcels found.'}
+		{#if filteredParcels.length === 0}
+			<div class="py-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+				{isBn ? 'কোনো পার্সেল পাওয়া যায়নি।' : 'No parcels found.'}
+			</div>
+		{:else if viewMode === 'table'}
+			<!-- SEEDBD LINE-BY-LINE TABLE FOR PARCELS -->
+			<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+				<!-- Desktop Table View (≥ lg) -->
+				<div class="hidden lg:block overflow-x-auto">
+					<table class="w-full text-left border-collapse text-xs">
+						<thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+							<tr>
+								<th class="py-3 px-3.5 whitespace-nowrap">{isBn ? 'ট্র্যাকিং কোড ও ক্যাটাগরি' : 'Tracking & Category'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'প্রেরক ও পিকআপ' : 'Sender & Pickup'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'প্রাপক ও ড্রপঅফ' : 'Receiver & Dropoff'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'ফি ও সিওডি' : 'Fee & COD'}</th>
+								<th class="py-3 px-3 text-center whitespace-nowrap">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
+								<th class="py-3 px-3 whitespace-nowrap">{isBn ? 'রাইডার' : 'Rider'}</th>
+								<th class="py-3 px-3.5 text-right whitespace-nowrap">{isBn ? 'অ্যাকশন' : 'Actions'}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							{#each filteredParcels as p (p.id)}
+								{@const st = (p.status || '').toLowerCase()}
+								{@const isTerminal = isParcelTerminal(p)}
+								{@const isUnassigned = isParcelUnassigned(p)}
+								{@const delayed = isSlaDelayed(p.created_at, isUnassigned)}
+								{@const warnings = !isTerminal ? getSelectionWarnings(selectedDriverMap[p.id]) : []}
+								{@const busy = Boolean(busyActionMap[p.id])}
+								{@const isExpanded = expandedRowId === p.id}
+								<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/30 dark:bg-rose-950/20' : ''}">
+									<!-- Tracking Code & Category -->
+									<td class="py-3 px-3.5 align-top">
+										<div class="flex items-center gap-1.5 flex-wrap">
+											<a href="/parcel/track/{p.id}" class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">
+												#{p.tracking_code}
+											</a>
+											{#if p.is_fragile}
+												<span class="text-[9px] font-black bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-1.5 py-0.2 rounded">
+													{isBn ? 'ভঙ্গুর' : 'Fragile'}
+												</span>
+											{/if}
+											{#if delayed}
+												<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" title={isBn ? "বিলম্বিত" : "Delayed"}></span>
+											{/if}
+										</div>
+										<div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+											{(isBn ? PARCEL_CATEGORIES[p.parcel_category]?.bn : PARCEL_CATEGORIES[p.parcel_category]?.en) || p.parcel_category || (isBn ? 'পার্সেল' : 'Parcel')} · {isBn ? `${formatDigits(p.weight_kg ?? 1)} কেজি` : `${p.weight_kg ?? 1} kg`}
+										</div>
+										<div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 flex items-center gap-1">
+											<Clock class="w-3 h-3" />
+											<span>{timeAgoBn(p.created_at)}</span>
+										</div>
+									</td>
+
+									<!-- Sender & Pickup -->
+									<td class="py-3 px-3 align-top max-w-[200px]">
+										<div class="font-bold text-slate-900 dark:text-white truncate">{p.sender_name}</div>
+										{#if p.sender_phone}
+											<div class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400">
+												<a href="tel:{p.sender_phone}" class="hover:underline inline-flex items-center gap-0.5">
+													<Phone class="w-2.5 h-2.5" />{p.sender_phone}
+												</a>
+											</div>
+										{/if}
+										<div class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5" title={p.pickup_address}>
+											{p.pickup_address}
+										</div>
+										{#if p.pickup_pin}
+											<div class="mt-1">
+												<span class="text-[9px] font-mono bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 px-1.5 py-0.5 rounded font-bold">
+													PIN: {p.pickup_pin}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Receiver & Dropoff -->
+									<td class="py-3 px-3 align-top max-w-[200px]">
+										<div class="font-bold text-slate-900 dark:text-white truncate">{p.receiver_name}</div>
+										{#if p.receiver_phone}
+											<div class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400">
+												<a href="tel:{p.receiver_phone}" class="hover:underline inline-flex items-center gap-0.5">
+													<Phone class="w-2.5 h-2.5" />{p.receiver_phone}
+												</a>
+											</div>
+										{/if}
+										<div class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5" title={p.dropoff_address}>
+											{p.dropoff_address}
+										</div>
+										{#if p.delivery_otp}
+											<div class="mt-1">
+												<span class="text-[9px] font-mono bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded font-bold">
+													OTP: {p.delivery_otp}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Fee & COD -->
+									<td class="py-3 px-3 align-top whitespace-nowrap">
+										<div class="font-black font-mono text-emerald-700 dark:text-emerald-400">
+											{formatBDT(p.delivery_fee)}
+										</div>
+										{#if Number(p.cod_amount) > 0}
+											<div class="mt-1">
+												<span class="text-[9px] font-mono bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded font-bold">
+													COD: {formatBDT(p.cod_amount)}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Status -->
+									<td class="py-3 px-3 align-top text-center whitespace-nowrap">
+										<Badge variant="outline" class="text-[10px] uppercase font-bold {statusBadgeClass(p.status)}">
+											{p.status}
+										</Badge>
+										{#if delayed}
+											<div class="mt-1">
+												<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+													{isBn ? "বিলম্বিত" : "Delayed"}
+												</span>
+											</div>
+										{/if}
+									</td>
+
+									<!-- Driver & Selector -->
+									<td class="py-3 px-3 align-top">
+										{#if p.driver_id}
+											<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+												<CheckCircle2 class="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+												<span class="truncate max-w-[100px]">{p.driver_name || 'Assigned'}</span>
+												{#if p.driver_phone}
+													<a href="tel:{p.driver_phone}" class="text-emerald-700 dark:text-emerald-300 hover:underline">
+														<Phone class="w-2.5 h-2.5" />
+													</a>
+												{/if}
+											</div>
+										{:else}
+											<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800">
+												{isBn ? 'রাইডার নেই' : 'No Rider'}
+											</span>
+										{/if}
+
+										{#if !isTerminal}
+											<div class="mt-1.5 flex items-center gap-1">
+												<select
+													bind:value={selectedDriverMap[p.id]}
+													class="h-7 px-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-[10px] max-w-[130px]"
+												>
+													<option value="">{isBn ? 'রাইডার...' : 'Driver...'}</option>
+													{#each drivers as d (d.id)}
+														<option value={d.id}>{d.full_name} ({d.vehicle_type})</option>
+													{/each}
+												</select>
+												<Button
+													size="sm"
+													onclick={() => assignRider('parcel', p.id)}
+													disabled={busy}
+													class="h-7 px-2 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'অ্যাসাইন করুন' : 'Assign'}
+												>
+													{#if busyActionMap[p.id] === 'assign'}
+														<Loader2 class="w-3 h-3 animate-spin" />
+													{:else}
+														<UserCheck class="w-3 h-3" />
+													{/if}
+												</Button>
+												{#if p.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => unassignRider('parcel', p.id)}
+														disabled={busy}
+														class="h-7 px-1.5 rounded-lg border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold cursor-pointer"
+														title={isBn ? 'আন-অ্যাসাইন' : 'Unassign'}
+													>
+														<UserMinus class="w-3 h-3" />
+													</Button>
+												{/if}
+											</div>
+											{#if warnings.length > 0}
+												<div class="text-[9px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1 truncate max-w-[180px]">
+													<AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+													<span class="truncate">{warnings[0]}</span>
+												</div>
+											{/if}
+										{/if}
+									</td>
+
+									<!-- Action Buttons & Drawer Toggle -->
+									<td class="py-3 px-3.5 align-top text-right whitespace-nowrap">
+										<div class="flex items-center justify-end gap-1.5">
+											{#if !isTerminal}
+												{#if !p.driver_id}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => autoAssignRider('parcel', p.id)}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-black cursor-pointer"
+														title={isBn ? 'স্বয়ংক্রিয় অ্যাসাইন' : 'Auto Assign'}
+													>
+														{#if busyActionMap[p.id] === 'auto'}
+															<Loader2 class="w-3 h-3 animate-spin mr-0.5" />
+														{:else}
+															<Zap class="w-3 h-3 mr-0.5" />
+														{/if}
+														{isBn ? 'অটো' : 'Auto'}
+													</Button>
+												{/if}
+
+												{#if st === 'rider_assigned' || (st === 'placed' && p.driver_id)}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => updateStatus('parcel', p.id, 'picked_up')}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px] font-bold cursor-pointer"
+													>
+														<Play class="w-3 h-3 mr-0.5" /> {isBn ? "পিকআপ" : "Pickup"}
+													</Button>
+												{/if}
+
+												{#if ['picked_up', 'in_transit'].includes(st)}
+													<Button
+														size="sm"
+														variant="outline"
+														onclick={() => updateStatus('parcel', p.id, 'delivered')}
+														disabled={busy}
+														class="h-7 px-2 rounded-lg border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
+													>
+														<Check class="w-3 h-3 mr-0.5" /> {isBn ? "ডেলিভারড" : "Delivered"}
+													</Button>
+												{/if}
+
+												<Button
+													size="sm"
+													variant="outline"
+													onclick={() => requestCancel('parcel', p.id, isBn ? `পার্সেল #${p.tracking_code}` : `Parcel #${p.tracking_code}`)}
+													disabled={busy}
+													class="h-7 px-1.5 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 text-[10px] font-bold cursor-pointer"
+													title={isBn ? 'বাতিল করুন' : 'Cancel'}
+												>
+													<XCircle class="w-3 h-3" />
+												</Button>
+											{/if}
+
+											<button
+												type="button"
+												onclick={() => (expandedRowId = isExpanded ? null : p.id)}
+												class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+												title={isExpanded ? 'সংক্ষেপ করুন' : 'বিস্তারিত দেখুন'}
+											>
+												{#if isExpanded}
+													<ChevronUp class="w-4 h-4" />
+												{:else}
+													<ChevronDown class="w-4 h-4" />
+												{/if}
+											</button>
+										</div>
+									</td>
+								</tr>
+
+								<!-- Expandable Details Drawer Row -->
+								{#if isExpanded}
+									<tr class="bg-slate-50/50 dark:bg-slate-800/30">
+										<td colspan="7" class="p-3.5 border-t border-slate-100 dark:border-slate-800">
+											<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'পার্সেল বিবরণ:' : 'Parcel Details:'}</div>
+													<div class="text-slate-500 dark:text-slate-400">
+														<div><b>{isBn ? 'ক্যাটাগরি:' : 'Category:'}</b> {(isBn ? PARCEL_CATEGORIES[p.parcel_category]?.bn : PARCEL_CATEGORIES[p.parcel_category]?.en) || p.parcel_category || 'General'}</div>
+														<div><b>{isBn ? 'ওজন:' : 'Weight:'}</b> {p.weight_kg ?? 1} kg</div>
+														{#if p.notes}<div><b>{isBn ? 'নোট:' : 'Notes:'}</b> {p.notes}</div>{/if}
+													</div>
+												</div>
+												<div class="space-y-1">
+													<div class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'যোগাযোগ ও নিরাপত্তা:' : 'Contacts & Security:'}</div>
+													<div class="text-slate-500 dark:text-slate-400 space-y-1">
+														<div><b>{isBn ? 'প্রেরক:' : 'Sender:'}</b> {p.sender_name} ({p.sender_phone || 'N/A'})</div>
+														<div><b>{isBn ? 'প্রাপক:' : 'Receiver:'}</b> {p.receiver_name} ({p.receiver_phone || 'N/A'})</div>
+														<div class="flex items-center gap-2 flex-wrap mt-1">
+															{#if p.pickup_pin}
+																<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200 font-mono font-bold text-[10px]">
+																	Pickup PIN: {p.pickup_pin}
+																</span>
+															{/if}
+															{#if p.delivery_otp}
+																<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200 font-mono font-bold text-[10px]">
+																	Delivery OTP: {p.delivery_otp}
+																</span>
+															{/if}
+														</div>
+													</div>
+												</div>
+												<div class="space-y-1 text-right">
+													<a
+														href="/parcel/track/{p.id}"
+														class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs hover:opacity-90 transition-opacity"
+													>
+														<span>{isBn ? 'লাইভ ট্র্যাকিং পেজ' : 'Live Tracking Page'}</span>
+														<span>→</span>
+													</a>
+												</div>
+											</div>
+										</td>
+									</tr>
+								{/if}
+							{/each}
+						</tbody>
+					</table>
 				</div>
-			{:else}
+
+				<!-- Mobile Micro-Rows (< lg) -->
+				<div class="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+					{#each filteredParcels as p (p.id)}
+						{@const st = (p.status || '').toLowerCase()}
+						{@const isTerminal = isParcelTerminal(p)}
+						{@const delayed = isSlaDelayed(p.created_at, isParcelUnassigned(p))}
+						{@const busy = Boolean(busyActionMap[p.id])}
+						<div class="p-3 flex flex-col gap-2 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/20 dark:bg-rose-950/10' : ''}">
+							<div class="flex items-center justify-between gap-2">
+								<div class="flex items-center gap-1.5 flex-wrap min-w-0">
+									<a href="/parcel/track/{p.id}" class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400">#{p.tracking_code}</a>
+									<Badge variant="outline" class="text-[9px] uppercase font-bold {statusBadgeClass(p.status)}">{p.status}</Badge>
+									{#if delayed}<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>{/if}
+								</div>
+								<div class="font-black font-mono text-xs text-emerald-700 dark:text-emerald-400">
+									{formatBDT(p.delivery_fee)}
+								</div>
+							</div>
+							<div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+								<b>{p.sender_name}</b> → {p.receiver_name}
+							</div>
+							<div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+								<div class="text-[10px] text-slate-500 dark:text-slate-400">
+									{p.driver_name ? `Rider: ${p.driver_name}` : (isBn ? 'রাইডার নেই' : 'No Rider')}
+								</div>
+								<div class="flex items-center gap-1">
+									{#if !isTerminal && (st === 'rider_assigned' || (st === 'placed' && p.driver_id))}
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => updateStatus('parcel', p.id, 'picked_up')}
+											disabled={busy}
+											class="h-6 px-2 rounded-md border-indigo-300 bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold"
+										>
+											{isBn ? 'পিকআপ' : 'Pickup'}
+										</Button>
+									{/if}
+									{#if !isTerminal && ['picked_up', 'in_transit'].includes(st)}
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => updateStatus('parcel', p.id, 'delivered')}
+											disabled={busy}
+											class="h-6 px-2 rounded-md border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] font-bold"
+										>
+											{isBn ? 'ডেলিভারড' : 'Delivered'}
+										</Button>
+									{/if}
+									<a href="/parcel/track/{p.id}" class="text-[10px] font-bold text-[#5B4DFF] dark:text-indigo-400">
+										{isBn ? 'ট্র্যাক' : 'Track'} →
+									</a>
+								</div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{:else}
+			<div class="space-y-3">
 				{#each filteredParcels as p (p.id)}
 					{@const st = (p.status || '').toLowerCase()}
 					{@const isTerminal = isParcelTerminal(p)}
@@ -2028,8 +3054,8 @@
 						</CardContent>
 					</Card>
 				{/each}
-			{/if}
-		</div>
+			</div>
+		{/if}
 	{/if}
 </div>
 
