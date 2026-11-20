@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,7 +45,7 @@ func NewDispatchWatcher(db *gorm.DB, rdb *redis.Client, notifier *Notifier, log 
 		RideAcceptedAfter:   10 * time.Minute,
 		ParcelAfter:         10 * time.Minute,
 		ParcelAcceptedAfter: 25 * time.Minute,
-		seen: make(map[string]time.Time),
+		seen:                make(map[string]time.Time),
 	}
 }
 
@@ -71,8 +73,120 @@ func (w *DispatchWatcher) firstTime(ctx context.Context, key string) bool {
 }
 
 type stuckRow struct {
-	ID    uuid.UUID
-	Label string
+	ID      uuid.UUID
+	Label   string
+	Detail  string
+	AgeSecs int64
+}
+
+// dispatchEscalateEvery is how long a booking must stay stuck before admins are alerted AGAIN
+// (up to dispatchMaxEscalations extra times) so a missed first alert cannot hide a stuck booking for 24h.
+const (
+	dispatchEscalateEvery  = 30 * time.Minute
+	dispatchMaxEscalations = 3
+)
+
+// escalationLevel returns 0 for the first alert window, then 1, 2, 3 every dispatchEscalateEvery.
+func escalationLevel(age, after time.Duration) int {
+	if age <= after {
+		return 0
+	}
+	lvl := int((age - after) / dispatchEscalateEvery)
+	if lvl > dispatchMaxEscalations {
+		lvl = dispatchMaxEscalations
+	}
+	return lvl
+}
+
+// dispatchAlertLink deep-links an alert to the exact booking on the dispatch board.
+func dispatchAlertLink(tab, ref string) string {
+	if ref == "" {
+		return "/admin/dispatch?tab=" + tab
+	}
+	return "/admin/dispatch?tab=" + tab + "&q=" + url.QueryEscape(ref)
+}
+
+type watchRule struct {
+	kind    string
+	tab     string // orders | rides | parcels
+	noun    string // "বাংলা | English"
+	problem string // "বাংলা | English"
+	after   time.Duration
+	query   string // must select id, label, detail, age_secs; a single ? = threshold seconds
+}
+
+func (w *DispatchWatcher) rules() []watchRule {
+	return []watchRule{
+		{
+			// pickup / dine-in orders never need a rider, so they are excluded
+			kind: "order:unassigned", tab: "orders",
+			noun: "খাবার অর্ডার | Food order", problem: "রাইডার পাওয়া যায়নি | no rider found",
+			after: w.OrderAfter,
+			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM orders
+				WHERE driver_id IS NULL AND status IN ('confirmed','preparing','ready')
+				  AND COALESCE(order_type, 'delivery') IN ('delivery','scheduled')
+				  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
+				  AND (scheduled_at IS NULL OR scheduled_at <= now())
+				ORDER BY created_at LIMIT 50`,
+		},
+		{
+			kind: "order:stuck_pickup", tab: "orders",
+			noun: "খাবার অর্ডার | Food order", problem: "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি | the rider accepted but has not picked it up for a long time",
+			after: w.OrderAcceptedAfter,
+			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM orders
+				WHERE driver_id IS NOT NULL AND status IN ('confirmed','preparing','ready')
+				  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
+				ORDER BY updated_at LIMIT 50`,
+		},
+		{
+			// 'on_the_way' is the status after pickup in the order flow — it was missing before
+			kind: "order:stuck_delivery", tab: "orders",
+			noun: "খাবার অর্ডার | Food order", problem: "পিকআপের পর দীর্ঘক্ষণ ডেলিভারি সম্পন্ন হয়নি | picked up but not delivered for a long time",
+			after: w.OrderPickedUpAfter,
+			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM orders
+				WHERE driver_id IS NOT NULL AND status IN ('picked_up','on_the_way')
+				  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
+				ORDER BY updated_at LIMIT 50`,
+		},
+		{
+			kind: "ride:unassigned", tab: "rides",
+			noun: "রাইড | Ride", problem: "ড্রাইভার পাওয়া যায়নি | no driver found",
+			after: w.RideAfter,
+			query: `SELECT id, 'RID-' || UPPER(LEFT(id::text, 8)) AS label, COALESCE(pickup_address, '') AS detail,
+				       EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM ride_trips
+				WHERE driver_id IS NULL AND status = 'requested'
+				  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '2 hours'
+				ORDER BY created_at LIMIT 50`,
+		},
+		{
+			kind: "ride:stuck_start", tab: "rides",
+			noun: "রাইড | Ride", problem: "ড্রাইভার গ্রহণ করার পর দীর্ঘক্ষণ যাত্রা শুরু করেনি | the driver accepted but has not started the trip",
+			after: w.RideAcceptedAfter,
+			query: `SELECT id, 'RID-' || UPPER(LEFT(id::text, 8)) AS label, COALESCE(pickup_address, '') AS detail,
+				       EXTRACT(EPOCH FROM (now() - COALESCE(accepted_at, requested_at, created_at)))::bigint AS age_secs FROM ride_trips
+				WHERE driver_id IS NOT NULL AND status IN ('accepted','driver_arriving')
+				  AND COALESCE(accepted_at, requested_at, created_at) < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
+				ORDER BY created_at LIMIT 50`,
+		},
+		{
+			kind: "parcel:unassigned", tab: "parcels",
+			noun: "পার্সেল | Parcel", problem: "রাইডার পাওয়া যায়নি | no rider found",
+			after: w.ParcelAfter,
+			query: `SELECT id, tracking_code AS label, COALESCE(pickup_address, '') AS detail, EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM parcel_orders
+				WHERE driver_id IS NULL AND status = 'placed'
+				  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
+				ORDER BY created_at LIMIT 50`,
+		},
+		{
+			kind: "parcel:stuck_pickup", tab: "parcels",
+			noun: "পার্সেল | Parcel", problem: "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি | the rider accepted but has not picked it up",
+			after: w.ParcelAcceptedAfter,
+			query: `SELECT id, tracking_code AS label, COALESCE(pickup_address, '') AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM parcel_orders
+				WHERE driver_id IS NOT NULL AND status = 'rider_assigned'
+				  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
+				ORDER BY updated_at LIMIT 50`,
+		},
+	}
 }
 
 // Run scans once. Call it from a ticker.
@@ -84,80 +198,53 @@ func (w *DispatchWatcher) Run(ctx context.Context) {
 	if len(admins) == 0 {
 		return
 	}
-
-	// 1. Food: Unassigned
-	var orders []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, order_number AS label FROM orders
-		WHERE driver_id IS NULL AND status IN ('confirmed','preparing','ready')
-		  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
-		  AND (scheduled_at IS NULL OR scheduled_at <= now())
-		LIMIT 50`, w.OrderAfter.Seconds()).Scan(&orders)
-	w.alert(ctx, admins, "order:unassigned", orders, "খাবার অর্ডার", "রাইডার পাওয়া যায়নি")
-
-	// 2. Food: Accepted/Assigned but stuck before pickup
-	var ordersStuckBeforePickup []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, order_number AS label FROM orders
-		WHERE driver_id IS NOT NULL AND status IN ('confirmed','preparing','ready')
-		  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
-		LIMIT 50`, w.OrderAcceptedAfter.Seconds()).Scan(&ordersStuckBeforePickup)
-	w.alert(ctx, admins, "order:stuck_pickup", ordersStuckBeforePickup, "খাবার অর্ডার", "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি")
-
-	// 3. Food: Picked up but stuck before delivery
-	var ordersStuckInDelivery []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, order_number AS label FROM orders
-		WHERE driver_id IS NOT NULL AND status = 'picked_up'
-		  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
-		LIMIT 50`, w.OrderPickedUpAfter.Seconds()).Scan(&ordersStuckInDelivery)
-	w.alert(ctx, admins, "order:stuck_delivery", ordersStuckInDelivery, "খাবার অর্ডার", "পিকআপের পর দীর্ঘক্ষণ ডেলিভারি সম্পন্ন হয়নি")
-
-	// 4. Ride: Unassigned
-	var rides []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, COALESCE(pickup_address, '') AS label FROM ride_trips
-		WHERE driver_id IS NULL AND status = 'requested'
-		  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '2 hours'
-		LIMIT 50`, w.RideAfter.Seconds()).Scan(&rides)
-	w.alert(ctx, admins, "ride:unassigned", rides, "রাইড", "ড্রাইভার পাওয়া যায়নি")
-
-	// 5. Ride: Accepted but trip not started
-	var ridesStuckBeforeStart []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, COALESCE(pickup_address, '') AS label FROM ride_trips
-		WHERE driver_id IS NOT NULL AND status IN ('accepted','driver_arriving')
-		  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
-		LIMIT 50`, w.RideAcceptedAfter.Seconds()).Scan(&ridesStuckBeforeStart)
-	w.alert(ctx, admins, "ride:stuck_start", ridesStuckBeforeStart, "রাইড", "ড্রাইভার গ্রহণ করার পর দীর্ঘক্ষণ যাত্রা শুরু করেনি")
-
-	// 6. Parcel: Unassigned
-	var parcels []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, tracking_code AS label FROM parcel_orders
-		WHERE driver_id IS NULL AND status = 'placed'
-		  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
-		LIMIT 50`, w.ParcelAfter.Seconds()).Scan(&parcels)
-	w.alert(ctx, admins, "parcel:unassigned", parcels, "পার্সেল", "রাইডার পাওয়া যায়নি")
-
-	// 7. Parcel: Accepted but not picked up
-	var parcelsStuckBeforePickup []stuckRow
-	_ = w.db.WithContext(ctx).Raw(`
-		SELECT id, tracking_code AS label FROM parcel_orders
-		WHERE driver_id IS NOT NULL AND status = 'rider_assigned'
-		  AND updated_at < now() - make_interval(secs => ?) AND created_at > now() - interval '24 hours'
-		LIMIT 50`, w.ParcelAcceptedAfter.Seconds()).Scan(&parcelsStuckBeforePickup)
-	w.alert(ctx, admins, "parcel:stuck_pickup", parcelsStuckBeforePickup, "পার্সেল", "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি")
-}
-
-func (w *DispatchWatcher) alert(ctx context.Context, admins []uuid.UUID, kind string, rows []stuckRow, noun, problem string) {
-	for _, r := range rows {
-		if !w.firstTime(ctx, kind+":"+r.ID.String()) {
+	for _, rule := range w.rules() {
+		var rows []stuckRow
+		if err := w.db.WithContext(ctx).Raw(rule.query, rule.after.Seconds()).Scan(&rows).Error; err != nil {
+			// one failing rule must not silence the others — log and move on
+			if w.log != nil {
+				w.log.Error("dispatch watcher query failed", zap.String("rule", rule.kind), zap.Error(err))
+			}
 			continue
 		}
-		w.notifier.NotifyMany(ctx, admins, "ADMIN_DISPATCH_ALERT",
-			fmt.Sprintf("⚠️ %s আটকে আছে", noun),
-			fmt.Sprintf("%s %s — %s। ডিসপ্যাচ প্যানেল থেকে চেক বা রি-অ্যাসাইন করুন।", noun, r.Label, problem),
-			map[string]interface{}{"entity_type": kind, "entity_id": r.ID.String(), "link": "/admin/dispatch"})
+		w.alert(ctx, admins, rule, rows)
 	}
+}
+
+func (w *DispatchWatcher) alert(ctx context.Context, admins []uuid.UUID, rule watchRule, rows []stuckRow) {
+	for _, r := range rows {
+		level := escalationLevel(time.Duration(r.AgeSecs)*time.Second, rule.after)
+		if !w.firstTime(ctx, fmt.Sprintf("%s:%s:%d", rule.kind, r.ID.String(), level)) {
+			continue
+		}
+		mins := int(r.AgeSecs / 60)
+		title := fmt.Sprintf("⚠️ %s আটকে আছে | %s needs attention", bnPart(rule.noun), enPart(rule.noun))
+		if level > 0 {
+			title = fmt.Sprintf("🔴 %s এখনও আটকে | %s is still stuck", bnPart(rule.noun), enPart(rule.noun))
+		}
+		ref := r.Label
+		if r.Detail != "" {
+			ref = fmt.Sprintf("%s (%s)", r.Label, r.Detail)
+		}
+		body := fmt.Sprintf("%s %s — %s (%d মিনিট ধরে)। ডিসপ্যাচ প্যানেল থেকে চেক বা রি-অ্যাসাইন করুন। | %s %s — %s (for %d min). Check or reassign it from the dispatch board.",
+			bnPart(rule.noun), ref, bnPart(rule.problem), mins,
+			enPart(rule.noun), ref, enPart(rule.problem), mins)
+		w.notifier.NotifyMany(ctx, admins, "ADMIN_DISPATCH_ALERT", title, body,
+			map[string]interface{}{
+				"entity_type": rule.kind, "entity_id": r.ID.String(),
+				"escalation": level, "waiting_minutes": mins,
+				"link": dispatchAlertLink(rule.tab, r.Label),
+			})
+	}
+}
+
+// bnPart / enPart split a "বাংলা | English" literal.
+func bnPart(s string) string { return strings.TrimSpace(strings.SplitN(s, "|", 2)[0]) }
+
+func enPart(s string) string {
+	parts := strings.SplitN(s, "|", 2)
+	if len(parts) < 2 {
+		return strings.TrimSpace(parts[0])
+	}
+	return strings.TrimSpace(parts[1])
 }

@@ -36,14 +36,14 @@ func (CommissionRule) TableName() string { return "commission_rules" }
 // ── Admin Roles (RBAC) ─────────────────────────────────────────────
 
 type AdminRole struct {
-	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Name        string     `gorm:"size:50;uniqueIndex;not null" json:"name"`
-	DisplayName string     `gorm:"size:100;not null" json:"display_name"`
-	Description *string    `gorm:"type:text" json:"description,omitempty"`
+	ID          uuid.UUID   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Name        string      `gorm:"size:50;uniqueIndex;not null" json:"name"`
+	DisplayName string      `gorm:"size:100;not null" json:"display_name"`
+	Description *string     `gorm:"type:text" json:"description,omitempty"`
 	Permissions models.JSON `gorm:"type:jsonb;default:'[]'" json:"permissions"`
-	IsSystem    bool       `gorm:"default:false" json:"is_system"`
-	CreatedAt   time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt   time.Time  `gorm:"default:now()" json:"updated_at"`
+	IsSystem    bool        `gorm:"default:false" json:"is_system"`
+	CreatedAt   time.Time   `gorm:"default:now()" json:"created_at"`
+	UpdatedAt   time.Time   `gorm:"default:now()" json:"updated_at"`
 }
 
 func (AdminRole) TableName() string { return "admin_roles" }
@@ -64,25 +64,25 @@ func (AdminUserRole) TableName() string { return "admin_user_roles" }
 // ── Approval Workflows ──────────────────────────────────────────────
 
 type ApprovalRequest struct {
-	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	RequestType       string     `gorm:"size:50;not null" json:"request_type"`
-	ReferenceID       *uuid.UUID `gorm:"type:uuid" json:"reference_id,omitempty"`
-	ReferenceType     *string    `gorm:"size:50" json:"reference_type,omitempty"`
-	Title             string     `gorm:"size:300;not null" json:"title"`
-	Description       *string    `gorm:"type:text" json:"description,omitempty"`
-	Amount            int64      `gorm:"default:0" json:"amount"`
-	RequestedBy       uuid.UUID  `gorm:"type:uuid;not null" json:"requested_by"`
-	Status            string     `gorm:"size:20;not null;default:'pending'" json:"status"`
-	RequiredApprovals int        `gorm:"not null;default:2" json:"required_approvals"`
-	CurrentApprovals  int        `gorm:"not null;default:0" json:"current_approvals"`
+	ID                uuid.UUID   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	RequestType       string      `gorm:"size:50;not null" json:"request_type"`
+	ReferenceID       *uuid.UUID  `gorm:"type:uuid" json:"reference_id,omitempty"`
+	ReferenceType     *string     `gorm:"size:50" json:"reference_type,omitempty"`
+	Title             string      `gorm:"size:300;not null" json:"title"`
+	Description       *string     `gorm:"type:text" json:"description,omitempty"`
+	Amount            int64       `gorm:"default:0" json:"amount"`
+	RequestedBy       uuid.UUID   `gorm:"type:uuid;not null" json:"requested_by"`
+	Status            string      `gorm:"size:20;not null;default:'pending'" json:"status"`
+	RequiredApprovals int         `gorm:"not null;default:2" json:"required_approvals"`
+	CurrentApprovals  int         `gorm:"not null;default:0" json:"current_approvals"`
 	Metadata          models.JSON `gorm:"type:jsonb;default:'{}'" json:"metadata"`
-	ExpiresAt         *time.Time `json:"expires_at,omitempty"`
-	ResolvedAt        *time.Time `json:"resolved_at,omitempty"`
-	CreatedAt         time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt         time.Time  `gorm:"default:now()" json:"updated_at"`
+	ExpiresAt         *time.Time  `json:"expires_at,omitempty"`
+	ResolvedAt        *time.Time  `json:"resolved_at,omitempty"`
+	CreatedAt         time.Time   `gorm:"default:now()" json:"created_at"`
+	UpdatedAt         time.Time   `gorm:"default:now()" json:"updated_at"`
 
-	Requester *models.User    `gorm:"foreignKey:RequestedBy" json:"requester,omitempty"`
-	Votes     []ApprovalVote  `gorm:"foreignKey:RequestID" json:"votes,omitempty"`
+	Requester *models.User   `gorm:"foreignKey:RequestedBy" json:"requester,omitempty"`
+	Votes     []ApprovalVote `gorm:"foreignKey:RequestID" json:"votes,omitempty"`
 }
 
 func (ApprovalRequest) TableName() string { return "approval_requests" }
@@ -186,7 +186,7 @@ type SupportTicket struct {
 	CreatedAt    time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt    time.Time  `gorm:"default:now()" json:"updated_at"`
 
-	User     *models.User         `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	User     *models.User           `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	Messages []SupportTicketMessage `gorm:"foreignKey:TicketID" json:"messages,omitempty"`
 }
 

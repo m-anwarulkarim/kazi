@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -16,19 +18,49 @@ type WalletService interface {
 	GetOrCreateWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error)
 	GetBalance(ctx context.Context, userID uuid.UUID) (*WalletResponse, error)
 	GetTransactions(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, int64, error)
-	Topup(ctx context.Context, userID uuid.UUID, req *TopupRequest) (*models.WalletTransaction, error)
+	Topup(ctx context.Context, userID uuid.UUID, req *TopupRequest) (*models.WalletTopupIntent, error)
+	ConfirmTopup(ctx context.Context, paymentRef string, paidAmount int64, gatewayTxnID, confirmedBy string) (*models.WalletTopupIntent, bool, error)
+	ApproveTopup(ctx context.Context, intentID uuid.UUID, gatewayTxnID string, adminID uuid.UUID) (*models.WalletTopupIntent, bool, error)
+	RejectTopup(ctx context.Context, intentID uuid.UUID, reason string) error
+	ListTopups(ctx context.Context, status string, limit int) ([]models.WalletTopupIntent, error)
 	SetPIN(ctx context.Context, userID uuid.UUID, req *SetPINRequest) error
 	VerifyPIN(ctx context.Context, wallet *models.Wallet, pin string) error
 }
 
 type walletService struct {
-	repo WalletRepository
-	db   *gorm.DB
-	rdb  *redis.Client
+	repo           WalletRepository
+	db             *gorm.DB
+	rdb            *redis.Client
+	devAutoConfirm bool
+	bkashClient    bkash.Client
+	sslClient      sslcommerz.Client
 }
 
-func NewWalletService(repo WalletRepository, db *gorm.DB, rdb *redis.Client) WalletService {
-	return &walletService{repo: repo, db: db, rdb: rdb}
+// Option configures optional wallet service behaviour.
+type Option func(*walletService)
+
+// WithDevAutoConfirm credits top-ups immediately. It exists for local development only;
+// callers must pass false in production.
+func WithDevAutoConfirm(enabled bool) Option {
+	return func(s *walletService) { s.devAutoConfirm = enabled }
+}
+
+// WithBKashClient enables real bKash tokenized checkout for wallet top-ups.
+func WithBKashClient(cli bkash.Client) Option {
+	return func(s *walletService) { s.bkashClient = cli }
+}
+
+// WithSSLClient enables real SSLCommerz checkout for wallet top-ups (Cards, Nagad, etc.).
+func WithSSLClient(cli sslcommerz.Client) Option {
+	return func(s *walletService) { s.sslClient = cli }
+}
+
+func NewWalletService(repo WalletRepository, db *gorm.DB, rdb *redis.Client, opts ...Option) WalletService {
+	s := &walletService{repo: repo, db: db, rdb: rdb}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 func (s *walletService) GetOrCreateWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
@@ -51,6 +83,9 @@ func (s *walletService) GetOrCreateWallet(ctx context.Context, userID uuid.UUID)
 		UpdatedAt:  time.Now(),
 	}
 	if err := s.repo.Create(ctx, w); err != nil {
+		if existing, getErr := s.repo.GetByUserID(ctx, userID); getErr == nil {
+			return existing, nil
+		}
 		return nil, err
 	}
 	return w, nil
@@ -78,43 +113,6 @@ func (s *walletService) GetTransactions(ctx context.Context, userID uuid.UUID, l
 		return nil, 0, err
 	}
 	return s.repo.GetTransactions(ctx, w.ID, limit, offset)
-}
-
-func (s *walletService) Topup(ctx context.Context, userID uuid.UUID, req *TopupRequest) (*models.WalletTransaction, error) {
-	var txn *models.WalletTransaction
-
-	err := s.db.WithContext(ctx).Transaction(func(dbTx *gorm.DB) error {
-		var w models.Wallet
-		if err := dbTx.Where("user_id = ?", userID).First(&w).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("wallet not found — please create wallet first")
-			}
-			return err
-		}
-
-		newBalance := w.Balance + req.Amount
-		if err := dbTx.Model(&models.Wallet{}).Where("id = ?", w.ID).Update("balance", newBalance).Error; err != nil {
-			return err
-		}
-
-		txn = &models.WalletTransaction{
-			ID:           uuid.New(),
-			CreatedAt:    time.Now(),
-			WalletID:     w.ID,
-			Type:         models.WalletTxTopup,
-			Amount:       req.Amount,
-			BalanceAfter: newBalance,
-		}
-		desc := "Wallet topup via " + req.Method
-		txn.Description = &desc
-
-		return dbTx.Create(txn).Error
-	})
-
-	if err != nil {
-		return nil, err
-	}
-	return txn, nil
 }
 
 func (s *walletService) SetPIN(ctx context.Context, userID uuid.UUID, req *SetPINRequest) error {

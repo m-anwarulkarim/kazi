@@ -68,9 +68,27 @@ type Config struct {
 	FirebaseServiceAccountJSON string `mapstructure:"FIREBASE_SERVICE_ACCOUNT_JSON"` // raw JSON string, or a path to the downloaded .json file
 
 	// SSLCommerz Payment Gateway
-	SSLStoreID   string `mapstructure:"SSL_STORE_ID"`
-	SSLStorePass string `mapstructure:"SSL_STORE_PASS"`
-	SSLSandbox   bool   `mapstructure:"SSL_SANDBOX"`
+	SSLStoreID    string `mapstructure:"SSL_STORE_ID"`
+	SSLStorePass  string `mapstructure:"SSL_STORE_PASS"`
+	SSLSandbox    bool   `mapstructure:"SSL_SANDBOX"`
+	SSLBaseURL    string `mapstructure:"SSL_BASE_URL"`
+	SSLSuccessURL string `mapstructure:"SSL_SUCCESS_URL"`
+	SSLFailURL    string `mapstructure:"SSL_FAIL_URL"`
+	SSLCancelURL  string `mapstructure:"SSL_CANCEL_URL"`
+	SSLIPNURL     string `mapstructure:"SSL_IPN_URL"`
+
+	// bKash Payment Gateway (Tokenized Checkout)
+	BKashAppKey      string `mapstructure:"BKASH_APP_KEY"`
+	BKashAppSecret   string `mapstructure:"BKASH_APP_SECRET"`
+	BKashUsername    string `mapstructure:"BKASH_USERNAME"`
+	BKashPassword    string `mapstructure:"BKASH_PASSWORD"`
+	BKashBaseURL     string `mapstructure:"BKASH_BASE_URL"`
+	BKashCallbackURL string `mapstructure:"BKASH_CALLBACK_URL"`
+
+	// Payment confirmation security
+	PaymentWebhookSecret      string `mapstructure:"PAYMENT_WEBHOOK_SECRET"`
+	SettingsEncKey            string `mapstructure:"SETTINGS_ENC_KEY"`
+	WalletTopupDevAutoConfirm bool   `mapstructure:"WALLET_TOPUP_DEV_AUTOCONFIRM"`
 
 	// AI Configuration (Gemini 2.0 Flash / LLM Engine)
 	AIProvider         string  `mapstructure:"AI_PROVIDER"`
@@ -130,7 +148,9 @@ func LoadConfig() (*Config, error) {
 		"STORAGE_PUBLIC_URL",
 		"FCM_SERVER_KEY",
 		"FIREBASE_PROJECT_ID", "FIREBASE_SERVICE_ACCOUNT_JSON",
-		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX",
+		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX", "SSL_BASE_URL", "SSL_SUCCESS_URL", "SSL_FAIL_URL", "SSL_CANCEL_URL", "SSL_IPN_URL",
+		"BKASH_APP_KEY", "BKASH_APP_SECRET", "BKASH_USERNAME", "BKASH_PASSWORD", "BKASH_BASE_URL", "BKASH_CALLBACK_URL",
+		"PAYMENT_WEBHOOK_SECRET", "WALLET_TOPUP_DEV_AUTOCONFIRM", "SETTINGS_ENC_KEY",
 		"AI_PROVIDER", "GEMINI_API_KEY", "AI_MAX_TOKENS", "AI_TEMPERATURE", "AI_CACHE_TTL", "AI_RATE_LIMIT_PER_USER",
 		"ANTHROPIC_API_KEY", "ANTHROPIC_MODEL",
 		"GOOGLE_CLIENT_ID",
@@ -213,6 +233,56 @@ func LoadConfig() (*Config, error) {
 	}
 	if cfg.SMTPHost != "" && cfg.SMTPUsername != "" && cfg.SMTPPassword != "" {
 		cfg.SMTPEnabled = true
+	}
+
+	// Default to official bKash Tokenized Checkout Sandbox credentials if not provided
+	if cfg.BKashBaseURL == "" {
+		cfg.BKashBaseURL = "https://tokenized.sandbox.bka.sh/v1.2.0-beta"
+	}
+	if cfg.BKashAppKey == "" {
+		cfg.BKashAppKey = "4f6o0cjiki2rfm34kfdadl1eqq"
+	}
+	if cfg.BKashAppSecret == "" {
+		cfg.BKashAppSecret = "2is7hdktrekvrbljjh44ll3d9l1dtjo4pasmjvs5vl5qr3fug4b"
+	}
+	if cfg.BKashUsername == "" {
+		cfg.BKashUsername = "sandboxTokenizedUser02"
+	}
+	if cfg.BKashPassword == "" {
+		cfg.BKashPassword = "sandboxTokenizedUser02@12345"
+	}
+	if cfg.BKashCallbackURL == "" {
+		cfg.BKashCallbackURL = cfg.ClientURL + "/api/v1/payments/bkash/callback"
+	}
+
+	// Default to official SSLCommerz Sandbox credentials if not provided
+	if cfg.SSLStoreID == "" {
+		cfg.SSLStoreID = "testbox"
+	}
+	if cfg.SSLStorePass == "" {
+		cfg.SSLStorePass = "qwerty"
+	}
+	if !viper.IsSet("SSL_SANDBOX") {
+		cfg.SSLSandbox = true
+	}
+	if cfg.SSLBaseURL == "" {
+		if cfg.SSLSandbox {
+			cfg.SSLBaseURL = "https://sandbox.sslcommerz.com"
+		} else {
+			cfg.SSLBaseURL = "https://securepay.sslcommerz.com"
+		}
+	}
+	if cfg.SSLSuccessURL == "" {
+		cfg.SSLSuccessURL = cfg.ClientURL + "/api/v1/payments/ssl/callback"
+	}
+	if cfg.SSLFailURL == "" {
+		cfg.SSLFailURL = cfg.ClientURL + "/api/v1/payments/ssl/callback"
+	}
+	if cfg.SSLCancelURL == "" {
+		cfg.SSLCancelURL = cfg.ClientURL + "/api/v1/payments/ssl/callback"
+	}
+	if cfg.SSLIPNURL == "" {
+		cfg.SSLIPNURL = cfg.ClientURL + "/api/v1/payments/ssl/ipn"
 	}
 
 	return &cfg, nil

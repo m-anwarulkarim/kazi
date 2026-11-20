@@ -25,6 +25,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/blog"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
@@ -42,8 +43,11 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/modules/upload"
 	"github.com/kazi/delivery-platform/internal/modules/wallet"
+	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/search"
+	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/kazi/delivery-platform/internal/storage"
@@ -71,6 +75,7 @@ func main() {
 		zapLog.Fatal("Failed to load environment configuration", zap.Error(err))
 	}
 	zapLog.Info("Configuration loaded", zap.String("env", cfg.AppEnv), zap.String("port", cfg.AppPort))
+	settingscrypt.Configure(cfg.SettingsEncKey, cfg.JWTAccessSecret)
 
 	// Database (PostgreSQL via PgBouncer)
 	db, err := database.ConnectPostgres(cfg)
@@ -161,25 +166,46 @@ func main() {
 
 	orderRepo := order.NewOrderRepository(db)
 	orderService := order.NewOrderService(orderRepo, db, producer)
-	orderHandler := order.NewOrderHandler(orderService, trackingHub, db)
+	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsService.SetPusher(pushSender)
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
+	logisticsHandler.SetAuthService(authService)
 
 	paymentRepo := payment.NewPaymentRepository(db)
-	var paymentService payment.PaymentService
-	if cfg.SSLStoreID != "" {
-		paymentService = payment.NewPaymentServiceWithSSL(paymentRepo, db, producer, cfg.SSLStoreID, cfg.SSLStorePass, cfg.SSLSandbox)
-		zapLog.Info("Payment: SSLCommerz enabled", zap.Bool("sandbox", cfg.SSLSandbox))
-	} else {
-		paymentService = payment.NewPaymentService(paymentRepo, db, producer)
-	}
+	paymentService := payment.NewPaymentServiceWithSSL(paymentRepo, db, producer, cfg.SSLStoreID, cfg.SSLStorePass, cfg.SSLSandbox)
+
+	sslClient := sslcommerz.NewClient(sslcommerz.Config{
+		BaseURL:    cfg.SSLBaseURL,
+		StoreID:    cfg.SSLStoreID,
+		StorePass:  cfg.SSLStorePass,
+		IsSandbox:  cfg.SSLSandbox,
+		SuccessURL: cfg.SSLSuccessURL,
+		FailURL:    cfg.SSLFailURL,
+		CancelURL:  cfg.SSLCancelURL,
+		IPNURL:     cfg.SSLIPNURL,
+	}, zapLog)
+	paymentService.SetSSLClient(sslClient)
+	zapLog.Info("Payment: SSLCommerz Gateway enabled", zap.String("baseURL", cfg.SSLBaseURL), zap.Bool("sandbox", cfg.SSLSandbox))
+
+	bkashClient := bkash.NewClient(bkash.Config{
+		BaseURL:     cfg.BKashBaseURL,
+		AppKey:      cfg.BKashAppKey,
+		AppSecret:   cfg.BKashAppSecret,
+		Username:    cfg.BKashUsername,
+		Password:    cfg.BKashPassword,
+		CallbackURL: cfg.BKashCallbackURL,
+	}, rdb, zapLog)
+	paymentService.SetBKashClient(bkashClient)
+	zapLog.Info("Payment: bKash Tokenized Checkout enabled", zap.String("baseURL", cfg.BKashBaseURL))
+
 	paymentHandler := payment.NewPaymentHandler(paymentService)
 
 	adminRepo := admin.NewAdminRepository(db)
 	adminService := admin.NewAdminService(adminRepo, rdb)
+	adminService.SetOrderStatusService(orderService)
 	adminHandler := admin.NewAdminHandler(adminService, s3Client)
 
 	notifHub := notification.NewNotificationHub(rdb, cfg.JWTAccessSecret)
@@ -196,7 +222,12 @@ func main() {
 	reviewHandler := review.NewReviewHandler(reviewService)
 
 	walletRepo := wallet.NewWalletRepository(db)
-	walletService := wallet.NewWalletService(walletRepo, db, rdb)
+	walletService := wallet.NewWalletService(walletRepo, db, rdb,
+		wallet.WithDevAutoConfirm(cfg.WalletTopupDevAutoConfirm && !strings.EqualFold(cfg.AppEnv, "production")),
+		wallet.WithBKashClient(bkashClient),
+		wallet.WithSSLClient(sslClient))
+	paymentService.SetWalletService(walletService)
+	paymentHandler.ConfigureSecurity(walletService, cfg.PaymentWebhookSecret, cfg.ClientURL)
 	walletHandler := wallet.NewWalletHandler(walletService)
 
 	promoRepo := promotion.NewPromotionRepository(db)
@@ -236,6 +267,8 @@ func main() {
 	aiHandler := ai.NewAIHandler(aiService)
 	platformHandler := platform.NewHandler(db, rdb, aiService)
 	platformHandler.SetNotifHub(notifHub)
+	platformHandler.SetOrderService(orderService)
+	platformHandler.SetLogisticsService(logisticsService)
 
 	// Smart Weather & Time-of-Day Contextual Notification Engine (Phase 2)
 	smartNotifEngine := smartnotif.NewEngine(db, rdb, notifService, zapLog)
@@ -345,15 +378,18 @@ func main() {
 		})
 
 		api.Route("/orders", func(r chi.Router) {
-			orderHandler.RegisterRoutes(r, authMiddleware)
+			orderHandler.RegisterRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
 		api.Route("/logistics", func(r chi.Router) {
 			logisticsHandler.RegisterRoutes(r, authMiddleware)
-			logisticsHandler.RegisterExtendedRoutes(r, authMiddleware)
+			logisticsHandler.RegisterExtendedRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
 		api.Route("/payments", func(r chi.Router) {
+			paymentHandler.RegisterRoutes(r, authMiddleware)
+		})
+		api.Route("/payment", func(r chi.Router) {
 			paymentHandler.RegisterRoutes(r, authMiddleware)
 		})
 
@@ -362,6 +398,7 @@ func main() {
 			adminHandler.RegisterExtendedRoutes(r, authMiddleware)
 			blogHandler.RegisterAdminRoutes(r, authMiddleware)
 			platformHandler.RegisterAdminRoutes(r, authMiddleware)
+			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
 		})
 
 		api.Route("/notifications", func(r chi.Router) {
@@ -412,7 +449,7 @@ func main() {
 		})
 
 		api.Route("/verticals", func(r chi.Router) {
-			platformHandler.RegisterVerticalsRoutes(r, authMiddleware)
+			platformHandler.RegisterVerticalsRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 	})
 

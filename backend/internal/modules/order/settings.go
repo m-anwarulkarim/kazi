@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+
+	"github.com/kazi/delivery-platform/internal/settingscrypt"
 )
 
 // paymentMethodSettingKey maps a checkout payment method id to its
@@ -87,5 +89,5 @@ func (s *orderService) getSettingString(ctx context.Context, group, key, fallbac
 	if err := json.Unmarshal([]byte(raw), &v); err != nil {
 		return fallback
 	}
-	return v
+	return settingscrypt.MustDecrypt(v)
 }

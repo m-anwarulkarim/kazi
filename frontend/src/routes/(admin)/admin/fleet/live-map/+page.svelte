@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
+	import { getRiderEta } from '$lib/utils/rider-eta';
 	import {
 		MapPin,
 		Bike,
@@ -16,7 +18,8 @@
 		Activity,
 		Users,
 		CheckCircle2,
-		Clock
+		Clock,
+		AlertCircle
 	} from 'lucide-svelte';
 
 	interface DriverItem {
@@ -33,11 +36,90 @@
 		user?: { full_name?: string; phone?: string };
 	}
 
-	let loading = $state(true);
+	interface ActiveOrder {
+		id: string;
+		order_number: string;
+		status: string;
+		driver_id?: string | null;
+		customer_name?: string;
+		merchant_name?: string;
+		driver_name?: string;
+		delivery_address?: string;
+		delivery_lat?: number | null;
+		delivery_lng?: number | null;
+		rider_lat?: number | null;
+		rider_lng?: number | null;
+		rider_location_updated_at?: string | null;
+	}
+
+	const isBn = $derived(i18n.isBangla);
+	const TERMINAL_STATUSES = ['delivered', 'cancelled', 'refunded', 'completed'];
+	const STALE_GPS_SEC = 5 * 60;
+	const REFRESH_MS = 15000;
+
+	let loading = $state(true); // first load + manual refresh only (silent refreshes never blank the page)
 	let drivers = $state<DriverItem[]>([]);
+	let activeOrders = $state<ActiveOrder[]>([]);
+	let refreshError = $state('');
+	let lastUpdatedMs = $state(0);
+	let nowMs = $state(Date.now());
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let autoRefresh = $state(true);
 	let timer: ReturnType<typeof setInterval> | null = null;
+	let clockTimer: ReturnType<typeof setInterval> | null = null;
+	let activeRequestId = 0;
+
+	// ── safe HTML for map popups (rider names / plates are user supplied) ────────
+	function esc(v: unknown): string {
+		return String(v ?? '')
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
+	function gpsAgeSec(d: DriverItem): number | null {
+		if (!d.last_location_update) return null;
+		const ts = Date.parse(d.last_location_update);
+		if (!Number.isFinite(ts)) return null;
+		return Math.max(0, Math.floor((nowMs - ts) / 1000));
+	}
+
+	function ageLabel(sec: number | null): string {
+		if (sec === null) return isBn ? 'অজানা' : 'unknown';
+		if (sec < 60) return isBn ? 'এইমাত্র' : 'just now';
+		const m = Math.floor(sec / 60);
+		if (m < 60) return isBn ? `${m} মি. আগে` : `${m} min ago`;
+		const h = Math.floor(m / 60);
+		if (h < 24) return isBn ? `${h} ঘণ্টা আগে` : `${h}h ago`;
+		const days = Math.floor(h / 24);
+		return isBn ? `${days} দিন আগে` : `${days}d ago`;
+	}
+
+	const statusLabel = (s: string) =>
+		s === 'online'
+			? isBn ? 'অনলাইন' : 'Online'
+			: s === 'busy'
+				? isBn ? 'ব্যস্ত' : 'Busy'
+				: isBn ? 'অফলাইন' : 'Offline';
+
+	let orderEtas = $derived(
+		activeOrders
+			.filter((o) => o.driver_id && !TERMINAL_STATUSES.includes((o.status || '').toLowerCase()))
+			.map((o) => ({
+				order: o,
+				eta: getRiderEta(
+					o.rider_lat,
+					o.rider_lng,
+					o.delivery_lat,
+					o.delivery_lng,
+					o.rider_location_updated_at
+				)
+			}))
+			.filter((x) => x.eta !== null)
+	);
+	let etaByDriver = $derived(new Map(orderEtas.map((x) => [x.order.driver_id as string, x])));
 
 	let filteredDrivers = $derived(
 		statusFilter === 'all'
@@ -48,6 +130,13 @@
 	let onlineCount = $derived(drivers.filter((d) => d.status === 'online').length);
 	let busyCount = $derived(drivers.filter((d) => d.status === 'busy').length);
 	let offlineCount = $derived(drivers.filter((d) => d.status === 'offline').length);
+	let staleCount = $derived(
+		drivers.filter((d) => {
+			if (d.status === 'offline') return false;
+			const a = gpsAgeSec(d);
+			return a === null || a > STALE_GPS_SEC;
+		}).length
+	);
 
 	let mapMarkers = $derived<MapMarker[]>(
 		filteredDrivers
@@ -55,58 +144,99 @@
 			.map((d) => {
 				const lat = d.current_location!.lat;
 				const lng = d.current_location!.lng;
-				const name = d.user?.full_name || `রাইডার #${d.id.slice(0, 6)}`;
+				const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+				const etaInfo = etaByDriver.get(d.id);
+				const etaLine = etaInfo?.eta
+					? `<div style="margin-top:4px;color:#5B4DFF;font-weight:600;">${isBn ? 'অর্ডার' : 'Order'} #${esc(etaInfo.order.order_number)}: ${isBn ? 'কাস্টমার' : 'customer'} ${esc(etaInfo.eta.distanceText)} · ~${esc(etaInfo.eta.minutesText)}</div>`
+					: '';
+				const age = gpsAgeSec(d);
+				const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC);
 				const color =
-					d.status === 'online' ? '#10B981' : d.status === 'busy' ? '#F59E0B' : '#64748B';
-				const statusLabel =
-					d.status === 'online' ? 'অনলাইন' : d.status === 'busy' ? 'অর্ডারে ব্যস্ত' : 'অফলাইন';
+					stale || d.status === 'offline'
+						? '#94A3B8'
+						: d.status === 'online'
+							? '#10B981'
+							: '#F59E0B';
+				const st = statusLabel(d.status);
 				return {
 					id: d.id,
 					lat,
 					lng,
 					kind: 'rider',
 					color,
-					label: `${name} (${statusLabel})`,
+					label: `${name} (${st})${stale ? ' ⚠' : ''}`,
 					popup: `<div style="font-size:12px;min-width:170px;">
-						<div style="font-weight:700;margin-bottom:4px;">${name}</div>
-						<div>স্ট্যাটাস: <b>${statusLabel}</b></div>
-						<div>গাড়ি: ${d.vehicle_type || 'bike'} ${d.vehicle_number ? `(${d.vehicle_number})` : ''}</div>
-						<div>ফোন: ${d.user?.phone || 'N/A'}</div>
-						<div>রেটিং: ⭐ ${(d.rating_avg || 5).toFixed(1)} | ট্রিপ: ${d.total_deliveries || 0}</div>
-						<div style="color:#64748b;font-size:10px;margin-top:4px;">লাইভ GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})</div>
+						<div style="font-weight:700;margin-bottom:4px;">${esc(name)}</div>
+						<div>${isBn ? 'স্ট্যাটাস' : 'Status'}: <b>${esc(st)}</b></div>
+						<div>${isBn ? 'গাড়ি' : 'Vehicle'}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
+						<div>${isBn ? 'ফোন' : 'Phone'}: ${esc(d.user?.phone || 'N/A')}</div>
+						<div>${isBn ? 'রেটিং' : 'Rating'}: ⭐ ${esc((d.rating_avg || 5).toFixed(1))} | ${isBn ? 'ট্রিপ' : 'Trips'}: ${esc(d.total_deliveries || 0)}</div>
+						${etaLine}
+						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${isBn ? 'GPS সর্বশেষ' : 'GPS last seen'}: ${esc(ageLabel(age))}${stale ? (isBn ? ' — পুরনো লোকেশন হতে পারে' : ' — location may be outdated') : ''}</div>
 					</div>`
 				};
 			})
 	);
 
-	async function loadFleet() {
+	async function loadFleet(silent = false) {
+		const reqId = ++activeRequestId;
+		if (!silent) loading = true;
 		try {
-			loading = true;
-			const res = await api.get<DriverItem[]>('/admin/fleet/drivers');
+			const [res, overview] = await Promise.all([
+				api.get<DriverItem[]>('/admin/fleet/drivers'),
+				api.get<{ orders?: ActiveOrder[] }>('/admin/dispatch/overview').catch(() => null)
+			]);
+			if (reqId !== activeRequestId) return;
 			if (res.success && Array.isArray(res.data)) {
 				drivers = res.data;
+				refreshError = '';
+				lastUpdatedMs = Date.now();
+			} else {
+				throw new Error(res.message || 'fleet request failed');
 			}
-		} catch (err) {
-			toast.error('রাইডার ফ্লিট ডাটা লোড করতে সমস্যা হয়েছে');
+			if (overview?.success && Array.isArray(overview.data?.orders)) {
+				activeOrders = overview.data.orders;
+			}
+		} catch {
+			if (reqId !== activeRequestId) return;
+			refreshError = isBn
+				? 'ফ্লিট ডাটা আপডেট করা যায়নি — দেখানো তথ্য পুরনো হতে পারে।'
+				: 'Could not refresh fleet data — what you see may be outdated.';
+			if (!silent) toast.error(refreshError);
 		} finally {
-			loading = false;
+			if (reqId === activeRequestId) loading = false;
 		}
+	}
+
+	function tick() {
+		if (autoRefresh && !document.hidden) loadFleet(true);
+	}
+	function onVisibility() {
+		if (!document.hidden && autoRefresh) loadFleet(true);
 	}
 
 	onMount(() => {
 		loadFleet();
-		timer = setInterval(() => {
-			if (autoRefresh) loadFleet();
-		}, 15000);
+		timer = setInterval(tick, REFRESH_MS);
+		clockTimer = setInterval(() => (nowMs = Date.now()), 10000);
+		document.addEventListener('visibilitychange', onVisibility);
 	});
 
 	onDestroy(() => {
 		if (timer) clearInterval(timer);
+		if (clockTimer) clearInterval(clockTimer);
+		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+	});
+
+	const updatedLabel = $derived.by(() => {
+		if (!lastUpdatedMs) return '';
+		const s = Math.max(0, Math.floor((nowMs - lastUpdatedMs) / 1000));
+		return isBn ? `আপডেট: ${s < 5 ? 'এইমাত্র' : `${s} সেকেন্ড আগে`}` : `Updated ${s < 5 ? 'just now' : `${s}s ago`}`;
 	});
 </script>
 
 <svelte:head>
-	<title>লাইভ ফ্লিট ম্যাপ | KAZI SuperApp Admin</title>
+	<title>{isBn ? 'লাইভ ফ্লিট ম্যাপ' : 'Live Fleet Map'} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -115,45 +245,59 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<MapPin class="w-7 h-7 text-[#5B4DFF]" />
-				<span>লাইভ ফ্লিট জিপিএস ট্র্যাকিং (Fleet Live Map)</span>
+				<span>{isBn ? 'লাইভ ফ্লিট জিপিএস ট্র্যাকিং (Fleet Live Map)' : 'Live Fleet GPS Tracking'}</span>
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				PostGIS ও Leaflet সমন্বিত রিয়েল-টাইম রাইডার অবস্থান ও ডেলিভারি ফ্লিট মনিটরিং
+				{isBn
+					? 'PostGIS ও Leaflet সমন্বিত রিয়েল-টাইম রাইডার অবস্থান ও ডেলিভারি ফ্লিট মনিটরিং'
+					: 'Real-time rider locations and delivery fleet monitoring (PostGIS + Leaflet)'}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-2 flex-wrap">
 			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold px-3 py-1">
 				<Radio class="w-3.5 h-3.5 mr-1 animate-pulse" />
-				{onlineCount} অনলাইন · {busyCount} ব্যস্ত
+				{onlineCount} {isBn ? 'অনলাইন' : 'online'} · {busyCount} {isBn ? 'ব্যস্ত' : 'busy'}
 			</Badge>
+			{#if updatedLabel}
+				<span class="text-[11px] text-slate-400" aria-live="polite">{updatedLabel}</span>
+			{/if}
 			<Button
 				variant="outline"
 				size="sm"
 				class="rounded-xl text-xs"
+				aria-pressed={autoRefresh}
 				onclick={() => (autoRefresh = !autoRefresh)}
 			>
 				<Clock class="w-3.5 h-3.5 mr-1.5" />
-				অটো-রিফ্রেশ: {autoRefresh ? 'চালু' : 'বন্ধ'}
+				{isBn ? 'অটো-রিফ্রেশ' : 'Auto-refresh'}: {autoRefresh ? (isBn ? 'চালু' : 'On') : isBn ? 'বন্ধ' : 'Off'}
 			</Button>
 			<Button
 				variant="outline"
 				size="icon"
 				class="h-9 w-9 rounded-xl border-slate-200"
-				onclick={loadFleet}
+				onclick={() => loadFleet()}
 				disabled={loading}
+				aria-label={isBn ? 'রিফ্রেশ' : 'Refresh'}
 			>
 				<RefreshCw class="w-4 h-4 {loading ? 'animate-spin' : ''}" />
 			</Button>
 		</div>
 	</div>
 
+	{#if refreshError}
+		<div role="alert" class="p-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium flex items-center justify-between gap-2">
+			<span class="flex items-center gap-2"><AlertCircle class="w-4 h-4 shrink-0" />{refreshError}</span>
+			<button type="button" onclick={() => loadFleet()} class="font-bold underline cursor-pointer">{isBn ? 'আবার চেষ্টা' : 'Retry'}</button>
+		</div>
+	{/if}
+
 	<!-- KPI Row -->
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
 		<Card class="rounded-2xl border-slate-200/80">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-medium">মোট রাইডার</p>
+					<p class="text-xs text-slate-500 font-medium">{isBn ? 'মোট রাইডার' : 'Total riders'}</p>
 					<p class="text-2xl font-black text-slate-900 dark:text-white">{drivers.length}</p>
 				</div>
 				<Users class="w-7 h-7 text-[#5B4DFF]" />
@@ -162,7 +306,7 @@
 		<Card class="rounded-2xl border-emerald-200/80 bg-emerald-50/30">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-emerald-700 font-medium">অনলাইন ফ্রি</p>
+					<p class="text-xs text-emerald-700 font-medium">{isBn ? 'অনলাইন ফ্রি' : 'Online & free'}</p>
 					<p class="text-2xl font-black text-emerald-700">{onlineCount}</p>
 				</div>
 				<CheckCircle2 class="w-7 h-7 text-emerald-600" />
@@ -171,7 +315,7 @@
 		<Card class="rounded-2xl border-amber-200/80 bg-amber-50/30">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-amber-700 font-medium">ডেলিভারিতে ব্যস্ত</p>
+					<p class="text-xs text-amber-700 font-medium">{isBn ? 'ডেলিভারিতে ব্যস্ত' : 'Busy on a job'}</p>
 					<p class="text-2xl font-black text-amber-700">{busyCount}</p>
 				</div>
 				<Bike class="w-7 h-7 text-amber-600" />
@@ -180,8 +324,13 @@
 		<Card class="rounded-2xl border-slate-200/80">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-medium">অফলাইন</p>
+					<p class="text-xs text-slate-500 font-medium">{isBn ? 'অফলাইন' : 'Offline'}</p>
 					<p class="text-2xl font-black text-slate-700 dark:text-slate-300">{offlineCount}</p>
+					{#if staleCount > 0}
+						<p class="text-[10px] text-amber-600 font-semibold mt-0.5">
+							{isBn ? `${staleCount}জনের GPS পুরনো` : `${staleCount} with outdated GPS`}
+						</p>
+					{/if}
 				</div>
 				<Activity class="w-7 h-7 text-slate-400" />
 			</CardContent>
@@ -189,16 +338,17 @@
 	</div>
 
 	<!-- Filter Pills -->
-	<div class="flex items-center gap-2 flex-wrap">
+	<div class="flex items-center gap-2 flex-wrap" role="group" aria-label={isBn ? 'রাইডার ফিল্টার' : 'Rider filter'}>
 		{#each [
-			{ id: 'all', label: `সব (${drivers.length})` },
-			{ id: 'online', label: `অনলাইন (${onlineCount})` },
-			{ id: 'busy', label: `ব্যস্ত (${busyCount})` },
-			{ id: 'offline', label: `অফলাইন (${offlineCount})` }
-		] as tab}
+			{ id: 'all', label: isBn ? `সব (${drivers.length})` : `All (${drivers.length})` },
+			{ id: 'online', label: isBn ? `অনলাইন (${onlineCount})` : `Online (${onlineCount})` },
+			{ id: 'busy', label: isBn ? `ব্যস্ত (${busyCount})` : `Busy (${busyCount})` },
+			{ id: 'offline', label: isBn ? `অফলাইন (${offlineCount})` : `Offline (${offlineCount})` }
+		] as tab (tab.id)}
 			<button
 				type="button"
-				onclick={() => (statusFilter = tab.id as any)}
+				onclick={() => (statusFilter = tab.id as typeof statusFilter)}
+				aria-pressed={statusFilter === tab.id}
 				class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer {statusFilter === tab.id
 					? 'bg-[#5B4DFF] text-white shadow-sm'
 					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'}"
@@ -218,39 +368,81 @@
 				height="h-[460px]"
 				fitBounds={mapMarkers.length > 1}
 			/>
+			<p class="text-[10px] text-slate-400 mt-2 px-1">
+				{isBn
+					? 'ধূসর মার্কার = অফলাইন অথবা ৫ মিনিটের বেশি পুরনো GPS।'
+					: 'Grey marker = offline or GPS older than 5 minutes.'}
+			</p>
 		</CardContent>
 	</Card>
+
+	<!-- Active Delivery ETAs -->
+	{#if orderEtas.length > 0}
+		<Card class="rounded-3xl border-slate-200/80 overflow-hidden">
+			<CardHeader class="border-b border-slate-100 pb-4">
+				<CardTitle class="text-base font-bold">
+					{isBn ? 'চলমান ডেলিভারি ETA' : 'Active delivery ETAs'} ({orderEtas.length})
+				</CardTitle>
+			</CardHeader>
+			<CardContent class="p-0 divide-y divide-slate-100">
+				{#each orderEtas as x (x.order.id)}
+					<div class="px-4 py-3 flex items-center justify-between gap-3 text-xs {x.eta?.stale ? 'opacity-60' : ''}">
+						<div class="min-w-0">
+							<div class="font-bold text-slate-900 dark:text-white">#{x.order.order_number}</div>
+							<div class="text-slate-500 truncate">
+								{x.order.driver_name || (isBn ? 'রাইডার' : 'Rider')} → {x.order.customer_name || (isBn ? 'কাস্টমার' : 'Customer')}
+							</div>
+						</div>
+						<div class="text-right shrink-0 font-semibold text-[#5B4DFF]">
+							{x.eta?.distanceText} · ~{x.eta?.minutesText}
+							{#if x.eta?.stale}
+								<div class="text-[10px] text-amber-600 font-medium">{isBn ? 'পুরনো লোকেশন' : 'Outdated location'}</div>
+							{/if}
+						</div>
+					</div>
+				{/each}
+			</CardContent>
+		</Card>
+	{/if}
 
 	<!-- Fleet Table -->
 	<Card class="rounded-3xl border-slate-200/80 overflow-hidden">
 		<CardHeader class="border-b border-slate-100 pb-4">
-			<CardTitle class="text-base font-bold">ফ্লিট রাইডার তালিকা ({filteredDrivers.length})</CardTitle>
+			<CardTitle class="text-base font-bold">
+				{isBn ? 'ফ্লিট রাইডার তালিকা' : 'Fleet riders'} ({filteredDrivers.length})
+			</CardTitle>
 		</CardHeader>
 		<CardContent class="p-0 overflow-x-auto">
 			<Table.Root>
 				<Table.TableHeader>
 					<Table.TableRow class="bg-slate-50/70">
-						<Table.TableHead class="text-xs font-bold">রাইডার</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">বাহন ও নম্বর</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">স্ট্যাটাস</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">রেটিং</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">ট্রিপ</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">GPS অবস্থান</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'রাইডার' : 'Rider'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'বাহন ও নম্বর' : 'Vehicle'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'রেটিং' : 'Rating'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'ট্রিপ' : 'Trips'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'GPS অবস্থান' : 'GPS location'}</Table.TableHead>
 					</Table.TableRow>
 				</Table.TableHeader>
 				<Table.TableBody>
 					{#if filteredDrivers.length === 0}
 						<Table.TableRow>
 							<Table.TableCell colspan={6} class="text-center py-8 text-sm text-slate-400">
-								কোনো রাইডার পাওয়া যায়নি
+								{isBn ? 'কোনো রাইডার পাওয়া যায়নি' : 'No riders found'}
 							</Table.TableCell>
 						</Table.TableRow>
 					{:else}
-						{#each filteredDrivers as d}
+						{#each filteredDrivers as d (d.id)}
+							{@const age = gpsAgeSec(d)}
+							{@const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC)}
 							<Table.TableRow>
 								<Table.TableCell>
-									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || `রাইডার #${d.id.slice(0, 6)}`}</div>
-									<div class="text-[11px] text-slate-500">{d.user?.phone || '-'}</div>
+									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`)}</div>
+									<div class="text-[11px] text-slate-500">
+										{#if d.user?.phone}
+											<a href="tel:{d.user.phone}" class="hover:underline">{d.user.phone}</a>
+										{:else}-{/if}
+									</div>
 								</Table.TableCell>
 								<Table.TableCell class="text-xs">
 									<span class="capitalize font-semibold">{d.vehicle_type || 'bike'}</span>
@@ -264,7 +456,7 @@
 										: d.status === 'busy'
 											? 'bg-amber-100 text-amber-700'
 											: 'bg-slate-100 text-slate-600'}>
-										{d.status === 'online' ? 'অনলাইন' : d.status === 'busy' ? 'ব্যস্ত' : 'অফলাইন'}
+										{statusLabel(d.status)}
 									</Badge>
 								</Table.TableCell>
 								<Table.TableCell class="text-xs font-semibold">
@@ -277,8 +469,11 @@
 								<Table.TableCell class="text-[11px] font-mono text-slate-500">
 									{#if d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)}
 										{d.current_location.lat.toFixed(4)}, {d.current_location.lng.toFixed(4)}
+										<div class="font-sans text-[10px] {stale ? 'text-amber-600 font-semibold' : 'text-slate-400'}">
+											{ageLabel(age)}{stale ? (isBn ? ' · পুরনো' : ' · outdated') : ''}
+										</div>
 									{:else}
-										<span class="text-slate-400 italic">GPS সিগন্যাল নেই</span>
+										<span class="text-slate-400 italic font-sans">{isBn ? 'GPS সিগন্যাল নেই' : 'No GPS signal'}</span>
 									{/if}
 								</Table.TableCell>
 							</Table.TableRow>

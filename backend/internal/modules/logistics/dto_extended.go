@@ -90,6 +90,8 @@ type RequestCashoutRequest struct {
 	AccountName   string `json:"account_name,omitempty"`
 	BankName      string `json:"bank_name,omitempty"`
 	SaveAccount   bool   `json:"save_account,omitempty"`
+
+	IdempotencyKey string `json:"-"`
 }
 
 type CashoutSummary struct {
@@ -102,6 +104,13 @@ type CashoutSummary struct {
 	MinCashout         int64                `json:"min_cashout"`
 	MaxDailyCashout    int64                `json:"max_daily_cashout"`
 	TodayCashedOut     int64                `json:"today_cashed_out"`
+	CashHeld           int64                `json:"cash_held"`
+	CashNetted         int64                `json:"cash_netted"`
+	DepositRequired    int64                `json:"deposit_required"`
+	CashLimit          int64                `json:"cash_limit"`
+	CashRemaining      int64                `json:"cash_remaining"`
+	CashUsedPct        int                  `json:"cash_used_pct"`
+	CashLevel          string               `json:"cash_level"`
 	SavedPayoutAccount *DriverPayoutAccount `json:"saved_payout_account,omitempty"`
 }
 
@@ -119,11 +128,11 @@ type BatchOrderResponse struct {
 }
 
 type BatchItemDetail struct {
-	Sequence       int    `json:"sequence"`
-	OrderID        string `json:"order_id"`
-	OrderNumber    string `json:"order_number"`
-	DeliveryAddr   string `json:"delivery_address"`
-	Status         string `json:"status"`
+	Sequence     int    `json:"sequence"`
+	OrderID      string `json:"order_id"`
+	OrderNumber  string `json:"order_number"`
+	DeliveryAddr string `json:"delivery_address"`
+	Status       string `json:"status"`
 }
 
 type UpdateBatchItemRequest struct {
@@ -195,11 +204,11 @@ type ETAResponse struct {
 	RoadDistanceKm     float64 `json:"road_distance_km"`
 	SurgeMultiplier    float64 `json:"surge_multiplier"`
 	TrafficFactor      float64 `json:"traffic_factor"`
-	TrafficLevel       string  `json:"traffic_level"`       // low, moderate, heavy
-	TrafficLabel       string  `json:"traffic_label"`       // Smooth Traffic, Moderate Traffic, Heavy Traffic
-	TrafficLabelBn     string  `json:"traffic_label_bn"`    // স্বাভাবিক ট্রাফিক, মাঝারি যানজট, তীব্র যানজট
-	ArrivalTime        string  `json:"arrival_time"`        // e.g. "09:42 PM"
-	OptimalRouteHint   string  `json:"optimal_route_hint"`  // English hint
+	TrafficLevel       string  `json:"traffic_level"`         // low, moderate, heavy
+	TrafficLabel       string  `json:"traffic_label"`         // Smooth Traffic, Moderate Traffic, Heavy Traffic
+	TrafficLabelBn     string  `json:"traffic_label_bn"`      // স্বাভাবিক ট্রাফিক, মাঝারি যানজট, তীব্র যানজট
+	ArrivalTime        string  `json:"arrival_time"`          // e.g. "09:42 PM"
+	OptimalRouteHint   string  `json:"optimal_route_hint"`    // English hint
 	OptimalRouteHintBn string  `json:"optimal_route_hint_bn"` // Bengali hint
 }
 
@@ -215,15 +224,17 @@ type RequestRideRequest struct {
 	DropoffAddress string  `json:"dropoff_address,omitempty"`
 	PaymentMethod  string  `json:"payment_method,omitempty"`
 	ExpectedFare   *int64  `json:"expected_fare,omitempty"`
+	CustomerName   string  `json:"customer_name,omitempty"`
+	CustomerPhone  string  `json:"customer_phone,omitempty"`
 }
 
 type RideFareEstimate struct {
-	BaseFare        int64   `json:"base_fare"`
-	DistanceFare    int64   `json:"distance_fare"`
-	SurgeMultiplier float64 `json:"surge_multiplier"`
-	TotalFare       int64   `json:"total_fare"`
-	EstimatedMinutes int    `json:"estimated_minutes"`
-	DistanceKm      float64 `json:"distance_km"`
+	BaseFare         int64   `json:"base_fare"`
+	DistanceFare     int64   `json:"distance_fare"`
+	SurgeMultiplier  float64 `json:"surge_multiplier"`
+	TotalFare        int64   `json:"total_fare"`
+	EstimatedMinutes int     `json:"estimated_minutes"`
+	DistanceKm       float64 `json:"distance_km"`
 }
 
 type RideStatusUpdate struct {
@@ -237,7 +248,7 @@ type CancelRideRequest struct {
 }
 
 type RateRideRequest struct {
-	Rating int16  `json:"rating" validate:"required,min=1,max=5"`
+	Rating int16 `json:"rating" validate:"required,min=1,max=5"`
 }
 
 type GeocodeLocation struct {

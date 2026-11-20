@@ -20,8 +20,8 @@ type SetMemberLimitRequest struct {
 }
 
 type GroupDashboard struct {
-	Group        *GroupAccount `json:"group"`
-	TotalSpent   int64         `json:"total_spent"`
-	MemberCount  int           `json:"member_count"`
-	BudgetUsed   float64       `json:"budget_used_percent"`
+	Group       *GroupAccount `json:"group"`
+	TotalSpent  int64         `json:"total_spent"`
+	MemberCount int           `json:"member_count"`
+	BudgetUsed  float64       `json:"budget_used_percent"`
 }

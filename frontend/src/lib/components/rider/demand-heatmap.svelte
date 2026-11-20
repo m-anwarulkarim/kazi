@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -61,14 +62,14 @@
 	}
 
 	let {
-		riderLat = 23.7461,
-		riderLng = 90.3742,
+		riderLat = 0,
+		riderLng = 0,
 		vehicleType = 'motorcycle',
 		compact = false
 	}: Props = $props();
 
-	let effectiveLat = $derived(riderLat && riderLat !== 0 ? riderLat : 23.7461);
-	let effectiveLng = $derived(riderLng && riderLng !== 0 ? riderLng : 90.3742);
+	let effectiveLat = $derived(riderLat && riderLat !== 0 ? riderLat : userLocation.lat);
+	let effectiveLng = $derived(riderLng && riderLng !== 0 ? riderLng : userLocation.lng);
 
 	let zones = $state<HeatmapZone[]>([]);
 	let loading = $state(true);

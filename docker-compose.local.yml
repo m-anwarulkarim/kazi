@@ -1,0 +1,37 @@
+# ==============================================================================
+# KAZI — LOCAL DEV MODE
+#
+#   * Infrastructure (Postgres, PgBouncer, Redis, Kafka, NATS, Meilisearch, SeaweedFS,
+#     Nginx, Kong) runs in Docker.
+#   * The Go backend (API + worker) and the SvelteKit frontend run on THIS machine
+#     (go run / npm run dev) for instant reload and easy debugging.
+#
+# Use together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+# (start-all.bat / start-infra.bat do exactly that.)
+#
+# How it works: the app containers are parked behind the "container" profile so they never
+# start, and Nginx resolves the names `backend` and `frontend` to the host machine, so the
+# normal entry point  http://localhost  (Kong -> Nginx -> your local servers)  keeps working
+# with the same rate limiting / CORS / bot policy as in production.
+# To run the full stack in Docker instead, just omit this file.
+# ==============================================================================
+services:
+  backend:
+    profiles: ["container"]
+  worker:
+    profiles: ["container"]
+  frontend:
+    profiles: ["container"]
+
+  nginx:
+    # no longer waits for (non-running) app containers
+    depends_on: !override
+      seaweedfs:
+        condition: service_started
+      meilisearch:
+        condition: service_started
+    # nginx.conf upstreams  `backend:8000` / `frontend:3000`  now point at the host
+    extra_hosts:
+      - "backend:host-gateway"
+      - "frontend:host-gateway"

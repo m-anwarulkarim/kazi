@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -36,16 +37,18 @@ func (h *Handler) RegisterAuthRoutes(r chi.Router, authMw func(http.Handler) htt
 	})
 }
 
-func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
+func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw, optMw func(http.Handler) http.Handler) {
 	// Public read for surplus food rescue offers
 	r.Get("/sustainability/offers", h.ListSurplusOffers)
+
+	// Public / Guest parcel tracking & booking
+	r.With(optMw).Get("/parcels/{codeOrId}", h.GetParcel)
+	r.With(optMw).Post("/parcels", h.CreateParcel)
 
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		// Parcels (Customer / Merchant / Public On-Demand Delivery)
 		p.Get("/parcels", h.ListMyParcels)
-		p.Post("/parcels", h.CreateParcel)
-		p.Get("/parcels/{codeOrId}", h.GetParcel)
 		p.Post("/parcels/{id}/cancel", h.CancelParcel)
 		p.Put("/parcels/{id}/status", h.UpdateParcelStatus)
 
@@ -75,6 +78,8 @@ func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw func(http.Handler
 
 // ── Wallet P2P & Utility Bills ──────────────────────────────────────
 
+const maxWalletMovementBDT = 500000.0
+
 func (h *Handler) GetWalletBalanceAlias(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var bal int64
@@ -97,7 +102,11 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Valid recipient and minimum ৳10 amount required")
 		return
 	}
-	amountPaisa := int64(req.AmountBDT * 100)
+	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
+		response.Error(w, http.StatusBadRequest, "Amount must be between ৳10 and ৳5,00,000")
+		return
+	}
+	amountPaisa := int64(math.Round(req.AmountBDT * 100))
 	recipientStr := strings.TrimSpace(req.Recipient)
 
 	var receiver struct {
@@ -117,6 +126,9 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT 1 FROM wallets WHERE user_id IN (?, ?) ORDER BY user_id FOR UPDATE`, senderID, receiver.ID).Error; err != nil {
+			return err
+		}
 		var senderWallet struct {
 			ID      uuid.UUID
 			Balance int64
@@ -180,7 +192,11 @@ func (h *Handler) PayUtilityBill(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Provider, account number, and amount >= ৳10 required")
 		return
 	}
-	amountPaisa := int64(req.AmountBDT * 100)
+	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
+		response.Error(w, http.StatusBadRequest, "Amount must be between ৳10 and ৳5,00,000")
+		return
+	}
+	amountPaisa := int64(math.Round(req.AmountBDT * 100))
 	receiptNo := fmt.Sprintf("BILL-%d", time.Now().Unix()%1000000)
 
 	err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
@@ -230,6 +246,7 @@ func (h *Handler) DeleteMyAccountGDPR(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = middleware.BlockUser(r.Context(), h.rdb, uid)
 	response.Success(w, http.StatusOK, "Account anonymized and deactivated per GDPR", nil)
 }
 
@@ -358,6 +375,30 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.ReceiverName) == "" || strings.TrimSpace(req.ReceiverPhone) == "" {
 		response.Error(w, http.StatusBadRequest, "প্রাপকের নাম ও ফোন নম্বর আবশ্যক")
 		return
+	}
+
+	if uid == uuid.Nil {
+		cleanPhone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(req.SenderPhone))
+		if cleanPhone == "" {
+			response.Error(w, http.StatusBadRequest, "প্রেরকের মোবাইল নম্বর আবশ্যক")
+			return
+		}
+		cleanName := strings.TrimSpace(req.SenderName)
+		if cleanName == "" {
+			cleanName = "Guest Sender"
+		}
+		var existingUser struct {
+			ID uuid.UUID `gorm:"column:id"`
+		}
+		if err := h.db.WithContext(r.Context()).Raw("SELECT id FROM users WHERE phone = ? OR phone = ? OR phone = ? LIMIT 1", cleanPhone, "+88"+cleanPhone, strings.TrimPrefix(cleanPhone, "+88")).Scan(&existingUser).Error; err == nil && existingUser.ID != uuid.Nil {
+			uid = existingUser.ID
+		} else {
+			uid = uuid.New()
+			_ = h.db.WithContext(r.Context()).Exec(
+				"INSERT INTO users (id, phone, full_name, role, status, phone_verified, created_at, updated_at) VALUES (?, ?, ?, 'customer', 'active', true, now(), now())",
+				uid, cleanPhone, cleanName,
+			)
+		}
 	}
 	if req.WeightKg <= 0 {
 		req.WeightKg = 1.0
@@ -532,7 +573,7 @@ func (h *Handler) ListAvailableParcelsForDriver(w http.ResponseWriter, r *http.R
 	}
 	var rows []map[string]interface{}
 	_ = h.db.WithContext(r.Context()).
-		Raw(parcelSelectWithDriverSQL+` WHERE p.status = 'placed' AND p.driver_id IS NULL ORDER BY p.created_at DESC LIMIT 30`).
+		Raw(parcelSelectWithDriverSQL + ` WHERE p.status = 'placed' AND p.driver_id IS NULL ORDER BY p.created_at DESC LIMIT 30`).
 		Scan(&rows)
 	if rows == nil {
 		rows = []map[string]interface{}{}
@@ -719,43 +760,42 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		_ = h.db.WithContext(r.Context()).Exec(
-			`UPDATE parcel_orders SET status = 'delivered', delivered_at = now(), updated_at = now() WHERE id = ?`, id,
-		)
-		// Credit driver_earnings idempotently in BST date bucket, update shift & incentive progress
-		if p.DriverID != nil && p.DeliveryFee > 0 {
-			var existingParcelEarning int64
-			_ = h.db.WithContext(r.Context()).Model(&models.DriverEarning{}).
-				Where("driver_id = ? AND order_id = ? AND type = 'delivery'", *p.DriverID, p.ID).
-				Count(&existingParcelEarning).Error
-
-			if existingParcelEarning == 0 {
+		// Status change and money settlement commit together: a delivered parcel is always booked
+		// in the journal (commission, rider pay, cash held) exactly once.
+		settled := &finance.Result{}
+		if txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec(
+				`UPDATE parcel_orders SET status = 'delivered', delivered_at = now(), updated_at = now() WHERE id = ?`, id,
+			).Error; err != nil {
+				return err
+			}
+			res, err := finance.SettleCompletedParcel(r.Context(), tx, id)
+			if err != nil {
+				return err
+			}
+			if res != nil {
+				settled = res
+			}
+			return nil
+		}); txErr != nil {
+			response.Error(w, http.StatusInternalServerError, "ডেলিভারি সম্পন্ন করা যায়নি, আবার চেষ্টা করুন")
+			return
+		}
+		// Shift counters and incentive progress, once per parcel (the first settlement only).
+		if p.DriverID != nil && p.DeliveryFee > 0 && settled.Created {
+			{
 				bstNow := now.Add(6 * time.Hour)
 				bstToday := time.Date(bstNow.Year(), bstNow.Month(), bstNow.Day(), 0, 0, 0, 0, time.UTC)
 				bstWeekStart := bstToday.AddDate(0, 0, -int(bstToday.Weekday()))
 				bstMonthStart := time.Date(bstNow.Year(), bstNow.Month(), 1, 0, 0, 0, 0, time.UTC)
 
-				earningType := "delivery"
-				desc := fmt.Sprintf("KAZI Parcel Delivery (%s)", p.TrackingCode)
-				earning := models.DriverEarning{
-					ID:          uuid.New(),
-					PeriodDate:  bstToday,
-					DriverID:    *p.DriverID,
-					OrderID:     &p.ID,
-					Type:        &earningType,
-					Amount:      p.DeliveryFee,
-					Currency:    "BDT",
-					Description: &desc,
-					CreatedAt:   now,
-				}
-				_ = h.db.WithContext(r.Context()).Create(&earning).Error
 				_ = h.db.WithContext(r.Context()).Exec(
-					`UPDATE drivers SET total_deliveries = total_deliveries + 1, total_earnings = total_earnings + $1, updated_at = now() WHERE id = $2`,
-					p.DeliveryFee, *p.DriverID,
+					`UPDATE drivers SET total_deliveries = total_deliveries + 1, updated_at = now() WHERE id = $1`,
+					*p.DriverID,
 				).Error
 				_ = h.db.WithContext(r.Context()).Exec(
 					`UPDATE driver_shifts SET total_deliveries = total_deliveries + 1, total_earned = total_earned + $1 WHERE driver_id = $2 AND ended_at IS NULL`,
-					p.DeliveryFee, *p.DriverID,
+					settled.RiderEarning, *p.DriverID,
 				).Error
 
 				// Update active delivery_count & peak_hour incentives in BST period buckets
@@ -810,10 +850,20 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusBadRequest, "পিকআপের পর বাতিল করা যাবে না")
 			return
 		}
-		_ = h.db.WithContext(r.Context()).Exec(
-			`UPDATE parcel_orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = ?, updated_at = now() WHERE id = ?`,
-			strings.TrimSpace(req.Reason), id,
-		)
+		if txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec(
+				`UPDATE parcel_orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = ?, updated_at = now() WHERE id = ?`,
+				strings.TrimSpace(req.Reason), id,
+			).Error; err != nil {
+				return err
+			}
+			// Cancelling a parcel that was already settled (admin override) reverses its money.
+			_, err := finance.ReverseParcelSettlement(r.Context(), tx, id, "parcel cancelled")
+			return err
+		}); txErr != nil {
+			response.Error(w, http.StatusInternalServerError, "পার্সেল বাতিল করা যায়নি, আবার চেষ্টা করুন")
+			return
+		}
 
 	default:
 		response.Error(w, http.StatusBadRequest, "অবৈধ পার্সেল স্ট্যাটাস")
@@ -1008,42 +1058,6 @@ func (h *Handler) GetGamesStatus(w http.ResponseWriter, r *http.Request) {
 		"claimed_today": todayCount > 0,
 		"streak_days":   len(rows) + 1,
 		"history":       rows,
-	})
-}
-
-func (h *Handler) ClaimGameReward(w http.ResponseWriter, r *http.Request) {
-	uid := middleware.GetUserID(r)
-	var req struct {
-		GameType string `json:"game_type"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
-	if req.GameType == "" {
-		req.GameType = "spin_wheel"
-	}
-	prizes := []struct {
-		Label  string
-		Points int
-		Coupon string
-	}{
-		{"৫০ লয়্যালটি পয়েন্ট জিতেছেন!", 50, ""},
-		{"১০০ লয়্যালটি পয়েন্ট বোনাস!", 100, ""},
-		{"ফ্রি ডেলিভারি কুপন + ৩০ পয়েন্ট!", 30, "FREEGAME"},
-		{"৳৫০ ডিসকাউন্ট ভাউচার + ২৫ পয়েন্ট!", 25, "SPIN50"},
-		{"১৫০ সুপার বোনাস পয়েন্ট!", 150, ""},
-	}
-	pick := prizes[rand.Intn(len(prizes))]
-	_ = h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO game_rewards (id, user_id, game_type, reward_label, points_awarded, coupon_code, claimed_at)
-		VALUES (gen_random_uuid(), ?, ?, ?, ?, NULLIF(?, ''), now())`,
-		uid, req.GameType, pick.Label, pick.Points, pick.Coupon,
-	)
-	// Also award points to loyalty_accounts if present
-	_ = h.db.WithContext(r.Context()).Exec(`UPDATE loyalty_accounts SET points_balance = points_balance + ?, lifetime_points = lifetime_points + ?, updated_at = now() WHERE user_id = ?`, pick.Points, pick.Points, uid)
-
-	response.Success(w, http.StatusOK, pick.Label, map[string]interface{}{
-		"reward_label":   pick.Label,
-		"points_awarded": pick.Points,
-		"coupon_code":    pick.Coupon,
 	})
 }
 

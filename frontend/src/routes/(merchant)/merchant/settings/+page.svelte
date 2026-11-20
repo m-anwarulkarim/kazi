@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { errorCode, errorText, tr } from '../_lib/format';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -23,7 +25,11 @@
 		ArrowUpRight,
 		CheckCircle2,
 		AlertCircle,
-		Loader2
+		Loader2,
+		Trash2,
+		Star,
+		Lock,
+		Info
 	} from 'lucide-svelte';
 
 	interface RestaurantDetails {
@@ -40,6 +46,8 @@
 		config?: { min_order_amount?: number };
 		auto_accept_orders?: boolean;
 		commission_rate: number;
+		is_featured?: boolean;
+		status?: string;
 	}
 
 	type PayoutMethod = 'bkash' | 'nagad' | 'rocket' | 'bank' | 'wallet';
@@ -115,9 +123,22 @@
 	let uploadingBanner = $state(false);
 	let logoInputEl = $state<HTMLInputElement | null>(null);
 	let bannerInputEl = $state<HTMLInputElement | null>(null);
-	let prepTime = $state(25);
-	let minOrder = $state(150);
+	// null = the field is empty = "clear this value" (sent deliberately as 0 / "")
+	let prepTime = $state<number | null>(null);
+	let minOrder = $state<number | null>(null);
+	let description = $state('');
 	let autoAccept = $state(false);
+	/** values as loaded from the server, so only what really changed is sent */
+	let saved = $state({ prepTime: 0, minOrder: 0, description: '', autoAccept: false });
+	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
+	const DESC_MAX = 5000;
+	const dirty = $derived(
+		(prepTime ?? 0) !== saved.prepTime ||
+			(minOrder ?? 0) !== saved.minOrder ||
+			description.trim() !== saved.description ||
+			autoAccept !== saved.autoAccept
+	);
+	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 
 	// Payout & Bank Account state
 	let defaultMethod = $state<PayoutMethod>('bkash');
@@ -177,11 +198,16 @@
 					...data,
 					banner_url: data.cover_image_url || data.banner_url || ''
 				};
-				prepTime = data.prep_time_avg ?? data.avg_prep_time ?? 25;
-				minOrder = data.config?.min_order_amount ?? data.min_order_amount ?? 150;
+				const prep = Number(data.prep_time_avg ?? data.avg_prep_time ?? 0) || 0;
+					const min = Number(data.config?.min_order_amount ?? data.min_order_amount ?? 0) || 0;
+					prepTime = prep > 0 ? prep : null;
+					minOrder = min > 0 ? min : null;
+					description = (data.description ?? '').trim();
+					saved = { prepTime: prep, minOrder: min, description, autoAccept: data.auto_accept_orders ?? false };
+				// (min order / prep time / description loaded above)
 				autoAccept = data.auto_accept_orders ?? false;
 			} else if (resResult.status === 'rejected') {
-				toast.error('সেটিংস লোড করতে সমস্যা হয়েছে');
+				toast.error(errorText(resResult.reason, tr('Could not load settings', 'সেটিংস লোড করতে সমস্যা হয়েছে')));
 			}
 
 			if (
@@ -201,34 +227,55 @@
 				routingNumber = p.routing_number || '';
 			}
 		} catch {
-			toast.error('সেটিংস লোড করতে সমস্যা হয়েছে');
+			toast.error(tr('Could not load settings', 'সেটিংস লোড করতে সমস্যা হয়েছে'));
 		} finally {
 			loading = false;
 		}
 	}
 
+	function validateOps(): boolean {
+		const e: { prep?: string; min?: string; desc?: string } = {};
+		const prep = prepTime ?? 0;
+		if (!Number.isFinite(prep) || prep < 0 || prep > 600 || !Number.isInteger(prep))
+			e.prep = tr('Enter whole minutes between 1 and 600 (or leave empty to clear)', '১ থেকে ৬০০ এর মধ্যে পূর্ণ মিনিট দিন (অথবা মুছতে ফাঁকা রাখুন)');
+		const min = minOrder ?? 0;
+		if (!Number.isFinite(min) || min < 0 || min > 10_000_000)
+			e.min = tr('Enter a valid amount (or leave empty for no minimum)', 'সঠিক পরিমাণ দিন (অথবা ন্যূনতম না চাইলে ফাঁকা রাখুন)');
+		if (description.length > DESC_MAX) e.desc = tr(`Maximum ${DESC_MAX} characters`, `সর্বোচ্চ ${DESC_MAX} অক্ষর`);
+		formErrors = e;
+		return !e.prep && !e.min && !e.desc;
+	}
+
 	async function saveSettings() {
-		if (!merchantId) return;
+		if (!merchantId || saving || !dirty) return;
+		if (!validateOps()) return;
+		// Only changed fields are sent. 0 / "" are deliberate "clear" values (the backend uses pointer fields).
+		const body: Record<string, unknown> = {};
+		if ((prepTime ?? 0) !== saved.prepTime) body.avg_prep_time = prepTime ?? 0;
+		if ((minOrder ?? 0) !== saved.minOrder) body.min_order_amount = minOrder ?? 0;
+		if (description.trim() !== saved.description) body.description = description.trim();
+		if (autoAccept !== saved.autoAccept) body.auto_accept_orders = autoAccept;
+		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
-			const [res1, res2] = await Promise.all([
-				api.put(`/restaurants/${merchantId}`, {
-					avg_prep_time: Number(prepTime) || 20,
-					min_order_amount: Number(minOrder) || 0,
-					auto_accept_orders: autoAccept
-				}),
-				api.put('/restaurants/my/settings', {
-					auto_accept_orders: autoAccept
-				})
-			]);
-
-			if (res1.success && res2.success) {
-				toast.success('রেস্তোরাঁ কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে!');
+			await api.put(`/restaurants/${merchantId}`, body);
+			saved = { prepTime: prepTime ?? 0, minOrder: minOrder ?? 0, description: description.trim(), autoAccept };
+			description = description.trim();
+			merchantStore.patch({ auto_accept_orders: autoAccept });
+			toast.success(
+				body.auto_accept_orders === true
+					? tr('Saved. New orders are now accepted automatically.', 'সংরক্ষিত। নতুন অর্ডার এখন স্বয়ংক্রিয়ভাবে গ্রহণ হবে।')
+					: tr('Settings saved', 'সেটিংস সংরক্ষিত হয়েছে')
+			);
+		} catch (e) {
+			const code = errorCode(e);
+			if (code === 'admin_only_field') {
+				toast.error(tr('Only the platform admin can feature a store. Contact support.', 'শুধু অ্যাডমিন স্টোর ফিচার্ড করতে পারেন। সাপোর্টে যোগাযোগ করুন।'));
+			} else if (code === 'status_locked') {
+				toast.error(errorText(e, tr('The store status cannot be changed right now', 'স্টোরের স্ট্যাটাস এখন পরিবর্তন করা যাবে না')));
 			} else {
-				toast.error(res1.error || res2.error || 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে');
+				toast.error(errorText(e, tr('Could not save settings', 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে')));
 			}
-		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
 		} finally {
 			saving = false;
 		}
@@ -357,13 +404,15 @@
 		if (!file || !merchantId) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error('ছবির সাইজ ৫MB এর বেশি হতে পারবে না');
+			toast.error(tr('Image must be 5 MB or smaller', 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না'));
+			input.value = '';
 			return;
 		}
 
 		const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 		if (!allowed.includes(file.type)) {
-			toast.error('শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য');
+			toast.error(tr('Only JPG, PNG, WebP or GIF images are accepted', 'শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য'));
+			input.value = '';
 			return;
 		}
 
@@ -378,32 +427,45 @@
 
 			const uploadRes = await api.upload<{ url: string }>(`/upload?folder=${folder}`, formData);
 			if (!uploadRes.success || !uploadRes.data?.url) {
-				toast.error('ছবি আপলোড ব্যর্থ হয়েছে');
+				toast.error(tr('Image upload failed', 'ছবি আপলোড ব্যর্থ হয়েছে'));
 				return;
 			}
-
-			const field = isLogo ? 'logo_url' : 'cover_image_url';
-			const updateRes = await api.put<RestaurantDetails>(`/restaurants/${merchantId}`, {
-				[field]: uploadRes.data.url
-			});
-			if (updateRes.success) {
-				if (restaurant) {
-					if (isLogo) restaurant.logo_url = uploadRes.data.url;
-					else {
-						restaurant.cover_image_url = uploadRes.data.url;
-						restaurant.banner_url = uploadRes.data.url;
-					}
-				}
-				toast.success(isLogo ? 'রেস্তোরাঁ লোগো আপডেট হয়েছে!' : 'ব্যানার ছবি আপডেট হয়েছে!');
-			} else {
-				toast.error(updateRes.error || 'আপডেট ব্যর্থ হয়েছে');
-			}
-		} catch {
-			toast.error('সার্ভার এরর');
+			await setImage(isLogo ? 'logo_url' : 'cover_image_url', uploadRes.data.url);
+			toast.success(isLogo ? tr('Store logo updated', 'রেস্তোরাঁ লোগো আপডেট হয়েছে!') : tr('Cover banner updated', 'ব্যানার ছবি আপডেট হয়েছে!'));
+		} catch (e) {
+			toast.error(errorText(e, tr('Could not update the image', 'ছবি আপডেট ব্যর্থ হয়েছে')));
 		} finally {
 			if (isLogo) uploadingLogo = false;
 			else uploadingBanner = false;
 			input.value = '';
+		}
+	}
+
+	/** Persist a logo / cover URL ("" clears it) and mirror it to the page and the shared merchant store. */
+	async function setImage(field: 'logo_url' | 'cover_image_url', url: string) {
+		if (!merchantId) return;
+		await api.put(`/restaurants/${merchantId}`, { [field]: url });
+		if (restaurant) {
+			if (field === 'logo_url') restaurant.logo_url = url;
+			else {
+				restaurant.cover_image_url = url;
+				restaurant.banner_url = url;
+			}
+		}
+		merchantStore.patch(field === 'logo_url' ? { logo_url: url } : { cover_image_url: url });
+	}
+
+	let removing = $state<'logo' | 'banner' | null>(null);
+	async function removeImage(type: 'logo' | 'banner') {
+		if (removing) return;
+		removing = type;
+		try {
+			await setImage(type === 'logo' ? 'logo_url' : 'cover_image_url', '');
+			toast.success(type === 'logo' ? tr('Logo removed', 'লোগো সরানো হয়েছে') : tr('Banner removed', 'ব্যানার সরানো হয়েছে'));
+		} catch (e) {
+			toast.error(errorText(e, tr('Could not remove the image', 'ছবি সরানো যায়নি')));
+		} finally {
+			removing = null;
 		}
 	}
 
@@ -434,33 +496,45 @@
 				>
 					<Settings class="w-5 h-5" />
 				</div>
-				<span>রেস্তোরাঁ অপারেশন ও সেটিংস</span>
+				<span>{tr('Store operations & settings', 'রেস্তোরাঁ অপারেশন ও সেটিংস')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				রান্না ও প্রস্তুতি সময়, মিনিমাম অর্ডার, স্বয়ংক্রিয় অর্ডার গ্রহণ এবং পেআউট অ্যাকাউন্ট কনফিগারেশন
+				{tr('Prep time, minimum order, auto-accept and payout accounts', 'রান্না ও প্রস্তুতি সময়, মিনিমাম অর্ডার, স্বয়ংক্রিয় অর্ডার গ্রহণ এবং পেআউট অ্যাকাউন্ট কনফিগারেশন')}
 			</p>
 		</div>
 
 		<Button
 			class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
 			onclick={saveSettings}
-			disabled={saving || loading}
+			disabled={saving || loading || !dirty}
 		>
 			{#if saving}
 				<Loader2 class="w-4 h-4 animate-spin" />
 			{:else}
 				<Save class="w-4 h-4" />
 			{/if}
-			<span>{saving ? 'সংরক্ষণ হচ্ছে...' : 'সেটিংস সংরক্ষণ করুন'}</span>
+			<span>{saving ? tr('Saving…', 'সংরক্ষণ হচ্ছে...') : dirty ? tr('Save settings', 'সেটিংস সংরক্ষণ করুন') : tr('No changes', 'কোনো পরিবর্তন নেই')}</span>
 		</Button>
 	</div>
+
+	{#if storeStatus === 'pending'}
+		<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2" role="status">
+			<Info class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+			{tr('Your store is awaiting admin approval. You can open or close it once it is approved.', 'আপনার স্টোর অ্যাডমিনের অনুমোদনের অপেক্ষায় আছে। অনুমোদন পেলে স্টোর খুলতে বা বন্ধ করতে পারবেন।')}
+		</div>
+	{:else if storeStatus === 'suspended'}
+		<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2" role="alert">
+			<Lock class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+			{tr('Your store is suspended. Contact support to reactivate it.', 'আপনার স্টোর স্থগিত করা হয়েছে। পুনরায় চালু করতে সাপোর্টে যোগাযোগ করুন।')}
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="py-24 text-center">
 			<div
 				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">সেটিংস লোড হচ্ছে...</p>
+			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{tr('Loading settings…', 'সেটিংস লোড হচ্ছে...')}</p>
 		</div>
 	{:else if restaurant}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -496,10 +570,11 @@
 						type="button"
 						onclick={() => logoInputEl?.click()}
 						disabled={uploadingLogo}
+						aria-label={tr('Upload store logo', 'লোগো আপলোড করুন')}
 						class="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer shrink-0"
 					>
 						{#if restaurant.logo_url}
-							<img src={restaurant.logo_url} alt="লোগো" class="w-full h-full object-cover" />
+							<img src={restaurant.logo_url} alt={tr('Store logo', 'লোগো')} class="w-full h-full object-cover" />
 						{:else}
 							<div
 								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center"
@@ -522,10 +597,11 @@
 						type="button"
 						onclick={() => bannerInputEl?.click()}
 						disabled={uploadingBanner}
+						aria-label={tr('Upload cover banner', 'কভার ব্যানার আপলোড করুন')}
 						class="relative flex-1 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer"
 					>
 						{#if restaurant.banner_url}
-							<img src={restaurant.banner_url} alt="ব্যানার" class="w-full h-full object-cover" />
+							<img src={restaurant.banner_url} alt={tr('Cover banner', 'ব্যানার')} class="w-full h-full object-cover" />
 						{:else}
 							<div
 								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center gap-1"
@@ -550,6 +626,32 @@
 				<p class="text-[11px] text-slate-400 dark:text-slate-500">
 					বাম দিকে লোগো (১:১ রেশিও), ডানে কভার ব্যানার (১৬:৯ রেশিও)। সর্বোচ্চ ৫MB।
 				</p>
+				{#if restaurant.logo_url || restaurant.banner_url}
+					<div class="flex flex-wrap gap-2">
+						{#if restaurant.logo_url}
+							<button
+								type="button"
+								onclick={() => removeImage('logo')}
+								disabled={removing !== null}
+								class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+								aria-label={tr('Remove store logo', 'লোগো সরান')}
+							>
+								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{tr('Remove logo', 'লোগো সরান')}
+							</button>
+						{/if}
+						{#if restaurant.banner_url}
+							<button
+								type="button"
+								onclick={() => removeImage('banner')}
+								disabled={removing !== null}
+								class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+								aria-label={tr('Remove cover banner', 'ব্যানার সরান')}
+							>
+								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{tr('Remove banner', 'ব্যানার সরান')}
+							</button>
+						{/if}
+					</div>
+				{/if}
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
@@ -589,64 +691,130 @@
 			</div>
 
 			<!-- Operational Parameters -->
-			<div
-				class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5"
-			>
-				<div
-					class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3"
-				>
+			<div class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
+				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
 					<Clock class="w-4 h-4 text-amber-500" />
-					<span>অপারেশন প্যারামিটার কনফিগারেশন</span>
+					<span>{tr('Operations', 'অপারেশন প্যারামিটার কনফিগারেশন')}</span>
 				</div>
 
 				<div>
-					<label
-						for="prep-time-input"
-						class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5"
-					>
-						গড় রান্নার সময় (মিনিট)
+					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						{tr('Average prep time (minutes)', 'গড় রান্নার সময় (মিনিট)')}
 					</label>
-					<Input
+					<input
 						id="prep-time-input"
 						type="number"
+						min="0"
+						max="600"
+						step="1"
+						inputmode="numeric"
 						bind:value={prepTime}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#5B4DFF]"
+						oninput={() => (formErrors = { ...formErrors, prep: undefined })}
+						aria-invalid={formErrors.prep ? 'true' : undefined}
+						aria-describedby="prep-time-help"
+						placeholder={tr('Not set', 'সেট করা নেই')}
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.prep ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
 					/>
-					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-						গ্রাহকদের অ্যাপে আনুমানিক খাবার প্রস্তুত সময় এই অনুযায়ী ক্যালকুলেট হবে
+					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+						{formErrors.prep ??
+							tr(
+								'Customers see an estimated prep time based on this. Leave empty to clear it.',
+								'গ্রাহকরা এই সময় অনুযায়ী আনুমানিক প্রস্তুতির সময় দেখবেন। মুছতে ফাঁকা রাখুন।'
+							)}
 					</p>
 				</div>
 
 				<div>
-					<label
-						for="min-order-input"
-						class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5"
-					>
-						নূন্যতম অর্ডার পরিমাণ (৳)
+					<label for="min-order-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						{tr('Minimum order amount (৳)', 'নূন্যতম অর্ডার পরিমাণ (৳)')}
 					</label>
-					<Input
+					<input
 						id="min-order-input"
 						type="number"
+						min="0"
+						step="0.01"
+						inputmode="decimal"
 						bind:value={minOrder}
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#5B4DFF]"
+						oninput={() => (formErrors = { ...formErrors, min: undefined })}
+						aria-invalid={formErrors.min ? 'true' : undefined}
+						aria-describedby="min-order-help"
+						placeholder={tr('No minimum', 'কোনো ন্যূনতম নেই')}
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.min ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
 					/>
-					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-						এই পরিমাণের নিচে কাস্টমার কার্ট চেকআউট করতে পারবে না
+					<p id="min-order-help" class="text-[11px] mt-1.5 {formErrors.min ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+						{formErrors.min ??
+							tr(
+								'Customers cannot check out below this amount. Leave empty for no minimum.',
+								'এই পরিমাণের নিচে কাস্টমার চেকআউট করতে পারবে না। ন্যূনতম না চাইলে ফাঁকা রাখুন।'
+							)}
 					</p>
 				</div>
 
-				<div
-					class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4"
-				>
-					<div>
-						<div class="text-xs font-bold text-slate-900 dark:text-white">
-							স্বয়ংক্রিয় অর্ডার গ্রহণ (Auto-Accept)
-						</div>
-						<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-							নতুন অর্ডার আসামাত্র তাৎক্ষণিক কিচেনে প্রসেসিং শুরু হবে
-						</div>
+				<div>
+					<label for="desc-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold flex items-center justify-between mb-1.5">
+						<span>{tr('Store description', 'রেস্তোরাঁর বিবরণ')}</span>
+						<span class="font-mono text-[10px] font-semibold {description.length > DESC_MAX ? 'text-rose-600' : 'text-slate-400'}">{description.length}/{DESC_MAX}</span>
+					</label>
+					<textarea
+						id="desc-input"
+						rows="3"
+						bind:value={description}
+						oninput={() => (formErrors = { ...formErrors, desc: undefined })}
+						aria-invalid={formErrors.desc ? 'true' : undefined}
+						aria-describedby="desc-help"
+						placeholder={tr('Tell customers about your store', 'গ্রাহকদের আপনার স্টোর সম্পর্কে জানান')}
+						class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.desc ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
+					></textarea>
+					<div class="flex items-center justify-between gap-2 mt-1.5">
+						<p id="desc-help" class="text-[11px] {formErrors.desc ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+							{formErrors.desc ?? tr('Empty the box and save to remove the description.', 'বিবরণ মুছতে বক্স খালি করে সংরক্ষণ করুন।')}
+						</p>
+						{#if description}
+							<button type="button" onclick={() => (description = '')} class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer min-h-8 shrink-0">
+								{tr('Clear', 'মুছুন')}
+							</button>
+						{/if}
 					</div>
-					<Switch checked={autoAccept} onCheckedChange={(v) => (autoAccept = v)} />
+				</div>
+
+				<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+					<div class="flex items-center justify-between gap-4">
+						<div>
+							<div id="auto-accept-label" class="text-xs font-bold text-slate-900 dark:text-white">
+								{tr('Auto-accept orders', 'স্বয়ংক্রিয় অর্ডার গ্রহণ (Auto-Accept)')}
+							</div>
+							<div id="auto-accept-help" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+								{tr(
+									'New orders are confirmed instantly; online-payment orders are confirmed after the payment succeeds.',
+									'নতুন অর্ডার সঙ্গে সঙ্গে নিশ্চিত হবে; অনলাইন পেমেন্টের অর্ডার পেমেন্ট সফল হওয়ার পর নিশ্চিত হবে।'
+								)}
+							</div>
+						</div>
+						<Switch checked={autoAccept} onCheckedChange={(v) => (autoAccept = v)} aria-labelledby="auto-accept-label" aria-describedby="auto-accept-help" />
+					</div>
+					{#if autoAccept}
+						<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-start gap-1.5">
+							<Info class="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+							{tr(
+								'You will still hear the new-order sound and can cancel an order from the dashboard.',
+								'আপনি তবুও নতুন অর্ডারের সাউন্ড শুনবেন এবং ড্যাশবোর্ড থেকে অর্ডার বাতিল করতে পারবেন।'
+							)}
+						</p>
+					{/if}
+				</div>
+
+				<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+					<div class="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+						<Star class="w-4 h-4 text-amber-500" aria-hidden="true" />
+						<span>{tr('Featured placement', 'ফিচার্ড প্লেসমেন্ট')}</span>
+						<span class="ml-auto inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full {restaurant.is_featured ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
+							<Lock class="w-3 h-3" aria-hidden="true" />
+							{restaurant.is_featured ? tr('Featured', 'ফিচার্ড') : tr('Not featured', 'ফিচার্ড নয়')}
+						</span>
+					</div>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+						{tr('Contact admin to feature your store. This cannot be changed here.', 'আপনার স্টোর ফিচার্ড করতে অ্যাডমিনের সাথে যোগাযোগ করুন। এখান থেকে পরিবর্তন করা যায় না।')}
+					</p>
 				</div>
 			</div>
 		</div>

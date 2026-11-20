@@ -52,16 +52,16 @@ type BIKPICard struct {
 }
 
 type AdminNLBIResponse struct {
-	Question   string        `json:"question"`
-	Intent     string        `json:"intent"`
-	Answer     string        `json:"answer"`
-	SQLPreview string        `json:"sql_preview"`
-	KPIs       []BIKPICard   `json:"kpis"`
-	Columns    []string      `json:"columns"`
-	Rows       [][]string    `json:"rows"`
-	FollowUps  []string      `json:"follow_ups"`
-	ModelUsed  string        `json:"model_used"`
-	LatencyMs  int64         `json:"latency_ms"`
+	Question   string      `json:"question"`
+	Intent     string      `json:"intent"`
+	Answer     string      `json:"answer"`
+	SQLPreview string      `json:"sql_preview"`
+	KPIs       []BIKPICard `json:"kpis"`
+	Columns    []string    `json:"columns"`
+	Rows       [][]string  `json:"rows"`
+	FollowUps  []string    `json:"follow_ups"`
+	ModelUsed  string      `json:"model_used"`
+	LatencyMs  int64       `json:"latency_ms"`
 }
 
 type platformBISnapshot struct {

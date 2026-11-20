@@ -123,13 +123,16 @@ type SelectedOption struct {
 
 // Metadata keys for order extras stored in Order.Metadata
 type OrderMetadata struct {
-	HandoverPIN   string `json:"handover_pin,omitempty"`
-	DeliveryOTP   string `json:"delivery_otp,omitempty"`
-	VisitorIP     string `json:"visitor_ip,omitempty"`
-	UserAgent     string `json:"user_agent,omitempty"`
-	StaffNotes    string `json:"staff_notes,omitempty"`
-	CallStatus    string `json:"call_status,omitempty"`
-	IsPriority    bool   `json:"is_priority,omitempty"`
+	HandoverPIN string `json:"handover_pin,omitempty"`
+	DeliveryOTP string `json:"delivery_otp,omitempty"`
+	VisitorIP   string `json:"visitor_ip,omitempty"`
+	UserAgent   string `json:"user_agent,omitempty"`
+	StaffNotes  string `json:"staff_notes,omitempty"`
+	CallStatus  string `json:"call_status,omitempty"`
+	IsPriority  bool   `json:"is_priority,omitempty"`
+
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	Fingerprint    string `json:"fingerprint,omitempty"`
 }
 
 // RefundClaim is kept as local type for the old refund claim workflow
@@ -179,6 +182,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		RestaurantID:       o.MerchantID.String(),
 		Status:             o.Status,
 		OrderType:          o.OrderType,
+		RequiresRider:      orderFixRequiresRider(o.OrderType),
 		ItemsTotal:         FromPaisa(o.Subtotal),
 		DeliveryFee:        FromPaisa(o.DeliveryFee),
 		PlatformFee:        FromPaisa(o.ServiceFee),

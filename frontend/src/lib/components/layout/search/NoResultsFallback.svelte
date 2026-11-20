@@ -1,0 +1,97 @@
+<script lang="ts">
+  import { ArrowRight, Search, Sparkles } from "lucide-svelte";
+  import { goto } from "$app/navigation";
+  import { i18n } from "$lib/i18n/index.svelte.js";
+
+  interface Props {
+    fallbackCategories: any;
+    handleClose: (...args: any[]) => any;
+    handleSearchSubmit: (...args: any[]) => any;
+    searchQuery: string;
+    showNoResults: any;
+    triggerImageUpload: (...args: any[]) => any;
+  }
+
+  let {
+    fallbackCategories,
+    handleClose,
+    handleSearchSubmit,
+    searchQuery,
+    showNoResults,
+    triggerImageUpload,
+  }: Props = $props();
+</script>
+
+				<!-- ── Smart Fallback: No results ── -->
+				{#if showNoResults}
+					<div class="p-6 space-y-4">
+						<div class="text-center space-y-2">
+							<div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+								🔍
+							</div>
+							<h3 class="text-sm font-bold text-slate-800 dark:text-white">
+								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
+							</h3>
+							<p class="text-xs text-slate-400">
+								{i18n.isBangla ? 'হয়তো এটি আপনার এলাকায় সরাসরি নেই। সম্পূর্ণ সার্চ পেজে দেখতে নিচের বাটনে ক্লিক করুন:' : 'It may not be available in your area. View all matches on the Search page:'}
+							</p>
+
+							<!-- Direct navigation button to Search page -->
+							<div class="pt-2">
+								<button
+									type="button"
+									onclick={() => handleSearchSubmit()}
+									class="w-full py-2.5 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#00EB79]/20 transition-all cursor-pointer"
+								>
+									<Search class="w-4 h-4" />
+									<span>{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ সার্চ পেজে যান` : `View all results for "${searchQuery}"`}</span>
+									<ArrowRight class="w-4 h-4" />
+								</button>
+							</div>
+						</div>
+
+						<!-- Fallback category chips -->
+						<div>
+							<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+								{i18n.isBangla ? 'আপনার পছন্দ হতে পারে' : 'You might like'}
+							</div>
+							<div class="flex flex-wrap gap-2">
+								{#each fallbackCategories as cat}
+									<button
+										type="button"
+										onclick={() => {
+											handleClose();
+											goto(`/category/${cat.query}`);
+										}}
+										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+									>
+										<span>{cat.icon}</span>
+										<span>{cat.label}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						<!-- Tip for image/voice -->
+						<div class="bg-violet-50 rounded-2xl p-3 flex items-start gap-2.5">
+							<Sparkles class="w-4 h-4 text-[#00EB79] mt-0.5 shrink-0" />
+							<div class="text-xs text-slate-600">
+								{#if i18n.isBangla}
+									<span class="font-bold text-[#00EB79]">AI টিপস:</span>
+									খাবারের ছবি তুলে
+									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
+										ক্যামেরা আইকনে
+									</button>
+									দিন অথবা মাইক চেপে মুখে বলুন — AI খুঁজে দেবে!
+								{:else}
+									<span class="font-bold text-[#00EB79]">AI Tip:</span>
+									Tap the
+									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
+										camera icon
+									</button>
+									to upload a dish photo or use the mic to search by voice!
+								{/if}
+							</div>
+						</div>
+					</div>
+				{/if}

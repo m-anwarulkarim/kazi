@@ -40,13 +40,22 @@ class WalletStore {
 		}
 	}
 
-	async topUp(amount: number, method: string): Promise<{ success: boolean; error?: string }> {
+	// amount is in paisa. The server creates a top-up request; if a gateway_url is returned
+	// (e.g. for bKash Tokenized Checkout), the caller should redirect the user to complete payment.
+	async topUp(
+		amount: number,
+		method: string
+	): Promise<{ success: boolean; pending?: boolean; gateway_url?: string; error?: string }> {
 		this.loading = true;
 		try {
-			const res = await api.post<Wallet>('/wallet/topup', { amount, method });
+			const res = await api.post<{ status: string; payment_ref?: string; gateway_url?: string }>(
+				'/wallet/topup',
+				{ amount, method }
+			);
 			if (res.success && res.data) {
-				this.wallet = res.data;
-				return { success: true };
+				const pending = res.data.status !== 'completed';
+				if (!pending) await this.fetch();
+				return { success: true, pending, gateway_url: res.data.gateway_url };
 			}
 			return { success: false, error: res.error || 'টপ-আপ ব্যর্থ' };
 		} catch (err) {

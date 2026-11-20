@@ -7,34 +7,34 @@ import (
 )
 
 type RideTrip struct {
-	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	RiderID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"rider_id"`
-	DriverID         *uuid.UUID `gorm:"type:uuid;index" json:"driver_id,omitempty"`
-	VehicleType      string     `gorm:"size:20;not null" json:"vehicle_type"`
-	PickupLocation   GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"pickup_location"`
-	PickupAddress    *string    `gorm:"type:text" json:"pickup_address,omitempty"`
-	DropoffLocation  GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"dropoff_location"`
-	DropoffAddress   *string    `gorm:"type:text" json:"dropoff_address,omitempty"`
-	DistanceMeters   *int       `json:"distance_meters,omitempty"`
-	DurationSeconds  *int       `json:"duration_seconds,omitempty"`
-	BaseFare         int64      `gorm:"default:0" json:"base_fare"`
-	SurgeMultiplier  float64    `gorm:"type:numeric(3,2);default:1.00" json:"surge_multiplier"`
-	TotalFare        int64      `gorm:"default:0" json:"total_fare"`
-	PaymentMethod    *string    `gorm:"size:30" json:"payment_method,omitempty"`
-	PaymentID        *uuid.UUID `gorm:"type:uuid" json:"payment_id,omitempty"`
-	Status           string     `gorm:"size:20;default:'requested'" json:"status"`
-	RequestedAt      time.Time  `gorm:"default:now()" json:"requested_at"`
-	AcceptedAt       *time.Time `json:"accepted_at,omitempty"`
-	PickedUpAt       *time.Time `json:"picked_up_at,omitempty"`
-	CompletedAt      *time.Time `json:"completed_at,omitempty"`
-	CancelledAt      *time.Time `json:"cancelled_at,omitempty"`
-	CancelReason     *string    `gorm:"type:text" json:"cancel_reason,omitempty"`
-	CancelledBy      *string    `gorm:"size:10" json:"cancelled_by,omitempty"`
-	RatingByRider    *int16     `json:"rating_by_rider,omitempty"`
-	RatingByDriver   *int16     `json:"rating_by_driver,omitempty"`
-	RoutePolyline    *string    `gorm:"type:text" json:"route_polyline,omitempty"`
-	Metadata         JSON       `gorm:"type:jsonb" json:"metadata,omitempty"`
-	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	RiderID         uuid.UUID  `gorm:"type:uuid;not null;index" json:"rider_id"`
+	DriverID        *uuid.UUID `gorm:"type:uuid;index" json:"driver_id,omitempty"`
+	VehicleType     string     `gorm:"size:20;not null" json:"vehicle_type"`
+	PickupLocation  GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"pickup_location"`
+	PickupAddress   *string    `gorm:"type:text" json:"pickup_address,omitempty"`
+	DropoffLocation GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"dropoff_location"`
+	DropoffAddress  *string    `gorm:"type:text" json:"dropoff_address,omitempty"`
+	DistanceMeters  *int       `json:"distance_meters,omitempty"`
+	DurationSeconds *int       `json:"duration_seconds,omitempty"`
+	BaseFare        int64      `gorm:"default:0" json:"base_fare"`
+	SurgeMultiplier float64    `gorm:"type:numeric(3,2);default:1.00" json:"surge_multiplier"`
+	TotalFare       int64      `gorm:"default:0" json:"total_fare"`
+	PaymentMethod   *string    `gorm:"size:30" json:"payment_method,omitempty"`
+	PaymentID       *uuid.UUID `gorm:"type:uuid" json:"payment_id,omitempty"`
+	Status          string     `gorm:"size:20;default:'requested'" json:"status"`
+	RequestedAt     time.Time  `gorm:"default:now()" json:"requested_at"`
+	AcceptedAt      *time.Time `json:"accepted_at,omitempty"`
+	PickedUpAt      *time.Time `json:"picked_up_at,omitempty"`
+	CompletedAt     *time.Time `json:"completed_at,omitempty"`
+	CancelledAt     *time.Time `json:"cancelled_at,omitempty"`
+	CancelReason    *string    `gorm:"type:text" json:"cancel_reason,omitempty"`
+	CancelledBy     *string    `gorm:"size:10" json:"cancelled_by,omitempty"`
+	RatingByRider   *int16     `json:"rating_by_rider,omitempty"`
+	RatingByDriver  *int16     `json:"rating_by_driver,omitempty"`
+	RoutePolyline   *string    `gorm:"type:text" json:"route_polyline,omitempty"`
+	Metadata        JSON       `gorm:"type:jsonb" json:"metadata,omitempty"`
+	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 
 	Rider  *User   `gorm:"foreignKey:RiderID" json:"rider,omitempty"`
 	Driver *Driver `gorm:"foreignKey:DriverID" json:"driver,omitempty"`

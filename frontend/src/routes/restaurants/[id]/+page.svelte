@@ -75,6 +75,7 @@
 		id: string;
 		business_name: string;
 		business_type: string;
+		slug?: string;
 		description: string;
 		full_address: string;
 		rating_avg: number;
@@ -83,6 +84,8 @@
 		location?: { lat: number; lng: number };
 		banner_url?: string;
 		logo_url?: string;
+		is_busy?: boolean;
+		eta_extra_minutes?: number;
 	}
 
 	let loading = $state(true);
@@ -155,8 +158,8 @@
 	async function loadMenu() {
 		try {
 			loading = true;
-			const lat = userLocation.lat ?? 23.7461;
-			const lng = userLocation.lng ?? 90.3742;
+			const lat = userLocation.lat;
+			const lng = userLocation.lng;
 			const [menuRes, nearbyRes] = await Promise.all([
 				api.get<CategoryWithItems[]>(`/restaurants/${restId}/menu`).catch(() => null),
 				api.get<(RestaurantInfo & { id: string; slug?: string })[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`).catch(() => null)
@@ -186,8 +189,11 @@
 				if (restRes?.success && restRes.data) restaurant = restRes.data;
 			}
 			if (restaurant) {
+				if (restaurant.id && (cart.restaurantId === restId || cart.restaurantId === restaurant.slug)) {
+					cart.restaurantId = restaurant.id;
+				}
 				pixel.trackViewContent({
-					id: restId,
+					id: restaurant.id || restId,
 					name: restaurant.business_name,
 					category: restaurant.business_type || 'restaurant'
 				});
@@ -223,13 +229,13 @@
 			toast.error(i18n.isBangla ? 'এই আইটেমটি এখন স্টকে নেই' : 'This item is currently out of stock');
 			return;
 		}
-		const pricePaisa = item.compare_at_price && item.compare_at_price > 0 ? item.compare_at_price : item.price;
+		const pricePaisa = item.price;
 		const price = priceTaka(pricePaisa);
 		const qty = itemQuantities[item.id] || 1;
 		const addons = selectedAddons[item.id] || [];
 
 		const ok = cart.addItem(
-			restId,
+			restaurant?.id || restId,
 			restaurant?.business_name || 'রেস্তোরাঁ',
 			{ id: item.id, name: item.name, price },
 			qty,
@@ -353,6 +359,16 @@
 						<Clock class="w-3.5 h-3.5 text-emerald-400" />
 						<span>{deliveryEstimate.etaText}</span>
 					</div>
+					{#if restaurant?.is_busy}
+						<div
+							class="flex items-center gap-1.5 text-amber-950 bg-amber-400 px-3 py-1.5 rounded-xl font-black"
+							role="status"
+							title={i18n.isBangla ? 'দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে' : 'This store is busy — delivery may take a little longer'}
+						>
+							<Clock class="w-3.5 h-3.5" />
+							<span>{i18n.isBangla ? `ব্যস্ত — প্রায় +${toBengaliNum(restaurant.eta_extra_minutes || 15)} মিনিট` : `Busy — about +${restaurant.eta_extra_minutes || 15} min`}</span>
+						</div>
+					{/if}
 					<div class="flex items-center gap-1.5 text-cyan-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Navigation class="w-3.5 h-3.5 text-cyan-400" />
 						<span>{deliveryEstimate.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}</span>
@@ -521,8 +537,8 @@
 													<!-- Price Display -->
 													<div class="text-right shrink-0">
 														<div class="text-base font-black text-slate-900 dark:text-white">{formatPrice(finalPrice)}</div>
-														{#if item.compare_at_price && item.compare_at_price > 0}
-															<div class="text-[11px] text-slate-400 dark:text-slate-500 line-through">{formatPrice(priceTaka(item.price))}</div>
+														{#if item.compare_at_price && item.compare_at_price > item.price}
+															<div class="text-[11px] text-slate-400 dark:text-slate-500 line-through">{formatPrice(priceTaka(item.compare_at_price))}</div>
 														{/if}
 													</div>
 												</div>
@@ -606,7 +622,7 @@
 	<!-- Product Quick Detail Modal with Distance & ETA Breakdown -->
 	{#if detailItem}
 		{@const modalItem = detailItem}
-		{@const modalPrice = priceTaka(modalItem.compare_at_price && modalItem.compare_at_price > 0 ? modalItem.compare_at_price : modalItem.price)}
+		{@const modalPrice = priceTaka(modalItem.price)}
 		{@const modalQty = itemQuantities[modalItem.id] || 1}
 		<div
 			class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"

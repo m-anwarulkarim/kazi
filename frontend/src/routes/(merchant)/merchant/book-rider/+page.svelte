@@ -1,68 +1,70 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
-	import { api } from '$lib/api';
-	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
-	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
+	/**
+	 * Merchant "book an on-demand rider" page.
+	 *  - Nearby riders are ANONYMISED by the backend: counts, nearest distance, ETA and per-vehicle chips only.
+	 *  - Pickup is always the store (the backend uses the saved store location); the drop-off MUST be a chosen
+	 *    place (suggestion / area chip / map tap) - there is no default coordinate.
+	 *  - There is no merchant fare-estimate endpoint, so the fare is shown in the confirmation after booking.
+	 *  - No rider phone number anywhere (backend no longer sends it).
+	 */
+	import { onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { api, ApiError } from '$lib/api';
+	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import {
-		Bike,
-		MapPin,
-		Send,
-		Phone,
-		KeyRound,
-		ShieldCheck,
-		Copy,
-		RefreshCw,
-		Radio,
-		Banknote,
 		AlertTriangle,
-		Package,
+		Banknote,
+		Bike,
 		CheckCircle2,
-		XCircle,
+		Clock,
+		Copy,
+		CreditCard,
+		KeyRound,
 		Loader2,
-		Store,
-		Star,
+		MapPin,
 		Navigation,
-		ChevronDown,
-		ChevronUp,
-		CreditCard
+		Package,
+		Radio,
+		RefreshCw,
+		Send,
+		ShieldCheck,
+		Store,
+		XCircle
 	} from 'lucide-svelte';
+	import { errorCode, errorText, formatMoney, formatPaisa, toNum, tr } from '../_lib/format';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { Poller } from '../_lib/poller.svelte';
+	import { clock } from '../_lib/clock.svelte';
+	import {
+		AREA_PRESETS,
+		isInsideBangladesh,
+		normalizeBdPhone,
+		presetText,
+		searchPlaces,
+		type PlaceSuggestion
+	} from '../_lib/places';
+	import ConfirmDialog from '../_components/ConfirmDialog.svelte';
+	import LiveIndicator from '../_components/LiveIndicator.svelte';
 
-	interface NearbyRider {
-		id: string;
-		full_name: string;
-		phone: string;
-		vehicle_type: string;
-		vehicle_number: string;
-		rating_avg: number;
-		status: string;
-		lat?: number;
-		lng?: number;
-		distance_km: number;
-	}
+	// ------------------------------------------------------------------ types
 
-	interface NearbyRidersResponse {
+	interface NearbyRiders {
 		online_count: number;
 		busy_count: number;
 		total_active_count: number;
-		shop_lat: number;
-		shop_lng: number;
-		riders: NearbyRider[];
+		nearest_distance_km: number | null;
+		eta_minutes: number | null;
+		riders: Array<{ distance_km: number; vehicle_type: string; status: string }>;
 	}
 
-	interface MerchantRiderRequest {
+	interface RiderRequest {
 		id: string;
 		tracking_code: string;
-		sender_name: string;
-		pickup_address: string;
 		receiver_name: string;
 		receiver_phone: string;
 		dropoff_address: string;
-		parcel_category: string;
-		weight_kg: number;
-		is_fragile: boolean;
 		delivery_fee: number; // paisa
 		cod_amount: number; // paisa
 		status: string;
@@ -70,795 +72,908 @@
 		delivery_otp?: string;
 		driver_id?: string;
 		driver_name?: string;
-		driver_phone?: string;
 		driver_vehicle_type?: string;
 		driver_vehicle_number?: string;
-		driver_rating?: number;
 		created_at: string;
 	}
 
-	type RequestFilter = 'all' | 'active' | 'delivered' | 'cancelled';
+	interface BookingResult {
+		id: string;
+		tracking_code: string;
+		delivery_fee?: number;
+		delivery_fee_bdt?: number;
+		cod_amount?: number;
+		distance_km?: number;
+		pickup_pin?: string;
+		delivery_otp?: string;
+		status?: string;
+		assigned?: boolean;
+		driver?: { full_name?: string; vehicle_type?: string; vehicle_number?: string } | null;
+		receiver: string;
+		dropoff: string;
+	}
 
-	const BD_PHONE_REGEX = /^(\+?88)?01[3-9]\d{8}$/;
+	type Filter = 'all' | 'active' | 'delivered' | 'cancelled';
+	type FieldKey = 'name' | 'phone' | 'dropoff' | 'cod' | 'weight';
 
-	const DHAKA_AREAS = [
-		{ label: 'ধানমন্ডি ২৭', lat: 23.7512, lng: 90.3742 },
-		{ label: 'গুলশান ১', lat: 23.7808, lng: 90.4168 },
-		{ label: 'বনানী ১১', lat: 23.7937, lng: 90.4066 },
-		{ label: 'মিরপুর ১০', lat: 23.8069, lng: 90.3687 },
-		{ label: 'উত্তরা ৭', lat: 23.8696, lng: 90.4005 },
-		{ label: 'মোহাম্মদপুর', lat: 23.7662, lng: 90.3589 },
-		{ label: 'বসুন্ধরা R/A', lat: 23.8151, lng: 90.4255 }
+	// ------------------------------------------------------------------ state
+
+	const allowed = $derived(merchantStore.canAccess('book_rider'));
+	const profile = $derived(merchantStore.profile);
+
+	let nearby = $state<NearbyRiders | null>(null);
+	let nearbyFailed = $state(false);
+	let requests = $state<RiderRequest[]>([]);
+	let statusFilter = $state<Filter>('all');
+
+	const poller = new Poller<{ nearby: NearbyRiders | null; requests: RiderRequest[] | null }>({
+		intervalMs: 10000,
+		fetcher: async () => {
+			const [n, r] = await Promise.allSettled([
+				api.get<NearbyRiders>('/restaurants/my/nearby-riders'),
+				api.get<RiderRequest[]>('/restaurants/my/rider-requests')
+			]);
+			if (n.status === 'rejected' && r.status === 'rejected') throw r.reason;
+			return {
+				nearby: n.status === 'fulfilled' ? (n.value.data ?? null) : null,
+				requests: r.status === 'fulfilled' && Array.isArray(r.value.data) ? r.value.data : null
+			};
+		},
+		onData: (d) => {
+			nearbyFailed = d.nearby === null;
+			if (d.nearby) nearby = d.nearby;
+			if (d.requests) requests = d.requests;
+		},
+		toMessage: (e) => errorText(e, tr('Could not refresh riders', 'রাইডারের তথ্য রিফ্রেশ করা যায়নি'))
+	});
+
+	let receiverName = $state('');
+	let receiverPhone = $state('');
+	let addressText = $state('');
+	let dropLat = $state<number | null>(null);
+	let dropLng = $state<number | null>(null);
+	let category = $state('food');
+	let weightKg = $state<number | null>(1);
+	let paymentMethod = $state<'cod' | 'prepaid'>('cod');
+	let codAmount = $state<number | null>(0);
+	let isFragile = $state(false);
+	let notes = $state('');
+
+	let errors = $state<Partial<Record<FieldKey, string>>>({});
+	let formError = $state('');
+	let submitting = $state(false);
+	let result = $state<BookingResult | null>(null);
+
+	let cancelTarget = $state<RiderRequest | null>(null);
+	let cancelling = $state(false);
+
+	// address autocomplete
+	let suggestions = $state<PlaceSuggestion[]>([]);
+	let suggOpen = $state(false);
+	let suggActive = $state(-1);
+	let searching = $state(false);
+	let searchTimer: ReturnType<typeof setTimeout> | null = null;
+	let searchAbort: AbortController | null = null;
+
+	const dropSet = $derived(dropLat !== null && dropLng !== null);
+
+	const CATEGORIES: Array<[string, string, string]> = [
+		['food', 'Food', 'খাবার'],
+		['grocery', 'Grocery', 'গ্রোসারি'],
+		['medicine', 'Medicine', 'ওষুধ'],
+		['electronics', 'Electronics', 'ইলেকট্রনিক্স'],
+		['document', 'Document', 'ডকুমেন্ট'],
+		['clothing', 'Clothing', 'পোশাক']
 	];
 
-	let shop = $state({
-		name: '',
-		phone: '',
-		address: '',
-		lat: 23.7465,
-		lng: 90.3742
-	});
+	// ------------------------------------------------------------------ derived
 
-	let form = $state({
-		receiver_name: '',
-		receiver_phone: '',
-		dropoff_address: '',
-		dropoff_lat: 23.7925,
-		dropoff_lng: 90.4078,
-		parcel_category: 'food',
-		weight_kg: 1.0,
-		cod_amount_bdt: 0,
-		is_fragile: false,
-		payment_method: 'cod' as 'cod' | 'prepaid',
-		notes: ''
-	});
-
-	let onlineRidersCount = $state(0);
-	let busyRidersCount = $state(0);
-	let nearbyRiders = $state<NearbyRider[]>([]);
-	let showNearbyStrip = $state(true);
-
-	let requests = $state<MerchantRiderRequest[]>([]);
-	let statusFilter = $state<RequestFilter>('all');
-
-	let loading = $state(true);
-	let submitting = $state(false);
-	let cancellingId = $state<string | null>(null);
-	let phoneError = $state('');
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
-
-	function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-		const R = 6371;
-		const toRad = (deg: number) => (deg * Math.PI) / 180;
-		const dLat = toRad(lat2 - lat1);
-		const dLng = toRad(lng2 - lng1);
-		const a =
-			Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-			Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-		const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-		return R * c;
-	}
-
-	let estimatedDistanceKm = $derived(
-		haversineKm(shop.lat, shop.lng, form.dropoff_lat, form.dropoff_lng)
-	);
-
-	let estimatedFee = $derived.by(() => {
-		const dist = estimatedDistanceKm;
-		const extraDist = Math.max(0, dist - 3) * 8;
-		const weightKg = Number(form.weight_kg) || 1;
-		return (
-			Math.max(60, Math.round(60 + extraDist + Math.max(0, weightKg - 1) * 20)) +
-			(form.is_fragile ? 30 : 0)
-		);
-	});
-
-	let markers = $derived.by<MapMarker[]>(() => {
-		const base: MapMarker[] = [
-			{
-				id: 'shop',
-				lat: shop.lat,
-				lng: shop.lng,
-				kind: 'restaurant',
-				label: shop.name || 'আপনার স্টোর (পিকআপ)'
-			},
-			{
-				id: 'drop',
-				lat: form.dropoff_lat,
-				lng: form.dropoff_lng,
-				kind: 'customer',
-				label: 'কাস্টমার ড্রপ-অফ'
-			}
-		];
-
-		for (const r of nearbyRiders) {
-			if (Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
-				const isOnline = r.status === 'online' || r.status === 'available';
-				base.push({
-					id: `rider-${r.id}`,
-					lat: r.lat as number,
-					lng: r.lng as number,
-					kind: 'rider',
-					color: isOnline ? '#10B981' : '#F59E0B',
-					label: `${r.full_name} (${Number(r.distance_km || 0).toFixed(1)} কিমি)`
-				});
+	/** per-vehicle chips: "Bike ×3 · nearest 1.5 km" */
+	const vehicleChips = $derived.by(() => {
+		const map = new Map<string, { count: number; nearest: number }>();
+		for (const r of nearby?.riders ?? []) {
+			const key = (r.vehicle_type || 'bike').toLowerCase();
+			const cur = map.get(key);
+			const d = toNum(r.distance_km);
+			if (!cur) map.set(key, { count: 1, nearest: d });
+			else {
+				cur.count++;
+				cur.nearest = Math.min(cur.nearest, d);
 			}
 		}
-
-		return base;
+		return [...map.entries()].map(([type, v]) => ({ type, ...v }));
 	});
 
-	function isActiveStatus(s: string): boolean {
-		return s !== 'delivered' && s !== 'cancelled';
-	}
+	const markers = $derived<MapMarker[]>(
+		dropSet ? [{ id: 'drop', lat: dropLat as number, lng: dropLng as number, kind: 'customer', label: tr('Customer drop-off', 'কাস্টমারের ড্রপ-অফ') }] : []
+	);
 
-	let filterCounts = $derived({
+	const isActive = (s: string) => s !== 'delivered' && s !== 'cancelled';
+	const counts = $derived({
 		all: requests.length,
-		active: requests.filter((r) => isActiveStatus(r.status)).length,
+		active: requests.filter((r) => isActive(r.status)).length,
 		delivered: requests.filter((r) => r.status === 'delivered').length,
 		cancelled: requests.filter((r) => r.status === 'cancelled').length
 	});
+	const filtered = $derived(
+		statusFilter === 'active'
+			? requests.filter((r) => isActive(r.status))
+			: statusFilter === 'delivered'
+				? requests.filter((r) => r.status === 'delivered')
+				: statusFilter === 'cancelled'
+					? requests.filter((r) => r.status === 'cancelled')
+					: requests
+	);
 
-	let filteredRequests = $derived.by(() => {
-		if (statusFilter === 'active') return requests.filter((r) => isActiveStatus(r.status));
-		if (statusFilter === 'delivered') return requests.filter((r) => r.status === 'delivered');
-		if (statusFilter === 'cancelled') return requests.filter((r) => r.status === 'cancelled');
-		return requests;
-	});
+	// ------------------------------------------------------------------ helpers
 
-	function setPaymentMethod(method: 'cod' | 'prepaid') {
-		form.payment_method = method;
-		if (method === 'prepaid') {
-			form.cod_amount_bdt = 0;
+	function vehicleLabel(t: string): string {
+		switch (t.toLowerCase()) {
+			case 'bike':
+			case 'motorcycle': return tr('Bike', 'বাইক');
+			case 'cycle':
+			case 'bicycle': return tr('Bicycle', 'সাইকেল');
+			case 'car': return tr('Car', 'গাড়ি');
+			case 'van': return tr('Van', 'ভ্যান');
+			default: return t;
 		}
 	}
 
-	function cleanPhone(raw: string): string {
-		return raw.replace(/[\s\-()]/g, '').trim();
-	}
-
-	function formatBDT(paisa?: number): string {
-		return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('bn-BD');
+	function km(n: number): string {
+		return i18n.isBangla ? `${formatNumber(n.toFixed(1))} কিমি` : `${n.toFixed(1)} km`;
 	}
 
 	function statusBadge(s: string): { label: string; cls: string } {
 		switch (s) {
-			case 'placed':
-				return { label: 'রাইডার খোঁজা হচ্ছে', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
-			case 'rider_assigned':
-				return { label: 'রাইডার নিশ্চিত', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
-			case 'picked_up':
-				return { label: 'পিকআপ সম্পন্ন', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
-			case 'in_transit':
-				return { label: 'পথে আছে', cls: 'bg-violet-50 text-violet-700 border-violet-200' };
-			case 'delivered':
-				return { label: 'ডেলিভারি সম্পন্ন', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-			case 'cancelled':
-				return { label: 'বাতিল', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
-			default:
-				return { label: s, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+			case 'placed': return { label: tr('Finding a rider', 'রাইডার খোঁজা হচ্ছে'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+			case 'rider_assigned': return { label: tr('Rider confirmed', 'রাইডার নিশ্চিত'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+			case 'picked_up': return { label: tr('Picked up', 'পিকআপ সম্পন্ন'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+			case 'in_transit': return { label: tr('On the way', 'পথে আছে'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+			case 'delivered': return { label: tr('Delivered', 'ডেলিভারি সম্পন্ন'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+			case 'cancelled': return { label: tr('Cancelled', 'বাতিল'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+			default: return { label: tr('In progress', 'চলমান'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 		}
 	}
 
-	function handleMapClick(lat: number, lng: number) {
-		form.dropoff_lat = lat;
-		form.dropoff_lng = lng;
-		if (!form.dropoff_address.trim()) {
-			form.dropoff_address = `ডেলিভারি পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-		}
-		toast.info(`ডেলিভারি পিন সেট হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
-	}
-
-	function applyArea(area: (typeof DHAKA_AREAS)[number]) {
-		form.dropoff_lat = area.lat;
-		form.dropoff_lng = area.lng;
-		form.dropoff_address = `${area.label}, ঢাকা`;
-	}
-
-	async function loadContext(silent = false) {
-		if (!silent) loading = true;
+	async function copy(value: string, label: string) {
 		try {
-			const [shopRes, nearRes, reqRes] = await Promise.all([
-				api.get<any>('/restaurants/my'),
-				api.get<NearbyRidersResponse>('/restaurants/my/nearby-riders'),
-				api.get<MerchantRiderRequest[]>('/restaurants/my/rider-requests')
-			]);
-			if (shopRes.success && shopRes.data) {
-				shop.name = shopRes.data.business_name || shopRes.data.name || 'আপনার স্টোর';
-				shop.phone = shopRes.data.phone || '';
-				shop.address = shopRes.data.full_address || shopRes.data.address || 'ঢাকা';
-			}
-			if (nearRes.success && nearRes.data) {
-				onlineRidersCount = nearRes.data.online_count ?? 0;
-				busyRidersCount = nearRes.data.busy_count ?? 0;
-				nearbyRiders = Array.isArray(nearRes.data.riders) ? nearRes.data.riders : [];
-				if (nearRes.data.shop_lat) shop.lat = nearRes.data.shop_lat;
-				if (nearRes.data.shop_lng) shop.lng = nearRes.data.shop_lng;
-			}
-			if (reqRes.success && Array.isArray(reqRes.data)) {
-				requests = reqRes.data;
-			}
+			await navigator.clipboard.writeText(value);
+			toast.success(tr(`${label} copied`, `${label} কপি হয়েছে`));
 		} catch {
-			if (!silent) toast.error('ডাটা লোড করতে সমস্যা হয়েছে');
-		} finally {
-			loading = false;
+			toast.error(tr('Could not copy — select and copy it manually', 'কপি করা যায়নি — হাতে সিলেক্ট করে কপি করুন'));
 		}
 	}
 
-	async function bookRider() {
-		phoneError = '';
-		if (!form.receiver_name.trim() || !form.receiver_phone.trim() || !form.dropoff_address.trim()) {
-			toast.error('কাস্টমারের নাম, ফোন নম্বর ও ডেলিভারি ঠিকানা দিন');
+	function focusField(id: string) {
+		void tick().then(() => document.getElementById(id)?.focus());
+	}
+
+	// ------------------------------------------------------------------ drop-off picking
+
+	function setDrop(lat: number, lng: number, text?: string) {
+		dropLat = lat;
+		dropLng = lng;
+		if (text !== undefined) addressText = text;
+		else if (!addressText.trim()) addressText = tr(`Dropped pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`, `ম্যাপ পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+		errors = { ...errors, dropoff: undefined };
+	}
+
+	function onMapClick(lat: number, lng: number) {
+		if (!isInsideBangladesh(lat, lng)) {
+			toast.error(tr('Please pick a point inside Bangladesh', 'বাংলাদেশের ভেতরের একটি স্থান বাছাই করুন'));
 			return;
 		}
+		setDrop(lat, lng);
+		toast.info(tr('Drop-off pin set', 'ড্রপ-অফ পিন সেট হয়েছে'));
+	}
 
-		const normalizedPhone = cleanPhone(form.receiver_phone);
-		if (!BD_PHONE_REGEX.test(normalizedPhone)) {
-			phoneError = 'সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)';
-			toast.error(phoneError);
+	function pickSuggestion(s: PlaceSuggestion) {
+		setDrop(s.lat, s.lng, s.display_name);
+		suggOpen = false;
+		suggActive = -1;
+	}
+
+	function onAddressInput() {
+		// typing invalidates the previously chosen point: the merchant must choose again
+		dropLat = null;
+		dropLng = null;
+		errors = { ...errors, dropoff: undefined };
+		if (searchTimer) clearTimeout(searchTimer);
+		searchAbort?.abort();
+		const q = addressText.trim();
+		if (q.length < 2) {
+			suggestions = [];
+			suggOpen = false;
 			return;
 		}
+		searchTimer = setTimeout(async () => {
+			const ac = new AbortController();
+			searchAbort = ac;
+			searching = true;
+			try {
+				const items = await searchPlaces(q, i18n.isBangla, ac.signal);
+				if (ac.signal.aborted) return;
+				suggestions = items;
+				suggOpen = items.length > 0;
+				suggActive = -1;
+			} catch {
+				/* aborted */
+			} finally {
+				if (searchAbort === ac) searching = false;
+			}
+		}, 300);
+	}
 
-		const codAmount = form.payment_method === 'prepaid' ? 0 : Math.max(0, Number(form.cod_amount_bdt) || 0);
+	function onAddressKey(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			if (suggOpen) {
+				e.stopPropagation();
+				suggOpen = false;
+			}
+			return;
+		}
+		if (!suggOpen || suggestions.length === 0) return;
+		if (e.key === 'ArrowDown') {
+			e.preventDefault();
+			suggActive = (suggActive + 1) % suggestions.length;
+		} else if (e.key === 'ArrowUp') {
+			e.preventDefault();
+			suggActive = (suggActive - 1 + suggestions.length) % suggestions.length;
+		} else if (e.key === 'Enter' && suggActive >= 0) {
+			e.preventDefault();
+			pickSuggestion(suggestions[suggActive]);
+		}
+	}
 
+	// ------------------------------------------------------------------ booking
+
+	function validate(): boolean {
+		const e: Partial<Record<FieldKey, string>> = {};
+		if (!receiverName.trim()) e.name = tr('Enter the customer name', 'কাস্টমারের নাম দিন');
+		if (!normalizeBdPhone(receiverPhone)) e.phone = tr('Enter a valid mobile number (e.g. 017XXXXXXXX)', 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)');
+		if (!addressText.trim()) e.dropoff = tr('Enter the delivery address', 'ডেলিভারি ঠিকানা দিন');
+		else if (dropLat === null || dropLng === null || !isInsideBangladesh(dropLat, dropLng))
+			e.dropoff = tr('Choose a suggestion or tap the map to set the exact drop-off point', 'একটি সাজেশন বাছুন অথবা ম্যাপে ট্যাপ করে সঠিক ড্রপ-অফ পয়েন্ট দিন');
+		const w = toNum(weightKg, 0);
+		if (!(w > 0 && w <= 20)) e.weight = tr('Weight must be 0.5–20 kg', 'ওজন ০.৫–২০ কেজির মধ্যে হতে হবে');
+		const cod = toNum(codAmount, 0);
+		if (paymentMethod === 'cod' && (cod < 0 || cod > 1_000_000)) e.cod = tr('Enter a valid amount', 'সঠিক পরিমাণ দিন');
+		errors = e;
+		const first = (['name', 'phone', 'dropoff', 'weight', 'cod'] as FieldKey[]).find((k) => e[k]);
+		if (first) {
+			focusField(`br-${first}`);
+			return false;
+		}
+		return true;
+	}
+
+	function applyApiError(err: unknown) {
+		const code = errorCode(err);
+		const msg = errorText(err, '');
+		const by = (en: string, bn: string) => msg || tr(en, bn);
+		formError = '';
+		switch (code) {
+			case 'invalid_coordinates':
+				errors = { ...errors, dropoff: by('Pick the customer location on the map inside Bangladesh', 'বাংলাদেশের ভেতরে ম্যাপে কাস্টমারের লোকেশন বাছাই করুন') };
+				focusField('br-dropoff');
+				break;
+			case 'invalid_phone':
+				errors = { ...errors, phone: by('Enter a valid mobile number (e.g. 017XXXXXXXX)', 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)') };
+				focusField('br-phone');
+				break;
+			case 'receiver_required':
+				errors = { ...errors, name: by('Customer name and delivery address are required', 'কাস্টমারের নাম ও ডেলিভারি ঠিকানা আবশ্যক') };
+				focusField('br-name');
+				break;
+			case 'invalid_cod':
+				errors = { ...errors, cod: by('Invalid cash-on-delivery amount', 'ক্যাশ অন ডেলিভারির পরিমাণ সঠিক নয়') };
+				focusField('br-cod');
+				break;
+			case 'invalid_weight':
+				errors = { ...errors, weight: by('Invalid parcel weight', 'পার্সেলের ওজন সঠিক নয়') };
+				focusField('br-weight');
+				break;
+			case 'address_required':
+				formError = by('Your store has no saved address. Add it in Settings or contact support.', 'আপনার স্টোরের ঠিকানা সেভ করা নেই। সেটিংসে ঠিকানা দিন অথবা সাপোর্টে যোগাযোগ করুন।');
+				break;
+			case 'invalid_payment_method':
+				formError = by('This payment method is not supported. Choose cash on delivery or prepaid.', 'এই পেমেন্ট পদ্ধতি সমর্থিত নয়। ক্যাশ অন ডেলিভারি বা প্রিপেইড বাছুন।');
+				break;
+			case 'staff_forbidden':
+				formError = by('Your staff role cannot book paid riders. Ask the owner or a manager.', 'আপনার স্টাফ ভূমিকায় রাইডার বুক করা যাবে না। মালিক বা ম্যানেজারকে বলুন।');
+				break;
+			case 'merchant_required':
+			case 'no_merchant':
+				formError = by('No store is linked to this account.', 'এই অ্যাকাউন্টে কোনো স্টোর যুক্ত নেই।');
+				break;
+			default:
+				formError =
+					err instanceof ApiError && err.status === 0
+						? errorText(err, '')
+						: by('Could not book a rider right now. Please try again.', 'এখন রাইডার বুক করা যায়নি। আবার চেষ্টা করুন।');
+		}
+		if (formError) toast.error(formError);
+	}
+
+	async function book() {
+		if (submitting) return;
+		formError = '';
+		if (!validate()) return;
 		submitting = true;
 		try {
-			const res = await api.post<any>('/restaurants/my/book-rider', {
-				sender_name: shop.name,
-				sender_phone: shop.phone,
-				pickup_address: shop.address,
-				pickup_lat: shop.lat,
-				pickup_lng: shop.lng,
-				...form,
-				receiver_phone: normalizedPhone,
-				cod_amount_bdt: codAmount
+			const res = await api.post<Omit<BookingResult, 'receiver' | 'dropoff'>>('/restaurants/my/book-rider', {
+				// pickup omitted on purpose: the backend uses the saved store location and address
+				receiver_name: receiverName.trim(),
+				receiver_phone: normalizeBdPhone(receiverPhone),
+				dropoff_address: addressText.trim(),
+				dropoff_lat: dropLat,
+				dropoff_lng: dropLng,
+				parcel_category: category,
+				weight_kg: toNum(weightKg, 1),
+				is_fragile: isFragile,
+				payment_method: paymentMethod,
+				cod_amount_bdt: paymentMethod === 'prepaid' ? 0 : Math.max(0, toNum(codAmount, 0)),
+				notes: notes.trim()
 			});
-			if (res.success && res.data) {
-				if (res.data.assigned && res.data.driver) {
-					toast.success(
-						`🎉 রাইডার নিশ্চিত হয়েছে! ${res.data.driver.full_name} (${res.data.driver.vehicle_type || 'বাইক'}) পিকআপে আসছেন। ট্র্যাকিং #${res.data.tracking_code} · পিকআপ PIN: ${res.data.pickup_pin}`
-					);
-				} else {
-					toast.success(
-						`রাইডার রিকোয়েস্ট তৈরি হয়েছে! কাছাকাছি রাইডারদের জানানো হচ্ছে... ট্র্যাকিং #${res.data.tracking_code} · পিকআপ PIN: ${res.data.pickup_pin}`
-					);
-				}
-				form.receiver_name = '';
-				form.receiver_phone = '';
-				form.dropoff_address = '';
-				form.cod_amount_bdt = 0;
-				form.notes = '';
-				phoneError = '';
-				await loadContext(true);
-			} else {
-				toast.error(res.error || 'রাইডার বুক করা যায়নি');
+			if (res.data) {
+				result = { ...res.data, receiver: receiverName.trim(), dropoff: addressText.trim() };
+				receiverName = '';
+				receiverPhone = '';
+				addressText = '';
+				dropLat = null;
+				dropLng = null;
+				codAmount = 0;
+				notes = '';
+				errors = {};
+				void poller.refresh(true);
 			}
+		} catch (e) {
+			applyApiError(e);
 		} finally {
 			submitting = false;
 		}
 	}
 
-	async function cancelRequest(req: MerchantRiderRequest) {
-		if (!confirm(`ট্র্যাকিং #${req.tracking_code} (${req.receiver_name}) রাইডার রিকোয়েস্টটি বাতিল করতে চান?`)) {
-			return;
-		}
-		cancellingId = req.id;
+	async function confirmCancel() {
+		const req = cancelTarget;
+		if (!req || cancelling) return;
+		cancelling = true;
 		try {
-			const res = await api.post(`/verticals/parcels/${req.id}/cancel`, {
-				reason: 'মার্চেন্ট বাতিল করেছেন'
-			});
-			if (res.success) {
-				toast.success('রাইডার রিকোয়েস্ট বাতিল করা হয়েছে');
-				await loadContext(true);
-			} else {
-				toast.error(res.error || 'বাতিল করা যায়নি');
-			}
+			await api.post(`/verticals/parcels/${req.id}/cancel`, { reason: 'Cancelled by merchant' });
+			toast.success(tr('Rider request cancelled', 'রাইডার রিকোয়েস্ট বাতিল করা হয়েছে'));
+			cancelTarget = null;
+			void poller.refresh(true);
+		} catch (e) {
+			toast.error(errorText(e, tr('Could not cancel the request', 'রিকোয়েস্ট বাতিল করা যায়নি')));
 		} finally {
-			cancellingId = null;
+			cancelling = false;
 		}
 	}
 
-	function copyText(val: string, label: string) {
-		navigator.clipboard?.writeText(val);
-		toast.success(`${label} কপি হয়েছে: ${val}`);
-	}
-
-	onMount(async () => {
-		await loadContext(false);
-		pollTimer = setInterval(() => loadContext(true), 6000);
+	onMount(() => {
+		const release = clock.retain();
+		void merchantStore.ready();
+		poller.start();
+		return () => {
+			poller.stop();
+			release();
+			if (searchTimer) clearTimeout(searchTimer);
+			searchAbort?.abort();
+		};
 	});
 
-	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
-	});
+	const inputCls = 'w-full min-h-11 px-3 rounded-xl border bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30';
+	const labelCls = 'text-xs font-bold text-slate-600 block mb-1';
 </script>
 
 <svelte:head>
-	<title>অন-ডিমান্ড রাইডার বুক করুন | KAZI Merchant</title>
+	<title>{tr('Book a rider | KAZI Merchant', 'রাইডার বুক করুন | KAZI Merchant')}</title>
 </svelte:head>
 
-<div class="max-w-7xl mx-auto space-y-6">
-	<!-- Header -->
+<div class="max-w-7xl mx-auto space-y-6 pb-10">
 	<div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-				<Bike class="w-7 h-7 text-[#5B4DFF]" />
-				<span>অন-ডিমান্ড KAZI রাইডার বুক করুন</span>
+				<Bike class="w-7 h-7 text-[#5B4DFF]" aria-hidden="true" />
+				{tr('Book an on-demand KAZI rider', 'অন-ডিমান্ড KAZI রাইডার বুক করুন')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				ফোন অর্ডার, হোয়াটসঅ্যাপ বা অফলাইন ডেলিভারির জন্য সরাসরি আপনার স্টোর থেকে KAZI রাইডার ডাকুন
+				{tr(
+					'For phone, WhatsApp or walk-in orders: call a KAZI rider straight from your store.',
+					'ফোন, হোয়াটসঅ্যাপ বা অফলাইন অর্ডারের জন্য সরাসরি আপনার স্টোর থেকে KAZI রাইডার ডাকুন।'
+				)}
 			</p>
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
-			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold px-3 py-1">
-				<Radio class="w-3.5 h-3.5 mr-1.5 animate-pulse" />
-				{onlineRidersCount} অনলাইন · {busyRidersCount} ব্যস্ত
-			</Badge>
-			<Button
-				variant="outline"
-				size="sm"
-				onclick={() => loadContext(false)}
-				class="rounded-xl text-xs font-bold cursor-pointer"
-			>
-				<RefreshCw class="w-3.5 h-3.5 mr-1.5" /> রিফ্রেশ
+			<LiveIndicator
+				failed={poller.failed}
+				hidden={poller.hidden}
+				lastUpdated={poller.lastUpdated}
+				errorMessage={poller.errorMessage}
+				onretry={() => poller.refresh(true)}
+			/>
+			<Button variant="outline" onclick={() => poller.refresh(true)} disabled={poller.refreshing} class="rounded-xl min-h-10 text-xs font-bold cursor-pointer gap-1.5" aria-label={tr('Refresh', 'রিফ্রেশ')}>
+				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin' : ''}" />
+				<span class="hidden sm:inline">{tr('Refresh', 'রিফ্রেশ')}</span>
 			</Button>
 		</div>
 	</div>
 
-	<!-- Nearby Active Riders Collapsible Horizontal Strip -->
-	{#if nearbyRiders.length > 0}
-		<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-			<button
-				type="button"
-				onclick={() => (showNearbyStrip = !showNearbyStrip)}
-				class="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-slate-800 hover:bg-slate-50/80 transition-colors cursor-pointer"
-			>
-				<span class="flex items-center gap-2">
-					<Bike class="w-4 h-4 text-[#5B4DFF]" />
-					<span>কাছাকাছি অ্যাক্টিভ রাইডার ({nearbyRiders.length})</span>
-				</span>
-				{#if showNearbyStrip}
-					<ChevronUp class="w-4 h-4 text-slate-400" />
-				{:else}
-					<ChevronDown class="w-4 h-4 text-slate-400" />
-				{/if}
-			</button>
-
-			{#if showNearbyStrip}
-				<div class="px-4 pb-3 pt-1 flex items-stretch gap-2.5 overflow-x-auto">
-					{#each nearbyRiders as rider (rider.id)}
-						{@const isOnline = rider.status === 'online' || rider.status === 'available'}
-						<div
-							class="min-w-[210px] p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 flex flex-col justify-between gap-1.5 shrink-0"
-						>
-							<div class="flex items-center justify-between gap-2">
-								<span class="text-xs font-bold text-slate-900 truncate">{rider.full_name}</span>
-								<span
-									class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 {isOnline
-										? 'bg-emerald-100 text-emerald-700'
-										: 'bg-amber-100 text-amber-700'}"
-								>
-									{isOnline ? 'অনলাইন' : 'ব্যস্ত'}
-								</span>
-							</div>
-							<div class="flex items-center justify-between text-[11px] text-slate-500">
-								<span class="truncate">
-									{rider.vehicle_type || 'বাইক'}{rider.vehicle_number ? ` · ${rider.vehicle_number}` : ''}
-								</span>
-								<span class="font-mono font-bold text-[#5B4DFF] shrink-0">
-									{Number(rider.distance_km || 0).toFixed(1)} কিমি
-								</span>
-							</div>
-							<div class="flex items-center justify-between text-[10px] pt-1 border-t border-slate-200/60">
-								<span class="inline-flex items-center gap-0.5 text-amber-600 font-bold">
-									<Star class="w-3 h-3 fill-amber-400 text-amber-400" />
-									{Number(rider.rating_avg || 5).toFixed(1)}
-								</span>
-								{#if rider.phone}
-									<a href="tel:{rider.phone}" class="text-emerald-700 font-bold hover:underline inline-flex items-center gap-0.5">
-										<Phone class="w-2.5 h-2.5" /> কল
-									</a>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
-			{/if}
+	{#if !allowed}
+		<div class="p-8 rounded-3xl bg-white border border-amber-200 text-center space-y-2" role="alert">
+			<AlertTriangle class="w-9 h-9 text-amber-500 mx-auto" />
+			<p class="text-sm font-black text-slate-900">{tr('Your role cannot book riders', 'আপনার ভূমিকায় রাইডার বুক করা যায় না')}</p>
+			<p class="text-xs text-slate-500">{tr('Ask the store owner or a manager.', 'স্টোরের মালিক বা ম্যানেজারকে বলুন।')}</p>
 		</div>
-	{/if}
+	{:else}
+		<!-- Anonymised nearby riders -->
+		<section class="rounded-2xl border border-slate-200/80 bg-white shadow-xs p-4 space-y-3" aria-label={tr('Riders near your store', 'আপনার স্টোরের কাছের রাইডার')}>
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+					<Radio class="w-4 h-4 text-emerald-600" aria-hidden="true" />{tr('Riders near your store', 'আপনার স্টোরের কাছের রাইডার')}
+				</h2>
+				<span class="text-[11px] text-slate-400">{tr('Names and phone numbers are private.', 'রাইডারের নাম ও ফোন নম্বর গোপন রাখা হয়।')}</span>
+			</div>
+			{#if poller.loading}
+				<div class="h-16 rounded-xl bg-slate-100 animate-pulse" role="status" aria-label={tr('Loading', 'লোড হচ্ছে')}></div>
+			{:else if nearbyFailed && !nearby}
+				<p class="text-xs text-slate-500">{tr('Nearby rider info is unavailable right now. You can still book.', 'কাছের রাইডারের তথ্য এখন পাওয়া যাচ্ছে না। তবুও বুক করতে পারবেন।')}</p>
+			{:else if nearby}
+				<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+					<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+						<div class="text-[11px] font-bold text-emerald-800">{tr('Online', 'অনলাইন')}</div>
+						<div class="text-2xl font-black text-emerald-950">{formatNumber(nearby.online_count)}</div>
+					</div>
+					<div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+						<div class="text-[11px] font-bold text-amber-800">{tr('Busy', 'ব্যস্ত')}</div>
+						<div class="text-2xl font-black text-amber-950">{formatNumber(nearby.busy_count)}</div>
+					</div>
+					<div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+						<div class="text-[11px] font-bold text-slate-600">{tr('Nearest', 'সবচেয়ে কাছে')}</div>
+						<div class="text-2xl font-black text-slate-900">{nearby.nearest_distance_km !== null ? km(nearby.nearest_distance_km) : '—'}</div>
+					</div>
+					<div class="p-3 rounded-xl bg-violet-50 border border-violet-200">
+						<div class="text-[11px] font-bold text-violet-800">{tr('Pickup in about', 'পিকআপে আসতে প্রায়')}</div>
+						<div class="text-2xl font-black text-violet-950">
+							{nearby.eta_minutes !== null ? tr(`${nearby.eta_minutes} min`, `${formatNumber(nearby.eta_minutes)} মি.`) : '—'}
+						</div>
+					</div>
+				</div>
+				{#if vehicleChips.length > 0}
+					<ul class="flex flex-wrap gap-2" aria-label={tr('Riders by vehicle', 'যানবাহন অনুযায়ী রাইডার')}>
+						{#each vehicleChips as v (v.type)}
+							<li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-slate-700">
+								<Bike class="w-3.5 h-3.5 text-[#5B4DFF]" aria-hidden="true" />
+								{vehicleLabel(v.type)} ×{formatNumber(v.count)}
+								<span class="font-semibold text-slate-500">· {tr('nearest', 'সবচেয়ে কাছে')} {km(v.nearest)}</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="text-xs text-slate-500">
+						{tr(
+							'No riders with a fresh location near your store right now. You can still book — we keep searching.',
+							'এই মুহূর্তে আপনার স্টোরের কাছে কোনো রাইডার নেই। তবুও বুক করতে পারবেন — আমরা খুঁজতে থাকব।'
+						)}
+					</p>
+				{/if}
+			{/if}
+		</section>
 
-	<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-		<!-- Left: New On-Demand Rider Booking Form -->
-		<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 shadow-xs">
-			<CardHeader class="border-b border-slate-100 pb-3">
-				<CardTitle class="text-sm font-black flex items-center gap-2">
-					<Send class="w-4 h-4 text-[#5B4DFF]" /> নতুন রাইডার রিকোয়েস্ট
-				</CardTitle>
-			</CardHeader>
-			<CardContent class="p-5 space-y-3.5 text-xs">
-				<!-- Auto-filled Store Pickup Info -->
+		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+			<!-- Booking form -->
+			<form
+				class="lg:col-span-5 rounded-3xl border border-slate-200/80 bg-white shadow-xs p-5 space-y-4 text-xs"
+				onsubmit={(e) => {
+					e.preventDefault();
+					void book();
+				}}
+				novalidate
+			>
+				<h2 class="text-sm font-black flex items-center gap-2"><Send class="w-4 h-4 text-[#5B4DFF]" aria-hidden="true" />{tr('New rider request', 'নতুন রাইডার রিকোয়েস্ট')}</h2>
+
 				<div class="p-3 rounded-2xl bg-violet-50/70 border border-violet-200/80 flex items-start gap-2.5">
-					<Store class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
+					<Store class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" aria-hidden="true" />
 					<div class="min-w-0">
-						<p class="text-[10px] font-bold text-[#5B4DFF] uppercase">পিকআপ স্টোর (অটো-ফিল)</p>
-						<p class="font-bold text-slate-900 truncate">{shop.name || 'লোড হচ্ছে...'}</p>
-						<p class="text-[11px] text-slate-600 truncate">
-							{shop.address}
-							{shop.phone ? `· ${shop.phone}` : ''}
-						</p>
+						<p class="text-[10px] font-bold text-[#5B4DFF] uppercase">{tr('Pickup: your store', 'পিকআপ: আপনার স্টোর')}</p>
+						<p class="font-bold text-slate-900 truncate">{profile?.name || tr('Loading…', 'লোড হচ্ছে…')}</p>
+						<p class="text-[11px] text-slate-600">{profile?.address || tr('Your saved store address and location are used.', 'আপনার সেভ করা স্টোরের ঠিকানা ও লোকেশন ব্যবহার হবে।')}</p>
 					</div>
 				</div>
 
-				<!-- Customer Info -->
-				<div class="grid grid-cols-2 gap-2.5">
+				{#if formError}
+					<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold flex items-start gap-2" role="alert">
+						<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />{formError}
+					</div>
+				{/if}
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div>
-						<label for="m-rname" class="text-[11px] font-bold text-slate-600 block mb-1">কাস্টমারের নাম *</label>
+						<label for="br-name" class={labelCls}>{tr('Customer name', 'কাস্টমারের নাম')} <span class="text-rose-500" aria-hidden="true">*</span></label>
 						<input
-							id="m-rname"
-							bind:value={form.receiver_name}
-							placeholder="যেমন: রাফি আহমেদ"
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50"
+							id="br-name"
+							bind:value={receiverName}
+							oninput={() => (errors = { ...errors, name: undefined })}
+							autocomplete="off"
+							aria-required="true"
+							aria-invalid={errors.name ? 'true' : undefined}
+							aria-describedby={errors.name ? 'br-name-err' : undefined}
+							placeholder={tr('e.g. Rafi Ahmed', 'যেমন: রাফি আহমেদ')}
+							class="{inputCls} {errors.name ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}"
 						/>
+						{#if errors.name}<p id="br-name-err" class="text-[11px] font-semibold text-rose-600 mt-1">{errors.name}</p>{/if}
 					</div>
 					<div>
-						<label for="m-rphone" class="text-[11px] font-bold text-slate-600 block mb-1">কাস্টমারের ফোন *</label>
+						<label for="br-phone" class={labelCls}>{tr('Customer phone', 'কাস্টমারের ফোন')} <span class="text-rose-500" aria-hidden="true">*</span></label>
 						<input
-							id="m-rphone"
+							id="br-phone"
 							type="tel"
-							bind:value={form.receiver_phone}
-							oninput={() => {
-								if (phoneError) phoneError = '';
-							}}
+							inputmode="tel"
+							bind:value={receiverPhone}
+							oninput={() => (errors = { ...errors, phone: undefined })}
+							autocomplete="off"
+							aria-required="true"
+							aria-invalid={errors.phone ? 'true' : undefined}
+							aria-describedby={errors.phone ? 'br-phone-err' : undefined}
 							placeholder="017XXXXXXXX"
-							class="w-full h-10 px-3 rounded-xl border bg-slate-50 {phoneError
-								? 'border-rose-400 bg-rose-50/40'
-								: 'border-slate-200'}"
+							class="{inputCls} {errors.phone ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}"
 						/>
-						{#if phoneError}
-							<p class="text-[10px] font-semibold text-rose-600 mt-1">{phoneError}</p>
-						{/if}
+						{#if errors.phone}<p id="br-phone-err" class="text-[11px] font-semibold text-rose-600 mt-1">{errors.phone}</p>{/if}
 					</div>
 				</div>
 
-				<div>
-					<label for="m-addr" class="text-[11px] font-bold text-slate-600 block mb-1">ডেলিভারি ঠিকানা *</label>
+				<div class="relative">
+					<label for="br-dropoff" class={labelCls}>{tr('Delivery address', 'ডেলিভারি ঠিকানা')} <span class="text-rose-500" aria-hidden="true">*</span></label>
 					<input
-						id="m-addr"
-						bind:value={form.dropoff_address}
-						placeholder="বাড়ি, রোড, এলাকা লিখুন বা ম্যাপে পিন করুন"
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50"
+						id="br-dropoff"
+						role="combobox"
+						aria-expanded={suggOpen && suggestions.length > 0}
+						aria-controls="br-dropoff-list"
+						aria-autocomplete="list"
+						aria-activedescendant={suggOpen && suggActive >= 0 ? `br-dropoff-opt-${suggActive}` : undefined}
+						aria-required="true"
+						aria-invalid={errors.dropoff ? 'true' : undefined}
+						aria-describedby="br-dropoff-hint"
+						bind:value={addressText}
+						oninput={onAddressInput}
+						onkeydown={onAddressKey}
+						onblur={() => setTimeout(() => (suggOpen = false), 150)}
+						autocomplete="off"
+						placeholder={tr('Type the area / road, then pick a suggestion', 'এলাকা / রোড লিখে সাজেশন বাছুন')}
+						class="{inputCls} {errors.dropoff ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}"
 					/>
+					{#if searching}<Loader2 class="w-4 h-4 animate-spin text-slate-400 absolute right-3 top-9" aria-hidden="true" />{/if}
+					{#if suggOpen && suggestions.length > 0}
+						<ul id="br-dropoff-list" role="listbox" class="absolute z-20 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+							{#each suggestions as s, i (s.display_name + i)}
+								<li
+									id="br-dropoff-opt-{i}"
+									role="option"
+									aria-selected={suggActive === i}
+									class="px-3 py-2.5 cursor-pointer text-xs {suggActive === i ? 'bg-[#5B4DFF]/10' : 'hover:bg-slate-50'}"
+									onmousedown={(e) => {
+										e.preventDefault();
+										pickSuggestion(s);
+									}}
+								>
+									<span class="flex items-center gap-1.5"><MapPin class="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" /><span class="line-clamp-2">{s.display_name}</span></span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<p id="br-dropoff-hint" class="text-[11px] mt-1 {dropSet ? 'text-emerald-700 font-semibold' : 'text-slate-500'}">
+						{#if dropSet}
+							<span class="inline-flex items-center gap-1"><CheckCircle2 class="w-3.5 h-3.5" aria-hidden="true" />{tr('Drop-off point set', 'ড্রপ-অফ পয়েন্ট সেট হয়েছে')}</span>
+						{:else}
+							{tr('Pick a suggestion, an area below, or tap the map to set the exact point.', 'সাজেশন, নিচের এলাকা অথবা ম্যাপে ট্যাপ করে সঠিক পয়েন্ট দিন।')}
+						{/if}
+					</p>
+					{#if errors.dropoff}<p class="text-[11px] font-semibold text-rose-600 mt-1" role="alert">{errors.dropoff}</p>{/if}
+					<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={tr('Quick areas', 'দ্রুত এলাকা')}>
+						{#each AREA_PRESETS as a (a.en)}
+							<button
+								type="button"
+								onclick={() => setDrop(a.lat, a.lng, presetText(a, i18n.isBangla))}
+								class="px-3 min-h-9 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-[#5B4DFF]/15 text-slate-700 hover:text-[#5B4DFF] cursor-pointer"
+							>
+								{i18n.isBangla ? a.bn : a.en}
+							</button>
+						{/each}
+					</div>
 				</div>
 
-				<!-- Quick Dhaka Area Pills -->
-				<div class="flex flex-wrap gap-1.5">
-					{#each DHAKA_AREAS as a}
-						<button
-							type="button"
-							onclick={() => applyArea(a)}
-							class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 hover:bg-[#5B4DFF]/15 text-slate-700 hover:text-[#5B4DFF] cursor-pointer"
-						>
-							{a.label}
-						</button>
-					{/each}
-				</div>
-
-				<!-- Payment Method Toggle (COD vs Prepaid) -->
-				<div class="space-y-1.5">
-					<span class="text-[10px] font-bold text-slate-500 block">পেমেন্ট পদ্ধতি</span>
+				<fieldset class="space-y-1.5">
+					<legend class="text-[11px] font-bold text-slate-500 mb-1">{tr('Payment', 'পেমেন্ট পদ্ধতি')}</legend>
 					<div class="grid grid-cols-2 gap-2">
 						<button
 							type="button"
-							onclick={() => setPaymentMethod('cod')}
-							class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer {form.payment_method === 'cod'
-								? 'bg-amber-50 border-amber-400 text-amber-900 shadow-xs'
-								: 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}"
+							aria-pressed={paymentMethod === 'cod'}
+							onclick={() => (paymentMethod = 'cod')}
+							class="flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl border text-[11px] font-bold cursor-pointer {paymentMethod === 'cod' ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-200 text-slate-600'}"
 						>
-							<Banknote class="w-3.5 h-3.5" />
-							<span>COD (কাস্টমার থেকে সংগ্রহ)</span>
+							<Banknote class="w-4 h-4" aria-hidden="true" />{tr('Cash on delivery', 'ক্যাশ অন ডেলিভারি')}
 						</button>
 						<button
 							type="button"
-							onclick={() => setPaymentMethod('prepaid')}
-							class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer {form.payment_method === 'prepaid'
-								? 'bg-emerald-50 border-emerald-400 text-emerald-900 shadow-xs'
-								: 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}"
+							aria-pressed={paymentMethod === 'prepaid'}
+							onclick={() => {
+								paymentMethod = 'prepaid';
+								codAmount = 0;
+							}}
+							class="flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl border text-[11px] font-bold cursor-pointer {paymentMethod === 'prepaid' ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-white border-slate-200 text-slate-600'}"
 						>
-							<CreditCard class="w-3.5 h-3.5" />
-							<span>Prepaid (পরিশোধিত)</span>
+							<CreditCard class="w-4 h-4" aria-hidden="true" />{tr('Prepaid', 'প্রিপেইড')}
 						</button>
 					</div>
-				</div>
+				</fieldset>
 
-				<!-- Package & COD -->
-				<div class="grid grid-cols-3 gap-2">
+				<div class="grid grid-cols-3 gap-2.5">
 					<div>
-						<label for="m-cat" class="text-[10px] font-bold text-slate-500 block mb-1">ধরন</label>
-						<select id="m-cat" bind:value={form.parcel_category} class="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white">
-							<option value="food">খাবার (Food)</option>
-							<option value="grocery">গ্রোসারি</option>
-							<option value="medicine">ওষুধ</option>
-							<option value="electronics">ইলেকট্রনিক্স</option>
-							<option value="document">ডকুমেন্ট</option>
-							<option value="clothing">পোশাক</option>
+						<label for="br-cat" class={labelCls}>{tr('Type', 'ধরন')}</label>
+						<select id="br-cat" bind:value={category} class="{inputCls} border-slate-200 bg-white px-2">
+							{#each CATEGORIES as [v, en, bn] (v)}<option value={v}>{tr(en, bn)}</option>{/each}
 						</select>
 					</div>
 					<div>
-						<label for="m-wt" class="text-[10px] font-bold text-slate-500 block mb-1">ওজন (কেজি)</label>
+						<label for="br-weight" class={labelCls}>{tr('Weight (kg)', 'ওজন (কেজি)')}</label>
 						<input
-							id="m-wt"
+							id="br-weight"
 							type="number"
 							step="0.5"
 							min="0.5"
 							max="20"
-							bind:value={form.weight_kg}
-							class="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-slate-50"
+							inputmode="decimal"
+							bind:value={weightKg}
+							aria-invalid={errors.weight ? 'true' : undefined}
+							class="{inputCls} {errors.weight ? 'border-rose-400' : 'border-slate-200'} px-2"
 						/>
 					</div>
 					<div>
-						<label
-							for="m-cod"
-							class="text-[10px] font-bold block mb-1 {form.payment_method === 'prepaid'
-								? 'text-slate-400'
-								: 'text-amber-700'}"
-						>
-							COD সংগ্রহ (৳)
-						</label>
+						<label for="br-cod" class="{labelCls} {paymentMethod === 'prepaid' ? 'text-slate-400' : 'text-amber-700'}">{tr('Collect (৳)', 'সংগ্রহ (৳)')}</label>
 						<input
-							id="m-cod"
+							id="br-cod"
 							type="number"
 							min="0"
-							step="10"
-							bind:value={form.cod_amount_bdt}
-							disabled={form.payment_method === 'prepaid'}
-							placeholder="0"
-							class="w-full h-10 px-2.5 rounded-xl border font-mono font-bold {form.payment_method === 'prepaid'
-								? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-								: 'border-amber-300 bg-amber-50/40'}"
+							step="1"
+							inputmode="decimal"
+							bind:value={codAmount}
+							disabled={paymentMethod === 'prepaid'}
+							aria-invalid={errors.cod ? 'true' : undefined}
+							class="{inputCls} font-mono font-bold px-2 {paymentMethod === 'prepaid' ? 'border-slate-200 bg-slate-100 text-slate-400' : errors.cod ? 'border-rose-400' : 'border-amber-300 bg-amber-50/40'}"
 						/>
 					</div>
 				</div>
+				{#if errors.weight}<p class="text-[11px] font-semibold text-rose-600 -mt-2" role="alert">{errors.weight}</p>{/if}
+				{#if errors.cod}<p class="text-[11px] font-semibold text-rose-600 -mt-2" role="alert">{errors.cod}</p>{/if}
 
-				<input
-					bind:value={form.notes}
-					placeholder="রাইডারের জন্য নির্দেশনা (যেমন: গরম খাবার, সাবধানে নেবেন)"
-					class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50"
-				/>
-
-				<label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
-					<input type="checkbox" bind:checked={form.is_fragile} />
-					<AlertTriangle class="w-4 h-4 text-amber-600" />
-					<span class="font-bold text-amber-900">ভঙ্গুর / লিকুইড প্যাকেজ — বিশেষ সুরক্ষা (+৳৩০)</span>
-				</label>
-
-				<!-- Live Fee & Haversine Distance Bar -->
-				<div class="p-4 rounded-2xl bg-[#5B4DFF]/5 border border-[#5B4DFF]/20 flex items-center justify-between gap-2">
-					<div class="space-y-0.5">
-						<p class="font-bold text-slate-800">আনুমানিক ডেলিভারি চার্জ</p>
-						<p class="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
-							<span class="inline-flex items-center gap-1 font-bold text-[#5B4DFF]">
-								<Navigation class="w-3 h-3" /> দূরত্ব: {estimatedDistanceKm.toFixed(1)} কিমি
-							</span>
-							<span>· পিকআপ PIN ও OTP সুরক্ষাসহ</span>
-						</p>
-					</div>
-					<span class="text-2xl font-black text-[#5B4DFF] font-mono shrink-0">৳{estimatedFee}</span>
+				<div>
+					<label for="br-notes" class={labelCls}>{tr('Note for the rider (optional)', 'রাইডারের জন্য নির্দেশনা (ঐচ্ছিক)')}</label>
+					<input id="br-notes" bind:value={notes} maxlength="500" class="{inputCls} border-slate-200" placeholder={tr('e.g. hot food, handle carefully', 'যেমন: গরম খাবার, সাবধানে নেবেন')} />
 				</div>
 
-				<Button
-					onclick={bookRider}
-					disabled={submitting}
-					class="w-full h-11 rounded-2xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-black text-xs cursor-pointer shadow-sm"
-				>
+				<label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer min-h-11">
+					<input type="checkbox" bind:checked={isFragile} class="w-5 h-5 accent-amber-600" />
+					<AlertTriangle class="w-4 h-4 text-amber-600" aria-hidden="true" />
+					<span class="font-bold text-amber-900">{tr('Fragile / liquid — extra care', 'ভঙ্গুর / লিকুইড — বিশেষ সুরক্ষা')}</span>
+				</label>
+
+				<div class="p-3.5 rounded-2xl bg-[#5B4DFF]/5 border border-[#5B4DFF]/20 flex items-start gap-2.5">
+					<Navigation class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" aria-hidden="true" />
+					<p class="text-[11px] text-slate-600">
+						{tr(
+							'The delivery fee is calculated by KAZI from the real distance and shown right after you book.',
+							'ডেলিভারি ফি আসল দূরত্ব ধরে KAZI হিসাব করে — বুক করার পরপরই দেখানো হবে।'
+						)}
+					</p>
+				</div>
+
+				<Button type="submit" disabled={submitting} class="w-full min-h-12 rounded-2xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-black text-sm cursor-pointer shadow-sm">
 					{#if submitting}
-						<Loader2 class="w-4 h-4 mr-1.5 animate-spin" /> রাইডার খোঁজা হচ্ছে...
+						<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />{tr('Finding a rider…', 'রাইডার খোঁজা হচ্ছে…')}
 					{:else}
-						<Bike class="w-4 h-4 mr-1.5" /> KAZI রাইডার বুক করুন
+						<Bike class="w-4 h-4 mr-1.5" />{tr('Book KAZI rider', 'KAZI রাইডার বুক করুন')}
 					{/if}
 				</Button>
-			</CardContent>
-		</Card>
+			</form>
 
-		<!-- Right: Drop-off Map + Live Dispatched Riders List -->
-		<div class="lg:col-span-7 space-y-6">
-			<Card class="rounded-3xl border-slate-200/80 shadow-xs overflow-hidden">
-				<CardHeader class="pb-2 flex flex-row items-center justify-between gap-2">
-					<CardTitle class="text-sm font-bold flex items-center gap-1.5">
-						<MapPin class="w-4 h-4 text-[#5B4DFF]" /> ম্যাপে কাস্টমারের ড্রপ-অফ পিন করুন
-					</CardTitle>
-					<span class="text-[11px] font-mono font-bold text-[#5B4DFF]">
-						~{estimatedDistanceKm.toFixed(1)} কিমি
-					</span>
-				</CardHeader>
-				<CardContent class="p-3">
-					<LeafletMap
-						center={[shop.lat, shop.lng]}
-						zoom={12}
-						{markers}
-						polyline={[
-							[shop.lat, shop.lng],
-							[form.dropoff_lat, form.dropoff_lng]
-						]}
-						height="h-64"
-						onMapClick={handleMapClick}
-					/>
-				</CardContent>
-			</Card>
-
-			<!-- Live Dispatched Rider Bookings -->
-			<Card class="rounded-3xl border-slate-200/80 shadow-xs">
-				<CardHeader class="border-b border-slate-100 pb-3 space-y-3">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<CardTitle class="text-sm font-black flex items-center gap-2">
-							<Package class="w-4 h-4 text-[#5B4DFF]" />
-							<span>আপনার বুক করা রাইডার রিকোয়েস্ট ({requests.length})</span>
-						</CardTitle>
+			<!-- Map + requests -->
+			<div class="lg:col-span-7 space-y-6">
+				<section class="rounded-3xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+					<div class="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
+						<h2 class="text-sm font-bold flex items-center gap-1.5"><MapPin class="w-4 h-4 text-[#5B4DFF]" aria-hidden="true" />{tr('Tap the map to set the drop-off', 'ম্যাপে ট্যাপ করে ড্রপ-অফ দিন')}</h2>
 					</div>
-
-					<!-- Request Status Filter Tabs -->
-					<div class="flex items-center gap-1.5 flex-wrap">
-						<button
-							type="button"
-							onclick={() => (statusFilter = 'all')}
-							class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer {statusFilter === 'all'
-								? 'bg-[#5B4DFF] text-white'
-								: 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'}"
-						>
-							সব ({filterCounts.all})
-						</button>
-						<button
-							type="button"
-							onclick={() => (statusFilter = 'active')}
-							class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer {statusFilter === 'active'
-								? 'bg-amber-600 text-white'
-								: 'bg-amber-50 text-amber-800 hover:bg-amber-100'}"
-						>
-							চলমান ({filterCounts.active})
-						</button>
-						<button
-							type="button"
-							onclick={() => (statusFilter = 'delivered')}
-							class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer {statusFilter === 'delivered'
-								? 'bg-emerald-600 text-white'
-								: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}"
-						>
-							সম্পন্ন ({filterCounts.delivered})
-						</button>
-						<button
-							type="button"
-							onclick={() => (statusFilter = 'cancelled')}
-							class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer {statusFilter === 'cancelled'
-								? 'bg-rose-600 text-white'
-								: 'bg-rose-50 text-rose-700 hover:bg-rose-100'}"
-						>
-							বাতিল ({filterCounts.cancelled})
-						</button>
+					<div class="p-3">
+						<LeafletMap zoom={12} {markers} fitBounds={dropSet} height="h-64" {onMapClick} />
 					</div>
-				</CardHeader>
+				</section>
 
-				<CardContent class="p-4">
-					{#if loading}
-						<p class="text-center py-8 text-xs text-slate-400">লোড হচ্ছে...</p>
-					{:else if requests.length === 0}
-						<div class="py-10 text-center space-y-2">
-							<Bike class="w-9 h-9 text-slate-300 mx-auto" />
-							<p class="text-xs font-bold text-slate-600">এখনো কোনো অন-ডিমান্ড রাইডার বুক করা হয়নি</p>
-							<p class="text-[11px] text-slate-400">বাম পাশের ফর্ম পূরণ করে প্রথম রাইডার ডাকুন!</p>
-						</div>
-					{:else if filteredRequests.length === 0}
-						<div class="py-10 text-center space-y-2">
-							<Package class="w-8 h-8 text-slate-300 mx-auto" />
-							<p class="text-xs font-bold text-slate-600">এই ফিল্টারে কোনো রাইডার রিকোয়েস্ট নেই</p>
-							<button
-								type="button"
-								onclick={() => (statusFilter = 'all')}
-								class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
-							>
-								সব রিকোয়েস্ট দেখুন
-							</button>
-						</div>
-					{:else}
-						<div class="space-y-3">
-							{#each filteredRequests as req (req.id)}
-								{@const st = statusBadge(req.status)}
-								<div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
-									<div class="flex flex-wrap items-center justify-between gap-2">
-										<div class="flex items-center gap-2 flex-wrap">
-											<span class="font-mono text-xs font-black text-[#5B4DFF]">#{req.tracking_code}</span>
-											<Badge class="text-[10px] font-bold {st.cls}">{st.label}</Badge>
-											{#if Number(req.cod_amount) > 0}
-												<Badge class="bg-amber-50 text-amber-800 border-amber-200 text-[10px] font-mono font-bold">
-													<Banknote class="w-3 h-3 mr-1" /> COD: {formatBDT(req.cod_amount)}
-												</Badge>
-											{:else}
-												<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-													Prepaid
-												</Badge>
-											{/if}
-										</div>
-										<span class="font-mono text-sm font-black text-slate-900">ফি: {formatBDT(req.delivery_fee)}</span>
-									</div>
-
-									<div class="text-xs text-slate-700">
-										<b>{req.receiver_name}</b> ({req.receiver_phone}) · {req.dropoff_address}
-									</div>
-
-									<!-- PIN & OTP Strip -->
-									{#if req.status !== 'cancelled' && req.status !== 'delivered'}
-										<div class="flex flex-wrap items-center gap-2 text-[11px]">
-											{#if req.pickup_pin}
-												<button
-													type="button"
-													onclick={() => copyText(req.pickup_pin!, 'পিকআপ PIN')}
-													class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-mono font-black cursor-pointer"
-												>
-													<KeyRound class="w-3 h-3" /> পিকআপ PIN: {req.pickup_pin}
-													<Copy class="w-3 h-3" />
-												</button>
-											{/if}
-											{#if req.delivery_otp}
-												<button
-													type="button"
-													onclick={() => copyText(req.delivery_otp!, 'ডেলিভারি OTP')}
-													class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-mono font-black cursor-pointer"
-												>
-													<ShieldCheck class="w-3 h-3" /> কাস্টমার OTP: {req.delivery_otp}
-													<Copy class="w-3 h-3" />
-												</button>
-											{/if}
-										</div>
-									{/if}
-
-									<!-- Assigned Rider Info or Cancel -->
-									<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-										{#if req.driver_id}
-											<div class="flex items-center gap-2 text-xs">
-												<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
-												<span class="font-bold text-slate-900">{req.driver_name || 'KAZI রাইডার'}</span>
-												{#if req.driver_vehicle_number}
-													<span class="text-slate-500">({req.driver_vehicle_number})</span>
-												{/if}
-												{#if Number(req.driver_rating) > 0}
-													<span class="text-amber-500 font-bold inline-flex items-center gap-0.5">
-														<Star class="w-3 h-3 fill-amber-400" /> {Number(req.driver_rating).toFixed(1)}
-													</span>
-												{/if}
-											</div>
-											{#if req.driver_phone}
-												<a
-													href="tel:{req.driver_phone}"
-													class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold"
-												>
-													<Phone class="w-3 h-3" /> রাইডারকে কল
-												</a>
-											{/if}
-										{:else if req.status === 'placed'}
-											<span class="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5">
-												<Loader2 class="w-3.5 h-3.5 animate-spin" /> অনলাইন রাইডার খোঁজা হচ্ছে...
-											</span>
-										{:else}
-											<span class="text-[11px] text-slate-400">
-												{new Date(req.created_at).toLocaleString('bn-BD')}
-											</span>
-										{/if}
-
-										{#if req.status === 'placed' || req.status === 'rider_assigned'}
-											<button
-												type="button"
-												onclick={() => cancelRequest(req)}
-												disabled={cancellingId === req.id}
-												class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
-											>
-												<XCircle class="w-3.5 h-3.5" /> বাতিল করুন
-											</button>
-										{/if}
-									</div>
-								</div>
+				<section class="rounded-3xl border border-slate-200/80 bg-white shadow-xs">
+					<div class="p-5 border-b border-slate-100 space-y-3">
+						<h2 class="text-sm font-black flex items-center gap-2"><Package class="w-4 h-4 text-[#5B4DFF]" aria-hidden="true" />{tr(`Your rider requests (${requests.length})`, `আপনার রাইডার রিকোয়েস্ট (${formatNumber(requests.length)})`)}</h2>
+						<div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label={tr('Filter requests', 'রিকোয়েস্ট ফিল্টার')}>
+							{#each [['all', 'All', 'সব'], ['active', 'Active', 'চলমান'], ['delivered', 'Done', 'সম্পন্ন'], ['cancelled', 'Cancelled', 'বাতিল']] as [k, en, bn] (k)}
+								<button
+									type="button"
+									aria-pressed={statusFilter === k}
+									onclick={() => (statusFilter = k as Filter)}
+									class="px-3.5 min-h-10 rounded-xl text-[11px] font-bold cursor-pointer {statusFilter === k ? 'bg-[#5B4DFF] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'}"
+								>
+									{tr(en, bn)} ({formatNumber(counts[k as Filter])})
+								</button>
 							{/each}
 						</div>
-					{/if}
-				</CardContent>
-			</Card>
+					</div>
+
+					<div class="p-4">
+						{#if poller.loading}
+							<div class="space-y-3" role="status" aria-label={tr('Loading', 'লোড হচ্ছে')}>
+								<div class="h-24 rounded-2xl bg-slate-100 animate-pulse"></div>
+								<div class="h-24 rounded-2xl bg-slate-100 animate-pulse"></div>
+							</div>
+						{:else if requests.length === 0}
+							<div class="py-10 text-center space-y-2">
+								<Bike class="w-9 h-9 text-slate-300 mx-auto" />
+								<p class="text-xs font-bold text-slate-600">{tr('No rider booked yet', 'এখনো কোনো রাইডার বুক করা হয়নি')}</p>
+								<p class="text-[11px] text-slate-400">{tr('Fill in the form to call your first rider.', 'ফর্ম পূরণ করে প্রথম রাইডার ডাকুন।')}</p>
+							</div>
+						{:else if filtered.length === 0}
+							<div class="py-10 text-center space-y-2">
+								<Package class="w-8 h-8 text-slate-300 mx-auto" />
+								<p class="text-xs font-bold text-slate-600">{tr('No requests in this filter', 'এই ফিল্টারে কোনো রিকোয়েস্ট নেই')}</p>
+								<button type="button" onclick={() => (statusFilter = 'all')} class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer min-h-10">{tr('Show all', 'সব দেখুন')}</button>
+							</div>
+						{:else}
+							<ul class="space-y-3">
+								{#each filtered as req (req.id)}
+									{@const st = statusBadge(req.status)}
+									<li class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<div class="flex items-center gap-2 flex-wrap">
+												<span class="font-mono text-xs font-black text-[#5B4DFF]">#{req.tracking_code}</span>
+												<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border {st.cls}">{st.label}</span>
+												{#if toNum(req.cod_amount) > 0}
+													<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">COD {formatPaisa(req.cod_amount)}</span>
+												{:else}
+													<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{tr('Prepaid', 'প্রিপেইড')}</span>
+												{/if}
+											</div>
+											<span class="font-mono text-sm font-black text-slate-900">{tr('Fee', 'ফি')}: {formatPaisa(req.delivery_fee)}</span>
+										</div>
+										<p class="text-xs text-slate-700"><b>{req.receiver_name}</b> ({req.receiver_phone}) · {req.dropoff_address}</p>
+
+										{#if isActive(req.status)}
+											<div class="flex flex-wrap items-center gap-2 text-[11px]">
+												{#if req.pickup_pin}
+													<button type="button" onclick={() => copy(req.pickup_pin as string, tr('Pickup PIN', 'পিকআপ পিন'))} class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg bg-amber-100 text-amber-900 font-mono font-black cursor-pointer" aria-label={tr(`Copy pickup PIN ${req.pickup_pin}`, `পিকআপ পিন ${req.pickup_pin} কপি করুন`)}>
+														<KeyRound class="w-3.5 h-3.5" aria-hidden="true" />{tr('Pickup PIN', 'পিকআপ পিন')}: {req.pickup_pin}<Copy class="w-3 h-3" aria-hidden="true" />
+													</button>
+												{/if}
+												{#if req.delivery_otp}
+													<button type="button" onclick={() => copy(req.delivery_otp as string, tr('Delivery OTP', 'ডেলিভারি ওটিপি'))} class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg bg-emerald-100 text-emerald-900 font-mono font-black cursor-pointer" aria-label={tr(`Copy delivery OTP ${req.delivery_otp}`, `ডেলিভারি ওটিপি ${req.delivery_otp} কপি করুন`)}>
+														<ShieldCheck class="w-3.5 h-3.5" aria-hidden="true" />{tr('Customer OTP', 'কাস্টমার ওটিপি')}: {req.delivery_otp}<Copy class="w-3 h-3" aria-hidden="true" />
+													</button>
+												{/if}
+											</div>
+										{/if}
+
+										<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+											{#if req.driver_id}
+												<div class="flex items-center gap-2 text-xs">
+													<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+													<span class="font-bold text-slate-900">{req.driver_name || tr('KAZI rider', 'KAZI রাইডার')}</span>
+													{#if req.driver_vehicle_number}<span class="text-slate-500">({req.driver_vehicle_number})</span>{/if}
+												</div>
+											{:else if req.status === 'placed'}
+												<span class="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5"><Loader2 class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />{tr('Looking for an online rider…', 'অনলাইন রাইডার খোঁজা হচ্ছে…')}</span>
+											{:else}
+												<span class="text-[11px] text-slate-400 inline-flex items-center gap-1"><Clock class="w-3 h-3" aria-hidden="true" />{new Date(req.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', { timeZone: 'Asia/Dhaka' })}</span>
+											{/if}
+
+											{#if req.status === 'placed' || req.status === 'rider_assigned'}
+												<button
+													type="button"
+													onclick={() => (cancelTarget = req)}
+													class="inline-flex items-center gap-1 px-3 min-h-10 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+													aria-label={tr(`Cancel rider request ${req.tracking_code}`, `রাইডার রিকোয়েস্ট ${req.tracking_code} বাতিল করুন`)}
+												>
+													<XCircle class="w-4 h-4" aria-hidden="true" />{tr('Cancel', 'বাতিল করুন')}
+												</button>
+											{/if}
+										</div>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+				</section>
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
+
+<!-- Booking success: copyable tracking code, PIN and OTP (never the rider phone) -->
+<ConfirmDialog
+	open={result !== null}
+	tone="info"
+	title={result?.assigned ? tr('Rider confirmed!', 'রাইডার নিশ্চিত হয়েছে!') : tr('Rider request created', 'রাইডার রিকোয়েস্ট তৈরি হয়েছে')}
+	confirmLabel={tr('Done', 'ঠিক আছে')}
+	cancelLabel={tr('Close', 'বন্ধ করুন')}
+	onconfirm={() => (result = null)}
+	oncancel={() => (result = null)}
+>
+	{#if result}
+		{@const r = result}
+		<p class="text-xs text-slate-600">
+			{#if r.assigned && r.driver}
+				{tr(
+					`${r.driver.full_name ?? 'A rider'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} is heading to your store.`,
+					`${r.driver.full_name ?? 'একজন রাইডার'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} আপনার স্টোরে আসছেন।`
+				)}
+			{:else}
+				{tr('No rider accepted yet — nearby riders are being notified. You will see the rider here once assigned.', 'এখনো কোনো রাইডার নেননি — কাছের রাইডারদের জানানো হচ্ছে। রাইডার নির্ধারিত হলে এখানে দেখতে পাবেন।')}
+			{/if}
+		</p>
+
+		<div class="rounded-xl border border-slate-200 divide-y divide-slate-100 text-xs">
+			<div class="flex items-center justify-between gap-2 p-3">
+				<div class="min-w-0">
+					<div class="text-[10px] font-bold text-slate-500 uppercase">{tr('Tracking code', 'ট্র্যাকিং কোড')}</div>
+					<div class="font-mono font-black text-sm text-[#5B4DFF] break-all">{r.tracking_code}</div>
+				</div>
+				<button type="button" data-autofocus onclick={() => copy(r.tracking_code, tr('Tracking code', 'ট্র্যাকিং কোড'))} class="w-11 h-11 shrink-0 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center cursor-pointer" aria-label={tr('Copy tracking code', 'ট্র্যাকিং কোড কপি করুন')}>
+					<Copy class="w-4 h-4" />
+				</button>
+			</div>
+			{#if r.pickup_pin}
+				<div class="flex items-center justify-between gap-2 p-3 bg-amber-50/50">
+					<div>
+						<div class="text-[10px] font-bold text-amber-800 uppercase">{tr('Pickup PIN — tell the rider', 'পিকআপ পিন — রাইডারকে বলুন')}</div>
+						<div class="font-mono font-black text-xl tracking-widest text-amber-950">{r.pickup_pin}</div>
+					</div>
+					<button type="button" onclick={() => copy(r.pickup_pin as string, tr('Pickup PIN', 'পিকআপ পিন'))} class="w-11 h-11 shrink-0 rounded-xl border border-amber-200 hover:bg-amber-100 flex items-center justify-center cursor-pointer" aria-label={tr('Copy pickup PIN', 'পিকআপ পিন কপি করুন')}>
+						<Copy class="w-4 h-4" />
+					</button>
+				</div>
+			{/if}
+			{#if r.delivery_otp}
+				<div class="flex items-center justify-between gap-2 p-3 bg-emerald-50/50">
+					<div>
+						<div class="text-[10px] font-bold text-emerald-800 uppercase">{tr('Customer OTP — give to the customer', 'কাস্টমার ওটিপি — কাস্টমারকে দিন')}</div>
+						<div class="font-mono font-black text-xl tracking-widest text-emerald-950">{r.delivery_otp}</div>
+					</div>
+					<button type="button" onclick={() => copy(r.delivery_otp as string, tr('Delivery OTP', 'ডেলিভারি ওটিপি'))} class="w-11 h-11 shrink-0 rounded-xl border border-emerald-200 hover:bg-emerald-100 flex items-center justify-center cursor-pointer" aria-label={tr('Copy delivery OTP', 'ডেলিভারি ওটিপি কপি করুন')}>
+						<Copy class="w-4 h-4" />
+					</button>
+				</div>
+			{/if}
+			<div class="flex items-center justify-between gap-2 p-3">
+				<span class="text-slate-500">{tr('Delivery fee', 'ডেলিভারি ফি')}</span>
+				<span class="font-mono font-black text-slate-900">
+					{r.delivery_fee_bdt !== undefined ? formatMoney(r.delivery_fee_bdt) : r.delivery_fee !== undefined ? formatPaisa(r.delivery_fee) : '—'}
+					{#if r.distance_km}<span class="text-slate-400 font-semibold"> · {km(toNum(r.distance_km))}</span>{/if}
+				</span>
+			</div>
+			<div class="p-3 text-slate-600">
+				<b>{r.receiver}</b> · {r.dropoff}
+			</div>
+		</div>
+		<p class="text-[11px] text-slate-500">{tr('Share the OTP only with the customer. The rider asks for it at delivery.', 'ওটিপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় রাইডার এটি চাইবেন।')}</p>
+	{/if}
+</ConfirmDialog>
+
+<ConfirmDialog
+	open={cancelTarget !== null}
+	tone="danger"
+	busy={cancelling}
+	title={tr('Cancel this rider request?', 'এই রাইডার রিকোয়েস্ট বাতিল করবেন?')}
+	confirmLabel={tr('Yes, cancel request', 'হ্যাঁ, বাতিল করুন')}
+	cancelLabel={tr('Keep it', 'রেখে দিন')}
+	onconfirm={confirmCancel}
+	oncancel={() => (cancelTarget = null)}
+>
+	{#if cancelTarget}
+		<p>
+			{tr(`Tracking #${cancelTarget.tracking_code} for ${cancelTarget.receiver_name} will be cancelled.`, `${cancelTarget.receiver_name} এর ট্র্যাকিং #${cancelTarget.tracking_code} বাতিল হবে।`)}
+		</p>
+	{/if}
+</ConfirmDialog>

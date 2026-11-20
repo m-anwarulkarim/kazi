@@ -118,7 +118,7 @@ type UserPasskey struct {
 	CredentialID []byte     `gorm:"type:bytea;uniqueIndex;not null" json:"-"`
 	PublicKey    []byte     `gorm:"type:bytea;not null" json:"-"`
 	SignCount    int        `gorm:"default:0" json:"sign_count"`
-	DeviceName   *string   `gorm:"size:100" json:"device_name,omitempty"`
+	DeviceName   *string    `gorm:"size:100" json:"device_name,omitempty"`
 	CreatedAt    time.Time  `gorm:"default:now()" json:"created_at"`
 	LastUsedAt   *time.Time `json:"last_used_at,omitempty"`
 }

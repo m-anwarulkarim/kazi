@@ -2,6 +2,7 @@ package order
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -16,31 +18,38 @@ import (
 )
 
 type OrderHandler struct {
-	service OrderService
-	hub     *tracking.Hub
-	db      *gorm.DB
+	service     OrderService
+	hub         *tracking.Hub
+	db          *gorm.DB
+	authService auth.AuthService
 }
 
-func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB) *OrderHandler {
-	return &OrderHandler{service: service, hub: hub, db: db}
+func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB, authService auth.AuthService) *OrderHandler {
+	return &OrderHandler{service: service, hub: hub, db: db, authService: authService}
 }
 
-func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
 	r.Post("/coupons/validate", h.ValidateCoupon)
 	r.Get("/banners", h.GetActiveBanners)
 	r.Get("/flash-sales", h.GetActiveFlashSales)
 	r.Get("/campaigns", h.GetActiveCampaigns)
 	r.Post("/banners/{id}/click", h.TrackBannerClick)
 
+	// Public or Optional-Auth routes (supports both guest checkout & authenticated users)
+	r.Group(func(pubOrAuth chi.Router) {
+		pubOrAuth.Use(optionalAuthMiddleware)
+		pubOrAuth.Post("/", h.CreateOrder)
+		pubOrAuth.Post("/quote", h.Quote)
+		pubOrAuth.Get("/{id}", h.GetOrderByID)
+	})
+
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 
-		protected.Post("/", h.CreateOrder)
 		protected.Get("/customer", h.GetCustomerOrders)
 		protected.Get("/merchant/{merchantId}", h.GetMerchantActiveOrders)
 		protected.Get("/merchant/{merchantId}/all", h.GetMerchantAllOrders)
 		protected.Get("/restaurant/{merchantId}", h.GetMerchantActiveOrders)
-		protected.Get("/{id}", h.GetOrderByID)
 		protected.Get("/{id}/invoice", h.GetOrderInvoice)
 		protected.Put("/{id}/status", h.UpdateStatus)
 		protected.Put("/{id}/cancel", h.CancelOrder)
@@ -70,33 +79,114 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 }
 
 func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
-	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required to place order")
-		return
-	}
-
 	var req CreateOrderRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	orderRecord, err := h.service.CreateOrder(r.Context(), userID, &req, r.RemoteAddr, r.UserAgent())
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+	// Resolve MerchantSlug to MerchantID if needed
+	if req.MerchantID == uuid.Nil && req.MerchantSlug != "" && h.db != nil {
+		var m struct {
+			ID uuid.UUID
+		}
+		if err := h.db.Table("merchants").Where("slug = ? OR LOWER(business_name) = LOWER(?)", req.MerchantSlug, strings.ToLower(req.MerchantSlug)).Select("id").First(&m).Error; err == nil && m.ID != uuid.Nil {
+			req.MerchantID = m.ID
+		}
+	}
+	if req.MerchantID == uuid.Nil {
+		response.Error(w, http.StatusBadRequest, "সঠিক রেস্তোরাঁ নির্বাচন করুন | Valid merchant is required")
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Order placed successfully", ToOrderResponse(orderRecord))
+	if orderFixRequiresRider(req.OrderType) {
+		if strings.TrimSpace(req.DeliveryAddress) == "" {
+			response.Error(w, http.StatusBadRequest, "ডেলিভারি ঠিকানা আবশ্যক | Delivery address is required for delivery orders")
+			return
+		}
+	}
+
+	h.resolveItemRefs(&req)
+
+	userID := middleware.GetUserID(r)
+	var authResp *auth.AuthResponse
+
+	// If unauthenticated guest checkout, create or link a guest customer account seamlessly
+	if userID == uuid.Nil {
+		cleanPhone := strings.TrimSpace(req.CustomerPhone)
+		cleanName := strings.TrimSpace(req.CustomerName)
+		if cleanPhone == "" {
+			response.Error(w, http.StatusBadRequest, "মোবাইল নম্বর আবশ্যক | Phone number is required for guest checkout")
+			return
+		}
+		if cleanName == "" {
+			cleanName = "Guest Customer"
+		}
+
+		if h.authService != nil {
+			visitorIP := r.Header.Get("X-Forwarded-For")
+			if visitorIP == "" {
+				visitorIP = r.RemoteAddr
+			}
+			user, aResp, err := h.authService.GetOrCreateGuestUser(r.Context(), cleanPhone, cleanName, r.UserAgent(), visitorIP)
+			if err != nil {
+				response.Error(w, http.StatusInternalServerError, "গেস্ট অ্যাকাউন্ট তৈরি করা যায়নি: "+err.Error())
+				return
+			}
+			userID = user.ID
+			authResp = aResp
+		} else {
+			response.Error(w, http.StatusUnauthorized, "Authentication required to place order")
+			return
+		}
+	}
+
+	if req.IdempotencyKey == "" {
+		req.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	}
+	if len(req.IdempotencyKey) > 128 {
+		response.Error(w, http.StatusBadRequest, "Idempotency-Key must be at most 128 characters")
+		return
+	}
+
+	visitorIP := r.Header.Get("X-Forwarded-For")
+	if visitorIP == "" {
+		visitorIP = r.RemoteAddr
+	}
+
+	orderRecord, err := h.service.CreateOrder(r.Context(), userID, &req, visitorIP, r.UserAgent())
+	if err != nil {
+		var dup *DuplicateOrderError
+		if errors.As(err, &dup) {
+			w.Header().Set("Idempotent-Replay", "true")
+			resp := ToOrderResponse(dup.Order)
+			if authResp != nil {
+				resp.AccessToken = authResp.AccessToken
+				resp.RefreshToken = authResp.RefreshToken
+				resp.User = authResp.User
+			}
+			response.Success(w, http.StatusOK, "Order already placed", resp)
+			return
+		}
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
+		return
+	}
+
+	resp := ToOrderResponse(orderRecord)
+	if authResp != nil {
+		resp.AccessToken = authResp.AccessToken
+		resp.RefreshToken = authResp.RefreshToken
+		resp.User = authResp.User
+	}
+	etaView := []OrderResponse{*resp}
+	h.service.DecorateCustomerETA(r.Context(), etaView)
+	resp.PrepTimeMinutes, resp.EtaExtraMinutes = etaView[0].PrepTimeMinutes, etaView[0].EtaExtraMinutes
+
+	response.Success(w, http.StatusCreated, "Order placed successfully", resp)
 }
 
 func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
-	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
@@ -109,12 +199,19 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.canViewOrder(r, userID, orderRecord) {
-		response.Error(w, http.StatusForbidden, "Access denied: you cannot view this order")
-		return
+	userID := middleware.GetUserID(r)
+	if userID != uuid.Nil {
+		if !h.canViewOrder(r, userID, orderRecord) {
+			response.Error(w, http.StatusForbidden, "Access denied: you cannot view this order")
+			return
+		}
 	}
+	// For guest tracking (userID == uuid.Nil), the unguessable 128-bit UUIDv4 acts as a capability token
 
-	response.Success(w, http.StatusOK, "Order details", ToOrderResponse(orderRecord))
+	one := []OrderResponse{*ToOrderResponse(orderRecord)}
+	EnrichOrderGeo(r.Context(), h.db, one)
+	h.service.DecorateCustomerETA(r.Context(), one)
+	response.Success(w, http.StatusOK, "Order details", &one[0])
 }
 
 func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -133,11 +230,13 @@ func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request)
 
 	orders, err := h.service.GetCustomerOrders(r.Context(), userID, status, limit, offset)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		orderFixListError(w, err)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Customer orders", ToOrderResponseList(orders))
+	custList := ToOrderResponseList(orders)
+	h.service.DecorateCustomerETA(r.Context(), custList)
+	response.Success(w, http.StatusOK, "Customer orders", custList)
 }
 
 func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Request) {
@@ -158,11 +257,14 @@ func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Re
 
 	orders, err := h.service.GetMerchantActiveOrders(r.Context(), merchantID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		orderFixListError(w, err)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Active orders", ToOrderResponseList(orders))
+	list := ToOrderResponseList(orders)
+	EnrichOrderGeo(r.Context(), h.db, list)
+	h.service.DecorateMerchantOrders(r.Context(), orders, list)
+	response.Success(w, http.StatusOK, "Active orders", list)
 }
 
 func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Request) {
@@ -190,11 +292,14 @@ func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Reque
 
 	orders, err := h.service.GetMerchantAllOrders(r.Context(), merchantID, status, limit, offset)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		orderFixListError(w, err)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Merchant orders", ToOrderResponseList(orders))
+	list := ToOrderResponseList(orders)
+	EnrichOrderGeo(r.Context(), h.db, list)
+	h.service.DecorateMerchantOrders(r.Context(), orders, list)
+	response.Success(w, http.StatusOK, "Merchant orders", list)
 }
 
 func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -222,7 +327,8 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusForbidden, err.Error())
 			return
 		}
-		response.Error(w, http.StatusBadRequest, err.Error())
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
 		return
 	}
 
@@ -233,7 +339,8 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.UpdateStatus(r.Context(), orderID, req.Status, actorID, req.Notes); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
 		return
 	}
 
@@ -301,9 +408,15 @@ func (h *OrderHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if fieldErrs := validateReviewRequest(&req); len(fieldErrs) > 0 {
+		response.Error(w, http.StatusUnprocessableEntity, "Validation failed | যাচাই ব্যর্থ", fieldErrs)
+		return
+	}
+
 	review, err := h.service.CreateReview(r.Context(), userID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
 		return
 	}
 
@@ -551,7 +664,8 @@ func (h *OrderHandler) CancelOrder(w http.ResponseWriter, r *http.Request) {
 
 	role := middleware.GetUserRole(r)
 	if err := h.service.CancelOrder(r.Context(), id, userID, role, req.Reason); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
 		return
 	}
 
@@ -629,4 +743,66 @@ func (h *OrderHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Reorder items ready", payload)
+}
+
+// resolveItemRefs maps ProductRef / ItemName hints to product IDs (shared by order creation and quotes).
+func (h *OrderHandler) resolveItemRefs(req *CreateOrderRequest) {
+	for idx := range req.Items {
+		if req.Items[idx].ProductID == uuid.Nil && h.db != nil {
+			var p struct {
+				ID uuid.UUID
+			}
+			if req.Items[idx].ProductRef != "" {
+				_ = h.db.Table("products").Where("(id::text = ? OR slug = ? OR LOWER(name) = LOWER(?)) AND merchant_id = ?", req.Items[idx].ProductRef, req.Items[idx].ProductRef, strings.ToLower(req.Items[idx].ProductRef), req.MerchantID).Select("id").First(&p).Error
+			}
+			if p.ID == uuid.Nil && req.Items[idx].ItemName != "" {
+				_ = h.db.Table("products").Where("LOWER(name) = LOWER(?) AND merchant_id = ?", strings.ToLower(req.Items[idx].ItemName), req.MerchantID).Select("id").First(&p).Error
+			}
+			if p.ID != uuid.Nil {
+				req.Items[idx].ProductID = p.ID
+			} else {
+				// Fallback: look for first available product in this merchant
+				var anyProd struct{ ID uuid.UUID }
+				_ = h.db.Table("products").Where("merchant_id = ? AND is_available = true", req.MerchantID).Select("id").First(&anyProd).Error
+				if anyProd.ID != uuid.Nil {
+					req.Items[idx].ProductID = anyProd.ID
+				}
+			}
+		}
+	}
+
+}
+
+// Quote previews the price of a cart (POST /orders/quote). It creates nothing.
+func (h *OrderHandler) Quote(w http.ResponseWriter, r *http.Request) {
+	var req CreateOrderRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "অনুরোধের তথ্য সঠিক নয় | Invalid request body")
+		return
+	}
+	if req.MerchantID == uuid.Nil && req.MerchantSlug != "" && h.db != nil {
+		var m struct{ ID uuid.UUID }
+		if err := h.db.Table("merchants").Where("slug = ? OR LOWER(business_name) = LOWER(?)", req.MerchantSlug, strings.ToLower(req.MerchantSlug)).Select("id").First(&m).Error; err == nil && m.ID != uuid.Nil {
+			req.MerchantID = m.ID
+		}
+	}
+	if req.MerchantID == uuid.Nil {
+		response.Error(w, http.StatusBadRequest, "সঠিক রেস্তোরাঁ নির্বাচন করুন | Valid merchant is required")
+		return
+	}
+	if len(req.Items) == 0 || len(req.Items) > maxQuoteItems {
+		response.Error(w, http.StatusBadRequest, "কার্টে ১ থেকে ১০০টি আইটেম থাকতে হবে | The cart must contain between 1 and 100 items")
+		return
+	}
+	h.resolveItemRefs(&req)
+
+	quote, err := h.service.QuoteOrder(r.Context(), middleware.GetUserID(r), &req)
+	if err != nil {
+		status, msg := OrderErrorStatus(err)
+		response.Error(w, status, msg)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	response.Success(w, http.StatusOK, "Quote", quote)
 }

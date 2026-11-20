@@ -1,0 +1,203 @@
+package platform
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// dispatchCoreActiveExpr counts a driver's unfinished jobs (alias d must be the drivers row).
+const dispatchCoreActiveExpr = `(
+	(SELECT COUNT(*) FROM orders WHERE driver_id = d.id AND status NOT IN ('delivered','cancelled','refunded')) +
+	(SELECT COUNT(*) FROM ride_trips WHERE driver_id = d.id AND status NOT IN ('completed','cancelled')) +
+	(SELECT COUNT(*) FROM parcel_orders WHERE driver_id = d.id AND status NOT IN ('delivered','cancelled'))
+)::int`
+
+var (
+	dispatchCoreBikeTypes = []string{"bicycle", "motorcycle", "ev_bike", "bike"}
+	dispatchCoreCarTypes  = []string{"car", "ev_car", "premium"}
+)
+
+type dispatchCorePoint struct {
+	Lat *float64 `gorm:"column:lat"`
+	Lng *float64 `gorm:"column:lng"`
+}
+
+func (p dispatchCorePoint) known() bool { return p.Lat != nil && p.Lng != nil }
+
+// dispatchCorePickupPoint resolves the pickup coordinates of an entity: merchant location for orders,
+// pickup_location for rides, pickup_lat/pickup_lng for parcels.
+func dispatchCorePickupPoint(db *gorm.DB, eType string, id uuid.UUID) dispatchCorePoint {
+	var sql string
+	switch eType {
+	case "order":
+		sql = `SELECT ST_Y(m.location::geometry) AS lat, ST_X(m.location::geometry) AS lng
+		       FROM orders o JOIN merchants m ON m.id = o.merchant_id WHERE o.id = ? AND m.location IS NOT NULL LIMIT 1`
+	case "ride":
+		sql = `SELECT ST_Y(pickup_location::geometry) AS lat, ST_X(pickup_location::geometry) AS lng
+		       FROM ride_trips WHERE id = ? AND pickup_location IS NOT NULL`
+	default:
+		sql = `SELECT pickup_lat AS lat, pickup_lng AS lng FROM parcel_orders WHERE id = ? AND pickup_lat IS NOT NULL AND pickup_lng IS NOT NULL`
+	}
+	var p dispatchCorePoint
+	if err := db.Raw(sql, id).Scan(&p).Error; err != nil || !p.known() || !isValidBangladeshCoord(*p.Lat, *p.Lng) {
+		return dispatchCorePoint{}
+	}
+	return p
+}
+
+// dispatchCoreVehicleTypes returns the rider vehicle types that may serve the job.
+func dispatchCoreVehicleTypes(eType string, rideVehicle string) []string {
+	if eType == "ride" {
+		vt := strings.ToLower(strings.TrimSpace(rideVehicle))
+		if vt == "car" || vt == "premium" {
+			return dispatchCoreCarTypes
+		}
+	}
+	return dispatchCoreBikeTypes
+}
+
+type dispatchCoreCandidate struct {
+	ID            uuid.UUID `gorm:"column:id"`
+	UserID        uuid.UUID `gorm:"column:user_id"`
+	Status        string    `gorm:"column:status"`
+	IsVerified    bool      `gorm:"column:is_verified"`
+	FullName      string    `gorm:"column:full_name"`
+	Phone         string    `gorm:"column:phone"`
+	VehicleType   string    `gorm:"column:vehicle_type"`
+	VehicleNumber string    `gorm:"column:vehicle_number"`
+	RatingAvg     float64   `gorm:"column:rating_avg"`
+	DistanceKm    *float64  `gorm:"column:distance_km"`
+	ActiveTotal   int       `gorm:"column:active_total"`
+}
+
+func (c dispatchCoreCandidate) driver() dispatchCoreDriver {
+	return dispatchCoreDriver{ID: c.ID, UserID: c.UserID, Status: c.Status, IsVerified: c.IsVerified,
+		FullName: c.FullName, Phone: c.Phone, VehicleType: c.VehicleType, VehicleNumber: c.VehicleNumber, RatingAvg: c.RatingAvg}
+}
+
+// dispatchCorePickCandidate selects the best free rider and row-locks it (SKIP LOCKED), so two
+// concurrent auto-assigns can never take the same rider. Returns nil when nobody qualifies.
+func dispatchCorePickCandidate(tx *gorm.DB, pt dispatchCorePoint, vehicles []string, exclude []string) (*dispatchCoreCandidate, error) {
+	args := []interface{}{}
+	dist := `NULL::float8`
+	if pt.known() {
+		dist = `ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
+		args = append(args, *pt.Lng, *pt.Lat)
+	}
+	args = append(args, vehicles, strings.Join(exclude, ","), dispatchCoreCapacity)
+	sql := fmt.Sprintf(`
+		SELECT %s, %s AS distance_km, %s AS active_total
+		FROM drivers d LEFT JOIN users u ON u.id = d.user_id
+		WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status IN ('online','busy')
+		  AND d.current_location IS NOT NULL
+		  AND d.last_location_update > now() - interval '%d minutes'
+		  AND LOWER(COALESCE(d.vehicle_type, '')) IN ?
+		  AND d.id::text <> ALL(string_to_array(?, ','))
+		  AND %s < ?
+		ORDER BY distance_km ASC NULLS LAST, active_total ASC, rating_avg DESC
+		LIMIT 1
+		FOR UPDATE OF d SKIP LOCKED`, dispatchCoreDriverCols, dist, dispatchCoreActiveExpr, dispatchCoreFreshLocation, dispatchCoreActiveExpr)
+	var cand dispatchCoreCandidate
+	if err := tx.Raw(sql, args...).Scan(&cand).Error; err != nil {
+		return nil, err
+	}
+	if cand.ID == uuid.Nil {
+		return nil, nil
+	}
+	return &cand, nil
+}
+
+// dispatchCoreNoDriverError explains why nobody qualified (none online / stale GPS / full / wrong vehicle).
+func dispatchCoreNoDriverError(tx *gorm.DB, vehicles []string) error {
+	var c struct {
+		Active int `gorm:"column:active"`
+		Fresh  int `gorm:"column:fresh"`
+		Fit    int `gorm:"column:fit"`
+	}
+	err := tx.Raw(fmt.Sprintf(`
+		SELECT COUNT(*)::int AS active,
+		       COUNT(*) FILTER (WHERE d.current_location IS NOT NULL AND d.last_location_update > now() - interval '%d minutes')::int AS fresh,
+		       COUNT(*) FILTER (WHERE d.current_location IS NOT NULL AND d.last_location_update > now() - interval '%d minutes'
+		                        AND LOWER(COALESCE(d.vehicle_type, '')) IN ?)::int AS fit
+		FROM drivers d
+		WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status IN ('online','busy')`,
+		dispatchCoreFreshLocation, dispatchCoreFreshLocation), vehicles).Scan(&c).Error
+	if err != nil {
+		return err
+	}
+	en, bn := "All suitable riders are at full capacity or busy with another assignment", "উপযুক্ত সব রাইডার পূর্ণ লোডে আছেন বা অন্য অ্যাসাইনমেন্টে ব্যস্ত"
+	switch {
+	case c.Active == 0:
+		en, bn = "No rider is online right now", "এই মুহূর্তে কোনো রাইডার অনলাইনে নেই"
+	case c.Fresh == 0:
+		en = fmt.Sprintf("No online rider has a recent location (updated within %d minutes)", dispatchCoreFreshLocation)
+		bn = fmt.Sprintf("কোনো অনলাইন রাইডারের সাম্প্রতিক লোকেশন নেই (গত %d মিনিটে আপডেট হয়নি)", dispatchCoreFreshLocation)
+	case c.Fit == 0:
+		en, bn = "No online rider has a suitable vehicle for this job", "এই কাজের জন্য উপযুক্ত যানবাহনের কোনো অনলাইন রাইডার নেই"
+	}
+	return dispatchCoreErr(http.StatusConflict, "no_driver_available", en, bn)
+}
+
+type dispatchCoreAutoResult struct {
+	dispatchCoreAssignResult
+	DistanceKm *float64
+}
+
+// dispatchCoreAutoAssignTx picks and assigns the nearest eligible rider atomically.
+func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatchCoreAutoResult, error) {
+	e, err := dispatchCoreLockEntity(tx, eType, id)
+	if err != nil {
+		return nil, err
+	}
+	if e.DriverID != nil {
+		return nil, dispatchCoreErr(http.StatusConflict, "assignment_conflict",
+			"A rider is already assigned. Remove them first or choose a rider manually.",
+			"ইতিমধ্যে একজন রাইডার অ্যাসাইন করা আছে। আগে তাকে সরান অথবা নিজে রাইডার বাছাই করুন।").
+			with("current_driver_id", e.DriverID.String())
+	}
+	if e.noRiderNeeded() {
+		return nil, dispatchCoreErrRiderNotNeeded()
+	}
+	if e.requiresConfirmation() {
+		return nil, dispatchCoreErrNotConfirmed()
+	}
+	rideVehicle := ""
+	if eType == "ride" {
+		_ = tx.Raw(`SELECT vehicle_type FROM ride_trips WHERE id = ?`, id).Scan(&rideVehicle).Error
+	}
+	vehicles := dispatchCoreVehicleTypes(eType, rideVehicle)
+	pt := dispatchCorePickupPoint(tx, eType, id)
+
+	var exclude []string
+	for attempt := 0; attempt < 5; attempt++ {
+		cand, err := dispatchCorePickCandidate(tx, pt, vehicles, exclude)
+		if err != nil {
+			return nil, err
+		}
+		if cand == nil {
+			return nil, dispatchCoreNoDriverError(tx, vehicles)
+		}
+		// The capacity filter ran on the statement snapshot; re-count now that the row is locked.
+		var live int
+		if err := tx.Raw(`SELECT `+dispatchCoreActiveExpr+` FROM drivers d WHERE d.id = ?`, cand.ID).Scan(&live).Error; err != nil {
+			return nil, err
+		}
+		if live >= dispatchCoreCapacity {
+			exclude = append(exclude, cand.ID.String())
+			continue
+		}
+		if err := dispatchCoreApplyAssign(tx, eType, id, cand.ID); err != nil {
+			return nil, err
+		}
+		drv := cand.driver()
+		return &dispatchCoreAutoResult{
+			dispatchCoreAssignResult: dispatchCoreAssignResult{Entity: e, Driver: &drv},
+			DistanceKm:               cand.DistanceKm,
+		}, nil
+	}
+	return nil, dispatchCoreNoDriverError(tx, vehicles)
+}

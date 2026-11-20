@@ -52,23 +52,23 @@ type Zone struct {
 	CreatedAt    time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt    time.Time  `gorm:"default:now()" json:"updated_at"`
 
-	City       *City          `gorm:"foreignKey:CityID" json:"city,omitempty"`
-	ParentZone *Zone          `gorm:"foreignKey:ParentZoneID" json:"parent_zone,omitempty"`
-	SubZones   []Zone         `gorm:"foreignKey:ParentZoneID" json:"sub_zones,omitempty"`
-	Services   []ServiceArea  `gorm:"foreignKey:ZoneID" json:"services,omitempty"`
+	City       *City         `gorm:"foreignKey:CityID" json:"city,omitempty"`
+	ParentZone *Zone         `gorm:"foreignKey:ParentZoneID" json:"parent_zone,omitempty"`
+	SubZones   []Zone        `gorm:"foreignKey:ParentZoneID" json:"sub_zones,omitempty"`
+	Services   []ServiceArea `gorm:"foreignKey:ZoneID" json:"services,omitempty"`
 }
 
 func (Zone) TableName() string { return "zones" }
 
 type ServiceArea struct {
-	ID                   uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	ZoneID               uuid.UUID `gorm:"type:uuid;not null;index" json:"zone_id"`
-	ServiceType          *string   `gorm:"size:30" json:"service_type,omitempty"`
-	IsActive             bool      `gorm:"default:true" json:"is_active"`
-	MaxDeliveryRadiusKm  *float64  `gorm:"type:numeric(5,2)" json:"max_delivery_radius_km,omitempty"`
-	MinOrderAmount       *int64    `json:"min_order_amount,omitempty"`
-	DeliveryFeeConfig    JSON      `gorm:"type:jsonb" json:"delivery_fee_config,omitempty"`
-	CreatedAt            time.Time `gorm:"default:now()" json:"created_at"`
+	ID                  uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	ZoneID              uuid.UUID `gorm:"type:uuid;not null;index" json:"zone_id"`
+	ServiceType         *string   `gorm:"size:30" json:"service_type,omitempty"`
+	IsActive            bool      `gorm:"default:true" json:"is_active"`
+	MaxDeliveryRadiusKm *float64  `gorm:"type:numeric(5,2)" json:"max_delivery_radius_km,omitempty"`
+	MinOrderAmount      *int64    `json:"min_order_amount,omitempty"`
+	DeliveryFeeConfig   JSON      `gorm:"type:jsonb" json:"delivery_fee_config,omitempty"`
+	CreatedAt           time.Time `gorm:"default:now()" json:"created_at"`
 }
 
 func (ServiceArea) TableName() string { return "service_areas" }

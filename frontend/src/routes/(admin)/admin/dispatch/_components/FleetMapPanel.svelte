@@ -1,0 +1,192 @@
+<script lang="ts">
+	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
+	import { Card, CardContent } from '$lib/components/ui/card/index.js';
+	import { Radio, Phone, Star, Navigation, ShieldCheck } from 'lucide-svelte';
+	import { formatDigits, toValidCoord } from '../_lib/helpers';
+	import { driverStatusText } from '../_lib/booking';
+	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
+	import { driverLocationAgeSec, formatLocationAge, isLocationStale } from '../_lib/map-markers';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+
+	let isBn = $derived(i18n.isBangla);
+
+	let {
+		fleetStatusFilter = $bindable(),
+		drivers,
+		filteredFleetDrivers,
+		mapCounts,
+		mapMarkers,
+		hideOffline = $bindable(true)
+	}: {
+		fleetStatusFilter: any;
+		drivers: any;
+		filteredFleetDrivers: any;
+		mapCounts: any;
+		mapMarkers: any;
+		hideOffline?: boolean;
+	} = $props();
+
+	// Offline rider markers carry ids prefixed with "driver-off-" (see buildMapMarkers).
+	let visibleMarkers = $derived(
+		hideOffline ? (mapMarkers as { id: string }[]).filter((m) => !m.id.startsWith('driver-off-')) : (mapMarkers as { id: string }[])
+	);
+	let ridersShown = $derived((visibleMarkers as { id: string }[]).filter((m) => m.id.startsWith('driver-')).length);
+	let offlineHidden = $derived(
+		hideOffline ? (mapMarkers as { id: string }[]).filter((m) => m.id.startsWith('driver-off-')).length : 0
+	);
+</script>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+	<!-- Live Dispatch Map -->
+	<Card class="lg:col-span-2 rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+		<CardContent class="p-4 space-y-3">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-2">
+					<Navigation class="w-4 h-4 text-[#5B4DFF]" />
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'লাইভ ফ্লিট ও ডিসপ্যাচ ম্যাপ' : 'Live Fleet & Dispatch Map'}</h2>
+				</div>
+				<div class="flex items-center gap-2 text-[11px] font-bold flex-wrap">
+					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+						🏍️ {isBn ? 'রাইডার' : 'Riders'} ({formatDigits(ridersShown)})
+					</span>
+					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+						🍽️ {isBn ? 'পিকআপ' : 'Pickups'} ({formatDigits(mapCounts?.pickupsOnMap ?? 0)})
+					</span>
+					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+						🏠 {isBn ? 'ড্রপ-অফ' : 'Drop-offs'} ({formatDigits(mapCounts?.dropoffsOnMap ?? 0)})
+					</span>
+				</div>
+			</div>
+
+			<div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+				<label class="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+					<input type="checkbox" bind:checked={hideOffline} class="rounded" />
+					{isBn ? 'অফলাইন রাইডার লুকান' : 'Hide offline riders'}
+					{#if offlineHidden > 0}
+						<span class="font-normal text-slate-500 dark:text-slate-400">({isBn ? `${formatDigits(offlineHidden)} জন লুকানো` : `${offlineHidden} hidden`})</span>
+					{/if}
+				</label>
+				<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400" aria-label={isBn ? 'ম্যাপ লিজেন্ড' : 'Map legend'}>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>{isBn ? 'অনলাইন' : 'Online'}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>{isBn ? 'ব্যস্ত' : 'Busy'}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>{isBn ? 'অফলাইন' : 'Offline'}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500/40 ring-1 ring-emerald-500/60"></span>{isBn ? 'ফ্যাকাশে = ৫ মিনিটের বেশি পুরনো লোকেশন' : 'Faded = location older than 5 min'}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>{isBn ? 'রাইডার দরকার' : 'Awaiting rider'}</li>
+				</ul>
+			</div>
+
+			<LeafletMap markers={visibleMarkers as any} height="h-[340px]" zoom={12} fitBounds={true} />
+		</CardContent>
+	</Card>
+
+	<!-- Rider Fleet Status List -->
+	<Card class="lg:col-span-1 rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
+		<CardContent class="p-4 flex flex-col h-full">
+			<div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+				<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+					<Radio class="w-4 h-4 text-emerald-500" />
+					{isBn ? 'রাইডার ফ্লিট স্ট্যাটাস' : 'Rider Fleet Status'}
+				</h2>
+				<span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
+					{filteredFleetDrivers.length}/{drivers.length}
+				</span>
+			</div>
+
+			<div class="flex items-center gap-1.5 py-2 flex-wrap" role="group" aria-label={isBn ? 'স্ট্যাটাস ফিল্টার' : 'Status filter'}>
+				{#each [
+					{ k: 'all', l: isBn ? 'সব' : 'All' },
+					{ k: 'online', l: isBn ? 'অনলাইন' : 'Online' },
+					{ k: 'busy', l: isBn ? 'ব্যস্ত' : 'Busy' },
+					{ k: 'offline', l: isBn ? 'অফলাইন' : 'Offline' }
+				] as tab (tab.k)}
+					<button
+						type="button"
+						aria-pressed={fleetStatusFilter === tab.k}
+						onclick={() => (fleetStatusFilter = tab.k as 'all' | 'online' | 'busy' | 'offline')}
+						class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold cursor-pointer transition-colors {fleetStatusFilter === tab.k
+							? 'bg-[#5B4DFF] text-white'
+							: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}"
+					>
+						{tab.l}
+					</button>
+				{/each}
+			</div>
+
+			<div class="space-y-2 overflow-y-auto max-h-[296px] pr-1">
+				{#if filteredFleetDrivers.length === 0}
+					<div class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+						{isBn ? 'কোনো রাইডার পাওয়া যায়নি।' : 'No riders found.'}
+					</div>
+				{:else}
+					{#each filteredFleetDrivers as d (d.id)}
+						{@const st = (d.status || '').toLowerCase()}
+						{@const age = driverLocationAgeSec(d)}
+						{@const stale = isLocationStale(age)}
+						<div class="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1.5">
+							<div class="flex items-start justify-between gap-2">
+								<div class="min-w-0">
+									<div class="flex items-center gap-1.5">
+										<span
+											class="w-2.5 h-2.5 rounded-full shrink-0 {st === 'online' ? 'bg-emerald-500' : st === 'busy' ? 'bg-amber-500' : 'bg-slate-400'}"
+											aria-hidden="true"
+										></span>
+										<span class="text-xs font-black text-slate-900 dark:text-white truncate">{d.full_name}</span>
+										{#if d.is_verified}
+											<ShieldCheck class="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-label={isBn ? 'যাচাইকৃত' : 'Verified'} />
+										{/if}
+									</div>
+									<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+										{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''} ·
+										<Star class="w-3 h-3 inline text-amber-500 -mt-0.5" />
+										{Number(d.rating_avg || 5).toFixed(1)}
+										<span class="text-[10px] opacity-75">({formatDigits(d.total_deliveries || 0)})</span>
+									</p>
+								</div>
+
+								{#if d.phone}
+									<a
+										href="tel:{d.phone}"
+										class="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70 text-[10px] font-bold border border-emerald-200/80 dark:border-emerald-800"
+										aria-label={isBn ? `${d.full_name} কে কল করুন` : `Call ${d.full_name}`}
+									>
+										<Phone class="w-3 h-3" /> {isBn ? 'কল' : 'Call'}
+									</a>
+								{/if}
+							</div>
+
+							<div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
+								<span
+									class="px-2 py-0.5 rounded-md border {st === 'online'
+										? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+										: st === 'busy'
+											? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+											: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}"
+								>
+									{driverStatusLabel(d.status)}
+								</span>
+								<span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+									{isBn
+										? `অর্ডার ${formatDigits(d.active_orders ?? 0)} · রাইড ${formatDigits(d.active_rides ?? 0)} · পার্সেল ${formatDigits(d.active_parcels ?? 0)}`
+										: `Orders ${d.active_orders ?? 0} · Rides ${d.active_rides ?? 0} · Parcels ${d.active_parcels ?? 0}`}
+								</span>
+								{#if toValidCoord(d.lat, d.lng)}
+									<span
+										class="px-2 py-0.5 rounded-md border {stale
+											? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+											: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'}"
+									>
+										GPS · {formatLocationAge(age)}
+									</span>
+								{:else}
+									<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
+										{isBn ? 'লোকেশন নেই' : 'No location'}
+									</span>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				{/if}
+			</div>
+		</CardContent>
+	</Card>
+</div>

@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { merchantStore, featureForPath, type Feature } from "./merchant/_lib/merchant.svelte";
+  import { sound } from "./merchant/_lib/sound.svelte";
+  import { errorText } from "./merchant/_lib/format";
   import { page } from "$app/state";
-  import { goto } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import { api } from "$lib/api";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -32,6 +35,7 @@
     ClipboardCheck,
     Sparkles,
     Bike,
+    Store,
     PanelLeftClose,
     PanelLeftOpen,
   } from "lucide-svelte";
@@ -40,37 +44,89 @@
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
+  import { setMode } from "mode-watcher";
 
   let { children }: LayoutProps = $props();
 
   let authChecked = $state(false);
-  let merchantId = $state<string | null>(null);
+  // Merchant profile is fetched ONCE here and shared with every page through merchantStore.
+  let merchantId = $derived(merchantStore.profile?.id ?? null);
   let isLoginPage = $derived(page.url.pathname === "/merchant/login");
+  let isOnboardingPage = $derived(page.url.pathname.startsWith("/merchant/onboarding"));
 
-  $effect(() => {
+  function enforceMerchantLightTheme() {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.removeAttribute("data-public-theme");
+      document.documentElement.setAttribute("data-portal", "true");
+      document.documentElement.setAttribute("data-theme", "light");
+      try {
+        setMode("light");
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch {}
+    }
+  }
+
+  function checkMerchantAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    if (isLoginPage) {
-      if (auth.isLoggedIn && auth.isMerchant) {
-        goto("/merchant");
+    const loginPage = pathname === "/merchant/login";
+    const onboardingPage = pathname.startsWith("/merchant/onboarding");
+    const loggedIn = auth.isLoggedIn;
+    const merchant = auth.isMerchant;
+
+    if (loginPage) {
+      if (loggedIn && merchant) {
+        goto("/merchant", { replaceState: true });
       }
+      authChecked = true;
       return;
     }
-    if (!auth.isLoggedIn) {
-      goto(`/merchant/login?redirect=${encodeURIComponent(page.url.pathname)}`);
-    } else if (!auth.isMerchant) {
+
+    if (onboardingPage) {
+      if (!loggedIn) {
+        goto(`/merchant/login?redirect=${encodeURIComponent(pathname)}`, {
+          replaceState: true,
+        });
+        return;
+      }
+      authChecked = true;
+      return;
+    }
+
+    if (!loggedIn) {
+      goto(`/merchant/login?redirect=${encodeURIComponent(pathname)}`, {
+        replaceState: true,
+      });
+    } else if (!merchant) {
       toast.error(
         i18n.isBangla ? "মার্চেন্ট অ্যাক্সেস নেই" : "Merchant access required",
       );
-      goto("/merchant/login");
+      goto("/merchant/login", { replaceState: true });
     } else {
       authChecked = true;
     }
+  }
+
+  afterNavigate(({ to }) => {
+    enforceMerchantLightTheme();
+    if (to?.url?.pathname) {
+      checkMerchantAuth(to.url.pathname);
+    }
   });
 
-  let merchantName = $state("");
-  let isBusy = $state(false);
-  let soundAlerts = $state(true);
+  let merchantName = $derived(merchantStore.profile?.name ?? "");
+  let isBusy = $derived(merchantStore.profile?.is_busy ?? false);
+  let soundAlerts = $derived(sound.enabled);
   let isTogglingBusy = $state(false);
+  const roleLabel = $derived(
+    {
+      owner: t("merchant_manager"),
+      manager: i18n.isBangla ? "ম্যানেজার" : "Manager",
+      cashier: i18n.isBangla ? "ক্যাশিয়ার" : "Cashier",
+      kitchen: i18n.isBangla ? "কিচেন স্টাফ" : "Kitchen staff",
+      staff: i18n.isBangla ? "স্টাফ" : "Staff",
+    }[merchantStore.role],
+  );
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
 
@@ -83,19 +139,9 @@
     })(),
   );
 
-  function toggleSoundAlerts() {
-    soundAlerts = !soundAlerts;
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem("kazi_merchant_sound_alerts", String(soundAlerts));
-    }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("merchant-sound-changed", {
-          detail: { enabled: soundAlerts },
-        }),
-      );
-    }
-    toast.info(soundAlerts ? t("sound_on") : t("sound_off"));
+  async function toggleSoundAlerts() {
+    const on = await sound.toggle();
+    toast.info(on ? t("sound_on") : t("sound_off"));
   }
 
   function toggleSidebar() {
@@ -105,104 +151,124 @@
     }
   }
 
-  const NAV_ITEMS = $derived([
+  const ALL_NAV_ITEMS = $derived([
     {
       title: i18n.isBangla ? "লাইভ কিচেন" : "Live KDS",
       href: "/merchant",
+      feature: "dashboard" as Feature,
       icon: CookingPot,
       badge: i18n.isBangla ? "লাইভ" : "Live",
     },
     {
       title: i18n.isBangla ? "কানবান কিচেন বোর্ড" : "Kanban KDS",
       href: "/merchant/kds",
+      feature: "kds" as Feature,
       icon: CookingPot,
       badge: "KDS",
     },
     {
       title: i18n.isBangla ? "অর্ডার হিস্টোরি" : "Order History",
       href: "/merchant/orders",
+      feature: "orders" as Feature,
       icon: ShoppingBag,
       badge: "",
     },
     {
       title: i18n.isBangla ? "রাইডার বুক করুন" : "Book KAZI Rider",
       href: "/merchant/book-rider",
+      feature: "book_rider" as Feature,
       icon: Bike,
       badge: i18n.isBangla ? "এক্সপ্রেস" : "Express",
     },
     {
       title: i18n.isBangla ? "মেনু ও স্টক" : "Menu & Stock",
       href: "/merchant/menu",
+      feature: "menu" as Feature,
       icon: UtensilsCrossed,
       badge: i18n.isBangla ? "সক্রিয়" : "Active",
     },
     {
       title: i18n.isBangla ? "অ্যানালিটিক্স" : "Analytics",
       href: "/merchant/analytics",
+      feature: "analytics" as Feature,
       icon: BarChart3,
       badge: "",
     },
     {
       title: i18n.isBangla ? "স্পন্সরড অ্যাডস" : "Sponsored Ads",
       href: "/merchant/ads",
+      feature: "ads" as Feature,
       icon: Tag,
       badge: "ROAS",
     },
     {
       title: i18n.isBangla ? "এআই কো-পাইলট" : "AI Copilot",
       href: "/merchant/ai-copilot",
+      feature: "copilot" as Feature,
       icon: Sparkles,
       badge: "AI",
     },
     {
       title: i18n.isBangla ? "পেআউট" : "Payouts",
       href: "/merchant/payouts",
+      feature: "payouts" as Feature,
       icon: Wallet,
       badge: "",
     },
     {
       title: i18n.isBangla ? "ইনভেন্টরি" : "Inventory",
       href: "/merchant/inventory",
+      feature: "inventory" as Feature,
       icon: Package,
       badge: "",
     },
     {
       title: i18n.isBangla ? "প্রমোশন" : "Promotions",
       href: "/merchant/promotions",
+      feature: "promotions" as Feature,
       icon: Tag,
       badge: "",
     },
     {
       title: i18n.isBangla ? "রিভিউ" : "Reviews",
       href: "/merchant/reviews",
+      feature: "reviews" as Feature,
       icon: Star,
       badge: "",
     },
     {
       title: i18n.isBangla ? "স্টাফ" : "Staff",
       href: "/merchant/staff",
+      feature: "staff" as Feature,
       icon: Users,
       badge: "",
     },
     {
       title: i18n.isBangla ? "অনবোর্ডিং" : "Onboarding",
       href: "/merchant/onboarding",
+      feature: "onboarding" as Feature,
       icon: ClipboardCheck,
       badge: "",
     },
     {
       title: i18n.isBangla ? "স্টোর সেটিংস" : "Store Settings",
       href: "/merchant/settings",
+      feature: "settings" as Feature,
       icon: Settings,
       badge: "",
     },
     {
       title: i18n.isBangla ? "পার্টনার সাপোর্ট" : "Partner Support",
       href: "/merchant/support",
+      feature: "support" as Feature,
       icon: ClipboardCheck,
       badge: "",
     },
   ]);
+
+  const NAV_ITEMS = $derived(
+    ALL_NAV_ITEMS.filter((i) => merchantStore.canAccess(i.feature)),
+  );
 
   function isActive(href: string): boolean {
     if (href === "/merchant") {
@@ -214,68 +280,61 @@
   }
 
   async function loadRestaurantStatus() {
-    if (!auth.isLoggedIn || isLoginPage) return;
-    try {
-      const myRes = await api.get<{
-        id: string;
-        business_name: string;
-        is_busy: boolean;
-      }>("/restaurants/my");
-      if (myRes.success && myRes.data) {
-        merchantId = myRes.data.id;
-        merchantName = myRes.data.business_name;
-        isBusy = myRes.data.is_busy ?? false;
-      }
-    } catch (e) {
-      console.warn("Failed to load merchant status", e);
-    }
+    if (!auth.isLoggedIn || isLoginPage || isOnboardingPage || !auth.isMerchant) return;
+    await merchantStore.load();
   }
 
-  async function toggleBusyMode() {
-    if (!merchantId) {
+  // Staff role guard: send e.g. kitchen staff away from pages they may not use.
+  $effect(() => {
+    if (!authChecked || isLoginPage || isOnboardingPage || !merchantStore.loaded) return;
+    const feature = featureForPath(page.url.pathname);
+    if (feature && !merchantStore.canAccess(feature)) {
       toast.error(
         i18n.isBangla
-          ? "রেস্তোরাঁর তথ্য এখনো লোড হয়নি"
+          ? "এই পেজ দেখার অনুমতি আপনার নেই"
+          : "You do not have access to this page",
+      );
+      goto("/merchant", { replaceState: true });
+    }
+  });
+
+  async function toggleBusyMode() {
+    const profile = merchantStore.profile;
+    if (!profile) {
+      toast.error(
+        i18n.isBangla
+          ? "রেস্তোরাঁর তথ্য এখনো লোড হয়নি"
           : "Restaurant data is still loading",
       );
       return;
     }
+    if (isTogglingBusy) return;
     try {
       isTogglingBusy = true;
-      const nextState = !isBusy;
-      const res = await api.put<{ is_busy: boolean }>(
-        `/restaurants/${merchantId}/busy`,
-        { is_busy: nextState },
-      );
-      if (res.success) {
-        isBusy = nextState;
-        if (isBusy) {
-          toast.warning(
-            i18n.isBangla
-              ? "কিচেন রাশ আওয়ার সক্রিয়! গ্রাহকের ডেলিভারি সময়ে অতিরিক্ত ১৫ মিনিট যোগ হবে"
-              : "Kitchen Rush Hour active! +15 min added to estimated delivery time",
-          );
-        } else {
-          toast.success(
-            i18n.isBangla
-              ? "স্বাভাবিক অপারেশন মোড সক্রিয় করা হয়েছে"
-              : "Normal operation mode restored",
-          );
-        }
+      const nextState = !profile.is_busy;
+      await api.put(`/restaurants/${profile.id}/busy`, { is_busy: nextState });
+      merchantStore.patch({ is_busy: nextState });
+      if (nextState) {
+        toast.warning(
+          i18n.isBangla
+            ? "রাশ মোড চালু: গ্রাহকরা আপনার স্টোরে “প্রায় +১৫ মিনিট” ব্যস্ততার ব্যাজ দেখবেন এবং ডেলিভারি সময় ১৫ মিনিট বেশি দেখাবে।"
+            : "Rush mode ON: customers will see a “Busy — about +15 min” badge on your store and delivery estimates get 15 extra minutes.",
+        );
       } else {
-        toast.error(
-          res.message ||
-            res.error ||
-            (i18n.isBangla
-              ? "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে"
-              : "Failed to update status"),
+        toast.success(
+          i18n.isBangla
+            ? "স্বাভাবিক মোড: ব্যস্ততার ব্যাজ ও অতিরিক্ত ১৫ মিনিট সরানো হয়েছে"
+            : "Normal mode: the busy badge and the extra 15 minutes are removed",
         );
       }
-    } catch {
+    } catch (e) {
       toast.error(
-        i18n.isBangla
-          ? "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে"
-          : "Failed to update status",
+        errorText(
+          e,
+          i18n.isBangla
+            ? "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে"
+            : "Failed to update status",
+        ),
       );
     } finally {
       isTogglingBusy = false;
@@ -283,6 +342,7 @@
   }
 
   function handleLogout() {
+    merchantStore.reset();
     auth.logout();
     toast.success(
       i18n.isBangla
@@ -293,31 +353,75 @@
   }
 
   onMount(() => {
+    enforceMerchantLightTheme();
+    checkMerchantAuth();
     if (typeof localStorage !== "undefined") {
-      const saved = localStorage.getItem("kazi_portal_sidebar_open");
-      if (saved === "false") sidebarOpen = false;
-      const savedSound = localStorage.getItem("kazi_merchant_sound_alerts");
-      if (savedSound === "false") soundAlerts = false;
+      try {
+        const saved = localStorage.getItem("kazi_portal_sidebar_open");
+        if (saved === "false") sidebarOpen = false;
+      } catch {}
     }
-    loadRestaurantStatus();
+    const releaseSound = sound.retain();
+    if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isMerchant) {
+      loadRestaurantStatus();
+    }
+    return releaseSound;
   });
 </script>
 
 <svelte:head>
   <title>{t("merchant_kds")} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script>
+    (function () {
+      try {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.setAttribute("data-portal", "true");
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.removeAttribute("data-public-theme");
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch (e) {}
+    })();
+  </script>
 </svelte:head>
 
 {#if isLoginPage}
   {@render children()}
 {:else if !authChecked}
-  <div class="min-h-screen bg-slate-950 flex items-center justify-center">
+  <div class="min-h-screen bg-[#F8F9FD] flex items-center justify-center">
     <div
       class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
     ></div>
   </div>
+{:else if isOnboardingPage && !auth.isMerchant}
+  <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
+    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+      <a href="/" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-xs">
+          <Store class="w-5 h-5" />
+        </div>
+        <div>
+          <span class="font-black text-slate-900 tracking-tight text-sm">KAZI MERCHANT ONBOARDING</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রেস্তোরাঁ ও কিচেন পার্টনার আবেদন পোর্টাল' : 'Merchant & Kitchen Partner Onboarding'}</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-3">
+        <LanguageSwitcher />
+        <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
+          <LogOut class="w-3.5 h-3.5 mr-1.5" />
+          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+        </Button>
+      </div>
+    </header>
+    <main class="max-w-5xl mx-auto w-full p-4 sm:p-6 lg:p-8 flex-1">
+      {@render children()}
+    </main>
+  </div>
 {:else}
-  <div class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800">
+  <div
+    class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800"
+    data-portal-root="true"
+  >
     <!-- Desktop Sidebar (Unified Mini Icon-Rail <-> Full Design across Admin, Merchant & Rider) -->
     <aside
       class="hidden lg:flex flex-col bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-all duration-200 ease-out {sidebarOpen
@@ -463,7 +567,9 @@
       <!-- Bottom Merchant User Profile Card & Actions (Website + Logout) -->
       {#if sidebarOpen}
         <div class="border-t border-slate-100 bg-white shrink-0">
-          <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100/70">
+          <div
+            class="px-4 py-3 flex items-center justify-between border-b border-slate-100/70"
+          >
             <div class="flex items-center gap-2.5 min-w-0">
               <Avatar class="w-8 h-8 border border-violet-100 shrink-0">
                 <AvatarFallback
@@ -473,9 +579,7 @@
                 </AvatarFallback>
               </Avatar>
               <div class="flex flex-col min-w-0">
-                <span
-                  class="text-xs font-bold text-slate-800 truncate"
-                >
+                <span class="text-xs font-bold text-slate-800 truncate">
                   {merchantName ||
                     auth.user?.full_name ||
                     t("merchant_manager")}
@@ -577,6 +681,7 @@
               size="icon"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100"
               onclick={() => (mobileMenuOpen = false)}
+              aria-label={i18n.isBangla ? "মেনু বন্ধ করুন" : "Close menu"}
             >
               <X class="w-4 h-4" />
             </Button>
@@ -614,7 +719,9 @@
           </div>
 
           <!-- Bottom Website View & Logout -->
-          <div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
+          <div
+            class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0"
+          >
             <a
               href="/"
               target="_blank"
@@ -679,8 +786,9 @@
                   ? "মার্চেন্ট হেল্পলাইন: ১৬২১৬"
                   : "Merchant Helpline: 16216",
               )}
-            class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
+            class="w-10 h-10 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all cursor-pointer"
             title={t("admin_support")}
+            aria-label={t("admin_support")}
           >
             <Headphones class="w-4 h-4" />
           </button>
@@ -690,8 +798,10 @@
           <button
             type="button"
             onclick={toggleSoundAlerts}
-            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-700 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all"
+            class="w-10 h-10 rounded-full bg-slate-100/90 text-slate-700 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer"
             title={t("sound_alerts")}
+            aria-label={t("sound_alerts")}
+            aria-pressed={soundAlerts}
           >
             {#if soundAlerts}
               <Volume2 class="w-4 h-4 text-emerald-600" />
@@ -703,7 +813,10 @@
           <button
             type="button"
             onclick={toggleBusyMode}
-            class="w-8 h-8 rounded-full {isBusy
+            disabled={isTogglingBusy}
+            aria-pressed={isBusy}
+            aria-label={t("rush_hour_mode")}
+            class="w-10 h-10 rounded-full cursor-pointer disabled:opacity-60 {isBusy
               ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
               : 'bg-slate-100/90 text-slate-600'} flex items-center justify-center active:scale-95 transition-all"
             title={t("rush_hour_mode")}
@@ -787,6 +900,7 @@
             </div>
             <Switch
               checked={isBusy}
+              aria-label={t("rush_hour_mode")}
               onCheckedChange={toggleBusyMode}
               disabled={isTogglingBusy}
             />
@@ -798,6 +912,8 @@
             class="w-9 h-9 rounded-xl border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
             onclick={toggleSoundAlerts}
             title={t("sound_alerts")}
+            aria-label={t("sound_alerts")}
+            aria-pressed={soundAlerts}
           >
             {#if soundAlerts}
               <Volume2 class="w-4 h-4 text-emerald-600" />
@@ -823,7 +939,7 @@
                 >{merchantName || t("merchant_kds")}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
-                >{t("merchant_manager")}</span
+                >{roleLabel}</span
               >
             </div>
           </div>
@@ -834,6 +950,29 @@
       <main
         class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto space-y-6 pb-24 lg:pb-7"
       >
+        {#if soundAlerts && sound.blocked}
+          <button
+            type="button"
+            onclick={() => sound.unlock()}
+            class="w-full flex items-center justify-center gap-2 min-h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold cursor-pointer hover:bg-amber-100"
+          >
+            <Volume2 class="w-4 h-4" />
+            {i18n.isBangla
+              ? "নতুন অর্ডারের শব্দ শুনতে এখানে ট্যাপ করুন"
+              : "Tap here to enable new-order sound"}
+          </button>
+        {/if}
+        {#if merchantStore.loaded && !merchantStore.profile}
+          <div
+            class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700"
+            role="alert"
+          >
+            <span>{i18n.isBangla ? "স্টোরের তথ্য লোড করা যায়নি" : "Could not load your store"}</span>
+            <button type="button" class="underline font-bold cursor-pointer min-h-10" onclick={() => merchantStore.load(true)}>
+              {i18n.isBangla ? "আবার চেষ্টা" : "Retry"}
+            </button>
+          </div>
+        {/if}
         {@render children()}
       </main>
 

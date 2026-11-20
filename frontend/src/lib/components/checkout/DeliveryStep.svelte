@@ -1,0 +1,354 @@
+<script lang="ts">
+	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { t } from '$lib/i18n/index.svelte.js';
+	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
+	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { toast } from 'svelte-sonner';
+	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2 } from 'lucide-svelte';
+	import {
+		money,
+		pickLocale,
+		type CheckoutState,
+		type MerchantInfo,
+		type Quote,
+		type UserAddress
+	} from './checkout-state.svelte';
+
+	interface Suggestion {
+		display_name: string;
+		lat: number;
+		lng: number;
+	}
+
+	let {
+		co,
+		merchant,
+		quote,
+		savedAddresses
+	}: {
+		co: CheckoutState;
+		merchant: MerchantInfo | null;
+		quote: Quote | null;
+		savedAddresses: UserAddress[];
+	} = $props();
+
+	let locating = $state(false);
+	let suggestions = $state<Suggestion[]>([]);
+	let searching = $state(false);
+	let debounce: ReturnType<typeof setTimeout> | null = null;
+	let searchSeq = 0;
+
+	const inBangladesh = (lat: number, lng: number) =>
+		lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+
+	function onAddressInput(value: string) {
+		co.editAddressText(value);
+		if (debounce) clearTimeout(debounce);
+		const q = value.trim();
+		if (q.length < 3) {
+			suggestions = [];
+			searching = false;
+			return;
+		}
+		searching = true;
+		const id = ++searchSeq;
+		debounce = setTimeout(async () => {
+			try {
+				const res = await api.get<Suggestion[]>(`/logistics/geocode?q=${encodeURIComponent(q)}`);
+				if (id !== searchSeq) return;
+				suggestions =
+					res.success && Array.isArray(res.data)
+						? res.data.filter((s) => inBangladesh(s.lat, s.lng)).slice(0, 5)
+						: [];
+			} catch {
+				if (id === searchSeq) suggestions = [];
+			} finally {
+				if (id === searchSeq) searching = false;
+			}
+		}, 280);
+	}
+
+	function pickSuggestion(s: Suggestion) {
+		suggestions = [];
+		co.setPin(s.lat, s.lng, s.display_name);
+	}
+
+	function pickSaved(a: UserAddress) {
+		suggestions = [];
+		co.address = a.full_address;
+		if (a.latitude && a.longitude) {
+			co.setPin(a.latitude, a.longitude);
+		} else {
+			co.pinConfirmed = false;
+		}
+	}
+
+	async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
+		try {
+			const res = await api.get<{ address?: string }>(`/logistics/reverse-geocode?lat=${lat}&lng=${lng}`);
+			return res.success && res.data?.address ? res.data.address : null;
+		} catch {
+			return null;
+		}
+	}
+
+	async function onMapClick(lat: number, lng: number) {
+		suggestions = [];
+		co.setPin(lat, lng);
+		const addr = await reverseGeocode(lat, lng);
+		if (addr && co.lat === lat && co.lng === lng) co.address = addr;
+	}
+
+	function useCurrentLocation() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			toast.error(t('co_geo_unsupported'));
+			return;
+		}
+		locating = true;
+		navigator.geolocation.getCurrentPosition(
+			async (pos) => {
+				const { latitude, longitude } = pos.coords;
+				co.setPin(latitude, longitude);
+				const addr = await reverseGeocode(latitude, longitude);
+				if (addr) co.address = addr;
+				locating = false;
+				toast.success(t('co_geo_set'));
+			},
+			() => {
+				locating = false;
+				toast.error(t('co_geo_denied'));
+			},
+			{ enableHighAccuracy: true, timeout: 8000 }
+		);
+	}
+
+	const distanceKm = $derived.by(() => {
+		if (quote?.distance_km != null) return quote.distance_km;
+		return null;
+	});
+
+	const estimate = $derived(
+		merchant
+			? getDeliveryEstimate({
+					distanceKm,
+					merchantLat: merchant.lat,
+					merchantLng: merchant.lng,
+					userLat: co.lat,
+					userLng: co.lng,
+					prepTimeMin: merchant.prepTimeMin
+				})
+			: null
+	);
+
+	const radius = $derived(quote?.delivery_radius_km ?? null);
+	const outOfRange = $derived(
+		quote?.deliverable === false ||
+			(radius != null && estimate != null && estimate.distanceKm >= 0 && estimate.distanceKm > radius)
+	);
+
+	const mapMarkers = $derived([
+		{ id: 'me', lat: co.lat, lng: co.lng, kind: 'customer' as const, label: t('co_deliver_to') },
+		...(merchant && merchant.lat != null && merchant.lng != null
+			? [{ id: 'rest', lat: merchant.lat, lng: merchant.lng, kind: 'restaurant' as const }]
+			: [])
+	]);
+</script>
+
+<div class="space-y-6">
+	<!-- Contact -->
+	{#if !auth.isLoggedIn}
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+			<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+						<User class="w-4 h-4 text-[#00EB79]" />
+						<span>{t('co_contact_info')}</span>
+					</CardTitle>
+					<span class="text-xs text-slate-500 dark:text-slate-400">
+						{t('co_guest_line')}
+						<a href="/auth/login?redirect=/cart" class="font-bold text-[#5B4DFF] hover:underline">{t('co_sign_in')}</a>
+					</span>
+				</div>
+			</CardHeader>
+			<CardContent class="p-6 space-y-4">
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<div>
+						<label for="co-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_name')} *</label>
+						<Input id="co-name" bind:value={co.guestName} autocomplete="name" placeholder={t('co_name_ph')}
+							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+					</div>
+					<div>
+						<label for="co-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_phone')} *</label>
+						<Input id="co-phone" type="tel" inputmode="tel" autocomplete="tel" bind:value={co.guestPhone} placeholder={t('co_phone_ph')}
+							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+					</div>
+				</div>
+				<div>
+					<label for="co-email" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_email_opt')}</label>
+					<Input id="co-email" type="email" autocomplete="email" bind:value={co.guestEmail}
+						class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+				</div>
+			</CardContent>
+		</Card>
+	{:else}
+		<div class="px-5 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+			<User class="w-4 h-4 text-[#00EB79]" />
+			<span>{t('co_ordering_as', { name: auth.user?.full_name || auth.user?.phone || auth.user?.email || '' })}</span>
+		</div>
+	{/if}
+
+	<!-- Address & pin -->
+	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+		<CardHeader class="p-6 border-b border-slate-100 dark:border-slate-800">
+			<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+				<MapPin class="w-4 h-4 text-[#00EB79]" />
+				<span>{t('co_address_label')}</span>
+			</CardTitle>
+		</CardHeader>
+		<CardContent class="p-6 space-y-4">
+			{#if savedAddresses.length > 0}
+				<div class="space-y-2">
+					<div class="text-xs font-bold text-slate-700 dark:text-slate-300">{t('co_saved_addresses')}</div>
+					<div class="flex flex-wrap gap-2">
+						{#each savedAddresses as a (a.id)}
+							<button
+								type="button"
+								onclick={() => pickSaved(a)}
+								class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {co.address === a.full_address
+									? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]'
+									: 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+							>
+								{a.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			<Button type="button" variant="outline" class="rounded-xl h-10 text-xs font-bold" onclick={useCurrentLocation} disabled={locating}>
+				{#if locating}<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />{t('co_locating')}{:else}<Navigation class="w-4 h-4 mr-1.5" />{t('co_use_current_location')}{/if}
+			</Button>
+
+			<div class="relative">
+				<label for="co-address" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('full_address')} *</label>
+				<Input
+					id="co-address"
+					value={co.address}
+					oninput={(e) => onAddressInput((e.currentTarget as HTMLInputElement).value)}
+					autocomplete="street-address"
+					placeholder={t('co_address_ph')}
+					class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs"
+				/>
+				{#if suggestions.length > 0}
+					<ul class="absolute z-20 left-0 right-0 mt-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden">
+						{#each suggestions as s}
+							<li>
+								<button type="button" onclick={() => pickSuggestion(s)}
+									class="w-full text-left px-3 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+									{s.display_name}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{:else if searching}
+					<div class="absolute right-3 top-9"><Loader2 class="w-4 h-4 animate-spin text-slate-400" /></div>
+				{/if}
+			</div>
+
+			{#if co.pinConfirmed}
+				<div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+					<CheckCircle2 class="w-3.5 h-3.5" /><span>{t('co_pin_confirmed')}</span>
+				</div>
+			{:else}
+				<div class="flex items-start gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+					<AlertTriangle class="w-3.5 h-3.5 mt-0.5 shrink-0" /><span>{t('co_pin_unconfirmed')}</span>
+				</div>
+			{/if}
+
+			<div class="space-y-1.5">
+				<LeafletMap center={[co.lat, co.lng]} zoom={16} markers={mapMarkers} height="h-56" {onMapClick} />
+				<p class="text-[11px] text-slate-500 dark:text-slate-400">{t('co_pin_hint')}</p>
+			</div>
+
+			{#if estimate && estimate.distanceKm >= 0 && !outOfRange}
+				<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
+					{t('co_distance_eta', { distance: estimate.distanceText, eta: estimate.etaText })}
+				</div>
+			{/if}
+
+			{#if outOfRange}
+				<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-start gap-2" role="alert">
+					<AlertTriangle class="w-4 h-4 mt-0.5 shrink-0" />
+					<span>
+						{#if quote?.reason}{pickLocale(quote.reason)}
+						{:else if radius}{t('co_out_of_range', { radius })}
+						{:else}{t('co_out_of_range_generic')}{/if}
+					</span>
+				</div>
+			{/if}
+		</CardContent>
+	</Card>
+
+	<!-- Options -->
+	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
+		<CardContent class="p-6 space-y-5">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<div>
+					<label for="co-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_notes')}</label>
+					<Input id="co-notes" bind:value={co.deliveryNotes} maxlength={200} placeholder={t('co_notes_ph')}
+						class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+				</div>
+				<div>
+					<label for="co-sched" class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1.5">
+						<Clock class="w-3.5 h-3.5 text-[#00EB79]" />{t('co_schedule')}
+					</label>
+					<input id="co-sched" type="datetime-local" bind:value={co.scheduledAt}
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white" />
+				</div>
+			</div>
+
+			<button
+				type="button"
+				onclick={() => (co.isPriority = !co.isPriority)}
+				aria-pressed={co.isPriority}
+				class="w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer {co.isPriority
+					? 'bg-amber-50 dark:bg-amber-950/30 border-amber-400 text-amber-900 dark:text-amber-200'
+					: 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+			>
+				<span class="flex items-center gap-2">
+					<Zap class="w-4 h-4 text-amber-500" />
+					<span>
+						<span class="block text-xs font-bold">{t('co_priority')}</span>
+						<span class="block text-[10px] text-slate-500 dark:text-slate-400">
+							{t('co_priority_desc')}{#if quote && quote.priority_fee > 0} (+{money(quote.priority_fee)}){/if}
+						</span>
+					</span>
+				</span>
+				<span class="text-xs font-black">{co.isPriority ? `✓ ${t('co_on')}` : t('co_add')}</span>
+			</button>
+
+			<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+					<Heart class="w-3.5 h-3.5 text-rose-500" />{t('co_tip')}
+				</span>
+				<div class="flex flex-wrap gap-2">
+					{#each [0, 20, 30, 50, 100] as amt}
+						<button
+							type="button"
+							onclick={() => (co.tip = amt)}
+							class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {co.tip === amt
+								? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]'
+								: 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+						>
+							{amt === 0 ? t('co_tip_none') : money(amt * 100)}
+						</button>
+					{/each}
+				</div>
+			</div>
+		</CardContent>
+	</Card>
+</div>

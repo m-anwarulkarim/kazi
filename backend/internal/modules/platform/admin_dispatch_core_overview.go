@@ -1,0 +1,392 @@
+package platform
+
+import (
+	"fmt"
+	"math"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+)
+
+const (
+	dispatchCoreActiveCap     = 300 // max active items per list
+	dispatchCoreRecentDone    = 30  // finished items of the last 24 h per list
+	dispatchCoreDriverListCap = 200
+)
+
+// ── Drivers ─────────────────────────────────────────────────────────────────
+
+type dispatchCoreDriverRow struct {
+	ID                 uuid.UUID  `gorm:"column:id" json:"id"`
+	UserID             uuid.UUID  `gorm:"column:user_id" json:"user_id"`
+	Status             string     `gorm:"column:status" json:"status"`
+	IsVerified         bool       `gorm:"column:is_verified" json:"is_verified"`
+	FullName           string     `gorm:"column:full_name" json:"full_name"`
+	Phone              string     `gorm:"column:phone" json:"phone"`
+	VehicleType        string     `gorm:"column:vehicle_type" json:"vehicle_type"`
+	VehicleNumber      string     `gorm:"column:vehicle_number" json:"vehicle_number"`
+	RatingAvg          float64    `gorm:"column:rating_avg" json:"rating_avg"`
+	TotalDeliveries    int        `gorm:"column:total_deliveries" json:"total_deliveries"`
+	Lat                *float64   `gorm:"column:lat" json:"lat"`
+	Lng                *float64   `gorm:"column:lng" json:"lng"`
+	LastLocationUpdate *time.Time `gorm:"column:last_location_update" json:"last_location_update"`
+	LocationAgeSec     *int       `gorm:"column:location_age_sec" json:"location_age_sec"`
+	ActiveOrders       int        `gorm:"column:active_orders" json:"active_orders"`
+	ActiveRides        int        `gorm:"column:active_rides" json:"active_rides"`
+	ActiveParcels      int        `gorm:"column:active_parcels" json:"active_parcels"`
+	ActiveTotal        int        `gorm:"column:active_total" json:"active_total"`
+	DistanceKm         *float64   `gorm:"column:distance_km" json:"distance_km"`
+	Assignable         bool       `gorm:"-" json:"assignable"`
+	UnassignableReason *string    `gorm:"-" json:"unassignable_reason"`
+}
+
+// dispatchCoreDriversSQL selects every live driver with workload counters; %s is the distance expression.
+const dispatchCoreDriversSQL = `
+	SELECT t.* FROM (
+		SELECT d.id, d.user_id, d.status, COALESCE(d.is_verified, false) AS is_verified,
+			COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
+			COALESCE(d.vehicle_number, '') AS vehicle_number,
+			COALESCE(d.rating_avg, 5.0)::float8 AS rating_avg,
+			COALESCE(d.total_deliveries, 0) AS total_deliveries,
+			COALESCE(u.full_name, 'KAZI Rider') AS full_name,
+			COALESCE(u.phone, '') AS phone,
+			CASE WHEN d.current_location IS NOT NULL THEN ST_Y(d.current_location::geometry) END AS lat,
+			CASE WHEN d.current_location IS NOT NULL THEN ST_X(d.current_location::geometry) END AS lng,
+			d.last_location_update,
+			CASE WHEN d.last_location_update IS NOT NULL
+			     THEN GREATEST(0, EXTRACT(EPOCH FROM (now() - d.last_location_update)))::int END AS location_age_sec,
+			COALESCE(ao.cnt, 0) AS active_orders,
+			COALESCE(ar.cnt, 0) AS active_rides,
+			COALESCE(ap.cnt, 0) AS active_parcels,
+			(COALESCE(ao.cnt, 0) + COALESCE(ar.cnt, 0) + COALESCE(ap.cnt, 0)) AS active_total,
+			%s AS distance_km
+		FROM drivers d
+		LEFT JOIN users u ON u.id = d.user_id
+		LEFT JOIN (SELECT driver_id, COUNT(*)::int AS cnt FROM orders
+		           WHERE driver_id IS NOT NULL AND status NOT IN ('delivered','cancelled','refunded')
+		           GROUP BY driver_id) ao ON ao.driver_id = d.id
+		LEFT JOIN (SELECT driver_id, COUNT(*)::int AS cnt FROM ride_trips
+		           WHERE driver_id IS NOT NULL AND status NOT IN ('completed','cancelled')
+		           GROUP BY driver_id) ar ON ar.driver_id = d.id
+		LEFT JOIN (SELECT driver_id, COUNT(*)::int AS cnt FROM parcel_orders
+		           WHERE driver_id IS NOT NULL AND status NOT IN ('delivered','cancelled')
+		           GROUP BY driver_id) ap ON ap.driver_id = d.id
+		WHERE d.deleted_at IS NULL %s
+	) t `
+
+const dispatchCoreStatusRank = `CASE t.status WHEN 'online' THEN 1 WHEN 'busy' THEN 2 WHEN 'offline' THEN 3 ELSE 4 END`
+
+// dispatchCoreDecorate fills assignable / unassignable_reason and rounds the distance.
+func dispatchCoreDecorate(rows []dispatchCoreDriverRow) {
+	for i := range rows {
+		d := &rows[i]
+		d.Assignable = true
+		switch {
+		case d.Status == "suspended":
+			s := dispatchCoreBi("Rider is suspended", "রাইডার সাসপেন্ড করা আছে")
+			d.Assignable, d.UnassignableReason = false, &s
+		case !d.IsVerified:
+			s := dispatchCoreBi("Rider is not verified", "রাইডার যাচাই করা হয়নি")
+			d.Assignable, d.UnassignableReason = false, &s
+		}
+		if d.DistanceKm != nil {
+			v := math.Round(*d.DistanceKm*100) / 100
+			d.DistanceKm = &v
+		}
+	}
+}
+
+// ── Feeds (orders / rides / parcels) ────────────────────────────────────────
+
+const dispatchCoreOrdersBase = `
+	SELECT o.id, o.order_number, o.status, o.driver_id, o.total_amount, o.payment_method,
+		COALESCE(o.order_type, 'delivery') AS order_type,
+		COALESCE(o.delivery_address, '') AS delivery_address,
+		CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END AS delivery_lat,
+		CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END AS delivery_lng,
+		CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS merchant_lat,
+		CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS merchant_lng,
+		CASE WHEN o.driver_id IS NOT NULL AND d.current_location IS NOT NULL THEN ST_Y(d.current_location::geometry) END AS rider_lat,
+		CASE WHEN o.driver_id IS NOT NULL AND d.current_location IS NOT NULL THEN ST_X(d.current_location::geometry) END AS rider_lng,
+		CASE WHEN o.driver_id IS NOT NULL AND d.current_location IS NOT NULL THEN d.last_location_update END AS rider_location_updated_at,
+		(COALESCE(o.metadata->>'handover_pin', '') <> '' OR COALESCE(o.metadata->>'delivery_otp', '') <> '') AS has_codes,
+		(COALESCE(o.order_type, 'delivery') IN ('delivery', 'scheduled')) AS requires_rider,
+		(COALESCE(o.order_type, 'delivery') IN ('delivery', 'scheduled') AND o.driver_id IS NULL
+		 AND o.status NOT IN ('pending', 'delivered', 'cancelled', 'refunded')) AS awaiting_rider,
+		o.created_at,
+		COALESCE(cu.full_name, 'Customer') AS customer_name,
+		COALESCE(cu.phone, '') AS customer_phone,
+		COALESCE(m.business_name, 'Store') AS merchant_name,
+		COALESCE(du.full_name, '') AS driver_name,
+		COALESCE(du.phone, '') AS driver_phone
+	FROM orders o
+	LEFT JOIN users cu ON cu.id = o.user_id
+	LEFT JOIN merchants m ON m.id = o.merchant_id
+	LEFT JOIN drivers d ON d.id = o.driver_id
+	LEFT JOIN users du ON du.id = d.user_id`
+
+const dispatchCoreRidesBase = `
+	SELECT rt.id, rt.rider_id, rt.driver_id, rt.vehicle_type, rt.status,
+		rt.total_fare, rt.payment_method,
+		COALESCE(rt.pickup_address, '') AS pickup_address,
+		COALESCE(rt.dropoff_address, '') AS dropoff_address,
+		ST_Y(rt.pickup_location::geometry) AS pickup_lat,
+		ST_X(rt.pickup_location::geometry) AS pickup_lng,
+		ST_Y(rt.dropoff_location::geometry) AS dropoff_lat,
+		ST_X(rt.dropoff_location::geometry) AS dropoff_lng,
+		COALESCE(rt.distance_meters, 0) AS distance_meters,
+		(COALESCE(rt.metadata->>'start_pin', '') <> '') AS has_codes,
+		TRUE AS requires_rider,
+		(rt.driver_id IS NULL AND rt.status NOT IN ('completed', 'cancelled')) AS awaiting_rider,
+		rt.created_at,
+		CASE
+			WHEN rt.metadata->>'booked_by_admin' = 'true'
+			 AND NULLIF(rt.metadata->>'customer_phone', '') IS NOT NULL
+			 AND COALESCE(ru.phone, '') <> rt.metadata->>'customer_phone'
+			THEN 'ফোন বুকিং (' || (rt.metadata->>'customer_phone') || ')'
+			ELSE COALESCE(ru.full_name, 'Passenger')
+		END AS passenger_name,
+		COALESCE(NULLIF(rt.metadata->>'customer_phone', ''), ru.phone, '') AS passenger_phone,
+		COALESCE(du.full_name, '') AS driver_name,
+		COALESCE(du.phone, '') AS driver_phone,
+		COALESCE(d.vehicle_number, '') AS driver_vehicle_number
+	FROM ride_trips rt
+	LEFT JOIN users ru ON ru.id = rt.rider_id
+	LEFT JOIN drivers d ON d.id = rt.driver_id
+	LEFT JOIN users du ON du.id = d.user_id`
+
+// parcels reuse the shared select (which carries the PINs); the wrapper adds flags, Go strips the secrets.
+const dispatchCoreParcelExtras = `,
+	(COALESCE(q.pickup_pin, '') <> '' OR COALESCE(q.delivery_otp, '') <> '') AS has_codes,
+	TRUE AS requires_rider,
+	(q.driver_id IS NULL AND q.status NOT IN ('delivered', 'cancelled')) AS awaiting_rider`
+
+type dispatchCoreFeed struct {
+	kind      string
+	base      string
+	alias     string // table alias used in base
+	doneAt    string // finished-time expression (alias-qualified)
+	extras    string
+	stripKeys []string
+}
+
+var dispatchCoreFeeds = []dispatchCoreFeed{
+	{kind: "orders", base: dispatchCoreOrdersBase, alias: "o", doneAt: "o.updated_at", stripKeys: nil},
+	{kind: "rides", base: dispatchCoreRidesBase, alias: "rt", doneAt: "COALESCE(rt.completed_at, rt.cancelled_at, rt.created_at)"},
+	{kind: "parcels", base: parcelSelectWithDriverSQL, alias: "p", doneAt: "p.updated_at",
+		extras: dispatchCoreParcelExtras, stripKeys: []string{"pickup_pin", "delivery_otp"}},
+}
+
+func (f dispatchCoreFeed) entityType() string {
+	return strings.TrimSuffix(f.kind, "s")
+}
+
+// sql builds: all active rows (cap+1 to detect truncation) UNION the latest finished rows of 24 h.
+func (f dispatchCoreFeed) sql() string {
+	term := quoteList(dispatchCoreTerminal[f.entityType()])
+	piece := func(where string, limit int) string {
+		inner := fmt.Sprintf("%s WHERE %s ORDER BY %s.created_at DESC LIMIT %d", f.base, where, f.alias, limit)
+		if f.extras == "" {
+			return "(" + inner + ")"
+		}
+		return "(SELECT q.*" + f.extras + " FROM (" + inner + ") q)"
+	}
+	active := piece(fmt.Sprintf("%s.status NOT IN (%s)", f.alias, term), dispatchCoreActiveCap+1)
+	done := piece(fmt.Sprintf("%s.status IN (%s) AND %s >= now() - interval '24 hours'", f.alias, term, f.doneAt), dispatchCoreRecentDone)
+	return "SELECT * FROM (" + active + " UNION ALL " + done + ") x ORDER BY x.created_at DESC"
+}
+
+// load runs the feed, strips secrets and applies the active cap. truncated is true when active items were cut.
+func (f dispatchCoreFeed) load(db *gorm.DB) (rows []map[string]interface{}, truncated bool, err error) {
+	var raw []map[string]interface{}
+	if err = db.Raw(f.sql()).Scan(&raw).Error; err != nil {
+		return nil, false, err
+	}
+	eType := f.entityType()
+	rows = make([]map[string]interface{}, 0, len(raw))
+	active := 0
+	for _, row := range raw {
+		st, _ := row["status"].(string)
+		if !dispatchCoreIsTerminal(eType, st) {
+			if active >= dispatchCoreActiveCap {
+				truncated = true
+				continue
+			}
+			active++
+		}
+		for _, k := range f.stripKeys {
+			delete(row, k)
+		}
+		rows = append(rows, row)
+	}
+	return rows, truncated, nil
+}
+
+// ── Stats ───────────────────────────────────────────────────────────────────
+
+type dispatchCoreStats struct {
+	OnlineDrivers     int `gorm:"column:online_drivers" json:"online_drivers"`
+	BusyDrivers       int `gorm:"column:busy_drivers" json:"busy_drivers"`
+	OfflineDrivers    int `gorm:"column:offline_drivers" json:"offline_drivers"`
+	TotalDrivers      int `gorm:"column:total_drivers" json:"total_drivers"`
+	UnassignedOrders  int `gorm:"column:unassigned_orders" json:"unassigned_orders"`
+	UnassignedRides   int `gorm:"column:unassigned_rides" json:"unassigned_rides"`
+	UnassignedParcels int `gorm:"column:unassigned_parcels" json:"unassigned_parcels"`
+}
+
+// Unassigned counts use the unified "awaiting rider" definition shared with the bookings page.
+const dispatchCoreStatsSQL = `
+	SELECT
+		(SELECT COUNT(*) FILTER (WHERE status = 'online') FROM drivers WHERE deleted_at IS NULL)::int AS online_drivers,
+		(SELECT COUNT(*) FILTER (WHERE status = 'busy') FROM drivers WHERE deleted_at IS NULL)::int AS busy_drivers,
+		(SELECT COUNT(*) FILTER (WHERE status = 'offline') FROM drivers WHERE deleted_at IS NULL)::int AS offline_drivers,
+		(SELECT COUNT(*) FROM drivers WHERE deleted_at IS NULL)::int AS total_drivers,
+		(SELECT COUNT(*) FROM orders WHERE driver_id IS NULL AND COALESCE(order_type, 'delivery') IN ('delivery', 'scheduled')
+		   AND status NOT IN ('pending', 'delivered', 'cancelled', 'refunded'))::int AS unassigned_orders,
+		(SELECT COUNT(*) FROM ride_trips WHERE driver_id IS NULL AND status NOT IN ('completed', 'cancelled'))::int AS unassigned_rides,
+		(SELECT COUNT(*) FROM parcel_orders WHERE driver_id IS NULL AND status NOT IN ('delivered', 'cancelled'))::int AS unassigned_parcels`
+
+// ── Handlers ────────────────────────────────────────────────────────────────
+
+func (h *Handler) GetAdminDispatchOverview(w http.ResponseWriter, r *http.Request) {
+	db := h.db.WithContext(r.Context())
+
+	var drivers []dispatchCoreDriverRow
+	if err := db.Raw(fmt.Sprintf(dispatchCoreDriversSQL, "NULL::float8", "") +
+		fmt.Sprintf("ORDER BY %s, t.rating_avg DESC LIMIT %d", dispatchCoreStatusRank, dispatchCoreDriverListCap)).Scan(&drivers).Error; err != nil {
+		dispatchCoreFail(w, "overview drivers", err)
+		return
+	}
+	dispatchCoreDecorate(drivers)
+	if drivers == nil {
+		drivers = []dispatchCoreDriverRow{}
+	}
+
+	lists := map[string][]map[string]interface{}{}
+	truncated := map[string]bool{}
+	for _, f := range dispatchCoreFeeds {
+		rows, trunc, err := f.load(db)
+		if err != nil {
+			dispatchCoreFail(w, "overview "+f.kind, err)
+			return
+		}
+		lists[f.kind], truncated[f.kind] = rows, trunc
+	}
+
+	var stats dispatchCoreStats
+	if err := db.Raw(dispatchCoreStatsSQL).Scan(&stats).Error; err != nil {
+		dispatchCoreFail(w, "overview stats", err)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Admin dispatch overview", map[string]interface{}{
+		"stats":   stats,
+		"drivers": drivers,
+		"orders":  lists["orders"],
+		"rides":   lists["rides"],
+		"parcels": lists["parcels"],
+		"meta": map[string]interface{}{
+			"generated_at": time.Now().UTC().Format(time.RFC3339),
+			"truncated":    truncated,
+		},
+	})
+}
+
+// GetDispatchDrivers is the light-weight rider picker feed, sorted by suitability for an optional entity.
+func (h *Handler) GetDispatchDrivers(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	var pt dispatchCorePoint
+	hasEntity := q.Get("entity_type") != "" || q.Get("entity_id") != ""
+	if hasEntity {
+		eType, id, err := dispatchCoreParseEntity(q.Get("entity_type"), q.Get("entity_id"))
+		if err != nil {
+			dispatchCoreFail(w, "drivers", err)
+			return
+		}
+		pt = dispatchCorePickupPoint(h.db.WithContext(r.Context()), eType, id)
+	}
+
+	args := []interface{}{}
+	dist := "NULL::float8"
+	if pt.known() {
+		dist = "ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0"
+		args = append(args, *pt.Lng, *pt.Lat)
+	}
+	filter := ""
+	if text := strings.TrimSpace(q.Get("q")); text != "" {
+		filter = "AND (u.full_name ILIKE ? OR u.phone ILIKE ? OR d.vehicle_number ILIKE ?)"
+		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text) + "%"
+		args = append(args, like, like, like)
+	}
+	order := fmt.Sprintf("%s, t.rating_avg DESC", dispatchCoreStatusRank)
+	if hasEntity {
+		order = fmt.Sprintf(`(t.status <> 'suspended' AND t.is_verified) DESC, %s, t.distance_km ASC NULLS LAST,
+			t.active_total ASC, t.rating_avg DESC`, dispatchCoreStatusRank)
+	}
+	var drivers []dispatchCoreDriverRow
+	sql := fmt.Sprintf(dispatchCoreDriversSQL, dist, filter) + fmt.Sprintf("ORDER BY %s LIMIT %d", order, dispatchCoreDriverListCap)
+	if err := h.db.WithContext(r.Context()).Raw(sql, args...).Scan(&drivers).Error; err != nil {
+		dispatchCoreFail(w, "drivers", err)
+		return
+	}
+	dispatchCoreDecorate(drivers)
+	if drivers == nil {
+		drivers = []dispatchCoreDriverRow{}
+	}
+	response.Success(w, http.StatusOK, "Dispatch drivers", map[string]interface{}{
+		"drivers":      drivers,
+		"generated_at": time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+// RevealDispatchCodes returns the PIN/OTP secrets of one booking and writes an audit row first.
+func (h *Handler) RevealDispatchCodes(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		EntityType string `json:"entity_type"`
+		EntityID   string `json:"entity_id"`
+	}
+	if !dispatchCoreDecode(w, r, &req) {
+		return
+	}
+	eType, id, err := dispatchCoreParseEntity(req.EntityType, req.EntityID)
+	if err != nil {
+		dispatchCoreFail(w, "reveal", err)
+		return
+	}
+	var sql string
+	switch eType {
+	case "order":
+		sql = `SELECT COALESCE(metadata->>'handover_pin', '') AS handover_pin, COALESCE(metadata->>'delivery_otp', '') AS delivery_otp FROM orders WHERE id = ?`
+	case "ride":
+		sql = `SELECT COALESCE(metadata->>'start_pin', '') AS start_pin FROM ride_trips WHERE id = ?`
+	default:
+		sql = `SELECT COALESCE(pickup_pin, '') AS pickup_pin, COALESCE(delivery_otp, '') AS delivery_otp FROM parcel_orders WHERE id = ?`
+	}
+	var rows []map[string]interface{}
+	if err := h.db.WithContext(r.Context()).Raw(sql, id).Scan(&rows).Error; err != nil {
+		dispatchCoreFail(w, "reveal", err)
+		return
+	}
+	if len(rows) == 0 {
+		dispatchCoreFail(w, "reveal", dispatchCoreErrNotFound())
+		return
+	}
+	codes := map[string]interface{}{}
+	for k, v := range rows[0] {
+		if s, ok := v.(string); ok && s != "" {
+			codes[k] = s
+		}
+	}
+	// No audit row, no secrets.
+	if err := h.writeAuditErr(r, "admin.dispatch.reveal_codes", eType, id.String(), map[string]interface{}{
+		"entity_type": eType, "entity_id": id, "revealed": len(codes),
+	}); err != nil {
+		dispatchCoreFail(w, "reveal audit", err)
+		return
+	}
+	response.Success(w, http.StatusOK, "Codes", codes)
+}

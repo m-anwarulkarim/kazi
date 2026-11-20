@@ -8,15 +8,17 @@ function readPublicEnv(key: string): string {
 }
 
 const firebaseConfig = {
-	apiKey: readPublicEnv('PUBLIC_FIREBASE_API_KEY'),
-	authDomain: readPublicEnv('PUBLIC_FIREBASE_AUTH_DOMAIN'),
-	projectId: readPublicEnv('PUBLIC_FIREBASE_PROJECT_ID'),
-	storageBucket: readPublicEnv('PUBLIC_FIREBASE_STORAGE_BUCKET'),
-	messagingSenderId: readPublicEnv('PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
-	appId: readPublicEnv('PUBLIC_FIREBASE_APP_ID')
+	apiKey: readPublicEnv('PUBLIC_FIREBASE_API_KEY') || 'AIzaSyB3qMnve_Zu-X5_jTo0jleiXZVScDtZSvs',
+	authDomain: readPublicEnv('PUBLIC_FIREBASE_AUTH_DOMAIN') || 'kazi-superapp.firebaseapp.com',
+	projectId: readPublicEnv('PUBLIC_FIREBASE_PROJECT_ID') || 'kazi-superapp',
+	storageBucket: readPublicEnv('PUBLIC_FIREBASE_STORAGE_BUCKET') || 'kazi-superapp.firebasestorage.app',
+	messagingSenderId: readPublicEnv('PUBLIC_FIREBASE_MESSAGING_SENDER_ID') || '156552405997',
+	appId: readPublicEnv('PUBLIC_FIREBASE_APP_ID') || '1:156552405997:web:7e95c27dd19a4aac02bde4'
 };
 
-const vapidKey = readPublicEnv('PUBLIC_FIREBASE_VAPID_KEY');
+const vapidKey =
+	readPublicEnv('PUBLIC_FIREBASE_VAPID_KEY') ||
+	'BGD6GHJGQFsWketGHh0176Iy5AZyHxXRrpDBaCzKMA1JrWPE9fsBWXazwlarbem2LJ_SCQQM2sVpS2jo8Vxs3SQ';
 
 let app: FirebaseApp | null = null;
 let messaging: Messaging | null = null;
@@ -47,36 +49,89 @@ function attachForegroundListener(msg: Messaging) {
 	});
 }
 
-export async function initPushNotifications(): Promise<boolean> {
+export interface PushInitStatus {
+	ok: boolean;
+	permission: NotificationPermission | 'unsupported';
+	error?: string;
+	token?: string;
+}
+
+export async function initPushNotifications(): Promise<PushInitStatus> {
 	try {
-		if (typeof window === 'undefined') return false;
-		if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
+		if (typeof window === 'undefined') {
+			return { ok: false, permission: 'unsupported', error: 'window undefined' };
+		}
+		if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+			return {
+				ok: false,
+				permission: 'unsupported',
+				error: 'Notifications or ServiceWorker not supported by this browser'
+			};
+		}
+
+		let permission = Notification.permission;
+		if (permission !== 'granted') {
+			permission = await Notification.requestPermission();
+		}
+
+		if (permission !== 'granted') {
+			return {
+				ok: false,
+				permission,
+				error: permission === 'denied' ? 'permission_denied' : 'permission_default'
+			};
+		}
 
 		const msg = ensureFirebaseApp();
 		if (!msg) {
 			console.warn('[push] Firebase web push config missing — skipping push registration');
-			return false;
+			return { ok: false, permission, error: 'Firebase config missing' };
 		}
 
-		const permission = await Notification.requestPermission();
-		if (permission !== 'granted') return false;
+		let registration: ServiceWorkerRegistration;
+		try {
+			registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+			await navigator.serviceWorker.ready;
+		} catch (swErr: any) {
+			console.warn('[push] Service worker registration failed', swErr);
+			return { ok: false, permission, error: `Service worker: ${swErr?.message || swErr}` };
+		}
 
-		const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+		let token = '';
+		try {
+			token = await getToken(msg, {
+				vapidKey,
+				serviceWorkerRegistration: registration
+			});
+		} catch (tokErr: any) {
+			console.warn('[push] getToken failed', tokErr);
+			return { ok: false, permission, error: `FCM Token: ${tokErr?.message || tokErr}` };
+		}
 
-		const token = await getToken(msg, {
-			vapidKey,
-			serviceWorkerRegistration: registration
-		});
+		if (!token) {
+			return { ok: false, permission, error: 'Failed to retrieve FCM token' };
+		}
 
-		if (!token) return false;
+		try {
+			await api.post('/notifications/push-token', { token, platform: 'web' });
+		} catch (apiErr: any) {
+			console.warn('[push] save push token API failed', apiErr);
+			return { ok: false, permission, error: `Server token save: ${apiErr?.message || apiErr}` };
+		}
 
-		await api.post('/notifications/push-token', { token, platform: 'web' });
 		activeToken = token;
 		attachForegroundListener(msg);
-		return true;
-	} catch (err) {
+		return { ok: true, permission, token };
+	} catch (err: any) {
 		console.warn('[push] initPushNotifications failed', err);
-		return false;
+		return {
+			ok: false,
+			permission:
+				typeof window !== 'undefined' && 'Notification' in window
+					? Notification.permission
+					: 'unsupported',
+			error: err?.message || String(err)
+		};
 	}
 }
 

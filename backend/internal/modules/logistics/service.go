@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/redis/go-redis/v9"
@@ -59,6 +62,7 @@ type LogisticsService interface {
 	// Incentives
 	GetDriverIncentives(ctx context.Context, driverID uuid.UUID) ([]IncentiveWithProgress, error)
 	IncrementIncentiveProgress(ctx context.Context, driverID uuid.UUID, incentiveType string)
+	RecordTripIncentives(ctx context.Context, driverID uuid.UUID, earnedPaisa int64)
 	ClaimIncentiveBonus(ctx context.Context, driverID, ruleID uuid.UUID) (*ClaimIncentiveResponse, error)
 
 	// Cashout & Payout Accounts
@@ -66,6 +70,7 @@ type LogisticsService interface {
 	CancelCashout(ctx context.Context, driverID, cashoutID uuid.UUID) error
 	GetCashoutSummary(ctx context.Context, driverID uuid.UUID) (*CashoutSummary, error)
 	GetCashoutHistory(ctx context.Context, driverID uuid.UUID, statusFilter string, limit int) ([]models.DriverCashoutRequest, error)
+	GetRiderStatement(ctx context.Context, driverID uuid.UUID, from, to time.Time) (*finance.RiderStatement, error)
 	GetPayoutAccounts(ctx context.Context, driverID uuid.UUID) (*DriverPayoutAccount, error)
 	UpdatePayoutAccounts(ctx context.Context, driverID uuid.UUID, req *DriverPayoutAccount) (*DriverPayoutAccount, error)
 	GetEarningsLedger(ctx context.Context, driverID uuid.UUID, earningType string, limit int) ([]models.DriverEarning, error)
@@ -340,101 +345,44 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 	}).Error
 	s.publishOrderStatus(ctx, &o, o.Status, order.StatusDelivered)
 
-	// Auto-credit merchant_commission_ledger idempotently upon delivery
-	if o.MerchantID != uuid.Nil && o.TotalAmount > 0 {
-		_ = s.db.WithContext(ctx).Exec(`
-			INSERT INTO merchant_commission_ledger (id, merchant_id, order_id, order_total, commission_rate, commission_amt, tax_on_commission, net_to_merchant, created_at)
-			SELECT gen_random_uuid(), o.merchant_id, o.id, o.total_amount,
-			       COALESCE(m.commission_rate, 15.00),
-			       ROUND(o.total_amount * COALESCE(m.commission_rate, 15.00) / 100.0)::bigint,
-			       0,
-			       o.total_amount - ROUND(o.total_amount * COALESCE(m.commission_rate, 15.00) / 100.0)::bigint,
-			       now()
-			FROM orders o JOIN merchants m ON m.id = o.merchant_id
-			WHERE o.id = ?
-			ON CONFLICT (order_id) DO NOTHING`, o.ID).Error
+	// Single source of truth: settle the delivered order in the finance journal (commission on the
+	// food subtotal, tax, rider pay + tip, COD cash liability) and mirror it into the legacy tables.
+	settled, settleErr := finance.SettleDeliveredOrder(ctx, s.db, o.ID)
+	if settleErr != nil {
+		log.Printf("[logistics] finance settlement failed for order %s: %v", o.ID, settleErr)
 	}
 
-	// Credit driver earnings idempotently, update driver totals & free driver if no other active order
-	if o.DriverID != nil && *o.DriverID != uuid.Nil {
+	// Free the driver and update delivery counters / shift / incentives (once per delivery).
+	if o.DriverID != nil && *o.DriverID != uuid.Nil && settleErr == nil && settled != nil && settled.Created {
 		driverID := *o.DriverID
-		var existingEarningCnt int64
-		_ = s.db.WithContext(ctx).Model(&models.DriverEarning{}).
-			Where("driver_id = ? AND order_id = ? AND type = 'delivery'", driverID, o.ID).
-			Count(&existingEarningCnt).Error
+		totalEarned := settled.RiderEarning
 
-		if existingEarningCnt == 0 {
-			bstDate := now.Add(6 * time.Hour)
-			periodDate := time.Date(bstDate.Year(), bstDate.Month(), bstDate.Day(), 0, 0, 0, 0, time.UTC)
+		var remainingActive int64
+		_ = s.db.WithContext(ctx).Model(&models.Order{}).
+			Where("driver_id = ? AND status NOT IN ('delivered','cancelled','refunded')", driverID).
+			Count(&remainingActive).Error
 
-			feeAmount := o.DeliveryFee
-			if feeAmount < 6000 {
-				feeAmount = 8000 // minimum ৳80 rider trip payout
-			}
-			desc := fmt.Sprintf("Delivery completed — #%s", o.OrderNumber)
-			deliveryType := "delivery"
-			earning := models.DriverEarning{
-				ID:          uuid.New(),
-				DriverID:    driverID,
-				OrderID:     &o.ID,
-				Type:        &deliveryType,
-				Amount:      feeAmount,
-				Currency:    "BDT",
-				Description: &desc,
-				PeriodDate:  periodDate,
-				CreatedAt:   now,
-			}
-			_ = s.db.WithContext(ctx).Create(&earning).Error
-
-			totalEarned := feeAmount
-			if o.TipAmount > 0 {
-				tipDesc := fmt.Sprintf("Customer tip — #%s", o.OrderNumber)
-				tipType := "tip"
-				tipEarning := models.DriverEarning{
-					ID:          uuid.New(),
-					DriverID:    driverID,
-					OrderID:     &o.ID,
-					Type:        &tipType,
-					Amount:      o.TipAmount,
-					Currency:    "BDT",
-					Description: &tipDesc,
-					PeriodDate:  periodDate,
-					CreatedAt:   now,
-				}
-				_ = s.db.WithContext(ctx).Create(&tipEarning).Error
-				totalEarned += o.TipAmount
-			}
-
-			var remainingActive int64
-			_ = s.db.WithContext(ctx).Model(&models.Order{}).
-				Where("driver_id = ? AND status NOT IN ('delivered','cancelled','refunded')", driverID).
-				Count(&remainingActive).Error
-
-			nextDriverStatus := models.DriverStatusOnline
-			if remainingActive > 0 {
-				nextDriverStatus = models.DriverStatusBusy
-			}
-
-			_ = s.db.WithContext(ctx).Model(&models.Driver{}).Where("id = ?", driverID).
-				Updates(map[string]interface{}{
-					"total_deliveries": gorm.Expr("total_deliveries + 1"),
-					"total_earnings":   gorm.Expr("total_earnings + ?", totalEarned),
-					"status":           nextDriverStatus,
-					"updated_at":       now,
-				}).Error
-
-			// Update current open shift stats if any
-			_ = s.db.WithContext(ctx).Exec(`
-				UPDATE driver_shifts
-				SET total_deliveries = total_deliveries + 1,
-				    total_earned = total_earned + ?
-				WHERE driver_id = ? AND ended_at IS NULL`, totalEarned, driverID).Error
-
-			s.refreshDriverAvailability(ctx, driverID)
-			s.RecordTripIncentives(ctx, driverID, totalEarned)
+		nextDriverStatus := models.DriverStatusOnline
+		if remainingActive > 0 {
+			nextDriverStatus = models.DriverStatusBusy
 		}
-	}
 
+		_ = s.db.WithContext(ctx).Model(&models.Driver{}).Where("id = ?", driverID).
+			Updates(map[string]interface{}{
+				"total_deliveries": gorm.Expr("total_deliveries + 1"),
+				"status":           nextDriverStatus,
+				"updated_at":       now,
+			}).Error
+
+		_ = s.db.WithContext(ctx).Exec(`
+			UPDATE driver_shifts
+			SET total_deliveries = total_deliveries + 1,
+			    total_earned = total_earned + ?
+			WHERE driver_id = ? AND ended_at IS NULL`, totalEarned, driverID).Error
+
+		s.refreshDriverAvailability(ctx, driverID)
+		s.RecordTripIncentives(ctx, driverID, totalEarned)
+	}
 	return nil
 }
 
@@ -451,13 +399,21 @@ func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UU
 func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error {
 	drv, err := s.repo.FindDriverByID(ctx, driverID)
 	if err != nil || drv == nil {
-		return errors.New("driver profile not found")
+		return newRideError(http.StatusNotFound, "ড্রাইভার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
 	}
-	if drv.Status == models.DriverStatusSuspended {
-		return errors.New("suspended drivers cannot accept orders")
+	if err := checkDriverEligibility(drv); err != nil {
+		return err
 	}
-	if drv.Status == models.DriverStatusOffline {
-		return errors.New("go online first to accept delivery jobs")
+	if s.driverHasActiveRide(ctx, driverID) {
+		return newRideError(http.StatusConflict, "আপনার একটি সক্রিয় রাইড চলছে — সেটি সম্পন্ন করে ডেলিভারি নিন", "You have an active ride — finish it before accepting a delivery")
+	}
+
+	var orderPayment *string
+	_ = s.db.WithContext(ctx).Raw(`SELECT payment_method FROM orders WHERE id = ?`, orderID).Scan(&orderPayment).Error
+	if isCashMethod(orderPayment) {
+		if err := s.ensureCashCapacity(ctx, driverID); err != nil {
+			return err
+		}
 	}
 
 	now := time.Now().UTC()
@@ -563,12 +519,12 @@ func (s *logisticsService) GetDriverEarnings(ctx context.Context, driverID uuid.
 		        COUNT(*) FILTER (WHERE type = 'delivery' AND (LOWER(COALESCE(description, '')) LIKE '%ride trip%' OR LOWER(COALESCE(description, '')) LIKE '%kazi ride%'))::int,
 		        COUNT(*) FILTER (WHERE type = 'delivery' AND LOWER(COALESCE(description, '')) LIKE '%parcel%')::int`).
 		Row().Scan(
-			&summary.MonthEarnings,
-			&summary.MonthDeliveries,
-			&summary.MonthBonuses,
-			&summary.RideTripsMonth,
-			&summary.ParcelDeliveriesMonth,
-		)
+		&summary.MonthEarnings,
+		&summary.MonthDeliveries,
+		&summary.MonthBonuses,
+		&summary.RideTripsMonth,
+		&summary.ParcelDeliveriesMonth,
+	)
 	summary.FoodDeliveriesMonth = summary.MonthDeliveries - summary.RideTripsMonth - summary.ParcelDeliveriesMonth
 	if summary.FoodDeliveriesMonth < 0 {
 		summary.FoodDeliveriesMonth = 0
@@ -583,6 +539,10 @@ func (s *logisticsService) GetDriverEarnings(ctx context.Context, driverID uuid.
 		summary.PendingPayout = cashout.AvailableBalance
 		summary.PendingCashouts = cashout.PendingCashouts
 		summary.TotalCashedOut = cashout.TotalCashedOut
+		summary.CashHeld = cashout.CashHeld
+		summary.CashLimit = cashout.CashLimit
+		summary.CashUsedPct = cashout.CashUsedPct
+		summary.CashLevel = cashout.CashLevel
 	}
 
 	// Populate real payout wallet from rider's latest cashout account (instead of hardcoded bKash text!)

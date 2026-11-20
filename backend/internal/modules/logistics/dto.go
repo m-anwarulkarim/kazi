@@ -59,6 +59,10 @@ type EarningsSummary struct {
 	PendingCashouts       int64  `json:"pending_cashouts"`
 	TotalCashedOut        int64  `json:"total_cashed_out"`
 	LifetimeEarnings      int64  `json:"lifetime_earnings"`
+	CashHeld              int64  `json:"cash_held"`
+	CashLimit             int64  `json:"cash_limit"`
+	CashUsedPct           int    `json:"cash_used_pct"`
+	CashLevel             string `json:"cash_level"`
 	PayoutMethod          string `json:"payout_method,omitempty"`
 	PayoutAccount         string `json:"payout_account,omitempty"`
 	PayoutAccountName     string `json:"payout_account_name,omitempty"`

@@ -51,6 +51,23 @@ type fcmV1Message struct {
 	Token        string            `json:"token"`
 	Notification *fcmNotification  `json:"notification"`
 	Data         map[string]string `json:"data,omitempty"`
+	Webpush      *fcmWebpush       `json:"webpush,omitempty"`
+}
+
+type fcmWebpush struct {
+	Notification *fcmWebpushNotification `json:"notification,omitempty"`
+	FCMOptions   *fcmWebpushOptions      `json:"fcm_options,omitempty"`
+}
+
+type fcmWebpushNotification struct {
+	Title string `json:"title,omitempty"`
+	Body  string `json:"body,omitempty"`
+	Icon  string `json:"icon,omitempty"`
+	Badge string `json:"badge,omitempty"`
+}
+
+type fcmWebpushOptions struct {
+	Link string `json:"link,omitempty"`
 }
 
 type fcmV1Request struct {
@@ -63,6 +80,10 @@ type fcmNotification struct {
 }
 
 func (s *FCMSender) Send(ctx context.Context, token, title, body string, data map[string]string) error {
+	link := "/"
+	if l, ok := data["link_url"]; ok && l != "" {
+		link = l
+	}
 	payload := &fcmV1Request{
 		Message: &fcmV1Message{
 			Token: token,
@@ -71,6 +92,17 @@ func (s *FCMSender) Send(ctx context.Context, token, title, body string, data ma
 				Body:  body,
 			},
 			Data: data,
+			Webpush: &fcmWebpush{
+				Notification: &fcmWebpushNotification{
+					Title: title,
+					Body:  body,
+					Icon:  "/favicon.svg",
+					Badge: "/favicon.svg",
+				},
+				FCMOptions: &fcmWebpushOptions{
+					Link: link,
+				},
+			},
 		},
 	}
 	return s.send(ctx, payload)

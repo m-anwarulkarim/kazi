@@ -1,0 +1,482 @@
+package logistics
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/events"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"log"
+	"math"
+	"net/http"
+	"strings"
+	"time"
+)
+
+func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *models.RideTrip, excludeDriverID *uuid.UUID) {
+	if s.producer != nil {
+		go func(ride *models.RideTrip) {
+			_ = s.producer.Publish(context.Background(), "ride.requested", ride.ID.String(), map[string]interface{}{
+				"ride_id":      ride.ID.String(),
+				"vehicle_type": ride.VehicleType,
+				"pickup_lat":   ride.PickupLocation.Lat,
+				"pickup_lng":   ride.PickupLocation.Lng,
+				"total_fare":   ride.TotalFare,
+			})
+		}(r)
+	}
+
+	go func(ride *models.RideTrip) {
+		if s.db == nil {
+			return
+		}
+		var nearbyDrivers []struct {
+			UserID   uuid.UUID `gorm:"column:user_id"`
+			DriverID uuid.UUID `gorm:"column:id"`
+		}
+		excludeClause := "d.user_id <> ?"
+		args := []interface{}{ride.RiderID}
+		if excludeDriverID != nil && *excludeDriverID != uuid.Nil {
+			excludeClause += " AND d.id <> ?"
+			args = append(args, *excludeDriverID)
+		}
+		args = append(args, ride.PickupLocation.Lng, ride.PickupLocation.Lat)
+
+		_ = s.db.Raw(fmt.Sprintf(`
+			SELECT d.user_id, d.id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL
+			  AND d.is_verified = true
+			  AND d.status IN ('online', 'busy')
+			  AND %s
+			ORDER BY
+				CASE WHEN d.current_location IS NOT NULL
+					THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+					ELSE 999999999 END ASC
+			LIMIT 8
+		`, excludeClause), args...).Scan(&nearbyDrivers)
+
+		pAddress := "পিকআপ পয়েন্ট"
+		if ride.PickupAddress != nil && *ride.PickupAddress != "" {
+			pAddress = *ride.PickupAddress
+		}
+		dAddress := "গন্তব্য পয়েন্ট"
+		if ride.DropoffAddress != nil && *ride.DropoffAddress != "" {
+			dAddress = *ride.DropoffAddress
+		}
+		fareBDT := ride.TotalFare / 100
+		for _, nd := range nearbyDrivers {
+			if nd.UserID == uuid.Nil {
+				continue
+			}
+			dataMap := map[string]interface{}{
+				"entity_type":  "ride",
+				"entity_id":    ride.ID.String(),
+				"vehicle_type": ride.VehicleType,
+				"total_fare":   ride.TotalFare,
+			}
+			dataJSON, _ := json.Marshal(dataMap)
+			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
+			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
+			_ = s.db.Exec(`
+				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
+			`, nd.UserID, title, bodyText, string(dataJSON))
+			if s.rdb != nil {
+				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
+				notification.PublishRealtime(context.Background(), s.rdb, nd.UserID, notification.NotifWSMessage{
+					Type:      "notification",
+					NotifType: "ride_requested",
+					Title:     title,
+					Body:      bodyText,
+					Data:      json.RawMessage(dataJSON),
+					Timestamp: time.Now().UTC().Unix(),
+				})
+			}
+			if s.pusher != nil {
+				pctx, pcancel := context.WithTimeout(context.Background(), 10*time.Second)
+				var tokens []string
+				if err := s.db.WithContext(pctx).Model(&models.PushToken{}).
+					Where("user_id = ? AND is_active = true", nd.UserID).Pluck("token", &tokens).Error; err == nil && len(tokens) > 0 {
+					pushData := map[string]string{
+						"type":      "ride_requested",
+						"ride_id":   ride.ID.String(),
+						"click_url": "/rider/rides",
+					}
+					_ = s.pusher.SendMulti(pctx, tokens, title, bodyText, pushData)
+				}
+				pcancel()
+			}
+		}
+	}(r)
+}
+
+func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, req *RequestRideRequest) (*models.RideTrip, error) {
+	existing, _ := s.repo.GetActiveRideByRider(ctx, riderID)
+	if existing != nil {
+		if existing.Status == models.RideStatusRequested && time.Since(existing.RequestedAt) > 5*time.Minute {
+			now := time.Now().UTC()
+			_ = s.repo.UpdateRideTrip(ctx, existing.ID, map[string]interface{}{
+				"status":        models.RideStatusCancelled,
+				"cancelled_at":  now,
+				"cancelled_by":  "system",
+				"cancel_reason": "no_driver_found",
+			})
+		} else {
+			return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে", "You already have an active ride")
+		}
+	}
+
+	pickupLat, pickupLng := req.PickupLat, req.PickupLng
+	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
+	if !isValidBangladeshCoord(pickupLat, pickupLng) {
+		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+	}
+	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
+		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+	}
+
+	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
+	if distKm < 0.20 {
+		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+	}
+	if distKm > 250.0 {
+		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+	}
+
+	// Approximate realistic road routing distance for Bangladesh cities
+	roadDistKm := math.Round(distKm*1.30*100) / 100
+	distMeters := int(roadDistKm * 1000)
+	estMin := int(math.Max(5, math.Round(roadDistKm*3.5)))
+	if eta, err := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng); err == nil && eta != nil && eta.EstimatedMinutes > 0 {
+		estMin = eta.EstimatedMinutes
+	}
+	durSeconds := estMin * 60
+
+	fare := s.calculateRideFare(req.VehicleType, roadDistKm)
+
+	// Price-change protection: if surge kicked in and fare increased significantly since user checked estimate
+	if req.ExpectedFare != nil && *req.ExpectedFare > 0 {
+		diff := fare.TotalFare - *req.ExpectedFare
+		if diff > 500 { // more than ৳5 increase
+			return nil, fmt.Errorf("ভাড়া পরিবর্তিত হয়েছে (পূর্বে ছিল ৳%d, বর্তমানে ৳%d)। নতুন ভাড়ায় নিশ্চিত করতে আবার ক্লিক করুন।", *req.ExpectedFare/100, fare.TotalFare/100)
+		}
+	}
+
+	payMethod := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
+	if payMethod == "" {
+		payMethod = "cash"
+	}
+	switch payMethod {
+	case "cash", "wallet", "bkash", "nagad", "card":
+		// valid
+	default:
+		return nil, errors.New("অবৈধ পেমেন্ট মেথড (ক্যাশ, কাজী ওয়ালেট বা বিকাশ নির্বাচন করুন)")
+	}
+
+	if payMethod == "wallet" {
+		var w models.Wallet
+		if err := s.db.WithContext(ctx).Where("user_id = ? AND is_active = true", riderID).First(&w).Error; err != nil {
+			return nil, errors.New("আপনার কোনো সক্রিয় ওয়ালেট নেই — ওয়ালেট তৈরি বা টপ-আপ করুন")
+		}
+		if w.Balance < fare.TotalFare {
+			return nil, fmt.Errorf("আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ওয়ালেট টপ-আপ করুন অথবা ক্যাশ বেছে নিন।", fare.TotalFare/100, w.Balance/100)
+		}
+	}
+
+	startPIN := generateRideStartPIN()
+	metaBytes, _ := json.Marshal(map[string]interface{}{
+		"start_pin":         startPIN,
+		"estimated_minutes": estMin,
+		"distance_km":       roadDistKm,
+	})
+	meta := models.JSON(metaBytes)
+
+	ride := &models.RideTrip{
+		RiderID:         riderID,
+		VehicleType:     req.VehicleType,
+		PickupLocation:  models.GeoPoint{Lat: pickupLat, Lng: pickupLng},
+		PickupAddress:   strPtrIfNotEmpty(req.PickupAddress),
+		DropoffLocation: models.GeoPoint{Lat: dropoffLat, Lng: dropoffLng},
+		DropoffAddress:  strPtrIfNotEmpty(req.DropoffAddress),
+		DistanceMeters:  &distMeters,
+		DurationSeconds: &durSeconds,
+		BaseFare:        fare.BaseFare,
+		SurgeMultiplier: fare.SurgeMultiplier,
+		TotalFare:       fare.TotalFare,
+		PaymentMethod:   strPtrIfNotEmpty(payMethod),
+		Status:          models.RideStatusRequested,
+		Metadata:        meta,
+	}
+
+	if err := s.repo.CreateRideTrip(ctx, ride); err != nil {
+		if isUniqueViolation(err) {
+			return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে", "You already have an active ride")
+		}
+		log.Printf("logistics: create ride failed: %v", err)
+		return nil, newRideError(http.StatusInternalServerError, "রাইড তৈরি করা যায়নি, আবার চেষ্টা করুন", "Could not create the ride, please try again")
+	}
+
+	// Broadcast ride request to nearby online drivers
+	s.notifyNearbyDriversForRide(ctx, ride, nil)
+
+	// Return freshly preloaded ride so Passenger sees full details + 4-digit start_pin
+	loaded, err := s.repo.GetRideTripByID(ctx, ride.ID)
+	if err == nil && loaded != nil {
+		return sanitizeRideForPassenger(loaded), nil
+	}
+	return sanitizeRideForPassenger(ride), nil
+}
+
+func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRideRequest) (*RideFareEstimate, error) {
+	pickupLat, pickupLng := req.PickupLat, req.PickupLng
+	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
+	if !isValidBangladeshCoord(pickupLat, pickupLng) {
+		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+	}
+	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
+		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+	}
+
+	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
+	if distKm < 0.20 {
+		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+	}
+	if distKm > 250.0 {
+		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+	}
+
+	roadDistKm := math.Round(distKm*1.30*100) / 100
+	fare := s.calculateRideFare(req.VehicleType, roadDistKm)
+
+	eta, _ := s.CalculateETA(ctx, pickupLat, pickupLng, dropoffLat, dropoffLng)
+	if eta != nil && eta.EstimatedMinutes > 0 {
+		fare.EstimatedMinutes = eta.EstimatedMinutes
+	} else {
+		fare.EstimatedMinutes = int(math.Max(5, math.Round(roadDistKm*3.5)))
+	}
+	fare.DistanceKm = roadDistKm
+
+	return &fare, nil
+}
+
+func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUserID uuid.UUID) (*models.RideTrip, error) {
+	ride, err := s.repo.GetRideTripByID(ctx, rideID)
+	if err != nil || ride == nil {
+		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
+	}
+	if ride.RiderID == requesterUserID {
+		return sanitizeRideForPassenger(ride), nil
+	}
+	driver, _ := s.repo.FindDriverByUserID(ctx, requesterUserID)
+	if driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID {
+		return sanitizeRideForDriver(ride, true), nil
+	}
+	return nil, errors.New("এই রাইড দেখার অনুমতি নেই")
+}
+
+func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.UUID) ([]models.RideTrip, error) {
+	rides, err := s.repo.ListAvailableRides(ctx, 25)
+	if err != nil {
+		return nil, err
+	}
+	// Only vehicle type, GPS and owner are needed to filter: one narrow query instead of 4 preloaded ones.
+	var driver *models.Driver
+	if s.db != nil {
+		var d models.Driver
+		if err := s.db.WithContext(ctx).Select("id, user_id, vehicle_type, current_location").First(&d, "id = ?", driverID).Error; err == nil {
+			driver = &d
+		}
+	} else {
+		driver, _ = s.repo.FindDriverByID(ctx, driverID)
+	}
+
+	matched := make([]models.RideTrip, 0, len(rides))
+	for i := range rides {
+		// Skip expired requests older than 5 minutes
+		if time.Since(rides[i].RequestedAt) > 5*time.Minute {
+			continue
+		}
+		// Do not show rides this driver previously cancelled
+		if isDriverInCancelledList(rides[i].Metadata, driverID) {
+			continue
+		}
+		// Never show a driver their own passenger ride booking in their captain queue
+		if driver != nil && rides[i].RiderID == driver.UserID {
+			continue
+		}
+		// Privacy: driver hasn't accepted yet, strip passenger phone & email
+		clean := *sanitizeRideForDriver(&rides[i], false)
+		if driver != nil && driver.VehicleType != nil {
+			// Strict vehicle compatibility
+			if !rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
+				continue
+			}
+			// Distance filter: If driver has GPS location, only show within 15 km
+			if driver.CurrentLocation != nil && (driver.CurrentLocation.Lat != 0 || driver.CurrentLocation.Lng != 0) {
+				dKm := haversineDistance(driver.CurrentLocation.Lat, driver.CurrentLocation.Lng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)
+				if dKm > 15.0 {
+					continue
+				}
+			}
+		}
+		matched = append(matched, clean)
+	}
+	return matched, nil
+}
+
+func (s *logisticsService) GetDriverActiveRide(ctx context.Context, driverID uuid.UUID) (*models.RideTrip, error) {
+	ride, err := s.repo.GetActiveRideByDriver(ctx, driverID)
+	if err != nil || ride == nil {
+		return nil, err
+	}
+	return sanitizeRideForDriver(ride, true), nil
+}
+
+func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error) {
+	driver, err := s.repo.FindDriverByID(ctx, driverID)
+	if err != nil || driver == nil {
+		return nil, newRideError(http.StatusNotFound, "ড্রাইভার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+	}
+	if err := checkDriverEligibility(driver); err != nil {
+		return nil, err
+	}
+
+	// A driver can only hold one trip at a time (ride or in-progress delivery)
+	if s.driverHasActiveRide(ctx, driverID) {
+		return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে — সেটি সম্পন্ন করে নতুন রাইড নিন", "You already have an active ride — finish it before accepting a new one")
+	}
+	if s.driverIsCarryingDelivery(ctx, driverID) {
+		return nil, newRideError(http.StatusConflict, "আপনি একটি ডেলিভারি করছেন — সেটি সম্পন্ন করে রাইড নিন", "You are on a delivery — finish it before accepting a ride")
+	}
+
+	ride, err := s.repo.GetRideTripByID(ctx, rideID)
+	if err != nil || ride == nil {
+		return nil, newRideError(http.StatusNotFound, "রাইড খুঁজে পাওয়া যায়নি", "Ride not found")
+	}
+
+	// Check if this driver previously cancelled this ride
+	if isDriverInCancelledList(ride.Metadata, driverID) {
+		return nil, newRideError(http.StatusConflict, "আপনি পূর্বে এই রাইডটি বাতিল করেছেন, তাই পুনরায় গ্রহণ করতে পারবেন না", "You cancelled this ride earlier and cannot accept it again")
+	}
+	if ride.RiderID == driver.UserID {
+		return nil, newRideError(http.StatusConflict, "নিজের বুক করা রাইড নিজে গ্রহণ করা যাবে না", "You cannot accept your own ride booking")
+	}
+	// A ride with no explicit payment method is treated as cash (matches finance settlement).
+	if ride.PaymentMethod == nil || strings.TrimSpace(*ride.PaymentMethod) == "" || isCashMethod(ride.PaymentMethod) {
+		if err := s.ensureCashCapacity(ctx, driverID); err != nil {
+			return nil, err
+		}
+	}
+
+	// Verify vehicle type compatibility
+	if driver.VehicleType != nil && !rideMatchesDriverVehicle(*driver.VehicleType, ride.VehicleType) {
+		return nil, fmt.Errorf("আপনার নিবন্ধিত বাহনের ধরন (%s) দিয়ে এই %s রাইড গ্রহণ করা যাবে না", *driver.VehicleType, ride.VehicleType)
+	}
+
+	// Atomic compare-and-swap accept (race-condition safe)
+	accepted, err := s.repo.AcceptRideAtomic(ctx, rideID, driverID)
+	if err != nil {
+		return nil, err
+	}
+	if !accepted {
+		return nil, errors.New("দুঃখিত! রাইডটি ইতিমধ্যে অন্য ড্রাইভার গ্রহণ করেছে বা বাতিল হয়ে গেছে")
+	}
+
+	// Mark driver busy
+	_ = s.repo.UpdateDriverAvailability(ctx, driverID, false)
+
+	// Notify passenger
+	if s.producer != nil {
+		driverName := "আপনার ড্রাইভার"
+		if driver.User != nil && driver.User.FullName != "" {
+			driverName = driver.User.FullName
+		}
+		go func(passengerID uuid.UUID, dName string) {
+			_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
+				UserID:  passengerID.String(),
+				Title:   "রাইড কনফার্ম! | Ride Confirmed!",
+				Message: dName + " আপনার রাইডটি গ্রহণ করেছেন। | " + dName + " has accepted your ride and is on the way.",
+				Type:    "RIDE_ACCEPTED",
+				Channel: "push",
+			})
+		}(ride.RiderID, driverName)
+	}
+
+	updated, err := s.repo.GetRideTripByID(ctx, rideID)
+	if err != nil || updated == nil {
+		return nil, errors.New("রাইড লোড করা যায়নি")
+	}
+	return sanitizeRideForDriver(updated, true), nil
+}
+
+func (s *logisticsService) GetDriverRideHistory(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]models.RideTrip, error) {
+	trips, err := s.repo.GetDriverTrips(ctx, driverID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.RideTrip, 0, len(trips))
+	for i := range trips {
+		out = append(out, *sanitizeRideForDriver(&trips[i], true))
+	}
+	return out, nil
+}
+
+// ── Fare Calculation ────────────────────────────────────────────────
+
+func (s *logisticsService) calculateRideFare(vehicleType string, distKm float64) RideFareEstimate {
+	var baseFare, perKmFare int64
+	var minFare int64
+	switch vehicleType {
+	case models.RideVehicleBike:
+		baseFare, perKmFare, minFare = 3000, 1500, 4000
+	case models.RideVehicleCar:
+		baseFare, perKmFare, minFare = 7000, 2500, 10000
+	case models.RideVehiclePremium:
+		baseFare, perKmFare, minFare = 12000, 4000, 18000
+	case models.RideVehicleShuttle:
+		baseFare, perKmFare, minFare = 15000, 3500, 20000
+	default:
+		baseFare, perKmFare, minFare = 3000, 1500, 4000
+	}
+
+	if cfg, ok := s.ridePricing(vehicleType); ok {
+		baseFare = cfg.BaseFare
+		if cfg.PerKmRate > 0 {
+			perKmFare = cfg.PerKmRate
+		}
+		if cfg.MinFare > 0 {
+			minFare = cfg.MinFare
+		} else {
+			minFare = baseFare
+		}
+	}
+
+	distanceFare := int64(distKm * float64(perKmFare))
+	surgeMultiplier := s.liveSurgeMultiplier()
+
+	// Dynamic peak surge is only applied if configured in pricing_configs (peak_multiplier > 1.0)
+	if surgeMultiplier <= 1.0 {
+		if peakCfg := s.peakMultiplier(); peakCfg > 1.0 {
+			hour := time.Now().UTC().Add(6 * time.Hour).Hour()
+			if (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) {
+				surgeMultiplier = peakCfg
+			}
+		}
+	}
+
+	totalFare := int64(float64(baseFare+distanceFare) * surgeMultiplier)
+	if totalFare < minFare {
+		totalFare = minFare
+	}
+
+	return RideFareEstimate{
+		BaseFare:        baseFare,
+		DistanceFare:    distanceFare,
+		SurgeMultiplier: surgeMultiplier,
+		TotalFare:       totalFare,
+	}
+}

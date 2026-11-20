@@ -1,0 +1,259 @@
+import { toast } from 'svelte-sonner';
+import { i18n } from '$lib/i18n/index.svelte.js';
+import { dispatchApi, DispatchHttpError } from './http';
+import { entityRef, extractErrorMessage, localizedMessage, statusLabel } from './helpers';
+import type { DispatchItem, EntityType } from './types';
+
+export interface ConfirmRequest {
+	title: string;
+	message: string;
+	confirmLabel: string;
+	tone: 'danger' | 'warn' | 'info';
+	resolve: (ok: boolean) => void;
+}
+
+export interface CancelRequest {
+	kind: EntityType;
+	item: DispatchItem;
+	label: string;
+	reason: string;
+}
+
+const bn = () => i18n.isBangla;
+const t = (en: string, bnText: string) => (bn() ? bnText : en);
+
+/**
+ * All admin mutations (assign / auto-assign / unassign / status / cancel) with the
+ * "needs confirmation" 409 flows. UI state (busy map, dialogs) lives here so tables and cards stay dumb.
+ */
+export class DispatchActions {
+	busy = $state<Record<string, string>>({});
+	confirm = $state<ConfirmRequest | null>(null);
+	cancelRequest = $state<CancelRequest | null>(null);
+	cancelSubmitting = $state(false);
+
+	private refresh: () => Promise<void>;
+	/** Called when a status change needs a rider first (page may expand/focus the row). */
+	onNeedsRider?: (id: string) => void;
+
+	constructor(refresh: () => Promise<void>) {
+		this.refresh = refresh;
+	}
+
+	/** Promise-based confirm dialog. */
+	ask(req: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> {
+		return new Promise((resolve) => {
+			this.confirm?.resolve(false);
+			this.confirm = { ...req, resolve };
+		});
+	}
+
+	answerConfirm(ok: boolean) {
+		const c = this.confirm;
+		this.confirm = null;
+		c?.resolve(ok);
+	}
+
+	private msg(err: unknown, fallback: string) {
+		return extractErrorMessage(err, fallback);
+	}
+
+	private success(label: string, message: string | undefined, fallback: string) {
+		toast.success(`${label} — ${localizedMessage(message, bn()) || fallback}`);
+	}
+
+	private fail(label: string, err: unknown, fallback: string) {
+		toast.error(`${label} — ${this.msg(err, fallback)}`);
+	}
+
+	private async run(id: string, kind: string, fn: () => Promise<void>) {
+		if (this.busy[id]) return;
+		this.busy[id] = kind;
+		try {
+			await fn();
+		} finally {
+			delete this.busy[id];
+		}
+	}
+
+	// ---------- assign ----------
+	assign(kind: EntityType, item: DispatchItem, driverId: string, driverName?: string) {
+		if (!driverId) {
+			toast.error(t('Please select a rider first', 'আগে একজন রাইডার নির্বাচন করুন'));
+			return Promise.resolve();
+		}
+		return this.run(item.id, 'assign', () => this.doAssign(kind, item, driverId, driverName, false));
+	}
+
+	private async doAssign(kind: EntityType, item: DispatchItem, driverId: string, driverName: string | undefined, forceOffline: boolean): Promise<void> {
+		const label = entityRef(kind, item);
+		try {
+			const res = await dispatchApi.post('/admin/dispatch/assign', {
+				entity_type: kind,
+				entity_id: item.id,
+				driver_id: driverId,
+				force_offline: forceOffline || undefined,
+				// concurrent admins: fail instead of silently overwriting a newer assignment
+				expected_driver_id: item.driver_id ?? null
+			});
+			this.success(label, res.message, t('Rider assigned', 'রাইডার অ্যাসাইন হয়েছে'));
+			await this.refresh();
+		} catch (err) {
+			if (err instanceof DispatchHttpError) {
+				if (err.code === 'driver_offline' && !forceOffline) {
+					const ok = await this.ask({
+						title: t('Rider is offline', 'রাইডার অফলাইন'),
+						message: t(
+							`${driverName || 'This rider'} is currently offline and may not see the job. Assign anyway? Their status will stay offline.`,
+							`${driverName || 'এই রাইডার'} এখন অফলাইন, তাই কাজটি নাও দেখতে পারেন। তবুও অ্যাসাইন করবেন? তাঁর স্ট্যাটাস অফলাইনই থাকবে।`
+						),
+						confirmLabel: t('Assign anyway', 'তবুও অ্যাসাইন করুন'),
+						tone: 'warn'
+					});
+					if (ok) await this.doAssign(kind, item, driverId, driverName, true);
+					return;
+				}
+				if (err.code === 'order_not_confirmed') {
+					const ok = await this.ask({
+						title: t('Order not confirmed yet', 'অর্ডার এখনো কনফার্ম হয়নি'),
+						message: t(
+							`${label} is still waiting for the merchant. Confirm the order and assign the rider now?`,
+							`${label} এখনো মার্চেন্টের অপেক্ষায় আছে। অর্ডারটি কনফার্ম করে এখনই রাইডার অ্যাসাইন করবেন?`
+						),
+						confirmLabel: t('Confirm order & assign', 'অর্ডার কনফার্ম করে অ্যাসাইন করুন'),
+						tone: 'info'
+					});
+					if (!ok) return;
+					try {
+						await dispatchApi.put('/admin/dispatch/status', { entity_type: 'order', entity_id: item.id, status: 'confirmed' });
+					} catch (e2) {
+						this.fail(label, e2, t('Could not confirm the order', 'অর্ডার কনফার্ম করা যায়নি'));
+						await this.refresh();
+						return;
+					}
+					await this.doAssign(kind, item, driverId, driverName, forceOffline);
+					return;
+				}
+				if (err.code === 'assignment_conflict') {
+					const who = typeof err.details.current_driver_name === 'string' ? err.details.current_driver_name : '';
+					toast.error(
+						`${label} — ` +
+							(who
+								? t(`${who} was assigned just now by someone else. The list has been refreshed.`, `${who}-কে এইমাত্র অন্য কেউ অ্যাসাইন করেছেন। তালিকা রিফ্রেশ করা হয়েছে।`)
+								: t('Someone else changed this assignment. The list has been refreshed.', 'অন্য কেউ এই অ্যাসাইনমেন্ট বদলেছেন। তালিকা রিফ্রেশ করা হয়েছে।'))
+					);
+					await this.refresh();
+					return;
+				}
+			}
+			this.fail(label, err, t('Failed to assign rider', 'রাইডার অ্যাসাইন করা যায়নি'));
+			await this.refresh();
+		}
+	}
+
+	// ---------- auto assign ----------
+	autoAssign(kind: EntityType, item: DispatchItem) {
+		return this.run(item.id, 'auto', async () => {
+			const label = entityRef(kind, item);
+			try {
+				const res = await dispatchApi.post<{ distance_km?: number; driver?: { full_name?: string } }>('/admin/dispatch/auto-assign', {
+					entity_type: kind,
+					entity_id: item.id
+				});
+				const name = res.data?.driver?.full_name;
+				const dist = typeof res.data?.distance_km === 'number' ? ` (${res.data.distance_km.toFixed(1)} km)` : '';
+				this.success(label, res.message, name ? `${t('Assigned to', 'অ্যাসাইন হয়েছে')} ${name}${dist}` : t('Rider assigned automatically', 'অটো রাইডার অ্যাসাইন হয়েছে'));
+				await this.refresh();
+			} catch (err) {
+				this.fail(label, err, t('Auto-assign failed', 'অটো অ্যাসাইন করা যায়নি'));
+				if (err instanceof DispatchHttpError && err.code !== 'no_driver_available') await this.refresh();
+			}
+		});
+	}
+
+	// ---------- unassign ----------
+	unassign(kind: EntityType, item: DispatchItem) {
+		return this.run(item.id, 'unassign', async () => {
+			const label = entityRef(kind, item);
+			const send = (force: boolean) =>
+				dispatchApi.post('/admin/dispatch/unassign', { entity_type: kind, entity_id: item.id, force: force || undefined });
+			try {
+				let res;
+				try {
+					res = await send(false);
+				} catch (err) {
+					if (err instanceof DispatchHttpError && err.code === 'entity_in_progress') {
+						const ok = await this.ask({
+							title: t('Delivery already in progress', 'ডেলিভারি ইতিমধ্যে চলছে'),
+							message: t(
+								`${label} has already been picked up. Unassigning will send it back to "Ready" and the rider will be notified. Continue?`,
+								`${label} ইতিমধ্যে পিকআপ হয়েছে। আন-অ্যাসাইন করলে এটি "প্রস্তুত" অবস্থায় ফিরে যাবে এবং রাইডারকে জানানো হবে। চালিয়ে যাবেন?`
+							),
+							confirmLabel: t('Unassign anyway', 'তবুও আন-অ্যাসাইন করুন'),
+							tone: 'danger'
+						});
+						if (!ok) return;
+						res = await send(true);
+					} else {
+						throw err;
+					}
+				}
+				this.success(label, res.message, t('Rider unassigned', 'রাইডার আন-অ্যাসাইন হয়েছে'));
+				await this.refresh();
+			} catch (err) {
+				this.fail(label, err, t('Failed to unassign rider', 'আন-অ্যাসাইন করা যায়নি'));
+				await this.refresh();
+			}
+		});
+	}
+
+	// ---------- status ----------
+	setStatus(kind: EntityType, item: DispatchItem, status: string, cancelReason = '') {
+		return this.run(item.id, `status:${status}`, async () => {
+			const label = entityRef(kind, item);
+			const reason = cancelReason.trim();
+			try {
+				const res = await dispatchApi.put('/admin/dispatch/status', {
+					entity_type: kind,
+					entity_id: item.id,
+					status,
+					cancel_reason: reason || undefined
+				});
+				this.success(label, res.message, `${t('Status', 'স্ট্যাটাস')}: ${statusLabel(status)}`);
+				await this.refresh();
+			} catch (err) {
+				let text = this.msg(err, t('Failed to update status', 'স্ট্যাটাস আপডেট করা যায়নি'));
+				if (err instanceof DispatchHttpError && err.code === 'transition_not_allowed' && Array.isArray(err.details.allowed) && err.details.allowed.length > 0) {
+					text += ` ${t('Allowed next', 'অনুমোদিত পরবর্তী')}: ${(err.details.allowed as string[]).map(statusLabel).join(', ')}`;
+				}
+				if (err instanceof DispatchHttpError && err.code === 'transition_not_allowed' && err.details.needs_rider === true) {
+					text += ` ${t('Assign a rider first (use the rider picker on this row).', 'আগে একজন রাইডার অ্যাসাইন করুন (এই সারির রাইডার পিকার ব্যবহার করুন)।')}`;
+					this.onNeedsRider?.(item.id);
+				}
+				toast.error(`${label} — ${text}`);
+				await this.refresh();
+			}
+		});
+	}
+
+	// ---------- cancel ----------
+	requestCancel(kind: EntityType, item: DispatchItem) {
+		this.cancelRequest = { kind, item, label: entityRef(kind, item), reason: '' };
+	}
+
+	closeCancel() {
+		if (!this.cancelSubmitting) this.cancelRequest = null;
+	}
+
+	async confirmCancel() {
+		const req = this.cancelRequest;
+		if (!req || this.cancelSubmitting) return;
+		this.cancelSubmitting = true;
+		try {
+			await this.setStatus(req.kind, req.item, 'cancelled', req.reason);
+		} finally {
+			this.cancelSubmitting = false;
+			this.cancelRequest = null;
+		}
+	}
+}

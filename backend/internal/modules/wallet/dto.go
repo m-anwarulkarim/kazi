@@ -22,7 +22,7 @@ type TransactionResponse struct {
 }
 
 type TopupRequest struct {
-	Amount int64  `json:"amount" validate:"required,min=100"`
+	Amount int64  `json:"amount" validate:"required,min=1000,max=5000000"`
 	Method string `json:"method" validate:"required"`
 }
 

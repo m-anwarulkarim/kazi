@@ -7,29 +7,29 @@ import (
 )
 
 type Merchant struct {
-	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
-	BusinessName    string     `gorm:"size:200;not null" json:"business_name"`
-	Slug            string     `gorm:"size:200;uniqueIndex;not null" json:"slug"`
-	BusinessType    *string    `gorm:"size:30" json:"business_type,omitempty"`
-	Description     *string    `gorm:"type:text" json:"description,omitempty"`
-	LogoURL         *string    `gorm:"size:500" json:"logo_url,omitempty"`
-	CoverImageURL   *string    `gorm:"size:500" json:"cover_image_url,omitempty"`
-	Phone           *string    `gorm:"size:20" json:"phone,omitempty"`
-	Email           *string    `gorm:"size:255" json:"email,omitempty"`
-	Location        GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
-	FullAddress     *string    `gorm:"type:text" json:"full_address,omitempty"`
-	CityID          *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
-	ZoneID          *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
-	TaxID           *string    `gorm:"size:100" json:"tax_id,omitempty"`
-	BankAccount     JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
-	CommissionRate  float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
-	IsVerified      bool       `gorm:"default:false" json:"is_verified"`
-	IsFeatured      bool       `gorm:"default:false" json:"is_featured"`
-	IsBusy          bool       `gorm:"default:false" json:"is_busy"`
-	Status          string     `gorm:"size:20;default:'pending'" json:"status"`
-	RatingAvg       float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
-	RatingCount     int        `gorm:"default:0" json:"rating_count"`
+	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID            uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
+	BusinessName      string     `gorm:"size:200;not null" json:"business_name"`
+	Slug              string     `gorm:"size:200;uniqueIndex;not null" json:"slug"`
+	BusinessType      *string    `gorm:"size:30" json:"business_type,omitempty"`
+	Description       *string    `gorm:"type:text" json:"description,omitempty"`
+	LogoURL           *string    `gorm:"size:500" json:"logo_url,omitempty"`
+	CoverImageURL     *string    `gorm:"size:500" json:"cover_image_url,omitempty"`
+	Phone             *string    `gorm:"size:20" json:"phone,omitempty"`
+	Email             *string    `gorm:"size:255" json:"email,omitempty"`
+	Location          GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
+	FullAddress       *string    `gorm:"type:text" json:"full_address,omitempty"`
+	CityID            *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
+	ZoneID            *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	TaxID             *string    `gorm:"size:100" json:"tax_id,omitempty"`
+	BankAccount       JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
+	CommissionRate    float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
+	IsVerified        bool       `gorm:"default:false" json:"is_verified"`
+	IsFeatured        bool       `gorm:"default:false" json:"is_featured"`
+	IsBusy            bool       `gorm:"default:false" json:"is_busy"`
+	Status            string     `gorm:"size:20;default:'pending'" json:"status"`
+	RatingAvg         float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
+	RatingCount       int        `gorm:"default:0" json:"rating_count"`
 	PrepTimeAvg       *int       `json:"prep_time_avg,omitempty"`
 	AutoAcceptOrders  bool       `gorm:"default:false" json:"auto_accept_orders"`
 	KDSEnabled        bool       `gorm:"default:false" json:"kds_enabled"`
@@ -38,15 +38,15 @@ type Merchant struct {
 	PayoutSchedule    string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
 	OperatingHours    JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
 	Config            JSON       `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt       *time.Time `gorm:"index" json:"-"`
+	CreatedAt         time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt         time.Time  `gorm:"default:now()" json:"updated_at"`
+	DeletedAt         *time.Time `gorm:"index" json:"-"`
 
-	User       *User              `gorm:"foreignKey:UserID" json:"user,omitempty"`
-	City       *City              `gorm:"foreignKey:CityID" json:"city,omitempty"`
-	Zone       *Zone              `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
-	Products   []Product          `gorm:"foreignKey:MerchantID" json:"products,omitempty"`
-	Categories []ProductCategory  `gorm:"foreignKey:MerchantID" json:"categories,omitempty"`
+	User       *User             `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	City       *City             `gorm:"foreignKey:CityID" json:"city,omitempty"`
+	Zone       *Zone             `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	Products   []Product         `gorm:"foreignKey:MerchantID" json:"products,omitempty"`
+	Categories []ProductCategory `gorm:"foreignKey:MerchantID" json:"categories,omitempty"`
 }
 
 func (Merchant) TableName() string { return "merchants" }
@@ -109,10 +109,10 @@ type Product struct {
 	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       *time.Time `gorm:"index" json:"-"`
 
-	Merchant *Merchant         `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
-	Category *ProductCategory  `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
-	Variants []ProductVariant  `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
-	Addons   []ProductAddon    `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
+	Merchant *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Category *ProductCategory `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
+	Variants []ProductVariant `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
+	Addons   []ProductAddon   `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
 }
 
 func (Product) TableName() string { return "products" }

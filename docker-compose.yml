@@ -388,6 +388,10 @@ services:
       KONG_PROXY_ERROR_LOG: /dev/stderr
       KONG_ADMIN_ERROR_LOG: /dev/stderr
       KONG_PROXY_LISTEN: "0.0.0.0:8080, 0.0.0.0:8443 ssl"
+      # Real client IP behind Cloudflare Tunnel (cloudflared sits on the private docker network)
+      KONG_TRUSTED_IPS: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      KONG_REAL_IP_HEADER: "CF-Connecting-IP"
+      KONG_REAL_IP_RECURSIVE: "off"
       KONG_ADMIN_LISTEN: "127.0.0.1:8001"
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 16k
       KONG_NGINX_PROXY_PROXY_BUFFERS: "8 32k"

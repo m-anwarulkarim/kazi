@@ -1,0 +1,56 @@
+export interface AddressItem {
+	id: string;
+	label: string;
+	address_line: string;
+	latitude: number;
+	longitude: number;
+	delivery_instructions?: string;
+	is_default: boolean;
+	created_at?: string;
+}
+
+export interface UserProfile {
+	id: string;
+	full_name: string;
+	phone: string;
+	email: string;
+	avatar_url: string;
+	role: string;
+	is_active: boolean;
+	is_verified: boolean;
+	is_vip: boolean;
+	addresses?: AddressItem[];
+}
+
+export interface OrderItemDetail {
+	id: string;
+	item_name: string;
+	quantity: number;
+	unit_price: number;
+}
+
+export interface CustomerOrder {
+	id: string;
+	order_number: string;
+	status: string;
+	grand_total: number;
+	payment_method: string;
+	payment_status: string;
+	handover_pin: string;
+	delivery_otp: string;
+	delivery_address: string;
+	delivery_notes?: string;
+	created_at: string;
+	items?: OrderItemDetail[];
+}
+
+export type FoodpandaTab =
+	| 'orders'
+	| 'profile'
+	| 'addresses'
+	| 'wallet'
+	| 'vouchers'
+	| 'rewards'
+	| 'referrals'
+	| 'help'
+	| 'settings';

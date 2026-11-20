@@ -23,7 +23,6 @@
   let pushInitDone = false;
 
   const PROTECTED_PATHS = [
-    "/orders",
     "/profile",
     "/wallet",
     "/account",
@@ -35,7 +34,6 @@
     "/groups",
     "/reviews",
     "/support",
-    "/cart",
   ];
 
   $effect(() => {
@@ -43,9 +41,17 @@
     const loggedIn = auth.isLoggedIn;
     const path = page.url.pathname;
     untrack(() => {
+      const isPortal =
+        path.startsWith("/admin") ||
+        path.startsWith("/merchant") ||
+        path.startsWith("/rider");
+      if (isPortal) return;
+
       if (!loggedIn) {
         notifications.disconnectWS();
-        const needsAuth = PROTECTED_PATHS.some(
+        const isGuestTracking = path.startsWith("/orders/track");
+        const isOrdersList = path === "/orders" || (path.startsWith("/orders/") && !isGuestTracking);
+        const needsAuth = isOrdersList || PROTECTED_PATHS.some(
           (p) => path === p || path.startsWith(p + "/"),
         );
         if (needsAuth) {
@@ -73,20 +79,54 @@
   // Sync dual Public Theme (Dark = Obsidian-Emerald | Light = Classic Light) without touching Admin/Merchant/Rider
   $effect(() => {
     if (typeof document === "undefined") return;
-    // Track reactive dependencies
-    const _mode = publicTheme.mode;
-    const _portal = isStandalonePortal;
-    const _initialized = publicTheme.initialized;
-    if (_initialized) {
+    const path = page.url.pathname;
+    const isPortal =
+      path.startsWith("/admin") ||
+      path.startsWith("/merchant") ||
+      path.startsWith("/rider");
+
+    if (isPortal) {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.setAttribute("data-portal", "true");
+      document.documentElement.setAttribute("data-theme", "light");
+      document.documentElement.removeAttribute("data-public-theme");
       untrack(() => {
-        publicTheme.applyToDocument(_portal);
+        try {
+          localStorage.setItem("mode-watcher-mode", "light");
+        } catch {}
       });
+    } else {
+      document.documentElement.removeAttribute("data-portal");
+      const _initialized = publicTheme.initialized;
+      const _mode = publicTheme.mode;
+      if (_initialized) {
+        untrack(() => {
+          publicTheme.applyToDocument(false);
+        });
+      }
     }
   });
 
   afterNavigate(({ to }) => {
-    if (!isStandalonePortal && to?.url?.pathname) {
+    const nextPath = to?.url?.pathname || page.url.pathname;
+    const isPortal =
+      nextPath.startsWith("/admin") ||
+      nextPath.startsWith("/merchant") ||
+      nextPath.startsWith("/rider");
+
+    if (!isPortal && to?.url?.pathname) {
       pixel.trackPageView(`${to.url.pathname}${to.url.search}`);
+    } else if (isPortal) {
+      if (typeof document !== "undefined") {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.setAttribute("data-portal", "true");
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.removeAttribute("data-public-theme");
+      }
+      try {
+        setMode("light");
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch {}
     }
   });
 
@@ -102,10 +142,14 @@
     }
 
     if (isStandalonePortal) {
-      const savedMode = localStorage.getItem("mode-watcher-mode");
-      if (!savedMode || savedMode === "system") {
-        setMode("light");
-      }
+      setMode("light");
+      document.documentElement.classList.remove("dark");
+      document.documentElement.setAttribute("data-portal", "true");
+      document.documentElement.setAttribute("data-theme", "light");
+      document.documentElement.removeAttribute("data-public-theme");
+      try {
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch {}
     }
 
     if (auth.isLoggedIn) {
@@ -116,9 +160,27 @@
 
 <svelte:head>
   <link rel="icon" href={favicon} />
+  <script>
+    (function () {
+      try {
+        var p = window.location.pathname;
+        if (
+          p.startsWith("/admin") ||
+          p.startsWith("/merchant") ||
+          p.startsWith("/rider")
+        ) {
+          document.documentElement.classList.remove("dark");
+          document.documentElement.setAttribute("data-portal", "true");
+          document.documentElement.setAttribute("data-theme", "light");
+          document.documentElement.removeAttribute("data-public-theme");
+          localStorage.setItem("mode-watcher-mode", "light");
+        }
+      } catch (e) {}
+    })();
+  </script>
 </svelte:head>
 
-<ModeWatcher defaultMode="dark" track={false} />
+<ModeWatcher defaultMode="light" track={false} />
 <TopLoader />
 <Toaster position="bottom-right" richColors />
 

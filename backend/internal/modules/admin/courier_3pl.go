@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -835,7 +836,15 @@ func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UU
 	}
 	if ordDetail.Status != "delivered" && ordDetail.Status != "on_the_way" {
 		statusNote := fmt.Sprintf("Booked with %s 3PL (%s) — Tracking: %s", strings.ToUpper(provider), strings.ToUpper(mode), trackingCode)
-		_, _ = s.repo.UpdateOrderStatus(ctx, orderID, "on_the_way", "", statusNote, changedBy, "admin")
+		if s.orderSvc != nil {
+			if err := s.orderSvc.AdminUpdateStatus(ctx, orderID, "on_the_way", changedBy, statusNote, true); err != nil {
+				log.Printf("[courier_3pl] failed to update order %s to on_the_way: %v", orderID, err)
+			}
+		} else {
+			if _, err := s.repo.UpdateOrderStatus(ctx, orderID, "on_the_way", "", statusNote, changedBy, "admin"); err != nil {
+				log.Printf("[courier_3pl] fallback failed to update order %s to on_the_way: %v", orderID, err)
+			}
+		}
 	}
 
 	s.logAdminAction(
@@ -998,7 +1007,16 @@ func (s *adminService) SyncConsignmentsDetailed(ctx context.Context, simulateAdv
 				if err := s.repo.CreateConsignment(ctx, &c); err == nil {
 					updatedCount++
 					if newStatus == "delivered" {
-						_, _ = s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", "Synced as delivered from Steadfast 3PL", changedBy, "system")
+						deliveredNote := "Synced as delivered from Steadfast 3PL"
+						if s.orderSvc != nil {
+							if err := s.orderSvc.AdminUpdateStatus(ctx, c.OrderID, "delivered", changedBy, deliveredNote, true); err != nil {
+								log.Printf("[courier_3pl] failed to mark order %s delivered from Steadfast sync: %v", c.OrderID, err)
+							}
+						} else {
+							if _, err := s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", deliveredNote, changedBy, "system"); err != nil {
+								log.Printf("[courier_3pl] fallback failed to mark order %s delivered: %v", c.OrderID, err)
+							}
+						}
 					}
 				}
 			}
@@ -1024,7 +1042,16 @@ func (s *adminService) SyncConsignmentsDetailed(ctx context.Context, simulateAdv
 				if err := s.repo.CreateConsignment(ctx, &c); err == nil {
 					updatedCount++
 					if nextStatus == "delivered" {
-						_, _ = s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", "Sandbox 3PL sync marked parcel delivered", changedBy, "admin")
+						sandboxNote := "Sandbox 3PL sync marked parcel delivered"
+						if s.orderSvc != nil {
+							if err := s.orderSvc.AdminUpdateStatus(ctx, c.OrderID, "delivered", changedBy, sandboxNote, true); err != nil {
+								log.Printf("[courier_3pl] failed to mark order %s delivered from sandbox sync: %v", c.OrderID, err)
+							}
+						} else {
+							if _, err := s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", sandboxNote, changedBy, "admin"); err != nil {
+								log.Printf("[courier_3pl] fallback failed to mark order %s delivered (sandbox): %v", c.OrderID, err)
+							}
+						}
 					}
 				}
 			}
@@ -1099,7 +1126,15 @@ func (s *adminService) UpdateConsignmentStatus(ctx context.Context, consignmentU
 		if note == "" {
 			note = fmt.Sprintf("3PL consignment %s marked delivered", c.TrackingCode)
 		}
-		_, _ = s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", note, changedBy, "admin")
+		if s.orderSvc != nil {
+			if err := s.orderSvc.AdminUpdateStatus(ctx, c.OrderID, "delivered", changedBy, note, true); err != nil {
+				log.Printf("[courier_3pl] failed to update consignment order %s to delivered: %v", c.OrderID, err)
+			}
+		} else {
+			if _, err := s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", note, changedBy, "admin"); err != nil {
+				log.Printf("[courier_3pl] fallback failed to mark consignment order %s delivered: %v", c.OrderID, err)
+			}
+		}
 	}
 
 	s.logAdminAction(
@@ -1175,7 +1210,15 @@ func (s *adminService) ProcessCourierWebhook(ctx context.Context, provider, auth
 
 	if normalized == "delivered" {
 		note := fmt.Sprintf("Delivered via %s 3PL webhook (%s)", strings.ToUpper(normalizeCourierProvider(provider)), c.TrackingCode)
-		_, _ = s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", note, nil, "system")
+		if s.orderSvc != nil {
+			if err := s.orderSvc.AdminUpdateStatus(ctx, c.OrderID, "delivered", nil, note, true); err != nil {
+				log.Printf("[courier_3pl] failed to mark order %s delivered via webhook: %v", c.OrderID, err)
+			}
+		} else {
+			if _, err := s.repo.UpdateOrderStatus(ctx, c.OrderID, "delivered", "", note, nil, "system"); err != nil {
+				log.Printf("[courier_3pl] fallback failed to mark order %s delivered via webhook: %v", c.OrderID, err)
+			}
+		}
 	}
 
 	_ = s.repo.SaveSetting(ctx, "courier:last_synced_at", time.Now().Format("03:04 PM, 02 Jan"), "Last 3PL courier sync timestamp")

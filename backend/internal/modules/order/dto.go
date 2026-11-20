@@ -1,39 +1,153 @@
 package order
 
 import (
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 type CreateOrderRequest struct {
-	MerchantID         uuid.UUID          `json:"merchant_id" validate:"required"`
-	OrderType          string             `json:"order_type,omitempty"`
-	PaymentMethod      string             `json:"payment_method,omitempty"`
-	CouponCode         string             `json:"coupon_code,omitempty"`
-	Tip                float64            `json:"tip,omitempty"`
-	DeliveryAddress    string             `json:"delivery_address" validate:"required"`
-	DeliveryLat        float64            `json:"delivery_lat" validate:"required"`
-	DeliveryLng        float64            `json:"delivery_lng" validate:"required"`
-	SpecialInstructions string            `json:"special_instructions,omitempty"`
-	ScheduledAt        *time.Time         `json:"scheduled_at,omitempty"`
-	IsPriority         bool               `json:"is_priority,omitempty"`
-	Items              []OrderItemRequest `json:"items" validate:"required,min=1"`
+	MerchantID          uuid.UUID          `json:"-"`
+	MerchantSlug        string             `json:"-"`
+	OrderType           string             `json:"order_type,omitempty"`
+	PaymentMethod       string             `json:"payment_method,omitempty"`
+	CouponCode          string             `json:"coupon_code,omitempty"`
+	Tip                 float64            `json:"tip,omitempty"`
+	DeliveryAddress     string             `json:"delivery_address,omitempty"`
+	DeliveryLat         float64            `json:"delivery_lat,omitempty"`
+	DeliveryLng         float64            `json:"delivery_lng,omitempty"`
+	SpecialInstructions string             `json:"special_instructions,omitempty"`
+	ScheduledAt         *time.Time         `json:"scheduled_at,omitempty"`
+	IsPriority          bool               `json:"is_priority,omitempty"`
+	CustomerName        string             `json:"customer_name,omitempty"`
+	CustomerPhone       string             `json:"customer_phone,omitempty"`
+	CustomerEmail       string             `json:"customer_email,omitempty"`
+	Items               []OrderItemRequest `json:"items" validate:"required,min=1"`
+	IdempotencyKey      string             `json:"idempotency_key,omitempty" validate:"omitempty,max=128"`
+}
+
+func (r *CreateOrderRequest) UnmarshalJSON(data []byte) error {
+	type Alias CreateOrderRequest
+	var aux struct {
+		RawMerchantID json.RawMessage `json:"merchant_id"`
+		*Alias
+	}
+	aux.Alias = (*Alias)(r)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawMerchantID) > 0 {
+		var s string
+		if err := json.Unmarshal(aux.RawMerchantID, &s); err == nil {
+			s = strings.TrimSpace(s)
+			if parsed, err := uuid.Parse(s); err == nil {
+				r.MerchantID = parsed
+			} else {
+				r.MerchantSlug = s
+			}
+		}
+	}
+	return nil
+}
+
+func (r CreateOrderRequest) MarshalJSON() ([]byte, error) {
+	type Alias CreateOrderRequest
+	return json.Marshal(&struct {
+		MerchantID string `json:"merchant_id"`
+		Alias
+	}{
+		MerchantID: r.MerchantID.String(),
+		Alias:      (Alias)(r),
+	})
 }
 
 type OrderItemRequest struct {
-	ProductID  uuid.UUID              `json:"product_id" validate:"required"`
-	ItemName   string                 `json:"item_name" validate:"required"`
-	Quantity   int                    `json:"quantity" validate:"required,min=1"`
-	UnitPrice  float64                `json:"unit_price" validate:"required,min=0"`
-	Notes      string                 `json:"notes,omitempty"`
+	ProductID  uuid.UUID               `json:"-"`
+	ProductRef string                  `json:"-"`
+	ItemName   string                  `json:"item_name" validate:"required"`
+	Quantity   int                     `json:"quantity" validate:"required,min=1"`
+	UnitPrice  float64                 `json:"unit_price,omitempty" validate:"omitempty,min=0"`
+	Notes      string                  `json:"notes,omitempty"`
 	Addons     []OrderItemAddonRequest `json:"addons,omitempty"`
 }
 
+func (i *OrderItemRequest) UnmarshalJSON(data []byte) error {
+	type Alias OrderItemRequest
+	var aux struct {
+		RawProductID json.RawMessage `json:"product_id"`
+		*Alias
+	}
+	aux.Alias = (*Alias)(i)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawProductID) > 0 {
+		var s string
+		if err := json.Unmarshal(aux.RawProductID, &s); err == nil {
+			s = strings.TrimSpace(s)
+			if parsed, err := uuid.Parse(s); err == nil {
+				i.ProductID = parsed
+			} else {
+				i.ProductRef = s
+			}
+		}
+	}
+	return nil
+}
+
+func (i OrderItemRequest) MarshalJSON() ([]byte, error) {
+	type Alias OrderItemRequest
+	return json.Marshal(&struct {
+		ProductID string `json:"product_id"`
+		Alias
+	}{
+		ProductID: i.ProductID.String(),
+		Alias:     (Alias)(i),
+	})
+}
+
 type OrderItemAddonRequest struct {
-	AddonID   uuid.UUID `json:"addon_id" validate:"required"`
-	AddonName string    `json:"addon_name" validate:"required"`
+	AddonID   uuid.UUID `json:"-"`
+	AddonRef  string    `json:"-"`
+	AddonName string    `json:"addon_name,omitempty"`
 	Price     float64   `json:"price" validate:"min=0"`
+}
+
+func (a *OrderItemAddonRequest) UnmarshalJSON(data []byte) error {
+	type Alias OrderItemAddonRequest
+	var aux struct {
+		RawAddonID json.RawMessage `json:"addon_id"`
+		*Alias
+	}
+	aux.Alias = (*Alias)(a)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawAddonID) > 0 {
+		var s string
+		if err := json.Unmarshal(aux.RawAddonID, &s); err == nil {
+			s = strings.TrimSpace(s)
+			if parsed, err := uuid.Parse(s); err == nil {
+				a.AddonID = parsed
+			} else {
+				a.AddonRef = s
+			}
+		}
+	}
+	return nil
+}
+
+func (a OrderItemAddonRequest) MarshalJSON() ([]byte, error) {
+	type Alias OrderItemAddonRequest
+	return json.Marshal(&struct {
+		AddonID string `json:"addon_id"`
+		Alias
+	}{
+		AddonID: a.AddonID.String(),
+		Alias:   (Alias)(a),
+	})
 }
 
 type UpdateOrderStatusRequest struct {
@@ -127,37 +241,50 @@ type UpdateRefundClaimRequest struct {
 }
 
 type OrderResponse struct {
-	ID                 string              `json:"id"`
-	OrderNumber        string              `json:"order_number"`
-	CustomerID         string              `json:"customer_id"`
-	RestaurantID       string              `json:"restaurant_id"`
-	RiderID            *string             `json:"rider_id,omitempty"`
-	Status             string              `json:"status"`
-	OrderType          string              `json:"order_type"`
-	ItemsTotal         float64             `json:"items_total"`
-	DeliveryFee        float64             `json:"delivery_fee"`
-	PlatformFee        float64             `json:"platform_fee"`
-	DiscountAmount     float64             `json:"discount_amount"`
-	TipAmount          float64             `json:"tip_amount"`
-	GrandTotal         float64             `json:"grand_total"`
-	PaymentMethod      string              `json:"payment_method"`
-	PaymentStatus      string              `json:"payment_status"`
-	DeliveryOTP        string              `json:"delivery_otp"`
-	HandoverPIN        string              `json:"handover_pin"`
-	DeliveryAddress    string              `json:"delivery_address"`
-	DeliveryLat        *float64            `json:"delivery_lat,omitempty"`
-	DeliveryLng        *float64            `json:"delivery_lng,omitempty"`
-	DeliveryNotes      string              `json:"delivery_notes"`
-	DeliveryPhotoURL   string              `json:"delivery_photo_url,omitempty"`
-	CancelReason       string              `json:"cancel_reason,omitempty"`
-	MerchantName       string              `json:"merchant_name,omitempty"`
-	MerchantLat        *float64            `json:"merchant_lat,omitempty"`
-	MerchantLng        *float64            `json:"merchant_lng,omitempty"`
-	PrepTimeMinutes    int                 `json:"prep_time_minutes"`
+	ID               string   `json:"id"`
+	OrderNumber      string   `json:"order_number"`
+	CustomerID       string   `json:"customer_id"`
+	RestaurantID     string   `json:"restaurant_id"`
+	RiderID          *string  `json:"rider_id,omitempty"`
+	Status           string   `json:"status"`
+	OrderType        string   `json:"order_type"`
+	ItemsTotal       float64  `json:"items_total"`
+	DeliveryFee      float64  `json:"delivery_fee"`
+	PlatformFee      float64  `json:"platform_fee"`
+	DiscountAmount   float64  `json:"discount_amount"`
+	TipAmount        float64  `json:"tip_amount"`
+	GrandTotal       float64  `json:"grand_total"`
+	PaymentMethod    string   `json:"payment_method"`
+	PaymentStatus    string   `json:"payment_status"`
+	DeliveryOTP      string   `json:"delivery_otp"`
+	HandoverPIN      string   `json:"handover_pin"`
+	DeliveryAddress  string   `json:"delivery_address"`
+	DeliveryLat      *float64 `json:"delivery_lat,omitempty"`
+	DeliveryLng      *float64 `json:"delivery_lng,omitempty"`
+	DeliveryNotes    string   `json:"delivery_notes"`
+	DeliveryPhotoURL string   `json:"delivery_photo_url,omitempty"`
+	CancelReason     string   `json:"cancel_reason,omitempty"`
+	MerchantName     string   `json:"merchant_name,omitempty"`
+	MerchantLat      *float64 `json:"merchant_lat,omitempty"`
+	MerchantLng      *float64 `json:"merchant_lng,omitempty"`
+	RiderLat         *float64 `json:"rider_lat,omitempty"`
+	RiderLng         *float64 `json:"rider_lng,omitempty"`
+	RiderLocationAt  *string  `json:"rider_location_updated_at,omitempty"`
+	PrepTimeMinutes  int      `json:"prep_time_minutes"`
+	// EtaExtraMinutes is 15 while the merchant is in busy (rush) mode and the order is still being
+	// prepared; prep_time_minutes already includes it on customer-facing responses.
+	EtaExtraMinutes int `json:"eta_extra_minutes"`
+	// RequiresRider is false for pickup / dine_in orders (merchant completes them from "ready").
+	RequiresRider bool `json:"requires_rider"`
+	// AutoCancelAt is when a still-pending order will be auto-cancelled; null when disabled or not pending.
+	AutoCancelAt       *string             `json:"auto_cancel_at"`
 	IsPriorityDelivery bool                `json:"is_priority_delivery"`
 	CouponCode         string              `json:"coupon_code,omitempty"`
 	TransactionID      string              `json:"transaction_id,omitempty"`
 	CreatedAt          string              `json:"created_at"`
+	AccessToken        string              `json:"access_token,omitempty"`
+	RefreshToken       string              `json:"refresh_token,omitempty"`
+	User               interface{}         `json:"user,omitempty"`
 	Items              []OrderItemResponse `json:"items"`
 	StatusLogs         []StatusLogResponse `json:"status_logs,omitempty"`
 }

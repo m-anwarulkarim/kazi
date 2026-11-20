@@ -38,16 +38,6 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 
 			tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 
-			if rdb != nil {
-				ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-				defer cancel()
-				isBlacklisted, _ := rdb.Exists(ctx, "jwt:blacklist:"+tokenString).Result()
-				if isBlacklisted > 0 {
-					response.Error(w, http.StatusUnauthorized, "Session token has been revoked")
-					return
-				}
-			}
-
 			claims := &JWTClaims{}
 			token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
 				return []byte(jwtSecret), nil
@@ -62,6 +52,20 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 			if err != nil {
 				response.Error(w, http.StatusUnauthorized, "Invalid user identity in token")
 				return
+			}
+
+			if rdb != nil {
+				cctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
+				revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String())
+				cancel()
+				if revoked {
+					response.Error(w, http.StatusUnauthorized, "Session token has been revoked")
+					return
+				}
+				if blocked {
+					response.Error(w, http.StatusForbidden, "অ্যাকাউন্ট নিষ্ক্রিয় | Account is suspended or deactivated")
+					return
+				}
 			}
 
 			ctx := context.WithValue(r.Context(), UserIDKey, userID)
@@ -81,20 +85,20 @@ func OptionalAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.H
 			authHeader := r.Header.Get("Authorization")
 			if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 				tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-				blacklisted := false
-				if rdb != nil {
-					ctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
-					isBlacklisted, _ := rdb.Exists(ctx, "jwt:blacklist:"+tokenString).Result()
-					cancel()
-					blacklisted = isBlacklisted > 0
-				}
-				if !blacklisted {
-					claims := &JWTClaims{}
-					token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
-						return []byte(jwtSecret), nil
-					})
-					if err == nil && token.Valid {
-						if userID, err := uuid.Parse(claims.UserID); err == nil {
+				claims := &JWTClaims{}
+				token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+					return []byte(jwtSecret), nil
+				})
+				if err == nil && token.Valid {
+					if userID, err := uuid.Parse(claims.UserID); err == nil {
+						rejected := false
+						if rdb != nil {
+							cctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
+							revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String())
+							cancel()
+							rejected = revoked || blocked
+						}
+						if !rejected {
 							ctx := context.WithValue(r.Context(), UserIDKey, userID)
 							ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
 							ctx = context.WithValue(ctx, UserPhoneKey, claims.Phone)

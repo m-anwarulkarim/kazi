@@ -35,22 +35,22 @@ type MerchantStaff struct {
 func (MerchantStaff) TableName() string { return "merchant_staff" }
 
 type MerchantPromotion struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID    uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	Title         string     `gorm:"size:200;not null" json:"title"`
-	PromoType     string     `gorm:"size:30;not null;default:'percentage'" json:"promo_type"`
-	DiscountValue int        `gorm:"not null" json:"discount_value"`
-	MinOrder      int64      `gorm:"default:0" json:"min_order"`
-	MaxDiscount   *int64     `json:"max_discount,omitempty"`
-	UsageLimit    *int       `json:"usage_limit,omitempty"`
-	UsedCount     int        `gorm:"default:0" json:"used_count"`
-	AppliesTo     string     `gorm:"size:20;not null;default:'all'" json:"applies_to"`
-	ProductIDs    StringArr  `gorm:"type:uuid[]" json:"product_ids,omitempty"`
-	CategoryIDs   StringArr  `gorm:"type:uuid[]" json:"category_ids,omitempty"`
-	StartsAt      time.Time  `gorm:"not null" json:"starts_at"`
-	EndsAt        time.Time  `gorm:"not null" json:"ends_at"`
-	IsActive      bool       `gorm:"default:true" json:"is_active"`
-	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID    uuid.UUID `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	Title         string    `gorm:"size:200;not null" json:"title"`
+	PromoType     string    `gorm:"size:30;not null;default:'percentage'" json:"promo_type"`
+	DiscountValue int       `gorm:"not null" json:"discount_value"`
+	MinOrder      int64     `gorm:"default:0" json:"min_order"`
+	MaxDiscount   *int64    `json:"max_discount,omitempty"`
+	UsageLimit    *int      `json:"usage_limit,omitempty"`
+	UsedCount     int       `gorm:"default:0" json:"used_count"`
+	AppliesTo     string    `gorm:"size:20;not null;default:'all'" json:"applies_to"`
+	ProductIDs    StringArr `gorm:"type:uuid[]" json:"product_ids,omitempty"`
+	CategoryIDs   StringArr `gorm:"type:uuid[]" json:"category_ids,omitempty"`
+	StartsAt      time.Time `gorm:"not null" json:"starts_at"`
+	EndsAt        time.Time `gorm:"not null" json:"ends_at"`
+	IsActive      bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt     time.Time `gorm:"default:now()" json:"created_at"`
 }
 
 func (MerchantPromotion) TableName() string { return "merchant_promotions" }
@@ -94,14 +94,14 @@ const (
 	StaffRoleStaff   = "staff"
 	StaffRoleKitchen = "kitchen"
 
-	PromoTypePercentage = "percentage"
-	PromoTypeFlat       = "flat"
-	PromoTypeBOGO       = "bogo"
+	PromoTypePercentage   = "percentage"
+	PromoTypeFlat         = "flat"
+	PromoTypeBOGO         = "bogo"
 	PromoTypeFreeDelivery = "free_delivery"
 
-	StockReasonManual   = "manual"
-	StockReasonOrder    = "order"
-	StockReasonReturn   = "return"
-	StockReasonExpiry   = "expiry"
-	StockReasonRestock  = "restock"
+	StockReasonManual  = "manual"
+	StockReasonOrder   = "order"
+	StockReasonReturn  = "return"
+	StockReasonExpiry  = "expiry"
+	StockReasonRestock = "restock"
 )

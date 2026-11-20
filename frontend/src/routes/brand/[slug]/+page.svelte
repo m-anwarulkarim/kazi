@@ -225,6 +225,36 @@
 			avgDeliveryTime: '২০-৩০ মিনিট',
 			offerText: 'কম্বো মিলে স্পেশাল ছাড়',
 			keywords: ['bfc', 'বিএফসি', 'chicken', 'চিকেন', 'fried', 'ড্রামস্টিক', 'burger']
+		},
+		madchef: {
+			id: 'madchef',
+			title: 'ম্যাডশেফ',
+			titleEn: 'Madchef',
+			subtitle: 'গুরমেট বিফ বার্গার, নাগা স্মোক ব্লাস্ট, চিজি ডিপ ও শেকস',
+			tagline: 'ম্যাড টেস্ট, রিয়াল বার্গার',
+			logoType: 'generic',
+			bannerImage: 'https://images.unsplash.com/photo-1550547660-d9450f859349?w=1200&auto=format&fit=crop&q=80',
+			gradient: 'from-orange-950 via-red-950 to-neutral-900',
+			rating: 4.8,
+			reviewsCount: '২.৮k+',
+			avgDeliveryTime: '২০-৩০ মিনিট',
+			offerText: 'স্পেশাল বিফ বার্গার অফার',
+			keywords: ['madchef', 'ম্যাডশেফ', 'burger', 'বার্গার', 'beef', 'বিফ', 'cheeseburger', 'wings']
+		},
+		'star-kabab': {
+			id: 'star-kabab',
+			title: 'স্টার কাবাব',
+			titleEn: 'Star Kabab & Restaurant',
+			subtitle: 'ঐতিহ্যবাহী ঢাকাইয়া খাসির কাচ্চি, জালি কাবাব, বটি কাবাব ও ফালুদা',
+			tagline: 'স্বাদের ৫০ বছরের ঐতিহ্য',
+			logoType: 'generic',
+			bannerImage: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1200&auto=format&fit=crop&q=80',
+			gradient: 'from-amber-950 via-red-950 to-slate-900',
+			rating: 4.8,
+			reviewsCount: '৫.৫k+',
+			avgDeliveryTime: '২০-৩৫ মিনিট',
+			offerText: 'স্পেশাল কাবাব ও কাচ্চি কম্বো',
+			keywords: ['star', 'স্টার', 'kabab', 'কাবাব', 'কাচ্চি', 'biryani', 'mutton', 'খাসি']
 		}
 	};
 

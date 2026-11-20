@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -65,7 +67,7 @@ func (r *paymentRepository) CreditWallet(ctx context.Context, userID uuid.UUID, 
 	var updated models.Wallet
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var w models.Wallet
-		if err := tx.Where("user_id = ?", userID).First(&w).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).First(&w).Error; err != nil {
 			return err
 		}
 
@@ -122,7 +124,7 @@ func (r *paymentRepository) DebitWallet(ctx context.Context, userID uuid.UUID, a
 	var updated models.Wallet
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var w models.Wallet
-		if err := tx.Where("user_id = ?", userID).First(&w).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).First(&w).Error; err != nil {
 			return err
 		}
 
@@ -222,6 +224,11 @@ func (r *paymentRepository) RecordRiderDeposit(ctx context.Context, riderID uuid
 		}
 		isBlocked := newTotal >= limit.MaxCashLimit
 		now := time.Now().UTC()
+		// Journal the cash the rider actually hands over (never more than they hold).
+		deposited := limit.CollectedCash - newTotal
+		if _, err := finance.RecordRiderCashDeposit(ctx, tx, riderID, deposited, uuid.New().String()); err != nil {
+			return err
+		}
 
 		return tx.Model(&limit).Updates(map[string]interface{}{
 			"collected_cash":  newTotal,
@@ -293,7 +300,7 @@ func (r *paymentRepository) GetSubscriptionHistory(ctx context.Context, userID u
 
 func (r *paymentRepository) GetActiveSubscriptionPlans(ctx context.Context) ([]models.SubscriptionPlan, error) {
 	var plans []models.SubscriptionPlan
-	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("price ASC").Find(&plans).Error
+	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("price_monthly ASC").Find(&plans).Error
 	return plans, err
 }
 

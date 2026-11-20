@@ -34,6 +34,7 @@ func (c *Consumer) Register(topic string, handler HandlerFunc) {
 
 func (c *Consumer) Start(ctx context.Context) {
 	for topic, handler := range c.handlers {
+		EnsureTopic(c.brokers, topic)
 		go c.consumeTopic(ctx, topic, handler)
 	}
 }

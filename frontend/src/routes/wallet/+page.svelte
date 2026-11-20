@@ -40,9 +40,23 @@
 			return;
 		}
 		toppingUp = true;
-		const result = await walletStore.topUp(amount, selectedMethod);
+		const result = await walletStore.topUp(Math.round(amount * 100), selectedMethod);
 		if (result.success) {
-			toast.success(isBn ? `৳${amount} সফলভাবে টপ-আপ হয়েছে!` : `৳${amount} topped up successfully!`);
+			if (result.gateway_url) {
+				const gatewayName = selectedMethod === 'bkash' ? 'bKash' : (selectedMethod === 'card' ? (isBn ? 'কার্ড (SSLCommerz)' : 'Card (SSLCommerz)') : (isBn ? 'নগদ' : 'Nagad'));
+				toast.info(isBn ? `${gatewayName} পেমেন্ট পেজে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName} payment gateway...`);
+				window.location.href = result.gateway_url;
+				return;
+			}
+			if (result.pending) {
+				toast.success(
+					isBn
+						? `৳${amount} টপ-আপ অনুরোধ জমা হয়েছে — পেমেন্ট নিশ্চিত হলে ব্যালেন্সে যোগ হবে`
+						: `৳${amount} top-up request submitted — your balance updates once the payment is confirmed`
+				);
+			} else {
+				toast.success(isBn ? `৳${amount} সফলভাবে টপ-আপ হয়েছে!` : `৳${amount} topped up successfully!`);
+			}
 			customAmount = '';
 			await walletStore.fetchTransactions();
 		} else {
@@ -94,6 +108,37 @@
 	onMount(async () => {
 		if (auth.isLoggedIn) {
 			await Promise.all([walletStore.fetch(), walletStore.fetchTransactions()]);
+		}
+
+		if (typeof window !== 'undefined') {
+			const urlParams = new URLSearchParams(window.location.search);
+			const status = urlParams.get('status');
+			const trxID = urlParams.get('trxID');
+			const amount = urlParams.get('amount');
+			const gateway = urlParams.get('gateway') || '';
+			const gatewayTitle = gateway === 'bkash' ? 'bKash' : (gateway === 'sslcommerz' ? (isBn ? 'কার্ড / SSL' : 'Card / SSL') : '');
+			const methodLabel = gatewayTitle ? `${gatewayTitle} ` : '';
+
+			if (status === 'success') {
+				toast.success(
+					isBn
+						? `🎉 ${methodLabel}পেমেন্ট সফল হয়েছে! ${amount ? `৳${amount}` : ''} ওয়ালেটে যোগ হয়েছে (TrxID: ${trxID || ''})`
+						: `🎉 ${methodLabel}payment successful! ${amount ? `৳${amount}` : ''} credited to your wallet (TrxID: ${trxID || ''})`
+				);
+				await Promise.all([walletStore.fetch(), walletStore.fetchTransactions()]);
+				window.history.replaceState({}, '', window.location.pathname);
+			} else if (status === 'cancelled') {
+				toast.info(isBn ? `${methodLabel}পেমেন্ট বাতিল করা হয়েছে` : `${methodLabel}payment was cancelled`);
+				window.history.replaceState({}, '', window.location.pathname);
+			} else if (status === 'failed') {
+				const errMsg = urlParams.get('error') || '';
+				toast.error(
+					isBn
+						? `${methodLabel}পেমেন্ট সম্পন্ন করা যায়নি ${errMsg ? `(${errMsg})` : ''}`
+						: `${methodLabel}payment failed ${errMsg ? `(${errMsg})` : ''}`
+				);
+				window.history.replaceState({}, '', window.location.pathname);
+			}
 		}
 	});
 </script>

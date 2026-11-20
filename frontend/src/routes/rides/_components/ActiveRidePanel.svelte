@@ -1,0 +1,225 @@
+<script lang="ts">
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { CheckCircle2, Copy, KeyRound, Loader2, Phone, Star, XCircle } from "lucide-svelte";
+  import { CANCEL_REASONS, STATUS_STEPS, formatBDT, statusBadgeText, stepIndex } from "../_lib/ride-data";
+  import type { RideTrip } from "../_lib/types";
+
+  interface Props {
+    activeRide: RideTrip;
+    cancelActiveRide: (...args: any[]) => any;
+    cancelReason: string;
+    cancelling: boolean;
+    copyPIN: (...args: any[]) => any;
+    driverDistanceKm: any;
+    isBn: any;
+    paymentMethodLabel: (...args: any[]) => any;
+    showCancelBox: boolean;
+  }
+
+  let {
+    activeRide,
+    cancelActiveRide,
+    cancelReason = $bindable(),
+    cancelling,
+    copyPIN,
+    driverDistanceKm,
+    isBn,
+    paymentMethodLabel,
+    showCancelBox = $bindable(),
+  }: Props = $props();
+</script>
+
+						<!-- ACTIVE RIDE LIVE CONSOLE -->
+						<div class="space-y-4">
+							<div class="flex items-center justify-between gap-2">
+								<Badge class="bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] border-[#00EB79]/30 text-xs font-black px-3 py-1">
+									{#if activeRide.status === 'requested'}
+										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+									{:else}
+										<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
+									{/if}
+									{statusBadgeText(activeRide.status)}
+								</Badge>
+								<span class="text-xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
+									{formatBDT(activeRide.total_fare)}
+								</span>
+							</div>
+
+							<!-- 4-Step Progress -->
+							<div class="grid grid-cols-4 gap-1.5 pt-1">
+								{#each STATUS_STEPS.slice(0, 4) as step, idx}
+									{@const active = stepIndex(activeRide.status) >= idx}
+									<div class="space-y-1">
+										<div
+											class="h-1.5 rounded-full transition-all {active
+												? 'bg-[#00EB79]'
+												: 'bg-slate-200 dark:bg-white/10'}"
+										></div>
+										<p class="text-[10px] font-bold truncate {active ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-400'}">
+											{step.label}
+										</p>
+									</div>
+								{/each}
+							</div>
+
+							<!-- 4-Digit Safety Start PIN -->
+							{#if activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
+								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+									<div>
+										<p class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+											<KeyRound class="w-3.5 h-3.5 text-[#00EB79]" />
+											<span>৪-ডিজিট সেফটি স্টার্ট পিন</span>
+										</p>
+										<p class="text-[10px] text-slate-500 mt-0.5">
+											গাড়িতে ওঠার সময় ড্রাইভারকে এই পিনটি বলুন
+										</p>
+									</div>
+									<button
+										type="button"
+										onclick={() => activeRide?.metadata?.start_pin && copyPIN(activeRide.metadata.start_pin)}
+										class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-lg tracking-[0.2em] cursor-pointer shadow-sm"
+										title="কপি করুন"
+									>
+										<span>{activeRide.metadata.start_pin}</span>
+										<Copy class="w-3.5 h-3.5" />
+									</button>
+								</div>
+							{/if}
+
+							<!-- Assigned Driver Card -->
+							{#if activeRide.driver}
+								<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
+									<div class="flex items-center justify-between gap-3">
+										<div class="flex items-center gap-3">
+											<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-black flex items-center justify-center text-base">
+												{(activeRide.driver.user?.full_name || 'D').charAt(0)}
+											</div>
+											<div>
+												<p class="text-sm font-black text-slate-900 dark:text-white">
+													{activeRide.driver.user?.full_name || 'KAZI ক্যাপ্টেন'}
+												</p>
+												<p class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
+													<span class="uppercase font-bold">{activeRide.driver.vehicle_type || activeRide.vehicle_type}</span>
+													{#if activeRide.driver.vehicle_number}
+														<span>• {activeRide.driver.vehicle_number}</span>
+													{/if}
+													{#if activeRide.driver.rating_avg && activeRide.driver.rating_avg > 0}
+														<span class="inline-flex items-center gap-0.5 text-amber-500 font-bold">
+															<Star class="w-3 h-3 fill-amber-400" />
+															{activeRide.driver.rating_avg.toFixed(1)}
+														</span>
+													{:else}
+														<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-[#00EB79] font-bold text-[10px]">
+															<Star class="w-3 h-3 fill-emerald-400" />
+															{isBn ? 'নতুন ক্যাপ্টেন' : 'New Captain'}
+														</span>
+													{/if}
+													{#if driverDistanceKm !== null}
+														<span class="text-emerald-600 dark:text-[#00EB79] font-semibold text-[10px]">
+															• {driverDistanceKm} কিমি দূরে
+														</span>
+													{/if}
+												</p>
+											</div>
+										</div>
+										{#if activeRide.driver.user?.phone}
+											<a
+												href="tel:{activeRide.driver.user.phone}"
+												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors"
+											>
+												<Phone class="w-3.5 h-3.5" /> {isBn ? 'কল' : 'Call'}
+											</a>
+										{/if}
+									</div>
+								</div>
+							{:else}
+								<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
+									<Loader2 class="w-5 h-5 animate-spin shrink-0 text-amber-500" />
+									<div>
+										<p class="font-bold">{isBn ? 'কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে' : 'Request sent to nearby online drivers'}</p>
+										<p class="text-[11px] opacity-80 mt-0.5">
+											{isBn ? 'যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।' : 'Once a driver accepts, driver details and real-time tracking will appear here.'}
+										</p>
+									</div>
+								</div>
+							{/if}
+
+							<!-- Route Summary -->
+							<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2 text-xs">
+								<div class="flex items-start gap-2">
+									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
+									<div>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'পিকআপ' : 'Pickup'}</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
+									</div>
+								</div>
+								<div class="flex items-start gap-2">
+									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
+									<div>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'গন্তব্য' : 'Dropoff'}</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
+									</div>
+								</div>
+								<div class="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+									<span>{isBn ? 'পেমেন্ট' : 'Payment'}: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
+									{#if activeRide.distance_meters}
+										<span>{isBn ? 'দূরত্ব' : 'Distance'}: <b>{(activeRide.distance_meters / 1000).toFixed(1)} {isBn ? 'কিমি' : 'km'}</b></span>
+									{/if}
+								</div>
+							</div>
+
+							<!-- Cancel Action -->
+							{#if activeRide.status !== 'in_progress'}
+								{#if !showCancelBox}
+									<Button
+										variant="outline"
+										onclick={() => (showCancelBox = true)}
+										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
+									>
+										<XCircle class="w-4 h-4 mr-1.5" /> {isBn ? 'রাইড বাতিল করুন' : 'Cancel Ride'}
+									</Button>
+								{:else}
+									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20 dark:bg-rose-950/20">
+										<p class="text-xs font-bold text-slate-800 dark:text-white">{isBn ? 'রাইড বাতিলের কারণ নির্বাচন করুন:' : 'Select cancellation reason:'}</p>
+										<div class="space-y-1.5">
+											{#each CANCEL_REASONS as reason}
+												<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+													<input
+														type="radio"
+														name="cancel-reason"
+														value={reason}
+														bind:group={cancelReason}
+														class="text-rose-600 focus:ring-rose-500"
+													/>
+													<span>{reason}</span>
+												</label>
+											{/each}
+										</div>
+										<input
+											bind:value={cancelReason}
+											placeholder={isBn ? 'অথবা অন্য কোনো কারণ লিখুন' : 'Or enter custom reason'}
+											class="w-full h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#04110D] text-slate-900 dark:text-white"
+										/>
+										<div class="flex gap-2 pt-1">
+											<Button
+												variant="outline"
+												size="sm"
+												onclick={() => (showCancelBox = false)}
+												class="flex-1 rounded-xl text-xs cursor-pointer border-slate-200 dark:border-white/10 dark:text-white"
+											>
+												{isBn ? 'ফিরে যান' : 'Back'}
+											</Button>
+											<Button
+												size="sm"
+												onclick={cancelActiveRide}
+												disabled={cancelling}
+												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+											>
+												{cancelling ? (isBn ? 'বাতিল হচ্ছে...' : 'Cancelling...') : isBn ? 'নিশ্চিত বাতিল' : 'Confirm Cancel'}
+											</Button>
+										</div>
+									</div>
+								{/if}
+							{/if}
+						</div>

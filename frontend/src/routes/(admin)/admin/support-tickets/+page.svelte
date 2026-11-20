@@ -29,6 +29,7 @@
 		id: string;
 		ticket_number?: string;
 		subject: string;
+		description?: string;
 		category: string;
 		priority: string;
 		status: string;

@@ -21,6 +21,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
 	"github.com/kazi/delivery-platform/internal/push"
+	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"go.uber.org/zap"
 )
 
@@ -43,6 +44,8 @@ func main() {
 	if err != nil {
 		zapLog.Fatal("Failed to load config", zap.Error(err))
 	}
+
+	settingscrypt.Configure(cfg.SettingsEncKey, cfg.JWTAccessSecret)
 
 	db, err := database.ConnectPostgres(cfg)
 	if err != nil {
@@ -151,6 +154,33 @@ func main() {
 				return
 			case <-ticker.C:
 				dispatchWatcher.Run(ctx)
+			}
+		}
+	}()
+	go func() {
+		ticker := time.NewTicker(30 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				dispatchWatcher.RunCashCheck(ctx)
+			}
+		}
+	}()
+	// Daily money reconciliation (journal balance, legacy mirrors, settlement gaps, payouts clearing).
+	financeReconciler := handlers.NewFinanceReconciler(db, rdb, notifier, zapLog)
+	go func() {
+		financeReconciler.Run(ctx)
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				financeReconciler.Run(ctx)
 			}
 		}
 	}()

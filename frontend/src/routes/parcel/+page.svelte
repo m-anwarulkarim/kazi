@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -17,8 +18,8 @@
 		sender_name: auth.user?.full_name || '',
 		sender_phone: auth.user?.phone || '',
 		pickup_address: 'Dhanmondi 27, Dhaka',
-		pickup_lat: 23.7465,
-		pickup_lng: 90.3742,
+		pickup_lat: userLocation.lat,
+		pickup_lng: userLocation.lng,
 		receiver_name: '',
 		receiver_phone: '',
 		dropoff_address: 'Gulshan 2, Dhaka',
@@ -72,9 +73,8 @@
 	}
 
 	async function bookParcel() {
-		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'পার্সেল বুক করতে অনুগ্রহ করে লগইন করুন' : 'Please sign in to book a parcel');
-			goto('/auth/login?redirect=/parcel');
+		if (!form.sender_phone.trim()) {
+			toast.error(isBn ? 'প্রেরকের মোবাইল নম্বর দিন' : 'Please enter sender phone number');
 			return;
 		}
 		if (!form.receiver_name.trim() || !form.receiver_phone.trim()) {
@@ -135,7 +135,7 @@
 					</div>
 				</CardHeader>
 				<CardContent class="p-3">
-					<LeafletMap center={[23.7695, 90.3910]} zoom={12} {markers} polyline={[[form.pickup_lat, form.pickup_lng], [form.dropoff_lat, form.dropoff_lng]]} height="h-72" onMapClick={handleMapClick} />
+					<LeafletMap center={[form.pickup_lat, form.pickup_lng]} zoom={12} {markers} polyline={[[form.pickup_lat, form.pickup_lng], [form.dropoff_lat, form.dropoff_lng]]} height="h-72" onMapClick={handleMapClick} />
 				</CardContent>
 			</Card>
 

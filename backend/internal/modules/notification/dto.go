@@ -15,11 +15,11 @@ type CreateNotificationRequest struct {
 }
 
 type UpdatePreferencesRequest struct {
-	PushEnabled     *bool            `json:"push_enabled,omitempty"`
-	SMSEnabled      *bool            `json:"sms_enabled,omitempty"`
-	EmailEnabled    *bool            `json:"email_enabled,omitempty"`
-	WhatsappEnabled *bool            `json:"whatsapp_enabled,omitempty"`
-	QuietHours      *models.JSON     `json:"quiet_hours,omitempty"`
+	PushEnabled     *bool             `json:"push_enabled,omitempty"`
+	SMSEnabled      *bool             `json:"sms_enabled,omitempty"`
+	EmailEnabled    *bool             `json:"email_enabled,omitempty"`
+	WhatsappEnabled *bool             `json:"whatsapp_enabled,omitempty"`
+	QuietHours      *models.JSON      `json:"quiet_hours,omitempty"`
 	DisabledTypes   *models.StringArr `json:"disabled_types,omitempty"`
 }
 

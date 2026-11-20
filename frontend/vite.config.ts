@@ -5,8 +5,13 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
 	envDir: import.meta.dirname,
+	envPrefix: ['VITE_', 'PUBLIC_'],
 	server: {
 		port: 3000,
+		// Listen on all interfaces so the Dockerised Nginx/Kong (docker-compose.local.yml) can reach
+		// the dev server on this machine; allowedHosts also admits the public tunnel domain.
+		host: true,
+		allowedHosts: ['localhost', '.areabazar.com'],
 		proxy: {
 			'/api': {
 				target: 'http://localhost:8000',

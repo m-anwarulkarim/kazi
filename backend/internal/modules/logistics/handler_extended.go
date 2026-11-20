@@ -5,19 +5,28 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/auth"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
 
-func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
 	// Public endpoints for both logged-in and guest users
 	r.Post("/rides/estimate", h.GetRideEstimate)
 	r.Get("/geocode", h.GeocodeSearch)
+
+	// Ride request (supports both authenticated and seamless guest booking)
+	r.Group(func(pubOrAuth chi.Router) {
+		pubOrAuth.Use(optionalAuthMiddleware)
+		pubOrAuth.Post("/rides/request", h.RequestRide)
+	})
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
@@ -52,9 +61,22 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware f
 		protected.Post("/drivers/cashout", h.RequestCashout)
 		protected.Post("/drivers/cashout/{id}/cancel", h.CancelCashout)
 		protected.Get("/drivers/cashout/summary", h.GetCashoutSummary)
+		protected.Get("/drivers/cashout/statement", h.GetCashoutStatement)
 		protected.Get("/drivers/cashout/history", h.GetCashoutHistory)
 		protected.Get("/drivers/payout-accounts", h.GetPayoutAccounts)
 		protected.Put("/drivers/payout-accounts", h.UpdatePayoutAccounts)
+
+		// Rider cash in hand (COD) — limit status and deposit requests
+		protected.Get("/drivers/cash/status", h.GetCashStatus)
+		protected.Get("/drivers/cash/deposits", h.ListMyCashDeposits)
+		protected.Post("/drivers/cash/deposits", h.CreateCashDepositRequest)
+		protected.Post("/drivers/cash/deposits/{id}/cancel", h.CancelCashDepositRequest)
+		protected.Group(func(adminOnly chi.Router) {
+			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
+			adminOnly.Get("/admin/cash-deposits", h.AdminListCashDeposits)
+			adminOnly.Post("/admin/cash-deposits/{id}/confirm", h.AdminConfirmCashDeposit)
+			adminOnly.Post("/admin/cash-deposits/{id}/reject", h.AdminRejectCashDeposit)
+		})
 
 		// Batch Orders
 		protected.Post("/drivers/batch", h.CreateBatchDelivery)
@@ -77,7 +99,6 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware f
 		protected.Get("/eta", h.CalculateETA)
 
 		// Ride-hailing (Customer)
-		protected.Post("/rides/request", h.RequestRide)
 		protected.Get("/rides/active", h.GetActiveRide)
 		protected.Get("/rides/history", h.GetRiderTrips)
 		protected.Get("/rides/{id}", h.GetRideByID)
@@ -382,9 +403,19 @@ func (h *LogisticsHandler) RequestCashout(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	req.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	cashout, err := h.service.RequestCashout(r.Context(), driver.ID, &req)
 	if err != nil {
+		if pe, ok := finance.AsPayoutError(err); ok {
+			response.Error(w, pe.HTTP, pe.Message, pe.Extra)
+			return
+		}
 		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if cashout != nil && cashout.Replayed {
+		w.Header().Set("Idempotent-Replay", "true")
+		response.Success(w, http.StatusOK, "Cashout request already submitted", cashout)
 		return
 	}
 	response.Success(w, http.StatusCreated, "Cashout request submitted", cashout)
@@ -407,6 +438,26 @@ func (h *LogisticsHandler) GetCashoutSummary(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	response.Success(w, http.StatusOK, "Cashout summary", summary)
+}
+
+func (h *LogisticsHandler) GetCashoutStatement(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	from, to := finance.ParseStatementRange(r.URL.Query().Get("from"), r.URL.Query().Get("to"), time.Now())
+	st, err := h.service.GetRiderStatement(r.Context(), driver.ID, from, to)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Could not build statement")
+		return
+	}
+	response.Success(w, http.StatusOK, "Earnings statement", st)
 }
 
 func (h *LogisticsHandler) GetCashoutHistory(w http.ResponseWriter, r *http.Request) {
@@ -740,21 +791,65 @@ func (h *LogisticsHandler) CalculateETA(w http.ResponseWriter, r *http.Request) 
 // ── Ride-hailing ────────────────────────────────────────────────────
 
 func (h *LogisticsHandler) RequestRide(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r)
-	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
 	var req RequestRideRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+
+	userID := middleware.GetUserID(r)
+	var authResp *auth.AuthResponse
+
+	// Seamless guest booking if unauthenticated
+	if userID == uuid.Nil {
+		cleanPhone := strings.TrimSpace(req.CustomerPhone)
+		cleanName := strings.TrimSpace(req.CustomerName)
+		if cleanPhone == "" {
+			response.Error(w, http.StatusBadRequest, "মোবাইল নম্বর আবশ্যক | Phone number is required for guest booking")
+			return
+		}
+		if cleanName == "" {
+			cleanName = "Guest Rider"
+		}
+		if h.authService != nil {
+			visitorIP := r.Header.Get("X-Forwarded-For")
+			if visitorIP == "" {
+				visitorIP = r.RemoteAddr
+			}
+			user, aResp, err := h.authService.GetOrCreateGuestUser(r.Context(), cleanPhone, cleanName, r.UserAgent(), visitorIP)
+			if err != nil {
+				response.Error(w, http.StatusInternalServerError, "গেস্ট অ্যাকাউন্ট তৈরি করা যায়নি: "+err.Error())
+				return
+			}
+			userID = user.ID
+			authResp = aResp
+		} else {
+			response.Error(w, http.StatusUnauthorized, "Authentication required to request ride")
+			return
+		}
+	}
+
 	ride, err := h.service.RequestRide(r.Context(), userID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, statusFromError(err, http.StatusBadRequest), err.Error())
 		return
 	}
+
+	if authResp != nil {
+		rideBytes, _ := json.Marshal(ride)
+		var respMap map[string]interface{}
+		_ = json.Unmarshal(rideBytes, &respMap)
+		if respMap == nil {
+			respMap = make(map[string]interface{})
+		}
+		respMap["ride"] = ride
+		respMap["access_token"] = authResp.AccessToken
+		respMap["refresh_token"] = authResp.RefreshToken
+		respMap["user"] = authResp.User
+		response.Success(w, http.StatusCreated, "Ride requested", respMap)
+		return
+	}
+
 	response.Success(w, http.StatusCreated, "Ride requested", ride)
 }
 
@@ -950,7 +1045,7 @@ func (h *LogisticsHandler) AcceptRide(w http.ResponseWriter, r *http.Request) {
 	}
 	ride, err := h.service.AcceptRide(r.Context(), driver.ID, rideID)
 	if err != nil {
-		response.Error(w, http.StatusConflict, err.Error())
+		response.Error(w, statusFromError(err, http.StatusConflict), err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Ride accepted successfully", ride)

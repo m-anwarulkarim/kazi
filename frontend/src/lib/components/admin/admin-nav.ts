@@ -110,7 +110,12 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 		{ title: t('admin_nav_pricing_engine'), href: '/admin/pricing-engine', icon: Sliders, badge: '' },
 		{ title: t('admin_nav_profitability'), href: '/admin/profitability', icon: TrendingUp, badge: '' },
 		{ title: t('admin_nav_merchant_apps'), href: '/admin/merchant-applications', icon: Store, badge: '' },
+		{ title: t('admin_nav_rider_apps'), href: '/admin/rider-applications', icon: Bike, badge: '' },
 		{ title: isBn ? 'ফিন্যান্স ও সেটেলমেন্ট' : 'Finance & Settlements', href: '/admin/finance', icon: TrendingUp, badge: '' },
+		{ title: isBn ? 'লাভ-ক্ষতি (P&L)' : 'Profit & Loss', href: '/admin/finance/pnl', icon: TrendingUp, badge: '' },
+		{ title: isBn ? 'হিসাব মিলানো' : 'Reconciliation', href: '/admin/finance/reconciliation', icon: Activity, badge: '' },
+		{ title: isBn ? 'রাইডারের ক্যাশ জমা' : 'Rider Cash Deposits', href: '/admin/finance/cash-deposits', icon: Store, badge: '' },
+		{ title: isBn ? 'ব্যাকফিল প্রিভিউ' : 'Backfill Preview', href: '/admin/finance/backfill', icon: Layers, badge: '' },
 		{ title: isBn ? 'সার্ভিস জোন' : 'Geo Zones', href: '/admin/zones', icon: Radio, badge: '' },
 		{ title: isBn ? 'ফ্রড ডিটেকশন' : 'Fraud Detection', href: '/admin/security/fraud', icon: Activity, badge: isBn ? 'ঝুঁকি' : 'Risk' },
 		{ title: isBn ? 'এ/বি এক্সপেরিমেন্ট' : 'Experiments', href: '/admin/analytics/experiments', icon: Sliders, badge: '' },
@@ -175,6 +180,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/pricing-engine')) return t('admin_nav_pricing_engine');
 	if (pathname.includes('/profitability')) return t('admin_nav_profitability');
 	if (pathname.includes('/merchant-applications')) return t('admin_nav_merchant_apps');
+	if (pathname.includes('/rider-applications')) return t('admin_nav_rider_apps');
 	if (pathname.includes('/settings')) return t('admin_title_settings');
 	return t('admin_title_overview');
 }

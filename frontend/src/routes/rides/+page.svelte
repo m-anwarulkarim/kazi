@@ -1,164 +1,29 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
-	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
-	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { toast } from 'svelte-sonner';
-	import {
-		Car,
-		Bike,
-		Clock,
-		ShieldCheck,
-		Phone,
-		Star,
-		MapPin,
-		KeyRound,
-		CheckCircle2,
-		XCircle,
-		Loader2,
-		LocateFixed,
-		History,
-		Copy,
-		Wallet,
-		Banknote,
-		Smartphone,
-		Crown,
-		Bus,
-		RefreshCw,
-		Search,
-		ChevronDown,
-		ArrowRight,
-		Baby,
-		Users
-	} from 'lucide-svelte';
-
-	interface GeoPoint {
-		lat: number;
-		lng: number;
-	}
-
-	interface RideTrip {
-		id: string;
-		status: string;
-		vehicle_type: string;
-		pickup_location?: GeoPoint;
-		pickup_address?: string;
-		dropoff_location?: GeoPoint;
-		dropoff_address?: string;
-		distance_meters?: number;
-		duration_seconds?: number;
-		base_fare?: number;
-		surge_multiplier?: number;
-		total_fare: number;
-		payment_method?: string;
-		driver_id?: string;
-		rating_by_rider?: number;
-		created_at: string;
-		accepted_at?: string;
-		picked_up_at?: string;
-		completed_at?: string;
-		cancelled_at?: string;
-		cancel_reason?: string;
-		cancelled_by?: string;
-		metadata?: {
-			start_pin?: string;
-			estimated_minutes?: number;
-			distance_km?: number;
-		};
-		driver?: {
-			id: string;
-			vehicle_type?: string;
-			vehicle_number?: string;
-			rating_avg?: number;
-			current_location?: GeoPoint;
-			user?: {
-				full_name?: string;
-				phone?: string;
-			};
-		};
-	}
-
-	interface FareEstimate {
-		base_fare: number;
-		distance_fare: number;
-		surge_multiplier: number;
-		total_fare: number;
-		estimated_minutes: number;
-		distance_km: number;
-	}
+	import { onMount, onDestroy } from "svelte";
+	import { goto } from "$app/navigation";
+	import { api } from "$lib/api";
+	import { auth } from "$lib/stores/auth.svelte";
+	import { i18n } from "$lib/i18n/index.svelte.js";
+	import type { MapMarker } from "$lib/components/map/leaflet-map.svelte";
+	import { Card, CardContent } from "$lib/components/ui/card/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { toast } from "svelte-sonner";
+	import { Car, Bike, ShieldCheck, History, Wallet, Crown, Bus, Baby, Users } from "lucide-svelte";
+	import type { RideTrip, FareEstimate, CategoryTabKey, LocationSuggestion } from "./_lib/types";
+	import { DHAKA_PRESETS, isInsideBangladesh, statusBadgeText } from "./_lib/ride-data";
+	import RideHero from "./_components/RideHero.svelte";
+	import RideCategorySection from "./_components/RideCategorySection.svelte";
+	import RideRatingCard from "./_components/RideRatingCard.svelte";
+	import RideMapCard from "./_components/RideMapCard.svelte";
+	import ActiveRidePanel from "./_components/ActiveRidePanel.svelte";
+	import RideBookingForm from "./_components/RideBookingForm.svelte";
+	import RideHistoryCard from "./_components/RideHistoryCard.svelte";
+	import FleetSection from "./_components/FleetSection.svelte";
+	import FaqSection from "./_components/FaqSection.svelte";
 
 	let isBn = $derived(i18n.locale === 'bn');
 
-	const DHAKA_PRESETS = [
-		{ label: 'ধানমন্ডি ২৭', labelEn: 'Dhanmondi 27', lat: 23.7512, lng: 90.3742 },
-		{ label: 'ধানমন্ডি ৩২ (লেকপার)', labelEn: 'Dhanmondi 32', lat: 23.7525, lng: 90.3789 },
-		{ label: 'সীমান্ত স্কয়ার (ধানমন্ডি)', labelEn: 'Shimanto Square Dhanmondi', lat: 23.7397, lng: 90.3752 },
-		{ label: 'গুলশান ১ (সার্কেল)', labelEn: 'Gulshan 1 Circle', lat: 23.7808, lng: 90.4168 },
-		{ label: 'গুলশান ২ (সার্কেল)', labelEn: 'Gulshan 2 Circle', lat: 23.7925, lng: 90.4144 },
-		{ label: 'বনানী ১১', labelEn: 'Banani 11', lat: 23.7937, lng: 90.4066 },
-		{ label: 'কামাল আতাতুর্ক এভিনিউ', labelEn: 'Kemal Ataturk Ave Banani', lat: 23.7933, lng: 90.4045 },
-		{ label: 'মিরপুর ১০ (গোলচত্বর)', labelEn: 'Mirpur 10 Circle', lat: 23.8069, lng: 90.3687 },
-		{ label: 'মিরপুর ১', labelEn: 'Mirpur 1', lat: 23.7956, lng: 90.3537 },
-		{ label: 'মিরপুর ১২', labelEn: 'Mirpur 12', lat: 23.8272, lng: 90.3644 },
-		{ label: 'মিরপুর ডিওএইচএস', labelEn: 'Mirpur DOHS', lat: 23.8341, lng: 90.3678 },
-		{ label: 'উত্তরা সেক্টর ৭', labelEn: 'Uttara Sector 7', lat: 23.8696, lng: 90.4005 },
-		{ label: 'উত্তরা সেক্টর ৩ (ফ্রেন্ডস ক্লাব)', labelEn: 'Uttara Sector 3', lat: 23.8654, lng: 90.3952 },
-		{ label: 'উত্তরা সেক্টর ১০', labelEn: 'Uttara Sector 10', lat: 23.8821, lng: 90.3884 },
-		{ label: 'মতিঝিল শাপলা চত্বর', labelEn: 'Motijheel Shapla Chattar', lat: 23.733, lng: 90.4172 },
-		{ label: 'বসুন্ধরা R/A (গেট)', labelEn: 'Bashundhara Main Gate', lat: 23.8151, lng: 90.4255 },
-		{ label: 'বসুন্ধরা ব্লক সি', labelEn: 'Bashundhara Block C', lat: 23.8188, lng: 90.4312 },
-		{ label: 'শাহজালাল আন্তর্জাতিক বিমানবন্দর', labelEn: 'HSIA Airport Terminal 1 & 2', lat: 23.8433, lng: 90.3978 },
-		{ label: 'মহাখালী বাস টার্মিনাল', labelEn: 'Mohakhali Bus Terminal', lat: 23.7777, lng: 90.4005 },
-		{ label: 'মহাখালী আমতলী', labelEn: 'Mohakhali Amtoli', lat: 23.7801, lng: 90.4035 },
-		{ label: 'ফার্মগেট (আনন্দ সিনেমা)', labelEn: 'Farmgate Ananda', lat: 23.7571, lng: 90.3888 },
-		{ label: 'শাহবাগ (পিজি হাসপাতাল)', labelEn: 'Shahbagh BSMMU', lat: 23.7388, lng: 90.3958 },
-		{ label: 'কারওয়ান বাজার', labelEn: 'Karwan Bazar', lat: 23.7516, lng: 90.3934 },
-		{ label: 'পান্থপথ (স্কয়ার হাসপাতাল)', labelEn: 'Panthapath Square Hospital', lat: 23.7519, lng: 90.3855 },
-		{ label: 'তেজগাঁও শিল্পাঞ্চল', labelEn: 'Tejgaon Industrial Area', lat: 23.7644, lng: 90.4048 },
-		{ label: 'শ্যামলী স্কয়ার', labelEn: 'Shyamoli Square', lat: 23.7717, lng: 90.3625 },
-		{ label: 'মোহাম্মদপুর টাউন হল', labelEn: 'Mohammadpur Town Hall', lat: 23.7594, lng: 90.3621 },
-		{ label: 'মোহাম্মদপুর রিং রোড', labelEn: 'Mohammadpur Ring Road', lat: 23.7661, lng: 90.3582 },
-		{ label: 'বারিধারা ডিপ্লোম্যাটিক জোন', labelEn: 'Baridhara Diplomatic Zone', lat: 23.8005, lng: 90.4218 },
-		{ label: 'বাড্ডা লিংক রোড', labelEn: 'Badda Link Road', lat: 23.7802, lng: 90.4261 },
-		{ label: 'রামপুরা ব্রিজ', labelEn: 'Rampura Bridge', lat: 23.7628, lng: 90.4244 },
-		{ label: 'খিলগাঁও তালতলা', labelEn: 'Khilgaon Taltola', lat: 23.7518, lng: 90.4228 },
-		{ label: 'মালিবাগ মোড়', labelEn: 'Malibagh Mor', lat: 23.7478, lng: 90.4132 },
-		{ label: 'যাত্রাবাড়ী চৌরাস্তা', labelEn: 'Jatrabari Chowrasta', lat: 23.7118, lng: 90.4344 },
-		{ label: 'সদরঘাট লঞ্চ টার্মিনাল', labelEn: 'Sadarghat Launch Terminal', lat: 23.7045, lng: 90.4125 },
-		{ label: 'লালবাগ কেল্লা', labelEn: 'Lalbagh Fort', lat: 23.7196, lng: 90.3881 },
-		{ label: 'গাবতলী বাস টার্মিনাল', labelEn: 'Gabtoli Bus Terminal', lat: 23.7845, lng: 90.3448 },
-		{ label: 'সায়েদাবাদ বাস টার্মিনাল', labelEn: 'Sayedabad Bus Terminal', lat: 23.7192, lng: 90.4278 },
-		{ label: 'কুড়িল বিশ্বরোড ফ্লাইওভার', labelEn: 'Kuril Bishwa Road', lat: 23.8185, lng: 90.4195 },
-		{ label: 'আগারগাঁও নির্বাচন কমিশন ভবন', labelEn: 'Agargaon EC Bhaban', lat: 23.7788, lng: 90.3785 }
-	];
 
-	const VEHICLES = [
-		{ id: 'bike', label: 'কাজী বাইক', labelEn: 'Bike Express', desc: 'সবচেয়ে দ্রুত', descEn: 'Fastest commute', icon: Bike },
-		{ id: 'car', label: 'কমফোর্ট কার', labelEn: 'Comfort', desc: 'এসি প্রিমিয়াম', descEn: 'Everyday AC sedan', icon: Car },
-		{ id: 'premium', label: 'এক্সিকিউটিভ', labelEn: 'Executive', desc: 'বিজনেস ক্লাস', descEn: 'Business class', icon: Crown },
-		{ id: 'shuttle', label: 'ম্যাক্স / শাটল', labelEn: 'Max (6 Seats)', desc: 'গ্রুপ ও ফ্যামিলি', descEn: 'Up to 6 seats', icon: Bus }
-	] as const;
-
-	const PAYMENT_METHODS = [
-		{ id: 'cash', label: 'ক্যাশ', labelEn: 'Cash', icon: Banknote },
-		{ id: 'wallet', label: 'কাজী ওয়ালেট', labelEn: 'KAZI Wallet', icon: Wallet },
-		{ id: 'bkash', label: 'বিকাশ', labelEn: 'bKash', icon: Smartphone }
-	] as const;
-
-	const STATUS_STEPS = [
-		{ key: 'requested', label: 'ড্রাইভার খোঁজা হচ্ছে' },
-		{ key: 'accepted', label: 'ড্রাইভার নিশ্চিত' },
-		{ key: 'driver_arriving', label: 'পিকআপে পৌঁছেছে' },
-		{ key: 'in_progress', label: 'যাত্রা চলছে' },
-		{ key: 'completed', label: 'সম্পন্ন' }
-	];
-
-	type CategoryTabKey = 'rides' | 'bike' | 'airport' | 'school';
 	let activeCategory = $state<CategoryTabKey>('rides');
 	let heroSearchQuery = $state('');
 	let showHeroSuggestions = $state(false);
@@ -396,6 +261,8 @@
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
 	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('car');
 	let paymentMethod = $state<'cash' | 'wallet' | 'bkash'>('cash');
+	let guestName = $state('');
+	let guestPhone = $state('');
 
 	let estimate = $state<FareEstimate | null>(null);
 	let activeRide = $state<RideTrip | null>(null);
@@ -406,13 +273,6 @@
 	let booking = $state(false);
 	let cancelling = $state(false);
 	let cancelReason = $state('পরিকল্পনা পরিবর্তন হয়েছে');
-	const CANCEL_REASONS = [
-		'পরিকল্পনা পরিবর্তন হয়েছে',
-		'ড্রাইভার অনেক দূরে',
-		'অপেক্ষা করার সময় অনেক বেশি',
-		'ভুল লোকেশন দিয়েছি',
-		'অন্য যানবাহন পেয়েছি'
-	];
 	let showCancelBox = $state(false);
 	let selectedRating = $state(5);
 	let submittingRating = $state(false);
@@ -421,11 +281,6 @@
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 	// Autocomplete & Geocoding State
-	interface LocationSuggestion {
-		display_name: string;
-		lat: number;
-		lng: number;
-	}
 
 	let heroSuggestions = $state<LocationSuggestion[]>([]);
 	let isSearchingHero = $state(false);
@@ -438,11 +293,6 @@
 	let pickupSuggestions = $state<LocationSuggestion[]>([]);
 	let isSearchingPickup = $state(false);
 	let pickupDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-	function isInsideBangladesh(lat?: number | null, lng?: number | null): boolean {
-		if (lat == null || lng == null) return false;
-		return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
-	}
 
 	async function queryNominatim(q: string): Promise<LocationSuggestion[]> {
 		const trimmed = q.trim();
@@ -572,34 +422,6 @@
 		}
 	}
 
-	function formatBDT(paisa?: number): string {
-		const val = Number.isFinite(paisa) ? (paisa as number) : 0;
-		return '৳' + Math.round(val / 100).toLocaleString('bn-BD');
-	}
-
-	function stepIndex(status?: string): number {
-		const idx = STATUS_STEPS.findIndex((s) => s.key === status);
-		return idx >= 0 ? idx : 0;
-	}
-
-	function statusBadgeText(status?: string): string {
-		switch (status) {
-			case 'requested':
-				return 'নিকটস্থ ড্রাইভার খোঁজা হচ্ছে...';
-			case 'accepted':
-				return 'ড্রাইভার নিশ্চিত হয়েছেন!';
-			case 'driver_arriving':
-				return 'ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন';
-			case 'in_progress':
-				return 'আপনার যাত্রা চলছে';
-			case 'completed':
-				return 'যাত্রা সম্পন্ন হয়েছে';
-			case 'cancelled':
-				return 'রাইড বাতিল হয়েছে';
-			default:
-				return status || 'প্রসেসিং';
-		}
-	}
 
 	function statusLabelBn(status?: string): string {
 		switch (status) {
@@ -912,11 +734,6 @@
 	}
 
 	async function requestRide() {
-		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'রাইড বুক করতে অনুগ্রহ করে লগইন করুন' : 'Please login to book a ride');
-			goto('/auth/login?redirect=/rides');
-			return;
-		}
 		if (!pickup || !dropoff || !pickupAddress.trim() || !dropoffAddress.trim()) {
 			toast.error(isBn ? 'অনুগ্রহ করে পিকআপ এবং গন্তব্য নির্বাচন করুন' : 'Please select both pickup and destination');
 			return;
@@ -929,9 +746,27 @@
 			toast.error(isBn ? 'ভাড়া নির্ধারণ করা যায়নি, অনুগ্রহ করে আবার চেষ্টা করুন' : 'Fare not calculated, please retry');
 			return;
 		}
+
+		const cleanPhone = guestPhone.trim().replace(/[\s-]/g, '');
+		if (!auth.isLoggedIn) {
+			if (!cleanPhone) {
+				toast.error(isBn ? 'রাইড বুক করতে মোবাইল নম্বর দিন' : 'Please enter your phone number to book');
+				return;
+			}
+			if (!/^(\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
+				toast.error(isBn ? 'সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)' : 'Please enter a valid 11-digit Bangladeshi mobile number');
+				return;
+			}
+			if (paymentMethod === 'wallet') {
+				toast.error(isBn ? 'ওয়ালেট ব্যবহারের জন্য লগইন প্রয়োজন, ক্যাশ বা বিকাশ নির্বাচন করুন' : 'Wallet requires login. Please select Cash or bKash');
+				paymentMethod = 'cash';
+				return;
+			}
+		}
+
 		booking = true;
 		try {
-			const res = await api.post<RideTrip>('/logistics/rides/request', {
+			const payload: Record<string, unknown> = {
 				vehicle_type: vehicleType,
 				pickup_lat: pickup[0],
 				pickup_lng: pickup[1],
@@ -941,9 +776,27 @@
 				dropoff_address: dropoffAddress.trim(),
 				payment_method: paymentMethod,
 				expected_fare: estimate?.total_fare
-			});
+			};
+			if (!auth.isLoggedIn) {
+				payload.customer_name = guestName.trim() || (isBn ? 'গেস্ট রাইডার' : 'Guest Rider');
+				payload.customer_phone = cleanPhone;
+			}
+
+			const res = await api.post<{
+				access_token?: string;
+				refresh_token?: string;
+				user?: any;
+				ride?: RideTrip;
+			} & RideTrip>('/logistics/rides/request', payload);
 			if (res.success && res.data) {
-				activeRide = res.data;
+				if (res.data.access_token && res.data.user) {
+					auth.setSession({
+						access_token: res.data.access_token,
+						refresh_token: res.data.refresh_token,
+						user: res.data.user
+					});
+				}
+				activeRide = (res.data as any).ride || res.data;
 				toast.success(isBn ? 'রাইড রিকোয়েস্ট পাঠানো হয়েছে! অনলাইন ড্রাইভার গ্রহণ করলেই কনফার্ম হবে।' : 'Ride requested! A nearby driver will accept soon.');
 			} else {
 				toast.error(res.error || (isBn ? 'রাইড বুক করা যায়নি' : 'Could not book ride'));
@@ -1045,267 +898,8 @@
 </svelte:head>
 
 <div class="w-full overflow-x-clip">
-	<!-- ================================================================= -->
-	<!-- 1. FULL-BLEED CINEMATIC NIGHT HERO (Careem-style Screenshot 1)    -->
-	<!-- ================================================================= -->
-	<section
-		class="kazi-hero-always-dark relative w-full h-[calc(100vh-4rem)] min-h-[540px] max-h-[820px] bg-[#04110D] text-white overflow-hidden flex flex-col items-center justify-center"
-	>
-		<!-- Luxury Night Sedan Background -->
-		<img
-			src="/images/rides/hero-car.jpg"
-			alt="KAZI Rides & Taxis"
-			class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01] select-none pointer-events-none"
-		/>
-
-		<!-- Rich Cinematic Vignette -->
-		<div
-			class="absolute inset-0 bg-gradient-to-b from-[#04110D]/70 via-[#04110D]/35 to-[#04110D]/85 pointer-events-none"
-		></div>
-		<div
-			class="absolute inset-0 pointer-events-none"
-			style="background: radial-gradient(circle at 50% 48%, rgba(4, 17, 13, 0.45) 0%, rgba(4, 17, 13, 0.15) 55%, rgba(4, 17, 13, 0.72) 100%);"
-		></div>
-
-		<!-- Centered Eyebrow + Headline + "Where to?" Pill Search -->
-		<div class="relative z-10 w-full max-w-3xl mx-auto px-5 text-center flex flex-col items-center">
-			<!-- Eyebrow Badge -->
-			<div class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00EB79] tracking-wide mb-3 drop-shadow">
-				<Car class="w-4 h-4" />
-				<span>{isBn ? 'কাজী রাইডস' : 'Rides'}</span>
-			</div>
-
-			<!-- Big Display Title -->
-			<h1 class="text-4xl sm:text-6xl md:text-[68px] font-black tracking-tight leading-[1.08] mb-7 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
-				<span class="text-white">{isBn ? 'বুক করুন' : 'Book'}</span>
-				<span class="text-[#00EB79]"> {isBn ? 'রাইডস ও ট্যাক্সি' : 'Rides & Taxis'}</span>
-			</h1>
-
-			<!-- Careem Signature White Pill Search Bar ("Where to?") -->
-			<div class="relative w-full max-w-[540px]">
-				<form
-					onsubmit={handleHeroSearchSubmit}
-					data-keep-light
-					class="w-full h-14 sm:h-[60px] rounded-full bg-white shadow-[0_18px_45px_rgba(0,0,0,0.45)] flex items-center pl-6 pr-2 border border-white/80 focus-within:ring-4 focus-within:ring-[#00EB79]/35 transition-all"
-				>
-					<input
-						type="text"
-						bind:value={heroSearchQuery}
-						onfocus={() => (showHeroSuggestions = true)}
-						oninput={() => {
-							showHeroSuggestions = true;
-							handleHeroSearchInput(heroSearchQuery);
-						}}
-						onblur={() => setTimeout(() => (showHeroSuggestions = false), 220)}
-						placeholder={isBn ? 'কোথায় যাবেন? (যেমন: বনানী ১১, মিরপুর ২, এয়ারপোর্ট...)' : 'Where to?'}
-						data-keep-light
-						class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base font-medium text-slate-800 placeholder:text-slate-400"
-					/>
-					<button
-						type="submit"
-						aria-label="Search destination"
-						class="w-11 h-11 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-sm"
-					>
-						<Search class="w-5 h-5" />
-					</button>
-				</form>
-
-				<!-- Instant Destination Suggestions Dropdown -->
-				{#if showHeroSuggestions}
-					<div
-						data-keep-light
-						class="absolute left-0 right-0 top-[calc(100%+10px)] rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-100 p-2 z-30 text-left max-h-72 overflow-y-auto"
-					>
-						{#if isSearchingHero}
-							<div class="p-3 text-xs text-slate-400 flex items-center gap-2">
-								<Loader2 class="w-3.5 h-3.5 animate-spin text-emerald-600" />
-								<span>{isBn ? 'ঠিকানা খোঁজা হচ্ছে...' : 'Searching address...'}</span>
-							</div>
-						{:else if heroSuggestions.length > 0}
-							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{isBn ? 'অনুসন্ধান ফলাফল' : 'Search Results'}
-							</p>
-							<div class="space-y-1">
-								{#each heroSuggestions as item}
-									<button
-										type="button"
-										onmousedown={() => selectHeroSuggestion(item)}
-										class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer text-left"
-									>
-										<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-										<span class="truncate">{item.display_name}</span>
-									</button>
-								{/each}
-							</div>
-						{:else}
-							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{isBn ? 'জনপ্রিয় গন্তব্য (ঢাকা)' : 'Popular destinations in Dhaka'}
-							</p>
-							<div class="grid grid-cols-2 gap-1">
-								{#each DHAKA_PRESETS as preset}
-									<button
-										type="button"
-										onmousedown={() => pickHeroPreset(preset)}
-										class="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer"
-									>
-										<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-										<span class="truncate">{isBn ? preset.label : preset.labelEn}</span>
-									</button>
-								{/each}
-							</div>
-						{/if}
-					</div>
-				{/if}
-			</div>
-
-			{#if activeRide}
-				<button
-					type="button"
-					onclick={() => scrollToElement('ride-booking-studio')}
-					class="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shadow-lg hover:bg-[#00d16b] transition-colors cursor-pointer"
-				>
-					<span class="w-2 h-2 rounded-full bg-[#04110D] animate-ping"></span>
-					<span>চলমান রাইড দেখুন ({statusBadgeText(activeRide.status)}) →</span>
-				</button>
-			{/if}
-		</div>
-
-		<!-- Bottom Explore Indicator -->
-		<button
-			type="button"
-			onclick={() => scrollToElement('ride-services')}
-			class="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-white/85 hover:text-[#00EB79] transition-colors cursor-pointer"
-		>
-			<span class="text-xs font-semibold tracking-wider">{isBn ? 'এক্সপ্লোর করুন' : 'Explore'}</span>
-			<span class="w-[1.5px] h-7 bg-gradient-to-b from-[#00EB79] to-transparent"></span>
-		</button>
-	</section>
-
-	<!-- ================================================================= -->
-	<!-- 2. CATEGORY TABS + ANGLED SPLIT BANNER + RIDES FOR EVERY NEED     -->
-	<!--    (Screenshots 2 & 3)                                            -->
-	<!-- ================================================================= -->
-	<section id="ride-services" class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-6">
-		<!-- 4 Rounded Category Selector Cards -->
-		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-			{#each CATEGORY_TABS as tab}
-				{@const isActive = activeCategory === tab.key}
-				<button
-					type="button"
-					onclick={() => (activeCategory = tab.key)}
-					class="text-left p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer {isActive
-						? 'bg-emerald-50 dark:bg-[#00EB79]/12 border-[#00EB79] shadow-sm'
-						: 'bg-white dark:bg-[#091d16] border-slate-200/80 dark:border-white/10 hover:border-emerald-300 dark:hover:border-[#00EB79]/40'}"
-				>
-					<h3
-						class="text-base sm:text-lg font-extrabold tracking-tight {isActive
-							? 'text-[#052e22] dark:text-[#00EB79]'
-							: 'text-slate-900 dark:text-white'}"
-					>
-						{tab.title}
-					</h3>
-					<p class="text-xs text-slate-500 dark:text-[#8fb8a8] mt-1 leading-snug">
-						{tab.subtitle}
-					</p>
-				</button>
-			{/each}
-		</div>
-
-		<!-- Iconic Careem Angled Split Feature Banner -->
-		<div
-			class="kazi-hero-always-dark relative rounded-[28px] overflow-hidden bg-[#061813] text-white min-h-[290px] sm:min-h-[340px] shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12"
-		>
-			<!-- Right Side Full-Bleed Lifestyle Photo -->
-			<div class="relative md:col-span-7 md:col-start-6 h-56 md:h-auto order-1 md:order-2 overflow-hidden">
-				<img
-					src={currentTab.bannerImage}
-					alt={currentTab.title}
-					class="w-full h-full object-cover object-center transition-all duration-500"
-				/>
-			</div>
-
-			<!-- Left Side Obsidian-Emerald Panel with Diagonal Chevron Edge -->
-			<div
-				class="relative z-10 md:col-span-6 md:row-start-1 md:col-start-1 order-2 md:order-1 bg-[#061813] px-7 sm:px-11 py-8 sm:py-12 flex flex-col justify-center items-start md:pr-20 kazi-banner-wedge"
-			>
-				{#if currentTab.showTitleInBanner}
-					<h2 class="text-3xl sm:text-5xl font-black text-[#00EB79] tracking-tight mb-3">
-						{currentTab.bannerTitle}
-					</h2>
-				{/if}
-				<p class="text-sm sm:text-base text-white/90 leading-relaxed max-w-md font-medium">
-					{currentTab.bannerDesc}
-				</p>
-				<button
-					type="button"
-					onclick={() => selectAndBook(currentTab.vehicle, currentTab.title)}
-					class="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] text-xs sm:text-sm font-black transition-all cursor-pointer shadow-md"
-				>
-					<span>{isBn ? 'এখনই বুক করুন' : 'Book now'}</span>
-					<ArrowRight class="w-4 h-4" />
-				</button>
-			</div>
-		</div>
-
-		<!-- Dynamic Below-Banner Section: School 3-Card Highlights OR 4-Card "Rides for every need" -->
-		{#if activeCategory === 'school'}
-			<div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-				{#each SCHOOL_HIGHLIGHTS as item}
-					<div
-						class="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 text-center space-y-2 shadow-xs"
-					>
-						<h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-							{item.title}
-						</h3>
-						<p class="text-xs sm:text-[13px] text-slate-500 dark:text-[#8fb8a8] leading-relaxed">
-							{item.desc}
-						</p>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<div class="pt-4 space-y-5">
-				<h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-					{isBn ? 'সকল প্রয়োজনের জন্য রাইড' : 'Rides for every need'}
-				</h2>
-				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-					{#each RIDE_NEEDS as card}
-						<button
-							type="button"
-							onclick={() => selectAndBook(card.vehicle, card.title, card.presetDropoff)}
-							class="group relative h-[280px] sm:h-[310px] rounded-2xl overflow-hidden text-left shadow-md border border-slate-200/60 dark:border-white/10 cursor-pointer"
-						>
-							<img
-								src={card.image}
-								alt={card.title}
-								class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-							/>
-							<div
-								class="absolute inset-0 bg-gradient-to-b from-[#04110D]/85 via-[#04110D]/35 to-[#04110D]/70"
-							></div>
-							<div class="relative z-10 p-5 flex flex-col justify-between h-full text-white">
-								<div>
-									<h3 class="text-lg font-extrabold leading-snug drop-shadow-sm">
-										{card.title}
-									</h3>
-									<p class="text-xs text-white/85 mt-2 leading-relaxed">
-										{card.desc}
-									</p>
-								</div>
-								<span
-									class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] group-hover:translate-x-1 transition-transform"
-								>
-									<span>{isBn ? 'বুক করুন' : 'Book ride'}</span>
-									<ArrowRight class="w-3.5 h-3.5" />
-								</span>
-							</div>
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/if}
-	</section>
-
+	<RideHero {activeRide} {booking} {handleHeroSearchInput} {handleHeroSearchSubmit} bind:heroSearchQuery {heroSuggestions} {isBn} {isSearchingHero} {pickHeroPreset} {scrollToElement} {selectHeroSuggestion} bind:showHeroSuggestions />
+	<RideCategorySection {CATEGORY_TABS} {RIDE_NEEDS} {SCHOOL_HIGHLIGHTS} bind:activeCategory {currentTab} {isBn} {selectAndBook} />
 	<!-- ================================================================= -->
 	<!-- 3. LIVE INTERACTIVE RIDE BOOKING STUDIO & ACTIVE RIDE TRACKER     -->
 	<!-- ================================================================= -->
@@ -1342,745 +936,52 @@
 			</div>
 		</div>
 
-		<!-- Post-trip 5-Star Rating Card -->
-		{#if completedToRate}
-			<Card class="rounded-3xl border-emerald-500/40 bg-emerald-50/50 shadow-lg">
-				<CardContent class="p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-					<div class="space-y-1 text-center md:text-left">
-						<div class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-[#00EB79] text-xs font-black">
-							<CheckCircle2 class="w-4 h-4" /> যাত্রা সম্পন্ন হয়েছে ({formatBDT(completedToRate.total_fare)})
-						</div>
-						<h3 class="text-lg font-black text-slate-900 dark:text-white">
-							{completedToRate.driver?.user?.full_name || 'আপনার ড্রাইভার'}-এর সাথে যাত্রা কেমন ছিল?
-						</h3>
-						<p class="text-xs text-slate-500">
-							{completedToRate.pickup_address} → {completedToRate.dropoff_address}
-						</p>
-					</div>
-					<div class="flex items-center gap-3 flex-wrap justify-center">
-						<div class="flex items-center gap-1">
-							{#each [1, 2, 3, 4, 5] as star}
-								<button
-									type="button"
-									onclick={() => (selectedRating = star)}
-									class="p-1.5 cursor-pointer transition-transform hover:scale-110"
-									aria-label="{star} star"
-								>
-									<Star
-										class="w-6 h-6 {star <= selectedRating
-											? 'fill-amber-400 text-amber-400'
-											: 'text-slate-300 dark:text-white/25'}"
-									/>
-								</button>
-							{/each}
-						</div>
-						<Button
-							onclick={() => completedToRate && submitRating(completedToRate.id)}
-							disabled={submittingRating}
-							class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs cursor-pointer"
-						>
-							{submittingRating ? 'সাবমিট হচ্ছে...' : 'রেটিং সাবমিট করুন'}
-						</Button>
-						<button
-							type="button"
-							onclick={() => (completedToRate = null)}
-							class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-						>
-							পরে
-						</button>
-					</div>
-				</CardContent>
-			</Card>
-		{/if}
+		<RideRatingCard bind:completedToRate bind:selectedRating {submitRating} {submittingRating} />
 
 		<!-- Map + Booking Form / Live Tracker Grid -->
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-			<!-- Left: Interactive Route Map -->
-			<Card class="lg:col-span-7 rounded-3xl border-slate-200/80 dark:border-white/10 overflow-hidden shadow-xs">
-				<CardHeader class="pb-2 flex flex-row items-center justify-between flex-wrap gap-2">
-					<CardTitle class="text-sm font-bold flex items-center gap-2">
-						<MapPin class="w-4 h-4 text-[#00EB79]" />
-						<span>{isBn ? 'লাইভ রুট ম্যাপ' : 'Live Route Map'}</span>
-					</CardTitle>
-					{#if !activeRide}
-						<div class="flex items-center gap-1.5 flex-wrap">
-							<button
-								type="button"
-								onclick={useMyLocation}
-								class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center gap-1 cursor-pointer transition-colors"
-							>
-								<LocateFixed class="w-3 h-3" /> {isBn ? 'আমার GPS' : 'My GPS'}
-							</button>
-							<button
-								type="button"
-								onclick={() => (pinMode = 'pickup')}
-								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {pinMode === 'pickup'
-									? 'bg-[#00EB79] text-[#04110D]'
-									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
-							>
-								{isBn ? 'পিকআপ পিন' : 'Pickup Pin'}
-							</button>
-							<button
-								type="button"
-								onclick={() => (pinMode = 'dropoff')}
-								class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {pinMode === 'dropoff'
-									? 'bg-emerald-600 dark:bg-[#00EB79] text-white dark:text-[#04110D]'
-									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
-							>
-								{isBn ? 'গন্তব্য পিন' : 'Dropoff Pin'}
-							</button>
-						</div>
-					{:else}
-						<button
-							type="button"
-							onclick={() => syncActiveRide(false)}
-							class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79] hover:underline cursor-pointer"
-						>
-							<RefreshCw class="w-3 h-3" /> লাইভ আপডেট
-						</button>
-					{/if}
-				</CardHeader>
-				<CardContent class="p-3 space-y-3">
-					<LeafletMap
-						center={mapCenter}
-						zoom={13}
-						{markers}
-						{polyline}
-						height="h-[280px] sm:h-[350px] lg:h-[440px]"
-						onMapClick={handleMapClick}
-					/>
-					{#if !activeRide}
-						<div class="px-1">
-							<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
-								{isBn
-									? `দ্রুত নির্বাচন করুন (${pinMode === 'pickup' ? 'পিকআপ' : 'গন্তব্য'}):`
-									: `Quick pick (${pinMode}):`}
-							</p>
-							<div class="flex flex-wrap gap-1.5">
-								{#each DHAKA_PRESETS as preset}
-									<button
-										type="button"
-										onclick={() => applyPreset(preset)}
-										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/5 hover:bg-[#00EB79]/20 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-[#00EB79] border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
-									>
-										{isBn ? preset.label : preset.labelEn}
-									</button>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				</CardContent>
-			</Card>
+			<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} {syncActiveRide} {useMyLocation} />
 
 			<!-- Right: Active Ride Tracker OR Booking Form -->
 			<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
 				<CardContent class="p-6 space-y-5">
 					{#if activeRide}
-						<!-- ACTIVE RIDE LIVE CONSOLE -->
-						<div class="space-y-4">
-							<div class="flex items-center justify-between gap-2">
-								<Badge class="bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] border-[#00EB79]/30 text-xs font-black px-3 py-1">
-									{#if activeRide.status === 'requested'}
-										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-									{:else}
-										<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-									{/if}
-									{statusBadgeText(activeRide.status)}
-								</Badge>
-								<span class="text-xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
-									{formatBDT(activeRide.total_fare)}
-								</span>
-							</div>
-
-							<!-- 4-Step Progress -->
-							<div class="grid grid-cols-4 gap-1.5 pt-1">
-								{#each STATUS_STEPS.slice(0, 4) as step, idx}
-									{@const active = stepIndex(activeRide.status) >= idx}
-									<div class="space-y-1">
-										<div
-											class="h-1.5 rounded-full transition-all {active
-												? 'bg-[#00EB79]'
-												: 'bg-slate-200 dark:bg-white/10'}"
-										></div>
-										<p class="text-[10px] font-bold truncate {active ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-400'}">
-											{step.label}
-										</p>
-									</div>
-								{/each}
-							</div>
-
-							<!-- 4-Digit Safety Start PIN -->
-							{#if activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
-								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
-									<div>
-										<p class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-											<KeyRound class="w-3.5 h-3.5 text-[#00EB79]" />
-											<span>৪-ডিজিট সেফটি স্টার্ট পিন</span>
-										</p>
-										<p class="text-[10px] text-slate-500 mt-0.5">
-											গাড়িতে ওঠার সময় ড্রাইভারকে এই পিনটি বলুন
-										</p>
-									</div>
-									<button
-										type="button"
-										onclick={() => activeRide?.metadata?.start_pin && copyPIN(activeRide.metadata.start_pin)}
-										class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-lg tracking-[0.2em] cursor-pointer shadow-sm"
-										title="কপি করুন"
-									>
-										<span>{activeRide.metadata.start_pin}</span>
-										<Copy class="w-3.5 h-3.5" />
-									</button>
-								</div>
-							{/if}
-
-							<!-- Assigned Driver Card -->
-							{#if activeRide.driver}
-								<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-									<div class="flex items-center justify-between gap-3">
-										<div class="flex items-center gap-3">
-											<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-black flex items-center justify-center text-base">
-												{(activeRide.driver.user?.full_name || 'D').charAt(0)}
-											</div>
-											<div>
-												<p class="text-sm font-black text-slate-900 dark:text-white">
-													{activeRide.driver.user?.full_name || 'KAZI ক্যাপ্টেন'}
-												</p>
-												<p class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
-													<span class="uppercase font-bold">{activeRide.driver.vehicle_type || activeRide.vehicle_type}</span>
-													{#if activeRide.driver.vehicle_number}
-														<span>• {activeRide.driver.vehicle_number}</span>
-													{/if}
-													{#if activeRide.driver.rating_avg && activeRide.driver.rating_avg > 0}
-														<span class="inline-flex items-center gap-0.5 text-amber-500 font-bold">
-															<Star class="w-3 h-3 fill-amber-400" />
-															{activeRide.driver.rating_avg.toFixed(1)}
-														</span>
-													{:else}
-														<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-[#00EB79] font-bold text-[10px]">
-															<Star class="w-3 h-3 fill-emerald-400" />
-															{isBn ? 'নতুন ক্যাপ্টেন' : 'New Captain'}
-														</span>
-													{/if}
-													{#if driverDistanceKm !== null}
-														<span class="text-emerald-600 dark:text-[#00EB79] font-semibold text-[10px]">
-															• {driverDistanceKm} কিমি দূরে
-														</span>
-													{/if}
-												</p>
-											</div>
-										</div>
-										{#if activeRide.driver.user?.phone}
-											<a
-												href="tel:{activeRide.driver.user.phone}"
-												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors"
-											>
-												<Phone class="w-3.5 h-3.5" /> {isBn ? 'কল' : 'Call'}
-											</a>
-										{/if}
-									</div>
-								</div>
-							{:else}
-								<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
-									<Loader2 class="w-5 h-5 animate-spin shrink-0 text-amber-500" />
-									<div>
-										<p class="font-bold">{isBn ? 'কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে' : 'Request sent to nearby online drivers'}</p>
-										<p class="text-[11px] opacity-80 mt-0.5">
-											{isBn ? 'যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।' : 'Once a driver accepts, driver details and real-time tracking will appear here.'}
-										</p>
-									</div>
-								</div>
-							{/if}
-
-							<!-- Route Summary -->
-							<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2 text-xs">
-								<div class="flex items-start gap-2">
-									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
-									<div>
-										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'পিকআপ' : 'Pickup'}</p>
-										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
-									</div>
-								</div>
-								<div class="flex items-start gap-2">
-									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
-									<div>
-										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'গন্তব্য' : 'Dropoff'}</p>
-										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
-									</div>
-								</div>
-								<div class="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-									<span>{isBn ? 'পেমেন্ট' : 'Payment'}: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
-									{#if activeRide.distance_meters}
-										<span>{isBn ? 'দূরত্ব' : 'Distance'}: <b>{(activeRide.distance_meters / 1000).toFixed(1)} {isBn ? 'কিমি' : 'km'}</b></span>
-									{/if}
-								</div>
-							</div>
-
-							<!-- Cancel Action -->
-							{#if activeRide.status !== 'in_progress'}
-								{#if !showCancelBox}
-									<Button
-										variant="outline"
-										onclick={() => (showCancelBox = true)}
-										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
-									>
-										<XCircle class="w-4 h-4 mr-1.5" /> {isBn ? 'রাইড বাতিল করুন' : 'Cancel Ride'}
-									</Button>
-								{:else}
-									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20 dark:bg-rose-950/20">
-										<p class="text-xs font-bold text-slate-800 dark:text-white">{isBn ? 'রাইড বাতিলের কারণ নির্বাচন করুন:' : 'Select cancellation reason:'}</p>
-										<div class="space-y-1.5">
-											{#each CANCEL_REASONS as reason}
-												<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-													<input
-														type="radio"
-														name="cancel-reason"
-														value={reason}
-														bind:group={cancelReason}
-														class="text-rose-600 focus:ring-rose-500"
-													/>
-													<span>{reason}</span>
-												</label>
-											{/each}
-										</div>
-										<input
-											bind:value={cancelReason}
-											placeholder={isBn ? 'অথবা অন্য কোনো কারণ লিখুন' : 'Or enter custom reason'}
-											class="w-full h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#04110D] text-slate-900 dark:text-white"
-										/>
-										<div class="flex gap-2 pt-1">
-											<Button
-												variant="outline"
-												size="sm"
-												onclick={() => (showCancelBox = false)}
-												class="flex-1 rounded-xl text-xs cursor-pointer border-slate-200 dark:border-white/10 dark:text-white"
-											>
-												{isBn ? 'ফিরে যান' : 'Back'}
-											</Button>
-											<Button
-												size="sm"
-												onclick={cancelActiveRide}
-												disabled={cancelling}
-												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-											>
-												{cancelling ? (isBn ? 'বাতিল হচ্ছে...' : 'Cancelling...') : isBn ? 'নিশ্চিত বাতিল' : 'Confirm Cancel'}
-											</Button>
-										</div>
-									</div>
-								{/if}
-							{/if}
-						</div>
+						<ActiveRidePanel {activeRide} {cancelActiveRide} bind:cancelReason {cancelling} {copyPIN} {driverDistanceKm} {isBn} {paymentMethodLabel} bind:showCancelBox />
 					{:else}
-						<!-- NEW RIDE BOOKING FORM -->
-						<div class="space-y-4">
-							<div class="space-y-2.5">
-								<div class="relative">
-									<label for="ride-pickup" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">
-										{isBn ? 'পিকআপ ঠিকানা' : 'Pickup location'}
-									</label>
-									<input
-										id="ride-pickup"
-										bind:value={pickupAddress}
-										onfocus={() => (pinMode = 'pickup')}
-										oninput={(e) => handlePickupInput(e.currentTarget.value)}
-										onkeydown={(e) => {
-											if (e.key === 'Enter') {
-												e.preventDefault();
-												if (pickupSuggestions.length > 0) {
-													selectPickupSuggestion(pickupSuggestions[0]);
-												}
-											}
-										}}
-										placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup location (e.g. Dhanmondi 27)'}
-										class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
-									/>
-									{#if pickupSuggestions.length > 0}
-										<div class="absolute z-20 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto">
-											{#each pickupSuggestions as item}
-												<button
-													type="button"
-													onclick={() => selectPickupSuggestion(item)}
-													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200"
-												>
-													<MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-													<span class="truncate">{item.display_name}</span>
-												</button>
-											{/each}
-										</div>
-									{/if}
-								</div>
-								<div class="relative">
-									<label for="ride-dropoff" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">
-										{isBn ? 'গন্তব্যের ঠিকানা' : 'Dropoff destination'}
-									</label>
-									<input
-										id="ride-dropoff"
-										bind:value={dropoffAddress}
-										onfocus={() => (pinMode = 'dropoff')}
-										oninput={(e) => handleDropoffInput(e.currentTarget.value)}
-										onkeydown={(e) => {
-											if (e.key === 'Enter') {
-												e.preventDefault();
-												if (dropoffSuggestions.length > 0) {
-													selectDropoffSuggestion(dropoffSuggestions[0]);
-												}
-											}
-										}}
-										placeholder={isBn ? 'গন্তব্যের ঠিকানা লিখুন (যেমন: গুলশান ১, বনানী ১১)' : 'Enter destination (e.g. Gulshan 1, Banani 11)'}
-										class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
-									/>
-									{#if dropoffSuggestions.length > 0}
-										<div class="absolute z-20 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto">
-											{#each dropoffSuggestions as item}
-												<button
-													type="button"
-													onclick={() => selectDropoffSuggestion(item)}
-													class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200"
-												>
-													<MapPin class="w-3.5 h-3.5 text-rose-500 shrink-0" />
-													<span class="truncate">{item.display_name}</span>
-												</button>
-											{/each}
-										</div>
-									{/if}
-								</div>
-							</div>
-
-							<!-- Vehicle Selector -->
-							<div>
-								<div class="flex items-center justify-between mb-2">
-									<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-										{isBn ? 'যানবাহন নির্বাচন করুন' : 'Select ride class'}
-									</p>
-									<span class="text-[10px] font-semibold text-emerald-600 dark:text-[#00EB79]">
-										{VEHICLES.find((v) => v.id === vehicleType)?.[isBn ? 'label' : 'labelEn'] || ''}
-									</span>
-								</div>
-								<div class="grid grid-cols-2 gap-2 sm:gap-2.5">
-									{#each VEHICLES as v}
-										{@const isSelected = vehicleType === v.id}
-										<button
-											type="button"
-											onclick={() => {
-												vehicleType = v.id;
-												getEstimate();
-											}}
-											class="group relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[76px] sm:min-h-[82px] {isSelected
-												? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] shadow-sm ring-1 ring-emerald-500/40 dark:ring-[#00EB79]/40'
-												: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-50/80 dark:hover:bg-white/10'}"
-										>
-											<div class="flex items-center justify-between w-full mb-1">
-												<v.icon class="w-5 h-5 transition-colors {isSelected ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'}" />
-												{#if isSelected}
-													<span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00EB79] animate-pulse"></span>
-												{/if}
-											</div>
-											<div class="min-w-0">
-												<div class="text-xs sm:text-[13px] font-black leading-tight truncate {isSelected ? 'text-emerald-900 dark:text-[#00EB79]' : 'text-slate-800 dark:text-white group-hover:text-slate-950 dark:group-hover:text-white'}">
-													{isBn ? v.label : v.labelEn}
-												</div>
-												<div class="text-[10px] sm:text-[11px] mt-0.5 leading-tight truncate {isSelected ? 'text-emerald-700 dark:text-[#8fb8a8] font-medium' : 'text-slate-500 dark:text-slate-400'}">
-													{isBn ? v.desc : v.descEn}
-												</div>
-											</div>
-										</button>
-									{/each}
-								</div>
-							</div>
-
-							<!-- Payment Method -->
-							<div>
-								<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-									{isBn ? 'পেমেন্ট মেথড' : 'Payment method'}
-								</p>
-								<div class="grid grid-cols-3 gap-2">
-									{#each PAYMENT_METHODS as pm}
-										{@const isSelected = paymentMethod === pm.id}
-										<button
-											type="button"
-											onclick={() => (paymentMethod = pm.id)}
-											class="py-2.5 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all {isSelected
-												? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] text-emerald-800 dark:text-[#00EB79] shadow-xs ring-1 ring-emerald-500/30 dark:ring-[#00EB79]/30'
-												: 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'}"
-										>
-											<pm.icon class="w-3.5 h-3.5 shrink-0 {isSelected ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-slate-500 dark:text-slate-400'}" />
-											<span class="truncate">{isBn ? pm.label : pm.labelEn}</span>
-										</button>
-									{/each}
-								</div>
-							</div>
-
-							<!-- Fare Estimate Card -->
-							{#if estimate}
-								<div class="p-4 rounded-2xl bg-[#00EB79]/10 border border-[#00EB79]/35 flex items-center justify-between gap-3">
-									<div class="min-w-0">
-										<p class="text-xs font-bold text-slate-800 dark:text-white">
-											{isBn ? 'আনুমানিক ভাড়া' : 'Upfront Fare'}
-										</p>
-										<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
-											<Clock class="w-3 h-3 shrink-0" />
-											<span>{estimate.estimated_minutes} মি. · {(estimate.distance_km || 0).toFixed(1)} কিমি</span>
-											{#if estimate.surge_multiplier > 1}
-												<span class="text-amber-500 font-bold">· {estimate.surge_multiplier}x পিক</span>
-											{/if}
-										</p>
-									</div>
-									<div class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono shrink-0">
-										{formatBDT(estimate.total_fare)}
-									</div>
-								</div>
-							{:else}
-								{#if !pickup && !dropoff}
-									<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center space-y-1">
-										<p class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5">
-											<MapPin class="w-3.5 h-3.5 text-emerald-500" />
-											<span>{isBn ? 'পিকআপ ও গন্তব্য নির্ধারণ করুন' : 'Select Pickup & Destination'}</span>
-										</p>
-										<p class="text-[11px] text-slate-500 dark:text-slate-400">
-											{isBn ? 'পিকআপ ও গন্তব্য উভয়টি নির্বাচন করার পর স্বচ্ছ অগ্রিম ভাড়া দেখতে পাবেন।' : 'Upfront fare will appear once both locations are chosen.'}
-										</p>
-									</div>
-								{:else if pickup && !dropoff}
-									<div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
-										<MapPin class="w-4 h-4 text-amber-500 shrink-0" />
-										<span>{isBn ? 'পিকআপ নির্ধারিত হয়েছে। এবার কোথায় যাবেন (গন্তব্য) লিখুন।' : 'Pickup set. Now enter your dropoff destination.'}</span>
-									</div>
-								{:else if !pickup && dropoff}
-									<div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
-										<MapPin class="w-4 h-4 text-emerald-500 shrink-0" />
-										<span>{isBn ? 'গন্তব্য নির্ধারিত হয়েছে। কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup location.'}</span>
-									</div>
-								{/if}
-							{/if}
-
-							<div class="flex flex-col sm:flex-row gap-2 pt-1">
-								{#if estimate}
-									<Button
-										variant="outline"
-										onclick={getEstimate}
-										disabled={estimating || booking}
-										class="flex-1 h-11 rounded-2xl text-xs font-bold border-slate-200 dark:border-white/10 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
-									>
-										{estimating ? (isBn ? 'হিসাব হচ্ছে...' : 'Calculating...') : isBn ? 'ভাড়া রিফ্রেশ' : 'Refresh Fare'}
-									</Button>
-								{/if}
-								<Button
-									onclick={requestRide}
-									disabled={booking || !pickup || !dropoff || !estimate}
-									class="flex-1 h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black cursor-pointer shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									{#if booking}
-										{isBn ? 'বুকিং হচ্ছে...' : 'Booking...'}
-									{:else if !pickup || !dropoff}
-										{isBn ? 'পিকআপ ও গন্তব্য নির্ধারণ করুন' : 'Set Pickup & Destination'}
-									{:else if estimating}
-										{isBn ? 'ভাড়া হিসাব হচ্ছে...' : 'Calculating Fare...'}
-									{:else}
-										{isBn ? 'রাইড কনফার্ম করুন' : 'Confirm Ride'}
-									{/if}
-								</Button>
-							</div>
-						</div>
-					{/if}
-				</CardContent>
-			</Card>
-		</div>
-
-		<!-- Expandable Trip History -->
-		{#if showHistory && auth.isLoggedIn}
-			<Card class="rounded-3xl border-slate-200/80 dark:border-white/10">
-				<CardHeader class="pb-3 flex flex-row items-center justify-between">
-					<CardTitle class="text-base font-black flex items-center gap-2">
-						<History class="w-4 h-4 text-[#00EB79]" />
-						<span>{isBn ? 'সাম্প্রতিক রাইড হিস্ট্রি' : 'Recent Ride History'}</span>
-					</CardTitle>
-					<button
-						type="button"
-						onclick={() => (showHistory = false)}
-						class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
-					>
-						{isBn ? 'বন্ধ করুন ✕' : 'Close ✕'}
-					</button>
-				</CardHeader>
-				<CardContent>
-					{#if rideHistory.length === 0}
-						<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">{isBn ? 'এখনো কোনো রাইড হিস্ট্রি নেই।' : 'No ride history found.'}</p>
-					{:else}
-						<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-							{#each rideHistory as trip}
-								<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
-									<div class="min-w-0 space-y-1">
-										<div class="flex items-center gap-2 flex-wrap">
-											<Badge class="text-[10px] uppercase font-bold">{trip.vehicle_type}</Badge>
-											<Badge
-												class="text-[10px] font-bold {trip.status === 'completed'
-													? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-													: trip.status === 'cancelled'
-														? 'bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30'
-														: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'}"
-											>
-												{statusLabelBn(trip.status)}
-											</Badge>
-											<span class="text-[10px] text-slate-500 dark:text-slate-400">
-												{paymentMethodLabel(trip.payment_method)}
-											</span>
-										</div>
-										<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
-											{trip.pickup_address || 'পিকআপ'} → {trip.dropoff_address || 'গন্তব্য'}
-										</p>
-										<p class="text-[11px] text-slate-500 dark:text-slate-400">
-											{trip.driver?.user?.full_name ? `ড্রাইভার: ${trip.driver.user.full_name} · ` : ''}
-											{new Date(trip.created_at).toLocaleString('bn-BD')}
-										</p>
-									</div>
-									<div class="text-right shrink-0 space-y-1">
-										<div class="text-sm font-black font-mono text-emerald-600 dark:text-[#00EB79]">{formatBDT(trip.total_fare)}</div>
-										{#if trip.rating_by_rider}
-											<div class="text-[11px] text-amber-500 font-bold flex items-center justify-end gap-0.5">
-												<Star class="w-3 h-3 fill-amber-400" /> {trip.rating_by_rider}
-											</div>
-										{:else if trip.status === 'completed'}
-											<button
-												type="button"
-												onclick={() => (completedToRate = trip)}
-												class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline cursor-pointer"
-											>
-												{isBn ? 'রেটিং দিন' : 'Rate Ride'}
-											</button>
-										{/if}
-									</div>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</CardContent>
-			</Card>
-		{/if}
-	</section>
-
-	<!-- ================================================================= -->
-	<!-- 4. "OUR CAR FLEET" — PILL SELECTOR + ALTERNATING SHOWCASE CARDS   -->
-	<!--    (Screenshots 4, 5 & 6)                                         -->
-	<!-- ================================================================= -->
-	<section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
-		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-			{isBn ? 'আমাদের গাড়ি ও রাইড ফ্লিট' : 'Our car fleet'}
-		</h2>
-
-		<!-- Horizontal Fleet Pill Strip -->
-		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-			{#each FLEET_ITEMS as fleet}
-				{@const selected = activeFleetPill === fleet.id}
-				<button
-					type="button"
-					onclick={() => {
-						activeFleetPill = fleet.id;
-						scrollToElement(`fleet-card-${fleet.id}`);
-					}}
-					class="flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-all cursor-pointer {selected
-						? 'bg-emerald-50 dark:bg-[#00EB79]/12 border-[#00EB79] shadow-xs'
-						: 'bg-white dark:bg-[#091d16] border-slate-200/80 dark:border-white/10 hover:border-emerald-300 dark:hover:border-[#00EB79]/40'}"
-				>
-					<div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 flex items-center justify-center shrink-0 overflow-hidden">
-						<img src={fleet.image} alt={fleet.name} class="w-full h-full object-cover" />
-					</div>
-					<div class="min-w-0">
-						<div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
-							{fleet.name}
-						</div>
-						<div class="text-[11px] text-slate-500 dark:text-[#8fb8a8] truncate">
-							{fleet.pillSub}
-						</div>
-					</div>
-				</button>
-			{/each}
-		</div>
-
-		<!-- Alternating Left/Right Large Fleet Feature Cards -->
-		<div class="space-y-6 pt-2">
-			{#each FLEET_ITEMS as fleet, idx}
-				{@const imageOnLeft = idx % 2 === 0}
-				<article
-					id="fleet-card-{fleet.id}"
-					class="scroll-mt-24 rounded-[28px] bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 p-5 sm:p-8 shadow-xs hover:shadow-md transition-shadow"
-				>
-					<div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center">
-						<!-- Photo Column -->
-						<div class="md:col-span-6 {imageOnLeft ? 'md:order-1' : 'md:order-2'}">
-							<div class="rounded-2xl overflow-hidden aspect-[16/10] bg-slate-100 dark:bg-[#04110D]">
-								<img
-									src={fleet.image}
-									alt={fleet.name}
-									loading="lazy"
-									class="w-full h-full object-cover object-center hover:scale-[1.03] transition-transform duration-500"
-								/>
-							</div>
-						</div>
-
-						<!-- Copy + CTA Column -->
-						<div class="md:col-span-6 {imageOnLeft ? 'md:order-2 md:pl-4' : 'md:order-1 md:pr-4'} space-y-4">
-							<h3 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-								{fleet.name}
-							</h3>
-							<p class="text-sm sm:text-[15px] text-slate-600 dark:text-[#9dc2b5] leading-relaxed max-w-md">
-								{fleet.desc}
-							</p>
-							<div class="pt-1">
-								<button
-									type="button"
-									onclick={() => selectAndBook(fleet.vehicle, fleet.name)}
-									class="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-[#00EB79] hover:bg-[#00EB79] text-slate-900 dark:text-white hover:text-[#04110D] text-sm font-bold transition-all cursor-pointer shadow-2xs"
-								>
-									{fleet.cta}
-								</button>
-							</div>
-						</div>
-					</div>
-				</article>
-			{/each}
-		</div>
-	</section>
-
-	<!-- ================================================================= -->
-	<!-- 5. FREQUENTLY ASKED QUESTIONS ACCORDION (Screenshot 7)            -->
-	<!-- ================================================================= -->
-	<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-20 space-y-5">
-		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-			{isBn ? 'সাধারণ জিজ্ঞাসা' : 'Frequently asked questions'}
-		</h2>
-
-		<div
-			class="rounded-3xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-200/80 dark:divide-white/10 overflow-hidden shadow-xs"
-		>
-			{#each FAQS as faq, i}
-				{@const isOpen = openFaqIndex === i}
-				<div>
-					<button
-						type="button"
-						onclick={() => (openFaqIndex = isOpen ? null : i)}
-						class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
-					>
-						<span class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-							{faq.q}
-						</span>
-						<ChevronDown
-							class="w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 {isOpen ? 'rotate-180 text-[#00EB79]' : ''}"
+						<RideBookingForm
+							{booking}
+							{dropoff}
+							bind:dropoffAddress
+							{dropoffSuggestions}
+							{estimate}
+							{estimating}
+							{getEstimate}
+							bind:guestName
+							bind:guestPhone
+							{handleDropoffInput}
+							{handlePickupInput}
+							{isBn}
+							isLoggedIn={auth.isLoggedIn}
+							bind:paymentMethod
+							{pickup}
+							bind:pickupAddress
+							{pickupSuggestions}
+							bind:pinMode
+							{requestRide}
+							{selectDropoffSuggestion}
+							{selectPickupSuggestion}
+							bind:vehicleType
 						/>
-					</button>
-					{#if isOpen}
-						<div class="px-6 pb-5 text-sm text-slate-600 dark:text-[#9dc2b5] leading-relaxed">
-							{faq.a}
-						</div>
 					{/if}
-				</div>
-			{/each}
+				</CardContent>
+			</Card>
 		</div>
+
+		<RideHistoryCard bind:completedToRate {isBn} {paymentMethodLabel} {rideHistory} bind:showHistory {statusLabelBn} />
 	</section>
+
+	<FleetSection {FLEET_ITEMS} bind:activeFleetPill {isBn} {scrollToElement} {selectAndBook} />
+
+	<FaqSection {FAQS} {isBn} bind:openFaqIndex />
 </div>
 
-<style>
-	@media (min-width: 768px) {
-		.kazi-banner-wedge {
-			clip-path: polygon(0 0, 84% 0, 100% 50%, 84% 100%, 0 100%);
-		}
-	}
-</style>

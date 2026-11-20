@@ -161,3 +161,45 @@ type GroupExpenseMember struct {
 }
 
 func (GroupExpenseMember) TableName() string { return "group_expense_members" }
+
+// WalletTopupIntent is a pending request to add money to a wallet. The wallet is
+// credited only when the intent is confirmed by a verified payment signal.
+type WalletTopupIntent struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID        uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
+	Amount        int64      `gorm:"not null" json:"amount"`
+	Method        string     `gorm:"size:30;not null" json:"method"`
+	Status        string     `gorm:"size:20;not null;default:'pending'" json:"status"`
+	PaymentRef    string     `gorm:"size:100;not null;uniqueIndex" json:"payment_ref"`
+	GatewayTxnID  *string    `gorm:"size:100" json:"gateway_txn_id,omitempty"`
+	ConfirmedBy   *string    `gorm:"size:60" json:"confirmed_by,omitempty"`
+	FailureReason *string    `gorm:"type:text" json:"failure_reason,omitempty"`
+	GatewayURL    string     `gorm:"-" json:"gateway_url,omitempty"`
+	PaymentID     string     `gorm:"-" json:"payment_id,omitempty"`
+	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
+	ExpiresAt     time.Time  `json:"expires_at"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+}
+
+func (WalletTopupIntent) TableName() string { return "wallet_topup_intents" }
+
+const (
+	TopupStatusPending   = "pending"
+	TopupStatusCompleted = "completed"
+	TopupStatusFailed    = "failed"
+	TopupStatusCancelled = "cancelled"
+)
+
+type PaymentGatewayLog struct {
+	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrderID    uuid.UUID `gorm:"type:uuid;index;not null" json:"order_id"`
+	Gateway    string    `gorm:"size:50;not null" json:"gateway"`
+	PaymentID  string    `gorm:"size:100;index" json:"payment_id"`
+	TrxID      *string   `gorm:"size:100;index" json:"trx_id,omitempty"`
+	Amount     int64     `gorm:"not null" json:"amount"`
+	Status     string    `gorm:"size:30;not null" json:"status"`
+	RawPayload *string   `gorm:"type:text" json:"-"`
+	CreatedAt  time.Time `gorm:"default:now();index" json:"created_at"`
+}
+
+func (PaymentGatewayLog) TableName() string { return "payment_gateway_logs" }

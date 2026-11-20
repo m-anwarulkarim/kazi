@@ -186,8 +186,8 @@
 	async function loadCategoryDishes() {
 		try {
 			loading = true;
-			const lat = userLocation.lat ?? 23.7461;
-			const lng = userLocation.lng ?? 90.3742;
+			const lat = userLocation.lat;
+			const lng = userLocation.lng;
 			const restRes = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`);
 			const dishes: CategoryProduct[] = [];
 

@@ -1,0 +1,121 @@
+package admin
+
+import (
+	"errors"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"gorm.io/gorm"
+	"net/http"
+)
+
+func (h *AdminHandler) GetLiveDrivers(w http.ResponseWriter, r *http.Request) {
+	drivers, err := h.service.GetLiveDrivers(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to get drivers", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Drivers retrieved", drivers)
+}
+
+func (h *AdminHandler) GetStores(w http.ResponseWriter, r *http.Request) {
+	stores, err := h.service.GetStores(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to get stores", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Stores retrieved", stores)
+}
+
+func (h *AdminHandler) CreateStore(w http.ResponseWriter, r *http.Request) {
+	ownerID := middleware.GetUserID(r)
+	if ownerID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	var req AdminStoreFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	store, err := h.service.CreateStore(r.Context(), ownerID, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to create store", err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Store created successfully", store)
+}
+
+func (h *AdminHandler) UpdateStore(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	var req AdminStoreFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	store, err := h.service.UpdateStore(r.Context(), id, &req)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Store not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update store", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Store updated successfully", store)
+}
+
+func (h *AdminHandler) UpdateStoreStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	var req AdminStoreStatusInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	store, err := h.service.UpdateStoreStatus(r.Context(), id, req.Status)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Store not found")
+			return
+		}
+		response.Error(w, http.StatusBadRequest, "Failed to update store status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Store status updated successfully", store)
+}
+
+func (h *AdminHandler) DeleteStore(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	if err := h.service.DeleteStore(r.Context(), id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Store not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to delete store", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Store deleted successfully", nil)
+}
+
+func (h *AdminHandler) GetCustomers(w http.ResponseWriter, r *http.Request) {
+	customers, err := h.service.GetCustomers(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to get customers", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Customers retrieved", customers)
+}

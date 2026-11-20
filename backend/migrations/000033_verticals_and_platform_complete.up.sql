@@ -102,11 +102,13 @@ CREATE INDEX IF NOT EXISTS idx_game_rewards_user ON game_rewards(user_id, claime
 -- Seed sample surplus food rescue offers & initial fraud alert so pages have rich real data immediately
 INSERT INTO surplus_food_offers (merchant_id, merchant_name, title, original_price, rescue_price, quantity_left, pickup_window, co2_saved_kg)
 SELECT 'b0000000-0000-0000-0000-000000000099', 'Kazi Master Kitchen', 'মাস্টার বিরিয়ানি সারপ্রাইজ বক্স (২ জনের)', 65000, 29000, 6, '০৯:৩০ PM – ১১:০০ PM', 2.4
-WHERE NOT EXISTS (SELECT 1 FROM surplus_food_offers LIMIT 1);
+WHERE EXISTS (SELECT 1 FROM merchants WHERE id = 'b0000000-0000-0000-0000-000000000099')
+  AND NOT EXISTS (SELECT 1 FROM surplus_food_offers LIMIT 1);
 
 INSERT INTO surplus_food_offers (merchant_id, merchant_name, title, original_price, rescue_price, quantity_left, pickup_window, co2_saved_kg)
 SELECT 'b0000000-0000-0000-0000-000000000099', 'Kazi Master Kitchen', 'বেকারি ও পেস্ট্রি রেসকিউ ব্যাগ', 48000, 19900, 4, '০৮:৩০ PM – ১০:৩০ PM', 1.6
-WHERE (SELECT count(*) FROM surplus_food_offers) < 2;
+WHERE EXISTS (SELECT 1 FROM merchants WHERE id = 'b0000000-0000-0000-0000-000000000099')
+  AND (SELECT count(*) FROM surplus_food_offers) < 2;
 
 INSERT INTO fraud_alerts (alert_type, risk_score, details, status)
 SELECT 'promo_abuse', 78, '{"rule":"multiple_coupons_same_ip","attempts":6,"ip":"103.42.19.88"}'::jsonb, 'open'

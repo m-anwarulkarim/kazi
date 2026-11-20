@@ -7,21 +7,23 @@ import (
 )
 
 type MerchantPayout struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID    uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	Amount        int64      `gorm:"not null" json:"amount"`
-	Fee           int64      `gorm:"not null;default:0" json:"fee"`
-	NetAmount     int64      `gorm:"not null" json:"net_amount"`
-	Method        string     `gorm:"size:20;not null;default:'bank'" json:"method"`
-	AccountNumber *string    `gorm:"size:50" json:"account_number,omitempty"`
-	AccountName   *string    `gorm:"size:100" json:"account_name,omitempty"`
-	ReferenceID   *string    `gorm:"size:100" json:"reference_id,omitempty"`
-	Status        string     `gorm:"size:20;not null;default:'pending'" json:"status"`
-	FailureReason *string    `gorm:"type:text" json:"failure_reason,omitempty"`
-	PeriodStart   *time.Time `json:"period_start,omitempty"`
-	PeriodEnd     *time.Time `json:"period_end,omitempty"`
-	SettledAt     *time.Time `json:"settled_at,omitempty"`
-	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
+	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID     uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	Amount         int64      `gorm:"not null" json:"amount"`
+	Fee            int64      `gorm:"not null;default:0" json:"fee"`
+	NetAmount      int64      `gorm:"not null" json:"net_amount"`
+	Method         string     `gorm:"size:20;not null;default:'bank'" json:"method"`
+	AccountNumber  *string    `gorm:"size:50" json:"account_number,omitempty"`
+	AccountName    *string    `gorm:"size:100" json:"account_name,omitempty"`
+	ReferenceID    *string    `gorm:"size:100" json:"reference_id,omitempty"`
+	Status         string     `gorm:"size:20;not null;default:'pending'" json:"status"`
+	FailureReason  *string    `gorm:"type:text" json:"failure_reason,omitempty"`
+	PeriodStart    *time.Time `json:"period_start,omitempty"`
+	PeriodEnd      *time.Time `json:"period_end,omitempty"`
+	SettledAt      *time.Time `json:"settled_at,omitempty"`
+	CreatedAt      time.Time  `gorm:"default:now()" json:"created_at"`
+	IdempotencyKey *string    `gorm:"size:100" json:"-"`
+	Replayed       bool       `gorm:"-" json:"replayed,omitempty"`
 }
 
 func (MerchantPayout) TableName() string { return "merchant_payouts" }

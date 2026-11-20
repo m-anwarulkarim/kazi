@@ -81,11 +81,11 @@ type SearchSyncPayload struct {
 }
 
 type SOSPayload struct {
-	DriverID  string  `json:"driver_id"`
-	SOSID     string  `json:"sos_id"`
-	SOSType   string  `json:"sos_type"`
-	Lat       float64 `json:"lat"`
-	Lng       float64 `json:"lng"`
+	DriverID string  `json:"driver_id"`
+	SOSID    string  `json:"sos_id"`
+	SOSType  string  `json:"sos_type"`
+	Lat      float64 `json:"lat"`
+	Lng      float64 `json:"lng"`
 }
 
 type RidePayload struct {

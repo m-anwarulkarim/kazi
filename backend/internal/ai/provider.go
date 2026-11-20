@@ -31,11 +31,11 @@ type Message struct {
 
 // ChatRequest holds parameters for generating a chat response.
 type ChatRequest struct {
-	Messages          []Message      `json:"messages"`
-	SystemPrompt      string         `json:"system_prompt,omitempty"`
-	MaxTokens         int            `json:"max_tokens,omitempty"`
-	Temperature       float64        `json:"temperature,omitempty"`
-	Context           map[string]any `json:"context,omitempty"`
+	Messages     []Message      `json:"messages"`
+	SystemPrompt string         `json:"system_prompt,omitempty"`
+	MaxTokens    int            `json:"max_tokens,omitempty"`
+	Temperature  float64        `json:"temperature,omitempty"`
+	Context      map[string]any `json:"context,omitempty"`
 }
 
 // TokenUsage tracks input and output token counts.

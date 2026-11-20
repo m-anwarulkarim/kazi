@@ -3,14 +3,15 @@ package restaurant
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
 )
 
@@ -21,10 +22,10 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		if existing.Status == models.MerchantOnboardingPending ||
 			existing.Status == models.MerchantOnboardingDocsUploaded ||
 			existing.Status == models.MerchantOnboardingUnderReview {
-			return nil, fmt.Errorf("you already have an active merchant application (%s)", existing.Status)
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_exists", "You already have an active merchant application | আপনার একটি আবেদন ইতিমধ্যে চলমান আছে")
 		}
 		if existing.Status == models.MerchantOnboardingApproved {
-			return nil, fmt.Errorf("your merchant application has already been approved")
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Your merchant application has already been approved | আপনার আবেদন ইতিমধ্যে অনুমোদিত হয়েছে")
 		}
 	}
 
@@ -68,7 +69,7 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error {
 	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
 	if err != nil {
-		return fmt.Errorf("no pending application found")
+		return restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found | কোনো অপেক্ষমাণ আবেদন পাওয়া যায়নি")
 	}
 
 	docs := make(map[string]string)
@@ -91,7 +92,7 @@ func (s *restaurantService) GetMyOnboardingStatus(ctx context.Context, userID uu
 func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error {
 	appID, err := uuid.Parse(req.ApplicationID)
 	if err != nil {
-		return fmt.Errorf("invalid application ID")
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_application", "Invalid application ID | আবেদনের আইডি সঠিক নয়")
 	}
 
 	switch req.Action {
@@ -105,7 +106,7 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 	default:
 		reason := strings.TrimSpace(req.Reason)
 		if reason == "" {
-			return fmt.Errorf("rejection reason is required")
+			return restoFixUserErrCode(http.StatusBadRequest, "reason_required", "Rejection reason is required | প্রত্যাখ্যানের কারণ আবশ্যক")
 		}
 		return s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
 			"status":           models.MerchantOnboardingRejected,
@@ -263,11 +264,19 @@ func parseSavedMerchantPayoutAccount(raw models.JSON) *MerchantPayoutAccount {
 
 func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.UUID, req *RequestPayoutRequest) (*models.MerchantPayout, error) {
 	if req == nil {
-		return nil, errors.New("অবৈধ পেআউট অনুরোধ")
+		return nil, restoFixUserErr("Invalid payout request | অবৈধ পেআউট অনুরোধ")
 	}
 
 	var payout *models.MerchantPayout
 	var merchantUserID uuid.UUID
+	replay := false
+	var idemPtr *string
+	if k := strings.TrimSpace(req.IdempotencyKey); k != "" {
+		if len(k) > 100 {
+			k = k[:100]
+		}
+		idemPtr = &k
+	}
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. Lock the merchant row to prevent concurrent double-spend
@@ -286,18 +295,31 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			return err
 		}
 		if merchant.ID == uuid.Nil {
-			return errors.New("মার্চেন্ট প্রোফাইল পাওয়া যায়নি")
+			return restoFixUserErr("Merchant profile not found | মার্চেন্ট প্রোফাইল পাওয়া যায়নি")
 		}
 		merchantUserID = merchant.UserID
 
+		if idemPtr != nil {
+			var prior models.MerchantPayout
+			if err := tx.Where("merchant_id = ? AND idempotency_key = ?", merchantID, *idemPtr).Limit(1).Find(&prior).Error; err != nil {
+				return err
+			}
+			if prior.ID != uuid.Nil {
+				prior.Replayed = true
+				payout = &prior
+				replay = true
+				return nil
+			}
+		}
+
 		// 2. Reject suspended or closed stores
 		if merchant.Status == StoreStatusSuspended || merchant.Status == StoreStatusClosed {
-			return errors.New("আপনার স্টোর সাময়িকভাবে স্থগিত বা বন্ধ থাকায় পেআউট অনুরোধ করা যাবে না")
+			return restoFixUserErr("Payouts cannot be requested while your store is suspended or closed | আপনার স্টোর সাময়িকভাবে স্থগিত বা বন্ধ থাকায় পেআউট অনুরোধ করা যাবে না")
 		}
 
 		// 3. Minimum payout check
 		if req.Amount < minMerchantPayoutAmount {
-			return errors.New("সর্বনিম্ন পেআউট ৳৫০")
+			return restoFixUserErr("Minimum payout is ৳50 | সর্বনিম্ন পেআউট ৳৫০")
 		}
 
 		// 4. Method & per-method account validation
@@ -311,24 +333,24 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		case models.PayoutMethodBkash, models.PayoutMethodNagad:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidBDMobile(acctNum) {
-				return errors.New("সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
+				return restoFixUserErr("Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
 			}
 			acctName = rawAcctName
 
 		case models.PayoutMethodRocket:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidRocket(acctNum) {
-				return errors.New("সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+				return restoFixUserErr("Enter a valid 11 or 12 digit Rocket number | সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
 			}
 			acctName = rawAcctName
 
 		case models.PayoutMethodBank:
 			acctNum = strings.TrimSpace(req.AccountNumber)
 			if len(acctNum) < 6 {
-				return errors.New("সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+				return restoFixUserErr("Enter a valid bank account number (at least 6 characters) | সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
 			}
 			if rawAcctName == "" {
-				return errors.New("ব্যাংক পেআউটের জন্য অ্যাকাউন্ট হোল্ডারের নাম আবশ্যক")
+				return restoFixUserErr("Account holder name is required for bank payouts | ব্যাংক পেআউটের জন্য অ্যাকাউন্ট হোল্ডারের নাম আবশ্যক")
 			}
 			acctName = rawAcctName
 			if rawBankName != "" && !strings.Contains(strings.ToLower(acctName), strings.ToLower(rawBankName)) {
@@ -357,26 +379,15 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			}
 
 		default:
-			return errors.New("অবৈধ পেআউট মেথড")
+			return restoFixUserErr("Invalid payout method | অবৈধ পেআউট মেথড")
 		}
 
-		// 5. Recompute lifetime earnings, pending/completed/today payouts inside the locked transaction
-		var lifetimeRevenue int64
-		if err := tx.Raw(`
-			SELECT COALESCE(SUM(total_amount), 0)::bigint
-			FROM orders
-			WHERE merchant_id = ? AND status = 'delivered'`, merchantID).Scan(&lifetimeRevenue).Error; err != nil {
-			return err
+		cfg := finance.LoadConfig(ctx, s.db)
+		if pe := finance.CheckPayoutAccount(ctx, s.db, finance.KindMerchant, merchantID, method, acctNum, cfg, time.Now().UTC()); pe != nil {
+			return pe
 		}
 
-		var lifetimeCommission int64
-		if err := tx.Raw(`
-			SELECT COALESCE(SUM(commission_amt), 0)::bigint
-			FROM merchant_commission_ledger
-			WHERE merchant_id = ?`, merchantID).Scan(&lifetimeCommission).Error; err != nil {
-			return err
-		}
-
+		// 5. Pending/today payouts inside the locked transaction; balances come from the settlement ledger
 		var pendingStats struct {
 			Sum   int64 `gorm:"column:sum"`
 			Count int64 `gorm:"column:cnt"`
@@ -384,15 +395,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		if err := tx.Raw(`
 			SELECT COALESCE(SUM(amount), 0)::bigint AS sum, COUNT(*)::bigint AS cnt
 			FROM merchant_payouts
-			WHERE merchant_id = ? AND status IN ('pending', 'processing')`, merchantID).Scan(&pendingStats).Error; err != nil {
-			return err
-		}
-
-		var completedAmount int64
-		if err := tx.Raw(`
-			SELECT COALESCE(SUM(amount), 0)::bigint
-			FROM merchant_payouts
-			WHERE merchant_id = ? AND status = 'completed'`, merchantID).Scan(&completedAmount).Error; err != nil {
+			WHERE merchant_id = ? AND status IN ('pending', 'processing', 'awaiting_second_approval')`, merchantID).Scan(&pendingStats).Error; err != nil {
 			return err
 		}
 
@@ -402,25 +405,25 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		if err := tx.Raw(`
 			SELECT COALESCE(SUM(amount), 0)::bigint
 			FROM merchant_payouts
-			WHERE merchant_id = ? AND status IN ('pending', 'processing', 'completed') AND created_at >= ?`,
+			WHERE merchant_id = ? AND status IN ('pending', 'processing', 'awaiting_second_approval', 'completed') AND created_at >= ?`,
 			merchantID, todayStartUTC).Scan(&todayAmount).Error; err != nil {
 			return err
 		}
 
-		avail := (lifetimeRevenue - lifetimeCommission) - completedAmount - pendingStats.Sum
-		if avail < 0 {
-			avail = 0
+		bals, bErr := finance.GetMerchantBalances(ctx, tx, merchantID, cfg, now)
+		if bErr != nil {
+			return bErr
 		}
 
 		// 6. Enforce balance, max pending count, and daily limit
-		if req.Amount > avail {
-			return errors.New("পর্যাপ্ত ব্যালেন্স নেই")
+		if block := finance.MerchantWithdrawalBlock(bals, req.Amount, method == models.PayoutMethodWallet); block != nil {
+			return block
 		}
 		if method != models.PayoutMethodWallet && pendingStats.Count >= maxPendingMerchantPayouts {
-			return errors.New("একসাথে সর্বোচ্চ ৫টি পেন্ডিং পেআউট অনুরোধ থাকতে পারবে")
+			return restoFixUserErr("You can have at most 5 pending payout requests at a time | একসাথে সর্বোচ্চ ৫টি পেন্ডিং পেআউট অনুরোধ থাকতে পারবে")
 		}
 		if todayAmount+req.Amount > maxDailyMerchantPayoutAmount {
-			return errors.New("দৈনিক সর্বোচ্চ ৳১,০০,০০০ পেআউট সীমা অতিক্রম করেছে")
+			return restoFixUserErr("The daily payout limit of ৳1,00,000 would be exceeded | দৈনিক সর্বোচ্চ ৳১,০০,০০০ পেআউট সীমা অতিক্রম করেছে")
 		}
 
 		// 7. Fee calculation: 0 for bank & wallet, 1.5% rounded for MFS (bKash, Nagad, Rocket)
@@ -465,18 +468,19 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			payoutID := uuid.New()
 			refID := "KZW-" + strings.ToUpper(payoutID.String()[:8])
 			payout = &models.MerchantPayout{
-				ID:            payoutID,
-				MerchantID:    merchantID,
-				Amount:        req.Amount,
-				Fee:           0,
-				NetAmount:     req.Amount,
-				Method:        method,
-				AccountNumber: strPtrIfNotEmpty(acctNum),
-				AccountName:   strPtrIfNotEmpty(acctName),
-				ReferenceID:   &refID,
-				Status:        models.PayoutStatusCompleted,
-				SettledAt:     &now,
-				CreatedAt:     now,
+				ID:             payoutID,
+				MerchantID:     merchantID,
+				Amount:         req.Amount,
+				Fee:            0,
+				NetAmount:      req.Amount,
+				Method:         method,
+				AccountNumber:  strPtrIfNotEmpty(acctNum),
+				AccountName:    strPtrIfNotEmpty(acctName),
+				ReferenceID:    &refID,
+				Status:         models.PayoutStatusCompleted,
+				IdempotencyKey: idemPtr,
+				SettledAt:      &now,
+				CreatedAt:      now,
 			}
 			if err := tx.Create(payout).Error; err != nil {
 				return err
@@ -500,18 +504,28 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			}
 		} else {
 			payout = &models.MerchantPayout{
-				ID:            uuid.New(),
-				MerchantID:    merchantID,
-				Amount:        req.Amount,
-				Fee:           fee,
-				NetAmount:     req.Amount - fee,
-				Method:        method,
-				AccountNumber: strPtrIfNotEmpty(acctNum),
-				AccountName:   strPtrIfNotEmpty(acctName),
-				Status:        models.PayoutStatusPending,
-				CreatedAt:     now,
+				ID:             uuid.New(),
+				MerchantID:     merchantID,
+				Amount:         req.Amount,
+				Fee:            fee,
+				NetAmount:      req.Amount - fee,
+				Method:         method,
+				AccountNumber:  strPtrIfNotEmpty(acctNum),
+				AccountName:    strPtrIfNotEmpty(acctName),
+				Status:         models.PayoutStatusPending,
+				IdempotencyKey: idemPtr,
+				CreatedAt:      now,
 			}
 			if err := tx.Create(payout).Error; err != nil {
+				return err
+			}
+		}
+
+		if err := finance.PostPayoutHold(ctx, tx, finance.KindMerchant, merchantID, payout.ID, payout.Amount); err != nil {
+			return err
+		}
+		if payout.Status == models.PayoutStatusCompleted {
+			if err := finance.PostPayoutComplete(ctx, tx, finance.KindMerchant, merchantID, payout.ID, payout.Amount, payout.Fee); err != nil {
 				return err
 			}
 		}
@@ -545,11 +559,18 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		return nil
 	})
 	if err != nil {
+		if idemPtr != nil && strings.Contains(err.Error(), "uq_merchant_payout_idem") {
+			var prior models.MerchantPayout
+			if fErr := s.db.WithContext(ctx).Where("merchant_id = ? AND idempotency_key = ?", merchantID, *idemPtr).Limit(1).Find(&prior).Error; fErr == nil && prior.ID != uuid.Nil {
+				prior.Replayed = true
+				return &prior, nil
+			}
+		}
 		return nil, err
 	}
 
 	// Best-effort post-commit merchant notification
-	if merchantUserID != uuid.Nil && payout != nil && s.db != nil {
+	if merchantUserID != uuid.Nil && payout != nil && s.db != nil && !replay {
 		notifType := "payout_requested"
 		title := "পেআউট অনুরোধ গৃহীত হয়েছে"
 		body := fmt.Sprintf("আপনার ৳%.2f (%s) পেআউট অনুরোধ জমা হয়েছে। অনুমোদনের পর আপনার অ্যাকাউন্টে পাঠানো হবে।",
@@ -598,19 +619,26 @@ func (s *restaurantService) CancelPayout(ctx context.Context, merchantID, payout
 			return err
 		}
 		if row.ID == uuid.Nil {
-			return errors.New("পেআউট অনুরোধ পাওয়া যায়নি")
+			return restoFixUserErr("Payout request not found | পেআউট অনুরোধ পাওয়া যায়নি")
 		}
 		if row.Status != models.PayoutStatusPending {
-			return errors.New("শুধুমাত্র পেন্ডিং পেআউট অনুরোধ বাতিল করা যাবে")
+			return restoFixUserErr("Only pending payout requests can be cancelled | শুধুমাত্র পেন্ডিং পেআউট অনুরোধ বাতিল করা যাবে")
 		}
 		now := time.Now().UTC()
-		return tx.Exec(`
+		if err := tx.Exec(`
 			UPDATE merchant_payouts
 			SET status = ?, failure_reason = ?, settled_at = ?
 			WHERE id = ? AND merchant_id = ? AND status = ?`,
 			models.PayoutStatusCancelled, "মার্চেন্ট নিজে বাতিল করেছেন", now, payoutID, merchantID, models.PayoutStatusPending,
-		).Error
+		).Error; err != nil {
+			return err
+		}
+		return finance.PostPayoutRelease(ctx, tx, finance.KindMerchant, merchantID, payoutID, "cancelled by merchant")
 	})
+}
+
+func (s *restaurantService) GetMerchantStatement(ctx context.Context, merchantID uuid.UUID, from, to time.Time) (*finance.MerchantStatement, error) {
+	return finance.GetMerchantStatement(ctx, s.db, merchantID, from, to)
 }
 
 func (s *restaurantService) GetMerchantPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error) {
@@ -641,7 +669,7 @@ func (s *restaurantService) GetPayoutAccounts(ctx context.Context, merchantID uu
 
 func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID uuid.UUID, req *MerchantPayoutAccount) (*MerchantPayoutAccount, error) {
 	if req == nil {
-		return nil, errors.New("অবৈধ পেআউট অ্যাকাউন্ট তথ্য")
+		return nil, restoFixUserErr("Invalid payout account details | অবৈধ পেআউট অ্যাকাউন্ট তথ্য")
 	}
 
 	cleaned := MerchantPayoutAccount{
@@ -657,14 +685,14 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 		switch cleaned.DefaultMethod {
 		case models.PayoutMethodBkash, models.PayoutMethodNagad, models.PayoutMethodRocket, models.PayoutMethodBank, models.PayoutMethodWallet:
 		default:
-			return nil, errors.New("অবৈধ ডিফল্ট পেআউট মেথড")
+			return nil, restoFixUserErr("Invalid default payout method | অবৈধ ডিফল্ট পেআউট মেথড")
 		}
 	}
 
 	if strings.TrimSpace(req.BkashNumber) != "" {
 		n := normalizeBDPhone(req.BkashNumber)
 		if !isValidBDMobile(n) {
-			return nil, errors.New("সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, restoFixUserErr("Enter a valid 11-digit bKash number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)")
 		}
 		cleaned.BkashNumber = n
 	}
@@ -672,7 +700,7 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 	if strings.TrimSpace(req.NagadNumber) != "" {
 		n := normalizeBDPhone(req.NagadNumber)
 		if !isValidBDMobile(n) {
-			return nil, errors.New("সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, restoFixUserErr("Enter a valid 11-digit Nagad number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)")
 		}
 		cleaned.NagadNumber = n
 	}
@@ -680,13 +708,13 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 	if strings.TrimSpace(req.RocketNumber) != "" {
 		n := normalizeBDPhone(req.RocketNumber)
 		if !isValidRocket(n) {
-			return nil, errors.New("সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+			return nil, restoFixUserErr("Enter a valid 11 or 12 digit Rocket number | সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
 		}
 		cleaned.RocketNumber = n
 	}
 
 	if cleaned.BankAccountNumber != "" && len(cleaned.BankAccountNumber) < 6 {
-		return nil, errors.New("সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+		return nil, restoFixUserErr("Enter a valid bank account number (at least 6 characters) | সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
 	}
 
 	b, err := json.Marshal(cleaned)
@@ -739,15 +767,19 @@ func (s *restaurantService) GetKDSOrders(ctx context.Context, merchantID uuid.UU
 }
 
 func (s *restaurantService) UpdateOrderPrepTime(ctx context.Context, merchantID, orderID uuid.UUID, prepMin int) error {
+	if prepMin < 1 || prepMin > 240 {
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_prep_time", "Prep time must be between 1 and 240 minutes | প্রস্তুতির সময় ১-২৪০ মিনিটের মধ্যে হতে হবে")
+	}
 	res := s.db.WithContext(ctx).Exec(
-		`UPDATE orders SET estimated_prep_time = ?, updated_at = now() WHERE id = ? AND merchant_id = ?`,
+		`UPDATE orders SET estimated_prep_time = ?, updated_at = now()
+		 WHERE id = ? AND merchant_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded')`,
 		prepMin, orderID, merchantID,
 	)
 	if res.Error != nil {
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return fmt.Errorf("order not found for this restaurant")
+		return restoFixUserErr("Order not found for this restaurant, or it is already finished | এই রেস্তোরাঁয় অর্ডারটি পাওয়া যায়নি অথবা শেষ হয়ে গেছে")
 	}
 	return nil
 }
@@ -761,7 +793,7 @@ func (s *restaurantService) AddStaff(ctx context.Context, merchantID uuid.UUID, 
 	if parsed, err := uuid.Parse(identifier); err == nil {
 		var u models.User
 		if err := s.db.WithContext(ctx).Select("id").First(&u, "id = ?", parsed).Error; err != nil {
-			return nil, fmt.Errorf("user not found with ID %s", identifier)
+			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "User not found | ব্যবহারকারী পাওয়া যায়নি")
 		}
 		uid = u.ID
 	} else {
@@ -771,7 +803,7 @@ func (s *restaurantService) AddStaff(ctx context.Context, merchantID uuid.UUID, 
 		if err := s.db.WithContext(ctx).Select("id").
 			Where("LOWER(email) = LOWER(?) OR phone = ? OR phone = ? OR phone = ?", identifier, identifier, cleanPhone, "+88"+cleanPhone).
 			First(&u).Error; err != nil {
-			return nil, fmt.Errorf("user not found for %q (provide registered phone, email, or UUID)", identifier)
+			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "No user found. Use a registered phone, email or user ID | কোনো ব্যবহারকারী পাওয়া যায়নি। নিবন্ধিত ফোন, ইমেইল বা আইডি দিন")
 		}
 		uid = u.ID
 	}

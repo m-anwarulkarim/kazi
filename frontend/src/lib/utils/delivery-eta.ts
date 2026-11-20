@@ -38,7 +38,7 @@ export function calculateDistanceKm(
 export function formatDistanceLabel(distanceKm: number): string {
 	const isBn = i18n.isBangla;
 	if (!Number.isFinite(distanceKm) || distanceKm < 0) {
-		return isBn ? '১.৫ কিমি' : '1.5 km';
+		return isBn ? 'দূরত্ব অনুপলব্ধ' : 'Distance N/A';
 	}
 	if (distanceKm < 1) {
 		const meters = Math.max(100, Math.round((distanceKm * 1000) / 50) * 50);
@@ -79,6 +79,7 @@ export function getDeliveryEstimate(params: {
 	prepTimeMin?: number | null;
 }): DeliveryEstimate {
 	let dist: number;
+	let hasExactDistance = true;
 	if (typeof params.distanceKm === 'number' && Number.isFinite(params.distanceKm) && params.distanceKm >= 0) {
 		dist = Math.round(params.distanceKm * 10) / 10;
 	} else if (
@@ -86,11 +87,13 @@ export function getDeliveryEstimate(params: {
 		typeof params.merchantLng === 'number' &&
 		typeof params.userLat === 'number' &&
 		typeof params.userLng === 'number' &&
-		(params.merchantLat !== 0 || params.merchantLng !== 0)
+		(params.merchantLat !== 0 || params.merchantLng !== 0) &&
+		(params.userLat !== 0 || params.userLng !== 0)
 	) {
 		dist = calculateDistanceKm(params.userLat, params.userLng, params.merchantLat, params.merchantLng);
 	} else {
-		dist = 1.8;
+		dist = 0;
+		hasExactDistance = false;
 	}
 
 	const prep =
@@ -99,23 +102,24 @@ export function getDeliveryEstimate(params: {
 			: 20;
 
 	// City bike delivery speed ~18-20 km/h (~3.2 min/km), inter-city ~45 km/h (~1.33 min/km)
-	const travelTimeMin =
-		dist <= 25
+	const travelTimeMin = hasExactDistance
+		? (dist <= 25
 			? Math.max(5, Math.round(dist * 3.2))
-			: Math.round(25 * 3.2 + (dist - 25) * 1.35);
+			: Math.round(25 * 3.2 + (dist - 25) * 1.35))
+		: 10;
 
 	const minMinutes = prep + travelTimeMin;
-	const maxMinutes = minMinutes + (dist <= 25 ? 8 : 15);
+	const maxMinutes = minMinutes + (hasExactDistance && dist > 25 ? 15 : 8);
 
 	return {
-		distanceKm: dist,
+		distanceKm: hasExactDistance ? dist : -1,
 		prepTimeMin: prep,
 		travelTimeMin,
 		minMinutes,
 		maxMinutes,
-		distanceText: formatDistanceLabel(dist),
+		distanceText: hasExactDistance ? formatDistanceLabel(dist) : (i18n.isBangla ? 'দূরত্ব অনুপলব্ধ' : 'Distance N/A'),
 		etaText: formatEtaLabel(minMinutes, maxMinutes, false),
 		etaShortText: formatEtaLabel(minMinutes, maxMinutes, true),
-		isFar: dist > 25
+		isFar: hasExactDistance && dist > 25
 	};
 }

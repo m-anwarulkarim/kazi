@@ -99,6 +99,8 @@ type RequestPayoutRequest struct {
 	AccountName   string `json:"account_name,omitempty"`
 	BankName      string `json:"bank_name,omitempty"`
 	SaveAccount   bool   `json:"save_account,omitempty"`
+
+	IdempotencyKey string `json:"-"`
 }
 
 type PayoutSummary struct {
@@ -119,6 +121,14 @@ type PayoutSummary struct {
 	MaxDailyPayout      int64                  `json:"max_daily_payout"`
 	TodayPayouts        int64                  `json:"today_payouts"`
 	SavedPayoutAccount  *MerchantPayoutAccount `json:"saved_payout_account,omitempty"`
+
+	InstantAvailable      int64  `json:"instant_available"`
+	SettledAvailable      int64  `json:"settled_available"`
+	Reserve               int64  `json:"reserve"`
+	ClawbackDue           int64  `json:"clawback_due"`
+	UnsettledLegacyOrders int64  `json:"unsettled_legacy_orders"`
+	SettlementCycle       string `json:"settlement_cycle"`
+	CycleStart            string `json:"cycle_start"`
 }
 
 type MerchantCommissionEntry struct {
@@ -224,6 +234,18 @@ type KDSOrder struct {
 	PaymentMethod string     `json:"payment_method,omitempty"`
 	PaymentStatus string     `json:"payment_status,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
+
+	// OrderType is delivery | scheduled | pickup | dine_in. RequiresRider is false for pickup/dine_in.
+	OrderType     string `json:"order_type"`
+	RequiresRider bool   `json:"requires_rider"`
+	// AutoCancelAt (RFC3339) is when a still-pending order is auto-cancelled; nil when not pending or disabled.
+	AutoCancelAt *string `json:"auto_cancel_at"`
+
+	MerchantLat     *float64 `json:"merchant_lat,omitempty"`
+	MerchantLng     *float64 `json:"merchant_lng,omitempty"`
+	RiderLat        *float64 `json:"rider_lat,omitempty"`
+	RiderLng        *float64 `json:"rider_lng,omitempty"`
+	RiderLocationAt *string  `json:"rider_location_updated_at,omitempty"`
 }
 
 type KDSItem struct {
@@ -234,7 +256,7 @@ type KDSItem struct {
 }
 
 type UpdatePrepTimeRequest struct {
-	PrepTimeMin int `json:"prep_time_min" validate:"required,min=1,max=120"`
+	PrepTimeMin int `json:"prep_time_min" validate:"required,min=1,max=240"`
 }
 
 // ── Staff ───────────────────────────────────────────────────────────

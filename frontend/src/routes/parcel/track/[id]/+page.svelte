@@ -59,8 +59,12 @@
 	let markers = $derived.by<MapMarker[]>(() => {
 		if (!parcel) return [];
 		const list: MapMarker[] = [
-			{ id: 'p', lat: Number(parcel.pickup_lat) || 23.7465, lng: Number(parcel.pickup_lng) || 90.3742, kind: 'restaurant', label: i18n.isBangla ? 'পিকআপ' : 'Pickup' },
-			{ id: 'd', lat: Number(parcel.dropoff_lat) || 23.7925, lng: Number(parcel.dropoff_lng) || 90.4078, kind: 'customer', label: i18n.isBangla ? 'গন্তব্য' : 'Dropoff' }
+			...(Number(parcel.pickup_lat) && Number(parcel.pickup_lng)
+				? [{ id: 'p', lat: Number(parcel.pickup_lat), lng: Number(parcel.pickup_lng), kind: 'restaurant' as const, label: i18n.isBangla ? 'পিকআপ' : 'Pickup' }]
+				: []),
+			...(Number(parcel.dropoff_lat) && Number(parcel.dropoff_lng)
+				? [{ id: 'd', lat: Number(parcel.dropoff_lat), lng: Number(parcel.dropoff_lng), kind: 'customer' as const, label: i18n.isBangla ? 'গন্তব্য' : 'Dropoff' }]
+				: [])
 		];
 		if (parcel.driver_lat && parcel.driver_lng) {
 			list.push({
@@ -281,6 +285,7 @@
 					</div>
 				{/if}
 
+				{#if markers.length > 0}
 				<LeafletMap
 					center={[markers[0].lat, markers[0].lng]}
 					zoom={13}
@@ -288,6 +293,7 @@
 					polyline={markers.slice(0, 2).map((m) => [m.lat, m.lng])}
 					height="h-72"
 				/>
+				{/if}
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
 					<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">

@@ -21,13 +21,22 @@ export class ApiError extends Error {
 	status: number;
 	code?: string;
 	errors?: Record<string, string[]>;
+	/** Structured error detail when the server sends `error: { code, ...extra }` (e.g. dispatch 409 confirmations). */
+	extra?: Record<string, unknown>;
 
-	constructor(status: number, message: string, code?: string, errors?: Record<string, string[]>) {
+	constructor(
+		status: number,
+		message: string,
+		code?: string,
+		errors?: Record<string, string[]>,
+		extra?: Record<string, unknown>
+	) {
 		super(message);
 		this.name = 'ApiError';
 		this.status = status;
 		this.code = code;
 		this.errors = errors;
+		this.extra = extra;
 	}
 }
 
@@ -111,12 +120,16 @@ class ApiClient {
 			} catch {
 				// non-JSON response
 			}
-			throw new ApiError(
-				res.status,
-				body?.error || body?.message || `Request failed (${res.status})`,
-				undefined,
-				body?.errors
-			);
+			// `error` is usually a string, but some endpoints send a structured object ({ code, ... }).
+			const rawError = body?.error as unknown;
+			const extra =
+				rawError && typeof rawError === 'object' ? (rawError as Record<string, unknown>) : undefined;
+			const code = extra && typeof extra.code === 'string' ? extra.code : undefined;
+			const message =
+				(typeof rawError === 'string' && rawError) ||
+				(typeof body?.message === 'string' && body.message) ||
+				`Request failed (${res.status})`;
+			throw new ApiError(res.status, message, code, body?.errors, extra);
 		}
 		return res.json();
 	}

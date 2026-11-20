@@ -1,602 +1,355 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
-	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
-	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { toast } from 'svelte-sonner';
-	import { printContent } from '$lib/utils/print';
-	import { generateKOT } from '$lib/components/print/kot-template';
+	/**
+	 * Kitchen Display System. Built on F1's shared lib: `Poller` (via KdsBoard), the single `sound` manager,
+	 * `OrderActions` / `OrderDialogs` (accept confirm + reject reason dialog, no window.prompt), `LiveIndicator`.
+	 * Statuses use `normalizeOrderStatus` (on_the_way stays its own status).
+	 */
+	import { onMount } from 'svelte';
 	import {
-		CookingPot,
-		Clock,
-		CheckCircle2,
-		Flame,
-		RefreshCw,
-		Plus,
-		Minus,
-		KeyRound,
+		AlertTriangle,
 		Bike,
-		Printer,
-		XCircle,
-		AlertTriangle
+		CheckCircle2,
+		CookingPot,
+		Flame,
+		Kanban,
+		LayoutGrid,
+		PackageCheck,
+		RefreshCw,
+		Search,
+		ArrowUpDown,
+		Volume2,
+		VolumeX,
+		X
 	} from 'lucide-svelte';
+	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { clock } from '../_lib/clock.svelte';
+	import { sound } from '../_lib/sound.svelte';
+	import { tr, waitingMinutes } from '../_lib/format';
+	import { KdsBoard, type KdsTicket } from '../_lib/kds.svelte';
+	import LiveIndicator from '../_components/LiveIndicator.svelte';
+	import OrderDialogs from '../_components/OrderDialogs.svelte';
+	import KdsTicketCard from '../_components/KdsTicketCard.svelte';
 
-	interface KDSItem {
-		name?: string;
-		item_name?: string;
-		quantity: number;
-		notes?: string;
-		special_instructions?: string;
-		addons?: Array<{ addon_name?: string; name?: string; price?: number }>;
-	}
+	type Tab = 'all' | 'new' | 'cooking' | 'ready' | 'transit' | 'history';
+	type View = 'grid' | 'kanban';
+	type Filter = 'all' | 'overdue' | 'no_rider';
 
-	interface KDSOrder {
-		order_id: string;
-		order_number: string;
-		status: string;
-		elapsed_sec?: number;
-		elapsed_seconds?: number;
-		prep_time_min: number;
-		handover_pin?: string;
-		delivery_notes?: string;
-		driver_id?: string;
-		grand_total?: number;
-		payment_method?: string;
-		payment_status?: string;
-		created_at: string;
-		items: KDSItem[];
-	}
+	const board = new KdsBoard();
+	const poller = board.poller;
 
-	let loading = $state(true);
-	let refreshing = $state(false);
-	let orders = $state<KDSOrder[]>([]);
-	let updatingOrderId = $state<string | null>(null);
-	let adjustingOrderId = $state<string | null>(null);
-	let dispatchingOrderId = $state<string | null>(null);
-	let soundEnabled = $state(true);
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
-	let knownNewIds = new Set<string>();
-	let initialLoaded = false;
+	let view = $state<View>('grid');
+	let tab = $state<Tab>('all');
+	let query = $state('');
+	let filter = $state<Filter>('all');
+	let fifo = $state(true);
 
-	let newOrders = $derived(
-		orders.filter((o) =>
-			['pending', 'placed', 'confirmed'].includes((o.status || '').toLowerCase())
-		)
-	);
-	let preparingOrders = $derived(
-		orders.filter((o) => (o.status || '').toLowerCase() === 'preparing')
-	);
-	let readyOrders = $derived(
-		orders.filter((o) => (o.status || '').toLowerCase() === 'ready')
-	);
+	const isNew = (t: KdsTicket) => t.status === 'PLACED' || t.status === 'ACCEPTED_BY_RESTAURANT';
+	const isCooking = (t: KdsTicket) => t.status === 'PREPARING';
+	const isReady = (t: KdsTicket) => t.status === 'READY_FOR_PICKUP';
+	const isTransit = (t: KdsTicket) => t.status === 'PICKED_UP' || t.status === 'ON_THE_WAY';
+	const isHistory = (t: KdsTicket) => t.status === 'DELIVERED' || t.status === 'CANCELLED' || t.status === 'REFUNDED';
+	const isOverdue = (t: KdsTicket) => (isNew(t) || isCooking(t)) && waitingMinutes(t.created_at, clock.now) > t.prep_time_min;
 
-	let columns = $derived([
-		{
-			key: 'new',
-			title: i18n.isBangla ? 'নতুন অর্ডার' : 'New Orders',
-			color: 'border-amber-200/90 bg-amber-50/40',
-			list: newOrders,
-			next: 'preparing',
-			btnLabel: i18n.isBangla ? 'রান্না শুরু করুন' : 'Start Cooking',
-			btnClass: 'bg-amber-500 hover:bg-amber-600 text-slate-950'
-		},
-		{
-			key: 'preparing',
-			title: i18n.isBangla ? 'রান্না চলছে' : 'Preparing',
-			color: 'border-violet-200/90 bg-violet-50/40',
-			list: preparingOrders,
-			next: 'ready',
-			btnLabel: i18n.isBangla ? 'পিকআপের জন্য প্রস্তুত' : 'Mark Ready',
-			btnClass: 'bg-[#5B4DFF] hover:bg-[#4838F5] text-white'
-		},
-		{
-			key: 'ready',
-			title: i18n.isBangla ? 'পিকআপ প্রস্তুত' : 'Ready for Pickup',
-			color: 'border-emerald-200/90 bg-emerald-50/40',
-			list: readyOrders,
-			next: 'picked_up',
-			btnLabel: i18n.isBangla ? 'রাইডারের কাছে হস্তান্তর' : 'Hand Over to Rider',
-			btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
-		}
+	const newT = $derived(board.tickets.filter(isNew));
+	const cookingT = $derived(board.tickets.filter(isCooking));
+	const readyT = $derived(board.tickets.filter(isReady));
+	const transitT = $derived(board.tickets.filter(isTransit));
+	const historyT = $derived(board.tickets.filter(isHistory));
+	const activeT = $derived(board.tickets.filter((t) => !isHistory(t)));
+	const overdueCount = $derived(activeT.filter(isOverdue).length);
+
+	const tabs = $derived([
+		{ key: 'all' as Tab, label: tr('All active', 'সকল সক্রিয়'), count: activeT.length, icon: LayoutGrid },
+		{ key: 'new' as Tab, label: tr('New', 'নতুন'), count: newT.length, icon: CookingPot },
+		{ key: 'cooking' as Tab, label: tr('Cooking', 'রান্না চলছে'), count: cookingT.length, icon: Flame },
+		{ key: 'ready' as Tab, label: tr('Ready', 'প্রস্তুত'), count: readyT.length, icon: CheckCircle2 },
+		{ key: 'transit' as Tab, label: tr('On the way', 'পথে'), count: transitT.length, icon: Bike },
+		{ key: 'history' as Tab, label: tr('History (24h)', 'ইতিহাস (২৪ ঘণ্টা)'), count: historyT.length, icon: PackageCheck }
 	]);
 
-	function elapsedMinutes(ord: KDSOrder): number {
-		const sec = ord.elapsed_sec ?? ord.elapsed_seconds ?? 0;
-		return Math.max(0, Math.floor(sec / 60));
-	}
-
-	function formatElapsed(ord: KDSOrder): string {
-		const mins = elapsedMinutes(ord);
-		if (mins < 60) {
-			return i18n.isBangla ? `${formatNumber(mins)} মি. আগে` : `${mins}m ago`;
-		}
-		const hrs = Math.floor(mins / 60);
-		const rem = mins % 60;
-		return i18n.isBangla
-			? `${formatNumber(hrs)} ঘ. ${formatNumber(rem)} মি. আগে`
-			: `${hrs}h ${rem}m ago`;
-	}
-
-	function isOverdue(ord: KDSOrder, colKey: string): boolean {
-		if (colKey === 'ready') return false;
-		const prepMin = ord.prep_time_min || 20;
-		return elapsedMinutes(ord) > prepMin;
-	}
-
-	function playChime() {
-		if (!soundEnabled || typeof window === 'undefined') return;
-		try {
-			const AudioCtx =
-				window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-			if (!AudioCtx) return;
-			const ctx = new AudioCtx();
-			const now = ctx.currentTime;
-			[880, 1174.66].forEach((freq, idx) => {
-				const osc = ctx.createOscillator();
-				const gain = ctx.createGain();
-				osc.type = 'sine';
-				osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-				gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
-				gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.14 + 0.02);
-				gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.25);
-				osc.connect(gain);
-				gain.connect(ctx.destination);
-				osc.start(now + idx * 0.14);
-				osc.stop(now + idx * 0.14 + 0.27);
-			});
-		} catch {
-			// Ignore autoplay block
-		}
-	}
-
-	function handleSoundEvent(e: Event) {
-		const ce = e as CustomEvent<boolean>;
-		if (typeof ce.detail === 'boolean') soundEnabled = ce.detail;
-	}
-
-	async function loadKDS(manual = false) {
-		if (manual) refreshing = true;
-		try {
-			const res = await api.get<KDSOrder[]>('/restaurants/my/kds/orders');
-			if (res.success) {
-				const list = Array.isArray(res.data) ? res.data : [];
-				const currentNewIds = list
-					.filter((o) => ['pending', 'placed', 'confirmed'].includes((o.status || '').toLowerCase()))
-					.map((o) => o.order_id);
-
-				if (initialLoaded) {
-					const hasNew = currentNewIds.some((id) => !knownNewIds.has(id));
-					if (hasNew) {
-						playChime();
-						toast.info(i18n.isBangla ? 'কিচেনে নতুন অর্ডার এসেছে!' : 'New kitchen ticket arrived!');
-					}
-				}
-				knownNewIds = new Set(currentNewIds);
-				initialLoaded = true;
-				orders = list;
-			} else if (manual) {
-				toast.error(
-					res.message ||
-						res.error ||
-						(i18n.isBangla ? 'কেডিএস ডেটা লোড ব্যর্থ' : 'Failed to load KDS orders')
-				);
-			}
-		} catch {
-			if (manual) {
-				toast.error(i18n.isBangla ? 'সার্ভার ত্রুটি' : 'Server connection error');
-			}
-		} finally {
-			loading = false;
-			refreshing = false;
-		}
-	}
-
-	async function advanceStatus(ord: KDSOrder, nextStatus: string, notes?: string) {
-		try {
-			updatingOrderId = ord.order_id;
-			const res = await api.put(`/orders/${ord.order_id}/status`, {
-				status: nextStatus,
-				notes: notes || `KDS status updated to ${nextStatus}`
-			});
-			if (res.success) {
-				const labels: Record<string, string> = i18n.isBangla
-					? {
-							preparing: 'রান্না শুরু হয়েছে',
-							ready: 'পিকআপের জন্য প্রস্তুত',
-							picked_up: 'রাইডারের কাছে হস্তান্তর সম্পন্ন',
-							cancelled: 'অর্ডার বাতিল করা হয়েছে'
-						}
-					: {
-							preparing: 'Started cooking',
-							ready: 'Marked ready for pickup',
-							picked_up: 'Handed over to rider',
-							cancelled: 'Order cancelled'
-						};
-				toast.success(`#${ord.order_number} — ${labels[nextStatus] || nextStatus}`);
-				await loadKDS();
-			} else {
-				toast.error(
-					res.message ||
-						res.error ||
-						(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ' : 'Status update failed')
-				);
-			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভার ত্রুটি' : 'Server error');
-		} finally {
-			updatingOrderId = null;
-		}
-	}
-
-	async function rejectTicket(ord: KDSOrder) {
-		const promptMsg = i18n.isBangla
-			? `অর্ডার #${ord.order_number} বাতিল করতে চান? কারণ লিখুন (ঐচ্ছিক):`
-			: `Cancel Order #${ord.order_number}? Enter reason (optional):`;
-		const reason = window.prompt(promptMsg, i18n.isBangla ? 'আইটেম স্টকে নেই' : 'Item out of stock');
-		if (reason === null) return;
-		await advanceStatus(ord, 'cancelled', reason.trim() || 'Rejected from KDS');
-	}
-
-	async function adjustPrepTime(ord: KDSOrder, delta: number) {
-		const next = Math.max(5, Math.min(120, (ord.prep_time_min || 20) + delta));
-		if (next === ord.prep_time_min) return;
-		try {
-			adjustingOrderId = ord.order_id;
-			const res = await api.put(`/restaurants/my/kds/orders/${ord.order_id}/prep-time`, {
-				prep_time_min: next
-			});
-			if (res.success) {
-				orders = orders.map((o) =>
-					o.order_id === ord.order_id ? { ...o, prep_time_min: next } : o
-				);
-				toast.success(
-					i18n.isBangla
-						? `প্রিপারেশন সময় ${formatNumber(next)} মিনিট সেট হয়েছে`
-						: `Prep time updated to ${next} min`
-				);
-			} else {
-				toast.error(
-					res.message ||
-						res.error ||
-						(i18n.isBangla ? 'সময় আপডেট করা যায়নি' : 'Failed to update prep time')
-				);
-			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সময় আপডেট করা যায়নি' : 'Server error updating prep time');
-		} finally {
-			adjustingOrderId = null;
-		}
-	}
-
-	async function dispatchRider(ord: KDSOrder) {
-		try {
-			dispatchingOrderId = ord.order_id;
-			const res = await api.post<any>(`/restaurants/my/orders/${ord.order_id}/dispatch-rider`, {
-				auto_assign: true
-			});
-			if (res.success) {
-				toast.success(
-					res.message ||
-						(i18n.isBangla
-							? `অর্ডার #${ord.order_number}-এর জন্য রাইডার ডাকা হয়েছে!`
-							: `Rider dispatched for Order #${ord.order_number}!`)
-				);
-				await loadKDS();
-			} else {
-				toast.error(
-					res.message ||
-						res.error ||
-						(i18n.isBangla ? 'রাইডার ডিসপ্যাচ ব্যর্থ হয়েছে' : 'Rider dispatch failed')
-				);
-			}
-		} catch {
-			toast.error(
-				i18n.isBangla ? 'রাইডার ডাকার সময় সার্ভার ত্রুটি' : 'Server error dispatching rider'
+	function refine(list: KdsTicket[]): KdsTicket[] {
+		let out = list;
+		if (filter === 'overdue') out = out.filter(isOverdue);
+		else if (filter === 'no_rider') out = out.filter((t) => t.requires_rider && !t.driver_id && !t.rider_id && !isHistory(t));
+		const q = query.trim().toLowerCase();
+		if (q) {
+			out = out.filter(
+				(t) =>
+					t.order_number.toLowerCase().includes(q) ||
+					(t.delivery_notes ?? '').toLowerCase().includes(q) ||
+					t.items.some((i) => i.item_name.toLowerCase().includes(q) || (i.notes ?? '').toLowerCase().includes(q))
 			);
-		} finally {
-			dispatchingOrderId = null;
 		}
+		const dir = fifo ? 1 : -1;
+		return [...out].sort((a, b) => (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir);
 	}
 
-	function printTicketKOT(ord: KDSOrder) {
-		const kotOrder = {
-			order_number: ord.order_number,
-			created_at: ord.created_at,
-			delivery_notes: ord.delivery_notes,
-			handover_pin: ord.handover_pin,
-			items: (ord.items || []).map((it) => ({
-				item_name: it.item_name || it.name || (i18n.isBangla ? 'আইটেম' : 'Item'),
-				quantity: it.quantity,
-				notes: it.notes || it.special_instructions,
-				addons: it.addons
-			}))
-		};
-		printContent(generateKOT(kotOrder, i18n.locale), `KOT #${ord.order_number}`);
+	const shown = $derived(
+		refine(
+			{ all: activeT, new: newT, cooking: cookingT, ready: readyT, transit: transitT, history: historyT }[tab]
+		)
+	);
+
+	const columns = $derived([
+		{ key: 'new', title: tr('New orders', 'নতুন অর্ডার'), tone: 'border-amber-300/80 bg-amber-50/50', list: refine(newT) },
+		{ key: 'cooking', title: tr('Cooking', 'রান্না চলছে'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
+		{ key: 'ready', title: tr('Ready', 'প্রস্তুত'), tone: 'border-emerald-300/80 bg-emerald-50/50', list: refine(readyT) },
+		{ key: 'transit', title: tr('On the way', 'রাইডারের হাতে'), tone: 'border-cyan-300/80 bg-cyan-50/50', list: refine(transitT) }
+	]);
+
+	function setView(v: View) {
+		view = v;
+		try {
+			localStorage.setItem('kazi_merchant_kds_view', v);
+		} catch {
+			/* storage unavailable */
+		}
 	}
 
 	onMount(() => {
 		try {
-			soundEnabled = localStorage.getItem('kazi_merchant_sound_alerts') !== '0';
+			const saved = localStorage.getItem('kazi_merchant_kds_view');
+			if (saved === 'grid' || saved === 'kanban') view = saved;
 		} catch {
-			// ignore
+			/* ignore */
 		}
-		window.addEventListener('merchant-sound-changed', handleSoundEvent);
-		loadKDS();
-		pollTimer = setInterval(() => loadKDS(false), 8000);
+		const release = sound.retain();
+		const releaseClock = clock.retain();
+		void board.start();
+		return () => {
+			board.stop();
+			releaseClock();
+			release();
+		};
 	});
 
-	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('merchant-sound-changed', handleSoundEvent);
-		}
-	});
+	const pill =
+		'inline-flex items-center gap-1.5 px-4 min-h-11 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0';
 </script>
 
 <svelte:head>
-	<title>
-		{i18n.isBangla ? 'কিচেন ডিসপ্লে বোর্ড | KAZI Merchant' : 'Kitchen Display System (KDS) | KAZI Merchant'}
-	</title>
+	<title>{tr('Kitchen Display (KDS) | KAZI Merchant', 'কিচেন ডিসপ্লে (KDS) | KAZI Merchant')}</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-7xl mx-auto">
-	<!-- Header -->
-	<div class="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-200/80">
-		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
-				<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
-					<CookingPot class="w-5 h-5" />
-				</div>
-				<span>{i18n.isBangla ? 'কিচেন ডিসপ্লে বোর্ড' : 'Kitchen Display System (KDS)'}</span>
-			</h1>
-			<p class="text-xs text-slate-500 mt-1 flex items-center gap-2">
-				<span class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-					{i18n.isBangla ? 'লাইভ' : 'Live'}
-				</span>
-				<span>·</span>
-				<span>
-					{i18n.isBangla
-						? 'প্রতি ৮ সেকেন্ডে অটো-রিফ্রেশ · এক ক্লিকে প্রিপ সময় ও কিচেন স্ট্যাটাস নিয়ন্ত্রণ'
-						: 'Auto-refreshes every 8s · One-click prep time & kitchen status control'}
-				</span>
-			</p>
+<OrderDialogs actions={board.actions} />
+
+<div class="space-y-5 max-w-7xl mx-auto px-2 sm:px-4 pb-12">
+	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+		<div class="flex items-center gap-3">
+			<div class="w-12 h-12 rounded-2xl bg-linear-to-tr from-[#5B4DFF] to-violet-500 text-white flex items-center justify-center shadow-md shadow-[#5B4DFF]/20">
+				<CookingPot class="w-6 h-6" />
+			</div>
+			<div>
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{tr('Kitchen Display', 'কিচেন ডিসপ্লে')}</h1>
+				<p class="text-xs text-slate-500 mt-0.5">
+					{tr('Live tickets, prep timers and rider handover', 'লাইভ টিকিট, প্রস্তুতির টাইমার ও রাইডার হ্যান্ডওভার')}
+				</p>
+			</div>
 		</div>
-		<Button
-			variant="outline"
-			size="sm"
-			onclick={() => loadKDS(true)}
-			disabled={refreshing}
-			class="rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer h-9 gap-1.5"
-		>
-			<RefreshCw class="w-3.5 h-3.5 {refreshing || loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-			{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
-		</Button>
+
+		<div class="flex items-center gap-2 flex-wrap">
+			<LiveIndicator
+				failed={poller.failed}
+				hidden={poller.hidden}
+				paused={poller.paused}
+				lastUpdated={poller.lastUpdated}
+				errorMessage={poller.errorMessage}
+				onretry={() => board.refresh()}
+			/>
+			<button
+				type="button"
+				onclick={() => sound.toggle()}
+				aria-pressed={sound.enabled}
+				class="{pill} {sound.enabled ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-100 border-slate-300 text-slate-500'}"
+				aria-label={sound.enabled ? tr('Mute new-ticket sound', 'নতুন টিকিটের সাউন্ড বন্ধ করুন') : tr('Turn on new-ticket sound', 'নতুন টিকিটের সাউন্ড চালু করুন')}
+			>
+				{#if sound.enabled}<Volume2 class="w-4 h-4" />{:else}<VolumeX class="w-4 h-4" />{/if}
+				<span class="hidden sm:inline">{sound.enabled ? tr('Sound on', 'সাউন্ড চালু') : tr('Muted', 'নিঃশব্দ')}</span>
+			</button>
+			<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label={tr('Layout', 'লেআউট')}>
+				<button
+					type="button"
+					onclick={() => setView('grid')}
+					aria-pressed={view === 'grid'}
+					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'grid' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
+				>
+					<LayoutGrid class="w-4 h-4" />{tr('Tabs', 'ট্যাব')}
+				</button>
+				<button
+					type="button"
+					onclick={() => setView('kanban')}
+					aria-pressed={view === 'kanban'}
+					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'kanban' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
+				>
+					<Kanban class="w-4 h-4" />{tr('Board', 'বোর্ড')}
+				</button>
+			</div>
+			<Button
+				variant="outline"
+				onclick={() => board.refresh()}
+				disabled={poller.refreshing}
+				class="rounded-xl min-h-11 px-4 text-xs font-bold cursor-pointer gap-1.5"
+				aria-label={tr('Refresh tickets', 'টিকিট রিফ্রেশ করুন')}
+			>
+				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<span class="hidden sm:inline">{tr('Refresh', 'রিফ্রেশ')}</span>
+			</Button>
+		</div>
 	</div>
 
-	<!-- Kanban 3-Column Board -->
-	{#if loading}
-		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
-			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">
-				{i18n.isBangla ? 'কিচেন টিকেট লোড হচ্ছে...' : 'Loading kitchen tickets...'}
-			</p>
+	{#if sound.enabled && sound.blocked}
+		<button
+			type="button"
+			onclick={() => sound.unlock()}
+			class="w-full min-h-12 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-sm font-black cursor-pointer flex items-center justify-center gap-2"
+		>
+			<Volume2 class="w-5 h-5" />{tr('Tap here to enable the new-order sound', 'নতুন অর্ডারের সাউন্ড চালু করতে এখানে ট্যাপ করুন')}
+		</button>
+	{/if}
+
+	{#if board.enrichmentMissing && !poller.loading}
+		<p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+			{tr(
+				'Order type and auto-cancel timers are still loading for some tickets.',
+				'কিছু টিকিটের অর্ডারের ধরন ও স্বয়ংক্রিয় বাতিলের টাইমার এখনো লোড হচ্ছে।'
+			)}
+		</p>
+	{/if}
+
+	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+		<div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+			<div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">{tr('New tickets', 'নতুন টিকিট')}</div>
+			<div class="text-3xl font-black text-amber-950 mt-0.5">{formatNumber(newT.length)}</div>
 		</div>
+		<div class="p-4 rounded-2xl bg-violet-50/70 border border-violet-200">
+			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{tr('Cooking', 'রান্না চলছে')}</div>
+			<div class="text-3xl font-black text-violet-950 mt-0.5">{formatNumber(cookingT.length)}</div>
+		</div>
+		<div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+			<div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{tr('Ready', 'প্রস্তুত')}</div>
+			<div class="text-3xl font-black text-emerald-950 mt-0.5">{formatNumber(readyT.length)}</div>
+		</div>
+		<div class="p-4 rounded-2xl border {overdueCount > 0 ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-200/50' : 'bg-slate-50 border-slate-200'}">
+			<div class="text-[11px] font-bold uppercase tracking-wider {overdueCount > 0 ? 'text-rose-800' : 'text-slate-500'}">{tr('Overdue', 'বিলম্বিত')}</div>
+			<div class="text-3xl font-black mt-0.5 {overdueCount > 0 ? 'text-rose-600' : 'text-slate-700'}">{formatNumber(overdueCount)}</div>
+		</div>
+	</div>
+
+	<div class="p-3 rounded-2xl bg-white border border-slate-200 flex flex-col md:flex-row gap-3 md:items-center">
+		<div class="relative flex-1">
+			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+			<input
+				type="search"
+				bind:value={query}
+				aria-label={tr('Search tickets', 'টিকিট খুঁজুন')}
+				placeholder={tr('Search order #, item or note…', 'অর্ডার #, খাবার বা নোট দিয়ে খুঁজুন…')}
+				class="w-full pl-9 pr-10 min-h-11 rounded-xl text-sm bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+			/>
+			{#if query}
+				<button
+					type="button"
+					onclick={() => (query = '')}
+					class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+					aria-label={tr('Clear search', 'সার্চ মুছুন')}
+				>
+					<X class="w-4 h-4" />
+				</button>
+			{/if}
+		</div>
+		<div class="flex items-center gap-2 overflow-x-auto">
+			<button
+				type="button"
+				aria-pressed={filter === 'overdue'}
+				onclick={() => (filter = filter === 'overdue' ? 'all' : 'overdue')}
+				class="{pill} {filter === 'overdue' ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-slate-200 text-slate-600'}"
+			>
+				<AlertTriangle class="w-4 h-4 text-rose-500" />{tr('Overdue only', 'শুধু বিলম্বিত')}
+			</button>
+			<button
+				type="button"
+				aria-pressed={filter === 'no_rider'}
+				onclick={() => (filter = filter === 'no_rider' ? 'all' : 'no_rider')}
+				class="{pill} {filter === 'no_rider' ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-white border-slate-200 text-slate-600'}"
+			>
+				<Bike class="w-4 h-4 text-amber-600" />{tr('Needs rider', 'রাইডার লাগবে')}
+			</button>
+			<button
+				type="button"
+				onclick={() => (fifo = !fifo)}
+				class="{pill} bg-white border-slate-200 text-slate-600"
+				title={fifo ? tr('Oldest tickets first', 'পুরনো টিকিট আগে') : tr('Newest tickets first', 'নতুন টিকিট আগে')}
+			>
+				<ArrowUpDown class="w-4 h-4 text-[#5B4DFF]" />{fifo ? tr('Oldest first', 'পুরনো আগে') : tr('Newest first', 'নতুন আগে')}
+			</button>
+		</div>
+	</div>
+
+	{#if poller.loading}
+		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200" role="status">
+			<div class="w-12 h-12 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+			<p class="text-xs font-bold text-slate-500">{tr('Syncing kitchen tickets…', 'কিচেন টিকিট সিঙ্ক হচ্ছে…')}</p>
+		</div>
+	{:else if !poller.hasLoadedOnce && poller.failed}
+		<div class="py-20 text-center bg-white rounded-3xl border border-rose-200 space-y-3" role="alert">
+			<AlertTriangle class="w-8 h-8 text-rose-500 mx-auto" />
+			<p class="text-sm font-bold text-slate-800">{poller.errorMessage || tr('Could not load tickets', 'টিকিট লোড করা যায়নি')}</p>
+			<Button onclick={() => board.refresh()} class="min-h-11 rounded-xl bg-[#5B4DFF] text-white font-bold cursor-pointer">
+				{tr('Try again', 'আবার চেষ্টা করুন')}
+			</Button>
+		</div>
+	{:else if view === 'grid'}
+		<div class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200" role="tablist" aria-label={tr('Ticket status', 'টিকিটের অবস্থা')}>
+			{#each tabs as t (t.key)}
+				{@const Icon = t.icon}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === t.key}
+					onclick={() => (tab = t.key)}
+					class="inline-flex items-center gap-2 px-4 min-h-12 rounded-2xl text-xs font-black border cursor-pointer shrink-0 {tab === t.key
+						? 'bg-white border-[#5B4DFF] text-[#5B4DFF] shadow-xs'
+						: 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'}"
+				>
+					<Icon class="w-4 h-4" />{t.label}
+					<span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-200 text-slate-700">{formatNumber(t.count)}</span>
+				</button>
+			{/each}
+		</div>
+
+		{#if shown.length === 0}
+			<div class="py-20 text-center bg-white rounded-3xl border border-slate-200 space-y-2">
+				<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
+				<h3 class="font-bold text-slate-800 text-sm">{tr('No kitchen tickets here', 'এখানে কোনো কিচেন টিকিট নেই')}</h3>
+				<p class="text-xs text-slate-400 max-w-sm mx-auto">
+					{query
+						? tr(`No tickets match "${query}"`, `"${query}" এর সাথে মিলে এমন কোনো টিকিট নেই`)
+						: tr('New orders appear here automatically.', 'নতুন অর্ডার এলে এখানে নিজে থেকেই দেখা যাবে।')}
+				</p>
+			</div>
+		{:else}
+			<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+				{#each shown as t (t.id)}
+					<KdsTicketCard ticket={t} actions={board.actions} prepBusy={board.prepBusy === t.id} onprep={(d) => board.adjustPrep(t, d)} />
+				{/each}
+			</div>
+		{/if}
 	{:else}
-		<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+		<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 			{#each columns as col (col.key)}
-				<div class="rounded-3xl border {col.color} p-4 space-y-3 min-h-[440px]">
+				<section class="rounded-3xl border {col.tone} p-3.5 space-y-3 min-h-80 flex flex-col" aria-label={col.title}>
 					<div class="flex items-center justify-between pb-2.5 border-b border-slate-200/70">
-						<h2 class="font-black text-sm text-slate-900">{col.title}</h2>
-						<Badge class="bg-white text-slate-800 border border-slate-200/80 font-mono">
-							{formatNumber(col.list.length)}
-						</Badge>
+						<h2 class="font-black text-sm text-slate-900 truncate">{col.title}</h2>
+						<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 font-mono text-xs font-bold">{formatNumber(col.list.length)}</span>
 					</div>
-
-					{#if col.list.length === 0}
-						<div class="py-14 text-center text-xs text-slate-400">
-							{i18n.isBangla ? 'এই কলামে কোনো অর্ডার নেই' : 'No tickets in this stage'}
-						</div>
-					{:else}
-						{#each col.list as ord (ord.order_id)}
-							{@const overdue = isOverdue(ord, col.key)}
-							{@const isBusy = updatingOrderId === ord.order_id}
-							<Card
-								class="rounded-2xl bg-white shadow-xs transition-all {overdue
-									? 'border-rose-300 ring-1 ring-rose-100'
-									: 'border-slate-200/80'}"
-							>
-								<CardContent class="p-4 space-y-3">
-									<!-- Top Row: Order # + Elapsed + KOT -->
-									<div class="flex items-center justify-between gap-2">
-										<div class="flex items-center gap-1.5 min-w-0">
-											<span class="font-mono font-black text-sm text-slate-900 truncate">
-												#{ord.order_number}
-											</span>
-											{#if overdue}
-												<span
-													class="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md shrink-0"
-													title={i18n.isBangla ? 'নির্ধারিত প্রিপ সময় অতিক্রান্ত' : 'Exceeded prep SLA'}
-												>
-													<AlertTriangle class="w-2.5 h-2.5" />
-													{i18n.isBangla ? 'বিলম্বিত' : 'SLA'}
-												</span>
-											{/if}
-										</div>
-										<div class="flex items-center gap-1.5 shrink-0">
-											<Badge
-												class="text-[10px] font-mono {overdue
-													? 'bg-rose-50 text-rose-700 border border-rose-200'
-													: 'bg-slate-100 text-slate-700 border border-slate-200/60'}"
-											>
-												<Clock class="w-3 h-3 mr-1" />
-												{formatElapsed(ord)}
-											</Badge>
-											<button
-												type="button"
-												onclick={() => printTicketKOT(ord)}
-												class="p-1.5 rounded-lg border border-slate-200/80 hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700 transition-colors cursor-pointer"
-												title={i18n.isBangla ? 'কেওটি প্রিন্ট করুন' : 'Print KOT'}
-											>
-												<Printer class="w-3.5 h-3.5" />
-											</button>
-										</div>
-									</div>
-
-									<!-- Total + Payment + Rider Status -->
-									<div class="flex items-center justify-between text-[11px]">
-										<span class="font-mono font-bold text-slate-700">
-											{#if (ord.grand_total ?? 0) > 0}
-												{formatPrice(Math.round(ord.grand_total || 0))}
-											{/if}
-											{#if ord.payment_method}
-												<span class="uppercase text-slate-400 font-semibold ml-1">
-													({ord.payment_method})
-												</span>
-											{/if}
-										</span>
-										{#if ord.driver_id}
-											<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-												<Bike class="w-3 h-3" />
-												{i18n.isBangla ? 'রাইডার যুক্ত' : 'Rider Assigned'}
-											</span>
-										{/if}
-									</div>
-
-									<!-- Handover PIN (Preparing & Ready) -->
-									{#if ord.handover_pin && col.key !== 'new'}
-										<div class="px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
-											<span class="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
-												<KeyRound class="w-3.5 h-3.5 text-amber-600" />
-												{i18n.isBangla ? 'হ্যান্ডওভার পিন' : 'Handover PIN'}
-											</span>
-											<span class="font-mono text-sm font-black tracking-wider text-amber-700 bg-white px-2 py-0.5 rounded-md border border-amber-300">
-												{formatNumber(ord.handover_pin)}
-											</span>
-										</div>
-									{/if}
-
-									<!-- Items List -->
-									<div class="space-y-1.5 border-y border-slate-100 py-2.5">
-										{#each ord.items || [] as item}
-											<div>
-												<div class="text-xs flex items-center justify-between gap-2">
-													<span class="font-semibold text-slate-800">
-														<span class="font-mono font-black text-[#5B4DFF] mr-1">
-															{formatNumber(item.quantity)}×
-														</span>
-														{item.name || item.item_name || (i18n.isBangla ? 'আইটেম' : 'Item')}
-													</span>
-												</div>
-												{#if item.addons && item.addons.length > 0}
-													<p class="text-[10px] text-slate-500 pl-5 mt-0.5">
-														+ {item.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}
-													</p>
-												{/if}
-												{#if item.notes || item.special_instructions}
-													<p class="text-[10px] text-amber-700 italic pl-5 mt-0.5">
-														{i18n.isBangla ? 'নোট:' : 'Note:'} {item.notes || item.special_instructions}
-													</p>
-												{/if}
-											</div>
-										{/each}
-									</div>
-
-									{#if ord.delivery_notes}
-										<div class="px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-100 text-[11px] text-amber-800">
-											<span class="font-bold">{i18n.isBangla ? 'ডেলিভারি নোট:' : 'Delivery note:'}</span>
-											"{ord.delivery_notes}"
-										</div>
-									{/if}
-
-									<!-- Prep Time Control (New & Preparing) -->
-									{#if col.key !== 'ready'}
-										<div class="flex items-center justify-between text-xs">
-											<span class="text-slate-500 font-semibold flex items-center gap-1">
-												<Flame class="w-3.5 h-3.5 text-amber-500" />
-												{i18n.isBangla
-													? `প্রিপ: ${formatNumber(ord.prep_time_min || 20)} মি.`
-													: `Prep: ${ord.prep_time_min || 20} min`}
-											</span>
-											<div class="flex items-center gap-1">
-												<button
-													type="button"
-													onclick={() => adjustPrepTime(ord, -5)}
-													disabled={adjustingOrderId === ord.order_id}
-													class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer disabled:opacity-50"
-													title="-5 min"
-												>
-													<Minus class="w-3 h-3" />
-												</button>
-												<button
-													type="button"
-													onclick={() => adjustPrepTime(ord, 5)}
-													disabled={adjustingOrderId === ord.order_id}
-													class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer disabled:opacity-50"
-													title="+5 min"
-												>
-													<Plus class="w-3 h-3" />
-												</button>
-											</div>
-										</div>
-									{/if}
-
-									<!-- Action Buttons -->
-									<div class="space-y-2 pt-0.5">
-										<div class="flex items-center gap-2">
-											<Button
-												size="sm"
-												onclick={() => advanceStatus(ord, col.next)}
-												disabled={isBusy}
-												class="flex-1 rounded-xl {col.btnClass} text-xs font-bold cursor-pointer h-9"
-											>
-												<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-												{isBusy
-													? i18n.isBangla
-														? 'আপডেট হচ্ছে...'
-														: 'Updating...'
-													: col.btnLabel}
-											</Button>
-											{#if col.key === 'new'}
-												<Button
-													variant="outline"
-													size="sm"
-													onclick={() => rejectTicket(ord)}
-													disabled={isBusy}
-													class="rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 h-9 px-2.5 cursor-pointer"
-													title={i18n.isBangla ? 'অর্ডার বাতিল করুন' : 'Reject order'}
-												>
-													<XCircle class="w-4 h-4" />
-												</Button>
-											{/if}
-										</div>
-
-										{#if col.key === 'ready' && !ord.driver_id}
-											<Button
-												variant="outline"
-												size="sm"
-												onclick={() => dispatchRider(ord)}
-												disabled={dispatchingOrderId === ord.order_id}
-												class="w-full rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 text-xs font-bold h-8 gap-1.5 cursor-pointer"
-											>
-												<Bike class="w-3.5 h-3.5" />
-												{dispatchingOrderId === ord.order_id
-													? i18n.isBangla
-														? 'রাইডার খোঁজা হচ্ছে...'
-														: 'Finding rider...'
-													: i18n.isBangla
-														? 'নিকটস্থ রাইডার ডাকুন'
-														: 'Dispatch Nearby Rider'}
-											</Button>
-										{/if}
-									</div>
-								</CardContent>
-							</Card>
+					<div class="space-y-3 flex-1">
+						{#each col.list as t (t.id)}
+							<KdsTicketCard ticket={t} actions={board.actions} prepBusy={board.prepBusy === t.id} onprep={(d) => board.adjustPrep(t, d)} />
+						{:else}
+							<p class="py-12 text-center text-xs text-slate-400">{tr('No tickets in this stage', 'এই ধাপে কোনো টিকিট নেই')}</p>
 						{/each}
-					{/if}
-				</div>
+					</div>
+				</section>
 			{/each}
 		</div>
 	{/if}

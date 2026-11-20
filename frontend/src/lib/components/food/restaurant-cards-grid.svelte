@@ -158,7 +158,19 @@
                   <Clock class="w-3 h-3 text-emerald-400 mr-1" />
                   {restEta.etaText}
                 </Badge>
-                {#if restEta.distanceKm < 1.0}
+                {#if r.is_busy}
+                  <Badge
+                    class="bg-amber-500/90 backdrop-blur-md text-slate-950 border-0 text-[10px] font-black"
+                    title={i18n.isBangla
+                      ? "দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে"
+                      : "This store is busy — delivery may take a little longer"}
+                  >
+                    {i18n.isBangla
+                      ? `ব্যস্ত — প্রায় +${formatNumber(r.eta_extra_minutes || 15)} মিনিট`
+                      : `Busy — about +${r.eta_extra_minutes || 15} min`}
+                  </Badge>
+                {/if}
+                {#if restEta.distanceKm > 0 && restEta.distanceKm < 1.0}
                   <Badge
                     class="bg-emerald-500/80 backdrop-blur-md text-white border-0 text-[10px] font-bold"
                   >
@@ -188,6 +200,7 @@
               </button>
 
               <!-- Distance Chip -->
+{#if restEta.distanceKm >= 0}
               <div class="absolute bottom-3 right-3 pointer-events-none">
                 <span
                   class="px-2.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold backdrop-blur-md flex items-center gap-1"
@@ -197,6 +210,7 @@
                   {i18n.isBangla ? "দূরে" : "away"}
                 </span>
               </div>
+              {/if}
             </a>
 
             <!-- Content & Metadata -->
@@ -231,6 +245,7 @@
 
               <!-- Distance & ETA Info Row -->
               <div class="flex flex-wrap items-center gap-2">
+                {#if restEta.distanceKm >= 0}
                 <span
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/40 text-[10px] font-bold"
                 >
@@ -238,6 +253,7 @@
                   {restEta.distanceText}
                   {i18n.isBangla ? "দূরে" : "away"}
                 </span>
+                {/if}
                 <span
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-[10px] font-bold"
                 >

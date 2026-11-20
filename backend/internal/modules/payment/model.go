@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 const (
@@ -45,19 +46,7 @@ type RiderCashLimit struct {
 
 func (RiderCashLimit) TableName() string { return "rider_cash_limits" }
 
-type PaymentGatewayLog struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	OrderID    uuid.UUID `gorm:"type:uuid;index;not null" json:"order_id"`
-	Gateway    string    `gorm:"size:50;not null" json:"gateway"`
-	PaymentID  string    `gorm:"size:100;index" json:"payment_id"`
-	TrxID      *string   `gorm:"size:100;index" json:"trx_id,omitempty"`
-	Amount     int64     `gorm:"not null" json:"amount"`
-	Status     string    `gorm:"size:30;not null" json:"status"`
-	RawPayload *string   `gorm:"type:text" json:"-"`
-	CreatedAt  time.Time `gorm:"default:now();index" json:"created_at"`
-}
-
-func (PaymentGatewayLog) TableName() string { return "payment_gateway_logs" }
+type PaymentGatewayLog = models.PaymentGatewayLog
 
 func ToPaisa(amount float64) int64  { return int64(amount * 100) }
 func FromPaisa(paisa int64) float64 { return float64(paisa) / 100.0 }

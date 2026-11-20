@@ -57,6 +57,12 @@ type RecentOrderItem struct {
 	DriverID       *uuid.UUID `json:"driver_id,omitempty"`
 	DriverName     string     `json:"driver_name,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
+
+	DeliveryLat         *float64   `json:"delivery_lat,omitempty"`
+	DeliveryLng         *float64   `json:"delivery_lng,omitempty"`
+	RiderLat            *float64   `json:"rider_lat,omitempty"`
+	RiderLng            *float64   `json:"rider_lng,omitempty"`
+	RiderLocationUpdate *time.Time `json:"rider_location_updated_at,omitempty"`
 }
 
 type AdminOverviewResponse struct {
@@ -81,6 +87,7 @@ type OrderListQuery struct {
 	DateTo        string `json:"date_to"`
 	Page          int    `json:"page"`
 	Limit         int    `json:"limit"`
+	IsExport      bool   `json:"is_export"`
 }
 
 type OrderListResponse struct {

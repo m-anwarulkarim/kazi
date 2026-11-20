@@ -22,6 +22,21 @@ services:
           - /api
         strip_path: false
         preserve_host: true
+        plugins:
+          # Per-user bucket when a Bearer token is sent, otherwise per real client IP.
+          # Route-level on purpose: the SvelteKit app loads dozens of JS chunks per page view,
+          # so static assets must NOT share this API limiter (offices behind one NAT IP got 429s
+          # on /_app/immutable/*.js and the admin pages failed to load).
+          - name: rate-limiting
+            config:
+              limit_by: header
+              header_name: Authorization
+              second: 100
+              minute: 3000
+              hour: 100000
+              policy: local
+              fault_tolerant: true
+              hide_client_headers: false
 
       - name: media-route
         paths:
@@ -38,17 +53,20 @@ services:
           - /
         strip_path: false
         preserve_host: true
+        plugins:
+          # Generous per-IP guard for pages + static assets (abuse protection only)
+          - name: rate-limiting
+            config:
+              limit_by: ip
+              second: 1000
+              minute: 30000
+              hour: 500000
+              policy: local
+              fault_tolerant: true
+              hide_client_headers: false
 
     plugins:
-      # Global rate limiting (per consumer IP)
-      - name: rate-limiting
-        config:
-          second: 500
-          minute: 5000
-          hour: 50000
-          policy: local
-          fault_tolerant: true
-          hide_client_headers: false
+      # (rate limiting is configured per route above)
 
       # CORS
       - name: cors
@@ -57,8 +75,8 @@ services:
             - "http://localhost"
             - "http://localhost:3000"
             - "https://kazi.areabazar.com"
+            - "http://localhost:5173"
             - "https://kazi.com.bd"
-            - "^https?://.*$"
           methods:
             - GET
             - POST
@@ -112,14 +130,38 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          minute: 30
-          hour: 500
+          limit_by: ip
+          minute: 120
+          hour: 2000
           policy: local
           fault_tolerant: true
 
   # ----------------------------------------------------------
-  # Auth API — strict brute-force prevention
+  # Auth API — credential endpoints: strict per real client IP
+  # (mobile carriers share IPs, so limits stay brute-force-proof but not tiny)
   # ----------------------------------------------------------
+  - name: kazi-auth-sensitive
+    url: http://nginx:80
+    routes:
+      - name: auth-sensitive-route
+        paths:
+          - /api/v1/auth/login
+          - /api/v1/auth/register
+          - /api/v1/auth/google
+          - /api/v1/auth/otp
+          - /api/v1/auth/reset-password
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          limit_by: ip
+          second: 10
+          minute: 60
+          hour: 1000
+          policy: local
+          fault_tolerant: true
+
+  # Other auth endpoints (refresh, me, logout, addresses, profile)
   - name: kazi-auth
     url: http://nginx:80
     routes:
@@ -130,9 +172,11 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          second: 20
-          minute: 300
-          hour: 5000
+          limit_by: header
+          header_name: Authorization
+          second: 30
+          minute: 600
+          hour: 10000
           policy: local
           fault_tolerant: true
 
@@ -149,9 +193,11 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          second: 2
-          minute: 20
-          hour: 200
+          limit_by: header
+          header_name: Authorization
+          second: 5
+          minute: 60
+          hour: 600
           policy: local
           fault_tolerant: true
 
@@ -168,9 +214,11 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          second: 10
-          minute: 100
-          hour: 3000
+          limit_by: header
+          header_name: Authorization
+          second: 20
+          minute: 300
+          hour: 6000
           policy: local
           fault_tolerant: true
 
@@ -187,8 +235,10 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          minute: 20
-          hour: 200
+          limit_by: header
+          header_name: Authorization
+          minute: 60
+          hour: 600
           policy: local
           fault_tolerant: true
 
@@ -205,8 +255,10 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          minute: 120
-          hour: 3000
+          limit_by: header
+          header_name: Authorization
+          minute: 600
+          hour: 20000
           policy: local
           fault_tolerant: true
 

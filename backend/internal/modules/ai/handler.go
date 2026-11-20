@@ -133,9 +133,10 @@ func (h *AIHandler) PublicChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp, err := h.service.HandleChat(r.Context(), uuid.Nil, req)
+	userID := middleware.GetUserID(r)
+	resp, err := h.service.HandleChat(r.Context(), userID, req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "chat error")
+		response.Error(w, http.StatusInternalServerError, "chat error: "+err.Error())
 		return
 	}
 

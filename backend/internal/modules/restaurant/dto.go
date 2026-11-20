@@ -3,31 +3,33 @@ package restaurant
 import "github.com/google/uuid"
 
 type CreateRestaurantRequest struct {
-	Name             string    `json:"name" validate:"required,min=2,max=150"`
-	BusinessType     string    `json:"business_type,omitempty"`
-	Description      string    `json:"description,omitempty"`
-	CoverImageURL    string    `json:"cover_image_url,omitempty"`
-	LogoURL          string    `json:"logo_url,omitempty"`
-	FullAddress      string    `json:"full_address" validate:"required"`
-	Latitude         float64   `json:"latitude" validate:"required"`
-	Longitude        float64   `json:"longitude" validate:"required"`
-	ZoneID           uuid.UUID `json:"zone_id" validate:"required"`
-	CommissionRate   float64   `json:"commission_rate,omitempty"`
-	AvgPrepTime      int       `json:"avg_prep_time,omitempty"`
-	MinOrderAmount   float64   `json:"min_order_amount,omitempty"`
+	Name           string    `json:"name" validate:"required,min=2,max=150"`
+	BusinessType   string    `json:"business_type,omitempty"`
+	Description    string    `json:"description,omitempty"`
+	CoverImageURL  string    `json:"cover_image_url,omitempty"`
+	LogoURL        string    `json:"logo_url,omitempty"`
+	FullAddress    string    `json:"full_address" validate:"required"`
+	Latitude       float64   `json:"latitude" validate:"required"`
+	Longitude      float64   `json:"longitude" validate:"required"`
+	ZoneID         uuid.UUID `json:"zone_id" validate:"required"`
+	CommissionRate float64   `json:"commission_rate,omitempty"`
+	AvgPrepTime    int       `json:"avg_prep_time,omitempty"`
+	MinOrderAmount float64   `json:"min_order_amount,omitempty"`
 }
 
+// UpdateRestaurantRequest uses pointer fields so a client can deliberately clear a value
+// ("" / 0) as opposed to omitting it (nil = leave untouched).
 type UpdateRestaurantRequest struct {
-	Name             string  `json:"name,omitempty"`
-	Description      string  `json:"description,omitempty"`
-	CoverImageURL    string  `json:"cover_image_url,omitempty"`
-	BannerURL        string  `json:"banner_url,omitempty"`
-	LogoURL          string  `json:"logo_url,omitempty"`
-	FullAddress      string  `json:"full_address,omitempty"`
-	AvgPrepTime      int     `json:"avg_prep_time,omitempty"`
-	MinOrderAmount   float64 `json:"min_order_amount,omitempty"`
-	AutoAcceptOrders *bool   `json:"auto_accept_orders,omitempty"`
-	IsFeatured       *bool   `json:"is_featured,omitempty"`
+	Name             *string  `json:"name,omitempty"`
+	Description      *string  `json:"description,omitempty"`
+	CoverImageURL    *string  `json:"cover_image_url,omitempty"`
+	BannerURL        *string  `json:"banner_url,omitempty"` // legacy alias of cover_image_url
+	LogoURL          *string  `json:"logo_url,omitempty"`
+	FullAddress      *string  `json:"full_address,omitempty"`
+	AvgPrepTime      *int     `json:"avg_prep_time,omitempty"`    // minutes; 0 clears
+	MinOrderAmount   *float64 `json:"min_order_amount,omitempty"` // BDT; 0 clears
+	AutoAcceptOrders *bool    `json:"auto_accept_orders,omitempty"`
+	IsFeatured       *bool    `json:"is_featured,omitempty"` // admin only
 }
 
 type CreateCategoryRequest struct {

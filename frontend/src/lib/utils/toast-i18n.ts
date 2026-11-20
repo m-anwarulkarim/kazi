@@ -460,3 +460,9 @@ export const notify = {
 		return toast.info(text, data);
 	}
 };
+
+// Auto-install on client bundle load
+if (typeof window !== 'undefined') {
+	installToastI18n();
+}
+

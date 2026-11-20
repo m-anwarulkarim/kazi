@@ -2,6 +2,7 @@ package review
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -43,7 +44,12 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 
 	var req CreateReviewRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		var fe *validator.FieldErrors
+		if errors.As(err, &fe) {
+			response.Error(w, http.StatusUnprocessableEntity, "Validation failed | যাচাই ব্যর্থ", fe.Fields)
+			return
+		}
+		response.Error(w, http.StatusBadRequest, "Invalid request body | অবৈধ অনুরোধ")
 		return
 	}
 

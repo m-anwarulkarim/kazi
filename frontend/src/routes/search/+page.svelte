@@ -85,8 +85,8 @@
     aiExplanation = "";
 
     try {
-      const lat = userLocation.lat ?? 23.7461;
-      const lng = userLocation.lng ?? 90.3742;
+      const lat = userLocation.lat;
+      const lng = userLocation.lng;
 
       if (isAIMode) {
         const nlpRes = await api

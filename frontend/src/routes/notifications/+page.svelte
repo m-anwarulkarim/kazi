@@ -84,23 +84,80 @@
 	let pushPerm = $state(typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default');
 
 	async function handleEnablePush() {
-		const ok = await initPushNotifications();
+		const res = await initPushNotifications();
 		if (typeof window !== 'undefined' && 'Notification' in window) {
 			pushPerm = Notification.permission;
 		}
-		if (ok) {
-			toast.success(isBn ? 'পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!' : 'Push notifications enabled!');
+		if (res.ok) {
+			toast.success(isBn ? '🎉 পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!' : '🎉 Push notifications enabled!');
+			if ('Notification' in window && Notification.permission === 'granted') {
+				try {
+					new Notification('🎉 KAZI SuperApp', {
+						body: isBn ? 'ডিভাইস নোটিফিকেশন সফলভাবে চালু হয়েছে!' : 'Device push notifications are now active!',
+						icon: '/favicon.svg'
+					});
+				} catch (e) {
+					console.warn('Native notification failed', e);
+				}
+			}
+		} else if (res.permission === 'denied') {
+			toast.error(
+				isBn
+					? '⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।'
+					: '⚠️ Notifications blocked! Click the lock/settings icon in address bar to Allow.'
+			);
 		} else {
-			toast.info(isBn ? 'ব্রাউজার থেকে নোটিফিকেশন অনুমতি দিন' : 'Please allow notification permission in browser');
+			toast.info(
+				isBn
+					? `অনুমতি দেওয়া হয়নি (${res.error || 'Pending'})`
+					: `Permission not granted (${res.error || 'Pending'})`
+			);
 		}
 	}
 
 	async function handleSendTestPush() {
 		try {
 			isTestingPush = true;
-			await initPushNotifications();
+			const res = await initPushNotifications();
+			if (typeof window !== 'undefined' && 'Notification' in window) {
+				pushPerm = Notification.permission;
+			}
 			await api.post('/notifications/test', {});
-			toast.success(isBn ? '🎉 টেস্ট নোটিফিকেশন পাঠানো হয়েছে!' : '🎉 Test push sent!');
+			if (res.ok) {
+				toast.success(
+					isBn
+						? '🎉 টেস্ট পুশ পাঠানো হয়েছে (ডিভাইসের নোটিফিকেশন চেক করুন)!'
+						: '🎉 Test push sent (check your device notification)!'
+				);
+				if ('Notification' in window && Notification.permission === 'granted') {
+					try {
+						new Notification('🎉 KAZI Test Push Notification', {
+							body: 'Firebase Cloud Messaging (FCM v1) is working perfectly!',
+							icon: '/favicon.svg'
+						});
+					} catch (e) {
+						console.warn('Native notification failed', e);
+					}
+				}
+			} else if (res.permission === 'denied') {
+				toast.error(
+					isBn
+						? '⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications: Allow করুন।'
+						: '⚠️ Notifications are blocked in browser! Click the lock/settings icon next to address bar and Allow notifications.'
+				);
+			} else if (res.permission === 'default') {
+				toast.info(
+					isBn
+						? '⚠️ ব্রাউজার নোটিফিকেশন পারমিশন বক্সে "Allow" দিন।'
+						: '⚠️ Please click "Allow" on the browser notification prompt.'
+				);
+			} else {
+				toast.error(
+					isBn
+						? `নোটিফিকেশন সমস্যা: ${res.error || 'অজানা ত্রুটি'}`
+						: `Push notification error: ${res.error || 'Unknown error'}`
+				);
+			}
 			await notifications.fetch();
 		} catch (e: any) {
 			toast.error(e?.message || (isBn ? 'নোটিফিকেশন পাঠাতে সমস্যা হয়েছে' : 'Failed to send test push'));
@@ -175,7 +232,31 @@
 			</div>
 		</div>
 
-		{#if auth.user && pushPerm !== 'granted'}
+		{#if auth.user && pushPerm === 'denied'}
+			<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-3">
+				<div class="flex items-center gap-3">
+					<div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
+						<BellOff class="w-5 h-5 text-amber-500" />
+					</div>
+					<div>
+						<h4 class="text-sm font-bold text-amber-800 dark:text-amber-300">
+							{isBn ? 'ব্রাউজারে নোটিফিকেশন ব্লক করা আছে' : 'Notifications Blocked in Browser'}
+						</h4>
+						<p class="text-xs text-amber-700/80 dark:text-amber-400/80">
+							{isBn ? 'ডিভাইসের স্ক্রিনে নোটিফিকেশন পেতে অ্যাড্রেস বারের বামের আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।' : 'Click the site info/lock icon in your address bar and set Notifications to Allow.'}
+						</p>
+					</div>
+				</div>
+				<Button
+					onclick={() => { if (typeof window !== 'undefined' && 'Notification' in window) pushPerm = Notification.permission; }}
+					size="sm"
+					variant="outline"
+					class="border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 text-xs font-bold rounded-xl shrink-0"
+				>
+					{isBn ? 'যাচাই করুন' : 'Re-check'}
+				</Button>
+			</div>
+		{:else if auth.user && pushPerm !== 'granted'}
 			<div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3">
 					<div class="w-10 h-10 rounded-xl bg-[#00EB79]/15 flex items-center justify-center shrink-0">

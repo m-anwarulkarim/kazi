@@ -1,0 +1,2 @@
+-- Revert only if all user_id values are populated
+-- ALTER TABLE ai_conversations ALTER COLUMN user_id SET NOT NULL;

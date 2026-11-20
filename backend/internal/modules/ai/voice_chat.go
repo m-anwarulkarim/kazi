@@ -106,13 +106,22 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	if req.ConversationID != "" {
 		convID, err := uuid.Parse(req.ConversationID)
 		if err == nil {
-			s.db.WithContext(ctx).Where("id = ? AND user_id = ?", convID, userID).First(&conv)
+			if userID != uuid.Nil {
+				s.db.WithContext(ctx).Where("id = ? AND user_id = ?", convID, userID).First(&conv)
+			} else {
+				s.db.WithContext(ctx).Where("id = ?", convID).First(&conv)
+			}
 		}
 	}
 
 	if conv.ID == uuid.Nil {
+		var uid *uuid.UUID
+		if userID != uuid.Nil {
+			u := userID
+			uid = &u
+		}
 		conv = models.AIConversation{
-			UserID:   userID,
+			UserID:   uid,
 			Language: lang,
 			IsActive: true,
 		}
@@ -570,10 +579,11 @@ func (s *AIService) generateTitle(message, existing string) string {
 
 func (s *AIService) GetConversationHistory(ctx context.Context, userID uuid.UUID, conversationID uuid.UUID) ([]models.AIMessage, error) {
 	var messages []models.AIMessage
-	err := s.db.WithContext(ctx).
-		Where("conversation_id = ?", conversationID).
-		Joins("JOIN ai_conversations c ON c.id = ai_messages.conversation_id AND c.user_id = ?", userID).
-		Order("ai_messages.created_at ASC").
+	query := s.db.WithContext(ctx).Where("conversation_id = ?", conversationID)
+	if userID != uuid.Nil {
+		query = query.Joins("JOIN ai_conversations c ON c.id = ai_messages.conversation_id AND c.user_id = ?", userID)
+	}
+	err := query.Order("ai_messages.created_at ASC").
 		Limit(50).
 		Find(&messages).Error
 	return messages, err

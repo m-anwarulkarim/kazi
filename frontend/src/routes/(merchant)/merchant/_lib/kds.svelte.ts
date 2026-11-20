@@ -1,0 +1,216 @@
+/**
+ * Kitchen Display (KDS) board, built on F1's shared building blocks.
+ *
+ *  - `GET /restaurants/my/kds/orders` (restaurant module) is the kitchen source of truth: items, notes,
+ *    prep time, handover PIN, rider position. It does NOT carry `order_type`, `requires_rider` or
+ *    `auto_cancel_at`, so those are merged in by order id from the shared `MerchantOrderStore`
+ *    (order module). Until that store has the order, the ticket falls back to "delivery, needs rider".
+ *  - Every mutation (accept / reject / cook / ready / collected / dispatch) goes through F1's `OrderActions`
+ *    with a ticket (which is a full `MerchantOrder`), so behaviour is identical to the dashboard.
+ *  - Polling uses F1's `Poller`; the new-ticket chime uses the shared `sound` manager.
+ */
+import { toast } from 'svelte-sonner';
+import { api } from '$lib/api';
+import { Poller } from './poller.svelte';
+import { sound } from './sound.svelte';
+import { merchantStore } from './merchant.svelte';
+import { errorText, tr, toNum } from './format';
+import {
+	MerchantOrderStore,
+	OrderActions,
+	normalizeOrderStatus,
+	type MerchantOrder,
+	type MerchantOrderItem
+} from './orders.svelte';
+
+interface RawKdsItem {
+	name?: string;
+	item_name?: string;
+	quantity?: number;
+	notes?: string;
+	special_instructions?: string;
+	/** the KDS endpoint returns the add-ons as ONE comma separated string */
+	addons?: string | Array<{ addon_name?: string; name?: string }>;
+}
+
+interface RawKdsOrder {
+	order_id: string;
+	order_number: string;
+	status: string;
+	prep_time_min?: number;
+	elapsed_sec?: number;
+	handover_pin?: string;
+	delivery_notes?: string;
+	driver_id?: string | null;
+	grand_total?: number;
+	payment_method?: string;
+	payment_status?: string;
+	created_at: string;
+	items?: RawKdsItem[];
+	merchant_lat?: number;
+	merchant_lng?: number;
+	rider_lat?: number;
+	rider_lng?: number;
+	rider_location_updated_at?: string;
+}
+
+/** A KDS ticket is a complete `MerchantOrder` plus the kitchen-only prep time. */
+export interface KdsTicket extends MerchantOrder {
+	/** minutes the kitchen promised (never 0) */
+	prep_time_min: number;
+}
+
+function mapItems(raw: RawKdsItem[] | undefined): MerchantOrderItem[] {
+	return (raw ?? []).map((it, i) => {
+		let addons: MerchantOrderItem['addons'];
+		if (typeof it.addons === 'string' && it.addons.trim()) {
+			addons = it.addons.split(',').map((s) => ({ addon_name: s.trim() })).filter((a) => a.addon_name);
+		} else if (Array.isArray(it.addons)) {
+			addons = it.addons;
+		}
+		return {
+			id: `${i}`,
+			item_name: it.item_name || it.name || tr('Item', 'আইটেম'),
+			quantity: toNum(it.quantity, 1),
+			unit_price: 0,
+			total_price: 0,
+			notes: it.notes || it.special_instructions || undefined,
+			addons
+		};
+	});
+}
+
+function buildTicket(r: RawKdsOrder, s: MerchantOrder | undefined): KdsTicket {
+	const raw = String(r.status ?? '').toLowerCase();
+	const prep = toNum(r.prep_time_min) > 0 ? toNum(r.prep_time_min) : 20;
+	return {
+		...(s ?? {}),
+		id: String(r.order_id),
+		order_number: String(r.order_number ?? ''),
+		status: normalizeOrderStatus(raw),
+		raw_status: raw,
+		order_type: s?.order_type ?? 'delivery',
+		requires_rider: s ? s.requires_rider : true,
+		auto_cancel_at: s?.auto_cancel_at ?? null,
+		driver_id: r.driver_id || s?.driver_id || undefined,
+		items_total: s?.items_total ?? 0,
+		delivery_fee: s?.delivery_fee ?? 0,
+		platform_fee: s?.platform_fee ?? 0,
+		discount_amount: s?.discount_amount ?? 0,
+		tip_amount: s?.tip_amount ?? 0,
+		grand_total: toNum(r.grand_total),
+		payment_method: r.payment_method || s?.payment_method || 'cod',
+		payment_status: r.payment_status || s?.payment_status || 'pending',
+		handover_pin: r.handover_pin || s?.handover_pin || '',
+		delivery_address: s?.delivery_address ?? '',
+		delivery_notes: r.delivery_notes || s?.delivery_notes || undefined,
+		prep_time_minutes: prep,
+		prep_time_min: prep,
+		created_at: r.created_at || s?.created_at || '',
+		items: mapItems(r.items),
+		merchant_lat: r.merchant_lat,
+		merchant_lng: r.merchant_lng,
+		rider_lat: r.rider_lat,
+		rider_lng: r.rider_lng,
+		rider_location_updated_at: r.rider_location_updated_at
+	};
+}
+
+/**
+ * `OrderActions` talks to a `MerchantOrderStore` (optimistic patch + refresh after a mutation). This subclass
+ * forwards both to the KDS board so a tap is reflected immediately and the KDS list is re-fetched.
+ */
+class KdsOrderStore extends MerchantOrderStore {
+	onRefresh?: () => void;
+	onPatch?: (id: string, patch: Partial<MerchantOrder>) => void;
+
+	override refresh(manual = false) {
+		this.onRefresh?.();
+		return super.refresh(manual);
+	}
+	override patch(id: string, patch: Partial<MerchantOrder>) {
+		super.patch(id, patch);
+		this.onPatch?.(id, patch);
+	}
+}
+
+export class KdsBoard {
+	raw = $state<RawKdsOrder[]>([]);
+	poller: Poller<RawKdsOrder[]>;
+	/** KDS alerts come from its own list, so the order store stays silent */
+	store = new KdsOrderStore({ intervalMs: 10000, onNewOrders: () => {} });
+	actions: OrderActions;
+	/** orderId currently getting its prep time changed */
+	prepBusy = $state<string | null>(null);
+
+	private byId = $derived(new Map(this.store.orders.map((o) => [o.id, o])));
+	tickets = $derived(this.raw.map((r) => buildTicket(r, this.byId.get(String(r.order_id)))));
+	/** order type / auto-cancel info is missing for some tickets (order module not loaded yet or failed) */
+	enrichmentMissing = $derived(this.tickets.length > 0 && this.tickets.some((t) => !this.byId.has(t.id)));
+
+	private known = new Set<string>();
+	private initial = false;
+
+	constructor() {
+		this.store.onRefresh = () => void this.poller.refresh(false);
+		this.store.onPatch = (id, patch) => {
+			if (!patch.raw_status) return;
+			this.raw = this.raw.map((r) => (String(r.order_id) === id ? { ...r, status: patch.raw_status as string } : r));
+		};
+		this.actions = new OrderActions(this.store);
+		this.poller = new Poller<RawKdsOrder[]>({
+			intervalMs: 8000,
+			fetcher: async () => {
+				const res = await api.get<RawKdsOrder[]>('/restaurants/my/kds/orders');
+				return Array.isArray(res.data) ? res.data : [];
+			},
+			onData: (list) => this.apply(list),
+			toMessage: (e) => errorText(e, tr('Could not refresh kitchen tickets', 'কিচেন টিকিট রিফ্রেশ করা যায়নি'))
+		});
+	}
+
+	private apply(list: RawKdsOrder[]) {
+		const fresh = list
+			.filter((o) => ['pending', 'confirmed'].includes(String(o.status).toLowerCase()))
+			.map((o) => String(o.order_id));
+		if (this.initial && fresh.some((id) => !this.known.has(id))) {
+			sound.chime();
+			toast.info(tr('New kitchen ticket arrived!', 'কিচেনে নতুন অর্ডার এসেছে!'));
+		}
+		this.known = new Set(fresh);
+		this.initial = true;
+		this.raw = list;
+	}
+
+	async start() {
+		this.poller.start();
+		const p = await merchantStore.ready();
+		if (p) this.store.start(p.id);
+	}
+
+	stop() {
+		this.poller.stop();
+		this.store.stop();
+	}
+
+	refresh() {
+		void this.store.poller.refresh(true);
+		return this.poller.refresh(true);
+	}
+
+	/** +/- minutes on the promised prep time (kitchen endpoint). */
+	async adjustPrep(t: KdsTicket, delta: number): Promise<void> {
+		const next = Math.max(5, Math.min(120, t.prep_time_min + delta));
+		if (next === t.prep_time_min || this.prepBusy) return;
+		this.prepBusy = t.id;
+		try {
+			await api.put(`/restaurants/my/kds/orders/${t.id}/prep-time`, { prep_time_min: next });
+			this.raw = this.raw.map((r) => (String(r.order_id) === t.id ? { ...r, prep_time_min: next } : r));
+			toast.success(tr(`Prep time set to ${next} min`, `প্রস্তুতির সময় ${next} মিনিট করা হয়েছে`));
+		} catch (e) {
+			toast.error(errorText(e, tr('Could not update prep time', 'প্রস্তুতির সময় বদলানো যায়নি')));
+		} finally {
+			this.prepBusy = null;
+		}
+	}
+}

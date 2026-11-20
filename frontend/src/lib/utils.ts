@@ -15,7 +15,7 @@ const backendToFrontendStatus: Record<string, string> = {
 	preparing: 'PREPARING',
 	ready: 'READY_FOR_PICKUP',
 	picked_up: 'PICKED_UP',
-	on_the_way: 'PICKED_UP',
+	on_the_way: 'ON_THE_WAY',
 	delivered: 'DELIVERED',
 	cancelled: 'CANCELLED',
 	refunded: 'CANCELLED'
@@ -32,6 +32,7 @@ const frontendToBackendStatus: Record<string, string> = {
 	READY_FOR_PICKUP: 'ready',
 	RIDER_ASSIGNED: 'ready',
 	PICKED_UP: 'picked_up',
+	ON_THE_WAY: 'on_the_way',
 	DELIVERED: 'delivered',
 	CANCELLED: 'cancelled'
 };

@@ -13,13 +13,16 @@ import (
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type OrderService interface {
 	CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error)
+	QuoteOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest) (*QuoteResponse, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.Order, error)
 	GetOrderByNumber(ctx context.Context, orderNumber string) (*models.Order, error)
 	GetCustomerOrders(ctx context.Context, customerID uuid.UUID, status *string, limit, offset int) ([]models.Order, error)
@@ -28,6 +31,7 @@ type OrderService interface {
 	CanAccessMerchant(ctx context.Context, userID uuid.UUID, role string, merchantID uuid.UUID) bool
 	CanUpdateOrderStatus(ctx context.Context, userID uuid.UUID, role string, orderID uuid.UUID, newStatus string) error
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string) error
+	AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
 	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
 	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
@@ -58,6 +62,12 @@ type OrderService interface {
 	SetLoyaltyService(l loyalty.LoyaltyService)
 	AutoCancelStalePendingOrders(ctx context.Context) (int, error)
 	AwardDeliveryLoyaltyPoints(ctx context.Context, orderID uuid.UUID) error
+	// DecorateMerchantOrders fills requires_rider / auto_cancel_at on a merchant order list (index-aligned with orders).
+	DecorateMerchantOrders(ctx context.Context, orders []models.Order, list []OrderResponse)
+	// DecorateCustomerETA applies the busy-mode +15 minutes to customer-facing prep ETAs.
+	DecorateCustomerETA(ctx context.Context, list []OrderResponse)
+	// AutoAcceptIfEligible confirms a pending, paid/COD order of an auto-accept merchant (idempotent, system actor).
+	AutoAcceptIfEligible(ctx context.Context, orderID uuid.UUID) error
 }
 
 type orderService struct {
@@ -184,53 +194,6 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
-	if len(req.Items) == 0 {
-		return nil, errors.New("cannot create order with zero items")
-	}
-
-	var subtotalPaisa int64
-	var orderItems []models.OrderItem
-
-	for _, itemReq := range req.Items {
-		unitPricePaisa := ToPaisa(itemReq.UnitPrice)
-		itemTotal := unitPricePaisa * int64(itemReq.Quantity)
-
-		var selectedOpts []SelectedOption
-		for _, addon := range itemReq.Addons {
-			addonPaisa := ToPaisa(addon.Price)
-			itemTotal += addonPaisa * int64(itemReq.Quantity)
-			selectedOpts = append(selectedOpts, SelectedOption{
-				AddonID:   addon.AddonID,
-				AddonName: addon.AddonName,
-				Price:     addonPaisa,
-			})
-		}
-
-		subtotalPaisa += itemTotal
-
-		var optsJSON models.JSON
-		if len(selectedOpts) > 0 {
-			data, _ := json.Marshal(selectedOpts)
-			optsJSON = models.JSON(data)
-		}
-
-		orderItems = append(orderItems, models.OrderItem{
-			ProductID:           itemReq.ProductID,
-			ProductName:         itemReq.ItemName,
-			Quantity:            itemReq.Quantity,
-			UnitPrice:           unitPricePaisa,
-			TotalPrice:          itemTotal,
-			SpecialInstructions: StrPtr(itemReq.Notes),
-			SelectedAddons:      optsJSON,
-		})
-	}
-
-	// Admin order policy: minimum cart subtotal (order-settings.min_order_bdt)
-	if minOrderBdt := s.getSettingInt64(ctx, "order-settings", "min_order_bdt", 100); minOrderBdt > 0 && subtotalPaisa < minOrderBdt*100 {
-		return nil, fmt.Errorf("minimum order amount is ৳%d", minOrderBdt)
-	}
-
-	// Admin fraud guard: reject checkouts from IPs on the WAF blocklist (fraud-check.enabled)
 	fraudEnabled := s.getSettingBool(ctx, "fraud-check", "enabled", true)
 	if fraudEnabled && s.db != nil && strings.TrimSpace(visitorIP) != "" {
 		var blockedCnt int64
@@ -239,47 +202,22 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		}
 	}
 
-	deliveryFeePaisa, serviceFeePaisa := s.resolveDynamicFees(ctx, &req.MerchantID)
-	if req.IsPriority {
-		deliveryFeePaisa += s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100 //৳25 Priority Express Delivery
+	// Prices, fees, tax, coupon and payment policy all come from the shared server-side pricing path
+	// (the same one POST /orders/quote uses); client-supplied prices are ignored.
+	pricing, err := s.priceOrder(ctx, customerID, req, false)
+	if err != nil {
+		return nil, err
 	}
-	tipPaisa := ToPaisa(req.Tip)
-
-	var discountPaisa int64
-	var couponID *uuid.UUID
-	if req.CouponCode != "" {
-		coupon, discount, err := s.repo.ValidateCoupon(ctx, req.CouponCode, subtotalPaisa)
-		if err != nil {
-			return nil, fmt.Errorf("coupon error: %w", err)
-		}
-		discountPaisa = discount
-		couponID = &coupon.ID
-
-		if coupon.MaxUsesPerUser > 0 {
-			usageCount, _ := s.repo.GetCouponUsageCount(ctx, coupon.ID, customerID)
-			if int(usageCount) >= coupon.MaxUsesPerUser {
-				return nil, errors.New("you have already reached the maximum usage limit for this coupon")
-			}
-		}
-	}
-
-	// VAT (currency.vat_percent / currency.tax_inclusive_prices). When menu prices are
-	// tax-inclusive the VAT component is extracted for the receipt breakdown only; when
-	// they are tax-exclusive the VAT is charged on top of the subtotal.
-	var taxPaisa, taxAddedPaisa int64
-	if vatPercent := s.getSettingFloat64(ctx, "currency", "vat_percent", 5); vatPercent > 0 {
-		if s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true) {
-			taxPaisa = int64(float64(subtotalPaisa) * vatPercent / (100 + vatPercent))
-		} else {
-			taxPaisa = int64(float64(subtotalPaisa) * vatPercent / 100)
-			taxAddedPaisa = taxPaisa
-		}
-	}
-
-	totalPaisa := subtotalPaisa + deliveryFeePaisa + serviceFeePaisa + taxAddedPaisa + tipPaisa - discountPaisa
-	if totalPaisa < 0 {
-		totalPaisa = 0
-	}
+	orderItems := pricing.Items
+	subtotalPaisa := pricing.Breakdown.Subtotal
+	deliveryFeePaisa := pricing.Breakdown.StoredDeliveryFee()
+	serviceFeePaisa := pricing.Breakdown.ServiceFee
+	tipPaisa := pricing.Breakdown.Tip
+	discountPaisa := pricing.Breakdown.Discount
+	taxPaisa := pricing.Breakdown.Tax
+	totalPaisa := pricing.Breakdown.Total
+	couponID := pricing.CouponID
+	payMethod := pricing.PayMethod
 
 	orderNumber := fmt.Sprintf("ORD-%s-%s", time.Now().Format("20060102"), security.GenerateCryptoNumber(4))
 	handoverPIN := security.GenerateCryptoNumber(4)
@@ -290,23 +228,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		orderType = OrderTypeFood
 	}
 
-	payMethod := req.PaymentMethod
-	if payMethod == "" {
-		payMethod = PaymentMethodCOD
-	}
-
-	// Admin payment policy: reject a method the admin has switched off (payment-methods.<method>_enabled).
-	// A method that was never configured stays allowed.
-	if flag := paymentMethodSettingKey(payMethod); flag != "" && !s.getSettingBool(ctx, "payment-methods", flag, true) {
-		return nil, fmt.Errorf("payment method %q is currently unavailable, please choose another payment method", payMethod)
-	}
-
 	if strings.EqualFold(payMethod, PaymentMethodCOD) {
-		// Admin order policy: cap on Cash-on-Delivery order value (order-settings.max_cod_limit_bdt)
-		if maxCodBdt := s.getSettingInt64(ctx, "order-settings", "max_cod_limit_bdt", 10000); maxCodBdt > 0 && totalPaisa > maxCodBdt*100 {
-			return nil, fmt.Errorf("cash on delivery is limited to ৳%d per order, please choose another payment method", maxCodBdt)
-		}
-
 		// Admin fraud guard: COD velocity per customer (fraud-check.max_cod_orders_per_hour)
 		if fraudEnabled && s.db != nil {
 			if maxCodPerHour := s.getSettingInt64(ctx, "fraud-check", "max_cod_orders_per_hour", 3); maxCodPerHour > 0 {
@@ -334,7 +256,10 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		VisitorIP:   visitorIP,
 		UserAgent:   userAgent,
 		CallStatus:  "PENDING",
-		IsPriority:  req.IsPriority,
+		IsPriority:  req.IsPriority && orderFixRequiresRider(orderType),
+
+		IdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
+		Fingerprint:    orderFingerprint(customerID, req, payMethod),
 	}
 	metaJSON, _ := json.Marshal(meta)
 
@@ -362,7 +287,16 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		Metadata:         models.JSON(metaJSON),
 	}
 
-	if err := s.repo.CreateOrderWithItems(ctx, orderRecord, orderItems); err != nil {
+	guard := CreateOrderOptions{
+		IdempotencyKey:  meta.IdempotencyKey,
+		Fingerprint:     meta.Fingerprint,
+		DuplicateWindow: time.Duration(s.getSettingInt64(ctx, "order-settings", "duplicate_window_sec", defaultDuplicateWindowSec)) * time.Second,
+		MaxOpenOrders:   int(s.getSettingInt64(ctx, "order-settings", "max_open_orders_per_user", defaultMaxOpenOrders)),
+	}
+	if err := s.repo.CreateOrderGuarded(ctx, orderRecord, orderItems, guard); err != nil {
+		if isTypedCheckoutError(err) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("failed to save order: %w", err)
 	}
 
@@ -380,6 +314,10 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 			Lng:        req.DeliveryLng,
 		})
 	}
+
+	// Merchant auto-accept: applied after the order is committed, through the normal lifecycle.
+	// Failures are logged and never fail checkout.
+	s.autoAcceptNewOrder(ctx, orderRecord)
 
 	if s.mailer != nil && s.db != nil {
 		go func(o models.Order, items []models.OrderItem, custID, merchID uuid.UUID, addr string) {
@@ -492,28 +430,22 @@ func (s *orderService) CanUpdateOrderStatus(ctx context.Context, userID uuid.UUI
 	}
 
 	r := strings.ToLower(strings.TrimSpace(role))
+	hasRider := o.DriverID != nil && *o.DriverID != uuid.Nil
 	if r == "admin" || r == "super_admin" {
-		return nil
-	}
-
-	// Non-admins cannot mutate finalized orders
-	if o.Status == StatusDelivered || o.Status == StatusCancelled || o.Status == StatusRefunded {
-		return errors.New("finalized orders cannot be modified")
+		return validateStatusTransitionFor(actorAdmin, o.OrderType, o.Status, target, hasRider)
 	}
 
 	if s.CanAccessMerchant(ctx, userID, role, o.MerchantID) {
-		return nil
+		return validateStatusTransitionFor(actorMerchant, o.OrderType, o.Status, target, hasRider)
 	}
 
-	if o.DriverID != nil && *o.DriverID != uuid.Nil {
+	if hasRider {
 		var drv struct {
 			ID uuid.UUID `gorm:"column:id"`
 		}
 		if err := s.db.WithContext(ctx).Table("drivers").Select("id").
 			Where("user_id = ? AND deleted_at IS NULL", userID).Take(&drv).Error; err == nil && drv.ID == *o.DriverID {
-			if target == StatusPickedUp || target == StatusOnTheWay || target == StatusDelivered {
-				return nil
-			}
+			return validateStatusTransitionFor(actorDriver, o.OrderType, o.Status, target, hasRider)
 		}
 	}
 
@@ -535,9 +467,75 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 		return err
 	}
 
+	if target == StatusCancelled && old != nil && oldStatus != StatusCancelled {
+		var items []models.OrderItem
+		if err := s.db.WithContext(ctx).Where("order_id = ?", orderID).Find(&items).Error; err == nil && len(items) > 0 {
+			s.adjustTrackedStockForOrder(ctx, old.MerchantID, old.OrderNumber, items, false)
+		}
+	}
+
 	if target == StatusDelivered && oldStatus != StatusDelivered {
 		if err := s.AwardDeliveryLoyaltyPoints(ctx, orderID); err != nil {
 			log.Printf("[order] loyalty points award failed for order %s: %v", orderID, err)
+		}
+	}
+
+	// Money: settle the delivered order in the finance journal (idempotent), or reverse it on refund.
+	if target == StatusDelivered && oldStatus != StatusDelivered {
+		if res, err := finance.SettleDeliveredOrder(ctx, s.db, orderID); err != nil {
+			log.Printf("[order] finance settlement failed for order %s: %v", orderID, err)
+		} else if res != nil && res.Created && old != nil && old.DriverID != nil && *old.DriverID != uuid.Nil {
+			_ = s.db.WithContext(ctx).Exec(`UPDATE drivers SET total_deliveries = total_deliveries + 1, updated_at = now() WHERE id = ?`, *old.DriverID).Error
+		}
+	}
+	if target == StatusRefunded {
+		if oldStatus == StatusDelivered {
+			if _, err := finance.ReverseOrderSettlement(ctx, s.db, orderID, "order refunded"); err != nil {
+				log.Printf("[order] finance reversal failed for order %s: %v", orderID, err)
+			}
+		}
+		if old != nil && old.PaymentStatus == "paid" && old.TotalAmount > 0 {
+			now := time.Now()
+			_ = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+				var ord models.Order
+				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+					Select("id, user_id, total_amount, payment_status, order_number, payment_method").
+					First(&ord, "id = ?", orderID).Error; err != nil {
+					return err
+				}
+				if ord.PaymentStatus != "paid" {
+					return nil // already refunded or not paid
+				}
+				if err := tx.Model(&models.Order{}).Where("id = ?", orderID).
+					Updates(map[string]interface{}{
+						"payment_status": "refunded",
+						"updated_at":     now,
+					}).Error; err != nil {
+					return err
+				}
+				var wRow struct {
+					ID      uuid.UUID `gorm:"column:id"`
+					Balance int64     `gorm:"column:balance"`
+				}
+				if err := tx.Raw(`
+					INSERT INTO wallets (id, user_id, balance, currency, is_active, created_at, updated_at)
+					VALUES (gen_random_uuid(), ?, ?, 'BDT', true, ?, ?)
+					ON CONFLICT (user_id) DO UPDATE
+					SET balance = wallets.balance + EXCLUDED.balance, updated_at = EXCLUDED.updated_at
+					RETURNING id, balance
+				`, ord.UserID, ord.TotalAmount, now, now).Scan(&wRow).Error; err != nil {
+					return err
+				}
+				pm := "ONLINE"
+				if ord.PaymentMethod != nil && *ord.PaymentMethod != "" {
+					pm = strings.ToUpper(*ord.PaymentMethod)
+				}
+				desc := fmt.Sprintf("Refund for order %s (%s) credited to KAZI Wallet", ord.OrderNumber, pm)
+				return tx.Exec(`
+					INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
+					VALUES (?, ?, 'refund', ?, ?, 'order', ?, ?, ?)
+				`, uuid.New(), wRow.ID, ord.TotalAmount, wRow.Balance, ord.ID, desc, now).Error
+			})
 		}
 	}
 
@@ -550,6 +548,25 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 	}
 
 	return nil
+}
+
+// AdminUpdateStatus applies an admin status override through the same lifecycle graph, row lock,
+// refund and stock handling as every other actor. externalCarrier marks orders handed to a 3PL
+// courier, which satisfy the "rider assigned" requirement for pickup/delivery.
+func (s *orderService) AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error {
+	target := strings.ToLower(strings.TrimSpace(status))
+	if !validOrderStatuses[target] {
+		return fmt.Errorf("invalid order status: %q", status)
+	}
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return errors.New("order not found")
+	}
+	hasRider := externalCarrier || (o.DriverID != nil && *o.DriverID != uuid.Nil)
+	if err := validateStatusTransitionFor(actorAdmin, o.OrderType, o.Status, target, hasRider); err != nil {
+		return err
+	}
+	return s.UpdateStatus(ctx, orderID, target, actorID, notes)
 }
 
 func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error {
@@ -609,8 +626,8 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 
 	targetType := "merchant"
 	targetID := order.MerchantID
-	if req.MerchantID != uuid.Nil {
-		targetID = req.MerchantID
+	if req.MerchantID != uuid.Nil && req.MerchantID != order.MerchantID {
+		return nil, errors.New("এই রেস্টুরেন্ট এই অর্ডারের নয় | This restaurant does not belong to the order")
 	}
 
 	review := &models.Review{
@@ -637,10 +654,10 @@ func (s *orderService) GetActiveBanners(ctx context.Context, position string) ([
 
 func (s *orderService) CreateBanner(ctx context.Context, req *CreatePromoBannerRequest) (*PromoBanner, error) {
 	banner := &PromoBanner{
-		Title:    req.Title,
-		Subtitle: StrPtr(req.Subtitle),
-		ImageURL: req.ImageURL,
-		LinkURL:  StrPtr(req.LinkURL),
+		Title:      req.Title,
+		Subtitle:   StrPtr(req.Subtitle),
+		ImageURL:   req.ImageURL,
+		LinkURL:    StrPtr(req.LinkURL),
 		CouponCode: StrPtr(req.CouponCode),
 		Position:   req.Position,
 		BgGradient: StrPtr(req.BgGradient),
@@ -819,7 +836,9 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 	if err != nil || orderRecord == nil {
 		return errors.New("order not found")
 	}
-	if role != "admin" && role != "super_admin" && role != "merchant" && orderRecord.UserID != userID {
+	callerIsAdmin := role == "admin" || role == "super_admin"
+	callerIsOrderMerchant := role == "merchant" && s.CanAccessMerchant(ctx, userID, role, orderRecord.MerchantID)
+	if !callerIsAdmin && !callerIsOrderMerchant && orderRecord.UserID != userID {
 		return errors.New("unauthorized to cancel this order")
 	}
 	switch orderRecord.Status {
@@ -849,10 +868,21 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 	if cancelledBy == "" {
 		cancelledBy = "customer"
 	}
-	if err := s.db.WithContext(ctx).Exec(
-		`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ?`,
-		now, reason, cancelledBy, now, orderID,
-	).Error; err != nil {
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Exec(
+			`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ?
+			 WHERE id = ? AND status IN ('pending', 'placed', 'confirmed', 'PLACED')`,
+			now, reason, cancelledBy, now, orderID,
+		)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return &TransitionError{From: orderRecord.Status, To: StatusCancelled,
+				Msg: "অর্ডারের অবস্থা এইমাত্র পরিবর্তন হয়েছে, বাতিল করা যায়নি | The order status just changed and it can no longer be cancelled"}
+		}
+		return refundWalletForOrder(tx, orderID)
+	}); err != nil {
 		return err
 	}
 
@@ -989,11 +1019,22 @@ func (s *orderService) AutoCancelStalePendingOrders(ctx context.Context) (int, e
 	cancelled := 0
 	for _, o := range stale {
 		// Re-check status in the UPDATE so a merchant accepting at the same moment wins the race.
-		res := s.db.WithContext(ctx).Exec(
-			`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ? AND status = ?`,
-			now, reason, "system", now, o.ID, StatusPending,
-		)
-		if res.Error != nil || res.RowsAffected == 0 {
+		var rows int64
+		txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			res := tx.Exec(
+				`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ? WHERE id = ? AND status = ?`,
+				now, reason, "system", now, o.ID, StatusPending,
+			)
+			if res.Error != nil {
+				return res.Error
+			}
+			rows = res.RowsAffected
+			if rows == 0 {
+				return nil
+			}
+			return refundWalletForOrder(tx, o.ID)
+		})
+		if txErr != nil || rows == 0 {
 			continue
 		}
 		cancelled++

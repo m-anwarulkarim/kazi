@@ -56,18 +56,26 @@ class PublicThemeStore {
 
 		if (isStandalonePortal) {
 			root.removeAttribute('data-public-theme');
+			root.setAttribute('data-portal', 'true');
+			root.setAttribute('data-theme', 'light');
 			// Admin, Merchant & Rider portals use a unified crisp light surface with soft borders
 			root.classList.remove('dark');
 			if (watchedMode.current !== 'light') setMode('light');
+			try {
+				localStorage.setItem('mode-watcher-mode', 'light');
+			} catch {}
 			return;
 		}
 
+		root.removeAttribute('data-portal');
 		if (this.mode === 'dark') {
 			root.setAttribute('data-public-theme', 'obsidian');
+			root.setAttribute('data-theme', 'dark');
 			root.classList.add('dark');
 			if (watchedMode.current !== 'dark') setMode('dark');
 		} else {
 			root.setAttribute('data-public-theme', 'light');
+			root.setAttribute('data-theme', 'light');
 			root.classList.remove('dark');
 			if (watchedMode.current !== 'light') setMode('light');
 		}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
 )
 
@@ -282,7 +283,7 @@ func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uu
 	r.db.WithContext(ctx).Raw(`
 		SELECT COALESCE(SUM(amount), 0)::bigint AS sum, COUNT(*)::bigint AS cnt
 		FROM driver_cashout_requests
-		WHERE driver_id = ? AND status IN ('pending','processing')`, driverID).Scan(&pendingStats)
+		WHERE driver_id = ? AND status IN ('pending','processing','awaiting_second_approval')`, driverID).Scan(&pendingStats)
 
 	var completedSum int64
 	r.db.WithContext(ctx).Model(&models.DriverCashoutRequest{}).
@@ -292,7 +293,7 @@ func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uu
 	_, bstDayStartUTC := bstTodayBounds(time.Now().UTC())
 	var todaySum int64
 	r.db.WithContext(ctx).Model(&models.DriverCashoutRequest{}).
-		Where("driver_id = ? AND status IN ('pending','processing','completed') AND created_at >= ?", driverID, bstDayStartUTC).
+		Where("driver_id = ? AND status IN ('pending','processing','awaiting_second_approval','completed') AND created_at >= ?", driverID, bstDayStartUTC).
 		Select("COALESCE(SUM(amount), 0)::bigint").Row().Scan(&todaySum)
 
 	var walletBalance int64
@@ -304,12 +305,21 @@ func (r *logisticsRepository) GetCashoutSummary(ctx context.Context, driverID uu
 			LIMIT 1`, driver.UserID).Scan(&walletBalance).Error
 	}
 
-	avail := driver.TotalEarnings - pendingStats.Sum - completedSum
-	if avail < 0 {
-		avail = 0
-	}
+	// Cash the rider still holds for the platform (COD / cash rides) is netted against earnings.
+	cashHeld := finance.RiderCashHeld(ctx, r.db, driverID)
+	bal := finance.ComputeRiderBalances(driver.TotalEarnings, pendingStats.Sum, completedSum, cashHeld)
+	avail := bal.Available
+
+	cash := buildCashStatus(cashHeld, effectiveCashLimit(ctx, r.db, driverID))
 
 	return &CashoutSummary{
+		CashHeld:           cashHeld,
+		CashNetted:         bal.CashNetted,
+		DepositRequired:    bal.DepositNeeded,
+		CashLimit:          cash.CashLimit,
+		CashRemaining:      cash.CashRemaining,
+		CashUsedPct:        cash.CashUsedPct,
+		CashLevel:          cash.CashLevel,
 		AvailableBalance:   avail,
 		PendingCashouts:    pendingStats.Sum,
 		PendingCount:       pendingStats.Count,

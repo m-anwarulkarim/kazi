@@ -5,6 +5,8 @@
 	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { calculateDistanceKm, formatEtaLabel, formatDistanceLabel } from '$lib/utils/delivery-eta';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -80,6 +82,8 @@
 		merchant_lng?: number;
 		tip_amount?: number;
 		prep_time_minutes: number;
+		/** 15 while the merchant is in busy ("rush") mode, else 0 */
+		eta_extra_minutes?: number;
 		is_priority_delivery: boolean;
 		created_at: string;
 		items?: OrderItem[];
@@ -107,19 +111,52 @@
 	let cancelling = $state(false);
 	let tipping = $state(false);
 
-	let restCoord = $derived<[number, number]>([
-		order?.merchant_lat || 23.7465,
-		order?.merchant_lng || 90.3742
-	]);
-	let destCoord = $derived<[number, number]>([
-		order?.delivery_lat || 23.7548,
-		order?.delivery_lng || 90.3852
-	]);
+	let restCoord = $derived<[number, number] | null>(
+		order?.merchant_lat && order?.merchant_lng ? [order.merchant_lat, order.merchant_lng] : null
+	);
+	let destCoord = $derived<[number, number] | null>(
+		order?.delivery_lat && order?.delivery_lng ? [order.delivery_lat, order.delivery_lng] : null
+	);
+
+	let nowTick = $state(Date.now());
+	let etaTimer: ReturnType<typeof setInterval> | null = null;
+
+	// Live ETA from real coordinates only; null when data is missing or order is finished
+	let liveEta = $derived.by(() => {
+		if (!order) return null;
+		const st = order.status;
+		if (['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(st)) return null;
+		const hasDest = !!order.delivery_lat && !!order.delivery_lng;
+		const hasMerch = !!order.merchant_lat && !!order.merchant_lng;
+		const hasRider = !!riderLocation && (riderLocation.lat !== 0 || riderLocation.lng !== 0);
+		if (!hasDest) return null;
+		const minPerKm = 3.2;
+		let remainingKm = 0;
+		let prepLeft = 0;
+		if (st === 'PICKED_UP' || st === 'ARRIVED' || st === 'ON_THE_WAY') {
+			const fromLat = hasRider ? riderLocation!.lat : order.merchant_lat;
+			const fromLng = hasRider ? riderLocation!.lng : order.merchant_lng;
+			if (!fromLat || !fromLng) return null;
+			remainingKm = calculateDistanceKm(fromLat, fromLng, order.delivery_lat!, order.delivery_lng!);
+		} else {
+			if (!hasMerch) return null;
+			const elapsedMin = (nowTick - new Date(order.created_at).getTime()) / 60000;
+			prepLeft = Math.max(0, Math.round((order.prep_time_minutes || 25) - elapsedMin));
+			remainingKm = calculateDistanceKm(order.merchant_lat!, order.merchant_lng!, order.delivery_lat!, order.delivery_lng!);
+			if (hasRider && ['RIDER_ASSIGNED', 'READY'].includes(st)) {
+				remainingKm += calculateDistanceKm(riderLocation!.lat, riderLocation!.lng, order.merchant_lat!, order.merchant_lng!);
+			}
+		}
+		// busy merchant: +eta_extra_minutes, only while the food is not yet with the rider
+		const busyExtra = st === 'PICKED_UP' || st === 'ARRIVED' || st === 'ON_THE_WAY' ? 0 : Math.max(0, Number(order.eta_extra_minutes) || 0);
+		const minutes = Math.max(2, prepLeft + busyExtra + Math.round(remainingKm * minPerKm));
+		return { min: minutes, max: minutes + 5, distanceKm: remainingKm };
+	});
 
 	let liveRiderCoord = $derived<[number, number] | null>(
 		riderLocation && (riderLocation.lat !== 0 || riderLocation.lng !== 0)
 			? [riderLocation.lat, riderLocation.lng]
-			: order && ['RIDER_ASSIGNED', 'PICKED_UP'].includes(order.status)
+			: order && restCoord && destCoord && ['RIDER_ASSIGNED', 'PICKED_UP'].includes(order.status)
 				? [
 						restCoord[0] + (destCoord[0] - restCoord[0]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15),
 						restCoord[1] + (destCoord[1] - restCoord[1]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15)
@@ -130,22 +167,26 @@
 	let trackingMarkers = $derived<MapMarker[]>(
 		order
 			? [
+						...(restCoord ? [
 					{
 						id: 'restaurant',
 						lat: restCoord[0],
 						lng: restCoord[1],
-						kind: 'restaurant',
+						kind: 'restaurant' as const,
 						label: restaurant?.name || order.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant'),
 						popup: `<b>${restaurant?.name || order.merchant_name || (i18n.isBangla ? 'পিকআপ পয়েন্ট' : 'Pickup Point')}</b>`
-					},
+					}
+						] : []),
+						...(destCoord ? [
 					{
 						id: 'customer',
 						lat: destCoord[0],
 						lng: destCoord[1],
-						kind: 'customer',
+						kind: 'customer' as const,
 						label: i18n.isBangla ? 'আপনার ঠিকানা' : 'Your Address',
 						popup: `<b>${i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}</b><br/>${order.delivery_address}`
-					},
+					}
+						] : []),
 					...(liveRiderCoord
 						? [
 								{
@@ -165,7 +206,11 @@
 	);
 
 	let trackingPolyline = $derived<[number, number][]>(
-		liveRiderCoord ? [restCoord, liveRiderCoord, destCoord] : [restCoord, destCoord]
+		[restCoord, liveRiderCoord, destCoord].filter((c): c is [number, number] => c !== null)
+	);
+
+	let mapCenter = $derived<[number, number]>(
+		liveRiderCoord || restCoord || destCoord || [userLocation.lat, userLocation.lng]
 	);
 
 	let canCancel = $derived(
@@ -323,6 +368,7 @@
 	}
 
 	onMount(() => {
+		etaTimer = setInterval(() => (nowTick = Date.now()), 30000);
 		fetchOrderDetails();
 		initWebSocket();
 		pollInterval = setInterval(() => {
@@ -335,6 +381,7 @@
 		unsubStatus?.();
 		unsubLocation?.();
 		if (pollInterval) clearInterval(pollInterval);
+		if (etaTimer) clearInterval(etaTimer);
 	});
 </script>
 
@@ -453,6 +500,21 @@
 							<Badge class="{getStatusBadge(order.status).class} text-xs px-3 py-1 font-bold">
 								{getStatusBadge(order.status).label}
 							</Badge>
+							{#if liveEta}
+								<p class="text-sm font-black text-white mt-2 flex items-center justify-end gap-1.5">
+									<Clock class="w-4 h-4" />
+									{formatEtaLabel(liveEta.min, liveEta.max, true)}
+								</p>
+								<p class="text-[11px] text-violet-200">
+									{formatDistanceLabel(liveEta.distanceKm)}
+									{i18n.isBangla ? 'বাকি' : 'left'}
+								</p>
+							{/if}
+							{#if Number(order.eta_extra_minutes) > 0}
+								<p class="text-[11px] font-bold text-amber-300 mt-1">
+									{i18n.isBangla ? `দোকান ব্যস্ত — প্রায় +${order.eta_extra_minutes} মিনিট বেশি` : `Store is busy — about +${order.eta_extra_minutes} min`}
+								</p>
+							{/if}
 							<p class="text-xs text-violet-200 mt-2">
 								{i18n.isBangla
 									? `আনুমানিক প্রস্তুতি: ~${order.prep_time_minutes || 25} মিনিট`
@@ -559,7 +621,7 @@
 				</CardHeader>
 				<CardContent class="p-4 sm:p-6">
 					<LeafletMap
-						center={liveRiderCoord || restCoord}
+						center={mapCenter}
 						zoom={14}
 						markers={trackingMarkers}
 						polyline={trackingPolyline}

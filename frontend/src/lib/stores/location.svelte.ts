@@ -216,11 +216,18 @@ class LocationStore {
 		navigator.geolocation.getCurrentPosition(
 			handleSuccess,
 			(err) => {
-				this.isLocating = false;
-				console.warn('Geolocation error:', err.message);
-				if (onError) onError(err);
+				// Fallback to low accuracy (WiFi/cellular/IP) if high accuracy fails or times out
+				navigator.geolocation.getCurrentPosition(
+					handleSuccess,
+					(lowAccErr) => {
+						this.isLocating = false;
+						console.warn('Geolocation error:', lowAccErr.message);
+						if (onError) onError(lowAccErr);
+					},
+					{ enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+				);
 			},
-			{ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+			{ enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
 		);
 
 		try {

@@ -2,6 +2,8 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { normalizeStatus } from '$lib/utils';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { calculateDistanceKm, formatDistanceLabel, getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -104,6 +106,7 @@
 	let uploadingPhoto = $state(false);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 	let geoWatchId: number | null = null;
+	let etaTimer: ReturnType<typeof setInterval> | null = null;
 
 	function validCoord(lat?: number | null, lng?: number | null): [number, number] | null {
 		if (typeof lat !== 'number' || typeof lng !== 'number') return null;
@@ -130,8 +133,26 @@
 		gpsPos ||
 			nextStopCoord ||
 			activeJob?.pickupCoord ||
-			activeJob?.dropCoord || [23.7465, 90.3742]
+			activeJob?.dropCoord || [userLocation.lat, userLocation.lng]
 	);
+
+	let nowTick = $state(Date.now());
+
+	let liveEta = $derived.by(() => {
+		if (!gpsPos || !nextStopCoord) return null;
+		const straight = calculateDistanceKm(gpsPos[0], gpsPos[1], nextStopCoord[0], nextStopCoord[1]);
+		const ratio = eta && eta.distance_km > 0 && eta.road_distance_km > 0 ? eta.road_distance_km / eta.distance_km : 1.3;
+		const roadKm = Math.round(straight * ratio * 10) / 10;
+		const minutes =
+			eta && eta.road_distance_km > 0 && eta.estimated_minutes > 0
+				? Math.max(1, Math.ceil((eta.estimated_minutes * roadKm) / eta.road_distance_km))
+				: getDeliveryEstimate({ distanceKm: roadKm }).travelTimeMin;
+		const arrival = new Date(nowTick + minutes * 60000).toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+		return { roadKm, minutes, arrival, distanceText: formatDistanceLabel(roadKm) };
+	});
 
 	let markers = $derived<MapMarker[]>([
 		...(gpsPos
@@ -392,7 +413,7 @@
 						loadNavigation();
 					}
 				},
-				{ timeout: 3000 }
+				{ enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
 			);
 			geoWatchId = navigator.geolocation.watchPosition(
 				(pos) => {
@@ -404,9 +425,11 @@
 		} else {
 			loadNavigation();
 		}
+		etaTimer = setInterval(() => (nowTick = Date.now()), 30000);
 	});
 
 	onDestroy(() => {
+		if (etaTimer) clearInterval(etaTimer);
 		if (geoWatchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
 			navigator.geolocation.clearWatch(geoWatchId);
 		}
@@ -495,7 +518,7 @@
 	{/if}
 
 	{#if loading}
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="py-16 text-center space-y-2">
 				<Loader2 class="w-7 h-7 animate-spin text-[#5B4DFF] mx-auto" />
 				<p class="text-xs font-semibold text-slate-500">
@@ -505,7 +528,7 @@
 		</Card>
 	{:else if !activeJob}
 		<!-- Honest Empty State (Zero Demo Route) -->
-		<Card class="rounded-3xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-8 text-center space-y-4">
 				<div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
 					<Bike class="w-7 h-7" />
@@ -540,7 +563,7 @@
 		</Card>
 
 		{#if gpsPos}
-			<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs">
+			<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs bg-white">
 				<CardContent class="p-3">
 					<LeafletMap center={gpsPos} zoom={14} {markers} height="h-[340px]" fitBounds={false} />
 				</CardContent>
@@ -554,28 +577,28 @@
 					<CardContent class="p-3.5">
 						<p class="text-[11px] text-emerald-700 font-semibold">{i18n.isBangla ? 'সম্ভাব্য সময়' : 'Estimated ETA'}</p>
 						<p class="text-xl font-black text-emerald-800 font-mono">
-							{formatNumber(eta.estimated_minutes)} {i18n.isBangla ? 'মিনিট' : 'min'}
+							{formatNumber(liveEta?.minutes ?? eta.estimated_minutes)} {i18n.isBangla ? 'মিনিট' : 'min'}
 						</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80">
+				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
 						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'রুট দূরত্ব' : 'Route Distance'}</p>
 						<p class="text-xl font-black text-slate-900 font-mono">
-							{formatNumber((eta.road_distance_km ?? 0).toFixed(1))} {i18n.isBangla ? 'কিমি' : 'km'}
+							{liveEta ? liveEta.distanceText : `${formatNumber((eta.road_distance_km ?? 0).toFixed(1))} ${i18n.isBangla ? 'কিমি' : 'km'}`}
 						</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80">
+				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
 						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'ট্রাফিক অবস্থা' : 'Traffic Status'}</p>
 						<p class="text-sm font-black text-amber-600 mt-1">{trafficText(eta)}</p>
 					</CardContent>
 				</Card>
-				<Card class="rounded-2xl border-slate-200/80">
+				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
 						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'পৌঁছানোর সময়' : 'Arrival Time'}</p>
-						<p class="text-lg font-black text-violet-700 font-mono">{eta.arrival_time}</p>
+						<p class="text-lg font-black text-violet-700 font-mono">{liveEta?.arrival ?? eta.arrival_time}</p>
 					</CardContent>
 				</Card>
 			</div>
@@ -608,7 +631,7 @@
 		{/if}
 
 		<!-- Live Route Map -->
-		<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs">
+		<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs bg-white">
 			<CardContent class="p-3">
 				<LeafletMap
 					center={mapCenter}
@@ -622,7 +645,7 @@
 		</Card>
 
 		<!-- Active Stop Details & Actions -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
+		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-5 space-y-4">
 				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 					<div class="space-y-1.5">

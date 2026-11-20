@@ -13,6 +13,8 @@ import (
 type NearbyMerchant struct {
 	models.Merchant
 	DistanceKm float64 `json:"distance_km"`
+	// EtaExtraMinutes is the busy-mode ETA bump (15 while is_busy); filled by the handler, not the DB.
+	EtaExtraMinutes int `gorm:"-" json:"eta_extra_minutes"`
 }
 
 type RestaurantRepository interface {
@@ -27,6 +29,8 @@ type RestaurantRepository interface {
 	UpdateItemAvailability(ctx context.Context, productID uuid.UUID, isAvailable bool) error
 	Create(ctx context.Context, merchant *models.Merchant) error
 	Update(ctx context.Context, merchant *models.Merchant) error
+	// UpdateColumns updates only the given columns of a non-deleted merchant; returns rows affected.
+	UpdateColumns(ctx context.Context, id uuid.UUID, updates map[string]interface{}) (int64, error)
 	AddFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error
 	RemoveFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error
 	GetFavorites(ctx context.Context, userID uuid.UUID) ([]models.Merchant, error)
@@ -165,7 +169,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	if len(results) == 0 {
 		fallbackQuery := `
 			SELECT *,
-				COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0, 0) AS distance_km
+				COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0, -1.0) AS distance_km
 			FROM merchants
 			WHERE status = 'active' AND deleted_at IS NULL
 		`
@@ -180,7 +184,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 			}
 		}
 		fallbackQuery += `
-			ORDER BY distance_km ASC
+			ORDER BY (location IS NULL) ASC, distance_km ASC
 			LIMIT ?
 		`
 		fallbackArgs = append(fallbackArgs, limit)
@@ -307,6 +311,13 @@ func (r *restaurantRepository) Create(ctx context.Context, merchant *models.Merc
 
 func (r *restaurantRepository) Update(ctx context.Context, merchant *models.Merchant) error {
 	return r.db.WithContext(ctx).Save(merchant).Error
+}
+
+func (r *restaurantRepository) UpdateColumns(ctx context.Context, id uuid.UUID, updates map[string]interface{}) (int64, error) {
+	res := r.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Updates(updates)
+	return res.RowsAffected, res.Error
 }
 
 func (r *restaurantRepository) AddFavorite(ctx context.Context, userID uuid.UUID, merchantID uuid.UUID) error {

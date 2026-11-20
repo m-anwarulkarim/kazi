@@ -186,7 +186,22 @@ class NotificationStore {
 		}
 
 		if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-			new Notification(normalized.title, { body: normalized.message });
+			try {
+				const nativeNotif = new Notification(normalized.title, {
+					body: normalized.message,
+					icon: '/favicon.svg',
+					badge: '/favicon.svg',
+					tag: normalized.id
+				});
+				if (linkUrl) {
+					nativeNotif.onclick = () => {
+						window.focus();
+						goto(linkUrl);
+					};
+				}
+			} catch {
+				// ignore if notification constructor fails in certain contexts
+			}
 		}
 	}
 

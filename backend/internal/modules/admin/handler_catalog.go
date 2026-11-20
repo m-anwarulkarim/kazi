@@ -1,0 +1,274 @@
+package admin
+
+import (
+	"errors"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"gorm.io/gorm"
+	"net/http"
+)
+
+func (h *AdminHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
+	merchantID := uuid.Nil
+	if s := r.URL.Query().Get("merchant_id"); s != "" {
+		if parsed, err := uuid.Parse(s); err == nil {
+			merchantID = parsed
+		}
+	}
+	items, err := h.service.GetProducts(r.Context(), merchantID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch products", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Products retrieved", items)
+}
+
+func (h *AdminHandler) GetProductByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	item, err := h.service.GetProductByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, "Product not found", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product details retrieved", item)
+}
+
+func (h *AdminHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
+	var req ProductFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	item, err := h.service.CreateProduct(r.Context(), &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to create product", err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Product created successfully", item)
+}
+
+func (h *AdminHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var req ProductFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	item, err := h.service.UpdateProduct(r.Context(), id, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update product", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product updated successfully", item)
+}
+
+func (h *AdminHandler) ToggleProductAvailability(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	item, err := h.service.ToggleProductAvailability(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle product availability", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product availability updated", item)
+}
+
+func (h *AdminHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	if err := h.service.DeleteProduct(r.Context(), id); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to delete product", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Product deleted successfully", nil)
+}
+
+func (h *AdminHandler) GetCategories(w http.ResponseWriter, r *http.Request) {
+	merchantID := uuid.Nil
+	if s := r.URL.Query().Get("merchant_id"); s != "" {
+		if parsed, err := uuid.Parse(s); err == nil {
+			merchantID = parsed
+		}
+	}
+	cats, err := h.service.GetCategories(r.Context(), merchantID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch categories", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Categories retrieved", cats)
+}
+
+func (h *AdminHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
+	var req CategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cat, err := h.service.CreateCategory(r.Context(), &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to create category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Category created successfully", cat)
+}
+
+func (h *AdminHandler) GetCategoryByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	cat, err := h.service.GetCategoryByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, "Category not found", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category fetched successfully", cat)
+}
+
+func (h *AdminHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	var req CategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cat, err := h.service.UpdateCategory(r.Context(), id, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category updated successfully", cat)
+}
+
+func (h *AdminHandler) ToggleCategoryStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	cat, err := h.service.ToggleCategoryStatus(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle category status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category status updated", cat)
+}
+
+func (h *AdminHandler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		return
+	}
+	if err := h.service.DeleteCategory(r.Context(), id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Category not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to delete category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Category deleted successfully", nil)
+}
+
+func (h *AdminHandler) GetGlobalCategories(w http.ResponseWriter, r *http.Request) {
+	items, err := h.service.GetGlobalCategories(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch global categories", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Global categories retrieved", items)
+}
+
+func (h *AdminHandler) CreateGlobalCategory(w http.ResponseWriter, r *http.Request) {
+	var req GlobalCategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	item, err := h.service.CreateGlobalCategory(r.Context(), &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to create global category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Global category created successfully", item)
+}
+
+func (h *AdminHandler) UpdateGlobalCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid global category ID")
+		return
+	}
+	var req GlobalCategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	item, err := h.service.UpdateGlobalCategory(r.Context(), id, &req)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Global category not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update global category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Global category updated successfully", item)
+}
+
+func (h *AdminHandler) ToggleGlobalCategoryStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid global category ID")
+		return
+	}
+	item, err := h.service.ToggleGlobalCategoryStatus(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Global category not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle global category status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Global category status updated", item)
+}
+
+func (h *AdminHandler) DeleteGlobalCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid global category ID")
+		return
+	}
+	if err := h.service.DeleteGlobalCategory(r.Context(), id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Global category not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to delete global category", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Global category deleted successfully", nil)
+}

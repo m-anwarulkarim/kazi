@@ -2,23 +2,56 @@ package payment
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand"
+	"io"
+	"log"
+	"math"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/kazi/delivery-platform/internal/modules/wallet"
+	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"gorm.io/gorm"
 )
 
+type ExecuteBKashResult struct {
+	PaymentID     string
+	TrxID         string
+	Amount        float64
+	InvoiceNumber string
+	IsTopup       bool
+	OrderID       uuid.UUID
+}
+
+type ExecuteSSLResult struct {
+	TranID     string
+	ValID      string
+	BankTranID string
+	Amount     float64
+	CardType   string
+	IsTopup    bool
+	PaymentRef string
+	OrderID    uuid.UUID
+}
+
 type PaymentService interface {
 	GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error)
-	TopupWallet(ctx context.Context, userID uuid.UUID, amount float64, refID string) (*models.Wallet, error)
 	GetTransactions(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error)
-	InitiateBKashCheckout(ctx context.Context, req *BKashCheckoutRequest) (map[string]interface{}, error)
-	ExecuteBKashPayment(ctx context.Context, paymentID, trxID string) error
+	InitiateBKashCheckout(ctx context.Context, userID uuid.UUID, req *BKashCheckoutRequest) (map[string]interface{}, error)
+	ExecuteBKashPayment(ctx context.Context, paymentID, trxID string) (*ExecuteBKashResult, error)
+	SetBKashClient(cli bkash.Client)
+	SetSSLClient(cli sslcommerz.Client)
+	SetWalletService(ws wallet.WalletService)
 	GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error)
 	RecordRiderCashDeposit(ctx context.Context, riderID uuid.UUID, amount float64) error
 	GetSubscriptionPlans(ctx context.Context) ([]PlanInfoResponse, error)
@@ -26,8 +59,9 @@ type PaymentService interface {
 	Subscribe(ctx context.Context, userID uuid.UUID, req *SubscribePlanRequest) (*models.Subscription, error)
 	CancelSubscription(ctx context.Context, userID uuid.UUID) error
 	GetSubscriptionHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Subscription, error)
-	InitiateSSLCheckout(ctx context.Context, req *SSLCheckoutRequest) (map[string]interface{}, error)
-	ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) error
+	InitiateSSLCheckout(ctx context.Context, userID uuid.UUID, req *SSLCheckoutRequest) (map[string]interface{}, error)
+	ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) (*ExecuteSSLResult, error)
+	UserOwnsRider(ctx context.Context, userID, riderID uuid.UUID) bool
 }
 
 type paymentService struct {
@@ -37,14 +71,43 @@ type paymentService struct {
 	sslStoreID   string
 	sslStorePass string
 	sslSandbox   bool
+	sslValidate  sslValidator
+	sslClient    sslcommerz.Client
+	bkashClient  bkash.Client
+	wallet       wallet.WalletService
+}
+
+func (s *paymentService) SetBKashClient(cli bkash.Client) {
+	s.bkashClient = cli
+}
+
+func (s *paymentService) SetSSLClient(cli sslcommerz.Client) {
+	s.sslClient = cli
+}
+
+// autoAcceptPaidOrder lets an auto-accept merchant's order move to confirmed once its online payment
+// succeeded. Idempotent; errors are only logged and never fail the payment callback.
+func (s *paymentService) autoAcceptPaidOrder(ctx context.Context, orderID uuid.UUID) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[payment] auto-accept panic for order %s: %v", orderID, r)
+		}
+	}()
+	if err := order.NewOrderService(order.NewOrderRepository(s.db), s.db, s.producer).AutoAcceptIfEligible(ctx, orderID); err != nil {
+		log.Printf("[payment] auto-accept after payment skipped for %s: %v", orderID, err)
+	}
+}
+
+func (s *paymentService) SetWalletService(ws wallet.WalletService) {
+	s.wallet = ws
 }
 
 func NewPaymentService(repo PaymentRepository, db *gorm.DB, producer *events.Producer) PaymentService {
-	return &paymentService{repo: repo, db: db, producer: producer}
+	return &paymentService{repo: repo, db: db, producer: producer, sslValidate: validateSSLWithGateway}
 }
 
 func NewPaymentServiceWithSSL(repo PaymentRepository, db *gorm.DB, producer *events.Producer, storeID, storePass string, sandbox bool) PaymentService {
-	return &paymentService{repo: repo, db: db, producer: producer, sslStoreID: storeID, sslStorePass: storePass, sslSandbox: sandbox}
+	return &paymentService{repo: repo, db: db, producer: producer, sslStoreID: storeID, sslStorePass: storePass, sslSandbox: sandbox, sslValidate: validateSSLWithGateway}
 }
 
 func (s *paymentService) GetWallet(ctx context.Context, userID uuid.UUID) (*models.Wallet, error) {
@@ -67,30 +130,81 @@ func (s *paymentService) GetWallet(ctx context.Context, userID uuid.UUID) (*mode
 	return wallet, nil
 }
 
-func (s *paymentService) TopupWallet(ctx context.Context, userID uuid.UUID, amount float64, refID string) (*models.Wallet, error) {
-	return s.repo.CreditWallet(ctx, userID, ToPaisa(amount), SourceWalletTopup, refID, "Digital wallet manual top-up")
-}
-
 func (s *paymentService) GetTransactions(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.WalletTransaction, error) {
 	return s.repo.GetTransactionsByUserID(ctx, userID, limit, offset)
 }
 
-func (s *paymentService) InitiateBKashCheckout(ctx context.Context, req *BKashCheckoutRequest) (map[string]interface{}, error) {
-	var o models.Order
-	if err := s.db.WithContext(ctx).First(&o, "id = ?", req.OrderID).Error; err != nil {
-		var ride models.RideTrip
-		if errRide := s.db.WithContext(ctx).First(&ride, "id = ?", req.OrderID).Error; errRide != nil {
-			return nil, errors.New("order or ride not found")
-		}
+func (s *paymentService) resolveOrderRef(ctx context.Context, ref string) uuid.UUID {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return uuid.Nil
+	}
+	if parsed, err := uuid.Parse(ref); err == nil {
+		return parsed
+	}
+	if s.db == nil {
+		return uuid.Nil
+	}
+	var o struct {
+		ID uuid.UUID
+	}
+	if err := s.db.WithContext(ctx).Table("orders").Where("order_number = ? OR id::text = ?", ref, ref).Select("id").First(&o).Error; err == nil && o.ID != uuid.Nil {
+		return o.ID
+	}
+	var rt struct {
+		ID uuid.UUID
+	}
+	if err := s.db.WithContext(ctx).Table("ride_trips").Where("id::text = ? OR id::text LIKE ?", ref, "%"+ref+"%").Select("id").First(&rt).Error; err == nil && rt.ID != uuid.Nil {
+		return rt.ID
+	}
+	var po struct {
+		ID uuid.UUID
+	}
+	if err := s.db.WithContext(ctx).Table("parcel_orders").Where("tracking_code = ? OR id::text = ?", ref, ref).Select("id").First(&po).Error; err == nil && po.ID != uuid.Nil {
+		return po.ID
+	}
+	return uuid.Nil
+}
+
+func (s *paymentService) InitiateBKashCheckout(ctx context.Context, userID uuid.UUID, req *BKashCheckoutRequest) (map[string]interface{}, error) {
+	if req.OrderID == uuid.Nil && req.OrderRef != "" {
+		req.OrderID = s.resolveOrderRef(ctx, req.OrderRef)
+	}
+	amountPaisa, err := s.resolvePayable(ctx, userID, req.OrderID, true)
+	if err != nil {
+		return nil, err
+	}
+	if req.Amount > 0 && ToPaisa(req.Amount) != amountPaisa {
+		return nil, ErrAmountMismatch
 	}
 
-	paymentID := fmt.Sprintf("BKASH-PAY-%d-%04d", time.Now().Unix(), rand.Intn(10000))
+	invoiceNum := "ORDER-" + req.OrderID.String()
+	amountBDT := fmt.Sprintf("%.2f", FromPaisa(amountPaisa))
+
+	var paymentID string
+	var gatewayURL string
+
+	if s.bkashClient != nil {
+		bkResp, err := s.bkashClient.CreatePayment(ctx, &bkash.CreatePaymentRequest{
+			Amount:                amountBDT,
+			MerchantInvoiceNumber: invoiceNum,
+			PayerReference:        userID.String(),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("bKash payment initiation failed: %w", err)
+		}
+		paymentID = bkResp.PaymentID
+		gatewayURL = bkResp.BKashURL
+	} else {
+		paymentID = "BKASH-PAY-" + uuid.New().String()
+		gatewayURL = fmt.Sprintf("https://checkout.sandbox.bka.sh/payment/%s", paymentID)
+	}
 
 	gatewayLog := &PaymentGatewayLog{
 		OrderID:   req.OrderID,
 		Gateway:   GatewayBKash,
 		PaymentID: paymentID,
-		Amount:    ToPaisa(req.Amount),
+		Amount:    amountPaisa,
 		Status:    "initiated",
 		CreatedAt: time.Now().UTC(),
 	}
@@ -102,71 +216,136 @@ func (s *paymentService) InitiateBKashCheckout(ctx context.Context, req *BKashCh
 	return map[string]interface{}{
 		"paymentID":   paymentID,
 		"orderID":     req.OrderID,
-		"amount":      req.Amount,
-		"gateway_url": fmt.Sprintf("https://checkout.sandbox.bka.sh/payment/%s", paymentID),
+		"amount":      FromPaisa(amountPaisa),
+		"gateway_url": gatewayURL,
+		"bkashURL":    gatewayURL,
 		"status":      "initiated",
 	}, nil
 }
 
-func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trxID string) error {
+func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trxID string) (*ExecuteBKashResult, error) {
 	var gatewayLog PaymentGatewayLog
-	if err := s.db.WithContext(ctx).Where("payment_id = ?", paymentID).First(&gatewayLog).Error; err != nil {
-		return errors.New("payment session not found")
+	hasLog := false
+	if err := s.db.WithContext(ctx).Where("payment_id = ?", paymentID).First(&gatewayLog).Error; err == nil {
+		hasLog = true
 	}
 
-	if trxID == "" {
-		trxID = fmt.Sprintf("TRX-%06d", rand.Intn(1000000))
+	var invoiceNum string
+	var paidAmount float64
+
+	// If trxID is empty, execute directly with bKash API using paymentID
+	if strings.TrimSpace(trxID) == "" && s.bkashClient != nil {
+		bkResp, err := s.bkashClient.ExecutePayment(ctx, paymentID)
+		if err != nil {
+			return nil, fmt.Errorf("bKash execute failed: %w", err)
+		}
+		trxID = bkResp.TrxID
+		invoiceNum = bkResp.MerchantInvoiceNumber
+		if amt, parseErr := strconv.ParseFloat(bkResp.Amount, 64); parseErr == nil {
+			paidAmount = amt
+		}
 	}
 
-	if err := s.repo.UpdatePaymentGatewayLog(ctx, paymentID, trxID, "success"); err != nil {
-		return err
+	if strings.TrimSpace(trxID) == "" {
+		return nil, errors.New("gateway transaction id could not be obtained")
 	}
 
-	// Update Order if orderID belongs to an order
-	_ = s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
-		Updates(map[string]interface{}{
-			"payment_status": "paid",
-		}).Error
+	if hasLog {
+		_ = s.repo.UpdatePaymentGatewayLog(ctx, paymentID, trxID, "success")
+		if paidAmount == 0 {
+			paidAmount = FromPaisa(gatewayLog.Amount)
+		}
+	}
 
-	// Update RideTrip if orderID belongs to a ride
-	var ride models.RideTrip
-	if err := s.db.WithContext(ctx).First(&ride, "id = ?", gatewayLog.OrderID).Error; err == nil {
-		payMethod := GatewayBKash
-		_ = s.db.WithContext(ctx).Model(&models.RideTrip{}).Where("id = ?", ride.ID).Updates(map[string]interface{}{
-			"payment_id":     &gatewayLog.ID,
-			"payment_method": &payMethod,
-		})
+	// 1. Check if it's a Wallet Top-up intent
+	isTopup := strings.HasPrefix(invoiceNum, "TOPUP-")
+	if !isTopup && hasLog {
+		var intent models.WalletTopupIntent
+		if err := s.db.WithContext(ctx).Where("id = ? OR payment_ref = ?", gatewayLog.OrderID, paymentID).First(&intent).Error; err == nil {
+			isTopup = true
+			invoiceNum = intent.PaymentRef
+		}
+	}
 
-		// Notify passenger & driver of successful bKash payment
-		go func() {
-			title := "রাইড বিকাশ পেমেন্ট সম্পন্ন"
-			bodyText := fmt.Sprintf("৳%d বিকাশ পেমেন্ট সফলভাবে সম্পন্ন হয়েছে (TrxID: %s)", gatewayLog.Amount/100, trxID)
-			_ = s.db.Exec(`
-				INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
-				VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
-			`, ride.RiderID, title, bodyText)
-			if ride.DriverID != nil {
-				var d models.Driver
-				if err := s.db.First(&d, "id = ?", *ride.DriverID).Error; err == nil {
-					_ = s.db.Exec(`
-						INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
-						VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
-					`, d.UserID, title, bodyText)
-				}
+	if isTopup {
+		if s.wallet != nil && invoiceNum != "" {
+			amountPaisa := int64(math.Round(paidAmount * 100))
+			if amountPaisa == 0 && hasLog {
+				amountPaisa = gatewayLog.Amount
 			}
-		}()
+			_, _, _ = s.wallet.ConfirmTopup(ctx, invoiceNum, amountPaisa, trxID, "bkash-gateway")
+		}
+		return &ExecuteBKashResult{
+			PaymentID:     paymentID,
+			TrxID:         trxID,
+			Amount:        paidAmount,
+			InvoiceNumber: invoiceNum,
+			IsTopup:       true,
+		}, nil
 	}
 
-	if s.producer != nil {
-		_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
-			OrderID:       gatewayLog.OrderID.String(),
-			Amount:        gatewayLog.Amount,
-			Method:        GatewayBKash,
-			TransactionID: trxID,
-		})
+	// 2. Otherwise handle Order or Ride payment
+	if hasLog && gatewayLog.OrderID != uuid.Nil {
+		_ = s.db.WithContext(ctx).Model(&models.Order{}).
+			Where("id = ? AND total_amount <= ?", gatewayLog.OrderID, gatewayLog.Amount).
+			Updates(map[string]interface{}{
+				"payment_status": "paid",
+			}).Error
+		s.autoAcceptPaidOrder(ctx, gatewayLog.OrderID)
+
+		var ride models.RideTrip
+		if err := s.db.WithContext(ctx).First(&ride, "id = ?", gatewayLog.OrderID).Error; err == nil {
+			payMethod := GatewayBKash
+			_ = s.db.WithContext(ctx).Model(&models.RideTrip{}).Where("id = ?", ride.ID).Updates(map[string]interface{}{
+				"payment_id":     &gatewayLog.ID,
+				"payment_method": &payMethod,
+			})
+
+			go func() {
+				title := "রাইড বিকাশ পেমেন্ট সম্পন্ন"
+				bodyText := fmt.Sprintf("৳%d বিকাশ পেমেন্ট সফলভাবে সম্পন্ন হয়েছে (TrxID: %s)", gatewayLog.Amount/100, trxID)
+				_ = s.db.Exec(`
+					INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
+					VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
+				`, ride.RiderID, title, bodyText)
+				if ride.DriverID != nil {
+					var d models.Driver
+					if err := s.db.First(&d, "id = ?", *ride.DriverID).Error; err == nil {
+						_ = s.db.Exec(`
+							INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
+							VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
+						`, d.UserID, title, bodyText)
+					}
+				}
+			}()
+		}
+
+		if s.producer != nil {
+			_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
+				OrderID:       gatewayLog.OrderID.String(),
+				Amount:        gatewayLog.Amount,
+				Method:        GatewayBKash,
+				TransactionID: trxID,
+			})
+		}
+
+		return &ExecuteBKashResult{
+			PaymentID:     paymentID,
+			TrxID:         trxID,
+			Amount:        paidAmount,
+			InvoiceNumber: invoiceNum,
+			IsTopup:       false,
+			OrderID:       gatewayLog.OrderID,
+		}, nil
 	}
 
-	return nil
+	return &ExecuteBKashResult{
+		PaymentID:     paymentID,
+		TrxID:         trxID,
+		Amount:        paidAmount,
+		InvoiceNumber: invoiceNum,
+		IsTopup:       false,
+	}, nil
 }
 
 func (s *paymentService) GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error) {
@@ -224,6 +403,21 @@ func (s *paymentService) Subscribe(ctx context.Context, userID uuid.UUID, req *S
 		cycle = "monthly"
 	}
 
+	var price int64
+	if cycle == "yearly" && plan.PriceYearly != nil {
+		price = *plan.PriceYearly
+	} else if cycle == "monthly" && plan.PriceMonthly != nil {
+		price = *plan.PriceMonthly
+	}
+	if price > 0 {
+		if _, err := s.repo.DebitWallet(ctx, userID, price, "subscription", plan.ID.String(), "Subscription: "+plan.Name); err != nil {
+			if errors.Is(err, ErrInsufficientBalance) || errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, ErrInsufficientBalance
+			}
+			return nil, err
+		}
+	}
+
 	now := time.Now().UTC()
 	periodEnd := calculatePeriodEnd(now, cycle)
 	sub := &models.Subscription{
@@ -238,6 +432,9 @@ func (s *paymentService) Subscribe(ctx context.Context, userID uuid.UUID, req *S
 	}
 
 	if err := s.repo.CreateSubscription(ctx, sub); err != nil {
+		if price > 0 {
+			_, _ = s.repo.CreditWallet(ctx, userID, price, SourceRefund, plan.ID.String(), "Subscription refund")
+		}
 		return nil, fmt.Errorf("failed to create subscription: %w", err)
 	}
 
@@ -259,19 +456,25 @@ func (s *paymentService) GetSubscriptionHistory(ctx context.Context, userID uuid
 	return s.repo.GetSubscriptionHistory(ctx, userID, limit, offset)
 }
 
-func (s *paymentService) InitiateSSLCheckout(ctx context.Context, req *SSLCheckoutRequest) (map[string]interface{}, error) {
-	var o models.Order
-	if err := s.db.WithContext(ctx).First(&o, "id = ?", req.OrderID).Error; err != nil {
-		return nil, errors.New("order not found")
+func (s *paymentService) InitiateSSLCheckout(ctx context.Context, userID uuid.UUID, req *SSLCheckoutRequest) (map[string]interface{}, error) {
+	if req.OrderID == uuid.Nil && req.OrderRef != "" {
+		req.OrderID = s.resolveOrderRef(ctx, req.OrderRef)
+	}
+	amountPaisa, err := s.resolvePayable(ctx, userID, req.OrderID, false)
+	if err != nil {
+		return nil, err
+	}
+	if req.Amount > 0 && ToPaisa(req.Amount) != amountPaisa {
+		return nil, ErrAmountMismatch
 	}
 
-	tranID := fmt.Sprintf("SSL-%d-%04d", time.Now().Unix(), rand.Intn(10000))
+	tranID := fmt.Sprintf("KZ-ORD-%d-%s", time.Now().Unix(), uuid.New().String()[:6])
 
 	gatewayLog := &PaymentGatewayLog{
 		OrderID:   req.OrderID,
 		Gateway:   GatewaySSLCommerz,
 		PaymentID: tranID,
-		Amount:    ToPaisa(req.Amount),
+		Amount:    amountPaisa,
 		Status:    "initiated",
 		CreatedAt: time.Now().UTC(),
 	}
@@ -279,51 +482,313 @@ func (s *paymentService) InitiateSSLCheckout(ctx context.Context, req *SSLChecko
 		return nil, fmt.Errorf("failed to initialize gateway session: %w", err)
 	}
 
-	baseURL := "https://sandbox.sslcommerz.com"
-	if !s.sslSandbox {
-		baseURL = "https://securepay.sslcommerz.com"
+	var gatewayURL string
+	if s.sslClient != nil {
+		var u models.User
+		_ = s.db.WithContext(ctx).First(&u, "id = ?", userID)
+
+		name := "Customer"
+		if u.FullName != "" {
+			name = u.FullName
+		}
+		phone := "01700000000"
+		if u.Phone != "" {
+			phone = u.Phone
+		}
+		email := "customer@kaziapp.com"
+		if u.Email != nil && *u.Email != "" {
+			email = *u.Email
+		}
+
+		sslResp, err := s.sslClient.InitSession(ctx, &sslcommerz.InitSessionRequest{
+			TotalAmount:     FromPaisa(amountPaisa),
+			Currency:        "BDT",
+			TranID:          tranID,
+			CustomerName:    name,
+			CustomerPhone:   phone,
+			CustomerEmail:   email,
+			ProductName:     "KAZI Order Payment",
+			ProductCategory: "General",
+			ProductProfile:  "general",
+			ValueA:          req.OrderID.String(),
+			ValueB:          userID.String(),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("SSLCommerz checkout initiation failed: %w", err)
+		}
+		gatewayURL = sslResp.GatewayPageURL
+	} else {
+		baseURL := "https://sandbox.sslcommerz.com"
+		if !s.sslSandbox {
+			baseURL = "https://securepay.sslcommerz.com"
+		}
+		gatewayURL = fmt.Sprintf("%s/gwprocess/v4/api.php", baseURL)
 	}
 
 	return map[string]interface{}{
 		"tran_id":     tranID,
 		"order_id":    req.OrderID,
-		"amount":      req.Amount,
-		"gateway_url": fmt.Sprintf("%s/gwprocess/v4/api.php", baseURL),
+		"amount":      FromPaisa(amountPaisa),
+		"gateway_url": gatewayURL,
 		"store_id":    s.sslStoreID,
 		"status":      "initiated",
 	}, nil
 }
 
-func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) error {
+// ExecuteSSLPayment never trusts the browser/IPN fields: the payment is re-validated
+// server-to-server with SSLCommerz and the paid amount must equal the session amount.
+func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, bankTranID string) (*ExecuteSSLResult, error) {
 	var gatewayLog PaymentGatewayLog
 	if err := s.db.WithContext(ctx).Where("payment_id = ?", tranID).First(&gatewayLog).Error; err != nil {
-		return errors.New("payment session not found")
+		return nil, errors.New("payment session not found")
+	}
+	if gatewayLog.Gateway != GatewaySSLCommerz {
+		return nil, errors.New("payment session not found")
+	}
+	if gatewayLog.Status == "success" {
+		trx := valID
+		if gatewayLog.TrxID != nil && *gatewayLog.TrxID != "" {
+			trx = *gatewayLog.TrxID
+		}
+		return &ExecuteSSLResult{
+			TranID:     tranID,
+			ValID:      trx,
+			BankTranID: trx,
+			Amount:     FromPaisa(gatewayLog.Amount),
+			OrderID:    gatewayLog.OrderID,
+			IsTopup:    strings.HasPrefix(tranID, "KZ-TOP-"),
+		}, nil
 	}
 
-	finalTrxID := bankTranID
+	if strings.TrimSpace(valID) == "" {
+		return nil, errors.New("validation id is required")
+	}
+
+	var status, respTranID, currencyType, respAmount, finalBankTran, cardType, valueA string
+
+	if s.sslClient != nil {
+		valResp, err := s.sslClient.ValidatePayment(ctx, valID)
+		if err != nil {
+			return nil, fmt.Errorf("gateway validation failed: %w", err)
+		}
+		status = valResp.Status
+		respTranID = valResp.TranID
+		currencyType = valResp.CurrencyType
+		if currencyType == "" {
+			currencyType = valResp.Currency
+		}
+		respAmount = valResp.Amount
+		finalBankTran = valResp.BankTranID
+		cardType = valResp.CardType
+		valueA = valResp.ValueA
+	} else if s.sslValidate != nil && s.sslStoreID != "" && s.sslStorePass != "" {
+		baseURL := "https://sandbox.sslcommerz.com"
+		if !s.sslSandbox {
+			baseURL = "https://securepay.sslcommerz.com"
+		}
+		v, err := s.sslValidate(ctx, baseURL, s.sslStoreID, s.sslStorePass, valID)
+		if err != nil {
+			return nil, fmt.Errorf("gateway validation failed: %w", err)
+		}
+		status = v.Status
+		respTranID = v.TranID
+		currencyType = v.CurrencyType
+		respAmount = v.Amount
+		finalBankTran = v.BankTranID
+	} else {
+		return nil, ErrGatewayNotConfigured
+	}
+
+	if status != "VALID" && status != "VALIDATED" {
+		return nil, errors.New("payment is not valid")
+	}
+	if respTranID != tranID {
+		return nil, errors.New("transaction id mismatch")
+	}
+	if currencyType != "" && !strings.EqualFold(currencyType, "BDT") {
+		return nil, errors.New("unsupported currency")
+	}
+	paidAmount, perr := strconv.ParseFloat(strings.TrimSpace(respAmount), 64)
+	if perr != nil || int64(math.Round(paidAmount*100)) != gatewayLog.Amount {
+		return nil, ErrAmountMismatch
+	}
+
+	finalTrxID := finalBankTran
+	if finalTrxID == "" {
+		finalTrxID = bankTranID
+	}
 	if finalTrxID == "" {
 		finalTrxID = valID
 	}
 
 	if err := s.repo.UpdatePaymentGatewayLog(ctx, tranID, finalTrxID, "success"); err != nil {
-		return err
+		return nil, err
 	}
 
-	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", gatewayLog.OrderID).
-		Updates(map[string]interface{}{"payment_status": "paid"}).Error; err != nil {
-		return err
+	// Determine if this is a Wallet Top-up
+	isTopup := strings.HasPrefix(tranID, "KZ-TOP-") || strings.HasPrefix(valueA, "TOPUP-")
+	if !isTopup {
+		var intent models.WalletTopupIntent
+		if err := s.db.WithContext(ctx).First(&intent, "id = ?", gatewayLog.OrderID).Error; err == nil {
+			isTopup = true
+			if valueA == "" {
+				valueA = intent.PaymentRef
+			}
+		}
 	}
 
-	if s.producer != nil {
-		_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
-			OrderID:       gatewayLog.OrderID.String(),
-			Amount:        gatewayLog.Amount,
-			Method:        GatewaySSLCommerz,
-			TransactionID: finalTrxID,
-		})
+	if isTopup {
+		if s.wallet != nil && valueA != "" {
+			_, _, _ = s.wallet.ConfirmTopup(ctx, valueA, gatewayLog.Amount, finalTrxID, "sslcommerz-gateway")
+		}
+		return &ExecuteSSLResult{
+			TranID:     tranID,
+			ValID:      valID,
+			BankTranID: finalTrxID,
+			Amount:     paidAmount,
+			CardType:   cardType,
+			IsTopup:    true,
+			PaymentRef: valueA,
+		}, nil
 	}
 
-	return nil
+	// Otherwise Order / Ride
+	if gatewayLog.OrderID != uuid.Nil {
+		_ = s.db.WithContext(ctx).Model(&models.Order{}).
+			Where("id = ? AND total_amount <= ?", gatewayLog.OrderID, gatewayLog.Amount).
+			Updates(map[string]interface{}{"payment_status": "paid"}).Error
+		s.autoAcceptPaidOrder(ctx, gatewayLog.OrderID)
+
+		var ride models.RideTrip
+		if err := s.db.WithContext(ctx).First(&ride, "id = ?", gatewayLog.OrderID).Error; err == nil {
+			payMethod := GatewaySSLCommerz
+			_ = s.db.WithContext(ctx).Model(&models.RideTrip{}).Where("id = ?", ride.ID).Updates(map[string]interface{}{
+				"payment_id":     &gatewayLog.ID,
+				"payment_method": &payMethod,
+			})
+			go func() {
+				title := "কার্ড / SSL পেমেন্ট সম্পন্ন"
+				bodyText := fmt.Sprintf("৳%d কার্ড পেমেন্ট সফল হয়েছে (TrxID: %s)", gatewayLog.Amount/100, finalTrxID)
+				_ = s.db.Exec(`
+					INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
+					VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
+				`, ride.RiderID, title, bodyText)
+			}()
+		}
+
+		if s.producer != nil {
+			_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gatewayLog.OrderID.String(), events.PaymentPayload{
+				OrderID:       gatewayLog.OrderID.String(),
+				Amount:        gatewayLog.Amount,
+				Method:        GatewaySSLCommerz,
+				TransactionID: finalTrxID,
+			})
+		}
+
+		return &ExecuteSSLResult{
+			TranID:     tranID,
+			ValID:      valID,
+			BankTranID: finalTrxID,
+			Amount:     paidAmount,
+			CardType:   cardType,
+			IsTopup:    false,
+			OrderID:    gatewayLog.OrderID,
+		}, nil
+	}
+
+	return &ExecuteSSLResult{
+		TranID:     tranID,
+		ValID:      valID,
+		BankTranID: finalTrxID,
+		Amount:     paidAmount,
+		CardType:   cardType,
+		IsTopup:    false,
+	}, nil
+}
+
+var (
+	ErrAmountMismatch       = errors.New("পরিমাণ অর্ডারের মোট মূল্যের সাথে মেলেনি | Amount does not match the order total")
+	ErrGatewayNotConfigured = errors.New("পেমেন্ট গেটওয়ে কনফিগার করা নেই | Payment gateway is not configured")
+	ErrPayableNotFound      = errors.New("অর্ডার বা রাইড পাওয়া যায়নি | Order or ride not found")
+	ErrAlreadyPaid          = errors.New("এই অর্ডারের পেমেন্ট ইতিমধ্যে সম্পন্ন | This order is already paid")
+)
+
+// resolvePayable returns the server-side amount (paisa) the caller must pay. The
+// client-supplied amount is never trusted, and callers can only pay their own order/ride.
+func (s *paymentService) resolvePayable(ctx context.Context, userID, id uuid.UUID, allowRide bool) (int64, error) {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", id).Error; err == nil {
+		if o.UserID != userID {
+			return 0, ErrPayableNotFound
+		}
+		if o.PaymentStatus == "paid" {
+			return 0, ErrAlreadyPaid
+		}
+		if o.TotalAmount <= 0 {
+			return 0, ErrPayableNotFound
+		}
+		return o.TotalAmount, nil
+	}
+	if allowRide {
+		var ride models.RideTrip
+		if err := s.db.WithContext(ctx).First(&ride, "id = ?", id).Error; err == nil {
+			if ride.RiderID != userID || ride.TotalFare <= 0 {
+				return 0, ErrPayableNotFound
+			}
+			return ride.TotalFare, nil
+		}
+	}
+	return 0, ErrPayableNotFound
+}
+
+// UserOwnsRider reports whether riderID refers to the caller's own driver profile or user id.
+func (s *paymentService) UserOwnsRider(ctx context.Context, userID, riderID uuid.UUID) bool {
+	if userID == riderID {
+		return true
+	}
+	var n int64
+	if err := s.db.WithContext(ctx).Table("drivers").
+		Where("id = ? AND user_id = ?", riderID, userID).Count(&n).Error; err != nil {
+		return false
+	}
+	return n > 0
+}
+
+type sslValidator func(ctx context.Context, baseURL, storeID, storePass, valID string) (*sslValidation, error)
+
+type sslValidation struct {
+	Status       string `json:"status"`
+	TranID       string `json:"tran_id"`
+	Amount       string `json:"amount"`
+	CurrencyType string `json:"currency_type"`
+	BankTranID   string `json:"bank_tran_id"`
+}
+
+func validateSSLWithGateway(ctx context.Context, baseURL, storeID, storePass, valID string) (*sslValidation, error) {
+	q := url.Values{}
+	q.Set("val_id", valID)
+	q.Set("store_id", storeID)
+	q.Set("store_passwd", storePass)
+	q.Set("format", "json")
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/validator/api/validationserverAPI.php?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("validator returned %d", resp.StatusCode)
+	}
+	var out sslValidation
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func calculatePeriodEnd(start time.Time, billingCycle string) time.Time {

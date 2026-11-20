@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -20,6 +21,7 @@ var (
 
 type OrderRepository interface {
 	CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error
+	CreateOrderGuarded(ctx context.Context, o *models.Order, items []models.OrderItem, opts CreateOrderOptions) error
 	FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error)
 	FindByOrderNumber(ctx context.Context, orderNumber string) (*models.Order, error)
 	UpdateStatus(ctx context.Context, orderID uuid.UUID, newStatus string, actorID *uuid.UUID, notes string) error
@@ -67,7 +69,58 @@ func NewOrderRepository(db *gorm.DB) OrderRepository {
 }
 
 func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error {
+	return r.CreateOrderGuarded(ctx, o, items, CreateOrderOptions{})
+}
+
+// CreateOrderOptions configures the race-safe checkout guards.
+type CreateOrderOptions struct {
+	IdempotencyKey  string
+	Fingerprint     string
+	DuplicateWindow time.Duration
+	MaxOpenOrders   int
+}
+
+var openOrderStatuses = []string{StatusPending, StatusConfirmed, StatusPreparing, StatusReady, StatusPickedUp, StatusOnTheWay}
+
+// CreateOrderGuarded inserts an order atomically. A per-customer advisory lock serialises
+// concurrent checkouts so the idempotency, duplicate-submission and open-order-cap checks
+// cannot be raced; wallet payment is debited in the same transaction as the insert.
+func (r *orderRepository) CreateOrderGuarded(ctx context.Context, o *models.Order, items []models.OrderItem, opts CreateOrderOptions) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?, 0))`, "order:create:"+o.UserID.String()).Error; err != nil {
+			return fmt.Errorf("failed to lock checkout: %w", err)
+		}
+
+		if opts.IdempotencyKey != "" {
+			if ex, err := findRecentOrder(tx, o.UserID, "idempotency_key", opts.IdempotencyKey, 24*time.Hour, false); err != nil {
+				return err
+			} else if ex != nil {
+				return &DuplicateOrderError{Order: ex}
+			}
+		}
+		if opts.Fingerprint != "" && opts.DuplicateWindow > 0 {
+			if ex, err := findRecentOrder(tx, o.UserID, "fingerprint", opts.Fingerprint, opts.DuplicateWindow, true); err != nil {
+				return err
+			} else if ex != nil {
+				return &DuplicateOrderError{Order: ex}
+			}
+		}
+		if opts.MaxOpenOrders > 0 {
+			var open int64
+			if err := tx.Model(&models.Order{}).
+				Where("user_id = ? AND status IN ? AND created_at > NOW() - INTERVAL '24 hours' AND (scheduled_at IS NULL OR scheduled_at <= NOW())", o.UserID, openOrderStatuses).
+				Count(&open).Error; err != nil {
+				return err
+			}
+			if int(open) >= opts.MaxOpenOrders {
+				return ErrTooManyOpenOrders
+			}
+		}
+
+		if err := debitWalletForOrder(tx, o); err != nil {
+			return err
+		}
+
 		if err := tx.Create(o).Error; err != nil {
 			return fmt.Errorf("failed to create order: %w", err)
 		}
@@ -98,6 +151,22 @@ func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Or
 	})
 }
 
+func findRecentOrder(tx *gorm.DB, userID uuid.UUID, metaKey, value string, within time.Duration, excludeCancelled bool) (*models.Order, error) {
+	q := tx.Preload("Items").
+		Where("user_id = ? AND metadata->>'"+metaKey+"' = ? AND created_at > ?", userID, value, time.Now().UTC().Add(-within))
+	if excludeCancelled {
+		q = q.Where("status NOT IN ?", []string{StatusCancelled, StatusRefunded})
+	}
+	var found []models.Order
+	if err := q.Order("created_at DESC").Limit(1).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, nil
+	}
+	return &found[0], nil
+}
+
 func (r *orderRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error) {
 	var o models.Order
 	err := r.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("User").First(&o, "id = ?", id).Error
@@ -119,8 +188,12 @@ func (r *orderRepository) FindByOrderNumber(ctx context.Context, orderNumber str
 func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, newStatus string, actorID *uuid.UUID, notes string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var o models.Order
-		if err := tx.First(&o, "id = ?", orderID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&o, "id = ?", orderID).Error; err != nil {
 			return err
+		}
+		if isTerminalTransitionBlocked(o.Status, newStatus) {
+			return &TransitionError{From: o.Status, To: newStatus,
+				Msg: fmt.Sprintf("অর্ডার %s থেকে %s এ পরিবর্তন করা যায় না | Order cannot change from %s to %s", o.Status, newStatus, o.Status, newStatus)}
 		}
 
 		now := time.Now().UTC()
@@ -152,6 +225,11 @@ func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, n
 
 		if err := tx.Model(&o).Updates(updates).Error; err != nil {
 			return err
+		}
+		if newStatus == StatusCancelled {
+			if err := refundWalletForOrder(tx, orderID); err != nil {
+				return err
+			}
 		}
 
 		entry := models.OrderStatusHistory{
@@ -283,6 +361,18 @@ func (r *orderRepository) ValidateCoupon(ctx context.Context, code string, order
 
 func (r *orderRepository) CreateReview(ctx context.Context, review *models.Review) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?, 0))`, "review:"+review.UserID.String()+":"+review.OrderID.String()).Error; err != nil {
+			return err
+		}
+		var existing int64
+		if err := tx.Model(&models.Review{}).
+			Where("user_id = ? AND order_id = ? AND COALESCE(target_type, '') = ? AND deleted_at IS NULL", review.UserID, review.OrderID, DerefStr(review.TargetType)).
+			Count(&existing).Error; err != nil {
+			return err
+		}
+		if existing > 0 {
+			return ErrReviewExists
+		}
 		if err := tx.Create(review).Error; err != nil {
 			return err
 		}

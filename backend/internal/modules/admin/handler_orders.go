@@ -1,0 +1,171 @@
+package admin
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"gorm.io/gorm"
+)
+
+var validOrderFilterStatuses = map[string]bool{
+	"": true, "all": true, "placed": true, "new": true, "pending": true,
+	"assigned": true, "rider_assigned": true, "confirmed": true,
+	"preparing": true, "ready": true, "ready_for_pickup": true,
+	"picked_up": true, "on_the_way": true, "delivered": true,
+	"cancelled": true, "canceled": true, "refunded": true,
+}
+
+func (h *AdminHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
+	data, err := h.service.GetOverview(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load admin overview", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Admin overview loaded successfully", data)
+}
+
+func (h *AdminHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
+	qs := r.URL.Query()
+	q := OrderListQuery{
+		Status:        qs.Get("status"),
+		Search:        qs.Get("search"),
+		PaymentMethod: qs.Get("payment_method"),
+		PaymentStatus: qs.Get("payment_status"),
+		MerchantID:    qs.Get("merchant_id"),
+		DateFrom:      qs.Get("date_from"),
+		DateTo:        qs.Get("date_to"),
+	}
+	if p, err := strconv.Atoi(qs.Get("page")); err == nil {
+		q.Page = p
+	}
+	if l, err := strconv.Atoi(qs.Get("limit")); err == nil {
+		q.Limit = l
+	}
+	if exportStr := qs.Get("export"); exportStr == "true" || exportStr == "1" {
+		q.IsExport = true
+	} else if isExportStr := qs.Get("is_export"); isExportStr == "true" || isExportStr == "1" {
+		q.IsExport = true
+	}
+
+	if !validOrderFilterStatuses[strings.ToLower(strings.TrimSpace(q.Status))] {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Invalid status filter: %q", q.Status))
+		return
+	}
+
+	data, err := h.service.GetOrders(r.Context(), q)
+	if err != nil {
+		if errors.Is(err, ErrInvalidOrderStatus) || errors.Is(err, ErrInvalidDateRange) || errors.Is(err, ErrInvalidDateFormat) {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch orders", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Orders retrieved", data)
+}
+
+func (h *AdminHandler) GetOrderDetail(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	data, err := h.service.GetOrderDetail(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, "Order not found", err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to retrieve order detail", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Order detail retrieved", data)
+}
+
+func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req UpdateOrderStatusRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdateOrderStatus(r.Context(), id, &req); err != nil {
+		var trErr *order.TransitionError
+		switch {
+		case errors.As(err, &trErr):
+			response.Error(w, http.StatusConflict, trErr.Msg)
+		case errors.Is(err, ErrInvalidOrderStatus):
+			response.Error(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, gorm.ErrRecordNotFound) || err.Error() == "order not found":
+			response.Error(w, http.StatusNotFound, "Order not found")
+		default:
+			response.Error(w, http.StatusInternalServerError, "Failed to update status", err.Error())
+		}
+		return
+	}
+	response.Success(w, http.StatusOK, "Order status updated successfully", nil)
+}
+
+func (h *AdminHandler) UpdatePaymentStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req UpdatePaymentStatusRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdatePaymentStatus(r.Context(), id, &req); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, "Order not found")
+			return
+		}
+		if errors.Is(err, ErrInvalidPaymentStatus) || strings.Contains(strings.ToLower(err.Error()), "invalid") || strings.Contains(strings.ToLower(err.Error()), "cannot") {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update payment status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Payment status updated successfully", nil)
+}
+
+func (h *AdminHandler) UpdateCallStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req UpdateCallStatusRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdateCallStatus(r.Context(), id, &req); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, "Order not found")
+			return
+		}
+		if strings.Contains(strings.ToLower(err.Error()), "invalid") {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update call notes", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Call status and notes updated", nil)
+}

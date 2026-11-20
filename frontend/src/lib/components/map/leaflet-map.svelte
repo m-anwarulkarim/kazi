@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 
@@ -24,7 +25,7 @@
 	}
 
 	let {
-		center = [23.7465, 90.3742] as [number, number],
+		center = [userLocation.lat, userLocation.lng] as [number, number],
 		zoom = 13,
 		markers = [] as MapMarker[],
 		polyline = [] as [number, number][],

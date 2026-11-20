@@ -49,6 +49,69 @@
 	--color-input: #1e293b;
 }
 
+/* ========================================================
+   Strict Light Mode Enforcement for Portals (Admin, Merchant, Rider)
+   Guarantees that Admin, Merchant, and Rider portals ALWAYS render
+   in pure Light Mode with zero dark elements or backgrounds.
+   ======================================================== */
+html[data-portal="true"],
+html[data-portal="true"] body,
+[data-portal-root],
+[data-portal-root] body,
+html[data-portal="true"].dark,
+html[data-portal="true"] .dark,
+[data-portal-root].dark,
+[data-portal-root] .dark {
+	--color-background: #f8f9fd !important;
+	--color-foreground: #0f172a !important;
+	--color-card: #ffffff !important;
+	--color-card-foreground: #0f172a !important;
+	--color-popover: #ffffff !important;
+	--color-popover-foreground: #0f172a !important;
+	--color-secondary: #f1f5f9 !important;
+	--color-secondary-foreground: #1e293b !important;
+	--color-muted: #f8fafc !important;
+	--color-muted-foreground: #64748b !important;
+	--color-muted-bg: #f1f5f9 !important;
+	--color-accent: #f1f5f9 !important;
+	--color-accent-foreground: #0f172a !important;
+	--color-border: #e2e8f0 !important;
+	--color-input: #e2e8f0 !important;
+}
+
+[data-portal-root] {
+	background-color: #f8f9fd !important;
+	color: #0f172a !important;
+}
+
+/* Neutralize rogue dark utility classes if present in portal templates */
+html[data-portal="true"] [class*="dark:bg-slate-900"],
+[data-portal-root] [class*="dark:bg-slate-900"] {
+	background-color: #ffffff !important;
+}
+html[data-portal="true"] [class*="dark:bg-slate-800"],
+[data-portal-root] [class*="dark:bg-slate-800"] {
+	background-color: #f8fafc !important;
+}
+html[data-portal="true"] [class*="dark:text-white"],
+[data-portal-root] [class*="dark:text-white"],
+html[data-portal="true"] [class*="dark:text-slate-100"],
+[data-portal-root] [class*="dark:text-slate-100"] {
+	color: #0f172a !important;
+}
+html[data-portal="true"] [class*="dark:text-slate-400"],
+[data-portal-root] [class*="dark:text-slate-400"],
+html[data-portal="true"] [class*="dark:text-slate-500"],
+[data-portal-root] [class*="dark:text-slate-500"] {
+	color: #64748b !important;
+}
+html[data-portal="true"] [class*="dark:border-slate-800"],
+[data-portal-root] [class*="dark:border-slate-800"],
+html[data-portal="true"] [class*="dark:border-slate-700"],
+[data-portal-root] [class*="dark:border-slate-700"] {
+	border-color: #e2e8f0 !important;
+}
+
 /* Global Border Fallback inside @layer base so Tailwind border-* utilities always win */
 @layer base {
 	*, ::after, ::before, ::backdrop, ::file-selector-button {

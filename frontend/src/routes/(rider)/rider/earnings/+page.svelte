@@ -4,6 +4,7 @@
 	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import CashInHand from '$lib/components/rider/cash-in-hand.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		DollarSign,
@@ -87,6 +88,7 @@
 		pending_cashouts: number;
 		total_cashed_out: number;
 		wallet_balance?: number;
+		cash_held?: number;
 		saved_payout_account?: DriverPayoutAccount;
 	}
 
@@ -111,6 +113,22 @@
 	);
 	const pendingCashouts = $derived(cashoutSummary?.pending_cashouts ?? 0);
 	const walletBalance = $derived(cashoutSummary?.wallet_balance ?? 0);
+	const cashHeld = $derived(cashoutSummary?.cash_held ?? 0);
+	let cashCard = $state<{ refresh: () => Promise<void> } | undefined>();
+
+	const breakdown = $derived.by(() => {
+		let trip = 0;
+		let tips = 0;
+		let bonus = 0;
+		for (const e of ledger) {
+			const t = e.type ?? '';
+			const amt = e.amount ?? 0;
+			if (t === 'tip') tips += amt;
+			else if (t === 'incentive' || t === 'referral' || t.endsWith('_bonus')) bonus += amt;
+			else trip += amt;
+		}
+		return { trip, tips, bonus, total: trip + tips + bonus };
+	});
 	const resolvedPayoutAccount = $derived(
 		payoutAccount ?? cashoutSummary?.saved_payout_account ?? null
 	);
@@ -558,18 +576,18 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 			<!-- Today -->
 			<div
-				class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-1"
+				class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1"
 			>
 				<span
-					class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block"
+					class="text-xs font-bold text-slate-400 uppercase tracking-wider block"
 				>
 					{i18n.isBangla ? 'আজকের মোট আয়' : "Today's Earnings"}
 				</span>
-				<div class="text-3xl font-black text-slate-900 dark:text-slate-100 font-mono">
+				<div class="text-3xl font-black text-slate-900 font-mono">
 					{formatTaka(earnings?.today_earnings ?? 0)}
 				</div>
 				<div
-					class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center justify-between gap-2 pt-1"
+					class="text-xs text-emerald-600 font-semibold flex items-center justify-between gap-2 pt-1"
 				>
 					<span class="inline-flex items-center gap-1">
 						<CheckCircle2 class="w-3.5 h-3.5" />
@@ -578,7 +596,7 @@
 							: `${earnings?.today_deliveries ?? 0} trips done`}
 					</span>
 					{#if (earnings?.today_tips ?? 0) > 0}
-						<span class="text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+						<span class="text-[11px] text-amber-600 font-bold">
 							+{formatTaka(earnings?.today_tips ?? 0)} {i18n.isBangla ? 'টিপ' : 'tip'}
 						</span>
 					{/if}
@@ -587,17 +605,17 @@
 
 			<!-- This Week -->
 			<div
-				class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-1"
+				class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1"
 			>
 				<span
-					class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block"
+					class="text-xs font-bold text-slate-400 uppercase tracking-wider block"
 				>
 					{i18n.isBangla ? 'এই সপ্তাহের আয়' : 'This Week'}
 				</span>
-				<div class="text-3xl font-black text-[#5B4DFF] dark:text-[#8A7FFF] font-mono">
+				<div class="text-3xl font-black text-[#5B4DFF] font-mono">
 					{formatTaka(earnings?.week_earnings ?? 0)}
 				</div>
-				<div class="text-xs text-slate-500 dark:text-slate-400 font-medium pt-1">
+				<div class="text-xs text-slate-500 font-medium pt-1">
 					{i18n.isBangla
 						? `${formatNumber(earnings?.week_deliveries ?? 0)}টি ডেলিভারি`
 						: `${earnings?.week_deliveries ?? 0} deliveries`}
@@ -606,18 +624,18 @@
 
 			<!-- This Month -->
 			<div
-				class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-1"
+				class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1"
 			>
 				<span
-					class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block"
+					class="text-xs font-bold text-slate-400 uppercase tracking-wider block"
 				>
 					{i18n.isBangla ? 'মাসিক মোট উপার্জন' : 'Monthly Earnings'}
 				</span>
-				<div class="text-3xl font-black text-slate-900 dark:text-slate-100 font-mono">
+				<div class="text-3xl font-black text-slate-900 font-mono">
 					{formatTaka(earnings?.month_earnings ?? 0)}
 				</div>
 				<div
-					class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 pt-1"
+					class="text-xs text-emerald-600 font-semibold flex items-center gap-1 pt-1"
 				>
 					<TrendingUp class="w-3.5 h-3.5" />
 					<span>
@@ -630,19 +648,19 @@
 
 			<!-- Available Balance -->
 			<div
-				class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-1"
+				class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-1"
 			>
 				<span
-					class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block"
+					class="text-xs font-bold text-slate-400 uppercase tracking-wider block"
 				>
 					{i18n.isBangla ? 'উত্তোলনযোগ্য ব্যালেন্স' : 'Available Balance'}
 				</span>
-				<div class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+				<div class="text-3xl font-black text-emerald-600 font-mono">
 					{formatTaka(availableBalance)}
 				</div>
 				<div class="text-xs font-medium pt-1 space-y-0.5">
 					{#if pendingCashouts > 0}
-						<div class="text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1">
+						<div class="text-amber-600 font-semibold inline-flex items-center gap-1">
 							<Clock class="w-3.5 h-3.5" />
 							<span>
 								{i18n.isBangla
@@ -651,7 +669,7 @@
 							</span>
 						</div>
 					{:else}
-						<div class="text-slate-500 dark:text-slate-400">
+						<div class="text-slate-500">
 							{i18n.isBangla ? 'তাৎক্ষণিক ক্যাশআউট উপলব্ধ' : 'Instant cashout available'}
 						</div>
 					{/if}
@@ -659,9 +677,54 @@
 			</div>
 		</div>
 
+		<!-- Earnings breakdown (from the loaded ledger entries) -->
+		<div
+			class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3"
+		>
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="text-sm font-black text-slate-900 dark:text-white">
+					{i18n.isBangla ? 'আয়ের বিভাজন' : 'Earnings breakdown'}
+				</h2>
+				<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+					{i18n.isBangla
+						? `সর্বশেষ ${formatNumber(ledger.length)}টি এন্ট্রি`
+						: `Latest ${ledger.length} entries`}
+				</span>
+			</div>
+			<div class="grid grid-cols-3 gap-3">
+				<div class="rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 p-3">
+					<p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+						{i18n.isBangla ? 'ডেলিভারি/রাইড' : 'Delivery / ride pay'}
+					</p>
+					<p class="text-lg font-black font-mono text-emerald-700 dark:text-emerald-300 mt-1">{formatTaka(breakdown.trip)}</p>
+				</div>
+				<div class="rounded-xl bg-sky-50/70 dark:bg-sky-500/10 border border-sky-100 dark:border-sky-500/20 p-3">
+					<p class="text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+						{i18n.isBangla ? 'টিপ' : 'Tips'}
+					</p>
+					<p class="text-lg font-black font-mono text-sky-700 dark:text-sky-300 mt-1">{formatTaka(breakdown.tips)}</p>
+				</div>
+				<div class="rounded-xl bg-violet-50/70 dark:bg-violet-500/10 border border-violet-100 dark:border-violet-500/20 p-3">
+					<p class="text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+						{i18n.isBangla ? 'ইনসেন্টিভ ও বোনাস' : 'Incentives & bonuses'}
+					</p>
+					<p class="text-lg font-black font-mono text-violet-700 dark:text-violet-300 mt-1">{formatTaka(breakdown.bonus)}</p>
+				</div>
+			</div>
+			{#if cashHeld > 0}
+				<p class="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+					{i18n.isBangla
+						? `উত্তোলনযোগ্য ব্যালেন্স থেকে হাতের নগদ ${formatTaka(cashHeld)} বাদ গেছে — জমা দিলে আবার যোগ হবে।`
+						: `${formatTaka(cashHeld)} cash in hand is netted from your withdrawable balance — it is released once you deposit.`}
+				</p>
+			{/if}
+		</div>
+
+		<CashInHand bind:this={cashCard} onchange={() => loadAllData(true)} />
+
 		<!-- Real Payout Account Card -->
 		<div
-			class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+			class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
 		>
 			<div class="flex items-start sm:items-center gap-3.5 min-w-0">
 				<div
@@ -761,7 +824,7 @@
 
 		<!-- Tabs Container -->
 		<div
-			class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden"
+			class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden"
 		>
 			<!-- Tab Bar -->
 			<div

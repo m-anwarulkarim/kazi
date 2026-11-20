@@ -18,6 +18,7 @@ type AdminService interface {
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
 	UpdateOrderStatus(ctx context.Context, id uuid.UUID, req *UpdateOrderStatusRequest) error
+	SetOrderStatusService(svc OrderStatusService)
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error
 	BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error)
@@ -140,10 +141,18 @@ type AdminService interface {
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error
 }
 
-type adminService struct {
-	repo AdminRepository
-	rdb  *redis.Client
+// OrderStatusService is the validated order lifecycle owned by the order module.
+type OrderStatusService interface {
+	AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error
 }
+
+type adminService struct {
+	repo     AdminRepository
+	rdb      *redis.Client
+	orderSvc OrderStatusService
+}
+
+func (s *adminService) SetOrderStatusService(svc OrderStatusService) { s.orderSvc = svc }
 
 func NewAdminService(repo AdminRepository, rdb *redis.Client) AdminService {
 	return &adminService{repo: repo, rdb: rdb}
@@ -243,11 +252,21 @@ func (s *adminService) UpdateOrderStatus(ctx context.Context, id uuid.UUID, req 
 			changedByRole = role
 		}
 	}
-	normalized, err := s.repo.UpdateOrderStatus(ctx, id, req.Status, req.CancelReason, req.Note, changedBy, changedByRole)
+	normalized, err := NormalizeOrderStatus(req.Status)
 	if err != nil {
 		return err
 	}
-	details := fmt.Sprintf("Updated order status to '%s'", normalized)
+	if s.orderSvc == nil {
+		return fmt.Errorf("order lifecycle service is not configured")
+	}
+	notes := strings.TrimSpace(req.CancelReason)
+	if notes == "" {
+		notes = strings.TrimSpace(req.Note)
+	}
+	if err := s.orderSvc.AdminUpdateStatus(ctx, id, normalized, changedBy, notes, s.repo.HasCourierConsignment(ctx, id)); err != nil {
+		return err
+	}
+	details := fmt.Sprintf("Updated order status to '%s' by %s", normalized, changedByRole)
 	if strings.TrimSpace(req.CancelReason) != "" {
 		details += " — Reason: " + strings.TrimSpace(req.CancelReason)
 	}

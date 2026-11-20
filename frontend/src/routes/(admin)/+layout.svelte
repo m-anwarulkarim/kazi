@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { goto } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import type { LayoutProps } from "./$types";
   import { toast } from "svelte-sonner";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
+  import { setMode } from "mode-watcher";
 
   import AdminSidebar from "$lib/components/admin/admin-sidebar.svelte";
   import AdminTopbar from "$lib/components/admin/admin-topbar.svelte";
@@ -63,7 +64,23 @@
   const mainNavItems = $derived(getAdminMainNavItems(pendingOrdersCount));
   const currentTitle = $derived(getAdminPageTitle(page.url.pathname));
 
+  function enforceAdminLightTheme() {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.removeAttribute("data-public-theme");
+      document.documentElement.setAttribute("data-portal", "true");
+      document.documentElement.setAttribute("data-theme", "light");
+      try {
+        setMode("light");
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch {
+        // ignore storage access errors
+      }
+    }
+  }
+
   onMount(() => {
+    enforceAdminLightTheme();
     customization.init();
     if (typeof localStorage !== "undefined") {
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
@@ -80,32 +97,42 @@
       openSubmenu = matched ? matched.href : null;
     }
     refreshPendingOrderBadge();
+    checkAdminAuth();
     const badgeInterval = setInterval(refreshPendingOrderBadge, 45000);
     return () => clearInterval(badgeInterval);
   });
 
-  $effect(() => {
+  function checkAdminAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const loginPage = isLoginPage;
+    const loginPage = pathname === "/admin/login";
     const loggedIn = auth.isLoggedIn;
     const admin = auth.isAdmin;
-    const path = page.url.pathname;
-    untrack(() => {
-      if (loginPage) {
-        if (loggedIn && admin) {
-          goto("/admin");
-        }
-        return;
+
+    if (loginPage) {
+      if (loggedIn && admin) {
+        goto("/admin", { replaceState: true });
       }
-      if (!loggedIn) {
-        goto(`/admin/login?redirect=${encodeURIComponent(path)}`);
-      } else if (!admin) {
-        toast.error(t("admin_no_access"));
-        goto("/admin/login");
-      } else {
-        authChecked = true;
-      }
-    });
+      authChecked = true;
+      return;
+    }
+
+    if (!loggedIn) {
+      goto(`/admin/login?redirect=${encodeURIComponent(pathname)}`, {
+        replaceState: true,
+      });
+    } else if (!admin) {
+      toast.error(t("admin_no_access"));
+      goto("/admin/login", { replaceState: true });
+    } else {
+      authChecked = true;
+    }
+  }
+
+  afterNavigate(({ to }) => {
+    enforceAdminLightTheme();
+    if (to?.url?.pathname) {
+      checkAdminAuth(to.url.pathname);
+    }
   });
 </script>
 
@@ -121,12 +148,23 @@
     href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
+  <script>
+    (function () {
+      try {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.setAttribute("data-portal", "true");
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.removeAttribute("data-public-theme");
+        localStorage.setItem("mode-watcher-mode", "light");
+      } catch (e) {}
+    })();
+  </script>
 </svelte:head>
 
 {#if isLoginPage}
   {@render children()}
 {:else if !authChecked}
-  <div class="min-h-screen bg-slate-950 flex items-center justify-center">
+  <div class="min-h-screen bg-[#F8F9FD] flex items-center justify-center">
     <div
       class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
     ></div>
@@ -134,7 +172,10 @@
 {:else if isDemoPage}
   {@render children()}
 {:else}
-  <div class="min-h-screen bg-[#F8F9FD] flex text-slate-800">
+  <div
+    class="min-h-screen bg-[#F8F9FD] flex text-slate-800"
+    data-portal-root="true"
+  >
     <!-- Desktop Sidebar -->
     <AdminSidebar
       bind:openSubmenu

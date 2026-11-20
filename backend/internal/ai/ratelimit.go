@@ -11,10 +11,10 @@ import (
 
 // AIRateLimiter manages per-user daily AI quota enforcement.
 type AIRateLimiter struct {
-	rdb              *redis.Client
-	defaultLimit     int
-	premiumLimit     int
-	prefix           string
+	rdb          *redis.Client
+	defaultLimit int
+	premiumLimit int
+	prefix       string
 }
 
 // NewAIRateLimiter initializes a rate limiter for AI queries.

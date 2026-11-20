@@ -8,16 +8,22 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
 
 type LogisticsHandler struct {
-	service LogisticsService
+	service     LogisticsService
+	authService auth.AuthService
 }
 
 func NewLogisticsHandler(service LogisticsService) *LogisticsHandler {
 	return &LogisticsHandler{service: service}
+}
+
+func (h *LogisticsHandler) SetAuthService(authService auth.AuthService) {
+	h.authService = authService
 }
 
 func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
@@ -212,7 +218,7 @@ func (h *LogisticsHandler) AcceptDeliveryJob(w http.ResponseWriter, r *http.Requ
 	}
 
 	if err := h.service.AcceptDeliveryJob(r.Context(), driver.ID, orderID); err != nil {
-		response.Error(w, http.StatusConflict, err.Error())
+		response.Error(w, statusFromError(err, http.StatusConflict), err.Error())
 		return
 	}
 

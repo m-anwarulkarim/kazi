@@ -10,6 +10,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
+	import { getRiderEta } from '$lib/utils/rider-eta';
+	import JournalModal from '$lib/components/admin/journal-modal.svelte';
+	let journalOrderId = $state<string | null>(null);
 	import {
 		Search,
 		RefreshCw,
@@ -42,6 +45,11 @@
 		driver_name?: string | null;
 		order_type: string;
 		created_at: string;
+		delivery_lat?: number;
+		delivery_lng?: number;
+		rider_lat?: number;
+		rider_lng?: number;
+		rider_location_updated_at?: string;
 	}
 
 	interface OrdersResponseData {
@@ -77,14 +85,14 @@
 	let bulkProcessing = $state(false);
 
 	const tabs = $derived([
-		{ id: 'ALL', label: t('admin_tab_all') },
 		{ id: 'PLACED', label: t('status_placed') },
 		{ id: 'PREPARING', label: t('status_preparing') },
 		{ id: 'READY_FOR_PICKUP', label: t('status_ready') },
 		{ id: 'RIDER_ASSIGNED', label: t('status_rider_assigned') },
 		{ id: 'PICKED_UP', label: t('status_on_the_way') },
 		{ id: 'DELIVERED', label: t('status_delivered') },
-		{ id: 'CANCELLED', label: t('status_cancelled') }
+		{ id: 'CANCELLED', label: t('status_cancelled') },
+		{ id: 'ALL', label: t('admin_tab_all') }
 	]);
 
 	const hasActiveFilters = $derived(
@@ -134,7 +142,10 @@
 		}
 	}
 
+	let activeRequestId = 0;
+
 	async function loadOrders(targetPage = 1, opts: { silent?: boolean; skipUrlSync?: boolean } = {}) {
+		const reqId = ++activeRequestId;
 		try {
 			if (!opts.silent) loading = true;
 			currentPage = targetPage;
@@ -154,11 +165,18 @@
 			if (dateTo) params.set('date_to', dateTo);
 
 			const res = await api.get<OrdersResponseData>(`/admin/orders?${params.toString()}`);
+			if (reqId !== activeRequestId) return;
+
 			if (res.success && res.data) {
 				orders = res.data.orders || [];
 				total = res.data.total ?? 0;
 				totalPages = res.data.total_pages ?? 1;
 				tabCounts = res.data.counts_by_tab || {};
+
+				if (currentPage > totalPages && totalPages > 0) {
+					loadOrders(totalPages, opts);
+					return;
+				}
 
 				if (opts.silent) {
 					// Retain only IDs that still exist on the current page
@@ -169,19 +187,22 @@
 				}
 			} else if (!opts.silent) {
 				toast.error(
-					i18n.isBangla ? 'অর্ডার লিস্ট লোড করা যায়নি' : 'Failed to load orders list'
+					res.error ||
+						(i18n.isBangla ? 'অর্ডার লিস্ট লোড করা যায়নি' : 'Failed to load orders list')
 				);
 			}
-		} catch {
+		} catch (err: any) {
+			if (reqId !== activeRequestId) return;
 			if (!opts.silent) {
 				toast.error(
-					i18n.isBangla
-						? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-						: 'Could not connect to server'
+					err?.message ||
+						(i18n.isBangla
+							? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
+							: 'Could not connect to server')
 				);
 			}
 		} finally {
-			if (!opts.silent) loading = false;
+			if (reqId === activeRequestId && !opts.silent) loading = false;
 		}
 	}
 
@@ -190,14 +211,36 @@
 		loadOrders(1);
 	}
 
+	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	function handleSearchInput() {
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
+			loadOrders(1);
+		}, 350);
+	}
+
 	function handleSearch(e: Event) {
 		e.preventDefault();
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 		loadOrders(1);
 	}
 
 	function handleFilterChange() {
+		if (dateFrom && dateTo && dateFrom > dateTo) {
+			toast.error(
+				i18n.isBangla
+					? 'শুরুর তারিখ শেষের তারিখের চেয়ে পরের হতে পারবে না'
+					: 'From Date cannot be after To Date'
+			);
+			return;
+		}
 		loadOrders(1);
 	}
+
+	onDestroy(() => {
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		if (refreshTimer) clearInterval(refreshTimer);
+	});
 
 	function clearFilters() {
 		selectedStatus = 'ALL';
@@ -251,44 +294,84 @@
 	}
 
 	async function bulkConfirmSelected() {
-		const pendingOrders = orders.filter(
-			(o) =>
-				selectedIds.includes(String(o.id)) &&
-				['PENDING', 'PLACED'].includes((o.status || '').toUpperCase())
+		const selectedRows = orders.filter((o) => selectedIds.includes(String(o.id)));
+		const pendingOrders = selectedRows.filter(
+			(o) => ['PENDING', 'PLACED'].includes((o.status || '').toUpperCase())
+		);
+		const alreadyConfirmed = selectedRows.filter(
+			(o) => (o.status || '').toUpperCase() === 'CONFIRMED' && !o.driver_id
 		);
 
 		if (pendingOrders.length === 0) {
-			toast.info(
-				i18n.isBangla
-					? 'কনফার্ম করার মতো কোনো নতুন অর্ডার নির্বাচিত নেই'
-					: 'No new/placed orders among the selected rows'
-			);
+			if (alreadyConfirmed.length > 0) {
+				toast.info(
+					i18n.isBangla
+						? 'নির্বাচিত অর্ডারগুলো ইতিমধ্যে কনফার্ম করা হয়েছে (রাইডার অ্যাসাইনের অপেক্ষায়)'
+						: 'Selected orders are already confirmed (awaiting rider assignment)'
+				);
+			} else {
+				toast.info(
+					i18n.isBangla
+						? 'কনফার্ম করার মতো কোনো নতুন অর্ডার নির্বাচিত নেই'
+						: 'No new/placed orders among the selected rows'
+				);
+			}
 			return;
 		}
 
 		try {
 			bulkProcessing = true;
-			const results = await Promise.allSettled(
-				pendingOrders.map((ord) =>
-					api.put(`/admin/orders/${ord.id}/status`, { status: 'CONFIRMED' })
-				)
-			);
+			const succeededList: string[] = [];
+			const failedList: { num: string; reason: string }[] = [];
 
-			const succeeded = results.filter(
-				(r) => r.status === 'fulfilled' && r.value?.success
-			).length;
+			// Limit concurrency to 4 requests at a time
+			const concurrency = 4;
+			for (let i = 0; i < pendingOrders.length; i += concurrency) {
+				const chunk = pendingOrders.slice(i, i + concurrency);
+				const chunkResults = await Promise.allSettled(
+					chunk.map((ord) =>
+						api.put(`/admin/orders/${ord.id}/status`, { status: 'CONFIRMED' })
+					)
+				);
+				chunkResults.forEach((res, idx) => {
+					const ord = chunk[idx];
+					if (res.status === 'fulfilled' && res.value?.success) {
+						succeededList.push(ord.order_number);
+					} else {
+						const errReason =
+							res.status === 'fulfilled'
+								? res.value?.error || res.value?.message || 'Failed'
+								: String(res.reason);
+						failedList.push({ num: ord.order_number, reason: errReason });
+					}
+				});
+			}
 
-			if (succeeded > 0) {
+			if (succeededList.length > 0 && failedList.length === 0) {
 				toast.success(
 					i18n.isBangla
-						? `${formatNumber(succeeded)}টি অর্ডার সফলভাবে কনফার্ম হয়েছে`
-						: `${succeeded} order(s) confirmed successfully`
+						? `${formatNumber(succeededList.length)}টি অর্ডার সফলভাবে কনফার্ম হয়েছে`
+						: `${succeededList.length} order(s) confirmed successfully`
+				);
+			} else if (succeededList.length > 0 && failedList.length > 0) {
+				const failedDetails = failedList
+					.slice(0, 2)
+					.map((f) => `#${f.num}: ${f.reason}`)
+					.join('; ');
+				toast.warning(
+					i18n.isBangla
+						? `${formatNumber(succeededList.length)}টি কনফার্ম হয়েছে, ${formatNumber(failedList.length)}টি ব্যর্থ (${failedDetails})`
+						: `${succeededList.length} confirmed, ${failedList.length} failed (${failedDetails})`
 				);
 			} else {
+				const failedDetails = failedList
+					.slice(0, 2)
+					.map((f) => `#${f.num}: ${f.reason}`)
+					.join('; ');
 				toast.error(
 					i18n.isBangla
-						? 'অর্ডারগুলো কনফার্ম করা যায়নি'
-						: 'Failed to confirm selected orders'
+						? `সবগুলো অর্ডার কনফার্ম ব্যর্থ হয়েছে (${failedDetails})`
+						: `All orders failed to confirm (${failedDetails})`
 				);
 			}
 			selectedIds = [];
@@ -298,15 +381,40 @@
 		}
 	}
 
-	function escapeCsvCell(val: unknown): string {
-		const str = String(val ?? '');
-		if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+	function formatDhakaDateTime(dateStr: string): string {
+		try {
+			const d = new Date(dateStr);
+			if (isNaN(d.getTime())) return dateStr;
+			return new Intl.DateTimeFormat('en-GB', {
+				timeZone: 'Asia/Dhaka',
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit',
+				second: '2-digit',
+				hour12: true
+			}).format(d);
+		} catch {
+			return dateStr;
+		}
+	}
+
+	function escapeCsvCell(val: unknown, isPhone = false): string {
+		let str = String(val ?? '');
+		if (isPhone) {
+			return `="${str.replace(/"/g, '""')}"`;
+		}
+		if (/^[=\+\-@\t\r]/.test(str)) {
+			str = `'${str}`;
+		}
+		if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
 			return `"${str.replace(/"/g, '""')}"`;
 		}
 		return str;
 	}
 
-	function exportCsv() {
+	async function exportCsv() {
 		if (orders.length === 0) {
 			toast.info(
 				i18n.isBangla ? 'এক্সপোর্ট করার মতো কোনো অর্ডার নেই' : 'No orders to export'
@@ -314,9 +422,46 @@
 			return;
 		}
 
+		let exportList = orders;
+		if (total > orders.length) {
+			try {
+				const params = new URLSearchParams();
+				params.set('page', '1');
+				params.set('limit', String(Math.min(total, 5000)));
+				params.set('export', 'true');
+				params.set('status', selectedStatus);
+				if (searchQuery.trim()) params.set('search', searchQuery.trim());
+				if (paymentMethod !== 'ALL') params.set('payment_method', paymentMethod);
+				if (paymentStatus !== 'ALL') params.set('payment_status', paymentStatus);
+				if (dateFrom) params.set('date_from', dateFrom);
+				if (dateTo) params.set('date_to', dateTo);
+
+				const allRes = await api.get<OrdersResponseData>(`/admin/orders?${params.toString()}`);
+				if (allRes.success && allRes.data?.orders?.length) {
+					exportList = allRes.data.orders;
+				} else {
+					toast.error(
+						allRes.error ||
+							(i18n.isBangla
+								? 'সম্পূর্ণ ডেটা এক্সপোর্ট ব্যর্থ হয়েছে'
+								: 'Failed to export full orders dataset')
+					);
+					return;
+				}
+			} catch (err: any) {
+				toast.error(
+					err?.message ||
+						(i18n.isBangla
+							? 'সম্পূর্ণ ডেটা এক্সপোর্ট ব্যর্থ হয়েছে'
+							: 'Failed to export full orders dataset')
+				);
+				return;
+			}
+		}
+
 		const headers = [
 			'Order Number',
-			'Date & Time',
+			'Date & Time (BST)',
 			'Customer Name',
 			'Customer Phone',
 			'Store / Merchant',
@@ -329,24 +474,24 @@
 			'Order Status'
 		];
 
-		const rows = orders.map((ord) => [
-			ord.order_number,
-			new Date(ord.created_at).toISOString(),
-			ord.customer_name || '',
-			ord.customer_phone || '',
-			ord.restaurant_name || ord.merchant_name || '',
-			ord.order_type || '',
-			ord.driver_name || '',
-			ord.grand_total ?? ord.total_amount ?? 0,
-			(ord.payment_method || 'cod').toUpperCase(),
-			(ord.payment_status || 'pending').toUpperCase(),
-			ord.call_status || 'PENDING',
-			ord.status || ''
+		const rows = exportList.map((ord) => [
+			escapeCsvCell(ord.order_number),
+			escapeCsvCell(formatDhakaDateTime(ord.created_at)),
+			escapeCsvCell(ord.customer_name || ''),
+			escapeCsvCell(ord.customer_phone || '', true),
+			escapeCsvCell(ord.restaurant_name || ord.merchant_name || ''),
+			escapeCsvCell(ord.order_type || ''),
+			escapeCsvCell(ord.driver_name || ''),
+			escapeCsvCell(ord.grand_total ?? ord.total_amount ?? 0),
+			escapeCsvCell((ord.payment_method || 'cod').toUpperCase()),
+			escapeCsvCell((ord.payment_status || 'pending').toUpperCase()),
+			escapeCsvCell(ord.call_status || 'PENDING'),
+			escapeCsvCell(ord.status || '')
 		]);
 
 		const csvContent =
 			'\uFEFF' +
-			[headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+			[headers.map((h) => escapeCsvCell(h)), ...rows].map((row) => row.join(',')).join('\r\n');
 
 		const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 		const url = URL.createObjectURL(blob);
@@ -361,12 +506,12 @@
 
 		toast.success(
 			i18n.isBangla
-				? `${formatNumber(orders.length)}টি অর্ডার CSV হিসেবে এক্সপোর্ট হয়েছে`
-				: `Exported ${orders.length} order(s) to CSV`
+				? `${formatNumber(exportList.length)}টি অর্ডার CSV হিসেবে এক্সপোর্ট হয়েছে`
+				: `Exported ${exportList.length} order(s) to CSV`
 		);
 	}
 
-	onMount(() => {
+	function readFiltersFromUrl() {
 		const sp = page.url.searchParams;
 		selectedStatus = sp.get('status') || 'ALL';
 		searchQuery = sp.get('search') || '';
@@ -375,9 +520,22 @@
 		dateFrom = sp.get('date_from') || '';
 		dateTo = sp.get('date_to') || '';
 		const parsedPage = parseInt(sp.get('page') || '1', 10);
-		const initialPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+		return Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+	}
 
+	onMount(() => {
+		const initialPage = readFiltersFromUrl();
 		loadOrders(initialPage, { skipUrlSync: true });
+
+		const onPopState = () => {
+			const targetPage = readFiltersFromUrl();
+			loadOrders(targetPage, { skipUrlSync: true });
+		};
+		window.addEventListener('popstate', onPopState);
+
+		return () => {
+			window.removeEventListener('popstate', onPopState);
+		};
 	});
 
 	onDestroy(() => {
@@ -593,12 +751,14 @@
 
 	<!-- Status Pipeline Tabs -->
 	<div class="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-		<div class="flex items-center gap-1.5 min-w-max">
+		<div class="flex items-center gap-1.5 min-w-max" role="tablist" aria-label={t('admin_tab_all')}>
 			{#each tabs as tab}
 				{@const active = selectedStatus === tab.id}
 				{@const count = getTabCount(tab.id)}
 				<button
 					type="button"
+					role="tab"
+					aria-selected={active}
 					onclick={() => handleTabChange(tab.id)}
 					class="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 {active
 						? 'bg-[#5B4DFF] text-white shadow-md shadow-[#5B4DFF]/25'
@@ -625,6 +785,7 @@
 					<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 					<Input
 						bind:value={searchQuery}
+						oninput={handleSearchInput}
 						placeholder={t('admin_orders_search_ph')}
 						class="pl-10 h-10 bg-slate-50/70 border-slate-200/80 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
 					/>
@@ -677,6 +838,7 @@
 						id="filter-date-from"
 						type="date"
 						bind:value={dateFrom}
+						max={dateTo || undefined}
 						onchange={handleFilterChange}
 						class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 					/>
@@ -691,6 +853,7 @@
 						id="filter-date-to"
 						type="date"
 						bind:value={dateTo}
+						min={dateFrom || undefined}
 						onchange={handleFilterChange}
 						class="h-9 px-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 					/>
@@ -763,6 +926,7 @@
 								checked={allSelected}
 								onchange={toggleSelectAll}
 								disabled={orders.length === 0}
+								aria-label={t('ord_select_all')}
 								class="h-3.5 w-3.5 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF] cursor-pointer"
 							/>
 						</Table.Head>
@@ -795,13 +959,13 @@
 				<Table.Body>
 					{#if loading}
 						<Table.Row>
-							<Table.Cell colspan={9} class="text-center py-12 text-slate-400 text-xs">
+							<Table.Cell colspan={9} class="text-center py-12 text-slate-400 text-xs" role="status" aria-live="polite">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
 								<span>{t('loading')}</span>
 							</Table.Cell>
 						</Table.Row>
 					{:else if orders.length > 0}
-						{#each orders as ord (`${ord.id}-${ord.order_number}`)}
+						{#each orders as ord (ord.id)}
 							{@const callBadge = getCallStatusBadge(ord.call_status)}
 							{@const payStatus = getPaymentStatusMeta(ord.payment_status)}
 							{@const isSelected = selectedIds.includes(String(ord.id))}
@@ -814,6 +978,7 @@
 										type="checkbox"
 										checked={isSelected}
 										onchange={() => toggleSelectOne(ord.id)}
+										aria-label="{t('ord_select_row')} #{ord.order_number}"
 										class="h-3.5 w-3.5 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF] cursor-pointer"
 									/>
 								</Table.Cell>
@@ -826,6 +991,7 @@
 									>
 										{ord.order_number}
 									</a>
+									<button type="button" class="text-[10px] font-semibold text-emerald-600 hover:underline" onclick={() => (journalOrderId = String(ord.id))}>{t('ord_journal_ledger')}</button>
 									<div class="text-[11px] text-slate-400 mt-0.5">
 										{formatShortDate(ord.created_at)}
 									</div>
@@ -845,9 +1011,9 @@
 								<Table.Cell class="px-3 py-3 text-xs text-slate-700 max-w-[175px]">
 									<div
 										class="font-medium truncate"
-										title={ord.restaurant_name || ord.merchant_name || t('restaurants')}
+										title={ord.restaurant_name || ord.merchant_name || (ord.order_type === 'parcel' ? t('parcel_delivery') : t('direct_order'))}
 									>
-										{ord.restaurant_name || ord.merchant_name || t('restaurants')}
+										{ord.restaurant_name || ord.merchant_name || (ord.order_type === 'parcel' ? t('parcel_delivery') : t('direct_order'))}
 									</div>
 									<div class="flex flex-wrap items-center gap-1 mt-0.5">
 										<Badge
@@ -866,6 +1032,14 @@
 											</span>
 										{/if}
 									</div>
+									{@const riderEta = ['DELIVERED', 'CANCELLED', 'REFUNDED'].includes((ord.status || '').toUpperCase())
+										? null
+										: getRiderEta(ord.rider_lat, ord.rider_lng, ord.delivery_lat, ord.delivery_lng, ord.rider_location_updated_at)}
+									{#if riderEta}
+										<div class="mt-0.5 text-[10px] font-semibold text-slate-500 whitespace-nowrap {riderEta.stale ? 'opacity-60' : ''}">
+											{t('ord_to_customer')}: {riderEta.distanceText} · ~{riderEta.minutesText}{riderEta.stale ? ` (${t('stale_label')})` : ''}
+										</div>
+									{/if}
 								</Table.Cell>
 
 								<!-- Grand Total -->
@@ -955,3 +1129,7 @@
 		</div>
 	</Card>
 </div>
+
+{#if journalOrderId}
+	<JournalModal kind="order" id={journalOrderId} onclose={() => (journalOrderId = null)} />
+{/if}

@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -37,7 +39,12 @@ type RestaurantService interface {
 	GetMerchantMenuAll(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 	CreateRestaurant(ctx context.Context, ownerID uuid.UUID, req *CreateRestaurantRequest) (*models.Merchant, error)
 	UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
+	// UpdateRestaurantAsAdmin is UpdateRestaurant that also honours admin-only fields (is_featured).
+	UpdateRestaurantAsAdmin(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
+	// UpdateStatusIf sets the status only while the CURRENT status is one of from (atomic guard
+	// against a concurrent admin suspend). It reports whether a row was changed.
+	UpdateStatusIf(ctx context.Context, id uuid.UUID, status string, from []string) (bool, error)
 	UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error
 	CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error)
 	UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error)
@@ -51,6 +58,12 @@ type RestaurantService interface {
 	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error)
 	SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error)
 	GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
+	// ResolveMerchantAccess returns the store the user owns or is active staff of (nil if none).
+	ResolveMerchantAccess(ctx context.Context, userID uuid.UUID) (*MerchantAccess, error)
+	// IsActiveStaff reports whether userID is an active staff member of merchantID.
+	IsActiveStaff(ctx context.Context, merchantID, userID uuid.UUID) bool
+	// GetTodaySummary returns the Asia/Dhaka "today" earnings/orders card.
+	GetTodaySummary(ctx context.Context, merchantID uuid.UUID) (*TodaySummary, error)
 
 	// Onboarding
 	SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error)
@@ -68,6 +81,7 @@ type RestaurantService interface {
 	RequestPayout(ctx context.Context, merchantID uuid.UUID, req *RequestPayoutRequest) (*models.MerchantPayout, error)
 	CancelPayout(ctx context.Context, merchantID, payoutID uuid.UUID) error
 	GetMerchantPayoutSummary(ctx context.Context, merchantID uuid.UUID) (*PayoutSummary, error)
+	GetMerchantStatement(ctx context.Context, merchantID uuid.UUID, from, to time.Time) (*finance.MerchantStatement, error)
 	GetMerchantPayoutHistory(ctx context.Context, merchantID uuid.UUID, statusFilter string, limit int) ([]models.MerchantPayout, error)
 	GetMerchantCommissionHistory(ctx context.Context, merchantID uuid.UUID, limit int) ([]MerchantCommissionEntry, error)
 	GetPayoutAccounts(ctx context.Context, merchantID uuid.UUID) (*MerchantPayoutAccount, error)
@@ -125,16 +139,36 @@ func (s *restaurantService) GetRestaurants(ctx context.Context, zoneID *uuid.UUI
 	return s.repo.FindAll(ctx, zoneID, businessType, limit, offset)
 }
 
+func haversineKm(lat1, lng1, lat2, lng2 float64) float64 {
+	const R = 6371.0 // Earth radius in km
+	dLat := (lat2 - lat1) * (math.Pi / 180.0)
+	dLng := (lng2 - lng1) * (math.Pi / 180.0)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*(math.Pi/180.0))*math.Cos(lat2*(math.Pi/180.0))*
+			math.Sin(dLng/2)*math.Sin(dLng/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return math.Round(R*c*10) / 10.0
+}
+
 func (s *restaurantService) GetNearbyRestaurants(ctx context.Context, lat, lng float64, radiusKm float64, businessType *string, limit int) ([]NearbyMerchant, error) {
 	bt := "all"
 	if businessType != nil && *businessType != "" {
 		bt = *businessType
 	}
-	cacheKey := fmt.Sprintf("rest:nearby:%.2f:%.2f:%.0f:%s:%d", lat, lng, radiusKm, bt, limit)
+	cacheKey := fmt.Sprintf("rest:nearby:%.3f:%.3f:%.0f:%s:%d", lat, lng, radiusKm, bt, limit)
 	if s.rdb != nil {
 		if raw, err := s.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			var cached []NearbyMerchant
 			if json.Unmarshal(raw, &cached) == nil {
+				// Recalculate distance and re-sort based on caller's exact coordinates
+				for i := range cached {
+					if cached[i].Location.Lat != 0 || cached[i].Location.Lng != 0 {
+						cached[i].DistanceKm = haversineKm(lat, lng, cached[i].Location.Lat, cached[i].Location.Lng)
+					}
+				}
+				sort.Slice(cached, func(i, j int) bool {
+					return cached[i].DistanceKm < cached[j].DistanceKm
+				})
 				return cached, nil
 			}
 		}
@@ -263,8 +297,11 @@ func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.U
 		merchant.PrepTimeAvg = &req.AvgPrepTime
 	}
 	if req.MinOrderAmount > 0 {
-		minPaisa := int64(req.MinOrderAmount * 100)
-		cfg := fmt.Sprintf(`{"min_order_amount":%d}`, minPaisa)
+		if !restoFixValidBDT(req.MinOrderAmount) {
+			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_min_order",
+				"Minimum order amount is not valid | ন্যূনতম অর্ডারের পরিমাণ সঠিক নয়")
+		}
+		cfg, _ := json.Marshal(restoFixMinOrderConfig(req.MinOrderAmount))
 		merchant.Config = models.JSON(cfg)
 	}
 
@@ -276,51 +313,137 @@ func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.U
 	return merchant, nil
 }
 
-func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error) {
-	merchant, err := s.repo.FindByID(ctx, id)
-	if err != nil || merchant == nil {
-		return nil, errors.New("restaurant not found")
+// restoFixMinOrderConfig is the config JSON fragment for a minimum order amount: the canonical
+// paisa value plus the BDT figure the merchant settings screen displays.
+func restoFixMinOrderConfig(bdt float64) map[string]interface{} {
+	return map[string]interface{}{
+		"min_order_paisa":  restoFixToPaisa(bdt),
+		"min_order_amount": restoFixPaisaToBDT(restoFixToPaisa(bdt)),
 	}
+}
 
-	if req.Name != "" {
-		merchant.BusinessName = req.Name
+// restoFixTrimmed returns the trimmed value of an optional string, or nil.
+func restoFixTrimmed(p *string) *string {
+	if p == nil {
+		return nil
 	}
-	if req.Description != "" {
-		merchant.Description = &req.Description
+	v := strings.TrimSpace(*p)
+	return &v
+}
+
+// restoFixNullable maps a cleared ("") text value to SQL NULL, otherwise the string itself.
+func restoFixNullable(v string) interface{} {
+	if v == "" {
+		return nil
 	}
-	if req.CoverImageURL != "" {
-		merchant.CoverImageURL = &req.CoverImageURL
-	} else if req.BannerURL != "" {
-		merchant.CoverImageURL = &req.BannerURL
+	return v
+}
+
+func restoFixBadField(code, msg string) error {
+	return restoFixUserErrCode(http.StatusBadRequest, code, msg)
+}
+
+// restoFixBuildUpdates validates req and turns it into a column->value map. Only fields the
+// client actually sent are included, so every other column (notably status) is left alone.
+// allowFeatured is false for non-admins (the handler also rejects them up front).
+func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map[string]interface{}, error) {
+	u := make(map[string]interface{})
+
+	if name := restoFixTrimmed(req.Name); name != nil {
+		if len(*name) < 2 || len(*name) > 200 {
+			return nil, restoFixBadField("invalid_name", "Store name must be 2-200 characters | স্টোরের নাম ২-২০০ অক্ষরের হতে হবে")
+		}
+		u["business_name"] = *name
 	}
-	if req.LogoURL != "" {
-		merchant.LogoURL = &req.LogoURL
+	if d := restoFixTrimmed(req.Description); d != nil {
+		if len(*d) > 5000 {
+			return nil, restoFixBadField("invalid_description", "Description is too long | বিবরণ অনেক বড়")
+		}
+		u["description"] = restoFixNullable(*d)
 	}
-	if req.FullAddress != "" {
-		merchant.FullAddress = &req.FullAddress
+	cover := restoFixTrimmed(req.CoverImageURL)
+	if cover == nil {
+		cover = restoFixTrimmed(req.BannerURL)
 	}
-	if req.AvgPrepTime > 0 {
-		merchant.PrepTimeAvg = &req.AvgPrepTime
+	if cover != nil {
+		if len(*cover) > 500 {
+			return nil, restoFixBadField("invalid_image_url", "Image URL is too long | ছবির লিংক অনেক বড়")
+		}
+		u["cover_image_url"] = restoFixNullable(*cover)
+	}
+	if logo := restoFixTrimmed(req.LogoURL); logo != nil {
+		if len(*logo) > 500 {
+			return nil, restoFixBadField("invalid_image_url", "Image URL is too long | ছবির লিংক অনেক বড়")
+		}
+		u["logo_url"] = restoFixNullable(*logo)
+	}
+	if addr := restoFixTrimmed(req.FullAddress); addr != nil {
+		if len(*addr) > 1000 {
+			return nil, restoFixBadField("invalid_address", "Address is too long | ঠিকানা অনেক বড়")
+		}
+		u["full_address"] = restoFixNullable(*addr)
+	}
+	if req.AvgPrepTime != nil {
+		switch {
+		case *req.AvgPrepTime == 0:
+			u["prep_time_avg"] = nil
+		case *req.AvgPrepTime < 0 || *req.AvgPrepTime > 600:
+			return nil, restoFixBadField("invalid_prep_time", "Prep time must be between 1 and 600 minutes | প্রস্তুতির সময় ১-৬০০ মিনিটের মধ্যে হতে হবে")
+		default:
+			u["prep_time_avg"] = *req.AvgPrepTime
+		}
 	}
 	if req.AutoAcceptOrders != nil {
-		merchant.AutoAcceptOrders = *req.AutoAcceptOrders
+		u["auto_accept_orders"] = *req.AutoAcceptOrders
 	}
-	if req.MinOrderAmount > 0 {
-		cfg := make(map[string]interface{})
-		if len(merchant.Config) > 0 {
-			_ = json.Unmarshal(merchant.Config, &cfg)
+	if req.IsFeatured != nil && allowFeatured {
+		u["is_featured"] = *req.IsFeatured
+	}
+	if req.MinOrderAmount != nil {
+		v := *req.MinOrderAmount
+		if !restoFixValidBDT(v) {
+			return nil, restoFixBadField("invalid_min_order", "Minimum order amount is not valid | ন্যূনতম অর্ডারের পরিমাণ সঠিক নয়")
 		}
-		cfg["min_order_amount"] = req.MinOrderAmount
-		if b, err := json.Marshal(cfg); err == nil {
-			merchant.Config = models.JSON(b)
+		if v == 0 {
+			// Reset: drop both keys atomically in SQL.
+			u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) - 'min_order_paisa' - 'min_order_amount'`)
+		} else {
+			frag, _ := json.Marshal(restoFixMinOrderConfig(v))
+			u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || ?::jsonb`, string(frag))
 		}
 	}
-	if req.IsFeatured != nil {
-		merchant.IsFeatured = *req.IsFeatured
-	}
+	return u, nil
+}
 
-	if err := s.repo.Update(ctx, merchant); err != nil {
-		return nil, fmt.Errorf("failed to update restaurant: %w", err)
+func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error) {
+	return s.updateRestaurant(ctx, id, req, false)
+}
+
+func (s *restaurantService) UpdateRestaurantAsAdmin(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error) {
+	return s.updateRestaurant(ctx, id, req, true)
+}
+
+func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest, allowFeatured bool) (*models.Merchant, error) {
+	updates, err := restoFixBuildUpdates(req, allowFeatured)
+	if err != nil {
+		return nil, err
+	}
+	if len(updates) > 0 {
+		updates["updated_at"] = time.Now().UTC()
+		rows, uErr := s.repo.UpdateColumns(ctx, id, updates)
+		if uErr != nil {
+			return nil, fmt.Errorf("update restaurant columns: %w", uErr)
+		}
+		if rows == 0 {
+			return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+		}
+	}
+	merchant, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("reload restaurant: %w", err)
+	}
+	if merchant == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
 	}
 
 	s.invalidateMenuCache(ctx, id)
@@ -329,17 +452,42 @@ func (s *restaurantService) UpdateRestaurant(ctx context.Context, id uuid.UUID, 
 }
 
 func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, status string) error {
-	merchant, err := s.repo.FindByID(ctx, id)
-	if err != nil || merchant == nil {
-		return errors.New("restaurant not found")
+	rows, err := s.repo.UpdateColumns(ctx, id, map[string]interface{}{"status": status, "updated_at": time.Now().UTC()})
+	if err != nil {
+		return fmt.Errorf("update status: %w", err)
 	}
-	merchant.Status = status
-	if err := s.repo.Update(ctx, merchant); err != nil {
-		return err
+	if rows == 0 {
+		return restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
 	}
-	s.invalidateMenuCache(ctx, id)
-	go s.indexMerchant(merchant)
+	s.afterStatusChange(ctx, id)
 	return nil
+}
+
+func (s *restaurantService) UpdateStatusIf(ctx context.Context, id uuid.UUID, status string, from []string) (bool, error) {
+	res := s.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("id = ? AND deleted_at IS NULL AND status IN ?", id, from).
+		Updates(map[string]interface{}{"status": status, "updated_at": time.Now().UTC()})
+	if res.Error != nil {
+		return false, fmt.Errorf("update status (guarded): %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return false, nil
+	}
+	s.afterStatusChange(ctx, id)
+	return true, nil
+}
+
+// afterStatusChange refreshes caches/search after a status column update.
+func (s *restaurantService) afterStatusChange(ctx context.Context, id uuid.UUID) {
+	s.invalidateMenuCache(ctx, id)
+	if m, err := s.repo.FindByID(ctx, id); err == nil && m != nil {
+		go s.indexMerchant(m)
+	}
+}
+
+func (s *restaurantService) IsActiveStaff(ctx context.Context, merchantID, userID uuid.UUID) bool {
+	ok, err := restoFixIsActiveStaff(ctx, s.db, merchantID, userID)
+	return err == nil && ok
 }
 
 func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error {
@@ -347,7 +495,12 @@ func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy
 }
 
 func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
-	pricePaisa := int64(req.Price * 100)
+	for _, v := range []float64{req.Price, req.CompareAt, req.CostPrice} {
+		if !restoFixValidBDT(v) {
+			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_price", "Price is not valid | মূল্য সঠিক নয়")
+		}
+	}
+	pricePaisa := restoFixToPaisa(req.Price)
 
 	product := &models.Product{
 		MerchantID:  req.MerchantID,
@@ -375,11 +528,11 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		product.PrepTimeMin = &req.PrepTimeMin
 	}
 	if req.CompareAt > 0 {
-		cp := int64(req.CompareAt * 100)
+		cp := restoFixToPaisa(req.CompareAt)
 		product.CompareAtPrice = &cp
 	}
 	if req.CostPrice > 0 {
-		cp := int64(req.CostPrice * 100)
+		cp := restoFixToPaisa(req.CostPrice)
 		product.CostPrice = &cp
 	}
 	if len(req.DietaryTags) > 0 {
@@ -398,7 +551,7 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error) {
 	var product models.Product
 	if err := s.db.WithContext(ctx).First(&product, "id = ? AND merchant_id = ?", productID, merchantID).Error; err != nil {
-		return nil, errors.New("product not found for this restaurant")
+		return nil, restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
 	}
 
 	if req.CategoryID != nil {
@@ -419,12 +572,12 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	if req.ImageURL != nil && *req.ImageURL != "" {
 		product.ImageURLs = models.StringArr{*req.ImageURL}
 	}
-	if req.Price != nil && *req.Price >= 0 {
-		product.Price = int64(*req.Price*100 + 0.5)
+	if req.Price != nil && restoFixValidBDT(*req.Price) {
+		product.Price = restoFixToPaisa(*req.Price)
 	}
-	if req.CompareAt != nil {
+	if req.CompareAt != nil && restoFixValidBDT(*req.CompareAt) {
 		if *req.CompareAt > 0 {
-			ca := int64(*req.CompareAt*100 + 0.5)
+			ca := restoFixToPaisa(*req.CompareAt)
 			product.CompareAtPrice = &ca
 		} else {
 			product.CompareAtPrice = nil
@@ -466,7 +619,7 @@ func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, produ
 		return fmt.Errorf("failed to delete product: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return errors.New("product not found for this restaurant")
+		return restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	return nil
@@ -483,7 +636,7 @@ func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchant
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return errors.New("product not found for this restaurant")
+		return restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	go func() {
@@ -537,7 +690,9 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 	}
 
 	var hits []NearbyMerchant
-	q := "%" + strings.TrimSpace(query) + "%"
+	cleanQ := strings.TrimSpace(query)
+	q := "%" + cleanQ + "%"
+	qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
 	_ = s.db.WithContext(ctx).Raw(`
 		SELECT *,
 			CASE WHEN location IS NOT NULL THEN
@@ -545,10 +700,10 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 			ELSE 2.5 END AS distance_km
 		FROM merchants
 		WHERE status = 'active' AND deleted_at IS NULL
-			AND (business_name ILIKE ? OR description ILIKE ? OR full_address ILIKE ?)
+			AND (business_name ILIKE ? OR REPLACE(business_name, '''', '') ILIKE ? OR description ILIKE ? OR full_address ILIKE ?)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, q, q, q, limit, offset).Scan(&hits).Error
+	`, lng, lat, q, qNoApos, q, q, limit, offset).Scan(&hits).Error
 
 	return &search.SearchResult{
 		Hits:      hits,
@@ -606,9 +761,11 @@ func (s *restaurantService) SearchProducts(ctx context.Context, query string, me
 		args = append(args, *merchantID)
 	}
 	if strings.TrimSpace(query) != "" {
-		q := "%" + strings.TrimSpace(query) + "%"
-		sqlQuery += " AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ?)"
-		args = append(args, q, q, q)
+		cleanQ := strings.TrimSpace(query)
+		q := "%" + cleanQ + "%"
+		qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
+		sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
+		args = append(args, q, qNoApos, q, q, q, qNoApos)
 	}
 	sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)

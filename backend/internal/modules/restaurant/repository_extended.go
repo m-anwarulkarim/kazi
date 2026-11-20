@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
 )
 
@@ -52,7 +53,7 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 	}
 	if app.Status == models.MerchantOnboardingApproved {
 		tx.Rollback()
-		return fmt.Errorf("application is already approved")
+		return restoFixUserErrCode(409, "application_approved", "Application is already approved | আবেদন ইতিমধ্যে অনুমোদিত")
 	}
 
 	now := time.Now().UTC()
@@ -307,7 +308,7 @@ func (r *restaurantRepository) GetPayoutSummary(ctx context.Context, merchantID 
 	_ = r.db.WithContext(ctx).Raw(`
 		SELECT COALESCE(SUM(amount), 0)::bigint, COUNT(*)::bigint
 		FROM merchant_payouts
-		WHERE merchant_id = ? AND status IN ('pending', 'processing')`, merchantID).
+		WHERE merchant_id = ? AND status IN ('pending', 'processing', 'awaiting_second_approval')`, merchantID).
 		Row().Scan(&summary.PendingPayouts, &summary.PendingCount)
 
 	// Completed payouts (sum GROSS amount + fees)
@@ -321,7 +322,7 @@ func (r *restaurantRepository) GetPayoutSummary(ctx context.Context, merchantID 
 	_ = r.db.WithContext(ctx).Raw(`
 		SELECT COALESCE(SUM(amount), 0)::bigint
 		FROM merchant_payouts
-		WHERE merchant_id = ? AND status IN ('pending', 'processing', 'completed') AND created_at >= ?`,
+		WHERE merchant_id = ? AND status IN ('pending', 'processing', 'awaiting_second_approval', 'completed') AND created_at >= ?`,
 		merchantID, todayStart).Row().Scan(&summary.TodayPayouts)
 
 	// Lifetime net earnings for accurate available balance
@@ -333,12 +334,19 @@ func (r *restaurantRepository) GetPayoutSummary(ctx context.Context, merchantID 
 		Where("merchant_id = ?", merchantID).
 		Select("COALESCE(SUM(commission_amt), 0)::bigint").Row().Scan(&summary.LifetimeCommission)
 
-	summary.LifetimeNet = summary.LifetimeRevenue - summary.LifetimeCommission
-	avail := summary.LifetimeNet - summary.TotalPaidOut - summary.PendingPayouts
-	if avail < 0 {
-		avail = 0
+	// Balances come from the settlement ledger (net of commission, VAT and tips), not gross order totals.
+	cfg := finance.LoadConfig(ctx, r.db)
+	if bals, bErr := finance.GetMerchantBalances(ctx, r.db, merchantID, cfg, time.Now().UTC()); bErr == nil {
+		summary.LifetimeNet = bals.LedgerNet
+		summary.AvailableBalance = bals.Available
+		summary.InstantAvailable = bals.Available
+		summary.SettledAvailable = bals.SettledAvailable
+		summary.Reserve = bals.Reserve
+		summary.ClawbackDue = bals.ClawbackDue
+		summary.UnsettledLegacyOrders = bals.UnsettledLegacyOrders
+		summary.SettlementCycle = bals.Cycle
+		summary.CycleStart = bals.CycleStart.UTC().Format(time.RFC3339)
 	}
-	summary.AvailableBalance = avail
 
 	return summary, nil
 }
@@ -664,9 +672,13 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 		DeliveryNote  string     `gorm:"column:delivery_note"`
 		HandoverPIN   string     `gorm:"column:handover_pin"`
 		CreatedAt     time.Time  `gorm:"column:created_at"`
+		OrderType     string     `gorm:"column:order_type"`
+		ScheduledAt   *time.Time `gorm:"column:scheduled_at"`
 	}
 
+	// Newest 150 tickets, returned oldest-first with a stable tie-break so cards never reshuffle.
 	err := r.db.WithContext(ctx).Raw(`
+		SELECT * FROM (
 		SELECT
 			id,
 			order_number,
@@ -678,14 +690,69 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 			COALESCE(payment_status, 'pending') AS payment_status,
 			COALESCE(delivery_note, '') AS delivery_note,
 			COALESCE(metadata->>'handover_pin', '') AS handover_pin,
-			created_at
+			created_at,
+			COALESCE(order_type, 'delivery') AS order_type,
+			scheduled_at
 		FROM orders
 		WHERE merchant_id = ?
-		  AND status IN ('pending', 'confirmed', 'preparing', 'ready')
-		  AND created_at >= ?
-		ORDER BY created_at ASC`, merchantID, now.Add(-7*24*time.Hour)).Scan(&orders).Error
+		  AND (
+		      status IN ('pending', 'confirmed', 'preparing', 'ready', 'picked_up', 'on_the_way')
+		      OR (status IN ('delivered', 'cancelled') AND created_at >= ?)
+		  )
+		ORDER BY created_at DESC, id DESC
+		LIMIT 150) t
+		ORDER BY created_at ASC, id ASC`, merchantID, now.Add(-24*time.Hour)).Scan(&orders).Error
 	if err != nil {
 		return nil, err
+	}
+	autoCancelMin := restoFixAutoCancelMinutes(ctx, r.db)
+
+	var mLat, mLng *float64
+	{
+		var mp struct {
+			Lat *float64 `gorm:"column:lat"`
+			Lng *float64 `gorm:"column:lng"`
+		}
+		if err := r.db.WithContext(ctx).Raw(`
+			SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+			FROM merchants WHERE id = ? AND location IS NOT NULL`, merchantID).Scan(&mp).Error; err == nil &&
+			mp.Lat != nil && mp.Lng != nil && (*mp.Lat != 0 || *mp.Lng != 0) {
+			mLat, mLng = mp.Lat, mp.Lng
+		}
+	}
+
+	type riderPos struct {
+		ID  uuid.UUID  `gorm:"column:id"`
+		Lat float64    `gorm:"column:lat"`
+		Lng float64    `gorm:"column:lng"`
+		At  *time.Time `gorm:"column:at"`
+	}
+	riderPositions := map[uuid.UUID]riderPos{}
+	{
+		var driverIDs []uuid.UUID
+		seen := map[uuid.UUID]struct{}{}
+		for _, o := range orders {
+			if o.DriverID == nil {
+				continue
+			}
+			if _, ok := seen[*o.DriverID]; !ok {
+				seen[*o.DriverID] = struct{}{}
+				driverIDs = append(driverIDs, *o.DriverID)
+			}
+		}
+		if len(driverIDs) > 0 {
+			var rows []riderPos
+			if err := r.db.WithContext(ctx).Raw(`
+				SELECT id, ST_Y(current_location::geometry) AS lat, ST_X(current_location::geometry) AS lng,
+					last_location_update AS at
+				FROM drivers WHERE id IN ? AND current_location IS NOT NULL`, driverIDs).Scan(&rows).Error; err == nil {
+				for _, p := range rows {
+					if p.Lat != 0 || p.Lng != 0 {
+						riderPositions[p.ID] = p
+					}
+				}
+			}
+		}
 	}
 
 	kdsOrders := make([]KDSOrder, 0, len(orders))
@@ -708,6 +775,21 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 			PaymentMethod: o.PaymentMethod,
 			PaymentStatus: o.PaymentStatus,
 			CreatedAt:     o.CreatedAt,
+			OrderType:     o.OrderType,
+			RequiresRider: restoFixRequiresRider(o.OrderType),
+			AutoCancelAt:  restoFixAutoCancelAt(o.Status, o.CreatedAt, o.ScheduledAt, autoCancelMin),
+			MerchantLat:   mLat,
+			MerchantLng:   mLng,
+		}
+		if o.DriverID != nil {
+			if p, ok := riderPositions[*o.DriverID]; ok {
+				lat, lng := p.Lat, p.Lng
+				kds.RiderLat, kds.RiderLng = &lat, &lng
+				if p.At != nil {
+					s := p.At.UTC().Format(time.RFC3339)
+					kds.RiderLocationAt = &s
+				}
+			}
 		}
 
 		var items []struct {

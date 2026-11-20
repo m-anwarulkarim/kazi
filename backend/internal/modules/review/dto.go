@@ -31,7 +31,7 @@ type ReviewResponse struct {
 }
 
 type ReviewSummary struct {
-	AverageRating float64          `json:"average_rating"`
-	TotalReviews  int64            `json:"total_reviews"`
-	Distribution  map[int]int64    `json:"distribution"`
+	AverageRating float64       `json:"average_rating"`
+	TotalReviews  int64         `json:"total_reviews"`
+	Distribution  map[int]int64 `json:"distribution"`
 }

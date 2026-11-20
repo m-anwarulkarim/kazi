@@ -1,0 +1,370 @@
+<script lang="ts">
+  import { formatNumber } from "$lib/i18n/index.svelte.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
+  import { Store, MapPin, Star, Clock, RefreshCw, Plus, BadgeCheck, Phone, Mail, Layers, Package, ShoppingBag, Pencil, ExternalLink, Trash2, Power, RotateCcw, Flame } from "lucide-svelte";
+  import { formatRating, getBusinessTypeMeta, getStatusMeta, getStoreZoneLabel } from "../_lib/helpers";
+
+  let { loading, brokenLogos = $bindable(), togglingId, hasActiveFilters, paginatedStores, resetAllFilters, toggleStoreStatus, openCreateModal, openEditModal, openDeleteModal }: { loading: any; brokenLogos: any; togglingId: any; hasActiveFilters: any; paginatedStores: any; resetAllFilters: any; toggleStoreStatus: any; openCreateModal: any; openEditModal: any; openDeleteModal: any } = $props();
+</script>
+
+<div class="overflow-x-auto">
+  <Table.Root>
+    <Table.Header
+      class="bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200/80 dark:border-slate-800"
+    >
+      <Table.Row class="hover:bg-transparent">
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[260px]"
+        >
+          স্টোর ও ঠিকানা
+        </Table.Head>
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[140px]"
+        >
+          ধরন ও জোন
+        </Table.Head>
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[175px]"
+        >
+          ক্যাটালগ ও অর্ডার
+        </Table.Head>
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[115px]"
+        >
+          কমিশন ও প্রস্তুতি
+        </Table.Head>
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[95px]"
+        >
+          রেটিং
+        </Table.Head>
+        <Table.Head
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 text-right min-w-[230px]"
+        >
+          স্ট্যাটাস ও অ্যাকশন
+        </Table.Head>
+      </Table.Row>
+    </Table.Header>
+
+    <Table.Body class="divide-y divide-slate-100 dark:divide-slate-800/80">
+      {#if loading}
+        <Table.Row>
+          <Table.Cell
+            colspan={6}
+            class="text-center py-16 text-slate-400 dark:text-slate-500 text-xs"
+          >
+            <RefreshCw
+              class="w-6 h-6 animate-spin mx-auto mb-2.5 text-[#5B4DFF]"
+            />
+            <span class="font-medium">স্টোর তালিকা লোড হচ্ছে...</span>
+          </Table.Cell>
+        </Table.Row>
+      {:else if paginatedStores.length > 0}
+        {#each paginatedStores as st (st.id)}
+          {@const typeMeta = getBusinessTypeMeta(st.business_type)}
+          {@const statusMeta = getStatusMeta(st.status)}
+          <Table.Row
+            class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+          >
+            <!-- 1. Store & Address -->
+            <Table.Cell class="py-3.5 align-top">
+              <div class="flex items-start gap-3">
+                <!-- Logo / Avatar -->
+                {#if st.logo_url && !brokenLogos[st.id]}
+                  <img
+                    src={st.logo_url}
+                    alt={st.business_name}
+                    onerror={() => {
+                      brokenLogos = { ...brokenLogos, [st.id]: true };
+                    }}
+                    class="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800"
+                  />
+                {:else}
+                  <div
+                    class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-slate-200/70 dark:border-slate-700/70 {typeMeta.avatarClass}"
+                  >
+                    <Store class="w-4 h-4" />
+                  </div>
+                {/if}
+
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="font-bold text-sm text-slate-900 dark:text-white leading-tight truncate max-w-[200px]"
+                      title={st.business_name}
+                    >
+                      {st.business_name}
+                    </span>
+
+                    {#if st.is_verified}
+                      <span
+                        title="ভেরিফায়েড স্টোর"
+                        class="inline-flex items-center text-sky-500 dark:text-sky-400"
+                      >
+                        <BadgeCheck class="w-4 h-4" />
+                      </span>
+                    {/if}
+
+                    {#if st.is_featured}
+                      <span
+                        title="হোমপেজ ফিচার্ড"
+                        class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
+                      >
+                        <Star
+                          class="w-2.5 h-2.5 fill-amber-500 text-amber-500"
+                        />
+                        <span>ফিচার্ড</span>
+                      </span>
+                    {/if}
+
+                    {#if st.is_busy}
+                      <span
+                        title="স্টোর বর্তমানে ব্যস্ত মোডে আছে"
+                        class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/40"
+                      >
+                        <Flame class="w-2.5 h-2.5" />
+                        <span>ব্যস্ত</span>
+                      </span>
+                    {/if}
+                  </div>
+
+                  <div
+                    class="flex items-start gap-1 text-[11px] text-slate-500 dark:text-slate-400"
+                  >
+                    <MapPin class="w-3 h-3 mt-0.5 shrink-0 text-slate-400" />
+                    <span class="line-clamp-1">
+                      {st.full_address || "ঠিকানা উল্লেখ নেই"}
+                    </span>
+                  </div>
+
+                  {#if st.phone || st.email}
+                    <div
+                      class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]"
+                    >
+                      {#if st.phone}
+                        <a
+                          href="tel:{st.phone}"
+                          class="inline-flex items-center gap-1 text-[#5B4DFF] dark:text-violet-400 hover:underline font-semibold"
+                        >
+                          <Phone class="w-3 h-3" />
+                          <span>{st.phone}</span>
+                        </a>
+                      {/if}
+                      {#if st.email}
+                        <span
+                          class="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 truncate max-w-[160px]"
+                          title={st.email}
+                        >
+                          <Mail class="w-3 h-3 shrink-0" />
+                          <span class="truncate">{st.email}</span>
+                        </span>
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+            </Table.Cell>
+
+            <!-- 2. Business Type & Real Zone -->
+            <Table.Cell class="py-3.5 align-top">
+              <div class="space-y-1.5">
+                <Badge
+                  variant="outline"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-lg border {typeMeta.badgeClass}"
+                >
+                  {typeMeta.label}
+                </Badge>
+                <div
+                  class="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  <MapPin
+                    class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-violet-400 shrink-0"
+                  />
+                  <span class="truncate max-w-[130px]">
+                    {getStoreZoneLabel(st)}
+                  </span>
+                </div>
+              </div>
+            </Table.Cell>
+
+            <!-- 3. Catalog & Orders -->
+            <Table.Cell class="py-3.5 align-top">
+              <div class="flex flex-wrap gap-1.5">
+                <a
+                  href="/admin/catalog/categories"
+                  title="ক্যাটাগরি ম্যানেজ করুন"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-violet-50/80 dark:bg-violet-500/10 text-[#5B4DFF] dark:text-violet-300 border border-violet-200/70 dark:border-violet-500/25 hover:bg-violet-100 dark:hover:bg-violet-500/20 transition-colors"
+                >
+                  <Layers class="w-3 h-3" />
+                  <span>ক্যাটাগরি: {formatNumber(st.category_count ?? 0)}</span>
+                </a>
+
+                <a
+                  href="/admin/catalog/products"
+                  title="পণ্য দেখুন"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                >
+                  <Package class="w-3 h-3" />
+                  <span>পণ্য: {formatNumber(st.product_count ?? 0)}</span>
+                </a>
+
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25"
+                >
+                  <ShoppingBag class="w-3 h-3" />
+                  <span>অর্ডার: {formatNumber(st.order_count ?? 0)}</span>
+                </span>
+              </div>
+            </Table.Cell>
+
+            <!-- 4. Commission & Prep Time -->
+            <Table.Cell class="py-3.5 align-top">
+              <div class="space-y-1">
+                <div
+                  class="text-sm font-black text-[#5B4DFF] dark:text-violet-400"
+                >
+                  {formatNumber(st.commission_rate ?? 0)}%
+                </div>
+                <div
+                  class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                >
+                  <Clock class="w-3 h-3" />
+                  <span>{formatNumber(st.prep_time_avg ?? 0)} মি.</span>
+                </div>
+              </div>
+            </Table.Cell>
+
+            <!-- 5. Rating -->
+            <Table.Cell class="py-3.5 align-top">
+              <div
+                class="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400"
+              >
+                <Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                <span>{formatRating(st.rating_avg)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 dark:text-slate-500">
+                ({formatNumber(st.rating_count ?? 0)} রিভিউ)
+              </div>
+            </Table.Cell>
+
+            <!-- 6. Status & Actions -->
+            <Table.Cell class="py-3.5 align-top text-right">
+              <div class="flex flex-col items-end gap-2">
+                <Badge
+                  variant="outline"
+                  class="text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 border {statusMeta.badgeClass}"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full {statusMeta.dotClass}"
+                  ></span>
+                  <span>{statusMeta.label}</span>
+                </Badge>
+
+                <div class="inline-flex items-center gap-1.5">
+                  <!-- Quick Toggle Status -->
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={togglingId === st.id}
+                    onclick={() => toggleStoreStatus(st)}
+                    class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 {st.status ===
+                    'active'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-emerald-600 dark:text-emerald-400'}"
+                  >
+                    {#if togglingId === st.id}
+                      <RefreshCw class="w-3 h-3 animate-spin" />
+                    {:else}
+                      <Power class="w-3 h-3 mr-1" />
+                      <span>{st.status === "active" ? "স্থগিত" : "চালু"}</span>
+                    {/if}
+                  </Button>
+
+                  <!-- Edit Button -->
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => openEditModal(st)}
+                    title="স্টোর এডিট করুন"
+                    class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300"
+                  >
+                    <Pencil class="w-3 h-3 mr-1" />
+                    <span>এডিট</span>
+                  </Button>
+
+                  <!-- View Store External Link -->
+                  <a
+                    href="/restaurants/{st.id}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="স্টোর দেখুন"
+                    aria-label="স্টোর দেখুন"
+                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
+                  >
+                    <ExternalLink class="w-3.5 h-3.5" />
+                  </a>
+
+                  <!-- Delete Button -->
+                  <button
+                    type="button"
+                    onclick={() => openDeleteModal(st)}
+                    title="স্টোর ডিলিট/বন্ধ করুন"
+                    aria-label="স্টোর ডিলিট করুন"
+                    class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </Table.Cell>
+          </Table.Row>
+        {/each}
+      {:else}
+        <Table.Row>
+          <Table.Cell colspan={6} class="text-center py-16">
+            <div
+              class="flex flex-col items-center justify-center max-w-xs mx-auto space-y-2.5"
+            >
+              <div
+                class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center"
+              >
+                <Store class="w-6 h-6" />
+              </div>
+              <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+                কোনো স্টোর পাওয়া যায়নি
+              </p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                {#if hasActiveFilters}
+                  বর্তমান ফিল্টারের সাথে মিলছে এমন কোনো স্টোর নেই। ফিল্টার পরিবর্তন করুন।
+                {:else}
+                  নতুন স্টোর যোগ করে আপনার মার্কেটপ্লেস শুরু করুন।
+                {/if}
+              </p>
+              {#if hasActiveFilters}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={resetAllFilters}
+                  class="rounded-xl text-xs font-bold mt-1 cursor-pointer"
+                >
+                  <RotateCcw class="w-3.5 h-3.5 mr-1.5" />
+                  ফিল্টার রিসেট করুন
+                </Button>
+              {:else}
+                <Button
+                  size="sm"
+                  onclick={openCreateModal}
+                  class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold mt-1 cursor-pointer"
+                >
+                  <Plus class="w-3.5 h-3.5 mr-1" />
+                  নতুন স্টোর যোগ করুন
+                </Button>
+              {/if}
+            </div>
+          </Table.Cell>
+        </Table.Row>
+      {/if}
+    </Table.Body>
+  </Table.Root>
+</div>

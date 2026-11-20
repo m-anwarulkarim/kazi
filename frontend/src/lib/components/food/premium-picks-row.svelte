@@ -88,8 +88,10 @@
               <span class="font-bold text-slate-800 dark:text-white"
                 >{eta.minMinutes} min</span
               >
-              <span>·</span>
-              <span>{(rest.distance_km || 1.2).toFixed(1)} km</span>
+              {#if eta.distanceKm >= 0}
+                <span>·</span>
+                <span>{eta.distanceText}</span>
+              {/if}
             </div>
             <p class="text-[11px] text-slate-500 dark:text-[#7ea89a] truncate">
               {rest.description || rest.full_address || "Fast Food, Biryani, Grill"}

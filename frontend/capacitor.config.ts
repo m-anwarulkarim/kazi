@@ -1,19 +1,19 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const isRider = process.env.KAZI_APP === 'rider';
+const BASE_URL = 'https://kazi.areabazar.com';
+
 const config: CapacitorConfig = {
-  appId: 'com.kazi.superapp',
-  appName: 'KAZI SuperApp',
+  appId: isRider ? 'com.kazi.rider' : 'com.kazi.superapp',
+  appName: isRider ? 'KAZI Rider' : 'KAZI SuperApp',
   webDir: 'build/client',
   server: {
-    // Android Emulator host loopback: 10.0.2.2:3000
-    // Physical device on your WiFi: 192.168.0.103:3000
-    // Production domain: https://yourdomain.com
-    url: 'http://10.0.2.2:3000',
-    cleartext: true,
+    url: isRider ? `${BASE_URL}/rider` : BASE_URL,
+    cleartext: false,
     androidScheme: 'https'
   },
   android: {
-    allowMixedContent: true
+    allowMixedContent: false
   }
 };
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
 )
 
@@ -528,6 +529,14 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 
 	var cashout *models.DriverCashoutRequest
 	var driverUserID uuid.UUID
+	replay := false
+	var idemPtr *string
+	if k := strings.TrimSpace(req.IdempotencyKey); k != "" {
+		if len(k) > 100 {
+			k = k[:100]
+		}
+		idemPtr = &k
+	}
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. Lock the driver row to prevent concurrent double-spend
@@ -543,6 +552,20 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			return errors.New("ড্রাইভার প্রোফাইল পাওয়া যায়নি")
 		}
 		driverUserID = driver.UserID
+
+		if idemPtr != nil {
+			var prior models.DriverCashoutRequest
+			if err := tx.Where("driver_id = ? AND idempotency_key = ?", driverID, *idemPtr).Limit(1).Find(&prior).Error; err != nil {
+				return err
+			}
+			if prior.ID != uuid.Nil {
+				prior.Replayed = true
+				prior.NetAmount = prior.Amount - prior.Fee
+				cashout = &prior
+				replay = true
+				return nil
+			}
+		}
 
 		// 2. Reject suspended drivers
 		if driver.Status == models.DriverStatusSuspended {
@@ -602,6 +625,11 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			}
 		}
 
+		cfg := finance.LoadConfig(ctx, s.db)
+		if pe := finance.CheckPayoutAccount(ctx, s.db, finance.KindRider, driverID, method, acctNum, cfg, time.Now().UTC()); pe != nil {
+			return pe
+		}
+
 		// 4. Compute pending, completed, and BST today sums inside the same locked transaction
 		var pendingStats struct {
 			Sum   int64 `gorm:"column:sum"`
@@ -610,7 +638,7 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		if err := tx.Raw(`
 			SELECT COALESCE(SUM(amount), 0)::bigint AS sum, COUNT(*)::bigint AS cnt
 			FROM driver_cashout_requests
-			WHERE driver_id = ? AND status IN ('pending','processing')`, driverID).Scan(&pendingStats).Error; err != nil {
+			WHERE driver_id = ? AND status IN ('pending','processing','awaiting_second_approval')`, driverID).Scan(&pendingStats).Error; err != nil {
 			return err
 		}
 
@@ -628,18 +656,14 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		if err := tx.Raw(`
 			SELECT COALESCE(SUM(amount), 0)::bigint
 			FROM driver_cashout_requests
-			WHERE driver_id = ? AND status IN ('pending','processing','completed') AND created_at >= ?`,
+			WHERE driver_id = ? AND status IN ('pending','processing','awaiting_second_approval','completed') AND created_at >= ?`,
 			driverID, bstDayStartUTC).Scan(&todaySum).Error; err != nil {
 			return err
 		}
 
-		avail := driver.TotalEarnings - pendingStats.Sum - completedSum
-		if avail < 0 {
-			avail = 0
-		}
-
-		if req.Amount > avail {
-			return errors.New("পর্যাপ্ত ব্যালেন্স নেই")
+		balances := finance.ComputeRiderBalances(driver.TotalEarnings, pendingStats.Sum, completedSum, finance.RiderCashHeld(ctx, tx, driverID))
+		if block := finance.RiderWithdrawalBlock(balances, req.Amount); block != nil {
+			return block
 		}
 		if method != models.CashoutWallet && pendingStats.Count >= maxPendingCashouts {
 			return errors.New("একসাথে সর্বোচ্চ ৫টি পেন্ডিং ক্যাশআউট রিকোয়েস্ট থাকতে পারবে")
@@ -684,16 +708,17 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			cashoutID := uuid.New()
 			refID := "KZW-" + strings.ToUpper(cashoutID.String()[:8])
 			cashout = &models.DriverCashoutRequest{
-				ID:            cashoutID,
-				DriverID:      driverID,
-				Amount:        req.Amount,
-				Method:        method,
-				AccountNumber: acctNum,
-				AccountName:   strPtrIfNotEmpty(acctName),
-				Status:        models.CashoutCompleted,
-				ReferenceID:   &refID,
-				ProcessedAt:   &now,
-				CreatedAt:     now,
+				ID:             cashoutID,
+				DriverID:       driverID,
+				Amount:         req.Amount,
+				Method:         method,
+				AccountNumber:  acctNum,
+				AccountName:    strPtrIfNotEmpty(acctName),
+				Status:         models.CashoutCompleted,
+				IdempotencyKey: idemPtr,
+				ReferenceID:    &refID,
+				ProcessedAt:    &now,
+				CreatedAt:      now,
 			}
 			if err := tx.Create(cashout).Error; err != nil {
 				return err
@@ -717,16 +742,28 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			}
 		} else {
 			cashout = &models.DriverCashoutRequest{
-				ID:            uuid.New(),
-				DriverID:      driverID,
-				Amount:        req.Amount,
-				Method:        method,
-				AccountNumber: acctNum,
-				AccountName:   strPtrIfNotEmpty(acctName),
-				Status:        models.CashoutPending,
-				CreatedAt:     now,
+				ID:             uuid.New(),
+				DriverID:       driverID,
+				Amount:         req.Amount,
+				Method:         method,
+				AccountNumber:  acctNum,
+				AccountName:    strPtrIfNotEmpty(acctName),
+				Status:         models.CashoutPending,
+				Fee:            finance.PayoutFee(method, req.Amount, cfg.RiderPayoutFeePct),
+				IdempotencyKey: idemPtr,
+				CreatedAt:      now,
 			}
 			if err := tx.Create(cashout).Error; err != nil {
+				return err
+			}
+		}
+
+		cashout.NetAmount = cashout.Amount - cashout.Fee
+		if err := finance.PostPayoutHold(ctx, tx, finance.KindRider, driverID, cashout.ID, cashout.Amount); err != nil {
+			return err
+		}
+		if cashout.Status == models.CashoutCompleted {
+			if err := finance.PostPayoutComplete(ctx, tx, finance.KindRider, driverID, cashout.ID, cashout.Amount, cashout.Fee); err != nil {
 				return err
 			}
 		}
@@ -760,11 +797,19 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		return nil
 	})
 	if err != nil {
+		if idemPtr != nil && strings.Contains(err.Error(), "uq_driver_cashout_idem") {
+			var prior models.DriverCashoutRequest
+			if fErr := s.db.WithContext(ctx).Where("driver_id = ? AND idempotency_key = ?", driverID, *idemPtr).Limit(1).Find(&prior).Error; fErr == nil && prior.ID != uuid.Nil {
+				prior.Replayed = true
+				prior.NetAmount = prior.Amount - prior.Fee
+				return &prior, nil
+			}
+		}
 		return nil, err
 	}
 
 	// Best-effort rider notification after commit
-	if driverUserID != uuid.Nil && cashout != nil && s.db != nil {
+	if driverUserID != uuid.Nil && cashout != nil && s.db != nil && !replay {
 		notifType := "cashout_requested"
 		title := "ক্যাশআউট রিকোয়েস্ট গৃহীত হয়েছে"
 		body := fmt.Sprintf("আপনার ৳%.2f (%s) ক্যাশআউট রিকোয়েস্ট জমা হয়েছে। অনুমোদনের পর আপনার অ্যাকাউন্টে পাঠানো হবে।",
@@ -834,12 +879,15 @@ func (s *logisticsService) CancelCashout(ctx context.Context, driverID, cashoutI
 			return errors.New("শুধুমাত্র পেন্ডিং রিকোয়েস্ট বাতিল করা যাবে")
 		}
 		now := time.Now().UTC()
-		return tx.Exec(`
+		if err := tx.Exec(`
 			UPDATE driver_cashout_requests
 			SET status = ?, failure_reason = ?, processed_at = ?
 			WHERE id = ? AND driver_id = ? AND status = ?`,
 			models.CashoutCancelled, "রাইডার নিজে বাতিল করেছেন", now, cashoutID, driverID, models.CashoutPending,
-		).Error
+		).Error; err != nil {
+			return err
+		}
+		return finance.PostPayoutRelease(ctx, tx, finance.KindRider, driverID, cashoutID, "cancelled by rider")
 	})
 }
 

@@ -31,14 +31,14 @@ type SubscriptionBox struct {
 func (SubscriptionBox) TableName() string { return "subscription_boxes" }
 
 type SubscriptionBoxItem struct {
-	ID                uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	SubscriptionBoxID uuid.UUID `gorm:"type:uuid;not null;index" json:"subscription_box_id"`
+	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	SubscriptionBoxID uuid.UUID  `gorm:"type:uuid;not null;index" json:"subscription_box_id"`
 	ProductID         *uuid.UUID `gorm:"type:uuid" json:"product_id,omitempty"`
-	ProductName       string    `gorm:"size:200;not null" json:"product_name"`
-	Quantity          int       `gorm:"default:1" json:"quantity"`
-	UnitPrice         int64     `gorm:"default:0" json:"unit_price"`
-	IsSwappable       bool      `gorm:"default:true" json:"is_swappable"`
-	CreatedAt         time.Time `gorm:"default:now()" json:"created_at"`
+	ProductName       string     `gorm:"size:200;not null" json:"product_name"`
+	Quantity          int        `gorm:"default:1" json:"quantity"`
+	UnitPrice         int64      `gorm:"default:0" json:"unit_price"`
+	IsSwappable       bool       `gorm:"default:true" json:"is_swappable"`
+	CreatedAt         time.Time  `gorm:"default:now()" json:"created_at"`
 }
 
 func (SubscriptionBoxItem) TableName() string { return "subscription_box_items" }
@@ -49,8 +49,8 @@ const (
 	BoxTypeMystery = "mystery"
 	BoxTypeCustom  = "custom"
 
-	FreqDaily   = "daily"
-	FreqWeekly  = "weekly"
+	FreqDaily    = "daily"
+	FreqWeekly   = "weekly"
 	FreqBiweekly = "biweekly"
-	FreqMonthly = "monthly"
+	FreqMonthly  = "monthly"
 )

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import LeafletMap, {
@@ -50,7 +51,7 @@
 				? gpsPos
 				: zones.length > 0
 					? [zones[0].lat, zones[0].lng]
-					: [23.7465, 90.3742]
+					: [userLocation.lat, userLocation.lng]
 	);
 
 	let totalLiveOrders = $derived(zones.reduce((acc, z) => acc + (z.active_orders || 0), 0));
@@ -163,18 +164,35 @@
 		);
 	}
 
+	let geoWatchId: number | null = null;
+	let heatmapLoaded = false;
+
 	onMount(() => {
 		if (typeof navigator !== 'undefined' && navigator.geolocation) {
-			navigator.geolocation.getCurrentPosition(
+			geoWatchId = navigator.geolocation.watchPosition(
 				(pos) => {
 					gpsPos = [pos.coords.latitude, pos.coords.longitude];
-					loadHeatmap();
+					if (!heatmapLoaded) {
+						heatmapLoaded = true;
+						loadHeatmap();
+					}
 				},
-				() => loadHeatmap(),
-				{ timeout: 3000 }
+				() => {
+					if (!heatmapLoaded) {
+						heatmapLoaded = true;
+						loadHeatmap();
+					}
+				},
+				{ enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
 			);
 		} else {
 			loadHeatmap();
+		}
+	});
+
+	onDestroy(() => {
+		if (geoWatchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+			navigator.geolocation.clearWatch(geoWatchId);
 		}
 	});
 </script>

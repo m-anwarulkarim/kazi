@@ -47,7 +47,7 @@ type DriverIncentiveProgress struct {
 func (DriverIncentiveProgress) TableName() string { return "driver_incentive_progress" }
 
 const (
-	IncentiveDeliveryCount = "delivery_count"
+	IncentiveDeliveryCount  = "delivery_count"
 	IncentiveEarningsTarget = "earnings_target"
 	IncentiveStreak         = "streak"
 	IncentivePeakHour       = "peak_hour"

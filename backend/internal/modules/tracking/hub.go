@@ -192,20 +192,29 @@ func (h *Hub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tokenStr := r.URL.Query().Get("token")
-	userID, role, err := h.authenticateToken(tokenStr)
-	if err != nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	if h.rdb != nil {
-		ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-		defer cancel()
-		isBlacklisted, _ := h.rdb.Exists(ctx, "jwt:blacklist:"+tokenStr).Result()
-		if isBlacklisted > 0 {
-			http.Error(w, "token revoked", http.StatusUnauthorized)
+	var userID uuid.UUID
+	var role string
+	if tokenStr != "" {
+		var err error
+		userID, role, err = h.authenticateToken(tokenStr)
+		if err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+
+		if h.rdb != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
+			defer cancel()
+			isBlacklisted, _ := h.rdb.Exists(ctx, "jwt:blacklist:"+tokenStr).Result()
+			if isBlacklisted > 0 {
+				http.Error(w, "token revoked", http.StatusUnauthorized)
+				return
+			}
+		}
+	} else {
+		// Guest tracking: valid order UUID allows read-only live broadcast updates
+		userID = uuid.Nil
+		role = "customer"
 	}
 
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{

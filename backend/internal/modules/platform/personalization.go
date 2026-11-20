@@ -306,15 +306,15 @@ func (h *Handler) GetTasteCatalog(w http.ResponseWriter, r *http.Request) {
 // and immediately updates the user's dynamic taste profile.
 func (h *Handler) TrackBehaviorEvent(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		SessionKey string   `json:"session_key"`
-		EventType  string   `json:"event_type"` // search | cuisine_click | view_restaurant | view_item | add_to_cart | order
-		QueryText  string   `json:"query_text"`
-		CuisineTag string   `json:"cuisine_tag"`
-		MerchantID string   `json:"merchant_id"`
-		ProductID  string   `json:"product_id"`
-		Lat        float64  `json:"lat"`
-		Lng        float64  `json:"lng"`
-		AreaName   string   `json:"area_name"`
+		SessionKey string  `json:"session_key"`
+		EventType  string  `json:"event_type"` // search | cuisine_click | view_restaurant | view_item | add_to_cart | order
+		QueryText  string  `json:"query_text"`
+		CuisineTag string  `json:"cuisine_tag"`
+		MerchantID string  `json:"merchant_id"`
+		ProductID  string  `json:"product_id"`
+		Lat        float64 `json:"lat"`
+		Lng        float64 `json:"lng"`
+		AreaName   string  `json:"area_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "invalid tracking payload")

@@ -88,6 +88,10 @@ class AuthStore {
 		}
 	}
 
+	setSession(data: LoginResponse) {
+		this.persist(data);
+	}
+
 	private persist(data: LoginResponse) {
 		this.token = data.access_token;
 		this.user = data.user;

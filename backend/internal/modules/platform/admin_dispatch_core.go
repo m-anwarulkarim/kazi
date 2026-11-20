@@ -1,0 +1,419 @@
+package platform
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+)
+
+// ── Shared vocabulary for the admin dispatch core ───────────────────────────
+
+const (
+	dispatchCoreMaxBody       = 64 << 10
+	dispatchCoreCapacity      = 3  // max concurrent active jobs for auto-assign
+	dispatchCoreFreshLocation = 10 // minutes; GPS older than this is "stale"
+)
+
+// dispatchCoreTerminal lists the finished statuses per entity type.
+var dispatchCoreTerminal = map[string][]string{
+	"order":  {"delivered", "cancelled", "refunded"},
+	"ride":   {"completed", "cancelled"},
+	"parcel": {"delivered", "cancelled"},
+}
+
+// dispatchCoreTable maps an entity type to its table.
+var dispatchCoreTable = map[string]string{
+	"order":  "orders",
+	"ride":   "ride_trips",
+	"parcel": "parcel_orders",
+}
+
+func dispatchCoreIsTerminal(eType, status string) bool {
+	for _, s := range dispatchCoreTerminal[eType] {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// dispatchCoreBi joins an English and a Bangla half into the "<en> | <bn>" API format.
+func dispatchCoreBi(en, bn string) string { return en + " | " + bn }
+
+// dispatchCoreError is a typed, client-safe failure carrying HTTP status, machine code and bilingual text.
+type dispatchCoreError struct {
+	Status int
+	Code   string
+	Msg    string
+	Extra  map[string]interface{}
+}
+
+func (e *dispatchCoreError) Error() string { return e.Code + ": " + e.Msg }
+
+func dispatchCoreErr(status int, code, en, bn string) *dispatchCoreError {
+	return &dispatchCoreError{Status: status, Code: code, Msg: dispatchCoreBi(en, bn)}
+}
+
+func (e *dispatchCoreError) with(k string, v interface{}) *dispatchCoreError {
+	if e.Extra == nil {
+		e.Extra = map[string]interface{}{}
+	}
+	e.Extra[k] = v
+	return e
+}
+
+var errDispatchCoreInternal = dispatchCoreErr(http.StatusInternalServerError, "internal",
+	"Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।")
+
+// dispatchCoreFail writes err to w. Unknown errors are logged and replaced by a generic bilingual 500.
+func dispatchCoreFail(w http.ResponseWriter, op string, err error) {
+	var ce *dispatchCoreError
+	if !errors.As(err, &ce) {
+		log.Printf("[dispatch] %s: %v", op, err)
+		ce = errDispatchCoreInternal
+	}
+	detail := map[string]interface{}{"code": ce.Code}
+	for k, v := range ce.Extra {
+		detail[k] = v
+	}
+	response.Error(w, ce.Status, ce.Msg, detail)
+}
+
+// dispatchCoreDecode reads a size-limited JSON body.
+func dispatchCoreDecode(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, dispatchCoreMaxBody)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		dispatchCoreFail(w, "decode", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
+			"Invalid request", "অবৈধ রিকোয়েস্ট"))
+		return false
+	}
+	return true
+}
+
+// dispatchCoreParseEntity validates entity_type + entity_id.
+func dispatchCoreParseEntity(rawType, rawID string) (string, uuid.UUID, error) {
+	eType := strings.ToLower(strings.TrimSpace(rawType))
+	if _, ok := dispatchCoreTable[eType]; !ok {
+		return "", uuid.Nil, dispatchCoreErr(http.StatusBadRequest, "invalid_entity_type",
+			"entity_type must be order, ride or parcel", "entity_type অবশ্যই order, ride বা parcel হতে হবে")
+	}
+	id, err := uuid.Parse(strings.TrimSpace(rawID))
+	if err != nil {
+		return "", uuid.Nil, dispatchCoreErr(http.StatusBadRequest, "invalid_entity_id",
+			"Invalid entity ID", "সঠিক Entity ID দিন")
+	}
+	return eType, id, nil
+}
+
+// ── Locked entity row ───────────────────────────────────────────────────────
+
+type dispatchCoreEntity struct {
+	Kind       string     `gorm:"-"`
+	ID         uuid.UUID  `gorm:"-"`
+	Status     string     `gorm:"column:status"`
+	DriverID   *uuid.UUID `gorm:"column:driver_id"`
+	CustomerID uuid.UUID  `gorm:"column:customer_id"`
+	Label      string     `gorm:"column:label"`
+	OrderType  string     `gorm:"column:order_type"`
+}
+
+var dispatchCoreLockSQL = map[string]string{
+	"order": `SELECT status, driver_id, user_id AS customer_id, '#' || order_number AS label,
+	                 COALESCE(order_type, 'delivery') AS order_type
+	          FROM orders WHERE id = ? FOR UPDATE`,
+	"ride": `SELECT COALESCE(status, 'requested') AS status, driver_id, rider_id AS customer_id,
+	                'RID-' || UPPER(LEFT(id::text, 8)) AS label, 'ride' AS order_type
+	         FROM ride_trips WHERE id = ? FOR UPDATE`,
+	"parcel": `SELECT status, driver_id, user_id AS customer_id, tracking_code AS label, 'parcel' AS order_type
+	           FROM parcel_orders WHERE id = ? FOR UPDATE`,
+}
+
+func dispatchCoreErrNotFound() *dispatchCoreError {
+	return dispatchCoreErr(http.StatusNotFound, "not_found", "Booking not found", "বুকিং খুঁজে পাওয়া যায়নি")
+}
+
+// dispatchCoreLockEntity row-locks the entity inside tx and refuses finished ones.
+func dispatchCoreLockEntity(tx *gorm.DB, eType string, id uuid.UUID) (*dispatchCoreEntity, error) {
+	var e dispatchCoreEntity
+	if err := tx.Raw(dispatchCoreLockSQL[eType], id).Scan(&e).Error; err != nil {
+		return nil, err
+	}
+	if e.Status == "" {
+		return nil, dispatchCoreErrNotFound()
+	}
+	e.Kind, e.ID = eType, id
+	if dispatchCoreIsTerminal(eType, e.Status) {
+		return nil, dispatchCoreErr(http.StatusBadRequest, "entity_terminal",
+			"This booking is already finished (completed, cancelled or refunded) and cannot be changed",
+			"এই বুকিং ইতিমধ্যে সম্পন্ন/বাতিল/রিফান্ড হয়েছে, পরিবর্তন করা যাবে না")
+	}
+	return &e, nil
+}
+
+// requiresConfirmation reports a food order the merchant has not confirmed yet.
+func (e *dispatchCoreEntity) requiresConfirmation() bool {
+	return e.Kind == "order" && e.Status == "pending"
+}
+
+// noRiderNeeded is true for pickup / dine-in food orders: the customer collects them, so no rider is ever assigned.
+func (e *dispatchCoreEntity) noRiderNeeded() bool {
+	return e.Kind == "order" && e.OrderType != "delivery" && e.OrderType != "scheduled"
+}
+
+func dispatchCoreErrRiderNotNeeded() *dispatchCoreError {
+	return dispatchCoreErr(http.StatusBadRequest, "rider_not_needed",
+		"This is a pickup / dine-in order, so no rider is needed",
+		"এটি পিকআপ/ডাইন-ইন অর্ডার, তাই রাইডার লাগবে না")
+}
+
+func dispatchCoreErrNotConfirmed() *dispatchCoreError {
+	return dispatchCoreErr(http.StatusConflict, "order_not_confirmed",
+		"The order is not confirmed yet. Confirm it first, then assign a rider.",
+		"অর্ডারটি এখনও কনফার্ম হয়নি। আগে কনফার্ম করুন, তারপর রাইডার অ্যাসাইন করুন।")
+}
+
+// ── Driver row ──────────────────────────────────────────────────────────────
+
+type dispatchCoreDriver struct {
+	ID            uuid.UUID `gorm:"column:id"`
+	UserID        uuid.UUID `gorm:"column:user_id"`
+	Status        string    `gorm:"column:status"`
+	IsVerified    bool      `gorm:"column:is_verified"`
+	FullName      string    `gorm:"column:full_name"`
+	Phone         string    `gorm:"column:phone"`
+	VehicleType   string    `gorm:"column:vehicle_type"`
+	VehicleNumber string    `gorm:"column:vehicle_number"`
+	RatingAvg     float64   `gorm:"column:rating_avg"`
+}
+
+const dispatchCoreDriverCols = `d.id, d.user_id, d.status, COALESCE(d.is_verified, false) AS is_verified,
+	COALESCE(u.full_name, 'KAZI Rider') AS full_name, COALESCE(u.phone, '') AS phone,
+	COALESCE(d.vehicle_type, 'bike') AS vehicle_type, COALESCE(d.vehicle_number, '') AS vehicle_number,
+	COALESCE(d.rating_avg, 5.0) AS rating_avg`
+
+func dispatchCoreErrDriverUnavailable() *dispatchCoreError {
+	return dispatchCoreErr(http.StatusBadRequest, "driver_unavailable",
+		"This rider is not available (not found, suspended or not verified)",
+		"এই রাইডার উপলব্ধ নয় (খুঁজে পাওয়া যায়নি, সাসপেন্ড বা যাচাই করা হয়নি)")
+}
+
+// dispatchCoreLoadDriver locks and validates the driver inside tx.
+func dispatchCoreLoadDriver(tx *gorm.DB, driverID uuid.UUID) (*dispatchCoreDriver, error) {
+	var drv dispatchCoreDriver
+	if err := tx.Raw(`SELECT `+dispatchCoreDriverCols+`
+		FROM drivers d LEFT JOIN users u ON u.id = d.user_id
+		WHERE d.id = ? AND d.deleted_at IS NULL FOR UPDATE OF d`, driverID).Scan(&drv).Error; err != nil {
+		return nil, err
+	}
+	if drv.ID == uuid.Nil || drv.Status == "suspended" || !drv.IsVerified {
+		return nil, dispatchCoreErrDriverUnavailable()
+	}
+	return &drv, nil
+}
+
+// ── Assign ──────────────────────────────────────────────────────────────────
+
+type dispatchCoreAssignOpts struct {
+	ForceOffline     bool
+	ExpectedProvided bool    // expected_driver_id key was sent
+	Expected         *string // nil / "" means "expect nobody"
+	SkipChecks       bool    // auto-assign already vetted the driver
+}
+
+type dispatchCoreAssignResult struct {
+	Entity     *dispatchCoreEntity
+	Driver     *dispatchCoreDriver
+	PrevDriver *uuid.UUID
+	Unchanged  bool
+}
+
+// dispatchCoreCheckExpected enforces the optimistic expected_driver_id check.
+func dispatchCoreCheckExpected(tx *gorm.DB, e *dispatchCoreEntity, o dispatchCoreAssignOpts) error {
+	if !o.ExpectedProvided {
+		return nil
+	}
+	exp := ""
+	if o.Expected != nil {
+		exp = strings.TrimSpace(*o.Expected)
+	}
+	cur := ""
+	if e.DriverID != nil {
+		cur = e.DriverID.String()
+	}
+	if strings.EqualFold(exp, cur) {
+		return nil
+	}
+	ce := dispatchCoreErr(http.StatusConflict, "assignment_conflict",
+		"Someone else changed this assignment. Refresh and try again.",
+		"অন্য কেউ এই অ্যাসাইনমেন্ট পরিবর্তন করেছে। রিফ্রেশ করে আবার চেষ্টা করুন।")
+	ce.with("current_driver_id", cur)
+	name := ""
+	if e.DriverID != nil {
+		_ = tx.Raw(`SELECT COALESCE(u.full_name, '') FROM drivers d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = ?`, *e.DriverID).Scan(&name).Error
+	}
+	return ce.with("current_driver_name", name)
+}
+
+// dispatchCoreApplyAssign writes the new driver on the (already locked) entity row.
+func dispatchCoreApplyAssign(tx *gorm.DB, eType string, id, driverID uuid.UUID) error {
+	var sql string
+	switch eType {
+	case "order":
+		sql = `UPDATE orders SET driver_id = ?, updated_at = now() WHERE id = ?`
+	case "ride":
+		sql = `UPDATE ride_trips SET driver_id = ?,
+		         status = CASE WHEN status = 'requested' THEN 'accepted' ELSE status END,
+		         accepted_at = COALESCE(accepted_at, now()) WHERE id = ?`
+	default:
+		sql = `UPDATE parcel_orders SET driver_id = ?,
+		         status = CASE WHEN status = 'placed' THEN 'rider_assigned' ELSE status END,
+		         accepted_at = COALESCE(accepted_at, now()), updated_at = now() WHERE id = ?`
+	}
+	return tx.Exec(sql, driverID, id).Error
+}
+
+// dispatchCoreAssignTx is the transactional core shared by manual assign. Lock order is always
+// entity row first, then driver row, so concurrent calls cannot deadlock.
+func dispatchCoreAssignTx(tx *gorm.DB, eType string, id, driverID uuid.UUID, o dispatchCoreAssignOpts) (*dispatchCoreAssignResult, error) {
+	e, err := dispatchCoreLockEntity(tx, eType, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := dispatchCoreCheckExpected(tx, e, o); err != nil {
+		return nil, err
+	}
+	drv, err := dispatchCoreLoadDriver(tx, driverID)
+	if err != nil {
+		return nil, err
+	}
+	if !o.SkipChecks {
+		if drv.Status == "offline" && !o.ForceOffline {
+			return nil, dispatchCoreErr(http.StatusConflict, "driver_offline",
+				"This rider is offline. Assign anyway?", "এই রাইডার অফলাইনে আছেন। তবুও অ্যাসাইন করবেন?").
+				with("driver_name", drv.FullName)
+		}
+		if e.noRiderNeeded() {
+			return nil, dispatchCoreErrRiderNotNeeded()
+		}
+		if e.requiresConfirmation() {
+			return nil, dispatchCoreErrNotConfirmed()
+		}
+	}
+	res := &dispatchCoreAssignResult{Entity: e, Driver: drv, PrevDriver: e.DriverID}
+	if e.DriverID != nil && *e.DriverID == drv.ID {
+		res.Unchanged = true
+		return res, nil
+	}
+	if err := dispatchCoreApplyAssign(tx, eType, id, drv.ID); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+type dispatchCoreAssignReq struct {
+	EntityType       string          `json:"entity_type"`
+	EntityID         string          `json:"entity_id"`
+	DriverID         string          `json:"driver_id"`
+	ForceOffline     bool            `json:"force_offline"`
+	ExpectedDriverID json.RawMessage `json:"expected_driver_id"`
+}
+
+// dispatchCoreExpected decodes the optional expected_driver_id (absent / null / "" / uuid).
+func dispatchCoreExpected(raw json.RawMessage) (provided bool, val *string, err error) {
+	if len(raw) == 0 {
+		return false, nil, nil
+	}
+	if err := json.Unmarshal(raw, &val); err != nil {
+		return false, nil, dispatchCoreErr(http.StatusBadRequest, "invalid_request",
+			"Invalid expected_driver_id", "expected_driver_id সঠিক নয়")
+	}
+	if val != nil && strings.TrimSpace(*val) != "" {
+		if _, perr := uuid.Parse(strings.TrimSpace(*val)); perr != nil {
+			return false, nil, dispatchCoreErr(http.StatusBadRequest, "invalid_request",
+				"Invalid expected_driver_id", "expected_driver_id সঠিক নয়")
+		}
+	}
+	return true, val, nil
+}
+
+func dispatchCoreDriverPayload(d *dispatchCoreDriver) map[string]interface{} {
+	return map[string]interface{}{
+		"id": d.ID, "full_name": d.FullName, "phone": d.Phone,
+		"vehicle_type": d.VehicleType, "vehicle_number": d.VehicleNumber, "status": d.Status,
+	}
+}
+
+// ── Unassign ────────────────────────────────────────────────────────────────
+
+type dispatchCoreUnassignResult struct {
+	Entity     *dispatchCoreEntity
+	PrevDriver *uuid.UUID
+	ForcedBack bool // in-progress order sent back to 'ready'
+}
+
+func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool, adminID uuid.UUID, reason string) (*dispatchCoreUnassignResult, error) {
+	e, err := dispatchCoreLockEntity(tx, eType, id)
+	if err != nil {
+		return nil, err
+	}
+	res := &dispatchCoreUnassignResult{Entity: e, PrevDriver: e.DriverID}
+	if e.DriverID == nil {
+		return res, nil // already unassigned: idempotent
+	}
+	switch eType {
+	case "order":
+		inProgress := e.Status == "picked_up" || e.Status == "on_the_way"
+		if inProgress && !force {
+			return nil, dispatchCoreErr(http.StatusConflict, "entity_in_progress",
+				"The rider has already picked up this order. Remove the rider anyway? The order goes back to \"Ready\".",
+				"রাইডার অর্ডারটি ইতিমধ্যে সংগ্রহ করেছেন। তবুও সরাবেন? অর্ডারটি \"প্রস্তুত\" অবস্থায় ফিরে যাবে।")
+		}
+		newStatus := e.Status
+		if inProgress {
+			newStatus = "ready"
+			res.ForcedBack = true
+		}
+		if err := tx.Exec(`UPDATE orders SET driver_id = NULL, status = ?, updated_at = now() WHERE id = ?`, newStatus, id).Error; err != nil {
+			return nil, err
+		}
+		if inProgress {
+			note := "Rider removed by admin dispatch"
+			if reason != "" {
+				note += ": " + reason
+			}
+			var by *uuid.UUID
+			if adminID != uuid.Nil {
+				by = &adminID
+			}
+			if err := tx.Exec(`INSERT INTO order_status_history (id, order_id, status, changed_by, changed_by_role, note, created_at)
+				VALUES (gen_random_uuid(), ?, 'ready', ?, 'admin', ?, now())`, id, by, note).Error; err != nil {
+				return nil, err
+			}
+		}
+	case "ride":
+		if e.Status == "in_progress" {
+			return nil, dispatchCoreErr(http.StatusBadRequest, "ride_in_progress",
+				"The trip is in progress. Complete or cancel it instead of removing the rider.",
+				"ট্রিপ চলমান। রাইডার সরানোর বদলে ট্রিপ সম্পন্ন বা বাতিল করুন।")
+		}
+		if err := tx.Exec(`UPDATE ride_trips SET driver_id = NULL, status = 'requested', accepted_at = NULL WHERE id = ?`, id).Error; err != nil {
+			return nil, err
+		}
+	default:
+		if e.Status == "picked_up" || e.Status == "in_transit" {
+			return nil, dispatchCoreErr(http.StatusBadRequest, "parcel_in_transit",
+				"The parcel is already on its way. Complete or cancel it instead of removing the rider.",
+				"পার্সেল ইতিমধ্যে পথে আছে। রাইডার সরানোর বদলে ডেলিভারি সম্পন্ন বা বাতিল করুন।")
+		}
+		if err := tx.Exec(`UPDATE parcel_orders SET driver_id = NULL, status = 'placed', accepted_at = NULL, updated_at = now() WHERE id = ?`, id).Error; err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}

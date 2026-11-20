@@ -59,3 +59,7 @@ videoImgPcV3.mp4
 *.aab
 
 
+
+# DB backups
+backups/
+scratch/

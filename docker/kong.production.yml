@@ -12,12 +12,16 @@ services:
     plugins:
       - name: rate-limiting
         config:
-          minute: 600
-          hour: 10000
+          limit_by: header
+          header_name: Authorization
+          second: 100
+          minute: 3000
+          hour: 100000
           policy: local
       - name: cors
         config:
           origins:
+            - https://kazi.areabazar.com
             - https://kazi.com.bd
             - https://www.kazi.com.bd
           methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]

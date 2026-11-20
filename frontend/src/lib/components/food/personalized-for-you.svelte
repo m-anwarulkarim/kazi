@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -15,8 +16,10 @@
 		Check,
 		Clock,
 		Search,
-		Loader2
+		Loader2,
+		MapPin
 	} from 'lucide-svelte';
+	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 
 	interface TasteOption {
 		key: string;
@@ -51,7 +54,7 @@
 		refreshKey?: number;
 	}
 
-	let { lat = 23.7465, lng = 90.3742, areaName = '', refreshKey = 0 }: Props = $props();
+	let { lat = userLocation.lat, lng = userLocation.lng, areaName = '', refreshKey = 0 }: Props = $props();
 
 	let isBn = $derived(i18n.locale === 'bn');
 	let loading = $state(true);
@@ -393,6 +396,7 @@
 				class="flex gap-4 overflow-x-auto no-scrollbar scrollbar-none pb-2 scroll-smooth"
 			>
 				{#each dishes as dish}
+					{@const est = getDeliveryEstimate({ distanceKm: dish.distance_km, prepTimeMin: dish.prep_time_avg })}
 					<div
 						class="group w-[250px] sm:w-[270px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col"
 					>
@@ -435,11 +439,19 @@
 								>
 									{isBn && dish.name_bn ? dish.name_bn : dish.name}
 								</a>
-								<p class="text-[11px] text-slate-500 dark:text-[#8fb8a8] truncate flex items-center gap-1">
-									<span class="truncate">{dish.restaurant_name}</span>
-									<span>·</span>
-									<Clock class="w-3 h-3 shrink-0" />
-									<span>{dish.prep_time_avg || 25}m</span>
+								<p class="text-[11px] text-slate-500 dark:text-[#8fb8a8] truncate flex items-center gap-1.5 flex-wrap">
+									<span class="truncate max-w-[120px] font-medium">{dish.restaurant_name}</span>
+									<span class="inline-flex items-center gap-0.5 text-emerald-700 dark:text-[#00EB79] font-bold">
+										<Clock class="w-3 h-3 shrink-0" />
+										<span>{est.etaShortText}</span>
+									</span>
+									{#if est.distanceKm >= 0}
+										<span>·</span>
+										<span class="inline-flex items-center gap-0.5">
+											<MapPin class="w-3 h-3 shrink-0 text-slate-400" />
+											<span>{est.distanceText}</span>
+										</span>
+									{/if}
 								</p>
 							</div>
 

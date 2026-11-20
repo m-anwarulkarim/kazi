@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { calculateDistanceKm, formatDistanceLabel, getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -89,6 +91,30 @@
 	let showCancelBox = $state(false);
 	let passengerRating = $state(5);
 	let submittingRating = $state(false);
+
+	let riderPos = $state<[number, number] | null>(null);
+	let geoWatchId: number | null = null;
+
+	function pickupInfo(ride: RideTrip): { distance: string; mins: number } | null {
+		const loc = ride.pickup_location;
+		if (!riderPos || !loc || (loc.lat === 0 && loc.lng === 0)) return null;
+		const km = calculateDistanceKm(riderPos[0], riderPos[1], loc.lat, loc.lng);
+		return { distance: formatDistanceLabel(km), mins: getDeliveryEstimate({ distanceKm: km }).travelTimeMin };
+	}
+
+	onMount(() => {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+		geoWatchId = navigator.geolocation.watchPosition(
+			(pos) => {
+				riderPos = [pos.coords.latitude, pos.coords.longitude];
+			},
+			() => {},
+			{ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+		);
+		return () => {
+			if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
+		};
+	});
 
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let handleExternalDutyChange: ((e: Event) => void) | null = null;
@@ -480,7 +506,7 @@
 					</Badge>
 				</div>
 				<LeafletMap
-					center={[activeRide.pickup_location?.lat || 23.7512, activeRide.pickup_location?.lng || 90.3742]}
+					center={riderPos ?? (activeRide.pickup_location?.lat ? [activeRide.pickup_location.lat, activeRide.pickup_location.lng] : [userLocation.lat, userLocation.lng])}
 					zoom={13}
 					markers={activeMarkers}
 					polyline={activePolyline}
@@ -747,6 +773,12 @@
 									<span class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
 									<span class="font-semibold text-slate-900 dark:text-white">{ride.pickup_address || 'পিকআপ লোকেশন'}</span>
 								</div>
+									{#if pickupInfo(ride)}
+										<div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+											<Navigation class="w-3 h-3" />
+											পিকআপ {pickupInfo(ride)?.distance} · ~{pickupInfo(ride)?.mins} মি.
+										</div>
+									{/if}
 								<div class="flex items-start gap-2">
 									<span class="w-2 h-2 rounded-full bg-rose-500 mt-1.5 shrink-0"></span>
 									<span class="font-semibold text-slate-700 dark:text-slate-300">{ride.dropoff_address || 'গন্তব্য'}</span>

@@ -242,7 +242,7 @@ async function run() {
       dropoff_lat: 23.7937, dropoff_lng: 90.4066
     }
   });
-  assert.strictEqual(dupReq.status, 400, 'Concurrent active ride request must be rejected');
+  assert.strictEqual(dupReq.status, 409, 'Concurrent active ride request must be rejected');
   console.log('✅ Concurrent active ride blocked at server/DB level:', dupReq.data?.message);
 
   // 7. PRIVACY CHECKS (UNASSIGNED DRIVERS)

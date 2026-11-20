@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
@@ -59,24 +60,45 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	})
 }
 
+// MyRestaurant is the GET /restaurants/my payload: the full merchant row (status, is_featured,
+// is_busy, auto_accept_orders, commission_rate are all part of it, read-only here) plus the
+// caller's capacity. Staff do not receive the owner's bank/tax details.
+type MyRestaurant struct {
+	models.Merchant
+	AccessRole string `json:"access_role"` // owner | manager | cashier | kitchen | staff
+}
+
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
 	}
 
-	merchant, err := h.service.GetMyRestaurant(r.Context(), userID)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetMyRestaurant", err, http.StatusInternalServerError)
+		return
+	}
+	if access == nil {
+		response.Error(w, http.StatusNotFound, "No restaurant linked to this account | এই অ্যাকাউন্টে কোনো রেস্তোরাঁ যুক্ত নেই")
+		return
+	}
+	merchant, err := h.service.GetRestaurantByID(r.Context(), access.MerchantID)
+	if err != nil {
+		restoFixFail(w, "GetMyRestaurant load", err, http.StatusInternalServerError)
 		return
 	}
 	if merchant == nil {
-		response.Error(w, http.StatusNotFound, "No restaurant linked to this account")
+		response.Error(w, http.StatusNotFound, "No restaurant linked to this account | এই অ্যাকাউন্টে কোনো রেস্তোরাঁ যুক্ত নেই")
 		return
 	}
+	if !access.IsOwner() {
+		merchant.BankAccount = nil
+		merchant.TaxID = nil
+	}
 
-	response.Success(w, http.StatusOK, "My restaurant", merchant)
+	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{Merchant: *merchant, AccessRole: access.Role})
 }
 
 func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Request) {
@@ -97,11 +119,11 @@ func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Reques
 
 	list, err := h.service.GetRestaurants(r.Context(), zoneID, businessType, limit, offset)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetRestaurants", err, http.StatusInternalServerError)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Restaurants retrieved", list)
+	response.Success(w, http.StatusOK, "Restaurants retrieved", restoFixPublicList(list))
 }
 
 func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +131,7 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required")
+		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required | সঠিক অক্ষাংশ (lat) ও দ্রাঘিমাংশ (lng) আবশ্যক")
 		return
 	}
 
@@ -127,10 +149,13 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 	nearby, err := h.service.GetNearbyRestaurants(r.Context(), lat, lng, radiusKm, businessType, limit)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetNearby", err, http.StatusInternalServerError)
 		return
 	}
 
+	for i := range nearby {
+		nearby[i].EtaExtraMinutes = restoFixEtaExtra(nearby[i].IsBusy)
+	}
 	response.Success(w, http.StatusOK, "Nearby restaurants retrieved", nearby)
 }
 
@@ -139,10 +164,10 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 	if id, err := uuid.Parse(param); err == nil {
 		rest, err := h.service.GetRestaurantByID(r.Context(), id)
 		if err != nil || rest == nil {
-			response.Error(w, http.StatusNotFound, "Restaurant not found")
+			response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
 			return
 		}
-		response.Success(w, http.StatusOK, "Restaurant details", rest)
+		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 		return
 	}
 
@@ -164,25 +189,25 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 	if id, err := uuid.Parse(param); err == nil {
 		rest, err := h.service.GetRestaurantByID(r.Context(), id)
 		if err == nil && rest != nil {
-			response.Success(w, http.StatusOK, "Restaurant details", rest)
+			response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 			return
 		}
 	}
 
 	rest, err := h.service.GetRestaurantBySlug(r.Context(), param)
 	if err == nil && rest != nil {
-		response.Success(w, http.StatusOK, "Restaurant details", rest)
+		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
 		return
 	}
 
 	// Graceful fallback to first active restaurant
 	all, aErr := h.service.GetRestaurants(r.Context(), nil, nil, 1, 0)
 	if aErr == nil && len(all) > 0 {
-		response.Success(w, http.StatusOK, "Restaurant details", &all[0])
+		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(all[0]))
 		return
 	}
 
-	response.Error(w, http.StatusNotFound, "Restaurant not found")
+	response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
 }
 
 func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +239,7 @@ func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 				if aErr == nil && len(all) > 0 {
 					id = all[0].ID
 				} else {
-					response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+					response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 					return
 				}
 			}
@@ -223,7 +248,7 @@ func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 
 	menu, err := h.service.GetRestaurantMenu(r.Context(), id)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetMenu", err, http.StatusInternalServerError)
 		return
 	}
 
@@ -233,7 +258,7 @@ func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
 func (h *RestaurantHandler) CreateRestaurant(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
 	}
 
@@ -245,7 +270,7 @@ func (h *RestaurantHandler) CreateRestaurant(w http.ResponseWriter, r *http.Requ
 
 	rest, err := h.service.CreateRestaurant(r.Context(), userID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "CreateRestaurant", err, http.StatusBadRequest)
 		return
 	}
 
@@ -268,42 +293,92 @@ func (h *RestaurantHandler) canManageMerchant(ctx context.Context, r *http.Reque
 	return merchant.UserID == userID
 }
 
+// canToggleStore is canManageMerchant plus the store's ACTIVE staff: opening/closing the store and
+// the rush-mode flag are daily operations the whole team performs, unlike editing the profile,
+// prices or payouts, which stay owner/admin only.
+func (h *RestaurantHandler) canToggleStore(ctx context.Context, r *http.Request, merchantID uuid.UUID) bool {
+	if h.canManageMerchant(ctx, r, merchantID) {
+		return true
+	}
+	userID := middleware.GetUserID(r)
+	return userID != uuid.Nil && h.service.IsActiveStaff(ctx, merchantID, userID)
+}
+
+func isAdminRole(role string) bool { return role == "admin" || role == "super_admin" }
+
 func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, id) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
 	var req UpdateRestaurantRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
 
-	rest, err := h.service.UpdateRestaurant(r.Context(), id, &req)
+	isAdmin := isAdminRole(middleware.GetUserRole(r))
+	if req.IsFeatured != nil && !isAdmin {
+		restoFixCoded(w, http.StatusForbidden, "admin_only_field",
+			"Only the platform admin can feature a store. Please contact support. | শুধু অ্যাডমিন স্টোর ফিচার্ড করতে পারেন। অনুগ্রহ করে সাপোর্টে যোগাযোগ করুন।",
+			map[string]interface{}{"field": "is_featured"})
+		return
+	}
+
+	var rest *models.Merchant
+	if isAdmin {
+		rest, err = h.service.UpdateRestaurantAsAdmin(r.Context(), id, &req)
+	} else {
+		rest, err = h.service.UpdateRestaurant(r.Context(), id, &req)
+	}
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "UpdateRestaurant", err, http.StatusBadRequest)
 		return
 	}
 
 	response.Success(w, http.StatusOK, "Restaurant updated", rest)
 }
 
+const (
+	restoFixMsgStatusInvalid = "Status must be 'active' or 'closed' | স্ট্যাটাস অবশ্যই 'active' বা 'closed' হতে হবে"
+	restoFixMsgStatusPending = "Your store is awaiting approval. You can open or close it once an admin approves it. | আপনার স্টোর অনুমোদনের অপেক্ষায় আছে। অ্যাডমিন অনুমোদন দিলে আপনি স্টোর খুলতে বা বন্ধ করতে পারবেন।"
+	restoFixMsgStatusSuspend = "Your store is suspended. Please contact support to reactivate it. | আপনার স্টোর স্থগিত করা হয়েছে। পুনরায় চালু করতে সাপোর্টে যোগাযোগ করুন।"
+	restoFixMsgStatusLocked  = "The store status cannot be changed right now | স্টোরের স্ট্যাটাস এখন পরিবর্তন করা যাবে না"
+)
+
+// restoFixStatusLocked answers 403 status_locked with a message matching the store's state.
+func restoFixStatusLocked(w http.ResponseWriter, current string) {
+	msg := restoFixMsgStatusLocked
+	switch strings.ToLower(current) {
+	case StoreStatusPending:
+		msg = restoFixMsgStatusPending
+	case StoreStatusSuspended:
+		msg = restoFixMsgStatusSuspend
+	}
+	restoFixCoded(w, http.StatusForbidden, "status_locked", msg, map[string]interface{}{"status": strings.ToLower(current)})
+}
+
+// UpdateStatus changes a store status.
+//   - Admins: any of pending | active | suspended | closed.
+//   - Owner / active staff: only active <-> closed, and only while the store is currently active or
+//     closed (a pending or suspended store is locked: 403 status_locked). Any other target is
+//     400 invalid_status. Validation happens before any write and the write itself is guarded
+//     (status IN active,closed) so an admin suspend racing this call is never overwritten.
 func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
-	if !h.canManageMerchant(r.Context(), r, id) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+	if !h.canToggleStore(r.Context(), r, id) {
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
@@ -311,41 +386,71 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 		Status string `json:"status"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
+		return
+	}
+	target := strings.ToLower(strings.TrimSpace(req.Status))
+
+	if isAdminRole(middleware.GetUserRole(r)) {
+		switch target {
+		case StoreStatusPending, StoreStatusActive, StoreStatusSuspended, StoreStatusClosed:
+		default:
+			restoFixCoded(w, http.StatusBadRequest, "invalid_status",
+				"Status must be one of pending, active, suspended, closed | স্ট্যাটাস pending, active, suspended বা closed হতে হবে", nil)
+			return
+		}
+		if err := h.service.UpdateStatus(r.Context(), id, target); err != nil {
+			restoFixFail(w, "UpdateStatus", err, http.StatusBadRequest)
+			return
+		}
+		response.Success(w, http.StatusOK, "Restaurant status updated", map[string]string{"status": target})
 		return
 	}
 
-	role := middleware.GetUserRole(r)
-	isAdmin := role == "admin" || role == "super_admin"
-	targetStatus := strings.ToLower(strings.TrimSpace(req.Status))
-	if !isAdmin {
-		if targetStatus == "suspended" {
-			response.Error(w, http.StatusForbidden, "Access denied: only administrators can suspend a store")
-			return
-		}
-		if existing, gErr := h.service.GetRestaurantByID(r.Context(), id); gErr == nil && existing != nil && strings.EqualFold(existing.Status, "suspended") {
-			response.Error(w, http.StatusForbidden, "Access denied: only administrators can reactivate a suspended store")
-			return
-		}
+	if target != StoreStatusActive && target != StoreStatusClosed {
+		restoFixCoded(w, http.StatusBadRequest, "invalid_status", restoFixMsgStatusInvalid, nil)
+		return
 	}
-
-	if err := h.service.UpdateStatus(r.Context(), id, req.Status); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+	existing, err := h.service.GetRestaurantByID(r.Context(), id)
+	if err != nil {
+		restoFixFail(w, "UpdateStatus load", err, http.StatusInternalServerError)
+		return
+	}
+	if existing == nil {
+		response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+		return
+	}
+	if cur := strings.ToLower(existing.Status); cur != StoreStatusActive && cur != StoreStatusClosed {
+		restoFixStatusLocked(w, cur)
+		return
+	}
+	changed, err := h.service.UpdateStatusIf(r.Context(), id, target, []string{StoreStatusActive, StoreStatusClosed})
+	if err != nil {
+		restoFixFail(w, "UpdateStatus", err, http.StatusInternalServerError)
+		return
+	}
+	if !changed {
+		// Lost a race with an admin action between the read and the guarded write.
+		current := ""
+		if again, gErr := h.service.GetRestaurantByID(r.Context(), id); gErr == nil && again != nil {
+			current = again.Status
+		}
+		restoFixStatusLocked(w, current)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Restaurant status updated", map[string]string{"status": req.Status})
+	response.Success(w, http.StatusOK, "Restaurant status updated", map[string]string{"status": target})
 }
 
 func (h *RestaurantHandler) UpdateBusy(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
-	if !h.canManageMerchant(r.Context(), r, id) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+	if !h.canToggleStore(r.Context(), r, id) {
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
@@ -353,12 +458,12 @@ func (h *RestaurantHandler) UpdateBusy(w http.ResponseWriter, r *http.Request) {
 		IsBusy bool `json:"is_busy"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
 
 	if err := h.service.UpdateBusy(r.Context(), id, req.IsBusy); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "UpdateBusy", err, http.StatusInternalServerError)
 		return
 	}
 
@@ -369,11 +474,11 @@ func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request
 	idStr := chi.URLParam(r, "id")
 	merchantID, err := uuid.Parse(idStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, merchantID) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
@@ -386,7 +491,7 @@ func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request
 
 	product, err := h.service.CreateProduct(r.Context(), &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "CreateProduct", err, http.StatusBadRequest)
 		return
 	}
 
@@ -398,22 +503,22 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 	productID, err2 := uuid.Parse(chi.URLParam(r, "productId"))
 
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID")
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID | রেস্তোরাঁ বা পণ্যের আইডি সঠিক নয়")
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, merchantID) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
 	var req UpdateItemAvailabilityRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
 
 	if err := h.service.UpdateItemAvailability(r.Context(), merchantID, productID, req.IsAvailable); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "UpdateItemAvailability", err, http.StatusBadRequest)
 		return
 	}
 
@@ -423,28 +528,28 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 func (h *RestaurantHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidProductID)
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, merchantID) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
 	var req UpdateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
 
 	product, err := h.service.UpdateProduct(r.Context(), merchantID, productID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "UpdateProduct", err, http.StatusBadRequest)
 		return
 	}
 
@@ -454,21 +559,21 @@ func (h *RestaurantHandler) UpdateProduct(w http.ResponseWriter, r *http.Request
 func (h *RestaurantHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidProductID)
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, merchantID) {
-		response.Error(w, http.StatusForbidden, "Access denied: not authorized to manage this store")
+		response.Error(w, http.StatusForbidden, restoFixMsgAccessDenied)
 		return
 	}
 
 	if err := h.service.DeleteProduct(r.Context(), merchantID, productID); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "DeleteProduct", err, http.StatusBadRequest)
 		return
 	}
 
@@ -478,34 +583,34 @@ func (h *RestaurantHandler) DeleteProduct(w http.ResponseWriter, r *http.Request
 func (h *RestaurantHandler) GetFavorites(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
 	}
 
 	favorites, err := h.service.GetFavorites(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetFavorites", err, http.StatusInternalServerError)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Favorite restaurants", favorites)
+	response.Success(w, http.StatusOK, "Favorite restaurants", restoFixPublicList(favorites))
 }
 
 func (h *RestaurantHandler) AddFavorite(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 
 	if err := h.service.ToggleFavorite(r.Context(), userID, id, true); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "AddFavorite", err, http.StatusBadRequest)
 		return
 	}
 
@@ -515,18 +620,18 @@ func (h *RestaurantHandler) AddFavorite(w http.ResponseWriter, r *http.Request) 
 func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
 		return
 	}
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant ID")
+		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
 		return
 	}
 
 	if err := h.service.ToggleFavorite(r.Context(), userID, id, false); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		restoFixFail(w, "RemoveFavorite", err, http.StatusBadRequest)
 		return
 	}
 
@@ -536,7 +641,7 @@ func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Reques
 func (h *RestaurantHandler) GetMerchantCategories(w http.ResponseWriter, r *http.Request) {
 	tags, err := h.service.GetMerchantCategories(r.Context())
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetMerchantCategories", err, http.StatusInternalServerError)
 		return
 	}
 
@@ -546,7 +651,7 @@ func (h *RestaurantHandler) GetMerchantCategories(w http.ResponseWriter, r *http
 func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid category ID")
+		response.Error(w, http.StatusBadRequest, "Invalid category ID | ক্যাটাগরির আইডি সঠিক নয়")
 		return
 	}
 
@@ -555,17 +660,17 @@ func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *htt
 
 	list, err := h.service.GetMerchantsByCategory(r.Context(), id, limit, offset)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "GetMerchantsByCategory", err, http.StatusInternalServerError)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Merchants by category", list)
+	response.Success(w, http.StatusOK, "Merchants by category", restoFixPublicList(list))
 }
 
 func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	if q == "" {
-		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required | অনুসন্ধানের শব্দ (q) আবশ্যক")
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -578,7 +683,7 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 
 	result, err := h.service.SearchMerchants(r.Context(), q, limit, offset, lat, lng)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
+		restoFixFail(w, "SearchMerchants", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusOK, "Search results", result)
@@ -587,7 +692,7 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	if q == "" {
-		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required | অনুসন্ধানের শব্দ (q) আবশ্যক")
 		return
 	}
 	var merchantID *uuid.UUID
@@ -606,7 +711,7 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 
 	result, err := h.service.SearchProducts(r.Context(), q, merchantID, limit, offset, lat, lng)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Search failed", err.Error())
+		restoFixFail(w, "SearchProducts", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusOK, "Product search results", result)
@@ -616,20 +721,20 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 // then searches Meilisearch with the detected food names.
 func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
-		response.Error(w, http.StatusBadRequest, "Failed to parse form (max 10MB)")
+		response.Error(w, http.StatusBadRequest, "Failed to parse form (max 10MB) | ফর্ম পড়া যায়নি (সর্বোচ্চ ১০ এমবি)")
 		return
 	}
 
 	file, header, err := r.FormFile("image")
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Field 'image' is required")
+		response.Error(w, http.StatusBadRequest, "Field 'image' is required | ছবি (image) আবশ্যক")
 		return
 	}
 	defer file.Close()
 
 	imgBytes, err := io.ReadAll(file)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to read image")
+		response.Error(w, http.StatusInternalServerError, "Failed to read image | ছবি পড়া যায়নি")
 		return
 	}
 
@@ -646,7 +751,7 @@ func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request
 	imageBase64 := base64.StdEncoding.EncodeToString(imgBytes)
 	result, err := h.service.SearchByImage(r.Context(), imageBase64, mimeType, apiKey)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		restoFixFail(w, "SearchByImage", err, http.StatusInternalServerError)
 		return
 	}
 

@@ -39,18 +39,24 @@ type AuthService interface {
 	DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error
 	GetGoogleClientID() string
 	SetMailer(mailer email.Mailer)
+	GetOrCreateGuestUser(ctx context.Context, phone, name string, userAgent, ip string) (*models.User, *AuthResponse, error)
 }
 
 type authService struct {
 	repo        UserRepository
 	rdb         *redis.Client
+	profiles    profileCache
 	cfg         *config.Config
 	smsProvider sms.Provider
 	mailer      email.Mailer
 }
 
 func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config, smsProvider sms.Provider) AuthService {
-	return &authService{repo: repo, rdb: rdb, cfg: cfg, smsProvider: smsProvider}
+	svc := &authService{repo: repo, rdb: rdb, cfg: cfg, smsProvider: smsProvider}
+	if rdb != nil {
+		svc.profiles = redisProfileCache{rdb: rdb}
+	}
+	return svc
 }
 
 func (s *authService) SetMailer(mailer email.Mailer) {
@@ -385,11 +391,26 @@ func (s *authService) Logout(ctx context.Context, accessToken, refreshToken stri
 }
 
 func (s *authService) GetProfile(ctx context.Context, userID uuid.UUID) (*UserPublicResponse, error) {
+	if s.profiles != nil {
+		if cached, ok := s.profiles.Get(ctx, userID); ok {
+			return cached, nil
+		}
+	}
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, errors.New("user not found")
 	}
-	return s.toPublicResponse(user), nil
+	resp := s.toPublicResponse(user)
+	if s.profiles != nil {
+		s.profiles.Set(ctx, userID, resp)
+	}
+	return resp, nil
+}
+
+func (s *authService) invalidateProfile(ctx context.Context, userID uuid.UUID) {
+	if s.profiles != nil {
+		s.profiles.Del(ctx, userID)
+	}
 }
 
 func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *UpdateProfileRequest) (*UserPublicResponse, error) {
@@ -411,6 +432,7 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 	if err := s.repo.Update(ctx, user); err != nil {
 		return nil, fmt.Errorf("failed to update profile: %w", err)
 	}
+	s.invalidateProfile(ctx, userID)
 
 	return s.toPublicResponse(user), nil
 }
@@ -438,6 +460,7 @@ func (s *authService) AddAddress(ctx context.Context, userID uuid.UUID, req *Cre
 	if err := s.repo.CreateAddress(ctx, address); err != nil {
 		return nil, fmt.Errorf("failed to save address: %w", err)
 	}
+	s.invalidateProfile(ctx, userID)
 	return address, nil
 }
 
@@ -446,7 +469,11 @@ func (s *authService) GetAddresses(ctx context.Context, userID uuid.UUID) ([]mod
 }
 
 func (s *authService) DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error {
-	return s.repo.DeleteAddress(ctx, addressID, userID)
+	if err := s.repo.DeleteAddress(ctx, addressID, userID); err != nil {
+		return err
+	}
+	s.invalidateProfile(ctx, userID)
+	return nil
 }
 
 func (s *authService) generateAuthResponse(ctx context.Context, user *models.User, userAgent, ip string) (*AuthResponse, error) {
@@ -577,7 +604,49 @@ func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordReque
 	if err := s.repo.Update(ctx, user); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
+	s.invalidateProfile(ctx, user.ID)
 
 	_ = s.rdb.Del(ctx, otpKey)
 	return nil
+}
+
+func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name string, userAgent, ip string) (*models.User, *AuthResponse, error) {
+	cleanPhone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
+	if cleanPhone == "" {
+		return nil, nil, errors.New("phone number cannot be empty")
+	}
+
+	cleanName := strings.TrimSpace(name)
+	if cleanName == "" {
+		cleanName = "Guest Customer"
+	}
+
+	user, err := s.repo.FindByPhone(ctx, cleanPhone)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if user == nil {
+		user = &models.User{
+			FullName:      cleanName,
+			Phone:         cleanPhone,
+			Role:          RoleCustomer,
+			Status:        StatusActive,
+			PhoneVerified: true,
+		}
+		if err := s.repo.Create(ctx, user); err != nil {
+			return nil, nil, fmt.Errorf("failed to create guest account: %w", err)
+		}
+	} else if (user.FullName == "Customer" || user.FullName == "Guest Customer" || user.FullName == "") && cleanName != "Guest Customer" {
+		user.FullName = cleanName
+		_ = s.repo.Update(ctx, user)
+		s.invalidateProfile(ctx, user.ID)
+	}
+
+	authResp, err := s.generateAuthResponse(ctx, user, userAgent, ip)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to generate session: %w", err)
+	}
+
+	return user, authResp, nil
 }
