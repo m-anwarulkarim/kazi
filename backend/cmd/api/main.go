@@ -408,6 +408,13 @@ func main() {
 				sub.Delete("/{id}", logisticsHandler.AdminDeleteIncentive)
 				sub.Get("/{id}/participants", logisticsHandler.AdminGetIncentiveParticipants)
 			})
+
+			r.Route("/cash-deposits", func(sub chi.Router) {
+				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+				sub.Get("/", logisticsHandler.AdminListCashDeposits)
+				sub.Post("/{id}/confirm", logisticsHandler.AdminConfirmCashDeposit)
+				sub.Post("/{id}/reject", logisticsHandler.AdminRejectCashDeposit)
+			})
 		})
 
 		api.Route("/merchant", func(r chi.Router) {
