@@ -77,10 +77,10 @@
 		<div class="mt-6 rounded-2xl border border-slate-200 bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 p-4 text-center dark:border-white/[0.08]">
 			<p class="text-xs font-black text-slate-900 dark:text-white">{bn ? 'কাজী পার্টনার নেটওয়ার্কে যুক্ত হোন' : 'Join the KAZI partner network'}</p>
 			<div class="mt-2.5 grid grid-cols-2 gap-2.5">
-				<a href="/merchant/onboarding" class="flex items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-xs font-bold text-amber-900 hover:bg-amber-500/25 dark:text-amber-200">
+				<a href="/merchant/register" class="flex items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-xs font-bold text-amber-900 hover:bg-amber-500/25 dark:text-amber-200">
 					<Store class="h-4 w-4" aria-hidden="true" />{bn ? 'মার্চেন্ট হোন' : 'Become a merchant'}
 				</a>
-				<a href="/rider/onboarding" class="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3 text-xs font-bold text-emerald-900 hover:bg-emerald-500/25 dark:text-emerald-200">
+				<a href="/rider/register" class="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3 text-xs font-bold text-emerald-900 hover:bg-emerald-500/25 dark:text-emerald-200">
 					<Bike class="h-4 w-4" aria-hidden="true" />{bn ? 'রাইডার হোন' : 'Become a rider'}
 				</a>
 			</div>

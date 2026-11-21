@@ -10,9 +10,10 @@ import {
 	User,
 	ClipboardCheck,
 	ShieldAlert,
-	MapPin
+	MapPin,
+	Video
 } from 'lucide-svelte';
-import { t, i18n } from '$lib/i18n/index.svelte.js';
+import { i18n } from '$lib/i18n/index.svelte.js';
 
 export interface RiderSubNavItem {
 	title: string;
@@ -29,6 +30,7 @@ export interface RiderNavItem {
 	badge?: string;
 	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
 	isLive?: boolean;
+	sectionLabel?: string;
 	hasSubmenu?: boolean;
 	submenu?: RiderSubNavItem[];
 }
@@ -37,7 +39,7 @@ export function getRiderMainNavItems(): RiderNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
 
 	return [
-		// 1. Delivery & Navigation (Direct Primary Items)
+		// Delivery & Navigation
 		{
 			title: isBn ? 'চলমান ডেলিভারি' : 'Active Runs',
 			href: '/rider',
@@ -68,62 +70,61 @@ export function getRiderMainNavItems(): RiderNavItem[] {
 			badgeType: 'default'
 		},
 
-		// 2. Earnings & Shifts (Accordion Submenu)
+		// Earnings & Shifts
 		{
-			title: isBn ? 'উপার্জন ও শিফট' : 'Earnings & Shifts',
-			href: '/rider/earnings-group',
-			icon: DollarSign,
-			badge: 'BONUS',
-			badgeType: 'bonus',
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: isBn ? 'শিফট বুকিং' : 'Shift Booking',
-					href: '/rider/shifts'
-				},
-				{
-					title: isBn ? 'উপার্জন ও হিসাব' : 'Earnings & Accounts',
-					href: '/rider/earnings'
-				},
-				{
-					title: isBn ? 'ইনসেন্টিভ ও বোনাস' : 'Incentives & Quests',
-					href: '/rider/incentives',
-					badge: isBn ? 'বোনাস' : 'BONUS',
-					badgeType: 'bonus'
-				},
-				{
-					title: isBn ? 'ক্যাশআউট ও উত্তোলন' : 'Cashout',
-					href: '/rider/cashout'
-				}
-			]
+			title: isBn ? 'শিফট বুকিং' : 'Shift Booking',
+			href: '/rider/shifts',
+			icon: Compass,
+			sectionLabel: isBn ? 'উপার্জন' : 'Earnings'
+		},
+		{
+			title: isBn ? 'উপার্জন ও হিসাব' : 'Earnings & Accounts',
+			href: '/rider/earnings',
+			icon: DollarSign
+		},
+		{
+			title: isBn ? 'ইনসেন্টিভ ও বোনাস' : 'Incentives & Quests',
+			href: '/rider/incentives',
+			icon: Trophy,
+			badge: isBn ? 'বোনাস' : 'BONUS',
+			badgeType: 'bonus'
+		},
+		{
+			title: isBn ? 'ক্যাশআউট ও উত্তোলন' : 'Cashout',
+			href: '/rider/cashout',
+			icon: Wallet
 		},
 
-		// 3. Services & Rider Account (Accordion Submenu)
+		// Services & Account
 		{
-			title: isBn ? 'সার্ভিস ও অ্যাকাউন্ট' : 'Services & Account',
-			href: '/rider/account-group',
-			icon: User,
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: isBn ? 'রাইড হেইলিং' : 'Ride Hailing',
-					href: '/rider/rides'
-				},
-				{
-					title: isBn ? 'রাইডার প্রোফাইল' : 'Rider Profile',
-					href: '/rider/profile'
-				},
-				{
-					title: isBn ? 'জরুরি সহায়তা (SOS)' : 'SOS Emergency',
-					href: '/rider/sos',
-					badge: 'SOS',
-					badgeType: 'risk'
-				},
-				{
-					title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding',
-					href: '/rider/onboarding'
-				}
-			]
+			title: isBn ? 'রাইড হেইলিং' : 'Ride Hailing',
+			href: '/rider/rides',
+			icon: Car,
+			sectionLabel: isBn ? 'অ্যাকাউন্ট' : 'Account'
+		},
+		{
+			title: isBn ? 'রাইডার প্রোফাইল' : 'Rider Profile',
+			href: '/rider/profile',
+			icon: User
+		},
+		{
+			title: isBn ? 'জরুরি সহায়তা (SOS)' : 'SOS Emergency',
+			href: '/rider/sos',
+			icon: ShieldAlert,
+			badge: 'SOS',
+			badgeType: 'risk'
+		},
+		{
+			title: isBn ? 'রাইডার একাডেমি' : 'Rider Academy',
+			href: '/rider/tutorials',
+			icon: Video,
+			badge: isBn ? 'নতুন' : 'NEW',
+			badgeType: 'bonus'
+		},
+		{
+			title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding',
+			href: '/rider/onboarding',
+			icon: ClipboardCheck
 		}
 	];
 }

@@ -3,6 +3,7 @@ package logistics
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -135,7 +136,7 @@ type CashDepositRequest struct {
 type CreateCashDepositRequest struct {
 	Amount    int64  `json:"amount" validate:"required,min=100"`
 	Method    string `json:"method" validate:"required,oneof=bkash nagad rocket bank agent_hub"`
-	Reference string `json:"reference" validate:"required,min=3,max=120"`
+	Reference string `json:"reference" validate:"max=120"`
 }
 
 type ConfirmCashDepositRequest struct {
@@ -164,6 +165,15 @@ func (s *logisticsService) GetRiderCashStatusFor(ctx context.Context, driverID u
 }
 
 func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.UUID, req CreateCashDepositRequest) (*CashDepositRequest, error) {
+	ref := strings.TrimSpace(req.Reference)
+	if req.Method != "agent_hub" {
+		if len(ref) < 3 {
+			return nil, newRideError(http.StatusUnprocessableEntity, "রেফারেন্স বা TrxID নম্বর দেওয়া আবশ্যক", "Transaction reference or TrxID is required (min 3 characters)")
+		}
+	} else if ref == "" {
+		ref = fmt.Sprintf("HUB-%d-%s", time.Now().Unix()%1000000, strings.ToUpper(uuid.New().String()[:6]))
+	}
+
 	held := finance.RiderCashHeld(ctx, s.db, driverID)
 	if held <= 0 {
 		return nil, newRideError(http.StatusConflict, "আপনার হাতে জমা দেওয়ার মতো নগদ টাকা নেই", "You have no cash in hand to deposit")
@@ -188,7 +198,7 @@ func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.
 			INSERT INTO rider_cash_deposit_requests (driver_id, amount, method, reference)
 			VALUES (?, ?, ?, ?)
 			RETURNING id, driver_id, amount, received_amount, method, reference, status, admin_note, confirmed_at, created_at`,
-			driverID, req.Amount, req.Method, strings.TrimSpace(req.Reference)).Scan(&out).Error
+			driverID, req.Amount, req.Method, ref).Scan(&out).Error
 	})
 	if err != nil {
 		if isUniqueViolation(err) {

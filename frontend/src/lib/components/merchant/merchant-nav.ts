@@ -15,10 +15,9 @@ import {
 	ClipboardCheck,
 	Headphones,
 	Megaphone,
-	Store,
-	Layers
+	Video
 } from 'lucide-svelte';
-import { t, i18n } from '$lib/i18n/index.svelte.js';
+import { i18n } from '$lib/i18n/index.svelte.js';
 import type { Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 
 export interface MerchantSubNavItem {
@@ -38,6 +37,7 @@ export interface MerchantNavItem {
 	badge?: string;
 	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
 	isLive?: boolean;
+	sectionLabel?: string;
 	hasSubmenu?: boolean;
 	submenu?: MerchantSubNavItem[];
 }
@@ -46,7 +46,7 @@ export function getMerchantMainNavItems(): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
 
 	return [
-		// 1. Kitchen Operations
+		// Kitchen Operations
 		{
 			title: isBn ? 'লাইভ কিচেন' : 'Live KDS',
 			href: '/merchant',
@@ -83,106 +83,102 @@ export function getMerchantMainNavItems(): MerchantNavItem[] {
 			href: '/merchant/menu',
 			icon: UtensilsCrossed,
 			feature: 'menu',
-			badge: isBn ? 'সক্রিয়' : 'ACTIVE',
+			badge: isBn ? 'সক্রিয়' : 'ACTIVE',
 			badgeType: 'default'
 		},
 
-		// 2. Marketing & Growth (Accordion Submenu)
+		// Marketing & Growth
 		{
-			title: isBn ? 'গ্রোথ ও মার্কেটিং' : 'Marketing & Growth',
-			href: '/merchant/marketing',
+			title: isBn ? 'স্পন্সরড অ্যাডস' : 'Sponsored Ads',
+			href: '/merchant/ads',
 			icon: Megaphone,
-			badge: 'GROWTH',
-			badgeType: 'bonus',
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: isBn ? 'স্পন্সরড অ্যাডস' : 'Sponsored Ads',
-					href: '/merchant/ads',
-					feature: 'ads',
-					badge: 'ROAS',
-					badgeType: 'default'
-				},
-				{
-					title: isBn ? 'এআই কো-পাইলট' : 'AI Copilot',
-					href: '/merchant/ai-copilot',
-					feature: 'copilot',
-					badge: 'AI',
-					badgeType: 'ai'
-				},
-				{
-					title: isBn ? 'ডিসকাউন্ট ও প্রমোশন' : 'Promotions & Offers',
-					href: '/merchant/promotions',
-					feature: 'promotions',
-					badge: 'NEW',
-					badgeType: 'bonus'
-				},
-				{
-					title: isBn ? 'পারফরম্যান্স অ্যানালিটিক্স' : 'Analytics',
-					href: '/merchant/analytics',
-					feature: 'analytics'
-				}
-			]
+			feature: 'ads',
+			badge: 'ROAS',
+			badgeType: 'default',
+			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing'
+		},
+		{
+			title: isBn ? 'এআই কো-পাইলট' : 'AI Copilot',
+			href: '/merchant/ai-copilot',
+			icon: Sparkles,
+			feature: 'copilot',
+			badge: 'AI',
+			badgeType: 'ai'
+		},
+		{
+			title: isBn ? 'ডিসকাউন্ট ও প্রমোশন' : 'Promotions & Offers',
+			href: '/merchant/promotions',
+			icon: Tag,
+			feature: 'promotions',
+			badge: 'NEW',
+			badgeType: 'bonus'
+		},
+		{
+			title: isBn ? 'পারফরম্যান্স অ্যানালিটিক্স' : 'Analytics',
+			href: '/merchant/analytics',
+			icon: BarChart3,
+			feature: 'analytics'
+		},
+		{
+			title: isBn ? 'ভিডিও অ্যাকাডেমি' : 'Video Academy',
+			href: '/merchant/tutorials',
+			icon: Video,
+			badge: isBn ? 'নতুন' : 'NEW',
+			badgeType: 'bonus'
 		},
 
-		// 3. Finance & Stock (Accordion Submenu)
+		// Finance & Stock
 		{
-			title: isBn ? 'হিসাব ও ইনভেন্টরি' : 'Finance & Stock',
-			href: '/merchant/finance',
+			title: isBn ? 'উপার্জন ও পেআউট' : 'Payouts & Balance',
+			href: '/merchant/payouts',
 			icon: Wallet,
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: isBn ? 'উপার্জন ও পেআউট' : 'Payouts & Balance',
-					href: '/merchant/payouts',
-					feature: 'payouts'
-				},
-				{
-					title: isBn ? 'ইনভেন্টরি স্টক নিয়ন্ত্রণ' : 'Inventory Management',
-					href: '/merchant/inventory',
-					feature: 'inventory'
-				}
-			]
+			feature: 'payouts',
+			sectionLabel: isBn ? 'হিসাব' : 'Finance'
+		},
+		{
+			title: isBn ? 'ইনভেন্টরি স্টক নিয়ন্ত্রণ' : 'Inventory Management',
+			href: '/merchant/inventory',
+			icon: Package,
+			feature: 'inventory'
 		},
 
-		// 4. Store Operations & Management (Accordion Submenu)
+		// Store Operations
 		{
-			title: isBn ? 'স্টোর ম্যানেজমেন্ট' : 'Store Operations',
-			href: '/merchant/operations',
+			title: isBn ? 'গ্রাহক রিভিউ ও রেটিং' : 'Customer Reviews',
+			href: '/merchant/reviews',
+			icon: Star,
+			feature: 'reviews',
+			sectionLabel: isBn ? 'স্টোর' : 'Store'
+		},
+		{
+			title: isBn ? 'স্টাফ ও পারমিশন' : 'Staff Management',
+			href: '/merchant/staff',
+			icon: Users,
+			feature: 'staff'
+		},
+		{
+			title: isBn ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export',
+			href: '/merchant/import-export',
+			icon: ArrowLeftRight,
+			feature: 'import_export'
+		},
+		{
+			title: isBn ? 'স্টোর সেটিংস' : 'Store Settings',
+			href: '/merchant/settings',
 			icon: Settings,
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: isBn ? 'গ্রাহক রিভিউ ও রেটিং' : 'Customer Reviews',
-					href: '/merchant/reviews',
-					feature: 'reviews'
-				},
-				{
-					title: isBn ? 'স্টাফ ও পারমিশন' : 'Staff Management',
-					href: '/merchant/staff',
-					feature: 'staff'
-				},
-				{
-					title: isBn ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export',
-					href: '/merchant/import-export',
-					feature: 'import_export'
-				},
-				{
-					title: isBn ? 'স্টোর সেটিংস' : 'Store Settings',
-					href: '/merchant/settings',
-					feature: 'settings'
-				},
-				{
-					title: isBn ? 'পার্টনার সাপোর্ট' : 'Partner Support',
-					href: '/merchant/support',
-					feature: 'support'
-				},
-				{
-					title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding Profile',
-					href: '/merchant/onboarding',
-					feature: 'onboarding'
-				}
-			]
+			feature: 'settings'
+		},
+		{
+			title: isBn ? 'পার্টনার সাপোর্ট' : 'Partner Support',
+			href: '/merchant/support',
+			icon: Headphones,
+			feature: 'support'
+		},
+		{
+			title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding Profile',
+			href: '/merchant/onboarding',
+			icon: ClipboardCheck,
+			feature: 'onboarding'
 		}
 	];
 }

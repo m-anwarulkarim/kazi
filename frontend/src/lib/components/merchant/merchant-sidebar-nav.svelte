@@ -83,7 +83,18 @@
 </script>
 
 <nav class="flex-1 {collapsed ? 'px-2.5 py-3' : 'px-4 py-4'} space-y-1.5 overflow-y-auto custom-scrollbar">
-	{#each filteredItems as item}
+	{#each filteredItems as item, i}
+		{#if item.sectionLabel && !collapsed && i > 0}
+			<div class="!mt-4 pt-3 border-t border-slate-100 px-1 pb-1">
+				<span class="text-[9px] font-black uppercase tracking-widest text-slate-400">{item.sectionLabel}</span>
+			</div>
+		{:else if item.sectionLabel && !collapsed && i === 0}
+			<div class="px-1 pb-1">
+				<span class="text-[9px] font-black uppercase tracking-widest text-slate-400">{item.sectionLabel}</span>
+			</div>
+		{:else if item.sectionLabel && collapsed && i > 0}
+			<div class="!mt-3 mx-auto w-8 border-t border-slate-200/60"></div>
+		{/if}
 		{#if item.submenu}
 			{@const active = isMerchantItemActive(page.url.pathname, item)}
 			{@const isOpen = !collapsed && (openSubmenu === item.href || Boolean(normalizedQuery))}

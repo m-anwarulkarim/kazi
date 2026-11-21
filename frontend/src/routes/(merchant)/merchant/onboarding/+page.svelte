@@ -533,6 +533,10 @@
 	}
 
 	onMount(() => {
+		if (!auth.isLoggedIn) {
+			goto('/merchant/register');
+			return;
+		}
 		loadStatus();
 		pollTimer = setInterval(() => {
 			if (typeof document !== 'undefined' && !document.hidden) {

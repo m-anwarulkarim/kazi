@@ -517,6 +517,10 @@
 	}
 
 	onMount(() => {
+		if (!auth.isLoggedIn) {
+			goto('/rider/register');
+			return;
+		}
 		loadStatus();
 		pollTimer = setInterval(() => {
 			if (typeof document !== 'undefined' && !document.hidden) {
