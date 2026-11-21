@@ -101,6 +101,8 @@ export interface FleetDriverOption {
 	distance_km?: number | null;
 	location_age_sec?: number | null;
 	active_total?: number;
+	max_capacity?: number;
+	available_capacity?: number;
 	assignable?: boolean;
 	unassignable_reason?: string | null;
 }

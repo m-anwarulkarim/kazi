@@ -6,6 +6,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import ConfirmSubmitModal from '$lib/components/onboarding/ConfirmSubmitModal.svelte';
 	import {
 		Calendar,
 		Clock,
@@ -15,7 +16,8 @@
 		ShieldCheck,
 		RefreshCw,
 		Loader2,
-		History
+		History,
+		AlertTriangle
 	} from 'lucide-svelte';
 
 	interface ShiftSlot {
@@ -57,6 +59,7 @@
 	let slots = $state<ShiftSlot[]>([]);
 	let recentSessions = $state<DriverShiftSession[]>([]);
 	let busySlotId = $state<string | null>(null);
+	let cancelConfirmSlot = $state<ShiftSlot | null>(null);
 
 	let filterDay = $state<'all' | 'today' | 'tomorrow'>('all');
 	let filterZone = $state<string>('all');
@@ -82,13 +85,32 @@
 		return key === 'all' ? 'All' : key === 'today' ? 'Today' : 'Tomorrow';
 	}
 
+	// Fix: properly handle leading zero and avoid redundant AM/PM ternary
 	function formatTime12h(hhmm: string): string {
 		const [hStr, mStr] = (hhmm || '00:00').split(':');
 		const h = parseInt(hStr || '0', 10);
-		const m = mStr || '00';
-		const suffix = h >= 12 ? (i18n.isBangla ? 'PM' : 'PM') : (i18n.isBangla ? 'AM' : 'AM');
+		const mNum = parseInt(mStr || '0', 10);
+		const suffix = h >= 12 ? 'PM' : 'AM';
 		const h12 = h % 12 === 0 ? 12 : h % 12;
-		return `${formatNumber(h12)}:${formatNumber(m)} ${suffix}`;
+		// Preserve leading zero for minutes in both scripts
+		const mFmt = String(formatNumber(mNum)).padStart(2, i18n.isBangla ? '০' : '0');
+		return `${formatNumber(h12)}:${mFmt} ${suffix}`;
+	}
+
+	// Fix: normalize UTC timestamps that may lack the 'Z' suffix
+	function toDate(dt: string): Date {
+		if (!dt) return new Date(NaN);
+		return new Date(dt.endsWith('Z') ? dt : dt + 'Z');
+	}
+
+	// Fix: derive duration from timestamps when total_online_mins is null
+	function sessionDurationMins(sess: DriverShiftSession): number | null {
+		if (sess.total_online_mins != null) return sess.total_online_mins;
+		if (sess.ended_at) {
+			const diff = toDate(sess.ended_at).getTime() - toDate(sess.started_at).getTime();
+			return Math.round(diff / 60000);
+		}
+		return null;
 	}
 
 	async function loadShifts(silent = false) {
@@ -99,10 +121,10 @@
 				slots = Array.isArray(res.data.slots) ? res.data.slots : [];
 				recentSessions = Array.isArray(res.data.recent_sessions) ? res.data.recent_sessions : [];
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট তালিকা লোড করা যায়নি' : 'Failed to load shift schedule'));
+				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট তালিকা লোড করা যায়নি' : 'Failed to load shift schedule'));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ করা যায়নি' : 'Failed to connect to server');
+			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ করা যায়নি' : 'Failed to connect to server');
 		} finally {
 			loading = false;
 		}
@@ -110,35 +132,53 @@
 
 	async function toggleShift(slot: ShiftSlot) {
 		if (busySlotId) return;
+		if (slot.is_booked) {
+			cancelConfirmSlot = slot;
+			return;
+		}
+		await bookShift(slot);
+	}
+
+	async function bookShift(slot: ShiftSlot) {
+		if (busySlotId) return;
 		busySlotId = slot.id;
 		const title = i18n.isBangla ? slot.title_bn : slot.title;
 		try {
-			if (slot.is_booked) {
-				const res = await api.delete(`/logistics/drivers/shifts/${slot.id}/book`);
-				if (res.success) {
-					toast.success(
-						i18n.isBangla ? `${title} শিফট বাতিল করা হয়েছে` : `Cancelled ${title} shift`
-					);
-					await loadShifts(true);
-				} else {
-					toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বাতিল করা যায়নি' : 'Could not cancel shift'));
-				}
+			const res = await api.post<ShiftSlot>(`/logistics/drivers/shifts/${slot.id}/book`, {});
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? `${title} (${slot.zone_name}) শিফট সফলভাবে বুক করা হয়েছে!`
+						: `Booked ${title} (${slot.zone_name}) shift!`
+				);
+				await loadShifts(true);
 			} else {
-				const res = await api.post<ShiftSlot>(`/logistics/drivers/shifts/${slot.id}/book`, {});
-				if (res.success) {
-					toast.success(
-						i18n.isBangla
-							? `${title} (${slot.zone_name}) শিফট সফলভাবে বুক করা হয়েছে!`
-							: `Booked ${title} (${slot.zone_name}) shift!`
-					);
-					await loadShifts(true);
-				} else {
-					toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বুক করা যায়নি' : 'Could not book shift'));
-					await loadShifts(true);
-				}
+				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বুক করা যায়নি' : 'Could not book shift'));
+				await loadShifts(true);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'শিফট আপডেট ব্যর্থ হয়েছে' : 'Shift update failed');
+			toast.error(i18n.isBangla ? 'শিফট আপডেট ব্যর্থ হয়েছে' : 'Shift update failed');
+		} finally {
+			busySlotId = null;
+		}
+	}
+
+	async function confirmCancelShift() {
+		const slot = cancelConfirmSlot;
+		cancelConfirmSlot = null;
+		if (!slot || busySlotId) return;
+		busySlotId = slot.id;
+		const title = i18n.isBangla ? slot.title_bn : slot.title;
+		try {
+			const res = await api.delete(`/logistics/drivers/shifts/${slot.id}/book`);
+			if (res.success) {
+				toast.success(i18n.isBangla ? `${title} শিফট বাতিল করা হয়েছে` : `Cancelled ${title} shift`);
+				await loadShifts(true);
+			} else {
+				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বাতিল করা যায়নি' : 'Could not cancel shift'));
+			}
+		} catch {
+			toast.error(i18n.isBangla ? 'শিফট বাতিল ব্যর্থ হয়েছে' : 'Shift cancellation failed');
 		} finally {
 			busySlotId = null;
 		}
@@ -153,6 +193,22 @@
 	<title>{i18n.isBangla ? 'শিফট বুকিং ও ক্যালেন্ডার' : 'Shift Booking & Calendar'} | KAZI Rider</title>
 </svelte:head>
 
+<!-- Cancel confirmation modal -->
+<ConfirmSubmitModal
+	open={cancelConfirmSlot !== null}
+	title={i18n.isBangla ? 'শিফট বাতিল করবেন?' : 'Cancel this shift?'}
+	description={cancelConfirmSlot
+		? (i18n.isBangla
+			? `${cancelConfirmSlot.title_bn} (${cancelConfirmSlot.zone_name}) শিফটটি বাতিল হয়ে যাবে এবং স্লট অন্যজন নিতে পারবেন।`
+			: `${cancelConfirmSlot.title} (${cancelConfirmSlot.zone_name}) will be released and the spot may be taken by another rider.`)
+		: ''}
+	confirmLabel={i18n.isBangla ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel it'}
+	cancelLabel={i18n.isBangla ? 'রেখে দিন' : 'Keep it'}
+	loading={busySlotId !== null}
+	onConfirm={confirmCancelShift}
+	onCancel={() => (cancelConfirmSlot = null)}
+/>
+
 <div class="space-y-6 max-w-5xl mx-auto">
 	<!-- Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -161,13 +217,13 @@
 				<Calendar class="w-6 h-6 text-emerald-600" />
 				<span>
 					{i18n.isBangla
-						? 'শিফট বুকিং ও পিক-আওয়ার ক্যালেন্ডার'
+						? 'শিফট বুকিং ও পিক-আওয়ার ক্যালেন্ডার'
 						: 'Shift Booking & Peak-Hour Calendar'}
 				</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
 				{i18n.isBangla
-					? 'পিক-আওয়ার শিফট আগে থেকে বুক করে নিশ্চিত বোনাস ও অগ্রাধিকার ডিসপ্যাচ পান'
+					? 'পিক-আওয়ার শিফট আগে থেকে বুক করে নিশ্চিত বোনাস ও অগ্রাধিকার ডিসপ্যাচ পান'
 					: 'Pre-book peak-hour shifts across active delivery zones for guaranteed bonuses & priority dispatch'}
 			</p>
 		</div>
@@ -245,14 +301,19 @@
 			{#each visibleShifts as shift (shift.id)}
 				{@const isBusy = busySlotId === shift.id}
 				{@const isFull = !shift.is_booked && shift.spots_left <= 0}
+				{@const filledPct = shift.max_capacity > 0
+					? Math.round(((shift.max_capacity - shift.spots_left) / shift.max_capacity) * 100)
+					: 0}
 				<Card
 					class="rounded-2xl border transition-all {shift.is_booked
 						? 'border-emerald-300 bg-emerald-50/30 shadow-xs'
+						: isFull
+						? 'border-slate-200/80 bg-slate-50/60 shadow-xs opacity-75'
 						: 'border-slate-200/80 bg-white shadow-xs'}"
 				>
 					<CardContent class="p-5 space-y-3">
 						<div class="flex items-start justify-between gap-2">
-							<div>
+							<div class="min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
 									<Badge variant="outline" class="text-[10px] font-bold border-slate-200/80">
 										{dayLabel(shift.day_key)} · {shift.shift_date}
@@ -260,7 +321,18 @@
 									{#if shift.is_peak}
 										<Badge class="bg-rose-100 text-rose-700 border-rose-200 text-[10px] font-bold">
 											<Zap class="w-3 h-3 mr-0.5" />
-											{i18n.isBangla ? 'পিক আওয়ার' : 'Peak Hour'}
+											{i18n.isBangla ? 'পিক আওয়ার' : 'Peak Hour'}
+										</Badge>
+									{/if}
+									{#if isFull}
+										<Badge class="bg-slate-100 text-slate-500 border-slate-200 text-[10px] font-bold">
+											{i18n.isBangla ? 'পূর্ণ' : 'Full'}
+										</Badge>
+									{/if}
+									{#if shift.is_booked}
+										<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">
+											<CheckCircle2 class="w-3 h-3 mr-0.5" />
+											{i18n.isBangla ? 'বুকড' : 'Booked'}
 										</Badge>
 									{/if}
 								</div>
@@ -294,31 +366,56 @@
 							</div>
 						</div>
 
-						<div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-							<span class="text-[11px] font-semibold {isFull ? 'text-rose-600' : 'text-slate-500'}">
-								{#if isFull}
-									{i18n.isBangla ? 'স্লট পূর্ণ' : 'Slot Full'}
-								{:else}
-									{i18n.isBangla
-										? `বাকি স্লট: ${formatNumber(shift.spots_left)} / ${formatNumber(shift.max_capacity)}`
-										: `${shift.spots_left} of ${shift.max_capacity} spots left`}
-								{/if}
-							</span>
+						<!-- Capacity progress bar -->
+						<div class="space-y-1">
+							<div class="flex items-center justify-between text-[10px] font-semibold">
+								<span class="text-slate-500">
+									{i18n.isBangla ? 'ক্যাপাসিটি' : 'Capacity'}
+								</span>
+								<span class="{isFull ? 'text-rose-600' : 'text-slate-500'}">
+									{#if isFull}
+										{i18n.isBangla ? 'স্লট পূর্ণ' : 'Slot Full'}
+									{:else}
+										{i18n.isBangla
+											? `বাকি: ${formatNumber(shift.spots_left)} / ${formatNumber(shift.max_capacity)}`
+											: `${shift.spots_left} of ${shift.max_capacity} left`}
+									{/if}
+								</span>
+							</div>
+							<div
+								class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+								role="progressbar"
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={filledPct}
+							>
+								<div
+									class="h-full rounded-full transition-all duration-500 {isFull
+										? 'bg-rose-400'
+										: filledPct >= 75
+										? 'bg-amber-400'
+										: 'bg-emerald-500'}"
+									style="width: {filledPct}%"
+								></div>
+							</div>
+						</div>
+
+						<div class="flex items-center justify-end pt-1 border-t border-slate-100">
 							<Button
 								size="sm"
 								variant={shift.is_booked ? 'outline' : 'default'}
 								disabled={isBusy || isFull}
 								onclick={() => toggleShift(shift)}
 								class="rounded-xl text-xs font-bold cursor-pointer {shift.is_booked
-									? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+									? 'border-rose-200 text-rose-600 hover:bg-rose-50'
 									: 'bg-emerald-600 hover:bg-emerald-700 text-white'}"
 							>
 								{#if isBusy}
 									<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
 									{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
 								{:else if shift.is_booked}
-									<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-									{i18n.isBangla ? 'বুকড — বাতিল করুন' : 'Booked — Cancel'}
+									<AlertTriangle class="w-3.5 h-3.5 mr-1.5" />
+									{i18n.isBangla ? 'বুকিং বাতিল করুন' : 'Cancel Booking'}
 								{:else}
 									{i18n.isBangla ? 'শিফট বুক করুন' : 'Book Shift'}
 								{/if}
@@ -330,7 +427,7 @@
 		</div>
 	{/if}
 
-	<!-- Recent Duty Sessions Log (Real `driver_shifts` DB table) -->
+	<!-- Recent Duty Sessions Log -->
 	<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 		<CardContent class="p-5 space-y-3">
 			<div class="flex items-center justify-between">
@@ -343,18 +440,29 @@
 				</span>
 			</div>
 
-			{#if recentSessions.length === 0}
+			{#if loading}
+				<!-- Skeleton rows while initial data loads -->
+				<div class="divide-y divide-slate-100">
+					{#each [1, 2, 3] as _}
+						<div class="py-2.5 flex items-center justify-between gap-3">
+							<div class="h-3.5 w-36 rounded-full bg-slate-100 animate-pulse"></div>
+							<div class="h-3.5 w-20 rounded-full bg-slate-100 animate-pulse"></div>
+						</div>
+					{/each}
+				</div>
+			{:else if recentSessions.length === 0}
 				<p class="text-xs text-slate-500 py-4 text-center">
 					{i18n.isBangla ? 'এখনও কোনো ডিউটি সেশন রেকর্ড নেই।' : 'No duty sessions recorded yet.'}
 				</p>
 			{:else}
 				<div class="divide-y divide-slate-100">
 					{#each recentSessions as sess (sess.id)}
+						{@const dur = sessionDurationMins(sess)}
 						<div class="py-2.5 flex items-center justify-between gap-3 text-xs">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
 									<span class="font-bold text-slate-800">
-										{new Date(sess.started_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+										{toDate(sess.started_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
 											month: 'short',
 											day: 'numeric',
 											hour: '2-digit',
@@ -365,9 +473,9 @@
 										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
 											{i18n.isBangla ? 'চলমান' : 'Active'}
 										</Badge>
-									{:else if sess.total_online_mins != null}
+									{:else if dur != null}
 										<span class="text-[11px] text-slate-400 font-mono">
-											{formatNumber(sess.total_online_mins)} {i18n.isBangla ? 'মি.' : 'min'}
+											{formatNumber(dur)} {i18n.isBangla ? 'মি.' : 'min'}
 										</span>
 									{/if}
 								</div>

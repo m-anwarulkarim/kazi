@@ -38,6 +38,9 @@ type InitSessionRequest struct {
 	ValueB string `json:"value_b,omitempty"` // Used for OrderID or IntentType
 	ValueC string `json:"value_c,omitempty"`
 	ValueD string `json:"value_d,omitempty"`
+
+	// Gateway Filtering / Direct channel
+	MultiCardName string `json:"multi_card_name,omitempty"` // e.g. "nagad", "bkash", "cards"
 }
 
 // InitSessionResponse represents the response from SSLCommerz v4 Session Initiation API.

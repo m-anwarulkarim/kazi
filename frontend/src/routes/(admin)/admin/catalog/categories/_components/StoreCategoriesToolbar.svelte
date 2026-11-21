@@ -5,7 +5,21 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Search, RefreshCw, X, FolderOpen } from "lucide-svelte";
 
-  let { loading, stores, searchQuery = $bindable(), selectedStore = $bindable(), selectedStatus = $bindable(), emptyFilter = $bindable(), loadAllData, filteredCategories, emptyCount, hasActiveStoreFilters, resetStoreFilters }: { loading: any; stores: any; searchQuery: any; selectedStore: any; selectedStatus: any; emptyFilter: any; loadAllData: any; filteredCategories: any; emptyCount: any; hasActiveStoreFilters: any; resetStoreFilters: any } = $props();
+  import type { CategoryItem, StoreItem } from '../_lib/types.js';
+
+  let { loading, stores, searchQuery = $bindable(), selectedStore = $bindable(), selectedStatus = $bindable(), emptyFilter = $bindable(), loadAllData, filteredCategories, emptyCount, hasActiveStoreFilters, resetStoreFilters }: {
+    loading: boolean;
+    stores: StoreItem[];
+    searchQuery: string;
+    selectedStore: string;
+    selectedStatus: string;
+    emptyFilter: boolean;
+    loadAllData: () => void;
+    filteredCategories: CategoryItem[];
+    emptyCount: number;
+    hasActiveStoreFilters: boolean;
+    resetStoreFilters: () => void;
+  } = $props();
 </script>
 
 <!-- 2. Filter & Search Toolbar -->

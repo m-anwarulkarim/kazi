@@ -1,6 +1,7 @@
 import { ApiError } from '$lib/api';
 import { DispatchHttpError } from './http';
 import { i18n } from '$lib/i18n/index.svelte.js';
+import { localizeToastMessage } from '$lib/utils/toast-i18n';
 import type { DhakaPreset, DispatchDriver } from './types';
 import { DHAKA_PRESETS } from './types';
 import { clock } from './clock.svelte';
@@ -27,15 +28,13 @@ export function escapeHtml(str: unknown): string {
 
 /**
  * API messages are bilingual: "<English> | <বাংলা>". Return the half for the active locale.
- * Messages without a separator are returned untouched.
+ * Messages without a separator are translated via global i18n dictionary.
  */
-export function localizedMessage(msg: string | null | undefined, isBn: boolean): string {
+export function localizedMessage(msg: string | null | undefined, _isBn?: boolean): string {
 	const text = String(msg ?? '').trim();
-	const idx = text.indexOf(' | ');
-	if (idx === -1) return text;
-	const en = text.slice(0, idx).trim();
-	const bn = text.slice(idx + 3).trim();
-	return (isBn ? bn : en) || en || bn;
+	if (!text) return '';
+	const res = localizeToastMessage(text);
+	return typeof res === 'string' ? res : text;
 }
 
 export function extractErrorMessage(err: unknown, fallback: string): string {
@@ -67,12 +66,30 @@ export function driverWorkload(d: DispatchDriver): number {
 	return Number(d.active_orders || 0) + Number(d.active_rides || 0) + Number(d.active_parcels || 0);
 }
 
+export function driverCapacityLabel(d: { active_total?: number; active_orders?: number; active_rides?: number; active_parcels?: number; max_capacity?: number; available_capacity?: number }): string {
+	const load = typeof d.active_total === 'number' ? d.active_total : (Number(d.active_orders || 0) + Number(d.active_rides || 0) + Number(d.active_parcels || 0));
+	const maxCap = d.max_capacity ?? 3;
+	const avail = typeof d.available_capacity === 'number' ? d.available_capacity : Math.max(0, maxCap - load);
+	if (avail <= 0) {
+		return i18n.isBangla ? `ফুল (${formatDigits(load)}/${formatDigits(maxCap)})` : `Full (${load}/${maxCap})`;
+	}
+	if (load === 0) {
+		return i18n.isBangla ? `ফাঁকা (০/${formatDigits(maxCap)})` : `Free (0/${maxCap})`;
+	}
+	return i18n.isBangla
+		? `${formatDigits(load)}/${formatDigits(maxCap)} (${formatDigits(avail)}টি খালি)`
+		: `${load}/${maxCap} (${avail} free)`;
+}
+
 export function driverOptionLabel(d: DispatchDriver): string {
-	const icon = d.status === 'online' ? '🟢' : d.status === 'busy' ? '🟡' : '⚪';
-	const load = driverWorkload(d);
-	const plate = d.vehicle_number ? ` · ${d.vehicle_number}` : '';
-	const actLabel = i18n.isBangla ? 'অ্যাক্টিভ' : 'Active';
-	return `${icon} ${d.full_name} (${d.vehicle_type}${plate}) ★${Number(d.rating_avg || 5).toFixed(1)} (${actLabel}: ${formatDigits(load)})`;
+	const statusBadge = d.status === 'online' 
+		? (i18n.isBangla ? '● অনলাইন' : '● Online') 
+		: d.status === 'busy' 
+			? (i18n.isBangla ? '● ব্যস্ত' : '● Busy') 
+			: (i18n.isBangla ? '○ অফলাইন' : '○ Offline');
+	const plate = d.vehicle_number ? ' · ' + d.vehicle_number : '';
+	const capStr = ' [' + (i18n.isBangla ? 'ক্যাপাসিটি: ' : 'Cap: ') + driverCapacityLabel(d) + ']';
+	return statusBadge + ' | ' + d.full_name + ' (' + d.vehicle_type + plate + ')' + capStr + ' · ★' + Number(d.rating_avg || 5).toFixed(1);
 }
 
 export function timeAgo(iso?: string, referenceMs = clock.now): string {

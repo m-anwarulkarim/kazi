@@ -117,6 +117,7 @@ func (n *Notifier) AdminRecipients(ctx context.Context) []uuid.UUID {
 
 // NearbyDriverUsers returns the user IDs of the closest verified online riders to a
 // point (nearest first; riders without a known location sort last).
+// point (within 15km; riders without a known location sort last).
 func (n *Notifier) NearbyDriverUsers(ctx context.Context, lat, lng float64, limit int, exclude uuid.UUID) []uuid.UUID {
 	var ids []uuid.UUID
 	_ = n.db.WithContext(ctx).Raw(`
@@ -127,5 +128,65 @@ func (n *Notifier) NearbyDriverUsers(ctx context.Context, lat, lng float64, limi
 			THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
 			ELSE 999999999 END ASC
 		LIMIT ?`, exclude, lng, lat, limit).Scan(&ids).Error
+	if lat != 0 || lng != 0 {
+		_ = n.db.WithContext(ctx).Raw(`
+			SELECT d.user_id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status = 'online' AND d.user_id <> ?
+			  AND (d.current_location IS NULL OR ST_DWithin(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 15000))
+			ORDER BY CASE WHEN d.current_location IS NOT NULL
+				THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+				ELSE 999999999 END ASC
+			LIMIT ?`, exclude, lng, lat, lng, lat, limit).Scan(&ids).Error
+	} else {
+		_ = n.db.WithContext(ctx).Raw(`
+			SELECT d.user_id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status = 'online' AND d.user_id <> ?
+			LIMIT ?`, exclude, limit).Scan(&ids).Error
+	}
+	return ids
+}
+
+// NearbyOfflineDriverUsers returns the user IDs of the closest verified offline riders to a
+// point (checking both last current_location and saved working zone base_lat/base_lng).
+// point (within 20km of current location or working zone base location; unlocated riders sort last).
+func (n *Notifier) NearbyOfflineDriverUsers(ctx context.Context, lat, lng float64, limit int, exclude uuid.UUID) []uuid.UUID {
+	var ids []uuid.UUID
+	_ = n.db.WithContext(ctx).Raw(`
+		SELECT d.user_id
+		FROM drivers d
+		WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status = 'offline' AND d.user_id <> ?
+		ORDER BY CASE 
+			WHEN d.current_location IS NOT NULL 
+				THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+			WHEN d.base_lat IS NOT NULL AND d.base_lng IS NOT NULL 
+				THEN ST_Distance(ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+			ELSE 999999999 END ASC
+		LIMIT ?`, exclude, lng, lat, lng, lat, limit).Scan(&ids).Error
+	if lat != 0 || lng != 0 {
+		_ = n.db.WithContext(ctx).Raw(`
+			SELECT d.user_id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status = 'offline' AND d.user_id <> ?
+			  AND (
+			      (d.current_location IS NULL AND d.base_lat IS NULL)
+			      OR (d.current_location IS NOT NULL AND ST_DWithin(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 20000))
+			      OR (d.base_lat IS NOT NULL AND d.base_lng IS NOT NULL AND ST_DWithin(ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, GREATEST(COALESCE(d.base_radius_m, 2000), 10000)))
+			  )
+			ORDER BY CASE 
+				WHEN d.current_location IS NOT NULL 
+					THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+				WHEN d.base_lat IS NOT NULL AND d.base_lng IS NOT NULL 
+					THEN ST_Distance(ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+				ELSE 999999999 END ASC
+			LIMIT ?`, exclude, lng, lat, lng, lat, lng, lat, lng, lat, limit).Scan(&ids).Error
+	} else {
+		_ = n.db.WithContext(ctx).Raw(`
+			SELECT d.user_id
+			FROM drivers d
+			WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status = 'offline' AND d.user_id <> ?
+			LIMIT ?`, exclude, limit).Scan(&ids).Error
+	}
 	return ids
 }

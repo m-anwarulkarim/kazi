@@ -4,21 +4,42 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 // ── Onboarding (KYB) ───────────────────────────────────────────────
 
+type MerchantAvailabilityResponse struct {
+	PhoneTaken        bool   `json:"phone_taken"`
+	PhoneMessage      string `json:"phone_message,omitempty"`
+	TradeLicenseTaken bool   `json:"trade_license_taken"`
+	TradeLicenseMsg   string `json:"trade_license_msg,omitempty"`
+	NIDTaken          bool   `json:"nid_taken"`
+	NIDMessage        string `json:"nid_message,omitempty"`
+}
+
+type MerchantOnboardingStatusResponse struct {
+	models.MerchantOnboardingApplication
+	MissingDocuments []string `json:"missing"`
+}
+
 type SubmitMerchantOnboardingRequest struct {
-	BusinessName string `json:"business_name" validate:"required,min=2"`
-	BusinessType string `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen"`
-	TradeLicense string `json:"trade_license,omitempty"`
-	TINNumber    string `json:"tin_number,omitempty"`
-	NIDNumber    string `json:"nid_number,omitempty"`
-	BankName     string `json:"bank_name,omitempty"`
-	BankAccount  string `json:"bank_account,omitempty"`
-	BankRouting  string `json:"bank_routing,omitempty"`
-	MFSProvider  string `json:"mfs_provider,omitempty"`
-	MFSNumber    string `json:"mfs_number,omitempty"`
+	BusinessName  string   `json:"business_name" validate:"required,min=2"`
+	BusinessType  string   `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen"`
+	StorePhone    string   `json:"store_phone"`
+	FullAddress   string   `json:"full_address"`
+	Latitude      *float64 `json:"latitude"`
+	Longitude     *float64 `json:"longitude"`
+	TradeLicense  string   `json:"trade_license,omitempty"`
+	TINNumber     string   `json:"tin_number,omitempty"`
+	NIDNumber     string   `json:"nid_number,omitempty"`
+	BankName      string   `json:"bank_name,omitempty"`
+	BankAccount   string   `json:"bank_account,omitempty"`
+	BankRouting   string   `json:"bank_routing,omitempty"`
+	MFSProvider   string   `json:"mfs_provider,omitempty"`
+	MFSNumber     string   `json:"mfs_number,omitempty"`
+	LogoURL       string   `json:"logo_url,omitempty"`
+	StorePhotoURL string   `json:"store_photo_url,omitempty"`
 }
 
 type UploadMerchantDocRequest struct {
@@ -30,6 +51,7 @@ type ReviewMerchantOnboardingRequest struct {
 	ApplicationID string `json:"application_id" validate:"required,uuid"`
 	Action        string `json:"action" validate:"required,oneof=approve reject under_review"`
 	Reason        string `json:"reason,omitempty"`
+	Force         bool   `json:"force,omitempty"`
 }
 
 // ── Analytics ───────────────────────────────────────────────────────
@@ -241,6 +263,14 @@ type KDSOrder struct {
 	// AutoCancelAt (RFC3339) is when a still-pending order is auto-cancelled; nil when not pending or disabled.
 	AutoCancelAt *string `json:"auto_cancel_at"`
 
+	ScheduledAt     *string `json:"scheduled_at"`
+	IsUpcoming      bool    `json:"is_upcoming"`
+	ConfirmedAt     *string `json:"confirmed_at"`
+	PreparingAt     *string `json:"preparing_at"`
+	ReadyAt         *string `json:"ready_at"`
+	PrepStartedAt   *string `json:"prep_started_at"`
+	AwaitingPayment bool    `json:"awaiting_payment"`
+
 	MerchantLat     *float64 `json:"merchant_lat,omitempty"`
 	MerchantLng     *float64 `json:"merchant_lng,omitempty"`
 	RiderLat        *float64 `json:"rider_lat,omitempty"`
@@ -249,10 +279,11 @@ type KDSOrder struct {
 }
 
 type KDSItem struct {
-	Name     string `json:"name"`
-	Quantity int    `json:"quantity"`
-	Notes    string `json:"notes,omitempty"`
-	Addons   string `json:"addons,omitempty"`
+	Name      string   `json:"name"`
+	Quantity  int      `json:"quantity"`
+	Notes     string   `json:"notes,omitempty"`
+	Addons    string   `json:"addons,omitempty"`
+	AddonList []string `json:"addon_list,omitempty"`
 }
 
 type UpdatePrepTimeRequest struct {

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -15,7 +17,9 @@ import (
 type SupportService interface {
 	CreateTicket(ctx context.Context, userID uuid.UUID, req *CreateTicketRequest) (*models.SupportTicket, error)
 	GetTicket(ctx context.Context, id, userID uuid.UUID) (*TicketResponse, error)
-	GetUserTickets(ctx context.Context, userID uuid.UUID, limit, offset int) (*TicketListResponse, error)
+	GetUserTickets(ctx context.Context, userID uuid.UUID, status string, limit, offset int) (*TicketListResponse, error)
+	GetTicketStats(ctx context.Context, userID uuid.UUID) (map[string]int64, error)
+	CloseTicket(ctx context.Context, id, userID uuid.UUID) error
 	AddMessage(ctx context.Context, ticketID, userID uuid.UUID, req *AddMessageRequest) (*models.SupportMessage, error)
 	RequestRefund(ctx context.Context, userID uuid.UUID, req *CreateRefundRequest) (*models.Refund, error)
 	GetUserRefunds(ctx context.Context, userID uuid.UUID, limit, offset int) (*RefundListResponse, error)
@@ -55,22 +59,48 @@ func (s *supportService) CreateTicket(ctx context.Context, userID uuid.UUID, req
 	if req.Description != "" {
 		ticket.Description = &req.Description
 	}
-	if req.Category != "" {
-		ticket.Category = &req.Category
-	}
 
-	priority := req.Priority
-	if priority == "" {
-		priority = "normal"
+	// Normalize category to match DB constraint: order_issue, payment, refund, account, driver, merchant, other
+	cat := strings.ToLower(strings.TrimSpace(req.Category))
+	switch cat {
+	case "order", "orders", "order_issue", "delivery":
+		cat = "order_issue"
+	case "payment", "payments", "payout", "payouts", "billing":
+		cat = "payment"
+	case "refund", "refunds":
+		cat = "refund"
+	case "driver", "rider", "courier":
+		cat = "driver"
+	case "account", "profile", "kyb", "kyc":
+		cat = "account"
+	case "merchant", "store", "restaurant", "menu", "catalog":
+		cat = "merchant"
+	default:
+		if cat == "" {
+			cat = "merchant"
+		} else {
+			cat = "other"
+		}
 	}
-	ticket.Priority = priority
+	ticket.Category = &cat
+
+	// Normalize priority: low, normal, high, urgent
+	pri := strings.ToLower(strings.TrimSpace(req.Priority))
+	switch pri {
+	case "low", "normal", "high", "urgent":
+		// valid
+	case "medium":
+		pri = "normal"
+	default:
+		pri = "normal"
+	}
+	ticket.Priority = pri
 
 	if req.OrderID != "" {
 		oid, err := uuid.Parse(req.OrderID)
-		if err != nil {
-			return nil, errors.New("invalid order ID")
+		if err == nil {
+			ticket.OrderID = &oid
 		}
-		ticket.OrderID = &oid
 	}
 
 	if err := s.repo.CreateTicket(ctx, ticket); err != nil {
@@ -100,12 +130,21 @@ func (s *supportService) GetTicket(ctx context.Context, id, userID uuid.UUID) (*
 	}, nil
 }
 
-func (s *supportService) GetUserTickets(ctx context.Context, userID uuid.UUID, limit, offset int) (*TicketListResponse, error) {
-	tickets, total, err := s.repo.GetTicketsByUserID(ctx, userID, limit, offset)
+func (s *supportService) GetUserTickets(ctx context.Context, userID uuid.UUID, status string, limit, offset int) (*TicketListResponse, error) {
+	tickets, total, err := s.repo.GetTicketsByUserID(ctx, userID, status, limit, offset)
 	if err != nil {
 		return nil, err
 	}
-	return &TicketListResponse{Tickets: tickets, Total: total}, nil
+	stats, _ := s.repo.GetTicketStatsByUserID(ctx, userID)
+	return &TicketListResponse{Tickets: tickets, Total: total, Stats: stats}, nil
+}
+
+func (s *supportService) GetTicketStats(ctx context.Context, userID uuid.UUID) (map[string]int64, error) {
+	return s.repo.GetTicketStatsByUserID(ctx, userID)
+}
+
+func (s *supportService) CloseTicket(ctx context.Context, id, userID uuid.UUID) error {
+	return s.repo.CloseTicket(ctx, id, userID)
 }
 
 func (s *supportService) AddMessage(ctx context.Context, ticketID, userID uuid.UUID, req *AddMessageRequest) (*models.SupportMessage, error) {
@@ -117,13 +156,14 @@ func (s *supportService) AddMessage(ctx context.Context, ticketID, userID uuid.U
 		return nil, errors.New("unauthorized")
 	}
 
-	role := "customer"
+	role := "merchant"
 	msg := &models.SupportMessage{
 		ID:         uuid.New(),
 		TicketID:   ticketID,
 		SenderID:   userID,
 		SenderRole: &role,
 		Message:    req.Message,
+		CreatedAt:  time.Now().UTC(),
 	}
 
 	if len(req.Attachments) > 0 {
@@ -132,6 +172,11 @@ func (s *supportService) AddMessage(ctx context.Context, ticketID, userID uuid.U
 
 	if err := s.repo.AddMessage(ctx, msg); err != nil {
 		return nil, fmt.Errorf("failed to add message: %w", err)
+	}
+
+	// If ticket was resolved or waiting, customer/merchant replying updates status back to open
+	if ticket.Status == "resolved" || ticket.Status == "waiting" {
+		_ = s.repo.UpdateTicketStatus(ctx, ticketID, "open")
 	}
 
 	return msg, nil

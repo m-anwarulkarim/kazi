@@ -18,7 +18,17 @@
 		Tags,
 		Save,
 		RefreshCw,
-		Sparkles
+		AlertCircle,
+		Sparkles,
+		Upload,
+		ImagePlus,
+		X,
+		Clock,
+		Flame,
+		Store,
+		TrendingUp,
+		Percent,
+		CheckCircle2
 	} from 'lucide-svelte';
 
 	interface StoreItem {
@@ -49,6 +59,7 @@
 		track_stock: boolean;
 		is_available: boolean;
 		is_featured?: boolean;
+		prep_time_min?: number;
 		dietary_tags?: string[];
 		sort_order?: number;
 		merchant?: { id: string; business_name: string };
@@ -57,6 +68,7 @@
 
 	let loading = $state(true);
 	let saving = $state(false);
+	let uploadingImage = $state(false);
 
 	let stores = $state<StoreItem[]>([]);
 	let categories = $state<CategoryItem[]>([]);
@@ -78,8 +90,33 @@
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
 	let isFeatured = $state(false);
+	let prepTimeMin = $state<number | ''>(20);
 	let foodType = $state('HALAL');
 	let sortOrder = $state<number>(0);
+
+	let fileInput = $state<HTMLInputElement | null>(null);
+
+	// Derived metrics
+	let discountPct = $derived.by(() => {
+		if (compareAtPrice > basePrice && compareAtPrice > 0) {
+			return Math.round(((compareAtPrice - basePrice) / compareAtPrice) * 100);
+		}
+		return 0;
+	});
+
+	let profitAmount = $derived.by(() => {
+		if (costPrice > 0 && basePrice > costPrice) {
+			return basePrice - costPrice;
+		}
+		return 0;
+	});
+
+	let profitMarginPct = $derived.by(() => {
+		if (costPrice > 0 && basePrice > 0) {
+			return Math.round(((basePrice - costPrice) / basePrice) * 100);
+		}
+		return 0;
+	});
 
 	async function loadProduct() {
 		try {
@@ -110,12 +147,13 @@
 				trackStock = Boolean(p.track_stock);
 				isAvailable = Boolean(p.is_available);
 				isFeatured = Boolean(p.is_featured);
+				prepTimeMin = p.prep_time_min ?? 20;
 				foodType = p.dietary_tags && p.dietary_tags.length > 0 ? p.dietary_tags[0] : 'HALAL';
 				sortOrder = p.sort_order || 0;
 			} else {
 				toast.error('প্রোডাক্ট ডাটা পাওয়া যায়নি');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('লোড করার সময় ত্রুটি হয়েছে');
 		} finally {
 			loading = false;
@@ -126,6 +164,36 @@
 		if (!merchantId) return categories;
 		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
 	});
+
+	async function handleImageUpload(e: Event) {
+		const target = e.target as HTMLInputElement;
+		const file = target.files?.[0];
+		if (!file) return;
+
+		if (file.size > 5 * 1024 * 1024) {
+			toast.error('ছবির সাইজ সর্বোচ্চ ৫MB হতে পারবে');
+			target.value = '';
+			return;
+		}
+
+		try {
+			uploadingImage = true;
+			const fd = new FormData();
+			fd.append('file', file);
+			const res = await api.upload<{ url: string }>('/upload?folder=menu', fd);
+			if (res.success && res.data?.url) {
+				imageUrl = res.data.url;
+				toast.success('ছবি সফলভাবে আপলোড হয়েছে!');
+			} else {
+				toast.error(res.error || 'ছবি আপলোড ব্যর্থ হয়েছে');
+			}
+		} catch {
+			toast.error('ছবি আপলোড করতে সার্ভারে সমস্যা হয়েছে');
+		} finally {
+			uploadingImage = false;
+			target.value = '';
+		}
+	}
 
 	async function handleUpdate(e: Event) {
 		e.preventDefault();
@@ -148,6 +216,7 @@
 				merchant_id: merchantId,
 				category_id: categoryId ? categoryId : null,
 				name: name.trim(),
+				name_bn: nameBn.trim(),
 				description: description.trim(),
 				image_url: imageUrl.trim(),
 				base_price: Number(basePrice),
@@ -157,6 +226,8 @@
 				stock_quantity: trackStock ? Number(stockQuantity) : null,
 				track_stock: Boolean(trackStock),
 				is_available: Boolean(isAvailable),
+				is_featured: Boolean(isFeatured),
+				prep_time_min: prepTimeMin !== '' ? Number(prepTimeMin) : null,
 				dietary_tags: foodType ? [foodType] : ['HALAL'],
 				sort_order: Number(sortOrder) || 0
 			};
@@ -168,7 +239,7 @@
 			} else {
 				toast.error(res.error || 'আপডেট ব্যর্থ হয়েছে');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
 		} finally {
 			saving = false;
@@ -181,12 +252,12 @@
 </script>
 
 <svelte:head>
-	<title>প্রোডাক্ট এডিট #{productId} | KAZI SuperApp Admin</title>
+	<title>প্রোডাক্ট সংশোধন: {name || `#${(productId || '').slice(0, 8)}`} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto pb-12">
-	<!-- Page Header -->
-	<div class="flex items-center justify-between pb-4 border-b border-slate-200">
+	<!-- Page Header & Breadcrumbs -->
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
 		<div class="flex items-center gap-3">
 			<a href="/admin/catalog/products">
 				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10 cursor-pointer shadow-2xs">
@@ -194,25 +265,57 @@
 				</Button>
 			</a>
 			<div>
+				<div class="flex items-center gap-2 text-xs text-slate-500 mb-0.5">
+					<a href="/admin/catalog/products" class="hover:text-[#5B4DFF] transition-colors">ক্যাটালগ / প্রোডাক্টস</a>
+					<span>/</span>
+					<span class="text-slate-700 font-medium">এডিট</span>
+				</div>
 				<h1 class="text-xl lg:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Package class="w-6 h-6 text-[#5B4DFF]" />
-					<span>প্রোডাক্ট সংশোধন (Edit Product)</span>
+					<span>প্রোডাক্ট সংশোধন</span>
+					{#if name}
+						<span class="text-base font-semibold text-slate-500">({name})</span>
+					{/if}
 				</h1>
-				<p class="text-xs text-slate-500 mt-0.5">
-					আইটেম আইডি: <span class="font-mono text-slate-700">{productId}</span>
-				</p>
 			</div>
 		</div>
 
-		<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold px-3 py-1">
-			Product Editor
-		</Badge>
+		<div class="flex items-center gap-2">
+			<span class="text-xs font-mono text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
+				ID: {(productId || '').slice(0, 8)}...
+			</span>
+			<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold px-3 py-1">
+				Product Editor
+			</Badge>
+		</div>
 	</div>
 
 	{#if loading}
 		<div class="py-24 text-center text-slate-400 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
 			<RefreshCw class="w-8 h-8 animate-spin mx-auto text-[#5B4DFF] mb-3" />
 			<p class="text-sm font-medium">প্রোডাক্ট তথ্য লোড হচ্ছে...</p>
+		</div>
+	{:else if !name && basePrice === 0}
+		<div class="py-16 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 max-w-md mx-auto my-8 space-y-4">
+			<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 border border-rose-200 flex items-center justify-center mx-auto shadow-xs">
+				<AlertCircle class="w-7 h-7" />
+			</div>
+			<div>
+				<h2 class="text-base font-bold text-slate-900">প্রোডাক্টটি খুঁজে পাওয়া যায়নি</h2>
+				<p class="text-xs text-slate-500 mt-1">অনুরোধকৃত প্রোডাক্ট আইডি সিস্টেমে বিদ্যমান নেই অথবা মুছে ফেলা হয়েছে।</p>
+			</div>
+			<div class="pt-2 flex items-center justify-center gap-3">
+				<Button variant="outline" size="sm" onclick={loadProduct} class="rounded-xl text-xs gap-1.5 cursor-pointer">
+					<RefreshCw class="w-3.5 h-3.5" />
+					<span>আবার চেষ্টা করুন</span>
+				</Button>
+				<a href="/admin/catalog/products">
+					<Button size="sm" class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs gap-1.5 cursor-pointer">
+						<ArrowLeft class="w-3.5 h-3.5" />
+						<span>সব প্রোডাক্ট দেখুন</span>
+					</Button>
+				</a>
+			</div>
 		</div>
 	{:else}
 		<!-- Form Layout (2 Columns) -->
@@ -224,20 +327,36 @@
 					<CardHeader class="p-6 border-b border-slate-100">
 						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 							<Package class="w-4 h-4 text-[#5B4DFF]" />
-							<span>সাধারণ তথ্য</span>
+							<span>সাধারণ তথ্য (General Information)</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
-						<div>
-							<label for="edit-name" class="text-xs font-bold text-slate-700 block mb-1.5">
-								প্রোডাক্টের নাম (English) *
-							</label>
-							<Input
-								id="edit-name"
-								bind:value={name}
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-								required
-							/>
+						<!-- Name Fields (English + Bangla) -->
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div>
+								<label for="edit-name" class="text-xs font-bold text-slate-700 block mb-1.5">
+									প্রোডাক্টের নাম (English) *
+								</label>
+								<Input
+									id="edit-name"
+									placeholder="e.g. Beef Tehari"
+									bind:value={name}
+									class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+									required
+								/>
+							</div>
+
+							<div>
+								<label for="edit-name-bn" class="text-xs font-bold text-slate-700 block mb-1.5">
+									প্রোডাক্টের নাম (বাংলা)
+								</label>
+								<Input
+									id="edit-name-bn"
+									placeholder="যেমন: বিফ তেহারি"
+									bind:value={nameBn}
+									class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+								/>
+							</div>
 						</div>
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -268,7 +387,7 @@
 								>
 									<option value="">-- কোনো ক্যাটাগরি নেই --</option>
 									{#each availableCategories as cat}
-										<option value={cat.id}>{cat.name_bn || cat.name}</option>
+										<option value={cat.id}>{cat.name_bn ? `${cat.name_bn} (${cat.name})` : cat.name}</option>
 									{/each}
 								</select>
 							</div>
@@ -276,49 +395,108 @@
 
 						<div>
 							<label for="edit-desc" class="text-xs font-bold text-slate-700 block mb-1.5">
-								বিস্তারিত বর্ণনা
+								বিস্তারিত বর্ণনা (Description)
 							</label>
 							<Textarea
 								id="edit-desc"
+								placeholder="আইটেমের উপাদান, স্বাদ বা পরিবেশন সম্পর্কিত বিবরণ লিখুন..."
 								bind:value={description}
 								rows={3}
 								class="rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>
 
-						<div>
-							<label for="edit-image" class="text-xs font-bold text-slate-700 block mb-1.5">
-								প্রোডাক্ট ইমেজ URL
-							</label>
+						<!-- Product Image Section with Direct Upload & URL -->
+						<div class="pt-2 border-t border-slate-100">
+							<div class="flex items-center justify-between mb-2">
+								<label for="edit-image" class="text-xs font-bold text-slate-700">
+									প্রোডাক্টের ছবি (Product Image)
+								</label>
+								<input
+									type="file"
+									accept="image/*"
+									class="hidden"
+									bind:this={fileInput}
+									onchange={handleImageUpload}
+								/>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									class="rounded-xl border-slate-200 text-xs font-semibold text-[#5B4DFF] hover:bg-[#5B4DFF]/10 h-8 gap-1.5 cursor-pointer"
+									disabled={uploadingImage}
+									onclick={() => fileInput?.click()}
+								>
+									{#if uploadingImage}
+										<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+										<span>আপলোড হচ্ছে...</span>
+									{:else}
+										<Upload class="w-3.5 h-3.5" />
+										<span>কম্পিউটার থেকে আপলোড</span>
+									{/if}
+								</Button>
+							</div>
+
 							<Input
 								id="edit-image"
 								type="url"
-								placeholder="https://images.unsplash.com/..."
+								placeholder="বা সরাসরি ইমেজ লিংক পেস্ট করুন (https://...)"
 								bind:value={imageUrl}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
+
 							{#if imageUrl}
-								<div class="mt-2.5 flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
-									<img
-										src={imageUrl}
-										alt="Preview"
-										class="w-12 h-12 object-cover rounded-lg border border-slate-200"
-										onerror={(e) => ((e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=100')}
-									/>
-									<span class="text-xs text-slate-500">প্রিভিউ প্রি-ভিউ সক্রিয়</span>
+								<div class="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+									<div class="flex items-center gap-3">
+										<img
+											src={imageUrl}
+											alt="Preview"
+											class="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs"
+											onerror={(e) => ((e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=100')}
+										/>
+										<div>
+											<div class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+												<CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
+												<span>ছবি প্রিভিউ সক্রিয়</span>
+											</div>
+											<div class="text-[10px] text-slate-400 font-mono truncate max-w-xs">{imageUrl}</div>
+										</div>
+									</div>
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										class="h-8 w-8 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+										onclick={() => (imageUrl = '')}
+										title="ছবি সরান"
+									>
+										<X class="w-4 h-4" />
+									</Button>
 								</div>
 							{/if}
 						</div>
 					</CardContent>
 				</Card>
 
-				<!-- Pricing Card -->
+				<!-- Pricing Card with Real-time Profit Margin -->
 				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
+					<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
 						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 							<DollarSign class="w-4 h-4 text-[#5B4DFF]" />
-							<span>মূল্য ও প্রফিট মার্জিন (টাকায়)</span>
+							<span>মূল্য ও লাভ মার্জিন (টাকায়)</span>
 						</CardTitle>
+						<div class="flex items-center gap-2">
+							{#if discountPct > 0}
+								<Badge class="bg-amber-500/10 text-amber-700 border-amber-300 text-[10px] font-bold">
+									{discountPct}% ডিসকাউন্ট
+								</Badge>
+							{/if}
+							{#if profitAmount > 0}
+								<Badge class="bg-emerald-500/10 text-emerald-700 border-emerald-300 text-[10px] font-bold">
+									লাভ: ৳{profitAmount} ({profitMarginPct}%)
+								</Badge>
+							{/if}
+						</div>
 					</CardHeader>
 					<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
 						<div>
@@ -345,23 +523,27 @@
 								type="number"
 								min="0"
 								step="1"
+								placeholder="0"
 								bind:value={compareAtPrice}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
+							<span class="text-[10px] text-slate-400 mt-1 block">ডিসকাউন্ট দেখাতে দিন</span>
 						</div>
 
 						<div>
 							<label for="edit-cost-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ক্রয়মূল্য (Cost Price ৳)
+								ক্রয়মূল্য / খরচ (Cost Price ৳)
 							</label>
 							<Input
 								id="edit-cost-price"
 								type="number"
 								min="0"
 								step="1"
+								placeholder="0"
 								bind:value={costPrice}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
+							<span class="text-[10px] text-slate-400 mt-1 block">লাভের হিসাবের জন্য</span>
 						</div>
 					</CardContent>
 				</Card>
@@ -384,6 +566,7 @@
 							</label>
 							<Input
 								id="edit-sku"
+								placeholder="e.g. BF-TEH-01"
 								bind:value={sku}
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
 							/>
@@ -406,6 +589,7 @@
 									<Input
 										id="edit-stock-qty"
 										type="number"
+										min="0"
 										bind:value={stockQuantity}
 										class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold"
 									/>
@@ -419,6 +603,17 @@
 								</div>
 								<Switch bind:checked={isAvailable} />
 							</div>
+
+							<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+								<div>
+									<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+										<Sparkles class="w-3.5 h-3.5 text-amber-500" />
+										<span>হোমপেজে ফিচার্ড করুন</span>
+									</div>
+									<div class="text-[10px] text-slate-400">বিশেষ তালিকায় শীর্ষে দেখাবে</div>
+								</div>
+								<Switch bind:checked={isFeatured} />
+							</div>
 						</div>
 					</CardContent>
 				</Card>
@@ -428,7 +623,7 @@
 					<CardHeader class="p-6 border-b border-slate-100">
 						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 							<Tags class="w-4 h-4 text-[#5B4DFF]" />
-							<span>বৈশিষ্ট্য ও ক্যাটাগরাইজেশন</span>
+							<span>বৈশিষ্ট্য ও ক্যাটাগরি</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
@@ -450,6 +645,21 @@
 						</div>
 
 						<div>
+							<label for="edit-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5 flex items-center gap-1.5">
+								<Clock class="w-3.5 h-3.5 text-slate-400" />
+								<span>প্রস্তুতি সময় (মিনিট / Prep Time)</span>
+							</label>
+							<Input
+								id="edit-prep-time"
+								type="number"
+								min="1"
+								placeholder="20"
+								bind:value={prepTimeMin}
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
+							/>
+						</div>
+
+						<div>
 							<label for="edit-sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">
 								সাজানোর ক্রম (Sort Order)
 							</label>
@@ -466,11 +676,16 @@
 				<!-- Save Button -->
 				<Button
 					type="submit"
-					class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-12 text-sm font-semibold shadow-md shadow-[#5B4DFF]/25 flex items-center justify-center gap-2 cursor-pointer"
+					class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-12 text-sm font-semibold shadow-md shadow-[#5B4DFF]/25 flex items-center justify-center gap-2 cursor-pointer transition-all"
 					disabled={saving}
 				>
-					<Save class="w-4 h-4" />
-					<span>{saving ? 'আপডেট করা হচ্ছে...' : 'পরিবর্তন সংরক্ষণ করুন'}</span>
+					{#if saving}
+						<RefreshCw class="w-4 h-4 animate-spin" />
+						<span>সংরক্ষণ করা হচ্ছে...</span>
+					{:else}
+						<Save class="w-4 h-4" />
+						<span>পরিবর্তন সংরক্ষণ করুন</span>
+					{/if}
 				</Button>
 			</div>
 		</form>

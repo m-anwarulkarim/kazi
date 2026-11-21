@@ -914,7 +914,7 @@ func (s *adminService) GetMerchantApplications(ctx context.Context, status, sear
 }
 
 func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error {
-	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason); err != nil {
+	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, req.Force); err != nil {
 		return err
 	}
 	badge := strings.ToUpper(req.Action)

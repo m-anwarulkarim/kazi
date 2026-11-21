@@ -27,6 +27,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/blog"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/group"
+	"github.com/kazi/delivery-platform/internal/modules/importexport"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
@@ -88,15 +89,6 @@ func main() {
 			zapLog.Warn("Read replica setup skipped", zap.Error(err))
 		}
 
-		if err := database.RunMigrations(db); err != nil {
-			zapLog.Error("Migration failed", zap.Error(err))
-		}
-
-		if cfg.AppEnv == "development" {
-			if err := database.SeedDatabase(db); err != nil {
-				zapLog.Error("Seed error", zap.Error(err))
-			}
-		}
 	}
 
 	// Redis
@@ -171,6 +163,7 @@ func main() {
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsService.SetPusher(pushSender)
+	logisticsService.SetStorageBaseURL(cfg.StorageURL)
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
 	logisticsHandler.SetAuthService(authService)
 
@@ -212,6 +205,11 @@ func main() {
 	notifRepo := notification.NewNotificationRepository(db)
 	notifService := notification.NewNotificationServiceFull(notifRepo, rdb, pushSender, notifHub)
 	notifHandler := notification.NewNotificationHandlerWithHub(notifService, notifHub)
+
+	restService.SetNotificationService(notifService)
+	restService.SetStorageBaseURL(cfg.StorageURL)
+	importExportHandler := importexport.NewHandler(importexport.NewService(db, rdb, searchClient, cfg.StorageURL))
+	logisticsService.SetNotificationService(notifService)
 
 	supportRepo := support.NewSupportRepository(db)
 	supportService := support.NewSupportService(supportRepo, db)
@@ -399,6 +397,21 @@ func main() {
 			blogHandler.RegisterAdminRoutes(r, authMiddleware)
 			platformHandler.RegisterAdminRoutes(r, authMiddleware)
 			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
+			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
+
+			r.Route("/rider-incentives", func(sub chi.Router) {
+				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+				sub.Get("/", logisticsHandler.AdminGetIncentives)
+				sub.Post("/", logisticsHandler.AdminCreateIncentive)
+				sub.Put("/{id}", logisticsHandler.AdminUpdateIncentive)
+				sub.Patch("/{id}/toggle", logisticsHandler.AdminToggleIncentive)
+				sub.Delete("/{id}", logisticsHandler.AdminDeleteIncentive)
+				sub.Get("/{id}/participants", logisticsHandler.AdminGetIncentiveParticipants)
+			})
+		})
+
+		api.Route("/merchant", func(r chi.Router) {
+			importExportHandler.RegisterMerchantRoutes(r, authMiddleware)
 		})
 
 		api.Route("/notifications", func(r chi.Router) {
@@ -428,6 +441,10 @@ func main() {
 
 		api.Route("/referrals", func(r chi.Router) {
 			referralHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/tutorials", func(r chi.Router) {
+			platformHandler.RegisterTutorialRoutes(r)
 		})
 
 		api.Route("/scheduled-orders", func(r chi.Router) {

@@ -53,9 +53,11 @@ async def run():
         assert "অ্যাডমিনিস্ট্রেটর লগইন" in login_bn_text, "Admin Login BN failed!"
         print("Admin Login BN verified.")
 
-        # Perform Login with Master Dev credentials
-        await page.fill("input[type='text']", "dev.anwarul@gmail.com")
-        await page.fill("input[type='password']", "dev.anwarul")
+        # Perform Login with Admin credentials
+        admin_email = os.environ.get("KAZI_ADMIN_EMAIL", "admin@kazi.local")
+        admin_pass = os.environ.get("KAZI_ADMIN_PASSWORD", "Password@123")
+        await page.fill("input[type='text']", admin_email)
+        await page.fill("input[type='password']", admin_pass)
         await page.click("button[type='submit']")
         await page.wait_for_url("**/admin", timeout=15000)
         await page.wait_for_timeout(2000)

@@ -1,10 +1,11 @@
 <script lang="ts">
   import { ArrowLeft, Clock, Printer, Receipt, XCircle } from "lucide-svelte";
+  import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { generateKOT } from "$lib/components/print/kot-template";
   import { printContent } from "$lib/utils/print";
-  import { t } from "$lib/i18n/index.svelte.js";
+  import { t, i18n } from "$lib/i18n/index.svelte.js";
   import { formatDateTime, getOrderTypeLabel, getStatusBadgeClass, getStatusLabel } from "../_lib/order-format";
   import type { OrderDetail } from "../_lib/types";
 
@@ -17,6 +18,8 @@
     showCancelModal: boolean;
     updateOrderStatus: (...args: any[]) => any;
     updatingStatus: boolean;
+    onRequestStatusChange?: (status: string) => void;
+    onArchiveChanged?: () => void;
   }
 
   let {
@@ -28,7 +31,17 @@
     showCancelModal = $bindable(),
     updateOrderStatus,
     updatingStatus,
+    onRequestStatusChange,
+    onArchiveChanged,
   }: Props = $props();
+
+  function triggerStatusChange(status: string) {
+    if (onRequestStatusChange) {
+      onRequestStatusChange(status);
+    } else {
+      updateOrderStatus(status);
+    }
+  }
 </script>
 
 	<!-- Top Navigation & Action Controls -->
@@ -79,7 +92,7 @@
 				{#if ordStatus === 'PENDING' || ordStatus === 'PLACED'}
 					<Button
 						class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-						onclick={() => updateOrderStatus('CONFIRMED')}
+						onclick={() => triggerStatusChange('CONFIRMED')}
 						disabled={updatingStatus}
 					>
 						{t('ord_detail_btn_accept')}
@@ -87,7 +100,7 @@
 				{:else if ordStatus === 'CONFIRMED' || ordStatus === 'ACCEPTED_BY_RESTAURANT'}
 					<Button
 						class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-						onclick={() => updateOrderStatus('PREPARING')}
+						onclick={() => triggerStatusChange('PREPARING')}
 						disabled={updatingStatus}
 					>
 						{t('ord_detail_btn_preparing')}
@@ -95,7 +108,7 @@
 					{#if order.driver_id || order.driver?.id}
 						<Button
 							class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-							onclick={() => updateOrderStatus('PICKED_UP')}
+							onclick={() => triggerStatusChange('PICKED_UP')}
 							disabled={updatingStatus}
 						>
 							{t('ord_detail_btn_pickup')}
@@ -104,7 +117,7 @@
 				{:else if ordStatus === 'PREPARING'}
 					<Button
 						class="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-						onclick={() => updateOrderStatus('READY_FOR_PICKUP')}
+						onclick={() => triggerStatusChange('READY_FOR_PICKUP')}
 						disabled={updatingStatus}
 					>
 						{t('ord_detail_btn_ready')}
@@ -112,7 +125,7 @@
 				{:else if ordStatus === 'READY' || ordStatus === 'READY_FOR_PICKUP' || ordStatus === 'RIDER_ASSIGNED' || ordStatus === 'ASSIGNED'}
 					<Button
 						class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-						onclick={() => updateOrderStatus('PICKED_UP')}
+						onclick={() => triggerStatusChange('PICKED_UP')}
 						disabled={updatingStatus}
 					>
 						{t('ord_detail_btn_pickup')}
@@ -120,7 +133,7 @@
 				{:else if ordStatus === 'PICKED_UP' || ordStatus === 'ON_THE_WAY'}
 					<Button
 						class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs h-9 px-3.5 shadow-sm"
-						onclick={() => updateOrderStatus('DELIVERED')}
+						onclick={() => triggerStatusChange('DELIVERED')}
 						disabled={updatingStatus}
 					>
 						{t('ord_detail_btn_delivered')}
@@ -142,6 +155,19 @@
 					</Button>
 				{/if}
 
+				{#if order && (order as any).archived}
+					<span class="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-500">
+						{i18n.isBangla ? "আর্কাইভে আছে" : "Archived"}
+					</span>
+				{:else if order}
+					<ArchiveAction
+						entityType="order"
+						id={String(order.id)}
+						label={"#" + order.order_number}
+						allowed={["delivered", "cancelled", "refunded", "completed", "pending"].includes(String(order.status).toLowerCase())}
+						onDone={() => onArchiveChanged?.()}
+					/>
+				{/if}
 				<Button
 					variant="outline"
 					class="border-amber-200 text-amber-700 hover:bg-amber-50 rounded-xl text-xs h-9 px-3"

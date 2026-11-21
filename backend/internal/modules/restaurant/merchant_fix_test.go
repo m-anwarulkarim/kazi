@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/order"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -850,5 +852,133 @@ func TestIntegration_KDSOrdersAndPrepTime(t *testing.T) {
 	}
 	if r = e.call("PUT", "/restaurants/my/kds/orders/"+old.String()+"/prep-time", owner, "merchant", map[string]int{"prep_time_min": 20}); r.Status != 403 && r.Status != 400 {
 		t.Fatalf("finished order: %d", r.Status)
+	}
+}
+
+func TestRestoFixKDS_Part1Complete(t *testing.T) {
+	e := restoFixTestEnv(t)
+	owner := e.newUser("merchant")
+	mid := e.newMerchant(owner, "active", 15)
+	customer := e.newUser("customer")
+	ctx := context.Background()
+
+	// Create a product for order items.
+	p, err := e.svc.CreateProduct(ctx, &CreateProductRequest{MerchantID: mid, Name: "Kacchi Feast", Price: 350})
+	if err != nil {
+		t.Fatalf("create product: %v", err)
+	}
+
+	// Create a driver with coordinates.
+	driverUser := e.newUser("driver")
+	driverID := uuid.New()
+	e.mustExec(`INSERT INTO drivers (id, user_id, vehicle_type, vehicle_number, status, is_verified, current_location, last_location_update)
+		VALUES (?, ?, 'motorcycle', 'DHAKA-123', 'online', true, ST_SetSRID(ST_MakePoint(90.3800, 23.7500), 4326), now())`, driverID, driverUser)
+	var o1, o2, o3, o4 uuid.UUID
+	t.Cleanup(func() {
+		e.db.Exec(`DELETE FROM order_items WHERE order_id IN (?, ?, ?, ?)`, o1, o2, o3, o4)
+		e.db.Exec(`DELETE FROM orders WHERE id IN (?, ?, ?, ?)`, o1, o2, o3, o4)
+		e.db.Exec(`DELETE FROM drivers WHERE id = ?`, driverID)
+		e.db.Exec(`DELETE FROM products WHERE id = ?`, p.ID)
+		e.db.Exec(`DELETE FROM users WHERE id IN (?, ?, ?)`, driverUser, customer, owner)
+	})
+
+	// Order 1: pending, unpaid online (card), with items + JSON addons.
+	o1 = e.insertOrder(mid, customer, "pending", 35000, nil, nil, nil)
+	e.mustExec(`UPDATE orders SET payment_method = 'card', payment_status = 'pending', order_type = 'delivery', delivery_note = 'Call before arrival' WHERE id = ?`, o1)
+	addonsJSON := `[{"addon_id":"a1","addon_name":"Extra Rice","price":50},{"addon_id":"a2","addon_name":"Boiled Egg","price":20}]`
+	e.mustExec(`INSERT INTO order_items (id, order_id, product_id, product_name, quantity, unit_price, total_price, special_instructions, selected_addons)
+		VALUES (?, ?, ?, 'Kacchi Feast', 2, 35000, 70000, 'Extra spicy please', ?::jsonb)`, uuid.New(), o1, p.ID, addonsJSON)
+
+	// Order 2: confirmed & preparing timestamps, COD (not awaiting payment), driver assigned.
+	o2 = e.insertOrder(mid, customer, "preparing", 35000, nil, nil, nil)
+	tConf := time.Now().UTC().Add(-10 * time.Minute)
+	tPrep := time.Now().UTC().Add(-5 * time.Minute)
+	e.mustExec(`UPDATE orders SET payment_method = 'cod', payment_status = 'pending', order_type = 'delivery', driver_id = ?, confirmed_at = ?, preparing_at = ? WHERE id = ?`,
+		driverID, tConf, tPrep, o2)
+
+	// Order 3: picked_up, driver assigned -> coordinates should be suppressed.
+	o3 = e.insertOrder(mid, customer, "picked_up", 35000, nil, nil, nil)
+	e.mustExec(`UPDATE orders SET payment_method = 'cod', payment_status = 'paid', order_type = 'delivery', driver_id = ? WHERE id = ?`, driverID, o3)
+
+	// Order 4: scheduled order 2 hours in the future -> is_upcoming must be true.
+	o4 = e.insertOrder(mid, customer, "pending", 35000, nil, nil, nil)
+	tSched := time.Now().UTC().Add(2 * time.Hour)
+	e.mustExec(`UPDATE orders SET payment_method = 'cod', payment_status = 'paid', order_type = 'scheduled', scheduled_at = ? WHERE id = ?`, tSched, o4)
+
+	// Call GET /restaurants/my/kds/orders
+	r := e.call("GET", "/restaurants/my/kds/orders", owner, "merchant", nil)
+	if r.Status != 200 {
+		t.Fatalf("kds get: %d %v", r.Status, r.Body)
+	}
+	list, _ := r.Body["data"].([]interface{})
+	byID := map[string]map[string]interface{}{}
+	for _, it := range list {
+		m := it.(map[string]interface{})
+		byID[m["order_id"].(string)] = m
+	}
+
+	// (a) Batch item query + JSON addons
+	t1, ok := byID[o1.String()]
+	if !ok {
+		t.Fatalf("order 1 missing from kds: %v", byID)
+	}
+	items, _ := t1["items"].([]interface{})
+	if len(items) != 1 {
+		t.Fatalf("order 1 items want 1, got %d", len(items))
+	}
+	it1 := items[0].(map[string]interface{})
+	if it1["name"] != "Kacchi Feast" {
+		t.Errorf("item name = %v", it1["name"])
+	}
+	if it1["notes"] != "Extra spicy please" {
+		t.Errorf("item notes = %v", it1["notes"])
+	}
+	if it1["addons"] != "Extra Rice, Boiled Egg" {
+		t.Errorf("addons_text = %v, want 'Extra Rice, Boiled Egg'", it1["addons"])
+	}
+	if t1["delivery_notes"] != "Call before arrival" {
+		t.Errorf("delivery_notes = %v", t1["delivery_notes"])
+	}
+
+	// (d) awaiting_payment check: unpaid card is true, COD is false
+	if t1["awaiting_payment"] != true {
+		t.Errorf("order 1 awaiting_payment want true, got %v", t1["awaiting_payment"])
+	}
+	t2 := byID[o2.String()]
+	if t2["awaiting_payment"] != false {
+		t.Errorf("order 2 awaiting_payment want false, got %v", t2["awaiting_payment"])
+	}
+
+	// (b) Rider position visible before picked_up, nil after
+	if t2["rider_lat"] == nil || t2["rider_lng"] == nil {
+		t.Errorf("order 2 rider position should be visible, got lat=%v lng=%v", t2["rider_lat"], t2["rider_lng"])
+	}
+	t3 := byID[o3.String()]
+	if t3["rider_lat"] != nil || t3["rider_lng"] != nil {
+		t.Errorf("order 3 picked_up should suppress rider position, got lat=%v lng=%v", t3["rider_lat"], t3["rider_lng"])
+	}
+
+	// (c) Upcoming scheduled order
+	t4 := byID[o4.String()]
+	if t4["is_upcoming"] != true {
+		t.Errorf("order 4 is_upcoming want true, got %v", t4["is_upcoming"])
+	}
+	if t4["scheduled_at"] == nil {
+		t.Errorf("order 4 scheduled_at want non-nil, got nil")
+	}
+
+	// (e) Timestamps: confirmed_at, preparing_at, prep_started_at
+	if t2["confirmed_at"] == nil || t2["preparing_at"] == nil || t2["prep_started_at"] == nil {
+		t.Errorf("order 2 timestamps missing: conf=%v prep=%v start=%v", t2["confirmed_at"], t2["preparing_at"], t2["prep_started_at"])
+	}
+
+	// (f) transition to confirmed on unpaid order is rejected with 409 awaiting_payment
+	orderRepo := order.NewOrderRepository(e.db)
+	orderSvc := order.NewOrderService(orderRepo, e.db, nil)
+	for _, toStatus := range []string{"confirmed", "preparing", "ready"} {
+		err := orderSvc.CanUpdateOrderStatus(ctx, owner, "merchant", o1, toStatus)
+		if !errors.Is(err, order.ErrAwaitingPayment) {
+			t.Fatalf("expected ErrAwaitingPayment for status %s, got %v", toStatus, err)
+		}
 	}
 }

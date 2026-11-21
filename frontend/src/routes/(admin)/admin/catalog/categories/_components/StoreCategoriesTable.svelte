@@ -6,7 +6,27 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import { Layers, Plus, Edit3, RefreshCw, Store, Trash2, ChevronLeft, ChevronRight, Minus, ExternalLink } from "lucide-svelte";
 
-  let { loading, categories, stores, currentPage = $bindable(), pageSize, togglingId, sortingId, deletingId, getStoreName, filteredCategories, totalPages, paginatedCategories, handleToggleStatus, handleQuickSortStore, openDeleteStoreModal }: { loading: any; categories: any; stores: any; currentPage: any; pageSize: any; togglingId: any; sortingId: any; deletingId: any; getStoreName: any; filteredCategories: any; totalPages: any; paginatedCategories: any; handleToggleStatus: any; handleQuickSortStore: any; openDeleteStoreModal: any } = $props();
+  import type { CategoryItem, StoreItem } from '../_lib/types.js';
+
+  interface Props {
+    loading: boolean;
+    categories: CategoryItem[];
+    stores: StoreItem[];
+    currentPage: number;
+    pageSize: number;
+    togglingId: string | null;
+    sortingId: string | null;
+    deletingId: string | null;
+    getStoreName: (merchantId: string) => string;
+    filteredCategories: CategoryItem[];
+    totalPages: number;
+    paginatedCategories: CategoryItem[];
+    handleToggleStatus: (cat: CategoryItem) => void;
+    handleQuickSortStore: (cat: CategoryItem, delta: number) => void;
+    openDeleteStoreModal: (cat: CategoryItem) => void;
+  }
+
+  let { loading, categories, stores, currentPage = $bindable(), pageSize, togglingId, sortingId, deletingId, getStoreName, filteredCategories, totalPages, paginatedCategories, handleToggleStatus, handleQuickSortStore, openDeleteStoreModal }: Props = $props();
 </script>
 
 <!-- 3. Categories Table Card -->
@@ -98,7 +118,7 @@
               <!-- 2. Store / Merchant (Clickable Link to /admin/stores) -->
               <Table.Cell class="text-xs">
                 <a
-                  href="/admin/stores"
+                  href="/admin/stores/{cat.merchant_id}"
                   class="group inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 hover:text-[#5B4DFF] dark:hover:text-indigo-400 transition-colors max-w-[220px]"
                 >
                   <Store

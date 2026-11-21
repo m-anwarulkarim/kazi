@@ -179,6 +179,10 @@ func (c *client) InitSession(ctx context.Context, req *InitSessionRequest) (*Ini
 	form.Set("product_category", prodCategory)
 	form.Set("product_profile", prodProfile)
 
+	if req.MultiCardName != "" {
+		form.Set("multi_card_name", req.MultiCardName)
+	}
+
 	if req.ValueA != "" {
 		form.Set("value_a", req.ValueA)
 	}

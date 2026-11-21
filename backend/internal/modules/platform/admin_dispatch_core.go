@@ -3,6 +3,7 @@ package platform
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -16,9 +17,87 @@ import (
 
 const (
 	dispatchCoreMaxBody       = 64 << 10
-	dispatchCoreCapacity      = 3  // max concurrent active jobs for auto-assign
+	dispatchCoreCapacity      = 3  // default max concurrent active jobs for auto-assign
 	dispatchCoreFreshLocation = 10 // minutes; GPS older than this is "stale"
 )
+
+// dispatchCapacityConfig holds the maximum active order capacity per vehicle/service type.
+// Configurable dynamically by the admin under the 'order-settings' group in system_settings.
+type dispatchCapacityConfig struct {
+	Bike    int
+	Bicycle int
+	Parcel  int
+	Ride    int
+}
+
+// dispatchCoreLoadCapacities reads the dynamic capacity settings from system_settings, falling back to defaults.
+func dispatchCoreLoadCapacities(db *gorm.DB) dispatchCapacityConfig {
+	cfg := dispatchCapacityConfig{
+		Bike:    3,
+		Bicycle: 2,
+		Parcel:  5,
+		Ride:    1,
+	}
+	var rows []struct {
+		Key   string `gorm:"column:key"`
+		Value string `gorm:"column:value"`
+	}
+	_ = db.Raw(`SELECT key, value FROM system_settings WHERE key LIKE 'order-settings.max_capacity_%'`).Scan(&rows).Error
+	for _, r := range rows {
+		var n int
+		valClean := strings.Trim(strings.TrimSpace(r.Value), `"`)
+		if err := json.Unmarshal([]byte(r.Value), &n); err == nil && n > 0 {
+			switch r.Key {
+			case "order-settings.max_capacity_bike":
+				cfg.Bike = n
+			case "order-settings.max_capacity_bicycle":
+				cfg.Bicycle = n
+			case "order-settings.max_capacity_parcel":
+				cfg.Parcel = n
+			case "order-settings.max_capacity_ride":
+				cfg.Ride = n
+			}
+		} else if _, err := fmt.Sscanf(valClean, "%d", &n); err == nil && n > 0 {
+			switch r.Key {
+			case "order-settings.max_capacity_bike":
+				cfg.Bike = n
+			case "order-settings.max_capacity_bicycle":
+				cfg.Bicycle = n
+			case "order-settings.max_capacity_parcel":
+				cfg.Parcel = n
+			case "order-settings.max_capacity_ride":
+				cfg.Ride = n
+			}
+		}
+	}
+	return cfg
+}
+
+func (c dispatchCapacityConfig) limitFor(vType, eType string) int {
+	if eType == "parcel" {
+		if c.Parcel > 0 {
+			return c.Parcel
+		}
+		return 5
+	}
+	if eType == "ride" || strings.EqualFold(vType, "car") {
+		if c.Ride > 0 {
+			return c.Ride
+		}
+		return 1
+	}
+	v := strings.ToLower(strings.TrimSpace(vType))
+	if v == "bicycle" || v == "cycle" {
+		if c.Bicycle > 0 {
+			return c.Bicycle
+		}
+		return 2
+	}
+	if c.Bike > 0 {
+		return c.Bike
+	}
+	return 3
+}
 
 // dispatchCoreTerminal lists the finished statuses per entity type.
 var dispatchCoreTerminal = map[string][]string{

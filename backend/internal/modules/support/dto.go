@@ -5,11 +5,11 @@ import (
 )
 
 type CreateTicketRequest struct {
-	OrderID     string `json:"order_id,omitempty" validate:"omitempty,uuid"`
-	Category    string `json:"category,omitempty" validate:"omitempty,max=30"`
+	OrderID     string `json:"order_id,omitempty"`
+	Category    string `json:"category,omitempty" validate:"omitempty,max=50"`
 	Subject     string `json:"subject" validate:"required,max=200"`
 	Description string `json:"description" validate:"required"`
-	Priority    string `json:"priority,omitempty" validate:"omitempty,oneof=low normal high urgent"`
+	Priority    string `json:"priority,omitempty"`
 }
 
 type AddMessageRequest struct {
@@ -32,6 +32,7 @@ type TicketResponse struct {
 type TicketListResponse struct {
 	Tickets []models.SupportTicket `json:"tickets"`
 	Total   int64                  `json:"total"`
+	Stats   map[string]int64       `json:"stats,omitempty"`
 }
 
 type RefundListResponse struct {

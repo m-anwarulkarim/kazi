@@ -15,6 +15,8 @@ export interface DispatchDriver {
 	active_rides?: number;
 	active_parcels?: number;
 	active_total?: number;
+	max_capacity?: number;
+	available_capacity?: number;
 	last_location_update?: string | null;
 	location_age_sec?: number | null;
 	distance_km?: number | null;

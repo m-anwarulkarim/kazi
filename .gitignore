@@ -38,6 +38,7 @@ vendor/
 
 # Node.js & SvelteKit
 node_modules/
+.svelte-kit/
 frontend/node_modules/
 frontend/.svelte-kit/
 frontend/build/
@@ -54,6 +55,7 @@ docker/data/
 pgdata/
 redisdata/
 *backup*.sql
+*.dump
 videoImgPcV3.mp4
 *.apk
 *.aab

@@ -3,9 +3,47 @@
   import { Card } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
-  import { Plus, Edit3, RefreshCw, Trash2, Globe, Minus, Tag } from "lucide-svelte";
+  import {
+    Plus,
+    Edit3,
+    RefreshCw,
+    Trash2,
+    Globe,
+    Minus,
+    Tag,
+  } from "lucide-svelte";
 
-  let { loading, failedIconIds = $bindable(), globalSearchQuery, globalStatusFilter, togglingId, sortingId, deletingId, filteredGlobalCategories, resetGlobalFilters, handleToggleGlobalStatus, handleQuickSortGlobal, openDeleteGlobalModal, openEditGlobalModal }: { loading: any; failedIconIds: any; globalSearchQuery: any; globalStatusFilter: any; togglingId: any; sortingId: any; deletingId: any; filteredGlobalCategories: any; resetGlobalFilters: any; handleToggleGlobalStatus: any; handleQuickSortGlobal: any; openDeleteGlobalModal: any; openEditGlobalModal: any } = $props();
+  import type { GlobalCategoryItem } from "../_lib/types.js";
+
+  let {
+    loading,
+    failedIconIds = $bindable(),
+    globalSearchQuery,
+    globalStatusFilter,
+    togglingId,
+    sortingId,
+    deletingId,
+    filteredGlobalCategories,
+    resetGlobalFilters,
+    handleToggleGlobalStatus,
+    handleQuickSortGlobal,
+    openDeleteGlobalModal,
+    openEditGlobalModal,
+  }: {
+    loading: boolean;
+    failedIconIds: Record<string, boolean>;
+    globalSearchQuery: string;
+    globalStatusFilter: string;
+    togglingId: string | null;
+    sortingId: string | null;
+    deletingId: string | null;
+    filteredGlobalCategories: GlobalCategoryItem[];
+    resetGlobalFilters: () => void;
+    handleToggleGlobalStatus: (cat: GlobalCategoryItem) => void;
+    handleQuickSortGlobal: (cat: GlobalCategoryItem, delta: number) => void;
+    openDeleteGlobalModal: (cat: GlobalCategoryItem) => void;
+    openEditGlobalModal: (cat: GlobalCategoryItem) => void;
+  } = $props();
 </script>
 
 <!-- Global Categories Table -->
@@ -22,10 +60,12 @@
             class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 pl-4"
             >আইকন ও নাম</Table.Head
           >
-          <Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs"
+          <Table.Head
+            class="font-bold text-slate-700 dark:text-slate-300 text-xs"
             >স্লাগ (Slug)</Table.Head
           >
-          <Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs"
+          <Table.Head
+            class="font-bold text-slate-700 dark:text-slate-300 text-xs"
             >সংযুক্ত স্টোর</Table.Head
           >
           <Table.Head

@@ -42,6 +42,7 @@ type Client interface {
 	ExecutePayment(ctx context.Context, paymentID string) (*ExecutePaymentResponse, error)
 	QueryPayment(ctx context.Context, paymentID string) (*QueryPaymentResponse, error)
 	RefundPayment(ctx context.Context, req *RefundPaymentRequest) (*RefundPaymentResponse, error)
+	DisburseB2C(ctx context.Context, req *DisburseRequest) (*DisburseResponse, error)
 }
 
 type client struct {
@@ -300,6 +301,60 @@ func (c *client) QueryPayment(ctx context.Context, paymentID string) (*QueryPaym
 	var res QueryPaymentResponse
 	if err := json.Unmarshal(respBytes, &res); err != nil {
 		return nil, err
+	}
+
+	return &res, nil
+}
+
+func (c *client) DisburseB2C(ctx context.Context, req *DisburseRequest) (*DisburseResponse, error) {
+	token, err := c.GrantToken(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("bKash auth failed: %w", err)
+	}
+
+	url := fmt.Sprintf("%s/tokenized/checkout/payment/disburse", c.cfg.BaseURL)
+	bodyBytes, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, err
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("authorization", token)
+	httpReq.Header.Set("x-app-key", c.cfg.AppKey)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		c.logger.Error("bKash DisburseB2C network error", zap.Error(err), zap.String("url", url))
+		return nil, fmt.Errorf("bkash disburse network error: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+	if err != nil {
+		return nil, err
+	}
+
+	var res DisburseResponse
+	if err := json.Unmarshal(respBytes, &res); err != nil {
+		c.logger.Error("bKash DisburseB2C JSON unmarshal failed", zap.Error(err), zap.String("raw", string(respBytes)))
+		return nil, fmt.Errorf("bkash disburse: invalid response format: %w", err)
+	}
+
+	if res.StatusCode != "0000" && res.StatusCode != "" {
+		c.logger.Warn("bKash DisburseB2C error",
+			zap.String("statusCode", res.StatusCode),
+			zap.String("statusMessage", res.StatusMessage),
+			zap.String("invoice", req.MerchantInvoiceNumber))
+		return nil, fmt.Errorf("bkash disburse failed: [%s] %s", res.StatusCode, res.StatusMessage)
+	}
+	if res.TransactionStatus != "Completed" {
+		return nil, fmt.Errorf("bkash disburse: unexpected status %q (trxID=%s)", res.TransactionStatus, res.TrxID)
 	}
 
 	return &res, nil

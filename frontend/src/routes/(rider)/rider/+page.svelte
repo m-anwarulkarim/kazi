@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from "svelte";
-	import { api } from "$lib/api";
+	import { api, formatApiError } from "$lib/api";
 	import { normalizeStatus } from "$lib/utils";
 	import { t, i18n } from "$lib/i18n/index.svelte.js";
 	import ParcelDispatchPanel from "$lib/components/rider/parcel-dispatch-panel.svelte";
 	import { toast } from "svelte-sonner";
 	import { Check } from "lucide-svelte";
+	import { notificationSound } from "$lib/utils/notification-sound";
 	import type { Order, DriverProfile, EarningsSummary, DeliveryHistory } from "./_lib/types";
 	import RiderHeroCard from "./_components/RiderHeroCard.svelte";
 	import EarningsGrid from "./_components/EarningsGrid.svelte";
@@ -68,6 +69,18 @@
 	let lastLat = $state(0);
 	let lastLng = $state(0);
 	let initialGpsLocked = false;
+	let lastGpsUpdateAt = $state(0); // epoch ms of last successful GPS push
+	let hasWorkingZone = $state(false);
+
+	const GPS_FRESH_MS = 10 * 60 * 1000; // 10 min — matches backend dispatchCoreFreshLocation
+
+	const locationSource = $derived.by((): 'gps_live' | 'gps_stale_zone' | 'gps_stale_no_zone' | 'unknown' => {
+		if (!isOnline) return 'unknown';
+		if (lastGpsUpdateAt > 0 && Date.now() - lastGpsUpdateAt < GPS_FRESH_MS) return 'gps_live';
+		if (hasWorkingZone) return 'gps_stale_zone';
+		if (lastGpsUpdateAt > 0) return 'gps_stale_no_zone';
+		return 'unknown';
+	});
 
 	let currentPin = $state('');
 	let currentOtp = $state('');
@@ -101,8 +114,8 @@
 				driverProfile = res.data;
 				isOnline = res.data.status === 'online' || res.data.status === 'busy';
 			}
-		} catch {
-			console.warn('Failed to load driver profile');
+		} catch (err) {
+			console.error('Failed to load driver profile:', err);
 		}
 	}
 
@@ -110,8 +123,8 @@
 		try {
 			const res = await api.get<EarningsSummary>('/logistics/drivers/earnings');
 			if (res.success && res.data) earnings = res.data;
-		} catch {
-			console.warn('Failed to load earnings');
+		} catch (err) {
+			console.error('Failed to load earnings:', err);
 		}
 	}
 
@@ -143,8 +156,8 @@
 					delivery_address: o.delivery_address ?? ''
 				}));
 			}
-		} catch {
-			console.warn('Failed to load rider orders');
+		} catch (err) {
+			console.error('Failed to load rider orders:', err);
 		} finally {
 			if (!silent) loading = false;
 			refreshing = false;
@@ -171,8 +184,8 @@
 					delivery_address: o.delivery_address ?? ''
 				}));
 			}
-		} catch {
-			console.warn('Failed to load available orders');
+		} catch (err) {
+			console.error('Failed to load available orders:', err);
 		}
 	}
 
@@ -185,8 +198,8 @@
 				deliveryHistory = res.data;
 				historyLoaded = true;
 			}
-		} catch {
-			console.warn('Failed to load delivery history');
+		} catch (err) {
+			console.error('Failed to load delivery history:', err);
 		} finally {
 			loadingHistory = false;
 		}
@@ -217,8 +230,9 @@
 			} else {
 				toast.error(res.message || res.error || (i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status'));
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status');
+		} catch (err) {
+			console.error('toggleDuty failed:', err);
+			toast.error(formatApiError(err, i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status'));
 		} finally {
 			togglingDuty = false;
 		}
@@ -259,6 +273,14 @@
 		if (lastLat === 0 && lastLng === 0) return;
 		try {
 			await api.post('/logistics/drivers/location', { latitude: lastLat, longitude: lastLng });
+			lastGpsUpdateAt = Date.now();
+		} catch {}
+	}
+
+	async function loadWorkingZone() {
+		try {
+			const res = await api.get<{ has_zone: boolean }>('/logistics/drivers/me/working-zone');
+			if (res.success && res.data) hasWorkingZone = res.data.has_zone;
 		} catch {}
 	}
 
@@ -333,32 +355,14 @@
 	}
 
 	// ─── Lifecycle ───────────────────────────────────────────────────
-	function playChime() {
-		try {
-			const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-			const osc = ctx.createOscillator();
-			const gain = ctx.createGain();
-			osc.connect(gain);
-			gain.connect(ctx.destination);
-			osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-			osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1); // A5
-			gain.gain.setValueAtTime(0.2, ctx.currentTime);
-			gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-			osc.start();
-			osc.stop(ctx.currentTime + 0.4);
-		} catch {
-			// user gesture policy
-		}
-	}
-
 	function handleLiveNotification(e: Event) {
 		const notif = (e as CustomEvent<any>).detail;
-		playChime();
+		const t = (notif?.type || notif?.notif_type || '').toLowerCase();
+		notificationSound.playByType(t);
 		fetchRiderOrders(true);
 		loadParcelCounts();
 		if (isOnline) fetchAvailableOrders();
 
-		const t = (notif?.type || notif?.notif_type || '').toLowerCase();
 		if ((t === 'parcel_assigned' || t === 'new_dispatch_job') && activeInProgressOrders.length === 0) {
 			jobTab = 'parcel';
 		}
@@ -382,7 +386,7 @@
 		window.addEventListener('rider-duty-changed', handleExternalDutyChange);
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
-		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts()]);
+		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone()]);
 		if (isOnline) {
 			startLocationTracking();
 			fetchAvailableOrders();
@@ -404,20 +408,61 @@
 	});
 </script>
 
-<div class="space-y-6 max-w-5xl">
-	<RiderHeroCard {driverProfile} {isOnline} {loading} {toggleDuty} {togglingDuty} />
+<div class="space-y-4 max-w-5xl">
+	<RiderHeroCard {driverProfile} {isOnline} {loading} {toggleDuty} {togglingDuty} {earnings} {locationSource} />
 
-	<EarningsGrid {driverProfile} bind:earnings />
+	{#if earnings || isOnline}
+		<EarningsGrid {driverProfile} bind:earnings />
+	{/if}
 
 	<JobTypeSwitcher {activeInProgressOrders} {availableOrders} bind:jobTab {parcelCounts} />
 
 	{#if jobTab === 'parcel'}
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />
 	{:else}
-	<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {submitDeliveryVerification} {submitHandoverVerification} {verifyingDelivery} {verifyingHandover} />
+		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {submitDeliveryVerification} {submitHandoverVerification} {verifyingDelivery} {verifyingHandover} />
 
-	<AvailableOrdersMarketplace {acceptOrder} {acceptingOrderId} {availableOrders} {earnings} bind:expandedNearbyId {filteredAvailableOrders} {isOnline} bind:jobTab {loading} {nearbyCodCount} bind:nearbyFilterType bind:nearbySearchQuery {nearbyShortCount} {parcelCounts} />
+		<AvailableOrdersMarketplace {acceptOrder} {acceptingOrderId} {availableOrders} {earnings} bind:expandedNearbyId {filteredAvailableOrders} {isOnline} bind:jobTab {loading} {nearbyCodCount} bind:nearbyFilterType bind:nearbySearchQuery {nearbyShortCount} {parcelCounts} />
 	{/if}
 
-	<DeliveryHistoryCard {deliveryHistory} {historyLoaded} {loadDeliveryHistory} {loading} {loadingHistory} bind:showHistory />
+	<div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+		<a href="/rider/earnings" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 flex items-center justify-center transition-colors">
+				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+			</div>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'আয়ের বিবরণ' : 'Earnings'}</span>
+		</a>
+		<a href="/rider/history" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] group-hover:bg-violet-100 flex items-center justify-center transition-colors">
+				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+			</div>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'ডেলিভারি ইতিহাস' : 'History'}</span>
+		</a>
+		<a href="/rider/shifts" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-100 flex items-center justify-center transition-colors">
+				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+			</div>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'শিফট বুকিং' : 'Shifts'}</span>
+		</a>
+		<a href="/rider/working-zone"
+			class="flex flex-col items-center gap-2 p-4 rounded-2xl border shadow-xs transition-all group
+				{hasWorkingZone
+					? 'bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100/60 hover:border-emerald-300'
+					: 'bg-white border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'}"
+		>
+			<div class="w-9 h-9 rounded-xl flex items-center justify-center transition-colors
+				{hasWorkingZone ? 'bg-emerald-100 text-emerald-600 group-hover:bg-emerald-200' : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'}">
+				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/></svg>
+			</div>
+			<span class="text-[11px] font-bold text-center {hasWorkingZone ? 'text-emerald-800' : 'text-slate-700'}">
+				{i18n.isBangla ? 'Working Zone' : 'Working Zone'}
+			</span>
+		</a>
+		<a href="/rider/profile" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
+			<div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-slate-200 flex items-center justify-center transition-colors">
+				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+			</div>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'প্রোফাইল' : 'Profile'}</span>
+		</a>
+	</div>
 </div>

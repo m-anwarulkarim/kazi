@@ -25,7 +25,10 @@ type UpdateRestaurantRequest struct {
 	CoverImageURL    *string  `json:"cover_image_url,omitempty"`
 	BannerURL        *string  `json:"banner_url,omitempty"` // legacy alias of cover_image_url
 	LogoURL          *string  `json:"logo_url,omitempty"`
+	Phone            *string  `json:"phone,omitempty"`
 	FullAddress      *string  `json:"full_address,omitempty"`
+	Latitude         *float64 `json:"latitude,omitempty"`
+	Longitude        *float64 `json:"longitude,omitempty"`
 	AvgPrepTime      *int     `json:"avg_prep_time,omitempty"`    // minutes; 0 clears
 	MinOrderAmount   *float64 `json:"min_order_amount,omitempty"` // BDT; 0 clears
 	AutoAcceptOrders *bool    `json:"auto_accept_orders,omitempty"`

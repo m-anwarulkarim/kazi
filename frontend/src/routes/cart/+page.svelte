@@ -248,8 +248,25 @@
 					phone: auth.user?.phone || co.guestPhone.trim() || undefined
 				});
 				toast.success(t('co_placed', { number: res.data.order_number }));
+				const paidOnline = METHOD_CODE[co.paymentMethod];
+				const amountBdt = co.quote ? co.quote.total / 100 : cart.itemsTotal;
 				co.resetIdempotency();
 				cart.clear();
+				// Online methods: the order waits for payment, so send the customer to the gateway now.
+				if (paidOnline === 'bkash' || paidOnline === 'nagad' || paidOnline === 'card') {
+					try {
+						const endpoint = paidOnline === 'bkash' ? '/payments/bkash/checkout' : '/payments/ssl/checkout';
+						const pay = await api.post<{ gateway_url?: string }>(endpoint, { order_id: res.data.id, amount: amountBdt });
+						if (pay.success && pay.data?.gateway_url) {
+							toast.info(t('co_redirect_pay'));
+							window.location.href = pay.data.gateway_url;
+							return;
+						}
+					} catch {
+						/* fall through: the order exists; payment can be retried from the order page */
+					}
+					toast.error(t('co_pay_start_failed'));
+				}
 				goto(`/orders/track/${res.data.id}`);
 			} else {
 				toast.error(res.error?.includes('|') ? pickLocale(res.error) : t('co_err_generic'));

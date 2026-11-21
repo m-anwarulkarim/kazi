@@ -4,6 +4,7 @@
 	import { replaceState } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -20,13 +21,14 @@
 		ShoppingBag,
 		ChevronLeft,
 		ChevronRight,
-		Download,
 		RotateCcw,
 		CheckCircle2,
 		Bike,
 		X,
-		Radio
+		Radio,
+		Phone
 	} from 'lucide-svelte';
+	import OrderStatusSelect from './_components/OrderStatusSelect.svelte';
 
 	interface OrderRow {
 		id: string | number;
@@ -69,7 +71,7 @@
 	let tabCounts = $state<Record<string, number>>({});
 
 	// Filter state (synced with URL query params)
-	let selectedStatus = $state('ALL');
+	let selectedStatus = $state('PLACED');
 	let searchQuery = $state('');
 	let paymentMethod = $state('ALL');
 	let paymentStatus = $state('ALL');
@@ -96,7 +98,7 @@
 	]);
 
 	const hasActiveFilters = $derived(
-		selectedStatus !== 'ALL' ||
+		selectedStatus !== 'PLACED' ||
 			searchQuery.trim() !== '' ||
 			paymentMethod !== 'ALL' ||
 			paymentStatus !== 'ALL' ||
@@ -125,7 +127,7 @@
 
 	function syncUrlQuery(targetPage: number) {
 		const params = new URLSearchParams();
-		if (selectedStatus && selectedStatus !== 'ALL') params.set('status', selectedStatus);
+		if (selectedStatus) params.set('status', selectedStatus);
 		if (searchQuery.trim()) params.set('search', searchQuery.trim());
 		if (targetPage > 1) params.set('page', String(targetPage));
 		if (paymentMethod && paymentMethod !== 'ALL') params.set('payment_method', paymentMethod);
@@ -243,7 +245,7 @@
 	});
 
 	function clearFilters() {
-		selectedStatus = 'ALL';
+		selectedStatus = 'PLACED';
 		searchQuery = '';
 		paymentMethod = 'ALL';
 		paymentStatus = 'ALL';
@@ -400,120 +402,9 @@
 		}
 	}
 
-	function escapeCsvCell(val: unknown, isPhone = false): string {
-		let str = String(val ?? '');
-		if (isPhone) {
-			return `="${str.replace(/"/g, '""')}"`;
-		}
-		if (/^[=\+\-@\t\r]/.test(str)) {
-			str = `'${str}`;
-		}
-		if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
-			return `"${str.replace(/"/g, '""')}"`;
-		}
-		return str;
-	}
-
-	async function exportCsv() {
-		if (orders.length === 0) {
-			toast.info(
-				i18n.isBangla ? 'এক্সপোর্ট করার মতো কোনো অর্ডার নেই' : 'No orders to export'
-			);
-			return;
-		}
-
-		let exportList = orders;
-		if (total > orders.length) {
-			try {
-				const params = new URLSearchParams();
-				params.set('page', '1');
-				params.set('limit', String(Math.min(total, 5000)));
-				params.set('export', 'true');
-				params.set('status', selectedStatus);
-				if (searchQuery.trim()) params.set('search', searchQuery.trim());
-				if (paymentMethod !== 'ALL') params.set('payment_method', paymentMethod);
-				if (paymentStatus !== 'ALL') params.set('payment_status', paymentStatus);
-				if (dateFrom) params.set('date_from', dateFrom);
-				if (dateTo) params.set('date_to', dateTo);
-
-				const allRes = await api.get<OrdersResponseData>(`/admin/orders?${params.toString()}`);
-				if (allRes.success && allRes.data?.orders?.length) {
-					exportList = allRes.data.orders;
-				} else {
-					toast.error(
-						allRes.error ||
-							(i18n.isBangla
-								? 'সম্পূর্ণ ডেটা এক্সপোর্ট ব্যর্থ হয়েছে'
-								: 'Failed to export full orders dataset')
-					);
-					return;
-				}
-			} catch (err: any) {
-				toast.error(
-					err?.message ||
-						(i18n.isBangla
-							? 'সম্পূর্ণ ডেটা এক্সপোর্ট ব্যর্থ হয়েছে'
-							: 'Failed to export full orders dataset')
-				);
-				return;
-			}
-		}
-
-		const headers = [
-			'Order Number',
-			'Date & Time (BST)',
-			'Customer Name',
-			'Customer Phone',
-			'Store / Merchant',
-			'Order Type',
-			'Assigned Rider',
-			'Total Amount (BDT)',
-			'Payment Method',
-			'Payment Status',
-			'Call Verification',
-			'Order Status'
-		];
-
-		const rows = exportList.map((ord) => [
-			escapeCsvCell(ord.order_number),
-			escapeCsvCell(formatDhakaDateTime(ord.created_at)),
-			escapeCsvCell(ord.customer_name || ''),
-			escapeCsvCell(ord.customer_phone || '', true),
-			escapeCsvCell(ord.restaurant_name || ord.merchant_name || ''),
-			escapeCsvCell(ord.order_type || ''),
-			escapeCsvCell(ord.driver_name || ''),
-			escapeCsvCell(ord.grand_total ?? ord.total_amount ?? 0),
-			escapeCsvCell((ord.payment_method || 'cod').toUpperCase()),
-			escapeCsvCell((ord.payment_status || 'pending').toUpperCase()),
-			escapeCsvCell(ord.call_status || 'PENDING'),
-			escapeCsvCell(ord.status || '')
-		]);
-
-		const csvContent =
-			'\uFEFF' +
-			[headers.map((h) => escapeCsvCell(h)), ...rows].map((row) => row.join(',')).join('\r\n');
-
-		const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		const today = new Date().toISOString().slice(0, 10);
-		a.href = url;
-		a.download = `kazi-orders-${today}.csv`;
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
-
-		toast.success(
-			i18n.isBangla
-				? `${formatNumber(exportList.length)}টি অর্ডার CSV হিসেবে এক্সপোর্ট হয়েছে`
-				: `Exported ${exportList.length} order(s) to CSV`
-		);
-	}
-
 	function readFiltersFromUrl() {
 		const sp = page.url.searchParams;
-		selectedStatus = sp.get('status') || 'ALL';
+		selectedStatus = sp.get('status') || 'PLACED';
 		searchQuery = sp.get('search') || '';
 		paymentMethod = sp.get('payment_method') || 'ALL';
 		paymentStatus = sp.get('payment_status') || 'ALL';
@@ -525,7 +416,7 @@
 
 	onMount(() => {
 		const initialPage = readFiltersFromUrl();
-		loadOrders(initialPage, { skipUrlSync: true });
+		loadOrders(initialPage);
 
 		const onPopState = () => {
 			const targetPage = readFiltersFromUrl();
@@ -701,54 +592,6 @@
 </svelte:head>
 
 <div class="space-y-5 max-w-7xl mx-auto">
-	<!-- Page Header -->
-	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-		<div>
-			<h1
-				class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5"
-			>
-				<ShoppingBag class="w-7 h-7 text-[#5B4DFF]" />
-				<span>{t('admin_orders_title')}</span>
-			</h1>
-			<p class="text-sm text-slate-500 mt-1">
-				{t('admin_orders_subtitle')}
-			</p>
-		</div>
-
-		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-			<Button
-				variant="outline"
-				class="rounded-xl h-9 px-3.5 text-xs font-semibold flex items-center gap-1.5 transition-colors {autoRefresh
-					? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-					: 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}"
-				onclick={toggleAutoRefresh}
-			>
-				<Radio class="w-3.5 h-3.5 {autoRefresh ? 'animate-pulse text-emerald-600' : 'text-slate-400'}" />
-				<span>{t('ord_auto_refresh')} ({formatNumber(30)}s)</span>
-			</Button>
-
-			<Button
-				variant="outline"
-				class="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs h-9 px-3.5 flex items-center gap-1.5 text-xs font-medium"
-				onclick={exportCsv}
-				disabled={loading || orders.length === 0}
-			>
-				<Download class="w-3.5 h-3.5" />
-				<span>{t('ord_export_csv')}</span>
-			</Button>
-
-			<Button
-				variant="outline"
-				class="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs h-9 px-3.5 flex items-center gap-1.5 text-xs font-medium"
-				onclick={() => loadOrders(currentPage)}
-				disabled={loading}
-			>
-				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				<span>{t('refresh')}</span>
-			</Button>
-		</div>
-	</div>
-
 	<!-- Status Pipeline Tabs -->
 	<div class="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
 		<div class="flex items-center gap-1.5 min-w-max" role="tablist" aria-label={t('admin_tab_all')}>
@@ -792,10 +635,31 @@
 				</div>
 				<Button
 					type="submit"
-					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-5 rounded-xl text-xs font-medium w-full sm:w-auto"
+					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-5 rounded-xl text-xs font-medium w-full sm:w-auto cursor-pointer"
 				>
 					<Search class="w-3.5 h-3.5 mr-1.5" />
 					<span>{t('admin_search_btn')}</span>
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					class="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs h-10 px-3.5 flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+					onclick={() => loadOrders(currentPage)}
+					disabled={loading}
+				>
+					<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
+					<span>{t('refresh')}</span>
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					class="rounded-xl h-10 px-3.5 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer {autoRefresh
+						? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+						: 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'}"
+					onclick={toggleAutoRefresh}
+				>
+					<Radio class="w-3.5 h-3.5 {autoRefresh ? 'animate-pulse text-emerald-600' : 'text-slate-400'}" />
+					<span>{t('ord_auto_refresh')} ({formatNumber(30)}s)</span>
 				</Button>
 			</form>
 
@@ -860,7 +724,7 @@
 				</div>
 
 				<!-- Reset Filters -->
-				<div class="flex items-end">
+				<div class="flex items-end gap-2">
 					{#if hasActiveFilters}
 						<Button
 							type="button"
@@ -1002,8 +866,18 @@
 									<div class="font-semibold text-slate-800 truncate" title={ord.customer_name}>
 										{ord.customer_name}
 									</div>
-									<div class="text-[11px] text-slate-400 whitespace-nowrap">
+									<div class="flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap">
 										{ord.customer_phone}
+										{#if ord.customer_phone}
+											<a
+												href="tel:{String(ord.customer_phone).replace(/[^\d+]/g, '')}"
+												title={i18n.isBangla ? 'কল করুন' : 'Call'}
+												aria-label="{i18n.isBangla ? 'কল করুন: ' : 'Call: '}{ord.customer_name}"
+												class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+											>
+												<Phone class="h-3 w-3" aria-hidden="true" />
+											</a>
+										{/if}
 									</div>
 								</Table.Cell>
 
@@ -1068,22 +942,38 @@
 
 								<!-- Status -->
 								<Table.Cell class="px-3 py-3 whitespace-nowrap">
-									<span
-										class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border {getStatusBadgeClass(ord.status)}"
-									>
-										{getStatusLabel(ord.status)}
-									</span>
+									<OrderStatusSelect
+											id={String(ord.id)}
+											orderNumber={ord.order_number}
+											status={ord.status}
+											orderType={ord.order_type}
+											hasRider={!!ord.driver_id}
+											statusLabel={getStatusLabel}
+											badgeClass={getStatusBadgeClass}
+											onChanged={() => loadOrders(currentPage)}
+									/>
 								</Table.Cell>
 
 								<!-- Action -->
 								<Table.Cell class="px-3 py-3 text-right whitespace-nowrap">
 									<a
 										href="/admin/orders/{ord.id}"
-										class="inline-flex items-center justify-center rounded-xl border border-slate-200 hover:border-[#5B4DFF] bg-white text-slate-700 hover:text-[#5B4DFF] h-8 px-2.5 text-xs font-medium transition-colors shadow-2xs"
+										title={t("admin_details")}
+										aria-label="{t('admin_details')} #{ord.order_number}"
+										class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 hover:border-[#5B4DFF] bg-white text-slate-700 hover:text-[#5B4DFF] h-8 px-2.5 text-xs font-medium transition-colors shadow-2xs"
 									>
-										<Eye class="w-3.5 h-3.5 mr-1" />
-										<span>{t('admin_details')}</span>
+										<Eye class="h-4 w-4" aria-hidden="true" />
 									</a>
+									<span class="ml-1.5 inline-block align-middle">
+										<ArchiveAction
+											entityType="order"
+											id={String(ord.id)}
+											label={'#' + ord.order_number}
+																						allowed={['delivered', 'cancelled', 'refunded', 'completed', 'pending', 'placed', 'confirmed'].includes(String(ord.status).toLowerCase())}
+											size="sm" iconOnly
+											onDone={() => loadOrders(currentPage)}
+										/>
+									</span>
 								</Table.Cell>
 							</Table.Row>
 						{/each}

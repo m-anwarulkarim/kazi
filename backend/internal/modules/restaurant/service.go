@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/search"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -66,10 +67,14 @@ type RestaurantService interface {
 	GetTodaySummary(ctx context.Context, merchantID uuid.UUID) (*TodaySummary, error)
 
 	// Onboarding
+	CheckMerchantAvailability(ctx context.Context, userID uuid.UUID, phone, tradeLicense, nid string) (*MerchantAvailabilityResponse, error)
 	SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error)
 	UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error
+	SubmitMerchantOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
 	GetMyOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
 	ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error
+	SetNotificationService(notifSvc notification.NotificationService)
+	SetStorageBaseURL(base string)
 
 	// Analytics
 	GetMerchantAnalytics(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error)
@@ -107,6 +112,8 @@ type RestaurantService interface {
 	// Promotions
 	CreatePromotion(ctx context.Context, merchantID uuid.UUID, req *CreatePromotionRequest) (*models.MerchantPromotion, error)
 	GetPromotions(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantPromotion, error)
+	GetPromotion(ctx context.Context, merchantID, promoID uuid.UUID) (*models.MerchantPromotion, error)
+	UpdatePromotion(ctx context.Context, merchantID, promoID uuid.UUID, req *CreatePromotionRequest) (*models.MerchantPromotion, error)
 	TogglePromotion(ctx context.Context, promoID uuid.UUID, active bool) error
 	DeletePromotion(ctx context.Context, promoID uuid.UUID) error
 
@@ -129,6 +136,17 @@ type restaurantService struct {
 	db           *gorm.DB
 	rdb          *redis.Client
 	searchClient *search.SearchClient
+	notifSvc     notification.NotificationService
+	// storageBase is STORAGE_PUBLIC_URL: onboarding documents must live under it.
+	storageBase string
+}
+
+func (s *restaurantService) SetStorageBaseURL(base string) {
+	s.storageBase = base
+}
+
+func (s *restaurantService) SetNotificationService(notifSvc notification.NotificationService) {
+	s.notifSvc = notifSvc
 }
 
 func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Client, searchClient *search.SearchClient) RestaurantService {
@@ -377,11 +395,32 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		}
 		u["logo_url"] = restoFixNullable(*logo)
 	}
+	if phone := restoFixTrimmed(req.Phone); phone != nil {
+		if *phone == "" {
+			u["phone"] = nil
+		} else {
+			norm := normalizeBDPhone(*phone)
+			if !isValidBDMobile(norm) {
+				return nil, restoFixBadField("invalid_phone", "Valid Bangladeshi mobile number is required (01XXXXXXXXX) | সঠিক বাংলাদেশী মোবাইল নম্বর আবশ্যক (০১XXXXXXXXX)")
+			}
+			u["phone"] = "+88" + norm
+		}
+	}
 	if addr := restoFixTrimmed(req.FullAddress); addr != nil {
 		if len(*addr) > 1000 {
 			return nil, restoFixBadField("invalid_address", "Address is too long | ঠিকানা অনেক বড়")
 		}
 		u["full_address"] = restoFixNullable(*addr)
+	}
+	if req.Latitude != nil && req.Longitude != nil {
+		lat := math.Round(*req.Latitude*1e6) / 1e6
+		lng := math.Round(*req.Longitude*1e6) / 1e6
+		if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
+			lat < 20.5 || lat > 26.7 || lng < 88.0 || lng > 92.8 {
+			return nil, restoFixBadField("invalid_coordinates", "Coordinates must be inside Bangladesh (lat 20.5-26.7, lng 88.0-92.8) | স্থানাঙ্ক অবশ্যই বাংলাদেশের অভ্যন্তরে হতে হবে (অক্ষাংশ ২০.৫-২৬.৭, দ্রাঘিমাংশ ৮৮.০-৯২.৮)")
+		}
+		u["location"] = gorm.Expr(`ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography`, lng, lat)
+		u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb`)
 	}
 	if req.AvgPrepTime != nil {
 		switch {

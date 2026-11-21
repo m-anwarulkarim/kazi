@@ -42,7 +42,7 @@ type RestaurantRepository interface {
 	GetMerchantOnboardingByUserID(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
 	GetMerchantOnboardingByID(ctx context.Context, id uuid.UUID) (*models.MerchantOnboardingApplication, error)
 	UpdateMerchantOnboarding(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
-	ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error
+	ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID, force bool, reason string) error
 
 	// Analytics
 	GetAnalyticsSummary(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error)
@@ -75,6 +75,7 @@ type RestaurantRepository interface {
 	// Promotions
 	CreatePromotion(ctx context.Context, promo *models.MerchantPromotion) error
 	GetPromotionsByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantPromotion, error)
+	GetPromotionByID(ctx context.Context, merchantID, promoID uuid.UUID) (*models.MerchantPromotion, error)
 	UpdatePromotion(ctx context.Context, promoID uuid.UUID, updates map[string]interface{}) error
 	DeletePromotion(ctx context.Context, promoID uuid.UUID) error
 
@@ -250,7 +251,39 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").
 		Find(&categories).Error
-	return categories, err
+	if err != nil {
+		return nil, err
+	}
+	// Dishes added without a category must still reach customers: the merchant dashboard already
+	// shows them (GetMerchantMenuAll), so the public menu has to list them as well.
+	return r.withUncategorized(ctx, merchantID, categories)
+}
+
+// withUncategorized appends an "Uncategorized" group holding the merchant's active products that
+// have no category, so a dish is never orphaned (no category yet, or its category was deleted).
+func (r *restaurantRepository) withUncategorized(ctx context.Context, merchantID uuid.UUID, categories []models.ProductCategory) ([]models.ProductCategory, error) {
+	var uncategorized []models.Product
+	if err := r.db.WithContext(ctx).
+		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL", merchantID).
+		Order("sort_order ASC, created_at DESC").
+		Preload("Variants.Options").
+		Preload("Addons").
+		Find(&uncategorized).Error; err != nil {
+		return nil, err
+	}
+	if len(uncategorized) == 0 {
+		return categories, nil
+	}
+	nameBn := "অন্যান্য"
+	return append(categories, models.ProductCategory{
+		ID:         uuid.Nil,
+		MerchantID: merchantID,
+		Name:       "Uncategorized",
+		NameBn:     &nameBn,
+		SortOrder:  999,
+		IsActive:   true,
+		Products:   uncategorized,
+	}), nil
 }
 
 // GetMerchantMenuAll returns all active products including temporarily unavailable items
@@ -270,26 +303,7 @@ func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantI
 	}
 
 	// Include any active uncategorized products so dishes are never orphaned when a category is deleted
-	var uncategorized []models.Product
-	_ = r.db.WithContext(ctx).
-		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL", merchantID).
-		Order("sort_order ASC, created_at DESC").
-		Preload("Variants.Options").
-		Preload("Addons").
-		Find(&uncategorized).Error
-	if len(uncategorized) > 0 {
-		nameBn := "অন্যান্য"
-		categories = append(categories, models.ProductCategory{
-			ID:         uuid.Nil,
-			MerchantID: merchantID,
-			Name:       "Uncategorized",
-			NameBn:     &nameBn,
-			SortOrder:  999,
-			IsActive:   true,
-			Products:   uncategorized,
-		})
-	}
-	return categories, nil
+	return r.withUncategorized(ctx, merchantID, categories)
 }
 
 func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error) {

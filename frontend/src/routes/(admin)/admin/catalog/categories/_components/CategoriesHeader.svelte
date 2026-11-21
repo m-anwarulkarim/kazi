@@ -3,7 +3,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Layers, Plus, Package } from "lucide-svelte";
 
-  let { activeTab, categories, openCreateGlobalModal }: { activeTab: any; categories: any; openCreateGlobalModal: any } = $props();
+  import type { ActiveTab } from '../_lib/types.js';
+  let { activeTab, openCreateGlobalModal }: { activeTab: ActiveTab; openCreateGlobalModal: () => void } = $props();
 </script>
 
 <!-- Page Header -->
@@ -48,15 +49,6 @@
           <span>{t("admin_cat_add_btn")}</span>
         </Button>
       </a>
-    {:else}
-      <Button
-        type="button"
-        onclick={openCreateGlobalModal}
-        class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
-      >
-        <Plus class="w-4 h-4" />
-        <span>নতুন গ্লোবাল ক্যাটাগরি</span>
-      </Button>
     {/if}
   </div>
 </div>

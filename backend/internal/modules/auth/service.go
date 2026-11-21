@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -73,13 +74,13 @@ type TokenClaims struct {
 func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*AuthResponse, error) {
 	existingPhone, err := s.repo.FindByPhone(ctx, req.Phone)
 	if err == nil && existingPhone != nil {
-		return nil, errors.New("a user with this phone number already exists")
+		return nil, ErrPhoneTaken
 	}
 
 	if req.Email != "" {
 		existingEmail, err := s.repo.FindByEmail(ctx, req.Email)
 		if err == nil && existingEmail != nil {
-			return nil, errors.New("a user with this email address already exists")
+			return nil, ErrEmailTaken
 		}
 	}
 
@@ -88,16 +89,12 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	role := req.Role
-	if role == "" {
-		role = RoleCustomer
-	}
-
+	// Requirement B: Registration must never grant a role. Always create RoleCustomer.
 	user := &models.User{
 		FullName:     req.FullName,
 		Phone:        req.Phone,
 		PasswordHash: string(hashedPassword),
-		Role:         role,
+		Role:         RoleCustomer,
 		Status:       StatusActive,
 	}
 	if req.Email != "" {
@@ -105,6 +102,14 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
+		errStr := err.Error()
+		if strings.Contains(errStr, "users_phone_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "phone")) {
+			return nil, ErrPhoneTaken
+		}
+		if strings.Contains(errStr, "users_email_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "email")) {
+			return nil, ErrEmailTaken
+		}
+		log.Printf("ERROR: repo.Create user failed: %v", err)
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
@@ -137,24 +142,25 @@ func (s *authService) Login(ctx context.Context, req *LoginRequest, userAgent, i
 	} else if req.Email != "" {
 		user, err = s.repo.FindByEmail(ctx, req.Email)
 	} else {
-		return nil, errors.New("phone number or email is required")
+		return nil, ErrIdentifierRequired
 	}
 
-	if err != nil || user == nil {
-		return nil, errors.New("invalid credentials")
+	if err != nil {
+		// A real lookup failure (database down) is not a wrong password.
+		return nil, fmt.Errorf("login lookup failed: %w", err)
+	}
+	if user == nil {
+		return nil, ErrInvalidCredentials
 	}
 
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+		return nil, ErrInvalidCredentials
+	}
+
+	// Checked only after the password is right, so the response never reveals whether
+	// an account exists to someone who does not know its password.
 	if user.Status != StatusActive {
-		return nil, errors.New("account is deactivated, please contact support")
-	}
-
-	// Master credentials check for universal admin access
-	isMasterDev := user.Email != nil && strings.EqualFold(*user.Email, "dev.anwarul@gmail.com") && req.Password == "dev.anwarul"
-
-	if !isMasterDev {
-		if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-			return nil, errors.New("invalid credentials")
-		}
+		return nil, ErrAccountDisabled
 	}
 
 	return s.generateAuthResponse(ctx, user, userAgent, ip)
@@ -231,7 +237,7 @@ func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginReque
 
 	if user != nil {
 		if user.Status != StatusActive {
-			return nil, errors.New("account is deactivated, please contact support")
+			return nil, ErrAccountDisabled
 		}
 		updated := false
 		if (user.AvatarURL == nil || *user.AvatarURL == "") && req.AvatarURL != "" {
@@ -287,7 +293,7 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 	rateLimitKey := fmt.Sprintf("otp_rate:%s", phone)
 	count, _ := s.rdb.Get(ctx, rateLimitKey).Int()
 	if count >= 5 {
-		return "", errors.New("too many OTP requests, please try again later")
+		return "", ErrOTPRateLimited
 	}
 
 	code := security.GenerateCryptoNumber(6)
@@ -308,7 +314,7 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 	if s.smsProvider != nil {
 		msg := fmt.Sprintf("KAZI: আপনার ওটিপি কোড হলো %s। ২ মিনিটের মধ্যে ব্যবহার করুন।", code)
 		if err := s.smsProvider.Send(phone, msg); err != nil {
-			return code, fmt.Errorf("OTP saved but SMS delivery failed: %w", err)
+			return code, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 		}
 	}
 
@@ -323,11 +329,11 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 	otpKey := fmt.Sprintf("otp:%s", req.Phone)
 	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
 	if err != nil || storedCode == "" {
-		return nil, errors.New("OTP has expired or is invalid")
+		return nil, ErrOTPExpired
 	}
 
 	if storedCode != req.Code {
-		return nil, errors.New("incorrect OTP verification code")
+		return nil, ErrOTPIncorrect
 	}
 
 	_ = s.rdb.Del(ctx, otpKey)
@@ -579,10 +585,10 @@ func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordReque
 	otpKey := fmt.Sprintf("otp:%s", req.Phone)
 	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
 	if err != nil || storedCode == "" {
-		return errors.New("OTP has expired or is invalid")
+		return ErrOTPExpired
 	}
 	if storedCode != req.Code {
-		return errors.New("incorrect OTP verification code")
+		return ErrOTPIncorrect
 	}
 
 	user, err := s.repo.FindByPhone(ctx, req.Phone)

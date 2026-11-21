@@ -2,6 +2,7 @@ package logistics
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -37,13 +38,23 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		// Onboarding (Applicant)
 		protected.Post("/onboarding/apply", h.SubmitOnboarding)
 		protected.Post("/onboarding/upload-doc", h.UploadOnboardingDoc)
+		protected.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		protected.Get("/onboarding/status", h.GetOnboardingStatus)
+		protected.Get("/onboarding/check-nid", h.CheckNIDAvailability)
 
 		// Onboarding (Admin Review)
 		protected.Group(func(adminOnly chi.Router) {
 			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
 			adminOnly.Get("/onboarding/applications", h.ListOnboardingApplications)
 			adminOnly.Post("/onboarding/review", h.ReviewOnboarding)
+
+			// Admin Rider Incentives & Quests
+			adminOnly.Get("/admin/incentives", h.AdminGetIncentives)
+			adminOnly.Post("/admin/incentives", h.AdminCreateIncentive)
+			adminOnly.Put("/admin/incentives/{id}", h.AdminUpdateIncentive)
+			adminOnly.Patch("/admin/incentives/{id}/toggle", h.AdminToggleIncentive)
+			adminOnly.Delete("/admin/incentives/{id}", h.AdminDeleteIncentive)
+			adminOnly.Get("/admin/incentives/{id}/participants", h.AdminGetIncentiveParticipants)
 		})
 
 		// SOS
@@ -84,6 +95,11 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Put("/drivers/batch/items/{id}", h.UpdateBatchItem)
 		protected.Post("/drivers/batch/{id}/complete", h.CompleteBatch)
 
+		// Working Zone
+		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
+		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
+		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
+
 		// Heatmap
 		protected.Get("/drivers/heatmap", h.GetDemandHeatmap)
 
@@ -119,66 +135,137 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 func (h *LogisticsHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
 		return
 	}
 	var req SubmitOnboardingRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
 		return
 	}
 	app, err := h.service.SubmitOnboarding(r.Context(), userID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		logisticsFail(w, "SubmitOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Onboarding application submitted", app)
+	response.Success(w, http.StatusCreated, "Onboarding application submitted | অনবোর্ডিং আবেদন জমা হয়েছে", app)
 }
 
 func (h *LogisticsHandler) ListActiveCities(w http.ResponseWriter, r *http.Request) {
 	cities, err := h.service.ListActiveCities(r.Context())
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		log.Printf("[logistics] ListActiveCities: %v", err)
+		response.Error(w, http.StatusInternalServerError, "Failed to load active cities | সক্রিয় শহর লোড ব্যর্থ হয়েছে")
 		return
 	}
-	response.Success(w, http.StatusOK, "Active cities retrieved", cities)
+	response.Success(w, http.StatusOK, "Active cities retrieved | সক্রিয় শহর প্রাপ্ত হয়েছে", cities)
 }
 
 func (h *LogisticsHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
 		return
 	}
 	var req UploadOnboardingDocRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
 		return
 	}
 	app, err := h.service.UploadOnboardingDoc(r.Context(), userID, &req)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		logisticsFail(w, "UploadOnboardingDoc", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Document uploaded successfully", app)
+	response.Success(w, http.StatusOK, "Document uploaded successfully | ডকুমেন্ট সফলভাবে আপলোড হয়েছে", app)
+}
+
+// SubmitOnboardingForReview is the applicant's explicit "Submit for review" action.
+func (h *LogisticsHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+	app, err := h.service.SubmitOnboardingForReview(r.Context(), userID)
+	if err != nil {
+		logisticsFail(w, "SubmitOnboardingForReview", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Application submitted for review | আবেদন রিভিউয়ের জন্য জমা হয়েছে", DriverOnboardingStatusResponse{
+		DriverOnboardingApplication: *app,
+		MissingDocuments:            computeRiderMissingDocs(app),
+	})
+}
+
+func computeRiderMissingDocs(app *models.DriverOnboardingApplication) []string {
+	if app.Status == models.OnboardingApproved {
+		return []string{}
+	}
+	missing := make([]string, 0)
+	if app.NIDFrontURL == nil || strings.TrimSpace(*app.NIDFrontURL) == "" {
+		missing = append(missing, "nid_front")
+	}
+	if app.NIDBackURL == nil || strings.TrimSpace(*app.NIDBackURL) == "" {
+		missing = append(missing, "nid_back")
+	}
+	if app.LicenseURL == nil || strings.TrimSpace(*app.LicenseURL) == "" {
+		missing = append(missing, "license")
+	}
+	if app.VehiclePhotoURL == nil || strings.TrimSpace(*app.VehiclePhotoURL) == "" {
+		missing = append(missing, "vehicle_photo")
+	}
+	if app.SelfieURL == nil || strings.TrimSpace(*app.SelfieURL) == "" {
+		missing = append(missing, "selfie")
+	}
+	return missing
 }
 
 func (h *LogisticsHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
 		return
 	}
 	app, err := h.service.GetOnboardingStatus(r.Context(), userID)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		log.Printf("[logistics] GetOnboardingStatus: %v", err)
+		response.Error(w, http.StatusInternalServerError, "Failed to get onboarding status | অনবোর্ডিং স্ট্যাটাস আনতে ব্যর্থ হয়েছে")
 		return
 	}
 	if app == nil {
-		response.Success(w, http.StatusOK, "No onboarding application found", nil)
+		response.Success(w, http.StatusOK, "No onboarding application found | কোনো অনবোর্ডিং আবেদন পাওয়া যায়নি", nil)
 		return
 	}
-	response.Success(w, http.StatusOK, "Onboarding status retrieved", app)
+	missing := computeRiderMissingDocs(app)
+	resp := DriverOnboardingStatusResponse{
+		DriverOnboardingApplication: *app,
+		MissingDocuments:            missing,
+	}
+	response.Success(w, http.StatusOK, "Onboarding status retrieved | অনবোর্ডিং স্ট্যাটাস প্রাপ্ত হয়েছে", resp)
+}
+
+func (h *LogisticsHandler) CheckNIDAvailability(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+	nid := strings.TrimSpace(r.URL.Query().Get("nid"))
+	if nid == "" {
+		response.JSON(w, http.StatusOK, map[string]interface{}{"nid_taken": false})
+		return
+	}
+	taken, err := h.service.CheckNIDTaken(r.Context(), userID, nid)
+	if err != nil {
+		response.JSON(w, http.StatusOK, map[string]interface{}{"nid_taken": false})
+		return
+	}
+	msg := ""
+	if taken {
+		msg = "NID number is already registered to another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন"
+	}
+	response.JSON(w, http.StatusOK, map[string]interface{}{"nid_taken": taken, "nid_message": msg})
 }
 
 func (h *LogisticsHandler) ListOnboardingApplications(w http.ResponseWriter, r *http.Request) {
@@ -199,19 +286,19 @@ func (h *LogisticsHandler) ListOnboardingApplications(w http.ResponseWriter, r *
 func (h *LogisticsHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Request) {
 	reviewerID := middleware.GetUserID(r)
 	if reviewerID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
 		return
 	}
 	var req ReviewOnboardingRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
 		return
 	}
 	if err := h.service.ReviewOnboarding(r.Context(), reviewerID, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		logisticsFail(w, "ReviewOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Onboarding application reviewed", nil)
+	response.Success(w, http.StatusOK, "Onboarding application reviewed | অনবোর্ডিং আবেদন পর্যালোচনা সম্পন্ন হয়েছে", nil)
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────

@@ -10,7 +10,7 @@ import (
 // ── Onboarding ──────────────────────────────────────────────────────
 
 type SubmitOnboardingRequest struct {
-	VehicleType   string `json:"vehicle_type" validate:"required,oneof=bicycle motorcycle car van truck ev_bike ev_car"`
+	VehicleType   string `json:"vehicle_type" validate:"required"`
 	VehicleNumber string `json:"vehicle_number,omitempty"`
 	LicenseNumber string `json:"license_number,omitempty"`
 	LicenseExpiry string `json:"license_expiry,omitempty"` // YYYY-MM-DD
@@ -19,14 +19,21 @@ type SubmitOnboardingRequest struct {
 }
 
 type UploadOnboardingDocRequest struct {
-	DocType string `json:"doc_type" validate:"required,oneof=nid_front nid_back license vehicle_photo selfie"`
+	DocType string `json:"doc_type" validate:"required"`
 	FileURL string `json:"file_url" validate:"required"`
 }
 
 type ReviewOnboardingRequest struct {
 	ApplicationID string `json:"application_id" validate:"required,uuid"`
-	Action        string `json:"action" validate:"required,oneof=approve reject"`
+	Action        string `json:"action" validate:"required,oneof=approve reject under_review"`
 	Reason        string `json:"reason,omitempty"`
+	Force         bool   `json:"force,omitempty"`
+	NIDVerified   bool   `json:"nid_verified,omitempty"`
+}
+
+type DriverOnboardingStatusResponse struct {
+	models.DriverOnboardingApplication
+	MissingDocuments []string `json:"missing"`
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────

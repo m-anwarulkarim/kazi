@@ -359,13 +359,23 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		Name:          req.Name,
 		Price:         ToPaisa(req.BasePrice),
 		IsAvailable:   req.IsAvailable,
+		IsFeatured:    req.IsFeatured,
 		TrackStock:    req.TrackStock,
 		StockQuantity: req.StockQty,
 		SortOrder:     req.SortOrder,
 		Status:        "active",
 	}
+	if req.NameBn != "" {
+		item.NameBn = &req.NameBn
+	}
+	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
+		item.PrepTimeMin = req.PrepTimeMin
+	}
 	if req.Description != "" {
 		item.Description = &req.Description
+	}
+	if req.DescriptionBn != "" {
+		item.DescriptionBn = &req.DescriptionBn
 	}
 	if req.SKU != "" {
 		item.SKU = &req.SKU
@@ -402,14 +412,25 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	item.MerchantID = req.MerchantID
 	item.CategoryID = req.CategoryID
 	item.Name = req.Name
+	if req.NameBn != "" {
+		item.NameBn = &req.NameBn
+	}
 	item.Price = ToPaisa(req.BasePrice)
 	item.IsAvailable = req.IsAvailable
+	item.IsFeatured = req.IsFeatured
 	item.TrackStock = req.TrackStock
 	item.StockQuantity = req.StockQty
 	item.SortOrder = req.SortOrder
 
+	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
+		item.PrepTimeMin = req.PrepTimeMin
+	}
+
 	if req.Description != "" {
 		item.Description = &req.Description
+	}
+	if req.DescriptionBn != "" {
+		item.DescriptionBn = &req.DescriptionBn
 	}
 	if req.SKU != "" {
 		item.SKU = &req.SKU
@@ -417,10 +438,14 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	if req.CompareAt > 0 {
 		cp := ToPaisa(req.CompareAt)
 		item.CompareAtPrice = &cp
+	} else {
+		item.CompareAtPrice = nil
 	}
 	if req.CostPrice > 0 {
 		cp := ToPaisa(req.CostPrice)
 		item.CostPrice = &cp
+	} else {
+		item.CostPrice = nil
 	}
 	if len(req.DietaryTags) > 0 {
 		item.DietaryTags = models.StringArr(req.DietaryTags)

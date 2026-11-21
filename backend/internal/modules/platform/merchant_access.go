@@ -22,6 +22,7 @@ import (
 //	nearby-riders        owner, manager, cashier, kitchen, admin
 //	dispatch-rider       owner, manager, cashier, kitchen, admin  (kitchen may call a rider for a ready order)
 //	book-rider (paid)    owner, manager, cashier, admin           (kitchen must not spend money)
+//	book-rider/estimate  owner, manager, cashier, admin           (same as booking; read-only fee preview)
 //	rider-requests       owner, manager, cashier, admin           (contains customer phones and fees)
 //	legacy resolveMerchantID callers (ads, catalog): owner, manager, admin
 const (

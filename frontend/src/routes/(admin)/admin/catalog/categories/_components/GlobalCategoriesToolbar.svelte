@@ -5,7 +5,13 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Plus, Search, RefreshCw, X } from "lucide-svelte";
 
-  let { loading, globalSearchQuery = $bindable(), globalStatusFilter = $bindable(), loadAllData, openCreateGlobalModal }: { loading: any; globalSearchQuery: any; globalStatusFilter: any; loadAllData: any; openCreateGlobalModal: any } = $props();
+  let { loading, globalSearchQuery = $bindable(), globalStatusFilter = $bindable(), loadAllData, openCreateGlobalModal }: {
+    loading: boolean;
+    globalSearchQuery: string;
+    globalStatusFilter: string;
+    loadAllData: () => void;
+    openCreateGlobalModal: () => void;
+  } = $props();
 </script>
 
 <!-- Global Categories Toolbar -->

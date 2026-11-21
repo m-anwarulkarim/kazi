@@ -207,7 +207,7 @@ services:
     image: chrislusf/seaweedfs:latest
     container_name: kazi_seaweedfs
     restart: unless-stopped
-    command: server -s3 -dir=/data -volume.max=5 -master.volumeSizeLimitMB=512
+    command: server -s3 -dir=/data -volume.max=0 -master.volumeSizeLimitMB=512
     ports:
       - "9000:8333"
       - "9333:9333"

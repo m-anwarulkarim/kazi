@@ -1,4 +1,5 @@
 import { i18n } from '$lib/i18n/index.svelte.js';
+import { localizeToastMessage } from '$lib/utils/toast-i18n';
 
 const envApiUrl =
 	(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PUBLIC_API_URL) ||
@@ -221,3 +222,33 @@ class ApiClient {
 }
 
 export const api = new ApiClient(PUBLIC_API_URL);
+
+/**
+ * Formats API errors and responses into localized user-friendly strings.
+ * Respects backend bilingual format "English | বাংলা".
+ */
+export function formatApiError(err: unknown, fallback?: string): string {
+	let msg = '';
+	if (err instanceof ApiError) {
+		msg = err.message;
+	} else if (err instanceof Error) {
+		msg = err.message;
+	} else if (typeof err === 'string') {
+		msg = err;
+	} else if (err && typeof err === 'object') {
+		if ('message' in err && typeof (err as any).message === 'string') {
+			msg = (err as any).message;
+		} else if ('error' in err && typeof (err as any).error === 'string') {
+			msg = (err as any).error;
+		}
+	}
+
+	if (msg) {
+		const localized = localizeToastMessage(msg);
+		if (typeof localized === 'string' && localized.trim()) {
+			return localized;
+		}
+		return msg;
+	}
+	return fallback || (i18n.isBangla ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error');
+}

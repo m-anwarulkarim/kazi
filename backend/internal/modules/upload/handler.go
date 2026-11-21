@@ -26,14 +26,18 @@ var allowedMIME = map[string]bool{
 }
 
 var allowedFolders = map[string]bool{
-	"avatars":     true,
-	"restaurants": true,
-	"menu":        true,
-	"banners":     true,
-	"products":    true,
-	"onboarding":  true,
-	"deliveries":  true,
-	"general":     true,
+	"avatars":       true,
+	"restaurants":   true,
+	"menu":          true,
+	"banners":       true,
+	"products":      true,
+	"onboarding":    true,
+	"deliveries":    true,
+	"general":       true,
+	"kyb":           true,
+	"prescriptions": true,
+	"reviews":       true,
+	"support":       true,
 }
 
 type UploadHandler struct {

@@ -43,7 +43,8 @@
 		prep_time_avg?: number;
 		avg_prep_time?: number;
 		min_order_amount?: number;
-		config?: { min_order_amount?: number };
+		config?: { min_order_amount?: number; needs_location?: boolean };
+		location?: { lat: number; lng: number };
 		auto_accept_orders?: boolean;
 		commission_rate: number;
 		is_featured?: boolean;
@@ -529,6 +530,20 @@
 		</div>
 	{/if}
 
+	{#if restaurant?.config?.needs_location || (!restaurant?.location?.lat && !restaurant?.location?.lng)}
+		<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-sm" role="alert">
+			<AlertCircle class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+			<div class="space-y-1">
+				<p class="font-bold text-sm text-amber-950 dark:text-amber-100">
+					{tr('Add your store location so customers and riders can find you', 'আপনার স্টোরের লোকেশন যুক্ত করুন যেন কাস্টমার ও রাইডাররা আপনাকে সহজেই খুঁজে পায়')}
+				</p>
+				<p class="text-amber-800 dark:text-amber-300">
+					{tr('Your store needs an accurate map location to appear in nearby search results and calculate delivery distances.', 'কাছাকাছি সার্চে স্টোর দৃশ্যমান করতে এবং ডেলিভারি দূরত্ব ও ভাড়া সঠিকভাবে নির্ধারণে সঠিক লোকেশন প্রয়োজন।')}
+				</p>
+			</div>
+		</div>
+	{/if}
+
 	{#if loading}
 		<div class="py-24 text-center">
 			<div
@@ -546,7 +561,7 @@
 					class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3"
 				>
 					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
-					<span>রেস্তোরাঁ পরিচিতি ও ইনফো</span>
+					<span>{tr('Restaurant profile & info', 'রেস্তোরাঁ পরিচিতি ও ইনফো')}</span>
 				</div>
 
 				<!-- Logo & Banner Upload -->
@@ -608,7 +623,7 @@
 							>
 								<ImagePlus class="w-5 h-5 text-slate-300 dark:text-slate-600" />
 								<span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium"
-									>কভার ব্যানার আপলোড করুন</span
+									>{tr('Upload cover banner', 'কভার ব্যানার আপলোড করুন')}</span
 								>
 							</div>
 						{/if}
@@ -624,7 +639,7 @@
 					</button>
 				</div>
 				<p class="text-[11px] text-slate-400 dark:text-slate-500">
-					বাম দিকে লোগো (১:১ রেশিও), ডানে কভার ব্যানার (১৬:৯ রেশিও)। সর্বোচ্চ ৫MB।
+					{tr('Logo on the left (1:1 ratio), cover banner on the right (16:9 ratio). Maximum 5 MB.', 'বাম দিকে লোগো (১:১ রেশিও), ডানে কভার ব্যানার (১৬:৯ রেশিও)। সর্বোচ্চ ৫MB।')}
 				</p>
 				{#if restaurant.logo_url || restaurant.banner_url}
 					<div class="flex flex-wrap gap-2">
@@ -655,7 +670,7 @@
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>রেস্তোরাঁর প্রাতিষ্ঠানিক নাম</span
+						>{tr('Business / Store Name', 'রেস্তোরাঁর প্রাতিষ্ঠানিক নাম')}</span
 					>
 					<div
 						class="text-sm font-bold text-slate-900 dark:text-white p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
@@ -667,25 +682,25 @@
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>ঠিকানা ও লোকেশন</span
+						>{tr('Address & Location', 'ঠিকানা ও লোকেশন')}</span
 					>
 					<div
 						class="text-xs text-slate-700 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
 					>
 						<MapPin class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-						<span>{restaurant.full_address || 'ধানমন্ডি, ঢাকা'}</span>
+						<span>{restaurant.full_address || (i18n.isBangla ? 'ধানমন্ডি, ঢাকা' : 'Dhanmondi, Dhaka')}</span>
 					</div>
 				</div>
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>প্ল্যাটফর্ম কমিশন রেট</span
+						>{tr('Platform Commission Rate', 'প্ল্যাটফর্ম কমিশন রেট')}</span
 					>
 					<div
 						class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center gap-2"
 					>
 						<Percent class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-						<span>{restaurant.commission_rate}% (স্ট্যান্ডার্ড মার্চেন্ট পার্টনার টিয়ার)</span>
+						<span>{restaurant.commission_rate}% ({tr('Standard Merchant Partner Tier', 'স্ট্যান্ডার্ড মার্চেন্ট পার্টনার টিয়ার')})</span>
 					</div>
 				</div>
 			</div>

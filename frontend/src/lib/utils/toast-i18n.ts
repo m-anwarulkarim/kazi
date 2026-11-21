@@ -355,6 +355,22 @@ export function localizeToastMessage(msg: unknown): unknown {
 
 	const isBn = i18n.isBangla;
 
+	// Handle backend / system bilingual format "<English> | <বাংলা>"
+	if (trimmed.includes('|')) {
+		const parts = trimmed.split('|').map((s) => s.trim()).filter(Boolean);
+		if (parts.length >= 2) {
+			const bnPart = parts.find((p) => BN_REGEX.test(p));
+			const enPart = parts.find((p) => !BN_REGEX.test(p));
+			if (isBn && bnPart) {
+				return localizeToastMessage(bnPart);
+			} else if (!isBn && enPart) {
+				return localizeToastMessage(enPart);
+			}
+			const fallbackPart = isBn ? parts[parts.length - 1] : parts[0];
+			return localizeToastMessage(fallbackPart);
+		}
+	}
+
 	if (!isBn) {
 		// Target language is English
 		if (BN_REGEX.test(trimmed)) {

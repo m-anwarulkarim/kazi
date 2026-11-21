@@ -5,6 +5,15 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { i18n } from "$lib/i18n/index.svelte.js";
+	import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
+	import {
+	  describeAuthFailure,
+	  missingCredentialsFeedback,
+	  portalAccessFeedback,
+	  wrongPortalFeedback,
+	  type AuthFeedback,
+	} from "$lib/auth/login-feedback";
 	import {
 		Store,
 		UtensilsCrossed,
@@ -26,6 +35,7 @@
 	let loginInput = $state('');
 	let loginPassword = $state('');
 	let showPassword = $state(false);
+	let feedback = $state<AuthFeedback | null>(null);
 
 	let redirectTo = $derived(page.url.searchParams.get('redirect') || '/merchant');
 
@@ -35,30 +45,41 @@
 		}
 	});
 
-	function fillMasterDev() {
-		loginInput = 'dev.anwarul@gmail.com';
-		loginPassword = 'dev.anwarul';
-		toast.info('মাস্টার কিচেন ক্রেডেনশিয়াল পূরণ করা হয়েছে (Kazi Master Kitchen)');
-	}
-
 	async function handleMerchantLogin() {
-		if (!loginInput.trim() || !loginPassword.trim()) {
-			toast.error('ফোন নম্বর বা ইমেইল এবং পাসওয়ার্ড দিন');
-			return;
-		}
+	  feedback = null;
+	  const hasId = loginInput.trim() !== "";
+	  const hasPass = loginPassword.trim() !== "";
+	  if (!hasId || !hasPass) {
+	    feedback = missingCredentialsFeedback(
+	      i18n.isBangla,
+	      !hasId && !hasPass ? "both" : !hasId ? "identifier" : "password",
+	    );
+	    return;
+	  }
 
-		const result = await auth.login(loginInput.trim(), loginPassword.trim());
-		if (result.success) {
-			if (!auth.isMerchant) {
-				toast.info('আপনার অ্যাকাউন্টটি মার্চেন্ট হিসেবে সক্রিয় নয়। অনবোর্ডিং বা আবেদন পেজে নিয়ে যাওয়া হচ্ছে...');
-				goto('/merchant/onboarding');
-				return;
-			}
-			toast.success('মার্চেন্ট ড্যাশবোর্ডে স্বাগতম!');
-			goto(redirectTo);
-		} else {
-			toast.error(result.error || 'মার্চেন্ট লগইন ব্যর্থ হয়েছে');
-		}
+	  const result = await auth.login(loginInput.trim(), loginPassword.trim());
+	  if (!result.success) {
+	    feedback = describeAuthFailure(
+	      { status: result.status, code: result.code, message: result.error },
+	      i18n.isBangla,
+	    );
+	    return;
+	  }
+
+	  if (!auth.isMerchant) {
+	    const role = auth.role;
+	    // Immediately sign out so non-merchant accounts are not kept authenticated in the merchant portal
+	    auth.logout();
+	    if (role !== "customer") {
+	      feedback = wrongPortalFeedback("merchant", role, i18n.isBangla);
+	      return;
+	    }
+	    // A customer attempting to access the merchant portal: show clear notice with action to sign up as merchant
+	    feedback = portalAccessFeedback("merchant", i18n.isBangla);
+	    return;
+	  }
+	  toast.success(i18n.isBangla ? "মার্চেন্ট ড্যাশবোর্ডে স্বাগতম!" : "Welcome to your merchant dashboard!");
+	  goto(redirectTo);
 	}
 </script>
 
@@ -117,24 +138,6 @@
 				</p>
 			</div>
 
-			<!-- Quick Fill Developer Account Button -->
-			<div class="mb-5 p-3 rounded-2xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-between gap-2">
-				<div class="flex items-center gap-2 min-w-0">
-					<Sparkles class="w-4 h-4 text-amber-400 shrink-0" />
-					<div class="text-left min-w-0">
-						<p class="text-[11px] font-bold text-white truncate">মাস্টার কিচেন (`dev.anwarul`)</p>
-						<p class="text-[10px] text-orange-300 truncate">Kazi Master Kitchen লিংক সহ</p>
-					</div>
-				</div>
-				<button
-					type="button"
-					onclick={fillMasterDev}
-					class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-[11px] transition-all shrink-0 cursor-pointer shadow-xs active:scale-95"
-				>
-					অটো পূরণ
-				</button>
-			</div>
-
 			<!-- Form Inputs -->
 			<form onsubmit={(e) => { e.preventDefault(); handleMerchantLogin(); }} class="space-y-4">
 				<div class="space-y-1.5">
@@ -147,8 +150,10 @@
 						<input
 							id="merchant-login-id"
 							bind:value={loginInput}
+							oninput={() => (feedback = null)}
+							autocomplete="username"
 							type="text"
-							placeholder="dev.anwarul@gmail.com অথবা 01XXXXXXXXX"
+							placeholder="merchant@kazi.com অথবা 01XXXXXXXXX"
 							class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:bg-white/[0.08] transition-all"
 						/>
 					</div>
@@ -161,6 +166,8 @@
 						<input
 							id="merchant-login-pass"
 							bind:value={loginPassword}
+							oninput={() => (feedback = null)}
+							autocomplete="current-password"
 							type={showPassword ? 'text' : 'password'}
 							placeholder="মার্চেন্ট পাসওয়ার্ড দিন"
 							class="w-full pl-10 pr-11 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:bg-white/[0.08] transition-all"
@@ -179,6 +186,8 @@
 					</div>
 				</div>
 
+				<AuthAlert {feedback} variant="dark" onDismiss={() => (feedback = null)} />
+
 				<Button
 					type="submit"
 					disabled={auth.loading}
@@ -192,6 +201,16 @@
 						<span>মার্চেন্ট ড্যাশবোর্ডে প্রবেশ করুন</span>
 					{/if}
 				</Button>
+
+				<div class="text-center pt-1">
+					<a
+						href="/merchant/onboarding"
+						class="text-xs text-amber-400 hover:text-amber-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors text-center"
+					>
+						<span>New here? Apply as a partner / নতুন? পার্টনার হিসেবে আবেদন করুন</span>
+						<ArrowRight class="w-3.5 h-3.5" />
+					</a>
+				</div>
 			</form>
 
 			<!-- New Merchant Onboarding / Registration Callout -->

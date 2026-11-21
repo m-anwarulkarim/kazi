@@ -3,6 +3,12 @@ import { api } from '$lib/api';
 import { auth } from '$lib/stores/auth.svelte';
 import { toast } from 'svelte-sonner';
 import type { Notification } from '$lib/types';
+import {
+	showDesktopNotification,
+	requestDesktopNotificationPermission,
+	registerServiceWorker
+} from '$lib/utils/desktop-notification';
+import { notificationSound } from '$lib/utils/notification-sound';
 
 function parseNotificationData(raw: unknown): Record<string, unknown> | undefined {
 	if (raw == null) return undefined;
@@ -164,6 +170,9 @@ class NotificationStore {
 		const normalized = normalizeNotification(notification);
 		this.items = [normalized, ...this.items];
 
+		// Play synthesized Web Audio chime / loud urgent alert
+		notificationSound.playByType(normalized.type);
+
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('kazi:new-notification', { detail: normalized }));
 		}
@@ -185,32 +194,17 @@ class NotificationStore {
 			});
 		}
 
-		if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-			try {
-				const nativeNotif = new Notification(normalized.title, {
-					body: normalized.message,
-					icon: '/favicon.svg',
-					badge: '/favicon.svg',
-					tag: normalized.id
-				});
-				if (linkUrl) {
-					nativeNotif.onclick = () => {
-						window.focus();
-						goto(linkUrl);
-					};
-				}
-			} catch {
-				// ignore if notification constructor fails in certain contexts
-			}
-		}
+		// Trigger real native OS desktop notification (Windows Action Center banner)
+		showDesktopNotification(normalized.title, {
+			body: normalized.message,
+			tag: normalized.id,
+			linkUrl
+		});
 	}
 
 	async requestPushPermission(): Promise<boolean> {
-		if (typeof window === 'undefined' || !('Notification' in window)) return false;
-		if (Notification.permission === 'granted') return true;
-		if (Notification.permission === 'denied') return false;
-		const result = await Notification.requestPermission();
-		return result === 'granted';
+		const res = await requestDesktopNotificationPermission();
+		return res === 'granted';
 	}
 }
 

@@ -210,6 +210,7 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 
 	one := []OrderResponse{*ToOrderResponse(orderRecord)}
 	EnrichOrderGeo(r.Context(), h.db, one)
+	EnrichOrderRider(r.Context(), h.db, one, userID != uuid.Nil)
 	h.service.DecorateCustomerETA(r.Context(), one)
 	response.Success(w, http.StatusOK, "Order details", &one[0])
 }
@@ -323,6 +324,10 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.CanUpdateOrderStatus(r.Context(), userID, middleware.GetUserRole(r), orderID, req.Status); err != nil {
+		if errors.Is(err, ErrAwaitingPayment) {
+			response.Error(w, http.StatusConflict, err.Error(), map[string]interface{}{"code": "awaiting_payment"})
+			return
+		}
 		if strings.Contains(err.Error(), "unauthorized") {
 			response.Error(w, http.StatusForbidden, err.Error())
 			return

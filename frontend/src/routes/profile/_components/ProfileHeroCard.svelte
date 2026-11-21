@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Camera, Check, Gift, Mail, Phone, RefreshCw, Tag, Wallet } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
   import type { FoodpandaTab, UserProfile } from "../_lib/types";
 
   interface Props {
@@ -18,6 +20,18 @@
     profile,
     uploadingAvatar,
   }: Props = $props();
+
+  // Who this account is, from the signed-in user's real role.
+  const roleBadge = $derived.by(() => {
+    const bn = i18n.isBangla;
+    if (auth.user?.role === "super_admin" || auth.user?.role === "admin")
+      return { label: bn ? "অ্যাডমিন" : "Admin", cls: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300" };
+    if (auth.isMerchant)
+      return { label: bn ? "মার্চেন্ট" : "Merchant", cls: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300" };
+    if (auth.isRider)
+      return { label: bn ? "রাইডার" : "Rider", cls: "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300" };
+    return { label: bn ? "কাস্টমার" : "Customer", cls: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300" };
+  });
 </script>
 
 			<!-- ======================================================== -->
@@ -62,9 +76,7 @@
 								<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
 									{profile?.full_name || 'আনোয়ারুল করিম'}
 								</h1>
-								<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
-									ভেরিফায়েড কাস্টমার
-								</span>
+								<span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold {roleBadge.cls}" data-testid="role-badge">{roleBadge.label}</span>
 							</div>
 
 							<div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex-wrap font-medium">

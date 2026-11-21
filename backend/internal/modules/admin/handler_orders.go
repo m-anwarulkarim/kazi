@@ -42,6 +42,7 @@ func (h *AdminHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
 		MerchantID:    qs.Get("merchant_id"),
 		DateFrom:      qs.Get("date_from"),
 		DateTo:        qs.Get("date_to"),
+		Archived:      qs.Get("archived") == "1" || qs.Get("archived") == "true",
 	}
 	if p, err := strconv.Atoi(qs.Get("page")); err == nil {
 		q.Page = p

@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"math"
+	"net/http"
 	"strings"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -43,17 +47,99 @@ func (r *restaurantRepository) UpdateMerchantOnboarding(ctx context.Context, id 
 	return r.db.WithContext(ctx).Model(&models.MerchantOnboardingApplication{}).Where("id = ?", id).Updates(updates).Error
 }
 
-func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error {
+func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, appID, reviewerID uuid.UUID, force bool, reason string) error {
 	tx := r.db.WithContext(ctx).Begin()
+	defer func() {
+		if rec := recover(); rec != nil {
+			tx.Rollback()
+			panic(rec)
+		}
+	}()
 
 	var app models.MerchantOnboardingApplication
-	if err := tx.First(&app, "id = ?", appID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&app, "id = ?", appID).Error; err != nil {
 		tx.Rollback()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return restoFixUserErrCode(404, "application_not_found", "Merchant onboarding application not found | মার্চেন্ট অনবোর্ডিং আবেদন পাওয়া যায়নি")
+		}
 		return err
 	}
+
+	// Idempotent: double-approval returns nil without error
 	if app.Status == models.MerchantOnboardingApproved {
 		tx.Rollback()
-		return restoFixUserErrCode(409, "application_approved", "Application is already approved | আবেদন ইতিমধ্যে অনুমোদিত")
+		return nil
+	}
+
+	// 1) Mandatory documents: trade_license, nid_front, nid_back (store_photo optional)
+	docs := make(map[string]string)
+	if app.Documents != nil {
+		_ = json.Unmarshal(app.Documents, &docs)
+	}
+
+	var missing []string
+	if strings.TrimSpace(docs["trade_license"]) == "" {
+		missing = append(missing, "trade_license")
+	}
+	if strings.TrimSpace(docs["nid_front"]) == "" {
+		missing = append(missing, "nid_front")
+	}
+	if strings.TrimSpace(docs["nid_back"]) == "" {
+		missing = append(missing, "nid_back")
+	}
+
+	isForceAudit := false
+	if len(missing) > 0 {
+		var reviewer models.User
+		if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
+			tx.Rollback()
+			return restoFixUserErrCode(401, "unauthorized", "Reviewer user not found | পর্যালোচক পাওয়া যায়নি")
+		}
+
+		if !force {
+			tx.Rollback()
+			return restoFixUserErrData(409, "documents_missing", "Mandatory documents are missing | প্রয়োজনীয় কাগজপত্র আপলোড করা হয়নি", map[string]interface{}{
+				"missing": missing,
+			})
+		}
+
+		if reviewer.Role != "super_admin" {
+			tx.Rollback()
+			return restoFixUserErrCode(403, "super_admin_required", "Only super admin can force approve missing documents | শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন")
+		}
+
+		cleanReason := strings.TrimSpace(reason)
+		if cleanReason == "" {
+			tx.Rollback()
+			return restoFixUserErrCode(400, "reason_required", "A reason is required to force approve with missing documents | অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে কারণ উল্লেখ করা আবশ্যক")
+		}
+
+		isForceAudit = true
+	}
+
+	// 6) Duplicate protection: reject an application whose NID number is already used by an APPROVED merchant/driver of another user (409 {"code":"nid_in_use"})
+	if app.NIDNumber != nil && strings.TrimSpace(*app.NIDNumber) != "" {
+		cleanNID := strings.TrimSpace(*app.NIDNumber)
+
+		var dupMerchantCount int64
+		_ = tx.Model(&models.MerchantOnboardingApplication{}).
+			Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
+			Count(&dupMerchantCount).Error
+
+		var dupDriverCount int64
+		_ = tx.Model(&models.Driver{}).
+			Where("nid_number = ? AND is_verified = true AND user_id != ?", cleanNID, app.UserID).
+			Count(&dupDriverCount).Error
+
+		var dupDriverAppCount int64
+		_ = tx.Model(&models.DriverOnboardingApplication{}).
+			Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
+			Count(&dupDriverAppCount).Error
+
+		if dupMerchantCount > 0 || dupDriverCount > 0 || dupDriverAppCount > 0 {
+			tx.Rollback()
+			return restoFixUserErrCode(409, "nid_in_use", "NID number is already in use by another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন")
+		}
 	}
 
 	now := time.Now().UTC()
@@ -68,10 +154,47 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		return err
 	}
 
+	var phone *string
+	if app.StorePhone != nil && strings.TrimSpace(*app.StorePhone) != "" {
+		p := strings.TrimSpace(*app.StorePhone)
+		phone = &p
+	}
+	var fullAddress *string
+	if app.FullAddress != nil && strings.TrimSpace(*app.FullAddress) != "" {
+		a := strings.TrimSpace(*app.FullAddress)
+		fullAddress = &a
+	}
+	var logoURL *string
+	if app.LogoURL != nil && strings.TrimSpace(*app.LogoURL) != "" {
+		l := strings.TrimSpace(*app.LogoURL)
+		logoURL = &l
+	} else if app.StorePhotoURL != nil && strings.TrimSpace(*app.StorePhotoURL) != "" {
+		l := strings.TrimSpace(*app.StorePhotoURL)
+		logoURL = &l
+	}
+
+	configMap := make(map[string]interface{})
+	var merchantLocation models.GeoPoint
+	hasLocation := false
+	if app.Latitude != nil && app.Longitude != nil {
+		lat := math.Round(*app.Latitude*1e6) / 1e6
+		lng := math.Round(*app.Longitude*1e6) / 1e6
+		merchantLocation = models.GeoPoint{Lat: lat, Lng: lng}
+		configMap["needs_location"] = false
+		hasLocation = true
+	} else {
+		// Backward compatibility: default Dhaka location (23.8103, 90.4125)
+		merchantLocation = models.GeoPoint{Lat: 23.8103, Lng: 90.4125}
+		configMap["needs_location"] = true
+		log.Printf("[restaurant] merchant application %s approved without location; marked needs_location=true", app.ID)
+	}
+
+	configJSON, _ := json.Marshal(configMap)
+
 	// Avoid creating duplicate merchant if this user already owns a store with the same name
-	var existingCount int64
-	_ = tx.Model(&models.Merchant{}).Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).Count(&existingCount).Error
-	if existingCount == 0 {
+	var existing models.Merchant
+	errFind := tx.Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).First(&existing).Error
+	if errFind != nil {
 		merchant := models.Merchant{
 			UserID:       app.UserID,
 			BusinessName: app.BusinessName,
@@ -80,6 +203,11 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 			TaxID:        app.TINNumber,
 			Status:       "active",
 			IsVerified:   true,
+			Phone:        phone,
+			FullAddress:  fullAddress,
+			LogoURL:      logoURL,
+			Location:     merchantLocation,
+			Config:       configJSON,
 		}
 		if app.BankAccount != nil || app.MFSNumber != nil {
 			bankJSON, _ := json.Marshal(map[string]interface{}{
@@ -96,10 +224,65 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 			tx.Rollback()
 			return err
 		}
+
+		if hasLocation {
+			lat := math.Round(*app.Latitude*1e6) / 1e6
+			lng := math.Round(*app.Longitude*1e6) / 1e6
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?`, lng, lat, merchant.ID).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
+	} else {
+		// Existing merchant: ensure location/phone/address/logo are updated if set in application
+		updates := map[string]interface{}{
+			"status":      "active",
+			"is_verified": true,
+		}
+		if phone != nil {
+			updates["phone"] = phone
+		}
+		if fullAddress != nil {
+			updates["full_address"] = fullAddress
+		}
+		if logoURL != nil {
+			updates["logo_url"] = logoURL
+		}
+		_ = tx.Model(&existing).Updates(updates).Error
+		if hasLocation {
+			lat := math.Round(*app.Latitude*1e6) / 1e6
+			lng := math.Round(*app.Longitude*1e6) / 1e6
+			_ = tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error
+		}
 	}
 
-	// Upgrade customer user role to merchant so they can access the Merchant Portal
-	_ = tx.Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ? AND role = 'customer'`, app.UserID).Error
+	// 4) Upgrade role: customer -> merchant only; never downgrade admin/super_admin; if user is already merchant keep it.
+	if err := tx.Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ? AND role = 'customer'`, app.UserID).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	var roleNow string
+	if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&roleNow).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	if roleNow != "merchant" && roleNow != "super_admin" && roleNow != "admin" {
+		// Another role (e.g. driver) already owns this account: approving would create a store nobody can open.
+		tx.Rollback()
+		return restoFixUserErrCode(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account | আবেদনকারীর অ্যাকাউন্টে আগে থেকেই অন্য রোল আছে, তাই অনুমোদন দিলেও প্রবেশাধিকার পাবেন না। তাঁকে আলাদা অ্যাকাউন্টে আবেদন করতে বলুন")
+	}
+
+	// Audit trail logging for force approval
+	if isForceAudit {
+		var reviewer models.User
+		_ = tx.First(&reviewer, "id = ?", reviewerID).Error
+		_ = tx.Exec(`
+			INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
+			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+		`, reviewerID, reviewer.FullName, reviewer.Role, "FORCE_APPROVE_ONBOARDING",
+			fmt.Sprintf("Force approved merchant application with missing docs: %s. Reason: %s", strings.Join(missing, ", "), strings.TrimSpace(reason)),
+			"merchant_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error
+	}
 
 	return tx.Commit().Error
 }
@@ -674,34 +857,77 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 		CreatedAt     time.Time  `gorm:"column:created_at"`
 		OrderType     string     `gorm:"column:order_type"`
 		ScheduledAt   *time.Time `gorm:"column:scheduled_at"`
+		ConfirmedAt   *time.Time `gorm:"column:confirmed_at"`
+		PreparingAt   *time.Time `gorm:"column:preparing_at"`
+		ReadyAt       *time.Time `gorm:"column:ready_at"`
 	}
 
-	// Newest 150 tickets, returned oldest-first with a stable tie-break so cards never reshuffle.
+	// Live tickets up to 150 + upcoming tickets up to 50, returned oldest-first with a stable tie-break.
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT * FROM (
-		SELECT
-			id,
-			order_number,
-			status,
-			COALESCE(estimated_prep_time, 20) AS prep_time_min,
-			driver_id,
-			total_amount,
-			COALESCE(payment_method, '') AS payment_method,
-			COALESCE(payment_status, 'pending') AS payment_status,
-			COALESCE(delivery_note, '') AS delivery_note,
-			COALESCE(metadata->>'handover_pin', '') AS handover_pin,
-			created_at,
-			COALESCE(order_type, 'delivery') AS order_type,
-			scheduled_at
-		FROM orders
-		WHERE merchant_id = ?
-		  AND (
-		      status IN ('pending', 'confirmed', 'preparing', 'ready', 'picked_up', 'on_the_way')
-		      OR (status IN ('delivered', 'cancelled') AND created_at >= ?)
-		  )
-		ORDER BY created_at DESC, id DESC
-		LIMIT 150) t
-		ORDER BY created_at ASC, id ASC`, merchantID, now.Add(-24*time.Hour)).Scan(&orders).Error
+			(
+				SELECT
+					orders.id,
+					orders.order_number,
+					orders.status,
+					COALESCE(orders.estimated_prep_time, m.prep_time_avg, 20) AS prep_time_min,
+					orders.driver_id,
+					orders.total_amount,
+					COALESCE(orders.payment_method, '') AS payment_method,
+					COALESCE(orders.payment_status, 'pending') AS payment_status,
+					COALESCE(orders.delivery_note, '') AS delivery_note,
+					COALESCE(orders.metadata->>'handover_pin', '') AS handover_pin,
+					orders.created_at,
+					COALESCE(orders.order_type, 'delivery') AS order_type,
+					orders.scheduled_at,
+					orders.confirmed_at,
+					orders.preparing_at,
+					orders.ready_at
+				FROM orders
+				LEFT JOIN merchants m ON m.id = orders.merchant_id
+				WHERE orders.merchant_id = ?
+				  AND (
+				      orders.status IN ('pending', 'confirmed', 'preparing', 'ready', 'picked_up', 'on_the_way')
+				      OR (orders.status IN ('delivered', 'cancelled') AND orders.created_at >= ?)
+				  )
+				  AND (
+				      orders.scheduled_at IS NULL
+				      OR orders.status NOT IN ('pending', 'confirmed')
+				      OR orders.scheduled_at - ((COALESCE(orders.estimated_prep_time, m.prep_time_avg, 20) + 10) * interval '1 minute') <= ?
+				  )
+				ORDER BY orders.created_at DESC, orders.id DESC
+				LIMIT 150
+			)
+			UNION ALL
+			(
+				SELECT
+					orders.id,
+					orders.order_number,
+					orders.status,
+					COALESCE(orders.estimated_prep_time, m.prep_time_avg, 20) AS prep_time_min,
+					orders.driver_id,
+					orders.total_amount,
+					COALESCE(orders.payment_method, '') AS payment_method,
+					COALESCE(orders.payment_status, 'pending') AS payment_status,
+					COALESCE(orders.delivery_note, '') AS delivery_note,
+					COALESCE(orders.metadata->>'handover_pin', '') AS handover_pin,
+					orders.created_at,
+					COALESCE(orders.order_type, 'delivery') AS order_type,
+					orders.scheduled_at,
+					orders.confirmed_at,
+					orders.preparing_at,
+					orders.ready_at
+				FROM orders
+				LEFT JOIN merchants m ON m.id = orders.merchant_id
+				WHERE orders.merchant_id = ?
+				  AND orders.status IN ('pending', 'confirmed')
+				  AND orders.scheduled_at IS NOT NULL
+				  AND orders.scheduled_at - ((COALESCE(orders.estimated_prep_time, m.prep_time_avg, 20) + 10) * interval '1 minute') > ?
+				ORDER BY orders.scheduled_at ASC, orders.id ASC
+				LIMIT 50
+			)
+		) t
+		ORDER BY created_at ASC, id ASC`, merchantID, now.Add(-24*time.Hour), now, merchantID, now).Scan(&orders).Error
 	if err != nil {
 		return nil, err
 	}
@@ -715,8 +941,9 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 		}
 		if err := r.db.WithContext(ctx).Raw(`
 			SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
-			FROM merchants WHERE id = ? AND location IS NOT NULL`, merchantID).Scan(&mp).Error; err == nil &&
-			mp.Lat != nil && mp.Lng != nil && (*mp.Lat != 0 || *mp.Lng != 0) {
+			FROM merchants WHERE id = ? AND location IS NOT NULL`, merchantID).Scan(&mp).Error; err != nil {
+			log.Printf("[kds] merchant location lookup failed for %s: %v", merchantID, err)
+		} else if mp.Lat != nil && mp.Lng != nil && (*mp.Lat != 0 || *mp.Lng != 0) {
 			mLat, mLng = mp.Lat, mp.Lng
 		}
 	}
@@ -745,7 +972,9 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 			if err := r.db.WithContext(ctx).Raw(`
 				SELECT id, ST_Y(current_location::geometry) AS lat, ST_X(current_location::geometry) AS lng,
 					last_location_update AS at
-				FROM drivers WHERE id IN ? AND current_location IS NOT NULL`, driverIDs).Scan(&rows).Error; err == nil {
+				FROM drivers WHERE id IN ? AND current_location IS NOT NULL`, driverIDs).Scan(&rows).Error; err != nil {
+				log.Printf("[kds] rider positions lookup failed for merchant %s: %v", merchantID, err)
+			} else {
 				for _, p := range rows {
 					if p.Lat != 0 || p.Lng != 0 {
 						riderPositions[p.ID] = p
@@ -755,73 +984,117 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 		}
 	}
 
+	orderItemsMap := make(map[uuid.UUID][]KDSItem)
+	if len(orders) > 0 {
+		orderIDs := make([]uuid.UUID, len(orders))
+		for i, o := range orders {
+			orderIDs[i] = o.ID
+		}
+		type itemRow struct {
+			OrderID             uuid.UUID `gorm:"column:order_id"`
+			ItemName            string    `gorm:"column:item_name"`
+			Quantity            int       `gorm:"column:quantity"`
+			SpecialInstructions string    `gorm:"column:special_instructions"`
+			AddonsText          string    `gorm:"column:addons_text"`
+		}
+		var itemRows []itemRow
+		if err := r.db.WithContext(ctx).Raw(`
+			SELECT order_id, product_name AS item_name, quantity, COALESCE(special_instructions,'') AS special_instructions,
+			       COALESCE((SELECT string_agg(elem->>'addon_name', ', ') FROM jsonb_array_elements(COALESCE(selected_addons,'[]'::jsonb)) elem
+			                 WHERE elem->>'addon_name' IS NOT NULL),'') AS addons_text
+			FROM order_items WHERE order_id IN ? ORDER BY created_at, id`, orderIDs).Scan(&itemRows).Error; err != nil {
+			return nil, err
+		}
+		for _, it := range itemRows {
+			orderItemsMap[it.OrderID] = append(orderItemsMap[it.OrderID], KDSItem{
+				Name:     it.ItemName,
+				Quantity: it.Quantity,
+				Notes:    it.SpecialInstructions,
+				Addons:   it.AddonsText,
+			})
+		}
+	}
+
 	kdsOrders := make([]KDSOrder, 0, len(orders))
 	for _, o := range orders {
 		elapsed := int(now.Sub(o.CreatedAt).Seconds())
 		if elapsed < 0 {
 			elapsed = 0
 		}
-		kds := KDSOrder{
-			OrderID:       o.ID,
-			OrderNumber:   o.OrderNumber,
-			Status:        o.Status,
-			Items:         make([]KDSItem, 0),
-			PrepTimeMin:   o.PrepTimeMin,
-			ElapsedSec:    elapsed,
-			HandoverPIN:   o.HandoverPIN,
-			DeliveryNotes: o.DeliveryNote,
-			DriverID:      o.DriverID,
-			GrandTotal:    float64(o.TotalAmount) / 100.0,
-			PaymentMethod: o.PaymentMethod,
-			PaymentStatus: o.PaymentStatus,
-			CreatedAt:     o.CreatedAt,
-			OrderType:     o.OrderType,
-			RequiresRider: restoFixRequiresRider(o.OrderType),
-			AutoCancelAt:  restoFixAutoCancelAt(o.Status, o.CreatedAt, o.ScheduledAt, autoCancelMin),
-			MerchantLat:   mLat,
-			MerchantLng:   mLng,
+		var schedStr, confStr, prepStr, readyStr, startStr *string
+		if o.ScheduledAt != nil {
+			s := o.ScheduledAt.UTC().Format(time.RFC3339)
+			schedStr = &s
 		}
-		if o.DriverID != nil {
-			if p, ok := riderPositions[*o.DriverID]; ok {
-				lat, lng := p.Lat, p.Lng
-				kds.RiderLat, kds.RiderLng = &lat, &lng
-				if p.At != nil {
-					s := p.At.UTC().Format(time.RFC3339)
-					kds.RiderLocationAt = &s
+		if o.ConfirmedAt != nil {
+			s := o.ConfirmedAt.UTC().Format(time.RFC3339)
+			confStr = &s
+		}
+		if o.PreparingAt != nil {
+			s := o.PreparingAt.UTC().Format(time.RFC3339)
+			prepStr = &s
+		}
+		if o.ReadyAt != nil {
+			s := o.ReadyAt.UTC().Format(time.RFC3339)
+			readyStr = &s
+		}
+		if o.PreparingAt != nil {
+			startStr = prepStr
+		} else if o.ConfirmedAt != nil {
+			startStr = confStr
+		}
+
+		isUpcoming := restoFixIsUpcoming(o.Status, o.ScheduledAt, o.PrepTimeMin, now)
+		awaitingPayment := restoFixIsAwaitingPayment(o.PaymentStatus, o.PaymentMethod, o.Status)
+
+		items := orderItemsMap[o.ID]
+		if items == nil {
+			items = make([]KDSItem, 0)
+		}
+
+		kds := KDSOrder{
+			OrderID:         o.ID,
+			OrderNumber:     o.OrderNumber,
+			Status:          o.Status,
+			Items:           items,
+			PrepTimeMin:     o.PrepTimeMin,
+			ElapsedSec:      elapsed,
+			HandoverPIN:     o.HandoverPIN,
+			DeliveryNotes:   o.DeliveryNote,
+			DriverID:        o.DriverID,
+			GrandTotal:      float64(o.TotalAmount) / 100.0,
+			PaymentMethod:   o.PaymentMethod,
+			PaymentStatus:   o.PaymentStatus,
+			CreatedAt:       o.CreatedAt,
+			OrderType:       o.OrderType,
+			RequiresRider:   restoFixRequiresRider(o.OrderType),
+			AutoCancelAt:    restoFixAutoCancelAt(o.Status, o.CreatedAt, o.ScheduledAt, autoCancelMin),
+			ScheduledAt:     schedStr,
+			IsUpcoming:      isUpcoming,
+			ConfirmedAt:     confStr,
+			PreparingAt:     prepStr,
+			ReadyAt:         readyStr,
+			PrepStartedAt:   startStr,
+			AwaitingPayment: awaitingPayment,
+			MerchantLat:     mLat,
+			MerchantLng:     mLng,
+		}
+
+		// Rider position: set ONLY for pending, confirmed, preparing, ready
+		switch o.Status {
+		case "pending", "confirmed", "preparing", "ready":
+			if o.DriverID != nil {
+				if p, ok := riderPositions[*o.DriverID]; ok {
+					lat, lng := p.Lat, p.Lng
+					kds.RiderLat, kds.RiderLng = &lat, &lng
+					if p.At != nil {
+						s := p.At.UTC().Format(time.RFC3339)
+						kds.RiderLocationAt = &s
+					}
 				}
 			}
 		}
 
-		var items []struct {
-			Name   string `gorm:"column:item_name"`
-			Qty    int    `gorm:"column:quantity"`
-			Notes  string `gorm:"column:special_instructions"`
-			Addons string `gorm:"column:addons_text"`
-		}
-		r.db.WithContext(ctx).Raw(`
-			SELECT
-				product_name AS item_name,
-				quantity,
-				COALESCE(special_instructions, '') AS special_instructions,
-				COALESCE(
-					(
-						SELECT string_agg(elem->>'addon_name', ', ')
-						FROM jsonb_array_elements(COALESCE(selected_addons, '[]'::jsonb)) elem
-						WHERE elem->>'addon_name' IS NOT NULL
-					),
-					''
-				) AS addons_text
-			FROM order_items
-			WHERE order_id = ?`, o.ID).Scan(&items)
-
-		for _, it := range items {
-			kds.Items = append(kds.Items, KDSItem{
-				Name:     it.Name,
-				Quantity: it.Qty,
-				Notes:    it.Notes,
-				Addons:   it.Addons,
-			})
-		}
 		kdsOrders = append(kdsOrders, kds)
 	}
 
@@ -862,6 +1135,15 @@ func (r *restaurantRepository) GetPromotionsByMerchant(ctx context.Context, merc
 	err := r.db.WithContext(ctx).Where("merchant_id = ?", merchantID).
 		Order("created_at DESC").Find(&promos).Error
 	return promos, err
+}
+
+func (r *restaurantRepository) GetPromotionByID(ctx context.Context, merchantID, promoID uuid.UUID) (*models.MerchantPromotion, error) {
+	var promo models.MerchantPromotion
+	err := r.db.WithContext(ctx).Where("id = ? AND merchant_id = ?", promoID, merchantID).First(&promo).Error
+	if err != nil {
+		return nil, err
+	}
+	return &promo, nil
 }
 
 func (r *restaurantRepository) UpdatePromotion(ctx context.Context, promoID uuid.UUID, updates map[string]interface{}) error {

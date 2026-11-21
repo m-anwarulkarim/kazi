@@ -544,7 +544,7 @@
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto pb-12">
-  <CategoriesHeader {activeTab} {categories} {openCreateGlobalModal} />
+  <CategoriesHeader {activeTab} {openCreateGlobalModal} />
 
   <CategoriesTabSwitcher bind:activeTab {totalCount} {globalTotalCount} />
 

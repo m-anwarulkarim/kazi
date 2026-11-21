@@ -77,10 +77,24 @@ export class DispatchActions {
 	}
 
 	// ---------- assign ----------
-	assign(kind: EntityType, item: DispatchItem, driverId: string, driverName?: string) {
+	async assign(kind: EntityType, item: DispatchItem, driverId: string, driverName?: string) {
 		if (!driverId) {
 			toast.error(t('Please select a rider first', 'আগে একজন রাইডার নির্বাচন করুন'));
-			return Promise.resolve();
+			return;
+		}
+		if (item.driver_id && item.driver_id !== driverId) {
+			const prevName = item.driver_name || t('the current rider', 'বর্তমান রাইডার');
+			const newName = driverName || t('the new rider', 'নতুন রাইডার');
+			const ok = await this.ask({
+				title: t('Reassign Rider?', 'রাইডার পরিবর্তন নিশ্চিতকরণ'),
+				message: t(
+					`This job is currently assigned to ${prevName}. Are you sure you want to reassign it to ${newName}?`,
+					`এই কাজটি বর্তমানে ${prevName}-এর কাছে অ্যাসাইন করা আছে। আপনি কি পরিবর্তন করে ${newName}-কে অ্যাসাইন করতে চান?`
+				),
+				confirmLabel: t('Confirm Reassign', 'পরিবর্তন নিশ্চিত করুন'),
+				tone: 'warn'
+			});
+			if (!ok) return;
 		}
 		return this.run(item.id, 'assign', () => this.doAssign(kind, item, driverId, driverName, false));
 	}
@@ -165,7 +179,14 @@ export class DispatchActions {
 				this.success(label, res.message, name ? `${t('Assigned to', 'অ্যাসাইন হয়েছে')} ${name}${dist}` : t('Rider assigned automatically', 'অটো রাইডার অ্যাসাইন হয়েছে'));
 				await this.refresh();
 			} catch (err) {
-				this.fail(label, err, t('Auto-assign failed', 'অটো অ্যাসাইন করা যায়নি'));
+				let fallback = t('Auto-assign failed', 'অটো অ্যাসাইন করা যায়নি');
+				if (err instanceof DispatchHttpError && err.code === 'no_driver_available') {
+					fallback = t(
+						'No eligible rider found nearby or all online riders are busy',
+						'কাছে কোনো উপযুক্ত রাইডার পাওয়া যায়নি বা সবাই বর্তমানে ব্যস্ত আছেন'
+					);
+				}
+				this.fail(label, err, fallback);
 				if (err instanceof DispatchHttpError && err.code !== 'no_driver_available') await this.refresh();
 			}
 		});

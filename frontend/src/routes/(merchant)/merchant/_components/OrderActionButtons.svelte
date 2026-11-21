@@ -13,13 +13,14 @@
 		order,
 		actions,
 		size = 'lg'
-	}: { order: MerchantOrder; actions: OrderActions; size?: 'lg' | 'sm' } = $props();
+	}: { order: MerchantOrder; actions: OrderActions; size?: 'xl' | 'lg' | 'sm' } = $props();
 
 	const f = $derived(orderFlags(order));
 	const busy = $derived(actions.isBusy(order.id));
 	const dispatching = $derived(actions.busy[order.id] === 'dispatch');
-	const h = $derived(size === 'lg' ? 'h-11 text-xs' : 'h-9 text-xs');
-	const grow = $derived(size === 'lg' ? 'flex-1' : '');
+	const h = $derived(size === 'xl' ? 'h-14 text-sm' : size === 'lg' ? 'h-11 text-xs' : 'h-9 text-xs');
+	const iconSize = $derived(size === 'xl' ? 'w-5 h-5' : 'w-4 h-4');
+	const grow = $derived(size === 'xl' || size === 'lg' ? 'flex-1' : '');
 	const n = $derived(order.order_number);
 </script>
 
@@ -32,7 +33,7 @@
 				aria-label={tr(`Accept order ${n}`, `অর্ডার ${n} গ্রহণ করুন`)}
 				onclick={() => actions.askAccept(order)}
 			>
-				<CookingPot class="w-4 h-4" />
+				<CookingPot class={iconSize} />
 				{tr('Accept', 'গ্রহণ করুন')}
 			</Button>
 		{:else if f.canStartCooking}
@@ -42,7 +43,7 @@
 				aria-label={tr(`Start cooking order ${n}`, `অর্ডার ${n} রান্না শুরু করুন`)}
 				onclick={() => actions.startCooking(order)}
 			>
-				<CookingPot class="w-4 h-4" />
+				<CookingPot class={iconSize} />
 				{busy ? tr('Please wait…', 'অপেক্ষা করুন…') : tr('Start cooking', 'রান্না শুরু')}
 			</Button>
 		{:else if f.canMarkReady}
@@ -52,7 +53,7 @@
 				aria-label={tr(`Mark order ${n} ready`, `অর্ডার ${n} প্রস্তুত চিহ্নিত করুন`)}
 				onclick={() => actions.markReady(order)}
 			>
-				<CheckCircle2 class="w-4 h-4" />
+				<CheckCircle2 class={iconSize} />
 				{busy ? tr('Please wait…', 'অপেক্ষা করুন…') : tr('Mark ready', 'প্রস্তুত')}
 			</Button>
 		{:else if f.canMarkCollected}
@@ -62,7 +63,7 @@
 				aria-label={tr(`Mark order ${n} collected`, `অর্ডার ${n} বুঝিয়ে দেওয়া হয়েছে`)}
 				onclick={() => actions.markCollected(order)}
 			>
-				<PackageCheck class="w-4 h-4" />
+				<PackageCheck class={iconSize} />
 				{busy
 					? tr('Please wait…', 'অপেক্ষা করুন…')
 					: order.order_type === 'dine_in'
@@ -80,7 +81,7 @@
 				title={tr('Reject order', 'অর্ডার বাতিল করুন')}
 				onclick={() => actions.askReject(order)}
 			>
-				<XCircle class="w-4 h-4" />
+				<XCircle class={iconSize} />
 			</Button>
 		{/if}
 	</div>
@@ -88,12 +89,12 @@
 	{#if f.showDispatch}
 		<Button
 			variant="outline"
-			class="{size === 'lg' ? 'w-full' : ''} {h} rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 font-bold gap-1.5 cursor-pointer"
+			class="{size === 'lg' || size === 'xl' ? 'w-full' : ''} {h} rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 font-bold gap-1.5 cursor-pointer"
 			disabled={busy || f.dispatchDisabled}
 			aria-label={tr(`Call a rider for order ${n}`, `অর্ডার ${n} এর জন্য রাইডার ডাকুন`)}
 			onclick={() => actions.dispatchRider(order)}
 		>
-			<Bike class="w-4 h-4" />
+			<Bike class={iconSize} />
 			{dispatching ? tr('Finding rider…', 'রাইডার খোঁজা হচ্ছে…') : tr('Call nearby rider', 'নিকটস্থ রাইডার ডাকুন')}
 		</Button>
 		{#if f.dispatchDisabled}

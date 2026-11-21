@@ -116,10 +116,16 @@ func (s *walletService) Topup(ctx context.Context, userID uuid.UUID, req *TopupR
 			email = *u.Email
 		}
 
+		multiCard := ""
+		if method == "nagad" {
+			multiCard = "nagad"
+		}
+
 		sslResp, err := s.sslClient.InitSession(ctx, &sslcommerz.InitSessionRequest{
 			TotalAmount:     amountBDT,
 			Currency:        "BDT",
 			TranID:          tranID,
+			MultiCardName:   multiCard,
 			CustomerName:    name,
 			CustomerPhone:   phone,
 			CustomerEmail:   email,

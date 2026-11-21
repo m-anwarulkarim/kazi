@@ -27,6 +27,10 @@ export interface PollerOptions<T> {
 	maxIntervalMs?: number;
 	/** Converts a thrown error into the message shown in the indicator. */
 	toMessage?: (err: unknown) => string;
+	/** If false, polling continues even when the tab is hidden. Default true. */
+	pauseWhenHidden?: boolean;
+	/** Poll interval while hidden (ms). Default intervalMs. */
+	hiddenIntervalMs?: number;
 }
 
 export class Poller<T> {
@@ -58,7 +62,10 @@ export class Poller<T> {
 
 	/** Current delay including back-off. */
 	get intervalMs(): number {
-		const base = this.opts.intervalMs ?? 8000;
+		const base =
+			this.hidden && this.opts.hiddenIntervalMs
+				? this.opts.hiddenIntervalMs
+				: (this.opts.intervalMs ?? 8000);
 		const max = this.opts.maxIntervalMs ?? 60000;
 		return Math.min(max, base * 2 ** Math.min(this.failures, 4));
 	}
@@ -102,7 +109,9 @@ export class Poller<T> {
 
 	private schedule() {
 		this.clearTimer();
-		if (!this.started || this.paused || this.hidden) return;
+		if (!this.started || this.paused) return;
+		const pauseHidden = this.opts.pauseWhenHidden ?? true;
+		if (this.hidden && pauseHidden) return;
 		this.timer = setTimeout(() => void this.refresh(false), this.intervalMs);
 	}
 
@@ -115,12 +124,17 @@ export class Poller<T> {
 
 	private onVisibility = () => {
 		this.hidden = document.hidden;
-		if (this.hidden) {
+		const pauseHidden = this.opts.pauseWhenHidden ?? true;
+		if (this.hidden && pauseHidden) {
 			this.clearTimer();
 			return;
 		}
-		if (!this.paused || !this.hasLoadedOnce) void this.refresh(false);
-		else this.schedule();
+		if (!this.hidden) {
+			if (!this.paused || !this.hasLoadedOnce) void this.refresh(false);
+			else this.schedule();
+		} else {
+			this.schedule();
+		}
 	};
 
 	start() {
@@ -128,7 +142,8 @@ export class Poller<T> {
 		this.started = true;
 		this.hidden = typeof document !== 'undefined' && document.hidden;
 		if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
-		if (!this.hidden) void this.refresh(false);
+		const pauseHidden = this.opts.pauseWhenHidden ?? true;
+		if (!this.hidden || !pauseHidden) void this.refresh(false);
 	}
 
 	stop() {

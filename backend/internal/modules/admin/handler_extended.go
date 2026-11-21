@@ -732,18 +732,22 @@ func (h *AdminHandler) GetMerchantApplications(w http.ResponseWriter, r *http.Re
 func (h *AdminHandler) ReviewMerchantApplication(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "invalid application id")
+		response.Error(w, http.StatusBadRequest, "Invalid application ID | আবেদনের আইডি সঠিক নয়", map[string]interface{}{"code": "invalid_id"})
 		return
 	}
 	var req ReviewMerchantApplicationRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
 		return
 	}
 	reviewerID := middleware.GetUserID(r)
-	if err := h.service.ReviewMerchantApplication(r.Context(), id, reviewerID, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+	if reviewerID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক", map[string]interface{}{"code": "unauthorized"})
 		return
 	}
-	response.Success(w, http.StatusOK, "Merchant application reviewed", map[string]string{"status": req.Action})
+	if err := h.service.ReviewMerchantApplication(r.Context(), id, reviewerID, &req); err != nil {
+		adminFail(w, "ReviewMerchantApplication", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant application reviewed | মার্চেন্ট আবেদন পর্যালোচনা সম্পন্ন হয়েছে", map[string]string{"status": req.Action})
 }

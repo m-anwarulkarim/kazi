@@ -590,3 +590,71 @@ func TestMerchantBookRider(t *testing.T) {
 		t.Fatalf("first code now used %d times", dup)
 	}
 }
+
+func TestMerchantEstimateRider(t *testing.T) {
+	f := newDCFixture(t)
+	mid, owner := f.mfMerchant()
+	kitchen := f.mfStaff(mid, "kitchen", true)
+	cashier := f.mfStaff(mid, "cashier", true)
+
+	body := f.bookBody(nil)
+	estBody := func(over map[string]interface{}) map[string]interface{} {
+		b := map[string]interface{}{
+			"dropoff_lat": body["dropoff_lat"], "dropoff_lng": body["dropoff_lng"],
+			"weight_kg": body["weight_kg"], "is_fragile": body["is_fragile"],
+		}
+		for k, v := range over {
+			b[k] = v
+		}
+		return b
+	}
+	estimate := func(uid uuid.UUID, role string, b map[string]interface{}) dcResp {
+		return f.mfCall(f.h.MerchantEstimateRider, "POST", "/my/book-rider/estimate", b, uid, role, nil)
+	}
+
+	var before int64
+	f.db.Raw(`SELECT COUNT(*) FROM parcel_orders WHERE merchant_id = ?`, mid).Scan(&before)
+
+	// 1. the preview equals the fee that is booked afterwards
+	est := estimate(owner, "merchant", estBody(nil))
+	if est.Code != 200 {
+		t.Fatalf("estimate: %d %s", est.Code, est.Raw)
+	}
+	booked := f.book(owner, "merchant", body)
+	if booked.Code != 201 {
+		t.Fatalf("book: %d %s", booked.Code, booked.Raw)
+	}
+	for _, k := range []string{"delivery_fee", "delivery_fee_bdt", "distance_km"} {
+		if est.Body.Data[k].(float64) != booked.Body.Data[k].(float64) {
+			t.Fatalf("%s: estimate %v != booked %v", k, est.Body.Data[k], booked.Body.Data[k])
+		}
+	}
+
+	// 2. the estimate is read-only: only the one booking above created a parcel row
+	var after int64
+	f.db.Raw(`SELECT COUNT(*) FROM parcel_orders WHERE merchant_id = ?`, mid).Scan(&after)
+	if after != before+1 {
+		t.Fatalf("estimate must not create parcels: before=%d after=%d", before, after)
+	}
+
+	// 3. role rules: cashier may preview, kitchen may not (same as booking)
+	if r := estimate(cashier, "staff", estBody(nil)); r.Code != 200 {
+		t.Fatalf("cashier estimate: %d %s", r.Code, r.Raw)
+	}
+	if r := estimate(kitchen, "staff", estBody(nil)); r.Code != 403 || r.errCode() != "staff_forbidden" {
+		t.Fatalf("kitchen estimate: %d %s", r.Code, r.Raw)
+	}
+
+	// 4. invalid drop-off: 400 invalid_coordinates, bilingual, no silent defaults
+	for i, o := range []map[string]interface{}{
+		{"dropoff_lat": 0, "dropoff_lng": 0},
+		{"dropoff_lat": nil, "dropoff_lng": nil},
+		{"dropoff_lat": 51.5, "dropoff_lng": -0.12},
+	} {
+		r := estimate(owner, "merchant", estBody(o))
+		if r.Code != 400 || r.errCode() != "invalid_coordinates" {
+			t.Fatalf("bad coords #%d: %d %s", i, r.Code, r.Raw)
+		}
+		mfAssertBilingual(t, r)
+	}
+}

@@ -44,6 +44,10 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 
 		protected.Post("/orders/verify-handover", h.VerifyHandover)
 		protected.Post("/orders/verify-delivery", h.VerifyDelivery)
+
+		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
+		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
+		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
 	})
 }
 

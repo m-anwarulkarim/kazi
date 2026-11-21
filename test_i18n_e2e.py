@@ -57,8 +57,10 @@ async def main():
 
         print("\n5. Testing Admin Header Language Switcher (/admin)...")
         await page.goto("http://localhost/admin/login", wait_until="networkidle")
-        await page.fill('input[type="text"]', "dev.anwarul@gmail.com")
-        await page.fill('input[type="password"]', "dev.anwarul")
+        admin_email = os.environ.get("KAZI_ADMIN_EMAIL", "admin@kazi.local")
+        admin_pass = os.environ.get("KAZI_ADMIN_PASSWORD", "Password@123")
+        await page.fill('input[type="text"]', admin_email)
+        await page.fill('input[type="password"]', admin_pass)
         await page.click('button[type="submit"]')
         await page.wait_for_url("**/admin**", timeout=15000)
         await page.wait_for_timeout(2000)

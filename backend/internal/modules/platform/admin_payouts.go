@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,10 +10,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
@@ -58,15 +62,16 @@ var driverCashoutSpec = payoutSpec{
 }
 
 type payoutRow struct {
-	ID          uuid.UUID `gorm:"column:id"`
-	OwnerID     uuid.UUID `gorm:"column:owner_id"`
-	Amount      int64     `gorm:"column:amount"`
-	Fee         int64     `gorm:"column:fee"`
-	Net         int64     `gorm:"column:net"`
-	Method      string    `gorm:"column:method"`
-	Status      string    `gorm:"column:status"`
-	UserID      uuid.UUID `gorm:"column:user_id"`
-	OwnerStatus string    `gorm:"column:owner_status"`
+	ID            uuid.UUID `gorm:"column:id"`
+	OwnerID       uuid.UUID `gorm:"column:owner_id"`
+	Amount        int64     `gorm:"column:amount"`
+	Fee           int64     `gorm:"column:fee"`
+	Net           int64     `gorm:"column:net"`
+	Method        string    `gorm:"column:method"`
+	AccountNumber string    `gorm:"column:account_number"`
+	Status        string    `gorm:"column:status"`
+	UserID        uuid.UUID `gorm:"column:user_id"`
+	OwnerStatus   string    `gorm:"column:owner_status"`
 }
 
 type payoutOutcome struct {
@@ -136,7 +141,8 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 			ownerStatus = "COALESCE(o.status, '') AS owner_status"
 		}
 		q := fmt.Sprintf(`
-			SELECT r.id, r.%[1]s AS owner_id, r.amount, r.fee, %[2]s AS net, r.method, r.status,
+			SELECT r.id, r.%[1]s AS owner_id, r.amount, r.fee, %[2]s AS net, r.method,
+			       COALESCE(r.account_number, '') AS account_number, r.status,
 			       COALESCE(o.user_id, '00000000-0000-0000-0000-000000000000'::uuid) AS user_id, %[3]s
 			FROM %[4]s r
 			LEFT JOIN %[5]s o ON o.id = r.%[1]s
@@ -223,6 +229,27 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 					return err
 				}
 			}
+			if info.Method == "bkash" {
+				trxID, disburseErr := h.disburseBKash(r.Context(), info, id)
+				if disburseErr != nil {
+					failMsg := "bKash disbursement failed: " + disburseErr.Error()
+					if dbErr := tx.Exec(fmt.Sprintf(
+						`UPDATE %s SET status = 'failed', failure_reason = ?, settled_at = NULL WHERE id = ?`,
+						sp.table), failMsg, id).Error; dbErr != nil {
+						return dbErr
+					}
+					if relErr := finance.PostPayoutRelease(r.Context(), tx, sp.kind, info.OwnerID, id, failMsg); relErr != nil {
+						return relErr
+					}
+					outcome.Status = "failed"
+					return nil
+				}
+				ref = trxID
+				if dbErr := tx.Exec(fmt.Sprintf(
+					`UPDATE %s SET reference_id = ? WHERE id = ?`, sp.table), trxID, id).Error; dbErr != nil {
+					return dbErr
+				}
+			}
 			return finance.PostPayoutComplete(r.Context(), tx, sp.kind, info.OwnerID, id, info.Amount, info.Fee)
 		}
 	})
@@ -304,6 +331,50 @@ func creditWalletForPayout(tx *gorm.DB, info payoutRow, sp payoutSpec, id uuid.U
 		INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 		VALUES (?, ?, 'payout', ?, ?, ?, ?, ?, ?)`,
 		uuid.New(), wal.ID, credit, newBal, sp.refType, id, sp.walletDesc, now).Error
+}
+
+// disburseBKash loads bKash credentials from system_settings and sends B2C disbursement.
+// Returns the bKash trxID on success.
+func (h *Handler) disburseBKash(ctx context.Context, info payoutRow, payoutID uuid.UUID) (string, error) {
+	if info.AccountNumber == "" {
+		return "", fmt.Errorf("account_number (bKash wallet) is missing on payout %s", payoutID)
+	}
+	cfg := h.loadGroupConfig(ctx, paymentSettingsGroup)
+	appKey := cfgString(cfg, "bkash_app_key")
+	appSecret := settingscrypt.MustDecrypt(cfgString(cfg, "bkash_app_secret"))
+	username := settingscrypt.MustDecrypt(cfgString(cfg, "bkash_username"))
+	password := settingscrypt.MustDecrypt(cfgString(cfg, "bkash_password"))
+	if appKey == "" || appSecret == "" || username == "" || password == "" {
+		return "", fmt.Errorf("bKash credentials are not configured; complete the Payment Settings first")
+	}
+	baseURL := cfgString(cfg, "bkash_base_url")
+	if baseURL == "" {
+		if cfgString(cfg, "bkash_mode") == "live" {
+			baseURL = "https://tokenized.pay.bka.sh/v1.2.0-beta"
+		} else {
+			baseURL = "https://tokenized.sandbox.bka.sh/v1.2.0-beta"
+		}
+	}
+	logger, _ := zap.NewProduction()
+	defer logger.Sync() //nolint:errcheck
+	cl := bkash.NewClient(bkash.Config{
+		BaseURL:   baseURL,
+		AppKey:    appKey,
+		AppSecret: appSecret,
+		Username:  username,
+		Password:  password,
+	}, h.rdb, logger)
+
+	amountTaka := fmt.Sprintf("%.2f", float64(info.Amount)/100.0)
+	resp, err := cl.DisburseB2C(ctx, &bkash.DisburseRequest{
+		ReceiverMSISDN:        info.AccountNumber,
+		Amount:                amountTaka,
+		MerchantInvoiceNumber: "PAYOUT-" + payoutID.String(),
+	})
+	if err != nil {
+		return "", err
+	}
+	return resp.TrxID, nil
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────────

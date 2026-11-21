@@ -16,6 +16,7 @@
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import { installToastI18n } from "$lib/utils/toast-i18n";
+  import { notificationSound } from "$lib/utils/notification-sound";
   import VoiceAssistant from "$lib/components/ai/voice-assistant.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
   import type { LayoutProps } from "./$types";
@@ -45,26 +46,29 @@
         path.startsWith("/admin") ||
         path.startsWith("/merchant") ||
         path.startsWith("/rider");
-      if (isPortal) return;
 
       if (!loggedIn) {
         notifications.disconnectWS();
-        const isGuestTracking = path.startsWith("/orders/track");
-        const isOrdersList = path === "/orders" || (path.startsWith("/orders/") && !isGuestTracking);
-        const needsAuth = isOrdersList || PROTECTED_PATHS.some(
-          (p) => path === p || path.startsWith(p + "/"),
-        );
-        if (needsAuth) {
-          goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
+        if (!isPortal) {
+          const isGuestTracking = path.startsWith("/orders/track");
+          const isOrdersList = path === "/orders" || (path.startsWith("/orders/") && !isGuestTracking);
+          const needsAuth = isOrdersList || PROTECTED_PATHS.some(
+            (p) => path === p || path.startsWith(p + "/"),
+          );
+          if (needsAuth) {
+            goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
+          }
         }
-      } else if (!notifications.connected) {
-        notifications.fetch();
-      }
-      if (loggedIn && !isStandalonePortal && !pushInitDone) {
-        pushInitDone = true;
-        setTimeout(() => {
-          initPushNotifications();
-        }, 4000);
+      } else {
+        if (!notifications.connected) {
+          notifications.fetch();
+        }
+        if (!pushInitDone) {
+          pushInitDone = true;
+          setTimeout(() => {
+            initPushNotifications();
+          }, 2000);
+        }
       }
     });
   });
@@ -85,26 +89,25 @@
       path.startsWith("/merchant") ||
       path.startsWith("/rider");
 
-    if (isPortal) {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.setAttribute("data-portal", "true");
-      document.documentElement.setAttribute("data-theme", "light");
-      document.documentElement.removeAttribute("data-public-theme");
-      untrack(() => {
+    untrack(() => {
+      const root = document.documentElement;
+      if (isPortal) {
+        if (root.classList.contains("dark")) root.classList.remove("dark");
+        if (root.getAttribute("data-portal") !== "true") root.setAttribute("data-portal", "true");
+        if (root.getAttribute("data-theme") !== "light") root.setAttribute("data-theme", "light");
+        if (root.hasAttribute("data-public-theme")) root.removeAttribute("data-public-theme");
         try {
-          localStorage.setItem("mode-watcher-mode", "light");
+          if (localStorage.getItem("mode-watcher-mode") !== "light") {
+            localStorage.setItem("mode-watcher-mode", "light");
+          }
         } catch {}
-      });
-    } else {
-      document.documentElement.removeAttribute("data-portal");
-      const _initialized = publicTheme.initialized;
-      const _mode = publicTheme.mode;
-      if (_initialized) {
-        untrack(() => {
+      } else {
+        if (root.hasAttribute("data-portal")) root.removeAttribute("data-portal");
+        if (publicTheme.initialized) {
           publicTheme.applyToDocument(false);
-        });
+        }
       }
-    }
+    });
   });
 
   afterNavigate(({ to }) => {
@@ -135,6 +138,7 @@
     customization.init();
     publicTheme.init();
     publicTheme.applyToDocument(isStandalonePortal);
+    notificationSound.init();
 
     if (!isStandalonePortal) {
       pixel.trackPageView(`${page.url.pathname}${page.url.search}`);

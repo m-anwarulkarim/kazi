@@ -342,11 +342,15 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 	},
 	'order-settings': {
 		group: 'order-settings',
-		title: 'অর্ডার অটোমেশন ও পলিসি',
-		englishTitle: 'Order Lifecycle Settings',
-		description: 'অটো অর্ডার কনফার্মেশন, মিনিমাম অর্ডার ভ্যালু, ক্যান্সেল টাইমআউট এবং ডেলিভারি OTP যাচাই কনফিগার করুন।',
+		title: 'অর্ডার পলিসি ও রাইডার ক্যাপাসিটি',
+		englishTitle: 'Order Policy & Rider Capacity',
+		description: 'রাইডারের একই সাথে সর্বোচ্চ ডেলিভারি ধারণক্ষমতা (ক্যাপাসিটি), অটো অর্ডার কনফার্মেশন ও ক্যান্সেল পলিসি কনফিগার করুন।',
 		testLabel: 'অর্ডার পলিসি যাচাই করুন',
 		fields: [
+			{ key: 'max_capacity_bike', label: 'মোটরসাইকেলে সর্বোচ্চ সক্রিয় অর্ডার (ক্যাপাসিটি)', type: 'number', defaultValue: 3 },
+			{ key: 'max_capacity_bicycle', label: 'বাইসাইকেলে সর্বোচ্চ সক্রিয় অর্ডার (ক্যাপাসিটি)', type: 'number', defaultValue: 2 },
+			{ key: 'max_capacity_parcel', label: 'পার্সেল ডেলিভারিতে সর্বোচ্চ সক্রিয় পার্সেল (ক্যাপাসিটি)', type: 'number', defaultValue: 5 },
+			{ key: 'max_capacity_ride', label: 'রাইড ট্রিপে সর্বোচ্চ সক্রিয় যাত্রী (ক্যাপাসিটি)', type: 'number', defaultValue: 1 },
 			{ key: 'min_order_bdt', label: 'মিনিমাম অর্ডার মূল্য (৳)', type: 'number', defaultValue: 100 },
 			{ key: 'max_cod_limit_bdt', label: 'সর্বোচ্চ COD অর্ডার লিমিট (৳)', type: 'number', defaultValue: 10000 },
 			{ key: 'auto_confirm_orders', label: 'অর্ডার অটো-কনফার্ম চালু', type: 'boolean', defaultValue: false },

@@ -19,6 +19,12 @@ type MerchantOnboardingApplication struct {
 	BankRouting     *string    `gorm:"size:20;column:bank_routing" json:"bank_routing,omitempty"`
 	MFSProvider     *string    `gorm:"size:20;column:mfs_provider" json:"mfs_provider,omitempty"`
 	MFSNumber       *string    `gorm:"size:20;column:mfs_number" json:"mfs_number,omitempty"`
+	StorePhone      *string    `gorm:"size:30;column:store_phone" json:"store_phone,omitempty"`
+	FullAddress     *string    `gorm:"type:text;column:full_address" json:"full_address,omitempty"`
+	Latitude        *float64   `gorm:"type:double precision;column:latitude" json:"latitude,omitempty"`
+	Longitude       *float64   `gorm:"type:double precision;column:longitude" json:"longitude,omitempty"`
+	LogoURL         *string    `gorm:"type:text;column:logo_url" json:"logo_url,omitempty"`
+	StorePhotoURL   *string    `gorm:"type:text;column:store_photo_url" json:"store_photo_url,omitempty"`
 	Documents       JSON       `gorm:"type:jsonb;default:'{}'" json:"documents"`
 	Status          string     `gorm:"size:20;not null;default:'pending'" json:"status"`
 	ReviewerID      *uuid.UUID `gorm:"type:uuid" json:"reviewer_id,omitempty"`

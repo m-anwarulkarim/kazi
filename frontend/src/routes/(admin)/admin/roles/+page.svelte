@@ -23,6 +23,12 @@
     UserPlus,
     UserMinus,
     RefreshCw,
+    Search,
+    Users,
+    Lock,
+    ChevronDown,
+    ChevronUp,
+    AlertTriangle,
   } from "lucide-svelte";
 
   interface AdminRole {
@@ -38,10 +44,20 @@
     id: string;
     user_id: string;
     role_id: string;
-    user?: { id: string; name: string; email: string; phone: string };
+    user?: { id: string; name: string; full_name?: string; email: string; phone: string };
     role?: AdminRole;
     created_at: string;
   }
+
+  const PERMISSION_SUGGESTIONS = [
+    "orders.*", "orders.read", "orders.write",
+    "catalog.*", "catalog.read", "catalog.write",
+    "analytics.*", "analytics.read",
+    "users.*", "users.read", "users.write",
+    "logistics.*", "logistics.read",
+    "payments.*", "payments.read",
+    "admin.*",
+  ];
 
   let roles = $state<AdminRole[]>([]);
   let userRoles = $state<UserRole[]>([]);
@@ -50,19 +66,64 @@
   let showRoleForm = $state(false);
   let showAssignForm = $state(false);
   let editingId = $state<string | null>(null);
+  let expandedRoleId = $state<string | null>(null);
+
+  let roleSearch = $state("");
+  let roleTypeFilter = $state<"all" | "system" | "custom">("all");
+  let assignSearch = $state("");
+  let assignRoleFilter = $state("");
+
+  let confirmModal = $state<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({ open: false, title: "", message: "", onConfirm: () => {} });
 
   let roleForm = $state({
     name: "",
     display_name: "",
     description: "",
-    permissions: "",
+    permissionTags: [] as string[],
+    permissionInput: "",
   });
   let assignForm = $state({ user_id: "", role_id: "" });
 
   function resetRoleForm() {
-    roleForm = { name: "", display_name: "", description: "", permissions: "" };
+    roleForm = { name: "", display_name: "", description: "", permissionTags: [], permissionInput: "" };
     editingId = null;
     showRoleForm = false;
+  }
+
+  function addPermissionTag(raw: string) {
+    const tags = raw.split(",").map((t) => t.trim()).filter(Boolean);
+    for (const t of tags) {
+      if (!roleForm.permissionTags.includes(t)) {
+        roleForm.permissionTags = [...roleForm.permissionTags, t];
+      }
+    }
+    roleForm.permissionInput = "";
+  }
+
+  function removePermissionTag(tag: string) {
+    roleForm.permissionTags = roleForm.permissionTags.filter((t) => t !== tag);
+  }
+
+  function handlePermissionKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      if (roleForm.permissionInput.trim()) addPermissionTag(roleForm.permissionInput);
+    } else if (e.key === "Backspace" && !roleForm.permissionInput && roleForm.permissionTags.length > 0) {
+      roleForm.permissionTags = roleForm.permissionTags.slice(0, -1);
+    }
+  }
+
+  function openConfirm(title: string, message: string, onConfirm: () => void) {
+    confirmModal = { open: true, title, message, onConfirm };
+  }
+
+  function closeConfirm() {
+    confirmModal = { ...confirmModal, open: false };
   }
 
   async function loadData() {
@@ -82,10 +143,10 @@
   }
 
   async function saveRole() {
-    const perms = roleForm.permissions
-      .split(",")
-      .map((p: string) => p.trim())
-      .filter(Boolean);
+    const perms = [...roleForm.permissionTags];
+    if (roleForm.permissionInput.trim()) {
+      perms.push(...roleForm.permissionInput.split(",").map((p) => p.trim()).filter(Boolean));
+    }
     try {
       if (editingId) {
         await api.put(`/admin/roles/${editingId}`, {
@@ -111,14 +172,16 @@
   }
 
   async function deleteRole(id: string) {
-    if (!confirm("এই রোল মুছে ফেলতে চান?")) return;
-    try {
-      await api.delete(`/admin/roles/${id}`);
-      toast.success("রোল মুছে ফেলা হয়েছে");
-      await loadData();
-    } catch {
-      toast.error("সিস্টেম রোল মোছা যায় না");
-    }
+    openConfirm("রোল মুছুন", "এই রোলটি স্থায়ীভাবে মুছে যাবে। নিশ্চিত?", async () => {
+      closeConfirm();
+      try {
+        await api.delete(`/admin/roles/${id}`);
+        toast.success("রোল মুছে ফেলা হয়েছে");
+        await loadData();
+      } catch {
+        toast.error("সিস্টেম রোল মোছা যায় না");
+      }
+    });
   }
 
   function editRole(r: AdminRole) {
@@ -126,7 +189,8 @@
       name: r.name,
       display_name: r.display_name,
       description: r.description || "",
-      permissions: Array.isArray(r.permissions) ? r.permissions.join(", ") : "",
+      permissionTags: Array.isArray(r.permissions) ? [...r.permissions] : [],
+      permissionInput: "",
     };
     editingId = r.id;
     showRoleForm = true;
@@ -144,33 +208,94 @@
     }
   }
 
-  async function revokeRole(userId: string, roleId: string) {
-    if (!confirm("রোল রিভোক করতে চান?")) return;
-    try {
-      await api.delete(`/admin/user-roles/${userId}/${roleId}`);
-      toast.success("রোল রিভোক হয়েছে");
-      await loadData();
-    } catch {
-      toast.error("রিভোক করতে ব্যর্থ");
-    }
+  async function revokeRole(userId: string, roleId: string, userName: string) {
+    openConfirm("রোল রিভোক করুন", `${userName}-এর রোল অ্যাক্সেস বাতিল হবে। নিশ্চিত?`, async () => {
+      closeConfirm();
+      try {
+        await api.delete(`/admin/user-roles/${userId}/${roleId}`);
+        toast.success("রোল রিভোক হয়েছে");
+        await loadData();
+      } catch {
+        toast.error("রিভোক করতে ব্যর্থ");
+      }
+    });
   }
+
+  function userInitials(ur: UserRole): string {
+    const name = (ur.user as any)?.full_name || ur.user?.name || "";
+    return name
+      .split(" ")
+      .slice(0, 2)
+      .map((w: string) => w[0])
+      .join("")
+      .toUpperCase() || "?";
+  }
+
+  function formatDate(d: string) {
+    return new Date(d).toLocaleDateString("bn-BD", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  let filteredRoles = $derived(
+    roles.filter((r) => {
+      const matchSearch =
+        !roleSearch ||
+        r.name.toLowerCase().includes(roleSearch.toLowerCase()) ||
+        r.display_name.toLowerCase().includes(roleSearch.toLowerCase());
+      const matchType =
+        roleTypeFilter === "all" ||
+        (roleTypeFilter === "system" && r.is_system) ||
+        (roleTypeFilter === "custom" && !r.is_system);
+      return matchSearch && matchType;
+    })
+  );
+
+  let filteredAssignments = $derived(
+    userRoles.filter((ur) => {
+      const name = (ur.user as any)?.full_name || ur.user?.name || ur.user?.email || ur.user?.phone || "";
+      const matchSearch =
+        !assignSearch ||
+        name.toLowerCase().includes(assignSearch.toLowerCase()) ||
+        (ur.user?.email || "").toLowerCase().includes(assignSearch.toLowerCase());
+      const matchRole = !assignRoleFilter || ur.role_id === assignRoleFilter;
+      return matchSearch && matchRole;
+    })
+  );
+
+  const systemCount = $derived(roles.filter((r) => r.is_system).length);
+  const customCount = $derived(roles.filter((r) => !r.is_system).length);
 
   onMount(loadData);
 </script>
 
+<!-- Confirm Modal -->
+{#if confirmModal.open}
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+          <AlertTriangle class="w-5 h-5 text-rose-600" />
+        </div>
+        <h3 class="text-base font-bold text-slate-900">{confirmModal.title}</h3>
+      </div>
+      <p class="text-sm text-slate-600 mb-6">{confirmModal.message}</p>
+      <div class="flex gap-3">
+        <Button class="flex-1 bg-rose-600 hover:bg-rose-700" onclick={confirmModal.onConfirm}>নিশ্চিত করুন</Button>
+        <Button variant="outline" class="flex-1" onclick={closeConfirm}>বাতিল</Button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <div class="space-y-6">
+  <!-- Header -->
   <div class="flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <div
-        class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center"
-      >
+      <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
         <Crown class="w-5 h-5 text-amber-600" />
       </div>
       <div>
         <h2 class="text-lg font-bold text-slate-900">রোল ও পারমিশন</h2>
-        <p class="text-sm text-slate-500">
-          RBAC — অ্যাডমিন রোল ও ইউজার অ্যাসাইনমেন্ট
-        </p>
+        <p class="text-sm text-slate-500">RBAC — অ্যাডমিন রোল ও ইউজার অ্যাসাইনমেন্ট</p>
       </div>
     </div>
     <Button variant="outline" size="sm" onclick={loadData}>
@@ -178,155 +303,250 @@
     </Button>
   </div>
 
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-violet-100 flex items-center justify-center">
+        <Shield class="w-4 h-4 text-violet-600" />
+      </div>
+      <div>
+        <p class="text-xs text-slate-500">মোট রোল</p>
+        <p class="text-xl font-bold text-slate-900">{roles.length}</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center">
+        <Lock class="w-4 h-4 text-amber-600" />
+      </div>
+      <div>
+        <p class="text-xs text-slate-500">সিস্টেম রোল</p>
+        <p class="text-xl font-bold text-slate-900">{systemCount}</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-sky-100 flex items-center justify-center">
+        <Crown class="w-4 h-4 text-sky-600" />
+      </div>
+      <div>
+        <p class="text-xs text-slate-500">কাস্টম রোল</p>
+        <p class="text-xl font-bold text-slate-900">{customCount}</p>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center">
+        <Users class="w-4 h-4 text-emerald-600" />
+      </div>
+      <div>
+        <p class="text-xs text-slate-500">অ্যাসাইনমেন্ট</p>
+        <p class="text-xl font-bold text-slate-900">{userRoles.length}</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Tabs -->
   <div class="flex gap-2 border-b border-slate-200 pb-2">
     <button
-      class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors {activeTab ===
-      'roles'
+      class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors {activeTab === 'roles'
         ? 'bg-[#5B4DFF] text-white'
         : 'text-slate-600 hover:bg-slate-100'}"
-      onclick={() => {
-        activeTab = "roles";
-      }}
+      onclick={() => { activeTab = "roles"; }}
     >
       <Shield class="w-4 h-4 inline mr-1" /> রোলসমূহ ({roles.length})
     </button>
     <button
-      class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors {activeTab ===
-      'assignments'
+      class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors {activeTab === 'assignments'
         ? 'bg-[#5B4DFF] text-white'
         : 'text-slate-600 hover:bg-slate-100'}"
-      onclick={() => {
-        activeTab = "assignments";
-      }}
+      onclick={() => { activeTab = "assignments"; }}
     >
       <UserPlus class="w-4 h-4 inline mr-1" /> অ্যাসাইনমেন্ট ({userRoles.length})
     </button>
   </div>
 
   {#if activeTab === "roles"}
-    <div class="flex justify-end">
+    <!-- Roles toolbar -->
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative flex-1 min-w-[200px]">
+        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <Input bind:value={roleSearch} placeholder="রোল খুঁজুন..." class="pl-9" />
+      </div>
+      <div class="flex gap-1 bg-slate-100 rounded-lg p-1">
+        {#each [["all", "সব"], ["system", "সিস্টেম"], ["custom", "কাস্টম"]] as [val, label]}
+          <button
+            class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors {roleTypeFilter === val
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-500 hover:text-slate-700'}"
+            onclick={() => { roleTypeFilter = val as "all" | "system" | "custom"; }}
+          >{label}</button>
+        {/each}
+      </div>
       <Button
         size="sm"
-        onclick={() => {
-          resetRoleForm();
-          showRoleForm = true;
-        }}
+        onclick={() => { resetRoleForm(); showRoleForm = true; }}
       >
         <Plus class="w-4 h-4 mr-1" /> নতুন রোল
       </Button>
     </div>
 
+    <!-- Role Form -->
     {#if showRoleForm}
-      <Card>
-        <CardHeader
-          ><CardTitle>{editingId ? "রোল এডিট" : "নতুন রোল"}</CardTitle
-          ></CardHeader
-        >
-        <CardContent>
+      <Card class="border-[#5B4DFF]/30">
+        <CardHeader>
+          <CardTitle class="text-base">{editingId ? "রোল এডিট করুন" : "নতুন রোল তৈরি করুন"}</CardTitle>
+        </CardHeader>
+        <CardContent class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block"
-                >স্লাগ (ইংরেজি)</label
-              >
+              <label class="text-sm font-medium text-slate-700 mb-1 block">
+                স্লাগ <span class="text-slate-400">(ইংরেজি)</span>
+              </label>
               <Input
                 bind:value={roleForm.name}
                 placeholder="e.g. operations"
                 disabled={!!editingId}
+                class={editingId ? "opacity-60 cursor-not-allowed" : ""}
               />
+              <p class="text-xs text-slate-400 mt-1">ছোট হাতে, স্পেস ছাড়া</p>
             </div>
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block"
-                >ডিসপ্লে নাম</label
-              >
-              <Input
-                bind:value={roleForm.display_name}
-                placeholder="অপারেশনস"
-              />
+              <label class="text-sm font-medium text-slate-700 mb-1 block">ডিসপ্লে নাম</label>
+              <Input bind:value={roleForm.display_name} placeholder="অপারেশনস" />
             </div>
             <div class="md:col-span-2">
-              <label class="text-sm font-medium text-slate-700 mb-1 block"
-                >পারমিশনস (কমা-আলাদা)</label
-              >
-              <Input
-                bind:value={roleForm.permissions}
-                placeholder="orders.*, catalog.read, analytics.*"
-              />
+              <label class="text-sm font-medium text-slate-700 mb-1 block">
+                বিবরণ <span class="text-slate-400">(ঐচ্ছিক)</span>
+              </label>
+              <Input bind:value={roleForm.description} placeholder="এই রোলের কাজ সংক্ষেপে লিখুন" />
             </div>
           </div>
-          <div class="flex gap-2 mt-4">
-            <Button onclick={saveRole}><Save class="w-4 h-4 mr-1" /> সেভ</Button
-            >
-            <Button variant="outline" onclick={resetRoleForm}
-              ><X class="w-4 h-4 mr-1" /> বাতিল</Button
-            >
+
+          <!-- Permission tag input -->
+          <div>
+            <label class="text-sm font-medium text-slate-700 mb-1 block">পারমিশনস</label>
+            <div class="border border-input rounded-md min-h-[42px] flex flex-wrap gap-1.5 p-2 bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+              {#each roleForm.permissionTags as tag}
+                <span class="inline-flex items-center gap-1 bg-violet-100 text-violet-800 text-xs font-medium px-2 py-0.5 rounded-full">
+                  {tag}
+                  <button onclick={() => removePermissionTag(tag)} class="hover:text-rose-600 transition-colors">
+                    <X class="w-3 h-3" />
+                  </button>
+                </span>
+              {/each}
+              <input
+                bind:value={roleForm.permissionInput}
+                onkeydown={handlePermissionKeydown}
+                onblur={() => { if (roleForm.permissionInput.trim()) addPermissionTag(roleForm.permissionInput); }}
+                placeholder={roleForm.permissionTags.length === 0 ? "টাইপ করুন + Enter চাপুন..." : ""}
+                class="flex-1 min-w-[150px] outline-none bg-transparent text-sm"
+              />
+            </div>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              {#each PERMISSION_SUGGESTIONS.filter((s) => !roleForm.permissionTags.includes(s)) as suggestion}
+                <button
+                  onclick={() => addPermissionTag(suggestion)}
+                  class="text-xs text-slate-500 border border-slate-200 rounded-full px-2 py-0.5 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                >
+                  + {suggestion}
+                </button>
+              {/each}
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Enter বা কমা চেপে একটি পারমিশন যোগ করুন</p>
+          </div>
+
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <Button onclick={saveRole}><Save class="w-4 h-4 mr-1" /> সেভ করুন</Button>
+            <Button variant="outline" onclick={resetRoleForm}><X class="w-4 h-4 mr-1" /> বাতিল</Button>
           </div>
         </CardContent>
       </Card>
     {/if}
 
+    <!-- Roles Table -->
     <Card>
       <CardContent class="p-0">
         {#if loading}
-          <div class="flex items-center justify-center py-12">
-            <div
-              class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
-            ></div>
+          <div class="flex items-center justify-center py-16">
+            <div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        {:else if filteredRoles.length === 0}
+          <div class="text-center py-16">
+            <Shield class="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p class="text-slate-500 font-medium">কোনো রোল পাওয়া যায়নি</p>
+            <p class="text-sm text-slate-400 mt-1">ফিল্টার পরিবর্তন করুন অথবা নতুন রোল তৈরি করুন</p>
           </div>
         {:else}
           <Table.Root>
             <Table.Header>
-              <Table.Row>
-                <Table.Head>নাম</Table.Head>
-                <Table.Head>ডিসপ্লে</Table.Head>
+              <Table.Row class="bg-slate-50/50">
+                <Table.Head class="pl-4">নাম</Table.Head>
+                <Table.Head>বিবরণ</Table.Head>
                 <Table.Head>পারমিশন</Table.Head>
                 <Table.Head>ধরন</Table.Head>
-                <Table.Head class="text-right">অ্যাকশন</Table.Head>
+                <Table.Head class="text-right pr-4">অ্যাকশন</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each roles as r}
-                <Table.Row>
-                  <Table.Cell class="font-mono text-sm">{r.name}</Table.Cell>
-                  <Table.Cell class="font-medium">{r.display_name}</Table.Cell>
-                  <Table.Cell class="max-w-[200px]">
-                    <div class="flex flex-wrap gap-1">
-                      {#each Array.isArray(r.permissions) ? r.permissions.slice(0, 3) : [] as p}
-                        <Badge variant="outline" class="text-xs">{p}</Badge>
-                      {/each}
-                      {#if Array.isArray(r.permissions) && r.permissions.length > 3}
-                        <Badge variant="secondary" class="text-xs"
-                          >+{r.permissions.length - 3}</Badge
-                        >
-                      {/if}
+              {#each filteredRoles as r}
+                <Table.Row class="hover:bg-slate-50/50">
+                  <Table.Cell class="pl-4">
+                    <div>
+                      <p class="font-mono text-xs text-slate-500">{r.name}</p>
+                      <p class="font-semibold text-sm text-slate-900">{r.display_name}</p>
                     </div>
+                  </Table.Cell>
+                  <Table.Cell class="max-w-[180px]">
+                    <p class="text-xs text-slate-500 truncate" title={r.description}>{r.description || "—"}</p>
+                  </Table.Cell>
+                  <Table.Cell class="max-w-[220px]">
+                    {#if Array.isArray(r.permissions) && r.permissions.length > 0}
+                      <div class="flex flex-wrap gap-1">
+                        {#each (expandedRoleId === r.id ? r.permissions : r.permissions.slice(0, 3)) as p}
+                          <Badge variant="outline" class="text-xs font-mono">{p}</Badge>
+                        {/each}
+                        {#if r.permissions.length > 3}
+                          <button
+                            onclick={() => { expandedRoleId = expandedRoleId === r.id ? null : r.id; }}
+                            class="inline-flex items-center gap-0.5 text-xs text-[#5B4DFF] font-medium hover:underline"
+                          >
+                            {#if expandedRoleId === r.id}
+                              <ChevronUp class="w-3 h-3" /> কম
+                            {:else}
+                              <ChevronDown class="w-3 h-3" /> +{r.permissions.length - 3}
+                            {/if}
+                          </button>
+                        {/if}
+                      </div>
+                    {:else}
+                      <span class="text-xs text-slate-400">কোনো পারমিশন নেই</span>
+                    {/if}
                   </Table.Cell>
                   <Table.Cell>
                     {#if r.is_system}
-                      <Badge class="bg-amber-100 text-amber-700">সিস্টেম</Badge>
+                      <Badge class="bg-amber-100 text-amber-700 border-amber-200">
+                        <Lock class="w-3 h-3 mr-1" /> সিস্টেম
+                      </Badge>
                     {:else}
-                      <Badge variant="outline">কাস্টম</Badge>
+                      <Badge variant="outline" class="text-slate-600">কাস্টম</Badge>
                     {/if}
                   </Table.Cell>
-                  <Table.Cell class="text-right">
+                  <Table.Cell class="text-right pr-4">
                     {#if !r.is_system}
                       <div class="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onclick={() => editRole(r)}
-                        >
+                        <Button variant="ghost" size="icon" onclick={() => editRole(r)} title="এডিট করুন">
                           <Pencil class="w-4 h-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
                           onclick={() => deleteRole(r.id)}
-                          class="text-rose-600"
+                          class="text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                          title="মুছুন"
                         >
                           <Trash2 class="w-4 h-4" />
                         </Button>
                       </div>
+                    {:else}
+                      <span class="text-xs text-slate-400 pr-2">সুরক্ষিত</span>
                     {/if}
                   </Table.Cell>
                 </Table.Row>
@@ -336,110 +556,126 @@
         {/if}
       </CardContent>
     </Card>
+
   {:else}
-    <div class="flex justify-end">
-      <Button
-        size="sm"
-        onclick={() => {
-          showAssignForm = true;
-        }}
+    <!-- Assignments toolbar -->
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative flex-1 min-w-[200px]">
+        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <Input bind:value={assignSearch} placeholder="ইউজার খুঁজুন..." class="pl-9" />
+      </div>
+      <select
+        bind:value={assignRoleFilter}
+        class="h-10 rounded-md border border-input bg-background px-3 text-sm text-slate-700"
       >
+        <option value="">সব রোল</option>
+        {#each roles as r}
+          <option value={r.id}>{r.display_name}</option>
+        {/each}
+      </select>
+      <Button size="sm" onclick={() => { showAssignForm = true; }}>
         <UserPlus class="w-4 h-4 mr-1" /> রোল অ্যাসাইন
       </Button>
     </div>
 
     {#if showAssignForm}
-      <Card>
-        <CardHeader><CardTitle>রোল অ্যাসাইন করুন</CardTitle></CardHeader>
-        <CardContent>
+      <Card class="border-[#5B4DFF]/30">
+        <CardHeader><CardTitle class="text-base">রোল অ্যাসাইন করুন</CardTitle></CardHeader>
+        <CardContent class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block"
-                >ইমেইল / ফোন নম্বর / ইউজার ID</label
-              >
+              <label class="text-sm font-medium text-slate-700 mb-1 block">ইমেইল / ফোন / ইউজার ID</label>
               <Input
                 bind:value={assignForm.user_id}
-                placeholder="যেমন: admin@kazi.com বা 017XXXXXXXX"
+                placeholder="admin@kazi.com অথবা 017XXXXXXXX"
               />
+              <p class="text-xs text-slate-400 mt-1">ইউজারের ইমেইল, ফোন বা UUID দিন</p>
             </div>
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block"
-                >রোল</label
-              >
+              <label class="text-sm font-medium text-slate-700 mb-1 block">রোল নির্বাচন করুন</label>
               <select
                 bind:value={assignForm.role_id}
                 class="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="">রোল নির্বাচন করুন</option>
+                <option value="">রোল বেছে নিন...</option>
                 {#each roles as r}
-                  <option value={r.id}>{r.display_name}</option>
+                  <option value={r.id}>{r.display_name}{r.is_system ? " 🔒" : ""}</option>
                 {/each}
               </select>
             </div>
           </div>
-          <div class="flex gap-2 mt-4">
-            <Button onclick={assignRole}
-              ><Save class="w-4 h-4 mr-1" /> অ্যাসাইন</Button
-            >
-            <Button
-              variant="outline"
-              onclick={() => {
-                showAssignForm = false;
-              }}><X class="w-4 h-4 mr-1" /> বাতিল</Button
-            >
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <Button onclick={assignRole} disabled={!assignForm.user_id || !assignForm.role_id}>
+              <Save class="w-4 h-4 mr-1" /> অ্যাসাইন করুন
+            </Button>
+            <Button variant="outline" onclick={() => { showAssignForm = false; }}>
+              <X class="w-4 h-4 mr-1" /> বাতিল
+            </Button>
           </div>
         </CardContent>
       </Card>
     {/if}
 
+    <!-- Assignments Table -->
     <Card>
       <CardContent class="p-0">
         {#if loading}
-          <div class="flex items-center justify-center py-12">
-            <div
-              class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
-            ></div>
+          <div class="flex items-center justify-center py-16">
+            <div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
           </div>
-        {:else if userRoles.length === 0}
-          <div class="text-center py-12 text-slate-500">
-            কোনো রোল অ্যাসাইন হয়নি
+        {:else if filteredAssignments.length === 0}
+          <div class="text-center py-16">
+            <Users class="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p class="text-slate-500 font-medium">
+              {userRoles.length === 0 ? "কোনো রোল অ্যাসাইন হয়নি" : "কোনো ফলাফল নেই"}
+            </p>
+            <p class="text-sm text-slate-400 mt-1">
+              {userRoles.length === 0 ? "উপরের বাটন থেকে ইউজারকে রোল দিন" : "ফিল্টার পরিবর্তন করুন"}
+            </p>
           </div>
         {:else}
           <Table.Root>
             <Table.Header>
-              <Table.Row>
-                <Table.Head>ইউজার</Table.Head>
+              <Table.Row class="bg-slate-50/50">
+                <Table.Head class="pl-4">ইউজার</Table.Head>
                 <Table.Head>রোল</Table.Head>
-                <Table.Head>তারিখ</Table.Head>
-                <Table.Head class="text-right">অ্যাকশন</Table.Head>
+                <Table.Head>অ্যাসাইন তারিখ</Table.Head>
+                <Table.Head class="text-right pr-4">অ্যাকশন</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {#each userRoles as ur}
-                <Table.Row>
-                  <Table.Cell class="font-medium"
-                    >{(ur.user as any)?.full_name ||
-                      ur.user?.name ||
-                      ur.user?.email ||
-                      ur.user?.phone ||
-                      ur.user_id}</Table.Cell
-                  >
-                  <Table.Cell>
-                    <Badge class="bg-violet-100 text-violet-700"
-                      >{ur.role?.display_name || ur.role_id}</Badge
-                    >
+              {#each filteredAssignments as ur}
+                {@const displayName = (ur.user as any)?.full_name || ur.user?.name || ur.user?.email || ur.user?.phone || ur.user_id}
+                <Table.Row class="hover:bg-slate-50/50">
+                  <Table.Cell class="pl-4">
+                    <div class="flex items-center gap-3">
+                      <div class="w-8 h-8 rounded-full bg-[#5B4DFF]/10 flex items-center justify-center text-[#5B4DFF] text-xs font-bold flex-shrink-0">
+                        {userInitials(ur)}
+                      </div>
+                      <div class="min-w-0">
+                        <p class="font-medium text-sm text-slate-900 truncate">{displayName}</p>
+                        {#if ur.user?.email && ur.user.email !== displayName}
+                          <p class="text-xs text-slate-400 truncate">{ur.user.email}</p>
+                        {:else if ur.user?.phone && ur.user.phone !== displayName}
+                          <p class="text-xs text-slate-400 truncate">{ur.user.phone}</p>
+                        {/if}
+                      </div>
+                    </div>
                   </Table.Cell>
-                  <Table.Cell class="text-sm text-slate-500"
-                    >{new Date(ur.created_at).toLocaleDateString(
-                      "bn-BD",
-                    )}</Table.Cell
-                  >
-                  <Table.Cell class="text-right">
+                  <Table.Cell>
+                    <Badge class="bg-violet-100 text-violet-700 border-violet-200">
+                      <Shield class="w-3 h-3 mr-1" />
+                      {ur.role?.display_name || ur.role_id}
+                    </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="text-sm text-slate-500">{formatDate(ur.created_at)}</Table.Cell>
+                  <Table.Cell class="text-right pr-4">
                     <Button
                       variant="ghost"
                       size="icon"
-                      class="text-rose-600"
-                      onclick={() => revokeRole(ur.user_id, ur.role_id)}
+                      class="text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                      onclick={() => revokeRole(ur.user_id, ur.role_id, displayName)}
+                      title="রোল রিভোক করুন"
                     >
                       <UserMinus class="w-4 h-4" />
                     </Button>

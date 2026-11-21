@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { i18n } from '$lib/i18n';
+
+	let isBn = $derived(i18n.isBangla);
 	import { api } from '$lib/api';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -23,8 +26,15 @@
 		MapPin,
 		Eye,
 		Save,
+		AlertCircle,
 		SlidersHorizontal
 	} from 'lucide-svelte';
+	import {
+		showDesktopNotification,
+		requestDesktopNotificationPermission,
+		registerServiceWorker,
+		getDesktopNotificationPermission
+	} from '$lib/utils/desktop-notification';
 
 	interface OverviewData {
 		live_context: {
@@ -96,27 +106,27 @@
 		}>;
 	}
 
-	const BD_CITIES = [
-		{ key: 'dhaka', label: 'ঢাকা', lat: 23.8103, lng: 90.4125 },
-		{ key: 'chattogram', label: 'চট্টগ্রাম', lat: 22.3569, lng: 91.7832 },
-		{ key: 'sylhet', label: 'সিলেট', lat: 24.8949, lng: 91.8687 },
-		{ key: 'rajshahi', label: 'রাজশাহী', lat: 24.3745, lng: 88.6042 },
-		{ key: 'khulna', label: 'খুলনা', lat: 22.8456, lng: 89.5403 },
-		{ key: 'rangpur', label: 'রংপুর', lat: 25.7439, lng: 89.2752 }
-	] as const;
+	let BD_CITIES = $derived([
+		{ key: 'dhaka', label: isBn ? 'ঢাকা' : 'Dhaka', lat: 23.8103, lng: 90.4125 },
+		{ key: 'chattogram', label: isBn ? 'চট্টগ্রাম' : 'Chattogram', lat: 22.3569, lng: 91.7832 },
+		{ key: 'sylhet', label: isBn ? 'সিলেট' : 'Sylhet', lat: 24.8949, lng: 91.8687 },
+		{ key: 'rajshahi', label: isBn ? 'রাজশাহী' : 'Rajshahi', lat: 24.3745, lng: 88.6042 },
+		{ key: 'khulna', label: isBn ? 'খুলনা' : 'Khulna', lat: 22.8456, lng: 89.5403 },
+		{ key: 'rangpur', label: isBn ? 'রংপুর' : 'Rangpur', lat: 25.7439, lng: 89.2752 }
+	]);
 
-	const TRIGGER_PRESETS = [
-		{ key: 'rain', label: '🌧️ বৃষ্টি (Rain)', desc: 'গরম খিচুড়ি / কাচ্চি ও ইউজারের পছন্দের খাবার' },
-		{ key: 'hot', label: '☀️ প্রচণ্ড গরম (Hot)', desc: 'ঠান্ডা লাচ্ছি, জুস ও আইসক্রিম' },
-		{ key: 'cold', label: '❄️ শীতল আবহাওয়া (Cold)', desc: 'গরম স্যুপ, কফি ও কাবাব' },
-		{ key: 'breakfast', label: '🥐 সকালের নাস্তা', desc: 'পরোটা, নাস্তা ও চা' },
-		{ key: 'lunch', label: '🍛 দুপুরের লাঞ্চ', desc: 'বিরিয়ানি, দেশি ও পছন্দের লাঞ্চ' },
-		{ key: 'snacks', label: '☕ বিকেলের স্ন্যাকস', desc: 'বার্গার, কফি ও হালকা নাস্তা' },
-		{ key: 'dinner', label: '🍽️ রাতের ডিনার', desc: 'কাবাব, পিৎজা ও ডিনার ফেভারিট' }
-	];
+	let TRIGGER_PRESETS = $derived([
+		{ key: 'rain', label: isBn ? '🌧️ বৃষ্টি (Rain)' : '🌧️ Rain', desc: isBn ? 'গরম খিচুড়ি / কাচ্চি ও ইউজারের পছন্দের খাবার' : 'Khichuri, Kacchi, and favorite food' },
+		{ key: 'hot', label: isBn ? '☀️ প্রচণ্ড গরম (Hot)' : '☀️ Hot Weather', desc: isBn ? 'ঠান্ডা লাচ্ছি, জুস ও আইসক্রিম' : 'Chilled drinks, juices, and ice cream' },
+		{ key: 'cold', label: isBn ? '❄️ শীতল আবহাওয়া (Cold)' : '❄️ Cold Weather', desc: isBn ? 'গরম স্যুপ, কফি ও কাবাব' : 'Hot soups, coffee, and grilled kebabs' },
+		{ key: 'breakfast', label: isBn ? '🥐 সকালের নাস্তা' : '🥐 Breakfast', desc: isBn ? 'পরোটা, নাস্তা ও চা' : 'Paratha, bakery, and tea' },
+		{ key: 'lunch', label: isBn ? '🍛 দুপুরের লাঞ্চ' : '🍛 Lunch', desc: isBn ? 'বিরিয়ানি, দেশি ও পছন্দের লাঞ্চ' : 'Biryani, traditional, and favorite lunch' },
+		{ key: 'snacks', label: isBn ? '☕ বিকেলের স্ন্যাকস' : '☕ Evening Snacks', desc: isBn ? 'বার্গার, কফি ও হালকা নাস্তা' : 'Burgers, snacks, and coffee' },
+		{ key: 'dinner', label: isBn ? '🍽️ রাতের ডিনার' : '🍽️ Dinner', desc: isBn ? 'কাবাব, পিৎজা ও ডিনার ফেভারিট' : 'Kebabs, pizza, and dinner specials' }
+	]);
 
-	const LOG_FILTER_OPTIONS = [
-		{ key: 'all', label: 'সব' },
+	let LOG_FILTER_OPTIONS = $derived([
+		{ key: 'all', label: isBn ? 'সব' : 'All' },
 		{ key: 'rain', label: '🌧️ Rain' },
 		{ key: 'hot', label: '☀️ Hot' },
 		{ key: 'cold', label: '❄️ Cold' },
@@ -124,7 +134,7 @@
 		{ key: 'lunch', label: '🍛 Lunch' },
 		{ key: 'snacks', label: '☕ Snacks' },
 		{ key: 'dinner', label: '🍽️ Dinner' }
-	] as const;
+	]);
 
 	let loading = $state(true);
 	let refreshingWeather = $state(false);
@@ -207,13 +217,13 @@
 				data = res.data;
 				syncConfigForm(res.data.config);
 				if (forceRefresh) {
-					toast.success(`${selectedCity.label}-এর লাইভ আবহাওয়া আপডেট হয়েছে`);
+					toast.success(isBn ? `${selectedCity.label}-এর লাইভ আবহাওয়া আপডেট হয়েছে` : `Live weather updated for ${selectedCity.label}`);
 				}
 			} else {
-				toast.error(res.error || 'স্মার্ট ট্রিগার ডেটা লোড করা যায়নি');
+				toast.error(res.error || (isBn ? 'স্মার্ট ট্রিগার ডেটা লোড করা যায়নি' : 'Failed to load smart trigger data'));
 			}
 		} catch {
-			toast.error('সার্ভারের সাথে সংযোগ বিচ্ছিন্ন');
+			toast.error(isBn ? 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন' : 'Server connection lost');
 		} finally {
 			loading = false;
 			refreshingWeather = false;
@@ -240,13 +250,13 @@
 			};
 			const res = await api.put<OverviewData['config']>('/admin/smart-triggers/config', payload);
 			if (res.success) {
-				toast.success(res.message || 'সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে');
+				toast.success(res.message || (isBn ? 'সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে' : 'Settings saved successfully'));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save settings'));
 			}
 		} catch {
-			toast.error('সার্ভারের সাথে সংযোগ বিচ্ছিন্ন');
+			toast.error(isBn ? 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন' : 'Server connection lost');
 		} finally {
 			savingConfig = false;
 		}
@@ -259,13 +269,43 @@
 		try {
 			const res = await api.put('/admin/smart-triggers/toggle', { enabled: nextEnabled });
 			if (res.success) {
-				toast.success(res.message || (nextEnabled ? 'চালু করা হয়েছে' : 'বন্ধ করা হয়েছে'));
+				toast.success(res.message || (nextEnabled ? (isBn ? 'চালু করা হয়েছে' : 'Engine enabled') : (isBn ? 'বন্ধ করা হয়েছে' : 'Engine disabled')));
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || 'আপডেট ব্যর্থ হয়েছে');
+				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
 			}
 		} finally {
 			toggling = false;
+		}
+	}
+
+	let desktopPermission = $state<NotificationPermission | 'unsupported'>('default');
+	let testingDesktop = $state(false);
+
+	function updatePermissionState() {
+		desktopPermission = getDesktopNotificationPermission();
+	}
+
+	async function testDesktopNotification() {
+		testingDesktop = true;
+		try {
+			const perm = await requestDesktopNotificationPermission();
+			desktopPermission = perm;
+			if (perm === 'granted') {
+				const ok = await showDesktopNotification(isBn ? 'KAZI SuperApp টেস্ট নোটিফিকেশন' : 'KAZI SuperApp Test Notification', {
+					body: isBn ? 'উইন্ডোজ অ্যাকশন সেন্টার ও ডেস্কটপ নোটিফিকেশন সফলভাবে কাজ করছে!' : 'Desktop notification is working properly!',
+					linkUrl: '/admin/smart-triggers'
+				});
+				if (ok) {
+					toast.success(isBn ? 'ডেস্কটপ নোটিফিকেশন আপনার স্ক্রিনে পাঠানো হয়েছে!' : 'Desktop notification sent to screen!');
+				} else {
+					toast.error(isBn ? 'ডেস্কটপ নোটিফিকেশন পাঠানো যায়নি, ব্রাউজার সেটিংস চেক করুন' : 'Could not send desktop notification, check browser settings');
+				}
+			} else {
+				toast.error(isBn ? 'নোটিফিকেশন পারমিশন দেওয়া হয়নি। ব্রাউজার সাইট সেটিংসে নোটিফিকেশন অ্যালাউ করুন।' : 'Notification permission not granted. Please allow notifications in browser settings.');
+			}
+		} finally {
+			testingDesktop = false;
 		}
 	}
 
@@ -279,10 +319,21 @@
 			});
 			if (res.success && res.data) {
 				lastPreview = res.data;
-				toast.success(res.message || 'ট্রিগার সফলভাবে চালানো হয়েছে!');
+				toast.success(res.message || (isBn ? 'ট্রিগার সফলভাবে চালানো হয়েছে!' : 'Trigger executed successfully!'));
+
+				// Deliver Real Native OS Desktop Notification (Windows Action Center banner)
+				const notifTitle = res.data.title || 'KAZI Smart Trigger Alert';
+				const notifBody = res.data.body || '';
+				const notifLink = res.data.link_url || '/food';
+				await showDesktopNotification(notifTitle, {
+					body: notifBody,
+					tag: res.data.notification_id || `sim-${Date.now()}`,
+					linkUrl: notifLink
+				});
+
 				await loadOverview(true);
 			} else {
-				toast.error(res.error || 'ট্রিগার চালানো যায়নি');
+				toast.error(res.error || (isBn ? 'ট্রিগার চালানো যায়নি' : 'Failed to run trigger'));
 			}
 		} finally {
 			simulating = false;
@@ -307,11 +358,13 @@
 
 	onMount(() => {
 		loadOverview();
+		updatePermissionState();
+		registerServiceWorker();
 	});
 </script>
 
 <svelte:head>
-	<title>স্মার্ট ট্রিগার ও আবহাওয়া কন্ট্রোল | KAZI Admin</title>
+	<title>{isBn ? "স্মার্ট ট্রিগার ও আবহাওয়া কন্ট্রোল" : "Smart Triggers & Weather Control"} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 pb-10">
@@ -320,14 +373,27 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
 				<CloudRain class="w-7 h-7 text-[#5B4DFF]" />
-				<span>স্মার্ট পার্সোনালাইজেশন ও আবহাওয়া ট্রিগার কন্ট্রোল</span>
+				<span>{isBn ? "স্মার্ট পার্সোনালাইজেশন ও আবহাওয়া ট্রিগার কন্ট্রোল" : "Smart Personalization & Weather Triggers"}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				লাইভ আবহাওয়া (Open-Meteo), খাবারের সময় ও কাস্টমারের সার্চ হিস্ট্রি অনুযায়ী স্বয়ংক্রিয় নোটিফিকেশন নিয়ন্ত্রণ করুন
+				{isBn
+					? 'লাইভ আবহাওয়া (Open-Meteo), খাবারের সময় ও কাস্টমারের সার্চ হিস্ট্রি অনুযায়ী স্বয়ংক্রিয় নোটিফিকেশন নিয়ন্ত্রণ করুন'
+					: 'Control automated notifications based on live weather (Open-Meteo), meal timing, and search history'}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-2.5">
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={testDesktopNotification}
+				disabled={testingDesktop}
+				class="rounded-xl text-xs font-bold cursor-pointer gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+			>
+				<Bell class="w-3.5 h-3.5 {testingDesktop ? 'animate-bounce' : ''}" />
+				<span>{isBn ? "ডেস্কটপ নোটিফিকেশন টেস্ট" : "Test Desktop Alert"}</span>
+			</Button>
+
 			<Button
 				variant="outline"
 				size="sm"
@@ -336,7 +402,7 @@
 				class="rounded-xl text-xs font-bold cursor-pointer gap-1.5"
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				<span>রিফ্রেশ</span>
+				<span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
 			</Button>
 
 			{#if data}
@@ -351,10 +417,10 @@
 					<Power class="w-3.5 h-3.5" />
 					<span>
 						{toggling
-							? 'আপডেট হচ্ছে...'
+							? (isBn ? 'আপডেট হচ্ছে...' : 'Updating...')
 							: data.live_context.enabled
-								? 'অটো ইঞ্জিন: চালু (ON)'
-								: 'অটো ইঞ্জিন: বন্ধ (OFF)'}
+								? (isBn ? 'অটো ইঞ্জিন: চালু (ON)' : 'Engine: ON')
+								: (isBn ? 'অটো ইঞ্জিন: বন্ধ (OFF)' : 'Engine: OFF')}
 					</span>
 				</Button>
 			{/if}
@@ -364,7 +430,7 @@
 	{#if loading && !data}
 		<div class="p-16 text-center text-slate-400 text-sm flex items-center justify-center gap-2">
 			<Loader2 class="w-5 h-5 animate-spin text-[#5B4DFF]" />
-			<span>লাইভ আবহাওয়া ও পার্সোনালাইজেশন ডেটা লোড হচ্ছে...</span>
+			<span>{isBn ? "লাইভ আবহাওয়া ও পার্সোনালাইজেশন ডেটা লোড হচ্ছে..." : "Loading live weather and personalization data..."}</span>
 		</div>
 	{:else if data}
 		<!-- 1. Live Weather & Meal Context Banner -->
@@ -375,7 +441,7 @@
 					<div class="flex items-center gap-1.5 flex-wrap">
 						<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-200/90 mr-1">
 							<MapPin class="w-3.5 h-3.5 text-[#00EB79]" />
-							<span>শহর:</span>
+							<span>{isBn ? "শহর:" : "City:"}</span>
 						</span>
 						{#each BD_CITIES as city}
 							<button
@@ -398,7 +464,7 @@
 						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white transition-all cursor-pointer disabled:opacity-60"
 					>
 						<RefreshCw class="w-3.5 h-3.5 {refreshingWeather || loading ? 'animate-spin' : ''}" />
-						<span>আবহাওয়া রিফ্রেশ</span>
+						<span>{isBn ? "আবহাওয়া রিফ্রেশ" : "Refresh Weather"}</span>
 					</button>
 				</div>
 
@@ -422,10 +488,10 @@
 								{/if}
 							</div>
 							<h2 class="text-lg sm:text-xl font-black mt-1.5">
-								{data.live_context.weather?.summary_bn || `${selectedCity.label}-এর লাইভ আবহাওয়া`}
+								{isBn ? (data.live_context.weather?.summary_bn || `${selectedCity.label}-এর লাইভ আবহাওয়া`) : (data.live_context.weather?.summary_en || `Live weather for ${selectedCity.label}`)}
 							</h2>
 							<p class="text-xs text-emerald-100/80 mt-0.5">
-								{data.live_context.headline_bn || 'স্বয়ংক্রিয় স্মার্ট নোটিফিকেশন ইঞ্জিন প্রস্তুত'}
+								{isBn ? (data.live_context.headline_bn || 'স্বয়ংক্রিয় স্মার্ট নোটিফিকেশন ইঞ্জিন প্রস্তুত') : 'Automated smart notification engine ready'}
 							</p>
 						</div>
 					</div>
@@ -435,19 +501,19 @@
 							<div class="text-lg font-black text-[#00EB79] font-mono">
 								{data.live_context.weather?.temperature_c ?? '--'}°C
 							</div>
-							<div class="text-[10px] text-white/70 font-semibold">তাপমাত্রা</div>
+							<div class="text-[10px] text-white/70 font-semibold">{isBn ? "তাপমাত্রা" : "Temperature"}</div>
 						</div>
 						<div class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/10">
 							<div class="text-lg font-black text-sky-300 font-mono">
 								{data.live_context.weather?.rain_mm ?? 0} mm
 							</div>
-							<div class="text-[10px] text-white/70 font-semibold">বৃষ্টিপাত</div>
+							<div class="text-[10px] text-white/70 font-semibold">{isBn ? "বৃষ্টিপাত" : "Rainfall"}</div>
 						</div>
 						<div class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/10">
 							<div class="text-lg font-black text-amber-300 font-mono">
 								{data.config.check_interval_min}m
 							</div>
-							<div class="text-[10px] text-white/70 font-semibold">চেক সাইকেল</div>
+							<div class="text-[10px] text-white/70 font-semibold">{isBn ? "চেক সাইকেল" : "Check Cycle"}</div>
 						</div>
 					</div>
 				</div>
@@ -459,10 +525,10 @@
 			<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 				<CardContent class="p-4 flex items-center justify-between">
 					<div>
-						<p class="text-xs font-bold text-slate-500">রিচেবল ইউজার (Eligible)</p>
+						<p class="text-xs font-bold text-slate-500">{isBn ? "রিচেবল ইউজার (Eligible)" : "Reachable Users (Eligible)"}</p>
 						<p class="text-2xl font-black text-slate-900 mt-1">{eligibleUsersCount}</p>
 						<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
-							প্রোফাইল: {data.stats.profiles_count} · অপ্ট-ইন: {data.stats.opted_in_count} জন
+							{isBn ? "প্রোফাইল: " : "Profiles: "}{data.stats.profiles_count} · {isBn ? `অপ্ট-ইন: ${data.stats.opted_in_count} জন` : `Opted In: ${data.stats.opted_in_count}`}
 						</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
@@ -474,9 +540,9 @@
 			<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 				<CardContent class="p-4 flex items-center justify-between">
 					<div>
-						<p class="text-xs font-bold text-slate-500">৭ দিনে ফুড সার্চ</p>
+						<p class="text-xs font-bold text-slate-500">{isBn ? "৭ দিনে ফুড সার্চ" : "7-Day Food Searches"}</p>
 						<p class="text-2xl font-black text-slate-900 mt-1">{data.stats.searches_7d}</p>
-						<p class="text-[11px] text-slate-500 mt-0.5">মোট সিগন্যাল: {data.stats.events_7d}</p>
+						<p class="text-[11px] text-slate-500 mt-0.5">{isBn ? `মোট সিগন্যাল: ${data.stats.events_7d}` : `Total Signals: ${data.stats.events_7d}`}</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
 						<Search class="w-5 h-5" />
@@ -487,9 +553,9 @@
 			<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 				<CardContent class="p-4 flex items-center justify-between">
 					<div>
-						<p class="text-xs font-bold text-slate-500">আজকের স্মার্ট অ্যালার্ট</p>
+						<p class="text-xs font-bold text-slate-500">{isBn ? "আজকের স্মার্ট অ্যালার্ট" : "Today's Smart Alerts"}</p>
 						<p class="text-2xl font-black text-emerald-600 mt-1">{data.stats.smart_notifs_today}</p>
-						<p class="text-[11px] text-slate-500 mt-0.5">সর্বমোট: {data.stats.smart_notifs_total}</p>
+						<p class="text-[11px] text-slate-500 mt-0.5">{isBn ? `সর্বমোট: ${data.stats.smart_notifs_total}` : `Total Sent: ${data.stats.smart_notifs_total}`}</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 						<Bell class="w-5 h-5" />
@@ -500,12 +566,12 @@
 			<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 				<CardContent class="p-4 flex items-center justify-between">
 					<div>
-						<p class="text-xs font-bold text-slate-500">নোটিফিকেশন রিড রেট</p>
+						<p class="text-xs font-bold text-slate-500">{isBn ? "নোটিফিকেশন রিড রেট" : "Notification Read Rate"}</p>
 						<p class="text-2xl font-black text-slate-900 mt-1">
 							{Math.round((data.stats.read_rate_pct ?? 0) * 10) / 10}%
 						</p>
 						<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
-							{data.stats.read_count ?? 0}/{data.stats.smart_notifs_total} পড়া হয়েছে
+							{data.stats.read_count ?? 0}/{data.stats.smart_notifs_total} {isBn ? "পড়া হয়েছে" : "Read"}
 						</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
@@ -518,12 +584,31 @@
 		<!-- 3. Live Trigger Simulator Card -->
 		<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 			<CardHeader class="pb-3 border-b border-slate-100">
-				<CardTitle class="text-base font-black text-slate-900 flex items-center gap-2">
-					<Sparkles class="w-4 h-4 text-[#5B4DFF]" />
-					<span>লাইভ আবহাওয়া / সময় ট্রিগার সিমুলেটর (Live Test & Broadcast)</span>
-				</CardTitle>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<CardTitle class="text-base font-black text-slate-900 flex items-center gap-2">
+						<Sparkles class="w-4 h-4 text-[#5B4DFF]" />
+						<span>{isBn ? "লাইভ আবহাওয়া / সময় ট্রিগার সিমুলেটর (Live Test & Broadcast)" : "Live Weather / Timing Trigger Simulator"}</span>
+					</CardTitle>
+					<div>
+						{#if desktopPermission === 'granted'}
+							<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+								<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+								{isBn ? "উইন্ডোজ ডেস্কটপ নোটিফিকেশন: চালু (Active)" : "Desktop Notifications: Active"}
+							</span>
+						{:else}
+							<button
+								type="button"
+								onclick={testDesktopNotification}
+								class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+							>
+								<Bell class="w-3 h-3 text-amber-600" />
+								{isBn ? "ডেস্কটপ নোটিফিকেশন অনুমতি দিন" : "Enable Desktop Notifications"}
+							</button>
+						{/if}
+					</div>
+				</div>
 				<p class="text-xs text-slate-500">
-					যেকোনো আবহাওয়া বা খাবারের সময় সিমুলেট করে নিজের অ্যাকাউন্টে টেস্ট করুন অথবা সব রিচেবল কাস্টমারে পার্সোনালাইজড নোটিফিকেশন পাঠান
+					{isBn ? "যেকোনো আবহাওয়া বা খাবারের সময় সিমুলেট করে নিজের অ্যাকাউন্টে টেস্ট করুন অথবা সব রিচেবল কাস্টমারে পার্সোনালাইজড নোটিফিকেশন পাঠান" : "Simulate any weather or meal timing trigger to test on your account or send personalized notifications to all reachable customers"}
 				</p>
 			</CardHeader>
 			<CardContent class="p-5 space-y-4">
@@ -551,7 +636,7 @@
 								? 'bg-emerald-50 border-emerald-500 text-emerald-700'
 								: 'bg-white border-slate-200 text-slate-600'}"
 						>
-							👤 শুধু আমার অ্যাকাউন্টে টেস্ট করুন (Safe)
+							{isBn ? "👤 শুধু আমার অ্যাকাউন্টে টেস্ট করুন (Safe)" : "👤 Test on my account only (Safe)"}
 						</button>
 						<button
 							type="button"
@@ -560,7 +645,7 @@
 								? 'bg-amber-50 border-amber-500 text-amber-800'
 								: 'bg-white border-slate-200 text-slate-600'}"
 						>
-							📣 সব রিচেবল ইউজারে পাঠান ({eligibleUsersCount} জন)
+							{isBn ? `📣 সব রিচেবল ইউজারে পাঠান (${eligibleUsersCount} জন)` : `📣 Broadcast to all reachable users (${eligibleUsersCount})`}
 						</button>
 					</div>
 
@@ -571,24 +656,41 @@
 					>
 						{#if simulating}
 							<Loader2 class="w-4 h-4 animate-spin" />
-							<span>পাঠানো হচ্ছে...</span>
+							<span>{isBn ? "পাঠানো হচ্ছে..." : "Sending..."}</span>
 						{:else}
 							<Send class="w-4 h-4" />
-							<span>স্মার্ট ট্রিগার চালান</span>
+							<span>{isBn ? "স্মার্ট ট্রিগার চালান" : "Run Smart Trigger"}</span>
 						{/if}
 					</Button>
 				</div>
 
 				{#if lastPreview}
-					<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
-						<div class="flex items-center gap-1.5 text-xs font-black text-emerald-700">
-							<CheckCircle2 class="w-4 h-4" />
-							{#if typeof lastPreview.sent_count === 'number'}
-								<span>
-									ব্রডকাস্ট সম্পন্ন! মূল্যায়ন: {lastPreview.users_evaluated} জন · পাঠানো হয়েছে: {lastPreview.sent_count} জন
-								</span>
-							{:else}
-								<span>লাইভ নোটিফিকেশন ডেলিভার্ড! (ম্যাচড খাবার: {lastPreview.matched_food})</span>
+					<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+						<div class="flex items-center justify-between gap-2 flex-wrap">
+							<div class="flex items-center gap-1.5 text-xs font-black text-emerald-700">
+								<CheckCircle2 class="w-4 h-4" />
+								{#if typeof lastPreview.sent_count === 'number'}
+									<span>
+										{isBn ? `ব্রডকাস্ট সম্পন্ন! মূল্যায়ন: ${lastPreview.users_evaluated} জন · পাঠানো হয়েছে: ${lastPreview.sent_count} জন` : `Broadcast completed! Evaluated: ${lastPreview.users_evaluated} · Sent: ${lastPreview.sent_count}`}
+									</span>
+								{:else}
+									<span>{isBn ? `লাইভ নোটিফিকেশন ডেলিভার্ড! (ম্যাচড খাবার: ${lastPreview.matched_food})` : `Live notification delivered! (Matched: ${lastPreview.matched_food})`}</span>
+								{/if}
+							</div>
+							{#if lastPreview.title}
+								<button
+									type="button"
+									onclick={() => {
+										showDesktopNotification(lastPreview?.title || '', {
+											body: lastPreview?.body || '',
+											linkUrl: lastPreview?.link_url || '/food'
+										});
+									}}
+									class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
+								>
+									<Bell class="w-3 h-3" />
+									{isBn ? "উইন্ডোজ ব্যানারে পুনরায় দেখুন" : "View again in banner"}
+								</button>
 							{/if}
 						</div>
 						{#if lastPreview.title}
@@ -607,12 +709,12 @@
 				<CardHeader class="pb-3 border-b border-slate-100">
 					<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
 						<Flame class="w-4 h-4 text-rose-500" />
-						<span>কাস্টমাররা সবচেয়ে বেশি কী খাবার খুঁজছে (Top Search Intents)</span>
+						<span>{isBn ? "কাস্টমাররা সবচেয়ে বেশি কী খাবার খুঁজছে (Top Search Intents)" : "Top Customer Food Search Intents"}</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-4">
 					{#if data.top_searches.length === 0}
-						<p class="text-xs text-slate-400 text-center py-6">এখনো কোনো সার্চ ডেটা জমা হয়নি।</p>
+						<p class="text-xs text-slate-400 text-center py-6">{isBn ? "এখনো কোনো সার্চ ডেটা জমা হয়নি।" : "No customer search signals recorded yet."}</p>
 					{:else}
 						<div class="space-y-2.5">
 							{#each data.top_searches as item, idx}
@@ -648,7 +750,7 @@
 				<CardHeader class="pb-3 border-b border-slate-100">
 					<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
 						<SlidersHorizontal class="w-4 h-4 text-[#5B4DFF]" />
-						<span>পছন্দের ক্যাটাগরি ও থ্রেশহোল্ড / অ্যান্টি-স্প্যাম সেটিংস</span>
+						<span>{isBn ? "পছন্দের ক্যাটাগরি ও থ্রেশহোল্ড / অ্যান্টি-স্প্যাম সেটিংস" : "Category Preferences & Anti-Spam Thresholds"}</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-4 space-y-4">
@@ -656,12 +758,12 @@
 						<div class="flex flex-wrap gap-2">
 							{#each data.top_cuisines as c}
 								<span class="px-3 py-1.5 rounded-full bg-violet-50 border border-violet-200 text-xs font-bold text-violet-800">
-									{c.cuisine} · <b class="font-mono">{c.user_count}</b> জন
+									{c.cuisine} · <b class="font-mono">{c.user_count}</b> {isBn ? "জন" : "users"}
 								</span>
 							{/each}
 						</div>
 					{:else}
-						<p class="text-xs text-slate-400">ইউজারের নির্বাচিত টেস্ট চিপস এখানে দেখা যাবে।</p>
+						<p class="text-xs text-slate-400">{isBn ? "ইউজারের নির্বাচিত টেস্ট চিপস এখানে দেখা যাবে।" : "User preference test chips will appear here."}</p>
 					{/if}
 
 					<form
@@ -673,13 +775,13 @@
 					>
 						<div>
 							<p class="text-[11px] font-extrabold text-slate-600 uppercase tracking-wide mb-2">
-								আবহাওয়া ট্রিগার থ্রেশহোল্ড
+								{isBn ? "আবহাওয়া ট্রিগার থ্রেশহোল্ড" : "Weather Trigger Thresholds"}
 							</p>
 							<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
 								<label class="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80 space-y-1 block">
 									<span class="flex items-center gap-1 text-[11px] font-bold text-sky-800">
 										<CloudRain class="w-3.5 h-3.5 text-sky-600" />
-										<span>বৃষ্টি (mm ≥)</span>
+										<span>{isBn ? "বৃষ্টি (mm ≥)" : "Rain (mm ≥)"}</span>
 									</span>
 									<input
 										type="number"
@@ -693,7 +795,7 @@
 								<label class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1 block">
 									<span class="flex items-center gap-1 text-[11px] font-bold text-amber-800">
 										<Sun class="w-3.5 h-3.5 text-amber-600" />
-										<span>গরম (°C ≥)</span>
+										<span>{isBn ? "গরম (°C ≥)" : "Hot (°C ≥)"}</span>
 									</span>
 									<input
 										type="number"
@@ -706,7 +808,7 @@
 								<label class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-1 block">
 									<span class="flex items-center gap-1 text-[11px] font-bold text-indigo-800">
 										<Snowflake class="w-3.5 h-3.5 text-indigo-600" />
-										<span>শীত (°C ≤)</span>
+										<span>{isBn ? "শীত (°C ≤)" : "Cold (°C ≤)"}</span>
 									</span>
 									<input
 										type="number"
@@ -720,11 +822,11 @@
 
 						<div>
 							<p class="text-[11px] font-extrabold text-slate-600 uppercase tracking-wide mb-2">
-								অ্যান্টি-স্প্যাম ও Quiet Hours
+								{isBn ? "অ্যান্টি-স্প্যাম ও Quiet Hours" : "Anti-Spam & Quiet Hours"}
 							</p>
 							<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 								<label class="space-y-1 block">
-									<span class="text-[11px] font-bold text-slate-600">সর্বোচ্চ / দিন</span>
+									<span class="text-[11px] font-bold text-slate-600">{isBn ? "সর্বোচ্চ / দিন" : "Max / Day"}</span>
 									<input
 										type="number"
 										min="1"
@@ -735,7 +837,7 @@
 								</label>
 
 								<label class="space-y-1 block">
-									<span class="text-[11px] font-bold text-slate-600">কুলডাউন (ঘন্টা)</span>
+									<span class="text-[11px] font-bold text-slate-600">{isBn ? "কুলডাউন (ঘন্টা)" : "Cooldown (hr)"}</span>
 									<input
 										type="number"
 										min="0"
@@ -746,7 +848,7 @@
 								</label>
 
 								<label class="space-y-1 block">
-									<span class="text-[11px] font-bold text-slate-600">Quiet শুরু (ঘ)</span>
+									<span class="text-[11px] font-bold text-slate-600">{isBn ? "Quiet শুরু (ঘ)" : "Quiet Start (h)"}</span>
 									<input
 										type="number"
 										min="0"
@@ -757,7 +859,7 @@
 								</label>
 
 								<label class="space-y-1 block">
-									<span class="text-[11px] font-bold text-slate-600">Quiet শেষ (ঘ)</span>
+									<span class="text-[11px] font-bold text-slate-600">{isBn ? "Quiet শেষ (ঘ)" : "Quiet End (h)"}</span>
 									<input
 										type="number"
 										min="0"
@@ -778,10 +880,10 @@
 							>
 								{#if savingConfig}
 									<Loader2 class="w-3.5 h-3.5 animate-spin" />
-									<span>সংরক্ষণ হচ্ছে...</span>
+									<span>{isBn ? "সংরক্ষণ হচ্ছে..." : "Saving..."}</span>
 								{:else}
 									<Save class="w-3.5 h-3.5" />
-									<span>সেটিংস সংরক্ষণ করুন</span>
+									<span>{isBn ? "সেটিংস সংরক্ষণ করুন" : "Save Settings"}</span>
 								{/if}
 							</Button>
 						</div>
@@ -797,7 +899,7 @@
 					<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
 						<Clock class="w-4 h-4 text-[#5B4DFF]" />
 						<span>
-							সাম্প্রতিক পাঠানো স্মার্ট নোটিফিকেশন লগ ({filteredLogs.length}{#if filteredLogs.length !== data.recent_logs.length} / {data.recent_logs.length}{/if})
+							{isBn ? "সাম্প্রতিক পাঠানো স্মার্ট নোটিফিকেশন লগ" : "Recent Smart Notification Logs"} ({filteredLogs.length}{#if filteredLogs.length !== data.recent_logs.length} / {data.recent_logs.length}{/if})
 						</span>
 					</CardTitle>
 
@@ -806,7 +908,7 @@
 						<input
 							type="text"
 							bind:value={logSearch}
-							placeholder="নাম, ফোন, খাবার বা টাইটেল খুঁজুন..."
+							placeholder={isBn ? "নাম, ফোন, খাবার বা টাইটেল খুঁজুন..." : "Search name, phone, food, or title..."}
 							class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/40 focus:border-[#5B4DFF]"
 						/>
 					</div>
@@ -828,20 +930,20 @@
 			</CardHeader>
 			<CardContent class="p-0">
 				{#if data.recent_logs.length === 0}
-					<p class="text-xs text-slate-400 text-center py-8">এখনো কোনো স্মার্ট নোটিফিকেশন পাঠানো হয়নি।</p>
+					<p class="text-xs text-slate-400 text-center py-8">{isBn ? "এখনো কোনো স্মার্ট নোটিফিকেশন পাঠানো হয়নি।" : "No smart notifications sent yet."}</p>
 				{:else if filteredLogs.length === 0}
-					<p class="text-xs text-slate-400 text-center py-8">ফিল্টার বা সার্চের সাথে মিলে যাওয়া কোনো লগ পাওয়া যায়নি।</p>
+					<p class="text-xs text-slate-400 text-center py-8">{isBn ? "ফিল্টার বা সার্চের সাথে মিলে যাওয়া কোনো লগ পাওয়া যায়নি।" : "No logs match your filter or search."}</p>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-left text-xs">
 							<thead class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase">
 								<tr>
-									<th class="px-4 py-3">ইউজার</th>
-									<th class="px-4 py-3">ট্রিগার</th>
-									<th class="px-4 py-3">ম্যাচড খাবার</th>
-									<th class="px-4 py-3">নোটিফিকেশন বার্তা</th>
-									<th class="px-4 py-3">স্ট্যাটাস</th>
-									<th class="px-4 py-3">সময়</th>
+									<th class="px-4 py-3">{isBn ? "ইউজার" : "User"}</th>
+									<th class="px-4 py-3">{isBn ? "ট্রিগার" : "Trigger"}</th>
+									<th class="px-4 py-3">{isBn ? "ম্যাচড খাবার" : "Matched Food"}</th>
+									<th class="px-4 py-3">{isBn ? "নোটিফিকেশন বার্তা" : "Notification Message"}</th>
+									<th class="px-4 py-3">{isBn ? "স্ট্যাটাস" : "Status"}</th>
+									<th class="px-4 py-3">{isBn ? "সময়" : "Time"}</th>
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-slate-100">
@@ -866,11 +968,11 @@
 										<td class="px-4 py-3 whitespace-nowrap">
 											{#if log.is_read}
 												<Badge class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200">
-													পড়া হয়েছে
+													{isBn ? "পড়া হয়েছে" : "Read"}
 												</Badge>
 											{:else}
 												<Badge class="text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200">
-													অপঠিত
+													{isBn ? "অপঠিত" : "Unread"}
 												</Badge>
 											{/if}
 										</td>
@@ -885,5 +987,21 @@
 				{/if}
 			</CardContent>
 		</Card>
+	{:else}
+		<div class="py-16 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 max-w-md mx-auto my-8 space-y-4">
+			<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 border border-rose-200 flex items-center justify-center mx-auto shadow-xs">
+				<AlertCircle class="w-7 h-7" />
+			</div>
+			<div>
+				<h2 class="text-base font-bold text-slate-900">{isBn ? "স্মার্ট ট্রিগার ডেটা লোড করা যায়নি" : "Failed to load smart trigger data"}</h2>
+				<p class="text-xs text-slate-500 mt-1">{isBn ? "সার্ভারের সাথে সংযোগ বিচ্ছিন্ন বা সাময়িক সমস্যা হতে পারে।" : "Server connection lost or temporary network issue."}</p>
+			</div>
+			<div class="pt-2">
+				<Button variant="outline" size="sm" onclick={() => loadOverview(false, true)} class="rounded-xl text-xs gap-1.5 cursor-pointer">
+					<RefreshCw class="w-3.5 h-3.5" />
+					<span>{isBn ? "পুনরায় চেষ্টা করুন" : "Retry"}</span>
+				</Button>
+			</div>
+		</div>
 	{/if}
 </div>

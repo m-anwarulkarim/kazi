@@ -29,7 +29,7 @@
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
 	import { generateReceipt } from '$lib/components/print/receipt-template';
-	import { MerchantOrderStore, OrderActions, TodaySummaryStore, hasRider, type MerchantOrder, type OrderStatus } from '../_lib/orders.svelte';
+	import { MerchantOrderStore, OrderActions, hasRider, type MerchantOrder, type OrderStatus } from '../_lib/orders.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { sound } from '../_lib/sound.svelte';
 	import { formatDhakaDateTime, formatMoney, tr } from '../_lib/format';
@@ -44,14 +44,11 @@
 	const HISTORY_LIMIT = 200;
 	const store = new MerchantOrderStore({ limit: HISTORY_LIMIT, intervalMs: 15000 });
 	const actions = new OrderActions(store);
-	const today = new TodaySummaryStore(60000);
 	const poller = store.poller;
 
-	let activeTab = $state<TabKey>('all');
+	let activeTab = $state<TabKey>('pending');
 	let searchQuery = $state('');
 	let expandedOrderId = $state<string | null>(null);
-
-	const showMoney = $derived(merchantStore.canAccess('today_summary') && !today.forbidden);
 
 	const TABS = $derived<{ key: TabKey; label: string; statuses?: OrderStatus[] }[]>([
 		{ key: 'pending', label: tr('New', 'নতুন'), statuses: ['PLACED'] },
@@ -107,12 +104,10 @@
 			const p = await merchantStore.ready();
 			if (disposed || !p) return;
 			store.start(p.id);
-			if (merchantStore.canAccess('today_summary')) today.start();
 		})();
 		return () => {
 			disposed = true;
 			store.stop();
-			today.stop();
 			releaseSound();
 		};
 	});
@@ -145,9 +140,6 @@
 				<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><Package class="w-5 h-5" /></div>
 				<span>{tr('Order History & Management', 'অর্ডার হিস্টোরি ও ম্যানেজমেন্ট')}</span>
 			</h1>
-			<p class="text-xs text-slate-500 mt-1">
-				{tr(`Your latest ${HISTORY_LIMIT} orders plus everything still open`, `আপনার সর্বশেষ ${formatNumber(HISTORY_LIMIT)}টি অর্ডার এবং সব চলমান অর্ডার`)}
-			</p>
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
 			<LiveIndicator
@@ -168,61 +160,6 @@
 				<RotateCw class="w-3.5 h-3.5 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
 				<span class="text-xs">{tr('Refresh', 'রিফ্রেশ')}</span>
 			</Button>
-		</div>
-	</div>
-
-	<!-- KPIs -->
-	<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Completed today', 'আজ সম্পন্ন')}</div>
-				<div class="text-2xl font-black text-slate-900 mt-1 font-mono">
-					{today.data ? formatNumber(today.data.delivered_orders) : '—'}
-				</div>
-				{#if today.data && today.data.cancelled_orders > 0}
-					<div class="text-[10px] text-slate-400 mt-0.5">{tr(`${today.data.cancelled_orders} cancelled today`, `আজ ${formatNumber(today.data.cancelled_orders)}টি বাতিল`)}</div>
-				{/if}
-			</div>
-			<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShoppingBag class="w-5 h-5" /></div>
-		</div>
-
-		{#if showMoney}
-			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between" aria-busy={today.poller.loading}>
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr("Today's earnings", 'আজকের আয়')}</div>
-					{#if today.data}
-						<div class="text-2xl font-black text-emerald-700 mt-1 font-mono">{formatMoney(today.data.net_earnings_bdt)}</div>
-						<div class="text-[10px] text-slate-400 mt-0.5">
-							{tr(`Net after commission · gross ${formatMoney(today.data.gross_sales_bdt)}`, `কমিশন বাদে নিট · মোট ${formatMoney(today.data.gross_sales_bdt)}`)}
-						</div>
-					{:else if today.poller.failed}
-						<div class="text-xs text-rose-600 font-semibold mt-1">{tr('Could not load', 'লোড হয়নি')}</div>
-						<button type="button" onclick={() => today.refresh()} class="text-[11px] font-bold underline text-[#5B4DFF] cursor-pointer min-h-8">{tr('Retry', 'আবার চেষ্টা')}</button>
-					{:else}
-						<div class="h-7 w-24 bg-slate-100 rounded-lg mt-1 animate-pulse"></div>
-					{/if}
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><TrendingUp class="w-5 h-5" /></div>
-			</div>
-		{:else}
-			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-				<div>
-					<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Open orders', 'চলমান অর্ডার')}</div>
-					<div class="text-2xl font-black text-slate-900 mt-1 font-mono">{formatNumber(store.active.length)}</div>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><TrendingUp class="w-5 h-5" /></div>
-			</div>
-		{/if}
-
-		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-			<div>
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Pending orders', 'পেন্ডিং অর্ডার')}</div>
-				<div class="text-2xl font-black text-amber-600 mt-1 font-mono">{formatNumber(store.placed.length)}</div>
-				{#if store.placed.length > 0}
-					<div class="text-[10px] text-amber-600 font-semibold mt-0.5">{tr('Needs your action', 'আপনার সিদ্ধান্ত দরকার')}</div>
-				{/if}
-			</div>
-			<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Clock class="w-5 h-5" /></div>
 		</div>
 	</div>
 

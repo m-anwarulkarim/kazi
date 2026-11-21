@@ -3,7 +3,22 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { RefreshCw, AlertTriangle, Trash2 } from "lucide-svelte";
 
-  let { deletingId, deleteTarget, closeDeleteModal, confirmDelete }: { deletingId: any; deleteTarget: any; closeDeleteModal: any; confirmDelete: any } = $props();
+  import type { CategoryItem, GlobalCategoryItem } from "../_lib/types.js";
+
+  let {
+    deletingId,
+    deleteTarget,
+    closeDeleteModal,
+    confirmDelete,
+  }: {
+    deletingId: string | null;
+    deleteTarget:
+      | { kind: "store"; item: CategoryItem }
+      | { kind: "global"; item: GlobalCategoryItem }
+      | null;
+    closeDeleteModal: () => void;
+    confirmDelete: () => void;
+  } = $props();
 </script>
 
 {#if deleteTarget}
@@ -37,7 +52,9 @@
                 ? "স্টোর ক্যাটাগরি মুছে ফেলবেন?"
                 : "গ্লোবাল ক্যাটাগরি মুছে ফেলবেন?"}
             </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <p
+              class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
+            >
               আপনি কি নিশ্চিতভাবে
               <span class="font-bold text-slate-900 dark:text-slate-100">
                 "{deleteTarget.item.name_bn || deleteTarget.item.name}"
@@ -51,13 +68,19 @@
           <div
             class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium"
           >
-            এই ক্যাটাগরিতে <strong>{formatNumber(deleteTarget.item.products.length)}টি প্রোডাক্ট</strong> যুক্ত আছে। ক্যাটাগরি মুছে ফেললে প্রোডাক্টগুলো নিরাপদে ক্যাটাগরি-মুক্ত (Uncategorized) হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
+            এই ক্যাটাগরিতে <strong
+              >{formatNumber(deleteTarget.item.products.length)}টি প্রোডাক্ট</strong
+            > যুক্ত আছে। ক্যাটাগরি মুছে ফেললে প্রোডাক্টগুলো নিরাপদে ক্যাটাগরি-মুক্ত
+            (Uncategorized) হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
           </div>
         {:else if deleteTarget.kind === "global" && deleteTarget.item.store_count > 0}
           <div
             class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium"
           >
-            বর্তমানে <strong>{formatNumber(deleteTarget.item.store_count)}টি স্টোর</strong> এই গ্লোবাল ক্যাটাগরির সাথে সংযুক্ত রয়েছে। মুছে ফেললে হোমপেজ ফিল্টারে এটি আর দেখাবে না।
+            বর্তমানে <strong
+              >{formatNumber(deleteTarget.item.store_count)}টি স্টোর</strong
+            > এই গ্লোবাল ক্যাটাগরির সাথে সংযুক্ত রয়েছে। মুছে ফেললে হোমপেজ ফিল্টারে
+            এটি আর দেখাবে না।
           </div>
         {/if}
 

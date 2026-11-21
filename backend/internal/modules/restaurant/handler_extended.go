@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -22,8 +23,10 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Use(authMiddleware)
 
 		// Onboarding (applicant endpoints)
+		p.Get("/onboarding/check-availability", h.CheckAvailability)
 		p.Post("/onboarding", h.SubmitOnboarding)
 		p.Post("/onboarding/docs", h.UploadOnboardingDoc)
+		p.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		p.Get("/onboarding/status", h.GetOnboardingStatus)
 
 		// Onboarding review — restricted strictly to admins
@@ -71,7 +74,9 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 
 		// Promotions
 		p.Get("/my/promotions", h.GetPromotions)
+		p.Get("/my/promotions/{promoId}", h.GetPromotion)
 		p.Post("/my/promotions", h.CreatePromotion)
+		p.Put("/my/promotions/{promoId}", h.UpdatePromotion)
 		p.Put("/my/promotions/{promoId}/toggle", h.TogglePromotion)
 		p.Delete("/my/promotions/{promoId}", h.DeletePromotion)
 
@@ -116,6 +121,20 @@ func queryInt(r *http.Request, key string, def int) int {
 
 // ── Onboarding ──────────────────────────────────────────────────────
 
+func (h *RestaurantHandler) CheckAvailability(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	phone := r.URL.Query().Get("phone")
+	tradeLicense := r.URL.Query().Get("trade_license")
+	nid := r.URL.Query().Get("nid")
+
+	res, err := h.service.CheckMerchantAvailability(r.Context(), userID, phone, tradeLicense, nid)
+	if err != nil {
+		restoFixFail(w, "CheckAvailability", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Availability checked", res)
+}
+
 func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
@@ -132,7 +151,7 @@ func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Requ
 		restoFixFail(w, "SubmitOnboarding", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Application submitted", app)
+	response.Success(w, http.StatusCreated, "Application submitted | আবেদন জমা দেওয়া হয়েছে", app)
 }
 
 func (h *RestaurantHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +169,43 @@ func (h *RestaurantHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.R
 		restoFixFail(w, "UploadOnboardingDoc", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Document uploaded", nil)
+	response.Success(w, http.StatusOK, "Document uploaded | নথি আপলোড হয়েছে", nil)
+}
+
+// SubmitOnboardingForReview is the applicant's explicit "Submit for review" action.
+func (h *RestaurantHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	app, err := h.service.SubmitMerchantOnboardingForReview(r.Context(), userID)
+	if err != nil {
+		restoFixFail(w, "SubmitOnboardingForReview", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Application submitted for review | আবেদন রিভিউয়ের জন্য জমা হয়েছে", MerchantOnboardingStatusResponse{
+		MerchantOnboardingApplication: *app,
+		MissingDocuments:              computeMerchantMissingDocs(app.Status, app.Documents),
+	})
+}
+
+func computeMerchantMissingDocs(status string, documents models.JSON) []string {
+	if status == models.MerchantOnboardingApproved {
+		return []string{}
+	}
+	missing := make([]string, 0)
+	docs := make(map[string]string)
+	if documents != nil {
+		_ = json.Unmarshal(documents, &docs)
+	}
+	for _, reqDoc := range []string{"trade_license", "nid_front", "nid_back"} {
+		val, exists := docs[reqDoc]
+		if !exists || strings.TrimSpace(val) == "" {
+			missing = append(missing, reqDoc)
+		}
+	}
+	return missing
 }
 
 func (h *RestaurantHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Request) {
@@ -160,11 +215,16 @@ func (h *RestaurantHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.R
 		return
 	}
 	app, err := h.service.GetMyOnboardingStatus(r.Context(), userID)
-	if err != nil {
-		response.Success(w, http.StatusOK, "No application submitted yet", nil)
+	if err != nil || app == nil {
+		response.Success(w, http.StatusOK, "No application submitted yet | কোনো আবেদন পাওয়া যায়নি", nil)
 		return
 	}
-	response.Success(w, http.StatusOK, "Onboarding status", app)
+	missing := computeMerchantMissingDocs(app.Status, app.Documents)
+	resp := MerchantOnboardingStatusResponse{
+		MerchantOnboardingApplication: *app,
+		MissingDocuments:              missing,
+	}
+	response.Success(w, http.StatusOK, "Onboarding status | অনবোর্ডিং স্ট্যাটাস প্রাপ্ত হয়েছে", resp)
 }
 
 func (h *RestaurantHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Request) {
@@ -179,10 +239,10 @@ func (h *RestaurantHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := h.service.ReviewMerchantOnboarding(r.Context(), userID, &req); err != nil {
-		restoFixFail(w, "ReviewOnboarding", err, http.StatusInternalServerError)
+		restoFixFail(w, "ReviewOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Application reviewed", nil)
+	response.Success(w, http.StatusOK, "Application reviewed | আবেদন পর্যালোচনা করা হয়েছে", nil)
 }
 
 // ── Analytics ───────────────────────────────────────────────────────
@@ -199,7 +259,7 @@ func (h *RestaurantHandler) GetAnalytics(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "GetAnalytics", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Analytics summary", data)
+	response.Success(w, http.StatusOK, "Analytics summary | অ্যানালিটিক্স সারাংশ", data)
 }
 
 func (h *RestaurantHandler) GetTopItems(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +275,7 @@ func (h *RestaurantHandler) GetTopItems(w http.ResponseWriter, r *http.Request) 
 		restoFixFail(w, "GetTopItems", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Top selling items", items)
+	response.Success(w, http.StatusOK, "Top selling items | সর্বোচ্চ বিক্রিত আইটেম", items)
 }
 
 func (h *RestaurantHandler) GetRevenueChart(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +290,7 @@ func (h *RestaurantHandler) GetRevenueChart(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "GetRevenueChart", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Revenue chart", chart)
+	response.Success(w, http.StatusOK, "Revenue chart | আয়ের চার্ট", chart)
 }
 
 func (h *RestaurantHandler) GetPeakHours(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +305,7 @@ func (h *RestaurantHandler) GetPeakHours(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "GetPeakHours", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Peak hours", data)
+	response.Success(w, http.StatusOK, "Peak hours | ব্যস্ততম সময়", data)
 }
 
 // ── Payouts ─────────────────────────────────────────────────────────
@@ -261,7 +321,7 @@ func (h *RestaurantHandler) GetPayoutSummary(w http.ResponseWriter, r *http.Requ
 		restoFixFail(w, "GetPayoutSummary", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Payout summary", data)
+	response.Success(w, http.StatusOK, "Payout summary | পে-আউট সারাংশ", data)
 }
 
 func (h *RestaurantHandler) RequestPayout(w http.ResponseWriter, r *http.Request) {
@@ -287,10 +347,10 @@ func (h *RestaurantHandler) RequestPayout(w http.ResponseWriter, r *http.Request
 	}
 	if payout != nil && payout.Replayed {
 		w.Header().Set("Idempotent-Replay", "true")
-		response.Success(w, http.StatusOK, "Payout already requested", payout)
+		response.Success(w, http.StatusOK, "Payout already requested | পেআউট অনুরোধ ইতিমধ্যে করা হয়েছে", payout)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Payout requested", payout)
+	response.Success(w, http.StatusCreated, "Payout requested | পেআউট অনুরোধ সফল হয়েছে", payout)
 }
 
 func (h *RestaurantHandler) GetPayoutStatement(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +365,7 @@ func (h *RestaurantHandler) GetPayoutStatement(w http.ResponseWriter, r *http.Re
 		response.Error(w, http.StatusInternalServerError, "Could not build the statement | স্টেটমেন্ট তৈরি করা যায়নি")
 		return
 	}
-	response.Success(w, http.StatusOK, "Settlement statement", st)
+	response.Success(w, http.StatusOK, "Settlement statement | সেটেলমেন্ট স্টেটমেন্ট", st)
 }
 
 func (h *RestaurantHandler) CancelPayout(w http.ResponseWriter, r *http.Request) {
@@ -323,7 +383,7 @@ func (h *RestaurantHandler) CancelPayout(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "CancelPayout", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "পেআউট অনুরোধ বাতিল করা হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Payout cancelled | পেআউট অনুরোধ বাতিল করা হয়েছে", nil)
 }
 
 func (h *RestaurantHandler) GetPayoutHistory(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +402,7 @@ func (h *RestaurantHandler) GetPayoutHistory(w http.ResponseWriter, r *http.Requ
 		restoFixFail(w, "GetPayoutHistory", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Payout history", payouts)
+	response.Success(w, http.StatusOK, "Payout history | পেআউট ইতিহাস", payouts)
 }
 
 func (h *RestaurantHandler) GetCommissionHistory(w http.ResponseWriter, r *http.Request) {
@@ -360,7 +420,7 @@ func (h *RestaurantHandler) GetCommissionHistory(w http.ResponseWriter, r *http.
 		restoFixFail(w, "GetCommissionHistory", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Commission history", entries)
+	response.Success(w, http.StatusOK, "Commission history | কমিশন ইতিহাস", entries)
 }
 
 func (h *RestaurantHandler) GetPayoutAccounts(w http.ResponseWriter, r *http.Request) {
@@ -374,7 +434,7 @@ func (h *RestaurantHandler) GetPayoutAccounts(w http.ResponseWriter, r *http.Req
 		restoFixFail(w, "GetPayoutAccounts", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Payout accounts retrieved", acct)
+	response.Success(w, http.StatusOK, "Payout accounts retrieved | পেআউট অ্যাকাউন্ট প্রাপ্ত হয়েছে", acct)
 }
 
 func (h *RestaurantHandler) UpdatePayoutAccounts(w http.ResponseWriter, r *http.Request) {
@@ -393,7 +453,7 @@ func (h *RestaurantHandler) UpdatePayoutAccounts(w http.ResponseWriter, r *http.
 		restoFixFail(w, "UpdatePayoutAccounts", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "পেআউট অ্যাকাউন্ট সংরক্ষণ করা হয়েছে", updated)
+	response.Success(w, http.StatusOK, "Payout accounts saved | পেআউট অ্যাকাউন্ট সংরক্ষণ করা হয়েছে", updated)
 }
 
 // ── Inventory ───────────────────────────────────────────────────────
@@ -409,7 +469,7 @@ func (h *RestaurantHandler) GetInventoryItems(w http.ResponseWriter, r *http.Req
 		restoFixFail(w, "GetInventoryItems", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Inventory overview", data)
+	response.Success(w, http.StatusOK, "Inventory overview | ইনভেন্টরি ওভারভিউ", data)
 }
 
 func (h *RestaurantHandler) UpdateStock(w http.ResponseWriter, r *http.Request) {
@@ -443,7 +503,7 @@ func (h *RestaurantHandler) UpdateStock(w http.ResponseWriter, r *http.Request) 
 		restoFixFail(w, "UpdateStock", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Stock updated", result)
+	response.Success(w, http.StatusOK, "Stock updated | স্টক আপডেট করা হয়েছে", result)
 }
 
 func (h *RestaurantHandler) GetStockAlerts(w http.ResponseWriter, r *http.Request) {
@@ -457,7 +517,7 @@ func (h *RestaurantHandler) GetStockAlerts(w http.ResponseWriter, r *http.Reques
 		restoFixFail(w, "GetStockAlerts", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Stock alerts", alerts)
+	response.Success(w, http.StatusOK, "Stock alerts | স্টক অ্যালার্ট", alerts)
 }
 
 func (h *RestaurantHandler) GetStockLogs(w http.ResponseWriter, r *http.Request) {
@@ -481,7 +541,7 @@ func (h *RestaurantHandler) GetStockLogs(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "GetStockLogs", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Stock logs", logs)
+	response.Success(w, http.StatusOK, "Stock logs | স্টক লগ", logs)
 }
 
 func (h *RestaurantHandler) UpdateLowStockThreshold(w http.ResponseWriter, r *http.Request) {
@@ -503,7 +563,7 @@ func (h *RestaurantHandler) UpdateLowStockThreshold(w http.ResponseWriter, r *ht
 		restoFixFail(w, "UpdateLowStockThreshold", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Low stock threshold updated", UpdateLowStockThresholdResponse{
+	response.Success(w, http.StatusOK, "Low stock threshold updated | লো-স্টক সীমা আপডেট করা হয়েছে", UpdateLowStockThresholdResponse{
 		LowStockThreshold: req.LowStockThreshold,
 	})
 }
@@ -521,7 +581,7 @@ func (h *RestaurantHandler) GetMyMenuAll(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "GetMyMenuAll", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Merchant menu retrieved", menu)
+	response.Success(w, http.StatusOK, "Merchant menu retrieved | মার্চেন্ট মেনু প্রাপ্ত হয়েছে", menu)
 }
 
 // kitchenMerchant resolves the store for the KDS endpoints: the owner or an active manager /
@@ -561,7 +621,7 @@ func (h *RestaurantHandler) GetKDSOrders(w http.ResponseWriter, r *http.Request)
 		restoFixFail(w, "GetKDSOrders", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "KDS orders", orders)
+	response.Success(w, http.StatusOK, "KDS orders | কেডিএস অর্ডারসমূহ", orders)
 }
 
 func (h *RestaurantHandler) UpdatePrepTime(w http.ResponseWriter, r *http.Request) {
@@ -583,7 +643,7 @@ func (h *RestaurantHandler) UpdatePrepTime(w http.ResponseWriter, r *http.Reques
 		restoFixFail(w, "UpdatePrepTime", err, http.StatusForbidden)
 		return
 	}
-	response.Success(w, http.StatusOK, "Prep time updated", nil)
+	response.Success(w, http.StatusOK, "Prep time updated | প্রস্তুতির সময় আপডেট করা হয়েছে", nil)
 }
 
 // ── Staff ───────────────────────────────────────────────────────────
@@ -599,7 +659,7 @@ func (h *RestaurantHandler) GetStaff(w http.ResponseWriter, r *http.Request) {
 		restoFixFail(w, "GetStaff", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Staff list", staff)
+	response.Success(w, http.StatusOK, "Staff list | কর্মী তালিকা", staff)
 }
 
 func (h *RestaurantHandler) AddStaff(w http.ResponseWriter, r *http.Request) {
@@ -618,7 +678,7 @@ func (h *RestaurantHandler) AddStaff(w http.ResponseWriter, r *http.Request) {
 		restoFixFail(w, "AddStaff", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Staff added", staff)
+	response.Success(w, http.StatusCreated, "Staff added | কর্মী যোগ করা হয়েছে", staff)
 }
 
 func (h *RestaurantHandler) UpdateStaffMember(w http.ResponseWriter, r *http.Request) {
@@ -636,7 +696,7 @@ func (h *RestaurantHandler) UpdateStaffMember(w http.ResponseWriter, r *http.Req
 		restoFixFail(w, "UpdateStaffMember", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Staff updated", nil)
+	response.Success(w, http.StatusOK, "Staff updated | কর্মী তথ্য আপডেট করা হয়েছে", nil)
 }
 
 func (h *RestaurantHandler) RemoveStaff(w http.ResponseWriter, r *http.Request) {
@@ -649,7 +709,7 @@ func (h *RestaurantHandler) RemoveStaff(w http.ResponseWriter, r *http.Request) 
 		restoFixFail(w, "RemoveStaff", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Staff removed", nil)
+	response.Success(w, http.StatusOK, "Staff removed | কর্মী অপসারণ করা হয়েছে", nil)
 }
 
 // ── Promotions ──────────────────────────────────────────────────────
@@ -665,7 +725,26 @@ func (h *RestaurantHandler) GetPromotions(w http.ResponseWriter, r *http.Request
 		restoFixFail(w, "GetPromotions", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Promotions", promos)
+	response.Success(w, http.StatusOK, "Promotions | প্রমোশন তালিকা", promos)
+}
+
+func (h *RestaurantHandler) GetPromotion(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+	pid, err := uuid.Parse(chi.URLParam(r, "promoId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid promotion ID | প্রোমোশনের আইডি সঠিক নয়")
+		return
+	}
+	promo, err := h.service.GetPromotion(r.Context(), mid, pid)
+	if err != nil {
+		restoFixFail(w, "GetPromotion", err, http.StatusNotFound)
+		return
+	}
+	response.Success(w, http.StatusOK, "Promotion retrieved | প্রমোশন তথ্য", promo)
 }
 
 func (h *RestaurantHandler) CreatePromotion(w http.ResponseWriter, r *http.Request) {
@@ -684,7 +763,31 @@ func (h *RestaurantHandler) CreatePromotion(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "CreatePromotion", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Promotion created", promo)
+	response.Success(w, http.StatusCreated, "Promotion created | প্রমোশন তৈরি হয়েছে", promo)
+}
+
+func (h *RestaurantHandler) UpdatePromotion(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+	pid, err := uuid.Parse(chi.URLParam(r, "promoId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid promotion ID | প্রোমোশনের আইডি সঠিক নয়")
+		return
+	}
+	var req CreatePromotionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	promo, err := h.service.UpdatePromotion(r.Context(), mid, pid, &req)
+	if err != nil {
+		restoFixFail(w, "UpdatePromotion", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Promotion updated | প্রমোশন আপডেট হয়েছে", promo)
 }
 
 func (h *RestaurantHandler) TogglePromotion(w http.ResponseWriter, r *http.Request) {
@@ -704,7 +807,7 @@ func (h *RestaurantHandler) TogglePromotion(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "TogglePromotion", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Promotion updated", nil)
+	response.Success(w, http.StatusOK, "Promotion updated | প্রমোশন আপডেট হয়েছে", nil)
 }
 
 func (h *RestaurantHandler) DeletePromotion(w http.ResponseWriter, r *http.Request) {
@@ -717,7 +820,7 @@ func (h *RestaurantHandler) DeletePromotion(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "DeletePromotion", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Promotion deleted", nil)
+	response.Success(w, http.StatusOK, "Promotion deleted | প্রমোশন মুছে ফেলা হয়েছে", nil)
 }
 
 // ── Reviews ─────────────────────────────────────────────────────────
@@ -735,7 +838,7 @@ func (h *RestaurantHandler) GetMerchantReviews(w http.ResponseWriter, r *http.Re
 		restoFixFail(w, "GetMerchantReviews", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Reviews", reviews)
+	response.Success(w, http.StatusOK, "Reviews | রিভিউ তালিকা", reviews)
 }
 
 func (h *RestaurantHandler) RespondToReview(w http.ResponseWriter, r *http.Request) {
@@ -758,7 +861,7 @@ func (h *RestaurantHandler) RespondToReview(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "RespondToReview", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Response saved", nil)
+	response.Success(w, http.StatusOK, "Response saved | উত্তর সংরক্ষিত হয়েছে", nil)
 }
 
 // ── Categories ──────────────────────────────────────────────────────
@@ -779,7 +882,7 @@ func (h *RestaurantHandler) CreateMerchantCategory(w http.ResponseWriter, r *htt
 		restoFixFail(w, "CreateMerchantCategory", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Category created", cat)
+	response.Success(w, http.StatusCreated, "Category created | ক্যাটাগরি তৈরি হয়েছে", cat)
 }
 
 func (h *RestaurantHandler) UpdateMerchantCategory(w http.ResponseWriter, r *http.Request) {
@@ -803,7 +906,7 @@ func (h *RestaurantHandler) UpdateMerchantCategory(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusNotFound, "Category not found or access denied | ক্যাটাগরি পাওয়া যায়নি বা অনুমতি নেই")
 		return
 	}
-	response.Success(w, http.StatusOK, "Category updated", nil)
+	response.Success(w, http.StatusOK, "Category updated | ক্যাটাগরি আপডেট হয়েছে", nil)
 }
 
 func (h *RestaurantHandler) DeleteMerchantCategory(w http.ResponseWriter, r *http.Request) {
@@ -822,7 +925,7 @@ func (h *RestaurantHandler) DeleteMerchantCategory(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusNotFound, "Category not found or access denied | ক্যাটাগরি পাওয়া যায়নি বা অনুমতি নেই")
 		return
 	}
-	response.Success(w, http.StatusOK, "Category deleted", nil)
+	response.Success(w, http.StatusOK, "Category deleted | ক্যাটাগরি মুছে ফেলা হয়েছে", nil)
 }
 
 // ── My Products (shorthand for authenticated merchant) ──────────────
@@ -844,7 +947,7 @@ func (h *RestaurantHandler) CreateMyProduct(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "CreateMyProduct", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Product created successfully", product)
+	response.Success(w, http.StatusCreated, "Product created successfully | পণ্য সফলভাবে তৈরি হয়েছে", product)
 }
 
 func (h *RestaurantHandler) UpdateMyProduct(w http.ResponseWriter, r *http.Request) {
@@ -868,7 +971,7 @@ func (h *RestaurantHandler) UpdateMyProduct(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "UpdateMyProduct", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Product updated successfully", product)
+	response.Success(w, http.StatusOK, "Product updated successfully | পণ্য সফলভাবে আপডেট হয়েছে", product)
 }
 
 func (h *RestaurantHandler) DeleteMyProduct(w http.ResponseWriter, r *http.Request) {
@@ -886,7 +989,7 @@ func (h *RestaurantHandler) DeleteMyProduct(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "DeleteMyProduct", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Product deleted successfully", nil)
+	response.Success(w, http.StatusOK, "Product deleted successfully | পণ্য সফলভাবে মুছে ফেলা হয়েছে", nil)
 }
 
 // ── Store Hours & Settings ──────────────────────────────────────────
@@ -906,7 +1009,7 @@ func (h *RestaurantHandler) UpdateStoreHours(w http.ResponseWriter, r *http.Requ
 		restoFixFail(w, "UpdateStoreHours", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Store hours updated", nil)
+	response.Success(w, http.StatusOK, "Store hours updated | স্টোরের সময়সূচি আপডেট করা হয়েছে", nil)
 }
 
 func (h *RestaurantHandler) UpdateMerchantSettings(w http.ResponseWriter, r *http.Request) {
@@ -941,5 +1044,5 @@ func (h *RestaurantHandler) UpdateMerchantSettings(w http.ResponseWriter, r *htt
 		restoFixFail(w, "UpdateMerchantSettings", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Settings updated", nil)
+	response.Success(w, http.StatusOK, "Settings updated | সেটিংস আপডেট করা হয়েছে", nil)
 }

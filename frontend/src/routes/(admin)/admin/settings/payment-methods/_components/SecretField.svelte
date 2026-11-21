@@ -8,7 +8,7 @@
 		label,
 		isSet,
 		last4 = '',
-		value = $bindable(''),
+		value = $bindable(),
 		multiline = false,
 		placeholder = '',
 		required = false
@@ -17,7 +17,7 @@
 		label: string;
 		isSet: boolean;
 		last4?: string;
-		value: string;
+		value?: string;
 		multiline?: boolean;
 		placeholder?: string;
 		required?: boolean;

@@ -59,6 +59,36 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 			LIMIT 8
 		`, excludeClause), args...).Scan(&nearbyDrivers)
 
+		isFallback := false
+		if len(nearbyDrivers) == 0 {
+			isFallback = true
+			var offlineArgs []interface{}
+			offlineClause := "d.user_id <> ?"
+			offlineArgs = append(offlineArgs, ride.RiderID)
+			if excludeDriverID != nil && *excludeDriverID != uuid.Nil {
+				offlineClause += " AND d.id <> ?"
+				offlineArgs = append(offlineArgs, *excludeDriverID)
+			}
+			offlineArgs = append(offlineArgs, ride.PickupLocation.Lng, ride.PickupLocation.Lat, ride.PickupLocation.Lng, ride.PickupLocation.Lat)
+
+			_ = s.db.Raw(fmt.Sprintf(`
+				SELECT d.user_id, d.id
+				FROM drivers d
+				WHERE d.deleted_at IS NULL
+				  AND d.is_verified = true
+				  AND d.status = 'offline'
+				  AND %s
+				ORDER BY
+					CASE 
+						WHEN d.current_location IS NOT NULL 
+							THEN ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+						WHEN d.base_lat IS NOT NULL AND d.base_lng IS NOT NULL 
+							THEN ST_Distance(ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+						ELSE 999999999 END ASC
+				LIMIT 5
+			`, offlineClause), offlineArgs...).Scan(&nearbyDrivers)
+		}
+
 		pAddress := "পিকআপ পয়েন্ট"
 		if ride.PickupAddress != nil && *ride.PickupAddress != "" {
 			pAddress = *ride.PickupAddress
@@ -72,24 +102,33 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 			if nd.UserID == uuid.Nil {
 				continue
 			}
+			notifType := "ride_requested"
+			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
+			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
+			if isFallback {
+				notifType = "ride_opportunity"
+				title = "কাছেই নতুন প্যাসেঞ্জার রাইড! | Passenger Ride Nearby!"
+				bodyText = fmt.Sprintf("পিকআপ: %s (ভাড়া: ৳%d)। এখনই অনলাইনে গিয়ে রিকোয়েস্টটি দেখুন! | Pickup: %s (Fare: ৳%d). Go online now to view request!", pAddress, fareBDT, pAddress, fareBDT)
+			}
+
 			dataMap := map[string]interface{}{
 				"entity_type":  "ride",
 				"entity_id":    ride.ID.String(),
 				"vehicle_type": ride.VehicleType,
 				"total_fare":   ride.TotalFare,
+				"is_fallback":  isFallback,
+				"click_url":    "/rider/rides",
 			}
 			dataJSON, _ := json.Marshal(dataMap)
-			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
-			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
 			_ = s.db.Exec(`
 				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
-				VALUES (gen_random_uuid(), ?, 'ride_requested', ?, ?, ?::jsonb, 'push', false, now(), now())
-			`, nd.UserID, title, bodyText, string(dataJSON))
+				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?::jsonb, 'push', false, now(), now())
+			`, nd.UserID, notifType, title, bodyText, string(dataJSON))
 			if s.rdb != nil {
 				_ = s.rdb.Del(context.Background(), fmt.Sprintf("notif:unread:%s", nd.UserID.String()))
 				notification.PublishRealtime(context.Background(), s.rdb, nd.UserID, notification.NotifWSMessage{
 					Type:      "notification",
-					NotifType: "ride_requested",
+					NotifType: notifType,
 					Title:     title,
 					Body:      bodyText,
 					Data:      json.RawMessage(dataJSON),
@@ -102,9 +141,10 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 				if err := s.db.WithContext(pctx).Model(&models.PushToken{}).
 					Where("user_id = ? AND is_active = true", nd.UserID).Pluck("token", &tokens).Error; err == nil && len(tokens) > 0 {
 					pushData := map[string]string{
-						"type":      "ride_requested",
-						"ride_id":   ride.ID.String(),
-						"click_url": "/rider/rides",
+						"type":        notifType,
+						"ride_id":     ride.ID.String(),
+						"click_url":   "/rider/rides",
+						"is_fallback": fmt.Sprintf("%t", isFallback),
 					}
 					_ = s.pusher.SendMulti(pctx, tokens, title, bodyText, pushData)
 				}
@@ -283,11 +323,11 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 	if err != nil {
 		return nil, err
 	}
-	// Only vehicle type, GPS and owner are needed to filter: one narrow query instead of 4 preloaded ones.
+	// Only vehicle type, GPS, working zone and owner are needed to filter: one narrow query instead of 4 preloaded ones.
 	var driver *models.Driver
 	if s.db != nil {
 		var d models.Driver
-		if err := s.db.WithContext(ctx).Select("id, user_id, vehicle_type, current_location").First(&d, "id = ?", driverID).Error; err == nil {
+		if err := s.db.WithContext(ctx).Select("id, user_id, vehicle_type, current_location, base_lat, base_lng").First(&d, "id = ?", driverID).Error; err == nil {
 			driver = &d
 		}
 	} else {
@@ -315,9 +355,20 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 			if !rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
 				continue
 			}
-			// Distance filter: If driver has GPS location, only show within 15 km
+			// Distance filter: If driver has GPS location or working zone base location, only show within 15 km
+			driverLat, driverLng := 0.0, 0.0
+			hasCoord := false
 			if driver.CurrentLocation != nil && (driver.CurrentLocation.Lat != 0 || driver.CurrentLocation.Lng != 0) {
-				dKm := haversineDistance(driver.CurrentLocation.Lat, driver.CurrentLocation.Lng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)
+				driverLat = driver.CurrentLocation.Lat
+				driverLng = driver.CurrentLocation.Lng
+				hasCoord = true
+			} else if driver.BaseLat != nil && driver.BaseLng != nil && (*driver.BaseLat != 0 || *driver.BaseLng != 0) {
+				driverLat = *driver.BaseLat
+				driverLng = *driver.BaseLng
+				hasCoord = true
+			}
+			if hasCoord {
+				dKm := haversineDistance(driverLat, driverLng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)
 				if dKm > 15.0 {
 					continue
 				}

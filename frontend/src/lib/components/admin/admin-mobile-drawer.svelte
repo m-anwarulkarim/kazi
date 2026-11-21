@@ -16,8 +16,8 @@
 	}
 
 	let {
-		open = $bindable(false),
-		openSubmenu = $bindable<string | null>(null),
+		open = $bindable(),
+		openSubmenu = $bindable(),
 		dashboardSubItems,
 		mainNavItems
 	}: Props = $props();

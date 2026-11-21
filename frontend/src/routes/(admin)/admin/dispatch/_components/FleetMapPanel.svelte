@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Radio, Phone, Star, Navigation, ShieldCheck } from 'lucide-svelte';
+	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin } from 'lucide-svelte';
 	import { formatDigits, toValidCoord } from '../_lib/helpers';
 	import { driverStatusText } from '../_lib/booking';
 	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
@@ -16,7 +16,7 @@
 		filteredFleetDrivers,
 		mapCounts,
 		mapMarkers,
-		hideOffline = $bindable(true)
+		hideOffline = $bindable()
 	}: {
 		fleetStatusFilter: any;
 		drivers: any;
@@ -26,13 +26,15 @@
 		hideOffline?: boolean;
 	} = $props();
 
+	let isHideOffline = $derived(hideOffline ?? true);
+
 	// Offline rider markers carry ids prefixed with "driver-off-" (see buildMapMarkers).
 	let visibleMarkers = $derived(
-		hideOffline ? (mapMarkers as { id: string }[]).filter((m) => !m.id.startsWith('driver-off-')) : (mapMarkers as { id: string }[])
+		isHideOffline ? (mapMarkers as { id: string }[]).filter((m) => !m.id.startsWith('driver-off-')) : (mapMarkers as { id: string }[])
 	);
 	let ridersShown = $derived((visibleMarkers as { id: string }[]).filter((m) => m.id.startsWith('driver-')).length);
 	let offlineHidden = $derived(
-		hideOffline ? (mapMarkers as { id: string }[]).filter((m) => m.id.startsWith('driver-off-')).length : 0
+		isHideOffline ? (mapMarkers as { id: string }[]).filter((m) => m.id.startsWith('driver-off-')).length : 0
 	);
 </script>
 
@@ -46,14 +48,17 @@
 					<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'লাইভ ফ্লিট ও ডিসপ্যাচ ম্যাপ' : 'Live Fleet & Dispatch Map'}</h2>
 				</div>
 				<div class="flex items-center gap-2 text-[11px] font-bold flex-wrap">
-					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-						🏍️ {isBn ? 'রাইডার' : 'Riders'} ({formatDigits(ridersShown)})
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+						<Bike class="w-3.5 h-3.5 shrink-0" />
+						<span>{isBn ? 'রাইডার' : 'Riders'} ({formatDigits(ridersShown)})</span>
 					</span>
-					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-						🍽️ {isBn ? 'পিকআপ' : 'Pickups'} ({formatDigits(mapCounts?.pickupsOnMap ?? 0)})
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
+						<Utensils class="w-3.5 h-3.5 shrink-0" />
+						<span>{isBn ? 'পিকআপ' : 'Pickups'} ({formatDigits(mapCounts?.pickupsOnMap ?? 0)})</span>
 					</span>
-					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-						🏠 {isBn ? 'ড্রপ-অফ' : 'Drop-offs'} ({formatDigits(mapCounts?.dropoffsOnMap ?? 0)})
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60">
+						<MapPin class="w-3.5 h-3.5 shrink-0" />
+						<span>{isBn ? 'ড্রপ-অফ' : 'Drop-offs'} ({formatDigits(mapCounts?.dropoffsOnMap ?? 0)})</span>
 					</span>
 				</div>
 			</div>
@@ -168,6 +173,11 @@
 									{isBn
 										? `অর্ডার ${formatDigits(d.active_orders ?? 0)} · রাইড ${formatDigits(d.active_rides ?? 0)} · পার্সেল ${formatDigits(d.active_parcels ?? 0)}`
 										: `Orders ${d.active_orders ?? 0} · Rides ${d.active_rides ?? 0} · Parcels ${d.active_parcels ?? 0}`}
+								</span>
+								<span class="px-2 py-0.5 rounded-md font-semibold border {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'}">
+									{isBn
+										? `ক্যাপাসিটি ${formatDigits(d.active_total ?? 0)}/${formatDigits(d.max_capacity ?? 3)}`
+										: `Cap ${d.active_total ?? 0}/${d.max_capacity ?? 3}`}
 								</span>
 								{#if toValidCoord(d.lat, d.lng)}
 									<span

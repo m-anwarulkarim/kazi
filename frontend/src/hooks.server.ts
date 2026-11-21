@@ -1,23 +1,6 @@
-// SvelteKit server hooks
-interface RequestEventLike {
-	cookies: {
-		get(name: string): string | undefined;
-		set(name: string, value: string, opts?: Record<string, unknown>): void;
-		delete(name: string, opts?: Record<string, unknown>): void;
-	};
-	locals: Record<string, unknown>;
-	url: URL;
-	request: Request;
-	[key: string]: unknown;
-}
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 
-export const handle = async ({
-	event,
-	resolve
-}: {
-	event: RequestEventLike;
-	resolve: (event: RequestEventLike) => Promise<Response>;
-}) => {
+export const handle: Handle = async ({ event, resolve }) => {
 	const hasSessionCookie = event.cookies.get('kazi_auth') === '1';
 	const role = event.cookies.get('kazi_role') || null;
 
@@ -30,13 +13,7 @@ export const handle = async ({
 	return response;
 };
 
-export const handleError = async ({
-	error,
-	event
-}: {
-	error: unknown;
-	event: { url: URL; [key: string]: unknown };
-}) => {
+export const handleError: HandleServerError = async ({ error, event }) => {
 	console.error('SSR Server Error on', event?.url?.pathname, ':', error);
 	return {
 		message: (error as Error)?.message || 'Internal Error'

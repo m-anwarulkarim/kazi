@@ -8,6 +8,7 @@
 	import {
 		AlertTriangle,
 		Bike,
+		CalendarClock,
 		CheckCircle2,
 		CookingPot,
 		Flame,
@@ -16,6 +17,7 @@
 		PackageCheck,
 		RefreshCw,
 		Search,
+		Sun,
 		ArrowUpDown,
 		Volume2,
 		VolumeX,
@@ -31,9 +33,12 @@
 	import OrderDialogs from '../_components/OrderDialogs.svelte';
 	import KdsTicketCard from '../_components/KdsTicketCard.svelte';
 
-	type Tab = 'all' | 'new' | 'cooking' | 'ready' | 'transit' | 'history';
+	type Tab = 'all' | 'new' | 'cooking' | 'ready' | 'transit' | 'scheduled' | 'history';
 	type View = 'grid' | 'kanban';
 	type Filter = 'all' | 'overdue' | 'no_rider';
+
+	const REMINDER_MS = 45000;
+	const WAKELOCK_STORAGE_KEY = 'kazi_merchant_kds_wakelock';
 
 	const board = new KdsBoard();
 	const poller = board.poller;
@@ -43,21 +48,29 @@
 	let query = $state('');
 	let filter = $state<Filter>('all');
 	let fifo = $state(true);
+	let wakeLockEnabled = $state(true);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let wakeLockSentinel: any = null;
 
-	const isNew = (t: KdsTicket) => t.status === 'PLACED' || t.status === 'ACCEPTED_BY_RESTAURANT';
-	const isCooking = (t: KdsTicket) => t.status === 'PREPARING';
-	const isReady = (t: KdsTicket) => t.status === 'READY_FOR_PICKUP';
-	const isTransit = (t: KdsTicket) => t.status === 'PICKED_UP' || t.status === 'ON_THE_WAY';
-	const isHistory = (t: KdsTicket) => t.status === 'DELIVERED' || t.status === 'CANCELLED' || t.status === 'REFUNDED';
-	const isOverdue = (t: KdsTicket) => (isNew(t) || isCooking(t)) && waitingMinutes(t.created_at, clock.now) > t.prep_time_min;
+	const isUpcoming = (t: KdsTicket) => Boolean(t.is_upcoming);
+	const isNew = (t: KdsTicket) => !isUpcoming(t) && (t.status === 'PLACED' || t.status === 'ACCEPTED_BY_RESTAURANT');
+	const isCooking = (t: KdsTicket) => !isUpcoming(t) && t.status === 'PREPARING';
+	const isReady = (t: KdsTicket) => !isUpcoming(t) && t.status === 'READY_FOR_PICKUP';
+	const isTransit = (t: KdsTicket) => !isUpcoming(t) && (t.status === 'PICKED_UP' || t.status === 'ON_THE_WAY');
+	const isHistory = (t: KdsTicket) => !isUpcoming(t) && (t.status === 'DELIVERED' || t.status === 'CANCELLED' || t.status === 'REFUNDED');
+	const isOverdue = (t: KdsTicket) =>
+		!isUpcoming(t) &&
+		(t.status === 'PREPARING' || t.status === 'ACCEPTED_BY_RESTAURANT') &&
+		waitingMinutes(t.prep_started_at || t.confirmed_at || t.created_at, clock.now) > t.prep_time_min;
 
 	const newT = $derived(board.tickets.filter(isNew));
 	const cookingT = $derived(board.tickets.filter(isCooking));
 	const readyT = $derived(board.tickets.filter(isReady));
 	const transitT = $derived(board.tickets.filter(isTransit));
+	const scheduledT = $derived(board.tickets.filter(isUpcoming));
 	const historyT = $derived(board.tickets.filter(isHistory));
-	const activeT = $derived(board.tickets.filter((t) => !isHistory(t)));
-	const overdueCount = $derived(activeT.filter(isOverdue).length);
+	const activeT = $derived(board.tickets.filter((t) => !isHistory(t) && !isUpcoming(t)));
+	const overdueCount = $derived(board.tickets.filter(isOverdue).length);
 
 	const tabs = $derived([
 		{ key: 'all' as Tab, label: tr('All active', 'সকল সক্রিয়'), count: activeT.length, icon: LayoutGrid },
@@ -65,6 +78,7 @@
 		{ key: 'cooking' as Tab, label: tr('Cooking', 'রান্না চলছে'), count: cookingT.length, icon: Flame },
 		{ key: 'ready' as Tab, label: tr('Ready', 'প্রস্তুত'), count: readyT.length, icon: CheckCircle2 },
 		{ key: 'transit' as Tab, label: tr('On the way', 'পথে'), count: transitT.length, icon: Bike },
+		{ key: 'scheduled' as Tab, label: tr('Scheduled', 'সময়সূচী অনুযায়ী'), count: scheduledT.length, icon: CalendarClock },
 		{ key: 'history' as Tab, label: tr('History (24h)', 'ইতিহাস (২৪ ঘণ্টা)'), count: historyT.length, icon: PackageCheck }
 	]);
 
@@ -87,7 +101,7 @@
 
 	const shown = $derived(
 		refine(
-			{ all: activeT, new: newT, cooking: cookingT, ready: readyT, transit: transitT, history: historyT }[tab]
+			{ all: activeT, new: newT, cooking: cookingT, ready: readyT, transit: transitT, scheduled: scheduledT, history: historyT }[tab]
 		)
 	);
 
@@ -107,6 +121,87 @@
 		}
 	}
 
+	function readWakeLockPref(): boolean {
+		try {
+			return localStorage.getItem(WAKELOCK_STORAGE_KEY) !== '0';
+		} catch {
+			return true;
+		}
+	}
+
+	async function requestWakeLock() {
+		if (!wakeLockEnabled || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+		try {
+			if (wakeLockSentinel && !wakeLockSentinel.released) return;
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			wakeLockSentinel = await (navigator as any).wakeLock.request('screen');
+			wakeLockSentinel?.addEventListener?.('release', () => {
+				wakeLockSentinel = null;
+			});
+		} catch {
+			wakeLockSentinel = null;
+		}
+	}
+
+	function releaseWakeLock() {
+		try {
+			wakeLockSentinel?.release?.()?.catch?.(() => {});
+		} catch {
+			/* ignore */
+		}
+		wakeLockSentinel = null;
+	}
+
+	function toggleWakeLock() {
+		wakeLockEnabled = !wakeLockEnabled;
+		try {
+			localStorage.setItem(WAKELOCK_STORAGE_KEY, wakeLockEnabled ? '1' : '0');
+		} catch {
+			/* ignore */
+		}
+		if (wakeLockEnabled) {
+			void requestWakeLock();
+		} else {
+			releaseWakeLock();
+		}
+	}
+
+	const onVisibilityChange = () => {
+		if (typeof document !== 'undefined' && document.visibilityState === 'visible' && wakeLockEnabled) {
+			void requestWakeLock();
+		}
+	};
+
+	// 3.6 Reminder chime: while at least one ticket is PLACED, unpaid online and upcoming excluded
+	const needsReminder = $derived(
+		board.tickets.some((t) => t.status === 'PLACED' && !t.awaiting_payment && !t.is_upcoming)
+	);
+
+	let reminderTimer: ReturnType<typeof setInterval> | null = null;
+
+	$effect(() => {
+		if (needsReminder) {
+			if (!reminderTimer) {
+				reminderTimer = setInterval(() => {
+					if (sound.enabled && !sound.blocked) {
+						sound.chime();
+					}
+				}, REMINDER_MS);
+			}
+		} else {
+			if (reminderTimer) {
+				clearInterval(reminderTimer);
+				reminderTimer = null;
+			}
+		}
+		return () => {
+			if (reminderTimer) {
+				clearInterval(reminderTimer);
+				reminderTimer = null;
+			}
+		};
+	});
+
 	onMount(() => {
 		try {
 			const saved = localStorage.getItem('kazi_merchant_kds_view');
@@ -114,10 +209,26 @@
 		} catch {
 			/* ignore */
 		}
+
+		wakeLockEnabled = readWakeLockPref();
+		if (wakeLockEnabled) void requestWakeLock();
+		if (typeof document !== 'undefined') {
+			document.addEventListener('visibilitychange', onVisibilityChange);
+		}
+
 		const release = sound.retain();
 		const releaseClock = clock.retain();
 		void board.start();
+
 		return () => {
+			if (typeof document !== 'undefined') {
+				document.removeEventListener('visibilitychange', onVisibilityChange);
+			}
+			releaseWakeLock();
+			if (reminderTimer) {
+				clearInterval(reminderTimer);
+				reminderTimer = null;
+			}
 			board.stop();
 			releaseClock();
 			release();
@@ -167,6 +278,17 @@
 				{#if sound.enabled}<Volume2 class="w-4 h-4" />{:else}<VolumeX class="w-4 h-4" />{/if}
 				<span class="hidden sm:inline">{sound.enabled ? tr('Sound on', 'সাউন্ড চালু') : tr('Muted', 'নিঃশব্দ')}</span>
 			</button>
+			<button
+				type="button"
+				onclick={toggleWakeLock}
+				aria-pressed={wakeLockEnabled}
+				class="{pill} {wakeLockEnabled ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-slate-100 border-slate-300 text-slate-500'}"
+				aria-label={wakeLockEnabled ? tr('Screen kept awake', 'স্ক্রিন চালু রাখা আছে') : tr('Keep screen awake', 'স্ক্রিন চালু রাখুন')}
+				title={tr('Keep screen on', 'স্ক্রিন চালু রাখুন')}
+			>
+				<Sun class="w-4 h-4 {wakeLockEnabled ? 'text-amber-600' : 'text-slate-400'}" />
+				<span class="hidden sm:inline">{tr('Keep screen on', 'স্ক্রিন চালু রাখুন')}</span>
+			</button>
 			<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label={tr('Layout', 'লেআউট')}>
 				<button
 					type="button"
@@ -206,15 +328,6 @@
 		>
 			<Volume2 class="w-5 h-5" />{tr('Tap here to enable the new-order sound', 'নতুন অর্ডারের সাউন্ড চালু করতে এখানে ট্যাপ করুন')}
 		</button>
-	{/if}
-
-	{#if board.enrichmentMissing && !poller.loading}
-		<p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-			{tr(
-				'Order type and auto-cancel timers are still loading for some tickets.',
-				'কিছু টিকিটের অর্ডারের ধরন ও স্বয়ংক্রিয় বাতিলের টাইমার এখনো লোড হচ্ছে।'
-			)}
-		</p>
 	{/if}
 
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -305,6 +418,8 @@
 				<button
 					type="button"
 					role="tab"
+					id={`kds-tab-${t.key}`}
+					aria-controls="kds-tabpanel"
 					aria-selected={tab === t.key}
 					onclick={() => (tab = t.key)}
 					class="inline-flex items-center gap-2 px-4 min-h-12 rounded-2xl text-xs font-black border cursor-pointer shrink-0 {tab === t.key
@@ -318,7 +433,12 @@
 		</div>
 
 		{#if shown.length === 0}
-			<div class="py-20 text-center bg-white rounded-3xl border border-slate-200 space-y-2">
+			<div
+				id="kds-tabpanel"
+				role="tabpanel"
+				aria-labelledby={`kds-tab-${tab}`}
+				class="py-20 text-center bg-white rounded-3xl border border-slate-200 space-y-2"
+			>
 				<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
 				<h3 class="font-bold text-slate-800 text-sm">{tr('No kitchen tickets here', 'এখানে কোনো কিচেন টিকিট নেই')}</h3>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
@@ -328,7 +448,12 @@
 				</p>
 			</div>
 		{:else}
-			<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+			<div
+				id="kds-tabpanel"
+				role="tabpanel"
+				aria-labelledby={`kds-tab-${tab}`}
+				class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+			>
 				{#each shown as t (t.id)}
 					<KdsTicketCard ticket={t} actions={board.actions} prepBusy={board.prepBusy === t.id} onprep={(d) => board.adjustPrep(t, d)} />
 				{/each}

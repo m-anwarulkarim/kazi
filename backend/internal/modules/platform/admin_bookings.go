@@ -107,7 +107,7 @@ const (
 	bookingsFoodSQL = `
 		SELECT 'food'::text AS kind, o.id AS id, o.order_number AS ref, o.status AS raw_status, o.total_amount AS amount,
 		       COALESCE(m.business_name, '') AS pickup, COALESCE(o.delivery_address, '') AS dropoff,
-		       o.user_id AS customer_id, o.driver_id AS driver_id, o.created_at AS created_at,
+		       o.user_id AS customer_id, o.driver_id AS driver_id, o.created_at AS created_at, (o.archived_at IS NOT NULL) AS archived,
 		       COALESCE(cu.full_name, '') AS customer_name,
 		       COALESCE(cu.phone, '') AS customer_phone,
 		       COALESCE(o.order_type, 'delivery') AS order_type,
@@ -118,7 +118,7 @@ const (
 	bookingsRideSQL = `
 		SELECT 'ride'::text AS kind, rt.id AS id, 'RID-' || UPPER(LEFT(rt.id::text, 8)) AS ref, rt.status AS raw_status, rt.total_fare AS amount,
 		       COALESCE(rt.pickup_address, '') AS pickup, COALESCE(rt.dropoff_address, '') AS dropoff,
-		       rt.rider_id AS customer_id, rt.driver_id AS driver_id, rt.created_at AS created_at,
+		       rt.rider_id AS customer_id, rt.driver_id AS driver_id, rt.created_at AS created_at, (rt.archived_at IS NOT NULL) AS archived,
 		       COALESCE(cu.full_name, rt.metadata->>'customer_name', '') AS customer_name,
 		       COALESCE(cu.phone, rt.metadata->>'customer_phone', '') AS customer_phone,
 		       'ride'::text AS order_type, TRUE AS requires_rider
@@ -127,7 +127,7 @@ const (
 	bookingsParcelSQL = `
 		SELECT 'parcel'::text AS kind, p.id AS id, p.tracking_code AS ref, p.status AS raw_status, p.delivery_fee AS amount,
 		       COALESCE(p.pickup_address, '') AS pickup, COALESCE(p.dropoff_address, '') AS dropoff,
-		       p.user_id AS customer_id, p.driver_id AS driver_id, p.created_at AS created_at,
+		       p.user_id AS customer_id, p.driver_id AS driver_id, p.created_at AS created_at, (p.archived_at IS NOT NULL) AS archived,
 		       COALESCE(NULLIF(p.sender_name, ''), cu.full_name, '') AS customer_name,
 		       COALESCE(NULLIF(p.sender_phone, ''), cu.phone, '') AS customer_phone,
 		       'parcel'::text AS order_type, TRUE AS requires_rider
@@ -177,6 +177,7 @@ type bookingItem struct {
 	OrderType     string     `json:"order_type" gorm:"column:order_type"`
 	RequiresRider bool       `json:"requires_rider" gorm:"column:requires_rider"`
 	AwaitingRider bool       `json:"awaiting_rider" gorm:"column:awaiting_rider"`
+	Archived      bool       `json:"archived" gorm:"column:archived"`
 	CreatedAt     time.Time  `json:"created_at" gorm:"column:created_at"`
 	CustomerID    *uuid.UUID `json:"customer_id,omitempty" gorm:"column:customer_id"`
 	CustomerName  string     `json:"customer_name" gorm:"column:customer_name"`
@@ -216,7 +217,7 @@ func (h *Handler) bookingHeadlineCounts(r *http.Request) (bookingHeadline, error
 		       COUNT(*) FILTER (WHERE kind = 'parcel' AND created_at > now() - interval '30 days') AS parcel,
 		       COUNT(*) FILTER (WHERE awaiting_rider) AS unassigned
 		FROM (` + bookingsFeedSQL("all") + `) b
-		WHERE b.created_at > now() - interval '30 days'`).Scan(&c).Error
+		WHERE b.created_at > now() - interval '30 days' AND NOT b.archived`).Scan(&c).Error
 	if err != nil {
 		return c, err
 	}
@@ -265,6 +266,11 @@ func (h *Handler) GetAdminBookings(w http.ResponseWriter, r *http.Request) {
 	// Filters that do NOT depend on the vertical (shared by the list and the per-kind counters).
 	where := []string{"1=1"}
 	args := []interface{}{}
+
+	// Archived records are hidden unless ?archived=1 (then ONLY archived ones are listed).
+	showArchived := q.Get("archived") == "1" || q.Get("archived") == "true"
+	where = append(where, "b.archived = ?")
+	args = append(args, showArchived)
 
 	if st := strings.ToLower(strings.TrimSpace(q.Get("status"))); st != "" && st != "all" {
 		if alias, ok := bookingStatusAliases[st]; ok {

@@ -38,6 +38,8 @@
     Store,
     PanelLeftClose,
     PanelLeftOpen,
+    ArrowLeftRight,
+    Video,
   } from "lucide-svelte";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
@@ -45,10 +47,12 @@
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { setMode } from "mode-watcher";
+  import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
 
   let { children }: LayoutProps = $props();
 
   let authChecked = $state(false);
+  let roleRefreshTried = false;
   // Merchant profile is fetched ONCE here and shared with every page through merchantStore.
   let merchantId = $derived(merchantStore.profile?.id ?? null);
   let isLoginPage = $derived(page.url.pathname === "/merchant/login");
@@ -97,11 +101,14 @@
       goto(`/merchant/login?redirect=${encodeURIComponent(pathname)}`, {
         replaceState: true,
       });
-    } else if (!merchant) {
-      toast.error(
-        i18n.isBangla ? "মার্চেন্ট অ্যাক্সেস নেই" : "Merchant access required",
-      );
-      goto("/merchant/login", { replaceState: true });
+    } else if (!merchant && !roleRefreshTried) {
+      // The role saved in this browser can be older than the database: a merchant approved after
+      // this session started still looks like a customer here. Ask the server once (this also
+      // issues a fresh token with the new role) before showing the "apply" screen.
+      roleRefreshTried = true;
+      auth.refreshProfile().finally(() => {
+        authChecked = true;
+      });
     } else {
       authChecked = true;
     }
@@ -129,6 +136,7 @@
   );
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
+  let openSubmenu = $state<string | null>(null);
 
   let merchantInitials = $derived(
     (() => {
@@ -244,6 +252,13 @@
       badge: "",
     },
     {
+      title: i18n.isBangla ? "ইমপোর্ট / এক্সপোর্ট" : "Import / Export",
+      href: "/merchant/import-export",
+      feature: "import_export" as Feature,
+      icon: ArrowLeftRight,
+      badge: "",
+    },
+    {
       title: i18n.isBangla ? "অনবোর্ডিং" : "Onboarding",
       href: "/merchant/onboarding",
       feature: "onboarding" as Feature,
@@ -263,6 +278,13 @@
       feature: "support" as Feature,
       icon: ClipboardCheck,
       badge: "",
+    },
+    {
+      title: i18n.isBangla ? "টিউটোরিয়াল একাডেমি" : "Video Academy",
+      href: "/merchant/tutorials",
+      feature: "tutorials" as Feature,
+      icon: Video,
+      badge: i18n.isBangla ? "নতুন" : "NEW",
     },
   ]);
 
@@ -417,236 +439,70 @@
       {@render children()}
     </main>
   </div>
+{:else if !auth.isMerchant}
+  <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
+    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+      <a href="/" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-xs">
+          <Store class="w-5 h-5" />
+        </div>
+        <div>
+          <span class="font-black text-slate-900 tracking-tight text-sm">KAZI MERCHANT PORTAL</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রেস্তোরাঁ ও কিচেন পার্টনার পোর্টাল' : 'Merchant & Kitchen Partner Portal'}</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-3">
+        <LanguageSwitcher />
+        <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
+          <LogOut class="w-3.5 h-3.5 mr-1.5" />
+          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+        </Button>
+      </div>
+    </header>
+    <main class="max-w-xl mx-auto w-full p-6 sm:p-8 flex-1 flex items-center justify-center">
+      <div class="bg-white border border-slate-200/80 rounded-3xl p-8 shadow-sm text-center space-y-5 w-full">
+        <div class="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center mx-auto text-amber-600">
+          <Store class="w-8 h-8" />
+        </div>
+        <div class="space-y-2">
+          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            {i18n.isBangla ? 'মার্চেন্ট পার্টনার হতে আবেদন করুন' : 'Apply to become a merchant partner'}
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            {i18n.isBangla
+              ? 'আপনার অ্যাকাউন্টটি বর্তমানে সাধারণ গ্রাহক হিসেবে সক্রিয়। রেস্তোরাঁ ও কিচেন পরিচালনা করতে মার্চেন্ট অনবোর্ডিং আবেদন সম্পন্ন করুন।'
+              : 'You are currently logged in as a customer. To access the merchant portal and management tools, please apply to become a merchant partner.'}
+          </p>
+        </div>
+        <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <a
+            href="/merchant/onboarding"
+            class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
+          >
+            <Store class="w-4 h-4" />
+            <span>{i18n.isBangla ? 'মার্চেন্ট আবেদন ফরম খুলুন' : 'Apply to become a merchant'}</span>
+          </a>
+          <a
+            href="/"
+            class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+          >
+            <span>{i18n.isBangla ? 'মূল সাইটে ফিরুন' : 'Back to Home'}</span>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
 {:else}
   <div
     class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800"
     data-portal-root="true"
   >
-    <!-- Desktop Sidebar (Unified Mini Icon-Rail <-> Full Design across Admin, Merchant & Rider) -->
-    <aside
-      class="hidden lg:flex flex-col bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-all duration-200 ease-out {sidebarOpen
-        ? 'w-72'
-        : 'w-20'}"
-    >
-      <!-- Brand Header -->
-      <div
-        class="h-18 flex items-center {sidebarOpen
-          ? 'justify-between px-5'
-          : 'justify-center px-2'} border-b border-slate-100 shrink-0"
-      >
-        <a
-          href="/merchant"
-          class="flex items-center gap-3 min-w-0"
-          title={t("merchant_kds")}
-        >
-          <div
-            class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0"
-          >
-            <UtensilsCrossed class="w-5 h-5" />
-          </div>
-          {#if sidebarOpen}
-            <div class="flex flex-col min-w-0">
-              <span
-                class="font-extrabold text-slate-900 tracking-tight text-[15px] leading-tight truncate"
-              >
-                {t("merchant_kds")}
-              </span>
-              <span
-                class="text-[11px] text-slate-400 font-medium truncate max-w-[140px] mt-0.5"
-              >
-                {t("kitchen_display_system")}
-              </span>
-            </div>
-          {/if}
-        </a>
-        {#if sidebarOpen}
-          <Badge
-            class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5 shrink-0"
-          >
-            <span
-              class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse"
-            ></span>
-            {t("active")}
-          </Badge>
-        {/if}
-      </div>
-
-      <!-- Navigation Items -->
-      <div
-        class="flex-1 overflow-y-auto {sidebarOpen
-          ? 'px-4 py-4'
-          : 'px-2.5 py-3'} space-y-1.5 custom-scrollbar"
-      >
-        {#if sidebarOpen}
-          <div
-            class="px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider"
-          >
-            {t("kitchen_ops")}
-          </div>
-        {/if}
-        {#each NAV_ITEMS as item}
-          {@const active = isActive(item.href)}
-          <a
-            href={item.href}
-            title={item.title}
-            class="{sidebarOpen
-              ? 'w-full justify-between px-3.5 py-2.5'
-              : 'w-11 h-11 mx-auto justify-center px-0'} flex items-center rounded-xl text-sm transition-all group {active
-              ? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
-              : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
-          >
-            <div
-              class="flex items-center {sidebarOpen
-                ? 'gap-3 min-w-0'
-                : 'justify-center'}"
-            >
-              <item.icon
-                class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
-                  ? 'text-white'
-                  : 'text-slate-500 group-hover:text-slate-800'}"
-              />
-              {#if sidebarOpen}
-                <span class="truncate tracking-tight">{item.title}</span>
-              {/if}
-            </div>
-            {#if sidebarOpen && item.badge}
-              <span
-                class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[#ECEAFE] text-[#5B4DFF]'}"
-              >
-                {item.badge}
-              </span>
-            {/if}
-          </a>
-        {/each}
-
-        {#if sidebarOpen}
-          <div
-            class="pt-5 px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider"
-          >
-            {t("public_view")}
-          </div>
-        {:else}
-          <Separator class="my-3 bg-slate-100" />
-        {/if}
-        {#if merchantId}
-          <a
-            href="/restaurants/{merchantId}"
-            target="_blank"
-            title={t("customer_menu_view")}
-            class="{sidebarOpen
-              ? 'w-full justify-between px-3.5 py-2.5'
-              : 'w-11 h-11 mx-auto justify-center px-0'} flex items-center rounded-xl text-sm text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold transition-all group"
-          >
-            <div
-              class="flex items-center {sidebarOpen
-                ? 'gap-3 min-w-0'
-                : 'justify-center'}"
-            >
-              <ExternalLink
-                class="w-[18px] h-[18px] stroke-[2] shrink-0 text-slate-500 group-hover:text-slate-800"
-              />
-              {#if sidebarOpen}
-                <span class="truncate tracking-tight"
-                  >{t("customer_menu_view")}</span
-                >
-              {/if}
-            </div>
-            {#if sidebarOpen}
-              <span
-                class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center bg-slate-100 text-slate-600 shrink-0"
-              >
-                {i18n.isBangla ? "লাইভ" : "Live"}
-              </span>
-            {/if}
-          </a>
-        {/if}
-      </div>
-
-      <!-- Bottom Merchant User Profile Card & Actions (Website + Logout) -->
-      {#if sidebarOpen}
-        <div class="border-t border-slate-100 bg-white shrink-0">
-          <div
-            class="px-4 py-3 flex items-center justify-between border-b border-slate-100/70"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <Avatar class="w-8 h-8 border border-violet-100 shrink-0">
-                <AvatarFallback
-                  class="bg-violet-100 text-[#5B4DFF] font-bold text-xs"
-                >
-                  {merchantInitials}
-                </AvatarFallback>
-              </Avatar>
-              <div class="flex flex-col min-w-0">
-                <span class="text-xs font-bold text-slate-800 truncate">
-                  {merchantName ||
-                    auth.user?.full_name ||
-                    t("merchant_manager")}
-                </span>
-                <span class="text-[10px] text-slate-400 font-mono truncate"
-                  >{auth.user?.phone || auth.user?.email || ""}</span
-                >
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Website View & Logout -->
-          <div class="p-3.5 flex items-center justify-between text-sm">
-            <a
-              href="/"
-              target="_blank"
-              class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
-            >
-              <Eye class="w-4 h-4" />
-              <span>{t("admin_website")}</span>
-            </a>
-
-            <button
-              type="button"
-              onclick={handleLogout}
-              class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
-            >
-              <LogOut class="w-4 h-4" />
-              <span>{t("logout")}</span>
-            </button>
-          </div>
-        </div>
-      {:else}
-        <div
-          class="p-2.5 border-t border-slate-100 bg-white flex flex-col items-center gap-1.5 shrink-0"
-        >
-          <a
-            href="/merchant/settings"
-            title={merchantName || t("merchant_manager")}
-          >
-            <Avatar class="w-9 h-9 border border-violet-100">
-              <AvatarFallback
-                class="bg-violet-100 text-[#5B4DFF] font-bold text-xs"
-              >
-                {merchantInitials}
-              </AvatarFallback>
-            </Avatar>
-          </a>
-          <a
-            href="/"
-            target="_blank"
-            title={t("admin_website")}
-            class="w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 transition-colors"
-          >
-            <Eye class="w-[18px] h-[18px]" />
-          </a>
-          <button
-            type="button"
-            onclick={handleLogout}
-            title={t("logout")}
-            class="w-11 h-11 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            <LogOut class="w-[18px] h-[18px]" />
-          </button>
-        </div>
-      {/if}
-    </aside>
+    <!-- Desktop Sidebar (Admin Style with Search & Groups) -->
+    <MerchantSidebar
+      bind:openSubmenu
+      {sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+    />
 
     <!-- Mobile Drawer Overlay -->
     {#if mobileMenuOpen}

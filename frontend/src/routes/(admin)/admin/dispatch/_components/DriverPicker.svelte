@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { ChevronDown, Search, Loader2, Star, MapPin, Sparkles, AlertTriangle, RefreshCw, Check } from 'lucide-svelte';
 	import { dispatchApi } from '../_lib/http';
-	import { driverStatusColor, driverStatusLabel, driverWorkload, extractErrorMessage, formatDigits, locationAgeLabel, localizedMessage } from '../_lib/helpers';
+	import { driverCapacityLabel, driverStatusColor, driverStatusLabel, driverWorkload, extractErrorMessage, formatDigits, locationAgeLabel, localizedMessage } from '../_lib/helpers';
 	import type { DispatchDriver, EntityType } from '../_lib/types';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 
@@ -11,7 +11,7 @@
 	let {
 		entityType,
 		entityId,
-		value = $bindable(''),
+		value = $bindable(),
 		fallbackDrivers = [],
 		disabled = false,
 		compact = false,
@@ -19,7 +19,7 @@
 	}: {
 		entityType: EntityType;
 		entityId: string;
-		value: string;
+		value?: string;
 		/** Overview drivers, used for the selected name and as a fallback when the picker endpoint fails. */
 		fallbackDrivers?: DispatchDriver[];
 		disabled?: boolean;
@@ -177,6 +177,9 @@
 	{#if selected}
 		<span class="w-2 h-2 rounded-full shrink-0 {driverStatusColor(selected.status)}"></span>
 		<span class="truncate flex-1 font-semibold">{selected.full_name}</span>
+		{#if typeof selected.distance_km === 'number'}
+			<span class="text-[10px] text-[#5B4DFF] dark:text-indigo-400 font-bold shrink-0">{formatDigits(selected.distance_km.toFixed(1))} km</span>
+		{/if}
 	{:else}
 		<span class="truncate flex-1 text-slate-500 dark:text-slate-400">{placeholder ?? (isBn ? 'রাইডার নির্বাচন করুন' : 'Choose rider')}</span>
 	{/if}
@@ -268,7 +271,10 @@
 							<span class="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
 								<span>{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
 								<span class="inline-flex items-center gap-0.5"><Star class="w-2.5 h-2.5 text-amber-500 fill-amber-400" />{Number(d.rating_avg || 0).toFixed(1)}</span>
-								<span>{isBn ? 'চলমান' : 'Active'}: <b class="text-slate-700 dark:text-slate-200">{formatDigits(driverWorkload(d))}</b></span>
+								<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}">
+									<span>{isBn ? 'ক্যাপাসিটি' : 'Cap'}:</span>
+									<b>{driverCapacityLabel(d)}</b>
+								</span>
 								{#if typeof d.distance_km === 'number'}
 									<span class="inline-flex items-center gap-0.5 font-bold text-[#5B4DFF] dark:text-indigo-300"><MapPin class="w-2.5 h-2.5" />{formatDigits(d.distance_km.toFixed(1))} {isBn ? 'কিমি' : 'km'}</span>
 								{/if}

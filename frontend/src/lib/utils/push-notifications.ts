@@ -2,6 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging';
 import { api } from '$lib/api';
 import { toast } from 'svelte-sonner';
+import { showDesktopNotification } from './desktop-notification';
 
 function readPublicEnv(key: string): string {
 	return (typeof import.meta !== 'undefined' && (import.meta.env?.[key] as string)) || '';
@@ -45,7 +46,9 @@ function attachForegroundListener(msg: Messaging) {
 	onMessage(msg, (payload) => {
 		const title = payload.notification?.title || payload.data?.title || 'KAZI SuperApp';
 		const body = payload.notification?.body || payload.data?.body || '';
+		const linkUrl = payload.data?.link_url || '/';
 		toast.success(title, { description: body || undefined });
+		showDesktopNotification(title, { body, linkUrl });
 	});
 }
 
@@ -90,7 +93,15 @@ export async function initPushNotifications(): Promise<PushInitStatus> {
 
 		let registration: ServiceWorkerRegistration;
 		try {
-			registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+			const swParams = new URLSearchParams({
+				apiKey: firebaseConfig.apiKey,
+				authDomain: firebaseConfig.authDomain,
+				projectId: firebaseConfig.projectId,
+				storageBucket: firebaseConfig.storageBucket,
+				messagingSenderId: firebaseConfig.messagingSenderId,
+				appId: firebaseConfig.appId
+			});
+			registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams.toString()}`);
 			await navigator.serviceWorker.ready;
 		} catch (swErr: any) {
 			console.warn('[push] Service worker registration failed', swErr);

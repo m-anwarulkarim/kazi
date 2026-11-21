@@ -120,3 +120,62 @@ func EnrichOrderGeo(ctx context.Context, db *gorm.DB, resps []OrderResponse) {
 		 FROM drivers WHERE id IN ? AND current_location IS NOT NULL`, riderIDs)
 	applyGeo(resps, merchants, riders)
 }
+
+// OrderRider is the assigned rider as the customer sees them on the tracking page.
+type OrderRider struct {
+	Name          string  `json:"name"`
+	Phone         string  `json:"phone,omitempty"`
+	VehicleType   string  `json:"vehicle_type,omitempty"`
+	VehicleNumber string  `json:"vehicle_number,omitempty"`
+	RatingAvg     float64 `json:"rating_avg,omitempty"`
+}
+
+// EnrichOrderRider attaches the rider's name and vehicle (one batched query). The phone number is
+// included only for signed-in viewers; guest tracking links never expose it.
+func EnrichOrderRider(ctx context.Context, db *gorm.DB, resps []OrderResponse, includePhone bool) {
+	if db == nil || len(resps) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(resps))
+	for i := range resps {
+		if resps[i].RiderID != nil && *resps[i].RiderID != "" {
+			ids = append(ids, *resps[i].RiderID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	type row struct {
+		ID            string  `gorm:"column:id"`
+		Name          string  `gorm:"column:name"`
+		Phone         string  `gorm:"column:phone"`
+		VehicleType   string  `gorm:"column:vehicle_type"`
+		VehicleNumber string  `gorm:"column:vehicle_number"`
+		RatingAvg     float64 `gorm:"column:rating_avg"`
+	}
+	var rows []row
+	if err := db.WithContext(ctx).Raw(`
+		SELECT d.id::text AS id, u.full_name AS name, u.phone AS phone,
+		       COALESCE(d.vehicle_type, '') AS vehicle_type, COALESCE(d.vehicle_number, '') AS vehicle_number,
+		       COALESCE(d.rating_avg, 0) AS rating_avg
+		FROM drivers d JOIN users u ON u.id = d.user_id
+		WHERE d.id::text IN ?`, ids).Scan(&rows).Error; err != nil {
+		return // best effort: the tracking page still works without the rider card
+	}
+	byID := make(map[string]row, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r
+	}
+	for i := range resps {
+		if resps[i].RiderID == nil {
+			continue
+		}
+		if r, ok := byID[*resps[i].RiderID]; ok {
+			info := &OrderRider{Name: r.Name, VehicleType: r.VehicleType, VehicleNumber: r.VehicleNumber, RatingAvg: r.RatingAvg}
+			if includePhone {
+				info.Phone = r.Phone
+			}
+			resps[i].Rider = info
+		}
+	}
+}

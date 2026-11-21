@@ -278,6 +278,11 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 		tx := r.db.WithContext(ctx).Table("orders").
 			Joins("JOIN users ON users.id = orders.user_id").
 			Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id")
+		if q.Archived {
+			tx = tx.Where("orders.archived_at IS NOT NULL")
+		} else {
+			tx = tx.Where("orders.archived_at IS NULL")
+		}
 
 		if includeDriverJoin {
 			tx = tx.Joins("LEFT JOIN drivers ON drivers.id = orders.driver_id").
@@ -647,7 +652,11 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		}
 	}
 
+	var isArchived bool
+	_ = r.db.WithContext(ctx).Raw(`SELECT (archived_at IS NOT NULL) FROM orders WHERE id = ?`, ord.ID).Scan(&isArchived).Error
+
 	resp := &AdminOrderDetailResponse{
+		Archived:        isArchived,
 		ID:              ord.ID,
 		OrderNumber:     ord.OrderNumber,
 		Status:          ord.Status,

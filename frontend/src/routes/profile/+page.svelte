@@ -5,10 +5,11 @@
 	import { goto } from "$app/navigation";
 	import { api } from "$lib/api";
 	import { auth } from "$lib/stores/auth.svelte";
+	import { i18n } from "$lib/i18n/index.svelte.js";
 	import { cart } from "$lib/stores/cart.svelte";
 	import { walletStore } from "$lib/stores/wallet.svelte";
 	import { removeCurrentPushToken } from "$lib/utils/push-notifications";
-	import { Wallet, Home } from "lucide-svelte";
+	import { Wallet, Home, Store, Bike, ArrowRight } from "lucide-svelte";
 	import type { AddressItem, UserProfile, CustomerOrder, FoodpandaTab } from "./_lib/types";
 	import GuestLoginCard from "./_components/GuestLoginCard.svelte";
 	import ProfileHeroCard from "./_components/ProfileHeroCard.svelte";
@@ -51,7 +52,7 @@
 	// Topup Modal / Form
 	let showTopupModal = $state(false);
 	let topupAmount = $state(500);
-	let topupMethod = $state<'bkash' | 'nagad' | 'card'>('bkash');
+	let topupMethod = $state<'bkash' | 'card'>('bkash');
 	let isTopupLoading = $state(false);
 
 	// Voucher Input
@@ -287,7 +288,7 @@
 			const res = await walletStore.topUp(topupAmount * 100, topupMethod);
 			if (res.success) {
 				if (res.gateway_url) {
-					const gatewayName = topupMethod === 'bkash' ? 'বিকাশ' : (topupMethod === 'card' ? 'কার্ড (SSLCommerz)' : 'নগদ');
+					const gatewayName = topupMethod === 'bkash' ? 'বিকাশ' : 'কার্ড / মোবাইল ব্যাংকিং (SSLCommerz)';
 					toast.info(`${gatewayName} পেমেন্ট গেটওয়েতে নিয়ে যাওয়া হচ্ছে...`);
 					window.location.href = res.gateway_url;
 					return;
@@ -341,6 +342,52 @@
 		{:else}
 
 			<ProfileHeroCard bind:activeTab bind:avatarInputEl {handleAvatarUpload} {profile} {uploadingAvatar} />
+
+			{#if auth.user?.role === 'customer' || !auth.user?.role}
+			<!-- Partner Onboarding Calls to Action for Logged-In Customers -->
+			<div class="bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+				<div class="space-y-1">
+					<div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+						পার্টনারশিপ সুযোগ / Partner Opportunities
+					</div>
+					<h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+						কাজীর সাথে ব্যবসা বা ডেলিভারি পার্টনার হিসেবে কাজ করতে চান?
+					</h2>
+					<p class="text-xs text-slate-600 dark:text-slate-400">
+						সহজেই মার্চেন্ট বা রাইডার আবেদন জমা দিন এবং আপনার আবেদন স্ট্যাটাস ট্র্যাক করুন।
+					</p>
+				</div>
+				<div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
+					<a
+						href="/merchant/onboarding"
+						class="px-4 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
+					>
+						<Store class="w-4 h-4 text-amber-600 dark:text-amber-400" />
+						<span>Become a merchant / মার্চেন্ট হোন</span>
+					</a>
+					<a
+						href="/rider/onboarding"
+						class="px-4 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
+					>
+						<Bike class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+						<span>Become a rider / রাইডার হোন</span>
+					</a>
+				</div>
+			</div>
+			{:else}
+				{@const isBn = i18n.isBangla}
+				{@const portal = auth.user?.role === 'admin' || auth.user?.role === 'super_admin'
+					? { href: '/admin', label: isBn ? 'অ্যাডমিন কনসোল খুলুন' : 'Open admin console' }
+					: auth.isMerchant
+						? { href: '/merchant', label: isBn ? 'মার্চেন্ট পোর্টালে যান' : 'Go to merchant portal' }
+						: { href: '/rider', label: isBn ? 'রাইডার পোর্টালে যান' : 'Go to rider portal' }}
+				<div class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+					<p class="text-sm font-bold text-slate-800 dark:text-slate-200">
+						{isBn ? 'আপনার কাজের প্যানেল আলাদা পোর্টালে' : 'Your work tools live in your portal'}
+					</p>
+					<a href={portal.href} class="inline-flex items-center gap-2 rounded-2xl bg-[#5B4DFF] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#4838F5]">{portal.label} →</a>
+				</div>
+			{/if}
 
 			<!-- ======================================================== -->
 			<!-- MAIN TWO-COLUMN FOODPANDA DASHBOARD                      -->

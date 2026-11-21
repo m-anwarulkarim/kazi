@@ -241,36 +241,38 @@ type UpdateRefundClaimRequest struct {
 }
 
 type OrderResponse struct {
-	ID               string   `json:"id"`
-	OrderNumber      string   `json:"order_number"`
-	CustomerID       string   `json:"customer_id"`
-	RestaurantID     string   `json:"restaurant_id"`
-	RiderID          *string  `json:"rider_id,omitempty"`
-	Status           string   `json:"status"`
-	OrderType        string   `json:"order_type"`
-	ItemsTotal       float64  `json:"items_total"`
-	DeliveryFee      float64  `json:"delivery_fee"`
-	PlatformFee      float64  `json:"platform_fee"`
-	DiscountAmount   float64  `json:"discount_amount"`
-	TipAmount        float64  `json:"tip_amount"`
-	GrandTotal       float64  `json:"grand_total"`
-	PaymentMethod    string   `json:"payment_method"`
-	PaymentStatus    string   `json:"payment_status"`
-	DeliveryOTP      string   `json:"delivery_otp"`
-	HandoverPIN      string   `json:"handover_pin"`
-	DeliveryAddress  string   `json:"delivery_address"`
-	DeliveryLat      *float64 `json:"delivery_lat,omitempty"`
-	DeliveryLng      *float64 `json:"delivery_lng,omitempty"`
-	DeliveryNotes    string   `json:"delivery_notes"`
-	DeliveryPhotoURL string   `json:"delivery_photo_url,omitempty"`
-	CancelReason     string   `json:"cancel_reason,omitempty"`
-	MerchantName     string   `json:"merchant_name,omitempty"`
-	MerchantLat      *float64 `json:"merchant_lat,omitempty"`
-	MerchantLng      *float64 `json:"merchant_lng,omitempty"`
-	RiderLat         *float64 `json:"rider_lat,omitempty"`
-	RiderLng         *float64 `json:"rider_lng,omitempty"`
-	RiderLocationAt  *string  `json:"rider_location_updated_at,omitempty"`
-	PrepTimeMinutes  int      `json:"prep_time_minutes"`
+	ID           string  `json:"id"`
+	OrderNumber  string  `json:"order_number"`
+	CustomerID   string  `json:"customer_id"`
+	RestaurantID string  `json:"restaurant_id"`
+	RiderID      *string `json:"rider_id,omitempty"`
+	// Rider is who is delivering this order (filled for single-order views by EnrichOrderRider).
+	Rider            *OrderRider `json:"rider,omitempty"`
+	Status           string      `json:"status"`
+	OrderType        string      `json:"order_type"`
+	ItemsTotal       float64     `json:"items_total"`
+	DeliveryFee      float64     `json:"delivery_fee"`
+	PlatformFee      float64     `json:"platform_fee"`
+	DiscountAmount   float64     `json:"discount_amount"`
+	TipAmount        float64     `json:"tip_amount"`
+	GrandTotal       float64     `json:"grand_total"`
+	PaymentMethod    string      `json:"payment_method"`
+	PaymentStatus    string      `json:"payment_status"`
+	DeliveryOTP      string      `json:"delivery_otp"`
+	HandoverPIN      string      `json:"handover_pin"`
+	DeliveryAddress  string      `json:"delivery_address"`
+	DeliveryLat      *float64    `json:"delivery_lat,omitempty"`
+	DeliveryLng      *float64    `json:"delivery_lng,omitempty"`
+	DeliveryNotes    string      `json:"delivery_notes"`
+	DeliveryPhotoURL string      `json:"delivery_photo_url,omitempty"`
+	CancelReason     string      `json:"cancel_reason,omitempty"`
+	MerchantName     string      `json:"merchant_name,omitempty"`
+	MerchantLat      *float64    `json:"merchant_lat,omitempty"`
+	MerchantLng      *float64    `json:"merchant_lng,omitempty"`
+	RiderLat         *float64    `json:"rider_lat,omitempty"`
+	RiderLng         *float64    `json:"rider_lng,omitempty"`
+	RiderLocationAt  *string     `json:"rider_location_updated_at,omitempty"`
+	PrepTimeMinutes  int         `json:"prep_time_minutes"`
 	// EtaExtraMinutes is 15 while the merchant is in busy (rush) mode and the order is still being
 	// prepared; prep_time_minutes already includes it on customer-facing responses.
 	EtaExtraMinutes int `json:"eta_extra_minutes"`

@@ -5,7 +5,22 @@
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { RefreshCw, Globe, X, Save, Tag } from "lucide-svelte";
 
-  let { globalModalOpen, globalModalMode, globalSaving, gName = $bindable(), gNameBn = $bindable(), gSlug = $bindable(), gIconUrl = $bindable(), gSortOrder = $bindable(), gIsActive = $bindable(), gPreviewError = $bindable(), closeGlobalModal, handleGlobalNameInput, handleGlobalSlugInput, handleSaveGlobalCategory }: { globalModalOpen: any; globalModalMode: any; globalSaving: any; gName: any; gNameBn: any; gSlug: any; gIconUrl: any; gSortOrder: any; gIsActive: any; gPreviewError: any; closeGlobalModal: any; handleGlobalNameInput: any; handleGlobalSlugInput: any; handleSaveGlobalCategory: any } = $props();
+  let { globalModalOpen, globalModalMode, globalSaving, gName = $bindable(), gNameBn = $bindable(), gSlug = $bindable(), gIconUrl = $bindable(), gSortOrder = $bindable(), gIsActive = $bindable(), gPreviewError = $bindable(), closeGlobalModal, handleGlobalNameInput, handleGlobalSlugInput, handleSaveGlobalCategory }: {
+    globalModalOpen: boolean;
+    globalModalMode: 'create' | 'edit';
+    globalSaving: boolean;
+    gName: string;
+    gNameBn: string;
+    gSlug: string;
+    gIconUrl: string;
+    gSortOrder: number;
+    gIsActive: boolean;
+    gPreviewError: boolean;
+    closeGlobalModal: () => void;
+    handleGlobalNameInput: (e: Event) => void;
+    handleGlobalSlugInput: (e: Event) => void;
+    handleSaveGlobalCategory: (e: Event) => void | Promise<void>;
+  } = $props();
 </script>
 
 {#if globalModalOpen}

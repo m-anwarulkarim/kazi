@@ -1,7 +1,8 @@
-import { api, ApiError } from '$lib/api';
+import { api, ApiError, formatApiError } from '$lib/api';
+import { i18n } from '$lib/i18n/index.svelte.js';
 import type { User } from '$lib/types';
 
-export type UserRole = 'customer' | 'merchant' | 'rider' | 'admin';
+export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
 
 interface LoginResponse {
 	user: User;
@@ -12,6 +13,22 @@ interface LoginResponse {
 interface OtpResponse {
 	otp_id: string;
 	expires_in: number;
+}
+
+/** Result of a sign-in style call. `code`/`status` let the UI show a precise, friendly message. */
+export interface AuthResult {
+	success: boolean;
+	error?: string;
+	code?: string;
+	status?: number;
+}
+
+/** Turns a thrown error into an AuthResult that keeps the machine code and HTTP status. */
+function authFailure(err: unknown, fallback: string): AuthResult {
+	if (err instanceof ApiError) {
+		return { success: false, error: err.message, code: err.code, status: err.status };
+	}
+	return { success: false, error: formatApiError(err, fallback), status: 0 };
 }
 
 class AuthStore {
@@ -48,35 +65,33 @@ class AuthStore {
 	}
 
 	get isSuperUser(): boolean {
-		return (
-			this.user?.role === 'super_admin' ||
-			this.user?.email === 'dev.anwarul@gmail.com'
-		);
+		return this.user?.role === 'super_admin';
 	}
 
 	get isAdmin(): boolean {
 		return (
 			this.user?.role === 'admin' ||
-			this.user?.role === 'super_admin' ||
-			this.user?.email === 'dev.anwarul@gmail.com'
+			this.user?.role === 'super_admin'
 		);
 	}
 
 	get isMerchant(): boolean {
 		return (
 			this.user?.role === 'merchant' ||
-			this.user?.role === 'super_admin' ||
-			this.user?.email === 'dev.anwarul@gmail.com'
+			this.user?.role === 'super_admin'
+		);
+	}
+
+	get isDriver(): boolean {
+		return (
+			this.user?.role === 'driver' ||
+			this.user?.role === 'rider' ||
+			this.user?.role === 'super_admin'
 		);
 	}
 
 	get isRider(): boolean {
-		return (
-			this.user?.role === 'rider' ||
-			this.user?.role === 'driver' ||
-			this.user?.role === 'super_admin' ||
-			this.user?.email === 'dev.anwarul@gmail.com'
-		);
+		return this.isDriver;
 	}
 
 	setTokens(accessToken: string, refreshToken?: string) {
@@ -108,12 +123,12 @@ class AuthStore {
 		}
 	}
 
-	async login(phoneOrEmail: string, password: string): Promise<{ success: boolean; error?: string }> {
+	async login(phoneOrEmail: string, password: string): Promise<AuthResult> {
 		this.loading = true;
 		try {
 			const trimmed = phoneOrEmail.trim();
 			const payload: { phone?: string; email?: string; password: string } = {
-				password: password.trim()
+				password
 			};
 			if (trimmed.includes('@')) {
 				payload.email = trimmed;
@@ -126,9 +141,9 @@ class AuthStore {
 				this.persist(res.data);
 				return { success: true };
 			}
-			return { success: false, error: res.error || 'লগইন ব্যর্থ হয়েছে' };
+			return { success: false, error: res.error || (i18n.isBangla ? 'লগইন ব্যর্থ হয়েছে' : 'Login failed') };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return authFailure(err, i18n.isBangla ? 'সার্ভার যোগাযোগে ত্রুটি' : 'Server communication error');
 		} finally {
 			this.loading = false;
 		}
@@ -139,8 +154,7 @@ class AuthStore {
 		phone: string;
 		password: string;
 		email?: string;
-		role?: UserRole;
-	}): Promise<{ success: boolean; error?: string }> {
+	}): Promise<AuthResult> {
 		this.loading = true;
 		try {
 			const res = await api.post<LoginResponse>('/auth/register', payload);
@@ -148,15 +162,15 @@ class AuthStore {
 				this.persist(res.data);
 				return { success: true };
 			}
-			return { success: false, error: res.error || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে' };
+			return { success: false, error: res.error || (i18n.isBangla ? 'রেজিস্ট্রেশন ব্যর্থ হয়েছে' : 'Registration failed') };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return authFailure(err, i18n.isBangla ? 'সার্ভার যোগাযোগে ত্রুটি' : 'Server communication error');
 		} finally {
 			this.loading = false;
 		}
 	}
 
-	async sendOtp(phone: string): Promise<{ success: boolean; otpId?: string; error?: string }> {
+	async sendOtp(phone: string): Promise<AuthResult & { otpId?: string }> {
 		this.loading = true;
 		try {
 			const res = await api.post<OtpResponse>('/auth/otp/send', { phone: phone.trim() });
@@ -166,13 +180,13 @@ class AuthStore {
 			}
 			return { success: false, error: res.error || 'OTP পাঠানো যায়নি' };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
 		} finally {
 			this.loading = false;
 		}
 	}
 
-	async verifyOtp(phone: string, code: string): Promise<{ success: boolean; error?: string }> {
+	async verifyOtp(phone: string, code: string): Promise<AuthResult> {
 		this.loading = true;
 		try {
 			const res = await api.post<LoginResponse>('/auth/otp/verify', {
@@ -186,7 +200,7 @@ class AuthStore {
 			}
 			return { success: false, error: res.error || 'ভুল OTP কোড' };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
 		} finally {
 			this.loading = false;
 		}
@@ -194,7 +208,7 @@ class AuthStore {
 
 	async googleLogin(
 		payload: string | { id_token?: string; email?: string; full_name?: string; avatar_url?: string }
-	): Promise<{ success: boolean; error?: string }> {
+	): Promise<AuthResult> {
 		this.loading = true;
 		try {
 			const body = typeof payload === 'string' ? { id_token: payload } : payload;
@@ -205,7 +219,7 @@ class AuthStore {
 			}
 			return { success: false, error: res.error || 'Google লগইন ব্যর্থ' };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
 		} finally {
 			this.loading = false;
 		}
@@ -213,11 +227,28 @@ class AuthStore {
 
 	async refreshProfile(): Promise<void> {
 		try {
+			if (typeof window !== 'undefined') {
+				const rt = localStorage.getItem('refresh_token');
+				if (rt) {
+					try {
+						const refreshRes = await api.post<LoginResponse>('/auth/refresh', { refresh_token: rt });
+						if (refreshRes.success && refreshRes.data) {
+							this.setSession(refreshRes.data);
+							return;
+						}
+					} catch {
+						// fallback to fetching me directly
+					}
+				}
+			}
 			const res = await api.get<User>('/auth/me');
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
 					localStorage.setItem('kazi_user', JSON.stringify(res.data));
+					if (res.data.role) {
+						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax; Max-Age=604800`;
+					}
 				}
 			}
 		} catch {

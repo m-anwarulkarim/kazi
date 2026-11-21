@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -31,15 +30,6 @@ func statusFromError(err error, def int) int {
 		return re.status
 	}
 	return def
-}
-
-// isUniqueViolation reports a Postgres unique_violation (SQLSTATE 23505).
-func isUniqueViolation(err error) bool {
-	if err == nil {
-		return false
-	}
-	m := err.Error()
-	return strings.Contains(m, "SQLSTATE 23505") || strings.Contains(m, "duplicate key value")
 }
 
 // checkDriverEligibility rejects drivers who may not take jobs right now.

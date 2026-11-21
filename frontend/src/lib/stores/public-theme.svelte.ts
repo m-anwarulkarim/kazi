@@ -1,4 +1,5 @@
 import { setMode, mode as watchedMode } from 'mode-watcher';
+import { untrack } from 'svelte';
 
 export type PublicThemeMode = 'dark' | 'light';
 
@@ -54,32 +55,40 @@ class PublicThemeStore {
 		if (typeof document === 'undefined') return;
 		const root = document.documentElement;
 
-		if (isStandalonePortal) {
-			root.removeAttribute('data-public-theme');
-			root.setAttribute('data-portal', 'true');
-			root.setAttribute('data-theme', 'light');
-			// Admin, Merchant & Rider portals use a unified crisp light surface with soft borders
-			root.classList.remove('dark');
-			if (watchedMode.current !== 'light') setMode('light');
-			try {
-				localStorage.setItem('mode-watcher-mode', 'light');
-			} catch {}
-			return;
-		}
+		untrack(() => {
+			if (isStandalonePortal) {
+				if (root.hasAttribute('data-public-theme')) root.removeAttribute('data-public-theme');
+				if (root.getAttribute('data-portal') !== 'true') root.setAttribute('data-portal', 'true');
+				if (root.getAttribute('data-theme') !== 'light') root.setAttribute('data-theme', 'light');
+				if (root.classList.contains('dark')) root.classList.remove('dark');
+				try {
+					if (watchedMode.current !== 'light') setMode('light');
+					if (localStorage.getItem('mode-watcher-mode') !== 'light') {
+						localStorage.setItem('mode-watcher-mode', 'light');
+					}
+				} catch {}
+				return;
+			}
 
-		root.removeAttribute('data-portal');
-		if (this.mode === 'dark') {
-			root.setAttribute('data-public-theme', 'obsidian');
-			root.setAttribute('data-theme', 'dark');
-			root.classList.add('dark');
-			if (watchedMode.current !== 'dark') setMode('dark');
-		} else {
-			root.setAttribute('data-public-theme', 'light');
-			root.setAttribute('data-theme', 'light');
-			root.classList.remove('dark');
-			if (watchedMode.current !== 'light') setMode('light');
-		}
+			if (root.hasAttribute('data-portal')) root.removeAttribute('data-portal');
+			if (this.mode === 'dark') {
+				if (root.getAttribute('data-public-theme') !== 'obsidian') root.setAttribute('data-public-theme', 'obsidian');
+				if (root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
+				if (!root.classList.contains('dark')) root.classList.add('dark');
+				try {
+					if (watchedMode.current !== 'dark') setMode('dark');
+				} catch {}
+			} else {
+				if (root.getAttribute('data-public-theme') !== 'light') root.setAttribute('data-public-theme', 'light');
+				if (root.getAttribute('data-theme') !== 'light') root.setAttribute('data-theme', 'light');
+				if (root.classList.contains('dark')) root.classList.remove('dark');
+				try {
+					if (watchedMode.current !== 'light') setMode('light');
+				} catch {}
+			}
+		});
 	}
 }
 
 export const publicTheme = new PublicThemeStore();
+

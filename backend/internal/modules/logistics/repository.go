@@ -42,7 +42,7 @@ type LogisticsRepository interface {
 	UpdateOnboarding(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
 	ListPendingOnboardings(ctx context.Context, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
 	ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
-	ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error
+	ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID, force bool, reason string, nidVerified bool) error
 	ListActiveCities(ctx context.Context) ([]models.City, error)
 
 	// SOS

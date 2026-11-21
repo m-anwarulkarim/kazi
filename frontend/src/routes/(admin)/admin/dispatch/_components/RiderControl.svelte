@@ -14,14 +14,14 @@
 		item,
 		drivers,
 		actions,
-		selectedDriverId = $bindable(''),
+		selectedDriverId = $bindable(),
 		compact = false
 	}: {
 		kind: EntityType;
 		item: DispatchItem;
 		drivers: DispatchDriver[];
 		actions: DispatchActions;
-		selectedDriverId: string;
+		selectedDriverId?: string;
 		compact?: boolean;
 	} = $props();
 
@@ -32,8 +32,10 @@
 	let ref = $derived(entityRef(kind, item));
 
 	function assign() {
-		const name = drivers.find((d) => d.id === selectedDriverId)?.full_name;
-		void actions.assign(kind, item, selectedDriverId, name).then(() => {
+		if (!selectedDriverId) return;
+		const driverId = selectedDriverId;
+		const name = drivers.find((d) => d.id === driverId)?.full_name;
+		void actions.assign(kind, item, driverId, name).then(() => {
 			selectedDriverId = '';
 		});
 	}

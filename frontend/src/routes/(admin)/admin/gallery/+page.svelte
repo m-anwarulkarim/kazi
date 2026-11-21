@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { i18n } from '$lib/i18n';
+
+	let isBn = $derived(i18n.isBangla);
 	import { api, PUBLIC_API_URL } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -101,7 +104,7 @@
 			deleting = true;
 			const res = await api.delete(`/admin/gallery/${itemToDelete.id}`);
 			if (res.success) {
-				toast.success(`"${itemToDelete.title}" গ্যালারি থেকে সফলভাবে মুছে ফেলা হয়েছে`);
+				toast.success(isBn ? `"${itemToDelete.title}" গ্যালারি থেকে সফলভাবে মুছে ফেলা হয়েছে` : `"${itemToDelete.title}" removed from gallery successfully`);
 				mediaList = mediaList.filter((m) => m.id !== itemToDelete!.id);
 				if (selectedImage && selectedImage.id === itemToDelete.id) {
 					selectedImage = null;
@@ -109,10 +112,10 @@
 				closeDeleteModal();
 				await loadGalleryStats();
 			} else {
-				toast.error(res.error || 'ডিলিট করতে সমস্যা হয়েছে');
+				toast.error(res.error || (isBn ? 'ডিলিট করতে সমস্যা হয়েছে' : 'Failed to delete image'));
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 		} finally {
 			deleting = false;
 		}
@@ -164,29 +167,31 @@
 				mediaList = res.data.items || [];
 			}
 		} catch {
-			toast.error('গ্যালারি মিডিয়া লোড করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'গ্যালারি মিডিয়া লোড করতে সমস্যা হয়েছে' : 'Failed to load gallery media');
 		} finally {
 			loading = false;
 		}
 	}
 
-	async function refreshAll() {
+	async function refreshAll(showToast = false) {
 		await Promise.all([loadGalleryStats(), loadGalleryMedia()]);
-		toast.success('মিডিয়া গ্যালারি রিফ্রেশ সম্পন্ন');
+		if (showToast) {
+			toast.success(isBn ? 'মিডিয়া গ্যালারি রিফ্রেশ সম্পন্ন' : 'Media gallery refreshed');
+		}
 	}
 
 	async function syncWebsiteMedia() {
 		try {
-			toast.info('ওয়েবসাইটের মিডিয়া স্ক্যান ও সিঙ্ক করা হচ্ছে...');
+			toast.info(isBn ? 'ওয়েবসাইটের মিডিয়া স্ক্যান ও সিঙ্ক করা হচ্ছে...' : 'Scanning and syncing platform media...');
 			const res = await api.post('/admin/gallery/sync', {});
 			if (res.success) {
-				toast.success('ওয়েবসাইটের ছবিসমূহ সফলভাবে গ্যালারিতে সিঙ্ক করা হয়েছে');
-				await refreshAll();
+				toast.success(isBn ? 'ওয়েবসাইটের ছবিসমূহ সফলভাবে গ্যালারিতে সিঙ্ক করা হয়েছে' : 'Platform media synced to gallery successfully');
+				await refreshAll(false);
 			} else {
-				toast.error('সিঙ্ক করতে সমস্যা হয়েছে');
+				toast.error(isBn ? 'সিঙ্ক করতে সমস্যা হয়েছে' : 'Failed to sync media');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 		}
 	}
 
@@ -207,7 +212,7 @@
 
 		if (uploadTab === 'FILE') {
 			if (!uploadFile) {
-				toast.error('অনুগ্রহ করে একটি ছবি ফাইল নির্বাচন করুন');
+				toast.error(isBn ? 'অনুগ্রহ করে একটি ছবি ফাইল নির্বাচন করুন' : 'Please select an image file');
 				return;
 			}
 
@@ -217,7 +222,7 @@
 				formData.append('file', uploadFile);
 				formData.append('title', uploadTitle.trim() || uploadFile.name);
 				formData.append('source_type', uploadSourceType);
-				formData.append('source_name', uploadSourceName.trim() || 'ওয়েবসাইট আপলোড');
+				formData.append('source_name', uploadSourceName.trim() || (isBn ? 'ওয়েবসাইট আপলোড' : 'Platform Upload'));
 
 				const token = localStorage.getItem('access_token');
 				const response = await fetch(`${PUBLIC_API_URL}/admin/gallery/upload`, {
@@ -233,11 +238,11 @@
 					const item: GalleryMedia = result.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							`সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল! ডুপ্লিকেট হিসেবে হাইলাইট করা হয়েছে (মূল ছবি ID: #${item.duplicate_of_id})`,
+							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল! {isBn ? "ডুপ্লিকেট" : "Duplicate"} হিসেবে হাইলাইট করা হয়েছে (মূল ছবি ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original image ID: #${item.duplicate_of_id}`,
 							{ duration: 6000 }
 						);
 					} else {
-						toast.success('নতুন ছবি সফলভাবে গ্যালারিতে আপলোড সম্পন্ন হয়েছে!');
+						toast.success(isBn ? 'নতুন ছবি সফলভাবে গ্যালারিতে আপলোড সম্পন্ন হয়েছে!' : 'New image uploaded to gallery successfully!');
 					}
 
 					// Reset
@@ -246,19 +251,19 @@
 					uploadTitle = '';
 					uploadSourceName = '';
 					showUploadDrawer = false;
-					await refreshAll();
+					await refreshAll(false);
 				} else {
-					toast.error(result.message || 'আপলোড ব্যর্থ হয়েছে');
+					toast.error(result.message || (isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed'));
 				}
 			} catch {
-				toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+				toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 			} finally {
 				uploading = false;
 			}
 		} else {
 			// URL Upload
 			if (!uploadUrlInput.trim()) {
-				toast.error('অনুগ্রহ করে ছবির ওয়েব লিংক (URL) দিন');
+				toast.error(isBn ? 'অনুগ্রহ করে ছবির ওয়েব লিংক (URL) দিন' : 'Please provide an image web URL');
 				return;
 			}
 
@@ -267,32 +272,32 @@
 				const res = await api.post<GalleryMedia>('/admin/gallery/upload', {
 					file_url: uploadUrlInput.trim(),
 					file_name: uploadTitle.trim() || 'web-image.webp',
-					title: uploadTitle.trim() || 'ওয়েব ইমেজ',
+					title: uploadTitle.trim() || (isBn ? 'ওয়েব ইমেজ' : 'Web Image'),
 					source_type: uploadSourceType,
-					source_name: uploadSourceName.trim() || 'ওয়েব লিংক আপলোড'
+					source_name: uploadSourceName.trim() || (isBn ? 'ওয়েব লিংক আপলোড' : 'Web Link Upload')
 				});
 
 				if (res.success && res.data) {
 					const item = res.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							`সতর্কতা: এই ছবিটি পূর্বেও আপলোড ছিল! ডুপ্লিকেট হিসেবে হাইলাইট করা হয়েছে (মূল ID: #${item.duplicate_of_id})`,
+							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড ছিল! {isBn ? "ডুপ্লিকেট" : "Duplicate"} হিসেবে হাইলাইট করা হয়েছে (মূল ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original ID: #${item.duplicate_of_id}`,
 							{ duration: 6000 }
 						);
 					} else {
-						toast.success('ছবিটি সফলভাবে গ্যালারিতে সংরক্ষিত হয়েছে!');
+						toast.success(isBn ? 'ছবিটি সফলভাবে গ্যালারিতে সংরক্ষিত হয়েছে!' : 'Image saved to gallery successfully!');
 					}
 
 					uploadUrlInput = '';
 					uploadTitle = '';
 					uploadSourceName = '';
 					showUploadDrawer = false;
-					await refreshAll();
+					await refreshAll(false);
 				} else {
-					toast.error(res.error || 'সংরক্ষণ ব্যর্থ হয়েছে');
+					toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save image'));
 				}
 			} catch {
-				toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+				toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
 			} finally {
 				uploading = false;
 			}
@@ -307,7 +312,7 @@
 			: `${PUBLIC_API_URL.replace('/api/v1', '')}${item.file_url}`;
 		navigator.clipboard.writeText(fullUrl);
 		copiedID = item.id;
-		toast.success('ইমেজ URL ক্লিপবোর্ডে কপি হয়েছে');
+		toast.success(isBn ? 'ইমেজ URL ক্লিপবোর্ডে কপি হয়েছে' : 'Image URL copied to clipboard');
 		setTimeout(() => {
 			if (copiedID === item.id) copiedID = null;
 		}, 2000);
@@ -316,15 +321,15 @@
 	function getSourceBadge(source: string) {
 		switch (source) {
 			case 'PRODUCT':
-				return { label: 'প্রোডাক্ট', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+				return { label: isBn ? 'প্রোডাক্ট' : 'Product', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'STORE':
-				return { label: 'স্টোর / মার্চেন্ট', color: 'bg-blue-50 text-blue-700 border-blue-200' };
+				return { label: isBn ? 'স্টোর / মার্চেন্ট' : 'Store / Merchant', color: 'bg-blue-50 text-blue-700 border-blue-200' };
 			case 'CATEGORY':
-				return { label: 'ক্যাটাগরি', color: 'bg-purple-50 text-purple-700 border-purple-200' };
+				return { label: isBn ? 'ক্যাটাগরি' : 'Category', color: 'bg-purple-50 text-purple-700 border-purple-200' };
 			case 'BANNER':
-				return { label: 'প্রোমো ব্যানার', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+				return { label: isBn ? 'প্রোমো ব্যানার' : 'Promo Banner', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
 			default:
-				return { label: 'গ্যালারি আপলোড', color: 'bg-slate-50 text-slate-700 border-slate-200' };
+				return { label: isBn ? 'গ্যালারি আপলোড' : 'Gallery Upload', color: 'bg-slate-50 text-slate-700 border-slate-200' };
 		}
 	}
 
@@ -336,12 +341,12 @@
 	});
 
 	onMount(() => {
-		refreshAll();
+		loadGalleryStats();
 	});
 </script>
 
 <svelte:head>
-	<title>মিডিয়া ও ইমেজ গ্যালারি | KAZI SuperApp Admin</title>
+	<title>{isBn ? "মিডিয়া ও ইমেজ গ্যালারি" : "Media & Image Gallery"} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -362,19 +367,19 @@
 			</div>
 			<div>
 				<div class="flex items-center gap-2.5 flex-wrap">
-					<h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">মিডিয়া ও সেন্ট্রাল ইমেজ গ্যালারি</h1>
+					<h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{isBn ? "মিডিয়া ও সেন্ট্রাল ইমেজ গ্যালারি" : "Media & Central Image Gallery"}</h1>
 					<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-[#5B4DFF] border border-indigo-200/70">
-						{stats?.total_images ?? mediaList.length} টি সংরক্ষিত ইমেজ
+						{stats?.total_images ?? mediaList.length} {isBn ? "টি সংরক্ষিত ইমেজ" : "Stored Images"}
 					</span>
 					{#if (stats?.duplicate_count ?? 0) > 0}
 						<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300 animate-pulse flex items-center gap-1">
 							<AlertTriangle class="w-3.5 h-3.5 text-amber-600" />
-							<span>{stats?.duplicate_count} টি ডুপ্লিকেট ছবি শনাক্ত</span>
+							<span>{stats?.duplicate_count} {isBn ? "টি ডুপ্লিকেট ছবি শনাক্ত" : "Duplicates Detected"}</span>
 						</span>
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-1">
-					ওয়েবসাইটে যেখানেই ছবি আপলোড হোক না কেন তা এখানে স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে এবং কোনো ডুপ্লিকেট আপলোড হলে সরাসরি হাইলাইট হবে
+					{isBn ? "ওয়েবসাইটে যেখানেই ছবি আপলোড হোক না কেন তা এখানে স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে এবং কোনো ডুপ্লিকেট আপলোড হলে সরাসরি হাইলাইট হবে" : "All media uploaded across the platform is indexed here and any duplicate uploads are highlighted immediately"}
 				</p>
 			</div>
 		</div>
@@ -385,21 +390,21 @@
 				variant="outline"
 				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium px-3.5 h-10 flex items-center gap-2 shadow-xs"
 				onclick={syncWebsiteMedia}
-				title="ক্যাটালগ ও স্টোর থেকে ছবি সিঙ্ক করুন"
+				title={isBn ? "ক্যাটালগ ও স্টোর থেকে ছবি সিঙ্ক করুন" : "Sync images from catalog & stores"}
 			>
 				<Sparkles class="w-4 h-4 text-amber-500" />
-				<span>সিঙ্ক করুন</span>
+				<span>{isBn ? "সিঙ্ক করুন" : "Sync Media"}</span>
 			</Button>
 
 			<!-- Refresh -->
 			<Button
 				variant="outline"
 				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium px-3.5 h-10 flex items-center gap-2 shadow-xs"
-				onclick={refreshAll}
+				onclick={() => refreshAll(true)}
 				disabled={loading || statsLoading}
 			>
 				<RefreshCw class="w-4 h-4 text-slate-500 {loading || statsLoading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span>রিফ্রেশ</span>
+				<span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
 			</Button>
 
 			<!-- Upload Image Primary CTA (100% No-Popup) -->
@@ -409,10 +414,10 @@
 			>
 				{#if showUploadDrawer}
 					<X class="w-4 h-4" />
-					<span>ফর্ম বন্ধ করুন</span>
+					<span>{isBn ? "ফর্ম বন্ধ করুন" : "Close Form"}</span>
 				{:else}
 					<UploadCloud class="w-4 h-4" />
-					<span>+ নতুন ছবি আপলোড</span>
+					<span>{isBn ? "+ নতুন ছবি আপলোড" : "+ Upload Image"}</span>
 				{/if}
 			</Button>
 		</div>
@@ -424,12 +429,12 @@
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-5 flex flex-col justify-between h-full">
 				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-500">মোট সংরক্ষিত ছবি</span>
+					<span class="text-xs font-semibold text-slate-500">{isBn ? "মোট সংরক্ষিত ছবি" : "Total Stored Images"}</span>
 					<ImageIcon class="w-4 h-4 text-[#5B4DFF]" />
 				</div>
 				<div class="flex items-baseline justify-between mt-3">
 					<span class="text-2xl sm:text-3xl font-extrabold text-slate-900">{stats?.total_images ?? mediaList.length}</span>
-					<span class="text-[11px] font-medium text-slate-400">সেন্ট্রাল ডাটাবেজ</span>
+					<span class="text-[11px] font-medium text-slate-400">{isBn ? "সেন্ট্রাল ডাটাবেজ" : "Central Database"}</span>
 				</div>
 			</CardContent>
 		</Card>
@@ -440,15 +445,15 @@
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-bold text-amber-800 flex items-center gap-1">
 						<AlertTriangle class="w-3.5 h-3.5 text-amber-600" />
-						<span>ডুপ্লিকেট ছবি শনাক্ত</span>
+						<span>{isBn ? "ডুপ্লিকেট ছবি শনাক্ত" : "Duplicates Detected"}</span>
 					</span>
 					<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-						SHA-256 ম্যাচ
+						{isBn ? "SHA-256 ম্যাচ" : "SHA-256 Match"}
 					</span>
 				</div>
 				<div class="flex items-baseline justify-between mt-3">
 					<span class="text-2xl sm:text-3xl font-extrabold text-amber-600">{stats?.duplicate_count ?? 0}</span>
-					<span class="text-[11px] font-semibold text-amber-700">একই ছবি বারবার</span>
+					<span class="text-[11px] font-semibold text-amber-700">{isBn ? "একই ছবি বারবার" : "Repeated Uploads"}</span>
 				</div>
 			</CardContent>
 		</Card>
@@ -457,12 +462,12 @@
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-5 flex flex-col justify-between h-full">
 				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-500">মোট ব্যবহৃত স্টোরেজ</span>
+					<span class="text-xs font-semibold text-slate-500">{isBn ? "মোট ব্যবহৃত স্টোরেজ" : "Total Storage Used"}</span>
 					<HardDrive class="w-4 h-4 text-emerald-600" />
 				</div>
 				<div class="flex items-baseline justify-between mt-3">
-					<span class="text-2xl sm:text-3xl font-extrabold text-emerald-600">{stats?.total_size_formatted || '০ B'}</span>
-					<span class="text-[11px] font-medium text-slate-400">অপ্টিমাইজড মিডিয়া</span>
+					<span class="text-2xl sm:text-3xl font-extrabold text-emerald-600">{stats?.total_size_formatted || (isBn ? '০ B' : '0 B')}</span>
+					<span class="text-[11px] font-medium text-slate-400">{isBn ? "অপ্টিমাইজড মিডিয়া" : "Optimized Media"}</span>
 				</div>
 			</CardContent>
 		</Card>
@@ -471,15 +476,15 @@
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-5 flex flex-col justify-between h-full">
 				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-500">ক্যাটালগ ও সোর্স</span>
+					<span class="text-xs font-semibold text-slate-500">{isBn ? "ক্যাটালগ ও সোর্স" : "Catalog & Sources"}</span>
 					<Layers class="w-4 h-4 text-indigo-600" />
 				</div>
 				<div class="flex items-baseline justify-between mt-3">
 					<span class="text-2xl sm:text-3xl font-extrabold text-[#5B4DFF]">
-						{stats?.product_count ?? 0} <span class="text-xs font-normal text-slate-400">প্রোডাক্ট</span>
+						{stats?.product_count ?? 0} <span class="text-xs font-normal text-slate-400">{isBn ? "প্রোডাক্ট" : "Products"}</span>
 					</span>
 					<span class="text-[11px] font-medium text-slate-500">
-						{stats?.store_count ?? 0} স্টোর • {stats?.banner_count ?? 0} ব্যানার
+						{stats?.store_count ?? 0} {isBn ? "স্টোর" : "Stores"} • {stats?.banner_count ?? 0} {isBn ? "ব্যানার" : "Banners"}
 					</span>
 				</div>
 			</CardContent>
@@ -493,10 +498,10 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<UploadCloud class="w-4 h-4 text-[#5B4DFF]" />
-						<span>নতুন ছবি আপলোড ও স্মার্ট ডুপ্লিকেট চেকার</span>
+						<span>{isBn ? "নতুন ছবি আপলোড ও স্মার্ট ডুপ্লিকেট চেকার" : "Upload New Image & Smart Duplicate Checker"}</span>
 					</CardTitle>
 					<p class="text-xs text-slate-500 mt-0.5">
-						ফাইল আপলোড হওয়া মাত্রই SHA-256 হ্যাশ দিয়ে পরীক্ষা করা হবে ছবিটি পূর্বে আপলোড করা হয়েছিল কিনা
+						{isBn ? "ফাইল আপলোড হওয়া মাত্রই SHA-256 হ্যাশ দিয়ে পরীক্ষা করা হবে ছবিটি পূর্বে আপলোড করা হয়েছিল কিনা" : "Uploaded files are instantly verified via SHA-256 hash to detect past duplicate uploads"}
 					</p>
 				</div>
 				<Button
@@ -517,14 +522,14 @@
 						class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {uploadTab === 'FILE' ? 'bg-[#5B4DFF] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'}"
 						onclick={() => (uploadTab = 'FILE')}
 					>
-						লোকাল ফাইল আপলোড (Direct File)
+						{isBn ? "লোকাল ফাইল আপলোড (Direct File)" : "Local File Upload"}
 					</button>
 					<button
 						type="button"
 						class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {uploadTab === 'URL' ? 'bg-[#5B4DFF] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:text-slate-900'}"
 						onclick={() => (uploadTab = 'URL')}
 					>
-						ওয়েব লিংক থেকে যুক্ত করুন (Image URL)
+						{isBn ? "ওয়েব লিংক থেকে যুক্ত করুন (Image URL)" : "Import from Image URL"}
 					</button>
 				</div>
 
@@ -543,16 +548,16 @@
 								<div class="flex flex-col items-center">
 									<img src={uploadPreviewUrl} alt="Preview" class="h-28 w-28 object-cover rounded-xl shadow-xs border border-slate-200 mb-2" />
 									<p class="text-xs font-bold text-slate-800">{uploadFile?.name}</p>
-									<p class="text-[11px] text-slate-400">সাইজ: {(uploadFile?.size ? (uploadFile.size / 1024).toFixed(1) : 0)} KB</p>
-									<span class="text-[11px] text-[#5B4DFF] font-medium mt-1">অন্য ছবি সিলেক্ট করতে ক্লিক করুন</span>
+									<p class="text-[11px] text-slate-400">{isBn ? "সাইজ: " : "Size: "}{(uploadFile?.size ? (uploadFile.size / 1024).toFixed(1) : 0)} KB</p>
+									<span class="text-[11px] text-[#5B4DFF] font-medium mt-1">{isBn ? "অন্য ছবি সিলেক্ট করতে ক্লিক করুন" : "Click to select a different image"}</span>
 								</div>
 							{:else}
 								<div class="flex flex-col items-center py-2">
 									<div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5B4DFF] mb-2 shadow-2xs">
 										<UploadCloud class="w-6 h-6" />
 									</div>
-									<h4 class="text-xs font-bold text-slate-800">ছবি এখানে ড্র্যাগ করে ছাড়ুন অথবা ব্রাউজ করুন</h4>
-									<p class="text-[11px] text-slate-400 mt-1">সমর্থিত ফরম্যাট: WebP, PNG, JPG, GIF (সর্বোচ্চ ২০ মেগাবাইট)</p>
+									<h4 class="text-xs font-bold text-slate-800">{isBn ? "ছবি এখানে ড্র্যাগ করে ছাড়ুন অথবা ব্রাউজ করুন" : "Drag and drop image here or browse"}</h4>
+									<p class="text-[11px] text-slate-400 mt-1">{isBn ? "সমর্থিত ফরম্যাট: WebP, PNG, JPG, GIF (সর্বোচ্চ ২০ মেগাবাইট)" : "Supported formats: WebP, PNG, JPG, GIF (Max 20MB)"}</p>
 								</div>
 							{/if}
 						</div>
@@ -560,12 +565,12 @@
 						<!-- URL Input -->
 						<div>
 							<label for="image-url-input" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ছবির ওয়েব লিংক (Direct Image URL) *
+								{isBn ? "ছবির ওয়েব লিংক (Direct Image URL) *" : "Direct Image URL *" }
 							</label>
 							<Input
 								id="image-url-input"
 								bind:value={uploadUrlInput}
-								placeholder="https://images.unsplash.com/... বা যেকোনো পাবলিক ইমেজ লিংক"
+								placeholder={isBn ? "https://images.unsplash.com/... বা যেকোনো পাবলিক ইমেজ লিংক" : "https://images.unsplash.com/... or any public image URL"}
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
 								required
 							/>
@@ -577,12 +582,12 @@
 						<!-- Title -->
 						<div>
 							<label for="image-title-input" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ছবির শিরোনাম / নাম *
+								{isBn ? "ছবির শিরোনাম / নাম *" : "Image Title / Name *"}
 							</label>
 							<Input
 								id="image-title-input"
 								bind:value={uploadTitle}
-								placeholder="যেমন: স্পেশাল চিকেন বিরিয়ানি"
+								placeholder={isBn ? "যেমন: স্পেশাল চিকেন বিরিয়ানি" : "e.g. Special Chicken Biryani"}
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 								required
 							/>
@@ -591,30 +596,30 @@
 						<!-- Source Type -->
 						<div>
 							<label for="image-source-type" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ব্যবহারের ক্ষেত্র (Source Category) *
+								{isBn ? "ব্যবহারের ক্ষেত্র (Source Category) *" : "Source Category *" }
 							</label>
 							<select
 								id="image-source-type"
 								bind:value={uploadSourceType}
 								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 							>
-								<option value="PRODUCT">প্রোডাক্ট আইটেম (Product Item)</option>
-								<option value="STORE">রেস্তোরাঁ ও স্টোর (Store / Shop)</option>
-								<option value="CATEGORY">ক্যাটাগরি আইকন (Category Icon)</option>
-								<option value="BANNER">প্রোমো ব্যানার (Promotional Banner)</option>
-								<option value="MANUAL_UPLOAD">সাধারণ গ্যালারি আপলোড</option>
+								<option value="PRODUCT">{isBn ? "প্রোডাক্ট আইটেম (Product Item)" : "Product Item"}</option>
+								<option value="STORE">{isBn ? "রেস্তোরাঁ ও স্টোর (Store / Shop)" : "Restaurant / Store"}</option>
+								<option value="CATEGORY">{isBn ? "ক্যাটাগরি আইকন (Category Icon)" : "Category Icon"}</option>
+								<option value="BANNER">{isBn ? "প্রোমো ব্যানার (Promotional Banner)" : "Promotional Banner"}</option>
+								<option value="MANUAL_UPLOAD">{isBn ? "সাধারণ গ্যালারি আপলোড" : "General Gallery Upload"}</option>
 							</select>
 						</div>
 
 						<!-- Source Name -->
 						<div>
 							<label for="image-source-name" class="text-xs font-bold text-slate-700 block mb-1.5">
-								রেফারেন্স নাম (যেমন: মেনু নাম বা স্টোর নাম)
+								{isBn ? "রেফারেন্স নাম (যেমন: মেনু নাম বা স্টোর নাম)" : "Reference Name (e.g. Menu or Store Name)"}
 							</label>
 							<Input
 								id="image-source-name"
 								bind:value={uploadSourceName}
-								placeholder="যেমন: কাচ্চি ভাই বা চিলক্স"
+								placeholder={isBn ? "যেমন: কাচ্চি ভাই বা চিলক্স" : "e.g. Kacchi Bhai or Chillox"}
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>
@@ -627,7 +632,7 @@
 							class="rounded-xl border-slate-200 text-slate-600 text-xs h-10 px-4"
 							onclick={() => (showUploadDrawer = false)}
 						>
-							বাতিল
+							{isBn ? "বাতিল" : "Cancel"}
 						</Button>
 						<Button
 							type="submit"
@@ -635,7 +640,7 @@
 							disabled={uploading}
 						>
 							<UploadCloud class="w-4 h-4 {uploading ? 'animate-spin' : ''}" />
-							<span>{uploading ? 'আপলোড ও ডুপ্লিকেট স্ক্যান হচ্ছে...' : 'ছবি সংরক্ষণ ও স্ক্যান করুন'}</span>
+							<span>uploading ? (isBn ? 'আপলোড ও {isBn ? "ডুপ্লিকেট" : "Duplicate"} স্ক্যান হচ্ছে...' : 'Uploading & Scanning...') : (isBn ? 'ছবি সংরক্ষণ ও স্ক্যান করুন' : 'Save & Scan Image')</span>
 						</Button>
 					</div>
 				</form>
@@ -651,7 +656,7 @@
 				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'ALL' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
 				onclick={() => (activeTab = 'ALL')}
 			>
-				সকল ছবি ({stats?.total_images ?? mediaList.length})
+				{isBn ? "সকল ছবি" : "All Images"} ({stats?.total_images ?? mediaList.length})
 			</button>
 
 			<!-- Duplicate Only Pill (High Visibility) -->
@@ -660,28 +665,28 @@
 				onclick={() => (activeTab = 'DUPLICATES')}
 			>
 				<AlertTriangle class="w-3.5 h-3.5 text-amber-600" />
-				<span>ডুপ্লিকেট ছবি ({stats?.duplicate_count ?? 0})</span>
+				<span>{isBn ? "ডুপ্লিকেট ছবি" : "Duplicates"} ({stats?.duplicate_count ?? 0})</span>
 			</button>
 
 			<button
 				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'PRODUCT' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
 				onclick={() => (activeTab = 'PRODUCT')}
 			>
-				প্রোডাক্ট আইটেম ({stats?.product_count ?? 0})
+				{isBn ? "প্রোডাক্ট আইটেম" : "Products"} ({stats?.product_count ?? 0})
 			</button>
 
 			<button
 				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'STORE' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
 				onclick={() => (activeTab = 'STORE')}
 			>
-				স্টোর ও মার্চেন্ট ({stats?.store_count ?? 0})
+				{isBn ? "স্টোর ও মার্চেন্ট" : "Stores"} ({stats?.store_count ?? 0})
 			</button>
 
 			<button
 				class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all {activeTab === 'BANNER' ? 'bg-slate-100 text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'}"
 				onclick={() => (activeTab = 'BANNER')}
 			>
-				ব্যানার ও অন্যান্য ({stats?.banner_count ?? 0})
+				{isBn ? "ব্যানার ও অন্যান্য" : "Banners & Other"} ({stats?.banner_count ?? 0})
 			</button>
 		</div>
 
@@ -690,7 +695,7 @@
 			<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 			<Input
 				bind:value={searchQuery}
-				placeholder="ছবির নাম, ফাইল বা সোর্স দিয়ে খুঁজুন..."
+				placeholder={isBn ? "ছবির নাম, ফাইল বা সোর্স দিয়ে খুঁজুন..." : "Search by image title, file name, or source..."}
 				class="pl-9 h-9 bg-slate-50/70 border-slate-200/80 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
 				oninput={() => loadGalleryMedia()}
 			/>
@@ -701,7 +706,7 @@
 	{#if loading}
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-16 text-center">
 			<RefreshCw class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto mb-2" />
-			<p class="text-xs font-medium text-slate-500">গ্যালারির মিডিয়া লোড হচ্ছে...</p>
+			<p class="text-xs font-medium text-slate-500">{isBn ? "গ্যালারির মিডিয়া লোড হচ্ছে..." : "Loading gallery media..."}</p>
 		</div>
 	{:else if mediaList.length > 0}
 		<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
@@ -725,7 +730,7 @@
 							<div class="absolute top-2.5 left-2.5 z-10">
 								<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-bold shadow-md shadow-amber-500/30">
 									<AlertTriangle class="w-3 h-3" />
-									<span>ডুপ্লিকেট ছবি</span>
+									<span>{isBn ? "ডুপ্লিকেট ছবি" : "Duplicate"}</span>
 								</span>
 							</div>
 						{/if}
@@ -747,7 +752,7 @@
 									e.stopPropagation();
 									selectedImage = item;
 								}}
-								title="ডিটেইলস প্রিভিউ"
+								title={isBn ? "ডিটেইলস প্রিভিউ" : "View Details"}
 							>
 								<Eye class="w-3.5 h-3.5" />
 							</Button>
@@ -760,7 +765,7 @@
 									e.stopPropagation();
 									copyImageURL(item);
 								}}
-								title="ইমেজ লিঙ্ক কপি করুন"
+								title={isBn ? "ইমেজ লিঙ্ক কপি করুন" : "Copy Image URL"}
 							>
 								{#if copiedID === item.id}
 									<Check class="w-3.5 h-3.5 text-emerald-600" />
@@ -785,7 +790,7 @@
 							{#if item.is_duplicate}
 								<div class="mt-2 p-1.5 rounded-lg bg-amber-100/70 border border-amber-300 text-[10px] text-amber-900 font-semibold flex items-center gap-1.5">
 									<AlertTriangle class="w-3 h-3 text-amber-700 shrink-0" />
-									<span>একই ছবি ২য় বার আপলোড (মূল ছবি #{item.duplicate_of_id})</span>
+									<span>{isBn ? `একই ছবি ২য় বার আপলোড (মূল ছবি #${item.duplicate_of_id})` : `Duplicate upload of original #${item.duplicate_of_id}`}</span>
 								</div>
 							{/if}
 						</div>
@@ -793,7 +798,7 @@
 						<!-- Meta Stats & Actions Row -->
 						<div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
 							<div class="flex items-center gap-2">
-								<span class="font-medium text-slate-700">{item.file_size_formatted || 'স্বাভাবিক সাইজ'}</span>
+								<span class="font-medium text-slate-700">item.file_size_formatted || (isBn ? 'স্বাভাবিক সাইজ' : 'Normal Size')</span>
 								{#if item.dimensions}
 									<span>•</span>
 									<span>{item.dimensions}</span>
@@ -804,7 +809,7 @@
 								<button
 									class="p-1 rounded-lg text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-50 transition-colors"
 									onclick={() => copyImageURL(item)}
-									title="URL কপি করুন"
+									title={isBn ? "URL কপি করুন" : "Copy URL"}
 								>
 									{#if copiedID === item.id}
 										<Check class="w-3.5 h-3.5 text-emerald-600" />
@@ -816,7 +821,7 @@
 								<button
 									class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
 									onclick={() => openDeleteModal(item)}
-									title="ডিলিট করুন"
+									title={isBn ? "ডিলিট করুন" : "Delete"}
 								>
 									<Trash2 class="w-3.5 h-3.5" />
 								</button>
@@ -833,12 +838,12 @@
 				<ImageIcon class="w-6 h-6" />
 			</div>
 			<div>
-				<h4 class="text-sm font-bold text-slate-800">কোনো ছবি পাওয়া যায়নি</h4>
+				<h4 class="text-sm font-bold text-slate-800">{isBn ? "কোনো ছবি পাওয়া যায়নি" : "No Images Found"}</h4>
 				<p class="text-xs text-slate-400 mt-1">
 					{#if activeTab === 'DUPLICATES'}
-						গ্যালারিতে কোনো ডুপ্লিকেট ছবি নেই। আপনার সকল ছবি ইউনিক ও সুরক্ষিত।
+						{isBn ? "গ্যালারিতে কোনো ডুপ্লিকেট ছবি নেই। আপনার সকল ছবি ইউনিক ও সুরক্ষিত।" : "No duplicate images found in gallery. All uploaded images are unique."}
 					{:else}
-						নতুন ছবি আপলোড করুন অথবা ক্যাটালগ থেকে সিঙ্ক বাটনে চাপুন।
+						{isBn ? "নতুন ছবি আপলোড করুন অথবা ক্যাটালগ থেকে সিঙ্ক বাটনে চাপুন।" : "Upload a new image or click Sync Media from catalog."}
 					{/if}
 				</p>
 			</div>
@@ -849,14 +854,14 @@
 					onclick={syncWebsiteMedia}
 				>
 					<Sparkles class="w-3.5 h-3.5 mr-1 text-amber-500" />
-					<span>ক্যাটালগ থেকে সিঙ্ক করুন</span>
+					<span>{isBn ? "ক্যাটালগ থেকে সিঙ্ক করুন" : "Sync From Catalog"}</span>
 				</Button>
 				<Button
 					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs h-9 px-4"
 					onclick={() => (showUploadDrawer = true)}
 				>
 					<Plus class="w-3.5 h-3.5 mr-1" />
-					<span>ছবি আপলোড করুন</span>
+					<span>{isBn ? "ছবি আপলোড করুন" : "Upload Image"}</span>
 				</Button>
 			</div>
 		</div>
@@ -869,9 +874,9 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Eye class="w-4 h-4 text-[#5B4DFF]" />
-						<span>ইমেজ বিস্তারিত ও ডুপ্লিকেট অ্যানালাইসিস</span>
+						<span>{isBn ? "ইমেজ বিস্তারিত ও ডুপ্লিকেট অ্যানালাইসিস" : "Image Details & Duplicate Analysis"}</span>
 					</CardTitle>
-					<p class="text-xs text-slate-400 mt-0.5">ফাইল হ্যাশ, মেটাডেটা ও ওয়েবসাইট ব্যবহারের অবস্থান</p>
+					<p class="text-xs text-slate-400 mt-0.5">{isBn ? "ফাইল হ্যাশ, মেটাডেটা ও ওয়েবসাইট ব্যবহারের অবস্থান" : "File hash, metadata, and platform usage locations"}</p>
 				</div>
 				<Button
 					variant="ghost"
@@ -900,11 +905,11 @@
 								<h2 class="text-base font-bold text-slate-900">{selectedImage.title}</h2>
 								{#if selectedImage.is_duplicate}
 									<Badge class="bg-amber-100 text-amber-800 border-amber-300 font-bold text-xs">
-										ডুপ্লিকেট ছবি (Duplicate)
+										{isBn ? "ডুপ্লিকেট ছবি (Duplicate)" : "Duplicate Image"}
 									</Badge>
 								{:else}
 									<Badge class="bg-emerald-100 text-emerald-800 border-emerald-300 text-xs font-semibold">
-										মূল ছবি (Original)
+										{isBn ? "মূল ছবি (Original)" : "Original Image"}
 									</Badge>
 								{/if}
 							</div>
@@ -913,32 +918,32 @@
 
 						<div class="space-y-2 text-xs divide-y divide-slate-100">
 							<div class="flex items-center justify-between py-1.5">
-								<span class="text-slate-500">ব্যবহারের ক্ষেত্র:</span>
+								<span class="text-slate-500">{isBn ? "ব্যবহারের ক্ষেত্র:" : "Usage Context:"}</span>
 								<span class="font-semibold text-slate-800">{selectedImage.source_name} ({selectedImage.source_type})</span>
 							</div>
 
 							<div class="flex items-center justify-between py-1.5">
-								<span class="text-slate-500">ফাইল সাইজ:</span>
-								<span class="font-semibold text-slate-800">{selectedImage.file_size_formatted} ({selectedImage.file_size_bytes} বাইট)</span>
+								<span class="text-slate-500">{isBn ? "ফাইল সাইজ:" : "File Size:"}</span>
+								<span class="font-semibold text-slate-800">{selectedImage.file_size_formatted} ({selectedImage.file_size_bytes} {isBn ? 'বাইট' : 'bytes'})</span>
 							</div>
 
 							<div class="flex items-center justify-between py-1.5">
-								<span class="text-slate-500">রেজোলিউশন / ডাইমেনশন:</span>
-								<span class="font-semibold text-slate-800">{selectedImage.dimensions || 'স্ট্যান্ডার্ড রেজোলিউশন'}</span>
+								<span class="text-slate-500">{isBn ? "রেজোলিউশন / ডাইমেনশন:" : "Dimensions:"}</span>
+								<span class="font-semibold text-slate-800">{selectedImage.dimensions || (isBn ? 'স্ট্যান্ডার্ড রেজোলিউশন' : 'Standard Resolution')}</span>
 							</div>
 
 							<div class="flex items-center justify-between py-1.5">
-								<span class="text-slate-500">আপলোডার:</span>
-								<span class="font-semibold text-slate-800">{selectedImage.uploaded_by_name || 'অ্যাডমিন ইউজার'}</span>
+								<span class="text-slate-500">{isBn ? "আপলোডার:" : "Uploader:"}</span>
+								<span class="font-semibold text-slate-800">selectedImage.uploaded_by_name || (isBn ? 'অ্যাডমিন ইউজার' : 'Admin User')</span>
 							</div>
 
 							<div class="flex items-center justify-between py-1.5">
-								<span class="text-slate-500">আপলোডের তারিখ:</span>
+								<span class="text-slate-500">{isBn ? "আপলোডের তারিখ:" : "Upload Date:"}</span>
 								<span class="font-semibold text-slate-800">{new Date(selectedImage.created_at).toLocaleString('bn-BD')}</span>
 							</div>
 
 							<div class="py-1.5">
-								<span class="text-slate-500 block mb-1">SHA-256 ইন্টেগ্রিটি হ্যাশ (ডুপ্লিকেট শনাক্তকারী):</span>
+								<span class="text-slate-500 block mb-1">{isBn ? "SHA-256 ইন্টেগ্রিটি হ্যাশ (ডুপ্লিকেট শনাক্তকারী):" : "SHA-256 Integrity Hash (Duplicate Identifier):"}</span>
 								<code class="block p-2 rounded-lg bg-slate-100 text-[10px] text-slate-700 font-mono break-all border border-slate-200">
 									{selectedImage.file_hash}
 								</code>
@@ -954,17 +959,17 @@
 							>
 								{#if copiedID === selectedImage.id}
 									<Check class="w-3.5 h-3.5 text-emerald-600" />
-									<span>URL কপি হয়েছে!</span>
+									<span>{isBn ? "URL কপি হয়েছে!" : "URL Copied!"}</span>
 								{:else}
 									<Copy class="w-3.5 h-3.5" />
-									<span>ইমেজ URL কপি</span>
+									<span>{isBn ? "ইমেজ URL কপি" : "Copy Image URL"}</span>
 								{/if}
 							</Button>
 
 							<a href={selectedImage.file_url} target="_blank" rel="noopener noreferrer">
 								<Button variant="outline" class="rounded-xl border-slate-200 text-xs h-9 px-3 flex items-center gap-1.5">
 									<ExternalLink class="w-3.5 h-3.5" />
-									<span>মূল উইন্ডোতে দেখুন</span>
+									<span>{isBn ? "মূল উইন্ডোতে দেখুন" : "Open in New Tab"}</span>
 								</Button>
 							</a>
 
@@ -974,7 +979,7 @@
 								onclick={() => openDeleteModal(selectedImage!)}
 							>
 								<Trash2 class="w-3.5 h-3.5" />
-								<span>ডিলিট করুন</span>
+								<span>{isBn ? "ডিলিট করুন" : "Delete"}</span>
 							</Button>
 						</div>
 					</div>
@@ -1023,10 +1028,10 @@
 					</div>
 
 					<h3 class="text-base font-bold text-slate-900">
-						ছবি ডিলিট নিশ্চিতকরণ
+						{isBn ? "ছবি ডিলিট নিশ্চিতকরণ" : "Confirm Image Deletion"}
 					</h3>
 					<p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
-						আপনি কি নিশ্চিত যে আপনি এই ছবিটি গ্যালারি থেকে স্থায়ীভাবে মুছে ফেলতে চান?
+						{isBn ? "আপনি কি নিশ্চিত যে আপনি এই ছবিটি গ্যালারি থেকে স্থায়ীভাবে মুছে ফেলতে চান?" : "Are you sure you want to permanently delete this image from the gallery?"}
 					</p>
 				</div>
 
@@ -1044,13 +1049,13 @@
 							<h4 class="text-xs font-bold text-slate-800 truncate">{itemToDelete.title}</h4>
 							{#if itemToDelete.is_duplicate}
 								<Badge class="bg-amber-100 text-amber-800 border-amber-300 text-[10px] py-0 px-1.5 font-bold">
-									ডুপ্লিকেট
+									{isBn ? "ডুপ্লিকেট" : "Duplicate"}
 								</Badge>
 							{/if}
 						</div>
 						<p class="text-[11px] font-mono text-slate-400 truncate mt-0.5">{itemToDelete.file_name}</p>
 						<div class="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
-							<span>সাইজ: {itemToDelete.file_size_formatted || 'স্বাভাবিক'}</span>
+							<span>সাইজ: itemToDelete.file_size_formatted || (isBn ? 'স্বাভাবিক' : 'Standard')</span>
 							<span>•</span>
 							<span>{itemToDelete.source_name}</span>
 						</div>
@@ -1062,7 +1067,7 @@
 					<div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-start gap-2">
 						<AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
 						<span>
-							<strong>সতর্কতা:</strong> এটি একটি মূল ছবি যার <strong>{itemToDelete.duplicate_count}টি ডুপ্লিকেট কপি</strong> ক্যাটালগে রয়েছে।
+							<strong>সতর্কতা:</strong> এটি একটি মূল ছবি যার <strong>{itemToDelete.duplicate_count}টি {isBn ? "ডুপ্লিকেট" : "Duplicate"} কপি</strong> ক্যাটালগে রয়েছে।
 						</span>
 					</div>
 				{/if}
@@ -1076,7 +1081,7 @@
 						onclick={closeDeleteModal}
 						disabled={deleting}
 					>
-						বাতিল
+						{isBn ? "বাতিল" : "Cancel"}
 					</Button>
 					<Button
 						type="button"
@@ -1086,10 +1091,10 @@
 					>
 						{#if deleting}
 							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-							<span>ডিলিট হচ্ছে...</span>
+							<span>{isBn ? "ডিলিট হচ্ছে..." : "Deleting..."}</span>
 						{:else}
 							<Trash2 class="w-3.5 h-3.5" />
-							<span>হ্যাঁ, ডিলিট করুন</span>
+							<span>{isBn ? "হ্যাঁ, ডিলিট করুন" : "Yes, Delete"}</span>
 						{/if}
 					</Button>
 				</div>

@@ -72,7 +72,8 @@
 				: 'Cannot deposit more than your cash in hand';
 		return '';
 	});
-	const canSubmit = $derived(parsedPaisa >= 100 && parsedPaisa <= held && reference.trim().length >= 3 && !submitting);
+	const refRequired = $derived(method !== 'agent_hub');
+	const canSubmit = $derived(parsedPaisa >= 100 && parsedPaisa <= held && (!refRequired || reference.trim().length >= 3) && !submitting);
 
 	const tone = $derived(
 		level === 'blocked'
@@ -269,31 +270,43 @@
 		</div>
 
 		{#if level === 'blocked'}
-			<div class="flex items-start gap-2 rounded-xl bg-rose-100/70 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 p-2.5 text-[12px] text-rose-800 dark:text-rose-200">
-				<Ban class="w-4 h-4 shrink-0 mt-0.5" />
-				<p>
-					{i18n.isBangla
-						? 'নগদ টাকার সীমা পূর্ণ হয়েছে — নতুন ক্যাশ অন ডেলিভারি অর্ডার ও ক্যাশ রাইড নেওয়া বন্ধ। টাকা জমা দিন, অ্যাডমিন নিশ্চিত করলে আবার কাজ নিতে পারবেন।'
-						: 'You have reached the cash limit — new cash-on-delivery orders and cash rides are paused. Deposit your cash; once an admin confirms, you can accept them again.'}
-				</p>
+			<div class="rounded-xl bg-rose-100/70 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 p-2.5 text-[12px] text-rose-800 dark:text-rose-200 space-y-1.5">
+				<div class="flex items-center gap-1.5 font-bold">
+					<Ban class="w-3.5 h-3.5 shrink-0" />
+					{i18n.isBangla ? 'নগদ সীমা পূর্ণ — COD অর্ডার ও ক্যাশ রাইড বন্ধ' : 'Cash limit reached — COD orders & cash rides paused'}
+				</div>
+				<ul class="space-y-0.5 pl-5 list-disc text-[11px]">
+					<li>{i18n.isBangla ? 'এখনই নিকটস্থ হাবে গিয়ে নগদ জমা দিন' : 'Go to the nearest hub and deposit cash now'}</li>
+					<li>{i18n.isBangla ? 'অথবা নিচের "টাকা জমা দিন" বোতামে bKash/Nagad করুন' : 'Or use the "Deposit cash" button to pay via bKash/Nagad'}</li>
+					<li>{i18n.isBangla ? 'অ্যাডমিন নিশ্চিত করলে কাজ আবার শুরু হবে' : 'Once admin confirms, jobs will resume automatically'}</li>
+				</ul>
 			</div>
 		{:else if level === 'warning'}
-			<div class="flex items-start gap-2 rounded-xl bg-amber-100/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-2.5 text-[12px] text-amber-800 dark:text-amber-200">
-				<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
-				<p>
+			<div class="rounded-xl bg-amber-100/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-2.5 text-[12px] text-amber-800 dark:text-amber-200 space-y-1">
+				<div class="flex items-center gap-1.5 font-bold">
+					<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+					{i18n.isBangla ? 'সতর্কতা — সীমার ৮০% পূর্ণ হয়েছে' : 'Warning — 80% of your cash limit used'}
+				</div>
+				<p class="text-[11px]">
 					{i18n.isBangla
-						? 'আপনার হাতের নগদ সীমার ৮০% ছাড়িয়েছে। কাজ বন্ধ হওয়ার আগে টাকা জমা দিন।'
-						: 'Your cash in hand passed 80% of the limit. Deposit before new cash jobs get paused.'}
+						? 'কাজ বন্ধ হওয়ার আগে টাকা জমা দিন। হাবে সরাসরি দিতে পারেন অথবা উপরের বোতামে bKash/Nagad করতে পারেন।'
+						: 'Deposit before jobs get paused. Drop off at a hub or use the button above to pay via bKash/Nagad.'}
 				</p>
 			</div>
 		{/if}
 
-		<div class="flex items-center justify-between gap-2 pt-1">
-			<p class="text-[11px] text-slate-600 dark:text-slate-400">
-				{i18n.isBangla
-					? 'ক্যাশআউটের সময় এই টাকা আপনার আয় থেকে বাদ যায়'
-					: 'This amount is netted against your earnings at cashout'}
+		<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 p-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+			<p class="font-bold text-slate-700 dark:text-slate-200 mb-0.5">
+				{i18n.isBangla ? '💡 সাধারণত আলাদা জমা দিতে হয় না' : '💡 Usually no manual deposit needed'}
 			</p>
+			<p>
+				{i18n.isBangla
+					? 'ক্যাশআউটের সময় এই টাকা স্বয়ংক্রিয়ভাবে আপনার আয় থেকে বাদ যায়। শুধু উপরের সীমা ছাড়িয়ে গেলে তখন জমা দিতে হবে।'
+					: 'At cashout, this amount is automatically deducted from your earnings. Only deposit manually when approaching the limit above.'}
+			</p>
+		</div>
+
+		<div class="flex items-center justify-between gap-2 pt-1">
 			{#if deposits.length > 0}
 				<button
 					type="button"
@@ -366,10 +379,15 @@
 					</button>
 				</div>
 
-				<p class="text-[12px] text-slate-600 dark:text-slate-300">
+				<div class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 p-2.5 text-[11px] text-blue-800 dark:text-blue-200">
 					{i18n.isBangla
-						? `আপনার হাতে ${formatMoney(held)} আছে। প্ল্যাটফর্মকে টাকা পাঠিয়ে বা হাবে দিয়ে নিচে লেনদেনের রেফারেন্স দিন। অ্যাডমিন যাচাই করলে আপনার হিসাব কমবে।`
-						: `You hold ${formatMoney(held)}. Send the money to the platform (or hand it over at a hub) and enter the transaction reference. Your balance drops once an admin confirms.`}
+						? `আপনার হাতে ${formatMoney(held)} আছে। সাধারণত cashout-এ এটা স্বয়ংক্রিয়ভাবে কেটে নেওয়া হয় — শুধু সীমা পার হলে এখানে জমা দিন।`
+						: `You hold ${formatMoney(held)}. This is usually auto-deducted at cashout — only deposit here when nearing the limit.`}
+				</div>
+				<p class="text-[12px] text-slate-500 dark:text-slate-400">
+					{i18n.isBangla
+						? 'নিচের মাধ্যমে টাকা পাঠিয়ে লেনদেনের রেফারেন্স দিন। অ্যাডমিন যাচাই করলে আপনার হিসাব কমবে।'
+						: 'Send the money via one of the methods below and enter the reference. Balance drops once an admin confirms.'}
 				</p>
 
 				<div class="space-y-1.5">
@@ -410,7 +428,9 @@
 
 				<div class="space-y-1.5">
 					<label class="text-[11px] font-bold text-slate-700 dark:text-slate-300" for="dep-ref">
-						{i18n.isBangla ? 'ট্রানজ্যাকশন আইডি / রশিদ নম্বর' : 'Transaction ID / receipt no.'}
+						{method === 'agent_hub'
+							? (i18n.isBangla ? 'হাবের রশিদ নম্বর (ঐচ্ছিক)' : 'Hub receipt number (optional)')
+							: (i18n.isBangla ? 'ট্রানজ্যাকশন আইডি (TrxID)' : 'Transaction ID (TrxID)')}
 					</label>
 					<input
 						id="dep-ref"
@@ -418,8 +438,18 @@
 						bind:value={reference}
 						maxlength="120"
 						autocomplete="off"
-						class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
+						placeholder={method === 'agent_hub'
+							? (i18n.isBangla ? 'হাব থেকে রশিদ পেলে লিখুন' : 'Enter receipt number if given')
+							: (i18n.isBangla ? 'যেমন: 8C6NXXXXXX' : 'e.g. 8C6NXXXXXX')}
+						class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono placeholder:text-slate-400 placeholder:font-sans"
 					/>
+					{#if method !== 'agent_hub'}
+						<p class="text-[10px] text-slate-400 dark:text-slate-500">
+							{i18n.isBangla
+								? 'bKash/Nagad/Rocket app-এ টাকা পাঠানোর পর TrxID পাবেন'
+								: 'Find the TrxID in your bKash/Nagad/Rocket app after sending'}
+						</p>
+					{/if}
 				</div>
 
 				<Button type="submit" disabled={!canSubmit} class="w-full h-11 rounded-xl font-bold cursor-pointer">

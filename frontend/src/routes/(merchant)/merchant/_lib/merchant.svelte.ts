@@ -50,20 +50,22 @@ export type Feature =
 	| 'onboarding'
 	| 'settings'
 	| 'support'
-	| 'today_summary';
+	| 'import_export'
+	| 'today_summary'
+	| 'tutorials';
 
 const ALL: Feature[] = [
 	'dashboard', 'kds', 'orders', 'book_rider', 'menu', 'inventory', 'analytics', 'ads', 'copilot',
-	'payouts', 'promotions', 'reviews', 'staff', 'onboarding', 'settings', 'support', 'today_summary'
+	'payouts', 'promotions', 'reviews', 'staff', 'onboarding', 'settings', 'support', 'import_export', 'today_summary', 'tutorials'
 ];
 
 const ROLE_FEATURES: Record<StaffRole, Feature[]> = {
 	owner: ALL,
 	manager: ALL.filter((f) => f !== 'staff' && f !== 'onboarding'),
-	cashier: ['dashboard', 'kds', 'orders', 'book_rider', 'menu', 'inventory', 'payouts', 'support', 'today_summary'],
+	cashier: ['dashboard', 'kds', 'orders', 'book_rider', 'menu', 'inventory', 'payouts', 'support', 'today_summary', 'tutorials'],
 	// kitchen: operational screens only (no money, analytics or settings)
-	kitchen: ['dashboard', 'kds', 'orders', 'menu', 'inventory', 'support'],
-	staff: ['dashboard', 'kds', 'orders', 'menu', 'support']
+	kitchen: ['dashboard', 'kds', 'orders', 'menu', 'inventory', 'support', 'tutorials'],
+	staff: ['dashboard', 'kds', 'orders', 'menu', 'support', 'tutorials']
 };
 
 export function normalizeStaffRole(v: unknown): StaffRole {
@@ -80,6 +82,8 @@ export function featureForPath(pathname: string): Feature | null {
 		case 'kds': return 'kds';
 		case 'orders': return 'orders';
 		case 'book-rider': return 'book_rider';
+		case 'book-rider':
+		case 'rider-booking': return 'book_rider';
 		case 'menu': return 'menu';
 		case 'inventory': return 'inventory';
 		case 'analytics': return 'analytics';
@@ -93,6 +97,8 @@ export function featureForPath(pathname: string): Feature | null {
 		case 'onboarding': return 'onboarding';
 		case 'settings': return 'settings';
 		case 'support': return 'support';
+		case 'import-export': return 'import_export';
+		case 'tutorials': return 'tutorials';
 		default: return null;
 	}
 }

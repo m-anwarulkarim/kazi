@@ -29,9 +29,20 @@
 	const quickAmounts = [100, 200, 500, 1000, 2000, 5000];
 
 	const methods = $derived([
-		{ id: 'bkash', label: 'bKash', icon: Smartphone },
-		{ id: 'nagad', label: isBn ? 'নগদ' : 'Nagad', icon: Smartphone },
-		{ id: 'card', label: isBn ? 'কার্ড' : 'Card', icon: CreditCard }
+		{
+			id: 'bkash',
+			label: isBn ? 'বিকাশ' : 'bKash',
+			badge: isBn ? 'সরাসরি' : 'Direct',
+			desc: isBn ? 'বিকাশের নিজস্ব পেমেন্ট পেজে যাবেন' : 'You are taken to the bKash payment page',
+			icon: Smartphone
+		},
+		{
+			id: 'card',
+			label: isBn ? 'কার্ড / মোবাইল ব্যাংকিং' : 'Card / Mobile banking',
+			badge: 'SSLCommerz',
+			desc: isBn ? 'ভিসা, মাস্টারকার্ড, নগদ, রকেট ইত্যাদি — SSLCommerz পেজে বেছে নেবেন' : 'Visa, Mastercard, Nagad, Rocket etc. — you choose on the SSLCommerz page',
+			icon: CreditCard
+		}
 	]);
 
 	async function handleTopUp(amount: number) {
@@ -43,7 +54,7 @@
 		const result = await walletStore.topUp(Math.round(amount * 100), selectedMethod);
 		if (result.success) {
 			if (result.gateway_url) {
-				const gatewayName = selectedMethod === 'bkash' ? 'bKash' : (selectedMethod === 'card' ? (isBn ? 'কার্ড (SSLCommerz)' : 'Card (SSLCommerz)') : (isBn ? 'নগদ' : 'Nagad'));
+				const gatewayName = selectedMethod === 'bkash' ? (isBn ? 'বিকাশ' : 'bKash') : 'SSLCommerz';
 				toast.info(isBn ? `${gatewayName} পেমেন্ট পেজে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName} payment gateway...`);
 				window.location.href = result.gateway_url;
 				return;
@@ -116,7 +127,7 @@
 			const trxID = urlParams.get('trxID');
 			const amount = urlParams.get('amount');
 			const gateway = urlParams.get('gateway') || '';
-			const gatewayTitle = gateway === 'bkash' ? 'bKash' : (gateway === 'sslcommerz' ? (isBn ? 'কার্ড / SSL' : 'Card / SSL') : '');
+			const gatewayTitle = gateway === 'bkash' ? 'bKash' : (gateway === 'sslcommerz' ? (isBn ? 'SSLCommerz (কার্ড / মোবাইল ব্যাংকিং)' : 'SSLCommerz (card / mobile banking)') : '');
 			const methodLabel = gatewayTitle ? `${gatewayTitle} ` : '';
 
 			if (status === 'success') {
@@ -243,18 +254,30 @@
 						<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
 							{isBn ? 'পেমেন্ট মাধ্যম' : 'Payment Method'}
 						</p>
-						<div class="flex gap-2">
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each methods as method}
 								{@const MethodIcon = method.icon}
 								<button
 									onclick={() => (selectedMethod = method.id)}
-									class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 transition text-sm font-medium cursor-pointer
+									class="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl border-2 transition text-left cursor-pointer
 										{selectedMethod === method.id
-											? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400'
-											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300'}"
+											? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 shadow-xs'
+											: 'border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900'}"
 								>
-									<MethodIcon class="w-4 h-4" />
-									{method.label}
+									<div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 {selectedMethod === method.id ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+										<MethodIcon class="w-4 h-4" />
+									</div>
+									<div class="min-w-0 flex-1">
+										<div class="flex items-center gap-1.5 flex-wrap">
+											<span class="text-xs sm:text-sm font-bold truncate">{method.label}</span>
+											{#if method.badge}
+												<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+													{method.badge}
+												</span>
+											{/if}
+										</div>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{method.desc}</p>
+									</div>
 								</button>
 							{/each}
 						</div>

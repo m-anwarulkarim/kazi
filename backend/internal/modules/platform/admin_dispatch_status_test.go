@@ -328,7 +328,7 @@ func TestDispatchBCancelReasonBothKeys(t *testing.T) {
 	if r.Code != 200 {
 		t.Fatalf("cancel ride: %d %+v", r.Code, r)
 	}
-	if got := dbStr(e.db, `SELECT COALESCE(cancel_reason,'')||'|'||cancelled_by FROM ride_trips WHERE id = ?`, rid); got != "no show|system" {
+	if got := dbStr(e.db, `SELECT COALESCE(cancel_reason,'')||'|'||cancelled_by FROM ride_trips WHERE id = ?`, rid); got != "no show|admin" {
 		t.Errorf("ride cancel_reason/by = %q", got)
 	}
 	if got := dbStr(e.db, `SELECT metadata->>'cancelled_by_role' FROM ride_trips WHERE id = ?`, rid); got != "admin" {

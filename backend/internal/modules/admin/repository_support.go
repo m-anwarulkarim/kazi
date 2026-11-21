@@ -38,7 +38,20 @@ func (r *adminRepo) UpdateSupportTicket(ctx context.Context, id uuid.UUID, updat
 }
 
 func (r *adminRepo) AddTicketMessage(ctx context.Context, msg *SupportTicketMessage) error {
-	return r.db.WithContext(ctx).Create(msg).Error
+	if err := r.db.WithContext(ctx).Create(msg).Error; err != nil {
+		return err
+	}
+	// Sync to support_messages so merchant chat sees the admin's reply in real-time
+	_ = r.db.WithContext(ctx).Table("support_messages").Create(map[string]interface{}{
+		"id":              msg.ID,
+		"ticket_id":       msg.TicketID,
+		"sender_id":       msg.SenderID,
+		"sender_role":     "admin",
+		"message":         msg.Message,
+		"is_ai_generated": false,
+		"created_at":      msg.CreatedAt,
+	}).Error
+	return nil
 }
 
 func (r *adminRepo) GenerateTicketNumber(ctx context.Context) string {

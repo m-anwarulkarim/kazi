@@ -19,6 +19,8 @@
 		Clock,
 		CookingPot,
 		Bike,
+		Phone,
+		Star,
 		KeyRound,
 		MapPin,
 		RotateCw,
@@ -57,6 +59,8 @@
 		customer_id: string;
 		restaurant_id?: string;
 		rider_id?: string;
+		/** Who is delivering (name and vehicle; the phone only for signed-in viewers). */
+		rider?: { name: string; phone?: string; vehicle_type?: string; vehicle_number?: string; rating_avg?: number };
 		zone_id: string;
 		order_type: string;
 		status: string;
@@ -106,6 +110,14 @@
 
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let riderLocation = $state<{ lat: number; lng: number } | null>(null);
+
+	// A delivery order that is being prepared but has no rider yet: tell the customer what is going on.
+	let searchingRider = $derived(
+		Boolean(order) &&
+			!order!.rider &&
+			order!.order_type !== 'pickup' &&
+			['confirmed', 'accepted_by_restaurant', 'preparing', 'ready'].includes(String(order!.status).toLowerCase())
+	);
 	let unsubStatus: (() => void) | null = null;
 	let unsubLocation: (() => void) | null = null;
 	let cancelling = $state(false);
@@ -523,6 +535,56 @@
 						</div>
 					</div>
 				</div>
+
+				{#if order.rider}
+					<div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/80 bg-emerald-50/70 p-5 sm:px-6" data-testid="rider-card">
+						<div class="flex min-w-0 items-center gap-3.5">
+							<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow-md">
+								<Bike class="h-6 w-6" aria-hidden="true" />
+							</span>
+							<div class="min-w-0">
+								<p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+									{i18n.isBangla ? 'আপনার রাইডার' : 'Your rider'}
+								</p>
+								<p class="truncate text-base font-black text-slate-900">{order.rider.name}</p>
+								<p class="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
+									{#if order.rider.vehicle_type || order.rider.vehicle_number}
+										<span class="capitalize">{[order.rider.vehicle_type, order.rider.vehicle_number].filter(Boolean).join(' · ')}</span>
+									{/if}
+									{#if order.rider.rating_avg}
+										<span class="inline-flex items-center gap-0.5 font-semibold text-amber-600">
+											<Star class="h-3 w-3 fill-current" aria-hidden="true" />{order.rider.rating_avg.toFixed(1)}
+										</span>
+									{/if}
+								</p>
+							</div>
+						</div>
+						{#if order.rider.phone}
+							<a
+								href="tel:{order.rider.phone}"
+								class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+								aria-label={(i18n.isBangla ? 'রাইডারকে কল করুন: ' : 'Call your rider: ') + order.rider.name}
+							>
+								<Phone class="h-4 w-4" aria-hidden="true" />
+								{i18n.isBangla ? 'কল করুন' : 'Call'}
+							</a>
+						{/if}
+					</div>
+				{:else if searchingRider}
+					<div class="flex items-start gap-3 border-b border-sky-200/80 bg-sky-50/70 p-5 sm:px-6" role="status" aria-live="polite" data-testid="searching-rider">
+						<span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-600">
+							<Bike class="h-5 w-5 animate-pulse" aria-hidden="true" />
+						</span>
+						<div>
+							<p class="text-sm font-bold text-sky-950">{i18n.isBangla ? 'আপনার জন্য রাইডার ঠিক করা হচ্ছে' : 'We are finding a rider for you'}</p>
+							<p class="mt-0.5 text-xs leading-relaxed text-sky-800">
+								{i18n.isBangla
+									? 'রাইডার ঠিক হলেই এখানে তাঁর নাম ও ফোন নম্বর দেখতে পাবেন, আর আপনাকে নোটিফিকেশন যাবে। খাবার তৈরি হওয়ার সময়টাতেই রাইডার ঠিক হয়ে যায়।'
+									: 'As soon as a rider is confirmed you will see their name and phone here and get a notification. This usually happens while your food is being prepared.'}
+							</p>
+						</div>
+					</div>
+				{/if}
 
 				<div class="p-6 bg-amber-50/70 border-b border-amber-200/80">
 					<div class="flex flex-col sm:flex-row items-center justify-between gap-4">

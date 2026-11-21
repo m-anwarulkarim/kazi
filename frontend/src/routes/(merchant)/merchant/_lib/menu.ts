@@ -1,0 +1,238 @@
+import { api } from '$lib/api';
+
+export type DietaryType = 'NON_VEG' | 'VEG' | 'SPICY';
+
+export const UNCATEGORIZED_ID = 'uncategorized';
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+interface RawProduct {
+	id: string;
+	merchant_id?: string;
+	category_id?: string | null;
+	name?: string;
+	name_bn?: string;
+	description?: string;
+	description_bn?: string;
+	price?: number;
+	compare_at_price?: number | null;
+	image_url?: string;
+	image_urls?: string[];
+	stock_quantity?: number | null;
+	prep_time_min?: number | null;
+	dietary_tags?: string[];
+	spicy_level?: string;
+	is_available?: boolean;
+}
+
+interface RawCategory {
+	id?: string;
+	category_id?: string;
+	merchant_id?: string;
+	restaurant_id?: string;
+	name?: string;
+	name_bn?: string;
+	sort_order?: number;
+	is_active?: boolean;
+	products?: RawProduct[];
+	items?: RawProduct[];
+}
+
+export interface MenuItem {
+	id: string;
+	restaurant_id: string;
+	category_id: string;
+	category_name: string;
+	name: string;
+	name_bn: string;
+	description: string;
+	image_url: string;
+	base_price: number; // BDT
+	compare_at_price: number | null; // BDT or null
+	prep_time_min: number | null;
+	stock_quantity: number | null;
+	dietary_tags: string[];
+	food_type: DietaryType;
+	spicy_level: string;
+	is_available: boolean;
+}
+
+export interface MenuCategory {
+	id: string;
+	restaurant_id: string;
+	name: string;
+	name_bn: string;
+	sort_order: number;
+	items: MenuItem[];
+}
+
+export interface ProductFormState {
+	name: string;
+	name_bn: string;
+	description: string;
+	price: number | '';
+	compare_at_price: number | '';
+	category_id: string;
+	image_url: string;
+	prep_time_min: number | '';
+	stock_quantity: number | '';
+	dietary_type: DietaryType;
+}
+
+export function detectDietaryType(tags: string[]): DietaryType {
+	const lower = tags.map((t) => t.toLowerCase());
+	if (lower.includes('veg') || lower.includes('vegetarian')) return 'VEG';
+	if (lower.includes('spicy')) return 'SPICY';
+	return 'NON_VEG';
+}
+
+export function dietaryTypeToTags(type: DietaryType): string[] {
+	if (type === 'VEG') return ['veg'];
+	if (type === 'SPICY') return ['spicy'];
+	return ['non_veg'];
+}
+
+export function emptyProductForm(categoryId = ''): ProductFormState {
+	return {
+		name: '',
+		name_bn: '',
+		description: '',
+		price: 250,
+		compare_at_price: '',
+		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
+		image_url: '',
+		prep_time_min: 20,
+		stock_quantity: 50,
+		dietary_type: 'NON_VEG'
+	};
+}
+
+export function productToForm(item: MenuItem): ProductFormState {
+	return {
+		name: item.name,
+		name_bn: item.name_bn || '',
+		description: item.description || '',
+		price: item.base_price,
+		compare_at_price: item.compare_at_price ?? '',
+		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
+		image_url: item.image_url || '',
+		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
+		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
+		dietary_type: item.food_type
+	};
+}
+
+export type PayloadResult =
+	| { ok: true; payload: Record<string, unknown> }
+	| { ok: false; error: string };
+
+/** Validates the product form and builds the API payload (prices are sent in BDT, as before). */
+export function buildProductPayload(form: ProductFormState): PayloadResult {
+	const priceVal = Number(form.price);
+	if (!form.name.trim() || form.price === '' || !Number.isFinite(priceVal) || priceVal <= 0) {
+		return { ok: false, error: 'ডিশের নাম ও সঠিক মূল্য দিন' };
+	}
+
+	const payload: Record<string, unknown> = {
+		name: form.name.trim(),
+		name_bn: form.name_bn.trim() || form.name.trim(),
+		description: form.description.trim(),
+		price: priceVal,
+		image_url: form.image_url.trim(),
+		dietary_tags: dietaryTypeToTags(form.dietary_type)
+	};
+
+	if (form.category_id && form.category_id !== UNCATEGORIZED_ID) {
+		payload.category_id = form.category_id;
+	}
+
+	if (form.compare_at_price !== '' && form.compare_at_price !== null) {
+		const cmpVal = Number(form.compare_at_price);
+		payload.compare_at_price = Number.isFinite(cmpVal) && cmpVal > 0 ? cmpVal : 0;
+	} else {
+		payload.compare_at_price = 0;
+	}
+
+	if (form.prep_time_min !== '' && form.prep_time_min !== null) {
+		const prepVal = Number(form.prep_time_min);
+		if (Number.isFinite(prepVal) && prepVal >= 0) {
+			payload.prep_time_min = Math.round(prepVal);
+		}
+	}
+
+	if (form.stock_quantity !== '' && form.stock_quantity !== null) {
+		const stockVal = Number(form.stock_quantity);
+		if (Number.isFinite(stockVal) && stockVal >= 0) {
+			payload.stock_quantity = Math.round(stockVal);
+		}
+	}
+
+	return { ok: true, payload };
+}
+
+export async function fetchMerchantId(): Promise<string | null> {
+	try {
+		const res = await api.get<{ id: string }>('/restaurants/my');
+		if (res.success && res.data) return res.data.id;
+	} catch (e) {
+		console.warn('Failed to fetch merchant profile', e);
+	}
+	return null;
+}
+
+/** Loads the merchant's whole menu. Returns null when the request fails. */
+export async function fetchMenu(merchantId: string | null = null): Promise<MenuCategory[] | null> {
+	try {
+		const res = await api.get<RawCategory[]>('/restaurants/my/menu');
+		if (!res.success || !Array.isArray(res.data)) return null;
+
+		return res.data.map((cat) => {
+			const rawCatId = cat.id || cat.category_id || '';
+			const catId = !rawCatId || rawCatId === NIL_UUID ? UNCATEGORIZED_ID : rawCatId;
+			const catName =
+				cat.name ||
+				cat.name_bn ||
+				(catId === UNCATEGORIZED_ID ? 'ক্যাটাগরিবিহীন আইটেম' : 'মেনু ক্যাটাগরি');
+			const rawProducts = cat.products || cat.items || [];
+
+			return {
+				id: catId,
+				restaurant_id: cat.merchant_id || cat.restaurant_id || merchantId || '',
+				name: catName,
+				name_bn: cat.name_bn || '',
+				sort_order: cat.sort_order ?? 0,
+				items: rawProducts.map((p): MenuItem => {
+					const tags = Array.isArray(p.dietary_tags) ? p.dietary_tags.map((t) => String(t)) : [];
+					const foodType = detectDietaryType(tags);
+					const compareAtPaisa = p.compare_at_price;
+					const compareAtBdt =
+						compareAtPaisa != null && Number(compareAtPaisa) > 0
+							? Math.round(Number(compareAtPaisa) / 100)
+							: null;
+					return {
+						id: p.id,
+						restaurant_id: p.merchant_id || merchantId || '',
+						category_id: p.category_id || catId,
+						category_name: catId === UNCATEGORIZED_ID ? '' : catName,
+						name: p.name || p.name_bn || '',
+						name_bn: p.name_bn || '',
+						description: p.description_bn || p.description || '',
+						image_url:
+							p.image_url ||
+							(Array.isArray(p.image_urls) && p.image_urls.length > 0 ? p.image_urls[0] : '') ||
+							'',
+						base_price: Math.round(Number(p.price || 0) / 100),
+						compare_at_price: compareAtBdt,
+						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
+						stock_quantity: p.stock_quantity != null ? Number(p.stock_quantity) : null,
+						dietary_tags: tags,
+						food_type: foodType,
+						spicy_level: p.spicy_level || (foodType === 'SPICY' ? 'SPICY' : ''),
+						is_available: p.is_available ?? true
+					};
+				})
+			};
+		});
+	} catch {
+		return null;
+	}
+}

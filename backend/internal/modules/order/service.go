@@ -436,6 +436,10 @@ func (s *orderService) CanUpdateOrderStatus(ctx context.Context, userID uuid.UUI
 	}
 
 	if s.CanAccessMerchant(ctx, userID, role, o.MerchantID) {
+		if orderFixIsUnpaidOnline(o.PaymentStatus, o.PaymentMethod, o.Status) &&
+			(target == StatusConfirmed || target == StatusPreparing || target == StatusReady) {
+			return ErrAwaitingPayment
+		}
 		return validateStatusTransitionFor(actorMerchant, o.OrderType, o.Status, target, hasRider)
 	}
 

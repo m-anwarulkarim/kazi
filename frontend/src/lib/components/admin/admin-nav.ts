@@ -1,4 +1,6 @@
 import {
+	Archive,
+	ArrowLeftRight,
 	ShoppingBag,
 	Truck,
 	Package,
@@ -20,7 +22,9 @@ import {
 	Sparkles,
 	TrendingUp,
 	Bike,
-	CloudRain
+	CloudRain,
+	Trophy,
+	Video
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -111,6 +115,13 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 		{ title: t('admin_nav_profitability'), href: '/admin/profitability', icon: TrendingUp, badge: '' },
 		{ title: t('admin_nav_merchant_apps'), href: '/admin/merchant-applications', icon: Store, badge: '' },
 		{ title: t('admin_nav_rider_apps'), href: '/admin/rider-applications', icon: Bike, badge: '' },
+		{
+			title: isBn ? 'রাইডার ইনসেন্টিভ ও কোয়েস্ট' : 'Rider Incentives & Quests',
+			href: '/admin/rider-incentives',
+			icon: Trophy,
+			badge: isBn ? 'বোনাস' : 'BONUS',
+			badgeType: 'hub'
+		},
 		{ title: isBn ? 'ফিন্যান্স ও সেটেলমেন্ট' : 'Finance & Settlements', href: '/admin/finance', icon: TrendingUp, badge: '' },
 		{ title: isBn ? 'লাভ-ক্ষতি (P&L)' : 'Profit & Loss', href: '/admin/finance/pnl', icon: TrendingUp, badge: '' },
 		{ title: isBn ? 'হিসাব মিলানো' : 'Reconciliation', href: '/admin/finance/reconciliation', icon: Activity, badge: '' },
@@ -120,7 +131,16 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 		{ title: isBn ? 'ফ্রড ডিটেকশন' : 'Fraud Detection', href: '/admin/security/fraud', icon: Activity, badge: isBn ? 'ঝুঁকি' : 'Risk' },
 		{ title: isBn ? 'এ/বি এক্সপেরিমেন্ট' : 'Experiments', href: '/admin/analytics/experiments', icon: Sliders, badge: '' },
 		{ title: isBn ? 'এআই বিজনেস ইনসাইটস' : 'AI NL BI', href: '/admin/analytics/ai-insights', icon: Sparkles, badge: 'BI' },
-		{ title: isBn ? 'অডিট লগস' : 'Audit Logs', href: '/admin/audit-logs', icon: Activity, badge: '' }
+		{ title: isBn ? 'অডিট লগস' : 'Audit Logs', href: '/admin/audit-logs', icon: Activity, badge: '' },
+		{ title: isBn ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export', href: '/admin/import-export', icon: ArrowLeftRight, badge: '' },
+		{
+			title: isBn ? 'ভিডিও একাডেমি ও টিউটোরিয়াল' : 'Video Tutorials & Academy',
+			href: '/admin/tutorials',
+			icon: Video,
+			badge: isBn ? 'নতুন' : 'NEW',
+			badgeType: 'hub'
+		},
+		{ title: isBn ? 'আর্কাইভ' : 'Archive', href: '/admin/archive', icon: Archive, badge: '' }
 	];
 }
 
@@ -179,8 +199,11 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/surge-pricing')) return t('admin_nav_surge_pricing');
 	if (pathname.includes('/pricing-engine')) return t('admin_nav_pricing_engine');
 	if (pathname.includes('/profitability')) return t('admin_nav_profitability');
+	if (pathname.includes('/admin/import-export')) return i18n.locale === 'bn' ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export';
+	if (pathname.includes('/admin/archive')) return i18n.locale === 'bn' ? 'আর্কাইভ' : 'Archive';
 	if (pathname.includes('/merchant-applications')) return t('admin_nav_merchant_apps');
 	if (pathname.includes('/rider-applications')) return t('admin_nav_rider_apps');
+	if (pathname.includes('/rider-incentives')) return i18n.locale === 'bn' ? 'রাইডার ইনসেন্টিভ ও বোনাস' : 'Rider Incentives & Quests';
 	if (pathname.includes('/settings')) return t('admin_title_settings');
 	return t('admin_title_overview');
 }

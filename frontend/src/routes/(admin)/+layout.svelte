@@ -27,6 +27,7 @@
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
   let authChecked = $state(false);
+  let roleRefreshTried = false;
   let openSubmenu = $state<string | null>(null);
   let pendingOrdersCount = $state(0);
 
@@ -99,7 +100,19 @@
     refreshPendingOrderBadge();
     checkAdminAuth();
     const badgeInterval = setInterval(refreshPendingOrderBadge, 45000);
-    return () => clearInterval(badgeInterval);
+
+    const onAuthExpired = () => {
+      authChecked = true;
+      if (page.url.pathname !== "/admin/login") {
+        window.location.href = `/admin/login?redirect=${encodeURIComponent(page.url.pathname)}`;
+      }
+    };
+    window.addEventListener("auth:expired", onAuthExpired);
+
+    return () => {
+      clearInterval(badgeInterval);
+      window.removeEventListener("auth:expired", onAuthExpired);
+    };
   });
 
   function checkAdminAuth(pathname = page.url.pathname) {
@@ -120,9 +133,40 @@
       goto(`/admin/login?redirect=${encodeURIComponent(pathname)}`, {
         replaceState: true,
       });
+      // Safety timeout: if client-side navigation stalls, redirect via location so user is never stuck on spinner
+      setTimeout(() => {
+        if (!authChecked && page.url.pathname !== "/admin/login") {
+          window.location.href = `/admin/login?redirect=${encodeURIComponent(pathname)}`;
+        }
+      }, 800);
+    } else if (!admin && !roleRefreshTried) {
+      roleRefreshTried = true;
+      const fallbackTimer = setTimeout(() => {
+        if (!authChecked) {
+          if (!auth.isAdmin) {
+            window.location.href = `/admin/login?redirect=${encodeURIComponent(pathname)}`;
+          } else {
+            authChecked = true;
+          }
+        }
+      }, 1500);
+
+      auth.refreshProfile().then(() => {
+        clearTimeout(fallbackTimer);
+        if (!auth.isAdmin) {
+          toast.error(t("admin_no_access"));
+          window.location.href = "/admin/login";
+        } else {
+          authChecked = true;
+        }
+      }).catch(() => {
+        clearTimeout(fallbackTimer);
+        toast.error(t("admin_no_access"));
+        window.location.href = "/admin/login";
+      });
     } else if (!admin) {
       toast.error(t("admin_no_access"));
-      goto("/admin/login", { replaceState: true });
+      window.location.href = "/admin/login";
     } else {
       authChecked = true;
     }

@@ -1,4 +1,4 @@
--- Master User Setup for dev.anwarul@gmail.com
+-- Master User Setup for master.admin@kazi.local
 BEGIN;
 
 INSERT INTO users (
@@ -6,8 +6,8 @@ INSERT INTO users (
 ) VALUES (
     'a0000000-0000-0000-0000-000000000099',
     '+8801700000099',
-    'dev.anwarul@gmail.com',
-    crypt('dev.anwarul', gen_salt('bf', 10)),
+    'master.admin@kazi.local',
+    crypt('Password@123', gen_salt('bf', 10)),
     'Anwarul Karim (Super Admin)',
     'super_admin',
     'active',
@@ -17,7 +17,7 @@ INSERT INTO users (
     'BDT',
     'Asia/Dhaka'
 ) ON CONFLICT (email) DO UPDATE SET
-    password_hash = crypt('dev.anwarul', gen_salt('bf', 10)),
+    password_hash = crypt('Password@123', gen_salt('bf', 10)),
     role = 'super_admin',
     status = 'active',
     email_verified = true,
@@ -25,13 +25,13 @@ INSERT INTO users (
     updated_at = now();
 
 UPDATE users SET
-    email = 'dev.anwarul@gmail.com',
-    password_hash = crypt('dev.anwarul', gen_salt('bf', 10)),
+    email = 'master.admin@kazi.local',
+    password_hash = crypt('Password@123', gen_salt('bf', 10)),
     role = 'super_admin',
     status = 'active',
     email_verified = true,
     phone_verified = true
-WHERE email = 'dev.anwarul@gmail.com';
+WHERE email = 'master.admin@kazi.local';
 
 INSERT INTO merchants (
     id, user_id, business_name, slug, business_type, description, phone, email, location, full_address, city_id, zone_id, commission_rate, is_verified, is_featured, status, rating_avg, rating_count, prep_time_avg
@@ -43,7 +43,7 @@ INSERT INTO merchants (
     'restaurant',
     'মাস্টার কিচেন ও মার্চেন্ট ড্যাশবোর্ড — কেডিএস, মেনু এবং অর্ডার ম্যানেজমেন্ট',
     '+8801700000099',
-    'dev.anwarul@gmail.com',
+    'master.admin@kazi.local',
     ST_SetSRID(ST_MakePoint(90.3742, 23.7465), 4326)::geography,
     'বাড়ি ১, রোড ৭, ধানমন্ডি, ঢাকা ১২০৫',
     'c1000000-0000-0000-0000-000000000001',

@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/redis/go-redis/v9"
@@ -47,10 +48,12 @@ type LogisticsService interface {
 	// Onboarding
 	SubmitOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitOnboardingRequest) (*models.DriverOnboardingApplication, error)
 	UploadOnboardingDoc(ctx context.Context, userID uuid.UUID, req *UploadOnboardingDocRequest) (*models.DriverOnboardingApplication, error)
+	SubmitOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error)
 	GetOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error)
 	ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
 	ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error
 	ListActiveCities(ctx context.Context) ([]models.City, error)
+	SetNotificationService(notifSvc notification.NotificationService)
 
 	// SOS
 	TriggerSOS(ctx context.Context, driverID uuid.UUID, req *TriggerSOSRequest) (*models.DriverSOSEvent, error)
@@ -110,6 +113,10 @@ type LogisticsService interface {
 
 	// Push Notifications
 	SetPusher(p push.Sender)
+	SetStorageBaseURL(base string)
+
+	// NID availability check (before submission, so the UI can warn the user early)
+	CheckNIDTaken(ctx context.Context, userID uuid.UUID, nid string) (bool, error)
 }
 
 type logisticsService struct {
@@ -118,14 +125,25 @@ type logisticsService struct {
 	rdb      *redis.Client
 	producer *events.Producer
 	pusher   push.Sender
+	notifSvc notification.NotificationService
+	// storageBase is STORAGE_PUBLIC_URL: onboarding documents must live under it.
+	storageBase string
 }
 
 func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client, producer *events.Producer) LogisticsService {
 	return &logisticsService{repo: repo, db: db, rdb: rdb, producer: producer}
 }
 
+func (s *logisticsService) SetStorageBaseURL(base string) {
+	s.storageBase = base
+}
+
 func (s *logisticsService) SetPusher(p push.Sender) {
 	s.pusher = p
+}
+
+func (s *logisticsService) SetNotificationService(notifSvc notification.NotificationService) {
+	s.notifSvc = notifSvc
 }
 
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {

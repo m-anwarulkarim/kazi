@@ -36,6 +36,8 @@ type SupportMessage struct {
 	Attachments   StringArr `gorm:"type:varchar(500)[]" json:"attachments,omitempty"`
 	IsAIGenerated bool      `gorm:"default:false;column:is_ai_generated" json:"is_ai_generated"`
 	CreatedAt     time.Time `gorm:"default:now()" json:"created_at"`
+
+	Sender *User `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
 }
 
 func (SupportMessage) TableName() string { return "support_messages" }

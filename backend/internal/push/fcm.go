@@ -51,19 +51,45 @@ type fcmV1Message struct {
 	Token        string            `json:"token"`
 	Notification *fcmNotification  `json:"notification"`
 	Data         map[string]string `json:"data,omitempty"`
+	Android      *fcmAndroid       `json:"android,omitempty"`
 	Webpush      *fcmWebpush       `json:"webpush,omitempty"`
 }
 
+type fcmAndroid struct {
+	Priority     string                  `json:"priority,omitempty"` // "HIGH" or "NORMAL"
+	Notification *fcmAndroidNotification `json:"notification,omitempty"`
+}
+
+type fcmAndroidNotification struct {
+	Title                 string `json:"title,omitempty"`
+	Body                  string `json:"body,omitempty"`
+	Icon                  string `json:"icon,omitempty"`
+	Color                 string `json:"color,omitempty"`
+	Sound                 string `json:"sound,omitempty"`
+	Tag                   string `json:"tag,omitempty"`
+	ChannelID             string `json:"channel_id,omitempty"`
+	Priority              string `json:"notification_priority,omitempty"` // "PRIORITY_MAX"
+	DefaultSound          bool   `json:"default_sound,omitempty"`
+	DefaultVibrateTimings bool   `json:"default_vibrate_timings,omitempty"`
+	NotificationCount     int    `json:"notification_count,omitempty"`
+}
+
 type fcmWebpush struct {
+	Headers      map[string]string        `json:"headers,omitempty"`
 	Notification *fcmWebpushNotification `json:"notification,omitempty"`
 	FCMOptions   *fcmWebpushOptions      `json:"fcm_options,omitempty"`
 }
 
 type fcmWebpushNotification struct {
-	Title string `json:"title,omitempty"`
-	Body  string `json:"body,omitempty"`
-	Icon  string `json:"icon,omitempty"`
-	Badge string `json:"badge,omitempty"`
+	Title              string `json:"title,omitempty"`
+	Body               string `json:"body,omitempty"`
+	Icon               string `json:"icon,omitempty"`
+	Badge              string `json:"badge,omitempty"`
+	Tag                string `json:"tag,omitempty"`
+	RequireInteraction bool   `json:"requireInteraction,omitempty"`
+	Vibrate            []int  `json:"vibrate,omitempty"`
+	Renotify           bool   `json:"renotify,omitempty"`
+	Silent             bool   `json:"silent,omitempty"`
 }
 
 type fcmWebpushOptions struct {
@@ -79,12 +105,20 @@ type fcmNotification struct {
 	Body  string `json:"body"`
 }
 
-func (s *FCMSender) Send(ctx context.Context, token, title, body string, data map[string]string) error {
+// BuildFCMV1Request constructs a fully-specified FCM v1 payload with Android High-Priority
+// (Channel: kazi_urgent, Sound: default, Priority: PRIORITY_MAX) and Webpush Persistent
+// Interactive notification (RequireInteraction: true, Vibrate: loud rhythm, Urgency: high).
+func BuildFCMV1Request(token, title, body string, data map[string]string) *fcmV1Request {
 	link := "/"
 	if l, ok := data["link_url"]; ok && l != "" {
 		link = l
 	}
-	payload := &fcmV1Request{
+	tag := "kazi-urgent-alert"
+	if t, ok := data["type"]; ok && t != "" {
+		tag = fmt.Sprintf("kazi-%s", t)
+	}
+
+	return &fcmV1Request{
 		Message: &fcmV1Message{
 			Token: token,
 			Notification: &fcmNotification{
@@ -92,12 +126,34 @@ func (s *FCMSender) Send(ctx context.Context, token, title, body string, data ma
 				Body:  body,
 			},
 			Data: data,
+			Android: &fcmAndroid{
+				Priority: "HIGH",
+				Notification: &fcmAndroidNotification{
+					Title:                 title,
+					Body:                  body,
+					ChannelID:             "kazi_urgent",
+					Sound:                 "default",
+					Priority:              "PRIORITY_MAX",
+					DefaultSound:          true,
+					DefaultVibrateTimings: true,
+					Tag:                   tag,
+					NotificationCount:     1,
+				},
+			},
 			Webpush: &fcmWebpush{
+				Headers: map[string]string{
+					"Urgency": "high",
+				},
 				Notification: &fcmWebpushNotification{
-					Title: title,
-					Body:  body,
-					Icon:  "/favicon.svg",
-					Badge: "/favicon.svg",
+					Title:              title,
+					Body:               body,
+					Icon:               "/favicon.svg",
+					Badge:              "/favicon.svg",
+					Tag:                tag,
+					RequireInteraction: true,
+					Vibrate:            []int{300, 100, 300, 100, 500, 200, 500},
+					Renotify:           true,
+					Silent:             false,
 				},
 				FCMOptions: &fcmWebpushOptions{
 					Link: link,
@@ -105,6 +161,10 @@ func (s *FCMSender) Send(ctx context.Context, token, title, body string, data ma
 			},
 		},
 	}
+}
+
+func (s *FCMSender) Send(ctx context.Context, token, title, body string, data map[string]string) error {
+	payload := BuildFCMV1Request(token, title, body, data)
 	return s.send(ctx, payload)
 }
 

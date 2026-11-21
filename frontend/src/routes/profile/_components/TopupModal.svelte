@@ -8,7 +8,7 @@
     isTopupLoading: boolean;
     showTopupModal: boolean;
     topupAmount: number;
-    topupMethod: 'bkash' | 'nagad' | 'card';
+    topupMethod: 'bkash' | 'card';
   }
 
   let {
@@ -68,33 +68,26 @@
 			<!-- Method Selection -->
 			<div>
 				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">পেমেন্ট গেটওয়ে</span>
-				<div class="grid grid-cols-3 gap-2">
+				<div class="grid grid-cols-2 gap-2">
 					<button
 						type="button"
 						onclick={() => (topupMethod = 'bkash')}
-						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'bkash'
+						class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'bkash'
 							? 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-950/40'
 							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
 					>
-						bKash
-					</button>
-					<button
-						type="button"
-						onclick={() => (topupMethod = 'nagad')}
-						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'nagad'
-							? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40'
-							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
-					>
-						Nagad
+						<div class="text-xs font-bold">bKash</div>
+						<div class="text-[10px] text-slate-400 mt-0.5">সরাসরি বিকাশ</div>
 					</button>
 					<button
 						type="button"
 						onclick={() => (topupMethod = 'card')}
-						class="p-2.5 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer {topupMethod === 'card'
-							? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40'
+						class="p-2.5 rounded-xl border text-center transition-all cursor-pointer {topupMethod === 'card'
+							? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40'
 							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
 					>
-						Card
+						<div class="text-xs font-bold">কার্ড / মোবাইল ব্যাংকিং</div>
+						<div class="text-[10px] text-slate-400 mt-0.5">SSLCommerz (নগদ, কার্ড)</div>
 					</button>
 				</div>
 			</div>

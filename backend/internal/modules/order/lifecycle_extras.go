@@ -183,3 +183,28 @@ func (s *orderService) AutoAcceptIfEligible(ctx context.Context, orderID uuid.UU
 	s.autoAcceptNewOrder(ctx, o)
 	return nil
 }
+
+// ErrAwaitingPayment is returned when merchant/staff attempts to confirm/cook/ready an unpaid online order.
+var ErrAwaitingPayment = errors.New("Waiting for the customer's online payment — you can start cooking once it is paid | গ্রাহকের অনলাইন পেমেন্টের অপেক্ষায় — পেমেন্ট হলে রান্না শুরু করুন")
+
+// orderFixIsUnpaidOnline reports whether an order is an online order awaiting payment in an active status.
+func orderFixIsUnpaidOnline(paymentStatus string, paymentMethod *string, status string) bool {
+	ps := strings.ToLower(strings.TrimSpace(paymentStatus))
+	if ps == "paid" {
+		return false
+	}
+	pm := ""
+	if paymentMethod != nil {
+		pm = strings.ToLower(strings.TrimSpace(*paymentMethod))
+	}
+	if pm == "" || pm == "cod" || pm == "cash" {
+		return false
+	}
+	st := strings.ToLower(strings.TrimSpace(status))
+	switch st {
+	case StatusPending, StatusConfirmed, StatusPreparing, StatusReady:
+		return true
+	default:
+		return false
+	}
+}

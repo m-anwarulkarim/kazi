@@ -24,7 +24,9 @@ func (h *SupportHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 		protected.Use(authMiddleware)
 		protected.Post("/tickets", h.CreateTicket)
 		protected.Get("/tickets", h.GetUserTickets)
+		protected.Get("/tickets/stats", h.GetTicketStats)
 		protected.Get("/tickets/{id}", h.GetTicket)
+		protected.Put("/tickets/{id}/close", h.CloseTicket)
 		protected.Post("/tickets/{id}/messages", h.AddMessage)
 		protected.Post("/refunds", h.RequestRefund)
 		protected.Get("/refunds", h.GetUserRefunds)
@@ -61,16 +63,33 @@ func (h *SupportHandler) GetUserTickets(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	status := r.URL.Query().Get("status")
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	result, err := h.service.GetUserTickets(r.Context(), userID, limit, offset)
+	result, err := h.service.GetUserTickets(r.Context(), userID, status, limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	response.Success(w, http.StatusOK, "Tickets retrieved", result)
+}
+
+func (h *SupportHandler) GetTicketStats(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	stats, err := h.service.GetTicketStats(r.Context(), userID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Ticket stats retrieved", stats)
 }
 
 func (h *SupportHandler) GetTicket(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +112,27 @@ func (h *SupportHandler) GetTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "Ticket details", ticket)
+}
+
+func (h *SupportHandler) CloseTicket(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid ticket ID")
+		return
+	}
+
+	if err := h.service.CloseTicket(r.Context(), id, userID); err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Ticket closed successfully", map[string]string{"status": "closed"})
 }
 
 func (h *SupportHandler) AddMessage(w http.ResponseWriter, r *http.Request) {

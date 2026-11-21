@@ -30,13 +30,13 @@
 	import BookingSuccessDialog from './BookingSuccessDialog.svelte';
 
 	let {
-		open = $bindable(false),
-		mode = $bindable<BookKind>('ride'),
+		open = $bindable(),
+		mode = $bindable<BookKind>(),
 		drivers = [],
 		onbooked
 	}: {
-		open: boolean;
-		mode: BookKind;
+		open?: boolean;
+		mode?: BookKind;
 		drivers?: any[];
 		onbooked: (kind: BookKind) => void;
 	} = $props();
@@ -107,7 +107,7 @@
 
 	let wasOpen = false;
 	$effect(() => {
-		const o = open;
+		const o = Boolean(open);
 		if (o && !wasOpen) untrack(resetForm);
 		wasOpen = o;
 	});

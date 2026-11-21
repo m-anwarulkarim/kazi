@@ -46,14 +46,6 @@
 		return stores.filter((s) => s.business_name.toLowerCase().includes(q));
 	});
 
-	$effect(() => {
-		if (
-			filteredStores.length > 0 &&
-			!filteredStores.some((s) => s.id === merchantId)
-		) {
-			merchantId = filteredStores[0].id;
-		}
-	});
 
 	async function loadStores() {
 		try {

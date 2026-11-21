@@ -32,6 +32,7 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 		p.Get("/my/nearby-riders", h.MerchantNearbyRiders)
 		p.Get("/my/rider-requests", h.ListMerchantRiderRequests)
 		p.Post("/my/book-rider", h.MerchantBookRider)
+		p.Post("/my/book-rider/estimate", h.MerchantEstimateRider)
 		p.Post("/my/orders/{id}/dispatch-rider", h.MerchantDispatchOrderRider)
 	})
 }

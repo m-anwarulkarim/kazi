@@ -267,11 +267,7 @@ func (s *adminService) getProviderStatuses(ctx context.Context) ([]CourierProvid
 	}
 
 	rEnabledRaw, _ := s.repo.GetSetting(ctx, "courier-partners.redx_enabled")
-	rTokenRaw, _ := s.repo.GetSetting(ctx, "courier-partners.redx_api_token")
-	rSandboxRaw, _ := s.repo.GetSetting(ctx, "courier-partners.redx_sandbox")
 	rEnabled := parseJSONBoolSetting(rEnabledRaw)
-	_ = rSandboxRaw
-	_ = rTokenRaw
 	// RedX booking is not implemented (no verified public API client), so it must never be reported as live.
 	rLive := false
 	rMode := "not_configured"

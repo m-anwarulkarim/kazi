@@ -144,7 +144,7 @@ type AdminRepository interface {
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
-	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string) error
+	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error
 	GenerateTicketNumber(ctx context.Context) string
 }
 

@@ -4,7 +4,7 @@
 	import { api } from "$lib/api";
 	import { t, i18n } from "$lib/i18n/index.svelte.js";
 	import { toast } from "svelte-sonner";
-	import { RefreshCw } from "lucide-svelte";
+	import { RefreshCw, AlertCircle, ArrowLeft } from "lucide-svelte";
 	import { printContent } from "$lib/utils/print";
 	import { generateReceipt } from "$lib/components/print/receipt-template";
 	import type { OrderDetail, FleetDriverOption } from "./_lib/types";
@@ -21,6 +21,9 @@
 	import RiderAssignmentCard from "./_components/RiderAssignmentCard.svelte";
 	import SteadfastCard from "./_components/SteadfastCard.svelte";
 	import CancelOrderModal from "./_components/CancelOrderModal.svelte";
+	import ConfirmStatusModal from "./_components/ConfirmStatusModal.svelte";
+	import ConfirmRiderModal from "./_components/ConfirmRiderModal.svelte";
+	import ConfirmPaymentModal from "./_components/ConfirmPaymentModal.svelte";
 
 	let loading = $state(true);
 	let updatingStatus = $state(false);
@@ -42,6 +45,20 @@
 	// Cancel confirmation modal state
 	let showCancelModal = $state(false);
 	let cancelReason = $state('');
+
+	// Order status confirmation modal state
+	let showStatusModal = $state(false);
+	let targetStatus = $state('');
+
+	// Rider assignment confirmation modal state
+	let showRiderModal = $state(false);
+	let selectedRiderObj = $derived(
+		fleetDrivers.find((d) => String(d.id) === String(selectedRiderId)) || null
+	);
+
+	// Payment status confirmation modal state
+	let showPaymentModal = $state(false);
+	let pendingPaymentStatus = $state<'paid' | 'pending'>('paid');
 
 	const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 	let orderId = $derived(page.params.id);
@@ -212,16 +229,49 @@
 		}
 	}
 
-	function assignKaziRider() {
-		return doAssign(false);
+	function requestRiderAssign() {
+		if (isLocked) return;
+		if (!selectedRiderId) {
+			toast.error(
+				i18n.isBangla
+					? 'অনুগ্রহ করে একজন রাইডার নির্বাচন করুন'
+					: 'Please select a rider first'
+			);
+			return;
+		}
+		showRiderModal = true;
 	}
 
-	async function updateOrderStatus(newStatus: string, reason?: string) {
+	async function confirmRiderAssign(forceOffline = false) {
+		showRiderModal = false;
+		await doAssign(forceOffline);
+	}
+
+	function assignKaziRider() {
+		return requestRiderAssign();
+	}
+
+	function requestStatusChange(status: string) {
+		if (isLocked) return;
+		targetStatus = status;
+		showStatusModal = true;
+	}
+
+	async function confirmStatusChange(status: string, note?: string) {
+		await updateOrderStatus(status, note);
+		showStatusModal = false;
+	}
+
+	async function updateOrderStatus(newStatus: string, reasonOrNote?: string) {
 		try {
 			updatingStatus = true;
 			const payload: Record<string, string> = { status: newStatus };
-			if (reason && reason.trim()) {
-				payload.cancel_reason = reason.trim();
+			if (newStatus.toUpperCase() === 'CANCELLED') {
+				if (reasonOrNote && reasonOrNote.trim()) {
+					payload.cancel_reason = reasonOrNote.trim();
+				}
+			} else if (reasonOrNote && reasonOrNote.trim()) {
+				payload.note = reasonOrNote.trim();
 			}
 			const res = await api.put(`/admin/orders/${orderId}/status`, payload);
 			if (res.success) {
@@ -232,6 +282,7 @@
 						: `Order status updated to: ${label}`
 				);
 				showCancelModal = false;
+				showStatusModal = false;
 				cancelReason = '';
 				await loadOrderDetail({ silent: true });
 			} else {
@@ -253,7 +304,7 @@
 		}
 	}
 
-	async function togglePaymentStatus() {
+	function togglePaymentStatus() {
 		if (!order) return;
 		if (isRefunded) {
 			toast.error(
@@ -263,20 +314,18 @@
 			);
 			return;
 		}
-		const nextStatus = isPaid ? 'pending' : 'paid';
-		const confirmMsg =
-			t('ord_confirm_payment_status_change') ||
-			(i18n.isBangla
-				? `আপনি কি নিশ্চিতভাবে এই অর্ডারের পেমেন্ট স্ট্যাটাস "${nextStatus === 'paid' ? 'Paid' : 'Unpaid'}" করতে চান?`
-				: `Are you sure you want to change payment status to "${nextStatus.toUpperCase()}"?`);
-		if (typeof window !== 'undefined' && !window.confirm(confirmMsg)) {
-			return;
-		}
+		pendingPaymentStatus = isPaid ? 'pending' : 'paid';
+		showPaymentModal = true;
+	}
+
+	async function confirmPaymentStatus(nextStatus: string, note?: string) {
 		try {
 			updatingPayment = true;
-			const res = await api.put(`/admin/orders/${orderId}/payment-status`, {
-				payment_status: nextStatus
-			});
+			const payload: Record<string, string> = { payment_status: nextStatus };
+			if (note && note.trim()) {
+				payload.note = note.trim();
+			}
+			const res = await api.put(`/admin/orders/${orderId}/payment-status`, payload);
 			if (res.success) {
 				toast.success(
 					nextStatus === 'paid'
@@ -287,6 +336,7 @@
 							? 'পেমেন্ট অপরিশোধিত (Unpaid) হিসেবে চিহ্নিত হয়েছে'
 							: 'Payment marked as Unpaid'
 				);
+				showPaymentModal = false;
 				await loadOrderDetail({ silent: true });
 			} else {
 				toast.error(
@@ -406,8 +456,13 @@
 	}
 
 	function handleModalKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && showCancelModal && !updatingStatus) {
-			showCancelModal = false;
+		if (e.key === 'Escape') {
+			if (!updatingStatus && !assigningRider && !updatingPayment) {
+				showCancelModal = false;
+				showStatusModal = false;
+				showRiderModal = false;
+				showPaymentModal = false;
+			}
 		}
 	}
 
@@ -425,7 +480,18 @@
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
-	<OrderHeaderControls bind:cancelReason {handlePrintReceipt} {isLocked} {ordStatus} {order} bind:showCancelModal {updateOrderStatus} {updatingStatus} />
+	<OrderHeaderControls
+		bind:cancelReason
+		{handlePrintReceipt}
+		{isLocked}
+		{ordStatus}
+		{order}
+		bind:showCancelModal
+		{updateOrderStatus}
+		{updatingStatus}
+		onRequestStatusChange={requestStatusChange}
+		onArchiveChanged={() => loadOrderDetail({ silent: true })}
+	/>
 
 	{#if loading}
 		<div class="py-24 text-center text-slate-400">
@@ -456,12 +522,82 @@
 
 				<CallVerificationCard bind:callStatus {saveCallVerification} {savingNotes} bind:staffNotes />
 
-				<RiderAssignmentCard {assignKaziRider} {assigningRider} {copyToClipboard} {fleetDrivers} {isLocked} {order} bind:selectedRiderId />
+				<RiderAssignmentCard
+					{assignKaziRider}
+					{assigningRider}
+					{copyToClipboard}
+					{fleetDrivers}
+					{isLocked}
+					{order}
+					bind:selectedRiderId
+					onRequestAssignRider={requestRiderAssign}
+				/>
 
 				<SteadfastCard {bookSteadfast} {bookingCourier} {copyToClipboard} bind:courierCOD bind:courierProvider bind:courierZone {isLocked} {order} />
+			</div>
+		</div>
+	{:else}
+		<div class="py-16 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 max-w-md mx-auto space-y-4 my-8">
+			<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 border border-rose-200 flex items-center justify-center mx-auto shadow-xs">
+				<AlertCircle class="w-7 h-7" />
+			</div>
+			<div>
+				<h2 class="text-base font-bold text-slate-900">
+					{i18n.isBangla ? 'অর্ডারটি খুঁজে পাওয়া যায়নি' : 'Order Not Found'}
+				</h2>
+				<p class="text-xs text-slate-500 mt-1">
+					{i18n.isBangla ? 'অনুরোধকৃত অর্ডার আইডি সিস্টেমে নেই অথবা মুছে ফেলা হয়েছে।' : 'The requested order ID does not exist or has been removed.'}
+				</p>
+				<p class="text-[11px] font-mono text-slate-400 mt-2 bg-slate-50 py-1 px-2.5 rounded-lg inline-block">
+					ID: {orderId}
+				</p>
+			</div>
+			<div class="pt-2 flex items-center justify-center gap-3">
+				<button
+					type="button"
+					onclick={() => loadOrderDetail()}
+					class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+				>
+					<RefreshCw class="w-3.5 h-3.5" />
+					<span>{i18n.isBangla ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
+				</button>
+				<a
+					href="/admin/orders"
+					class="px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
+				>
+					<ArrowLeft class="w-3.5 h-3.5" />
+					<span>{i18n.isBangla ? 'সব অর্ডার দেখুন' : 'All Orders'}</span>
+				</a>
 			</div>
 		</div>
 	{/if}
 </div>
 
 <CancelOrderModal bind:cancelReason bind:showCancelModal {updateOrderStatus} {updatingStatus} />
+
+<ConfirmStatusModal
+	bind:show={showStatusModal}
+	{targetStatus}
+	{order}
+	{updatingStatus}
+	onConfirm={confirmStatusChange}
+	onCancel={() => (showStatusModal = false)}
+/>
+
+<ConfirmRiderModal
+	bind:show={showRiderModal}
+	rider={selectedRiderObj}
+	{order}
+	{assigningRider}
+	onConfirm={confirmRiderAssign}
+	onCancel={() => (showRiderModal = false)}
+/>
+
+<ConfirmPaymentModal
+	bind:show={showPaymentModal}
+	targetStatus={pendingPaymentStatus}
+	{order}
+	{updatingPayment}
+	onConfirm={confirmPaymentStatus}
+	onCancel={() => (showPaymentModal = false)}
+/>

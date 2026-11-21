@@ -81,26 +81,47 @@ func (c dispatchCoreCandidate) driver() dispatchCoreDriver {
 
 // dispatchCorePickCandidate selects the best free rider and row-locks it (SKIP LOCKED), so two
 // concurrent auto-assigns can never take the same rider. Returns nil when nobody qualifies.
-func dispatchCorePickCandidate(tx *gorm.DB, pt dispatchCorePoint, vehicles []string, exclude []string) (*dispatchCoreCandidate, error) {
+// When a rider's GPS is stale but they have a saved working zone, their base location is used
+// for distance ranking (location_source = 'base_zone').
+func dispatchCorePickCandidate(tx *gorm.DB, pt dispatchCorePoint, vehicles []string, exclude []string, maxCap int) (*dispatchCoreCandidate, error) {
+	if maxCap <= 0 {
+		maxCap = dispatchCoreCapacity
+	}
 	args := []interface{}{}
+
+	// effective_location: live GPS when fresh, base zone when GPS is stale.
+	effectiveLoc := `CASE
+		WHEN d.last_location_update > now() - interval '%d minutes' THEN d.current_location
+		WHEN d.base_lat IS NOT NULL THEN ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography
+		ELSE d.current_location
+	END`
+
 	dist := `NULL::float8`
 	if pt.known() {
-		dist = `ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
+		dist = `ST_Distance(` + effectiveLoc + `, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
 		args = append(args, *pt.Lng, *pt.Lat)
 	}
-	args = append(args, vehicles, strings.Join(exclude, ","), dispatchCoreCapacity)
+	args = append(args, vehicles, strings.Join(exclude, ","), maxCap)
+
+	// Accept riders with fresh GPS OR a saved working zone (GPS stale but zone known).
+	locationFilter := fmt.Sprintf(`(
+		(d.current_location IS NOT NULL AND d.last_location_update > now() - interval '%d minutes')
+		OR d.base_lat IS NOT NULL
+	)`, dispatchCoreFreshLocation)
+
 	sql := fmt.Sprintf(`
-		SELECT %s, %s AS distance_km, %s AS active_total
+		SELECT %s, `+dist+` AS distance_km, %s AS active_total
 		FROM drivers d LEFT JOIN users u ON u.id = d.user_id
 		WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status IN ('online','busy')
-		  AND d.current_location IS NOT NULL
-		  AND d.last_location_update > now() - interval '%d minutes'
+		  AND `+locationFilter+`
 		  AND LOWER(COALESCE(d.vehicle_type, '')) IN ?
 		  AND d.id::text <> ALL(string_to_array(?, ','))
 		  AND %s < ?
 		ORDER BY distance_km ASC NULLS LAST, active_total ASC, rating_avg DESC
 		LIMIT 1
-		FOR UPDATE OF d SKIP LOCKED`, dispatchCoreDriverCols, dist, dispatchCoreActiveExpr, dispatchCoreFreshLocation, dispatchCoreActiveExpr)
+		FOR UPDATE OF d SKIP LOCKED`,
+		dispatchCoreDriverCols, dispatchCoreActiveExpr,
+		dispatchCoreFreshLocation, dispatchCoreActiveExpr)
 	var cand dispatchCoreCandidate
 	if err := tx.Raw(sql, args...).Scan(&cand).Error; err != nil {
 		return nil, err
@@ -171,10 +192,12 @@ func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatc
 	}
 	vehicles := dispatchCoreVehicleTypes(eType, rideVehicle)
 	pt := dispatchCorePickupPoint(tx, eType, id)
+	caps := dispatchCoreLoadCapacities(tx)
+	capLimit := caps.limitFor("", eType)
 
 	var exclude []string
 	for attempt := 0; attempt < 5; attempt++ {
-		cand, err := dispatchCorePickCandidate(tx, pt, vehicles, exclude)
+		cand, err := dispatchCorePickCandidate(tx, pt, vehicles, exclude, capLimit)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +209,8 @@ func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatc
 		if err := tx.Raw(`SELECT `+dispatchCoreActiveExpr+` FROM drivers d WHERE d.id = ?`, cand.ID).Scan(&live).Error; err != nil {
 			return nil, err
 		}
-		if live >= dispatchCoreCapacity {
+		candLimit := caps.limitFor(cand.VehicleType, eType)
+		if live >= candLimit {
 			exclude = append(exclude, cand.ID.String())
 			continue
 		}

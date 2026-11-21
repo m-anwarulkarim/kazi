@@ -29,6 +29,7 @@ func parcelStatusText(status string) (string, string) {
 }
 
 // notifyParcelRiders alerts the closest online riders that a new parcel awaits pickup.
+// If no online riders are available, it falls back to alerting nearby offline riders.
 func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress string, lat, lng float64, owner uuid.UUID) {
 	if h.notifier == nil {
 		return
@@ -37,9 +38,25 @@ func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress str
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		riders := h.notifier.NearbyDriverUsers(ctx, lat, lng, 8, owner)
-		h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ! | New Parcel Pickup!",
-			fmt.Sprintf("পার্সেল %s — পিকআপ: %s | Parcel %s — Pickup: %s", code, pickupAddress, code, pickupAddress),
-			map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String()})
+		if len(riders) > 0 {
+			h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ! | New Parcel Pickup!",
+				fmt.Sprintf("পার্সেল %s — পিকআপ: %s | Parcel %s — Pickup: %s", code, pickupAddress, code, pickupAddress),
+				map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String(), "link_url": "/rider"})
+			return
+		}
+
+		// Offline rider fallback when no online riders are found
+		offlineRiders := h.notifier.NearbyOfflineDriverUsers(ctx, lat, lng, 5, owner)
+		if len(offlineRiders) > 0 {
+			h.notifier.NotifyMany(ctx, offlineRiders, "job_opportunity", "কাছেই পার্সেল ডেলিভারি সুযোগ! | New Parcel Opportunity Nearby!",
+				fmt.Sprintf("পার্সেল %s পিকআপের জন্য প্রস্তুত (পিকআপ: %s)। এখনই অনলাইনে গিয়ে অর্ডারটি গ্রহণ করুন! | Parcel %s awaits pickup (%s). Go online now to accept!", code, pickupAddress, code, pickupAddress),
+				map[string]interface{}{
+					"entity_type": "parcel",
+					"entity_id":   parcelID.String(),
+					"link_url":    "/rider",
+					"is_fallback": "true",
+				})
+		}
 	}()
 }
 

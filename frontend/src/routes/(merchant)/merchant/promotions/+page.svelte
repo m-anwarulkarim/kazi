@@ -1,240 +1,498 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { toast } from 'svelte-sonner';
+	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { toast } from 'svelte-sonner';
-	import { Tag, Plus, Trash2, ToggleLeft, ToggleRight, Percent, Gift, Truck } from 'lucide-svelte';
+	import { Card, CardContent } from '$lib/components/ui/card/index.js';
+	import {
+		Tag,
+		Plus,
+		Trash2,
+		Pencil,
+		RotateCw,
+		Search,
+		X,
+		Percent,
+		Gift,
+		Truck,
+		Calendar,
+		Clock,
+		Users,
+		TrendingUp,
+		AlertCircle,
+		CheckCircle2,
+		Coins,
+		Loader2
+	} from 'lucide-svelte';
+	import {
+		getPromoTypeConfig,
+		getDiscountBadgeText,
+		getPromoStatus,
+		formatTaka,
+		type Promotion,
+		type PromoType
+	} from './_lib/promotions';
+
+	type StatusFilter = 'all' | 'active' | 'scheduled' | 'expired' | 'inactive';
 
 	let loading = $state(true);
-	let promos = $state<any[]>([]);
-	let showForm = $state(false);
-	let creating = $state(false);
+	let promos = $state<Promotion[]>([]);
+	let searchQuery = $state('');
+	let statusFilter = $state<StatusFilter>('all');
+	let togglingId = $state<string | null>(null);
+	let deletingId = $state<string | null>(null);
 
-	function toLocalInput(d: Date): string {
-		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-	}
-
-	function defaultPromoForm() {
-		const now = new Date();
-		const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-		return {
-			title: '',
-			promo_type: 'percentage',
-			discount_value: 15,
-			min_order_bdt: 200,
-			max_discount: null as number | null,
-			usage_limit: null as number | null,
-			applies_to: 'all',
-			starts_at: toLocalInput(now),
-			ends_at: toLocalInput(nextWeek)
-		};
-	}
-
-	let form = $state(defaultPromoForm());
-
-	function paisa(amount: number): string {
-		return '৳' + (amount / 100).toLocaleString('bn-BD', { minimumFractionDigits: 0 });
-	}
-
-	const promoTypeLabels: Record<string, { label: string; icon: any }> = {
-		percentage: { label: 'শতাংশ ছাড়', icon: Percent },
-		flat: { label: 'ফ্ল্যাট ছাড়', icon: Tag },
-		bogo: { label: 'BOGO', icon: Gift },
-		free_delivery: { label: 'ফ্রি ডেলিভারি', icon: Truck }
-	};
+	const isBn = $derived(i18n.isBangla);
 
 	async function loadPromos() {
 		loading = true;
 		try {
-			const res = await api.get<any[]>('/restaurants/my/promotions');
-			if (res.success) promos = res.data || [];
+			const res = await api.get<Promotion[]>('/restaurants/my/promotions');
+			if (res.success && Array.isArray(res.data)) {
+				promos = res.data;
+			} else {
+				promos = [];
+			}
 		} catch {
-			toast.error('প্রমোশন লোড করতে সমস্যা');
+			toast.error(isBn ? 'প্রমোশন লোড করতে সমস্যা হয়েছে' : 'Failed to load promotions');
 		} finally {
 			loading = false;
 		}
 	}
 
-	async function createPromo() {
-		if (!form.title.trim()) { toast.error('শিরোনাম দিন'); return; }
-		if (!form.starts_at || !form.ends_at) { toast.error('তারিখ দিন'); return; }
-		creating = true;
+	async function togglePromo(id: string, currentActive: boolean) {
+		togglingId = id;
 		try {
-			const payload = {
-				title: form.title.trim(),
-				promo_type: form.promo_type,
-				discount_value: Math.max(1, Math.round(Number(form.discount_value) || 1)),
-				min_order: Math.max(0, Math.round((Number(form.min_order_bdt) || 0) * 100)),
-				max_discount: form.max_discount ? Math.round(Number(form.max_discount) * 100) : null,
-				usage_limit: form.usage_limit ? Number(form.usage_limit) : null,
-				applies_to: form.applies_to,
-				starts_at: new Date(form.starts_at).toISOString(),
-				ends_at: new Date(form.ends_at).toISOString()
-			};
-			const res = await api.post<any>('/restaurants/my/promotions', payload);
+			const res = await api.put(`/restaurants/my/promotions/${id}/toggle`, { active: !currentActive });
 			if (res.success) {
-				toast.success('প্রমোশন তৈরি হয়েছে!');
-				showForm = false;
-				form = defaultPromoForm();
-				loadPromos();
+				toast.success(
+					currentActive
+						? (isBn ? 'প্রমোশন নিষ্ক্রিয় করা হয়েছে' : 'Promotion deactivated')
+						: (isBn ? 'প্রমোশন সক্রিয় করা হয়েছে' : 'Promotion activated')
+				);
+				await loadPromos();
 			} else {
-				toast.error(res.error || res.message || 'সমস্যা হয়েছে');
+				toast.error(res.error || (isBn ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to update status'));
 			}
 		} catch {
-			toast.error('সমস্যা হয়েছে');
+			toast.error(isBn ? 'সমস্যা হয়েছে' : 'An error occurred');
 		} finally {
-			creating = false;
+			togglingId = null;
 		}
 	}
 
-	async function togglePromo(id: string, active: boolean) {
-		try {
-			const res = await api.put(`/restaurants/my/promotions/${id}/toggle`, { active: !active });
-			if (res.success) {
-				toast.success(active ? 'প্রমোশন নিষ্ক্রিয়' : 'প্রমোশন সক্রিয়');
-				loadPromos();
-			}
-		} catch {
-			toast.error('সমস্যা হয়েছে');
+	async function deletePromo(id: string, title: string) {
+		if (!confirm(isBn ? `"${title}" প্রমোশনটি মুছে ফেলতে চান?` : `Are you sure you want to delete "${title}"?`)) {
+			return;
 		}
-	}
-
-	async function deletePromo(id: string) {
-		if (!confirm('প্রমোশন মুছে ফেলবেন?')) return;
+		deletingId = id;
 		try {
 			const res = await api.delete(`/restaurants/my/promotions/${id}`);
 			if (res.success) {
-				toast.success('প্রমোশন মুছে ফেলা হয়েছে');
-				loadPromos();
+				toast.success(isBn ? 'প্রমোশন মুছে ফেলা হয়েছে' : 'Promotion deleted successfully');
+				await loadPromos();
+			} else {
+				toast.error(res.error || (isBn ? 'মুছে ফেলা যায়নি' : 'Failed to delete'));
 			}
 		} catch {
-			toast.error('সমস্যা হয়েছে');
+			toast.error(isBn ? 'মুছে ফেলা যায়নি' : 'Failed to delete');
+		} finally {
+			deletingId = null;
 		}
 	}
 
-	$effect(() => { loadPromos(); });
+	// 4 Stats Calculations
+	const stats = $derived.by(() => {
+		let active = 0;
+		let scheduled = 0;
+		let expired = 0;
+		let inactive = 0;
+		let totalUsed = 0;
+
+		for (const p of promos) {
+			totalUsed += p.used_count || 0;
+			const st = getPromoStatus(p);
+			if (st === 'active') active++;
+			else if (st === 'scheduled') scheduled++;
+			else if (st === 'expired') expired++;
+			else if (st === 'inactive') inactive++;
+		}
+
+		return {
+			total: promos.length,
+			active,
+			scheduled,
+			expired,
+			inactive,
+			totalUsed
+		};
+	});
+
+	// Filtered list
+	const filteredPromos = $derived.by(() => {
+		let list = promos;
+		if (statusFilter !== 'all') {
+			list = list.filter((p) => getPromoStatus(p) === statusFilter);
+		}
+		const q = searchQuery.trim().toLowerCase();
+		if (q) {
+			list = list.filter(
+				(p) =>
+					p.title.toLowerCase().includes(q) ||
+					p.promo_type.toLowerCase().includes(q) ||
+					(p.applies_to && p.applies_to.toLowerCase().includes(q))
+			);
+		}
+		return list;
+	});
+
+	function formatDate(iso: string): string {
+		if (!iso) return '—';
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '—';
+		return d.toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric'
+		});
+	}
+
+	onMount(loadPromos);
 </script>
 
-<div class="space-y-6">
-	<div class="flex items-center justify-between">
+<svelte:head>
+	<title>{isBn ? 'অফার ও প্রমোশন ম্যানেজমেন্ট' : 'Promotions & Special Offers'} | KAZI Merchant</title>
+</svelte:head>
+
+<div class="space-y-6 max-w-6xl mx-auto pb-12">
+	<!-- Top Header -->
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">প্রমোশন ম্যানেজমেন্ট</h1>
-			<p class="text-sm text-slate-500 mt-1">নিজের অফার তৈরি করুন ও পরিচালনা করুন</p>
+			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+				<div class="w-10 h-10 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+					<Tag class="w-5 h-5" />
+				</div>
+				<span>{isBn ? 'অফার ও প্রমোশন ম্যানেজমেন্ট' : 'Promotions & Special Offers'}</span>
+			</h1>
+			<p class="text-xs text-slate-500 mt-1">
+				{isBn
+					? 'ডিসকাউন্ট কুপন, ক্যাশব্যাক ও স্পেশাল অফার তৈরি করে গ্রাহকদের আকর্ষণ করুন'
+					: 'Create discount coupons and special offers to attract more hungry customers'}
+			</p>
 		</div>
-		<Button class="bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white font-bold h-9 px-4 rounded-xl text-xs gap-1.5"
-			onclick={() => showForm = !showForm}>
-			<Plus class="w-3.5 h-3.5" />
-			নতুন প্রমোশন
-		</Button>
+
+		<div class="flex items-center gap-2.5">
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={loadPromos}
+				disabled={loading}
+				class="rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 h-10 px-4 text-xs font-bold gap-1.5 cursor-pointer shadow-2xs"
+			>
+				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
+				<span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
+			</Button>
+
+			<Button
+				onclick={() => goto('/merchant/promotions/new')}
+				class="rounded-2xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white h-10 px-5 text-xs font-bold gap-2 cursor-pointer shadow-md shadow-[#5B4DFF]/20"
+			>
+				<Plus class="w-4 h-4" />
+				<span>{isBn ? 'নতুন প্রমোশন তৈরি করুন' : 'New Promotion'}</span>
+			</Button>
+		</div>
 	</div>
 
-	{#if showForm}
-		<div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-			<h3 class="text-sm font-bold text-slate-800">নতুন প্রমোশন তৈরি</h3>
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div class="sm:col-span-2">
-					<label class="block text-xs font-bold text-slate-600 mb-1">শিরোনাম *</label>
-					<input type="text" bind:value={form.title} placeholder="যেমন: ৩০% ছাড় ঈদ স্পেশাল"
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
+	<!-- 4 KPI Stat Cards -->
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+		<!-- Active -->
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">ধরন</label>
-					<select bind:value={form.promo_type}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none bg-white">
-						<option value="percentage">শতাংশ ছাড় (%)</option>
-						<option value="flat">ফ্ল্যাট ছাড় (৳)</option>
-						<option value="bogo">BOGO (Buy 1 Get 1)</option>
-						<option value="free_delivery">ফ্রি ডেলিভারি</option>
-					</select>
+					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+						{isBn ? 'সক্রিয় প্রমোশন' : 'Active Promotions'}
+					</p>
+					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+						{formatNumber(stats.active)}
+					</p>
+					<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
+						{isBn ? 'গ্রাহকদের জন্য লাইভ' : 'Live for customers'}
+					</p>
 				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">ছাড়ের পরিমাণ</label>
-					<input type="number" bind:value={form.discount_value}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
+				<div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+					<CheckCircle2 class="w-5 h-5" />
 				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">সর্বনিম্ন অর্ডার (৳ টাকায়)</label>
-					<input type="number" min="0" bind:value={form.min_order_bdt}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">ব্যবহারের সীমা</label>
-					<input type="number" bind:value={form.usage_limit} placeholder="সীমাহীন"
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">শুরুর তারিখ *</label>
-					<input type="datetime-local" bind:value={form.starts_at}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">শেষের তারিখ *</label>
-					<input type="datetime-local" bind:value={form.ends_at}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
-			</div>
-			<div class="flex gap-2">
-				<Button class="bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white font-bold h-9 px-5 rounded-xl text-xs" disabled={creating} onclick={createPromo}>
-					{creating ? 'তৈরি হচ্ছে...' : 'প্রমোশন তৈরি করুন'}
-				</Button>
-				<Button variant="outline" class="h-9 px-4 rounded-xl text-xs" onclick={() => showForm = false}>বাতিল</Button>
-			</div>
-		</div>
-	{/if}
+			</CardContent>
+		</Card>
 
+		<!-- Total Used -->
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+			<CardContent class="p-5 flex items-center justify-between">
+				<div>
+					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+						{isBn ? 'মোট রিডেম্পশন' : 'Total Redemptions'}
+					</p>
+					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+						{formatNumber(stats.totalUsed)}
+					</p>
+					<p class="text-[11px] text-[#5B4DFF] font-semibold mt-0.5">
+						{isBn ? 'অর্ডারে কুপন ব্যবহৃত' : 'Orders with promo applied'}
+					</p>
+				</div>
+				<div class="w-11 h-11 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
+					<TrendingUp class="w-5 h-5" />
+				</div>
+			</CardContent>
+		</Card>
+
+		<!-- Scheduled -->
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+			<CardContent class="p-5 flex items-center justify-between">
+				<div>
+					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+						{isBn ? 'আসন্ন অফার' : 'Upcoming / Scheduled'}
+					</p>
+					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+						{formatNumber(stats.scheduled)}
+					</p>
+					<p class="text-[11px] text-amber-600 font-semibold mt-0.5">
+						{isBn ? 'ভবিষ্যতের জন্য নির্ধারিত' : 'Starting soon'}
+					</p>
+				</div>
+				<div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+					<Clock class="w-5 h-5" />
+				</div>
+			</CardContent>
+		</Card>
+
+		<!-- Expired / Inactive -->
+		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+			<CardContent class="p-5 flex items-center justify-between">
+				<div>
+					<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+						{isBn ? 'মেয়াদোত্তীর্ণ / অফ' : 'Expired / Inactive'}
+					</p>
+					<p class="text-2xl font-black text-slate-900 mt-1 font-mono">
+						{formatNumber(stats.expired + stats.inactive)}
+					</p>
+					<p class="text-[11px] text-slate-400 font-semibold mt-0.5">
+						{isBn ? 'বর্তমানে বন্ধ রয়েছে' : 'Not currently active'}
+					</p>
+				</div>
+				<div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+					<Tag class="w-5 h-5" />
+				</div>
+			</CardContent>
+		</Card>
+	</div>
+
+	<!-- Search & Filter Tabs -->
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+		<!-- Search -->
+		<div class="relative flex-1 sm:max-w-xs">
+			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+			<input
+				type="text"
+				bind:value={searchQuery}
+				placeholder={isBn ? 'প্রমোশনের নাম বা ধরণ খুঁজুন…' : 'Search promotions…'}
+				class="w-full pl-9 pr-9 h-10 text-xs bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
+			/>
+			{#if searchQuery}
+				<button
+					type="button"
+					onclick={() => (searchQuery = '')}
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+				>
+					<X class="w-3.5 h-3.5" />
+				</button>
+			{/if}
+		</div>
+
+		<!-- Status Filter Tabs -->
+		<div class="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-bold">
+			{#each [
+				{ key: 'all', labelBn: 'সকল', labelEn: 'All', count: stats.total },
+				{ key: 'active', labelBn: 'সক্রিয়', labelEn: 'Active', count: stats.active },
+				{ key: 'scheduled', labelBn: 'আসন্ন', labelEn: 'Scheduled', count: stats.scheduled },
+				{ key: 'expired', labelBn: 'মেয়াদোত্তীর্ণ', labelEn: 'Expired', count: stats.expired },
+				{ key: 'inactive', labelBn: 'নিষ্ক্রিয়', labelEn: 'Inactive', count: stats.inactive }
+			] as tab}
+				<button
+					type="button"
+					onclick={() => (statusFilter = tab.key as StatusFilter)}
+					class="px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 {statusFilter === tab.key ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}"
+				>
+					<span>{isBn ? tab.labelBn : tab.labelEn}</span>
+					<span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md {statusFilter === tab.key ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/60 text-slate-500'}">
+						{formatNumber(tab.count)}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</div>
+
+	<!-- Promotions Cards List -->
 	{#if loading}
-		<div class="flex items-center justify-center py-20">
-			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200/80 shadow-xs">
+			<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto mb-3" />
+			<p class="text-xs font-bold text-slate-500">{isBn ? 'প্রমোশন তালিকা লোড হচ্ছে…' : 'Loading promotions…'}</p>
+		</div>
+	{:else if filteredPromos.length === 0}
+		<div class="p-16 rounded-3xl border border-slate-200/80 bg-white text-center space-y-4 shadow-xs">
+			<div class="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+				<Tag class="w-8 h-8" />
+			</div>
+			<div>
+				<h3 class="text-base font-black text-slate-800">
+					{searchQuery
+						? (isBn ? 'সার্চের সাথে কোনো প্রমোশন মিলেনি' : 'No promotions match your search')
+						: (isBn ? 'কোনো প্রমোশন পাওয়া যায়নি' : 'No promotions found')}
+				</h3>
+				<p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+					{isBn
+						? 'নতুন একটি অফার তৈরি করে গ্রাহকদের আকর্ষণ করুন এবং বিক্রির পরিমাণ বৃদ্ধি করুন'
+						: 'Create your first special offer or coupon discount to drive customer sales.'}
+				</p>
+			</div>
+			<Button
+				onclick={() => goto('/merchant/promotions/new')}
+				class="rounded-2xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white px-5 h-10 text-xs font-bold cursor-pointer gap-2"
+			>
+				<Plus class="w-4 h-4" />
+				<span>{isBn ? 'প্রথম প্রমোশন তৈরি করুন' : 'Create First Promotion'}</span>
+			</Button>
 		</div>
 	{:else}
-		<div class="space-y-3">
-			{#each promos as promo}
-				{@const pt = promoTypeLabels[promo.promo_type] || promoTypeLabels.percentage}
-				{@const isExpired = new Date(promo.ends_at) < new Date()}
-				<div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
-					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center">
-							<pt.icon class="w-5 h-5 text-[#5B4DFF]" />
+		<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+			{#each filteredPromos as promo (promo.id)}
+				{@const typeConfig = getPromoTypeConfig(promo.promo_type)}
+				{@const Icon = typeConfig.icon}
+				{@const status = getPromoStatus(promo)}
+				{@const isBusy = togglingId === promo.id || deletingId === promo.id}
+
+				<div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all p-5 space-y-4 flex flex-col justify-between">
+					<div class="space-y-3">
+						<!-- Card Top: Type Badge & Status / Switch -->
+						<div class="flex items-start justify-between gap-3">
+							<div class="flex items-center gap-2.5">
+								<div class="w-10 h-10 rounded-2xl {typeConfig.badgeBg} {typeConfig.badgeText} flex items-center justify-center shrink-0">
+									<Icon class="w-5 h-5" />
+								</div>
+								<div>
+									<div class="flex items-center gap-2 flex-wrap">
+										<span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg {typeConfig.badgeBg} {typeConfig.badgeText}">
+											{getDiscountBadgeText(promo.promo_type, promo.discount_value, isBn)}
+										</span>
+
+										<!-- Status Badge -->
+										{#if status === 'active'}
+											<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
+												{isBn ? 'সক্রিয়' : 'Active'}
+											</Badge>
+										{:else if status === 'scheduled'}
+											<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-bold">
+												{isBn ? 'আসন্ন' : 'Scheduled'}
+											</Badge>
+										{:else if status === 'expired'}
+											<Badge class="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-bold">
+												{isBn ? 'মেয়াদ শেষ' : 'Expired'}
+											</Badge>
+										{:else}
+											<Badge class="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
+												{isBn ? 'বন্ধ' : 'Inactive'}
+											</Badge>
+										{/if}
+									</div>
+									<h2 class="text-sm font-black text-slate-900 mt-1 line-clamp-1">
+										{promo.title}
+									</h2>
+								</div>
+							</div>
+
+							<!-- Quick Toggle Button -->
+							<button
+								type="button"
+								onclick={() => togglePromo(promo.id, promo.is_active)}
+								disabled={isBusy}
+								title={promo.is_active ? (isBn ? 'নিষ্ক্রিয় করুন' : 'Deactivate') : (isBn ? 'সক্রিয় করুন' : 'Activate')}
+								class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {promo.is_active ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}"
+							>
+								{#if togglingId === promo.id}
+									<Loader2 class="w-4 h-4 animate-spin" />
+								{:else}
+									<CheckCircle2 class="w-4 h-4 {promo.is_active ? 'text-emerald-600' : 'text-slate-400'}" />
+								{/if}
+							</button>
 						</div>
-						<div>
-							<p class="text-sm font-bold text-slate-900">{promo.title}</p>
-							<div class="flex items-center gap-2 mt-0.5">
-								<span class="text-[11px] text-slate-500">{pt.label}: {promo.discount_value}{promo.promo_type === 'percentage' ? '%' : ''}</span>
-								{#if promo.min_order > 0}
-									<span class="text-[10px] text-slate-400">মিন: {paisa(promo.min_order)}</span>
+
+						<!-- Details Box -->
+						<div class="bg-slate-50/70 rounded-2xl p-3.5 space-y-2 text-xs">
+							<div class="flex items-center justify-between text-[11px]">
+								<span class="text-slate-500">{isBn ? 'ন্যূনতম অর্ডার:' : 'Min. Order:'}</span>
+								<span class="font-bold text-slate-800">
+									{promo.min_order > 0 ? formatTaka(promo.min_order) : (isBn ? 'যেকোনো অর্ডার' : 'No minimum')}
+								</span>
+							</div>
+
+							{#if promo.max_discount}
+								<div class="flex items-center justify-between text-[11px]">
+									<span class="text-slate-500">{isBn ? 'সর্বোচ্চ ছাড়:' : 'Max Discount:'}</span>
+									<span class="font-bold text-emerald-600">{formatTaka(promo.max_discount)}</span>
+								</div>
+							{/if}
+
+							<!-- Usage Progress -->
+							<div class="space-y-1 pt-1">
+								<div class="flex items-center justify-between text-[11px]">
+									<span class="text-slate-500">{isBn ? 'ব্যবহার সংখ্যা:' : 'Redemptions:'}</span>
+									<span class="font-bold text-slate-800">
+										{formatNumber(promo.used_count || 0)} {promo.usage_limit ? `/ ${formatNumber(promo.usage_limit)}` : (isBn ? 'বার' : 'times')}
+									</span>
+								</div>
+								{#if promo.usage_limit}
+									{@const pct = Math.min(100, Math.round(((promo.used_count || 0) / promo.usage_limit) * 100))}
+									<div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+										<div class="h-full bg-[#5B4DFF] rounded-full transition-all" style="width: {pct}%"></div>
+									</div>
 								{/if}
 							</div>
-							<p class="text-[10px] text-slate-400 mt-0.5">
-								{new Date(promo.starts_at).toLocaleDateString('bn-BD')} - {new Date(promo.ends_at).toLocaleDateString('bn-BD')}
-								{#if promo.usage_limit} | {promo.used_count}/{promo.usage_limit} ব্যবহৃত{/if}
-							</p>
+
+							<!-- Validity Dates -->
+							<div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60 text-slate-500">
+								<span class="flex items-center gap-1">
+									<Calendar class="w-3.5 h-3.5 text-slate-400" />
+									{formatDate(promo.starts_at)} – {formatDate(promo.ends_at)}
+								</span>
+							</div>
 						</div>
 					</div>
-					<div class="flex items-center gap-2">
-						{#if isExpired}
-							<Badge class="bg-slate-100 text-slate-500 text-[10px]">মেয়াদ শেষ</Badge>
-						{:else}
-							<Badge class="{promo.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} text-[10px]">
-								{promo.is_active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
-							</Badge>
-						{/if}
-						<button class="p-1.5 hover:bg-slate-100 rounded-lg" onclick={() => togglePromo(promo.id, promo.is_active)}>
-							{#if promo.is_active}
-								<ToggleRight class="w-5 h-5 text-emerald-600" />
-							{:else}
-								<ToggleLeft class="w-5 h-5 text-slate-400" />
-							{/if}
-						</button>
-						<button class="p-1.5 hover:bg-red-50 rounded-lg text-red-500" onclick={() => deletePromo(promo.id)}>
-							<Trash2 class="w-4 h-4" />
-						</button>
+
+					<!-- Card Actions (Edit & Delete) -->
+					<div class="flex items-center justify-between pt-3 border-t border-slate-100">
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={() => goto(`/merchant/promotions/${promo.id}/edit`)}
+							class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 px-3.5 text-xs font-bold gap-1.5 cursor-pointer"
+						>
+							<Pencil class="w-3.5 h-3.5 text-slate-500" />
+							<span>{isBn ? 'এডিট করুন' : 'Edit'}</span>
+						</Button>
+
+						<Button
+							variant="ghost"
+							size="sm"
+							onclick={() => deletePromo(promo.id, promo.title)}
+							disabled={isBusy}
+							class="rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700 h-9 px-3 text-xs font-bold gap-1 cursor-pointer"
+						>
+							<Trash2 class="w-3.5 h-3.5" />
+							<span>{isBn ? 'মুছুন' : 'Delete'}</span>
+						</Button>
 					</div>
-				</div>
-			{:else}
-				<div class="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-					<Tag class="w-10 h-10 mx-auto mb-3 text-slate-300" />
-					<p class="text-sm text-slate-500">কোনো প্রমোশন নেই। নতুন তৈরি করুন!</p>
 				</div>
 			{/each}
 		</div>

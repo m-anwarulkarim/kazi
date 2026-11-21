@@ -38,12 +38,12 @@
 	} from 'lucide-svelte';
 
 	interface BlockedIP {
-		id: number;
+		id: string;
 		ip_address: string;
 		phone_number?: string;
 		block_type?: string;
 		reason: string;
-		blocked_by_id?: number;
+		blocked_by_id?: string;
 		blocked_by_name?: string;
 		created_at: string;
 		updated_at: string;
@@ -187,7 +187,7 @@
 		}
 	}
 
-	async function handleUnblock(id: number, ip: string) {
+	async function handleUnblock(id: string, ip: string) {
 		try {
 			const res = await api.delete(`/admin/security/blocked-ips/${id}`);
 			if (res.success) {

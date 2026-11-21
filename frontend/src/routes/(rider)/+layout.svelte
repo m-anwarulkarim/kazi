@@ -30,17 +30,25 @@
     ClipboardCheck,
     PanelLeftClose,
     PanelLeftOpen,
+    MapPin,
+    Volume2,
+    VolumeX,
+    Video,
   } from "lucide-svelte";
+  import { notificationSound, NOTIFICATION_SOUND_EVENT } from "$lib/utils/notification-sound";
+  import { initPushNotifications } from "$lib/utils/push-notifications";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { setMode } from "mode-watcher";
+  import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
 
   let { children }: LayoutProps = $props();
 
   let authChecked = $state(false);
+  let roleRefreshTried = false;
   let isLoginPage = $derived(page.url.pathname === "/rider/login");
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/rider/onboarding"));
 
@@ -87,11 +95,14 @@
       goto(`/rider/login?redirect=${encodeURIComponent(pathname)}`, {
         replaceState: true,
       });
-    } else if (!rider) {
-      toast.error(
-        i18n.isBangla ? "রাইডার অ্যাক্সেস নেই" : "Rider access required",
-      );
-      goto("/rider/login", { replaceState: true });
+    } else if (!rider && !roleRefreshTried) {
+      // The role saved in this browser can be older than the database: a rider approved after
+      // this session started still looks like a customer here. Ask the server once (this also
+      // issues a fresh token with the new role) before showing the "apply" screen.
+      roleRefreshTried = true;
+      auth.refreshProfile().finally(() => {
+        authChecked = true;
+      });
     } else {
       authChecked = true;
     }
@@ -122,8 +133,10 @@
   let rider = $state<RiderProfile | null>(null);
   let isOnline = $state(false);
   let isTogglingDuty = $state(false);
+  let soundEnabled = $state(notificationSound.enabled);
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
+  let openSubmenu = $state<string | null>(null);
 
   function vehicleLabel(v?: string): string {
     const bn = i18n.isBangla;
@@ -220,6 +233,18 @@
       icon: ShieldAlert,
       badge: null,
     },
+    {
+      title: i18n.isBangla ? "Working Zone" : "Working Zone",
+      href: "/rider/working-zone",
+      icon: MapPin,
+      badge: "GPS",
+    },
+    {
+      title: i18n.isBangla ? "রাইডার একাডেমি" : "Rider Academy",
+      href: "/rider/tutorials",
+      icon: Video,
+      badge: i18n.isBangla ? "নতুন" : "NEW",
+    },
   ]);
 
   function isActive(href: string): boolean {
@@ -280,6 +305,8 @@
               ? "আপনি এখন অন-ডিউটি! নতুন অর্ডারের নোটিফিকেশন পাবেন"
               : "You are now On-Duty! Receiving live delivery requests",
           );
+          // Auto-prompt push notification permission and register FCM token
+          initPushNotifications().catch(() => {});
         } else {
           toast.warning(
             i18n.isBangla
@@ -349,9 +376,16 @@
         }
       }
     };
+    const handleSoundEvent = (e: Event) => {
+      const d = (e as CustomEvent<{ enabled: boolean }>).detail;
+      if (typeof d?.enabled === "boolean") soundEnabled = d.enabled;
+    };
+    window.addEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
+
     window.addEventListener("kazi:rider-duty-changed", handleDutyEvent);
     window.addEventListener("rider-duty-changed", handleDutyEvent);
     return () => {
+      window.removeEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
       window.removeEventListener("kazi:rider-duty-changed", handleDutyEvent);
       window.removeEventListener("rider-duty-changed", handleDutyEvent);
     };
@@ -406,248 +440,73 @@
       {@render children()}
     </main>
   </div>
+{:else if !auth.isRider}
+  <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
+    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+      <a href="/" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
+          <Bike class="w-5 h-5" />
+        </div>
+        <div>
+          <span class="font-black text-slate-900 tracking-tight text-sm">KAZI RIDER PORTAL</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রাইডার ফ্লিট প্ল্যাটফর্ম' : 'Rider Fleet Platform'}</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-3">
+        <LanguageSwitcher />
+        <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
+          <LogOut class="w-3.5 h-3.5 mr-1.5" />
+          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+        </Button>
+      </div>
+    </header>
+    <main class="max-w-xl mx-auto w-full p-6 sm:p-8 flex-1 flex items-center justify-center">
+      <div class="bg-white border border-slate-200/80 rounded-3xl p-8 shadow-sm text-center space-y-5 w-full">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto text-emerald-600">
+          <Bike class="w-8 h-8" />
+        </div>
+        <div class="space-y-2">
+          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            {i18n.isBangla ? 'রাইডার পার্টনার হতে আবেদন করুন' : 'Apply to become a rider partner'}
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            {i18n.isBangla
+              ? 'আপনার অ্যাকাউন্টটি বর্তমানে সাধারণ গ্রাহক হিসেবে সক্রিয়। রাইডার ড্যাশবোর্ড ও ডেলিভারি টুল ব্যবহার করতে রাইডার অনবোর্ডিং আবেদন সম্পন্ন করুন।'
+              : 'You are currently logged in as a customer. To access the rider dashboard and tools, please apply to become a rider partner.'}
+          </p>
+        </div>
+        <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <a
+            href="/rider/onboarding"
+            class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
+          >
+            <Bike class="w-4 h-4" />
+            <span>{i18n.isBangla ? 'রাইডার আবেদন ফরম খুলুন' : 'Apply to become a rider'}</span>
+          </a>
+          <a
+            href="/"
+            class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+          >
+            <span>{i18n.isBangla ? 'মূল সাইটে ফিরুন' : 'Back to Home'}</span>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
 {:else}
   <div
     class="min-h-screen bg-[#F8F9FD] flex font-sans text-slate-800"
     data-portal-root="true"
   >
-    <!-- Desktop Sidebar (Unified Mini Icon-Rail <-> Full Design across Admin, Merchant & Rider) -->
-    <aside
-      class="hidden lg:flex flex-col bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30 shadow-xs select-none transition-all duration-200 ease-out {sidebarOpen
-        ? 'w-72'
-        : 'w-20'}"
-    >
-      <!-- Brand Header -->
-      <div
-        class="h-18 flex items-center {sidebarOpen
-          ? 'justify-between px-5'
-          : 'justify-center px-2'} border-b border-slate-100 shrink-0"
-      >
-        <a
-          href="/rider"
-          class="flex items-center gap-3 min-w-0"
-          title={t("rider_express")}
-        >
-          <div
-            class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0"
-          >
-            <Bike class="w-5 h-5" />
-          </div>
-          {#if sidebarOpen}
-            <div class="flex flex-col min-w-0">
-              <span
-                class="font-extrabold text-slate-900 tracking-tight text-[15px] leading-tight truncate"
-              >
-                {t("rider_express")}
-              </span>
-              <span
-                class="text-[11px] text-slate-400 font-medium truncate mt-0.5"
-              >
-                {t("logistics_portal")}
-              </span>
-            </div>
-          {/if}
-        </a>
-        {#if sidebarOpen}
-          <Badge
-            class="{isOnline
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-slate-100 text-slate-600 border-slate-200'} text-[10px] font-bold px-2 py-0.5 shrink-0"
-          >
-            <span
-              class="w-1.5 h-1.5 rounded-full {isOnline
-                ? 'bg-emerald-500 animate-pulse'
-                : 'bg-slate-400'} mr-1"
-            ></span>
-            {isOnline ? t("on_duty") : t("off_duty")}
-          </Badge>
-        {/if}
-      </div>
-
-      <!-- Navigation Items -->
-      <div
-        class="flex-1 overflow-y-auto {sidebarOpen
-          ? 'px-4 py-4'
-          : 'px-2.5 py-3'} space-y-1.5 custom-scrollbar"
-      >
-        {#if sidebarOpen}
-          <div
-            class="px-3 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider"
-          >
-            {t("rider_ops")}
-          </div>
-        {/if}
-        {#each NAV_ITEMS as item}
-          {@const active = isActive(item.href)}
-          <a
-            href={item.href}
-            title={item.title}
-            class="{sidebarOpen
-              ? 'w-full justify-between px-3.5 py-2.5'
-              : 'w-11 h-11 mx-auto justify-center px-0'} flex items-center rounded-xl text-sm transition-all group {active
-              ? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25 font-bold'
-              : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
-          >
-            <div
-              class="flex items-center {sidebarOpen
-                ? 'gap-3 min-w-0'
-                : 'justify-center'}"
-            >
-              <item.icon
-                class="w-[18px] h-[18px] stroke-[2] shrink-0 {active
-                  ? 'text-white'
-                  : 'text-slate-500 group-hover:text-slate-800'}"
-              />
-              {#if sidebarOpen}
-                <span class="truncate tracking-tight">{item.title}</span>
-              {/if}
-            </div>
-            {#if sidebarOpen && item.badge}
-              <span
-                class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[#ECEAFE] text-[#5B4DFF]'}"
-              >
-                {item.badge}
-              </span>
-            {/if}
-          </a>
-        {/each}
-
-        <Separator class="my-4 bg-slate-100" />
-
-        <!-- Shift Toggle Section in Sidebar -->
-        {#if sidebarOpen}
-          <div
-            class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3"
-          >
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <Power
-                  class="w-4 h-4 {isOnline
-                    ? 'text-emerald-500'
-                    : 'text-slate-400'}"
-                />
-                <span class="text-xs font-bold text-slate-800"
-                  >{t("shift_duty_mode")}</span
-                >
-              </div>
-              <Switch
-                checked={isOnline}
-                onCheckedChange={toggleDutyShift}
-                disabled={isTogglingDuty}
-              />
-            </div>
-            <p class="text-[11px] text-slate-500 leading-snug">
-              {isOnline ? t("duty_online_msg") : t("duty_offline_msg")}
-            </p>
-          </div>
-        {:else}
-          <div class="flex justify-center">
-            <button
-              type="button"
-              onclick={toggleDutyShift}
-              disabled={isTogglingDuty}
-              title="{t('shift_duty_mode')} ({isOnline
-                ? t('on_duty')
-                : t('off_duty')})"
-              class="w-11 h-11 rounded-xl border flex items-center justify-center transition-colors cursor-pointer {isOnline
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                : 'bg-slate-50 border-slate-200/80 text-slate-400 hover:text-slate-600'}"
-            >
-              <Power class="w-[18px] h-[18px]" />
-            </button>
-          </div>
-        {/if}
-      </div>
-
-      <!-- Rider Profile Footer & Bottom Actions (Website + Logout) -->
-      {#if sidebarOpen}
-        <div class="border-t border-slate-100 bg-white shrink-0">
-          <div
-            class="px-4 py-3 flex items-center justify-between border-b border-slate-100/70"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <Avatar class="w-8 h-8 border border-slate-200/80 shrink-0">
-                <AvatarFallback
-                  class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs"
-                >
-                  {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div class="flex flex-col text-left min-w-0">
-                <span class="text-xs font-bold text-slate-900 truncate">
-                  {auth.user?.full_name || (i18n.isBangla ? "রাইডার" : "Rider")}
-                </span>
-                <div
-                  class="flex items-center gap-1 text-[10px] text-slate-500 font-medium"
-                >
-                  <span>{vehicleLabel(rider?.vehicle_type)}</span>
-                  <span>•</span>
-                  <span class="text-amber-500 flex items-center font-bold">
-                    {formatNumber(
-                      rider?.rating_avg ? rider.rating_avg.toFixed(1) : "0.0",
-                    )}
-                    <Star class="w-2.5 h-2.5 fill-amber-500 ml-0.5 inline" />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Website View & Logout -->
-          <div class="p-3.5 flex items-center justify-between text-sm">
-            <a
-              href="/"
-              target="_blank"
-              class="flex items-center gap-2 text-slate-700 hover:text-[#5B4DFF] px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors font-semibold"
-            >
-              <Eye class="w-4 h-4" />
-              <span>{t("admin_website")}</span>
-            </a>
-
-            <button
-              type="button"
-              onclick={handleLogout}
-              class="flex items-center gap-2 text-rose-600 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors font-bold cursor-pointer"
-            >
-              <LogOut class="w-4 h-4" />
-              <span>{t("logout")}</span>
-            </button>
-          </div>
-        </div>
-      {:else}
-        <div
-          class="p-2.5 border-t border-slate-100 bg-white flex flex-col items-center gap-1.5 shrink-0"
-        >
-          <a href="/rider/profile" title={auth.user?.full_name || t("profile")}>
-            <Avatar class="w-9 h-9 border border-slate-200/80">
-              <AvatarFallback
-                class="bg-[#5B4DFF]/10 text-[#5B4DFF] font-bold text-xs"
-              >
-                {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-          </a>
-          <a
-            href="/"
-            target="_blank"
-            title={t("admin_website")}
-            class="w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 transition-colors"
-          >
-            <Eye class="w-[18px] h-[18px]" />
-          </a>
-          <button
-            type="button"
-            onclick={handleLogout}
-            title={t("logout")}
-            class="w-11 h-11 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            <LogOut class="w-[18px] h-[18px]" />
-          </button>
-        </div>
-      {/if}
-    </aside>
+    <!-- Desktop Sidebar (Admin Style with Search, Badges & Groups) -->
+    <RiderSidebar
+      bind:openSubmenu
+      {sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+      {isOnline}
+      {isTogglingDuty}
+      onToggleDuty={toggleDutyShift}
+    />
 
     <!-- Mobile Sidebar Drawer -->
     {#if mobileMenuOpen}
@@ -850,6 +709,32 @@
 
           <button
             type="button"
+            onclick={async () => {
+              const next = await notificationSound.toggle();
+              soundEnabled = next;
+              toast.success(
+                next
+                  ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু করা হয়েছে' : 'Sound alerts enabled')
+                  : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ করা হয়েছে' : 'Sound alerts muted')
+              );
+            }}
+            class="w-8 h-8 rounded-full {soundEnabled
+              ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-2xs'
+              : 'bg-slate-100/90 text-slate-400'} flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+            title={soundEnabled
+              ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু (মিউট করতে ক্লিক করুন)' : 'Sound alerts on (click to mute)')
+              : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ (চালু করতে ক্লিক করুন)' : 'Sound alerts muted (click to enable)')}
+            aria-label="Toggle Sound Alert"
+          >
+            {#if soundEnabled}
+              <Volume2 class="w-4 h-4" />
+            {:else}
+              <VolumeX class="w-4 h-4" />
+            {/if}
+          </button>
+
+          <button
+            type="button"
             onclick={toggleDutyShift}
             class="w-8 h-8 rounded-full {isOnline
               ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
@@ -935,12 +820,14 @@
 
         <!-- Top Actions -->
         <div class="flex items-center gap-2.5">
-          <div
-            class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600"
+          <a
+            href="/rider/working-zone"
+            class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] transition-colors"
+            title={i18n.isBangla ? "Working Zone সেট করুন" : "Set Working Zone"}
           >
-            <Compass class="w-4 h-4 text-[#5B4DFF]" />
+            <MapPin class="w-4 h-4 text-[#5B4DFF]" />
             <span>{t("gps_tracking_active")}</span>
-          </div>
+          </a>
 
           <div
             class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80"
@@ -957,6 +844,34 @@
               disabled={isTogglingDuty}
             />
           </div>
+
+          <button
+            type="button"
+            onclick={async () => {
+              const next = await notificationSound.toggle();
+              soundEnabled = next;
+              toast.success(
+                next
+                  ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু করা হয়েছে' : 'Sound alerts enabled')
+                  : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ করা হয়েছে' : 'Sound alerts muted')
+              );
+            }}
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer {soundEnabled
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+              : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'}"
+            title={soundEnabled
+              ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু (মিউট করতে ক্লিক করুন)' : 'Sound alerts on (click to mute)')
+              : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ (চালু করতে ক্লিক করুন)' : 'Sound alerts muted (click to enable)')}
+            aria-label="Toggle Sound Alert"
+          >
+            {#if soundEnabled}
+              <Volume2 class="w-4 h-4 text-emerald-600" />
+              <span class="hidden xl:inline">{i18n.isBangla ? 'সাউন্ড সক্রিয়' : 'Sound ON'}</span>
+            {:else}
+              <VolumeX class="w-4 h-4 text-slate-400" />
+              <span class="hidden xl:inline">{i18n.isBangla ? 'সাউন্ড বন্ধ' : 'Sound Muted'}</span>
+            {/if}
+          </button>
 
           <LanguageSwitcher variant="pill" />
 

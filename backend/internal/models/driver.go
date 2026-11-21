@@ -26,6 +26,11 @@ type Driver struct {
 	TotalEarnings      int64      `gorm:"default:0" json:"total_earnings"`
 	CurrentLocation    *GeoPoint  `gorm:"type:geography(Point,4326)" json:"current_location,omitempty"`
 	LastLocationUpdate *time.Time `json:"last_location_update,omitempty"`
+	BaseLat            *float64   `gorm:"column:base_lat" json:"base_lat,omitempty"`
+	BaseLng            *float64   `gorm:"column:base_lng" json:"base_lng,omitempty"`
+	BaseRadiusM        *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
+	BaseZoneName       *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
+	BaseZoneSetAt      *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
 	SOSContactName     *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
 	SOSContactPhone    *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`
 	BankAccount        JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`

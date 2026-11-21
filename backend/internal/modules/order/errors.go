@@ -118,6 +118,8 @@ func OrderErrorStatus(err error) (int, string) {
 		return http.StatusConflict, msgTooManyOpenOrders
 	case errors.Is(err, ErrReviewExists):
 		return http.StatusConflict, msgReviewExists
+	case errors.Is(err, ErrAwaitingPayment):
+		return http.StatusConflict, ErrAwaitingPayment.Error()
 	case errors.As(err, &trErr):
 		return http.StatusConflict, trErr.Msg
 	}

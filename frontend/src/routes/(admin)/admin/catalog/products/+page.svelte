@@ -26,7 +26,6 @@
     Layers,
     Store,
     TrendingUp,
-    AlertTriangle,
     Eye,
     Trash2,
     Filter,
@@ -172,16 +171,6 @@
     return filteredProducts.slice(start, start + pageSize);
   });
 
-  // KPI Stats derivations
-  let totalCount = $derived(products.length);
-  let availableCount = $derived(products.filter((p) => p.is_available).length);
-  let outOfStockCount = $derived(
-    products.filter(
-      (p) => !p.is_available || (p.track_stock && (p.stock_quantity ?? 0) <= 0),
-    ).length,
-  );
-  let uniqueStoresCount = $derived(stores.length);
-
   // Instant toggle availability
   async function handleToggleAvailability(prod: ProductItem) {
     togglingId = prod.id;
@@ -283,94 +272,6 @@
       </a>
     </div>
   </div>
-
-  <!-- 1. Top KPI Summary Cards -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <!-- Total Products -->
-    <Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white p-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <p
-            class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
-          >
-            {t("admin_prod_total")}
-          </p>
-          <p class="text-2xl font-black text-slate-900 mt-0.5">
-            {formatNumber(totalCount)}
-            <span class="text-xs font-medium text-slate-500"
-              >{t("admin_unit_pcs")}</span
-            >
-          </p>
-        </div>
-        <div
-          class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center"
-        >
-          <Package class="w-5 h-5" />
-        </div>
-      </div>
-    </Card>
-
-    <!-- Active Products -->
-    <Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white p-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <p
-            class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
-          >
-            {t("admin_prod_in_stock")}
-          </p>
-          <p class="text-2xl font-black text-emerald-600 mt-0.5">
-            {formatNumber(availableCount)}
-            <span class="text-xs font-medium text-slate-500"
-              >{t("admin_unit_pcs")}</span
-            >
-          </p>
-        </div>
-        <div
-          class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"
-        >
-          <CheckCircle2 class="w-5 h-5" />
-        </div>
-      </div>
-    </Card>
-
-    <!-- Out of Stock / Inactive -->
-    <Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white p-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <p
-            class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
-          >
-            {t("admin_prod_out_stock")}
-          </p>
-          <p class="text-2xl font-black text-rose-600 mt-0.5">
-            {formatNumber(outOfStockCount)}
-            <span class="text-xs font-medium text-slate-500"
-              >{t("admin_unit_pcs")}</span
-            >
-          </p>
-        </div>
-        <div
-          class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"
-        >
-          <AlertTriangle class="w-5 h-5" />
-        </div>
-      </div>
-    </Card>
-
-		<!-- Active Stores -->
-		<Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white p-4">
-			<div class="flex items-center justify-between">
-				<div>
-					<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('admin_prod_active_stores')}</p>
-					<p class="text-2xl font-black text-slate-900 mt-0.5">{formatNumber(uniqueStoresCount)} <span class="text-xs font-medium text-slate-500">{t('admin_unit_stores')}</span></p>
-				</div>
-				<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-					<Store class="w-5 h-5" />
-				</div>
-			</div>
-		</Card>
-	</div>
 
   <!-- 2. Filter & Search Toolbar -->
   <Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white">

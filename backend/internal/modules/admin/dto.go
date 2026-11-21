@@ -88,6 +88,8 @@ type OrderListQuery struct {
 	Page          int    `json:"page"`
 	Limit         int    `json:"limit"`
 	IsExport      bool   `json:"is_export"`
+	// Archived: false (default) hides archived orders, true lists only archived ones.
+	Archived bool `json:"archived"`
 }
 
 type OrderListResponse struct {
@@ -140,6 +142,7 @@ type CustomerFraudProfile struct {
 type AdminOrderDetailResponse struct {
 	ID                uuid.UUID                `json:"id"`
 	OrderNumber       string                   `json:"order_number"`
+	Archived          bool                     `json:"archived"`
 	Status            string                   `json:"status"`
 	OrderType         string                   `json:"order_type"`
 	Subtotal          float64                  `json:"subtotal"`
@@ -210,20 +213,24 @@ type BookCourierRequest struct {
 }
 
 type ProductFormInput struct {
-	MerchantID  uuid.UUID  `json:"merchant_id" validate:"required"`
-	CategoryID  *uuid.UUID `json:"category_id"`
-	Name        string     `json:"name" validate:"required,min=2,max=150"`
-	Description string     `json:"description"`
-	ImageURL    string     `json:"image_url"`
-	BasePrice   float64    `json:"base_price" validate:"required,gt=0"`
-	CompareAt   float64    `json:"compare_at_price"`
-	CostPrice   float64    `json:"cost_price"`
-	SKU         string     `json:"sku"`
-	StockQty    *int       `json:"stock_quantity"`
-	TrackStock  bool       `json:"track_stock"`
-	IsAvailable bool       `json:"is_available"`
-	DietaryTags []string   `json:"dietary_tags"`
-	SortOrder   int        `json:"sort_order"`
+	MerchantID    uuid.UUID  `json:"merchant_id" validate:"required"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Name          string     `json:"name" validate:"required,min=2,max=150"`
+	NameBn        string     `json:"name_bn"`
+	Description   string     `json:"description"`
+	DescriptionBn string     `json:"description_bn"`
+	ImageURL      string     `json:"image_url"`
+	BasePrice     float64    `json:"base_price" validate:"required,gt=0"`
+	CompareAt     float64    `json:"compare_at_price"`
+	CostPrice     float64    `json:"cost_price"`
+	SKU           string     `json:"sku"`
+	StockQty      *int       `json:"stock_quantity"`
+	TrackStock    bool       `json:"track_stock"`
+	IsAvailable   bool       `json:"is_available"`
+	IsFeatured    bool       `json:"is_featured"`
+	PrepTimeMin   *int       `json:"prep_time_min"`
+	DietaryTags   []string   `json:"dietary_tags"`
+	SortOrder     int        `json:"sort_order"`
 }
 
 type CategoryFormInput struct {

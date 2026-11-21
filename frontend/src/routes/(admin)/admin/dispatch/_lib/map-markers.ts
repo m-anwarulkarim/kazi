@@ -69,7 +69,7 @@ const AWAITING = '#EF4444';
 
 function awaitingRow(awaiting: boolean): string {
 	return awaiting
-		? `<div style="color:#DC2626;font-weight:800;">${i18n.isBangla ? '⚠ রাইডার দরকার' : '⚠ Awaiting rider'}</div>`
+		? `<div style="color:#DC2626;font-weight:800;">${i18n.isBangla ? 'রাইডার আবশ্যক' : 'Awaiting rider'}</div>`
 		: '';
 }
 
@@ -92,7 +92,7 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 		const color = stale ? `${base}66` : base;
 		const load = driverWorkload(d);
 		const phoneHtml = d.phone
-			? `<div style="margin-top:4px;"><a href="tel:${escapeHtml(d.phone)}" style="color:#5B4DFF;font-weight:700;text-decoration:underline;">📞 ${escapeHtml(d.phone)}</a></div>`
+			? `<div style="margin-top:4px;"><a href="tel:${escapeHtml(d.phone)}" style="color:#5B4DFF;font-weight:700;text-decoration:underline;">Tel: ${escapeHtml(d.phone)}</a></div>`
 			: '';
 		const plate = d.vehicle_number ? ` · ${escapeHtml(d.vehicle_number)}` : '';
 		const seen = stale

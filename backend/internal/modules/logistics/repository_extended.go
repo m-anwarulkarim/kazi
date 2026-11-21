@@ -12,6 +12,8 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"net/http"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -51,9 +53,15 @@ func (r *logisticsRepository) ListOnboardingApplications(ctx context.Context, st
 		limit = 25
 	}
 	q := r.db.WithContext(ctx).Model(&models.DriverOnboardingApplication{})
+	// Archived applications are hidden everywhere except the pseudo status "archived".
+	if statusFilter == "archived" {
+		q = q.Where("archived_at IS NOT NULL")
+	} else {
+		q = q.Where("archived_at IS NULL")
+	}
 	switch statusFilter {
-	case "", "all":
-		// no filter
+	case "", "all", "archived":
+		// no status filter
 	case "pending_all":
 		q = q.Where("status IN ('pending','documents_uploaded','under_review')")
 	default:
@@ -75,22 +83,115 @@ func (r *logisticsRepository) ListActiveCities(ctx context.Context) ([]models.Ci
 	return cities, err
 }
 
-func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID) error {
+func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID, force bool, reason string, nidVerified bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var app models.DriverOnboardingApplication
-		if err := tx.First(&app, "id = ?", appID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&app, "id = ?", appID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Driver onboarding application not found | ড্রাইভার অনবোর্ডিং আবেদন পাওয়া যায়নি")
+			}
 			return err
 		}
+
+		// Idempotent: double-approval returns nil
 		if app.Status == models.OnboardingApproved {
-			return nil // idempotent
+			return nil
+		}
+
+		// 1) Mandatory documents: nid_front, nid_back, license, vehicle_photo, selfie
+		var missing []string
+		if app.NIDFrontURL == nil || strings.TrimSpace(*app.NIDFrontURL) == "" {
+			missing = append(missing, "nid_front")
+		}
+		if app.NIDBackURL == nil || strings.TrimSpace(*app.NIDBackURL) == "" {
+			missing = append(missing, "nid_back")
+		}
+		if app.LicenseURL == nil || strings.TrimSpace(*app.LicenseURL) == "" {
+			missing = append(missing, "license")
+		}
+		if app.VehiclePhotoURL == nil || strings.TrimSpace(*app.VehiclePhotoURL) == "" {
+			missing = append(missing, "vehicle_photo")
+		}
+		if app.SelfieURL == nil || strings.TrimSpace(*app.SelfieURL) == "" {
+			missing = append(missing, "selfie")
+		}
+
+		isForceAudit := false
+		if len(missing) > 0 {
+			var reviewer models.User
+			if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
+				return newLogisticsUserErr(http.StatusUnauthorized, "unauthorized", "Reviewer user not found | পর্যালোচক পাওয়া যায়নি")
+			}
+
+			if !force {
+				return newLogisticsUserErrData(http.StatusConflict, "documents_missing", "Mandatory documents are missing | প্রয়োজনীয় কাগজপত্র আপলোড করা হয়নি", map[string]interface{}{
+					"missing": missing,
+				})
+			}
+
+			if reviewer.Role != "super_admin" {
+				return newLogisticsUserErr(http.StatusForbidden, "super_admin_required", "Only super admin can force approve missing documents | শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন")
+			}
+
+			cleanReason := strings.TrimSpace(reason)
+			if cleanReason == "" {
+				return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "A reason is required to force approve with missing documents | অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে কারণ উল্লেখ করা আবশ্যক")
+			}
+
+			isForceAudit = true
+		}
+
+		// 6) Duplicate protection:
+		// NID duplicate check against approved partners
+		if app.NIDNumber != nil && strings.TrimSpace(*app.NIDNumber) != "" {
+			cleanNID := strings.TrimSpace(*app.NIDNumber)
+
+			var dupDriverCount int64
+			_ = tx.Model(&models.Driver{}).
+				Where("nid_number = ? AND is_verified = true AND user_id != ?", cleanNID, app.UserID).
+				Count(&dupDriverCount).Error
+
+			var dupDriverAppCount int64
+			_ = tx.Model(&models.DriverOnboardingApplication{}).
+				Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
+				Count(&dupDriverAppCount).Error
+
+			var dupMerchantCount int64
+			_ = tx.Model(&models.MerchantOnboardingApplication{}).
+				Where("nid_number = ? AND status = 'approved' AND user_id != ?", cleanNID, app.UserID).
+				Count(&dupMerchantCount).Error
+
+			if dupDriverCount > 0 || dupDriverAppCount > 0 || dupMerchantCount > 0 {
+				return newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already in use by another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন")
+			}
+		}
+
+		// Vehicle duplicate check against verified drivers
+		if app.VehicleNumber != nil && strings.TrimSpace(*app.VehicleNumber) != "" {
+			cleanVehicle := strings.TrimSpace(*app.VehicleNumber)
+
+			var dupVehicleCount int64
+			_ = tx.Model(&models.Driver{}).
+				Where("LOWER(TRIM(vehicle_number)) = LOWER(TRIM(?)) AND is_verified = true AND user_id != ?", cleanVehicle, app.UserID).
+				Count(&dupVehicleCount).Error
+
+			var dupVehicleAppCount int64
+			_ = tx.Model(&models.DriverOnboardingApplication{}).
+				Where("LOWER(TRIM(vehicle_number)) = LOWER(TRIM(?)) AND status = 'approved' AND user_id != ?", cleanVehicle, app.UserID).
+				Count(&dupVehicleAppCount).Error
+
+			if dupVehicleCount > 0 || dupVehicleAppCount > 0 {
+				return newLogisticsUserErr(http.StatusConflict, "vehicle_in_use", "Vehicle number is already in use by another verified driver | এই গাড়ির নম্বরটি ইতিমধ্যে অন্য একজন ভেরিফায়েড ড্রাইভার ব্যবহার করছেন")
+			}
 		}
 
 		now := time.Now().UTC()
 		if err := tx.Model(&app).Updates(map[string]interface{}{
-			"status":      models.OnboardingApproved,
-			"reviewed_by": reviewerID,
-			"reviewed_at": now,
-			"updated_at":  now,
+			"status":           models.OnboardingApproved,
+			"reviewed_by":      reviewerID,
+			"rejection_reason": nil,
+			"reviewed_at":      now,
+			"updated_at":       now,
 		}).Error; err != nil {
 			return err
 		}
@@ -114,7 +215,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		}
 		docBytes, _ := json.Marshal(docMap)
 
-		// Upsert driver profile safely (prevents duplicate user_id crash)
+		// 2) rider approval: nid_verified becomes true only if the admin request explicitly sends nid_verified:true (default false); is_verified stays true only after approval.
 		var existing models.Driver
 		findErr := tx.Where("user_id = ?", app.UserID).First(&existing).Error
 		if errors.Is(findErr, gorm.ErrRecordNotFound) {
@@ -125,7 +226,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				LicenseNumber: app.LicenseNumber,
 				LicenseExpiry: app.LicenseExpiry,
 				NIDNumber:     app.NIDNumber,
-				NIDVerified:   true,
+				NIDVerified:   nidVerified,
 				Documents:     models.JSON(docBytes),
 				CityID:        app.CityID,
 				Status:        models.DriverStatusOffline,
@@ -141,7 +242,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				"license_number": app.LicenseNumber,
 				"license_expiry": app.LicenseExpiry,
 				"nid_number":     app.NIDNumber,
-				"nid_verified":   true,
+				"nid_verified":   nidVerified,
 				"documents":      models.JSON(docBytes),
 				"city_id":        app.CityID,
 				"is_verified":    true,
@@ -153,11 +254,37 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			return findErr
 		}
 
-		// Upgrade customer role -> driver (never downgrade admin/super_admin)
-		return tx.Exec(`
+		// 4) Upgrade customer role -> driver only (never downgrade admin/super_admin; if already driver/merchant keep it)
+		if err := tx.Exec(`
 			UPDATE users
 			SET role = 'driver', updated_at = now()
-			WHERE id = ? AND role = 'customer'`, app.UserID).Error
+			WHERE id = ? AND role = 'customer'`, app.UserID).Error; err != nil {
+			return err
+		}
+		// One account has exactly one role. If the account already holds another partner role
+		// (for example merchant) the update above changed nothing and the new driver could never
+		// open the rider portal, so refuse instead of approving a dead account.
+		var roleNow string
+		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&roleNow).Error; err != nil {
+			return err
+		}
+		if roleNow != "driver" {
+			return newLogisticsUserErr(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account | আবেদনকারীর অ্যাকাউন্টে আগে থেকেই অন্য রোল আছে, তাই অনুমোদন দিলেও প্রবেশাধিকার পাবেন না। তাঁকে আলাদা অ্যাকাউন্টে আবেদন করতে বলুন")
+		}
+
+		// Audit trail logging for force approval
+		if isForceAudit {
+			var reviewer models.User
+			_ = tx.First(&reviewer, "id = ?", reviewerID).Error
+			_ = tx.Exec(`
+				INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
+				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+			`, reviewerID, reviewer.FullName, reviewer.Role, "FORCE_APPROVE_ONBOARDING",
+				fmt.Sprintf("Force approved rider application with missing docs: %s. Reason: %s", strings.Join(missing, ", "), strings.TrimSpace(reason)),
+				"driver_onboarding", app.ID.String(), "FORCE_APPROVED", "bg-amber-100 text-amber-800 border-amber-300").Error
+		}
+
+		return nil
 	})
 }
 

@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,39 +11,71 @@ import (
 )
 
 // NewSenderFromConfig builds the FCM v1 sender from FIREBASE_PROJECT_ID and
-// FIREBASE_SERVICE_ACCOUNT_JSON (raw JSON or a file path). It always returns a usable
-// Sender, falling back to the log sender when credentials are missing or invalid, so
-// the API and the worker behave identically.
+// FIREBASE_SERVICE_ACCOUNT_JSON (raw JSON or a file path). It automatically discovers
+// serviceAccountKey.json at the repository root if not explicitly configured.
+// It falls back to the log sender with a clear warning when credentials are not available.
 func NewSenderFromConfig(ctx context.Context, projectID, serviceAccount string, log *zap.Logger) Sender {
-	if projectID == "" || serviceAccount == "" {
-		log.Info("Push: log (development)")
-		return NewLogSender()
-	}
 	var saJSON []byte
-	if strings.HasPrefix(strings.TrimSpace(serviceAccount), "{") {
-		saJSON = []byte(serviceAccount)
-	} else {
-		data, err := os.ReadFile(serviceAccount)
-		if err != nil {
-			for _, c := range []string{
-				filepath.Join("backend", serviceAccount),
-				filepath.Join("..", serviceAccount),
-			} {
-				if d, e := os.ReadFile(c); e == nil {
-					data, err = d, nil
-					break
+	if serviceAccount != "" {
+		if strings.HasPrefix(strings.TrimSpace(serviceAccount), "{") {
+			saJSON = []byte(serviceAccount)
+		} else {
+			data, err := os.ReadFile(serviceAccount)
+			if err != nil {
+				for _, c := range []string{
+					filepath.Join("backend", serviceAccount),
+					filepath.Join("..", serviceAccount),
+					filepath.Join("../..", serviceAccount),
+				} {
+					if d, e := os.ReadFile(c); e == nil {
+						data, err = d, nil
+						break
+					}
 				}
 			}
+			if err == nil {
+				saJSON = data
+			}
 		}
-		if err != nil {
-			log.Warn("Push: failed to read FIREBASE_SERVICE_ACCOUNT_JSON file, falling back to log sender", zap.Error(err))
-		}
-		saJSON = data
 	}
+
+	// Auto-discover serviceAccountKey.json from known project locations if not explicitly configured
 	if len(saJSON) == 0 {
-		log.Info("Push: log (development)")
+		candidates := []string{
+			"serviceAccountKey.json",
+			filepath.Join("..", "serviceAccountKey.json"),
+			filepath.Join("../..", "serviceAccountKey.json"),
+			filepath.Join("backend", "serviceAccountKey.json"),
+		}
+		for _, c := range candidates {
+			if d, err := os.ReadFile(c); err == nil && len(d) > 0 {
+				saJSON = d
+				log.Info("Push: auto-discovered serviceAccountKey.json", zap.String("path", c))
+				break
+			}
+		}
+	}
+
+	if len(saJSON) == 0 {
+		log.Warn("Push: Firebase credentials not found, running in development log sender mode")
 		return NewLogSender()
 	}
+
+	// Auto-extract project_id from service account JSON if not explicitly provided
+	if projectID == "" {
+		var parsed struct {
+			ProjectID string `json:"project_id"`
+		}
+		if err := json.Unmarshal(saJSON, &parsed); err == nil && parsed.ProjectID != "" {
+			projectID = parsed.ProjectID
+		}
+	}
+
+	if projectID == "" {
+		log.Warn("Push: Firebase projectID missing, falling back to log sender")
+		return NewLogSender()
+	}
+
 	sender, err := NewFCMSender(ctx, projectID, saJSON)
 	if err != nil {
 		log.Warn("Push: FCM v1 init failed, falling back to log sender", zap.Error(err))

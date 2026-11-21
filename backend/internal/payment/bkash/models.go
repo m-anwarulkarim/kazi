@@ -114,6 +114,25 @@ type RefundPaymentResponse struct {
 	CompletedTime     string `json:"completedTime"`
 }
 
+// DisburseRequest is sent to /tokenized/checkout/payment/disburse for B2C payouts.
+type DisburseRequest struct {
+	ReceiverMSISDN        string `json:"receiverMSISDN"`
+	Amount                string `json:"amount"`                // e.g. "100.00"
+	MerchantInvoiceNumber string `json:"merchantInvoiceNumber"` // unique; use the payout UUID
+}
+
+// DisburseResponse is returned by /tokenized/checkout/payment/disburse
+type DisburseResponse struct {
+	StatusCode            string `json:"statusCode"`
+	StatusMessage         string `json:"statusMessage"`
+	TrxID                 string `json:"trxID"`
+	ReceiverMSISDN        string `json:"receiverMSISDN"`
+	Amount                string `json:"amount"`
+	TransactionStatus     string `json:"transactionStatus"` // "Completed"
+	MerchantInvoiceNumber string `json:"merchantInvoiceNumber"`
+	CompletedTime         string `json:"completedTime"`
+}
+
 // PaymentSession stores the internal context of a pending bKash session
 type PaymentSession struct {
 	PaymentID   string    `json:"payment_id"`

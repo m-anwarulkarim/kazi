@@ -2,7 +2,14 @@
   import { t, formatNumber } from "$lib/i18n/index.svelte.js";
   import { Layers, CheckCircle2, XCircle, FolderOpen } from "lucide-svelte";
 
-  let { selectedStatus = $bindable(), emptyFilter = $bindable(), totalCount, activeCount, inactiveCount, emptyCount }: { selectedStatus: any; emptyFilter: any; totalCount: any; activeCount: any; inactiveCount: any; emptyCount: any } = $props();
+  let { selectedStatus = $bindable(), emptyFilter = $bindable(), totalCount, activeCount, inactiveCount, emptyCount }: {
+    selectedStatus: string;
+    emptyFilter: boolean;
+    totalCount: number;
+    activeCount: number;
+    inactiveCount: number;
+    emptyCount: number;
+  } = $props();
 </script>
 
 <!-- 1. Clickable KPI Summary Cards -->

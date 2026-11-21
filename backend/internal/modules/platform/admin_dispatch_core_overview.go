@@ -40,6 +40,9 @@ type dispatchCoreDriverRow struct {
 	ActiveParcels      int        `gorm:"column:active_parcels" json:"active_parcels"`
 	ActiveTotal        int        `gorm:"column:active_total" json:"active_total"`
 	DistanceKm         *float64   `gorm:"column:distance_km" json:"distance_km"`
+	LocationSource     string     `gorm:"column:location_source" json:"location_source"`
+	MaxCapacity        int        `gorm:"-" json:"max_capacity"`
+	AvailableCapacity  int        `gorm:"-" json:"available_capacity"`
 	Assignable         bool       `gorm:"-" json:"assignable"`
 	UnassignableReason *string    `gorm:"-" json:"unassignable_reason"`
 }
@@ -59,6 +62,12 @@ const dispatchCoreDriversSQL = `
 			d.last_location_update,
 			CASE WHEN d.last_location_update IS NOT NULL
 			     THEN GREATEST(0, EXTRACT(EPOCH FROM (now() - d.last_location_update)))::int END AS location_age_sec,
+			CASE
+			  WHEN d.last_location_update > now() - interval '5 minutes' THEN 'gps_live'
+			  WHEN d.last_location_update > now() - interval '30 minutes' THEN 'gps_stale'
+			  WHEN d.base_lat IS NOT NULL THEN 'base_zone'
+			  ELSE 'unknown'
+			END AS location_source,
 			COALESCE(ao.cnt, 0) AS active_orders,
 			COALESCE(ar.cnt, 0) AS active_rides,
 			COALESCE(ap.cnt, 0) AS active_parcels,
@@ -80,17 +89,31 @@ const dispatchCoreDriversSQL = `
 
 const dispatchCoreStatusRank = `CASE t.status WHEN 'online' THEN 1 WHEN 'busy' THEN 2 WHEN 'offline' THEN 3 ELSE 4 END`
 
-// dispatchCoreDecorate fills assignable / unassignable_reason and rounds the distance.
-func dispatchCoreDecorate(rows []dispatchCoreDriverRow) {
+// dispatchCoreDecorate fills capacity, assignable / unassignable_reason and rounds the distance.
+func dispatchCoreDecorate(rows []dispatchCoreDriverRow, cfg dispatchCapacityConfig, entityType string) {
 	for i := range rows {
 		d := &rows[i]
 		d.Assignable = true
+		limit := cfg.limitFor(d.VehicleType, entityType)
+		d.MaxCapacity = limit
+		avail := limit - d.ActiveTotal
+		if avail < 0 {
+			avail = 0
+		}
+		d.AvailableCapacity = avail
+
 		switch {
 		case d.Status == "suspended":
 			s := dispatchCoreBi("Rider is suspended", "রাইডার সাসপেন্ড করা আছে")
 			d.Assignable, d.UnassignableReason = false, &s
 		case !d.IsVerified:
 			s := dispatchCoreBi("Rider is not verified", "রাইডার যাচাই করা হয়নি")
+			d.Assignable, d.UnassignableReason = false, &s
+		case d.ActiveTotal >= limit:
+			s := dispatchCoreBi(
+				fmt.Sprintf("Rider is at full capacity (%d/%d jobs)", d.ActiveTotal, limit),
+				fmt.Sprintf("রাইডারের ধারণক্ষমতা পূর্ণ (%d/%d কাজ)", d.ActiveTotal, limit),
+			)
 			d.Assignable, d.UnassignableReason = false, &s
 		}
 		if d.DistanceKm != nil {
@@ -196,7 +219,7 @@ func (f dispatchCoreFeed) sql() string {
 		return "(SELECT q.*" + f.extras + " FROM (" + inner + ") q)"
 	}
 	active := piece(fmt.Sprintf("%s.status NOT IN (%s)", f.alias, term), dispatchCoreActiveCap+1)
-	done := piece(fmt.Sprintf("%s.status IN (%s) AND %s >= now() - interval '24 hours'", f.alias, term, f.doneAt), dispatchCoreRecentDone)
+	done := piece(fmt.Sprintf("%s.status IN (%s) AND %s >= now() - interval '24 hours' AND %s.archived_at IS NULL", f.alias, term, f.doneAt, f.alias), dispatchCoreRecentDone)
 	return "SELECT * FROM (" + active + " UNION ALL " + done + ") x ORDER BY x.created_at DESC"
 }
 
@@ -261,7 +284,8 @@ func (h *Handler) GetAdminDispatchOverview(w http.ResponseWriter, r *http.Reques
 		dispatchCoreFail(w, "overview drivers", err)
 		return
 	}
-	dispatchCoreDecorate(drivers)
+	overviewCaps := dispatchCoreLoadCapacities(db)
+	dispatchCoreDecorate(drivers, overviewCaps, "")
 	if drivers == nil {
 		drivers = []dispatchCoreDriverRow{}
 	}
@@ -333,7 +357,8 @@ func (h *Handler) GetDispatchDrivers(w http.ResponseWriter, r *http.Request) {
 		dispatchCoreFail(w, "drivers", err)
 		return
 	}
-	dispatchCoreDecorate(drivers)
+	pickerCaps := dispatchCoreLoadCapacities(h.db.WithContext(r.Context()))
+	dispatchCoreDecorate(drivers, pickerCaps, q.Get("entity_type"))
 	if drivers == nil {
 		drivers = []dispatchCoreDriverRow{}
 	}

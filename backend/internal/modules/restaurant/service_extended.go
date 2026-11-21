@@ -3,7 +3,9 @@ package restaurant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"strings"
@@ -12,10 +14,77 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/shared/storageurl"
 	"gorm.io/gorm"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
+
+func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userID uuid.UUID, phone, tradeLicense, nid string) (*MerchantAvailabilityResponse, error) {
+	resp := &MerchantAvailabilityResponse{}
+	if s.db == nil {
+		return resp, nil
+	}
+
+	phone = strings.TrimSpace(phone)
+	if phone != "" {
+		cleanPhone := normalizeBDPhone(phone)
+		if isValidBDMobile(cleanPhone) {
+			normPhone := "+88" + cleanPhone
+			var count int64
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT count(1) FROM (
+					SELECT 1 FROM merchants WHERE (phone = ? OR phone = ?) AND user_id != ?
+					UNION ALL
+					SELECT 1 FROM merchant_onboarding_applications 
+					WHERE (store_phone = ? OR store_phone = ?) AND user_id != ? AND status NOT IN ('rejected')
+				) t
+			`, normPhone, cleanPhone, userID, normPhone, cleanPhone, userID).Scan(&count).Error
+			if count > 0 {
+				resp.PhoneTaken = true
+				resp.PhoneMessage = "This phone number is already registered to another store | এই নম্বরটি ইতিমধ্যে অন্য একটি স্টোরে ব্যবহৃত হচ্ছে"
+			}
+		}
+	}
+
+	tradeLicense = strings.TrimSpace(tradeLicense)
+	if tradeLicense != "" {
+		var count int64
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT count(1) FROM (
+				SELECT 1 FROM merchants WHERE tax_id = ? AND user_id != ?
+				UNION ALL
+				SELECT 1 FROM merchant_onboarding_applications 
+				WHERE trade_license = ? AND user_id != ? AND status NOT IN ('rejected')
+			) t
+		`, tradeLicense, userID, tradeLicense, userID).Scan(&count).Error
+		if count > 0 {
+			resp.TradeLicenseTaken = true
+			resp.TradeLicenseMsg = "This trade license is already registered | এই ট্রেড লাইসেন্স নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে"
+		}
+	}
+
+	nid = strings.TrimSpace(nid)
+	if nid != "" {
+		var count int64
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT count(1) FROM (
+				SELECT 1 FROM merchant_onboarding_applications WHERE nid_number = ? AND user_id != ? AND status = 'approved'
+				UNION ALL
+				SELECT 1 FROM driver_onboarding_applications WHERE nid_number = ? AND user_id != ? AND status = 'approved'
+				UNION ALL
+				SELECT 1 FROM drivers WHERE nid_number = ? AND user_id != ? AND is_verified = true
+			) t
+		`, nid, userID, nid, userID, nid, userID).Scan(&count).Error
+		if count > 0 {
+			resp.NIDTaken = true
+			resp.NIDMessage = "This NID is already registered to another approved partner | এই এনআইডি নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন"
+		}
+	}
+
+	return resp, nil
+}
 
 func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error) {
 	if existing, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID); err == nil && existing != nil {
@@ -29,10 +98,80 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		}
 	}
 
+	if s.db != nil {
+		var user models.User
+		if err := s.db.WithContext(ctx).First(&user, "id = ?", userID).Error; err == nil {
+			if user.Role == "driver" {
+				return nil, restoFixUserErrCode(http.StatusConflict, "role_conflict", "This account is already a rider account. A merchant needs a separate account — please sign up with a different phone number | এই অ্যাকাউন্টটি আগে থেকেই রাইডার। মার্চেন্ট হতে হলে আলাদা ফোন নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলুন")
+			}
+			if user.Role == "merchant" {
+				return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "You are already a registered merchant | আপনি ইতিমধ্যেই নিবন্ধিত মার্চেন্ট")
+			}
+		}
+	}
+
+	// Validate phone
+	cleanPhone := normalizeBDPhone(req.StorePhone)
+	if !isValidBDMobile(cleanPhone) {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Valid Bangladeshi mobile number is required (01XXXXXXXXX) | সঠিক বাংলাদেশী মোবাইল নম্বর আবশ্যক (০১XXXXXXXXX)")
+	}
+	normPhone := "+88" + cleanPhone
+
+	// Validate address
+	trimmedAddress := strings.TrimSpace(req.FullAddress)
+	if trimmedAddress == "" {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "address_required", "Store address is required | স্টোরের ঠিকানা আবশ্যক")
+	}
+
+	// Validate coordinates
+	if req.Latitude == nil || req.Longitude == nil {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required inside Bangladesh | বাংলাদেশের ভেতরের সঠিক অবস্থান নির্বাচন করুন")
+	}
+	lat := math.Round(*req.Latitude*1e6) / 1e6
+	lng := math.Round(*req.Longitude*1e6) / 1e6
+	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
+		lat < 20.5 || lat > 26.7 || lng < 88.0 || lng > 92.8 {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Coordinates must be inside Bangladesh (lat 20.5-26.7, lng 88.0-92.8) | স্থানাঙ্ক অবশ্যই বাংলাদেশের অভ্যন্তরে হতে হবে (অক্ষাংশ ২০.৫-২৬.৭, দ্রাঘিমাংশ ৮৮.০-৯২.৮)")
+	}
+
+	if s.db != nil {
+		var phoneCount int64
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT count(1) FROM (
+				SELECT 1 FROM merchants WHERE (phone = ? OR phone = ?) AND user_id != ?
+				UNION ALL
+				SELECT 1 FROM merchant_onboarding_applications 
+				WHERE (store_phone = ? OR store_phone = ?) AND user_id != ? AND status NOT IN ('rejected')
+			) t
+		`, normPhone, cleanPhone, userID, normPhone, cleanPhone, userID).Scan(&phoneCount).Error
+		if phoneCount > 0 {
+			return nil, restoFixUserErrCode(http.StatusConflict, "phone_exists", "This store phone number is already registered to another merchant | এই ফোন নম্বরটি দিয়ে ইতিমধ্যে অন্য একটি রেস্তোরাঁ নিবন্ধিত আছে")
+		}
+
+		if trade := strings.TrimSpace(req.TradeLicense); trade != "" {
+			var licenseCount int64
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT count(1) FROM (
+					SELECT 1 FROM merchants WHERE tax_id = ? AND user_id != ?
+					UNION ALL
+					SELECT 1 FROM merchant_onboarding_applications 
+					WHERE trade_license = ? AND user_id != ? AND status NOT IN ('rejected')
+				) t
+			`, trade, userID, trade, userID).Scan(&licenseCount).Error
+			if licenseCount > 0 {
+				return nil, restoFixUserErrCode(http.StatusConflict, "trade_license_exists", "This trade license is already registered to another business | এই ট্রেড লাইসেন্স নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে")
+			}
+		}
+	}
+
 	app := &models.MerchantOnboardingApplication{
 		UserID:       userID,
 		BusinessName: req.BusinessName,
 		BusinessType: req.BusinessType,
+		StorePhone:   &normPhone,
+		FullAddress:  &trimmedAddress,
+		Latitude:     &lat,
+		Longitude:    &lng,
 		Status:       models.MerchantOnboardingPending,
 	}
 	if req.TradeLicense != "" {
@@ -59,6 +198,12 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 	if req.MFSNumber != "" {
 		app.MFSNumber = &req.MFSNumber
 	}
+	if req.LogoURL != "" {
+		app.LogoURL = &req.LogoURL
+	}
+	if req.StorePhotoURL != "" {
+		app.StorePhotoURL = &req.StorePhotoURL
+	}
 
 	if err := s.repo.CreateMerchantOnboarding(ctx, app); err != nil {
 		return nil, err
@@ -68,21 +213,68 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 
 func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error {
 	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
-	if err != nil {
+	if err != nil || app == nil {
 		return restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found | কোনো অপেক্ষমাণ আবেদন পাওয়া যায়নি")
+	}
+	if app.Status == models.MerchantOnboardingApproved {
+		return restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত")
+	}
+	if app.Status == models.MerchantOnboardingRejected {
+		return restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application | প্রত্যাখ্যাত আবেদনে ডকুমেন্ট আপলোড করা যাবে না — অনুগ্রহ করে নতুন আবেদন জমা দিন")
+	}
+
+	fileURL, err := storageurl.Validate(req.FileURL, s.storageBase)
+	if err != nil {
+		if errors.Is(err, storageurl.ErrRequired) {
+			return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File is required | ফাইল আবশ্যক")
+		}
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_file_url", "The file must be uploaded through the app | ফাইলটি অ্যাপের মাধ্যমেই আপলোড করতে হবে")
 	}
 
 	docs := make(map[string]string)
 	if app.Documents != nil {
 		_ = json.Unmarshal(app.Documents, &docs)
 	}
-	docs[req.DocType] = req.FileURL
+	docs[req.DocType] = fileURL
 	docJSON, _ := json.Marshal(docs)
 
-	return s.repo.UpdateMerchantOnboarding(ctx, app.ID, map[string]interface{}{
-		"documents": docJSON,
-		"status":    models.MerchantOnboardingDocsUploaded,
-	})
+	updates := map[string]interface{}{"documents": docJSON}
+	// Uploading never submits the application, and replacing a document after submission must
+	// not pull it back out of review: only a still-pending application becomes documents_uploaded.
+	if app.Status == models.MerchantOnboardingPending {
+		updates["status"] = models.MerchantOnboardingDocsUploaded
+	}
+	return s.repo.UpdateMerchantOnboarding(ctx, app.ID, updates)
+}
+
+// SubmitMerchantOnboardingForReview moves a complete application to under_review.
+// It is idempotent and refuses an application that still misses mandatory documents.
+func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error) {
+	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found | কোনো অপেক্ষমাণ আবেদন পাওয়া যায়নি")
+	}
+	switch app.Status {
+	case models.MerchantOnboardingApproved:
+		return nil, restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত")
+	case models.MerchantOnboardingRejected:
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot be submitted — please submit a new application | প্রত্যাখ্যাত আবেদন জমা দেওয়া যাবে না — নতুন আবেদন করুন")
+	case models.MerchantOnboardingUnderReview:
+		return app, nil
+	}
+	if missing := computeMerchantMissingDocs(app.Status, app.Documents); len(missing) > 0 {
+		return nil, restoFixUserErrData(http.StatusConflict, "documents_missing",
+			"Upload all required documents before submitting | জমা দেওয়ার আগে সব প্রয়োজনীয় ডকুমেন্ট আপলোড করুন",
+			map[string]interface{}{"missing": missing})
+	}
+	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, map[string]interface{}{
+		"status":     models.MerchantOnboardingUnderReview,
+		"updated_at": time.Now().UTC(),
+	}); err != nil {
+		log.Printf("[restaurant] SubmitMerchantOnboardingForReview %s: %v", app.ID, err)
+		return nil, restoFixUserErrCode(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again | আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন")
+	}
+	return s.repo.GetMerchantOnboardingByUserID(ctx, userID)
 }
 
 func (s *restaurantService) GetMyOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error) {
@@ -95,25 +287,110 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 		return restoFixUserErrCode(http.StatusBadRequest, "invalid_application", "Invalid application ID | আবেদনের আইডি সঠিক নয়")
 	}
 
+	app, err := s.repo.GetMerchantOnboardingByID(ctx, appID)
+	if err != nil || app == nil {
+		return restoFixUserErrCode(http.StatusNotFound, "application_not_found", "Application not found | আবেদনটি পাওয়া যায়নি")
+	}
+
 	switch req.Action {
 	case "approve":
-		return s.repo.ApproveMerchantOnboarding(ctx, appID, reviewerID)
+		if app.Status == models.MerchantOnboardingApproved {
+			return nil
+		}
+		if err := s.repo.ApproveMerchantOnboarding(ctx, appID, reviewerID, req.Force, req.Reason); err != nil {
+			return err
+		}
+		s.notifyMerchantApplicant(ctx, app.UserID, appID, "approved", "")
+		return nil
+
 	case "under_review":
-		return s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
+		if app.Status == models.MerchantOnboardingApproved {
+			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Approved application cannot be moved back to under_review | ইতিমধ্যে অনুমোদিত আবেদন রিভিউতে নেওয়া যাবে না")
+		}
+		now := time.Now().UTC()
+		if err := s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
 			"status":      models.MerchantOnboardingUnderReview,
 			"reviewer_id": reviewerID,
-		})
-	default:
-		reason := strings.TrimSpace(req.Reason)
-		if reason == "" {
+			"updated_at":  now,
+		}); err != nil {
+			return err
+		}
+		s.notifyMerchantApplicant(ctx, app.UserID, appID, "under_review", "")
+		return nil
+
+	case "reject":
+		cleanReason := strings.TrimSpace(req.Reason)
+		if cleanReason == "" {
 			return restoFixUserErrCode(http.StatusBadRequest, "reason_required", "Rejection reason is required | প্রত্যাখ্যানের কারণ আবশ্যক")
 		}
-		return s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
+		if app.Status == models.MerchantOnboardingApproved {
+			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Already approved application cannot be rejected | ইতিমধ্যে অনুমোদিত আবেদন প্রত্যাখ্যান করা যাবে না")
+		}
+		now := time.Now().UTC()
+		if err := s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
 			"status":           models.MerchantOnboardingRejected,
 			"reviewer_id":      reviewerID,
-			"rejection_reason": reason,
-			"reviewed_at":      time.Now().UTC(),
-		})
+			"rejection_reason": cleanReason,
+			"reviewed_at":      now,
+			"updated_at":       now,
+		}); err != nil {
+			return err
+		}
+		s.notifyMerchantApplicant(ctx, app.UserID, appID, "rejected", cleanReason)
+		return nil
+
+	default:
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_action", "Invalid action | অনুরোধের ধরন সঠিক নয়")
+	}
+}
+
+func (s *restaurantService) notifyMerchantApplicant(ctx context.Context, userID, appID uuid.UUID, status, rejectionReason string) {
+	if userID == uuid.Nil {
+		return
+	}
+
+	var title, body string
+	switch status {
+	case "approved":
+		title = "Application Approved | আবেদন অনুমোদিত হয়েছে"
+		body = "Your merchant application is approved — open the portal | আপনার আবেদন অনুমোদিত হয়েছে"
+	case "rejected":
+		title = "Application Update | আবেদনের তথ্য"
+		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply | আপনার আবেদনটি প্রত্যাখ্যাত হয়েছে: %s। আপনি আবার আবেদন করতে পারেন।", rejectionReason, rejectionReason)
+	case "under_review":
+		title = "Documents Under Review | নথিপত্র পর্যালোচনাধীন"
+		body = "We are reviewing your documents | আমরা আপনার নথিপত্র পর্যালোচনা করছি"
+	default:
+		return
+	}
+
+	dataBytes, _ := json.Marshal(map[string]interface{}{
+		"application_id": appID.String(),
+		"status":         status,
+	})
+
+	channel := "in_app"
+	req := &notification.CreateNotificationRequest{
+		UserID:  userID,
+		Type:    "merchant_application_update",
+		Title:   title,
+		Body:    body,
+		Data:    models.JSON(dataBytes),
+		Channel: &channel,
+	}
+
+	if s.notifSvc != nil {
+		if _, err := s.notifSvc.SendNotification(ctx, req); err != nil {
+			log.Printf("[restaurant] failed to send review notification: %v", err)
+		}
+		return
+	}
+
+	if s.db != nil {
+		fallbackSvc := notification.NewNotificationService(notification.NewNotificationRepository(s.db), s.rdb)
+		if _, err := fallbackSvc.SendNotification(ctx, req); err != nil {
+			log.Printf("[restaurant] fallback failed to send review notification: %v", err)
+		}
 	}
 }
 
@@ -167,13 +444,27 @@ func bstMonthAndDayBounds(nowUTC time.Time) (time.Time, time.Time) {
 	return monthStart, todayStart
 }
 
+var bnDigits = map[rune]rune{
+	'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+	'৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+}
+
 func normalizeBDPhone(raw string) string {
-	s := strings.TrimSpace(raw)
-	s = strings.NewReplacer(" ", "", "-", "", "\t", "", "(", "", ")", "").Replace(s)
-	if strings.HasPrefix(s, "+88") {
-		s = strings.TrimPrefix(s, "+88")
-	} else if strings.HasPrefix(s, "8801") {
-		s = strings.TrimPrefix(s, "88")
+	var sb strings.Builder
+	for _, r := range raw {
+		if d, ok := bnDigits[r]; ok {
+			sb.WriteRune(d)
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+	s := strings.TrimSpace(sb.String())
+	s = strings.NewReplacer(" ", "", "-", "", "\t", "", "(", "", ")", "", ".", "").Replace(s)
+	s = strings.TrimPrefix(s, "+")
+	if strings.HasPrefix(s, "8801") {
+		s = s[2:]
+	} else if strings.HasPrefix(s, "00880") {
+		s = s[4:]
 	}
 	return s
 }
@@ -875,6 +1166,31 @@ func (s *restaurantService) CreatePromotion(ctx context.Context, merchantID uuid
 
 func (s *restaurantService) GetPromotions(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantPromotion, error) {
 	return s.repo.GetPromotionsByMerchant(ctx, merchantID)
+}
+
+func (s *restaurantService) GetPromotion(ctx context.Context, merchantID, promoID uuid.UUID) (*models.MerchantPromotion, error) {
+	return s.repo.GetPromotionByID(ctx, merchantID, promoID)
+}
+
+func (s *restaurantService) UpdatePromotion(ctx context.Context, merchantID, promoID uuid.UUID, req *CreatePromotionRequest) (*models.MerchantPromotion, error) {
+	updates := map[string]interface{}{
+		"title":          req.Title,
+		"promo_type":     req.PromoType,
+		"discount_value": req.DiscountValue,
+		"min_order":      req.MinOrder,
+		"max_discount":   req.MaxDiscount,
+		"usage_limit":    req.UsageLimit,
+		"applies_to":     req.AppliesTo,
+		"starts_at":      req.StartsAt,
+		"ends_at":        req.EndsAt,
+	}
+	if req.AppliesTo == "" {
+		updates["applies_to"] = "all"
+	}
+	if err := s.repo.UpdatePromotion(ctx, promoID, updates); err != nil {
+		return nil, err
+	}
+	return s.repo.GetPromotionByID(ctx, merchantID, promoID)
 }
 
 func (s *restaurantService) TogglePromotion(ctx context.Context, promoID uuid.UUID, active bool) error {

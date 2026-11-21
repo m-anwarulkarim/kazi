@@ -5,13 +5,28 @@
 	 * so pickup / dine-in tickets get "Mark as collected" and never a rider button.
 	 */
 	import { onMount } from 'svelte';
-	import { AlertTriangle, Bike, Clock, Flame, KeyRound, Minus, Plus, Printer, Store, Timer } from 'lucide-svelte';
+	import {
+		AlertTriangle,
+		Bike,
+		CalendarClock,
+		Clock,
+		CreditCard,
+		Flame,
+		KeyRound,
+		Minus,
+		Plus,
+		Printer,
+		Store,
+		Timer,
+		XCircle
+	} from 'lucide-svelte';
 	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
 	import { getRiderEta } from '$lib/utils/rider-eta';
 	import { clock } from '../_lib/clock.svelte';
-	import { formatMmSs, formatMoney, secondsUntil, tr, waitingMinutes } from '../_lib/format';
+	import { formatDhakaDateTime, formatMmSs, formatMoney, secondsUntil, tr, waitingMinutes } from '../_lib/format';
 	import { hasRider, type OrderActions } from '../_lib/orders.svelte';
 	import type { KdsTicket } from '../_lib/kds.svelte';
 	import OrderTypeChip from './OrderTypeChip.svelte';
@@ -33,10 +48,21 @@
 	onMount(() => clock.retain());
 
 	const s = $derived(ticket.status);
-	const open = $derived(s === 'PLACED' || s === 'ACCEPTED_BY_RESTAURANT' || s === 'PREPARING');
+	const isPlaced = $derived(s === 'PLACED');
+	const isCooking = $derived(s === 'PREPARING' || s === 'ACCEPTED_BY_RESTAURANT');
+	const open = $derived(isPlaced || isCooking);
+
+	// 3.2: PLACED ticket does NOT use overdue; cooking measures from prep_started_at -> confirmed_at -> created_at
 	const waiting = $derived(waitingMinutes(ticket.created_at, clock.now));
-	const overdue = $derived(open && waiting > ticket.prep_time_min);
-	const cancelIn = $derived(s === 'PLACED' ? secondsUntil(ticket.auto_cancel_at, clock.now) : null);
+	const cookingMinutes = $derived(
+		waitingMinutes(ticket.prep_started_at || ticket.confirmed_at || ticket.created_at, clock.now)
+	);
+	const overdue = $derived(!ticket.is_upcoming && isCooking && cookingMinutes > ticket.prep_time_min);
+	const progressPercent = $derived(
+		ticket.prep_time_min > 0 ? Math.round((cookingMinutes / ticket.prep_time_min) * 100) : 0
+	);
+
+	const cancelIn = $derived(isPlaced ? secondsUntil(ticket.auto_cancel_at, clock.now) : null);
 	const rider = $derived(hasRider(ticket));
 	const done = $derived(s === 'DELIVERED' || s === 'CANCELLED' || s === 'REFUNDED');
 	const eta = $derived(
@@ -49,6 +75,25 @@
 	);
 	const n = $derived(ticket.order_number);
 
+	// 3.3: Scheduled order timing
+	const scheduledTime = $derived(
+		ticket.scheduled_at ? formatDhakaDateTime(ticket.scheduled_at) : ''
+	);
+	const startsInSeconds = $derived(
+		ticket.scheduled_at
+			? Math.floor((new Date(ticket.scheduled_at).getTime() - (ticket.prep_time_min + 10) * 60000 - clock.now) / 1000)
+			: null
+	);
+	const startsInText = $derived(() => {
+		if (startsInSeconds === null) return '';
+		if (startsInSeconds <= 0) return tr('Starts now', 'এখনই শুরু');
+		const m = Math.ceil(startsInSeconds / 60);
+		if (m < 60) return tr(`Starts in ${m} min`, `${formatNumber(m)} মিনিটে শুরু`);
+		const h = Math.floor(m / 60);
+		const rem = m % 60;
+		return tr(`Starts in ${h}h ${rem}m`, `${formatNumber(h)} ঘণ্টা ${formatNumber(rem)} মিনিটে শুরু`);
+	});
+
 	function printKot() {
 		printContent(generateKOT(ticket, i18n.locale), `KOT #${n}`);
 	}
@@ -57,7 +102,7 @@
 <article
 	class="rounded-3xl bg-white border shadow-sm overflow-hidden {overdue
 		? 'border-rose-300 ring-2 ring-rose-200/70'
-		: s === 'PLACED'
+		: isPlaced
 			? 'border-amber-300 ring-2 ring-amber-100'
 			: 'border-slate-200'}"
 	aria-label={tr(`Kitchen ticket ${n}`, `কিচেন টিকিট ${n}`)}
@@ -80,18 +125,40 @@
 			</button>
 		</div>
 
+		<!-- 3.4 Awaiting payment badge -->
+		{#if ticket.awaiting_payment}
+			<div class="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-3 py-2 rounded-xl flex items-center gap-1.5">
+				<CreditCard class="w-4 h-4 text-amber-600" aria-hidden="true" />
+				{tr('Awaiting online payment', 'অনলাইন পেমেন্টের অপেক্ষায়')}
+			</div>
+		{/if}
+
+		<!-- 3.3 Scheduled info badge -->
+		{#if ticket.is_upcoming}
+			<div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 flex items-center justify-between gap-2">
+				<span class="flex items-center gap-1.5">
+					<CalendarClock class="w-4 h-4 text-indigo-600" aria-hidden="true" />
+					{tr('Scheduled for', 'সময়সূচী:')} {scheduledTime}
+				</span>
+				<span class="px-2 py-0.5 rounded-full bg-white border border-indigo-200 font-black text-indigo-700">
+					{startsInText()}
+				</span>
+			</div>
+		{/if}
+
 		<div class="flex items-center gap-2 flex-wrap text-xs">
-			<span
-				class="inline-flex items-center gap-1.5 font-black px-2.5 py-1 rounded-full border {overdue
-					? 'bg-rose-50 text-rose-700 border-rose-200'
-					: waiting >= 8
+			{#if isPlaced}
+				<span
+					class="inline-flex items-center gap-1.5 font-black px-2.5 py-1 rounded-full border {waiting >= 8
 						? 'bg-amber-50 text-amber-700 border-amber-200'
 						: 'bg-slate-50 text-slate-700 border-slate-200'}"
-				title={overdue ? tr('Promised prep time exceeded', 'প্রতিশ্রুত সময় পেরিয়ে গেছে') : tr('Time since the order was placed', 'অর্ডার দেওয়ার পর কত সময় হয়েছে')}
-			>
-				{#if overdue}<AlertTriangle class="w-3.5 h-3.5 animate-pulse" aria-hidden="true" />{:else}<Clock class="w-3.5 h-3.5" aria-hidden="true" />{/if}
-				{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
-			</span>
+					title={tr('Time since the order was placed', 'অর্ডার দেওয়ার পর কত সময় হয়েছে')}
+				>
+					<Clock class="w-3.5 h-3.5" aria-hidden="true" />
+					{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
+				</span>
+			{/if}
+
 			{#if cancelIn !== null}
 				<span
 					role="timer"
@@ -112,6 +179,25 @@
 				</span>
 			{/if}
 		</div>
+
+		<!-- 3.2 Cooking timer + progress bar -->
+		{#if isCooking}
+			<div class="space-y-1.5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+				<div class="flex items-center justify-between text-xs font-bold {overdue ? 'text-rose-700' : progressPercent > 80 ? 'text-amber-700' : 'text-slate-700'}">
+					<span class="flex items-center gap-1.5">
+						<Flame class="w-3.5 h-3.5 {overdue ? 'text-rose-500 animate-pulse' : progressPercent > 80 ? 'text-amber-500' : 'text-[#5B4DFF]'}" aria-hidden="true" />
+						{tr(`Cooking ${cookingMinutes} / ${ticket.prep_time_min} min`, `${formatNumber(cookingMinutes)} / ${formatNumber(ticket.prep_time_min)} মিনিট রান্না চলছে`)}
+					</span>
+					<span class="font-mono">{formatNumber(progressPercent)}%</span>
+				</div>
+				<div class="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
+					<div
+						class="h-full rounded-full transition-all duration-300 {progressPercent > 100 ? 'bg-rose-500' : progressPercent > 80 ? 'bg-amber-500' : 'bg-emerald-500'}"
+						style="width: {Math.min(100, progressPercent)}%"
+					></div>
+				</div>
+			</div>
+		{/if}
 
 		{#if !ticket.requires_rider}
 			<div class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl flex items-center gap-1.5">
@@ -211,7 +297,26 @@
 				{s === 'CANCELLED' ? tr('Cancelled', 'বাতিল') : tr('Refunded', 'রিফান্ড')}
 			</div>
 		{:else}
-			<OrderActionButtons order={ticket} {actions} size="lg" />
+			<!-- 3.4 Awaiting payment buttons: accept/cook/ready are NOT rendered, explanation shown, reject stays -->
+			{#if ticket.awaiting_payment}
+				<div class="flex items-center gap-2">
+					<div class="flex-1 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 text-center">
+						{tr('Cooking starts after online payment', 'অনলাইন পেমেন্ট সম্পন্ন হলে রান্না শুরু হবে')}
+					</div>
+					<Button
+						variant="outline"
+						class="h-11 w-11 shrink-0 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 px-0 cursor-pointer"
+						disabled={actions.isBusy(ticket.id)}
+						aria-label={tr(`Reject order ${n}`, `অর্ডার ${n} বাতিল করুন`)}
+						title={tr('Reject order', 'অর্ডার বাতিল করুন')}
+						onclick={() => actions.askReject(ticket)}
+					>
+						<XCircle class="w-4 h-4" />
+					</Button>
+				</div>
+			{:else}
+				<OrderActionButtons order={ticket} {actions} size="lg" />
+			{/if}
 			{#if s === 'READY_FOR_PICKUP' && ticket.requires_rider && rider}
 				<p class="text-[11px] text-slate-500 text-center">{tr('Waiting for the rider to pick this up.', 'রাইডার এসে নেওয়ার অপেক্ষায়।')}</p>
 			{/if}

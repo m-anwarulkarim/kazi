@@ -26,8 +26,9 @@ const (
 // and is logged instead of being returned to the client.
 type restoFixUserError struct {
 	Msg    string
-	Status int    // 0 = let the handler pick its default
-	Code   string // optional machine code
+	Status int                    // 0 = let the handler pick its default
+	Code   string                 // optional machine code
+	Data   map[string]interface{} // optional extra fields (e.g. missing docs)
 }
 
 func (e *restoFixUserError) Error() string { return e.Msg }
@@ -38,6 +39,11 @@ func restoFixUserErr(msg string) error { return &restoFixUserError{Msg: msg} }
 // restoFixUserErrCode is restoFixUserErr with an HTTP status and a machine code.
 func restoFixUserErrCode(status int, code, msg string) error {
 	return &restoFixUserError{Msg: msg, Status: status, Code: code}
+}
+
+// restoFixUserErrData is restoFixUserErr with status, machine code, and extra data.
+func restoFixUserErrData(status int, code, msg string, data map[string]interface{}) error {
+	return &restoFixUserError{Msg: msg, Status: status, Code: code, Data: data}
 }
 
 // restoFixIsUniqueViolation reports a Postgres unique_violation (23505).
@@ -56,8 +62,15 @@ func restoFixFail(w http.ResponseWriter, op string, err error, userStatus int) {
 		if status == 0 {
 			status = userStatus
 		}
-		if ue.Code != "" {
-			response.Error(w, status, ue.Msg, map[string]interface{}{"code": ue.Code})
+		if ue.Code != "" || len(ue.Data) > 0 {
+			payload := map[string]interface{}{}
+			if ue.Code != "" {
+				payload["code"] = ue.Code
+			}
+			for k, v := range ue.Data {
+				payload[k] = v
+			}
+			response.Error(w, status, ue.Msg, payload)
 			return
 		}
 		response.Error(w, status, ue.Msg)

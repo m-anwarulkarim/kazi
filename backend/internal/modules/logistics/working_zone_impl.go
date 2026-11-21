@@ -1,0 +1,21 @@
+package logistics
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
+
+// logisticsService implements WorkingZoneService via delegation to workingZoneService helpers.
+
+func (s *logisticsService) GetWorkingZone(ctx context.Context, driverID uuid.UUID) (*WorkingZoneResponse, error) {
+	return (&workingZoneService{db: s.db}).GetWorkingZone(ctx, driverID)
+}
+
+func (s *logisticsService) SetWorkingZone(ctx context.Context, driverID uuid.UUID, req SetWorkingZoneRequest) (*WorkingZoneResponse, error) {
+	return (&workingZoneService{db: s.db}).SetWorkingZone(ctx, driverID, req)
+}
+
+func (s *logisticsService) ClearWorkingZone(ctx context.Context, driverID uuid.UUID) error {
+	return (&workingZoneService{db: s.db}).ClearWorkingZone(ctx, driverID)
+}

@@ -1,0 +1,7 @@
+ALTER TABLE merchant_onboarding_applications
+    ADD COLUMN IF NOT EXISTS store_phone VARCHAR(30),
+    ADD COLUMN IF NOT EXISTS full_address TEXT,
+    ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS logo_url TEXT,
+    ADD COLUMN IF NOT EXISTS store_photo_url TEXT;

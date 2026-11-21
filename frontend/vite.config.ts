@@ -16,6 +16,13 @@ export default defineConfig({
 			'/api': {
 				target: 'http://localhost:8000',
 				changeOrigin: true
+			},
+			// Uploaded images (/media/...) live in the SeaweedFS S3 bucket. Behind Nginx this path is
+			// already routed; here the dev server does the same so previews also work on :3000.
+			'/media': {
+				target: 'http://localhost:9000',
+				changeOrigin: true,
+				rewrite: (path) => path.replace(/^\/media/, '/kazi-media')
 			}
 		}
 	},

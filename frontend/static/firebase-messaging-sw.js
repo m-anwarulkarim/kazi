@@ -1,39 +1,112 @@
-// Firebase Cloud Messaging background service worker.
+// Firebase Cloud Messaging background service worker & OS Notification Service.
 //
-// Service workers cannot read Vite/SvelteKit env vars, so the Firebase web
-// config below must be filled in by hand after creating a Firebase project
-// at https://console.firebase.google.com -> Project Settings -> General.
-// These are public client-side values (not secrets) and must match the
-// PUBLIC_FIREBASE_* values in your .env file exactly.
-importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-messaging-compat.js');
+// Handles both FCM background pushes and local OS / Windows Action Center notifications.
 
-firebase.initializeApp({
-	apiKey: 'AIzaSyB3qMnve_Zu-X5_jTo0jleiXZVScDtZSvs',
-	authDomain: 'kazi-superapp.firebaseapp.com',
-	projectId: 'kazi-superapp',
-	storageBucket: 'kazi-superapp.firebasestorage.app',
-	messagingSenderId: '156552405997',
-	appId: '1:156552405997:web:7e95c27dd19a4aac02bde4'
+try {
+	importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-app-compat.js');
+	importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-messaging-compat.js');
+
+	const searchParams = new URLSearchParams(self.location.search || '');
+	const apiKey = searchParams.get('apiKey') || 'AIzaSyB3qMnve_Zu-X5_jTo0jleiXZVScDtZSvs';
+	const authDomain = searchParams.get('authDomain') || 'kazi-superapp.firebaseapp.com';
+	const projectId = searchParams.get('projectId') || 'kazi-superapp';
+	const storageBucket = searchParams.get('storageBucket') || 'kazi-superapp.firebasestorage.app';
+	const messagingSenderId = searchParams.get('messagingSenderId') || '156552405997';
+	const appId = searchParams.get('appId') || '1:156552405997:web:7e95c27dd19a4aac02bde4';
+
+	firebase.initializeApp({
+		apiKey,
+		authDomain,
+		projectId,
+		storageBucket,
+		messagingSenderId,
+		appId
+	});
+
+	const messaging = firebase.messaging();
+
+	messaging.onBackgroundMessage((payload) => {
+		const title = payload.notification?.title || payload.data?.title || 'KAZI SuperApp';
+		const body = payload.notification?.body || payload.data?.body || '';
+		const linkUrl = payload.data?.link_url || payload.data?.click_url || '/';
+		const tag = payload.data?.type ? `kazi-${payload.data.type}` : 'kazi-urgent-alert';
+
+		self.registration.showNotification(title, {
+			body,
+			icon: '/favicon.svg',
+			badge: '/favicon.svg',
+			tag,
+			renotify: true,
+			requireInteraction: true,
+			vibrate: [300, 100, 300, 100, 500, 200, 500],
+			silent: false,
+			data: { linkUrl, ...(payload.data || {}) }
+		});
+
+		// Broadcast to all open tabs so foreground/minimized tabs can trigger loud audio alert and live refresh
+		if (self.clients && self.clients.matchAll) {
+			self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+				for (const client of clientList) {
+					client.postMessage({
+						type: 'KAZI_PUSH_RECEIVED',
+						payload: {
+							title,
+							body,
+							linkUrl,
+							data: payload.data || {}
+						}
+					});
+				}
+			}).catch((err) => {
+				console.warn('[firebase-messaging-sw] broadcast to clients failed:', err);
+			});
+		}
+	});
+} catch (fbErr) {
+	console.warn('[firebase-messaging-sw] Firebase SDK init fallback:', fbErr);
+}
+
+self.addEventListener('install', (event) => {
+	self.skipWaiting();
 });
 
-const messaging = firebase.messaging();
+self.addEventListener('activate', (event) => {
+	event.waitUntil(self.clients.claim());
+});
 
-messaging.onBackgroundMessage((payload) => {
-	const title = payload.notification?.title || payload.data?.title || 'KAZI SuperApp';
-	const body = payload.notification?.body || payload.data?.body || '';
-	const linkUrl = payload.data?.link_url || '/';
-
-	self.registration.showNotification(title, {
-		body,
-		icon: '/favicon.svg',
-		badge: '/favicon.svg',
-		data: { linkUrl }
-	});
+self.addEventListener('message', (event) => {
+	if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+		const title = event.data.title || 'KAZI SuperApp';
+		const options = event.data.options || {};
+		self.registration.showNotification(title, {
+			icon: '/favicon.svg',
+			badge: '/favicon.svg',
+			requireInteraction: true,
+			vibrate: [300, 100, 300, 100, 500, 200, 500],
+			renotify: true,
+			silent: false,
+			...options
+		});
+	}
 });
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
 	const linkUrl = event.notification.data?.linkUrl || '/';
-	event.waitUntil(self.clients.openWindow(linkUrl));
+	event.waitUntil(
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+			for (const client of clientList) {
+				if (client.url && 'focus' in client) {
+					client.focus();
+					if (linkUrl && linkUrl !== '/' && client.navigate) {
+						return client.navigate(linkUrl);
+					}
+					return;
+				}
+			}
+			if (self.clients.openWindow) {
+				return self.clients.openWindow(linkUrl);
+			}
+		})
+	);
 });

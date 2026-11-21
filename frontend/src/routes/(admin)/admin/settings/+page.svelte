@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n';
 	import {
 		Search,
 		Truck,
@@ -30,23 +30,24 @@
 		Award,
 		PhoneCall,
 		RefreshCw,
-		ArrowRight,
 		CheckCircle2
 	} from 'lucide-svelte';
+
+	let isBn = $derived(i18n.isBangla);
 
 	let searchQuery = $state('');
 	let activeCategory = $state('all');
 	let configuredGroups = $state<Set<string>>(new Set());
 
-	const CATEGORY_TABS = [
-		{ id: 'all', label: 'সব (২৫)' },
-		{ id: 'logistics', label: 'লজিস্টিকস' },
-		{ id: 'payment', label: 'পেমেন্ট' },
-		{ id: 'marketing', label: 'মার্কেটিং ও ট্র্যাকিং' },
-		{ id: 'notification', label: 'SMS ও ইমেইল' },
-		{ id: 'store', label: 'অর্ডার ও স্টোর' },
-		{ id: 'general', label: 'জেনারেল ও সিকিউরিটি' }
-	];
+	let categoryTabs = $derived([
+		{ id: 'all', label: isBn ? 'সব (২৫)' : 'All (25)' },
+		{ id: 'logistics', label: isBn ? 'লজিস্টিকস' : 'Logistics' },
+		{ id: 'payment', label: isBn ? 'পেমেন্ট' : 'Payment' },
+		{ id: 'marketing', label: isBn ? 'মার্কেটিং ও ট্র্যাকিং' : 'Marketing & Tracking' },
+		{ id: 'notification', label: isBn ? 'SMS ও ইমেইল' : 'SMS & Email' },
+		{ id: 'store', label: isBn ? 'অর্ডার ও স্টোর' : 'Store & Orders' },
+		{ id: 'general', label: isBn ? 'জেনারেল ও সিকিউরিটি' : 'General & Security' }
+	]);
 
 	onMount(async () => {
 		try {
@@ -79,7 +80,8 @@
 		cardBg: string;
 		borderColor: string;
 		category: string;
-		description: string;
+		desc_bn: string;
+		desc_en: string;
 	}
 
 	const settingsList: SettingOption[] = [
@@ -93,7 +95,8 @@
 			cardBg: 'bg-[#F0F7FF]',
 			borderColor: 'border-[#DCEBFF]',
 			category: 'logistics',
-			description: 'ডেলিভারি চার্জ স্ল্যাব, প্রতি কিমি রেট ও এরিয়া নির্ধারণ'
+			desc_bn: 'ডেলিভারি চার্জ স্ল্যাব, প্রতি কিমি রেট ও এরিয়া নির্ধারণ',
+			desc_en: 'Delivery charge slabs, per-km rates, and coverage area setup'
 		},
 		{
 			id: 'advance-payment',
@@ -104,7 +107,8 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'payment',
-			description: 'আংশিক বা সম্পূর্ণ অগ্রিম পেমেন্ট রুলস ও কনফিগারেশন'
+			desc_bn: 'আংশিক বা সম্পূর্ণ অগ্রিম পেমেন্ট রুলস ও কনফিগারেশন',
+			desc_en: 'Partial or full advance payment rules and configuration'
 		},
 		{
 			id: 'sms',
@@ -115,7 +119,8 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'notification',
-			description: 'এসএমএস গেটওয়ে ইন্টিগ্রেশন, ওটিপি ও নোটিফিকেশন টেমপ্লেট'
+			desc_bn: 'এসএমএস গেটওয়ে ইন্টিগ্রেশন, ওটিপি ও নোটিফিকেশন টেমপ্লেট',
+			desc_en: 'SMS gateway integration, OTP, and notification templates'
 		},
 
 		// Row 2
@@ -128,7 +133,8 @@
 			cardBg: 'bg-[#FAF5FF]',
 			borderColor: 'border-[#F3E8FF]',
 			category: 'logistics',
-			description: 'Steadfast, Pathao, RedX কুরিয়ার API ও ট্র্যাকিং'
+			desc_bn: 'Steadfast, Pathao, RedX কুরিয়ার API ও ট্র্যাকিং',
+			desc_en: 'Steadfast, Pathao, RedX courier API and tracking'
 		},
 		{
 			id: 'fraud-check',
@@ -139,7 +145,8 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'security',
-			description: 'ফেক কাস্টমার ও রিটার্ন রিস্ক ডিটেকশন অ্যালগরিদম'
+			desc_bn: 'ফেক কাস্টমার ও রিটার্ন রিস্ক ডিটেকশন অ্যালগরিদম',
+			desc_en: 'Fake customer and high return risk detection algorithm'
 		},
 		{
 			id: 'payment-methods',
@@ -150,7 +157,8 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'payment',
-			description: 'বিকাশ, নগদ, রকেট, কার্ড ও ক্যাশ অন ডেলিভারি গেটওয়ে'
+			desc_bn: 'বিকাশ, নগদ, রকেট, কার্ড ও ক্যাশ অন ডেলিভারি গেটওয়ে',
+			desc_en: 'bKash, Nagad, Rocket, card, and Cash on Delivery gateways'
 		},
 
 		// Row 3
@@ -163,7 +171,8 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'notification',
-			description: 'SMTP সার্ভার, সেন্ডার নাম ও স্বয়ংক্রিয় ইনভয়েস মেইলিং'
+			desc_bn: 'SMTP সার্ভার, সেন্ডার নাম ও স্বয়ংক্রিয় ইনভয়েস মেইলিং',
+			desc_en: 'SMTP server, sender identity, and automated invoice emails'
 		},
 		{
 			id: 'social-login',
@@ -174,7 +183,8 @@
 			cardBg: 'bg-[#FEF2F2]',
 			borderColor: 'border-[#FEE2E2]',
 			category: 'auth',
-			description: 'Google ও Facebook ১-ক্লিক সোশাল লগইন ইন্টিগ্রেশন'
+			desc_bn: 'Google ও Facebook ১-ক্লিক সোশাল লগইন ইন্টিগ্রেশন',
+			desc_en: 'Google and Facebook 1-click social login integration'
 		},
 		{
 			id: 'facebook-pixel',
@@ -185,7 +195,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			description: 'মেটা পিক্সেল আইডি ও Conversions API (CAPI) ট্র্যাকিং'
+			desc_bn: 'মেটা পিক্সেল আইডি ও Conversions API (CAPI) ট্র্যাকিং',
+			desc_en: 'Meta Pixel ID and Conversions API (CAPI) tracking'
 		},
 
 		// Row 4
@@ -198,7 +209,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			description: 'মেটা বিজনেস ম্যানেজার ডিএনএস ও মেটা ট্যাগ ভেরিফিকেশন'
+			desc_bn: 'মেটা বিজনেস ম্যানেজার ডিএনএস ও মেটা ট্যাগ ভেরিফিকেশন',
+			desc_en: 'Meta Business Manager DNS and meta-tag domain verification'
 		},
 		{
 			id: 'tiktok-pixel',
@@ -209,7 +221,8 @@
 			cardBg: 'bg-[#F8FAFC]',
 			borderColor: 'border-[#F1F5F9]',
 			category: 'marketing',
-			description: 'টিকটক ইভেন্টস ম্যানেজার পিক্সেল ট্র্যাকিং ও অ্যানালিটিক্স'
+			desc_bn: 'টিকটক ইভেন্টস ম্যানেজার পিক্সেল ট্র্যাকিং ও অ্যানালিটিক্স',
+			desc_en: 'TikTok Events Manager pixel tracking and analytics'
 		},
 		{
 			id: 'tag-manager',
@@ -220,7 +233,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			description: 'Google Tag Manager (GTM), GA4 ও ই-কমার্স ডেটা লেয়ার'
+			desc_bn: 'Google Tag Manager (GTM), GA4 ও ই-কমার্স ডেটা লেয়ার',
+			desc_en: 'Google Tag Manager (GTM), GA4, and eCommerce data layers'
 		},
 
 		// Row 5
@@ -233,7 +247,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			description: 'ডায়নামিক প্রোডাক্ট ক্যাটালগ এক্সএমএল ও ফেসবুক শপ সিঙ্ক'
+			desc_bn: 'ডায়নামিক প্রোডাক্ট ক্যাটালগ এক্সএমএল ও ফেসবুক শপ সিঙ্ক',
+			desc_en: 'Dynamic product catalog XML feed and Facebook Shop sync'
 		},
 		{
 			id: 'offers',
@@ -244,7 +259,8 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'marketing',
-			description: 'প্রোমো কোড, ফ্ল্যাশ ডিল ও কার্ট ভাউচার ডিসকাউন্ট'
+			desc_bn: 'প্রোমো কোড, ফ্ল্যাশ ডিল ও কার্ট ভাউচার ডিসকাউন্ট',
+			desc_en: 'Promo codes, flash deals, and cart voucher discounts'
 		},
 		{
 			id: 'chat',
@@ -255,7 +271,8 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'support',
-			description: 'হোয়াটসঅ্যাপ ফ্লোটিং উইজেট ও মেসেঞ্জার চ্যাট প্লাগইন'
+			desc_bn: 'হোয়াটসঅ্যাপ ফ্লোটিং উইজেট ও মেসেঞ্জার চ্যাট প্লাগইন',
+			desc_en: 'WhatsApp floating widget and Messenger live chat plugin'
 		},
 
 		// Row 6
@@ -268,7 +285,8 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'general',
-			description: 'ডিফল্ট কারেন্সি (BDT ৳), ফরম্যাটিং ও আন্তর্জাতিক রেট'
+			desc_bn: 'ডিফল্ট কারেন্সি (BDT ৳), ফরম্যাটিং ও আন্তর্জাতিক রেট',
+			desc_en: 'Default currency (BDT ৳), formatting, and international rates'
 		},
 		{
 			id: 'domains',
@@ -279,7 +297,8 @@
 			cardBg: 'bg-[#FFFBEB]',
 			borderColor: 'border-[#FEF3C7]',
 			category: 'general',
-			description: 'কাস্টম ডোমেইন সিএনএএম ও ক্লাউডফ্লেয়ার এজ এসএসএল'
+			desc_bn: 'কাস্টম ডোমেইন সিএনএএম ও ক্লাউডফ্লেয়ার এজ এসএসএল',
+			desc_en: 'Custom domain CNAME mapping and Cloudflare Edge SSL'
 		},
 		{
 			id: 'order-settings',
@@ -290,7 +309,8 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'store',
-			description: 'অটো অর্ডার কনফার্মেশন, মিনিমাম অর্ডার ভ্যালু ও স্টক পলিসি'
+			desc_bn: 'অটো অর্ডার কনফার্মেশন, মিনিমাম অর্ডার ভ্যালু ও স্টক পলিসি',
+			desc_en: 'Auto order confirmation, minimum order value, and stock policy'
 		},
 
 		// Row 7
@@ -303,7 +323,8 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'store',
-			description: 'লো-স্টক অ্যালার্ট, প্রোডাক্ট ভ্যারিয়েন্ট ও রিভিউ পলিসি'
+			desc_bn: 'লো-স্টক অ্যালার্ট, প্রোডাক্ট ভ্যারিয়েন্ট ও রিভিউ পলিসি',
+			desc_en: 'Low-stock alerts, product variants, and customer review policy'
 		},
 		{
 			id: 'search-console',
@@ -314,7 +335,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'seo',
-			description: 'গুগল সাইট ভেরিফিকেশন ও এক্সএমএল সাইটম্যাপ ইনডেক্সিং'
+			desc_bn: 'গুগল সাইট ভেরিফিকেশন ও এক্সএমএল সাইটম্যাপ ইনডেক্সিং',
+			desc_en: 'Google site verification and XML sitemap auto-indexing'
 		},
 		{
 			id: 'blog',
@@ -325,7 +347,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'cms',
-			description: 'ব্লগ ও আর্টিকেল পোস্ট, ক্যাটাগরি ও এসইও মেটাডাটা'
+			desc_bn: 'ব্লগ ও আর্টিকেল পোস্ট, ক্যাটাগরি ও এসইও মেটাডাটা',
+			desc_en: 'Blog & editorial articles, categories, and SEO metadata'
 		},
 
 		// Row 8
@@ -338,7 +361,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'general',
-			description: 'ইনভয়েস টেমপ্লেট, থার্মাল প্রিন্টার (80mm) ও ভ্যাট চালান'
+			desc_bn: 'ইনভয়েস টেমপ্লেট, থার্মাল প্রিন্টার (80mm) ও ভ্যাট চালান',
+			desc_en: 'Invoice layout, thermal printer (80mm), and VAT receipts'
 		},
 		{
 			id: 'reward-points',
@@ -349,7 +373,8 @@
 			cardBg: 'bg-[#FFF1F2]',
 			borderColor: 'border-[#FFE4E6]',
 			category: 'marketing',
-			description: 'কাস্টমার লয়্যালটি রিওয়ার্ড পয়েন্ট আর্ন ও রিডিম রুলস'
+			desc_bn: 'কাস্টমার লয়্যালটি রিওয়ার্ড পয়েন্ট আর্ন ও রিডিম রুলস',
+			desc_en: 'Customer loyalty reward points earning and redemption rules'
 		},
 		{
 			id: 'epbx',
@@ -360,7 +385,8 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'support',
-			description: 'অটোমেটিক আইভিআর ভয়েস কল, ড্রপ কল অ্যালার্ট ও ভিওআইপি'
+			desc_bn: 'অটোমেটিক আইভিআর ভয়েস কল, ড্রপ কল অ্যালার্ট ও ভিওআইপি',
+			desc_en: 'Automated IVR voice calls, missed-call alerts, and VoIP'
 		},
 
 		// Row 9
@@ -373,7 +399,8 @@
 			cardBg: 'bg-[#F0FDFA]',
 			borderColor: 'border-[#CCFBF1]',
 			category: 'integration',
-			description: 'বিজনেস অটোমেশন ERP, ক্লাউড অ্যাকাউন্টিং ও ইনভেন্টরি সিঙ্ক'
+			desc_bn: 'বিজনেস অটোমেশন ERP, ক্লাউড অ্যাকাউন্টিং ও ইনভেন্টরি সিঙ্ক',
+			desc_en: 'Business automation ERP, cloud accounting, and inventory sync'
 		}
 	];
 
@@ -392,7 +419,8 @@
 		return list.filter(
 			(s) =>
 				s.title.toLowerCase().includes(q) ||
-				s.description.toLowerCase().includes(q) ||
+				s.desc_bn.toLowerCase().includes(q) ||
+				s.desc_en.toLowerCase().includes(q) ||
 				s.id.toLowerCase().includes(q)
 		);
 	});
@@ -424,15 +452,19 @@
 				</div>
 			</div>
 		</div>
-		<div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-2xl border border-slate-200/80 self-start">
+		<div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-2xl border border-slate-200/80 self-start shadow-2xs">
 			<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-			<span>মোট <b>{settingsList.length}</b>টি সেটিংস মডিউল · <b class="text-emerald-600">{configuredGroups.size}</b>টি কাস্টম কনফিগারড</span>
+			<span>
+				{isBn ? `মোট ${settingsList.length}টি সেটিংস মডিউল · ` : `Total ${settingsList.length} settings modules · `}
+				<b class="text-emerald-600">{configuredGroups.size}</b>
+				{isBn ? 'টি কাস্টম কনফিগারড' : ' custom configured'}
+			</span>
 		</div>
 	</div>
 
 	<!-- Category Filter Tabs -->
 	<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-		{#each CATEGORY_TABS as tab}
+		{#each categoryTabs as tab}
 			<button
 				type="button"
 				onclick={() => (activeCategory = tab.id)}
@@ -478,10 +510,14 @@
 								{item.title}
 							</h3>
 							{#if isConfigured}
-								<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">সক্রিয়</Badge>
+								<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">
+									{isBn ? 'সক্রিয়' : 'Active'}
+								</Badge>
 							{/if}
 						</div>
-						<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{item.description}</p>
+						<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+							{isBn ? item.desc_bn : item.desc_en}
+						</p>
 						<div
 							class="text-[11px] font-bold text-slate-600 group-hover:text-[#5B4DFF] flex items-center gap-1 mt-1.5 transition-colors"
 						>

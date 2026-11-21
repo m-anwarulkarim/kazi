@@ -43,22 +43,28 @@ func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchC
 	en, bn := dispatchCoreNoun(e.Kind)
 	ref := dispatchCoreRef(e)
 
+	// The rider is told what to do next, not just that something changed.
 	h.sendDispatchNotification(ctx, drv.UserID, e.Kind+"_assigned",
-		dispatchCoreBi("New assignment", "নতুন অ্যাসাইনমেন্ট"),
+		dispatchCoreBi("New job for you", "আপনার জন্য নতুন কাজ"),
 		dispatchCoreBi(
-			fmt.Sprintf("Dispatch assigned you the %s %s.", en, ref),
-			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s অ্যাসাইন করেছে।", bn, ref)),
+			fmt.Sprintf("Dispatch gave you the %s %s. Open it to see the pickup and drop-off details, then head out.", en, ref),
+			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s দিয়েছে। পিকআপ ও ডেলিভারির ঠিকানা দেখতে খুলুন, তারপর রওনা দিন।", bn, ref)),
 		dispatchCoreNotifData(e, nil))
 
 	if res.PrevDriver != nil {
 		h.dispatchCoreNotifyDriverRemoved(ctx, *res.PrevDriver, e, "reassigned")
 	}
 
+	// The customer learns who is coming and where to follow it.
+	custEn := fmt.Sprintf("%s will take care of your %s %s. You can follow it live from the %s page.", drv.FullName, en, ref, en)
+	custBn := fmt.Sprintf("%s আপনার %s %s পৌঁছে দেবেন। %s পেজ থেকে লাইভ ট্র্যাক করতে পারবেন।", drv.FullName, bn, ref, bn)
+	if e.Kind == "ride" {
+		custEn = fmt.Sprintf("%s will pick you up for ride %s. Follow the driver live from the ride page.", drv.FullName, ref)
+		custBn = fmt.Sprintf("%s আপনাকে নিতে আসছেন (রাইড %s)। রাইড পেজ থেকে ড্রাইভারকে লাইভ দেখুন।", drv.FullName, ref)
+	}
 	h.sendDispatchNotification(ctx, e.CustomerID, e.Kind+"_update",
-		dispatchCoreBi("Rider assigned", "রাইডার অ্যাসাইন হয়েছে"),
-		dispatchCoreBi(
-			fmt.Sprintf("%s has been assigned to your %s %s.", drv.FullName, en, ref),
-			fmt.Sprintf("আপনার %s %s-এর জন্য %s অ্যাসাইন হয়েছেন।", bn, ref, drv.FullName)),
+		dispatchCoreBi("Your rider is on the way", "আপনার রাইডার ঠিক হয়েছে"),
+		dispatchCoreBi(custEn, custBn),
 		dispatchCoreNotifData(e, map[string]interface{}{"driver_name": drv.FullName, "driver_phone": drv.Phone}))
 }
 

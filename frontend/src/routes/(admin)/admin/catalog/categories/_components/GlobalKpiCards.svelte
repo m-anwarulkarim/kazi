@@ -3,7 +3,13 @@
   import { Card } from "$lib/components/ui/card/index.js";
   import { CheckCircle2, XCircle, Store, Globe } from "lucide-svelte";
 
-  let { globalStatusFilter = $bindable(), globalTotalCount, globalActiveCount, globalInactiveCount, globalLinkedStoresTotal }: { globalStatusFilter: any; globalTotalCount: any; globalActiveCount: any; globalInactiveCount: any; globalLinkedStoresTotal: any } = $props();
+  let { globalStatusFilter = $bindable(), globalTotalCount, globalActiveCount, globalInactiveCount, globalLinkedStoresTotal }: {
+    globalStatusFilter: string;
+    globalTotalCount: number;
+    globalActiveCount: number;
+    globalInactiveCount: number;
+    globalLinkedStoresTotal: number;
+  } = $props();
 </script>
 
 <!-- Clickable KPI Cards (Global Tab) -->

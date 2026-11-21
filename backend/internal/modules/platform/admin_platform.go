@@ -108,6 +108,11 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 
 		// Phase 4: Admin Dispatch Control Center (Orders + Rides + Parcels + Manual Booking)
 		p.Get("/bookings", h.GetAdminBookings)
+		p.Get("/archive", h.ListArchived)
+		p.Post("/archive", h.ArchiveRecord)
+		p.Delete("/archive", h.DeleteArchived)
+		p.Post("/unarchive", h.UnarchiveRecord)
+		p.Put("/coupons/{id}/active", h.SetCouponActive)
 		p.Get("/bookings/{kind}/{id}", h.GetAdminBookingDetail)
 		p.Get("/dispatch/overview", h.GetAdminDispatchOverview)
 		p.Get("/dispatch/drivers", h.GetDispatchDrivers)
@@ -125,6 +130,13 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/smart-triggers/toggle", h.ToggleAdminSmartTriggers)
 		p.Put("/smart-triggers/config", h.SaveAdminSmartTriggersConfig)
 		p.Post("/smart-triggers/simulate", h.SimulateAdminSmartTrigger)
+
+		// Video Tutorials & Knowledge Academy Hub
+		p.Get("/tutorials", h.AdminGetTutorials)
+		p.Post("/tutorials", h.AdminCreateTutorial)
+		p.Put("/tutorials/{id}", h.AdminUpdateTutorial)
+		p.Patch("/tutorials/{id}/toggle", h.AdminToggleTutorial)
+		p.Delete("/tutorials/{id}", h.AdminDeleteTutorial)
 	})
 }
 

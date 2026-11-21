@@ -248,21 +248,27 @@
 							</a>
 						</li>
 						<li>
-							<a href="/merchant/login" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
-								<UtensilsCrossed class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
-								<span>{isBn ? 'রেস্তোরাঁ পার্টনার' : 'Restaurant partner'}</span>
+							<a href="/merchant/onboarding" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+								<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+								<span>{isBn ? 'মার্চেন্ট হোন' : 'Become a merchant'}</span>
 							</a>
 						</li>
 						<li>
-							<a href="/rider/login" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+							<a href="/rider/onboarding" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
 								<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
 								<span>{isBn ? 'রাইডার হোন' : 'Become a rider'}</span>
 							</a>
 						</li>
 						<li>
-							<a href="/merchant/onboarding" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
-								<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
-								<span>{isBn ? 'সাপ্লায়ার হোন' : 'Become a supplier'}</span>
+							<a href="/merchant/login" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+								<UtensilsCrossed class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+								<span>{isBn ? 'মার্চেন্ট পোর্টাল' : 'Merchant Portal'}</span>
+							</a>
+						</li>
+						<li>
+							<a href="/rider/login" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+								<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+								<span>{isBn ? 'রাইডার পোর্টাল' : 'Rider Portal'}</span>
 							</a>
 						</li>
 						<li>

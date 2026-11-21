@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronRight, Gift, Heart, HelpCircle, LogOut, MapPin, Package, Settings, Tag, User, Users, Wallet } from "lucide-svelte";
+  import { ChevronRight, Gift, Heart, HelpCircle, LogOut, MapPin, Package, Settings, Tag, User, Users, Wallet, Store, Bike } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
   import { toBengaliNum } from "../_lib/profile-data";
   import type { FoodpandaTab, AddressItem, CustomerOrder, UserProfile } from "../_lib/types";
@@ -203,6 +203,33 @@
 							</div>
 							<ChevronRight class="w-4 h-4 text-slate-300" />
 						</button>
+
+						<!-- Section 5: Partner Network -->
+						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
+							পার্টনারশিপ ও আবেদন / Partner Network
+						</div>
+
+						<a
+							href="/merchant/onboarding"
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-amber-50 dark:hover:bg-amber-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group"
+						>
+							<div class="flex items-center gap-3">
+								<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
+								<span class="text-xs sm:text-sm">Become a merchant / মার্চেন্ট হোন</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</a>
+
+						<a
+							href="/rider/onboarding"
+							class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group"
+						>
+							<div class="flex items-center gap-3">
+								<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
+								<span class="text-xs sm:text-sm">Become a rider / রাইডার হোন</span>
+							</div>
+							<ChevronRight class="w-4 h-4 text-slate-300" />
+						</a>
 
 						<!-- Logout Button -->
 						<div class="pt-2 border-t border-slate-100 dark:border-slate-800 mt-2">
