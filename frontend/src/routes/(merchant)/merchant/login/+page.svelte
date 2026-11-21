@@ -204,16 +204,16 @@
 
 				<div class="text-center pt-1">
 					<a
-						href="/merchant/onboarding"
+						href="/merchant/register"
 						class="text-xs text-amber-400 hover:text-amber-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors text-center"
 					>
-						<span>New here? Apply as a partner / নতুন? পার্টনার হিসেবে আবেদন করুন</span>
+						<span>New here? Register your store / নতুন? মার্চেন্ট হিসেবে সাইন আপ করুন</span>
 						<ArrowRight class="w-3.5 h-3.5" />
 					</a>
 				</div>
 			</form>
 
-			<!-- New Merchant Onboarding / Registration Callout -->
+			<!-- New Merchant Registration Callout -->
 			<div class="mt-5 p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-orange-500/10 to-transparent border border-amber-500/30 text-left">
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-3 min-w-0">
@@ -222,24 +222,24 @@
 						</div>
 						<div class="min-w-0">
 							<div class="text-sm font-bold text-white tracking-tight">নতুন রেস্তোরাঁ / মার্চেন্ট হতে চান?</div>
-							<div class="text-[11px] text-slate-400">আপনার শপ বা কিচেন KAZI প্ল্যাটফর্মে যুক্ত করতে আবেদন করুন</div>
+							<div class="text-[11px] text-slate-400">আপনার শপ বা কিচেন KAZI প্ল্যাটফর্মে যুক্ত করতে সাইন আপ করুন</div>
 						</div>
 					</div>
 					<a
-						href="/merchant/onboarding"
+						href="/merchant/register"
 						class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-md shadow-amber-500/20 shrink-0 flex items-center gap-1.5"
 					>
-						<span>আবেদন করুন</span>
+						<span>সাইন আপ করুন</span>
 						<ArrowRight class="w-3.5 h-3.5" />
 					</a>
 				</div>
 				<div class="mt-3 pt-3 border-t border-amber-500/20 flex items-center justify-between text-[11px] text-slate-400">
-					<span>KAZI অ্যাকাউন্ট নেই?</span>
+					<span>সাধারণ কাস্টমার অ্যাকাউন্ট?</span>
 					<a
-						href="/auth/login?redirect=/merchant/onboarding"
+						href="/auth/login"
 						class="text-amber-400 hover:text-amber-300 font-semibold hover:underline flex items-center gap-1"
 					>
-						<span>নতুন অ্যাকাউন্ট রেজিস্টার করুন</span>
+						<span>কাস্টমার লগইন</span>
 						<ArrowRight class="w-3 h-3" />
 					</a>
 				</div>
