@@ -87,9 +87,25 @@
     { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" }
   ];
 
+  const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+    Dhaka: { lat: 23.8103, lng: 90.4125 },
+    Chattogram: { lat: 22.3569, lng: 91.7832 },
+    Sylhet: { lat: 24.8949, lng: 91.8687 },
+    Rajshahi: { lat: 24.3745, lng: 88.6042 },
+    Khulna: { lat: 22.8456, lng: 89.5403 }
+  };
+
   onMount(() => {
-    if (auth.isLoggedIn && auth.isMerchant) {
-      goto("/merchant");
+    if (auth.isLoggedIn) {
+      if (auth.isMerchant) {
+        goto("/merchant");
+        return;
+      }
+      if (auth.user) {
+        if (!ownerName && auth.user.full_name) ownerName = auth.user.full_name;
+        if (!phone && auth.user.phone) phone = auth.user.phone;
+        if (!email && auth.user.email) email = auth.user.email;
+      }
     }
   });
 
@@ -118,11 +134,13 @@
     if (!address.trim() || address.trim().length < 5) {
       errors.address = isBn ? "দোকানের সম্পূর্ণ ঠিকানা লিখুন (রোড, এরিয়া)" : "Enter complete store address";
     }
-    if (!password || password.length < 6) {
-      errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
-    }
-    if (password !== confirmPassword) {
-      errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+    if (!auth.isLoggedIn) {
+      if (!password || password.length < 6) {
+        errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
+      }
+      if (password !== confirmPassword) {
+        errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+      }
     }
     if (!agreeTerms) {
       errors.terms = isBn ? "শর্তাবলীতে সম্মতি দেওয়া আবশ্যক" : "You must agree to the merchant terms";
@@ -132,6 +150,36 @@
 
     submitting = true;
     try {
+      const coords = CITY_COORDS[city] || { lat: 23.8103, lng: 90.4125 };
+
+      const createOnboardingDraft = async () => {
+        try {
+          await api.post("/restaurants/onboarding", {
+            business_name: businessName.trim(),
+            business_type: businessType,
+            store_phone: normalizedPhone,
+            full_address: `${address.trim()}, ${city}`,
+            latitude: coords.lat,
+            longitude: coords.lng
+          });
+        } catch (err) {
+          console.warn("Initial merchant onboarding apply notice:", err);
+        }
+      };
+
+      // Case 1: Already logged in as customer
+      if (auth.isLoggedIn) {
+        await createOnboardingDraft();
+        toast.success(
+          isBn
+            ? "মার্চেন্ট আবেদন শুরু হয়েছে! পরবর্তী ধাপে শপ প্রোফাইল সম্পন্ন করুন।"
+            : "Merchant application started! Please complete your shop profile."
+        );
+        goto("/merchant/onboarding");
+        return;
+      }
+
+      // Case 2: Visitor not logged in -> Register new user
       const regPayload: { full_name: string; phone: string; password: string; email?: string } = {
         full_name: ownerName.trim(),
         phone: normalizedPhone!,
@@ -141,6 +189,21 @@
 
       const regResult = await auth.register(regPayload);
       if (!regResult.success) {
+        // If phone already registered, try signing in with the provided password
+        if (regResult.code === "phone_taken" || (regResult.error && regResult.error.includes("নিবন্ধিত"))) {
+          const loginRes = await auth.login(normalizedPhone!, password);
+          if (loginRes.success) {
+            await createOnboardingDraft();
+            toast.success(
+              isBn
+                ? "আপনার অ্যাকাউন্টে লগইন সম্পন্ন হয়েছে! পরবর্তী ধাপে শপ প্রোফাইল সম্পন্ন করুন।"
+                : "Signed in successfully! Please complete your merchant store profile."
+            );
+            goto("/merchant/onboarding");
+            return;
+          }
+        }
+
         feedback = describeAuthFailure(
           { status: regResult.status, code: regResult.code, message: regResult.error },
           isBn
@@ -149,18 +212,8 @@
         return;
       }
 
-      // Account created and user session authenticated!
-      // Initialize merchant onboarding draft
-      try {
-        await api.post("/restaurant/onboarding", {
-          business_name: businessName.trim(),
-          business_type: businessType,
-          store_phone: normalizedPhone,
-          full_address: `${address.trim()}, ${city}`
-        });
-      } catch (err) {
-        console.warn("Initial merchant onboarding apply notice:", err);
-      }
+      // Case 3: Registration succeeded!
+      await createOnboardingDraft();
 
       toast.success(
         isBn
@@ -269,6 +322,28 @@
       <!-- Form Inputs -->
       <form onsubmit={handleRegister} class="space-y-4" novalidate>
         <AuthAlert {feedback} variant="dark" onDismiss={() => (feedback = null)} />
+
+        {#if auth.isLoggedIn}
+          <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start justify-between gap-3 text-xs">
+            <div class="space-y-1">
+              <div class="font-bold text-amber-300 flex items-center gap-1.5">
+                <CheckCircle2 class="w-4 h-4 text-emerald-400" />
+                <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
+              </div>
+              <p class="text-slate-300 text-[11px] leading-relaxed">
+                {isBn
+                  ? 'আপনার বর্তমান অ্যাকাউন্ট দিয়ে সরাসরি মার্চেন্ট অনবোর্ডিং শুরু করতে পারেন, অথবা নিচে শপের তথ্য পূরণ করে জমা দিন।'
+                  : 'You can proceed directly to onboarding, or fill in your store details below.'}
+              </p>
+            </div>
+            <a
+              href="/merchant/onboarding"
+              class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
+            >
+              {isBn ? 'সরাসরি আবেদন' : 'Go to Onboarding'}
+            </a>
+          </div>
+        {/if}
 
         <!-- Store / Business Name -->
         <div class="space-y-1.5">
@@ -438,73 +513,80 @@
           </div>
         </div>
 
-        <!-- Passwords Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- Password -->
-          <div class="space-y-1.5">
-            <label for="reg-merchant-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "লগইন পাসওয়ার্ড" : "Password"}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
-            <div class="relative">
-              <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="reg-merchant-pass"
-                bind:value={password}
-                oninput={clearErrors}
-                type={showPassword ? "text" : "password"}
-                placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
-                class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
-              />
-              <button
-                type="button"
-                onclick={() => (showPassword = !showPassword)}
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition"
-              >
-                {#if showPassword}
-                  <EyeOff class="w-3.5 h-3.5" />
-                {:else}
-                  <Eye class="w-3.5 h-3.5" />
-                {/if}
-              </button>
+        {#if !auth.isLoggedIn}
+          <!-- Passwords Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Password -->
+            <div class="space-y-1.5">
+              <label for="reg-merchant-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <span>{isBn ? "লগইন পাসওয়ার্ড" : "Password"}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="reg-merchant-pass"
+                  bind:value={password}
+                  oninput={clearErrors}
+                  type={showPassword ? "text" : "password"}
+                  placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
+                  class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                />
+                <button
+                  type="button"
+                  onclick={() => (showPassword = !showPassword)}
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition"
+                >
+                  {#if showPassword}
+                    <EyeOff class="w-3.5 h-3.5" />
+                  {:else}
+                    <Eye class="w-3.5 h-3.5" />
+                  {/if}
+                </button>
+              </div>
+              {#if errors.password}
+                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.password}</p>
+              {/if}
             </div>
-            {#if errors.password}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.password}</p>
-            {/if}
+
+            <!-- Confirm Password -->
+            <div class="space-y-1.5">
+              <label for="reg-merchant-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="reg-merchant-conf"
+                  bind:value={confirmPassword}
+                  oninput={clearErrors}
+                  type={showPassword ? "text" : "password"}
+                  placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
+                  class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                />
+              </div>
+              {#if errors.confirmPassword}
+                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
+              {/if}
+            </div>
           </div>
 
-          <!-- Confirm Password -->
-          <div class="space-y-1.5">
-            <label for="reg-merchant-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
-            <div class="relative">
-              <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="reg-merchant-conf"
-                bind:value={confirmPassword}
-                oninput={clearErrors}
-                type={showPassword ? "text" : "password"}
-                placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
-                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
-              />
+          <!-- Password Strength Meter -->
+          {#if password}
+            <div class="flex items-center gap-2 pt-1" aria-live="polite">
+              <div class="flex h-1.5 flex-1 gap-1" aria-hidden="true">
+                {#each [1, 2, 3, 4] as seg}
+                  <span class="flex-1 rounded-full {strength >= seg ? strengthColor[strength] : 'bg-white/10'}"></span>
+                {/each}
+              </div>
+              <span class="text-[11px] font-semibold text-slate-400">{strengthLabel}</span>
             </div>
-            {#if errors.confirmPassword}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
-            {/if}
-          </div>
-        </div>
-
-        <!-- Password Strength Meter -->
-        {#if password}
-          <div class="flex items-center gap-2 pt-1" aria-live="polite">
-            <div class="flex h-1.5 flex-1 gap-1" aria-hidden="true">
-              {#each [1, 2, 3, 4] as seg}
-                <span class="flex-1 rounded-full {strength >= seg ? strengthColor[strength] : 'bg-white/10'}"></span>
-              {/each}
-            </div>
-            <span class="text-[11px] font-semibold text-slate-400">{strengthLabel}</span>
+          {/if}
+        {:else}
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
+            <Lock class="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{isBn ? "আপনার বর্তমান লগইন অ্যাকাউন্টের ক্রেডেনশিয়াল ব্যবহৃত হবে।" : "Your current logged in account credentials will be used."}</span>
           </div>
         {/if}
 

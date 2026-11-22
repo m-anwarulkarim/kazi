@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -109,10 +110,15 @@
 		})
 	);
 
+	let lastCoords = '';
+
 	async function loadStores() {
 		loading = true;
 		try {
-			const res = await api.get<any[]>('/restaurants?limit=12');
+			const lat = userLocation.lat;
+			const lng = userLocation.lng;
+			const bt = vertical === 'turbo_mart' ? 'grocery_mart' : vertical;
+			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=15&business_type=${bt}`);
 			if (res.success && Array.isArray(res.data)) {
 				stores = res.data;
 			}
@@ -120,6 +126,16 @@
 			loading = false;
 		}
 	}
+
+	$effect(() => {
+		const lat = userLocation.lat;
+		const lng = userLocation.lng;
+		const key = `${lat.toFixed(4)},${lng.toFixed(4)}_${vertical}`;
+		if (key !== lastCoords) {
+			lastCoords = key;
+			loadStores();
+		}
+	});
 
 	function quickAdd(item: CuratedItem) {
 		const targetRestId = stores[0]?.id || 'b0000000-0000-0000-0000-000000000099';

@@ -56,7 +56,11 @@
   let roleRefreshTried = false;
   // Merchant profile is fetched ONCE here and shared with every page through merchantStore.
   let merchantId = $derived(merchantStore.profile?.id ?? null);
-  let isLoginPage = $derived(page.url.pathname === "/merchant/login");
+  // The register page is public too: a visitor without an account (or with a customer
+  // account) must see the sign-up form, not be sent to login or shown the "apply" card.
+  let isLoginPage = $derived(
+    page.url.pathname === "/merchant/login" || page.url.pathname === "/merchant/register"
+  );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/merchant/onboarding"));
 
   function enforceMerchantLightTheme() {
@@ -74,7 +78,7 @@
 
   function checkMerchantAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const loginPage = pathname === "/merchant/login";
+    const loginPage = pathname === "/merchant/login" || pathname === "/merchant/register";
     const onboardingPage = pathname.startsWith("/merchant/onboarding");
     const loggedIn = auth.isLoggedIn;
     const merchant = auth.isMerchant;

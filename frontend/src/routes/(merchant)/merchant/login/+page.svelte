@@ -70,6 +70,15 @@
 
 		if (!auth.isMerchant) {
 			const role = auth.role;
+			if (role === 'customer') {
+				toast.info(
+					isBn
+						? 'আপনার অ্যাকাউন্ট সফলভাবে লগইন হয়েছে। মার্চেন্ট হতে শপ প্রোফাইল সম্পন্ন করুন।'
+						: 'Signed in successfully! Please complete your merchant store onboarding.'
+				);
+				goto('/merchant/onboarding');
+				return;
+			}
 			// Immediately sign out so non-merchant accounts are not kept authenticated in the merchant portal
 			auth.logout();
 			if (role !== 'customer') {

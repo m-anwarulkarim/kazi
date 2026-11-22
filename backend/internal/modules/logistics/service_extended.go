@@ -50,8 +50,15 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 	}
 
 	var cityID *uuid.UUID
-	if strings.TrimSpace(req.CityID) != "" {
-		cid, perr := uuid.Parse(strings.TrimSpace(req.CityID))
+	if rawCity := strings.TrimSpace(req.CityID); rawCity != "" {
+		cid, perr := uuid.Parse(rawCity)
+		if perr != nil {
+			var matched models.City
+			if s.db.WithContext(ctx).Where("LOWER(name) = LOWER(?) AND is_active = true", rawCity).First(&matched).Error == nil {
+				cid = matched.ID
+				perr = nil
+			}
+		}
 		if perr != nil || !s.cityIsActive(ctx, cid) {
 			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_city",
 				"Please choose an active city | অনুগ্রহ করে একটি সক্রিয় শহর নির্বাচন করুন")

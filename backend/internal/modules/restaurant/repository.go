@@ -137,7 +137,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		SELECT *,
 			ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
 		FROM merchants
-		WHERE status = 'active' AND deleted_at IS NULL
+		WHERE status IN ('active', 'closed') AND deleted_at IS NULL
 			AND location IS NOT NULL
 			AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 	`
@@ -154,7 +154,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	}
 
 	query += `
-		ORDER BY distance_km ASC
+		ORDER BY (status = 'active') DESC, distance_km ASC
 		LIMIT ?
 	`
 	args = append(args, limit)
@@ -165,14 +165,14 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		return nil, err
 	}
 
-	// FALLBACK FOR USERS OUTSIDE SEEDED ZONES (e.g. Domar, Nilphamari where no local outlets are registered yet):
-	// Return active platform merchants with their calculated distance, so users always get live data!
+	// FALLBACK FOR USERS OUTSIDE SEEDED ZONES:
+	// Return nearest active/closed platform merchants with their calculated distance, so users always get live data!
 	if len(results) == 0 {
 		fallbackQuery := `
 			SELECT *,
 				COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0, -1.0) AS distance_km
 			FROM merchants
-			WHERE status = 'active' AND deleted_at IS NULL
+			WHERE status IN ('active', 'closed') AND deleted_at IS NULL
 		`
 		fallbackArgs := []interface{}{lng, lat}
 		if businessType != nil {
@@ -185,7 +185,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 			}
 		}
 		fallbackQuery += `
-			ORDER BY (location IS NULL) ASC, distance_km ASC
+			ORDER BY (status = 'active') DESC, (location IS NULL) ASC, distance_km ASC
 			LIMIT ?
 		`
 		fallbackArgs = append(fallbackArgs, limit)

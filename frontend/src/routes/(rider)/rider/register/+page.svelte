@@ -73,16 +73,35 @@
 
   const CITIES = [
     { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
+    { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
+    { id: "Rangpur", nameBn: "রংপুর", nameEn: "Rangpur" },
     { id: "Chattogram", nameBn: "চট্টগ্রাম", nameEn: "Chattogram" },
     { id: "Sylhet", nameBn: "সিলেট", nameEn: "Sylhet" },
     { id: "Rajshahi", nameBn: "রাজশাহী", nameEn: "Rajshahi" },
     { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" }
   ];
 
-  onMount(() => {
-    if (auth.isLoggedIn && auth.isRider) {
-      goto("/rider");
+  const DEFAULT_CITY_ID = "c1000000-0000-0000-0000-000000000001"; // Dhaka
+  let backendCities = $state<Array<{ id: string; name: string }>>([]);
+
+  onMount(async () => {
+    if (auth.isLoggedIn) {
+      if (auth.isRider) {
+        goto("/rider");
+        return;
+      }
+      if (auth.user) {
+        if (!fullName && auth.user.full_name) fullName = auth.user.full_name;
+        if (!phone && auth.user.phone) phone = auth.user.phone;
+        if (!email && auth.user.email) email = auth.user.email;
+      }
     }
+    try {
+      const res = await api.get<Array<{ id: string; name: string }>>("/logistics/cities");
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+        backendCities = res.data;
+      }
+    } catch {}
   });
 
   function clearErrors() {
@@ -104,11 +123,13 @@
     if (email.trim() && !looksLikeEmail(email)) {
       errors.email = isBn ? "সঠিক ইমেইল ঠিকানা দিন" : "Enter a valid email address";
     }
-    if (!password || password.length < 6) {
-      errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
-    }
-    if (password !== confirmPassword) {
-      errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+    if (!auth.isLoggedIn) {
+      if (!password || password.length < 6) {
+        errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
+      }
+      if (password !== confirmPassword) {
+        errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+      }
     }
     if (!agreeTerms) {
       errors.terms = isBn ? "শর্তাবলীতে সম্মতি দেওয়া আবশ্যক" : "You must agree to the terms";
@@ -118,6 +139,34 @@
 
     submitting = true;
     try {
+      const selectedCityId =
+        backendCities.find((c) => c.name.toLowerCase() === city.toLowerCase())?.id ||
+        (backendCities.length > 0 ? backendCities[0].id : DEFAULT_CITY_ID);
+
+      const createRiderDraft = async () => {
+        try {
+          await api.post("/logistics/onboarding/apply", {
+            vehicle_type: vehicleType,
+            city_id: selectedCityId
+          });
+        } catch (err) {
+          console.warn("Initial onboarding apply notice:", err);
+        }
+      };
+
+      // Case 1: Already logged in as customer
+      if (auth.isLoggedIn) {
+        await createRiderDraft();
+        toast.success(
+          isBn
+            ? "রাইডার আবেদন শুরু হয়েছে! পরবর্তী ধাপে ভেরিফিকেশন তথ্য দিন।"
+            : "Rider application started! Please provide your verification documents."
+        );
+        goto("/rider/onboarding");
+        return;
+      }
+
+      // Case 2: Visitor not logged in -> Register new user
       const regPayload: { full_name: string; phone: string; password: string; email?: string } = {
         full_name: fullName.trim(),
         phone: normalizedPhone!,
@@ -127,6 +176,21 @@
 
       const regResult = await auth.register(regPayload);
       if (!regResult.success) {
+        // If phone already registered, try signing in with the entered password
+        if (regResult.code === "phone_taken" || (regResult.error && regResult.error.includes("নিবন্ধিত"))) {
+          const loginRes = await auth.login(normalizedPhone!, password);
+          if (loginRes.success) {
+            await createRiderDraft();
+            toast.success(
+              isBn
+                ? "আপনার অ্যাকাউন্টে লগইন সম্পন্ন হয়েছে! পরবর্তী ধাপে ভেরিফিকেশন সম্পন্ন করুন।"
+                : "Signed in successfully! Please complete your rider verification."
+            );
+            goto("/rider/onboarding");
+            return;
+          }
+        }
+
         feedback = describeAuthFailure(
           { status: regResult.status, code: regResult.code, message: regResult.error },
           isBn
@@ -135,17 +199,8 @@
         return;
       }
 
-      // Account created and user session authenticated!
-      // Initialize rider onboarding draft with vehicle and city info
-      try {
-        await api.post("/logistics/onboarding/apply", {
-          vehicle_type: vehicleType,
-          city_id: city
-        });
-      } catch (err) {
-        // Non-blocking: user can still fill details on the onboarding screen
-        console.warn("Initial onboarding apply notice:", err);
-      }
+      // Case 3: Registration succeeded!
+      await createRiderDraft();
 
       toast.success(
         isBn
@@ -254,6 +309,28 @@
       <!-- Form Inputs -->
       <form onsubmit={handleRegister} class="space-y-4" novalidate>
         <AuthAlert {feedback} variant="dark" onDismiss={() => (feedback = null)} />
+
+        {#if auth.isLoggedIn}
+          <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start justify-between gap-3 text-xs">
+            <div class="space-y-1">
+              <div class="font-bold text-emerald-300 flex items-center gap-1.5">
+                <CheckCircle2 class="w-4 h-4 text-emerald-400" />
+                <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
+              </div>
+              <p class="text-slate-300 text-[11px] leading-relaxed">
+                {isBn
+                  ? 'আপনার বর্তমান অ্যাকাউন্ট দিয়ে সরাসরি রাইডার অনবোর্ডিং শুরু করতে পারেন, অথবা নিচে বাহনের তথ্য দিয়ে আবেদন করুন।'
+                  : 'You can proceed directly to onboarding, or fill in your vehicle details below.'}
+              </p>
+            </div>
+            <a
+              href="/rider/onboarding"
+              class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
+            >
+              {isBn ? 'সরাসরি আবেদন' : 'Go to Onboarding'}
+            </a>
+          </div>
+        {/if}
 
         <!-- Full Name -->
         <div class="space-y-1.5">
@@ -376,73 +453,80 @@
           </div>
         </div>
 
-        <!-- Passwords Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- Password -->
-          <div class="space-y-1.5">
-            <label for="reg-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "পাসওয়ার্ড" : "Password"}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
-            <div class="relative">
-              <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="reg-pass"
-                bind:value={password}
-                oninput={clearErrors}
-                type={showPassword ? "text" : "password"}
-                placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
-                class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
-              />
-              <button
-                type="button"
-                onclick={() => (showPassword = !showPassword)}
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition"
-              >
-                {#if showPassword}
-                  <EyeOff class="w-3.5 h-3.5" />
-                {:else}
-                  <Eye class="w-3.5 h-3.5" />
-                {/if}
-              </button>
+        {#if !auth.isLoggedIn}
+          <!-- Passwords Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Password -->
+            <div class="space-y-1.5">
+              <label for="reg-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <span>{isBn ? "পাসওয়ার্ড" : "Password"}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="reg-pass"
+                  bind:value={password}
+                  oninput={clearErrors}
+                  type={showPassword ? "text" : "password"}
+                  placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
+                  class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                />
+                <button
+                  type="button"
+                  onclick={() => (showPassword = !showPassword)}
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition"
+                >
+                  {#if showPassword}
+                    <EyeOff class="w-3.5 h-3.5" />
+                  {:else}
+                    <Eye class="w-3.5 h-3.5" />
+                  {/if}
+                </button>
+              </div>
+              {#if errors.password}
+                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.password}</p>
+              {/if}
             </div>
-            {#if errors.password}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.password}</p>
-            {/if}
+
+            <!-- Confirm Password -->
+            <div class="space-y-1.5">
+              <label for="reg-pass-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="reg-pass-conf"
+                  bind:value={confirmPassword}
+                  oninput={clearErrors}
+                  type={showPassword ? "text" : "password"}
+                  placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
+                  class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                />
+              </div>
+              {#if errors.confirmPassword}
+                <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
+              {/if}
+            </div>
           </div>
 
-          <!-- Confirm Password -->
-          <div class="space-y-1.5">
-            <label for="reg-pass-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
-            <div class="relative">
-              <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="reg-pass-conf"
-                bind:value={confirmPassword}
-                oninput={clearErrors}
-                type={showPassword ? "text" : "password"}
-                placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
-                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
-              />
+          <!-- Password Strength Meter -->
+          {#if password}
+            <div class="flex items-center gap-2 pt-1" aria-live="polite">
+              <div class="flex h-1.5 flex-1 gap-1" aria-hidden="true">
+                {#each [1, 2, 3, 4] as seg}
+                  <span class="flex-1 rounded-full {strength >= seg ? strengthColor[strength] : 'bg-white/10'}"></span>
+                {/each}
+              </div>
+              <span class="text-[11px] font-semibold text-slate-400">{strengthLabel}</span>
             </div>
-            {#if errors.confirmPassword}
-              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.confirmPassword}</p>
-            {/if}
-          </div>
-        </div>
-
-        <!-- Password Strength Meter -->
-        {#if password}
-          <div class="flex items-center gap-2 pt-1" aria-live="polite">
-            <div class="flex h-1.5 flex-1 gap-1" aria-hidden="true">
-              {#each [1, 2, 3, 4] as seg}
-                <span class="flex-1 rounded-full {strength >= seg ? strengthColor[strength] : 'bg-white/10'}"></span>
-              {/each}
-            </div>
-            <span class="text-[11px] font-semibold text-slate-400">{strengthLabel}</span>
+          {/if}
+        {:else}
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
+            <Lock class="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{isBn ? "আপনার বর্তমান লগইন অ্যাকাউন্টের ক্রেডেনশিয়াল ব্যবহৃত হবে।" : "Your current logged in account credentials will be used."}</span>
           </div>
         {/if}
 

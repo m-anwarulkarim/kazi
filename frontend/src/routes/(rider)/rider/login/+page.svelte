@@ -68,6 +68,15 @@
 
     if (!auth.isRider) {
       const role = auth.role;
+      if (role === "customer") {
+        toast.info(
+          i18n.isBangla
+            ? "আপনার অ্যাকাউন্ট সফলভাবে লগইন হয়েছে। রাইডার হতে ভেরিফিকেশন তথ্য দিন।"
+            : "Signed in successfully! Please complete your rider verification."
+        );
+        goto("/rider/onboarding");
+        return;
+      }
       auth.logout();
       if (role !== "customer") {
         feedback = wrongPortalFeedback("rider", role, i18n.isBangla);

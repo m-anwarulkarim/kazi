@@ -50,7 +50,11 @@
 
   let authChecked = $state(false);
   let roleRefreshTried = false;
-  let isLoginPage = $derived(page.url.pathname === "/rider/login");
+  // The register page is public too: a visitor without an account (or with a customer
+  // account) must see the sign-up form, not be sent to login or shown the "apply" card.
+  let isLoginPage = $derived(
+    page.url.pathname === "/rider/login" || page.url.pathname === "/rider/register"
+  );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/rider/onboarding"));
 
   function enforceRiderLightTheme() {
@@ -68,7 +72,7 @@
 
   function checkRiderAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const loginPage = pathname === "/rider/login";
+    const loginPage = pathname === "/rider/login" || pathname === "/rider/register";
     const onboardingPage = pathname.startsWith("/rider/onboarding");
     const loggedIn = auth.isLoggedIn;
     const rider = auth.isRider;
