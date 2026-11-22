@@ -76,7 +76,7 @@ func (s *BadgeService) GetAdminCounts(ctx context.Context) (BadgeCounts, error) 
 	var r row
 
 	s.db.WithContext(ctx).Raw(
-		`SELECT COUNT(*) AS count FROM orders WHERE status IN ('placed','pending') AND deleted_at IS NULL`,
+		`SELECT COUNT(*) AS count FROM orders WHERE status IN ('placed','pending') AND archived_at IS NULL`,
 	).Scan(&r)
 	counts.PendingOrders = r.Count
 
@@ -130,7 +130,7 @@ func (s *BadgeService) GetMerchantCounts(ctx context.Context, merchantID uuid.UU
 	var r row
 
 	s.db.WithContext(ctx).Raw(
-		`SELECT COUNT(*) AS count FROM orders WHERE merchant_id = ? AND status IN ('placed','pending') AND deleted_at IS NULL`,
+		`SELECT COUNT(*) AS count FROM orders WHERE merchant_id = ? AND status IN ('placed','pending') AND archived_at IS NULL`,
 		merchantID,
 	).Scan(&r)
 	counts.MerchantOrders = r.Count
@@ -166,7 +166,7 @@ func (s *BadgeService) GetRiderCounts(ctx context.Context, riderUserID uuid.UUID
 	var r row
 
 	s.db.WithContext(ctx).Raw(
-		`SELECT COUNT(*) AS count FROM orders WHERE driver_id = ? AND status IN ('ready','picked_up') AND deleted_at IS NULL`,
+		`SELECT COUNT(*) AS count FROM orders WHERE driver_id = ? AND status IN ('ready','picked_up') AND archived_at IS NULL`,
 		riderUserID,
 	).Scan(&r)
 	counts.ActiveRuns = r.Count
