@@ -14,7 +14,8 @@
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
-import { showDesktopNotification } from '$lib/utils/desktop-notification';
+	import { showDesktopNotification } from '$lib/utils/desktop-notification';
+	import DealSubstitutionModal from './DealSubstitutionModal.svelte';
 	import {
 		CheckCircle2,
 		Clock,
@@ -89,9 +90,15 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		prep_time_minutes: number;
 		/** 15 while the merchant is in busy ("rush") mode, else 0 */
 		eta_extra_minutes?: number;
+		eta_extended_minutes?: number;
+		eta_extension_reason?: string;
+		admin_eta_override?: string;
+		arrival_alert_minutes?: number;
+		arrival_alert_sent_at?: string;
 		is_priority_delivery: boolean;
 		created_at: string;
 		items?: OrderItem[];
+		substitutions?: any[];
 		status_logs?: StatusLog[];
 	}
 
@@ -121,8 +128,19 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	);
 	let unsubStatus: (() => void) | null = null;
 	let unsubLocation: (() => void) | null = null;
+	let unsubDeal: (() => void) | null = null;
 	let cancelling = $state(false);
 	let tipping = $state(false);
+
+	let dealModalOpen = $state(false);
+	const pendingSubstitution = $derived(
+		(order?.substitutions || []).find((s: any) => s.status === 'pending_customer')
+	);
+	const originalMissingItem = $derived(
+		pendingSubstitution && order?.items
+			? order.items.find((it) => it.id === pendingSubstitution.original_item_id)
+			: null
+	);
 
 	let restCoord = $derived<[number, number] | null>(
 		order?.merchant_lat && order?.merchant_lng ? [order.merchant_lat, order.merchant_lng] : null
@@ -162,7 +180,9 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		}
 		// busy merchant: +eta_extra_minutes, only while the food is not yet with the rider
 		const busyExtra = st === 'PICKED_UP' || st === 'ARRIVED' || st === 'ON_THE_WAY' ? 0 : Math.max(0, Number(order.eta_extra_minutes) || 0);
-		const minutes = Math.max(2, prepLeft + busyExtra + Math.round(remainingKm * minPerKm));
+		// rider time extension: auto-applied extra minutes
+		const riderExtended = Math.max(0, Number(order.eta_extended_minutes) || 0);
+		const minutes = Math.max(2, prepLeft + busyExtra + riderExtended + Math.round(remainingKm * minPerKm));
 		return { min: minutes, max: minutes + 5, distanceKm: remainingKm };
 	});
 
@@ -341,6 +361,9 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				if (order.restaurant_id && !restaurant) {
 					fetchRestaurant(order.restaurant_id);
 				}
+				if (pendingSubstitution && !dealModalOpen) {
+					dealModalOpen = true;
+				}
 			} else {
 				error = res.error || (i18n.isBangla ? 'অর্ডারের বিবরণ লোড করা যায়নি' : 'Could not load order details');
 			}
@@ -382,6 +405,14 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				riderLocation = { lat: msg.driver_lat, lng: msg.driver_lng };
 			}
 		});
+		unsubDeal = ws.on('SUBSTITUTION_PROPOSED', () => {
+			fetchOrderDetails(true);
+			dealModalOpen = true;
+			showDesktopNotification(
+				i18n.isBangla ? 'মার্চেন্ট একটি দারুণ অফার দিয়েছেন! 🎁' : 'Merchant offered a special deal! 🎁',
+				{ body: i18n.isBangla ? 'অনুপস্থিত পণ্যের বদলে আকর্ষণীয় ছাড়ে বিকল্প পণ্য দেওয়া হয়েছে। ৫ মিনিটের মধ্যে গ্রহণ করুন!' : 'A tempting substitute deal was offered! Check your order.', tag: `deal-${orderId}` }
+			);
+		});
 	}
 
 	onMount(() => {
@@ -397,6 +428,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		ws.disconnect();
 		unsubStatus?.();
 		unsubLocation?.();
+		unsubDeal?.();
 		if (pollInterval) clearInterval(pollInterval);
 		if (etaTimer) clearInterval(etaTimer);
 	});
@@ -492,6 +524,38 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				</div>
 			</Card>
 		{:else if order}
+			{#if pendingSubstitution}
+				<div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-purple-600 via-indigo-600 to-[#5B4DFF] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl shadow-purple-500/20 border border-purple-300/30">
+					<div class="flex items-center gap-3.5">
+						<div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+							<Sparkles class="w-6 h-6 animate-pulse" />
+						</div>
+						<div>
+							<div class="flex items-center gap-2">
+								<h3 class="text-base font-black tracking-tight">
+									{i18n.isBangla ? 'মার্চেন্ট একটি দারুণ বিকল্প অফার দিয়েছেন! 🎁' : 'Merchant Offered a Special Deal! 🎁'}
+								</h3>
+								<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase tracking-wider">
+									{i18n.isBangla ? '৫ মিনিট অফার' : '5m Offer'}
+								</span>
+							</div>
+							<p class="text-xs text-purple-100 mt-0.5">
+								{i18n.isBangla
+									? `অনুপস্থিত '${originalMissingItem?.item_name || 'আইটেম'}' এর বদলে আকর্ষণীয় ছাড়ে '${pendingSubstitution.proposed_product_name}' অফার করা হয়েছে।`
+									: `Special discount deal proposed for '${originalMissingItem?.item_name || 'missing item'}'.`}
+							</p>
+						</div>
+					</div>
+					<Button
+						class="bg-white hover:bg-slate-100 text-purple-700 hover:text-purple-800 font-black text-xs px-5 h-10 rounded-xl shadow-sm shrink-0 cursor-pointer self-stretch sm:self-auto"
+						onclick={() => (dealModalOpen = true)}
+					>
+						<Sparkles class="w-4 h-4 mr-1 text-purple-600" />
+						{i18n.isBangla ? 'অফার দেখুন ও বেছে নিন' : 'View & Pick Deal'}
+					</Button>
+				</div>
+			{/if}
+
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<div class="bg-gradient-to-r from-violet-600 to-indigo-700 px-6 py-5 text-white">
 					<div class="flex flex-wrap items-center justify-between gap-4">
@@ -900,6 +964,18 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 						</div>
 					</CardContent>
 				</Card>
+			{/if}
+
+			{#if pendingSubstitution}
+				<DealSubstitutionModal
+					bind:open={dealModalOpen}
+					{orderId}
+					restaurantId={order?.restaurant_id}
+					substitution={pendingSubstitution}
+					originalItemName={originalMissingItem?.item_name}
+					onActionCompleted={() => fetchOrderDetails(true)}
+					onCancelWholeOrder={canCancel ? handleCancelOrder : undefined}
+				/>
 			{/if}
 		{/if}
 	</div>

@@ -62,6 +62,19 @@ type OrderService interface {
 	DecorateCustomerETA(ctx context.Context, list []OrderResponse)
 	// AutoAcceptIfEligible confirms a pending, paid/COD order of an auto-accept merchant (idempotent, system actor).
 	AutoAcceptIfEligible(ctx context.Context, orderID uuid.UUID) error
+
+	// Order Substitution & Deal Negotiation
+	ProposeSubstitution(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole string, req *ProposeSubstitutionRequest) (*models.OrderSubstitution, error)
+	AcceptSubstitution(ctx context.Context, orderID, customerID uuid.UUID, subID uuid.UUID) (*models.Order, error)
+	CustomizeSubstitution(ctx context.Context, orderID, customerID uuid.UUID, req *CustomizeSubstitutionRequest) (*models.OrderSubstitution, error)
+	ConfirmCounterSubstitution(ctx context.Context, orderID, merchantID uuid.UUID, subID uuid.UUID) (*models.Order, error)
+	RemoveItemSubstitution(ctx context.Context, orderID, customerID uuid.UUID, subID uuid.UUID) (*models.Order, error)
+	GetOrderSubstitutions(ctx context.Context, orderID uuid.UUID) ([]models.OrderSubstitution, error)
+	SetNotifier(n OrderNotifier)
+}
+
+type OrderNotifier interface {
+	Notify(ctx context.Context, userID uuid.UUID, notifType, title, body string, data map[string]interface{})
 }
 
 type orderService struct {
@@ -70,6 +83,7 @@ type orderService struct {
 	producer *events.Producer
 	mailer   email.Mailer
 	loyalty  loyalty.LoyaltyService
+	notifier OrderNotifier
 }
 
 func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Producer) OrderService {
@@ -82,6 +96,10 @@ func (s *orderService) SetMailer(mailer email.Mailer) {
 
 func (s *orderService) SetLoyaltyService(l loyalty.LoyaltyService) {
 	s.loyalty = l
+}
+
+func (s *orderService) SetNotifier(n OrderNotifier) {
+	s.notifier = n
 }
 
 // resolveDynamicFees computes live delivery & service fees from active pricing_configs
@@ -378,15 +396,16 @@ func (s *orderService) GetMerchantAllOrders(ctx context.Context, merchantID uuid
 }
 
 var validOrderStatuses = map[string]bool{
-	StatusPending:   true,
-	StatusConfirmed: true,
-	StatusPreparing: true,
-	StatusReady:     true,
-	StatusPickedUp:  true,
-	StatusOnTheWay:  true,
-	StatusDelivered: true,
-	StatusCancelled: true,
-	StatusRefunded:  true,
+	StatusPending:     true,
+	StatusNegotiating: true,
+	StatusConfirmed:   true,
+	StatusPreparing:   true,
+	StatusReady:       true,
+	StatusPickedUp:    true,
+	StatusOnTheWay:    true,
+	StatusDelivered:   true,
+	StatusCancelled:   true,
+	StatusRefunded:    true,
 }
 
 func (s *orderService) CanAccessMerchant(ctx context.Context, userID uuid.UUID, role string, merchantID uuid.UUID) bool {

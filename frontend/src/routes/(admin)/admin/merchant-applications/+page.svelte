@@ -252,12 +252,12 @@
 	);
 
 	const statusTabs = $derived([
-		{ id: '', label: i18n.isBangla ? 'সকল' : 'All', count: allApps.length },
-		{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review', count: allApps.filter((a) => a.status === 'under_review').length },
-		{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded', count: allApps.filter((a) => a.status === 'documents_uploaded').length },
 		{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending', count: allApps.filter((a) => a.status === 'pending').length },
+		{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded', count: allApps.filter((a) => a.status === 'documents_uploaded').length },
+		{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review', count: allApps.filter((a) => a.status === 'under_review').length },
 		{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved', count: approvedCount },
-		{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected', count: rejectedCount }
+		{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected', count: rejectedCount },
+		{ id: '', label: i18n.isBangla ? 'সকল' : 'All', count: allApps.length }
 	]);
 
 	onMount(loadApps);
@@ -342,13 +342,17 @@
 					type="button"
 					onclick={() => (statusFilter = tab.id)}
 					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer {statusFilter === tab.id
-						? 'bg-teal-600 text-white shadow-xs'
+						? 'bg-teal-600 text-white shadow-xs font-bold'
 						: 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'}"
 				>
-					{tab.label}
-					{#if tab.id !== '' && tab.count > 0}
-						<span class="text-[10px] font-bold opacity-75">{formatNumber(tab.count)}</span>
-					{/if}
+					<span>{tab.label}</span>
+					<span
+						class="px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono transition-colors {statusFilter === tab.id
+							? 'bg-white/20 text-white'
+							: 'bg-slate-200/80 text-slate-600'}"
+					>
+						{formatNumber(tab.count)}
+					</span>
 				</button>
 			{/each}
 		</div>

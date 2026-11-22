@@ -5,6 +5,7 @@
 	 */
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import RejectOrderDialog from './RejectOrderDialog.svelte';
+	import ProposeSubstituteModal from './ProposeSubstituteModal.svelte';
 	import OrderTypeChip from './OrderTypeChip.svelte';
 	import type { OrderActions } from '../_lib/orders.svelte';
 	import { formatMoney, tr } from '../_lib/format';
@@ -49,3 +50,5 @@
 	onconfirm={(reason) => actions.confirmReject(reason)}
 	oncancel={() => actions.cancelReject()}
 />
+
+<ProposeSubstituteModal {actions} />

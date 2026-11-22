@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"gorm.io/gorm"
 )
 
 func testProduct(merchant uuid.UUID, price int64) models.Product {
@@ -45,8 +46,7 @@ func TestBuildPricedItemsRejections(t *testing.T) {
 	inactive := testProduct(m, 10000)
 	inactive.Status = "draft"
 	deleted := testProduct(m, 10000)
-	now := time.Now()
-	deleted.DeletedAt = &now
+	deleted.DeletedAt = gorm.DeletedAt{Time: time.Now(), Valid: true}
 	stock := 1
 	low := testProduct(m, 10000)
 	low.TrackStock, low.StockQuantity = true, &stock

@@ -162,7 +162,16 @@ func findRecentOrder(tx *gorm.DB, userID uuid.UUID, metaKey, value string, withi
 
 func (r *orderRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Order, error) {
 	var o models.Order
-	err := r.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("User").First(&o, "id = ?", id).Error
+	err := r.db.WithContext(ctx).
+		Preload("Items").
+		Preload("Merchant").
+		Preload("User").
+		Preload("Substitutions", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC")
+		}).
+		Preload("Substitutions.ProposedProduct").
+		Preload("Substitutions.CustomerSelectedProduct").
+		First(&o, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -239,8 +248,8 @@ func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, n
 
 func (r *orderRepository) FindActiveOrdersByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
-	activeStatuses := []string{StatusPending, StatusConfirmed, StatusPreparing, StatusReady}
-	err := r.db.WithContext(ctx).Preload("Items").
+	activeStatuses := []string{StatusPending, StatusNegotiating, StatusConfirmed, StatusPreparing, StatusReady}
+	err := r.db.WithContext(ctx).Preload("Items").Preload("Substitutions").
 		Where("merchant_id = ? AND status IN ?", merchantID, activeStatuses).
 		Order("created_at ASC").
 		Find(&orders).Error

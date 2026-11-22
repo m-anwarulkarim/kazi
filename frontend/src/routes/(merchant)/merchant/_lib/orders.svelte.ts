@@ -29,6 +29,7 @@ import { silentAutoPrint } from '$lib/utils/print';
 
 export type OrderStatus =
 	| 'PLACED'
+	| 'NEGOTIATING'
 	| 'ACCEPTED_BY_RESTAURANT'
 	| 'PREPARING'
 	| 'READY_FOR_PICKUP'
@@ -81,6 +82,23 @@ export interface MerchantOrder {
 	prep_time_minutes: number;
 	created_at: string;
 	items: MerchantOrderItem[];
+	substitutions?: Array<{
+		id: string;
+		original_item_id: string;
+		proposed_product_id: string;
+		proposed_product_name: string;
+		original_price: number;
+		regular_substitute_price: number;
+		offer_price: number;
+		discount_amount: number;
+		merchant_note?: string;
+		status: string;
+		customer_selected_product_id?: string;
+		customer_selected_name?: string;
+		customer_note?: string;
+		expires_at: string;
+		created_at: string;
+	}>;
 	merchant_lat?: number;
 	merchant_lng?: number;
 	rider_lat?: number;
@@ -92,6 +110,7 @@ export interface MerchantOrder {
 
 const STATUS_MAP: Record<string, OrderStatus> = {
 	pending: 'PLACED',
+	negotiating: 'NEGOTIATING',
 	confirmed: 'ACCEPTED_BY_RESTAURANT',
 	preparing: 'PREPARING',
 	ready: 'READY_FOR_PICKUP',
@@ -124,6 +143,7 @@ export function normalizeOrderType(v: unknown): OrderType {
 export function statusLabel(s: OrderStatus | string): string {
 	const m: Record<string, [string, string]> = {
 		PLACED: ['New order', 'নতুন অর্ডার'],
+		NEGOTIATING: ['Negotiating Deal', 'বিকল্প অফার চলছে'],
 		ACCEPTED_BY_RESTAURANT: ['Accepted', 'গৃহীত'],
 		PREPARING: ['Preparing', 'রান্না চলছে'],
 		READY_FOR_PICKUP: ['Ready', 'প্রস্তুত'],
@@ -158,6 +178,8 @@ export interface OrderFlags {
 	canMarkReady: boolean;
 	/** pickup / dine-in at `ready` */
 	canMarkCollected: boolean;
+	canOfferSubstitute: boolean;
+	isNegotiating: boolean;
 	/** delivery/scheduled without a rider and not finished */
 	showDispatch: boolean;
 	/** dispatch visible but must wait for the merchant to accept first */
@@ -169,15 +191,17 @@ export interface OrderFlags {
 export function orderFlags(o: MerchantOrder): OrderFlags {
 	const s = o.status;
 	const active = isActiveStatus(s);
-	const beforePickup = s === 'PLACED' || s === 'ACCEPTED_BY_RESTAURANT' || s === 'PREPARING' || s === 'READY_FOR_PICKUP';
+	const beforePickup = s === 'PLACED' || s === 'NEGOTIATING' || s === 'ACCEPTED_BY_RESTAURANT' || s === 'PREPARING' || s === 'READY_FOR_PICKUP';
 	return {
 		canAccept: s === 'PLACED',
-		canReject: s === 'PLACED' || s === 'ACCEPTED_BY_RESTAURANT',
+		canReject: s === 'PLACED' || s === 'NEGOTIATING' || s === 'ACCEPTED_BY_RESTAURANT',
 		canStartCooking: s === 'ACCEPTED_BY_RESTAURANT',
 		canMarkReady: s === 'PREPARING',
 		canMarkCollected: s === 'READY_FOR_PICKUP' && !o.requires_rider,
+		canOfferSubstitute: s === 'PLACED' || s === 'NEGOTIATING',
+		isNegotiating: s === 'NEGOTIATING',
 		showDispatch: active && o.requires_rider && !hasRider(o) && beforePickup,
-		dispatchDisabled: s === 'PLACED',
+		dispatchDisabled: s === 'PLACED' || s === 'NEGOTIATING',
 		watchOnly: s === 'PICKED_UP' || s === 'ON_THE_WAY'
 	};
 }
@@ -397,6 +421,8 @@ export class OrderActions {
 	startCookingOnAccept = $state(true);
 	/** order awaiting a reject reason */
 	rejectTarget = $state<MerchantOrder | null>(null);
+	/** order awaiting substitute offer proposal */
+	substituteTarget = $state<MerchantOrder | null>(null);
 
 	private store: MerchantOrderStore;
 
@@ -472,6 +498,72 @@ export class OrderActions {
 		if (!o) return;
 		const r = await this.reject(o, reason);
 		if (r.ok) this.rejectTarget = null;
+	}
+
+	askSubstitute(order: MerchantOrder) {
+		this.substituteTarget = order;
+	}
+	cancelSubstitute() {
+		this.substituteTarget = null;
+	}
+	async proposeSubstitute(
+		order: MerchantOrder,
+		originalItemId: string,
+		proposedProductId: string,
+		offerPrice: number,
+		merchantNote: string
+	): Promise<ActionResult> {
+		const res = await this.run<ActionResult>(order.id, 'substitute', async () => {
+			try {
+				await api.post(`/orders/${order.id}/substitutions/propose`, {
+					original_item_id: originalItemId,
+					proposed_product_id: proposedProductId,
+					offer_price: offerPrice,
+					merchant_note: merchantNote
+				});
+				this.store.patch(order.id, { raw_status: 'negotiating', status: 'NEGOTIATING' });
+				toast.success(
+					tr(
+						`Special substitute deal proposed for order #${order.order_number}!`,
+						`অর্ডার #${order.order_number} এর জন্য বিকল্প অফার কাস্টমারকে পাঠানো হয়েছে!`
+					)
+				);
+				this.substituteTarget = null;
+				void this.store.refresh(false);
+				return { ok: true };
+			} catch (e) {
+				return this.fail(
+					e,
+					tr('Failed to send deal proposal. Please try again.', 'বিকল্প অফার পাঠানো যায়নি। আবার চেষ্টা করুন।')
+				);
+			}
+		});
+		return res ?? { ok: false, message: 'busy' };
+	}
+
+	async confirmCounter(order: MerchantOrder, substitutionId: string): Promise<ActionResult> {
+		const res = await this.run<ActionResult>(order.id, 'confirm_counter', async () => {
+			try {
+				await api.post(`/orders/${order.id}/substitutions/confirm-counter`, {
+					substitution_id: substitutionId
+				});
+				this.store.patch(order.id, { raw_status: 'confirmed', status: 'ACCEPTED_BY_RESTAURANT' });
+				toast.success(
+					tr(
+						`Customer choice confirmed for order #${order.order_number}!`,
+						`কাস্টমারের পছন্দের বিকল্প নিশ্চিত করা হয়েছে!`
+					)
+				);
+				void this.store.refresh(false);
+				return { ok: true };
+			} catch (e) {
+				return this.fail(
+					e,
+					tr('Failed to confirm customer choice.', 'কাস্টমারের পছন্দ নিশ্চিত করা যায়নি।')
+				);
+			}
+		});
+		return res ?? { ok: false, message: 'busy' };
 	}
 
 	// ---- mutations -------------------------------------------------------------

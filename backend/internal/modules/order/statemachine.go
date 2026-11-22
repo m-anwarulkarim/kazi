@@ -20,22 +20,24 @@ var actorNames = map[statusActor]string{actorAdmin: "admin", actorMerchant: "mer
 // logistics endpoints that verify those codes, so they are deliberately absent for riders.
 var transitionRules = map[statusActor]map[string][]string{
 	actorMerchant: {
-		StatusPending:   {StatusConfirmed, StatusPreparing, StatusCancelled},
-		StatusConfirmed: {StatusPreparing, StatusCancelled},
-		StatusPreparing: {StatusReady, StatusCancelled},
-		StatusReady:     {StatusPickedUp},
+		StatusPending:     {StatusConfirmed, StatusPreparing, StatusCancelled, StatusNegotiating},
+		StatusNegotiating: {StatusConfirmed, StatusCancelled},
+		StatusConfirmed:   {StatusPreparing, StatusCancelled},
+		StatusPreparing:   {StatusReady, StatusCancelled},
+		StatusReady:       {StatusPickedUp},
 	},
 	actorDriver: {
 		StatusPickedUp: {StatusOnTheWay},
 	},
 	actorAdmin: {
-		StatusPending:   {StatusConfirmed, StatusPreparing, StatusReady, StatusCancelled},
-		StatusConfirmed: {StatusPreparing, StatusReady, StatusPickedUp, StatusOnTheWay, StatusCancelled},
-		StatusPreparing: {StatusReady, StatusPickedUp, StatusOnTheWay, StatusCancelled},
-		StatusReady:     {StatusPickedUp, StatusOnTheWay, StatusDelivered, StatusCancelled},
-		StatusPickedUp:  {StatusOnTheWay, StatusDelivered, StatusCancelled},
-		StatusOnTheWay:  {StatusDelivered, StatusCancelled},
-		StatusDelivered: {StatusRefunded},
+		StatusPending:     {StatusConfirmed, StatusPreparing, StatusReady, StatusCancelled, StatusNegotiating},
+		StatusNegotiating: {StatusConfirmed, StatusCancelled},
+		StatusConfirmed:   {StatusPreparing, StatusReady, StatusPickedUp, StatusOnTheWay, StatusCancelled},
+		StatusPreparing:   {StatusReady, StatusPickedUp, StatusOnTheWay, StatusCancelled},
+		StatusReady:       {StatusPickedUp, StatusOnTheWay, StatusDelivered, StatusCancelled},
+		StatusPickedUp:    {StatusOnTheWay, StatusDelivered, StatusCancelled},
+		StatusOnTheWay:    {StatusDelivered, StatusCancelled},
+		StatusDelivered:   {StatusRefunded},
 	},
 }
 

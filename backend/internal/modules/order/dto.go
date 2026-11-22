@@ -248,6 +248,12 @@ type OrderResponse struct {
 	// EtaExtraMinutes is 15 while the merchant is in busy (rush) mode and the order is still being
 	// prepared; prep_time_minutes already includes it on customer-facing responses.
 	EtaExtraMinutes int `json:"eta_extra_minutes"`
+	// Delivery time extension & arrival alert
+	ETAExtendedMinutes  int     `json:"eta_extended_minutes"`
+	ETAExtensionReason  string  `json:"eta_extension_reason,omitempty"`
+	AdminETAOverride    *string `json:"admin_eta_override,omitempty"`
+	ArrivalAlertMinutes int     `json:"arrival_alert_minutes"`
+	ArrivalAlertSentAt  *string `json:"arrival_alert_sent_at,omitempty"`
 	// RequiresRider is false for pickup / dine_in orders (merchant completes them from "ready").
 	RequiresRider bool `json:"requires_rider"`
 	// AutoCancelAt is when a still-pending order will be auto-cancelled; null when disabled or not pending.
@@ -259,8 +265,45 @@ type OrderResponse struct {
 	AccessToken        string              `json:"access_token,omitempty"`
 	RefreshToken       string              `json:"refresh_token,omitempty"`
 	User               interface{}         `json:"user,omitempty"`
-	Items              []OrderItemResponse `json:"items"`
-	StatusLogs         []StatusLogResponse `json:"status_logs,omitempty"`
+	Items              []OrderItemResponse         `json:"items"`
+	Substitutions      []OrderSubstitutionResponse `json:"substitutions,omitempty"`
+	StatusLogs         []StatusLogResponse         `json:"status_logs,omitempty"`
+}
+
+type OrderSubstitutionResponse struct {
+	ID                         string  `json:"id"`
+	OrderID                    string  `json:"order_id"`
+	OriginalItemID             string  `json:"original_item_id"`
+	ProposedProductID          string  `json:"proposed_product_id"`
+	ProposedProductName        string  `json:"proposed_product_name"`
+	OriginalPrice              float64 `json:"original_price"`
+	RegularSubstitutePrice     float64 `json:"regular_substitute_price"`
+	OfferPrice                 float64 `json:"offer_price"`
+	DiscountAmount             float64 `json:"discount_amount"`
+	MerchantNote               string  `json:"merchant_note,omitempty"`
+	Status                     string  `json:"status"`
+	CustomerSelectedProductID *string `json:"customer_selected_product_id,omitempty"`
+	CustomerSelectedName       string  `json:"customer_selected_name,omitempty"`
+	CustomerNote               string  `json:"customer_note,omitempty"`
+	ExpiresAt                  string  `json:"expires_at"`
+	CreatedAt                  string  `json:"created_at"`
+}
+
+type ProposeSubstitutionRequest struct {
+	OriginalItemID    uuid.UUID `json:"original_item_id" validate:"required"`
+	ProposedProductID uuid.UUID `json:"proposed_product_id" validate:"required"`
+	OfferPrice        float64   `json:"offer_price" validate:"required,min=0"`
+	MerchantNote      string    `json:"merchant_note,omitempty"`
+}
+
+type CustomizeSubstitutionRequest struct {
+	SubstitutionID            uuid.UUID `json:"substitution_id" validate:"required"`
+	CustomerSelectedProductID uuid.UUID `json:"customer_selected_product_id" validate:"required"`
+	CustomerNote               string    `json:"customer_note,omitempty"`
+}
+
+type RespondSubstitutionRequest struct {
+	SubstitutionID uuid.UUID `json:"substitution_id" validate:"required"`
 }
 
 type OrderItemResponse struct {

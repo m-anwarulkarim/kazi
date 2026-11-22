@@ -27,15 +27,16 @@ type Client struct {
 // WSMessage is the flat wire format sent to frontend clients.
 // Fields match frontend TrackingMessage interface exactly.
 type WSMessage struct {
-	Type       string  `json:"type"`
-	OrderID    string  `json:"order_id"`
-	Status     string  `json:"status,omitempty"`
-	OldStatus  string  `json:"old_status,omitempty"`
-	DriverLat  float64 `json:"driver_lat,omitempty"`
-	DriverLng  float64 `json:"driver_lng,omitempty"`
-	ETASeconds int     `json:"eta_seconds,omitempty"`
-	Message    string  `json:"message,omitempty"`
-	Timestamp  int64   `json:"timestamp"`
+	Type       string      `json:"type"`
+	OrderID    string      `json:"order_id"`
+	Status     string      `json:"status,omitempty"`
+	OldStatus  string      `json:"old_status,omitempty"`
+	DriverLat  float64     `json:"driver_lat,omitempty"`
+	DriverLng  float64     `json:"driver_lng,omitempty"`
+	ETASeconds int         `json:"eta_seconds,omitempty"`
+	Message    string      `json:"message,omitempty"`
+	Timestamp  int64       `json:"timestamp"`
+	Data       interface{} `json:"data,omitempty"`
 }
 
 type Hub struct {
@@ -137,6 +138,18 @@ func (h *Hub) BroadcastLocation(orderID uuid.UUID, lat, lng float64) {
 		DriverLat: lat,
 		DriverLng: lng,
 		Timestamp: time.Now().UTC().Unix(),
+	}
+	h.broadcast(orderID, msg)
+}
+
+// BroadcastOrderEvent sends an arbitrary order-related event to all subscribers of the order.
+func (h *Hub) BroadcastOrderEvent(orderID uuid.UUID, eventType, message string, data interface{}) {
+	msg := WSMessage{
+		Type:      eventType,
+		OrderID:   orderID.String(),
+		Message:   message,
+		Timestamp: time.Now().UTC().Unix(),
+		Data:      data,
 	}
 	h.broadcast(orderID, msg)
 }

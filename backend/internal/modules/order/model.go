@@ -17,15 +17,22 @@ const (
 	OrderTypeScheduled = "scheduled"
 
 	// Order statuses — must match orders.status CHECK constraint
-	StatusPending   = "pending"
-	StatusConfirmed = "confirmed"
-	StatusPreparing = "preparing"
-	StatusReady     = "ready"
-	StatusPickedUp  = "picked_up"
-	StatusOnTheWay  = "on_the_way"
-	StatusDelivered = "delivered"
-	StatusCancelled = "cancelled"
-	StatusRefunded  = "refunded"
+	StatusPending     = "pending"
+	StatusNegotiating = "negotiating"
+	StatusConfirmed   = "confirmed"
+	StatusPreparing   = "preparing"
+	StatusReady       = "ready"
+	StatusPickedUp    = "picked_up"
+	StatusOnTheWay    = "on_the_way"
+	StatusDelivered   = "delivered"
+	StatusCancelled   = "cancelled"
+	StatusRefunded    = "refunded"
+
+	SubstitutionPendingCustomer   = "pending_customer"
+	SubstitutionAccepted          = "accepted"
+	SubstitutionCustomerCountered = "customer_countered"
+	SubstitutionRejected          = "rejected"
+	SubstitutionExpired           = "expired"
 
 	PaymentMethodCOD    = "cod"
 	PaymentMethodBKash  = "bkash"
@@ -204,6 +211,26 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		resp.PrepTimeMinutes = 25
 	}
 
+	if o.ETAExtendedMinutes != nil {
+		resp.ETAExtendedMinutes = *o.ETAExtendedMinutes
+	}
+	if o.ETAExtensionReason != nil {
+		resp.ETAExtensionReason = *o.ETAExtensionReason
+	}
+	if o.AdminETAOverride != nil {
+		s := o.AdminETAOverride.Format(time.RFC3339)
+		resp.AdminETAOverride = &s
+	}
+	if o.ArrivalAlertMinutes != nil {
+		resp.ArrivalAlertMinutes = *o.ArrivalAlertMinutes
+	} else {
+		resp.ArrivalAlertMinutes = 5
+	}
+	if o.ArrivalAlertSentAt != nil {
+		s := o.ArrivalAlertSentAt.Format(time.RFC3339)
+		resp.ArrivalAlertSentAt = &s
+	}
+
 	for _, item := range o.Items {
 		ir := OrderItemResponse{
 			ID:         item.ID.String(),
@@ -229,6 +256,37 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 			}
 		}
 		resp.Items = append(resp.Items, ir)
+	}
+
+	for _, sub := range o.Substitutions {
+		sr := OrderSubstitutionResponse{
+			ID:                     sub.ID.String(),
+			OrderID:                sub.OrderID.String(),
+			OriginalItemID:         sub.OriginalItemID.String(),
+			ProposedProductID:      sub.ProposedProductID.String(),
+			ProposedProductName:    sub.ProposedProductName,
+			OriginalPrice:          FromPaisa(sub.OriginalPrice),
+			RegularSubstitutePrice: FromPaisa(sub.RegularSubstitutePrice),
+			OfferPrice:             FromPaisa(sub.OfferPrice),
+			DiscountAmount:         FromPaisa(sub.DiscountAmount),
+			Status:                 sub.Status,
+			ExpiresAt:              sub.ExpiresAt.Format(time.RFC3339),
+			CreatedAt:              sub.CreatedAt.Format(time.RFC3339),
+		}
+		if sub.MerchantNote != nil {
+			sr.MerchantNote = *sub.MerchantNote
+		}
+		if sub.CustomerNote != nil {
+			sr.CustomerNote = *sub.CustomerNote
+		}
+		if sub.CustomerSelectedProductID != nil {
+			s := sub.CustomerSelectedProductID.String()
+			sr.CustomerSelectedProductID = &s
+			if sub.CustomerSelectedProduct != nil {
+				sr.CustomerSelectedName = sub.CustomerSelectedProduct.Name
+			}
+		}
+		resp.Substitutions = append(resp.Substitutions, sr)
 	}
 
 	return resp

@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
 	"github.com/kazi/delivery-platform/internal/shared/response"
@@ -56,6 +57,14 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		protected.Post("/{id}/photo", h.UploadDeliveryPhoto)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
+
+		// Order Substitutions / Negotiation
+		protected.Post("/{id}/substitutions/propose", h.ProposeSubstitution)
+		protected.Post("/{id}/substitutions/accept", h.AcceptSubstitution)
+		protected.Post("/{id}/substitutions/customize", h.CustomizeSubstitution)
+		protected.Post("/{id}/substitutions/confirm-counter", h.ConfirmCounterSubstitution)
+		protected.Post("/{id}/substitutions/remove-item", h.RemoveItemSubstitution)
+		protected.Get("/{id}/substitutions", h.GetOrderSubstitutions)
 
 		protected.Post("/support-tickets", h.CreateSupportTicket)
 		protected.Get("/support-tickets", h.GetCustomerTickets)
@@ -739,4 +748,172 @@ func (h *OrderHandler) Quote(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	response.Success(w, http.StatusOK, "Quote", quote)
+}
+
+func (h *OrderHandler) ProposeSubstitution(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	var req ProposeSubstitutionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	callerID := middleware.GetUserID(r)
+	callerRole := middleware.GetUserRole(r)
+
+	sub, err := h.service.ProposeSubstitution(r.Context(), orderID, callerID, callerRole, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Broadcast real-time event to order subscribers (including customer)
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_PROPOSED", "বিকল্প পণ্যের অফার পাঠানো হয়েছে", sub)
+		h.hub.BroadcastStatusChange(orderID, StatusNegotiating, StatusPending)
+	}
+
+	response.Success(w, http.StatusOK, "Substitution proposal sent successfully", sub)
+}
+
+func (h *OrderHandler) AcceptSubstitution(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	var req RespondSubstitutionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	customerID := middleware.GetUserID(r)
+	order, err := h.service.AcceptSubstitution(r.Context(), orderID, customerID, req.SubstitutionID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	orderResp := ToOrderResponse(order)
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ACCEPTED", "কাস্টমার অফার গ্রহণ করেছেন", orderResp)
+		h.hub.BroadcastStatusChange(orderID, StatusConfirmed, StatusNegotiating)
+	}
+
+	response.Success(w, http.StatusOK, "Substitution accepted", orderResp)
+}
+
+func (h *OrderHandler) CustomizeSubstitution(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	var req CustomizeSubstitutionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	customerID := middleware.GetUserID(r)
+	sub, err := h.service.CustomizeSubstitution(r.Context(), orderID, customerID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTERED", "কাস্টমার পছন্দের আইটেম বেছে নিয়েছেন", sub)
+	}
+
+	response.Success(w, http.StatusOK, "Custom substitution proposed to merchant", sub)
+}
+
+func (h *OrderHandler) ConfirmCounterSubstitution(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	var req RespondSubstitutionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	callerID := middleware.GetUserID(r)
+	// Find merchant ID for caller
+	var merchant models.Merchant
+	if err := h.db.WithContext(r.Context()).Select("id").First(&merchant, "user_id = ?", callerID).Error; err != nil {
+		response.Error(w, http.StatusForbidden, "Merchant account not found")
+		return
+	}
+
+	order, err := h.service.ConfirmCounterSubstitution(r.Context(), orderID, merchant.ID, req.SubstitutionID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	orderResp := ToOrderResponse(order)
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTER_CONFIRMED", "মার্চেন্ট কাস্টমার বিকল্প নিশ্চিত করেছেন", orderResp)
+		h.hub.BroadcastStatusChange(orderID, StatusConfirmed, StatusNegotiating)
+	}
+
+	response.Success(w, http.StatusOK, "Counter substitution confirmed", orderResp)
+}
+
+func (h *OrderHandler) RemoveItemSubstitution(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	var req RespondSubstitutionRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	customerID := middleware.GetUserID(r)
+	order, err := h.service.RemoveItemSubstitution(r.Context(), orderID, customerID, req.SubstitutionID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	orderResp := ToOrderResponse(order)
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ITEM_REMOVED", "অনুপস্থিত আইটেম বাদ দেওয়া হয়েছে", orderResp)
+		h.hub.BroadcastStatusChange(orderID, order.Status, StatusNegotiating)
+	}
+
+	response.Success(w, http.StatusOK, "Item removed from order", orderResp)
+}
+
+func (h *OrderHandler) GetOrderSubstitutions(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	subs, err := h.service.GetOrderSubstitutions(r.Context(), orderID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Order substitutions retrieved", subs)
 }

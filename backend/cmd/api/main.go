@@ -158,12 +158,16 @@ func main() {
 
 	orderRepo := order.NewOrderRepository(db)
 	orderService := order.NewOrderService(orderRepo, db, producer)
+	orderService.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsService.SetPusher(pushSender)
 	logisticsService.SetStorageBaseURL(cfg.StorageURL)
+	if nc != nil {
+		logisticsService.SetNATS(nc)
+	}
 	logisticsHandler := logistics.NewLogisticsHandler(logisticsService)
 	logisticsHandler.SetAuthService(authService)
 
