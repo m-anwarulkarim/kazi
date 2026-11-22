@@ -63,7 +63,7 @@
 
 	let allApps = $state<RiderApp[]>([]);
 	let loading = $state(true);
-	let statusFilter = $state('under_review');
+	let statusFilter = $state('pending');
 	let searchQuery = $state('');
 	let selectedApp = $state<RiderApp | null>(null);
 	let reviewing = $state(false);
@@ -325,6 +325,15 @@
 	let approvedCount = $derived(allApps.filter((a) => a.status === 'approved').length);
 	let rejectedCount = $derived(allApps.filter((a) => a.status === 'rejected').length);
 
+	let statusCounts = $derived.by(() => ({
+		all: allApps.length,
+		pending: allApps.filter((a) => a.status === 'pending').length,
+		documents_uploaded: allApps.filter((a) => a.status === 'documents_uploaded').length,
+		under_review: allApps.filter((a) => a.status === 'under_review').length,
+		approved: allApps.filter((a) => a.status === 'approved').length,
+		rejected: allApps.filter((a) => a.status === 'rejected').length
+	}));
+
 	let filteredApps = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
 		return allApps.filter((a) => {
@@ -456,21 +465,28 @@
 		<!-- Status Pills -->
 		<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
 			{#each [
-				{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review' },
-				{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded' },
-				{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending' },
-				{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved' },
-				{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected' },
-				{ id: '', label: i18n.isBangla ? 'সকল' : 'All' }
+				{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending', count: statusCounts.pending },
+				{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded', count: statusCounts.documents_uploaded },
+				{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review', count: statusCounts.under_review },
+				{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved', count: statusCounts.approved },
+				{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected', count: statusCounts.rejected },
+				{ id: '', label: i18n.isBangla ? 'সকল' : 'All', count: statusCounts.all }
 			] as tab}
 				<button
 					type="button"
 					onclick={() => (statusFilter = tab.id)}
-					class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer {statusFilter === tab.id
-						? 'bg-[#5B4DFF] text-white shadow-xs'
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer {statusFilter === tab.id
+						? 'bg-[#5B4DFF] text-white shadow-xs font-bold'
 						: 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'}"
 				>
-					{tab.label}
+					<span>{tab.label}</span>
+					<span
+						class="px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono transition-colors {statusFilter === tab.id
+							? 'bg-white/20 text-white'
+							: 'bg-slate-200/80 text-slate-600'}"
+					>
+						{formatNumber(tab.count)}
+					</span>
 				</button>
 			{/each}
 		</div>
