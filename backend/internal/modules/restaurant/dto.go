@@ -32,6 +32,9 @@ type UpdateRestaurantRequest struct {
 	AvgPrepTime      *int     `json:"avg_prep_time,omitempty"`    // minutes; 0 clears
 	MinOrderAmount   *float64 `json:"min_order_amount,omitempty"` // BDT; 0 clears
 	AutoAcceptOrders *bool    `json:"auto_accept_orders,omitempty"`
+	AutoPrintOrders  *bool    `json:"auto_print_orders,omitempty"`
+	AutoPrintFormat  *string  `json:"auto_print_format,omitempty"`
+	AutoPrintCopies  *int     `json:"auto_print_copies,omitempty"`
 	IsFeatured       *bool    `json:"is_featured,omitempty"` // admin only
 }
 

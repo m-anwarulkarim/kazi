@@ -29,8 +29,10 @@
 		Trash2,
 		Star,
 		Lock,
-		Info
+		Info,
+		Printer
 	} from 'lucide-svelte';
+	import { silentAutoPrint, generateTestKOT } from '$lib/utils/print';
 
 	interface RestaurantDetails {
 		id: string;
@@ -46,6 +48,9 @@
 		config?: { min_order_amount?: number; needs_location?: boolean };
 		location?: { lat: number; lng: number };
 		auto_accept_orders?: boolean;
+		auto_print_orders?: boolean;
+		auto_print_format?: 'kot' | 'receipt' | 'both';
+		auto_print_copies?: number;
 		commission_rate: number;
 		is_featured?: boolean;
 		status?: string;
@@ -129,15 +134,30 @@
 	let minOrder = $state<number | null>(null);
 	let description = $state('');
 	let autoAccept = $state(false);
+	let autoPrint = $state(false);
+	let autoPrintFormat = $state<'kot' | 'receipt' | 'both'>('kot');
+	let autoPrintCopies = $state<number>(1);
+	let testPrinting = $state(false);
 	/** values as loaded from the server, so only what really changed is sent */
-	let saved = $state({ prepTime: 0, minOrder: 0, description: '', autoAccept: false });
+	let saved = $state({
+		prepTime: 0,
+		minOrder: 0,
+		description: '',
+		autoAccept: false,
+		autoPrint: false,
+		autoPrintFormat: 'kot' as 'kot' | 'receipt' | 'both',
+		autoPrintCopies: 1
+	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
 	const dirty = $derived(
 		(prepTime ?? 0) !== saved.prepTime ||
 			(minOrder ?? 0) !== saved.minOrder ||
 			description.trim() !== saved.description ||
-			autoAccept !== saved.autoAccept
+			autoAccept !== saved.autoAccept ||
+			autoPrint !== saved.autoPrint ||
+			autoPrintFormat !== saved.autoPrintFormat ||
+			autoPrintCopies !== saved.autoPrintCopies
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 
@@ -201,12 +221,22 @@
 				};
 				const prep = Number(data.prep_time_avg ?? data.avg_prep_time ?? 0) || 0;
 					const min = Number(data.config?.min_order_amount ?? data.min_order_amount ?? 0) || 0;
-					prepTime = prep > 0 ? prep : null;
-					minOrder = min > 0 ? min : null;
-					description = (data.description ?? '').trim();
-					saved = { prepTime: prep, minOrder: min, description, autoAccept: data.auto_accept_orders ?? false };
-				// (min order / prep time / description loaded above)
+				prepTime = prep > 0 ? prep : null;
+				minOrder = min > 0 ? min : null;
+				description = (data.description ?? '').trim();
 				autoAccept = data.auto_accept_orders ?? false;
+				autoPrint = data.auto_print_orders ?? false;
+				autoPrintFormat = (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot';
+				autoPrintCopies = Number(data.auto_print_copies ?? 1) || 1;
+				saved = {
+					prepTime: prep,
+					minOrder: min,
+					description,
+					autoAccept: data.auto_accept_orders ?? false,
+					autoPrint: data.auto_print_orders ?? false,
+					autoPrintFormat: (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot',
+					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1
+				};
 			} else if (resResult.status === 'rejected') {
 				toast.error(errorText(resResult.reason, tr('Could not load settings', 'সেটিংস লোড করতে সমস্যা হয়েছে')));
 			}
@@ -256,15 +286,33 @@
 		if ((minOrder ?? 0) !== saved.minOrder) body.min_order_amount = minOrder ?? 0;
 		if (description.trim() !== saved.description) body.description = description.trim();
 		if (autoAccept !== saved.autoAccept) body.auto_accept_orders = autoAccept;
+		if (autoPrint !== saved.autoPrint) body.auto_print_orders = autoPrint;
+		if (autoPrintFormat !== saved.autoPrintFormat) body.auto_print_format = autoPrintFormat;
+		if (autoPrintCopies !== saved.autoPrintCopies) body.auto_print_copies = autoPrintCopies;
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
 			await api.put(`/restaurants/${merchantId}`, body);
-			saved = { prepTime: prepTime ?? 0, minOrder: minOrder ?? 0, description: description.trim(), autoAccept };
+			saved = {
+				prepTime: prepTime ?? 0,
+				minOrder: minOrder ?? 0,
+				description: description.trim(),
+				autoAccept,
+				autoPrint,
+				autoPrintFormat,
+				autoPrintCopies
+			};
 			description = description.trim();
-			merchantStore.patch({ auto_accept_orders: autoAccept });
+			merchantStore.patch({
+				auto_accept_orders: autoAccept,
+				auto_print_orders: autoPrint,
+				auto_print_format: autoPrintFormat,
+				auto_print_copies: autoPrintCopies
+			});
 			toast.success(
-				body.auto_accept_orders === true
+				body.auto_print_orders === true
+					? tr('Saved. Auto-print is now active for new orders.', 'সংরক্ষিত। নতুন অর্ডারে স্বয়ংক্রিয় প্রিন্ট চালু হয়েছে।')
+					: body.auto_accept_orders === true
 					? tr('Saved. New orders are now accepted automatically.', 'সংরক্ষিত। নতুন অর্ডার এখন স্বয়ংক্রিয়ভাবে গ্রহণ হবে।')
 					: tr('Settings saved', 'সেটিংস সংরক্ষিত হয়েছে')
 			);
@@ -279,6 +327,19 @@
 			}
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function runTestPrint() {
+		try {
+			testPrinting = true;
+			const sampleHtml = generateTestKOT(restaurant?.business_name || merchantStore.profile?.name || 'KAZI POS');
+			await silentAutoPrint(sampleHtml, { title: 'KAZI Test Print', copies: autoPrintCopies });
+			toast.success(tr('Test print command sent to thermal printer!', 'থার্মাল প্রিন্টারে টেস্ট প্রিন্ট পাঠানো হয়েছে!'));
+		} catch (e) {
+			toast.error(tr('Could not trigger test print', 'টেস্ট প্রিন্ট ট্রিগার করা যায়নি'));
+		} finally {
+			testPrinting = false;
 		}
 	}
 
@@ -815,6 +876,139 @@
 								'আপনি তবুও নতুন অর্ডারের সাউন্ড শুনবেন এবং ড্যাশবোর্ড থেকে অর্ডার বাতিল করতে পারবেন।'
 							)}
 						</p>
+					{/if}
+				</div>
+
+				<!-- Thermal Printer & Auto-Print Settings -->
+				<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+					<div class="flex items-center justify-between gap-4">
+						<div class="space-y-0.5">
+							<div class="flex items-center gap-2">
+								<Printer class="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+								<div id="auto-print-label" class="text-xs font-bold text-slate-900 dark:text-white">
+									{tr('Auto-Print Orders (POS / KOT)', 'স্বয়ংক্রিয় রসিদ ও কিচেন টিকিট প্রিন্ট (Auto-Print)')}
+								</div>
+								{#if autoPrint}
+									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+										<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+										{tr('Active', 'চালু')}
+									</span>
+								{/if}
+							</div>
+							<div id="auto-print-help" class="text-[11px] text-slate-500 dark:text-slate-400">
+								{tr(
+									'Automatically prints kitchen ticket (KOT) or customer receipt when a new order arrives.',
+									'নতুন অর্ডার আসামাত্রই কাউন্টার বা কিচেনের থার্মাল প্রিন্টারে স্বয়ংক্রিয়ভাবে টিকিট প্রিন্ট হবে।'
+								)}
+							</div>
+						</div>
+						<Switch checked={autoPrint} onCheckedChange={(v) => (autoPrint = v)} aria-labelledby="auto-print-label" aria-describedby="auto-print-help" />
+					</div>
+
+					{#if autoPrint}
+						<div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3.5 transition-all">
+							<!-- Format Selector -->
+							<div>
+								<div class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+									{tr('Print Format', 'প্রিন্ট ফরম্যাট')}
+								</div>
+								<div class="grid grid-cols-3 gap-2">
+									<button
+										type="button"
+										onclick={() => (autoPrintFormat = 'kot')}
+										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'kot'
+											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+									>
+										<div class="font-bold">KOT</div>
+										<div class="text-[10px] opacity-80">{tr('Kitchen Ticket', 'রান্নাঘর টিকিট')}</div>
+									</button>
+									<button
+										type="button"
+										onclick={() => (autoPrintFormat = 'receipt')}
+										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'receipt'
+											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+									>
+										<div class="font-bold">{tr('Receipt', 'রসিদ')}</div>
+										<div class="text-[10px] opacity-80">{tr('Customer Bill', 'গ্রাহক রসিদ')}</div>
+									</button>
+									<button
+										type="button"
+										onclick={() => (autoPrintFormat = 'both')}
+										class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center transition-all cursor-pointer {autoPrintFormat === 'both'
+											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
+									>
+										<div class="font-bold">{tr('Both', 'উভয়')}</div>
+										<div class="text-[10px] opacity-80">{tr('KOT + Receipt', 'KOT ও রসিদ')}</div>
+									</button>
+								</div>
+							</div>
+
+							<!-- Copies & Test Print Row -->
+							<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
+								<div class="flex items-center gap-2">
+									<span class="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+										{tr('Copies per order:', 'প্রতি অর্ডারে কপি:')}
+									</span>
+									<div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-white dark:bg-slate-800">
+										<button
+											type="button"
+											onclick={() => (autoPrintCopies = 1)}
+											class="px-2.5 py-0.5 text-xs font-bold rounded-md transition-all cursor-pointer {autoPrintCopies === 1
+												? 'bg-emerald-600 text-white shadow-xs'
+												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
+										>
+											১টি
+										</button>
+										<button
+											type="button"
+											onclick={() => (autoPrintCopies = 2)}
+											class="px-2.5 py-0.5 text-xs font-bold rounded-md transition-all cursor-pointer {autoPrintCopies === 2
+												? 'bg-emerald-600 text-white shadow-xs'
+												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
+										>
+											২টি
+										</button>
+									</div>
+								</div>
+
+								<!-- Test Print Button -->
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onclick={runTestPrint}
+									disabled={testPrinting}
+									class="h-8 text-xs font-bold border-emerald-300 text-emerald-800 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-xl"
+								>
+									{#if testPrinting}
+										<Loader2 class="w-3.5 h-3.5 animate-spin mr-1.5" />
+									{:else}
+										<Printer class="w-3.5 h-3.5 mr-1.5" />
+									{/if}
+									{tr('Test Print', 'টেস্ট প্রিন্ট পাঠান')}
+								</Button>
+							</div>
+
+							<!-- Kiosk Mode Help Box -->
+							<div class="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-[11px] text-blue-900 dark:text-blue-300 space-y-1">
+								<div class="font-bold flex items-center gap-1.5">
+									<Info class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+									<span>{tr('Silent POS Printing (Chrome Kiosk Mode):', 'সাইলেন্ট পিওএস প্রিন্টিং (ক্রোম কিয়স্ক মোড):')}</span>
+								</div>
+								<p class="text-[10.5px] text-blue-800/90 dark:text-blue-300/90 leading-relaxed">
+									{tr(
+										'To print tickets directly without showing print dialogs on your POS device, launch Google Chrome with the command below:',
+										'কাউন্টারের থার্মাল প্রিন্টারে কোনো প্রিন্ট ডায়লগ ছাড়াই সরাসরি প্রিন্ট করতে Google Chrome এই কমান্ডে ওপেন করুন:'
+									)}
+								</p>
+								<code class="block font-mono text-[10px] bg-white/80 dark:bg-slate-900 px-2 py-1 rounded-md text-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-800 select-all overflow-x-auto">
+									chrome.exe --kiosk --kiosk-printing http://localhost:3000/merchant/orders
+								</code>
+							</div>
+						</div>
 					{/if}
 				</div>
 

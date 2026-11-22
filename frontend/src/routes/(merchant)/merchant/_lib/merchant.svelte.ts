@@ -24,6 +24,9 @@ export interface MerchantProfile {
 	is_open: boolean;
 	is_busy: boolean;
 	auto_accept_orders: boolean;
+	auto_print_orders?: boolean;
+	auto_print_format?: 'kot' | 'receipt' | 'both';
+	auto_print_copies?: number;
 	is_featured: boolean;
 	rating_avg: number;
 	total_orders: number;

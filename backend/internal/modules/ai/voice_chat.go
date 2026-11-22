@@ -281,6 +281,18 @@ func (s *AIService) handleThanks(lang string) intentResult {
 	return intentResult{intent: "thanks", reply: reply}
 }
 
+func (s *AIService) hasPendingCartPreview(ctx context.Context, userID uuid.UUID) bool {
+	var actionType string
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(action_type, '') FROM ai_messages
+		WHERE conversation_id IN (
+			SELECT id FROM ai_conversations WHERE user_id = ? ORDER BY last_message_at DESC LIMIT 1
+		) AND role = 'assistant'
+		ORDER BY created_at DESC LIMIT 1`, userID,
+	).Row().Scan(&actionType)
+	return err == nil && actionType == "cart_preview"
+}
+
 func (s *AIService) handleBye(lang string) intentResult {
 	reply := "আল্লাহ হাফেজ! ভালো থাকবেন। যখনই দরকার হবে, 'হেই কাজী' বলুন!"
 	if lang == "en" {

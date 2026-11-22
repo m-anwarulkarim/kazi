@@ -20,6 +20,10 @@ import { i18n } from '$lib/i18n/index.svelte.js';
 import { Poller } from './poller.svelte';
 import { sound } from './sound.svelte';
 import { errorCode, errorText, toNum, tr } from './format';
+import { merchantStore } from './merchant.svelte';
+import { generateKOT } from '$lib/components/print/kot-template';
+import { generateReceipt } from '$lib/components/print/receipt-template';
+import { silentAutoPrint } from '$lib/utils/print';
 
 // ---------------------------------------------------------------- types
 
@@ -247,6 +251,7 @@ export class MerchantOrderStore {
 	private known = new Set<string>();
 	private initial = false;
 	private onNewOrders?: (orders: MerchantOrder[]) => void;
+	private printedOrders = new Set<string>();
 
 	constructor(opts: OrderStoreOptions = {}) {
 		this.limit = opts.limit ?? 100;
@@ -275,12 +280,56 @@ export class MerchantOrderStore {
 		return [...byId.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 	}
 
+	private triggerAutoPrint(fresh: MerchantOrder[]) {
+		const profile = merchantStore.profile;
+		if (!profile?.auto_print_orders) return;
+
+		const format = profile.auto_print_format || 'kot';
+		const copies = Math.max(1, Math.min(5, profile.auto_print_copies ?? 1));
+
+		for (const order of fresh) {
+			if (this.printedOrders.has(order.id)) continue;
+			this.printedOrders.add(order.id);
+
+			try {
+				if (format === 'kot' || format === 'both') {
+					const kotHtml = generateKOT(order, i18n.locale);
+					silentAutoPrint(kotHtml, {
+						title: `KOT #${order.order_number}`,
+						copies
+					});
+				}
+				if (format === 'receipt' || format === 'both') {
+					const restaurant = {
+						name: profile.name,
+						phone: profile.phone,
+						address: profile.address
+					};
+					const receiptHtml = generateReceipt(order, restaurant, i18n.locale);
+					silentAutoPrint(receiptHtml, {
+						title: `Receipt #${order.order_number}`,
+						copies: 1
+					});
+				}
+				toast.success(
+					tr(
+						`Auto-printed ticket for order #${order.order_number}`,
+						`অর্ডার #${order.order_number} এর টিকিট স্বয়ংক্রিয় প্রিন্ট করা হয়েছে`
+					)
+				);
+			} catch (err) {
+				console.warn('[AutoPrint] Failed to auto-print order:', order.id, err);
+			}
+		}
+	}
+
 	private apply(list: MerchantOrder[]) {
 		if (this.initial) {
 			const fresh = list.filter(
 				(o) => !this.known.has(o.id) && (o.status === 'PLACED' || o.status === 'ACCEPTED_BY_RESTAURANT')
 			);
 			if (fresh.length) {
+				this.triggerAutoPrint(fresh);
 				if (this.onNewOrders) this.onNewOrders(fresh);
 				else this.defaultAlert(fresh);
 			}

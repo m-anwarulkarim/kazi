@@ -32,6 +32,9 @@ type Merchant struct {
 	RatingCount       int        `gorm:"default:0" json:"rating_count"`
 	PrepTimeAvg       *int       `json:"prep_time_avg,omitempty"`
 	AutoAcceptOrders  bool       `gorm:"default:false" json:"auto_accept_orders"`
+	AutoPrintOrders   bool       `gorm:"default:false" json:"auto_print_orders"`
+	AutoPrintFormat   string     `gorm:"size:20;default:'kot'" json:"auto_print_format"`
+	AutoPrintCopies   int        `gorm:"default:1" json:"auto_print_copies"`
 	KDSEnabled        bool       `gorm:"default:false" json:"kds_enabled"`
 	LowStockThreshold int        `gorm:"default:5" json:"low_stock_threshold"`
 	PayoutMethod      string     `gorm:"size:20;default:'bank'" json:"payout_method"`

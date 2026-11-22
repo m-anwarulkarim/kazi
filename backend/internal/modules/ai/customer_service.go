@@ -478,6 +478,14 @@ func (s *AIService) toolApplyCoupon(ctx context.Context, state *AgentState, args
 // ── Intent Handlers (called from processIntent) ────────────────────
 
 func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
+	if s.hasPendingCartPreview(ctx, userID) {
+		reply := "ঠিক আছে, অর্ডার বাতিল করলাম। অন্য কিছু অর্ডার করতে চাইলে বলুন!"
+		if lang == "en" {
+			reply = "OK, cancelled the order. Tell me if you want to order something else!"
+		}
+		return intentResult{intent: "order_cancelled", reply: reply}
+	}
+
 	var orderID uuid.UUID
 	var orderNumber, status string
 	if err := s.db.WithContext(ctx).Raw(`

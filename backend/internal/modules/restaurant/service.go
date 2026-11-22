@@ -435,6 +435,26 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.AutoAcceptOrders != nil {
 		u["auto_accept_orders"] = *req.AutoAcceptOrders
 	}
+	if req.AutoPrintOrders != nil {
+		u["auto_print_orders"] = *req.AutoPrintOrders
+	}
+	if req.AutoPrintFormat != nil {
+		fmtVal := strings.ToLower(strings.TrimSpace(*req.AutoPrintFormat))
+		if fmtVal == "receipt" || fmtVal == "both" || fmtVal == "kot" {
+			u["auto_print_format"] = fmtVal
+		} else {
+			u["auto_print_format"] = "kot"
+		}
+	}
+	if req.AutoPrintCopies != nil {
+		copies := *req.AutoPrintCopies
+		if copies < 1 {
+			copies = 1
+		} else if copies > 5 {
+			copies = 5
+		}
+		u["auto_print_copies"] = copies
+	}
 	if req.IsFeatured != nil && allowFeatured {
 		u["is_featured"] = *req.IsFeatured
 	}
