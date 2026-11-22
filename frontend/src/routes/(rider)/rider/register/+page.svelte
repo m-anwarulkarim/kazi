@@ -145,6 +145,10 @@
 
       const createRiderDraft = async () => {
         try {
+          localStorage.setItem("kazi_rider_pref_vehicle", vehicleType);
+          localStorage.setItem("kazi_rider_pref_city", selectedCityId);
+        } catch {}
+        try {
           await api.post("/logistics/onboarding/apply", {
             vehicle_type: vehicleType,
             city_id: selectedCityId

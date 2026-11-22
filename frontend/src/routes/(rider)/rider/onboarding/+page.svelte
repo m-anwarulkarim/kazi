@@ -521,6 +521,12 @@
 			goto('/rider/register');
 			return;
 		}
+		try {
+			const prefVeh = localStorage.getItem('kazi_rider_pref_vehicle');
+			if (prefVeh) vehicleType = prefVeh;
+			const prefCity = localStorage.getItem('kazi_rider_pref_city');
+			if (prefCity) cityId = prefCity;
+		} catch {}
 		loadStatus();
 		pollTimer = setInterval(() => {
 			if (typeof document !== 'undefined' && !document.hidden) {
