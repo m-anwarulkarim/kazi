@@ -120,19 +120,24 @@
 	async function loadData(silent = false) {
 		if (!silent) loading = true;
 		try {
-			// Fetch overview stats and slots
-			const overviewRes = await api.get<AdminOverviewResponse>('/admin/rider-shifts/overview');
-			if (overviewRes.success && overviewRes.data) {
-				totalSlots = overviewRes.data.total_slots || 0;
-				activeBookings = overviewRes.data.active_bookings || 0;
-				pendingCount = overviewRes.data.pending_cancellations || 0;
-				slots = Array.isArray(overviewRes.data.slots) ? overviewRes.data.slots : [];
+			const [overviewRes, cancelRes] = await Promise.allSettled([
+				api.get<AdminOverviewResponse>('/admin/rider-shifts/overview'),
+				api.get<ShiftCancellationItem[]>('/admin/rider-shifts/cancellations')
+			]);
+
+			if (overviewRes.status === 'fulfilled' && overviewRes.value.success && overviewRes.value.data) {
+				totalSlots = overviewRes.value.data.total_slots || 0;
+				activeBookings = overviewRes.value.data.active_bookings || 0;
+				pendingCount = overviewRes.value.data.pending_cancellations || 0;
+				slots = Array.isArray(overviewRes.value.data.slots) ? overviewRes.value.data.slots : [];
 			}
 
-			// Fetch cancellations based on status
-			const cancelRes = await api.get<ShiftCancellationItem[]>('/admin/rider-shifts/cancellations');
-			if (cancelRes.success && Array.isArray(cancelRes.data)) {
-				cancellations = cancelRes.data;
+			if (cancelRes.status === 'fulfilled' && cancelRes.value.success && Array.isArray(cancelRes.value.data)) {
+				cancellations = cancelRes.value.data;
+			}
+
+			if (overviewRes.status === 'rejected' && cancelRes.status === 'rejected') {
+				toast.error(i18n.isBangla ? 'ডেটা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load shifts data');
 			}
 		} catch {
 			toast.error(i18n.isBangla ? 'ডেটা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load shifts data');
