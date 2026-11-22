@@ -63,7 +63,7 @@
 
 	let allApps = $state<RiderApp[]>([]);
 	let loading = $state(true);
-	let statusFilter = $state('');
+	let statusFilter = $state('under_review');
 	let searchQuery = $state('');
 	let selectedApp = $state<RiderApp | null>(null);
 	let reviewing = $state(false);
@@ -456,12 +456,12 @@
 		<!-- Status Pills -->
 		<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
 			{#each [
-				{ id: '', label: i18n.isBangla ? 'সকল' : 'All' },
 				{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review' },
 				{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded' },
 				{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending' },
 				{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved' },
-				{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected' }
+				{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected' },
+				{ id: '', label: i18n.isBangla ? 'সকল' : 'All' }
 			] as tab}
 				<button
 					type="button"
