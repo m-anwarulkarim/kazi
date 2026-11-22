@@ -18,7 +18,8 @@
 		Printer,
 		Store,
 		Timer,
-		XCircle
+		XCircle,
+		ShoppingBag
 	} from 'lucide-svelte';
 	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -232,17 +233,30 @@
 
 		<ul class="space-y-2.5 border-y border-slate-100 py-3">
 			{#each ticket.items as item (item.id)}
-				<li>
-					<div class="flex items-start gap-2 text-sm font-bold text-slate-900">
-						<span class="font-mono font-black px-2 py-0.5 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] shrink-0">{formatNumber(item.quantity)}×</span>
-						<span>{item.item_name}</span>
+				<li class="flex items-start gap-2.5">
+					{#if item.image_url}
+						<img
+							src={item.image_url}
+							alt={item.item_name}
+							class="w-11 h-11 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+						/>
+					{:else}
+						<div class="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+							<ShoppingBag class="w-5 h-5 text-slate-400" />
+						</div>
+					{/if}
+					<div class="min-w-0 flex-1">
+						<div class="flex items-start gap-2 text-sm font-bold text-slate-900">
+							<span class="font-mono font-black px-2 py-0.5 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] shrink-0">{formatNumber(item.quantity)}×</span>
+							<span class="truncate">{item.item_name}</span>
+						</div>
+						{#if item.addons && item.addons.length > 0}
+							<p class="text-xs text-slate-500 truncate mt-0.5">+ {item.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
+						{/if}
+						{#if item.notes}
+							<p class="text-xs font-bold text-amber-800 italic truncate mt-0.5">"{item.notes}"</p>
+						{/if}
 					</div>
-					{#if item.addons && item.addons.length > 0}
-						<p class="text-xs text-slate-500 pl-10 mt-0.5">+ {item.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
-					{/if}
-					{#if item.notes}
-						<p class="text-xs font-bold text-amber-800 italic pl-10 mt-0.5">"{item.notes}"</p>
-					{/if}
 				</li>
 			{:else}
 				<li class="text-xs text-slate-400">{tr('No items listed', 'কোনো আইটেম নেই')}</li>

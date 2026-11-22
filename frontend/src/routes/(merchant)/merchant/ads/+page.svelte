@@ -511,13 +511,13 @@
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
 				{t('refresh')}
 			</Button>
-			<Button
-				onclick={openCreateForm}
-				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-sm"
+			<a
+				href="/merchant/ads/create"
+				class="inline-flex items-center rounded-xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white text-xs font-bold gap-1.5 px-3.5 py-2 shadow-sm transition-all"
 			>
 				<Plus class="w-4 h-4" />
 				{t('mads_new_campaign')}
-			</Button>
+			</a>
 		</div>
 	</div>
 
@@ -594,156 +594,7 @@
 		</Card>
 	</div>
 
-	<!-- Create / Edit Campaign Form -->
-	{#if showForm}
-		<Card class="rounded-3xl border-[#5B4DFF]/30 bg-violet-50/40 shadow-sm">
-			<CardContent class="p-6">
-				<div class="flex items-center justify-between mb-4">
-					<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
-						<Megaphone class="w-4 h-4 text-[#5B4DFF]" />
-						{editingId ? t('mads_edit_title') : t('mads_create_title')}
-					</h2>
-					<button
-						type="button"
-						onclick={closeForm}
-						aria-label={t('close')}
-						class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
-					>
-						<X class="w-4 h-4" />
-					</button>
-				</div>
 
-				<form onsubmit={submitForm} class="space-y-4">
-					<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-						<div class="md:col-span-2">
-							<label for="ad-name" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_name')} *
-							</label>
-							<input
-								id="ad-name"
-								type="text"
-								required
-								bind:value={form.name}
-								placeholder={t('mads_field_name_ph')}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/15"
-							/>
-						</div>
-
-						<div>
-							<label for="ad-type" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_type')}
-							</label>
-							<select
-								id="ad-type"
-								bind:value={form.type}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF]"
-							>
-								<option value="sponsored_search">{t('mads_type_sponsored_search')}</option>
-								<option value="banner">{t('mads_type_banner')}</option>
-								<option value="featured">{t('mads_type_featured')}</option>
-								<option value="checkout">{t('mads_type_checkout')}</option>
-							</select>
-						</div>
-
-						<div>
-							<label for="ad-bid" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_bid')}
-							</label>
-							<input
-								id="ad-bid"
-								type="number"
-								min="1"
-								step="1"
-								required
-								bind:value={form.bid_amount_bdt}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-
-						<div>
-							<label for="ad-total" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_total')}
-							</label>
-							<input
-								id="ad-total"
-								type="number"
-								min="100"
-								step="50"
-								required
-								bind:value={form.budget_total_bdt}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-
-						<div>
-							<label for="ad-daily" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_daily')}
-							</label>
-							<input
-								id="ad-daily"
-								type="number"
-								min="50"
-								max={form.budget_total_bdt || undefined}
-								step="50"
-								required
-								bind:value={form.budget_daily_bdt}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-
-						<div>
-							<label for="ad-starts" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_starts')}
-							</label>
-							<input
-								id="ad-starts"
-								type="datetime-local"
-								bind:value={form.starts_at}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-
-						<div>
-							<label for="ad-ends" class="text-xs font-bold text-slate-700 block mb-1">
-								{t('mads_field_ends')}
-							</label>
-							<input
-								id="ad-ends"
-								type="datetime-local"
-								bind:value={form.ends_at}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-					</div>
-
-					<div class="flex justify-end gap-2 pt-1">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onclick={closeForm}
-							class="rounded-xl text-xs cursor-pointer"
-						>
-							{t('cancel')}
-						</Button>
-						<Button
-							type="submit"
-							size="sm"
-							disabled={saving}
-							class="rounded-xl bg-[#5B4DFF] hover:bg-[#4A3CE8] text-white text-xs font-bold cursor-pointer gap-1.5"
-						>
-							{#if saving}
-								<Loader2 class="w-3.5 h-3.5 animate-spin" />
-								{t('loading')}
-							{:else}
-								{editingId ? t('mads_btn_update') : t('mads_btn_launch')}
-							{/if}
-						</Button>
-					</div>
-				</form>
-			</CardContent>
-		</Card>
-	{/if}
 
 	<!-- Status Filter Tabs -->
 	<div class="flex items-center gap-2 flex-wrap">
@@ -809,7 +660,11 @@
 						<div class="flex flex-wrap items-start justify-between gap-4">
 							<div class="space-y-1.5 min-w-0 flex-1">
 								<div class="flex items-center flex-wrap gap-2">
-									<h3 class="font-extrabold text-sm text-slate-900">{ad.name}</h3>
+									<h3 class="font-extrabold text-sm text-slate-900">
+										<a href="/merchant/ads/{ad.id}" class="hover:text-[#5B4DFF] hover:underline transition-colors">
+											{ad.name}
+										</a>
+									</h3>
 									<Badge class="border text-[11px] font-bold {statusBadgeClass(ad.status)}">
 										{statusLabel(ad.status)}
 									</Badge>
@@ -864,15 +719,21 @@
 									</Button>
 								{/if}
 
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={() => openEditForm(ad)}
-									class="rounded-xl text-xs font-semibold cursor-pointer gap-1"
+								<a
+									href="/merchant/ads/{ad.id}"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-violet-200 hover:bg-violet-50 transition-colors shadow-2xs"
+								>
+									<TrendingUp class="w-3.5 h-3.5 text-[#5B4DFF]" />
+									<span>{i18n.isBangla ? 'অ্যানালিটিক্স' : 'Analytics'}</span>
+								</a>
+
+								<a
+									href="/merchant/ads/{ad.id}/edit"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
 								>
 									<Pencil class="w-3.5 h-3.5" />
-									{t('edit')}
-								</Button>
+									<span>{t('edit')}</span>
+								</a>
 
 								{#if ad.status === 'active' || ad.status === 'paused' || ad.status === 'draft'}
 									<Button

@@ -5,7 +5,7 @@
 	 * Props: `order` (MerchantOrder), `actions` (OrderActions - render <OrderDialogs> once on the page).
 	 */
 	import { onMount } from 'svelte';
-	import { Clock, Bike, KeyRound, Printer, MapPin, Timer, Store } from 'lucide-svelte';
+	import { Clock, Bike, KeyRound, Printer, MapPin, Timer, Store, ShoppingBag } from 'lucide-svelte';
 	import { formatNumber } from '$lib/i18n/index.svelte.js';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { printContent } from '$lib/utils/print';
@@ -145,20 +145,35 @@
 		{#each order.items as itm (itm.id ?? itm.item_name)}
 			<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
 				<div class="flex items-center justify-between gap-2">
-					<div class="flex items-center gap-2 min-w-0">
-						<span class="min-w-6 h-6 px-1 rounded-md bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-[11px] font-black flex items-center justify-center shrink-0">
-							{formatNumber(itm.quantity)}×
-						</span>
-						<span class="text-xs font-bold text-slate-800 truncate">{itm.item_name}</span>
+					<div class="flex items-center gap-2.5 min-w-0">
+						{#if itm.image_url}
+							<img
+								src={itm.image_url}
+								alt={itm.item_name}
+								class="w-10 h-10 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+							/>
+						{:else}
+							<div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+								<ShoppingBag class="w-4 h-4 text-slate-400" />
+							</div>
+						{/if}
+						<div class="min-w-0">
+							<div class="flex items-center gap-1.5">
+								<span class="min-w-6 h-6 px-1 rounded-md bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-[11px] font-black flex items-center justify-center shrink-0">
+									{formatNumber(itm.quantity)}×
+								</span>
+								<span class="text-xs font-bold text-slate-800 truncate">{itm.item_name}</span>
+							</div>
+							{#if itm.addons && itm.addons.length > 0}
+								<p class="text-[10px] text-slate-500 truncate mt-0.5">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
+							{/if}
+							{#if itm.notes}
+								<p class="text-[11px] text-amber-700 italic truncate mt-0.5">"{itm.notes}"</p>
+							{/if}
+						</div>
 					</div>
 					<span class="text-xs font-mono font-bold text-slate-600 shrink-0">{formatMoney(itm.total_price)}</span>
 				</div>
-				{#if itm.addons && itm.addons.length > 0}
-					<p class="text-[10px] text-slate-500 pl-8 mt-0.5">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</p>
-				{/if}
-				{#if itm.notes}
-					<p class="text-[11px] text-amber-700 italic pl-8 mt-1">"{itm.notes}"</p>
-				{/if}
 			</div>
 		{/each}
 		{#if order.delivery_notes}

@@ -52,6 +52,8 @@
 		rider_lat?: number;
 		rider_lng?: number;
 		rider_location_updated_at?: string;
+		item_images?: string[];
+		items_summary?: string;
 	}
 
 	interface OrdersResponseData {
@@ -849,15 +851,43 @@
 
 								<!-- Order Number + Date & Time combined -->
 								<Table.Cell class="px-3 py-3 whitespace-nowrap">
-									<a
-										href="/admin/orders/{ord.id}"
-										class="font-bold text-xs text-[#5B4DFF] hover:underline block"
-									>
-										{ord.order_number}
-									</a>
-									<button type="button" class="text-[10px] font-semibold text-emerald-600 hover:underline" onclick={() => (journalOrderId = String(ord.id))}>{t('ord_journal_ledger')}</button>
-									<div class="text-[11px] text-slate-400 mt-0.5">
-										{formatShortDate(ord.created_at)}
+									<div class="flex items-center gap-2.5">
+										{#if ord.item_images && ord.item_images.length > 0}
+											<div class="relative shrink-0">
+												<img
+													src={ord.item_images[0]}
+													alt={ord.items_summary || ord.order_number}
+													class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 shadow-2xs bg-slate-50"
+												/>
+												{#if ord.item_images.length > 1}
+													<span class="absolute -bottom-1 -right-1 bg-slate-800 text-white text-[9px] font-bold px-1 rounded-full">
+														+{ord.item_images.length - 1}
+													</span>
+												{/if}
+											</div>
+										{:else}
+											<div class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+												<ShoppingBag class="w-4 h-4" />
+											</div>
+										{/if}
+										<div class="min-w-0">
+											<a
+												href="/admin/orders/{ord.id}"
+												class="font-bold text-xs text-[#5B4DFF] hover:underline block"
+											>
+												{ord.order_number}
+											</a>
+											{#if ord.items_summary}
+												<div class="text-[11px] font-medium text-slate-700 truncate max-w-[140px]" title={ord.items_summary}>
+													{ord.items_summary}
+												</div>
+											{/if}
+											<div class="flex items-center gap-1.5 mt-0.5">
+												<button type="button" class="text-[10px] font-semibold text-emerald-600 hover:underline" onclick={() => (journalOrderId = String(ord.id))}>{t('ord_journal_ledger')}</button>
+												<span class="text-[10px] text-slate-300">•</span>
+												<span class="text-[10px] text-slate-400 font-mono">{formatShortDate(ord.created_at)}</span>
+											</div>
+										</div>
 									</div>
 								</Table.Cell>
 

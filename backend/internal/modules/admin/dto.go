@@ -63,6 +63,9 @@ type RecentOrderItem struct {
 	RiderLat            *float64   `json:"rider_lat,omitempty"`
 	RiderLng            *float64   `json:"rider_lng,omitempty"`
 	RiderLocationUpdate *time.Time `json:"rider_location_updated_at,omitempty"`
+
+	ItemImages   []string `json:"item_images,omitempty"`
+	ItemsSummary string   `json:"items_summary,omitempty"`
 }
 
 type AdminOverviewResponse struct {
@@ -102,12 +105,14 @@ type OrderListResponse struct {
 }
 
 type OrderItemDetail struct {
-	ID         uuid.UUID `json:"id"`
-	ItemName   string    `json:"item_name"`
-	Quantity   int       `json:"quantity"`
-	UnitPrice  float64   `json:"unit_price"`
-	Subtotal   float64   `json:"subtotal"`
-	AddonsText string    `json:"addons_text"`
+	ID         uuid.UUID  `json:"id"`
+	ProductID  *uuid.UUID `json:"product_id,omitempty"`
+	ItemName   string     `json:"item_name"`
+	ImageURL   string     `json:"image_url,omitempty"`
+	Quantity   int        `json:"quantity"`
+	UnitPrice  float64    `json:"unit_price"`
+	Subtotal   float64    `json:"subtotal"`
+	AddonsText string     `json:"addons_text"`
 }
 
 type DriverSummary struct {

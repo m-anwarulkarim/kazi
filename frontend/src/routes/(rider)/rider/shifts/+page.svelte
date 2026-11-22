@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, formatApiError } from '$lib/api';
 	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -140,8 +140,8 @@
 			} else {
 				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট তালিকা লোড করা যায়নি' : 'Failed to load shift schedule'));
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ করা যায়নি' : 'Failed to connect to server');
+		} catch (err: any) {
+			toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সংযোগ করা যায়নি' : 'Failed to connect to server'));
 		} finally {
 			loading = false;
 		}
@@ -171,8 +171,8 @@
 				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বুক করা যায়নি' : 'Could not book shift'));
 				await loadShifts(true);
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'শিফট বুকিং ব্যর্থ হয়েছে' : 'Shift booking failed');
+		} catch (err: any) {
+			toast.error(formatApiError(err, i18n.isBangla ? 'শিফট বুকিং ব্যর্থ হয়েছে' : 'Shift booking failed'));
 		} finally {
 			busySlotId = null;
 		}
@@ -212,8 +212,8 @@
 						(i18n.isBangla ? 'অনুরোধ পাঠাতে সমস্যা হয়েছে' : 'Could not submit cancellation request')
 				);
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Failed to connect to server');
+		} catch (err: any) {
+			toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Failed to connect to server'));
 		} finally {
 			submittingCancellation = false;
 		}

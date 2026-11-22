@@ -2,7 +2,9 @@
 -- Migration 000061: Rider Shift Cancellation Requests with Admin Approval Flow
 -- ============================================================================
 
--- 1. Update status check constraint on rider_shift_bookings to support cancellation workflow
+-- 1. Update status column type and check constraint on rider_shift_bookings to support cancellation workflow
+ALTER TABLE rider_shift_bookings ALTER COLUMN status TYPE VARCHAR(50);
+
 DO $$
 BEGIN
     ALTER TABLE rider_shift_bookings DROP CONSTRAINT IF EXISTS rider_shift_bookings_status_check;

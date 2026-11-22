@@ -280,10 +280,25 @@
 									{#if ord.delivery_notes}<div class="text-[10px] text-amber-700 truncate italic mt-0.5">"{ord.delivery_notes}"</div>{/if}
 								</td>
 								<td class="py-3 px-3 min-w-[170px] max-w-[240px]">
-									<div class="text-slate-800 font-medium truncate flex items-center gap-1.5" title={summary(ord)}>
-										<ShoppingBag class="w-3 h-3 text-[#5B4DFF] shrink-0" aria-hidden="true" /><span class="truncate">{summary(ord) || tr('Order items', 'আইটেম তালিকা')}</span>
+									<div class="flex items-center gap-2">
+										{#if ord.items[0]?.image_url}
+											<img
+												src={ord.items[0].image_url}
+												alt={ord.items[0].item_name}
+												class="w-8 h-8 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+											/>
+										{:else}
+											<div class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+												<ShoppingBag class="w-3.5 h-3.5 text-slate-400" />
+											</div>
+										{/if}
+										<div class="min-w-0">
+											<div class="text-slate-800 font-medium truncate" title={summary(ord)}>
+												{summary(ord) || tr('Order items', 'আইটেম তালিকা')}
+											</div>
+											<div class="text-[10px] text-slate-400 mt-0.5">{tr(`${ord.items.length} items`, `${formatNumber(ord.items.length)} ধরনের পদ`)}</div>
+										</div>
 									</div>
-									<div class="text-[10px] text-slate-400 mt-0.5">{tr(`${ord.items.length} items`, `${formatNumber(ord.items.length)} ধরনের পদ`)}</div>
 								</td>
 								<td class="py-3 px-3 whitespace-nowrap font-mono">
 									<div class="font-black text-slate-900 text-sm">{formatMoney(ord.grand_total)}</div>
@@ -371,14 +386,27 @@
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				{#each ord.items as itm (itm.id ?? itm.item_name)}
 					<div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 text-xs">
-						<div class="flex items-center gap-2">
-							<span class="min-w-6 h-6 px-1 rounded-md bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-xs font-black flex items-center justify-center shrink-0">{formatNumber(itm.quantity)}x</span>
-							<div>
-								<span class="font-bold text-slate-800">{itm.item_name}</span>
+						<div class="flex items-center gap-2.5 min-w-0">
+							{#if itm.image_url}
+								<img
+									src={itm.image_url}
+									alt={itm.item_name}
+									class="w-10 h-10 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-white"
+								/>
+							{:else}
+								<div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+									<ShoppingBag class="w-4 h-4 text-slate-400" />
+								</div>
+							{/if}
+							<div class="min-w-0">
+								<div class="flex items-center gap-1.5">
+									<span class="min-w-5 h-5 px-1 rounded-md bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-xs font-black flex items-center justify-center shrink-0">{formatNumber(itm.quantity)}x</span>
+									<span class="font-bold text-slate-800 truncate">{itm.item_name}</span>
+								</div>
 								{#if itm.addons && itm.addons.length > 0}
-									<div class="text-[11px] text-slate-500">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</div>
+									<div class="text-[11px] text-slate-500 truncate">+ {itm.addons.map((a) => a.addon_name || a.name).filter(Boolean).join(', ')}</div>
 								{/if}
-								{#if itm.notes}<div class="text-[11px] text-amber-700 italic">"{itm.notes}"</div>{/if}
+								{#if itm.notes}<div class="text-[11px] text-amber-700 italic truncate">"{itm.notes}"</div>{/if}
 							</div>
 						</div>
 						<span class="font-mono font-bold text-slate-700 shrink-0">{formatMoney(itm.total_price)}</span>

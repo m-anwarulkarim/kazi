@@ -195,7 +195,7 @@ func (h *Handler) EstimateGeoEventAudience(w http.ResponseWriter, r *http.Reques
 		Name string    `json:"name"`
 	}
 	_ = h.db.WithContext(ctx).Raw(`
-		SELECT m.id, m.name
+		SELECT m.id, m.business_name AS name
 		FROM merchants m
 		WHERE m.status = 'active'
 		  AND m.deleted_at IS NULL

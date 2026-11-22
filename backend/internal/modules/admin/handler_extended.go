@@ -72,6 +72,29 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.Get("/profitability", h.GetProfitability)
 		r.Get("/merchant-applications", h.GetMerchantApplications)
 		r.Post("/merchant-applications/{id}/review", h.ReviewMerchantApplication)
+
+		// Meta Ads Manager (3-Level Facebook Model)
+		r.Get("/ads/overview", h.GetAdsOverview)
+		r.Get("/ads/campaigns", h.ListAdCampaigns)
+		r.Get("/ads/campaigns/{id}", h.GetAdCampaign)
+		r.Post("/ads/campaigns", h.CreateAdCampaign)
+		r.Put("/ads/campaigns/{id}", h.UpdateAdCampaign)
+		r.Put("/ads/campaigns/{id}/status", h.UpdateAdCampaignStatus)
+		r.Delete("/ads/campaigns/{id}", h.DeleteAdCampaign)
+
+		r.Get("/ads/ad-sets", h.ListAdSets)
+		r.Get("/ads/ad-sets/{id}", h.GetAdSet)
+		r.Post("/ads/ad-sets", h.CreateAdSet)
+		r.Put("/ads/ad-sets/{id}", h.UpdateAdSet)
+		r.Put("/ads/ad-sets/{id}/status", h.UpdateAdSetStatus)
+		r.Delete("/ads/ad-sets/{id}", h.DeleteAdSet)
+
+		r.Get("/ads/creatives", h.ListAds)
+		r.Get("/ads/creatives/{id}", h.GetAd)
+		r.Post("/ads/creatives", h.CreateAd)
+		r.Put("/ads/creatives/{id}", h.UpdateAd)
+		r.Put("/ads/creatives/{id}/status", h.UpdateAdStatus)
+		r.Delete("/ads/creatives/{id}", h.DeleteAd)
 	})
 }
 

@@ -28,6 +28,7 @@ interface RawKdsItem {
 	quantity?: number;
 	notes?: string;
 	special_instructions?: string;
+	image_url?: string;
 	/** the KDS endpoint returns the add-ons as ONE comma separated string */
 	addons?: string | Array<{ addon_name?: string; name?: string }>;
 }
@@ -91,7 +92,8 @@ function mapItems(raw: RawKdsItem[] | undefined): MerchantOrderItem[] {
 			unit_price: 0,
 			total_price: 0,
 			notes: it.notes || it.special_instructions || undefined,
-			addons
+			addons,
+			image_url: it.image_url
 		};
 	});
 }

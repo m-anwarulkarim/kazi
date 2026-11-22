@@ -145,6 +145,26 @@ type AdminRepository interface {
 	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error
 	GenerateTicketNumber(ctx context.Context) string
+
+	// Real-world Meta Ads Manager
+	GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*AdminAdsSummary, error)
+	ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, status, search string, limit, offset int) ([]AdminAdCampaignItem, int64, error)
+	GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error)
+	CreateAdCampaign(ctx context.Context, camp *models.AdCampaign) error
+	UpdateAdCampaign(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteAdCampaign(ctx context.Context, id uuid.UUID) error
+
+	ListAdSets(ctx context.Context, campaignID, merchantID *uuid.UUID, status, search string, limit, offset int) ([]AdminAdSetItem, int64, error)
+	GetAdSetByID(ctx context.Context, id uuid.UUID) (*AdminAdSetItem, error)
+	CreateAdSet(ctx context.Context, set *models.AdSet) error
+	UpdateAdSet(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteAdSet(ctx context.Context, id uuid.UUID) error
+
+	ListAds(ctx context.Context, campaignID, adSetID, merchantID *uuid.UUID, status, search string, limit, offset int) ([]AdminAdCreativeItem, int64, error)
+	GetAdByID(ctx context.Context, id uuid.UUID) (*AdminAdCreativeItem, error)
+	CreateAd(ctx context.Context, ad *models.Ad) error
+	UpdateAd(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	DeleteAd(ctx context.Context, id uuid.UUID) error
 }
 
 type adminRepo struct {

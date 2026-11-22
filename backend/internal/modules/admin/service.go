@@ -137,6 +137,26 @@ type AdminService interface {
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string) ([]MerchantApplicationItem, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error
+
+	// Real-world Meta Ads Manager
+	GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*AdminAdsSummary, error)
+	ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdCampaignItem, int64, error)
+	GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error)
+	CreateAdCampaign(ctx context.Context, req *CreateAdCampaignRequest) (*AdminAdCampaignItem, error)
+	UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *UpdateAdCampaignRequest) error
+	DeleteAdCampaign(ctx context.Context, id uuid.UUID) error
+
+	ListAdSets(ctx context.Context, campaignID, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdSetItem, int64, error)
+	GetAdSetByID(ctx context.Context, id uuid.UUID) (*AdminAdSetItem, error)
+	CreateAdSet(ctx context.Context, req *CreateAdSetRequest) (*AdminAdSetItem, error)
+	UpdateAdSet(ctx context.Context, id uuid.UUID, req *UpdateAdSetRequest) error
+	DeleteAdSet(ctx context.Context, id uuid.UUID) error
+
+	ListAds(ctx context.Context, campaignID, adSetID, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdCreativeItem, int64, error)
+	GetAdByID(ctx context.Context, id uuid.UUID) (*AdminAdCreativeItem, error)
+	CreateAd(ctx context.Context, req *CreateAdRequest) (*AdminAdCreativeItem, error)
+	UpdateAd(ctx context.Context, id uuid.UUID, req *UpdateAdRequest) error
+	DeleteAd(ctx context.Context, id uuid.UUID) error
 }
 
 // OrderStatusService is the validated order lifecycle owned by the order module.

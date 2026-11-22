@@ -215,6 +215,7 @@ func (h *OrderHandler) GetOrderByID(w http.ResponseWriter, r *http.Request) {
 	one := []OrderResponse{*ToOrderResponse(orderRecord)}
 	EnrichOrderGeo(r.Context(), h.db, one)
 	EnrichOrderRider(r.Context(), h.db, one, userID != uuid.Nil)
+	EnrichOrderItemImages(r.Context(), h.db, one)
 	h.service.DecorateCustomerETA(r.Context(), one)
 	response.Success(w, http.StatusOK, "Order details", &one[0])
 }
@@ -240,6 +241,7 @@ func (h *OrderHandler) GetCustomerOrders(w http.ResponseWriter, r *http.Request)
 	}
 
 	custList := ToOrderResponseList(orders)
+	EnrichOrderItemImages(r.Context(), h.db, custList)
 	h.service.DecorateCustomerETA(r.Context(), custList)
 	response.Success(w, http.StatusOK, "Customer orders", custList)
 }
@@ -268,6 +270,7 @@ func (h *OrderHandler) GetMerchantActiveOrders(w http.ResponseWriter, r *http.Re
 
 	list := ToOrderResponseList(orders)
 	EnrichOrderGeo(r.Context(), h.db, list)
+	EnrichOrderItemImages(r.Context(), h.db, list)
 	h.service.DecorateMerchantOrders(r.Context(), orders, list)
 	response.Success(w, http.StatusOK, "Active orders", list)
 }
@@ -303,6 +306,7 @@ func (h *OrderHandler) GetMerchantAllOrders(w http.ResponseWriter, r *http.Reque
 
 	list := ToOrderResponseList(orders)
 	EnrichOrderGeo(r.Context(), h.db, list)
+	EnrichOrderItemImages(r.Context(), h.db, list)
 	h.service.DecorateMerchantOrders(r.Context(), orders, list)
 	response.Success(w, http.StatusOK, "Merchant orders", list)
 }

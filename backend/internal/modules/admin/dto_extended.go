@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 // ── Commission Rules ────────────────────────────────────────────────
@@ -342,4 +343,87 @@ type ReviewMerchantApplicationRequest struct {
 	Action string `json:"action" validate:"required,oneof=approve reject under_review"`
 	Reason string `json:"reason,omitempty"`
 	Force  bool   `json:"force,omitempty"`
+}
+
+// ── Ads Manager (3-Level Meta Structure) ───────────────────────────
+
+type CreateAdCampaignRequest struct {
+	MerchantID  *uuid.UUID `json:"merchant_id,omitempty"`
+	Name        string     `json:"name" validate:"required,min=2,max=200"`
+	Objective   string     `json:"objective" validate:"required,oneof=awareness traffic conversion"`
+	BuyingType  string     `json:"buying_type" validate:"omitempty,oneof=auction fixed"`
+	BudgetType  string     `json:"budget_type" validate:"omitempty,oneof=adset campaign"`
+	BudgetTotal *int64     `json:"budget_total,omitempty"`
+	BudgetDaily *int64     `json:"budget_daily,omitempty"`
+	Status      string     `json:"status" validate:"omitempty,oneof=active paused draft"`
+	StartsAt    *time.Time `json:"starts_at,omitempty"`
+	EndsAt      *time.Time `json:"ends_at,omitempty"`
+}
+
+type UpdateAdCampaignRequest struct {
+	MerchantID  *uuid.UUID `json:"merchant_id,omitempty"`
+	Name        *string    `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
+	Objective   *string    `json:"objective,omitempty" validate:"omitempty,oneof=awareness traffic conversion"`
+	Status      *string    `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived"`
+	BudgetTotal *int64     `json:"budget_total,omitempty"`
+	BudgetDaily *int64     `json:"budget_daily,omitempty"`
+	StartsAt    *time.Time `json:"starts_at,omitempty"`
+	EndsAt      *time.Time `json:"ends_at,omitempty"`
+}
+
+type CreateAdSetRequest struct {
+	CampaignID   uuid.UUID   `json:"campaign_id" validate:"required"`
+	MerchantID   *uuid.UUID  `json:"merchant_id,omitempty"`
+	Name         string      `json:"name" validate:"required,min=2,max=255"`
+	Status       string      `json:"status" validate:"omitempty,oneof=active paused draft"`
+	BidModel     string      `json:"bid_model" validate:"required,oneof=cpc cpm cpa"`
+	BidAmount    int64       `json:"bid_amount" validate:"gte=1"`
+	BudgetType   string      `json:"budget_type" validate:"required,oneof=daily lifetime"`
+	Budget       int64       `json:"budget" validate:"gte=1"`
+	Placements   models.JSON `json:"placements"`
+	AudienceType string      `json:"audience_type" validate:"required,oneof=core behavioral retargeting lookalike"`
+	Targeting    models.JSON `json:"targeting"`
+	StartsAt     *time.Time  `json:"starts_at,omitempty"`
+	EndsAt       *time.Time  `json:"ends_at,omitempty"`
+}
+
+type UpdateAdSetRequest struct {
+	Name         *string      `json:"name,omitempty" validate:"omitempty,min=2,max=255"`
+	Status       *string      `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived"`
+	BidModel     *string      `json:"bid_model,omitempty" validate:"omitempty,oneof=cpc cpm cpa"`
+	BidAmount    *int64       `json:"bid_amount,omitempty" validate:"omitempty,gte=1"`
+	BudgetType   *string      `json:"budget_type,omitempty" validate:"omitempty,oneof=daily lifetime"`
+	Budget       *int64       `json:"budget,omitempty" validate:"omitempty,gte=1"`
+	Placements   *models.JSON `json:"placements,omitempty"`
+	AudienceType *string      `json:"audience_type,omitempty" validate:"omitempty,oneof=core behavioral retargeting lookalike"`
+	Targeting    *models.JSON `json:"targeting,omitempty"`
+	StartsAt     *time.Time   `json:"starts_at,omitempty"`
+	EndsAt       *time.Time   `json:"ends_at,omitempty"`
+}
+
+type CreateAdRequest struct {
+	CampaignID    uuid.UUID   `json:"campaign_id" validate:"required"`
+	AdSetID       uuid.UUID   `json:"ad_set_id" validate:"required"`
+	MerchantID    *uuid.UUID  `json:"merchant_id,omitempty"`
+	Name          string      `json:"name" validate:"required,min=2,max=255"`
+	Status        string      `json:"status" validate:"omitempty,oneof=active paused draft"`
+	Format        string      `json:"format" validate:"required,oneof=single_image carousel text_banner video"`
+	Headline      *string     `json:"headline,omitempty"`
+	Body          *string     `json:"body,omitempty"`
+	MediaURL      *string     `json:"media_url,omitempty"`
+	CarouselCards models.JSON `json:"carousel_cards,omitempty"`
+	CTAText       *string     `json:"cta_text,omitempty"`
+	CTALink       *string     `json:"cta_link,omitempty"`
+}
+
+type UpdateAdRequest struct {
+	Name          *string      `json:"name,omitempty" validate:"omitempty,min=2,max=255"`
+	Status        *string      `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived"`
+	Format        *string      `json:"format,omitempty" validate:"omitempty,oneof=single_image carousel text_banner video"`
+	Headline      *string      `json:"headline,omitempty"`
+	Body          *string      `json:"body,omitempty"`
+	MediaURL      *string      `json:"media_url,omitempty"`
+	CarouselCards *models.JSON `json:"carousel_cards,omitempty"`
+	CTAText       *string      `json:"cta_text,omitempty"`
+	CTALink       *string      `json:"cta_link,omitempty"`
 }

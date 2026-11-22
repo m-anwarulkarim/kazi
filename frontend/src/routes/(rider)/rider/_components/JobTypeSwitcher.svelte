@@ -8,6 +8,7 @@
     availableOrders: Order[];
     jobTab: 'food' | 'parcel';
     parcelCounts: any;
+    activeRide?: any;
   }
 
   let {
@@ -15,6 +16,7 @@
     availableOrders,
     jobTab = $bindable(),
     parcelCounts,
+    activeRide = null,
   }: Props = $props();
 </script>
 
@@ -44,10 +46,18 @@
 		</button>
 		<a
 			href="/rider/rides"
-			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50"
+			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {activeRide
+				? 'bg-indigo-50 border border-indigo-400 text-indigo-700 shadow-xs'
+				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
 		>
 			<Car class="w-4 h-4 text-indigo-600" />
 			<span>{i18n.isBangla ? 'রাইড হেইলিং' : 'Ride Hailing'}</span>
+			{#if activeRide}
+				<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-indigo-600 text-white">
+					<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+					{i18n.isBangla ? '১ সক্রিয়' : '1 Active'}
+				</span>
+			{/if}
 		</a>
 	</div>
 

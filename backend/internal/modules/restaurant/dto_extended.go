@@ -284,6 +284,7 @@ type KDSItem struct {
 	Notes     string   `json:"notes,omitempty"`
 	Addons    string   `json:"addons,omitempty"`
 	AddonList []string `json:"addon_list,omitempty"`
+	ImageURL  string   `json:"image_url,omitempty"`
 }
 
 type UpdatePrepTimeRequest struct {

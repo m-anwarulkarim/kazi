@@ -56,12 +56,27 @@
 								{#each order.items || [] as item}
 									<Table.Row class="hover:bg-slate-50/50">
 										<Table.Cell class="text-xs">
-											<div class="font-bold text-slate-900">{item.item_name}</div>
-											{#if item.addons_text}
-												<div class="text-[11px] text-[#5B4DFF] mt-0.5">
-													+ {item.addons_text}
+											<div class="flex items-center gap-3">
+												{#if item.image_url}
+													<img
+														src={item.image_url}
+														alt={item.item_name}
+														class="w-12 h-12 rounded-xl object-cover border border-slate-200/80 shadow-2xs bg-slate-50 shrink-0"
+													/>
+												{:else}
+													<div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400 shrink-0">
+														<ShoppingBag class="w-5 h-5 text-slate-400" />
+													</div>
+												{/if}
+												<div class="min-w-0">
+													<div class="font-bold text-slate-900 text-sm">{item.item_name}</div>
+													{#if item.addons_text}
+														<div class="text-[11px] text-[#5B4DFF] mt-0.5">
+															+ {item.addons_text}
+														</div>
+													{/if}
 												</div>
-											{/if}
+											</div>
 										</Table.Cell>
 										<Table.Cell class="text-xs text-center font-bold text-slate-800">
 											{formatNumber(item.quantity)}×

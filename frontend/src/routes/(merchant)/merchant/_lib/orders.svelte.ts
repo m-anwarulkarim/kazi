@@ -49,6 +49,7 @@ export interface MerchantOrderItem {
 	total_price: number;
 	notes?: string;
 	addons?: Array<{ id?: string; addon_name?: string; name?: string; price?: number }>;
+	image_url?: string;
 }
 
 export interface MerchantOrder {
@@ -237,7 +238,8 @@ function mapOrder(o: any): MerchantOrder {
 			item_name: it.item_name || it.product_name || tr('Item', 'আইটেম'),
 			quantity: toNum(it.quantity, 1),
 			unit_price: toNum(it.unit_price),
-			total_price: toNum(it.total_price)
+			total_price: toNum(it.total_price),
+			image_url: it.image_url || it.image || it.product_image || undefined
 		}))
 	};
 }

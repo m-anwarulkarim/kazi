@@ -79,6 +79,7 @@ export interface OrderDetail {
 		unit_price: number;
 		subtotal: number;
 		addons_text?: string;
+		image_url?: string;
 	}>;
 	consignment?: {
 		id: string | number;

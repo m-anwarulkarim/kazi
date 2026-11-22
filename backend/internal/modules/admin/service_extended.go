@@ -895,3 +895,306 @@ func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, rev
 	)
 	return nil
 }
+
+// ── Meta Ads Manager Service Implementation ────────────────────────
+
+func (s *adminService) GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*AdminAdsSummary, error) {
+	return s.repo.GetAdsSummary(ctx, merchantID)
+}
+
+func (s *adminService) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdCampaignItem, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if page <= 0 {
+		page = 1
+	}
+	offset := (page - 1) * limit
+	return s.repo.ListAdCampaigns(ctx, merchantID, status, search, limit, offset)
+}
+
+func (s *adminService) GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error) {
+	return s.repo.GetAdCampaignByID(ctx, id)
+}
+
+func (s *adminService) CreateAdCampaign(ctx context.Context, req *CreateAdCampaignRequest) (*AdminAdCampaignItem, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: campaign name is required", ErrValidation)
+	}
+	objective := strings.ToLower(strings.TrimSpace(req.Objective))
+	if objective != "awareness" && objective != "traffic" && objective != "conversion" {
+		objective = "traffic"
+	}
+	buyingType := strings.ToLower(strings.TrimSpace(req.BuyingType))
+	if buyingType == "" {
+		buyingType = "auction"
+	}
+	budgetType := strings.ToLower(strings.TrimSpace(req.BudgetType))
+	if budgetType == "" {
+		budgetType = "adset"
+	}
+	status := strings.ToLower(strings.TrimSpace(req.Status))
+	if status == "" {
+		status = "active"
+	}
+
+	camp := &models.AdCampaign{
+		MerchantID:  req.MerchantID,
+		Name:        &name,
+		Objective:   objective,
+		BuyingType:  buyingType,
+		BudgetType:  budgetType,
+		BudgetTotal: req.BudgetTotal,
+		BudgetDaily: req.BudgetDaily,
+		Status:      status,
+		StartsAt:    req.StartsAt,
+		EndsAt:      req.EndsAt,
+	}
+
+	if err := s.repo.CreateAdCampaign(ctx, camp); err != nil {
+		return nil, err
+	}
+
+	return s.repo.GetAdCampaignByID(ctx, camp.ID)
+}
+
+func (s *adminService) UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *UpdateAdCampaignRequest) error {
+	updates := map[string]interface{}{}
+	if req.Name != nil {
+		n := strings.TrimSpace(*req.Name)
+		if n != "" {
+			updates["name"] = n
+		}
+	}
+	if req.Objective != nil {
+		updates["objective"] = strings.ToLower(strings.TrimSpace(*req.Objective))
+	}
+	if req.Status != nil {
+		updates["status"] = strings.ToLower(strings.TrimSpace(*req.Status))
+	}
+	if req.BudgetTotal != nil {
+		updates["budget_total"] = *req.BudgetTotal
+	}
+	if req.BudgetDaily != nil {
+		updates["budget_daily"] = *req.BudgetDaily
+	}
+	if req.StartsAt != nil {
+		updates["starts_at"] = *req.StartsAt
+	}
+	if req.EndsAt != nil {
+		updates["ends_at"] = *req.EndsAt
+	}
+	if req.MerchantID != nil {
+		updates["merchant_id"] = req.MerchantID
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return s.repo.UpdateAdCampaign(ctx, id, updates)
+}
+
+func (s *adminService) DeleteAdCampaign(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteAdCampaign(ctx, id)
+}
+
+func (s *adminService) ListAdSets(ctx context.Context, campaignID, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdSetItem, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if page <= 0 {
+		page = 1
+	}
+	offset := (page - 1) * limit
+	return s.repo.ListAdSets(ctx, campaignID, merchantID, status, search, limit, offset)
+}
+
+func (s *adminService) GetAdSetByID(ctx context.Context, id uuid.UUID) (*AdminAdSetItem, error) {
+	return s.repo.GetAdSetByID(ctx, id)
+}
+
+func (s *adminService) CreateAdSet(ctx context.Context, req *CreateAdSetRequest) (*AdminAdSetItem, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: ad set name is required", ErrValidation)
+	}
+	bidModel := strings.ToLower(strings.TrimSpace(req.BidModel))
+	if bidModel != "cpc" && bidModel != "cpm" && bidModel != "cpa" {
+		bidModel = "cpc"
+	}
+	budgetType := strings.ToLower(strings.TrimSpace(req.BudgetType))
+	if budgetType != "daily" && budgetType != "lifetime" {
+		budgetType = "daily"
+	}
+	status := strings.ToLower(strings.TrimSpace(req.Status))
+	if status == "" {
+		status = "active"
+	}
+	audType := strings.ToLower(strings.TrimSpace(req.AudienceType))
+	if audType == "" {
+		audType = "core"
+	}
+
+	set := &models.AdSet{
+		CampaignID:   req.CampaignID,
+		MerchantID:   req.MerchantID,
+		Name:         name,
+		Status:       status,
+		BidModel:     bidModel,
+		BidAmount:    req.BidAmount,
+		BudgetType:   budgetType,
+		Budget:       req.Budget,
+		Placements:   req.Placements,
+		AudienceType: audType,
+		Targeting:    req.Targeting,
+		StartsAt:     req.StartsAt,
+		EndsAt:       req.EndsAt,
+	}
+
+	if err := s.repo.CreateAdSet(ctx, set); err != nil {
+		return nil, err
+	}
+
+	return s.repo.GetAdSetByID(ctx, set.ID)
+}
+
+func (s *adminService) UpdateAdSet(ctx context.Context, id uuid.UUID, req *UpdateAdSetRequest) error {
+	updates := map[string]interface{}{}
+	if req.Name != nil {
+		n := strings.TrimSpace(*req.Name)
+		if n != "" {
+			updates["name"] = n
+		}
+	}
+	if req.Status != nil {
+		updates["status"] = strings.ToLower(strings.TrimSpace(*req.Status))
+	}
+	if req.BidModel != nil {
+		updates["bid_model"] = strings.ToLower(strings.TrimSpace(*req.BidModel))
+	}
+	if req.BidAmount != nil {
+		updates["bid_amount"] = *req.BidAmount
+	}
+	if req.BudgetType != nil {
+		updates["budget_type"] = strings.ToLower(strings.TrimSpace(*req.BudgetType))
+	}
+	if req.Budget != nil {
+		updates["budget"] = *req.Budget
+	}
+	if req.Placements != nil {
+		updates["placements"] = *req.Placements
+	}
+	if req.AudienceType != nil {
+		updates["audience_type"] = strings.ToLower(strings.TrimSpace(*req.AudienceType))
+	}
+	if req.Targeting != nil {
+		updates["targeting"] = *req.Targeting
+	}
+	if req.StartsAt != nil {
+		updates["starts_at"] = *req.StartsAt
+	}
+	if req.EndsAt != nil {
+		updates["ends_at"] = *req.EndsAt
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return s.repo.UpdateAdSet(ctx, id, updates)
+}
+
+func (s *adminService) DeleteAdSet(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteAdSet(ctx, id)
+}
+
+func (s *adminService) ListAds(ctx context.Context, campaignID, adSetID, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdCreativeItem, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if page <= 0 {
+		page = 1
+	}
+	offset := (page - 1) * limit
+	return s.repo.ListAds(ctx, campaignID, adSetID, merchantID, status, search, limit, offset)
+}
+
+func (s *adminService) GetAdByID(ctx context.Context, id uuid.UUID) (*AdminAdCreativeItem, error) {
+	return s.repo.GetAdByID(ctx, id)
+}
+
+func (s *adminService) CreateAd(ctx context.Context, req *CreateAdRequest) (*AdminAdCreativeItem, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: ad name is required", ErrValidation)
+	}
+	status := strings.ToLower(strings.TrimSpace(req.Status))
+	if status == "" {
+		status = "active"
+	}
+	format := strings.ToLower(strings.TrimSpace(req.Format))
+	if format == "" {
+		format = "single_image"
+	}
+
+	ad := &models.Ad{
+		CampaignID:    req.CampaignID,
+		AdSetID:       req.AdSetID,
+		MerchantID:    req.MerchantID,
+		Name:          name,
+		Status:        status,
+		Format:        format,
+		Headline:      req.Headline,
+		Body:          req.Body,
+		MediaURL:      req.MediaURL,
+		CarouselCards: req.CarouselCards,
+		CTAText:       req.CTAText,
+		CTALink:       req.CTALink,
+	}
+
+	if err := s.repo.CreateAd(ctx, ad); err != nil {
+		return nil, err
+	}
+
+	return s.repo.GetAdByID(ctx, ad.ID)
+}
+
+func (s *adminService) UpdateAd(ctx context.Context, id uuid.UUID, req *UpdateAdRequest) error {
+	updates := map[string]interface{}{}
+	if req.Name != nil {
+		n := strings.TrimSpace(*req.Name)
+		if n != "" {
+			updates["name"] = n
+		}
+	}
+	if req.Status != nil {
+		updates["status"] = strings.ToLower(strings.TrimSpace(*req.Status))
+	}
+	if req.Format != nil {
+		updates["format"] = strings.ToLower(strings.TrimSpace(*req.Format))
+	}
+	if req.Headline != nil {
+		updates["headline"] = *req.Headline
+	}
+	if req.Body != nil {
+		updates["body"] = *req.Body
+	}
+	if req.MediaURL != nil {
+		updates["media_url"] = *req.MediaURL
+	}
+	if req.CarouselCards != nil {
+		updates["carousel_cards"] = *req.CarouselCards
+	}
+	if req.CTAText != nil {
+		updates["cta_text"] = *req.CTAText
+	}
+	if req.CTALink != nil {
+		updates["cta_link"] = *req.CTALink
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return s.repo.UpdateAd(ctx, id, updates)
+}
+
+func (s *adminService) DeleteAd(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteAd(ctx, id)
+}

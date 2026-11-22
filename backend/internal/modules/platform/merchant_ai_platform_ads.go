@@ -4,14 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
-	"github.com/kazi/delivery-platform/internal/shared/response"
-	"gorm.io/gorm"
 	"math"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
 )
 
 // ── Merchant Retail Media Ads ───────────────────────────────────────
@@ -164,9 +165,16 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name           string  `json:"name"`
 		Type           string  `json:"type"`
+		Objective      string  `json:"objective"`
 		BudgetTotalBDT float64 `json:"budget_total_bdt"`
 		BudgetDailyBDT float64 `json:"budget_daily_bdt"`
 		BidAmountBDT   float64 `json:"bid_amount_bdt"`
+		Headline       *string `json:"headline"`
+		Body           *string `json:"body"`
+		MediaURL       *string `json:"media_url"`
+		CTAText        *string `json:"cta_text"`
+		CTALink        *string `json:"cta_link"`
+		Format         *string `json:"format"`
 		StartsAt       *string `json:"starts_at"`
 		EndsAt         *string `json:"ends_at"`
 	}
@@ -185,6 +193,11 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		response.Error(w, http.StatusBadRequest, "Invalid campaign type (allowed: sponsored_search, banner, checkout, featured)")
 		return
+	}
+
+	objective := strings.ToLower(strings.TrimSpace(req.Objective))
+	if objective != "awareness" && objective != "traffic" && objective != "conversion" {
+		objective = "traffic"
 	}
 
 	if req.BudgetTotalBDT < 100 {
@@ -233,14 +246,61 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	bidAmount := int64(math.Round(req.BidAmountBDT * 100))
 
 	id := uuid.New()
-	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO ad_campaigns (id, merchant_id, name, type, budget_total, budget_daily, spent_total, bid_amount, status, starts_at, ends_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, now(), now())`,
-		id, mid, name, adType,
-		budgetTotal, budgetDaily, bidAmount,
-		startsAt, endsAt,
-	).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	adSetID := uuid.New()
+	adID := uuid.New()
+
+	format := "single_image"
+	if req.Format != nil && strings.TrimSpace(*req.Format) != "" {
+		format = strings.TrimSpace(*req.Format)
+	}
+	headline := name
+	if req.Headline != nil && strings.TrimSpace(*req.Headline) != "" {
+		headline = strings.TrimSpace(*req.Headline)
+	}
+	bodyText := "Order now from our store"
+	if req.Body != nil && strings.TrimSpace(*req.Body) != "" {
+		bodyText = strings.TrimSpace(*req.Body)
+	}
+	ctaText := "Order Now"
+	if req.CTAText != nil && strings.TrimSpace(*req.CTAText) != "" {
+		ctaText = strings.TrimSpace(*req.CTAText)
+	}
+
+	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		// 1. ad_campaigns
+		if err := tx.Exec(`
+			INSERT INTO ad_campaigns (id, merchant_id, name, type, objective, budget_total, budget_daily, spent_total, bid_amount, status, starts_at, ends_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, now(), now())`,
+			id, mid, name, adType, objective,
+			budgetTotal, budgetDaily, bidAmount,
+			startsAt, endsAt,
+		).Error; err != nil {
+			return err
+		}
+
+		// 2. ad_sets
+		if err := tx.Exec(`
+			INSERT INTO ad_sets (id, campaign_id, merchant_id, name, status, bid_model, bid_amount, budget_type, budget, spent, placements, starts_at, ends_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, 'active', 'cpc', ?, 'daily', ?, 0, jsonb_build_array(?), ?, ?, now(), now())`,
+			adSetID, id, mid, name+" - Ad Set", bidAmount, budgetDaily, adType, startsAt, endsAt,
+		).Error; err != nil {
+			return err
+		}
+
+		// 3. ads
+		if err := tx.Exec(`
+			INSERT INTO ads (id, campaign_id, ad_set_id, merchant_id, name, status, format, headline, body, media_url, cta_text, cta_link, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, now(), now())`,
+			adID, id, adSetID, mid, name+" - Creative", format, headline, bodyText, req.MediaURL, ctaText, req.CTALink,
+		).Error; err != nil {
+			return err
+		}
+
+		return nil
+	})
+
+	if txErr != nil {
+		response.Error(w, http.StatusInternalServerError, txErr.Error())
 		return
 	}
 
@@ -264,6 +324,68 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) GetMerchantAdDetails(w http.ResponseWriter, r *http.Request) {
+	mid := h.resolveMerchantID(r)
+	if mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, "Merchant not found")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid campaign ID")
+		return
+	}
+
+	var camp AdCampaignItem
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT
+			c.id, c.merchant_id,
+			COALESCE(c.name, '') AS name,
+			COALESCE(c.type, 'sponsored_search') AS type,
+			COALESCE(c.budget_total, 0) AS budget_total,
+			COALESCE(c.budget_daily, 0) AS budget_daily,
+			COALESCE(c.spent_total, 0) AS spent_total,
+			COALESCE(c.bid_amount, 0) AS bid_amount,
+			COALESCE(c.status, 'active') AS status,
+			c.starts_at, c.ends_at, c.created_at,
+			COALESCE(imp.impressions, 0) AS impressions,
+			COALESCE(imp.clicks, 0) AS clicks,
+			COALESCE(imp.conversions, 0) AS conversions
+		FROM ad_campaigns c
+		LEFT JOIN (
+			SELECT campaign_id, COUNT(*) AS impressions,
+				COUNT(*) FILTER (WHERE clicked = true) AS clicks,
+				COUNT(*) FILTER (WHERE converted = true) AS conversions
+			FROM ad_impressions GROUP BY campaign_id
+		) imp ON imp.campaign_id = c.id
+		WHERE c.id = ? AND c.merchant_id = ?`, id, mid).Scan(&camp).Error; err != nil || camp.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Ad campaign not found")
+		return
+	}
+
+	if camp.Impressions > 0 {
+		camp.CTRPct = math.Round((float64(camp.Clicks)/float64(camp.Impressions))*10000) / 100
+	}
+
+	var creative struct {
+		ID       uuid.UUID `json:"id"`
+		Format   string    `json:"format"`
+		Headline *string   `json:"headline"`
+		Body     *string   `json:"body"`
+		MediaURL *string   `json:"media_url"`
+		CTAText  *string   `json:"cta_text"`
+		CTALink  *string   `json:"cta_link"`
+	}
+	_ = h.db.WithContext(r.Context()).Raw(`
+		SELECT id, format, headline, body, media_url, cta_text, cta_link
+		FROM ads WHERE campaign_id = ? AND merchant_id = ? LIMIT 1`, id, mid).Scan(&creative)
+
+	response.Success(w, http.StatusOK, "Ad campaign details", map[string]interface{}{
+		"campaign": camp,
+		"creative": creative,
+	})
+}
+
 func (h *Handler) UpdateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	mid := h.resolveMerchantID(r)
 	if mid == uuid.Nil {
@@ -283,6 +405,12 @@ func (h *Handler) UpdateMerchantAd(w http.ResponseWriter, r *http.Request) {
 		BudgetDailyBDT *float64 `json:"budget_daily_bdt"`
 		BidAmountBDT   *float64 `json:"bid_amount_bdt"`
 		Status         *string  `json:"status"`
+		Headline       *string  `json:"headline"`
+		Body           *string  `json:"body"`
+		MediaURL       *string  `json:"media_url"`
+		CTAText        *string  `json:"cta_text"`
+		CTALink        *string  `json:"cta_link"`
+		Format         *string  `json:"format"`
 		StartsAt       *string  `json:"starts_at"`
 		EndsAt         *string  `json:"ends_at"`
 	}
@@ -406,6 +534,58 @@ func (h *Handler) UpdateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	if res.RowsAffected == 0 {
 		response.Error(w, http.StatusNotFound, "Ad campaign not found")
 		return
+	}
+
+	adSetUpdates := map[string]interface{}{"updated_at": time.Now().UTC()}
+	if req.Name != nil {
+		adSetUpdates["name"] = *req.Name + " - Ad Set"
+	}
+	if req.Status != nil {
+		adSetUpdates["status"] = *req.Status
+	}
+	if req.BudgetDailyBDT != nil {
+		adSetUpdates["budget"] = existing.BudgetDaily
+	}
+	if req.BidAmountBDT != nil {
+		adSetUpdates["bid_amount"] = existing.BidAmount
+	}
+	if req.StartsAt != nil {
+		adSetUpdates["starts_at"] = existing.StartsAt
+	}
+	if req.EndsAt != nil {
+		adSetUpdates["ends_at"] = existing.EndsAt
+	}
+	if len(adSetUpdates) > 1 {
+		_ = h.db.WithContext(r.Context()).Table("ad_sets").Where("campaign_id = ? AND merchant_id = ?", id, mid).Updates(adSetUpdates)
+	}
+
+	adUpdates := map[string]interface{}{"updated_at": time.Now().UTC()}
+	if req.Name != nil {
+		adUpdates["name"] = *req.Name + " - Creative"
+	}
+	if req.Status != nil {
+		adUpdates["status"] = *req.Status
+	}
+	if req.Headline != nil {
+		adUpdates["headline"] = *req.Headline
+	}
+	if req.Body != nil {
+		adUpdates["body"] = *req.Body
+	}
+	if req.MediaURL != nil {
+		adUpdates["media_url"] = *req.MediaURL
+	}
+	if req.CTAText != nil {
+		adUpdates["cta_text"] = *req.CTAText
+	}
+	if req.CTALink != nil {
+		adUpdates["cta_link"] = *req.CTALink
+	}
+	if req.Format != nil {
+		adUpdates["format"] = *req.Format
+	}
+	if len(adUpdates) > 1 {
+		_ = h.db.WithContext(r.Context()).Table("ads").Where("campaign_id = ? AND merchant_id = ?", id, mid).Updates(adUpdates)
 	}
 
 	response.Success(w, http.StatusOK, "Ad campaign updated", existing)

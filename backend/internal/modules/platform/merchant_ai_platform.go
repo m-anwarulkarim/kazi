@@ -23,6 +23,7 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 
 		// Merchant Retail Media Ads
 		p.Get("/my/ads", h.ListMerchantAds)
+		p.Get("/my/ads/{id}", h.GetMerchantAdDetails)
 		p.Post("/my/ads", h.CreateMerchantAd)
 		p.Put("/my/ads/{id}", h.UpdateMerchantAd)
 		p.Delete("/my/ads/{id}", h.DeleteMerchantAd)

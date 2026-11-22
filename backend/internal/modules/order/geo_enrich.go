@@ -179,3 +179,49 @@ func EnrichOrderRider(ctx context.Context, db *gorm.DB, resps []OrderResponse, i
 		}
 	}
 }
+
+// EnrichOrderItemImages populates item image_urls from products table for a slice of OrderResponse.
+func EnrichOrderItemImages(ctx context.Context, db *gorm.DB, resps []OrderResponse) {
+	if db == nil || len(resps) == 0 {
+		return
+	}
+	productIDs := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, resp := range resps {
+		for _, item := range resp.Items {
+			if item.ProductID != "" {
+				if _, ok := seen[item.ProductID]; !ok {
+					seen[item.ProductID] = struct{}{}
+					productIDs = append(productIDs, item.ProductID)
+				}
+			}
+		}
+	}
+	if len(productIDs) == 0 {
+		return
+	}
+	type prodImgRow struct {
+		ID       string `gorm:"column:id"`
+		ImageURL string `gorm:"column:image_url"`
+	}
+	var rows []prodImgRow
+	if err := db.WithContext(ctx).Raw(`
+		SELECT id::text, COALESCE(image_urls[1], '') as image_url
+		FROM products
+		WHERE id::text IN ?
+	`, productIDs).Scan(&rows).Error; err != nil {
+		return
+	}
+	imgMap := make(map[string]string, len(rows))
+	for _, r := range rows {
+		imgMap[r.ID] = r.ImageURL
+	}
+	for i := range resps {
+		for j := range resps[i].Items {
+			pid := resps[i].Items[j].ProductID
+			if img, ok := imgMap[pid]; ok && img != "" {
+				resps[i].Items[j].ImageURL = img
+			}
+		}
+	}
+}

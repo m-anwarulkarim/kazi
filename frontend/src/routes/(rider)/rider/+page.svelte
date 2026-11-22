@@ -106,6 +106,7 @@
 
 	let jobTab = $state<'food' | 'parcel'>('food');
 	let parcelCounts = $state({ active: 0, available: 0 });
+	let activeRide = $state<any | null>(null);
 
 	// ─── Derived ─────────────────────────────────────────────────────
 	let activeInProgressOrders = $derived(
@@ -149,6 +150,19 @@
 			};
 		} catch {
 			// non-blocking badge count
+		}
+	}
+
+	async function loadActiveRide() {
+		try {
+			const res = await api.get<any>('/logistics/drivers/rides/active');
+			if (res.success && res.data && res.data.id) {
+				activeRide = res.data;
+			} else {
+				activeRide = null;
+			}
+		} catch {
+			activeRide = null;
 		}
 	}
 
@@ -413,8 +427,10 @@
 				toast.error(res.message || res.error || (i18n.isBangla ? 'অর্ডার গ্রহণ ব্যর্থ হয়েছে' : 'Failed to accept order'));
 				await fetchAvailableOrders();
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+		} catch (err: any) {
+			const msg = formatApiError(err, i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+			toast.error(msg);
+			await fetchAvailableOrders();
 		} finally {
 			acceptingOrderId = null;
 		}
@@ -436,8 +452,9 @@
 			} else {
 				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল হ্যান্ডওভার পিন! কিচেন কর্মীদের পিন চেক করুন' : 'Invalid handover PIN! Check with kitchen staff'));
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করা সম্ভব হয়নি' : 'Verification failed');
+		} catch (err: any) {
+			const msg = formatApiError(err, i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করা সম্ভব হয়নি' : 'Verification failed');
+			toast.error(msg);
 		} finally {
 			verifyingHandover = false;
 		}
@@ -462,8 +479,9 @@
 			} else {
 				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল ওটিপি কোড! গ্রাহকের স্ক্রিন থেকে ওটিপি চেক করুন' : 'Invalid OTP! Check with customer'));
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'ডেলিভারি কনফার্মেশন ব্যর্থ হয়েছে' : 'Delivery confirmation failed');
+		} catch (err: any) {
+			const msg = formatApiError(err, i18n.isBangla ? 'ডেলিভারি কনফার্মেশন ব্যর্থ হয়েছে' : 'Delivery confirmation failed');
+			toast.error(msg);
 		} finally {
 			verifyingDelivery = false;
 		}
@@ -488,8 +506,12 @@
 						(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Failed to update status')
 				);
 			}
-		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+		} catch (err: any) {
+			const msg = formatApiError(
+				err,
+				i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error'
+			);
+			toast.error(msg);
 		} finally {
 			settingOnTheWay = false;
 		}
@@ -512,7 +534,7 @@
 	onMount(async () => {
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
-		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone()]);
+		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone(), loadActiveRide()]);
 		if (isOnline) {
 			startLocationTracking();
 			fetchAvailableOrders();
@@ -520,6 +542,7 @@
 		pollInterval = setInterval(() => {
 			fetchRiderOrders(true);
 			loadParcelCounts();
+			loadActiveRide();
 			if (isOnline) fetchAvailableOrders();
 		}, 6000);
 	});
@@ -546,7 +569,29 @@
 		<EarningsGrid {driverProfile} bind:earnings />
 	{/if}
 
-	<JobTypeSwitcher {activeInProgressOrders} {availableOrders} bind:jobTab {parcelCounts} />
+	<JobTypeSwitcher {activeInProgressOrders} {availableOrders} bind:jobTab {parcelCounts} {activeRide} />
+
+	{#if activeRide && jobTab !== 'parcel'}
+		<div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-3 shadow-xs">
+			<div class="flex items-center gap-3">
+				<span class="w-3 h-3 rounded-full bg-indigo-500 animate-ping shrink-0"></span>
+				<div>
+					<p class="text-xs font-black text-indigo-950">
+						{i18n.isBangla ? 'আপনার একটি যাত্রী রাইড চলমান রয়েছে' : 'Active passenger ride in progress'}
+					</p>
+					<p class="text-[11px] text-indigo-700">
+						{activeRide.pickup_address || (i18n.isBangla ? 'পিকআপ স্থান' : 'Pickup')} → {activeRide.dropoff_address || (i18n.isBangla ? 'গন্তব্য' : 'Destination')}
+					</p>
+				</div>
+			</div>
+			<a
+				href="/rider/rides"
+				class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shrink-0 transition-colors"
+			>
+				{i18n.isBangla ? 'যাত্রায় যান' : 'Manage Ride'} &rarr;
+			</a>
+		</div>
+	{/if}
 
 	{#if jobTab === 'parcel'}
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />

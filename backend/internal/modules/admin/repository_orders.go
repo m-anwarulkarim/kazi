@@ -193,6 +193,47 @@ func (r *adminRepo) fetchOrderItemsWithDetails(ctx context.Context, tx *gorm.DB)
 			RiderLocationUpdate: row.RiderLocationUpdate,
 		}
 	}
+
+	if len(rows) > 0 {
+		orderIDs := make([]uuid.UUID, len(rows))
+		for i, r := range rows {
+			orderIDs[i] = r.ID
+		}
+		type itemSummaryRow struct {
+			OrderID     uuid.UUID `gorm:"column:order_id"`
+			ProductName string    `gorm:"column:product_name"`
+			Quantity    int       `gorm:"column:quantity"`
+			ImageURL    string    `gorm:"column:image_url"`
+		}
+		var itemRows []itemSummaryRow
+		_ = r.db.WithContext(ctx).Raw(`
+			SELECT oi.order_id, oi.product_name, oi.quantity,
+			       COALESCE(p.image_urls[1], '') as image_url
+			FROM order_items oi
+			LEFT JOIN products p ON p.id = oi.product_id
+			WHERE oi.order_id IN ?
+			ORDER BY oi.created_at ASC
+		`, orderIDs).Scan(&itemRows)
+
+		itemsByOrder := make(map[uuid.UUID][]itemSummaryRow)
+		for _, it := range itemRows {
+			itemsByOrder[it.OrderID] = append(itemsByOrder[it.OrderID], it)
+		}
+		for i := range items {
+			orderItems := itemsByOrder[items[i].ID]
+			var names []string
+			var images []string
+			for _, it := range orderItems {
+				names = append(names, fmt.Sprintf("%dx %s", it.Quantity, it.ProductName))
+				if it.ImageURL != "" {
+					images = append(images, it.ImageURL)
+				}
+			}
+			items[i].ItemsSummary = strings.Join(names, ", ")
+			items[i].ItemImages = images
+		}
+	}
+
 	return items, nil
 }
 
@@ -549,11 +590,35 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 		merchantAddress = *merch.FullAddress
 	}
 
+	productIDs := make([]uuid.UUID, 0, len(ord.Items))
+	for _, item := range ord.Items {
+		if item.ProductID != uuid.Nil {
+			productIDs = append(productIDs, item.ProductID)
+		}
+	}
+	imageMap := make(map[uuid.UUID]string)
+	if len(productIDs) > 0 {
+		var prods []struct {
+			ID        uuid.UUID        `gorm:"column:id"`
+			ImageURLs models.StringArr `gorm:"column:image_urls"`
+		}
+		if err := r.db.WithContext(ctx).Table("products").Where("id IN ?", productIDs).Select("id, image_urls").Scan(&prods).Error; err == nil {
+			for _, p := range prods {
+				if len(p.ImageURLs) > 0 && p.ImageURLs[0] != "" {
+					imageMap[p.ID] = p.ImageURLs[0]
+				}
+			}
+		}
+	}
+
 	items := make([]OrderItemDetail, len(ord.Items))
 	for i, item := range ord.Items {
+		pid := item.ProductID
 		items[i] = OrderItemDetail{
 			ID:         item.ID,
+			ProductID:  &pid,
 			ItemName:   item.ProductName,
+			ImageURL:   imageMap[item.ProductID],
 			Quantity:   item.Quantity,
 			UnitPrice:  FromPaisa(item.UnitPrice),
 			Subtotal:   FromPaisa(item.TotalPrice),

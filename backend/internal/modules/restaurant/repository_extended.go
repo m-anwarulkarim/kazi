@@ -996,13 +996,18 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 			Quantity            int       `gorm:"column:quantity"`
 			SpecialInstructions string    `gorm:"column:special_instructions"`
 			AddonsText          string    `gorm:"column:addons_text"`
+			ImageURL            string    `gorm:"column:image_url"`
 		}
 		var itemRows []itemRow
 		if err := r.db.WithContext(ctx).Raw(`
-			SELECT order_id, product_name AS item_name, quantity, COALESCE(special_instructions,'') AS special_instructions,
-			       COALESCE((SELECT string_agg(elem->>'addon_name', ', ') FROM jsonb_array_elements(COALESCE(selected_addons,'[]'::jsonb)) elem
+			SELECT oi.order_id, oi.product_name AS item_name, oi.quantity,
+			       COALESCE(oi.special_instructions,'') AS special_instructions,
+			       COALESCE(p.image_urls[1], '') AS image_url,
+			       COALESCE((SELECT string_agg(elem->>'addon_name', ', ') FROM jsonb_array_elements(COALESCE(oi.selected_addons,'[]'::jsonb)) elem
 			                 WHERE elem->>'addon_name' IS NOT NULL),'') AS addons_text
-			FROM order_items WHERE order_id IN ? ORDER BY created_at, id`, orderIDs).Scan(&itemRows).Error; err != nil {
+			FROM order_items oi
+			LEFT JOIN products p ON p.id = oi.product_id
+			WHERE oi.order_id IN ? ORDER BY oi.created_at, oi.id`, orderIDs).Scan(&itemRows).Error; err != nil {
 			return nil, err
 		}
 		for _, it := range itemRows {
@@ -1011,6 +1016,7 @@ func (r *restaurantRepository) GetKDSOrders(ctx context.Context, merchantID uuid
 				Quantity: it.Quantity,
 				Notes:    it.SpecialInstructions,
 				Addons:   it.AddonsText,
+				ImageURL: it.ImageURL,
 			})
 		}
 	}
