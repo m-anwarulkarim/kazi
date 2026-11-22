@@ -26,7 +26,9 @@
 		ShoppingCart,
 		CreditCard,
 		CheckCircle2,
-		Radio
+		Radio,
+		Share2,
+		Sparkles
 	} from 'lucide-svelte';
 
 	interface TrafficSource {
@@ -439,139 +441,195 @@
 		</div>
 	</div>
 
-	<!-- Conversion Funnel + Device Breakdown -->
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-		<!-- Conversion Funnel -->
-		<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
-				<div>
-					<h2 class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? 'ই-কমার্স কনভার্সন ফানেল' : 'E-Commerce Conversion Funnel'}
-					</h2>
-					<p class="text-[11px] text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'ভিজিট থেকে শুরু করে অর্ডার সম্পন্ন হওয়া পর্যন্ত বাস্তব ধাপসমূহ' : 'Real shopper journey from pageview to completed order'}
-					</p>
-				</div>
-				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-[11px] font-semibold">
-					{i18n.isBangla ? 'রিয়েল ডাটা' : 'Real Data'}
-				</Badge>
-			</div>
-
-			<div class="mt-5 space-y-4">
-				{#each funnelSteps as step}
-					{@const StepIcon = step.icon}
-					<div>
-						<div class="flex items-center justify-between text-xs mb-1.5">
-							<div class="flex items-center gap-2 font-semibold text-slate-700">
-								<span class="w-6 h-6 rounded-lg flex items-center justify-center {step.badge}">
-									<StepIcon class="w-3.5 h-3.5" />
-								</span>
-								<span>{step.label}</span>
-							</div>
-							<span class="font-bold text-slate-900 font-mono">{formatNumber(step.value)}</span>
+	<!-- ── Traffic Sources & Device Analytics Section (Matching Reference Design) ── -->
+	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+		<!-- Card 1: Traffic Sources & Referrers -->
+		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6 sm:p-7 flex flex-col justify-between">
+			<div>
+				<!-- Header -->
+				<div class="flex items-center justify-between gap-3 pb-5">
+					<div class="flex items-center gap-3">
+						<div class="w-10 h-10 rounded-2xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+							<Share2 class="w-5 h-5" />
 						</div>
-						<div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-							<div class="h-full rounded-full transition-all duration-500 {step.color}" style="width: {step.pct}%;"></div>
+						<div>
+							<h2 class="text-base font-bold text-slate-900 dark:text-white">
+								{i18n.isBangla ? 'ট্রাফিক সোর্স ও রেফারার' : 'Traffic Sources & Referrers'}
+							</h2>
+							<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+								{i18n.isBangla ? 'ভিজিটররা কোথা থেকে আপনার স্টোরে প্রবেশ করছে' : 'Where visitors are entering your store from'}
+							</p>
 						</div>
 					</div>
-				{/each}
+
+					<span class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-800/40 shrink-0">
+						{i18n.isBangla ? 'শীর্ষ সোর্স:' : 'Top Source:'} {topSourceName}
+					</span>
+				</div>
+
+				<!-- Source Items List -->
+				{#if stats.traffic_sources.length === 0}
+					<div class="py-12 text-center text-xs text-slate-400">
+						{i18n.isBangla ? 'এখনও কোনো ট্রাফিক সোর্স রেকর্ড হয়নি' : 'No traffic sources recorded yet'}
+					</div>
+				{:else}
+					<div class="space-y-4 pt-2">
+						{#each stats.traffic_sources as src, idx}
+							{@const isPurplePill = src.name.toLowerCase().includes('meta') || src.name.toLowerCase().includes('bot') || idx === 1}
+							<div>
+								<div class="flex items-center justify-between text-xs sm:text-sm">
+									<!-- Left pill with dot -->
+									<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors {isPurplePill
+										? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
+										: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}">
+										<span class="w-1.5 h-1.5 rounded-full {isPurplePill ? 'bg-purple-600 dark:bg-purple-400' : 'bg-slate-400'}"></span>
+										{src.name}
+									</span>
+
+									<!-- Right visitor count & percentage -->
+									<div class="flex items-center gap-4">
+										<span class="font-bold text-slate-800 dark:text-slate-200 font-mono">
+											{formatNumber(src.count)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+										</span>
+										<span class="font-bold text-purple-600 dark:text-purple-400 w-12 text-right font-mono">
+											{formatNumber(src.percentage)}%
+										</span>
+									</div>
+								</div>
+
+								<!-- Sleek Purple Progress Bar -->
+								<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-2.5">
+									<div
+										class="h-full rounded-full bg-[#7C3AED] dark:bg-purple-500 transition-all duration-500"
+										style="width: {Math.max(src.percentage, 2)}%;"
+									></div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
 			</div>
 		</div>
 
-		<!-- Real Device Breakdown -->
-		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between">
+		<!-- Card 2: Device & Browser Analytics -->
+		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6 sm:p-7 flex flex-col justify-between">
 			<div>
-				<div class="pb-4 border-b border-slate-100">
-					<h2 class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? 'ডিভাইস বিশ্লেষণ' : 'Device Breakdown'}
-					</h2>
-					<p class="text-[11px] text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'ভিজিটরদের ব্যবহৃত ডিভাইসের প্রকৃত অনুপাত' : 'Actual visitor device share by unique session'}
-					</p>
-				</div>
-
-				<div class="mt-5 space-y-4">
-					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
-						<div class="flex items-center gap-3">
-							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-slate-700 flex items-center justify-center">
-								<Monitor class="w-4 h-4" />
-							</div>
-							<div>
-								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'ডেস্কটপ' : 'Desktop'}</div>
-								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.desktop)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
-							</div>
-						</div>
-						<span class="text-sm font-black text-slate-900 font-mono">{formatNumber(stats.device_breakdown.desktop_pct)}%</span>
+				<!-- Header -->
+				<div class="flex items-center gap-3 pb-5">
+					<div class="w-10 h-10 rounded-2xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+						<Smartphone class="w-5 h-5" />
 					</div>
-
-					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
-						<div class="flex items-center gap-3">
-							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-emerald-600 flex items-center justify-center">
-								<Smartphone class="w-4 h-4" />
-							</div>
-							<div>
-								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'মোবাইল' : 'Mobile'}</div>
-								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.mobile)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
-							</div>
-						</div>
-						<span class="text-sm font-black text-emerald-600 font-mono">{formatNumber(stats.device_breakdown.mobile_pct)}%</span>
-					</div>
-
-					<div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between">
-						<div class="flex items-center gap-3">
-							<div class="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-blue-600 flex items-center justify-center">
-								<Tablet class="w-4 h-4" />
-							</div>
-							<div>
-								<div class="text-xs font-bold text-slate-800">{i18n.isBangla ? 'ট্যাবলেট' : 'Tablet'}</div>
-								<div class="text-[11px] text-slate-400">{formatNumber(stats.device_breakdown.tablet)} {i18n.isBangla ? 'সেশন' : 'sessions'}</div>
-							</div>
-						</div>
-						<span class="text-sm font-black text-blue-600 font-mono">{formatNumber(stats.device_breakdown.tablet_pct)}%</span>
+					<div>
+						<h2 class="text-base font-bold text-slate-900 dark:text-white">
+							{i18n.isBangla ? 'ডিভাইস ও ব্রাউজার অ্যানালিটিক্স' : 'Device & Browser Analytics'}
+						</h2>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+							{i18n.isBangla ? 'মোবাইল বনাম ডেস্কটপ ব্যবহারকারীর অনুপাত' : 'Ratio of mobile vs desktop users'}
+						</p>
 					</div>
 				</div>
+
+				<!-- 3 Device Sub-Cards Grid -->
+				<div class="grid grid-cols-3 gap-3 sm:gap-3.5 my-auto pt-2">
+					<!-- Desktop -->
+					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
+						<Monitor class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
+						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							{i18n.isBangla ? 'ডেস্কটপ' : 'Desktop'}
+						</div>
+						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
+							{formatNumber(stats.device_breakdown.desktop_pct)}%
+						</div>
+						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
+							{formatNumber(stats.device_breakdown.desktop)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+						</div>
+					</div>
+
+					<!-- Mobile -->
+					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
+						<Smartphone class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
+						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							{i18n.isBangla ? 'মোবাইল' : 'Mobile'}
+						</div>
+						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
+							{formatNumber(stats.device_breakdown.mobile_pct)}%
+						</div>
+						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
+							{formatNumber(stats.device_breakdown.mobile)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+						</div>
+					</div>
+
+					<!-- Tablet -->
+					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
+						<Tablet class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
+						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							{i18n.isBangla ? 'ট্যাবলেট' : 'Tablet'}
+						</div>
+						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
+							{formatNumber(stats.device_breakdown.tablet_pct)}%
+						</div>
+						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
+							{formatNumber(stats.device_breakdown.tablet)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Tips Banner at Bottom -->
+			<div class="mt-6 p-3.5 sm:p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/30 flex items-center gap-3">
+				<Sparkles class="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+				<p class="text-xs font-medium text-purple-900 dark:text-purple-200 leading-relaxed">
+					{i18n.isBangla
+						? 'টিপস: বাংলাদেশে শতকরা ৯০%-এর বেশি ই-কমার্স ট্রাফিক মোবাইল ডিভাইসের মাধ্যমে আসে।'
+						: 'Tip: Over 90% of e-commerce traffic in Bangladesh originates from mobile devices.'}
+				</p>
 			</div>
 		</div>
 	</div>
 
-	<!-- Traffic Sources, Popular Pages, Geo Locations -->
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-		<!-- Traffic Sources -->
-		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
-				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'ট্রাফিক সোর্স' : 'Traffic Sources'}</h2>
-				<Badge variant="outline" class="text-[10px] border-slate-200 text-slate-600">
-					{i18n.isBangla ? 'শীর্ষ:' : 'Top:'} {topSourceName}
-				</Badge>
+	<!-- E-Commerce Conversion Funnel -->
+	<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6 sm:p-7">
+		<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+			<div>
+				<h2 class="text-sm font-bold text-slate-900 dark:text-white">
+					{i18n.isBangla ? 'ই-কমার্স কনভার্সন ফানেল' : 'E-Commerce Conversion Funnel'}
+				</h2>
+				<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+					{i18n.isBangla ? 'ভিজিট থেকে শুরু করে অর্ডার সম্পন্ন হওয়া পর্যন্ত বাস্তব ধাপসমূহ' : 'Real shopper journey from pageview to completed order'}
+				</p>
 			</div>
-
-			{#if stats.traffic_sources.length === 0}
-				<div class="py-10 text-center text-xs text-slate-400">
-					{i18n.isBangla ? 'এখনও কোনো ট্রাফিক সোর্স রেকর্ড হয়নি' : 'No traffic sources recorded yet'}
-				</div>
-			{:else}
-				<div class="mt-4 space-y-3.5">
-					{#each stats.traffic_sources as src}
-						<div>
-							<div class="flex items-center justify-between text-xs mb-1">
-								<span class="font-semibold text-slate-700 truncate pr-2">{src.name}</span>
-								<span class="font-bold text-slate-900 font-mono shrink-0">
-									{formatNumber(src.count)} ({formatNumber(src.percentage)}%)
-								</span>
-							</div>
-							<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-								<div class="h-full rounded-full {src.color || 'bg-[#5B4DFF]'}" style="width: {src.percentage}%;"></div>
-							</div>
-						</div>
-					{/each}
-				</div>
-			{/if}
+			<Badge variant="outline" class="border-purple-200 text-purple-600 bg-purple-50 text-[11px] font-semibold">
+				{i18n.isBangla ? 'রিয়েল ডাটা' : 'Real Data'}
+			</Badge>
 		</div>
 
+		<div class="mt-5 space-y-4">
+			{#each funnelSteps as step}
+				{@const StepIcon = step.icon}
+				<div>
+					<div class="flex items-center justify-between text-xs mb-1.5">
+						<div class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300">
+							<span class="w-6 h-6 rounded-lg flex items-center justify-center {step.badge}">
+								<StepIcon class="w-3.5 h-3.5" />
+							</span>
+							<span>{step.label}</span>
+						</div>
+						<span class="font-bold text-slate-900 dark:text-white font-mono">{formatNumber(step.value)}</span>
+					</div>
+					<div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+						<div class="h-full rounded-full transition-all duration-500 {step.color}" style="width: {step.pct}%;"></div>
+					</div>
+				</div>
+			{/each}
+		</div>
+	</div>
+
+	<!-- Popular Pages & Geo Locations (2-Column Grid) -->
+	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 		<!-- Popular Pages -->
-		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
-				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'জনপ্রিয় পেজসমূহ' : 'Popular Pages'}</h2>
+		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{i18n.isBangla ? 'জনপ্রিয় পেজসমূহ' : 'Popular Pages'}</h2>
 				<ShoppingBag class="w-4 h-4 text-slate-400" />
 			</div>
 
@@ -580,14 +638,14 @@
 					{i18n.isBangla ? 'এখনও কোনো পেজ ভিউ রেকর্ড হয়নি' : 'No pageviews recorded yet'}
 				</div>
 			{:else}
-				<div class="mt-3 divide-y divide-slate-100">
+				<div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
 					{#each stats.popular_pages as pg}
 						<div class="py-2.5 flex items-center justify-between gap-2">
 							<div class="min-w-0">
-								<div class="text-xs font-bold text-slate-800 truncate">{pg.name}</div>
+								<div class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{pg.name}</div>
 								<div class="text-[11px] font-mono text-slate-400 truncate">{pg.path}</div>
 							</div>
-							<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-mono shrink-0">
+							<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold font-mono shrink-0">
 								{formatNumber(pg.views)}
 							</span>
 						</div>
@@ -597,9 +655,9 @@
 		</div>
 
 		<!-- Geo Locations -->
-		<div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-			<div class="flex items-center justify-between pb-4 border-b border-slate-100">
-				<h2 class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'ভিজিটর লোকেশন' : 'Visitor Locations'}</h2>
+		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6">
+			<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{i18n.isBangla ? 'ভিজিটর লোকেশন' : 'Visitor Locations'}</h2>
 				<Globe class="w-4 h-4 text-slate-400" />
 			</div>
 
@@ -608,17 +666,17 @@
 					{i18n.isBangla ? 'এখনও কোনো লোকেশন রেকর্ড হয়নি' : 'No visitor locations recorded yet'}
 				</div>
 			{:else}
-				<div class="mt-3 divide-y divide-slate-100">
+				<div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
 					{#each stats.geo_locations as geo}
 						<div class="py-2.5 flex items-center justify-between gap-2">
 							<div class="min-w-0 flex items-center gap-2">
 								<MapPin class="w-3.5 h-3.5 text-slate-400 shrink-0" />
 								<div class="min-w-0">
-									<div class="text-xs font-bold text-slate-800 truncate">{geo.name}</div>
+									<div class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{geo.name}</div>
 									<div class="text-[10px] text-slate-400 truncate">{geo.country}</div>
 								</div>
 							</div>
-							<span class="text-xs font-bold text-slate-800 font-mono shrink-0">
+							<span class="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono shrink-0">
 								{formatNumber(geo.visitors)} ({formatNumber(geo.percentage)}%)
 							</span>
 						</div>
