@@ -202,6 +202,18 @@
 		};
 	});
 
+	let prevNewTCount = 0;
+	$effect(() => {
+		const count = newT.length;
+		if (count > prevNewTCount) {
+			showDesktopNotification(
+				i18n.isBangla ? 'নতুন অর্ডার এসেছে! 🔔' : 'New order arrived! 🔔',
+				{ body: i18n.isBangla ? `${count}টি অর্ডার অপেক্ষা করছে` : `${count} order(s) waiting`, tag: 'kds-new-order' }
+			);
+		}
+		prevNewTCount = count;
+	});
+
 	onMount(() => {
 		try {
 			const saved = localStorage.getItem('kazi_merchant_kds_view');

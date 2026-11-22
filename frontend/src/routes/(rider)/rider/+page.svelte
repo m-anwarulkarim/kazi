@@ -6,8 +6,11 @@
 	import { t, i18n } from "$lib/i18n/index.svelte.js";
 	import ParcelDispatchPanel from "$lib/components/rider/parcel-dispatch-panel.svelte";
 	import { toast } from "svelte-sonner";
+	import { showDesktopNotification } from "$lib/utils/desktop-notification";
 	import { Check } from "lucide-svelte";
 	import { notificationSound } from "$lib/utils/notification-sound";
+	import { Capacitor, registerPlugin } from "@capacitor/core";
+	import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
 	import type { Order, DriverProfile, EarningsSummary, DeliveryHistory } from "./_lib/types";
 	import RiderHeroCard from "./_components/RiderHeroCard.svelte";
 	import EarningsGrid from "./_components/EarningsGrid.svelte";
@@ -15,6 +18,16 @@
 	import ActiveDeliveryTask from "./_components/ActiveDeliveryTask.svelte";
 	import AvailableOrdersMarketplace from "./_components/AvailableOrdersMarketplace.svelte";
 	import DeliveryHistoryCard from "./_components/DeliveryHistoryCard.svelte";
+	import BackgroundLocationNotice from "./_components/BackgroundLocationNotice.svelte";
+
+	// Native background geolocation (Android/iOS shell only). Registered lazily
+	// and only ever invoked when Capacitor.isNativePlatform() is true — in a
+	// plain browser/PWA this plugin has no web implementation and would throw.
+	const BackgroundGeolocation = Capacitor.isNativePlatform()
+		? registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation')
+		: null;
+
+	const BG_LOCATION_NOTICE_SEEN_KEY = 'kazi-bg-location-notice-seen';
 
 	// ─── State ───────────────────────────────────────────────────────
 	let driverProfile = $derived(riderDuty.profile as DriverProfile | null);
@@ -66,6 +79,8 @@
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let geoWatchId: number | null = null;
 	let locationInterval: ReturnType<typeof setInterval> | null = null;
+	let bgWatcherId: string | null = null;
+	let showBgLocationNotice = $state(false);
 
 	let lastLat = $state(0);
 	let lastLng = $state(0);
@@ -87,6 +102,7 @@
 	let currentOtp = $state('');
 	let verifyingHandover = $state(false);
 	let verifyingDelivery = $state(false);
+	let settingOnTheWay = $state(false);
 
 	let jobTab = $state<'food' | 'parcel'>('food');
 	let parcelCounts = $state({ active: 0, available: 0 });
@@ -142,12 +158,23 @@
 		try {
 			const res = await api.get<Order[]>('/logistics/drivers/orders');
 			if (res.success && Array.isArray(res.data)) {
+				const prevActiveIds = new Set(activeOrders.map((o) => o.id));
 				activeOrders = res.data.map((o) => ({
 					...o,
 					status: normalizeStatus(o.status),
 					grand_total: o.grand_total ?? o.total_amount ?? 0,
 					delivery_address: o.delivery_address ?? ''
 				}));
+				// Notify rider when new order is assigned
+				const newAssigned = activeOrders.filter(
+					(o) => !prevActiveIds.has(o.id) && !['DELIVERED', 'CANCELLED'].includes(o.status)
+				);
+				if (newAssigned.length > 0 && silent) {
+					showDesktopNotification(
+						i18n.isBangla ? 'নতুন ডেলিভারি অর্ডার! 📦' : 'New delivery order! 📦',
+						{ body: i18n.isBangla ? `${newAssigned.length}টি নতুন অর্ডার এসেছে` : `${newAssigned.length} new order(s) assigned`, tag: 'rider-new-order' }
+					);
+				}
 			}
 		} catch (err) {
 			console.error('Failed to load rider orders:', err);
@@ -170,12 +197,20 @@
 					: `/logistics/drivers/available-orders`;
 			const res = await api.get<Order[]>(query);
 			if (res.success && Array.isArray(res.data)) {
+				const prevAvailCount = availableOrders.length;
 				availableOrders = res.data.map((o) => ({
 					...o,
 					status: normalizeStatus(o.status),
 					grand_total: o.grand_total ?? o.total_amount ?? 0,
 					delivery_address: o.delivery_address ?? ''
 				}));
+				// Notify rider when new nearby orders appear
+				if (availableOrders.length > prevAvailCount) {
+					showDesktopNotification(
+						i18n.isBangla ? 'কাছাকাছি নতুন অর্ডার! 🛵' : 'New nearby order! 🛵',
+						{ body: i18n.isBangla ? `${availableOrders.length}টি অর্ডার কাছাকাছি আছে` : `${availableOrders.length} order(s) nearby`, tag: 'rider-nearby-order' }
+					);
+				}
 			}
 		} catch (err) {
 			console.error('Failed to load available orders:', err);
@@ -199,6 +234,45 @@
 	}
 
 	// ─── Duty toggle ─────────────────────────────────────────────────
+	function hasSeenBgLocationNotice(): boolean {
+		try {
+			return localStorage.getItem(BG_LOCATION_NOTICE_SEEN_KEY) === 'true';
+		} catch {
+			return false;
+		}
+	}
+
+	function markBgLocationNoticeSeen() {
+		try {
+			localStorage.setItem(BG_LOCATION_NOTICE_SEEN_KEY, 'true');
+		} catch {}
+	}
+
+	/** Entry point wired to the duty toggle button. On native Android/iOS the
+	 * very first time a rider ever goes on-duty, Play policy requires showing
+	 * a plain-language rationale before the OS background-location permission
+	 * dialog appears — so we intercept here instead of toggling immediately. */
+	function requestToggleDuty() {
+		if (Capacitor.isNativePlatform() && !isOnline && !hasSeenBgLocationNotice()) {
+			showBgLocationNotice = true;
+			return;
+		}
+		toggleDuty();
+	}
+
+	function acknowledgeBgLocationNotice() {
+		markBgLocationNoticeSeen();
+		showBgLocationNotice = false;
+		toggleDuty();
+	}
+
+	function declineBgLocationNotice() {
+		// Treat a decline as "seen" too — the rationale was shown, we do not
+		// nag on every attempt. The rider simply isn't going on-duty right now.
+		markBgLocationNoticeSeen();
+		showBgLocationNotice = false;
+	}
+
 	async function toggleDuty() {
 		const nextState = await riderDuty.toggle();
 		if (nextState === true) {
@@ -216,6 +290,15 @@
 
 	// ─── GPS tracking ────────────────────────────────────────────────
 	function startLocationTracking() {
+		// Native shell: use the background-geolocation plugin so tracking
+		// survives the app being backgrounded / screen-locked. The web
+		// watchPosition() path below is never used on native to avoid sending
+		// duplicate/conflicting location pings.
+		if (Capacitor.isNativePlatform() && BackgroundGeolocation) {
+			startNativeLocationTracking();
+			return;
+		}
+
 		if (!navigator.geolocation) return;
 		geoWatchId = navigator.geolocation.watchPosition(
 			(pos) => {
@@ -235,6 +318,11 @@
 	}
 
 	function stopLocationTracking() {
+		if (Capacitor.isNativePlatform() && BackgroundGeolocation) {
+			stopNativeLocationTracking();
+			return;
+		}
+
 		if (geoWatchId !== null) {
 			navigator.geolocation.clearWatch(geoWatchId);
 			geoWatchId = null;
@@ -242,6 +330,57 @@
 		if (locationInterval) {
 			clearInterval(locationInterval);
 			locationInterval = null;
+		}
+	}
+
+	async function startNativeLocationTracking() {
+		if (!BackgroundGeolocation || bgWatcherId !== null) return;
+		try {
+			bgWatcherId = await BackgroundGeolocation.addWatcher(
+				{
+					backgroundTitle: i18n.isBangla ? 'কাজী রাইডার' : 'KAZI Rider',
+					backgroundMessage: i18n.isBangla
+						? 'ডিউটিতে থাকাকালীন লোকেশন ট্র্যাক করা হচ্ছে'
+						: 'Tracking your location while on duty',
+					requestPermissions: true,
+					stale: false,
+					distanceFilter: 25
+				},
+				(location, error) => {
+					if (error || !location) {
+						if (error) console.error('Background geolocation error:', error);
+						return;
+					}
+					lastLat = location.latitude;
+					lastLng = location.longitude;
+					if (!initialGpsLocked) {
+						initialGpsLocked = true;
+						fetchAvailableOrders();
+					}
+					sendLocation();
+				}
+			);
+		} catch (err) {
+			console.error('Failed to start background geolocation:', err);
+		}
+		// Safety net: keep pinging on the existing cadence even if the rider is
+		// stationary and the watcher's distanceFilter never re-fires, so the
+		// backend's freshness window (GPS_FRESH_MS) doesn't lapse unnecessarily.
+		if (!locationInterval) locationInterval = setInterval(sendLocation, 10000);
+	}
+
+	async function stopNativeLocationTracking() {
+		if (locationInterval) {
+			clearInterval(locationInterval);
+			locationInterval = null;
+		}
+		if (!BackgroundGeolocation || bgWatcherId === null) return;
+		const id = bgWatcherId;
+		bgWatcherId = null;
+		try {
+			await BackgroundGeolocation.removeWatcher({ id });
+		} catch (err) {
+			console.error('Failed to stop background geolocation:', err);
 		}
 	}
 
@@ -330,6 +469,32 @@
 		}
 	}
 
+	async function submitOnTheWay(orderId: string) {
+		if (settingOnTheWay) return;
+		try {
+			settingOnTheWay = true;
+			const res = await api.put(`/orders/${orderId}/status`, { status: 'on_the_way' });
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? 'গ্রাহককে জানানো হয়েছে, আপনি রওনা দিয়েছেন'
+						: "Customer notified you're on the way"
+				);
+				await fetchRiderOrders(true);
+			} else {
+				toast.error(
+					res.message ||
+						res.error ||
+						(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Failed to update status')
+				);
+			}
+		} catch {
+			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+		} finally {
+			settingOnTheWay = false;
+		}
+	}
+
 	// ─── Lifecycle ───────────────────────────────────────────────────
 	function handleLiveNotification(e: Event) {
 		const notif = (e as CustomEvent<any>).detail;
@@ -369,7 +534,13 @@
 </script>
 
 <div class="space-y-4 max-w-5xl">
-	<RiderHeroCard {driverProfile} {isOnline} {loading} {toggleDuty} {togglingDuty} {earnings} {locationSource} />
+	<RiderHeroCard {driverProfile} {isOnline} {loading} toggleDuty={requestToggleDuty} {togglingDuty} {earnings} {locationSource} />
+
+	<BackgroundLocationNotice
+		open={showBgLocationNotice}
+		onAccept={acknowledgeBgLocationNotice}
+		onDecline={declineBgLocationNotice}
+	/>
 
 	{#if earnings || isOnline}
 		<EarningsGrid {driverProfile} bind:earnings />
@@ -380,7 +551,7 @@
 	{#if jobTab === 'parcel'}
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />
 	{:else}
-		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {submitDeliveryVerification} {submitHandoverVerification} {verifyingDelivery} {verifyingHandover} />
+		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {settingOnTheWay} {submitDeliveryVerification} {submitHandoverVerification} {submitOnTheWay} {verifyingDelivery} {verifyingHandover} />
 
 		<AvailableOrdersMarketplace {acceptOrder} {acceptingOrderId} {availableOrders} {earnings} bind:expandedNearbyId {filteredAvailableOrders} {isOnline} bind:jobTab {loading} {nearbyCodCount} bind:nearbyFilterType bind:nearbySearchQuery {nearbyShortCount} {parcelCounts} />
 	{/if}

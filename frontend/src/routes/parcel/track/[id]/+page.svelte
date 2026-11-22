@@ -8,6 +8,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import {
 		Package,
 		MapPin,
@@ -82,7 +83,21 @@
 		try {
 			const res = await api.get(`/verticals/parcels/${id}`);
 			if (res.success && res.data) {
+				const prevStatus = parcel?.status ?? null;
 				parcel = res.data;
+				if (parcel.status && parcel.status !== prevStatus) {
+					const statusTitles: Record<string, string> = {
+						picked_up: i18n.isBangla ? 'পার্সেল সংগ্রহ করা হয়েছে 📦' : 'Parcel picked up 📦',
+						in_transit: i18n.isBangla ? 'পার্সেল রাস্তায় আছে 🚚' : 'Parcel in transit 🚚',
+						out_for_delivery: i18n.isBangla ? 'ডেলিভারির পথে 🛵' : 'Out for delivery 🛵',
+						delivered: i18n.isBangla ? 'পার্সেল ডেলিভার হয়েছে! 🎉' : 'Parcel delivered! 🎉',
+						cancelled: i18n.isBangla ? 'পার্সেল বাতিল হয়েছে' : 'Parcel cancelled',
+					};
+					showDesktopNotification(
+						statusTitles[parcel.status] ?? (i18n.isBangla ? 'পার্সেল আপডেট' : 'Parcel update'),
+						{ body: i18n.isBangla ? `স্ট্যাটাস: ${parcel.status}` : `Status: ${parcel.status}`, tag: `parcel-${parcel.id}` }
+					);
+				}
 			}
 		} catch {
 			if (!silent) toast.error(i18n.isBangla ? 'পার্সেল তথ্য লোড করা যায়নি' : 'Failed to load parcel info');

@@ -14,6 +14,7 @@
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
+import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import {
 		CheckCircle2,
 		Clock,
@@ -370,6 +371,10 @@
 			fetchOrderDetails(true);
 			if (newStatus) {
 				toast.info(i18n.isBangla ? `অর্ডার স্ট্যাটাস আপডেট: ${newStatus}` : `Order status updated: ${newStatus}`);
+		showDesktopNotification(
+			i18n.isBangla ? `অর্ডার আপডেট: ${newStatus}` : `Order update: ${newStatus}`,
+			{ body: i18n.isBangla ? `আপনার অর্ডার আপডেট হয়েছে` : 'Your order status has been updated', tag: `order-status-${order?.id ?? 'unknown'}` }
+		);
 			}
 		});
 		unsubLocation = ws.on('LOCATION_UPDATE', (msg) => {

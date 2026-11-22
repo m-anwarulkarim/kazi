@@ -9,6 +9,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
+	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import {
 		Car,
 		Bike,
@@ -296,9 +297,32 @@
 				api.get<RideTrip[]>('/logistics/drivers/rides/available'),
 				api.get<RideTrip[]>('/logistics/drivers/rides/history?limit=20')
 			]);
+					const prevRideStatus = activeRide?.status ?? null;
+			const prevAvailCount = availableRides.length;
 			if (activeRes.success) activeRide = activeRes.data ?? null;
 			if (availRes.success && Array.isArray(availRes.data)) availableRides = availRes.data;
 			if (histRes.success && Array.isArray(histRes.data)) rideHistory = histRes.data;
+			// Notify rider of ride status changes or new available rides
+			if (silent) {
+				const titles: Record<string, string> = {
+					accepted: i18n.isBangla ? 'রাইড নিশ্চিত হয়েছে! 👍' : 'Ride confirmed! 👍',
+					driver_arriving: i18n.isBangla ? 'পাসেঞ্জার আসছে! 🚶' : 'Passenger arriving! 🚶',
+					in_progress: i18n.isBangla ? 'যাত্রা শুরু হয়েছে! 🛣️' : 'Trip started! 🛣️',
+					completed: i18n.isBangla ? 'যাত্রা সম্পন্ন! 🏁' : 'Trip completed! 🏁',
+					cancelled: i18n.isBangla ? 'রাইড বাতিল হয়েছে' : 'Ride cancelled',
+				};
+				if (activeRide?.status && activeRide.status !== prevRideStatus) {
+					showDesktopNotification(
+						titles[activeRide.status] ?? (i18n.isBangla ? 'রাইড আপডেট' : 'Ride update'),
+						{ body: i18n.isBangla ? `স্ট্যাটাস: ${activeRide.status}` : `Status: ${activeRide.status}`, tag: `ride-${activeRide.id}` }
+					);
+				} else if (availableRides.length > prevAvailCount) {
+					showDesktopNotification(
+						i18n.isBangla ? 'নতুন রাইড রিকোয়েস্ট! 🚗' : 'New ride request! 🚗',
+						{ body: i18n.isBangla ? `${availableRides.length}টি রাইড পাওয়া যাচ্ছে` : `${availableRides.length} ride(s) available`, tag: 'rider-new-ride' }
+					);
+				}
+			}
 		} catch {
 			if (!silent) toast.error(i18n.isBangla ? 'রাইড ডাটা লোড করা যায়নি' : 'Could not load ride data');
 		} finally {
