@@ -1,8 +1,15 @@
 <script lang="ts">
-  export let orderNumber: string = '';
-  export let total: number = 0;
-  export let merchantName: string = '';
-  export let estimatedTime: number = 30;
+  let {
+    orderNumber = '',
+    total = 0,
+    merchantName = '',
+    estimatedTime = 30
+  }: {
+    orderNumber?: string;
+    total?: number;
+    merchantName?: string;
+    estimatedTime?: number;
+  } = $props();
 
   function formatPrice(amount: number): string {
     return `৳${amount.toFixed(0)}`;

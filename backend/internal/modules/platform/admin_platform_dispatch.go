@@ -43,8 +43,12 @@ func (h *Handler) syncDriverBusyStatus(ctx context.Context, driverID uuid.UUID) 
 		`, driverID, driverID, driverID).Scan(&activeCount).Error; err != nil {
 			return err
 		}
+		var vehicleType string
+		_ = tx.Raw(`SELECT COALESCE(vehicle_type, 'bike') FROM drivers WHERE id = ?`, driverID).Scan(&vehicleType).Error
+		capCfg := dispatchCoreLoadCapacities(tx)
+		maxCap := capCfg.limitFor(vehicleType, "order")
 		target := "online"
-		if activeCount > 0 {
+		if activeCount >= maxCap {
 			target = "busy"
 		}
 		if target == cur {

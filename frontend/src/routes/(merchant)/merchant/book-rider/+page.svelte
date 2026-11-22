@@ -57,6 +57,7 @@
 		km,
 		otpMessage,
 		smsLink,
+		vehicleLabel,
 		whatsappLink,
 		type BookingResult,
 		type FeeEstimate,
@@ -141,6 +142,7 @@
 	let submitting = $state(false);
 	let reviewOpen = $state(false);
 	let result = $state<BookingResult | null>(null);
+	let preferredDriverId = $state<string | null>(null);
 
 	let cancelTarget = $state<RiderRequest | null>(null);
 	let cancelling = $state(false);
@@ -491,7 +493,8 @@
 				is_fragile: isFragile,
 				payment_method: paymentMethod,
 				cod_amount_bdt: paymentMethod === 'prepaid' ? 0 : Math.max(0, toNum(codAmount, 0)),
-				notes: notes.trim()
+				notes: notes.trim(),
+				preferred_driver_id: preferredDriverId || undefined
 			});
 			if (res.data) {
 				reviewOpen = false;
@@ -505,6 +508,7 @@
 				isFragile = false;
 				weightKg = 1;
 				category = 'food';
+				preferredDriverId = null;
 				errors = {};
 				void poller.refresh(true);
 			}
@@ -590,7 +594,7 @@
 			<p class="text-xs text-slate-500">{tr('Ask the store owner or a manager.', 'স্টোরের মালিক বা ম্যানেজারকে বলুন।')}</p>
 		</div>
 	{:else}
-		<NearbyBanner {nearby} failed={nearbyFailed} loading={poller.loading} />
+		<NearbyBanner {nearby} failed={nearbyFailed} loading={poller.loading} bind:selectedRiderId={preferredDriverId} />
 
 		{#if counts.active > 0}
 			<a
@@ -992,6 +996,17 @@
 		{#if notes.trim()}
 			<div class="flex justify-between gap-3 p-3"><dt class="text-slate-500 shrink-0">{tr('Note', 'নোট')}</dt><dd class="font-semibold text-slate-700 text-right">{notes.trim()}</dd></div>
 		{/if}
+		<div class="flex justify-between gap-3 p-3">
+			<dt class="text-slate-500 shrink-0">{tr('Assigned rider', 'রাইডার নির্ধারণ')}</dt>
+			<dd class="font-bold text-slate-900 text-right">
+				{#if preferredDriverId}
+					{@const sel = nearby?.riders?.find((r) => r.id === preferredDriverId)}
+					<span class="text-emerald-700 font-bold">{sel?.name || 'Rider'} ({vehicleLabel(sel?.vehicle_type || 'bike')})</span>
+				{:else}
+					<span class="text-[#5B4DFF] font-bold">{tr('Nearest online rider (Auto)', 'নিকটস্থ অনলাইন রাইডার (স্বয়ংক্রিয়)')}</span>
+				{/if}
+			</dd>
+		</div>
 		<div class="flex justify-between gap-3 p-3 bg-[#5B4DFF]/5">
 			<dt class="text-slate-600 font-bold shrink-0">{tr('Delivery fee', 'ডেলিভারি ফি')}</dt>
 			<dd class="font-black font-mono text-slate-900 text-right">

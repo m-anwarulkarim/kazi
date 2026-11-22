@@ -19,7 +19,10 @@
 		Users,
 		CheckCircle2,
 		Clock,
-		AlertCircle
+		AlertCircle,
+		Sparkles,
+		Power,
+		PackageCheck
 	} from 'lucide-svelte';
 
 	interface DriverItem {
@@ -121,6 +124,16 @@
 	);
 	let etaByDriver = $derived(new Map(orderEtas.map((x) => [x.order.driver_id as string, x])));
 
+	let activeOrdersByDriver = $derived.by(() => {
+		const map = new Map<string, number>();
+		for (const o of activeOrders) {
+			if (o.driver_id && !TERMINAL_STATUSES.includes((o.status || '').toLowerCase())) {
+				map.set(o.driver_id, (map.get(o.driver_id) || 0) + 1);
+			}
+		}
+		return map;
+	});
+
 	let filteredDrivers = $derived(
 		statusFilter === 'all'
 			? drivers
@@ -137,6 +150,63 @@
 			return a === null || a > STALE_GPS_SEC;
 		}).length
 	);
+
+	let actionInProgress = $state<string | null>(null);
+
+	async function handleReleaseDriver(d: DriverItem) {
+		const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+		const confirmed = window.confirm(
+			isBn
+				? `আপনি কি নিশ্চিত যে "${name}"-কে খালি (Release) করবেন?\nতার সাথে যুক্ত চলমান সব কাজ আন-অ্যাসাইন করে তাকে অবিলম্বে অনলাইনে সেট করা হবে যেন যে কেউ তাকে বুক করতে পারে।`
+				: `Are you sure you want to release "${name}"?\nAll active deliveries will be unassigned and the rider will be set online for new bookings.`
+		);
+		if (!confirmed) return;
+
+		actionInProgress = d.id;
+		try {
+			const res = await api.post<{ unassigned_orders?: number; unassigned_parcels?: number; unassigned_rides?: number }>(
+				`/admin/fleet/drivers/${d.id}/release`
+			);
+			if (res.success) {
+				const unassigned = (res.data?.unassigned_orders ?? 0) + (res.data?.unassigned_parcels ?? 0) + (res.data?.unassigned_rides ?? 0);
+				toast.success(
+					isBn
+						? `রাইডার "${name}" খালি করা হয়েছে এবং অনলাইন সেট করা হয়েছে! ${unassigned > 0 ? `(${unassigned}টি কাজ আন-অ্যাসাইন হয়েছে)` : ''}`
+						: `Rider "${name}" released & set online! ${unassigned > 0 ? `(${unassigned} tasks unassigned)` : ''}`
+				);
+				await loadFleet(true);
+			} else {
+				throw new Error(res.message || 'Release failed');
+			}
+		} catch (err: any) {
+			toast.error(err?.message || (isBn ? 'রাইডার খালি করা যায়নি' : 'Failed to release rider'));
+		} finally {
+			actionInProgress = null;
+		}
+	}
+
+	async function handleToggleStatus(d: DriverItem) {
+		const newStatus = d.status === 'offline' ? 'online' : 'offline';
+		const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+		actionInProgress = d.id;
+		try {
+			const res = await api.put(`/admin/fleet/drivers/${d.id}/status`, { status: newStatus });
+			if (res.success) {
+				toast.success(
+					isBn
+						? `রাইডার "${name}" এখন ${newStatus === 'online' ? 'অনলাইন' : 'অফলাইন'}`
+						: `Rider "${name}" status updated to ${newStatus}`
+				);
+				await loadFleet(true);
+			} else {
+				throw new Error(res.message || 'Status update failed');
+			}
+		} catch (err: any) {
+			toast.error(err?.message || (isBn ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Failed to update status'));
+		} finally {
+			actionInProgress = null;
+		}
+	}
 
 	let mapMarkers = $derived<MapMarker[]>(
 		filteredDrivers
@@ -158,6 +228,9 @@
 							? '#10B981'
 							: '#F59E0B';
 				const st = statusLabel(d.status);
+				const activeCount = activeOrdersByDriver.get(d.id) || 0;
+				const vType = (d.vehicle_type || 'bike').toLowerCase();
+				const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3);
 				return {
 					id: d.id,
 					lat,
@@ -165,14 +238,23 @@
 					kind: 'rider',
 					color,
 					label: `${name} (${st})${stale ? ' ⚠' : ''}`,
-					popup: `<div style="font-size:12px;min-width:170px;">
-						<div style="font-weight:700;margin-bottom:4px;">${esc(name)}</div>
+					popup: `<div style="font-size:12px;min-width:180px;">
+						<div style="font-weight:700;margin-bottom:4px;color:#0f172a;">${esc(name)}</div>
 						<div>${isBn ? 'স্ট্যাটাস' : 'Status'}: <b>${esc(st)}</b></div>
 						<div>${isBn ? 'গাড়ি' : 'Vehicle'}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
+						<div>${isBn ? 'চলমান লোড' : 'Active Load'}: <b>${activeCount}/${maxCap} ${isBn ? 'অর্ডার' : 'orders'}</b></div>
 						<div>${isBn ? 'ফোন' : 'Phone'}: ${esc(d.user?.phone || 'N/A')}</div>
 						<div>${isBn ? 'রেটিং' : 'Rating'}: ⭐ ${esc((d.rating_avg || 5).toFixed(1))} | ${isBn ? 'ট্রিপ' : 'Trips'}: ${esc(d.total_deliveries || 0)}</div>
 						${etaLine}
 						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${isBn ? 'GPS সর্বশেষ' : 'GPS last seen'}: ${esc(ageLabel(age))}${stale ? (isBn ? ' — পুরনো লোকেশন হতে পারে' : ' — location may be outdated') : ''}</div>
+						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:flex;gap:6px;">
+							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="flex:1;background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+								${isBn ? '⚡ খালি করুন' : '⚡ Release'}
+							</button>
+							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="flex:1;background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
+								${d.status === 'offline' ? (isBn ? 'অনলাইন' : 'Go Online') : (isBn ? 'অফলাইন' : 'Go Offline')}
+							</button>
+						</div>
 					</div>`
 				};
 			})
@@ -220,12 +302,27 @@
 		timer = setInterval(tick, REFRESH_MS);
 		clockTimer = setInterval(() => (nowMs = Date.now()), 10000);
 		document.addEventListener('visibilitychange', onVisibility);
+
+		if (typeof window !== 'undefined') {
+			(window as any).__adminReleaseDriver = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) handleReleaseDriver(d);
+			};
+			(window as any).__adminToggleDriverStatus = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) handleToggleStatus(d);
+			};
+		}
 	});
 
 	onDestroy(() => {
 		if (timer) clearInterval(timer);
 		if (clockTimer) clearInterval(clockTimer);
 		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+		if (typeof window !== 'undefined') {
+			delete (window as any).__adminReleaseDriver;
+			delete (window as any).__adminToggleDriverStatus;
+		}
 	});
 
 	const updatedLabel = $derived.by(() => {
@@ -419,15 +516,17 @@
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'রাইডার' : 'Rider'}</Table.TableHead>
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'বাহন ও নম্বর' : 'Vehicle'}</Table.TableHead>
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{isBn ? 'চলমান লোড' : 'Active Load'}</Table.TableHead>
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'রেটিং' : 'Rating'}</Table.TableHead>
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'ট্রিপ' : 'Trips'}</Table.TableHead>
 						<Table.TableHead class="text-xs font-bold">{isBn ? 'GPS অবস্থান' : 'GPS location'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold text-right">{isBn ? 'অ্যাকশন' : 'Actions'}</Table.TableHead>
 					</Table.TableRow>
 				</Table.TableHeader>
 				<Table.TableBody>
 					{#if filteredDrivers.length === 0}
 						<Table.TableRow>
-							<Table.TableCell colspan={6} class="text-center py-8 text-sm text-slate-400">
+							<Table.TableCell colspan={8} class="text-center py-8 text-sm text-slate-400">
 								{isBn ? 'কোনো রাইডার পাওয়া যায়নি' : 'No riders found'}
 							</Table.TableCell>
 						</Table.TableRow>
@@ -435,6 +534,9 @@
 						{#each filteredDrivers as d (d.id)}
 							{@const age = gpsAgeSec(d)}
 							{@const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC)}
+							{@const activeCount = activeOrdersByDriver.get(d.id) || 0}
+							{@const vType = (d.vehicle_type || 'bike').toLowerCase()}
+							{@const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3)}
 							<Table.TableRow>
 								<Table.TableCell>
 									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`)}</div>
@@ -459,6 +561,12 @@
 										{statusLabel(d.status)}
 									</Badge>
 								</Table.TableCell>
+								<Table.TableCell>
+									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold {activeCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
+										<PackageCheck class="w-3.5 h-3.5" />
+										{activeCount}/{maxCap} {isBn ? 'অর্ডার' : 'cap'}
+									</div>
+								</Table.TableCell>
 								<Table.TableCell class="text-xs font-semibold">
 									<span class="inline-flex items-center gap-1">
 										<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
@@ -475,6 +583,37 @@
 									{:else}
 										<span class="text-slate-400 italic font-sans">{isBn ? 'GPS সিগন্যাল নেই' : 'No GPS signal'}</span>
 									{/if}
+								</Table.TableCell>
+								<Table.TableCell class="text-right">
+									<div class="flex items-center justify-end gap-1.5">
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer shadow-2xs"
+											onclick={() => handleReleaseDriver(d)}
+											disabled={actionInProgress === d.id}
+											title={isBn ? 'রাইডারকে খালি করে অনলাইন করুন' : 'Release rider & set online'}
+										>
+											<Sparkles class="w-3.5 h-3.5 mr-1 text-emerald-600 {actionInProgress === d.id ? 'animate-spin' : ''}" />
+											{isBn ? 'খালি করুন' : 'Release'}
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
+											onclick={() => handleToggleStatus(d)}
+											disabled={actionInProgress === d.id}
+											title={d.status === 'offline' ? (isBn ? 'অনলাইন করুন' : 'Set online') : (isBn ? 'অফলাইন করুন' : 'Set offline')}
+										>
+											{#if d.status === 'offline'}
+												<Radio class="w-3.5 h-3.5 mr-1 text-emerald-500" />
+												{isBn ? 'অনলাইন' : 'Online'}
+											{:else}
+												<Power class="w-3.5 h-3.5 mr-1 text-slate-400" />
+												{isBn ? 'অফলাইন' : 'Offline'}
+											{/if}
+										</Button>
+									</div>
 								</Table.TableCell>
 							</Table.TableRow>
 						{/each}

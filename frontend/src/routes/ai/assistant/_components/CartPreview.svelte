@@ -20,7 +20,7 @@
     address: string;
   }
 
-  export let cart: CartData;
+  let { cart }: { cart: CartData } = $props();
 
   const dispatch = createEventDispatcher();
 

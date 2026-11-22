@@ -3,10 +3,12 @@ package admin
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
-	"strings"
 )
 
 var (
@@ -52,6 +54,8 @@ type AdminRepository interface {
 	GetSetting(ctx context.Context, key string) (string, error)
 	SaveSetting(ctx context.Context, key, val, desc string) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
+	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
+	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
 	GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error)
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
@@ -204,8 +208,95 @@ func (r *adminRepo) SaveSetting(ctx context.Context, key, val, desc string) erro
 
 func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
 	var drivers []models.Driver
-	err := r.db.WithContext(ctx).Find(&drivers).Error
+	err := r.db.WithContext(ctx).Preload("User").Find(&drivers).Error
 	return drivers, err
+}
+
+func (r *adminRepo) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {
+	var drv models.Driver
+	if err := r.db.WithContext(ctx).Preload("User").Where("id = ?", driverID).First(&drv).Error; err != nil {
+		return nil, err
+	}
+
+	driverName := "KAZI Rider"
+	if drv.User != nil && drv.User.FullName != "" {
+		driverName = drv.User.FullName
+	}
+
+	result := &ReleaseDriverResult{
+		DriverID:   driverID,
+		DriverName: driverName,
+		Status:     "online",
+	}
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 1. Unassign non-terminal food orders
+		// Picked up / on the way -> revert to 'ready' so another rider can deliver
+		var pickedUpOrders []uuid.UUID
+		if err := tx.Raw(`SELECT id FROM orders WHERE driver_id = ? AND status IN ('picked_up', 'on_the_way')`, driverID).Scan(&pickedUpOrders).Error; err != nil {
+			return err
+		}
+		if len(pickedUpOrders) > 0 {
+			if err := tx.Exec(`UPDATE orders SET driver_id = NULL, status = 'ready', updated_at = now() WHERE id IN ?`, pickedUpOrders).Error; err != nil {
+				return err
+			}
+		}
+
+		// Other active food orders -> set driver_id = NULL
+		resOrders := tx.Exec(`
+			UPDATE orders SET driver_id = NULL, updated_at = now()
+			WHERE driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded')
+		`, driverID)
+		if resOrders.Error != nil {
+			return resOrders.Error
+		}
+		result.UnassignedOrders = int(resOrders.RowsAffected) + len(pickedUpOrders)
+
+		// 2. Unassign non-terminal parcel orders
+		resParcels := tx.Exec(`
+			UPDATE parcel_orders SET driver_id = NULL, status = 'placed', updated_at = now()
+			WHERE driver_id = ? AND status NOT IN ('delivered', 'cancelled')
+		`, driverID)
+		if resParcels.Error != nil {
+			return resParcels.Error
+		}
+		result.UnassignedParcels = int(resParcels.RowsAffected)
+
+		// 3. Unassign non-terminal ride trips
+		resRides := tx.Exec(`
+			UPDATE ride_trips SET driver_id = NULL, status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin'
+			WHERE driver_id = ? AND status NOT IN ('completed', 'cancelled')
+		`, driverID)
+		if resRides.Error != nil {
+			return resRides.Error
+		}
+		result.UnassignedRides = int(resRides.RowsAffected)
+
+		// 4. Force driver status = 'online' and ensure is_verified = true
+		return tx.Exec(`UPDATE drivers SET status = 'online', is_verified = true, updated_at = now() WHERE id = ?`, driverID).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (r *adminRepo) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error) {
+	updates := map[string]interface{}{
+		"status":     status,
+		"updated_at": time.Now().UTC(),
+	}
+	if status == "online" {
+		updates["is_verified"] = true
+	}
+	if err := r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("id = ?", driverID).
+		Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	var drv models.Driver
+	err := r.db.WithContext(ctx).Preload("User").Where("id = ?", driverID).First(&drv).Error
+	return &drv, err
 }
 
 func (r *adminRepo) GetCustomers(ctx context.Context) ([]models.User, error) {

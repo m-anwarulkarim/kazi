@@ -20,6 +20,39 @@ func (h *AdminHandler) GetLiveDrivers(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Drivers retrieved", drivers)
 }
 
+func (h *AdminHandler) ReleaseDriver(w http.ResponseWriter, r *http.Request) {
+	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid driver ID | সঠিক ড্রাইভার আইডি দিন")
+		return
+	}
+	res, err := h.service.ReleaseDriver(r.Context(), driverID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to release driver", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Driver released and set online successfully | রাইডারকে খালি করে অনলাইনে সেট করা হয়েছে", res)
+}
+
+func (h *AdminHandler) UpdateDriverStatus(w http.ResponseWriter, r *http.Request) {
+	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid driver ID | সঠিক ড্রাইভার আইডি দিন")
+		return
+	}
+	var req UpdateDriverStatusInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	drv, err := h.service.UpdateDriverStatus(r.Context(), driverID, req.Status)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Driver status updated successfully | রাইডারের স্ট্যাটাস আপডেট করা হয়েছে", drv)
+}
+
 func (h *AdminHandler) GetStores(w http.ResponseWriter, r *http.Request) {
 	stores, err := h.service.GetStores(r.Context())
 	if err != nil {

@@ -8,7 +8,13 @@ export interface NearbyRiders {
 	total_active_count: number;
 	nearest_distance_km: number | null;
 	eta_minutes: number | null;
-	riders: Array<{ distance_km: number; vehicle_type: string; status: string }>;
+	riders: Array<{
+		id?: string;
+		name?: string;
+		distance_km: number;
+		vehicle_type: string;
+		status: string;
+	}>;
 }
 
 export interface RiderRequest {

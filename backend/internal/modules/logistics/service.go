@@ -454,7 +454,29 @@ func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.
 		})
 	}
 
-	return s.repo.UpdateDriverAvailability(ctx, driverID, false)
+	// Multi-order capacity check: keep online if under vehicle capacity
+	var activeCount int
+	_ = s.db.WithContext(ctx).Raw(`
+		SELECT (
+			(SELECT COUNT(*) FROM orders WHERE driver_id = ? AND status NOT IN ('delivered','cancelled','refunded')) +
+			(SELECT COUNT(*) FROM ride_trips WHERE driver_id = ? AND status NOT IN ('completed','cancelled')) +
+			(SELECT COUNT(*) FROM parcel_orders WHERE driver_id = ? AND status NOT IN ('delivered','cancelled'))
+		)::int
+	`, driverID, driverID, driverID).Scan(&activeCount).Error
+
+	vType := "bike"
+	if drv.VehicleType != nil && *drv.VehicleType != "" {
+		vType = *drv.VehicleType
+	}
+	maxCap := 3
+	if vType == "bicycle" || vType == "cycle" {
+		maxCap = 2
+	} else if vType == "car" {
+		maxCap = 1
+	}
+
+	isAvailable := activeCount < maxCap
+	return s.repo.UpdateDriverAvailability(ctx, driverID, isAvailable)
 }
 
 func (s *logisticsService) GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error) {

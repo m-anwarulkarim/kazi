@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -56,6 +57,8 @@ type AdminService interface {
 	GetEmailSettings(ctx context.Context, mailer email.Mailer) (*EmailSettingsResponse, error)
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
+	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
+	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
@@ -777,6 +780,18 @@ func (s *adminService) SaveCourierSettings(ctx context.Context, req *CourierSett
 
 func (s *adminService) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
 	return s.repo.GetLiveDrivers(ctx)
+}
+
+func (s *adminService) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {
+	return s.repo.ReleaseDriver(ctx, driverID)
+}
+
+func (s *adminService) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	if status != "online" && status != "offline" && status != "busy" {
+		return nil, errors.New("status must be online, offline or busy | স্ট্যাটাস অবশ্যই online, offline বা busy হতে হবে")
+	}
+	return s.repo.UpdateDriverStatus(ctx, driverID, status)
 }
 
 func (s *adminService) GetCustomers(ctx context.Context) ([]models.User, error) {

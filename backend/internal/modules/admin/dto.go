@@ -646,3 +646,16 @@ type GlobalCategoryFormInput struct {
 
 func ToPaisa(f float64) int64   { return int64(f * 100) }
 func FromPaisa(p int64) float64 { return float64(p) / 100.0 }
+
+type ReleaseDriverResult struct {
+	DriverID         uuid.UUID `json:"driver_id"`
+	DriverName       string    `json:"driver_name"`
+	Status           string    `json:"status"`
+	UnassignedOrders int       `json:"unassigned_orders"`
+	UnassignedParcels int      `json:"unassigned_parcels"`
+	UnassignedRides  int       `json:"unassigned_rides"`
+}
+
+type UpdateDriverStatusInput struct {
+	Status string `json:"status" validate:"required,oneof=online offline busy"`
+}

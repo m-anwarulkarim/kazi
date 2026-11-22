@@ -1,10 +1,20 @@
 <script lang="ts">
-	import { Bike, ChevronDown, Radio } from 'lucide-svelte';
+	import { Bike, ChevronDown, Radio, Check, UserCheck, Sparkles } from 'lucide-svelte';
 	import { formatNumber } from '$lib/i18n/index.svelte.js';
 	import { toNum, tr } from '../../_lib/format';
 	import { km, vehicleLabel, type NearbyRiders } from '../shared';
 
-	let { nearby, failed, loading }: { nearby: NearbyRiders | null; failed: boolean; loading: boolean } = $props();
+	let {
+		nearby,
+		failed,
+		loading,
+		selectedRiderId = $bindable(null)
+	}: {
+		nearby: NearbyRiders | null;
+		failed: boolean;
+		loading: boolean;
+		selectedRiderId?: string | null;
+	} = $props();
 
 	let expanded = $state(false);
 
@@ -25,6 +35,7 @@
 	});
 
 	const hasOnline = $derived((nearby?.online_count ?? 0) > 0);
+	const onlineRiders = $derived((nearby?.riders ?? []).filter((r) => r.status === 'online' && r.id));
 </script>
 
 <section aria-label={tr('Riders near your store', 'আপনার স্টোরের কাছের রাইডার')}>
@@ -52,11 +63,18 @@
 						{#if nearby.eta_minutes !== null}
 							<span class="font-semibold"> · {tr(`pickup in ~${nearby.eta_minutes} min`, `পিকআপে ~${formatNumber(nearby.eta_minutes)} মি.`)}</span>
 						{/if}
+						{#if selectedRiderId}
+							{@const sel = onlineRiders.find((r) => r.id === selectedRiderId)}
+							<span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5B4DFF] text-white text-[11px] font-bold">
+								<Check class="w-3 h-3" />
+								{tr(`Assigned to ${sel?.name || 'Rider'}`, `${sel?.name || 'রাইডার'} নির্বাচিত`)}
+							</span>
+						{/if}
 					{:else}
 						{tr('No rider online nearby right now — you can still book, we keep searching.', 'এই মুহূর্তে কাছে কোনো রাইডার অনলাইন নেই — তবুও বুক করতে পারবেন, আমরা খুঁজতে থাকব।')}
 					{/if}
 				</span>
-				<span class="hidden sm:inline text-[11px] font-semibold text-slate-500">{tr('Details', 'বিস্তারিত')}</span>
+				<span class="hidden sm:inline text-[11px] font-semibold text-slate-500">{tr('Details & Selection', 'বিস্তারিত ও নির্বাচন')}</span>
 				<ChevronDown class="w-4 h-4 text-slate-500 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
 			</button>
 
@@ -82,6 +100,7 @@
 							</div>
 						</div>
 					</div>
+
 					{#if vehicleChips.length > 0}
 						<ul class="flex flex-wrap gap-2" aria-label={tr('Riders by vehicle', 'যানবাহন অনুযায়ী রাইডার')}>
 							{#each vehicleChips as v (v.type)}
@@ -93,7 +112,68 @@
 							{/each}
 						</ul>
 					{/if}
-					<p class="text-[11px] text-slate-500">{tr('Names and phone numbers are private.', 'রাইডারের নাম ও ফোন নম্বর গোপন রাখা হয়।')}</p>
+
+					<!-- Preferred Rider Selection -->
+					{#if onlineRiders.length > 0}
+						<div class="pt-2 border-t border-slate-200/60 space-y-2">
+							<div class="flex items-center justify-between text-xs">
+								<span class="font-bold text-slate-800 flex items-center gap-1.5">
+									<UserCheck class="w-4 h-4 text-[#5B4DFF]" />
+									{tr('Choose a preferred rider (or keep Auto-Assign)', 'পছন্দের রাইডার নির্বাচন করুন (অথবা অটো-অ্যাসাইন রাখুন)')}
+								</span>
+								{#if selectedRiderId}
+									<button
+										type="button"
+										onclick={() => (selectedRiderId = null)}
+										class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+									>
+										{tr('Reset to Auto', 'অটো-অ্যাসাইনে রিসেট')}
+									</button>
+								{/if}
+							</div>
+							<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+								<button
+									type="button"
+									onclick={() => (selectedRiderId = null)}
+									class="p-2.5 rounded-xl border text-left cursor-pointer transition-all flex items-center justify-between {!selectedRiderId
+										? 'bg-[#5B4DFF]/10 border-[#5B4DFF] text-[#5B4DFF]'
+										: 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'}"
+								>
+									<div>
+										<div class="text-xs font-bold flex items-center gap-1">
+											<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
+											{tr('Nearest Rider (Auto)', 'নিকটস্থ রাইডার (স্বয়ংক্রিয়)')}
+										</div>
+										<div class="text-[10px] text-slate-500">{tr('Fastest available', 'দ্রুততম উপলব্ধ')}</div>
+									</div>
+									{#if !selectedRiderId}
+										<Check class="w-4 h-4 text-[#5B4DFF]" />
+									{/if}
+								</button>
+								{#each onlineRiders as r (r.id)}
+									<button
+										type="button"
+										onclick={() => (selectedRiderId = selectedRiderId === r.id ? null : (r.id ?? null))}
+										class="p-2.5 rounded-xl border text-left cursor-pointer transition-all flex items-center justify-between {selectedRiderId === r.id
+											? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-2xs'
+											: 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'}"
+									>
+										<div>
+											<div class="text-xs font-bold">{r.name || tr('KAZI Rider', 'রাইডার')}</div>
+											<div class="text-[10px] text-slate-500 font-semibold">
+												{vehicleLabel(r.vehicle_type)} · {km(r.distance_km)}
+											</div>
+										</div>
+										{#if selectedRiderId === r.id}
+											<Check class="w-4 h-4 text-emerald-600" />
+										{/if}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
+
+					<p class="text-[11px] text-slate-500">{tr('Names and phone numbers are private.', 'রাইডারের পূর্ণ নাম ও ফোন নম্বর গোপন রাখা হয়।')}</p>
 				</div>
 			{/if}
 		</div>

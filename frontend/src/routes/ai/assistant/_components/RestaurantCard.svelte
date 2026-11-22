@@ -10,7 +10,7 @@
     address: string;
   }
 
-  export let restaurants: Restaurant[] = [];
+  let { restaurants = [] }: { restaurants?: Restaurant[] } = $props();
 
   const dispatch = createEventDispatcher();
 

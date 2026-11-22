@@ -10,8 +10,13 @@
     prep_time_min?: number;
   }
 
-  export let items: MenuItem[] = [];
-  export let merchantName: string = '';
+  let {
+    items = [],
+    merchantName = ''
+  }: {
+    items?: MenuItem[];
+    merchantName?: string;
+  } = $props();
 
   const dispatch = createEventDispatcher();
 
@@ -53,7 +58,7 @@
     return `৳${amount.toFixed(0)}`;
   }
 
-  $: totalSelected = Array.from(selectedItems.values()).reduce((s, q) => s + q, 0);
+  let totalSelected = $derived(Array.from(selectedItems.values()).reduce((s, q) => s + q, 0));
 </script>
 
 <div class="menu-container">

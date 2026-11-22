@@ -54,18 +54,22 @@ func (h *Handler) MerchantNearbyRiders(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type rider struct {
-		Status      string  `gorm:"column:status"`
-		VehicleType string  `gorm:"column:vehicle_type"`
-		DistanceKm  float64 `gorm:"column:distance_km"`
+		ID          uuid.UUID `gorm:"column:id"`
+		Status      string    `gorm:"column:status"`
+		VehicleType string    `gorm:"column:vehicle_type"`
+		FullName    string    `gorm:"column:full_name"`
+		DistanceKm  float64   `gorm:"column:distance_km"`
 	}
 	var rows []rider
 	if shop.Lat != nil && shop.Lng != nil && isValidBangladeshCoord(*shop.Lat, *shop.Lng) {
-		// Only verified riders with a fresh GPS fix; identity and coordinates are never selected.
+		// Only verified riders with a fresh GPS fix
 		if err := h.db.WithContext(r.Context()).Raw(fmt.Sprintf(`
-			SELECT status, vehicle_type, distance_km FROM (
-				SELECT d.status AS status, COALESCE(NULLIF(d.vehicle_type, ''), 'bike') AS vehicle_type,
+			SELECT id, status, vehicle_type, full_name, distance_km FROM (
+				SELECT d.id AS id, d.status AS status, COALESCE(NULLIF(d.vehicle_type, ''), 'bike') AS vehicle_type,
+				       COALESCE(u.full_name, 'Rider') AS full_name,
 				       ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 AS distance_km
 				FROM drivers d
+				LEFT JOIN users u ON u.id = d.user_id
 				WHERE d.deleted_at IS NULL AND d.is_verified = true AND d.status IN ('online','busy')
 				  AND d.current_location IS NOT NULL
 				  AND d.last_location_update > now() - interval '%d minutes'
@@ -93,7 +97,16 @@ func (h *Handler) MerchantNearbyRiders(w http.ResponseWriter, r *http.Request) {
 			nearest = &d
 		}
 		if len(list) < merchantFixNearbyMax {
+			name := "Rider"
+			if rd.FullName != "" {
+				parts := strings.Fields(rd.FullName)
+				if len(parts) > 0 {
+					name = parts[0]
+				}
+			}
 			list = append(list, map[string]interface{}{
+				"id":           rd.ID.String(),
+				"name":         name,
 				"distance_km":  d,
 				"vehicle_type": rd.VehicleType,
 				"status":       rd.Status,
@@ -166,8 +179,9 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		WeightKg       float64  `json:"weight_kg"`
 		IsFragile      bool     `json:"is_fragile"`
 		CODAmountBDT   float64  `json:"cod_amount_bdt"`
-		PaymentMethod  string   `json:"payment_method"`
-		Notes          string   `json:"notes"`
+		PaymentMethod     string   `json:"payment_method"`
+		Notes             string   `json:"notes"`
+		PreferredDriverID string   `json:"preferred_driver_id"`
 	}
 	if !dispatchCoreDecode(w, r, &req) {
 		return
@@ -345,16 +359,34 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		if !inserted {
 			return errors.New("could not allocate a unique tracking code")
 		}
-		// Atomic nearest-rider pick (FOR UPDATE SKIP LOCKED) on the freshly inserted parcel row.
-		a, aerr := dispatchCoreAutoAssignTx(tx, "parcel", id)
-		if aerr != nil {
-			var ce *dispatchCoreError
-			if errors.As(aerr, &ce) && ce.Code == "no_driver_available" {
-				return nil // booked and waiting for a rider
-			}
-			return aerr
+
+		// If merchant specified a preferred rider, attempt direct assign first
+		var prefID uuid.UUID
+		if strings.TrimSpace(req.PreferredDriverID) != "" {
+			prefID, _ = uuid.Parse(strings.TrimSpace(req.PreferredDriverID))
 		}
-		assigned = a
+		if prefID != uuid.Nil {
+			res, asErr := dispatchCoreAssignTx(tx, "parcel", id, prefID, dispatchCoreAssignOpts{ForceOffline: false})
+			if asErr == nil && res != nil {
+				assigned = &dispatchCoreAutoResult{
+					Entity: res.Entity,
+					Driver: res.Driver,
+				}
+			}
+		}
+
+		// Fallback to atomic nearest-rider pick (FOR UPDATE SKIP LOCKED) on the freshly inserted parcel row.
+		if assigned == nil {
+			a, aerr := dispatchCoreAutoAssignTx(tx, "parcel", id)
+			if aerr != nil {
+				var ce *dispatchCoreError
+				if errors.As(aerr, &ce) && ce.Code == "no_driver_available" {
+					return nil // booked and waiting for a rider
+				}
+				return aerr
+			}
+			assigned = a
+		}
 		return nil
 	})
 	if err != nil {
