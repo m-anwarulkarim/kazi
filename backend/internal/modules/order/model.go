@@ -55,7 +55,6 @@ const (
 	RefundStatusPending  = "pending"
 	RefundStatusApproved = "approved"
 	RefundStatusRejected = "rejected"
-
 )
 
 func ToPaisa(amount float64) int64 {
@@ -209,26 +208,6 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		resp.PrepTimeMinutes = *o.EstimatedPrepTime
 	} else {
 		resp.PrepTimeMinutes = 25
-	}
-
-	if o.ETAExtendedMinutes != nil {
-		resp.ETAExtendedMinutes = *o.ETAExtendedMinutes
-	}
-	if o.ETAExtensionReason != nil {
-		resp.ETAExtensionReason = *o.ETAExtensionReason
-	}
-	if o.AdminETAOverride != nil {
-		s := o.AdminETAOverride.Format(time.RFC3339)
-		resp.AdminETAOverride = &s
-	}
-	if o.ArrivalAlertMinutes != nil {
-		resp.ArrivalAlertMinutes = *o.ArrivalAlertMinutes
-	} else {
-		resp.ArrivalAlertMinutes = 5
-	}
-	if o.ArrivalAlertSentAt != nil {
-		s := o.ArrivalAlertSentAt.Format(time.RFC3339)
-		resp.ArrivalAlertSentAt = &s
 	}
 
 	for _, item := range o.Items {

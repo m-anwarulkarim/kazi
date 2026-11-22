@@ -23,10 +23,11 @@ type Notifier struct {
 	rdb    *redis.Client
 	pusher push.Sender
 	log    *zap.Logger
+	prefs  notification.PreferenceGetter
 }
 
 func NewNotifier(db *gorm.DB, rdb *redis.Client, pusher push.Sender, log *zap.Logger) *Notifier {
-	return &Notifier{db: db, rdb: rdb, pusher: pusher, log: log}
+	return &Notifier{db: db, rdb: rdb, pusher: pusher, log: log, prefs: notification.NewNotificationRepository(db)}
 }
 
 // Notify delivers one notification to one user. It never returns an error: a
@@ -52,19 +53,35 @@ func (n *Notifier) Notify(ctx context.Context, userID uuid.UUID, notifType, titl
 		n.log.Error("failed to persist notification", zap.String("user_id", userID.String()), zap.String("type", notifType), zap.Error(err))
 		return
 	}
-	if n.rdb != nil {
-		_ = n.rdb.Del(ctx, fmt.Sprintf("notif:unread:%s", userID.String())).Err()
-		notification.PublishRealtime(ctx, n.rdb, userID, notification.NotifWSMessage{
-			Type:      "notification",
-			ID:        notif.ID.String(),
-			NotifType: notifType,
-			Title:     title,
-			Body:      body,
-			Data:      json.RawMessage(dataJSON),
-			Timestamp: now.UTC().Unix(),
-		})
+	// The notifications row above is always persisted so the user can still see
+	// it in their in-app history; only the outbound WS/push delivery below is
+	// gated on their notification preferences (quiet hours, disabled types,
+	// push toggle). Safety-critical types always bypass this check. A lookup
+	// error fails open (deliver=true) and is just logged.
+	deliver, prefErr := notification.ShouldDeliverPush(ctx, n.prefs, userID, notifType)
+	if prefErr != nil {
+		n.log.Warn("notification preference lookup failed; delivering by default",
+			zap.String("user_id", userID.String()), zap.String("type", notifType), zap.Error(prefErr))
 	}
-	if n.pusher != nil {
+
+	if n.rdb != nil {
+		// Always invalidate the unread-count cache: the row was persisted
+		// above regardless of the preference check, so the unread count
+		// changed either way.
+		_ = n.rdb.Del(ctx, fmt.Sprintf("notif:unread:%s", userID.String())).Err()
+		if deliver {
+			notification.PublishRealtime(ctx, n.rdb, userID, notification.NotifWSMessage{
+				Type:      "notification",
+				ID:        notif.ID.String(),
+				NotifType: notifType,
+				Title:     title,
+				Body:      body,
+				Data:      json.RawMessage(dataJSON),
+				Timestamp: now.UTC().Unix(),
+			})
+		}
+	}
+	if deliver && n.pusher != nil {
 		go func() {
 			pctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()

@@ -42,6 +42,17 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Required on Android 10+ to keep receiving rider GPS fixes while the app
+         is backgrounded/screen-locked (@capacitor-community/background-geolocation). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Android 9+ foreground-service requirement for the persistent tracking
+         notification; FOREGROUND_SERVICE_LOCATION is additionally required on
+         Android 14+ (API 34) for a foreground service of type "location". Both
+         are also declared by the background-geolocation plugin's own manifest
+         (android/src/main/AndroidManifest.xml in the installed package) and get
+         merged in automatically, but are listed here explicitly per policy. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

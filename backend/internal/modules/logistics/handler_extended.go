@@ -93,6 +93,10 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 			adminOnly.Get("/admin/cash-deposits", h.AdminListCashDeposits)
 			adminOnly.Post("/admin/cash-deposits/{id}/confirm", h.AdminConfirmCashDeposit)
 			adminOnly.Post("/admin/cash-deposits/{id}/reject", h.AdminRejectCashDeposit)
+
+			// Delivery Time Extensions Oversight (Admin)
+			adminOnly.Get("/admin/orders/time-extensions", h.AdminListTimeExtensions)
+			adminOnly.Post("/admin/orders/{id}/override-eta", h.AdminOverrideOrderETA)
 		})
 
 		// Batch Orders
@@ -105,6 +109,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
 		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
+		protected.Put("/drivers/me/location-mode", h.SetLocationMode)
 
 		// Heatmap
 		protected.Get("/drivers/heatmap", h.GetDemandHeatmap)
@@ -120,6 +125,11 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 
 		// ETA
 		protected.Get("/eta", h.CalculateETA)
+
+		// Delivery Time Extension & Proximity Arrival Alert (Rider)
+		protected.Post("/orders/{id}/extend-time", h.ExtendOrderTime)
+		protected.Put("/orders/{id}/arrival-alert-setting", h.SetArrivalAlertSetting)
+		protected.Post("/orders/{id}/trigger-arrival-alert", h.TriggerArrivalAlert)
 
 		// Ride-hailing (Customer)
 		protected.Get("/rides/active", h.GetActiveRide)
@@ -1276,3 +1286,128 @@ func (h *LogisticsHandler) GeocodeSearch(w http.ResponseWriter, r *http.Request)
 	}
 	response.Success(w, http.StatusOK, "Locations", results)
 }
+
+// ── Delivery Time Extensions & Customer Arrival Proximity Alert ──────
+
+func (h *LogisticsHandler) ExtendOrderTime(w http.ResponseWriter, r *http.Request) {
+	orderIDStr := chi.URLParam(r, "id")
+	orderID, err := uuid.Parse(orderIDStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+
+	var req ExtendOrderTimeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		return
+	}
+
+	updatedOrder, err := h.service.ExtendOrderTime(r.Context(), orderID, userID, &req)
+	if err != nil {
+		logisticsFail(w, "ExtendOrderTime", err, http.StatusBadRequest)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Delivery time extended successfully | ডেলিভারি সময় সফলভাবে বর্ধিত করা হয়েছে", updatedOrder)
+}
+
+func (h *LogisticsHandler) SetArrivalAlertSetting(w http.ResponseWriter, r *http.Request) {
+	orderIDStr := chi.URLParam(r, "id")
+	orderID, err := uuid.Parse(orderIDStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+
+	var req SetArrivalAlertRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		return
+	}
+
+	if err := h.service.SetArrivalAlertMinutes(r.Context(), orderID, userID, req.Minutes); err != nil {
+		logisticsFail(w, "SetArrivalAlertSetting", err, http.StatusBadRequest)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Arrival alert setting updated | সতর্কবার্তা সময় আপডেট হয়েছে", map[string]interface{}{
+		"arrival_alert_minutes": req.Minutes,
+	})
+}
+
+func (h *LogisticsHandler) TriggerArrivalAlert(w http.ResponseWriter, r *http.Request) {
+	orderIDStr := chi.URLParam(r, "id")
+	orderID, err := uuid.Parse(orderIDStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		return
+	}
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+
+	if err := h.service.TriggerArrivalAlert(r.Context(), orderID, userID); err != nil {
+		logisticsFail(w, "TriggerArrivalAlert", err, http.StatusBadRequest)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Customer arrival notification sent | কাস্টমারকে সতর্কবার্তা পাঠানো হয়েছে", nil)
+}
+
+func (h *LogisticsHandler) AdminListTimeExtensions(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+
+	items, total, err := h.service.AdminListTimeExtensions(r.Context(), limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Time extensions fetched", map[string]interface{}{
+		"items": items,
+		"total": total,
+	})
+}
+
+func (h *LogisticsHandler) AdminOverrideOrderETA(w http.ResponseWriter, r *http.Request) {
+	orderIDStr := chi.URLParam(r, "id")
+	orderID, err := uuid.Parse(orderIDStr)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		return
+	}
+	adminUserID := middleware.GetUserID(r)
+	if adminUserID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		return
+	}
+
+	var req AdminOverrideOrderETARequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		return
+	}
+
+	updatedOrder, err := h.service.AdminOverrideOrderETA(r.Context(), orderID, adminUserID, &req)
+	if err != nil {
+		logisticsFail(w, "AdminOverrideOrderETA", err, http.StatusBadRequest)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Delivery ETA overridden by admin | অ্যাডমিন কর্তৃক ডেলিভারি সময় সমন্বয় করা হয়েছে", updatedOrder)
+}
+

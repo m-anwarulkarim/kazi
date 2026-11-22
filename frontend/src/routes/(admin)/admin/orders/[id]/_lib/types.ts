@@ -46,6 +46,11 @@ export interface OrderDetail {
 	cancelled_by?: string;
 	driver_id?: string | null;
 	driver?: AssignedDriver | null;
+	eta_extended_minutes?: number;
+	eta_extension_reason?: string;
+	admin_eta_override?: string;
+	arrival_alert_minutes?: number;
+	arrival_alert_sent_at?: string;
 	status_history?: StatusHistoryEntry[];
 	created_at: string;
 	customer?: {

@@ -318,6 +318,28 @@ func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUse
 	return nil, errors.New("এই রাইড দেখার অনুমতি নেই")
 }
 
+// driverMatchCoord resolves the coordinate used to match a driver against nearby ride requests.
+// A driver in working_zone mode with a saved zone is matched against that zone, honoring their
+// explicit choice even when live GPS is available. Every other case (live_gps mode, or empty/unset
+// location_mode on pre-migration rows) keeps the original behavior: live GPS when present, else the
+// saved working zone as a fallback, else no coordinate (no distance filtering).
+func driverMatchCoord(driver *models.Driver) (lat, lng float64, hasCoord bool) {
+	if driver == nil {
+		return 0, 0, false
+	}
+	hasBaseZone := driver.BaseLat != nil && driver.BaseLng != nil && (*driver.BaseLat != 0 || *driver.BaseLng != 0)
+	if driver.LocationMode == models.DriverLocationModeWorkingZone && hasBaseZone {
+		return *driver.BaseLat, *driver.BaseLng, true
+	}
+	if driver.CurrentLocation != nil && (driver.CurrentLocation.Lat != 0 || driver.CurrentLocation.Lng != 0) {
+		return driver.CurrentLocation.Lat, driver.CurrentLocation.Lng, true
+	}
+	if hasBaseZone {
+		return *driver.BaseLat, *driver.BaseLng, true
+	}
+	return 0, 0, false
+}
+
 func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.UUID) ([]models.RideTrip, error) {
 	rides, err := s.repo.ListAvailableRides(ctx, 25)
 	if err != nil {
@@ -327,7 +349,7 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 	var driver *models.Driver
 	if s.db != nil {
 		var d models.Driver
-		if err := s.db.WithContext(ctx).Select("id, user_id, vehicle_type, current_location, base_lat, base_lng").First(&d, "id = ?", driverID).Error; err == nil {
+		if err := s.db.WithContext(ctx).Select("id, user_id, vehicle_type, current_location, base_lat, base_lng, location_mode").First(&d, "id = ?", driverID).Error; err == nil {
 			driver = &d
 		}
 	} else {
@@ -356,18 +378,7 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 				continue
 			}
 			// Distance filter: If driver has GPS location or working zone base location, only show within 15 km
-			driverLat, driverLng := 0.0, 0.0
-			hasCoord := false
-			if driver.CurrentLocation != nil && (driver.CurrentLocation.Lat != 0 || driver.CurrentLocation.Lng != 0) {
-				driverLat = driver.CurrentLocation.Lat
-				driverLng = driver.CurrentLocation.Lng
-				hasCoord = true
-			} else if driver.BaseLat != nil && driver.BaseLng != nil && (*driver.BaseLat != 0 || *driver.BaseLng != 0) {
-				driverLat = *driver.BaseLat
-				driverLng = *driver.BaseLng
-				hasCoord = true
-			}
-			if hasCoord {
+			if driverLat, driverLng, hasCoord := driverMatchCoord(driver); hasCoord {
 				dKm := haversineDistance(driverLat, driverLng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)
 				if dKm > 15.0 {
 					continue

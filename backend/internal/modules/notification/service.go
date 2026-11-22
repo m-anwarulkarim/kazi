@@ -132,7 +132,13 @@ func (s *notificationService) SendNotification(ctx context.Context, req *CreateN
 
 	s.invalidateUnreadCache(ctx, req.UserID)
 
-	if s.pusher != nil {
+	// The notifications row above is persisted unconditionally so the user can
+	// still see it in their in-app history; only the outbound push/WS delivery
+	// is gated on their notification preferences (quiet hours, disabled types,
+	// push toggle). Safety-critical types always bypass this check.
+	deliver, _ := ShouldDeliverPush(ctx, s.repo, req.UserID, req.Type)
+
+	if deliver && s.pusher != nil {
 		go func() {
 			tokens, err := s.repo.GetActiveTokensByUserID(context.Background(), req.UserID)
 			if err != nil || len(tokens) == 0 {
@@ -143,7 +149,7 @@ func (s *notificationService) SendNotification(ctx context.Context, req *CreateN
 		}()
 	}
 
-	if s.hub != nil {
+	if deliver && s.hub != nil {
 		s.hub.SendNotifMessage(req.UserID, NotifWSMessage{
 			Type:      "notification",
 			ID:        n.ID.String(),

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
+  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import { ChevronRight, ChevronLeft } from "lucide-svelte";
 
   let { restaurants, isBn }: { restaurants: any[]; isBn: boolean } = $props();
@@ -77,6 +78,19 @@
             >
               {idx + 1}
             </span>
+            <!-- Busy Badge -->
+            {#if rest.is_busy}
+              <span
+                class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-500/90 backdrop-blur-md text-slate-950 text-[10px] font-black pointer-events-none"
+                title={i18n.isBangla
+                  ? "দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে"
+                  : "This store is busy — delivery may take a little longer"}
+              >
+                {i18n.isBangla
+                  ? `ব্যস্ত +${formatNumber(rest.eta_extra_minutes || 15)} মিনিট`
+                  : `Busy +${rest.eta_extra_minutes || 15} min`}
+              </span>
+            {/if}
           </div>
           <div class="p-3.5 space-y-1">
             <h3

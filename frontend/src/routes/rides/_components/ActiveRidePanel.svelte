@@ -1,9 +1,38 @@
 <script lang="ts">
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { CheckCircle2, Copy, KeyRound, Loader2, Phone, Star, XCircle } from "lucide-svelte";
+  import { CheckCircle2, Copy, KeyRound, Loader2, Phone, QrCode, ScanLine, Star, XCircle } from "lucide-svelte";
   import { CANCEL_REASONS, STATUS_STEPS, formatBDT, statusBadgeText, stepIndex } from "../_lib/ride-data";
   import type { RideTrip } from "../_lib/types";
+  import { onMount } from "svelte";
+  import QRCode from "qrcode";
+
+  let qrCanvas: HTMLCanvasElement;
+  let qrGenerated = $state(false);
+
+  $effect(() => {
+    const pin = activeRide?.metadata?.start_pin;
+    const shouldShow =
+      pin &&
+      activeRide.status !== "in_progress" &&
+      activeRide.status !== "completed";
+    if (shouldShow && qrCanvas) {
+      QRCode.toCanvas(qrCanvas, `KAZI-PIN:${pin}`, {
+        width: 160,
+        margin: 1,
+        color: { dark: "#04110D", light: "#ecfdf5" },
+        errorCorrectionLevel: "H",
+      })
+        .then(() => {
+          qrGenerated = true;
+        })
+        .catch(() => {
+          qrGenerated = false;
+        });
+    } else {
+      qrGenerated = false;
+    }
+  });
 
   interface Props {
     activeRide: RideTrip;
@@ -63,27 +92,28 @@
 								{/each}
 							</div>
 
-							<!-- 4-Digit Safety Start PIN -->
+							<!-- Safety Start PIN — QR Code (PIN hidden) -->
 							{#if activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
-								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
-									<div>
-										<p class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-											<KeyRound class="w-3.5 h-3.5 text-[#00EB79]" />
-											<span>৪-ডিজিট সেফটি স্টার্ট পিন</span>
-										</p>
-										<p class="text-[10px] text-slate-500 mt-0.5">
-											গাড়িতে ওঠার সময় ড্রাইভারকে এই পিনটি বলুন
+								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800/40 flex flex-col items-center gap-3 text-center">
+									<div class="flex items-center gap-1.5">
+										<ScanLine class="w-4 h-4 text-[#00EB79]" />
+										<p class="text-[11px] font-black text-slate-700 dark:text-emerald-200 uppercase tracking-wide">
+											সেফটি স্টার্ট QR
 										</p>
 									</div>
-									<button
-										type="button"
-										onclick={() => activeRide?.metadata?.start_pin && copyPIN(activeRide.metadata.start_pin)}
-										class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-lg tracking-[0.2em] cursor-pointer shadow-sm"
-										title="কপি করুন"
-									>
-										<span>{activeRide.metadata.start_pin}</span>
-										<Copy class="w-3.5 h-3.5" />
-									</button>
+
+									<!-- QR Canvas — PIN এনকোড করা, plain text নেই -->
+									<div class="rounded-xl overflow-hidden shadow-md border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50">
+										<canvas
+											bind:this={qrCanvas}
+											class="block"
+											style="width:160px;height:160px;"
+										></canvas>
+									</div>
+
+									<p class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug max-w-[200px]">
+										ড্রাইভারকে এই QR কোডটি স্ক্যান করতে দিন — PIN কোড স্ক্রিনে দেখা যাবে না
+									</p>
 								</div>
 							{/if}
 

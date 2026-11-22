@@ -324,4 +324,28 @@ export class DispatchActions {
 			this.archiveRequest = null;
 		}
 	}
+
+	// ---------- rider location-mode override (support/abuse-prevention) ----------
+	forceRiderLocationMode(driverId: string, mode: 'live_gps' | 'working_zone', driverName?: string) {
+		return this.run(driverId, 'location-mode', async () => {
+			const label = driverName || t('Rider', 'রাইডার');
+			try {
+				await dispatchApi.put(`/admin/dispatch/riders/${driverId}/location-mode`, { mode });
+				this.success(
+					label,
+					undefined,
+					mode === 'live_gps'
+						? t('Switched back to live GPS', 'লাইভ GPS-এ ফিরিয়ে আনা হয়েছে')
+						: t('Switched to saved Working Zone', 'সেভ করা Working Zone-এ পরিবর্তন করা হয়েছে')
+				);
+				await this.refresh();
+			} catch (err) {
+				if (err instanceof DispatchHttpError && err.code === 'no_working_zone') {
+					toast.error(`${label} — ${t('This rider has no saved Working Zone yet', 'এই রাইডারের কোনো সেভ করা Working Zone নেই')}`);
+					return;
+				}
+				this.fail(label, err, t('Failed to change location mode', 'লোকেশন মোড পরিবর্তন করা যায়নি'));
+			}
+		});
+	}
 }

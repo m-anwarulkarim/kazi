@@ -4,6 +4,8 @@ const (
 	TopicOrderPlaced        = "order.placed"
 	TopicOrderStatusChanged = "order.status_changed"
 	TopicOrderCancelled     = "order.cancelled"
+	TopicOrderEtaUpdated    = "order.eta_updated"
+	TopicOrderArrivalAlert  = "order.arrival_alert"
 
 	TopicPaymentCompleted = "payment.completed"
 	TopicPaymentFailed    = "payment.failed"
@@ -94,4 +96,21 @@ type RidePayload struct {
 	DriverID   string `json:"driver_id,omitempty"`
 	Status     string `json:"status"`
 	FareAmount int64  `json:"fare_amount,omitempty"`
+}
+
+type OrderEtaUpdatedPayload struct {
+	OrderID       string `json:"order_id"`
+	UserID        string `json:"user_id"`
+	DriverID      string `json:"driver_id,omitempty"`
+	ExtraMinutes  int    `json:"extra_minutes"`
+	NewEtaMinutes int    `json:"new_eta_minutes"`
+	Reason        string `json:"reason"`
+	UpdatedBy     string `json:"updated_by"`
+}
+
+type OrderArrivalAlertPayload struct {
+	OrderID  string `json:"order_id"`
+	UserID   string `json:"user_id"`
+	DriverID string `json:"driver_id"`
+	Minutes  int    `json:"minutes"`
 }

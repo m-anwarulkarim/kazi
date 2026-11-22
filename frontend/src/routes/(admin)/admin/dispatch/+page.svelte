@@ -268,7 +268,7 @@
 	/>
 
 	{#if showMapPanel}
-		<FleetMapPanel bind:fleetStatusFilter drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} />
+		<FleetMapPanel bind:fleetStatusFilter {actions} drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} />
 	{/if}
 
 	<ToolbarTabs bind:activeTab bind:statusFilter bind:searchQuery bind:viewMode {crossMatches} {activeTabStatusCounts} />

@@ -1,17 +1,19 @@
 <script lang="ts">
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin } from 'lucide-svelte';
+	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2 } from 'lucide-svelte';
 	import { formatDigits, toValidCoord } from '../_lib/helpers';
 	import { driverStatusText } from '../_lib/booking';
 	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
 	import { driverLocationAgeSec, formatLocationAge, isLocationStale } from '../_lib/map-markers';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import type { DispatchActions } from '../_lib/actions.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
 	let {
 		fleetStatusFilter = $bindable(),
+		actions,
 		drivers,
 		filteredFleetDrivers,
 		mapCounts,
@@ -19,6 +21,7 @@
 		hideOffline = $bindable()
 	}: {
 		fleetStatusFilter: any;
+		actions: DispatchActions;
 		drivers: any;
 		filteredFleetDrivers: any;
 		mapCounts: any;
@@ -191,6 +194,22 @@
 									<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
 										{isBn ? 'লোকেশন নেই' : 'No location'}
 									</span>
+								{/if}
+								{#if d.location_mode === 'working_zone'}
+									<button
+										type="button"
+										disabled={actions.busy[d.id] === 'location-mode'}
+										onclick={() => actions.forceRiderLocationMode(d.id, 'live_gps', d.full_name)}
+										title={isBn ? 'এই রাইডার সেভ করা Working Zone থেকে অর্ডার পাচ্ছেন। ক্লিক করে লাইভ GPS-এ ফিরিয়ে আনুন।' : 'This rider is matched by their saved Working Zone. Click to force back to live GPS.'}
+										class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-60 cursor-pointer"
+									>
+										{#if actions.busy[d.id] === 'location-mode'}
+											<Loader2 class="w-3 h-3 animate-spin" />
+										{:else}
+											<MapPin class="w-3 h-3" />
+										{/if}
+										{isBn ? 'Zone' : 'Zone'}
+									</button>
 								{/if}
 							</div>
 						</div>

@@ -19,3 +19,7 @@ func (s *logisticsService) SetWorkingZone(ctx context.Context, driverID uuid.UUI
 func (s *logisticsService) ClearWorkingZone(ctx context.Context, driverID uuid.UUID) error {
 	return (&workingZoneService{db: s.db}).ClearWorkingZone(ctx, driverID)
 }
+
+func (s *logisticsService) SetLocationMode(ctx context.Context, driverID uuid.UUID, req SetLocationModeRequest) (*WorkingZoneResponse, error) {
+	return (&workingZoneService{db: s.db}).SetLocationMode(ctx, driverID, req)
+}

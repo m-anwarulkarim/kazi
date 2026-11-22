@@ -23,8 +23,11 @@ func SetupReadReplica(db *gorm.DB, cfg *config.Config) error {
 	)
 
 	err := db.Use(dbresolver.Register(dbresolver.Config{
-		Replicas: []gorm.Dialector{postgres.Open(replicaDSN)},
-		Policy:   dbresolver.RandomPolicy{},
+		Replicas: []gorm.Dialector{postgres.New(postgres.Config{
+			DSN:                  replicaDSN,
+			PreferSimpleProtocol: true,
+		})},
+		Policy: dbresolver.RandomPolicy{},
 	}).
 		SetConnMaxIdleTime(2 * time.Minute).
 		SetConnMaxLifetime(5 * time.Minute).

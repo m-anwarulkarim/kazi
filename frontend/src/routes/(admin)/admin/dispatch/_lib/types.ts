@@ -22,6 +22,8 @@ export interface DispatchDriver {
 	distance_km?: number | null;
 	assignable?: boolean;
 	unassignable_reason?: string | null;
+	/** 'live_gps' (default) or 'working_zone' — which coordinate this rider is matched against. */
+	location_mode?: 'live_gps' | 'working_zone';
 }
 
 /** Fields shared by every dispatchable entity returned by /dispatch/overview. */

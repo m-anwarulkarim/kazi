@@ -130,6 +130,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/dispatch/status", h.AdminUpdateDispatchStatus)
 		p.Post("/dispatch/book-ride", h.AdminManualBookRide)
 		p.Post("/dispatch/book-parcel", h.AdminManualBookParcel)
+		p.Put("/dispatch/riders/{id}/location-mode", h.AdminSetRiderLocationMode)
 
 		// Phase 3: Admin Smart Personalization & Weather/Time Trigger Control Panel
 		p.Get("/smart-triggers/overview", h.GetAdminSmartTriggersOverview)

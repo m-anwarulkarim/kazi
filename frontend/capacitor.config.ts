@@ -13,7 +13,12 @@ const config: CapacitorConfig = {
     androidScheme: 'https'
   },
   android: {
-    allowMixedContent: false
+    allowMixedContent: false,
+    // Required by @capacitor-community/background-geolocation: without the
+    // legacy bridge, Android silently stops delivering location updates to
+    // the WebView after ~5 minutes in the background.
+    // https://github.com/capacitor-community/background-geolocation/issues/89
+    useLegacyBridge: true
   }
 };
 

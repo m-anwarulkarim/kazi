@@ -89,12 +89,17 @@ func dispatchCorePickCandidate(tx *gorm.DB, pt dispatchCorePoint, vehicles []str
 	}
 	args := []interface{}{}
 
-	// effective_location: live GPS when fresh, base zone when GPS is stale.
-	effectiveLoc := `CASE
+	// effective_location: the rider's saved working zone when they explicitly chose it (location_mode),
+	// otherwise live GPS when fresh, otherwise base zone as a fallback when GPS is stale.
+	// Pre-substituted here (rather than left as a %d for the outer fmt.Sprintf below) so embedding
+	// this string via string concatenation can never shift that Sprintf's positional args — the bug
+	// that caused this exact pattern to desync args/verbs before (see dispatchCoreFreshLocation uses).
+	effectiveLoc := fmt.Sprintf(`CASE
+		WHEN d.location_mode = 'working_zone' AND d.base_lat IS NOT NULL THEN ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography
 		WHEN d.last_location_update > now() - interval '%d minutes' THEN d.current_location
 		WHEN d.base_lat IS NOT NULL THEN ST_SetSRID(ST_MakePoint(d.base_lng, d.base_lat), 4326)::geography
 		ELSE d.current_location
-	END`
+	END`, dispatchCoreFreshLocation)
 
 	dist := `NULL::float8`
 	if pt.known() {
@@ -120,8 +125,7 @@ func dispatchCorePickCandidate(tx *gorm.DB, pt dispatchCorePoint, vehicles []str
 		ORDER BY distance_km ASC NULLS LAST, active_total ASC, rating_avg DESC
 		LIMIT 1
 		FOR UPDATE OF d SKIP LOCKED`,
-		dispatchCoreDriverCols, dispatchCoreActiveExpr,
-		dispatchCoreFreshLocation, dispatchCoreActiveExpr)
+		dispatchCoreDriverCols, dispatchCoreActiveExpr, dispatchCoreActiveExpr)
 	var cand dispatchCoreCandidate
 	if err := tx.Raw(sql, args...).Scan(&cand).Error; err != nil {
 		return nil, err

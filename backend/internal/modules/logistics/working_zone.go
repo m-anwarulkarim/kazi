@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
@@ -31,12 +32,18 @@ type SetWorkingZoneRequest struct {
 }
 
 type WorkingZoneResponse struct {
-	HasZone  bool       `json:"has_zone"`
-	Lat      *float64   `json:"lat,omitempty"`
-	Lng      *float64   `json:"lng,omitempty"`
-	RadiusM  *int       `json:"radius_m,omitempty"`
-	ZoneName *string    `json:"zone_name,omitempty"`
-	SetAt    *time.Time `json:"set_at,omitempty"`
+	HasZone      bool       `json:"has_zone"`
+	Lat          *float64   `json:"lat,omitempty"`
+	Lng          *float64   `json:"lng,omitempty"`
+	RadiusM      *int       `json:"radius_m,omitempty"`
+	ZoneName     *string    `json:"zone_name,omitempty"`
+	SetAt        *time.Time `json:"set_at,omitempty"`
+	LocationMode string     `json:"location_mode"`
+}
+
+// SetLocationModeRequest selects whether matching uses live GPS or the saved working zone.
+type SetLocationModeRequest struct {
+	Mode string `json:"mode" validate:"required"`
 }
 
 // ── Service interface ─────────────────────────────────────────────────────────
@@ -45,6 +52,7 @@ type WorkingZoneService interface {
 	GetWorkingZone(ctx context.Context, driverID uuid.UUID) (*WorkingZoneResponse, error)
 	SetWorkingZone(ctx context.Context, driverID uuid.UUID, req SetWorkingZoneRequest) (*WorkingZoneResponse, error)
 	ClearWorkingZone(ctx context.Context, driverID uuid.UUID) error
+	SetLocationMode(ctx context.Context, driverID uuid.UUID, req SetLocationModeRequest) (*WorkingZoneResponse, error)
 }
 
 // ── Service implementation ────────────────────────────────────────────────────
@@ -63,26 +71,37 @@ type workingZoneRow struct {
 	BaseRadiusM   *int       `gorm:"column:base_radius_m"`
 	BaseZoneName  *string    `gorm:"column:base_zone_name"`
 	BaseZoneSetAt *time.Time `gorm:"column:base_zone_set_at"`
+	LocationMode  string     `gorm:"column:location_mode"`
+}
+
+// normalizedLocationMode treats empty/unset (pre-migration rows) as live_gps, the existing default behavior.
+func normalizedLocationMode(mode string) string {
+	if mode == "" {
+		return "live_gps"
+	}
+	return mode
 }
 
 func (s *workingZoneService) GetWorkingZone(ctx context.Context, driverID uuid.UUID) (*WorkingZoneResponse, error) {
 	var row workingZoneRow
 	if err := s.db.WithContext(ctx).Raw(
-		`SELECT base_lat, base_lng, base_radius_m, base_zone_name, base_zone_set_at
+		`SELECT base_lat, base_lng, base_radius_m, base_zone_name, base_zone_set_at, location_mode
 		 FROM drivers WHERE id = ? AND deleted_at IS NULL LIMIT 1`, driverID,
 	).Scan(&row).Error; err != nil {
 		return nil, err
 	}
+	mode := normalizedLocationMode(row.LocationMode)
 	if row.BaseLat == nil {
-		return &WorkingZoneResponse{HasZone: false}, nil
+		return &WorkingZoneResponse{HasZone: false, LocationMode: mode}, nil
 	}
 	return &WorkingZoneResponse{
-		HasZone:  true,
-		Lat:      row.BaseLat,
-		Lng:      row.BaseLng,
-		RadiusM:  row.BaseRadiusM,
-		ZoneName: row.BaseZoneName,
-		SetAt:    row.BaseZoneSetAt,
+		HasZone:      true,
+		Lat:          row.BaseLat,
+		Lng:          row.BaseLng,
+		RadiusM:      row.BaseRadiusM,
+		ZoneName:     row.BaseZoneName,
+		SetAt:        row.BaseZoneSetAt,
+		LocationMode: mode,
 	}, nil
 }
 
@@ -98,28 +117,69 @@ func (s *workingZoneService) SetWorkingZone(ctx context.Context, driverID uuid.U
 		r = workingZoneDefaultM
 	}
 	now := time.Now().UTC()
-	if err := s.db.WithContext(ctx).Exec(
+	var mode string
+	if err := s.db.WithContext(ctx).Raw(
 		`UPDATE drivers SET base_lat = ?, base_lng = ?, base_radius_m = ?, base_zone_name = ?, base_zone_set_at = ?
-		 WHERE id = ? AND deleted_at IS NULL`,
+		 WHERE id = ? AND deleted_at IS NULL RETURNING location_mode`,
 		req.Lat, req.Lng, r, nullableString(req.ZoneName), now, driverID,
-	).Error; err != nil {
+	).Scan(&mode).Error; err != nil {
 		return nil, err
 	}
 	return &WorkingZoneResponse{
-		HasZone:  true,
-		Lat:      &req.Lat,
-		Lng:      &req.Lng,
-		RadiusM:  &r,
-		ZoneName: nullableString(req.ZoneName),
-		SetAt:    &now,
+		HasZone:      true,
+		Lat:          &req.Lat,
+		Lng:          &req.Lng,
+		RadiusM:      &r,
+		ZoneName:     nullableString(req.ZoneName),
+		SetAt:        &now,
+		LocationMode: normalizedLocationMode(mode),
 	}, nil
 }
 
 func (s *workingZoneService) ClearWorkingZone(ctx context.Context, driverID uuid.UUID) error {
+	// Clearing the zone while the rider is set to prefer it would strand them with no coordinate
+	// for that mode, so fall back to live GPS matching (the pre-existing default behavior).
 	return s.db.WithContext(ctx).Exec(
-		`UPDATE drivers SET base_lat = NULL, base_lng = NULL, base_radius_m = NULL, base_zone_name = NULL, base_zone_set_at = NULL
+		`UPDATE drivers SET base_lat = NULL, base_lng = NULL, base_radius_m = NULL, base_zone_name = NULL, base_zone_set_at = NULL,
+		 location_mode = 'live_gps'
 		 WHERE id = ? AND deleted_at IS NULL`, driverID,
 	).Error
+}
+
+// SetLocationMode lets the rider explicitly choose whether matching uses live GPS or their saved
+// working zone. Choosing working_zone requires a zone to already be saved.
+func (s *workingZoneService) SetLocationMode(ctx context.Context, driverID uuid.UUID, req SetLocationModeRequest) (*WorkingZoneResponse, error) {
+	mode := req.Mode
+	if mode != models.DriverLocationModeLiveGPS && mode != models.DriverLocationModeWorkingZone {
+		return nil, newRideError(http.StatusUnprocessableEntity,
+			"অবৈধ লোকেশন মোড — 'live_gps' অথবা 'working_zone' নির্বাচন করুন",
+			"Invalid location mode — choose 'live_gps' or 'working_zone'")
+	}
+
+	var row workingZoneRow
+	if err := s.db.WithContext(ctx).Raw(
+		`SELECT base_lat, base_lng, base_radius_m, base_zone_name, base_zone_set_at, location_mode
+		 FROM drivers WHERE id = ? AND deleted_at IS NULL LIMIT 1`, driverID,
+	).Scan(&row).Error; err != nil {
+		return nil, err
+	}
+	if mode == models.DriverLocationModeWorkingZone && row.BaseLat == nil {
+		return nil, newRideError(http.StatusUnprocessableEntity,
+			"প্রথমে আপনার ওয়ার্কিং জোন সেভ করুন, তারপর এই মোড চালু করুন",
+			"Save a working zone first before switching to this mode")
+	}
+
+	if err := s.db.WithContext(ctx).Exec(
+		`UPDATE drivers SET location_mode = ? WHERE id = ? AND deleted_at IS NULL`, mode, driverID,
+	).Error; err != nil {
+		return nil, err
+	}
+
+	resp := &WorkingZoneResponse{HasZone: row.BaseLat != nil, LocationMode: mode}
+	if row.BaseLat != nil {
+		resp.Lat, resp.Lng, resp.RadiusM, resp.ZoneName, resp.SetAt = row.BaseLat, row.BaseLng, row.BaseRadiusM, row.BaseZoneName, row.BaseZoneSetAt
+	}
+	return resp, nil
 }
 
 func nullableString(s string) *string {
@@ -195,4 +255,27 @@ func (h *LogisticsHandler) ClearWorkingZone(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	response.Success(w, http.StatusOK, "Working zone cleared", nil)
+}
+
+// SetLocationMode lets the rider choose live_gps vs working_zone for order/ride matching.
+func (h *LogisticsHandler) SetLocationMode(w http.ResponseWriter, r *http.Request) {
+	wz, ok := h.workingZoneService(w)
+	if !ok {
+		return
+	}
+	driverID, ok := h.riderForRequest(w, r)
+	if !ok {
+		return
+	}
+	var req SetLocationModeRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	zone, err := wz.SetLocationMode(r.Context(), driverID, req)
+	if err != nil {
+		response.Error(w, statusFromError(err, http.StatusInternalServerError), err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Location mode updated", zone)
 }

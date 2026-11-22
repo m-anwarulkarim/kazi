@@ -41,6 +41,7 @@ type dispatchCoreDriverRow struct {
 	ActiveTotal        int        `gorm:"column:active_total" json:"active_total"`
 	DistanceKm         *float64   `gorm:"column:distance_km" json:"distance_km"`
 	LocationSource     string     `gorm:"column:location_source" json:"location_source"`
+	LocationMode       string     `gorm:"column:location_mode" json:"location_mode"`
 	MaxCapacity        int        `gorm:"-" json:"max_capacity"`
 	AvailableCapacity  int        `gorm:"-" json:"available_capacity"`
 	Assignable         bool       `gorm:"-" json:"assignable"`
@@ -68,6 +69,7 @@ const dispatchCoreDriversSQL = `
 			  WHEN d.base_lat IS NOT NULL THEN 'base_zone'
 			  ELSE 'unknown'
 			END AS location_source,
+			COALESCE(d.location_mode, 'live_gps') AS location_mode,
 			COALESCE(ao.cnt, 0) AS active_orders,
 			COALESCE(ar.cnt, 0) AS active_rides,
 			COALESCE(ap.cnt, 0) AS active_parcels,

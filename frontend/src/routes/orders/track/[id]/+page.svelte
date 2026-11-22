@@ -90,11 +90,6 @@
 		prep_time_minutes: number;
 		/** 15 while the merchant is in busy ("rush") mode, else 0 */
 		eta_extra_minutes?: number;
-		eta_extended_minutes?: number;
-		eta_extension_reason?: string;
-		admin_eta_override?: string;
-		arrival_alert_minutes?: number;
-		arrival_alert_sent_at?: string;
 		is_priority_delivery: boolean;
 		created_at: string;
 		items?: OrderItem[];
@@ -180,9 +175,7 @@
 		}
 		// busy merchant: +eta_extra_minutes, only while the food is not yet with the rider
 		const busyExtra = st === 'PICKED_UP' || st === 'ARRIVED' || st === 'ON_THE_WAY' ? 0 : Math.max(0, Number(order.eta_extra_minutes) || 0);
-		// rider time extension: auto-applied extra minutes
-		const riderExtended = Math.max(0, Number(order.eta_extended_minutes) || 0);
-		const minutes = Math.max(2, prepLeft + busyExtra + riderExtended + Math.round(remainingKm * minPerKm));
+		const minutes = Math.max(2, prepLeft + busyExtra + Math.round(remainingKm * minPerKm));
 		return { min: minutes, max: minutes + 5, distanceKm: remainingKm };
 	});
 
@@ -969,8 +962,8 @@
 			{#if pendingSubstitution}
 				<DealSubstitutionModal
 					bind:open={dealModalOpen}
-					{orderId}
-					restaurantId={order?.restaurant_id}
+					orderId={orderId || ''}
+					restaurantId={order?.restaurant_id || ''}
 					substitution={pendingSubstitution}
 					originalItemName={originalMissingItem?.item_name}
 					onActionCompleted={() => fetchOrderDetails(true)}

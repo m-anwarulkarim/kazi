@@ -6,6 +6,7 @@
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import LeafletMap, { type MapMarker, type MapCircle } from '$lib/components/map/leaflet-map.svelte';
 	import {
 		MapPin,
@@ -15,7 +16,8 @@
 		Radio,
 		AlertTriangle,
 		CheckCircle2,
-		Loader2
+		Loader2,
+		Clock
 	} from 'lucide-svelte';
 
 	// ── Constants ──────────────────────────────────────────────────────
@@ -36,6 +38,14 @@
 	let gpsLoading = $state(false);
 	let pickMode = $state(true);
 
+	// ── Confirmation dialogs ───────────────────────────────────────────
+	let showSaveConfirm = $state(false);
+	let showModeConfirm = $state(false);
+	let pendingModeTarget = $state<'live_gps' | 'working_zone' | null>(null);
+
+	// ── Pending shift cancellations ────────────────────────────────────
+	let pendingCancellationCount = $state(0);
+
 	// ── Search state ──────────────────────────────────────────────────
 	let searchQuery = $state('');
 	let searchResults = $state<Array<{ display_name: string; lat: string; lon: string }>>([]);
@@ -50,6 +60,7 @@
 		radius_m?: number;
 		zone_name?: string;
 		set_at?: string;
+		location_mode?: 'live_gps' | 'working_zone';
 	} | null>(null);
 
 	let draftLat = $state<number | null>(null);
@@ -57,9 +68,17 @@
 	let draftRadius = $state(2000);
 	let draftName = $state('');
 
+	// ── Location mode (live GPS vs saved Working Zone) ─────────────────
+	let locationMode = $state<'live_gps' | 'working_zone'>('live_gps');
+	let modeSwitching = $state(false);
+
 	const bn = $derived(i18n.isBangla);
 
 	const hasDraft = $derived(draftLat !== null && draftLng !== null);
+
+	const activeZoneName = $derived(
+		savedZone?.zone_name || (bn ? 'সেভ করা Working Zone' : 'your Working Zone')
+	);
 
 	const mapCenter = $derived<[number, number]>(
 		draftLat !== null && draftLng !== null
@@ -108,6 +127,7 @@
 			const res = await api.get<typeof savedZone>('/logistics/drivers/me/working-zone');
 			if (res.success && res.data) {
 				savedZone = res.data;
+				locationMode = res.data.location_mode || 'live_gps';
 				if (res.data.has_zone && res.data.lat) {
 					draftLat = res.data.lat;
 					draftLng = res.data.lng!;
@@ -221,16 +241,28 @@
 	// ── Delete ─────────────────────────────────────────────────────────
 	async function clearZone() {
 		if (!savedZone?.has_zone) return;
+		const wasWorkingZoneMode = locationMode === 'working_zone';
 		deleting = true;
 		try {
 			const res = await api.delete('/logistics/drivers/me/working-zone');
 			if (res.success) {
-				toast.success(bn ? 'Working Zone মুছে ফেলা হয়েছে' : 'Working Zone cleared');
 				savedZone = { has_zone: false };
 				draftLat = null;
 				draftLng = null;
 				draftName = '';
 				draftRadius = 2000;
+				if (wasWorkingZoneMode) {
+					// The zone matching was using no longer exists — fall back to live GPS
+					// automatically rather than leaving the rider matched against nothing.
+					await setLocationMode(
+						'live_gps',
+						bn
+							? 'Working Zone মুছে ফেলায় লাইভ GPS-এ ফিরিয়ে আনা হয়েছে'
+							: 'Working Zone deleted — switched back to Live GPS'
+					);
+				} else {
+					toast.success(bn ? 'Working Zone মুছে ফেলা হয়েছে' : 'Working Zone cleared');
+				}
 			} else {
 				toast.error(res.error || (bn ? 'মোছা ব্যর্থ' : 'Delete failed'));
 			}
@@ -238,6 +270,42 @@
 			toast.error(bn ? 'সার্ভার ত্রুটি' : 'Server error');
 		} finally {
 			deleting = false;
+		}
+	}
+
+	// ── Location mode switch ───────────────────────────────────────────
+	async function setLocationMode(mode: 'live_gps' | 'working_zone', customSuccessMsg?: string) {
+		if (mode === locationMode) return;
+		if (mode === 'working_zone' && !savedZone?.has_zone) {
+			toast.error(bn ? 'আগে একটা Working Zone সেভ করুন' : 'Save a Working Zone first');
+			return;
+		}
+		modeSwitching = true;
+		try {
+			const res = await api.put<{
+				has_zone: boolean;
+				lat?: number;
+				lng?: number;
+				radius_m?: number;
+				zone_name?: string;
+				set_at?: string;
+				location_mode?: 'live_gps' | 'working_zone';
+			}>('/logistics/drivers/me/location-mode', { mode });
+			if (res.success && res.data) {
+				locationMode = res.data.location_mode || mode;
+				toast.success(
+					customSuccessMsg ||
+						(mode === 'working_zone'
+							? (bn ? 'সেভ করা লোকেশন থেকে অর্ডার আসবে ✓' : 'Orders will now match your saved location ✓')
+							: (bn ? 'লাইভ GPS চালু হয়েছে ✓' : 'Live GPS enabled ✓'))
+				);
+			} else {
+				toast.error(res.error || res.message || (bn ? 'মোড পরিবর্তন ব্যর্থ' : 'Failed to switch mode'));
+			}
+		} catch {
+			toast.error(bn ? 'সার্ভার ত্রুটি' : 'Server error');
+		} finally {
+			modeSwitching = false;
 		}
 	}
 
@@ -282,8 +350,25 @@
 		pickMode = false;
 	}
 
+	// ── Load pending shift cancellations ──────────────────────────────
+	async function loadPendingCancellations() {
+		try {
+			const res = await api.get<{ slots: Array<{ is_booked: boolean; booking_status?: string }> }>(
+				'/logistics/drivers/shifts'
+			);
+			if (res.success && res.data?.slots) {
+				pendingCancellationCount = res.data.slots.filter(
+					(s) => s.is_booked && s.booking_status === 'cancellation_requested'
+				).length;
+			}
+		} catch {
+			// non-critical
+		}
+	}
+
 	onMount(() => {
 		loadZone();
+		loadPendingCancellations();
 	});
 </script>
 
@@ -319,12 +404,111 @@
 		{/if}
 	</div>
 
+	<!-- Pending shift cancellation notice -->
+	{#if pendingCancellationCount > 0}
+		<a
+			href="/rider/shifts"
+			class="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-2xl p-3.5 hover:bg-amber-100 transition-colors"
+		>
+			<div class="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+				<Clock class="w-4 h-4 text-amber-600" />
+			</div>
+			<div class="flex-1 min-w-0">
+				<p class="text-sm font-bold text-amber-900">
+					{bn
+						? `${pendingCancellationCount}টি শিফট বাতিলের অনুরোধ অপেক্ষমাণ`
+						: `${pendingCancellationCount} shift cancellation request${pendingCancellationCount > 1 ? 's' : ''} pending`}
+				</p>
+				<p class="text-xs text-amber-700 mt-0.5">
+					{bn ? 'অ্যাডমিন পর্যালোচনা করছেন — Shifts পেজে দেখুন' : 'Admin is reviewing — tap to view in Shifts'}
+				</p>
+			</div>
+			<span class="text-amber-500 text-xs font-bold shrink-0">→</span>
+		</a>
+	{/if}
+
 	<!-- Loading -->
 	{#if loading}
 		<div class="bg-white border border-slate-200/80 rounded-2xl p-8 flex items-center justify-center">
 			<Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF]" />
 		</div>
 	{:else}
+
+		<!-- Location Mode Switch -->
+		<div class="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-3">
+			<p class="text-xs font-bold text-slate-600 uppercase tracking-wide">
+				{bn ? 'অর্ডার কীভাবে ম্যাচ হবে' : 'How your orders are matched'}
+			</p>
+			<div class="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
+				<button
+					type="button"
+					onclick={() => { if (locationMode !== 'live_gps') { pendingModeTarget = 'live_gps'; showModeConfirm = true; } }}
+					disabled={modeSwitching || locationMode === 'live_gps'}
+					class="flex flex-col items-center gap-1 py-3 px-2 rounded-xl transition-all disabled:opacity-60 {locationMode ===
+					'live_gps'
+						? 'bg-white shadow-sm shadow-slate-200/80 text-[#5B4DFF]'
+						: 'text-slate-500 hover:text-slate-700'}"
+				>
+					<Crosshair class="w-5 h-5" />
+					<span class="text-sm font-bold">{bn ? '📍 লাইভ GPS' : 'Live GPS'}</span>
+					<span class="text-[11px] font-medium opacity-70 text-center leading-tight">
+						{bn ? 'ফোনের বর্তমান লোকেশন' : "Your phone's current location"}
+					</span>
+				</button>
+				<button
+					type="button"
+					onclick={() => { if (locationMode !== 'working_zone' && savedZone?.has_zone) { pendingModeTarget = 'working_zone'; showModeConfirm = true; } }}
+					disabled={modeSwitching || !savedZone?.has_zone || locationMode === 'working_zone'}
+					class="flex flex-col items-center gap-1 py-3 px-2 rounded-xl transition-all disabled:opacity-60 {locationMode ===
+					'working_zone'
+						? 'bg-white shadow-sm shadow-slate-200/80 text-[#5B4DFF]'
+						: !savedZone?.has_zone
+							? 'text-slate-300 cursor-not-allowed'
+							: 'text-slate-500 hover:text-slate-700'}"
+				>
+					<MapPin class="w-5 h-5" />
+					<span class="text-sm font-bold">{bn ? '🗺️ সেভ করা লোকেশন' : 'Saved Location'}</span>
+					<span class="text-[11px] font-medium opacity-70 text-center leading-tight">
+						{bn ? 'Working Zone থেকে' : 'From your Working Zone'}
+					</span>
+				</button>
+			</div>
+
+			{#if !savedZone?.has_zone}
+				<p class="text-[11px] text-amber-600 font-semibold flex items-center gap-1.5">
+					<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+					{bn ? 'আগে নিচে থেকে একটা Working Zone সেভ করুন' : 'Save a Working Zone below first'}
+				</p>
+			{/if}
+
+			{#if modeSwitching}
+				<div class="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+					<Loader2 class="w-3.5 h-3.5 animate-spin" />
+					{bn ? 'পরিবর্তন হচ্ছে...' : 'Switching...'}
+				</div>
+			{/if}
+		</div>
+
+		<!-- Current mode status banner -->
+		{#if locationMode === 'working_zone'}
+			<div class="bg-[#ECEAFE] border border-[#5B4DFF]/20 rounded-2xl p-3.5 flex items-start gap-2.5">
+				<MapPin class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
+				<p class="text-[#4a3ee8] text-xs font-semibold leading-relaxed">
+					{bn
+						? `📍 আপনি এখন সেভ করা '${activeZoneName}' থেকে অর্ডার পাচ্ছেন — আপনার লাইভ অবস্থান উপেক্ষা করা হচ্ছে।`
+						: `📍 You're currently matched by your saved '${activeZoneName}' — your live location is being ignored.`}
+				</p>
+			</div>
+		{:else}
+			<div class="bg-blue-50 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
+				<CheckCircle2 class="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+				<p class="text-blue-800 text-xs font-semibold leading-relaxed">
+					{bn
+						? '✅ আপনি এখন লাইভ GPS থেকে অর্ডার পাচ্ছেন — আপনার ফোনের বর্তমান অবস্থান অনুযায়ী।'
+						: "✅ You're currently matched by Live GPS — based on your phone's current location."}
+				</p>
+			</div>
+		{/if}
 
 		<!-- Saved Zone Info Card -->
 		{#if savedZone?.has_zone && savedZone.lat}
@@ -499,7 +683,7 @@
 		<div class="flex gap-3">
 			<Button
 				class="flex-1 bg-[#5B4DFF] hover:bg-[#4a3ee8] text-white font-bold rounded-xl shadow-sm shadow-[#5B4DFF]/20"
-				onclick={saveZone}
+				onclick={() => { if (hasDraft) showSaveConfirm = true; }}
 				disabled={!hasDraft || saving}
 			>
 				{#if saving}
@@ -549,3 +733,78 @@
 
 	{/if}
 </div>
+
+<!-- Save zone confirmation dialog -->
+<AlertDialog.Root bind:open={showSaveConfirm}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>
+				{bn ? 'Working Zone সংরক্ষণ করবেন?' : 'Save Working Zone?'}
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				{#if savedZone?.has_zone}
+					{bn
+						? 'আপনার আগের Working Zone পরিবর্তন হয়ে যাবে এবং নতুন লোকেশন থেকে অর্ডার dispatch হবে।'
+						: 'Your previous Working Zone will be replaced. Orders will dispatch from the new location.'}
+				{:else}
+					{bn
+						? 'এই লোকেশনটি আপনার Working Zone হিসেবে সংরক্ষিত হবে।'
+						: 'This location will be saved as your Working Zone.'}
+				{/if}
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel onclick={() => (showSaveConfirm = false)}>
+				{bn ? 'বাতিল' : 'Cancel'}
+			</AlertDialog.Cancel>
+			<AlertDialog.Action
+				onclick={() => {
+					showSaveConfirm = false;
+					saveZone();
+				}}
+			>
+				{bn ? 'হ্যাঁ, সংরক্ষণ করুন' : 'Yes, save'}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
+
+<!-- Mode switch confirmation dialog -->
+<AlertDialog.Root bind:open={showModeConfirm}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>
+				{#if pendingModeTarget === 'working_zone'}
+					{bn ? 'সেভ করা লোকেশনে যাবেন?' : 'Switch to Saved Location?'}
+				{:else}
+					{bn ? 'লাইভ GPS-এ ফিরবেন?' : 'Switch to Live GPS?'}
+				{/if}
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				{#if pendingModeTarget === 'working_zone'}
+					{bn
+						? `আপনার লাইভ GPS উপেক্ষা করা হবে এবং সেভ করা '${activeZoneName}' থেকে অর্ডার আসবে।`
+						: `Your live GPS will be ignored. Orders will match from your saved '${activeZoneName}'.`}
+				{:else}
+					{bn
+						? 'আপনার ফোনের বর্তমান অবস্থান অনুযায়ী অর্ডার dispatch হবে।'
+						: "Orders will dispatch based on your phone's current GPS location."}
+				{/if}
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel onclick={() => (showModeConfirm = false)}>
+				{bn ? 'বাতিল' : 'Cancel'}
+			</AlertDialog.Cancel>
+			<AlertDialog.Action
+				onclick={() => {
+					showModeConfirm = false;
+					if (pendingModeTarget) setLocationMode(pendingModeTarget);
+					pendingModeTarget = null;
+				}}
+			>
+				{bn ? 'হ্যাঁ, পরিবর্তন করুন' : 'Yes, switch'}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

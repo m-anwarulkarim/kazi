@@ -23,7 +23,8 @@
 		VolumeX,
 		X
 	} from 'lucide-svelte';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { clock } from '../_lib/clock.svelte';
 	import { sound } from '../_lib/sound.svelte';

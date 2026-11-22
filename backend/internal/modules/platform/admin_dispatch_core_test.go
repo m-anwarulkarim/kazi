@@ -99,12 +99,14 @@ func (f *dcFixture) user(role string) uuid.UUID {
 }
 
 type dcDrv struct {
-	status   string
-	vehicle  string
-	verified bool
-	dLat     float64 // offset from the test point (degrees)
-	ageMin   int     // minutes since last GPS ping
-	name     string
+	status       string
+	vehicle      string
+	verified     bool
+	dLat         float64 // offset from the test point (degrees)
+	ageMin       int     // minutes since last GPS ping
+	name         string
+	baseZoneDLat *float64 // offset for the saved working zone (base_lat); nil = no zone saved
+	locationMode string   // "" defaults to live_gps (the column's own default)
 }
 
 func (f *dcFixture) driver(o dcDrv) uuid.UUID {
@@ -121,6 +123,13 @@ func (f *dcFixture) driver(o dcDrv) uuid.UUID {
 	        VALUES (?, ?, ?, 'T-1', ?, ?, 4.5, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, now() - (? * interval '1 minute'))`,
 		id, uid, o.vehicle, o.status, o.verified, tstLng, tstLat+o.dLat, o.ageMin)
 	f.drivers = append(f.drivers, id)
+	if o.baseZoneDLat != nil {
+		f.exec(`UPDATE drivers SET base_lat = ?, base_lng = ?, base_radius_m = 2000 WHERE id = ?`,
+			tstLat+*o.baseZoneDLat, tstLng, id)
+	}
+	if o.locationMode != "" {
+		f.exec(`UPDATE drivers SET location_mode = ? WHERE id = ?`, o.locationMode, id)
+	}
 	return id
 }
 
@@ -515,6 +524,40 @@ func TestDispatchCoreAutoAssignNoDriver(t *testing.T) {
 		map[string]interface{}{"entity_type": "parcel", "entity_id": p.String()})
 	if r.Code != 409 || r.errCode() != "no_driver_available" || !strings.Contains(r.Body.Message, " | ") {
 		t.Fatalf("got %d %s", r.Code, r.Raw)
+	}
+}
+
+// TestDispatchCoreAutoAssignLocationMode: a rider in working_zone mode is matched by their saved
+// zone's distance even when their live GPS is far away; a rider left on the default live_gps mode
+// keeps matching by live GPS exactly as before.
+func TestDispatchCoreAutoAssignLocationMode(t *testing.T) {
+	f := newDCFixture(t)
+	near := 0.001
+	far := 0.05
+
+	// GPS far from the job, but opted into working_zone mode with a zone saved near the job: should win.
+	zoneRider := f.driver(dcDrv{status: "online", verified: true, dLat: far,
+		baseZoneDLat: &near, locationMode: "working_zone"})
+	// GPS near the job, default live_gps mode: without the zone rider, this one would win on distance.
+	gpsRider := f.driver(dcDrv{status: "online", verified: true, dLat: near})
+
+	p := f.parcel("placed")
+	r := f.call(f.h.AdminAutoAssignRider, "POST", "/dispatch/auto-assign",
+		map[string]interface{}{"entity_type": "parcel", "entity_id": p.String()})
+	if r.Code != 200 || f.parcelDriver(p) != zoneRider.String() {
+		t.Fatalf("working_zone rider should win on zone distance: %d %s (got %s, want %s, gps rider %s)",
+			r.Code, r.Raw, f.parcelDriver(p), zoneRider, gpsRider)
+	}
+
+	// Now prove live_gps (default) mode is unaffected by location_mode at all: the nearer-GPS rider wins
+	// when neither rider has opted into working_zone mode.
+	f.exec(`UPDATE drivers SET location_mode = 'live_gps' WHERE id = ?`, zoneRider)
+	p2 := f.parcel("placed")
+	r = f.call(f.h.AdminAutoAssignRider, "POST", "/dispatch/auto-assign",
+		map[string]interface{}{"entity_type": "parcel", "entity_id": p2.String()})
+	if r.Code != 200 || f.parcelDriver(p2) != gpsRider.String() {
+		t.Fatalf("live_gps (default) rider should win on live GPS distance once zone rider reverts: %d %s (got %s)",
+			r.Code, r.Raw, f.parcelDriver(p2))
 	}
 }
 

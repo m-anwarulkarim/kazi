@@ -19,6 +19,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/push"
+	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -118,6 +119,14 @@ type LogisticsService interface {
 	// Push Notifications
 	SetPusher(p push.Sender)
 	SetStorageBaseURL(base string)
+	SetNATS(nc *nats.Conn)
+
+	// Delivery Time Extension & Customer Arrival Proximity Alert
+	ExtendOrderTime(ctx context.Context, orderID, driverUserID uuid.UUID, req *ExtendOrderTimeRequest) (*models.Order, error)
+	SetArrivalAlertMinutes(ctx context.Context, orderID, driverUserID uuid.UUID, minutes int) error
+	TriggerArrivalAlert(ctx context.Context, orderID, driverUserID uuid.UUID) error
+	AdminListTimeExtensions(ctx context.Context, limit, offset int) ([]OrderTimeExtensionItem, int64, error)
+	AdminOverrideOrderETA(ctx context.Context, orderID, adminUserID uuid.UUID, req *AdminOverrideOrderETARequest) (*models.Order, error)
 
 	// NID availability check (before submission, so the UI can warn the user early)
 	CheckNIDTaken(ctx context.Context, userID uuid.UUID, nid string) (bool, error)
@@ -130,6 +139,10 @@ type logisticsService struct {
 	producer *events.Producer
 	pusher   push.Sender
 	notifSvc notification.NotificationService
+	// nc is used to publish real-time rider location updates directly to the
+	// tracking hub's NATS subscription (tracking.<orderID>) so WebSocket
+	// clients receive LOCATION_UPDATE frames without going through Kafka.
+	nc *nats.Conn
 	// storageBase is STORAGE_PUBLIC_URL: onboarding documents must live under it.
 	storageBase string
 }
@@ -150,6 +163,12 @@ func (s *logisticsService) SetNotificationService(notifSvc notification.Notifica
 	s.notifSvc = notifSvc
 }
 
+// SetNATS wires a NATS connection so driver location updates are forwarded
+// directly to the tracking hub's real-time WebSocket room.
+func (s *logisticsService) SetNATS(nc *nats.Conn) {
+	s.nc = nc
+}
+
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
 	return s.repo.FindDriverByUserID(ctx, userID)
 }
@@ -167,12 +186,56 @@ func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uu
 		}).Err()
 	}
 
+	// Fetch the driver's current active order once so both Kafka and NATS
+	// payloads can include the order ID.
+	var activeOrderID string
+	_ = s.db.WithContext(ctx).Raw(
+		`SELECT id FROM orders
+		 WHERE driver_id = ?
+		   AND status NOT IN ('delivered','cancelled','refunded')
+		 ORDER BY created_at DESC
+		 LIMIT 1`,
+		driverID,
+	).Scan(&activeOrderID).Error
+
 	if s.producer != nil {
-		_ = s.producer.Publish(ctx, events.TopicDriverLocationUpdated, driverID.String(), events.DriverLocationPayload{
+		locPayload := events.DriverLocationPayload{
 			DriverID: driverID.String(),
+			OrderID:  activeOrderID,
 			Lat:      lat,
 			Lng:      lng,
+		}
+		_ = s.producer.Publish(ctx, events.TopicDriverLocationUpdated, driverID.String(), locPayload)
+	}
+
+	// Forward the location directly to the tracking hub's NATS room so
+	// WebSocket clients watching the order receive a LOCATION_UPDATE frame
+	// without waiting for the Kafka consumer round-trip.
+	if s.nc != nil && activeOrderID != "" {
+		type wsMsg struct {
+			Type      string  `json:"type"`
+			OrderID   string  `json:"order_id"`
+			DriverLat float64 `json:"driver_lat"`
+			DriverLng float64 `json:"driver_lng"`
+			Timestamp int64   `json:"timestamp"`
+		}
+		data, err := json.Marshal(wsMsg{
+			Type:      "LOCATION_UPDATE",
+			OrderID:   activeOrderID,
+			DriverLat: lat,
+			DriverLng: lng,
+			Timestamp: time.Now().UTC().Unix(),
 		})
+		if err == nil {
+			_ = s.nc.Publish("tracking."+activeOrderID, data)
+		}
+	}
+
+	// Automatic proximity arrival check
+	if activeOrderID != "" {
+		if aID, parseErr := uuid.Parse(activeOrderID); parseErr == nil {
+			go s.checkAndSendArrivalAlertByProximity(context.Background(), aID, lat, lng)
+		}
 	}
 
 	return nil

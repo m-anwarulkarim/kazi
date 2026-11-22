@@ -20,6 +20,7 @@
 	import RideHistoryCard from "./_components/RideHistoryCard.svelte";
 	import FleetSection from "./_components/FleetSection.svelte";
 	import FaqSection from "./_components/FaqSection.svelte";
+	import { showDesktopNotification } from "$lib/utils/desktop-notification";
 
 	let isBn = $derived(i18n.locale === 'bn');
 
@@ -693,7 +694,21 @@
 			if (res.success) {
 				if (res.data) {
 					if (prevRide && prevRide.status !== res.data.status) {
-						toast.info(statusBadgeText(res.data.status));
+						const label = statusBadgeText(res.data.status);
+						toast.info(label);
+						// Device push notification
+						const notifTitles: Record<string, string> = {
+							accepted:        'ড্রাইভার নিশ্চিত হয়েছে! 👍',
+							driver_arriving: 'ড্রাইভার আসছে! 🚗',
+							in_progress:     'যাত্রা শুরু হয়েছে! 🛣️',
+							completed:       'যাত্রা সম্পন্ন! 🎉',
+							cancelled:       'রাইড বাতিল হয়েছে',
+						};
+						const title = notifTitles[res.data.status] ?? label;
+						showDesktopNotification(title, {
+							body: `রাইড আপডেট: ${label}`,
+							tag: `ride-status-${res.data.id}`,
+						});
 					}
 					activeRide = res.data;
 				} else {

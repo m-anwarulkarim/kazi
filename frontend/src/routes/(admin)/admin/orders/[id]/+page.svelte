@@ -20,6 +20,7 @@
 	import CallVerificationCard from "./_components/CallVerificationCard.svelte";
 	import RiderAssignmentCard from "./_components/RiderAssignmentCard.svelte";
 	import SteadfastCard from "./_components/SteadfastCard.svelte";
+	import DeliveryTimeOversightCard from "./_components/DeliveryTimeOversightCard.svelte";
 	import CancelOrderModal from "./_components/CancelOrderModal.svelte";
 	import ConfirmStatusModal from "./_components/ConfirmStatusModal.svelte";
 	import ConfirmRiderModal from "./_components/ConfirmRiderModal.svelte";
@@ -518,6 +519,8 @@
 
 			<!-- RIGHT COLUMN (35%): Fraud Risk, Call Desk, In-House Rider, Steadfast 3PL -->
 			<div class="space-y-6">
+				<DeliveryTimeOversightCard {order} onRefresh={() => loadOrderDetail({ silent: true })} />
+
 				<FraudRiskCard {order} />
 
 				<CallVerificationCard bind:callStatus {saveCallVerification} {savingNotes} bind:staffNotes />
