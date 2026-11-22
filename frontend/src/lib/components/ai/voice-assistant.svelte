@@ -3,9 +3,10 @@
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import VoiceOrb from './voice-orb.svelte';
 	import {
 		Mic, MicOff, X, Send, Volume2, VolumeX,
-		Sparkles, RotateCcw, Globe
+		Sparkles, RotateCcw, Globe, Minimize2
 	} from 'lucide-svelte';
 
 	let inputText = $state('');
@@ -70,11 +71,12 @@
 	async function handleFloatingButtonClick() {
 		if (voiceAI.micPermission !== 'granted') {
 			const granted = await voiceAI.requestMicPermission();
-			if (granted) {
-				voiceAI.startWakeWordListening();
+			if (!granted) {
+				voiceAI.open();
+				return;
 			}
 		}
-		voiceAI.open();
+		voiceAI.openOrb();
 	}
 
 	async function handleMicClick() {
@@ -94,7 +96,7 @@
 </script>
 
 <!-- Floating Trigger Button -->
-{#if !voiceAI.isOpen}
+{#if !voiceAI.isOpen && !voiceAI.orbActive}
 	<button
 		onclick={handleFloatingButtonClick}
 		class="fixed bottom-20 right-5 lg:bottom-6 lg:right-6 z-50 group"
@@ -170,6 +172,13 @@
 			</div>
 
 			<div class="flex items-center gap-1.5">
+				<button
+					onclick={() => voiceAI.minimize()}
+					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
+					title={voiceAI.language === 'bn' ? 'ছোট করুন' : 'Minimize'}
+				>
+					<Minimize2 class="w-3.5 h-3.5" />
+				</button>
 				<button
 					onclick={() => voiceAI.toggleLanguage()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
@@ -391,6 +400,8 @@
 		</div>
 	</div>
 {/if}
+
+<VoiceOrb />
 
 <style>
 	@keyframes voicebar {

@@ -284,6 +284,7 @@ func main() {
 	notifHub.StartRedisBridge(bgCtx)
 	notifHub.StartAdminBadgeBridge(bgCtx)
 	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
+	platformHandler.SetPushSender(pushSender)
 
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
 	optionalAuthMiddleware := middleware.OptionalAuth(cfg.JWTAccessSecret, rdb)

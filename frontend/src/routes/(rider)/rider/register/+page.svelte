@@ -7,6 +7,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
+  import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import { normalizeBdPhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
   import {
@@ -161,7 +162,7 @@
 </script>
 
 <svelte:head>
-  <title>KAZI রাইডার রেজিস্ট্রেশন | ডেলিভারি পার্টনার সাইন আপ</title>
+  <title>{isBn ? "KAZI রাইডার রেজিস্ট্রেশন | ডেলিভারি পার্টনার সাইন আপ" : "KAZI Rider Registration | Delivery Partner Sign Up"}</title>
 </svelte:head>
 
 <div
@@ -201,16 +202,22 @@
             >RIDER</span
           >
         </div>
-        <div class="text-[11px] text-slate-400">ডেলিভারি হিরো ও রাইডার ফ্লিট</div>
+        <div class="text-[11px] text-slate-400">
+          {isBn ? "ডেলিভারি হিরো ও রাইডার ফ্লিট" : "Delivery Hero & Rider Fleet"}
+        </div>
       </div>
     </a>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2.5">
+      <LanguageSwitcher
+        variant="compact"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-emerald-300 shadow-sm"
+      />
       <a
         href="/rider/login"
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
-        <span>ইতিমধ্যে একাউন্ট আছে? লগইন</span>
+        <span>{isBn ? "ইতিমধ্যে একাউন্ট আছে? লগইন" : "Already have an account? Sign in"}</span>
         <ArrowRight class="w-3.5 h-3.5 text-emerald-400" />
       </a>
     </div>
@@ -232,7 +239,7 @@
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3"
         >
           <Bike class="w-4 h-4 text-emerald-400" />
-          <span>নতুন রাইডার সাইন আপ</span>
+          <span>{isBn ? "নতুন রাইডার সাইন আপ" : "New Rider Sign Up"}</span>
         </div>
         <h1 class="text-2xl font-black text-white tracking-tight">
           {isBn ? "কাজী রাইডার ফ্লিটে যোগ দিন" : "Join KAZI Rider Fleet"}
@@ -528,6 +535,6 @@
 
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
-    <p>© 2026 KAZI SuperApp Rider Fleet. সর্বস্বত্ব সংরক্ষিত।</p>
+    <p>© 2026 KAZI SuperApp Rider Fleet. {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}</p>
   </footer>
 </div>

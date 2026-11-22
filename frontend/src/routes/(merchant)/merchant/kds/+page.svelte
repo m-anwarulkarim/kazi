@@ -44,7 +44,7 @@
 	const poller = board.poller;
 
 	let view = $state<View>('grid');
-	let tab = $state<Tab>('all');
+	let tab = $state<Tab>('new');
 	let query = $state('');
 	let filter = $state<Filter>('all');
 	let fifo = $state(true);
@@ -73,13 +73,13 @@
 	const overdueCount = $derived(board.tickets.filter(isOverdue).length);
 
 	const tabs = $derived([
-		{ key: 'all' as Tab, label: tr('All active', 'সকল সক্রিয়'), count: activeT.length, icon: LayoutGrid },
 		{ key: 'new' as Tab, label: tr('New', 'নতুন'), count: newT.length, icon: CookingPot },
 		{ key: 'cooking' as Tab, label: tr('Cooking', 'রান্না চলছে'), count: cookingT.length, icon: Flame },
 		{ key: 'ready' as Tab, label: tr('Ready', 'প্রস্তুত'), count: readyT.length, icon: CheckCircle2 },
 		{ key: 'transit' as Tab, label: tr('On the way', 'পথে'), count: transitT.length, icon: Bike },
 		{ key: 'scheduled' as Tab, label: tr('Scheduled', 'সময়সূচী অনুযায়ী'), count: scheduledT.length, icon: CalendarClock },
-		{ key: 'history' as Tab, label: tr('History (24h)', 'ইতিহাস (২৪ ঘণ্টা)'), count: historyT.length, icon: PackageCheck }
+		{ key: 'history' as Tab, label: tr('History (24h)', 'ইতিহাস (২৪ ঘণ্টা)'), count: historyT.length, icon: PackageCheck },
+		{ key: 'all' as Tab, label: tr('All active', 'সকল সক্রিয়'), count: activeT.length, icon: LayoutGrid }
 	]);
 
 	function refine(list: KdsTicket[]): KdsTicket[] {

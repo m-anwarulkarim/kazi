@@ -53,17 +53,17 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			href: '/merchant',
 			icon: CookingPot,
 			feature: 'dashboard',
-			badge: isBn ? 'লাইভ' : 'LIVE',
-			badgeType: 'live',
-			isLive: true
+			badge: badge(merchantOrders) || (isBn ? 'লাইভ' : 'LIVE'),
+			badgeType: badge(merchantOrders) ? ('count' as const) : 'live',
+			isLive: !badge(merchantOrders)
 		},
 		{
 			title: isBn ? 'কানবান কিচেন বোর্ড' : 'Kanban KDS',
 			href: '/merchant/kds',
 			icon: CookingPot,
 			feature: 'kds',
-			badge: 'KDS',
-			badgeType: 'default'
+			badge: badge(merchantOrders) || 'KDS',
+			badgeType: badge(merchantOrders) ? ('count' as const) : 'default'
 		},
 		{
 			title: isBn ? 'অর্ডার হিস্টোরি' : 'Order History',

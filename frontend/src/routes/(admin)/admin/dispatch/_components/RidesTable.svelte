@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Phone, Clock, ChevronUp, ChevronDown } from 'lucide-svelte';
+	import { Phone, Clock, ChevronUp, ChevronDown, Archive } from 'lucide-svelte';
 	import StatusBadge from './StatusBadge.svelte';
 	import RiderStateChip from './RiderStateChip.svelte';
 	import RiderControl from './RiderControl.svelte';
@@ -93,6 +93,15 @@
 					<td class="py-3 px-3.5 align-top">
 						<div class="flex items-start justify-end gap-1.5">
 							<StatusActions kind="ride" item={r} {actions} compact />
+							<button
+								type="button"
+								onclick={() => actions.requestArchive('ride', r)}
+								class="p-1 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+								aria-label={isBn ? 'আর্কাইভ করুন' : 'Archive'}
+								title={isBn ? 'আর্কাইভ করুন' : 'Archive'}
+							>
+								<Archive class="w-4 h-4" />
+							</button>
 							<button
 								type="button"
 								onclick={() => (expandedRowId = isExpanded ? null : r.id)}

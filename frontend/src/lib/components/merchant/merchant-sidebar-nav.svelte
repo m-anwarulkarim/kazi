@@ -218,9 +218,11 @@
 						</span>
 					{:else if item.badge}
 						<span
-							class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
-								? 'bg-white/20 text-white'
-								: 'bg-slate-100 text-slate-600'}"
+							class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {item.badgeType === 'count'
+								? 'bg-rose-500 text-white font-extrabold shadow-sm'
+								: active
+									? 'bg-white/20 text-white'
+									: 'bg-slate-100 text-slate-600'}"
 						>
 							{item.badge}
 						</span>

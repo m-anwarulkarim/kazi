@@ -22,6 +22,7 @@
 	import ParcelsTable from './_components/ParcelsTable.svelte';
 	import JobCards from './_components/JobCards.svelte';
 	import CancelConfirmModal from './_components/CancelConfirmModal.svelte';
+	import ArchiveConfirmModal from './_components/ArchiveConfirmModal.svelte';
 	import ConfirmDialog from './_components/ConfirmDialog.svelte';
 	import BookModal from './_components/BookModal.svelte';
 
@@ -152,7 +153,7 @@
 		if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
 		// anything inside an open dialog (rider picker, codes, confirm…) owns the keyboard
 		if (el?.closest?.('[role="dialog"]')) return;
-		if (showBookModal || actions.confirm || actions.cancelRequest) return;
+		if (showBookModal || actions.confirm || actions.cancelRequest || actions.archiveRequest) return;
 		switch (e.key) {
 			case '/':
 				e.preventDefault();
@@ -331,6 +332,7 @@
 </ConfirmDialog>
 
 <CancelConfirmModal bind:request={actions.cancelRequest} submitting={actions.cancelSubmitting} onconfirm={() => actions.confirmCancel()} onclose={() => actions.closeCancel()} />
+<ArchiveConfirmModal bind:request={actions.archiveRequest} submitting={actions.archiveSubmitting} onconfirm={() => actions.confirmArchive()} onclose={() => actions.closeArchive()} />
 
 <!-- Manual phone booking (self-contained: forms, estimate, submit, success dialog) -->
 <BookModal bind:open={showBookModal} bind:mode={bookMode} drivers={store.drivers} onbooked={onBooked} />

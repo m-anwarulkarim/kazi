@@ -36,10 +36,12 @@ const MIC_GRANTED_KEY = 'kazi-mic-granted';
 
 class VoiceAIStore {
 	isOpen = $state(false);
+	orbActive = $state(false);
 	isListening = $state(false);
 	isWakeListening = $state(false);
 	isSpeaking = $state(false);
 	isProcessing = $state(false);
+	audioLevel = $state(0);
 	messages = $state<ChatMessage[]>([]);
 	conversationId = $state<string | null>(null);
 	language = $state<'bn' | 'en'>('en');
@@ -53,6 +55,17 @@ class VoiceAIStore {
 	private synthesis: SpeechSynthesis | null = null;
 	private msgCounter = 0;
 	private wakeRetryTimeout: ReturnType<typeof setTimeout> | null = null;
+	private lastInputWasVoice = false;
+
+	private audioCtx: AudioContext | null = null;
+	private analyser: AnalyserNode | null = null;
+	private micStream: MediaStream | null = null;
+	private levelRaf: number | null = null;
+
+	/** True while either the full chat panel or the compact orb is showing. */
+	get sessionActive(): boolean {
+		return this.isOpen || this.orbActive;
+	}
 
 	constructor() {
 		if (typeof window !== 'undefined') {
@@ -83,7 +96,7 @@ class VoiceAIStore {
 
 			if (result.state === 'granted') {
 				localStorage.setItem(MIC_GRANTED_KEY, 'true');
-				if (!this.isWakeListening && !this.isOpen) {
+				if (!this.isWakeListening && !this.sessionActive) {
 					this.startWakeWordListening();
 				}
 			} else if (result.state === 'denied') {
@@ -95,7 +108,7 @@ class VoiceAIStore {
 				this.micPermission = result.state as 'granted' | 'denied' | 'prompt';
 				if (result.state === 'granted') {
 					localStorage.setItem(MIC_GRANTED_KEY, 'true');
-					if (!this.isWakeListening && !this.isOpen) {
+					if (!this.isWakeListening && !this.sessionActive) {
 						this.startWakeWordListening();
 					}
 				} else {
@@ -122,6 +135,7 @@ class VoiceAIStore {
 
 	open() {
 		this.isOpen = true;
+		this.orbActive = false;
 		if (this.messages.length === 0) {
 			this.addAssistantMessage(
 				this.language === 'bn'
@@ -138,6 +152,7 @@ class VoiceAIStore {
 
 	close() {
 		this.isOpen = false;
+		this.orbActive = false;
 		this.stopListening();
 		this.stopSpeaking();
 		if (this.micPermission === 'granted') {
@@ -146,8 +161,35 @@ class VoiceAIStore {
 	}
 
 	toggle() {
-		if (this.isOpen) this.close();
+		if (this.isOpen || this.orbActive) this.close();
 		else this.open();
+	}
+
+	/** Compact Gemini-style floating orb: no chat panel, just listens and speaks. */
+	openOrb() {
+		this.orbActive = true;
+		this.isOpen = false;
+		if (this.messages.length === 0) {
+			this.addAssistantMessage(
+				this.language === 'bn'
+					? 'আসসালামু আলাইকুম! বলুন, কী সাহায্য করতে পারি?'
+					: "Hi! What can I help you with?",
+				'greeting'
+			);
+		}
+		this.startListening();
+	}
+
+	/** Expand the orb into the full chat panel without losing the conversation. */
+	expand() {
+		this.isOpen = true;
+		this.orbActive = false;
+	}
+
+	/** Collapse the full chat panel back into the floating orb. */
+	minimize() {
+		this.isOpen = false;
+		this.orbActive = true;
 	}
 
 	toggleLanguage() {
@@ -190,8 +232,7 @@ class VoiceAIStore {
 					const detected = WAKE_WORDS.some(w => transcript.includes(w));
 					if (detected) {
 						this.stopWakeWordListening();
-						this.open();
-						setTimeout(() => this.startListening(), 300);
+						this.openOrb();
 						return;
 					}
 				}
@@ -199,10 +240,10 @@ class VoiceAIStore {
 		};
 
 		this.wakeRecognition.onend = () => {
-			if (this.isWakeListening && !this.isOpen) {
+			if (this.isWakeListening && !this.sessionActive) {
 				if (this.wakeRetryTimeout) clearTimeout(this.wakeRetryTimeout);
 				this.wakeRetryTimeout = setTimeout(() => {
-					if (this.isWakeListening && !this.isOpen) {
+					if (this.isWakeListening && !this.sessionActive) {
 						try { this.wakeRecognition?.start(); } catch { /* will retry on next onend */ }
 					}
 				}, 200);
@@ -274,16 +315,19 @@ class VoiceAIStore {
 
 		this.recognition.onend = () => {
 			this.isListening = false;
+			this.stopAudioLevelMonitor();
 			if (this.transcript.trim()) {
+				this.lastInputWasVoice = true;
 				this.sendMessage(this.transcript.trim());
 			}
-			if (this.micPermission === 'granted' && !this.isOpen) {
+			if (this.micPermission === 'granted' && !this.sessionActive) {
 				this.startWakeWordListening();
 			}
 		};
 
 		this.recognition.onerror = (event: any) => {
 			this.isListening = false;
+			this.stopAudioLevelMonitor();
 			const err = event?.error;
 			if (err === 'not-allowed') {
 				this.micPermission = 'denied';
@@ -300,6 +344,7 @@ class VoiceAIStore {
 
 		try {
 			this.recognition.start();
+			this.startAudioLevelMonitor();
 		} catch {
 			this.error = this.language === 'bn'
 				? 'মাইক্রোফোন অ্যাক্সেস করা যায়নি'
@@ -310,6 +355,48 @@ class VoiceAIStore {
 	stopListening() {
 		this.isListening = false;
 		try { this.recognition?.stop(); } catch {}
+		this.stopAudioLevelMonitor();
+	}
+
+	/** Drives the orb's waveform animation with real mic volume while listening. */
+	private async startAudioLevelMonitor() {
+		if (this.audioCtx) return;
+		try {
+			this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			const AudioContextAPI = window.AudioContext || (window as any).webkitAudioContext;
+			this.audioCtx = new AudioContextAPI();
+			const source = this.audioCtx.createMediaStreamSource(this.micStream);
+			this.analyser = this.audioCtx.createAnalyser();
+			this.analyser.fftSize = 256;
+			this.analyser.smoothingTimeConstant = 0.6;
+			source.connect(this.analyser);
+
+			const data = new Uint8Array(this.analyser.frequencyBinCount);
+			const loop = () => {
+				if (!this.analyser) return;
+				this.analyser.getByteFrequencyData(data);
+				let sum = 0;
+				for (let i = 0; i < data.length; i++) sum += data[i];
+				this.audioLevel = Math.min(1, sum / data.length / 110);
+				this.levelRaf = requestAnimationFrame(loop);
+			};
+			loop();
+		} catch {
+			/* visualizer is cosmetic only; recognition still works without it */
+		}
+	}
+
+	private stopAudioLevelMonitor() {
+		if (this.levelRaf !== null) {
+			cancelAnimationFrame(this.levelRaf);
+			this.levelRaf = null;
+		}
+		this.analyser = null;
+		try { this.audioCtx?.close(); } catch {}
+		this.audioCtx = null;
+		try { this.micStream?.getTracks().forEach(t => t.stop()); } catch {}
+		this.micStream = null;
+		this.audioLevel = 0;
 	}
 
 	async sendMessage(text: string) {
@@ -365,7 +452,12 @@ class VoiceAIStore {
 	}
 
 	speak(text: string) {
-		if (!this.synthesis) return;
+		if (!this.synthesis) {
+			if (this.sessionActive && this.lastInputWasVoice) {
+				setTimeout(() => this.startListening(), 400);
+			}
+			return;
+		}
 
 		this.synthesis.cancel();
 
@@ -377,8 +469,18 @@ class VoiceAIStore {
 		utterance.pitch = 1.0;
 
 		utterance.onstart = () => { this.isSpeaking = true; };
-		utterance.onend = () => { this.isSpeaking = false; };
-		utterance.onerror = () => { this.isSpeaking = false; };
+		utterance.onend = () => {
+			this.isSpeaking = false;
+			if (this.sessionActive && !this.isProcessing && this.lastInputWasVoice) {
+				setTimeout(() => this.startListening(), 400);
+			}
+		};
+		utterance.onerror = () => {
+			this.isSpeaking = false;
+			if (this.sessionActive && !this.isProcessing && this.lastInputWasVoice) {
+				setTimeout(() => this.startListening(), 400);
+			}
+		};
 
 		this.synthesis.speak(utterance);
 	}

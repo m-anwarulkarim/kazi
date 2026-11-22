@@ -7,6 +7,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
+  import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import { normalizeBdPhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
   import {
@@ -176,7 +177,7 @@
 </script>
 
 <svelte:head>
-  <title>KAZI মার্চেন্ট রেজিস্ট্রেশন | রেস্তোরাঁ ও কিচেন পার্টনার সাইন আপ</title>
+  <title>{isBn ? "KAZI মার্চেন্ট রেজিস্ট্রেশন | রেস্তোরাঁ ও কিচেন পার্টনার সাইন আপ" : "KAZI Merchant Registration | Restaurant & Kitchen Sign Up"}</title>
 </svelte:head>
 
 <div
@@ -216,16 +217,22 @@
             >MERCHANT</span
           >
         </div>
-        <div class="text-[11px] text-slate-400">রেস্তোরাঁ ও লাইভ কিচেন পার্টনার</div>
+        <div class="text-[11px] text-slate-400">
+          {isBn ? "রেস্তোরাঁ ও লাইভ কিচেন পার্টনার" : "Restaurant & Live Kitchen Partner"}
+        </div>
       </div>
     </a>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2.5">
+      <LanguageSwitcher
+        variant="compact"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-amber-300 shadow-sm"
+      />
       <a
         href="/merchant/login"
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
-        <span>ইতিমধ্যে পার্টনার? লগইন</span>
+        <span>{isBn ? "ইতিমধ্যে পার্টনার? লগইন" : "Already a partner? Sign in"}</span>
         <ArrowRight class="w-3.5 h-3.5 text-amber-400" />
       </a>
     </div>
@@ -247,7 +254,7 @@
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold mb-3"
         >
           <Store class="w-4 h-4 text-amber-400" />
-          <span>নতুন মার্চেন্ট পার্টনার সাইন আপ</span>
+          <span>{isBn ? "নতুন মার্চেন্ট পার্টনার সাইন আপ" : "New Merchant Sign Up"}</span>
         </div>
         <h1 class="text-2xl font-black text-white tracking-tight">
           {isBn ? "আপনার ব্যবসা কাজী প্ল্যাটফর্মে যুক্ত করুন" : "Register Your Business on KAZI"}
@@ -590,6 +597,6 @@
 
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
-    <p>© 2026 KAZI SuperApp Merchant Network. সর্বস্বত্ব সংরক্ষিত।</p>
+    <p>© 2026 KAZI SuperApp Merchant Network. {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}</p>
   </footer>
 </div>

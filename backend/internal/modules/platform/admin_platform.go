@@ -10,6 +10,7 @@ import (
 	aimod "github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
+	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -28,6 +29,7 @@ type Handler struct {
 	smsProvider *sms.DynamicProvider
 	notifHub    *notification.NotificationHub
 	notifier    *handlers.Notifier
+	pusher      push.Sender
 }
 
 func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler {
@@ -38,6 +40,10 @@ func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler
 
 func (h *Handler) SetNotifHub(hub *notification.NotificationHub) {
 	h.notifHub = hub
+}
+
+func (h *Handler) SetPushSender(p push.Sender) {
+	h.pusher = p
 }
 
 func (h *Handler) SetSmartNotifEngine(engine *smartnotif.Engine) {
@@ -130,6 +136,13 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/smart-triggers/toggle", h.ToggleAdminSmartTriggers)
 		p.Put("/smart-triggers/config", h.SaveAdminSmartTriggersConfig)
 		p.Post("/smart-triggers/simulate", h.SimulateAdminSmartTrigger)
+
+		// Smart Geo-Events & Crowd Proximity Push Notifications (Method 1 + Method 3)
+		p.Get("/geo-events/overview", h.GetAdminGeoEventsOverview)
+		p.Post("/geo-events/estimate", h.EstimateGeoEventAudience)
+		p.Post("/geo-events", h.CreateAdminGeoEvent)
+		p.Post("/geo-events/{id}/dispatch", h.DispatchAdminGeoEvent)
+		p.Post("/geo-events/crowd-spike-promo", h.TriggerCrowdSpikePromo)
 
 		// Video Tutorials & Knowledge Academy Hub
 		p.Get("/tutorials", h.AdminGetTutorials)
