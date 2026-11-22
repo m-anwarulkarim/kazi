@@ -310,8 +310,52 @@ func (s *AIService) toolCreateSupportTicket(ctx context.Context, state *AgentSta
 	description, _ := args["description"].(string)
 	orderIDStr, _ := args["order_id"].(string)
 
-	if category == "" || subject == "" || description == "" {
-		return aicore.ToolResult{Name: "create_support_ticket", Error: "category, subject, and description are required"}, nil
+	if description == "" {
+		for _, key := range []string{"details", "reason", "issue", "message", "complaint", "desc"} {
+			if v, ok := args[key].(string); ok && v != "" {
+				description = v
+				break
+			}
+		}
+	}
+	if subject == "" {
+		for _, key := range []string{"title", "issue_type", "type"} {
+			if v, ok := args[key].(string); ok && v != "" {
+				subject = v
+				break
+			}
+		}
+	}
+
+	validCategories := map[string]string{
+		"driver":          "driver",
+		"rider":           "driver",
+		"delivery":        "driver",
+		"rider_issue":     "driver",
+		"rider_behavior":  "driver",
+		"driver_behavior": "driver",
+		"food":            "order_issue",
+		"food_quality":    "order_issue",
+		"order":           "order_issue",
+		"order_issue":     "order_issue",
+		"refund":          "refund",
+		"payment":         "payment",
+		"account":         "account",
+		"merchant":        "merchant",
+		"restaurant":      "merchant",
+		"other":           "other",
+	}
+	cat := strings.ToLower(strings.TrimSpace(category))
+	normalizedCat, ok := validCategories[cat]
+	if !ok {
+		normalizedCat = "other"
+	}
+
+	if subject == "" {
+		subject = "Customer issue: " + normalizedCat
+	}
+	if description == "" {
+		description = "Customer submitted support request"
 	}
 
 	ticketNumber := fmt.Sprintf("TKT-%s-%04d", time.Now().Format("20060102"), time.Now().UnixMilli()%10000)
@@ -327,14 +371,15 @@ func (s *AIService) toolCreateSupportTicket(ctx context.Context, state *AgentSta
 	if err := s.db.WithContext(ctx).Exec(`
 		INSERT INTO support_tickets (id, ticket_number, user_id, order_id, category, subject, description, priority, status, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, 'normal', 'open', NOW(), NOW())`,
-		ticketID, ticketNumber, state.UserID, orderPtr, category, subject, description,
+		ticketID, ticketNumber, state.UserID, orderPtr, normalizedCat, subject, description,
 	).Error; err != nil {
-		return aicore.ToolResult{Name: "create_support_ticket", Error: "Failed to create ticket"}, nil
+		return aicore.ToolResult{Name: "create_support_ticket", Error: "Failed to create ticket: " + err.Error()}, nil
 	}
 
 	data, _ := json.Marshal(map[string]any{
 		"ticket_id":     ticketID.String(),
 		"ticket_number": ticketNumber,
+		"category":      normalizedCat,
 		"status":        "open",
 	})
 	return aicore.ToolResult{Name: "create_support_ticket", Content: string(data)}, nil

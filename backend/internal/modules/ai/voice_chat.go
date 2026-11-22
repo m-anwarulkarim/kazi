@@ -141,7 +141,72 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 	if lat == 0 && lng == 0 {
 		lat, lng = 23.7461, 90.3742
 	}
-	result := s.processIntent(ctx, userID, req.Message, lang, lat, lng)
+
+	var result intentResult
+	var agentSuggestions []string
+
+	if s.provider != nil && s.provider.IsAvailable() {
+		state := &AgentState{
+			ConversationID: conv.ID,
+			UserID:         userID,
+			Lang:           lang,
+			Lat:            lat,
+			Lng:            lng,
+		}
+
+		// Restore pending cart from previous message if awaiting confirmation
+		var lastCartAction struct {
+			ActionPayload json.RawMessage `gorm:"column:action_payload"`
+		}
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT action_payload FROM ai_messages
+			WHERE conversation_id = ? AND role = 'assistant' AND action_type = 'cart_preview'
+			ORDER BY created_at DESC LIMIT 1`, conv.ID,
+		).Scan(&lastCartAction).Error; err == nil && len(lastCartAction.ActionPayload) > 0 {
+			var preview aicore.CartPreview
+			if err := json.Unmarshal(lastCartAction.ActionPayload, &preview); err != nil || preview.MerchantID == "" {
+				var wrapper struct {
+					Payload aicore.CartPreview `json:"payload"`
+				}
+				if err := json.Unmarshal(lastCartAction.ActionPayload, &wrapper); err == nil && wrapper.Payload.MerchantID != "" {
+					preview = wrapper.Payload
+				}
+			}
+
+			if preview.MerchantID != "" {
+				var orderedCount int64
+				s.db.WithContext(ctx).Raw(`
+					SELECT count(1) FROM ai_messages
+					WHERE conversation_id = ? AND role = 'assistant' AND action_type = 'order_confirmed'
+						AND created_at > (
+							SELECT created_at FROM ai_messages
+							WHERE conversation_id = ? AND role = 'assistant' AND action_type = 'cart_preview'
+							ORDER BY created_at DESC LIMIT 1
+						)`, conv.ID, conv.ID,
+				).Scan(&orderedCount)
+				if orderedCount == 0 {
+					state.PendingCart = &preview
+					state.AwaitingConfirm = true
+				}
+			}
+		}
+
+		agentResp, err := s.RunAgentLoop(ctx, state, req.Message)
+		if err == nil && agentResp != nil {
+			result = intentResult{
+				intent: agentResp.Intent,
+				reply:  agentResp.Reply,
+				action: agentResp.Action,
+				model:  s.provider.ModelName(),
+				status: "success",
+			}
+			agentSuggestions = agentResp.Suggestions
+		} else {
+			result = s.processIntent(ctx, userID, req.Message, lang, lat, lng)
+		}
+	} else {
+		result = s.processIntent(ctx, userID, req.Message, lang, lat, lng)
+	}
 
 	latency := int(time.Since(start).Milliseconds())
 
@@ -150,18 +215,23 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 		_ = s.cache.Set(ctx, "chat", req.Message, &aicore.ChatResponse{Content: result.reply, Model: result.model}, 2*time.Hour)
 	}
 
-	actionPayload, _ := json.Marshal(result.action)
+	var actionPayload []byte
+	var actionType *string
+	if result.action != nil {
+		actionType = &result.action.Type
+		if result.action.Payload != nil {
+			actionPayload, _ = json.Marshal(result.action.Payload)
+		}
+	}
 	intent := result.intent
 	assistantMsg := models.AIMessage{
 		ConversationID: conv.ID,
 		Role:           "assistant",
 		Content:        result.reply,
 		Intent:         &intent,
+		ActionType:     actionType,
 		ActionPayload:  json.RawMessage(actionPayload),
 		LatencyMs:      latency,
-	}
-	if result.action != nil {
-		assistantMsg.ActionType = &result.action.Type
 	}
 	s.db.WithContext(ctx).Create(&assistantMsg)
 
@@ -199,7 +269,10 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 		Reply:          result.reply,
 		Intent:         result.intent,
 		Action:         result.action,
-		Suggestions:    s.getSuggestions(result.intent, lang),
+		Suggestions:    agentSuggestions,
+	}
+	if len(resp.Suggestions) == 0 {
+		resp.Suggestions = s.getSuggestions(result.intent, lang)
 	}
 
 	return resp, nil
@@ -209,20 +282,42 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 	msg := strings.ToLower(message)
 
 	switch {
-	case containsAny(msg, []string{"ক্ষুধা", "খিদে", "hungry", "খাবার", "কিছু খাবো", "কি খাবো", "suggest", "recommend", "সাজেস্ট", "কি খেতে"}):
-		return s.handleFoodRecommendation(ctx, userID, msg, lang, lat, lng)
+	// 1. Order Cancellation & Refunds (Priority: Handle customer issues first)
+	case containsAny(msg, []string{"বাতিল", "cancel", "ক্যান্সেল", "বাদ দাও", "অর্ডার বাতিল"}):
+		return s.handleCancelIntent(ctx, userID, msg, lang)
 
-	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো", "আনো", "দেখান", "বের করো"}):
-		return s.handleSearch(ctx, msg, lang)
+	case containsAny(msg, []string{"রিফান্ড", "refund", "টাকা ফেরত", "ফেরত", "ক্ষতিপূরণ"}):
+		return s.handleRefundIntent(ctx, userID, lang)
 
+	case containsAny(msg, []string{"সমস্যা", "problem", "অভিযোগ", "complaint", "সাপোর্ট", "support", "টিকেট", "ticket", "খারাপ", "পচা", "ঠান্ডা", "দেরি"}):
+		return s.handleSupportIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"ট্র্যাক", "track", "কোথায়", "where", "স্ট্যাটাস", "status", "দেরি হচ্ছে"}):
+		return s.handleTrackOrder(ctx, userID, lang)
+
+	// 2. Order Confirmation
 	case containsAny(msg, []string{"হ্যাঁ", "yes", "কনফার্ম", "confirm", "অর্ডার দাও", "place order", "ঠিক আছে", "ok"}):
 		return s.handleOrderConfirmFromChat(ctx, userID, msg, lang)
 
+	// 3. Address & Profile
+	case containsAny(msg, []string{"ঠিকানা", "address", "অ্যাড্রেস", "লোকেশন চেঞ্জ"}):
+		return s.handleAddressIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"আবার অর্ডার", "reorder", "রিঅর্ডার", "আগের অর্ডার", "পুনরায়"}):
+		return s.handleReorderIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"প্রোফাইল", "profile", "নাম চেঞ্জ", "ইমেইল", "আমার তথ্য", "my info"}):
+		return s.handleProfileIntent(ctx, userID, lang)
+
+	// 4. Food Search & Discovery
+	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো", "আনো", "দেখান", "বের করো"}):
+		return s.handleSearch(ctx, msg, lang)
+
+	case containsAny(msg, []string{"ক্ষুধা", "খিদে", "hungry", "খাবার", "কিছু খাবো", "কি খাবো", "suggest", "recommend", "সাজেস্ট", "কি খেতে"}):
+		return s.handleFoodRecommendation(ctx, userID, msg, lang, lat, lng)
+
 	case containsAny(msg, []string{"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add"}):
 		return s.handleOrderIntent(ctx, userID, msg, lang)
-
-	case containsAny(msg, []string{"ট্র্যাক", "track", "কোথায়", "where", "স্ট্যাটাস", "status"}):
-		return s.handleTrackOrder(ctx, userID, lang)
 
 	case containsAny(msg, []string{"ট্রেন্ড", "trend", "জনপ্রিয়", "popular", "বেস্ট", "best", "টপ", "top"}):
 		return s.handleTrending(ctx, lang)
@@ -230,6 +325,7 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 	case containsAny(msg, []string{"অফার", "offer", "ছাড়", "discount", "কুপন", "coupon", "প্রমো", "promo"}):
 		return s.handleOffers(ctx, lang)
 
+	// 5. Conversational Basics
 	case containsAny(msg, []string{"হ্যালো", "hello", "হাই", "hi", "হেই", "hey", "আসসালামু", "সালাম"}):
 		return s.handleGreeting(lang)
 
@@ -241,24 +337,6 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 
 	case containsAny(msg, []string{"সাহায্য", "help", "কি করতে পারো", "কি পারো"}):
 		return s.handleHelp(lang)
-
-	case containsAny(msg, []string{"বাতিল", "cancel", "ক্যান্সেল"}):
-		return s.handleCancelIntent(ctx, userID, msg, lang)
-
-	case containsAny(msg, []string{"রিফান্ড", "refund", "টাকা ফেরত", "ফেরত"}):
-		return s.handleRefundIntent(ctx, userID, lang)
-
-	case containsAny(msg, []string{"ঠিকানা", "address", "অ্যাড্রেস", "লোকেশন চেঞ্জ"}):
-		return s.handleAddressIntent(ctx, userID, lang)
-
-	case containsAny(msg, []string{"সমস্যা", "problem", "অভিযোগ", "complaint", "সাপোর্ট", "support", "টিকেট", "ticket"}):
-		return s.handleSupportIntent(ctx, userID, lang)
-
-	case containsAny(msg, []string{"আবার অর্ডার", "reorder", "রিঅর্ডার", "আগের অর্ডার", "পুনরায়"}):
-		return s.handleReorderIntent(ctx, userID, lang)
-
-	case containsAny(msg, []string{"প্রোফাইল", "profile", "নাম চেঞ্জ", "ইমেইল", "আমার তথ্য", "my info"}):
-		return s.handleProfileIntent(ctx, userID, lang)
 
 	default:
 		return s.handleGeneralWithAI(ctx, msg, lang)
@@ -564,16 +642,28 @@ func (s *AIService) handleOrderIntent(ctx context.Context, userID uuid.UUID, msg
 }
 
 func extractOrderQuery(msg string) string {
-	removeWords := []string{
-		"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add", "করো", "করে", "দাও", "আনো",
-		"আমার", "আমাকে", "জন্য", "একটু", "দিন", "প্লিজ", "please", "get", "me", "want",
-		"চাই", "লাগবে", "i", "to", "some", "করতে",
+	stopWords := map[string]bool{
+		"অর্ডার": true, "order": true, "কার্ট": true, "cart": true, "যোগ": true, "add": true,
+		"করো": true, "করে": true, "দাও": true, "আনো": true, "আমার": true, "আমাকে": true,
+		"জন্য": true, "একটু": true, "দিন": true, "প্লিজ": true, "please": true, "get": true,
+		"me": true, "want": true, "চাই": true, "লাগবে": true, "i": true, "to": true,
+		"some": true, "করতে": true,
+		"can": true, "you": true, "food": true, "khabar": true, "khana": true,
+		"amar": true, "amake": true, "jonno": true, "ektu": true, "din": true,
+		"karo": true, "kore": true, "dao": true, "ano": true, "chai": true,
+		"lagbe": true, "the": true, "a": true, "an": true, "of": true, "for": true,
+		"my": true, "give": true, "bring": true, "need": true, "like": true,
+		"would": true, "could": true, "do": true, "korte": true,
+		"খাবার": true, "খানা": true,
 	}
-	result := msg
-	for _, w := range removeWords {
-		result = strings.ReplaceAll(result, w, "")
+	words := strings.Fields(msg)
+	var kept []string
+	for _, w := range words {
+		if !stopWords[w] {
+			kept = append(kept, w)
+		}
 	}
-	return strings.TrimSpace(result)
+	return strings.TrimSpace(strings.Join(kept, " "))
 }
 
 func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, lang string, cartPayload interface{}) intentResult {
@@ -654,6 +744,20 @@ func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, la
 		INSERT INTO ai_order_audit (id, user_id, order_id, action, tool_name, spending_amount, user_confirmed, status, created_at)
 		VALUES (gen_random_uuid(), ?, ?, 'place_order', 'ai_agent', ?, true, 'completed', now())`,
 		userID, orderID, int64(total*100),
+	)
+
+	s.db.WithContext(ctx).Exec(`
+		INSERT INTO ai_audit_logs (
+			id, user_id, user_role, feature, provider, model,
+			prompt_preview, response_preview, tokens_in, tokens_out,
+			latency_ms, cached, flagged, flag_reason, status, created_at
+		) VALUES (
+			gen_random_uuid(), ?, 'customer', 'order_placed', 'intent_engine', 'intent_engine',
+			?, ?, 0, 0, 0, false, false, NULL, 'success', now()
+		)`,
+		userID,
+		fmt.Sprintf("order_id=%s total=%.0f", orderID, total),
+		fmt.Sprintf("order_number=%s confirmed=true", orderNumber),
 	)
 
 	var sb strings.Builder

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	DefaultGeminiModel = "gemini-2.0-flash"
+	DefaultGeminiModel = "gemini-flash-lite-latest"
 )
 
 // GeminiProvider implements AIProvider using the official google.golang.org/genai SDK.
@@ -88,6 +88,9 @@ func (g *GeminiProvider) Chat(ctx context.Context, req ChatRequest) (*ChatRespon
 	}
 
 	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, config)
+	if err != nil && g.model != DefaultGeminiModel {
+		resp, err = g.client.Models.GenerateContent(ctx, DefaultGeminiModel, contents, config)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("gemini generate content failed: %w", err)
 	}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher } from "svelte";
 
   interface MenuItem {
     id: string;
@@ -12,7 +12,7 @@
 
   let {
     items = [],
-    merchantName = ''
+    merchantName = "",
   }: {
     items?: MenuItem[];
     merchantName?: string;
@@ -44,21 +44,23 @@
 
   function addToCart() {
     const selected = items
-      .filter(i => selectedItems.has(i.id))
-      .map(i => ({
+      .filter((i) => selectedItems.has(i.id))
+      .map((i) => ({
         product_id: i.id,
         product_name: i.name,
         quantity: selectedItems.get(i.id) || 1,
         unit_price: i.price,
       }));
-    dispatch('addToCart', selected);
+    dispatch("addToCart", selected);
   }
 
   function formatPrice(amount: number): string {
     return `৳${amount.toFixed(0)}`;
   }
 
-  let totalSelected = $derived(Array.from(selectedItems.values()).reduce((s, q) => s + q, 0));
+  let totalSelected = $derived(
+    Array.from(selectedItems.values()).reduce((s, q) => s + q, 0),
+  );
 </script>
 
 <div class="menu-container">
@@ -79,9 +81,13 @@
         </div>
         {#if selectedItems.has(item.id)}
           <div class="qty-control" on:click|stopPropagation>
-            <button class="qty-btn" on:click={() => updateQty(item.id, -1)}>−</button>
+            <button class="qty-btn" on:click={() => updateQty(item.id, -1)}
+              >−</button
+            >
             <span class="qty">{selectedItems.get(item.id)}</span>
-            <button class="qty-btn" on:click={() => updateQty(item.id, 1)}>+</button>
+            <button class="qty-btn" on:click={() => updateQty(item.id, 1)}
+              >+</button
+            >
           </div>
         {/if}
       </button>

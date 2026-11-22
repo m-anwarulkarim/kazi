@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 const (
@@ -18,25 +19,53 @@ const (
 	maxOrderAmountBDT  = 5000
 	defaultDeliveryFee = 6000 // 60 BDT in paisa
 
-	agentSystemPrompt = `You are KAZI AI Agent, an intelligent food ordering assistant for KAZI SuperApp in Bangladesh.
-You can search restaurants, view menus, check user preferences, build carts, and place orders.
+	agentSystemPrompt = `You are KAZI AI Agent, the intelligent autonomous assistant for KAZI SuperApp in Bangladesh.
+You assist customers with everything: discovering restaurants, exploring menus, ordering food, tracking orders, canceling orders, requesting refunds, filing complaints, and managing addresses.
 
-When you need to call a tool, output EXACTLY one JSON block per tool in this format:
+When you need to perform an action or fetch information, output one or more tool calls in this exact JSON format:
 ` + "```" + `tool
-{"name": "tool_name", "args": {"key": "value"}}
+{"name": "tool_name", "args": {"param1": "value1"}}
 ` + "```" + `
 
-RULES:
-1. Always check user preferences first to personalize recommendations
-2. When user asks to order, search for matching restaurants near them
-3. Show menu items with prices before building a cart
-4. ALWAYS show cart preview and get explicit confirmation before placing order
-5. Never place an order without user saying "confirm", "হ্যাঁ", "yes", "কনফার্ম", "অর্ডার দাও"
-6. Respond in Bengali by default, English if the user writes in English
-7. Maximum spending limit per AI order: 5000 BDT
-8. If unsure, ask the user to clarify
+AVAILABLE TOOLS:
+1. Food Discovery & Ordering:
+- search_restaurants: {"query": "biryani or merchant name", "lat": 23.75, "lng": 90.38, "limit": 5} -> Search restaurants and dishes near the user.
+- get_menu: {"merchant_id": "uuid"} -> View restaurant menu items with IDs, Bengali names, and prices.
+- get_user_preferences: {} -> Check user food history, dietary preferences.
+- build_cart: {"merchant_id": "uuid", "items": [{"product_id": "uuid", "quantity": 1}]} -> Create cart preview. ALWAYS call this before placing order so user sees the total!
+- place_order: {} -> Trigger final order placement. ONLY call this when user explicitly confirms ("হ্যাঁ", "yes", "অর্ডার দাও", "confirm").
+- get_user_address: {} -> Fetch user's saved addresses.
 
-Available tools: search_restaurants, get_menu, get_user_preferences, build_cart, place_order, get_user_address`
+2. Problem Solving & Customer Support:
+- get_order_status: {"order_number": "optional"} -> Check status, items, rider, and ETA of latest or specified order.
+- list_my_orders: {"limit": 5, "status": "optional"} -> View past order history.
+- cancel_order: {"order_id": "uuid", "reason": "reason"} -> Cancel a pending or confirmed order.
+- request_refund: {"order_id": "uuid", "reason": "detailed reason"} -> Submit official refund request for cold, wrong, bad food, or cancelled order.
+- create_support_ticket: {"category": "driver|food|payment|other", "subject": "title", "description": "details", "order_id": "optional"} -> File official complaint or support ticket.
+- update_delivery_address: {"full_address": "Dhaka...", "label": "Home", "lat": 23.75, "lng": 90.38} -> Add or update address.
+- update_profile: {"full_name": "name", "email": "email", "locale": "bn|en"} -> Update user profile.
+- reorder: {"order_id": "uuid"} -> Re-order all items from a past order.
+- apply_coupon: {"code": "PROMOCODE", "order_amount": 500} -> Verify and apply discount coupon.
+
+RULES & BEHAVIOR:
+1. Autonomous & Intelligent: Understand natural Bengali (বাংলা), Banglish, and English without requiring exact keywords.
+2. Empathy & Problem Solving:
+   - If user reports an issue (e.g., bad food, cold delivery, missing items, spilled food, bad rider behavior), be empathetic and apologetic.
+   - Use 'get_order_status' or 'list_my_orders' to look up their order immediately.
+   - For food quality/delivery issues, use 'request_refund' with the order ID and reason.
+   - For rider behavior or service complaints, use 'create_support_ticket' with category "driver" or "food".
+3. Food Ordering:
+   - When user asks to order, find restaurants/food using 'search_restaurants'.
+   - View menu with 'get_menu' to find product IDs.
+   - Build cart with 'build_cart' to calculate prices and generate cart preview for the user.
+   - ALWAYS show cart preview and ask for user confirmation before calling 'place_order'.
+   - Maximum spending limit per AI order: 5000 BDT.
+4. Cancellation:
+   - When user wants to cancel an order, check their active order first with 'get_order_status'.
+   - If in pending/confirmed status, cancel it with 'cancel_order'.
+5. Language & Tone:
+   - Respond in Bengali by default, or English if user speaks English.
+   - Be helpful, polite, and reassuring.`
 )
 
 // AgentState tracks the multi-turn agent conversation state.
@@ -61,9 +90,9 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if isRejection(userMessage) {
 			state.PendingCart = nil
 			state.AwaitingConfirm = false
-			reply := "ঠিক আছে, অর্ডার বাতিল করলাম। অন্য কিছু অর্ডার করতে চাইলে বলুন!"
+			reply := "ঠিক আছে, অর্ডারটি বাতিল করা হয়েছে। আপনি চাইলে অন্য কিছু অর্ডার করতে পারেন অথবা অন্য কোনো বিষয়ে সাহায্য করতে পারি!"
 			if state.Lang == "en" {
-				reply = "OK, cancelled the order. Tell me if you want to order something else!"
+				reply = "Understood, order cancelled. Let me know if you would like to order something else or need help!"
 			}
 			return &ChatResponse{
 				ConversationID: state.ConversationID.String(),
@@ -77,71 +106,90 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 	prefSummary := s.GetPreferenceSummary(ctx, state.UserID, state.Lang)
 	systemPrompt := agentSystemPrompt
 	if prefSummary != "" {
-		systemPrompt += "\n\nUser preferences: " + prefSummary
+		systemPrompt += "\n\nUser food preferences & history: " + prefSummary
 	}
 
-	chatReq := aicore.ChatRequest{
-		SystemPrompt: systemPrompt,
-		Messages: []aicore.Message{
-			{Role: "user", Content: userMessage},
-		},
-		MaxTokens:   1024,
-		Temperature: 0.3,
+	// Load recent conversation history for rich context
+	var pastMessages []models.AIMessage
+	if state.ConversationID != uuid.Nil {
+		s.db.WithContext(ctx).Where("conversation_id = ?", state.ConversationID).
+			Order("created_at asc").Limit(6).Find(&pastMessages)
 	}
 
-	resp, err := s.provider.Chat(ctx, chatReq)
-	if err != nil {
-		return nil, fmt.Errorf("agent chat: %w", err)
+	chatMessages := make([]aicore.Message, 0, len(pastMessages)+1)
+	for _, pm := range pastMessages {
+		if strings.TrimSpace(pm.Content) == "" {
+			continue
+		}
+		role := "user"
+		if pm.Role == "assistant" || pm.Role == "model" {
+			role = "model"
+		}
+		chatMessages = append(chatMessages, aicore.Message{Role: role, Content: pm.Content})
 	}
+	chatMessages = append(chatMessages, aicore.Message{Role: "user", Content: userMessage})
 
-	toolCalls := extractToolCalls(resp.Content)
-	if len(toolCalls) == 0 {
-		return &ChatResponse{
-			ConversationID: state.ConversationID.String(),
-			Reply:          resp.Content,
-			Intent:         "agent_response",
-		}, nil
-	}
-
-	var results []aicore.ToolResult
 	var lastAction *ChatAction
-	for _, tc := range toolCalls {
-		result, action := s.executeAgentTool(ctx, state, tc)
-		results = append(results, result)
-		if action != nil {
-			lastAction = action
+	var allResults []aicore.ToolResult
+	var finalContent string
+
+	for iter := 0; iter < maxAgentIterations; iter++ {
+		chatReq := aicore.ChatRequest{
+			SystemPrompt: systemPrompt,
+			Messages:     chatMessages,
+			MaxTokens:    1024,
+			Temperature:  0.3,
 		}
-		s.recordToolAudit(ctx, state, tc, result)
-	}
 
-	var resultSummary strings.Builder
-	for _, r := range results {
-		if r.Error != "" {
-			resultSummary.WriteString(fmt.Sprintf("[Tool %s error: %s]\n", r.Name, r.Error))
-		} else {
-			resultSummary.WriteString(fmt.Sprintf("[Tool %s result: %s]\n", r.Name, r.Content))
+		resp, err := s.provider.Chat(ctx, chatReq)
+		if err != nil {
+			if len(allResults) > 0 {
+				return s.buildFallbackResponse(state, allResults, lastAction), nil
+			}
+			return nil, fmt.Errorf("agent chat: %w", err)
 		}
+
+		finalContent = resp.Content
+		toolCalls := extractToolCalls(resp.Content)
+		if len(toolCalls) == 0 {
+			// Model responded directly with natural language
+			break
+		}
+
+		// Execute tool calls
+		var resultSummary strings.Builder
+		for _, tc := range toolCalls {
+			result, action := s.executeAgentTool(ctx, state, tc)
+			allResults = append(allResults, result)
+			if action != nil {
+				lastAction = action
+			}
+			s.recordToolAudit(ctx, state, tc, result)
+			if result.Error != "" {
+				resultSummary.WriteString(fmt.Sprintf("[Tool %s error: %s]\n", result.Name, result.Error))
+			} else {
+				resultSummary.WriteString(fmt.Sprintf("[Tool %s result: %s]\n", result.Name, result.Content))
+			}
+		}
+
+		// Append turn for next iteration so model sees tool results
+		chatMessages = append(chatMessages,
+			aicore.Message{Role: "model", Content: resp.Content},
+			aicore.Message{
+				Role:    "user",
+				Content: "Tool execution results:\n" + resultSummary.String() + "\nNow provide a complete, friendly, and natural response to the user in " + state.Lang + ". If another tool is necessary to fulfill the request, call that tool.",
+			},
+		)
 	}
 
-	followUp := aicore.ChatRequest{
-		SystemPrompt: systemPrompt,
-		Messages: []aicore.Message{
-			{Role: "user", Content: userMessage},
-			{Role: "model", Content: resp.Content},
-			{Role: "user", Content: "Tool results:\n" + resultSummary.String() + "\nBased on these results, respond to the user naturally in " + state.Lang + "."},
-		},
-		MaxTokens:   1024,
-		Temperature: 0.4,
-	}
-
-	finalResp, err := s.provider.Chat(ctx, followUp)
-	if err != nil {
-		return s.buildFallbackResponse(state, results, lastAction), nil
+	cleanReply := cleanAgentReply(finalContent)
+	if strings.TrimSpace(cleanReply) == "" && len(allResults) > 0 {
+		return s.buildFallbackResponse(state, allResults, lastAction), nil
 	}
 
 	chatResp := &ChatResponse{
 		ConversationID: state.ConversationID.String(),
-		Reply:          finalResp.Content,
+		Reply:          cleanReply,
 		Intent:         "agent_response",
 		Action:         lastAction,
 	}
@@ -150,7 +198,13 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if state.Lang == "en" {
 			chatResp.Suggestions = []string{"Yes, place order", "No, cancel", "Change items"}
 		} else {
-			chatResp.Suggestions = []string{"হ্যাঁ, অর্ডার দাও", "না, বাতিল", "আইটেম বদলাও"}
+			chatResp.Suggestions = []string{"হ্যাঁ, কনফার্ম করো", "না, বাতিল", "অন্য কিছু চাই"}
+		}
+	} else if lastAction != nil && lastAction.Type == "show_restaurants" {
+		if state.Lang == "en" {
+			chatResp.Suggestions = []string{"Show menu", "View trending", "Filter by rating"}
+		} else {
+			chatResp.Suggestions = []string{"মেনু দেখাও", "জনপ্রিয় খাবার", "বেস্ট রেটিং"}
 		}
 	}
 
@@ -231,10 +285,10 @@ func (s *AIService) toolSearchRestaurants(ctx context.Context, state *AgentState
 		FROM merchants m
 		LEFT JOIN products p ON p.merchant_id = m.id AND p.deleted_at IS NULL
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
-			AND (m.business_name ILIKE ? OR COALESCE(p.name, '') ILIKE ?)
+			AND (m.business_name ILIKE ? OR COALESCE(p.name, '') ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ? OR COALESCE(m.business_type, '') ILIKE ?)
 		ORDER BY distance_km ASC
 		LIMIT ?
-	`, lng, lng, lat, "%"+query+"%", "%"+query+"%", limit).Scan(&rows).Error
+	`, lng, lng, lat, "%"+query+"%", "%"+query+"%", "%"+query+"%", "%"+query+"%", limit).Scan(&rows).Error
 
 	if err != nil {
 		return aicore.ToolResult{Name: "search_restaurants", Error: "search failed: " + err.Error()}, nil
@@ -609,21 +663,47 @@ func isRejection(msg string) bool {
 	return false
 }
 
-var toolCallRe = regexp.MustCompile("(?s)```(?:tool|json)\\s*\\n(\\{.*?\\})\\s*\\n```")
+var (
+	toolBlockRe = regexp.MustCompile("(?s)```(?:tool|json)?\\s*\\n?(\\{[^{}]*\"name\"\\s*:[^{}]*\\})\\s*\\n?```")
+	rawToolRe   = regexp.MustCompile("(?s)(\\{\\s*\"name\"\\s*:\\s*\"[^\"]+\"\\s*,\\s*\"args\"\\s*:\\s*\\{.*?\\}\\s*\\})")
+)
 
 func extractToolCalls(text string) []aicore.ToolCall {
-	matches := toolCallRe.FindAllStringSubmatch(text, maxAgentIterations)
 	var calls []aicore.ToolCall
+	seen := make(map[string]bool)
+
+	// 1. Check for markdown tool / json code blocks
+	matches := toolBlockRe.FindAllStringSubmatch(text, maxAgentIterations)
 	for _, m := range matches {
 		if len(m) < 2 {
 			continue
 		}
 		var tc aicore.ToolCall
 		if err := json.Unmarshal([]byte(m[1]), &tc); err == nil && tc.Name != "" {
-			calls = append(calls, tc)
+			key := tc.Name + fmt.Sprint(tc.Args)
+			if !seen[key] {
+				seen[key] = true
+				calls = append(calls, tc)
+			}
 		}
 	}
 
+	// 2. Check for raw JSON tool structures in text
+	if len(calls) == 0 {
+		rawMatches := rawToolRe.FindAllString(text, maxAgentIterations)
+		for _, m := range rawMatches {
+			var tc aicore.ToolCall
+			if err := json.Unmarshal([]byte(m), &tc); err == nil && tc.Name != "" {
+				key := tc.Name + fmt.Sprint(tc.Args)
+				if !seen[key] {
+					seen[key] = true
+					calls = append(calls, tc)
+				}
+			}
+		}
+	}
+
+	// 3. Fallback: whole trimmed text is a JSON object
 	if len(calls) == 0 {
 		var tc aicore.ToolCall
 		trimmed := strings.TrimSpace(text)
@@ -635,6 +715,12 @@ func extractToolCalls(text string) []aicore.ToolCall {
 	}
 
 	return calls
+}
+
+func cleanAgentReply(text string) string {
+	cleaned := toolBlockRe.ReplaceAllString(text, "")
+	cleaned = rawToolRe.ReplaceAllString(cleaned, "")
+	return strings.TrimSpace(cleaned)
 }
 
 func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.ToolResult, action *ChatAction) *ChatResponse {
@@ -704,6 +790,20 @@ func (s *AIService) recordToolAudit(ctx context.Context, state *AgentState, tc a
 
 func (s *AIService) recordOrderAudit(ctx context.Context, state *AgentState, orderID uuid.UUID, orderNumber string, cart *aicore.CartPreview) {
 	cartJSON, _ := json.Marshal(cart)
+	_ = s.db.WithContext(ctx).Exec(`
+		INSERT INTO ai_order_audit (
+			id, user_id, order_id, conversation_id, action, tool_name,
+			tool_input, tool_output, ai_confidence, spending_amount, user_confirmed, status, created_at
+		) VALUES (
+			gen_random_uuid(), ?, ?, ?, 'place_order', 'agent',
+			?, ?, 1.0, ?, true, 'completed', now()
+		)`,
+		state.UserID, orderID, state.ConversationID,
+		cartJSON,
+		fmt.Sprintf(`{"order_id":"%s","order_number":"%s","total":%.0f}`, orderID, orderNumber, cart.Total),
+		int64(cart.Total*100),
+	).Error
+
 	_ = s.db.WithContext(ctx).Exec(`
 		INSERT INTO ai_audit_logs (
 			id, user_id, user_role, feature, provider, model,
