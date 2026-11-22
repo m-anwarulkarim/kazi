@@ -419,6 +419,14 @@ func main() {
 				sub.Post("/{id}/confirm", logisticsHandler.AdminConfirmCashDeposit)
 				sub.Post("/{id}/reject", logisticsHandler.AdminRejectCashDeposit)
 			})
+
+			r.Route("/rider-shifts", func(sub chi.Router) {
+				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+				sub.Get("/overview", logisticsHandler.AdminGetShiftsOverview)
+				sub.Get("/cancellations", logisticsHandler.AdminListShiftCancellations)
+				sub.Post("/cancellations/{id}/approve", logisticsHandler.AdminApproveShiftCancellation)
+				sub.Post("/cancellations/{id}/reject", logisticsHandler.AdminRejectShiftCancellation)
+			})
 		})
 
 		api.Route("/merchant", func(r chi.Router) {

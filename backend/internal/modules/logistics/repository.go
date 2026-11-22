@@ -33,7 +33,11 @@ type LogisticsRepository interface {
 	EnsureUpcomingShiftSlots(ctx context.Context, dates []time.Time) error
 	ListShiftSlotsForDriver(ctx context.Context, driverID uuid.UUID, todayDate, tomorrowDate time.Time) ([]ShiftSlotResponse, error)
 	BookShiftSlot(ctx context.Context, driverID, slotID uuid.UUID) (*ShiftSlotResponse, error)
+	RequestShiftCancellation(ctx context.Context, driverID, slotID uuid.UUID, reason string) error
 	CancelShiftBooking(ctx context.Context, driverID, slotID uuid.UUID) error
+	ListShiftCancellationsForAdmin(ctx context.Context, statusFilter string) ([]AdminShiftCancellationItem, error)
+	ReviewShiftCancellation(ctx context.Context, bookingID, adminUserID uuid.UUID, approve bool, notes string) (*AdminShiftCancellationItem, error)
+	GetAdminShiftsOverview(ctx context.Context) (*AdminShiftsOverviewResponse, error)
 
 	// Onboarding
 	CreateOnboardingApplication(ctx context.Context, app *models.DriverOnboardingApplication) error

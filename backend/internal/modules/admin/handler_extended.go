@@ -61,11 +61,6 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.Put("/support-tickets/{id}", h.UpdateSupportTicket)
 		r.Post("/support-tickets/{id}/reply", h.ReplyToTicket)
 
-		r.Get("/banners", h.GetBanners)
-		r.Post("/banners", h.CreateBanner)
-		r.Put("/banners/{id}", h.UpdateBanner)
-		r.Delete("/banners/{id}", h.DeleteBanner)
-
 		r.Get("/campaigns", h.GetCampaigns)
 		r.Post("/campaigns", h.CreateCampaign)
 		r.Put("/campaigns/{id}", h.UpdateCampaign)
@@ -550,63 +545,6 @@ func (h *AdminHandler) ReplyToTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Reply sent", map[string]string{"status": "replied"})
-}
-
-// ── Banners ─────────────────────────────────────────────────────────
-
-func (h *AdminHandler) GetBanners(w http.ResponseWriter, r *http.Request) {
-	banners, err := h.service.GetBanners(r.Context())
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banners retrieved", banners)
-}
-
-func (h *AdminHandler) CreateBanner(w http.ResponseWriter, r *http.Request) {
-	var req CreateBannerRequest
-	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	userID := middleware.GetUserID(r)
-	b, err := h.service.CreateBanner(r.Context(), &req, userID)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusCreated, "Banner created", b)
-}
-
-func (h *AdminHandler) UpdateBanner(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	var req UpdateBannerRequest
-	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := h.service.UpdateBanner(r.Context(), id, &req); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banner updated", map[string]string{"status": "updated"})
-}
-
-func (h *AdminHandler) DeleteBanner(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	if err := h.service.DeleteBanner(r.Context(), id); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banner deleted", map[string]string{"status": "deleted"})
 }
 
 // ── Campaigns ───────────────────────────────────────────────────────

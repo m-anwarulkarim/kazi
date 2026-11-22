@@ -40,12 +40,6 @@ type OrderService interface {
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
 
-	GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error)
-	CreateBanner(ctx context.Context, req *CreatePromoBannerRequest) (*PromoBanner, error)
-	UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdatePromoBannerRequest) (*PromoBanner, error)
-	DeleteBanner(ctx context.Context, id uuid.UUID) error
-	TrackBannerClick(ctx context.Context, id uuid.UUID) error
-
 	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
 	GetActiveCampaigns(ctx context.Context) ([]models.Coupon, error)
 
@@ -650,79 +644,6 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 	}
 
 	return review, nil
-}
-
-func (s *orderService) GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error) {
-	return s.repo.GetActiveBanners(ctx, position)
-}
-
-func (s *orderService) CreateBanner(ctx context.Context, req *CreatePromoBannerRequest) (*PromoBanner, error) {
-	banner := &PromoBanner{
-		Title:      req.Title,
-		Subtitle:   StrPtr(req.Subtitle),
-		ImageURL:   req.ImageURL,
-		LinkURL:    StrPtr(req.LinkURL),
-		CouponCode: StrPtr(req.CouponCode),
-		Position:   req.Position,
-		BgGradient: StrPtr(req.BgGradient),
-		Priority:   req.Priority,
-		IsActive:   req.IsActive,
-		StartsAt:   req.StartsAt,
-		EndsAt:     req.EndsAt,
-	}
-	if banner.Position == "" {
-		banner.Position = BannerPositionHero
-	}
-	if err := s.repo.CreateBanner(ctx, banner); err != nil {
-		return nil, fmt.Errorf("failed to create banner: %w", err)
-	}
-	return banner, nil
-}
-
-func (s *orderService) UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdatePromoBannerRequest) (*PromoBanner, error) {
-	banner, err := s.repo.GetBannerByID(ctx, id)
-	if err != nil || banner == nil {
-		return nil, errors.New("banner not found")
-	}
-	if req.Title != "" {
-		banner.Title = req.Title
-	}
-	if req.ImageURL != "" {
-		banner.ImageURL = req.ImageURL
-	}
-	if req.Subtitle != "" {
-		banner.Subtitle = &req.Subtitle
-	}
-	if req.LinkURL != "" {
-		banner.LinkURL = &req.LinkURL
-	}
-	if req.Position != "" {
-		banner.Position = req.Position
-	}
-	if req.Priority != nil {
-		banner.Priority = *req.Priority
-	}
-	if req.IsActive != nil {
-		banner.IsActive = *req.IsActive
-	}
-	if req.StartsAt != nil {
-		banner.StartsAt = req.StartsAt
-	}
-	if req.EndsAt != nil {
-		banner.EndsAt = req.EndsAt
-	}
-	if err := s.repo.UpdateBanner(ctx, banner); err != nil {
-		return nil, fmt.Errorf("failed to update banner: %w", err)
-	}
-	return banner, nil
-}
-
-func (s *orderService) DeleteBanner(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteBanner(ctx, id)
-}
-
-func (s *orderService) TrackBannerClick(ctx context.Context, id uuid.UUID) error {
-	return s.repo.IncrementBannerClick(ctx, id)
 }
 
 func (s *orderService) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {

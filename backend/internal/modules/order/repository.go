@@ -35,13 +35,6 @@ type OrderRepository interface {
 	CreateReview(ctx context.Context, review *models.Review) error
 	GetReviewsByTarget(ctx context.Context, targetType string, targetID uuid.UUID, limit, offset int) ([]models.Review, error)
 
-	GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error)
-	GetBannerByID(ctx context.Context, id uuid.UUID) (*PromoBanner, error)
-	CreateBanner(ctx context.Context, banner *PromoBanner) error
-	UpdateBanner(ctx context.Context, banner *PromoBanner) error
-	DeleteBanner(ctx context.Context, id uuid.UUID) error
-	IncrementBannerClick(ctx context.Context, id uuid.UUID) error
-
 	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
 	CreateFlashSale(ctx context.Context, sale *models.FlashSale) error
 
@@ -399,46 +392,6 @@ func (r *orderRepository) GetReviewsByTarget(ctx context.Context, targetType str
 	err := r.db.WithContext(ctx).Where("target_type = ? AND target_id = ?", targetType, targetID).
 		Order("created_at DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
-}
-
-// Promo Banners
-
-func (r *orderRepository) GetActiveBanners(ctx context.Context, position string) ([]PromoBanner, error) {
-	var banners []PromoBanner
-	query := r.db.WithContext(ctx).Where("is_active = ? AND deleted_at IS NULL", true)
-	if position != "" {
-		query = query.Where("position = ?", position)
-	}
-	query = query.Where("(starts_at IS NULL OR starts_at <= NOW())").
-		Where("(ends_at IS NULL OR ends_at >= NOW())")
-	err := query.Order("priority DESC").Find(&banners).Error
-	return banners, err
-}
-
-func (r *orderRepository) GetBannerByID(ctx context.Context, id uuid.UUID) (*PromoBanner, error) {
-	var banner PromoBanner
-	err := r.db.WithContext(ctx).Where("deleted_at IS NULL").First(&banner, "id = ?", id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &banner, err
-}
-
-func (r *orderRepository) CreateBanner(ctx context.Context, banner *PromoBanner) error {
-	return r.db.WithContext(ctx).Create(banner).Error
-}
-
-func (r *orderRepository) UpdateBanner(ctx context.Context, banner *PromoBanner) error {
-	return r.db.WithContext(ctx).Save(banner).Error
-}
-
-func (r *orderRepository) DeleteBanner(ctx context.Context, id uuid.UUID) error {
-	return r.db.WithContext(ctx).Model(&PromoBanner{}).Where("id = ?", id).Update("deleted_at", time.Now()).Error
-}
-
-func (r *orderRepository) IncrementBannerClick(ctx context.Context, id uuid.UUID) error {
-	return r.db.WithContext(ctx).Model(&PromoBanner{}).Where("id = ?", id).
-		Update("click_count", gorm.Expr("click_count + 1")).Error
 }
 
 // Flash Sales

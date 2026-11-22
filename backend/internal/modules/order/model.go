@@ -49,33 +49,7 @@ const (
 	RefundStatusApproved = "approved"
 	RefundStatusRejected = "rejected"
 
-	BannerPositionHero     = "HERO_CAROUSEL"
-	BannerPositionMidPage  = "MID_PAGE"
-	BannerPositionCategory = "CATEGORY_TOP"
-	BannerPositionCheckout = "CHECKOUT"
 )
-
-type PromoBanner struct {
-	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Title      string     `gorm:"size:150;not null" json:"title"`
-	Subtitle   *string    `gorm:"size:255" json:"subtitle,omitempty"`
-	ImageURL   string     `gorm:"size:500;not null" json:"image_url"`
-	LinkURL    *string    `gorm:"size:500" json:"link_url,omitempty"`
-	CouponCode *string    `gorm:"size:50" json:"coupon_code,omitempty"`
-	Position   string     `gorm:"size:30;default:'HERO_CAROUSEL'" json:"position"`
-	BgGradient *string    `gorm:"size:255" json:"bg_gradient,omitempty"`
-	Priority   int        `gorm:"default:0" json:"priority"`
-	IsActive   bool       `gorm:"default:true" json:"is_active"`
-	StartsAt   *time.Time `json:"starts_at,omitempty"`
-	EndsAt     *time.Time `json:"ends_at,omitempty"`
-	ClickCount int64      `gorm:"default:0" json:"click_count"`
-	ViewCount  int64      `gorm:"default:0" json:"view_count"`
-	CreatedAt  time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt  time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt  *time.Time `gorm:"index" json:"-"`
-}
-
-func (PromoBanner) TableName() string { return "promo_banners" }
 
 func ToPaisa(amount float64) int64 {
 	return int64(amount * 100)

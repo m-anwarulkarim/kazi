@@ -168,29 +168,70 @@ type HeatmapPoint struct {
 // ── Shift Booking ───────────────────────────────────────────────────
 
 type ShiftSlotResponse struct {
-	ID              uuid.UUID  `json:"id"`
-	ZoneID          *uuid.UUID `json:"zone_id,omitempty"`
-	ZoneName        string     `json:"zone_name"`
-	ShiftDate       string     `json:"shift_date"` // YYYY-MM-DD (BST)
-	DayKey          string     `json:"day_key"`    // today | tomorrow
-	Title           string     `json:"title"`
-	TitleBn         string     `json:"title_bn"`
-	StartTime       string     `json:"start_time"` // HH:MM
-	EndTime         string     `json:"end_time"`   // HH:MM
-	BonusAmount     int64      `json:"bonus_amount"`
-	SurgeMultiplier float64    `json:"surge_multiplier"`
-	IsPeak          bool       `json:"is_peak"`
-	MaxCapacity     int        `json:"max_capacity"`
-	BookedCount     int        `json:"booked_count"`
-	SpotsLeft       int        `json:"spots_left"`
-	IsBooked        bool       `json:"is_booked"`
-	BookingID       *uuid.UUID `json:"booking_id,omitempty"`
+	ID                 uuid.UUID  `json:"id"`
+	ZoneID             *uuid.UUID `json:"zone_id,omitempty"`
+	ZoneName           string     `json:"zone_name"`
+	ShiftDate          string     `json:"shift_date"` // YYYY-MM-DD (BST)
+	DayKey             string     `json:"day_key"`    // today | tomorrow
+	Title              string     `json:"title"`
+	TitleBn            string     `json:"title_bn"`
+	StartTime          string     `json:"start_time"` // HH:MM
+	EndTime            string     `json:"end_time"`   // HH:MM
+	BonusAmount        int64      `json:"bonus_amount"`
+	SurgeMultiplier    float64    `json:"surge_multiplier"`
+	IsPeak             bool       `json:"is_peak"`
+	MaxCapacity        int        `json:"max_capacity"`
+	BookedCount        int        `json:"booked_count"`
+	SpotsLeft          int        `json:"spots_left"`
+	IsBooked           bool       `json:"is_booked"`
+	BookingID          *uuid.UUID `json:"booking_id,omitempty"`
+	BookingStatus      string     `json:"booking_status,omitempty"` // booked, cancellation_requested, cancellation_rejected
+	CancellationReason *string    `json:"cancellation_reason,omitempty"`
 }
 
 type DriverShiftsOverview struct {
 	Slots          []ShiftSlotResponse  `json:"slots"`
 	BookedCount    int                  `json:"booked_count"`
 	RecentSessions []models.DriverShift `json:"recent_sessions"`
+}
+
+type RequestShiftCancellationRequest struct {
+	Reason string `json:"reason" validate:"required,min=3,max=500"`
+}
+
+type AdminShiftCancellationItem struct {
+	BookingID               uuid.UUID  `json:"booking_id"`
+	SlotID                  uuid.UUID  `json:"slot_id"`
+	DriverID                uuid.UUID  `json:"driver_id"`
+	DriverName              string     `json:"driver_name"`
+	DriverPhone             string     `json:"driver_phone"`
+	DriverAvatar            string     `json:"driver_avatar,omitempty"`
+	VehicleType             string     `json:"vehicle_type,omitempty"`
+	ShiftTitle              string     `json:"shift_title"`
+	ShiftTitleBn            string     `json:"shift_title_bn"`
+	ShiftDate               string     `json:"shift_date"`
+	StartTime               string     `json:"start_time"`
+	EndTime                 string     `json:"end_time"`
+	ZoneName                string     `json:"zone_name"`
+	BonusAmount             int64      `json:"bonus_amount"`
+	Status                  string     `json:"status"` // cancellation_requested, cancelled, cancellation_rejected
+	CancellationReason      string     `json:"cancellation_reason"`
+	CancellationRequestedAt *time.Time `json:"cancellation_requested_at"`
+	CancellationReviewedAt  *time.Time `json:"cancellation_reviewed_at,omitempty"`
+	CancellationAdminNotes  string     `json:"cancellation_admin_notes,omitempty"`
+}
+
+type AdminReviewShiftCancellationRequest struct {
+	Action string `json:"action" validate:"required,oneof=approve reject"`
+	Notes  string `json:"notes,omitempty"`
+}
+
+type AdminShiftsOverviewResponse struct {
+	TotalSlots           int                          `json:"total_slots"`
+	ActiveBookings       int                          `json:"active_bookings"`
+	PendingCancellations int                          `json:"pending_cancellations"`
+	Slots                []ShiftSlotResponse          `json:"slots"`
+	PendingRequests      []AdminShiftCancellationItem `json:"pending_requests"`
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

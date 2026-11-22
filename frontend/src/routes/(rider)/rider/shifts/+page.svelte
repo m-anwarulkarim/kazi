@@ -6,7 +6,6 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import ConfirmSubmitModal from '$lib/components/onboarding/ConfirmSubmitModal.svelte';
 	import {
 		Calendar,
 		Clock,
@@ -17,7 +16,9 @@
 		RefreshCw,
 		Loader2,
 		History,
-		AlertTriangle
+		AlertTriangle,
+		X,
+		Send
 	} from 'lucide-svelte';
 
 	interface ShiftSlot {
@@ -38,6 +39,8 @@
 		spots_left: number;
 		is_booked: boolean;
 		booking_id?: string;
+		booking_status?: string;
+		cancellation_reason?: string;
 	}
 
 	interface DriverShiftSession {
@@ -59,9 +62,23 @@
 	let slots = $state<ShiftSlot[]>([]);
 	let recentSessions = $state<DriverShiftSession[]>([]);
 	let busySlotId = $state<string | null>(null);
-	let cancelConfirmSlot = $state<ShiftSlot | null>(null);
 
-	let filterDay = $state<'all' | 'today' | 'tomorrow'>('all');
+	// Cancellation request modal state
+	let requestCancelSlot = $state<ShiftSlot | null>(null);
+	let cancellationReason = $state('');
+	let cancellationReasonPreset = $state('');
+	let submittingCancellation = $state(false);
+
+	const reasonPresets = [
+		{ label: 'অসুস্থতা', labelEn: 'Sudden Illness', value: 'হঠাৎ অসুস্থ বোধ করছি, ডিউটি করতে পারছি না' },
+		{ label: 'পারিবারিক জরুরি', labelEn: 'Family Emergency', value: 'পারিবারিক জরুরি সমস্যার কারণে যেতে পারব না' },
+		{ label: 'যানবাহন সমস্যা', labelEn: 'Vehicle Issue', value: 'বাইক বা সাইকেলে যান্ত্রিক ত্রুটি দেখা দিয়েছে' },
+		{ label: 'প্রতিকূল আবহাওয়া', labelEn: 'Severe Weather', value: 'প্রতিকূল আবহাওয়ার কারণে ডিউটি করা সম্ভব নয়' },
+		{ label: 'অন্যান্য', labelEn: 'Other Reason', value: '' }
+	];
+
+	// Default to 'today' as requested by user
+	let filterDay = $state<'all' | 'today' | 'tomorrow'>('today');
 	let filterZone = $state<string>('all');
 
 	let zoneNames = $derived(
@@ -130,13 +147,11 @@
 		}
 	}
 
-	async function toggleShift(slot: ShiftSlot) {
-		if (busySlotId) return;
-		if (slot.is_booked) {
-			cancelConfirmSlot = slot;
-			return;
+	function selectPreset(preset: (typeof reasonPresets)[0]) {
+		cancellationReasonPreset = preset.label;
+		if (preset.value) {
+			cancellationReason = preset.value;
 		}
-		await bookShift(slot);
 	}
 
 	async function bookShift(slot: ShiftSlot) {
@@ -157,30 +172,50 @@
 				await loadShifts(true);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'শিফট আপডেট ব্যর্থ হয়েছে' : 'Shift update failed');
+			toast.error(i18n.isBangla ? 'শিফট বুকিং ব্যর্থ হয়েছে' : 'Shift booking failed');
 		} finally {
 			busySlotId = null;
 		}
 	}
 
-	async function confirmCancelShift() {
-		const slot = cancelConfirmSlot;
-		cancelConfirmSlot = null;
-		if (!slot || busySlotId) return;
-		busySlotId = slot.id;
-		const title = i18n.isBangla ? slot.title_bn : slot.title;
+	async function submitShiftCancellation() {
+		if (!requestCancelSlot || submittingCancellation) return;
+		const reason = cancellationReason.trim();
+		if (reason.length < 5) {
+			toast.error(
+				i18n.isBangla
+					? 'বাতিলের কারণ কমপক্ষে ৫ অক্ষরের হতে হবে'
+					: 'Cancellation reason must be at least 5 characters'
+			);
+			return;
+		}
+		submittingCancellation = true;
+		const slotTitle = i18n.isBangla ? requestCancelSlot.title_bn : requestCancelSlot.title;
 		try {
-			const res = await api.delete(`/logistics/drivers/shifts/${slot.id}/book`);
+			const res = await api.post(`/logistics/drivers/shifts/${requestCancelSlot.id}/request-cancel`, {
+				reason: reason
+			});
 			if (res.success) {
-				toast.success(i18n.isBangla ? `${title} শিফট বাতিল করা হয়েছে` : `Cancelled ${title} shift`);
+				toast.success(
+					i18n.isBangla
+						? `${slotTitle} শিফট বাতিলের অনুরোধ পাঠানো হয়েছে। অ্যাডমিন অনুমোদন করলে বাতিল হবে।`
+						: `Cancellation request submitted for ${slotTitle}. Pending admin review.`
+				);
+				requestCancelSlot = null;
+				cancellationReason = '';
+				cancellationReasonPreset = '';
 				await loadShifts(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বাতিল করা যায়নি' : 'Could not cancel shift'));
+				toast.error(
+					res.message ||
+						res.error ||
+						(i18n.isBangla ? 'অনুরোধ পাঠাতে সমস্যা হয়েছে' : 'Could not submit cancellation request')
+				);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'শিফট বাতিল ব্যর্থ হয়েছে' : 'Shift cancellation failed');
+			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Failed to connect to server');
 		} finally {
-			busySlotId = null;
+			submittingCancellation = false;
 		}
 	}
 
@@ -193,21 +228,139 @@
 	<title>{i18n.isBangla ? 'শিফট বুকিং ও ক্যালেন্ডার' : 'Shift Booking & Calendar'} | KAZI Rider</title>
 </svelte:head>
 
-<!-- Cancel confirmation modal -->
-<ConfirmSubmitModal
-	open={cancelConfirmSlot !== null}
-	title={i18n.isBangla ? 'শিফট বাতিল করবেন?' : 'Cancel this shift?'}
-	description={cancelConfirmSlot
-		? (i18n.isBangla
-			? `${cancelConfirmSlot.title_bn} (${cancelConfirmSlot.zone_name}) শিফটটি বাতিল হয়ে যাবে এবং স্লট অন্যজন নিতে পারবেন।`
-			: `${cancelConfirmSlot.title} (${cancelConfirmSlot.zone_name}) will be released and the spot may be taken by another rider.`)
-		: ''}
-	confirmLabel={i18n.isBangla ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel it'}
-	cancelLabel={i18n.isBangla ? 'রেখে দিন' : 'Keep it'}
-	loading={busySlotId !== null}
-	onConfirm={confirmCancelShift}
-	onCancel={() => (cancelConfirmSlot = null)}
-/>
+<!-- Cancellation Request Modal -->
+{#if requestCancelSlot}
+	<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+		<div
+			class="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+			role="dialog"
+			aria-modal="true"
+		>
+			<div class="flex items-start justify-between gap-3">
+				<div class="flex items-center gap-2.5">
+					<div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+						<AlertTriangle class="w-5 h-5" />
+					</div>
+					<div>
+						<h2 class="text-base font-black text-slate-900">
+							{i18n.isBangla ? 'শিফট বাতিলের অনুরোধ' : 'Request Shift Cancellation'}
+						</h2>
+						<p class="text-[11px] text-slate-500">
+							{i18n.isBangla ? 'সরাসরি বাতিল করা যাবে না, কারণ উল্লেখ করে অনুরোধ পাঠান' : 'Direct cancel not permitted. Submit reason for review.'}
+						</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={() => (requestCancelSlot = null)}
+					disabled={submittingCancellation}
+					class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+					aria-label="Close"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<!-- Slot Details preview -->
+			<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
+				<div class="font-bold text-slate-800">
+					{i18n.isBangla ? requestCancelSlot.title_bn : requestCancelSlot.title}
+				</div>
+				<div class="text-[11px] text-slate-500 flex items-center gap-3">
+					<span class="flex items-center gap-1">
+						<Calendar class="w-3 h-3 text-slate-400" />
+						{requestCancelSlot.shift_date}
+					</span>
+					<span class="flex items-center gap-1">
+						<Clock class="w-3 h-3 text-slate-400" />
+						{formatTime12h(requestCancelSlot.start_time)} – {formatTime12h(requestCancelSlot.end_time)}
+					</span>
+					<span class="flex items-center gap-1">
+						<MapPin class="w-3 h-3 text-slate-400" />
+						{requestCancelSlot.zone_name}
+					</span>
+				</div>
+			</div>
+
+			<!-- Quick Presets -->
+			<div class="space-y-1.5">
+				<label class="text-[11px] font-bold text-slate-700 block">
+					{i18n.isBangla ? 'বাতিলের কারণ নির্বাচন করুন:' : 'Select quick reason:'}
+				</label>
+				<div class="flex flex-wrap gap-1.5">
+					{#each reasonPresets as preset}
+						<button
+							type="button"
+							onclick={() => selectPreset(preset)}
+							class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer {cancellationReasonPreset === preset.label
+								? 'bg-rose-50 text-rose-700 border border-rose-300 font-bold'
+								: 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
+						>
+							{i18n.isBangla ? preset.label : preset.labelEn}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Detailed Textarea -->
+			<div class="space-y-1.5">
+				<label for="cancellation-reason" class="text-[11px] font-bold text-slate-700 block">
+					{i18n.isBangla ? 'সুনির্দিষ্ট কারণ লিখুন (অ্যাডমিনের পর্যালোচনার জন্য) *' : 'Explain specific reason (for admin review) *'}
+				</label>
+				<textarea
+					id="cancellation-reason"
+					bind:value={cancellationReason}
+					rows="3"
+					placeholder={i18n.isBangla ? 'কেন শিফটটি করতে পারছেন না বিস্তারিত লিখুন...' : 'Please explain why you cannot attend this shift...'}
+					class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 text-slate-800 placeholder:text-slate-400 resize-none"
+				></textarea>
+				<div class="flex items-center justify-between text-[10px] text-slate-400">
+					<span>{i18n.isBangla ? 'কমপক্ষে ৫ অক্ষর প্রয়োজনীয়' : 'Minimum 5 characters required'}</span>
+					<span>{cancellationReason.length}/250</span>
+				</div>
+			</div>
+
+			<!-- Notice -->
+			<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800 leading-relaxed flex items-start gap-2">
+				<Clock class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+				<span>
+					{i18n.isBangla
+						? 'অনুরোধটি জমা দিলে অ্যাডমিন অনুমোদন দেওয়া পর্যন্ত আপনার শিফটটি বহাল থাকবে এবং স্লট ফ্রি হবে না।'
+						: 'Once submitted, your shift remains assigned until an administrator approves the cancellation.'}
+				</span>
+			</div>
+
+			<!-- Action buttons -->
+			<div class="flex items-center justify-end gap-2 pt-2">
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={submittingCancellation}
+					onclick={() => (requestCancelSlot = null)}
+					class="rounded-xl text-xs font-semibold cursor-pointer"
+				>
+					{i18n.isBangla ? 'ফিরে যান' : 'Go Back'}
+				</Button>
+				<Button
+					type="button"
+					size="sm"
+					disabled={submittingCancellation || cancellationReason.trim().length < 5}
+					onclick={submitShiftCancellation}
+					class="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+				>
+					{#if submittingCancellation}
+						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+						{i18n.isBangla ? 'অনুরোধ পাঠানো হচ্ছে...' : 'Submitting...'}
+					{:else}
+						<Send class="w-3.5 h-3.5 mr-1.5" />
+						{i18n.isBangla ? 'অনুরোধ পাঠান' : 'Submit Request'}
+					{/if}
+				</Button>
+			</div>
+		</div>
+	</div>
+{/if}
 
 <div class="space-y-6 max-w-5xl mx-auto">
 	<!-- Header -->
@@ -306,7 +459,9 @@
 					: 0}
 				<Card
 					class="rounded-2xl border transition-all {shift.is_booked
-						? 'border-emerald-300 bg-emerald-50/30 shadow-xs'
+						? shift.booking_status === 'cancellation_requested'
+							? 'border-amber-300 bg-amber-50/20 shadow-xs'
+							: 'border-emerald-300 bg-emerald-50/30 shadow-xs'
 						: isFull
 						? 'border-slate-200/80 bg-slate-50/60 shadow-xs opacity-75'
 						: 'border-slate-200/80 bg-white shadow-xs'}"
@@ -330,10 +485,22 @@
 										</Badge>
 									{/if}
 									{#if shift.is_booked}
-										<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-											<CheckCircle2 class="w-3 h-3 mr-0.5" />
-											{i18n.isBangla ? 'বুকড' : 'Booked'}
-										</Badge>
+										{#if shift.booking_status === 'cancellation_requested'}
+											<Badge class="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold">
+												<Clock class="w-3 h-3 mr-0.5" />
+												{i18n.isBangla ? 'বাতিলের অনুরোধ অপেক্ষমাণ' : 'Cancellation Pending'}
+											</Badge>
+										{:else if shift.booking_status === 'cancellation_rejected'}
+											<Badge class="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
+												<AlertTriangle class="w-3 h-3 mr-0.5" />
+												{i18n.isBangla ? 'বাতিল প্রত্যাখ্যাত (বুকড)' : 'Cancel Rejected (Booked)'}
+											</Badge>
+										{:else}
+											<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">
+												<CheckCircle2 class="w-3 h-3 mr-0.5" />
+												{i18n.isBangla ? 'বুকড' : 'Booked'}
+											</Badge>
+										{/if}
 									{/if}
 								</div>
 								<h3 class="text-base font-black text-slate-900 mt-1.5">
@@ -400,26 +567,60 @@
 							</div>
 						</div>
 
-						<div class="flex items-center justify-end pt-1 border-t border-slate-100">
-							<Button
-								size="sm"
-								variant={shift.is_booked ? 'outline' : 'default'}
-								disabled={isBusy || isFull}
-								onclick={() => toggleShift(shift)}
-								class="rounded-xl text-xs font-bold cursor-pointer {shift.is_booked
-									? 'border-rose-200 text-rose-600 hover:bg-rose-50'
-									: 'bg-emerald-600 hover:bg-emerald-700 text-white'}"
-							>
-								{#if isBusy}
-									<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-									{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
-								{:else if shift.is_booked}
-									<AlertTriangle class="w-3.5 h-3.5 mr-1.5" />
-									{i18n.isBangla ? 'বুকিং বাতিল করুন' : 'Cancel Booking'}
-								{:else}
-									{i18n.isBangla ? 'শিফট বুক করুন' : 'Book Shift'}
-								{/if}
-							</Button>
+						<div class="flex items-center justify-between pt-2 border-t border-slate-100">
+							{#if shift.is_booked && shift.booking_status === 'cancellation_requested'}
+								<span class="text-[11px] font-medium text-amber-700 flex items-center gap-1">
+									<Clock class="w-3.5 h-3.5" />
+									{i18n.isBangla ? 'পর্যালোচনা চলছে...' : 'Review pending...'}
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									disabled={true}
+									class="rounded-xl text-xs font-bold border-amber-200 bg-amber-50 text-amber-800 opacity-90 cursor-not-allowed"
+								>
+									{i18n.isBangla ? 'বাতিলের অনুরোধ জমা আছে' : 'Cancellation Under Review'}
+								</Button>
+							{:else if shift.is_booked}
+								<span class="text-[11px] font-semibold text-emerald-700">
+									{i18n.isBangla ? 'শিফট নিশ্চিত রয়েছে' : 'Shift confirmed'}
+								</span>
+								<Button
+									size="sm"
+									variant="outline"
+									disabled={isBusy}
+									onclick={() => {
+										requestCancelSlot = shift;
+										cancellationReason = '';
+										cancellationReasonPreset = '';
+									}}
+									class="rounded-xl text-xs font-bold cursor-pointer border-rose-200 text-rose-600 hover:bg-rose-50"
+								>
+									{#if isBusy}
+										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+										{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
+									{:else}
+										<AlertTriangle class="w-3.5 h-3.5 mr-1.5" />
+										{i18n.isBangla ? 'বাতিলের অনুরোধ' : 'Request Cancel'}
+									{/if}
+								</Button>
+							{:else}
+								<div></div>
+								<Button
+									size="sm"
+									variant="default"
+									disabled={isBusy || isFull}
+									onclick={() => bookShift(shift)}
+									class="rounded-xl text-xs font-bold cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white"
+								>
+									{#if isBusy}
+										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+										{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
+									{:else}
+										{i18n.isBangla ? 'শিফট বুক করুন' : 'Book Shift'}
+									{/if}
+								</Button>
+							{/if}
 						</div>
 					</CardContent>
 				</Card>

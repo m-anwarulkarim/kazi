@@ -113,8 +113,47 @@ func (s *logisticsService) BookDriverShift(ctx context.Context, driverID, slotID
 	return s.repo.BookShiftSlot(ctx, driverID, slotID)
 }
 
+func (s *logisticsService) RequestDriverShiftCancellation(ctx context.Context, driverID, slotID uuid.UUID, reason string) error {
+	return s.repo.RequestShiftCancellation(ctx, driverID, slotID, reason)
+}
+
 func (s *logisticsService) CancelDriverShift(ctx context.Context, driverID, slotID uuid.UUID) error {
 	return s.repo.CancelShiftBooking(ctx, driverID, slotID)
+}
+
+func (s *logisticsService) AdminListShiftCancellations(ctx context.Context, status string) ([]AdminShiftCancellationItem, error) {
+	return s.repo.ListShiftCancellationsForAdmin(ctx, status)
+}
+
+func (s *logisticsService) AdminReviewShiftCancellation(ctx context.Context, bookingID, adminUserID uuid.UUID, approve bool, notes string) (*AdminShiftCancellationItem, error) {
+	reviewed, err := s.repo.ReviewShiftCancellation(ctx, bookingID, adminUserID, approve, notes)
+	if err != nil {
+		return nil, err
+	}
+	if reviewed != nil {
+		go func() {
+			notifTitle := "শিফট বাতিলের অনুরোধ অনুমোদিত"
+			notifBody := fmt.Sprintf("আপনার %s শিফটটি বাতিল হিসেবে অনুমোদন করা হয়েছে।", reviewed.ShiftTitleBn)
+			if !approve {
+				notifTitle = "শিফট বাতিলের অনুরোধ প্রত্যাখ্যাত"
+				notifBody = fmt.Sprintf("আপনার %s শিফট বাতিলের অনুরোধ অনুমোদন করা সম্ভব হয়নি। শিফটে যথাসময়ে উপস্থিত থাকুন।", reviewed.ShiftTitleBn)
+				if notes != "" {
+					notifBody += fmt.Sprintf(" কারণ: %s", notes)
+				}
+			}
+			_ = s.db.Exec(`
+				INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+				SELECT gen_random_uuid(), user_id, 'shift_cancellation_reviewed', ?, ?, '{}', 'in_app', false, now(), now()
+				FROM drivers WHERE id = ?`,
+				notifTitle, notifBody, reviewed.DriverID,
+			)
+		}()
+	}
+	return reviewed, nil
+}
+
+func (s *logisticsService) AdminGetShiftsOverview(ctx context.Context) (*AdminShiftsOverviewResponse, error) {
+	return s.repo.GetAdminShiftsOverview(ctx)
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

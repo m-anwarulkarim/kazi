@@ -750,8 +750,10 @@ func (r *logisticsRepository) ListShiftSlotsForDriver(ctx context.Context, drive
 		SurgeMultiplier float64    `gorm:"column:surge_multiplier"`
 		IsPeak          bool       `gorm:"column:is_peak"`
 		MaxCapacity     int        `gorm:"column:max_capacity"`
-		BookedCount     int        `gorm:"column:booked_count"`
-		BookingID       *uuid.UUID `gorm:"column:booking_id"`
+		BookedCount        int        `gorm:"column:booked_count"`
+		BookingID          *uuid.UUID `gorm:"column:booking_id"`
+		BookingStatus      string     `gorm:"column:booking_status"`
+		CancellationReason *string    `gorm:"column:cancellation_reason"`
 	}
 
 	var rows []slotRow
@@ -783,7 +785,9 @@ func (r *logisticsRepository) ListShiftSlotsForDriver(ctx context.Context, drive
 			s.is_peak,
 			s.max_capacity::int AS max_capacity,
 			COALESCE(b_all.cnt, 0)::int AS booked_count,
-			b_me.id AS booking_id
+			b_me.id AS booking_id,
+			COALESCE(b_me.status, '') AS booking_status,
+			b_me.cancellation_reason
 		FROM rider_shift_slots s
 		LEFT JOIN (
 			SELECT slot_id, COUNT(*)::int AS cnt
@@ -812,23 +816,25 @@ func (r *logisticsRepository) ListShiftSlotsForDriver(ctx context.Context, drive
 			spotsLeft = 0
 		}
 		out = append(out, ShiftSlotResponse{
-			ID:              rw.ID,
-			ZoneID:          rw.ZoneID,
-			ZoneName:        rw.ZoneName,
-			ShiftDate:       rw.ShiftDate,
-			DayKey:          dayKey,
-			Title:           rw.Title,
-			TitleBn:         rw.TitleBn,
-			StartTime:       rw.StartTime,
-			EndTime:         rw.EndTime,
-			BonusAmount:     rw.BonusAmount,
-			SurgeMultiplier: rw.SurgeMultiplier,
-			IsPeak:          rw.IsPeak,
-			MaxCapacity:     rw.MaxCapacity,
-			BookedCount:     rw.BookedCount,
-			SpotsLeft:       spotsLeft,
-			IsBooked:        rw.BookingID != nil && *rw.BookingID != uuid.Nil,
-			BookingID:       rw.BookingID,
+			ID:                 rw.ID,
+			ZoneID:             rw.ZoneID,
+			ZoneName:           rw.ZoneName,
+			ShiftDate:          rw.ShiftDate,
+			DayKey:             dayKey,
+			Title:              rw.Title,
+			TitleBn:            rw.TitleBn,
+			StartTime:          rw.StartTime,
+			EndTime:            rw.EndTime,
+			BonusAmount:        rw.BonusAmount,
+			SurgeMultiplier:    rw.SurgeMultiplier,
+			IsPeak:             rw.IsPeak,
+			MaxCapacity:        rw.MaxCapacity,
+			BookedCount:        rw.BookedCount,
+			SpotsLeft:          spotsLeft,
+			IsBooked:           rw.BookingID != nil && *rw.BookingID != uuid.Nil,
+			BookingID:          rw.BookingID,
+			BookingStatus:      rw.BookingStatus,
+			CancellationReason: rw.CancellationReason,
 		})
 	}
 	return out, nil
@@ -931,12 +937,13 @@ func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotI
 			EndTime:         slot.EndTime,
 			BonusAmount:     slot.BonusAmount,
 			SurgeMultiplier: slot.SurgeMultiplier,
-			IsPeak:          slot.IsPeak,
-			MaxCapacity:     slot.MaxCapacity,
-			BookedCount:     newBooked,
-			SpotsLeft:       spotsLeft,
-			IsBooked:        true,
-			BookingID:       &bookingID,
+			IsPeak:             slot.IsPeak,
+			MaxCapacity:        slot.MaxCapacity,
+			BookedCount:        newBooked,
+			SpotsLeft:          spotsLeft,
+			IsBooked:           true,
+			BookingID:          &bookingID,
+			BookingStatus:      "booked",
 		}
 		return nil
 	})
@@ -944,6 +951,41 @@ func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotI
 		return nil, err
 	}
 	return result, nil
+}
+
+func (r *logisticsRepository) RequestShiftCancellation(ctx context.Context, driverID, slotID uuid.UUID, reason string) error {
+	var currentStatus string
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT status FROM rider_shift_bookings
+		WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'
+		ORDER BY booked_at DESC LIMIT 1`, slotID, driverID).Scan(&currentStatus).Error
+	if err != nil || currentStatus == "" {
+		return errors.New("no active shift booking found to cancel")
+	}
+	if currentStatus == "cancellation_requested" {
+		return errors.New("a cancellation request is already submitted and pending admin approval")
+	}
+
+	cleanReason := strings.TrimSpace(reason)
+	if cleanReason == "" {
+		cleanReason = "Rider requested shift cancellation"
+	}
+
+	res := r.db.WithContext(ctx).Exec(`
+		UPDATE rider_shift_bookings
+		SET status = 'cancellation_requested',
+		    cancellation_reason = ?,
+		    cancellation_requested_at = now()
+		WHERE slot_id = ? AND driver_id = ? AND status != 'cancelled'`,
+		cleanReason, slotID, driverID,
+	)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("could not update shift booking status")
+	}
+	return nil
 }
 
 func (r *logisticsRepository) CancelShiftBooking(ctx context.Context, driverID, slotID uuid.UUID) error {
@@ -960,6 +1002,166 @@ func (r *logisticsRepository) CancelShiftBooking(ctx context.Context, driverID, 
 		return errors.New("no active booking found for this shift")
 	}
 	return nil
+}
+
+func (r *logisticsRepository) ListShiftCancellationsForAdmin(ctx context.Context, statusFilter string) ([]AdminShiftCancellationItem, error) {
+	var rows []struct {
+		BookingID               uuid.UUID  `gorm:"column:booking_id"`
+		SlotID                  uuid.UUID  `gorm:"column:slot_id"`
+		DriverID                uuid.UUID  `gorm:"column:driver_id"`
+		DriverName              string     `gorm:"column:driver_name"`
+		DriverPhone             string     `gorm:"column:driver_phone"`
+		DriverAvatar            string     `gorm:"column:driver_avatar"`
+		VehicleType             string     `gorm:"column:vehicle_type"`
+		ShiftTitle              string     `gorm:"column:shift_title"`
+		ShiftTitleBn            string     `gorm:"column:shift_title_bn"`
+		ShiftDate               string     `gorm:"column:shift_date"`
+		StartTime               string     `gorm:"column:start_time"`
+		EndTime                 string     `gorm:"column:end_time"`
+		ZoneName                string     `gorm:"column:zone_name"`
+		BonusAmount             int64      `gorm:"column:bonus_amount"`
+		Status                  string     `gorm:"column:status"`
+		CancellationReason      string     `gorm:"column:cancellation_reason"`
+		CancellationRequestedAt *time.Time `gorm:"column:cancellation_requested_at"`
+		CancellationReviewedAt  *time.Time `gorm:"column:cancellation_reviewed_at"`
+		CancellationAdminNotes  string     `gorm:"column:cancellation_admin_notes"`
+	}
+
+	query := `
+		SELECT
+			b.id AS booking_id,
+			b.slot_id,
+			b.driver_id,
+			COALESCE(u.full_name, 'Driver') AS driver_name,
+			COALESCE(u.phone, '') AS driver_phone,
+			COALESCE(u.avatar_url, '') AS driver_avatar,
+			COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
+			s.title AS shift_title,
+			s.title_bn AS shift_title_bn,
+			to_char(s.shift_date, 'YYYY-MM-DD') AS shift_date,
+			to_char(s.start_time, 'HH24:MI') AS start_time,
+			to_char(s.end_time, 'HH24:MI') AS end_time,
+			s.zone_name,
+			s.bonus_amount::bigint AS bonus_amount,
+			b.status,
+			COALESCE(b.cancellation_reason, '') AS cancellation_reason,
+			b.cancellation_requested_at,
+			b.cancellation_reviewed_at,
+			COALESCE(b.cancellation_admin_notes, '') AS cancellation_admin_notes
+		FROM rider_shift_bookings b
+		JOIN rider_shift_slots s ON s.id = b.slot_id
+		JOIN drivers d ON d.id = b.driver_id
+		JOIN users u ON u.id = d.user_id
+		WHERE b.cancellation_requested_at IS NOT NULL `
+
+	var args []interface{}
+	if statusFilter != "" && statusFilter != "all" {
+		query += " AND b.status = ? "
+		args = append(args, statusFilter)
+	}
+
+	query += ` ORDER BY 
+		CASE WHEN b.status = 'cancellation_requested' THEN 0 ELSE 1 END,
+		b.cancellation_requested_at DESC`
+
+	if err := r.db.WithContext(ctx).Raw(query, args...).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	out := make([]AdminShiftCancellationItem, 0, len(rows))
+	for _, rw := range rows {
+		out = append(out, AdminShiftCancellationItem{
+			BookingID:               rw.BookingID,
+			SlotID:                  rw.SlotID,
+			DriverID:                rw.DriverID,
+			DriverName:              rw.DriverName,
+			DriverPhone:             rw.DriverPhone,
+			DriverAvatar:            rw.DriverAvatar,
+			VehicleType:             rw.VehicleType,
+			ShiftTitle:              rw.ShiftTitle,
+			ShiftTitleBn:            rw.ShiftTitleBn,
+			ShiftDate:               rw.ShiftDate,
+			StartTime:               rw.StartTime,
+			EndTime:                 rw.EndTime,
+			ZoneName:                rw.ZoneName,
+			BonusAmount:             rw.BonusAmount,
+			Status:                  rw.Status,
+			CancellationReason:      rw.CancellationReason,
+			CancellationRequestedAt: rw.CancellationRequestedAt,
+			CancellationReviewedAt:  rw.CancellationReviewedAt,
+			CancellationAdminNotes:  rw.CancellationAdminNotes,
+		})
+	}
+	return out, nil
+}
+
+func (r *logisticsRepository) ReviewShiftCancellation(ctx context.Context, bookingID, adminUserID uuid.UUID, approve bool, notes string) (*AdminShiftCancellationItem, error) {
+	newStatus := "cancelled"
+	if !approve {
+		newStatus = "cancellation_rejected"
+	}
+
+	res := r.db.WithContext(ctx).Exec(`
+		UPDATE rider_shift_bookings
+		SET status = ?,
+		    cancelled_at = CASE WHEN ? = 'cancelled' THEN now() ELSE NULL END,
+		    cancellation_reviewed_at = now(),
+		    cancellation_reviewed_by = ?,
+		    cancellation_admin_notes = ?
+		WHERE id = ? AND status = 'cancellation_requested'`,
+		newStatus, newStatus, adminUserID, notes, bookingID,
+	)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, errors.New("booking not found or not in pending cancellation state")
+	}
+
+	items, err := r.ListShiftCancellationsForAdmin(ctx, "")
+	if err != nil {
+		return nil, nil
+	}
+	for _, itm := range items {
+		if itm.BookingID == bookingID {
+			return &itm, nil
+		}
+	}
+	return nil, nil
+}
+
+func (r *logisticsRepository) GetAdminShiftsOverview(ctx context.Context) (*AdminShiftsOverviewResponse, error) {
+	now := time.Now().UTC().Add(6 * time.Hour) // BST
+	today := now
+	tomorrow := now.AddDate(0, 0, 1)
+
+	_ = r.EnsureUpcomingShiftSlots(ctx, []time.Time{today, tomorrow})
+
+	slots, _ := r.ListShiftSlotsForDriver(ctx, uuid.Nil, today, tomorrow)
+	if slots == nil {
+		slots = []ShiftSlotResponse{}
+	}
+
+	pendingItems, _ := r.ListShiftCancellationsForAdmin(ctx, "cancellation_requested")
+	if pendingItems == nil {
+		pendingItems = []AdminShiftCancellationItem{}
+	}
+
+	var activeBookingsCnt int64
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*)::bigint
+		FROM rider_shift_bookings b
+		JOIN rider_shift_slots s ON s.id = b.slot_id
+		WHERE b.status != 'cancelled' AND s.shift_date >= ?::date`,
+		today.Format("2006-01-02")).Scan(&activeBookingsCnt).Error
+
+	return &AdminShiftsOverviewResponse{
+		TotalSlots:           len(slots),
+		ActiveBookings:       int(activeBookingsCnt),
+		PendingCancellations: len(pendingItems),
+		Slots:                slots,
+		PendingRequests:      pendingItems,
+	}, nil
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

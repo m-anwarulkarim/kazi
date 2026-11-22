@@ -388,7 +388,7 @@
 	<title>{isBn ? 'আমার অ্যাকাউন্ট ও প্রোফাইল | KAZI SuperApp' : 'My Account & Profile | KAZI SuperApp'}</title>
 </svelte:head>
 
-<div class="min-h-screen bg-slate-50 dark:bg-[#04110D] py-3 sm:py-7 pb-36 sm:pb-28">
+<div class="min-h-screen bg-slate-50 dark:bg-[#04110D] pt-4 sm:pt-7 pb-36 sm:pb-28">
 	<div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-3.5 sm:space-y-6">
 
 		{#if !auth.isLoggedIn && !loading}

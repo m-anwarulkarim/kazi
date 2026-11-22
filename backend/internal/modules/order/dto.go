@@ -186,34 +186,6 @@ type ValidateCouponRequest struct {
 	OrderAmount float64 `json:"order_amount" validate:"required,min=1"`
 }
 
-type CreatePromoBannerRequest struct {
-	Title      string     `json:"title" validate:"required,min=2,max=150"`
-	Subtitle   string     `json:"subtitle,omitempty"`
-	ImageURL   string     `json:"image_url" validate:"required"`
-	LinkURL    string     `json:"link_url,omitempty"`
-	CouponCode string     `json:"coupon_code,omitempty"`
-	Position   string     `json:"position,omitempty"`
-	BgGradient string     `json:"bg_gradient,omitempty"`
-	Priority   int        `json:"priority,omitempty"`
-	IsActive   bool       `json:"is_active"`
-	StartsAt   *time.Time `json:"starts_at,omitempty"`
-	EndsAt     *time.Time `json:"ends_at,omitempty"`
-}
-
-type UpdatePromoBannerRequest struct {
-	Title      string     `json:"title,omitempty"`
-	Subtitle   string     `json:"subtitle,omitempty"`
-	ImageURL   string     `json:"image_url,omitempty"`
-	LinkURL    string     `json:"link_url,omitempty"`
-	CouponCode string     `json:"coupon_code,omitempty"`
-	Position   string     `json:"position,omitempty"`
-	BgGradient string     `json:"bg_gradient,omitempty"`
-	Priority   *int       `json:"priority,omitempty"`
-	IsActive   *bool      `json:"is_active,omitempty"`
-	StartsAt   *time.Time `json:"starts_at,omitempty"`
-	EndsAt     *time.Time `json:"ends_at,omitempty"`
-}
-
 type CreateSupportTicketRequest struct {
 	OrderID     *uuid.UUID `json:"order_id,omitempty"`
 	Category    string     `json:"category" validate:"required"`

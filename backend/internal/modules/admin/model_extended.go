@@ -206,30 +206,6 @@ type SupportTicketMessage struct {
 
 func (SupportTicketMessage) TableName() string { return "support_ticket_messages" }
 
-// ── Banners ─────────────────────────────────────────────────────────
-
-type Banner struct {
-	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Title          string     `gorm:"size:200;not null" json:"title"`
-	ImageURL       string     `gorm:"size:500;not null" json:"image_url"`
-	LinkURL        *string    `gorm:"size:500" json:"link_url,omitempty"`
-	LinkType       string     `gorm:"size:30;default:'url'" json:"link_type"`
-	LinkRef        *string    `gorm:"size:200" json:"link_ref,omitempty"`
-	Position       string     `gorm:"size:30;not null;default:'home_top'" json:"position"`
-	SortOrder      int        `gorm:"not null;default:0" json:"sort_order"`
-	IsActive       bool       `gorm:"default:true" json:"is_active"`
-	StartsAt       *time.Time `json:"starts_at,omitempty"`
-	EndsAt         *time.Time `json:"ends_at,omitempty"`
-	TargetAudience string     `gorm:"size:30;default:'all'" json:"target_audience"`
-	Impressions    int        `gorm:"not null;default:0" json:"impressions"`
-	Clicks         int        `gorm:"not null;default:0" json:"clicks"`
-	CreatedBy      *uuid.UUID `gorm:"type:uuid" json:"created_by,omitempty"`
-	CreatedAt      time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt      time.Time  `gorm:"default:now()" json:"updated_at"`
-}
-
-func (Banner) TableName() string { return "banners" }
-
 // ── Campaigns ───────────────────────────────────────────────────────
 
 type Campaign struct {

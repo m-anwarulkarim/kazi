@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from "svelte";
 	import { api, formatApiError } from "$lib/api";
 	import { normalizeStatus } from "$lib/utils";
+	import { riderDuty } from "$lib/stores/rider-duty.svelte";
 	import { t, i18n } from "$lib/i18n/index.svelte.js";
 	import ParcelDispatchPanel from "$lib/components/rider/parcel-dispatch-panel.svelte";
 	import { toast } from "svelte-sonner";
@@ -16,9 +17,9 @@
 	import DeliveryHistoryCard from "./_components/DeliveryHistoryCard.svelte";
 
 	// ─── State ───────────────────────────────────────────────────────
-	let driverProfile = $state<DriverProfile | null>(null);
-	let isOnline = $state(false);
-	let togglingDuty = $state(false);
+	let driverProfile = $derived(riderDuty.profile as DriverProfile | null);
+	let isOnline = $derived(riderDuty.isOnline);
+	let togglingDuty = $derived(riderDuty.toggling);
 	let earnings = $state<EarningsSummary | null>(null);
 
 	let activeOrders = $state<Order[]>([]);       // rider's assigned/in-progress orders
@@ -108,15 +109,7 @@
 
 	// ─── API calls ───────────────────────────────────────────────────
 	async function loadDriverProfile() {
-		try {
-			const res = await api.get<DriverProfile>('/logistics/drivers/profile');
-			if (res.success && res.data) {
-				driverProfile = res.data;
-				isOnline = res.data.status === 'online' || res.data.status === 'busy';
-			}
-		} catch (err) {
-			console.error('Failed to load driver profile:', err);
-		}
+		await riderDuty.load();
 	}
 
 	async function loadEarnings() {
@@ -207,34 +200,17 @@
 
 	// ─── Duty toggle ─────────────────────────────────────────────────
 	async function toggleDuty() {
-		try {
-			togglingDuty = true;
-			const nextState = !isOnline;
-			const res = await api.post('/logistics/drivers/duty', { is_online: nextState });
-			if (res.success) {
-				isOnline = nextState;
-				if (typeof window !== 'undefined') {
-					window.dispatchEvent(
-						new CustomEvent('rider-duty-changed', { detail: { isOnline: nextState } })
-					);
-				}
-				if (nextState) {
+		const nextState = await riderDuty.toggle();
+		if (nextState === true) {
 					toast.success(i18n.isBangla ? 'আপনি এখন অনলাইন — নতুন অর্ডার পাবেন' : 'You are now online — receiving new orders');
 					startLocationTracking();
 					fetchAvailableOrders();
-				} else {
+		} else if (nextState === false) {
 					toast.info(i18n.isBangla ? 'আপনি এখন অফলাইন' : 'You are now offline');
 					stopLocationTracking();
 					availableOrders = [];
-				}
-			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status'));
-			}
-		} catch (err) {
-			console.error('toggleDuty failed:', err);
-			toast.error(formatApiError(err, i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status'));
-		} finally {
-			togglingDuty = false;
+		} else {
+			toast.error(i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status');
 		}
 	}
 
@@ -368,22 +344,7 @@
 		}
 	}
 
-	function handleExternalDutyChange(e: Event) {
-		const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
-		if (!detail || typeof detail.isOnline !== 'boolean') return;
-		if (detail.isOnline === isOnline) return;
-		isOnline = detail.isOnline;
-		if (isOnline) {
-			startLocationTracking();
-			fetchAvailableOrders();
-		} else {
-			stopLocationTracking();
-			availableOrders = [];
-		}
-	}
-
 	onMount(async () => {
-		window.addEventListener('rider-duty-changed', handleExternalDutyChange);
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
 		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone()]);
@@ -400,7 +361,6 @@
 
 	onDestroy(() => {
 		if (typeof window !== 'undefined') {
-			window.removeEventListener('rider-duty-changed', handleExternalDutyChange);
 			window.removeEventListener('kazi:new-notification', handleLiveNotification);
 		}
 		if (pollInterval) clearInterval(pollInterval);

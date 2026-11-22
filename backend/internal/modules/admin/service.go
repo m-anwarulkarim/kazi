@@ -126,11 +126,6 @@ type AdminService interface {
 	UpdateSupportTicket(ctx context.Context, id uuid.UUID, req *UpdateTicketRequest) error
 	ReplyToTicket(ctx context.Context, ticketID uuid.UUID, req *TicketReplyRequest, senderID uuid.UUID) error
 
-	GetBanners(ctx context.Context) ([]Banner, error)
-	CreateBanner(ctx context.Context, req *CreateBannerRequest, userID uuid.UUID) (*Banner, error)
-	UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdateBannerRequest) error
-	DeleteBanner(ctx context.Context, id uuid.UUID) error
-
 	GetCampaigns(ctx context.Context) ([]Campaign, error)
 	CreateCampaign(ctx context.Context, req *CreateCampaignRequest, userID uuid.UUID) (*Campaign, error)
 	UpdateCampaign(ctx context.Context, id uuid.UUID, req *UpdateCampaignRequest) error

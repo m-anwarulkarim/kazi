@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto, afterNavigate } from "$app/navigation";
-  import { api } from "$lib/api";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -42,6 +41,7 @@
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
+  import { riderDuty } from "$lib/stores/rider-duty.svelte";
   import { setMode } from "mode-watcher";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
@@ -131,9 +131,9 @@
     total_earnings?: number;
   }
 
-  let rider = $state<RiderProfile | null>(null);
-  let isOnline = $state(false);
-  let isTogglingDuty = $state(false);
+  let rider = $derived(riderDuty.profile as RiderProfile | null);
+  let isOnline = $derived(riderDuty.isOnline);
+  let isTogglingDuty = $derived(riderDuty.toggling);
   let soundEnabled = $state(notificationSound.enabled);
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
@@ -257,49 +257,12 @@
 
   async function loadRiderProfile() {
     if (isLoginPage || isOnboardingPage || !auth.isLoggedIn || !auth.isRider) return;
-    try {
-      const res = await api.get<RiderProfile>("/logistics/drivers/profile");
-      if (res.success && res.data) {
-        rider = res.data;
-        isOnline =
-          res.data.status === "online" ||
-          res.data.status === "busy" ||
-          res.data.is_online === true;
-      }
-    } catch (e) {
-      console.warn("Failed to load rider profile", e);
-    }
+    await riderDuty.load();
   }
 
   async function toggleDutyShift() {
-    try {
-      isTogglingDuty = true;
-      const nextState = !isOnline;
-      const res = await api.post<{ is_online: boolean }>(
-        "/logistics/drivers/duty",
-        {
-          is_online: nextState,
-        },
-      );
-
-      if (res.success) {
-        isOnline = nextState;
-        if (rider) {
-          rider.status = nextState ? "online" : "offline";
-          rider.is_online = nextState;
-        }
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("kazi:rider-duty-changed", {
-              detail: { is_online: nextState },
-            }),
-          );
-          window.dispatchEvent(
-            new CustomEvent("rider-duty-changed", {
-              detail: { isOnline: nextState },
-            }),
-          );
-        }
+    const nextState = await riderDuty.toggle();
+    if (nextState !== null) {
         if (isOnline) {
           toast.success(
             i18n.isBangla
@@ -315,23 +278,12 @@
               : "You are now Off-Duty. New delivery requests paused",
           );
         }
-      } else {
-        toast.error(
-          res.message ||
-            res.error ||
+    } else {
+      toast.error(
             (i18n.isBangla
               ? "শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে"
               : "Failed to update duty status"),
         );
-      }
-    } catch {
-      toast.error(
-        i18n.isBangla
-          ? "সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে"
-          : "Server connection error",
-      );
-    } finally {
-      isTogglingDuty = false;
     }
   }
 
@@ -359,36 +311,14 @@
     if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
       loadRiderProfile();
     }
-    const handleDutyEvent = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ isOnline?: boolean; is_online?: boolean }>
-      ).detail;
-      const nextVal =
-        typeof detail?.is_online === "boolean"
-          ? detail.is_online
-          : typeof detail?.isOnline === "boolean"
-            ? detail.isOnline
-            : null;
-      if (nextVal !== null) {
-        isOnline = nextVal;
-        if (rider) {
-          rider.status = nextVal ? "online" : "offline";
-          rider.is_online = nextVal;
-        }
-      }
-    };
     const handleSoundEvent = (e: Event) => {
       const d = (e as CustomEvent<{ enabled: boolean }>).detail;
       if (typeof d?.enabled === "boolean") soundEnabled = d.enabled;
     };
     window.addEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
 
-    window.addEventListener("kazi:rider-duty-changed", handleDutyEvent);
-    window.addEventListener("rider-duty-changed", handleDutyEvent);
     return () => {
       window.removeEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
-      window.removeEventListener("kazi:rider-duty-changed", handleDutyEvent);
-      window.removeEventListener("rider-duty-changed", handleDutyEvent);
     };
   });
 </script>

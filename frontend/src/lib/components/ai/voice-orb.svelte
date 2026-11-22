@@ -10,10 +10,6 @@
 	let dragOffset = { x: 0, y: 0 };
 	let orbEl = $state<HTMLDivElement | null>(null);
 
-	let captionText = $state('');
-	let captionVisible = $state(false);
-	let captionTimer: ReturnType<typeof setTimeout> | null = null;
-
 	try {
 		const saved = localStorage.getItem(ORB_POS_KEY);
 		if (saved) pos = JSON.parse(saved);
@@ -59,27 +55,6 @@
 		}
 	}
 
-	function showCaption(text: string) {
-		captionText = text;
-		captionVisible = true;
-		if (captionTimer) clearTimeout(captionTimer);
-		captionTimer = setTimeout(() => { captionVisible = false; }, 5000);
-	}
-
-	$effect(() => {
-		if (voiceAI.isListening && voiceAI.transcript) {
-			showCaption(voiceAI.transcript);
-		}
-	});
-
-	$effect(() => {
-		const last = voiceAI.messages[voiceAI.messages.length - 1];
-		if (last && last.role === 'assistant' && !voiceAI.isListening) {
-			const plain = last.content.replace(/\*\*/g, '').replace(/[🍔🔍🛒📍🔥🎁🏪🍽️💰🚴]/g, '').replace(/`[^`]+`/g, '');
-			showCaption(plain);
-		}
-	});
-
 	const stateLabel = $derived(
 		voiceAI.isListening
 			? (voiceAI.language === 'bn' ? 'শুনছি' : 'Listening')
@@ -107,13 +82,6 @@
 		role="button"
 		tabindex="0"
 	>
-		<!-- Caption bubble -->
-		{#if captionVisible && captionText}
-			<div class="absolute bottom-full mb-3 right-0 max-w-[260px] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#071913]/95 backdrop-blur-md border border-[#00EB79]/20 text-[11px] leading-relaxed text-emerald-50/90 shadow-[0_8px_30px_rgba(0,0,0,0.35)] whitespace-pre-line">
-				{captionText}
-			</div>
-		{/if}
-
 		<!-- Mini toolbar -->
 		<div class="absolute -top-2 -right-2 flex gap-1">
 			<button

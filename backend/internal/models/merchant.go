@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type Merchant struct {
@@ -110,7 +111,7 @@ type Product struct {
 	Status          string     `gorm:"size:20;default:'active'" json:"status"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt       *time.Time `gorm:"index" json:"-"`
+	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
 	Merchant *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
 	Category *ProductCategory `gorm:"foreignKey:CategoryID" json:"category,omitempty"`

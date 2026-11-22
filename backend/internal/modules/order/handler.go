@@ -30,10 +30,8 @@ func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB, authS
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
 	r.Post("/coupons/validate", h.ValidateCoupon)
-	r.Get("/banners", h.GetActiveBanners)
 	r.Get("/flash-sales", h.GetActiveFlashSales)
 	r.Get("/campaigns", h.GetActiveCampaigns)
-	r.Post("/banners/{id}/click", h.TrackBannerClick)
 
 	// Public or Optional-Auth routes (supports both guest checkout & authenticated users)
 	r.Group(func(pubOrAuth chi.Router) {
@@ -67,9 +65,6 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		// Admin-only management routes (strict role check to prevent IDOR / privilege escalation)
 		protected.Group(func(adminOnly chi.Router) {
 			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
-			adminOnly.Post("/banners", h.CreateBanner)
-			adminOnly.Put("/banners/{id}", h.UpdateBanner)
-			adminOnly.Delete("/banners/{id}", h.DeleteBanner)
 			adminOnly.Get("/support-tickets/all", h.GetAllTickets)
 			adminOnly.Put("/support-tickets/{id}", h.UpdateTicket)
 			adminOnly.Get("/refund-claims", h.GetRefundClaims)
@@ -426,72 +421,6 @@ func (h *OrderHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusCreated, "Review submitted successfully", review)
-}
-
-func (h *OrderHandler) GetActiveBanners(w http.ResponseWriter, r *http.Request) {
-	position := r.URL.Query().Get("position")
-	banners, err := h.service.GetActiveBanners(r.Context(), position)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Active banners", banners)
-}
-
-func (h *OrderHandler) TrackBannerClick(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
-		return
-	}
-	_ = h.service.TrackBannerClick(r.Context(), id)
-	response.Success(w, http.StatusOK, "Click tracked", nil)
-}
-
-func (h *OrderHandler) CreateBanner(w http.ResponseWriter, r *http.Request) {
-	var req CreatePromoBannerRequest
-	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	banner, err := h.service.CreateBanner(r.Context(), &req)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	response.Success(w, http.StatusCreated, "Banner created", banner)
-}
-
-func (h *OrderHandler) UpdateBanner(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
-		return
-	}
-	var req UpdatePromoBannerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	banner, err := h.service.UpdateBanner(r.Context(), id, &req)
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banner updated", banner)
-}
-
-func (h *OrderHandler) DeleteBanner(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid banner ID")
-		return
-	}
-	if err := h.service.DeleteBanner(r.Context(), id); err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	response.Success(w, http.StatusOK, "Banner deleted", nil)
 }
 
 func (h *OrderHandler) GetActiveFlashSales(w http.ResponseWriter, r *http.Request) {

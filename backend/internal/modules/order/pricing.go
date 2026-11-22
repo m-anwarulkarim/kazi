@@ -43,7 +43,7 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 			return nil, 0, pricingErr("পরিমাণ ১ থেকে ৯৯ এর মধ্যে হতে হবে", "Quantity must be between 1 and 99")
 		}
 		p, ok := products[it.ProductID]
-		if !ok || p.DeletedAt != nil {
+		if !ok || p.DeletedAt.Valid {
 			return nil, 0, pricingErr("একটি আইটেম আর পাওয়া যায় না", "An item in your cart no longer exists")
 		}
 		if p.MerchantID != merchantID {

@@ -16,7 +16,6 @@ import {
 	Headphones,
 	Crown,
 	Image as ImageIcon,
-	Megaphone,
 	Ticket,
 	BadgeDollarSign,
 	Sparkles,
@@ -25,7 +24,8 @@ import {
 	CloudRain,
 	Trophy,
 	Video,
-	LayoutDashboard
+	LayoutDashboard,
+	Calendar
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -157,25 +157,9 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 
 		// Marketing
 		{
-			title: t('admin_nav_carousel'),
-			href: '/admin/banners?tab=carousel',
-			icon: Sliders,
-			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing'
-		},
-		{
-			title: t('admin_nav_promo_banners'),
-			href: '/admin/banners',
-			icon: Megaphone
-		},
-		{
 			title: t('admin_nav_campaigns'),
 			href: '/admin/campaigns',
 			icon: BadgeDollarSign
-		},
-		{
-			title: t('admin_nav_popup'),
-			href: '/admin/campaigns?tab=popup',
-			icon: Ticket
 		},
 		{
 			title: t('admin_nav_theme_view'),
@@ -235,6 +219,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badge: isBn ? 'বোনাস' : 'BONUS',
 			badgeType: 'hub',
 			sectionLabel: isBn ? 'রাইডার' : 'Riders'
+		},
+		{
+			title: isBn ? 'শিফট ও বাতিল অনুমোদন' : 'Shifts & Cancellations',
+			href: '/admin/shifts',
+			icon: Calendar
 		},
 		{
 			title: t('admin_nav_rider_apps'),
@@ -422,8 +411,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
 	if (pathname.includes('/customization')) return t('admin_title_customization');
-	if (pathname.includes('/banners')) return t('admin_nav_promo_banners');
-	if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
+if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
 	if (pathname.includes('/support-tickets')) return t('admin_nav_support_tickets');
 	if (pathname.includes('/refund-claims')) return t('admin_nav_refund_claims');
 	if (pathname.includes('/commission-rules')) return t('admin_nav_commission_rules');

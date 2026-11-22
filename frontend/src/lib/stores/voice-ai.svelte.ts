@@ -165,21 +165,6 @@ class VoiceAIStore {
 		else this.open();
 	}
 
-	/** Compact Gemini-style floating orb: no chat panel, just listens and speaks. */
-	openOrb() {
-		this.orbActive = true;
-		this.isOpen = false;
-		if (this.messages.length === 0) {
-			this.addAssistantMessage(
-				this.language === 'bn'
-					? 'আসসালামু আলাইকুম! বলুন, কী সাহায্য করতে পারি?'
-					: "Hi! What can I help you with?",
-				'greeting'
-			);
-		}
-		this.startListening();
-	}
-
 	/** Expand the orb into the full chat panel without losing the conversation. */
 	expand() {
 		this.isOpen = true;
@@ -232,7 +217,8 @@ class VoiceAIStore {
 					const detected = WAKE_WORDS.some(w => transcript.includes(w));
 					if (detected) {
 						this.stopWakeWordListening();
-						this.openOrb();
+						this.open();
+						this.startListening();
 						return;
 					}
 				}
@@ -317,8 +303,7 @@ class VoiceAIStore {
 			this.isListening = false;
 			this.stopAudioLevelMonitor();
 			if (this.transcript.trim()) {
-				this.lastInputWasVoice = true;
-				this.sendMessage(this.transcript.trim());
+				this.sendMessage(this.transcript.trim(), true);
 			}
 			if (this.micPermission === 'granted' && !this.sessionActive) {
 				this.startWakeWordListening();
@@ -399,9 +384,10 @@ class VoiceAIStore {
 		this.audioLevel = 0;
 	}
 
-	async sendMessage(text: string) {
+	async sendMessage(text: string, viaVoice = false) {
 		if (!text.trim() || this.isProcessing) return;
 
+		this.lastInputWasVoice = viaVoice;
 		this.addUserMessage(text);
 		this.transcript = '';
 		this.isProcessing = true;
@@ -435,7 +421,9 @@ class VoiceAIStore {
 					data.action,
 					data.suggestions
 				);
-				this.speak(data.reply);
+				if (viaVoice) {
+					this.speak(data.reply);
+				}
 			} else {
 				throw new Error('API error');
 			}

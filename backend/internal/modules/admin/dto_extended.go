@@ -259,27 +259,6 @@ type TicketReplyRequest struct {
 	Message string `json:"message" validate:"required,min=1"`
 }
 
-// ── Banners ─────────────────────────────────────────────────────────
-
-type CreateBannerRequest struct {
-	Title          string     `json:"title" validate:"required,min=2"`
-	ImageURL       string     `json:"image_url" validate:"required,url"`
-	LinkURL        string     `json:"link_url,omitempty"`
-	LinkType       string     `json:"link_type,omitempty"`
-	LinkRef        string     `json:"link_ref,omitempty"`
-	Position       string     `json:"position" validate:"required,oneof=home_top home_middle category merchant"`
-	SortOrder      int        `json:"sort_order"`
-	TargetAudience string     `json:"target_audience,omitempty"`
-	StartsAt       *time.Time `json:"starts_at,omitempty"`
-	EndsAt         *time.Time `json:"ends_at,omitempty"`
-}
-
-type UpdateBannerRequest struct {
-	Title     string `json:"title,omitempty"`
-	IsActive  *bool  `json:"is_active,omitempty"`
-	SortOrder *int   `json:"sort_order,omitempty"`
-}
-
 // ── Campaigns ───────────────────────────────────────────────────────
 
 type CreateCampaignRequest struct {

@@ -761,52 +761,6 @@ func (s *adminService) ReplyToTicket(ctx context.Context, ticketID uuid.UUID, re
 	return s.repo.UpdateSupportTicket(ctx, ticketID, map[string]interface{}{"status": "in_progress"})
 }
 
-// ── Banners ─────────────────────────────────────────────────────────
-
-func (s *adminService) GetBanners(ctx context.Context) ([]Banner, error) {
-	return s.repo.GetBanners(ctx)
-}
-
-func (s *adminService) CreateBanner(ctx context.Context, req *CreateBannerRequest, userID uuid.UUID) (*Banner, error) {
-	b := &Banner{
-		Title:          req.Title,
-		ImageURL:       req.ImageURL,
-		LinkType:       req.LinkType,
-		Position:       req.Position,
-		SortOrder:      req.SortOrder,
-		IsActive:       true,
-		StartsAt:       req.StartsAt,
-		EndsAt:         req.EndsAt,
-		TargetAudience: req.TargetAudience,
-		CreatedBy:      &userID,
-	}
-	if req.LinkURL != "" {
-		b.LinkURL = &req.LinkURL
-	}
-	if req.LinkRef != "" {
-		b.LinkRef = &req.LinkRef
-	}
-	return b, s.repo.CreateBanner(ctx, b)
-}
-
-func (s *adminService) UpdateBanner(ctx context.Context, id uuid.UUID, req *UpdateBannerRequest) error {
-	updates := make(map[string]interface{})
-	if req.Title != "" {
-		updates["title"] = req.Title
-	}
-	if req.IsActive != nil {
-		updates["is_active"] = *req.IsActive
-	}
-	if req.SortOrder != nil {
-		updates["sort_order"] = *req.SortOrder
-	}
-	return s.repo.UpdateBanner(ctx, id, updates)
-}
-
-func (s *adminService) DeleteBanner(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteBanner(ctx, id)
-}
-
 // ── Campaigns ───────────────────────────────────────────────────────
 
 func (s *adminService) GetCampaigns(ctx context.Context) ([]Campaign, error) {

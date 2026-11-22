@@ -43,7 +43,11 @@ type LogisticsService interface {
 	// Shift Scheduling & Bookings
 	GetDriverShiftsOverview(ctx context.Context, driverID uuid.UUID) (*DriverShiftsOverview, error)
 	BookDriverShift(ctx context.Context, driverID, slotID uuid.UUID) (*ShiftSlotResponse, error)
+	RequestDriverShiftCancellation(ctx context.Context, driverID, slotID uuid.UUID, reason string) error
 	CancelDriverShift(ctx context.Context, driverID, slotID uuid.UUID) error
+	AdminListShiftCancellations(ctx context.Context, status string) ([]AdminShiftCancellationItem, error)
+	AdminReviewShiftCancellation(ctx context.Context, bookingID, adminUserID uuid.UUID, approve bool, notes string) (*AdminShiftCancellationItem, error)
+	AdminGetShiftsOverview(ctx context.Context) (*AdminShiftsOverviewResponse, error)
 
 	// Onboarding
 	SubmitOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitOnboardingRequest) (*models.DriverOnboardingApplication, error)

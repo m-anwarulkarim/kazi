@@ -133,11 +133,6 @@ type AdminRepository interface {
 	UpdateSupportTicket(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
 	AddTicketMessage(ctx context.Context, msg *SupportTicketMessage) error
 
-	GetBanners(ctx context.Context) ([]Banner, error)
-	CreateBanner(ctx context.Context, b *Banner) error
-	UpdateBanner(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
-	DeleteBanner(ctx context.Context, id uuid.UUID) error
-
 	GetCampaigns(ctx context.Context) ([]Campaign, error)
 	CreateCampaign(ctx context.Context, c *Campaign) error
 	UpdateCampaign(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error

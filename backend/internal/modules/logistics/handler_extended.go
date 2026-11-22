@@ -55,6 +55,12 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 			adminOnly.Patch("/admin/incentives/{id}/toggle", h.AdminToggleIncentive)
 			adminOnly.Delete("/admin/incentives/{id}", h.AdminDeleteIncentive)
 			adminOnly.Get("/admin/incentives/{id}/participants", h.AdminGetIncentiveParticipants)
+
+			// Admin Rider Shifts & Cancellations
+			adminOnly.Get("/admin/shifts/overview", h.AdminGetShiftsOverview)
+			adminOnly.Get("/admin/shifts/cancellations", h.AdminListShiftCancellations)
+			adminOnly.Post("/admin/shifts/cancellations/{id}/approve", h.AdminApproveShiftCancellation)
+			adminOnly.Post("/admin/shifts/cancellations/{id}/reject", h.AdminRejectShiftCancellation)
 		})
 
 		// SOS
@@ -107,6 +113,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Get("/drivers/shifts", h.GetDriverShifts)
 		protected.Post("/drivers/shifts/{id}/book", h.BookDriverShift)
 		protected.Delete("/drivers/shifts/{id}/book", h.CancelDriverShift)
+		protected.Post("/drivers/shifts/{id}/request-cancel", h.RequestCancelDriverShift)
 
 		// Smart Dispatch (admin)
 		protected.Get("/dispatch/candidates", h.GetDispatchCandidates)
@@ -835,6 +842,103 @@ func (h *LogisticsHandler) CancelDriverShift(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	response.Success(w, http.StatusOK, "Shift booking cancelled", nil)
+}
+
+func (h *LogisticsHandler) RequestCancelDriverShift(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	slotID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid shift slot ID")
+		return
+	}
+	var req RequestShiftCancellationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	req.Reason = strings.TrimSpace(req.Reason)
+	if req.Reason == "" {
+		response.Error(w, http.StatusBadRequest, "Cancellation reason is required")
+		return
+	}
+
+	if err := h.service.RequestDriverShiftCancellation(r.Context(), driver.ID, slotID, req.Reason); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift cancellation request submitted for admin review", nil)
+}
+
+func (h *LogisticsHandler) AdminGetShiftsOverview(w http.ResponseWriter, r *http.Request) {
+	overview, err := h.service.AdminGetShiftsOverview(r.Context())
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Admin shifts overview retrieved", overview)
+}
+
+func (h *LogisticsHandler) AdminListShiftCancellations(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	items, err := h.service.AdminListShiftCancellations(r.Context(), status)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift cancellation requests retrieved", items)
+}
+
+func (h *LogisticsHandler) AdminApproveShiftCancellation(w http.ResponseWriter, r *http.Request) {
+	adminID := middleware.GetUserID(r)
+	if adminID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	bookingID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid booking ID")
+		return
+	}
+	var req AdminReviewShiftCancellationRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	item, err := h.service.AdminReviewShiftCancellation(r.Context(), bookingID, adminID, true, req.Notes)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift cancellation approved successfully", item)
+}
+
+func (h *LogisticsHandler) AdminRejectShiftCancellation(w http.ResponseWriter, r *http.Request) {
+	adminID := middleware.GetUserID(r)
+	if adminID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	bookingID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid booking ID")
+		return
+	}
+	var req AdminReviewShiftCancellationRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	item, err := h.service.AdminReviewShiftCancellation(r.Context(), bookingID, adminID, false, req.Notes)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Shift cancellation request rejected", item)
 }
 
 // ── Smart Dispatch ──────────────────────────────────────────────────

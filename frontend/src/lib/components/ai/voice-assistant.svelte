@@ -68,15 +68,8 @@
 		}
 	}
 
-	async function handleFloatingButtonClick() {
-		if (voiceAI.micPermission !== 'granted') {
-			const granted = await voiceAI.requestMicPermission();
-			if (!granted) {
-				voiceAI.open();
-				return;
-			}
-		}
-		voiceAI.openOrb();
+	function handleFloatingButtonClick() {
+		voiceAI.open();
 	}
 
 	async function handleMicClick() {
