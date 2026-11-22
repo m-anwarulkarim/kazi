@@ -188,22 +188,36 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 	];
 }
 
-export function isMerchantSubItemActive(pathname: string, href: string): boolean {
-	if (href === '/merchant') {
-		return pathname === '/merchant' || pathname === '/merchant/';
+export function isMerchantSubItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {
+	const cleanPath = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+	const cleanHref = href.split('?')[0].replace(/\/+$/, '') || '/';
+
+	if (cleanHref === '/merchant') {
+		return cleanPath === '/merchant';
 	}
-	return pathname === href || pathname.startsWith(`${href}/`);
+	if (cleanPath === cleanHref) return true;
+	if (!cleanPath.startsWith(`${cleanHref}/`)) return false;
+
+	const candidateHrefs =
+		allHrefs && allHrefs.length > 0 ? allHrefs : getMerchantMainNavItems().map((i) => i.href);
+
+	const hasMoreSpecificMatch = candidateHrefs.some(
+		(other) => {
+			const cleanOther = other.split('?')[0].replace(/\/+$/, '') || '/';
+			return (
+				cleanOther !== cleanHref &&
+				(cleanPath === cleanOther || cleanPath.startsWith(`${cleanOther}/`)) &&
+				cleanOther.length > cleanHref.length
+			);
+		}
+	);
+	return !hasMoreSpecificMatch;
 }
 
-export function isMerchantItemActive(pathname: string, item: MerchantNavItem): boolean {
-	if (item.href === '/merchant') {
-		return pathname === '/merchant' || pathname === '/merchant/';
-	}
-	if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-		return true;
-	}
+export function isMerchantItemActive(pathname: string, item: MerchantNavItem, allHrefs?: string[]): boolean {
+	if (isMerchantSubItemActive(pathname, item.href, allHrefs)) return true;
 	if (item.submenu) {
-		return item.submenu.some((sub) => isMerchantSubItemActive(pathname, sub.href));
+		return item.submenu.some((sub) => isMerchantSubItemActive(pathname, sub.href, allHrefs));
 	}
 	return false;
 }

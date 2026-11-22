@@ -24,7 +24,8 @@ import {
 	Trophy,
 	Video,
 	LayoutDashboard,
-	Calendar
+	Calendar,
+	Megaphone
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -155,6 +156,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 		},
 
 		// Marketing
+		{
+			title: isBn ? 'অ্যাড ম্যানেজার' : 'Ads Manager',
+			href: '/admin/ads',
+			icon: Megaphone,
+			badge: 'META',
+			badgeType: 'hub'
+		},
 		{
 			title: t('admin_nav_campaigns'),
 			href: '/admin/campaigns',
@@ -378,20 +386,27 @@ export function isAdminDashboardActive(pathname: string): boolean {
 }
 
 export function isAdminItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {
-	if (href === '/admin') {
-		return pathname === '/admin' || pathname === '/admin/';
+	const cleanPath = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+	const cleanHref = href.split('?')[0].replace(/\/+$/, '') || '/';
+
+	if (cleanHref === '/admin') {
+		return cleanPath === '/admin';
 	}
-	if (pathname === href) return true;
-	if (!pathname.startsWith(`${href}/`)) return false;
+	if (cleanPath === cleanHref) return true;
+	if (!cleanPath.startsWith(`${cleanHref}/`)) return false;
 
 	const candidateHrefs =
 		allHrefs && allHrefs.length > 0 ? allHrefs : getAdminMainNavItems().map((i) => i.href);
 
 	const hasMoreSpecificMatch = candidateHrefs.some(
-		(other) =>
-			other !== href &&
-			(pathname === other || pathname.startsWith(`${other}/`)) &&
-			other.length > href.length
+		(other) => {
+			const cleanOther = other.split('?')[0].replace(/\/+$/, '') || '/';
+			return (
+				cleanOther !== cleanHref &&
+				(cleanPath === cleanOther || cleanPath.startsWith(`${cleanOther}/`)) &&
+				cleanOther.length > cleanHref.length
+			);
+		}
 	);
 	return !hasMoreSpecificMatch;
 }
@@ -425,6 +440,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/categories')) return t('admin_title_categories');
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
+	if (pathname.includes('/admin/ads')) return i18n.locale === 'bn' ? 'অ্যাড ম্যানেজার' : 'Ads Manager';
 	if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
 	if (pathname.includes('/support-tickets')) return t('admin_nav_support_tickets');
 	if (pathname.includes('/refund-claims')) return t('admin_nav_refund_claims');

@@ -42,6 +42,8 @@
 				})
 	);
 
+	const allNavHrefs = $derived(mainNavItems.map((item) => item.href));
+
 	function toggleSubmenu(key: string) {
 		if (collapsed) {
 			openSubmenu = key;
@@ -76,7 +78,7 @@
 			<div class="!mt-3 mx-auto w-8 border-t border-slate-200/60"></div>
 		{/if}
 		{#if item.submenu}
-			{@const active = isRiderItemActive(page.url.pathname, item)}
+			{@const active = isRiderItemActive(page.url.pathname, item, allNavHrefs)}
 			{@const isOpen = !collapsed && (openSubmenu === item.href || Boolean(normalizedQuery))}
 			<div>
 				<button
@@ -168,7 +170,7 @@
 				{/if}
 			</div>
 		{:else}
-			{@const active = isRiderSubItemActive(page.url.pathname, item.href)}
+			{@const active = isRiderSubItemActive(page.url.pathname, item.href, allNavHrefs)}
 			<a
 				href={item.href}
 				onclick={handleNonSubmenuClick}

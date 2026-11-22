@@ -132,22 +132,36 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 	];
 }
 
-export function isRiderSubItemActive(pathname: string, href: string): boolean {
-	if (href === '/rider') {
-		return pathname === '/rider' || pathname === '/rider/';
+export function isRiderSubItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {
+	const cleanPath = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+	const cleanHref = href.split('?')[0].replace(/\/+$/, '') || '/';
+
+	if (cleanHref === '/rider') {
+		return cleanPath === '/rider';
 	}
-	return pathname === href || pathname.startsWith(`${href}/`);
+	if (cleanPath === cleanHref) return true;
+	if (!cleanPath.startsWith(`${cleanHref}/`)) return false;
+
+	const candidateHrefs =
+		allHrefs && allHrefs.length > 0 ? allHrefs : getRiderMainNavItems().map((i) => i.href);
+
+	const hasMoreSpecificMatch = candidateHrefs.some(
+		(other) => {
+			const cleanOther = other.split('?')[0].replace(/\/+$/, '') || '/';
+			return (
+				cleanOther !== cleanHref &&
+				(cleanPath === cleanOther || cleanPath.startsWith(`${cleanOther}/`)) &&
+				cleanOther.length > cleanHref.length
+			);
+		}
+	);
+	return !hasMoreSpecificMatch;
 }
 
-export function isRiderItemActive(pathname: string, item: RiderNavItem): boolean {
-	if (item.href === '/rider') {
-		return pathname === '/rider' || pathname === '/rider/';
-	}
-	if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-		return true;
-	}
+export function isRiderItemActive(pathname: string, item: RiderNavItem, allHrefs?: string[]): boolean {
+	if (isRiderSubItemActive(pathname, item.href, allHrefs)) return true;
 	if (item.submenu) {
-		return item.submenu.some((sub) => isRiderSubItemActive(pathname, sub.href));
+		return item.submenu.some((sub) => isRiderSubItemActive(pathname, sub.href, allHrefs));
 	}
 	return false;
 }
