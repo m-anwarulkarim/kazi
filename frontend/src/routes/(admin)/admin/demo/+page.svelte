@@ -14,7 +14,6 @@
 		UtensilsCrossed,
 		Bike,
 		Wallet,
-		Palette,
 		Users,
 		Tag,
 		BarChart3,
@@ -190,23 +189,6 @@
 				{ label: 'উত্তোলনযোগ্য তহবিল', value: '৳২৯,৪৫০' },
 				{ label: 'সংগৃহীত সিওডি', value: '৳১০,৫৩৫' },
 				{ label: 'অটো সেটেলমেন্ট', value: 'সক্রিয়' }
-			]
-		},
-		{
-			id: 'customization',
-			name: 'থিম কাস্টমাইজেশন',
-			enName: 'Homepage Customization',
-			desc: 'হোমপেজ ব্যানার, ব্র্যান্ড কালার ও ভিজ্যুয়াল স্টাইলিং',
-			icon: Palette,
-			badge: 'STUDIO',
-			badgeColor: 'bg-fuchsia-600 text-white',
-			gradient: 'from-fuchsia-600 via-pink-600 to-[#E21A70]',
-			iconColor: 'text-white',
-			href: '/admin/customization',
-			stats: [
-				{ label: 'কোর ব্র্যান্ড কালার', value: '#5B4DFF' },
-				{ label: 'একসেন্ট কালার', value: '#E21A70' },
-				{ label: 'হোম ব্যানার স্লট', value: '৩টি সক্রিয়' }
 			]
 		},
 		{

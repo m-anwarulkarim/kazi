@@ -9,7 +9,6 @@ import {
 	Users,
 	ShieldAlert,
 	Sliders,
-	Palette,
 	Settings,
 	Activity,
 	Radio,
@@ -160,11 +159,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_campaigns'),
 			href: '/admin/campaigns',
 			icon: BadgeDollarSign
-		},
-		{
-			title: t('admin_nav_theme_view'),
-			href: '/admin/customization',
-			icon: Palette
 		},
 		{
 			title: t('admin_nav_gallery'),
@@ -410,8 +404,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/categories')) return t('admin_title_categories');
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
-	if (pathname.includes('/customization')) return t('admin_title_customization');
-if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
+	if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
 	if (pathname.includes('/support-tickets')) return t('admin_nav_support_tickets');
 	if (pathname.includes('/refund-claims')) return t('admin_nav_refund_claims');
 	if (pathname.includes('/commission-rules')) return t('admin_nav_commission_rules');
