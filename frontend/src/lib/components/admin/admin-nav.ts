@@ -377,11 +377,23 @@ export function isAdminDashboardActive(pathname: string): boolean {
 	);
 }
 
-export function isAdminItemActive(pathname: string, href: string): boolean {
+export function isAdminItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {
 	if (href === '/admin') {
 		return pathname === '/admin' || pathname === '/admin/';
 	}
-	return pathname === href || pathname.startsWith(`${href}/`);
+	if (pathname === href) return true;
+	if (!pathname.startsWith(`${href}/`)) return false;
+
+	const candidateHrefs =
+		allHrefs && allHrefs.length > 0 ? allHrefs : getAdminMainNavItems().map((i) => i.href);
+
+	const hasMoreSpecificMatch = candidateHrefs.some(
+		(other) =>
+			other !== href &&
+			(pathname === other || pathname.startsWith(`${other}/`)) &&
+			other.length > href.length
+	);
+	return !hasMoreSpecificMatch;
 }
 
 export function isAdminSubmenuParentActive(pathname: string, search: string, item: AdminNavItem): boolean {
@@ -393,6 +405,15 @@ export function isAdminSubmenuParentActive(pathname: string, search: string, ite
 
 export function getAdminPageTitle(pathname: string): string {
 	const _ = i18n.locale;
+	const allItems = [...getDashboardSubItems(), ...getAdminMainNavItems()];
+	const match = allItems
+		.filter((item) => pathname === item.href || (item.href !== '/admin' && pathname.startsWith(`${item.href}/`)))
+		.sort((a, b) => b.href.length - a.href.length)[0];
+
+	if (match) {
+		return match.title;
+	}
+
 	if (pathname.includes('/ip-block')) return t('admin_nav_ip_block');
 	if (pathname.includes('/visitors')) return t('admin_nav_visitor_analytics');
 	if (pathname.includes('/my-activity') || pathname.includes('/activity')) return t('admin_nav_my_activity');

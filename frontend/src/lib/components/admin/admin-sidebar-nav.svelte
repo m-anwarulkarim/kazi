@@ -39,6 +39,8 @@
 				)
 	);
 
+	let allNavHrefs = $derived(mainNavItems.map((item) => item.href));
+
 	function handleClick() {
 		openSubmenu = null;
 		onNavigate?.();
@@ -59,7 +61,7 @@
 			<div class="!mt-3 mx-auto w-8 border-t border-slate-200/60"></div>
 		{/if}
 
-		{@const active = isAdminItemActive(page.url.pathname, item.href)}
+		{@const active = isAdminItemActive(page.url.pathname, item.href, allNavHrefs)}
 		<a
 			href={item.href}
 			onclick={handleClick}
