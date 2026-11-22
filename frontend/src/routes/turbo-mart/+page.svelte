@@ -10,6 +10,7 @@
 		type TurboProduct,
 		type TurboCategory
 	} from './_lib/products-data';
+	import { parseAiOrder, hasOrderIntent, type AiOrderResult } from './_lib/ai-order';
 
 	// State
 	let selectedCategory = $state('all');
@@ -22,6 +23,12 @@
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let liveProducts = $state<TurboProduct[]>([]);
 	let loadingLive = $state(true);
+
+	// AI Search & Voice Ordering State
+	let isListening = $state(false);
+	let aiOrderModal = $state<AiOrderResult | null>(null);
+	let recognition: any = null;
+	let aiProcessing = $state(false);
 
 	// Dark store metadata
 	const DARK_STORE_ID = '38252fd8-a189-4c36-851d-7251b9c74ad4';
@@ -110,6 +117,95 @@
 		toastTimer = setTimeout(() => {
 			toastMessage = null;
 		}, 2500);
+	}
+
+	// AI Search & Voice Ordering Handlers
+	function triggerAiOrder(query: string) {
+		if (!query.trim()) return;
+		aiProcessing = true;
+		const parsed = parseAiOrder(query, activeCatalog);
+		aiOrderModal = parsed;
+		aiProcessing = false;
+
+		if (parsed.items.length > 0) {
+			const storeName = i18n.isBangla ? DARK_STORE_NAME_BN : DARK_STORE_NAME_EN;
+			for (const it of parsed.items) {
+				cart.addItem(
+					DARK_STORE_ID,
+					storeName,
+					{
+						id: it.product.id,
+						name: i18n.isBangla ? it.product.nameBn : it.product.name,
+						price: it.product.price
+					},
+					it.quantity
+				);
+			}
+			showToast(
+				i18n.isBangla
+					? `✨ কাজী AI ${parsed.items.length}টি পণ্য কার্টে যোগ করেছে!`
+					: `✨ KAZI AI added ${parsed.items.length} items to cart!`
+			);
+		}
+	}
+
+	function startVoiceRecognition() {
+		if (typeof window === 'undefined') return;
+		const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		if (!SpeechRec) {
+			showToast(i18n.isBangla ? 'আপনার ব্রাউজারে ভয়েস সাপোর্ট নেই' : 'Voice recognition not supported');
+			return;
+		}
+
+		if (isListening && recognition) {
+			recognition.stop();
+			isListening = false;
+			return;
+		}
+
+		try {
+			recognition = new SpeechRec();
+			recognition.lang = i18n.isBangla ? 'bn-BD' : 'en-US';
+			recognition.interimResults = false;
+			recognition.maxAlternatives = 1;
+
+			recognition.onstart = () => {
+				isListening = true;
+				showToast(i18n.isBangla ? '🎙️ শুনছি... কী অর্ডার করতে চান বলুন' : '🎙️ Listening... Tell me what to order');
+			};
+
+			recognition.onresult = (event: any) => {
+				const transcript = event.results[0][0].transcript;
+				searchQuery = transcript;
+				isListening = false;
+				triggerAiOrder(transcript);
+			};
+
+			recognition.onerror = () => {
+				isListening = false;
+			};
+
+			recognition.onend = () => {
+				isListening = false;
+			};
+
+			recognition.start();
+		} catch {
+			isListening = false;
+		}
+	}
+
+	function handleSearchKeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter') {
+			if (hasOrderIntent(searchQuery)) {
+				triggerAiOrder(searchQuery);
+			}
+		}
+	}
+
+	function handleQuickAiOrder(text: string) {
+		searchQuery = text;
+		triggerAiOrder(text);
 	}
 
 	// Filter & Sort Products
@@ -260,23 +356,77 @@
 				</div>
 			</div>
 
-			<!-- Search Bar -->
-			<div class="relative flex-1 max-w-md">
-				<input
-					type="text"
-					bind:value={searchQuery}
-					placeholder={i18n.isBangla ? 'দুধ, ডিম, চাল, তেল, স্ন্যাকস খুঁজুন...' : 'Search milk, eggs, rice, oil, snacks...'}
-					class="w-full pl-9 pr-8 py-2 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
-				/>
-				<span class="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
-				{#if searchQuery}
+			<!-- Search Bar & AI Voice Ordering Engine -->
+			<div class="relative flex-1 max-w-lg">
+				<div class="relative flex items-center">
+					<input
+						type="text"
+						bind:value={searchQuery}
+						onkeydown={handleSearchKeydown}
+						placeholder={i18n.isBangla ? '🔍 খুঁজুন বা বলুন "২টা দুধ ও ডিম অর্ডার করতে চাই"...' : '🔍 Search or say "Order 2 milk & 1 bread"...'}
+						class="w-full pl-9 pr-24 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
+					/>
+					<span class="absolute left-3 top-2.5 sm:top-3 text-slate-400 text-xs">🔍</span>
+
+					<!-- Right Action Buttons (Voice Mic + AI Order Trigger) -->
+					<div class="absolute right-1.5 top-1.5 flex items-center gap-1">
+						{#if searchQuery}
+							<button
+								onclick={() => (searchQuery = '')}
+								class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1"
+								title="Clear"
+							>
+								✕
+							</button>
+						{/if}
+
+						<!-- Voice Microphone -->
+						<button
+							onclick={startVoiceRecognition}
+							title={i18n.isBangla ? 'ভয়েস দিয়ে বলুন কী অর্ডার করবেন' : 'Voice Order'}
+							class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition {isListening
+								? 'bg-red-500 text-white animate-pulse'
+								: 'bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60'}"
+						>
+							{isListening ? '🔴' : '🎙️'}
+						</button>
+
+						<!-- AI Order Trigger Pill -->
+						<button
+							onclick={() => triggerAiOrder(searchQuery || 'অর্ডার করতে চাই')}
+							title={i18n.isBangla ? 'কাজী AI অটো-অর্ডার' : 'KAZI AI Auto-Order'}
+							class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition active:scale-95"
+						>
+							<span>✨</span>
+							<span class="hidden sm:inline font-black">{i18n.isBangla ? 'AI অর্ডার' : 'AI Order'}</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- AI Suggestion Quick Chips -->
+				<div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-1 px-1 overflow-x-auto whitespace-nowrap scrollbar-none">
+					<span class="font-bold text-purple-500 flex items-center gap-0.5">✨ AI:</span>
 					<button
-						onclick={() => (searchQuery = '')}
-						class="absolute right-2.5 top-2.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+						onclick={() => handleQuickAiOrder('২ প্যাকেট দুধ আর ১ ডজন ডিম অর্ডার করতে চাই')}
+						class="hover:text-emerald-500 underline decoration-dotted transition"
 					>
-						✕
+						"{i18n.isBangla ? '২টি দুধ ও ডিম অর্ডার করো' : 'Order 2 Milk & Eggs'}"
 					</button>
-				{/if}
+					<span>•</span>
+					<button
+						onclick={() => handleQuickAiOrder('১ লিটার তেল এবং ১টি ব্রেড পাঠিয়ে দাও')}
+						class="hover:text-emerald-500 underline decoration-dotted transition"
+					>
+						"{i18n.isBangla ? '১ লিটার তেল ও ব্রেড' : '1L Oil & Bread'}"
+					</button>
+					<span>•</span>
+					<button
+						onclick={() => handleQuickAiOrder('১ কেজি তাজা টমেটো কিনবো')}
+						class="hover:text-emerald-500 underline decoration-dotted transition"
+					>
+						"{i18n.isBangla ? '১ কেজি টমেটো' : '1kg Tomato'}"
+					</button>
+				</div>
 			</div>
 
 			<!-- Quick Cart Trigger button (Desktop) -->
@@ -712,6 +862,160 @@
 						<span>→</span>
 					</a>
 				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Interactive AI Order Assistant Modal -->
+	{#if aiOrderModal}
+		<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+			<div class="bg-white dark:bg-[#0c1f17] text-slate-800 dark:text-slate-100 rounded-3xl p-5 sm:p-6 max-w-lg w-full border border-purple-500/30 shadow-2xl space-y-4">
+				<!-- Header -->
+				<div class="flex items-center justify-between border-b border-slate-100 dark:border-emerald-500/15 pb-3">
+					<div class="flex items-center gap-2.5">
+						<div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white text-lg shadow-md shadow-purple-500/20">
+							✨
+						</div>
+						<div>
+							<h3 class="text-sm sm:text-base font-black flex items-center gap-2">
+								<span class="bg-gradient-to-r from-purple-500 via-indigo-400 to-emerald-400 bg-clip-text text-transparent">
+									{i18n.isBangla ? 'কাজী AI অর্ডার অ্যাসিস্ট্যান্ট' : 'KAZI AI Conversational Order'}
+								</span>
+								<span class="text-[9px] bg-purple-500/20 text-purple-600 dark:text-purple-300 px-2 py-0.5 rounded-full font-bold border border-purple-500/30">
+									15-20m Express
+								</span>
+							</h3>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400">
+								{i18n.isBangla ? 'আপনার কণ্ঠ ও টেক্সট নির্দেশ বুঝে সরাসরি কার্টে তৈরি করা হয়েছে' : 'Parsed from your voice/text instruction'}
+							</p>
+						</div>
+					</div>
+					<button
+						onclick={() => (aiOrderModal = null)}
+						class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold"
+					>
+						✕
+					</button>
+				</div>
+
+				<!-- Content -->
+				{#if aiOrderModal.items.length > 0}
+					<div class="space-y-3">
+						<div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-700 dark:text-purple-300 font-medium flex items-center gap-2">
+							<span>🎉</span>
+							<span>{i18n.isBangla ? 'দারুণ! আপনার কাঙ্ক্ষিত পণ্যগুলো স্বয়ংক্রিয়ভাবে কার্টে যোগ হয়েছে:' : 'Success! The following items are added to your cart:'}</span>
+						</div>
+
+						<div class="space-y-2 max-h-52 overflow-y-auto pr-1">
+							{#each aiOrderModal.items as it}
+								<div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#071911] border border-slate-200/80 dark:border-emerald-500/15">
+									<div class="flex items-center gap-2.5">
+										<img src={it.product.image} alt={it.product.name} class="w-10 h-10 rounded-lg object-cover" />
+										<div>
+											<h4 class="text-xs font-bold text-slate-800 dark:text-slate-100">
+												{i18n.isBangla ? it.product.nameBn : it.product.name}
+											</h4>
+											<p class="text-[10px] text-slate-400">{it.product.unit || '১ প্যাকেট'}</p>
+										</div>
+									</div>
+									<div class="text-right">
+										<span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
+											{it.quantity}x • ৳{it.product.price * it.quantity}
+										</span>
+										<span class="text-[9px] text-slate-400 block">৳{it.product.price}/টি</span>
+									</div>
+								</div>
+							{/each}
+						</div>
+
+						<!-- Pricing Summary -->
+						<div class="pt-2 border-t border-slate-100 dark:border-emerald-500/10 flex items-center justify-between text-xs">
+							<span class="text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'পণ্য মূল্য:' : 'Items Total:'}</span>
+							<span class="font-black text-slate-800 dark:text-slate-200">৳{aiOrderModal.totalAmount}</span>
+						</div>
+						<div class="flex items-center justify-between text-xs">
+							<span class="text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'এক্সপ্রেস ডেলিভারি চার্জ:' : 'Express Delivery:'}</span>
+							<span class="font-black text-emerald-600 dark:text-emerald-400">৳30</span>
+						</div>
+						<div class="flex items-center justify-between text-sm font-black pt-1 border-t border-dashed border-slate-200 dark:border-emerald-500/20">
+							<span>{i18n.isBangla ? 'সর্বমোট পরিশোধযোগ্য:' : 'Total Payable:'}</span>
+							<span class="text-emerald-500 text-base">৳{aiOrderModal.totalAmount + 30}</span>
+						</div>
+
+						<!-- Actions -->
+						<div class="flex items-center gap-2 pt-2">
+							<a
+								href="/cart"
+								class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm text-center shadow-lg shadow-emerald-500/20 transition active:scale-98 flex items-center justify-center gap-2"
+							>
+								<span>{i18n.isBangla ? 'সরাসরি চেকআউট ও পেমেন্ট করুন →' : 'Proceed to Checkout & Pay →'}</span>
+							</a>
+							<button
+								onclick={() => (aiOrderModal = null)}
+								class="py-3 px-4 rounded-xl border border-slate-200 dark:border-emerald-500/20 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-emerald-950/30 transition"
+							>
+								{i18n.isBangla ? 'আরও কিনুন' : 'Keep Browsing'}
+							</button>
+						</div>
+					</div>
+				{:else}
+					<!-- Clarification / Suggestions -->
+					<div class="space-y-3">
+						<p class="text-xs text-slate-600 dark:text-slate-300">
+							{aiOrderModal.summaryBn}
+						</p>
+						<div class="space-y-1.5">
+							<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+								{i18n.isBangla ? 'এক ক্লিকে অর্ডার করুন:' : 'One-Click Quick Orders:'}
+							</span>
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+								<button
+									onclick={() => handleQuickAiOrder('২ প্যাকেট দুধ আর ১ ডজন ডিম অর্ডার করতে চাই')}
+									class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#071911] border border-slate-200 dark:border-emerald-500/20 text-left hover:border-purple-500 transition text-xs font-bold flex items-center gap-2"
+								>
+									<span>🥛</span>
+									<div>
+										<span class="block text-slate-800 dark:text-slate-200">২টি দুধ ও ১ ডজন ডিম</span>
+										<span class="text-[10px] text-emerald-500 font-semibold">৳৩৫০ • ১৫ মিনিট</span>
+									</div>
+								</button>
+
+								<button
+									onclick={() => handleQuickAiOrder('১ লিটার সয়াবিন তেল এবং ১টি ফ্যামিলি ব্রেড')}
+									class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#071911] border border-slate-200 dark:border-emerald-500/20 text-left hover:border-purple-500 transition text-xs font-bold flex items-center gap-2"
+								>
+									<span>🛢️</span>
+									<div>
+										<span class="block text-slate-800 dark:text-slate-200">১ লিটার তেল ও ১টি ব্রেড</span>
+										<span class="text-[10px] text-emerald-500 font-semibold">৳২৪০ • ১৫ মিনিট</span>
+									</div>
+								</button>
+
+								<button
+									onclick={() => handleQuickAiOrder('১ কেজি তাজা টমেটো এবং ১ ডজন ডিম')}
+									class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#071911] border border-slate-200 dark:border-emerald-500/20 text-left hover:border-purple-500 transition text-xs font-bold flex items-center gap-2"
+								>
+									<span>🍅</span>
+									<div>
+										<span class="block text-slate-800 dark:text-slate-200">১ কেজি টমেটো ও ডিম</span>
+										<span class="text-[10px] text-emerald-500 font-semibold">৳২৪০ • ১৫ মিনিট</span>
+									</div>
+								</button>
+
+								<button
+									onclick={() => handleQuickAiOrder('১টি ফ্যামিলি ব্রেড এবং ১টি দুধ')}
+									class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#071911] border border-slate-200 dark:border-emerald-500/20 text-left hover:border-purple-500 transition text-xs font-bold flex items-center gap-2"
+								>
+									<span>🍞</span>
+									<div>
+										<span class="block text-slate-800 dark:text-slate-200">ব্রেড ও তরল দুধ</span>
+										<span class="text-[10px] text-emerald-500 font-semibold">৳১৫০ • ১৫ মিনিট</span>
+									</div>
+								</button>
+							</div>
+						</div>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}
