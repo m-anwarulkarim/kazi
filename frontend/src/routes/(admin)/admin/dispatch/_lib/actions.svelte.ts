@@ -19,6 +19,13 @@ export interface CancelRequest {
 	reason: string;
 }
 
+export interface ArchiveRequest {
+	kind: EntityType;
+	item: DispatchItem;
+	label: string;
+	reason: string;
+}
+
 const bn = () => i18n.isBangla;
 const t = (en: string, bnText: string) => (bn() ? bnText : en);
 
@@ -31,6 +38,8 @@ export class DispatchActions {
 	confirm = $state<ConfirmRequest | null>(null);
 	cancelRequest = $state<CancelRequest | null>(null);
 	cancelSubmitting = $state(false);
+	archiveRequest = $state<ArchiveRequest | null>(null);
+	archiveSubmitting = $state(false);
 
 	private refresh: () => Promise<void>;
 	/** Called when a status change needs a rider first (page may expand/focus the row). */
@@ -275,6 +284,44 @@ export class DispatchActions {
 		} finally {
 			this.cancelSubmitting = false;
 			this.cancelRequest = null;
+		}
+	}
+
+	// ---------- archive ----------
+	requestArchive(kind: EntityType, item: DispatchItem) {
+		this.archiveRequest = { kind, item, label: entityRef(kind, item), reason: '' };
+	}
+
+	closeArchive() {
+		if (!this.archiveSubmitting) this.archiveRequest = null;
+	}
+
+	async confirmArchive() {
+		const req = this.archiveRequest;
+		if (!req || this.archiveSubmitting) return;
+		this.archiveSubmitting = true;
+		const label = req.label;
+		try {
+			const reason = req.reason.trim() || (bn() ? 'অ্যাডমিন কর্তৃক আর্কাইভ' : 'Archived by admin');
+			const res = await dispatchApi.post('/admin/archive', { entity_type: req.kind, id: req.item.id, reason });
+			toast.success(`${label} — ${localizedMessage(res.message, bn()) || t('Archived', 'আর্কাইভ করা হয়েছে')}`);
+			await this.refresh();
+		} catch (err) {
+			if (err instanceof DispatchHttpError) {
+				if (err.code === 'not_archivable') {
+					toast.error(`${label} — ${t('This record is in progress and cannot be archived yet. Cancel or finish it first.', 'এটি চলমান, এখনই আর্কাইভ করা যাবে না। আগে বাতিল বা সম্পন্ন করুন।')}`);
+					return;
+				}
+				if (err.code === 'already_archived') {
+					toast.error(`${label} — ${t('Already archived', 'ইতিমধ্যে আর্কাইভ করা আছে')}`);
+					await this.refresh();
+					return;
+				}
+			}
+			this.fail(label, err, t('Failed to archive', 'আর্কাইভ করা যায়নি'));
+		} finally {
+			this.archiveSubmitting = false;
+			this.archiveRequest = null;
 		}
 	}
 }
