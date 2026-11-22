@@ -8,6 +8,7 @@
 	import { merchantStore } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 	import MerchantSidebarNav from './merchant-sidebar-nav.svelte';
 	import { getMerchantMainNavItems, type MerchantNavItem } from './merchant-nav';
+	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
 
 	interface Props {
 		openSubmenu: string | null;
@@ -25,7 +26,7 @@
 	let searchInputEl = $state<HTMLInputElement | null>(null);
 
 	const isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
-	const mainNavItems = $derived(getMerchantMainNavItems());
+	const mainNavItems = $derived(getMerchantMainNavItems(badgeCounts.counts.merchant_orders, badgeCounts.counts.merchant_withdrawal));
 	const merchantName = $derived(merchantStore.profile?.name ?? '');
 
 	function handleLogout() {
@@ -49,7 +50,12 @@
 		}
 
 		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		badgeCounts.fetch();
+		badgeCounts.connectWS();
+		return () => {
+			window.removeEventListener('keydown', handleKeyDown);
+			badgeCounts.disconnectWS();
+		};
 	});
 </script>
 

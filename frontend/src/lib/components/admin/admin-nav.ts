@@ -41,7 +41,7 @@ export interface AdminNavItem {
 	href: string;
 	icon: any;
 	badge?: string;
-	badgeType?: 'hub' | 'default';
+	badgeType?: 'hub' | 'default' | 'count';
 	isLive?: boolean;
 	sectionLabel?: string;
 	hasSubmenu?: boolean;
@@ -57,9 +57,23 @@ export function getDashboardSubItems(): AdminSubNavItem[] {
 	];
 }
 
-export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[] {
+export interface AdminBadgeCounts {
+	pending_orders?: number;
+	pending_withdrawals?: number;
+	pending_merchant_apps?: number;
+	pending_rider_apps?: number;
+	open_tickets?: number;
+	pending_refunds?: number;
+}
+
+export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminNavItem[] {
 	const isBn = i18n.locale === 'bn';
-	const ordersBadge = pendingOrdersCount && pendingOrdersCount > 0 ? formatNumber(pendingOrdersCount) : '';
+	// Accept legacy number (pending orders only) or full AdminBadgeCounts object.
+	const c: AdminBadgeCounts = typeof counts === 'number'
+		? { pending_orders: counts }
+		: (counts ?? {});
+	const badge = (n?: number) => (n && n > 0 ? formatNumber(n) : undefined);
+	const ordersBadge = badge(c.pending_orders) ?? '';
 
 	return [
 		// Dashboard (no section label — first group)
@@ -191,12 +205,16 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 		{
 			title: t('admin_nav_support_tickets'),
 			href: '/admin/support-tickets',
-			icon: Headphones
+			icon: Headphones,
+			badge: badge(c.open_tickets),
+			badgeType: badge(c.open_tickets) ? 'count' : undefined
 		},
 		{
 			title: t('admin_nav_refund_claims'),
 			href: '/admin/refund-claims',
-			icon: Ticket
+			icon: Ticket,
+			badge: badge(c.pending_refunds),
+			badgeType: badge(c.pending_refunds) ? 'count' : undefined
 		},
 		{
 			title: t('admin_nav_roles'),
@@ -221,12 +239,16 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 		{
 			title: t('admin_nav_rider_apps'),
 			href: '/admin/rider-applications',
-			icon: Bike
+			icon: Bike,
+			badge: badge(c.pending_rider_apps),
+			badgeType: badge(c.pending_rider_apps) ? 'count' : undefined
 		},
 		{
 			title: t('admin_nav_merchant_apps'),
 			href: '/admin/merchant-applications',
-			icon: Store
+			icon: Store,
+			badge: badge(c.pending_merchant_apps),
+			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined
 		},
 		{
 			title: isBn ? 'সার্ভিস জোন' : 'Geo Zones',
@@ -239,6 +261,8 @@ export function getAdminMainNavItems(pendingOrdersCount?: number): AdminNavItem[
 			title: isBn ? 'ফিন্যান্স ও সেটেলমেন্ট' : 'Finance & Settlements',
 			href: '/admin/finance',
 			icon: TrendingUp,
+			badge: badge(c.pending_withdrawals),
+			badgeType: badge(c.pending_withdrawals) ? 'count' : undefined,
 			sectionLabel: isBn ? 'হিসাব' : 'Finance'
 		},
 		{

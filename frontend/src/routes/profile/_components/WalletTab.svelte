@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button/index.js";
-  import { CheckCircle2, Wallet } from "lucide-svelte";
+  import { CheckCircle2, Wallet, Plus, ArrowUpRight, ShieldCheck } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
   import { toBengaliNum } from "../_lib/profile-data";
   import type { FoodpandaTab } from "../_lib/types";
@@ -16,65 +16,79 @@
   }: Props = $props();
 </script>
 
-					<!-- ================================================ -->
-					<!-- TAB 4: WALLET & PAYMENT METHODS                  -->
-					<!-- ================================================ -->
-					{#if activeTab === 'wallet'}
-						<div class="space-y-5">
-							<!-- Foodpanda Pay Balance Card -->
-							<div class="bg-gradient-to-br from-[#00EB79] via-rose-600 to-pink-700 rounded-3xl p-6 sm:p-7 text-white shadow-lg shadow-[#00EB79]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-								<div class="space-y-1">
-									<div class="flex items-center gap-2">
-										<Wallet class="w-5 h-5 text-pink-200" />
-										<span class="text-xs uppercase font-extrabold tracking-wider text-pink-100">কাদিপে ওয়ালেট ব্যালেন্স</span>
-									</div>
-									<div class="text-3xl sm:text-4xl font-black tracking-tight pt-1">
-										{walletStore.balanceFormatted}
-									</div>
-									<p class="text-xs text-pink-100">
-										ইনস্ট্যান্ট ক্যাশব্যাক, রিফান্ড ও দ্রুত ১-ট্যাপ চেকআউট
-									</p>
-								</div>
+<!-- ================================================ -->
+<!-- TAB 4: WALLET & PAYMENT METHODS                  -->
+<!-- ================================================ -->
+{#if activeTab === 'wallet'}
+	<div class="space-y-5">
+		<!-- KaziPay Balance Card -->
+		<div class="bg-gradient-to-br from-emerald-600 via-teal-800 to-slate-900 dark:from-[#00EB79]/20 dark:via-emerald-950/40 dark:to-slate-900 rounded-3xl p-5 sm:p-7 text-white shadow-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden">
+			<!-- Ambient Soft Glow -->
+			<div class="absolute -right-10 -bottom-10 w-44 h-44 bg-[#00EB79]/20 rounded-full blur-3xl pointer-events-none"></div>
 
-								<div class="flex items-center gap-2.5">
-									<Button
-										onclick={() => (showTopupModal = true)}
-										class="bg-white text-[#00EB79] hover:bg-pink-50 font-black text-xs h-10 px-5 rounded-xl shadow-md cursor-pointer"
-									>
-										+ ব্যালেন্স যোগ করুন
-									</Button>
+			<div class="space-y-1 relative z-10">
+				<div class="flex items-center gap-2">
+					<div class="w-6 h-6 rounded-lg bg-white/15 backdrop-blur-xs flex items-center justify-center">
+						<Wallet class="w-3.5 h-3.5 text-[#00EB79]" />
+					</div>
+					<span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">কাজী ওয়ালেট ব্যালেন্স (KaziPay)</span>
+				</div>
+				<div class="text-3xl sm:text-4xl font-black tracking-tight pt-1 text-white">
+					{walletStore.balanceFormatted}
+				</div>
+				<div class="flex items-center gap-1.5 text-xs text-emerald-100/90 pt-0.5">
+					<ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" />
+					<span>ইনস্ট্যান্ট ক্যাশব্যাক, রিফান্ড ও দ্রুত ১-ট্যাপ চেকআউট</span>
+				</div>
+			</div>
+
+			<div class="flex items-center gap-2.5 relative z-10 shrink-0">
+				<Button
+					onclick={() => (showTopupModal = true)}
+					class="w-full sm:w-auto bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-black text-xs sm:text-sm h-11 px-5 rounded-2xl shadow-lg shadow-[#00EB79]/25 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+				>
+					<Plus class="w-4 h-4 stroke-[3]" />
+					<span>ব্যালেন্স যোগ করুন</span>
+				</Button>
+			</div>
+		</div>
+
+		<!-- Transactions History -->
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+			<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+				<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">লেনদেন বিবরণী (Transactions)</h3>
+				<span class="text-xs text-slate-400 font-semibold">{toBengaliNum(walletStore.transactions.length)} টি রেকর্ড</span>
+			</div>
+
+			{#if walletStore.transactions.length === 0}
+				<div class="text-center py-10 space-y-2">
+					<Wallet class="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
+					<div class="text-xs text-slate-400 font-medium">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</div>
+				</div>
+			{:else}
+				<div class="space-y-2.5">
+					{#each walletStore.transactions as tx}
+						<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-3">
+							<div class="flex items-center gap-3 min-w-0">
+								<div class="w-9 h-9 rounded-xl {tx.amount > 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-500'} flex items-center justify-center shrink-0">
+									{#if tx.amount > 0}
+										<CheckCircle2 class="w-4 h-4" />
+									{:else}
+										<ArrowUpRight class="w-4 h-4" />
+									{/if}
+								</div>
+								<div class="min-w-0">
+									<div class="text-xs font-bold text-slate-900 dark:text-white truncate">{tx.description || tx.type}</div>
+									<div class="text-[10px] text-slate-400 font-mono mt-0.5">{new Date(tx.created_at).toLocaleDateString('bn-BD')} • {tx.id.slice(0, 8)}</div>
 								</div>
 							</div>
-
-							<!-- Transactions History -->
-							<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-								<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-									<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">লেনদেন বিবরণী</h3>
-									<span class="text-xs text-slate-400 font-semibold">{toBengaliNum(walletStore.transactions.length)} টি রেকর্ড</span>
-								</div>
-
-								{#if walletStore.transactions.length === 0}
-									<div class="text-center py-8 text-xs text-slate-400">কোনো লেনদেন রেকর্ড পাওয়া যায়নি।</div>
-								{:else}
-									<div class="space-y-3">
-										{#each walletStore.transactions as tx}
-											<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
-												<div class="flex items-center gap-3">
-													<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-														<CheckCircle2 class="w-4 h-4" />
-													</div>
-													<div>
-														<div class="text-xs font-bold text-slate-900 dark:text-white">{tx.description || tx.type}</div>
-														<div class="text-[10px] text-slate-400 font-mono">{new Date(tx.created_at).toLocaleDateString('bn-BD')} • {tx.id.slice(0, 8)}</div>
-													</div>
-												</div>
-												<span class="text-xs font-black {tx.amount > 0 ? 'text-emerald-600' : 'text-rose-600'}">
-													{tx.amount > 0 ? '+' : ''}৳{(Math.abs(tx.amount) / 100).toFixed(2)}
-												</span>
-											</div>
-										{/each}
-									</div>
-								{/if}
-							</div>
+							<span class="text-xs sm:text-sm font-black shrink-0 {tx.amount > 0 ? 'text-emerald-600 dark:text-[#00EB79]' : 'text-rose-600'}">
+								{tx.amount > 0 ? '+' : ''}৳{(Math.abs(tx.amount) / 100).toFixed(2)}
+							</span>
 						</div>
-					{/if}
+					{/each}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/if}

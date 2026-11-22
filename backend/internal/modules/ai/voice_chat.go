@@ -215,6 +215,9 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো", "আনো", "দেখান", "বের করো"}):
 		return s.handleSearch(ctx, msg, lang)
 
+	case containsAny(msg, []string{"হ্যাঁ", "yes", "কনফার্ম", "confirm", "অর্ডার দাও", "place order", "ঠিক আছে", "ok"}):
+		return s.handleOrderConfirmFromChat(ctx, userID, msg, lang)
+
 	case containsAny(msg, []string{"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add"}):
 		return s.handleOrderIntent(ctx, userID, msg, lang)
 
@@ -238,6 +241,24 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 
 	case containsAny(msg, []string{"সাহায্য", "help", "কি করতে পারো", "কি পারো"}):
 		return s.handleHelp(lang)
+
+	case containsAny(msg, []string{"বাতিল", "cancel", "ক্যান্সেল"}):
+		return s.handleCancelIntent(ctx, userID, msg, lang)
+
+	case containsAny(msg, []string{"রিফান্ড", "refund", "টাকা ফেরত", "ফেরত"}):
+		return s.handleRefundIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"ঠিকানা", "address", "অ্যাড্রেস", "লোকেশন চেঞ্জ"}):
+		return s.handleAddressIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"সমস্যা", "problem", "অভিযোগ", "complaint", "সাপোর্ট", "support", "টিকেট", "ticket"}):
+		return s.handleSupportIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"আবার অর্ডার", "reorder", "রিঅর্ডার", "আগের অর্ডার", "পুনরায়"}):
+		return s.handleReorderIntent(ctx, userID, lang)
+
+	case containsAny(msg, []string{"প্রোফাইল", "profile", "নাম চেঞ্জ", "ইমেইল", "আমার তথ্য", "my info"}):
+		return s.handleProfileIntent(ctx, userID, lang)
 
 	default:
 		return s.handleGeneralWithAI(ctx, msg, lang)
@@ -275,7 +296,13 @@ func (s *AIService) handleHelp(lang string) intentResult {
 		"🛒 \"অর্ডার করতে চাই\" — কার্টে যোগ ও অর্ডার করতে সাহায্য করবো\n" +
 		"📍 \"অর্ডার কোথায়\" — আপনার অর্ডার ট্র্যাক করবো\n" +
 		"🔥 \"ট্রেন্ডিং কী\" — জনপ্রিয় খাবার দেখাবো\n" +
-		"🎁 \"কোনো অফার আছে?\" — চলমান ডিসকাউন্ট ও কুপন জানাবো"
+		"🎁 \"কোনো অফার আছে?\" — চলমান ডিসকাউন্ট ও কুপন জানাবো\n" +
+		"❌ \"অর্ডার বাতিল করো\" — পেন্ডিং অর্ডার বাতিল করবো\n" +
+		"💰 \"রিফান্ড চাই\" — রিফান্ড রিকোয়েস্ট করবো\n" +
+		"🏠 \"ঠিকানা চেঞ্জ করো\" — ডেলিভারি ঠিকানা আপডেট করবো\n" +
+		"🔄 \"আবার অর্ডার করো\" — আগের অর্ডার রিপিট করবো\n" +
+		"👤 \"প্রোফাইল দেখাও\" — প্রোফাইল দেখা ও আপডেট করবো\n" +
+		"🎫 \"সমস্যা আছে\" — সাপোর্ট টিকেট তৈরি করবো"
 	if lang == "en" {
 		reply = "I can help you with:\n\n" +
 			"🍔 \"Suggest something to eat\" — Personalized food recommendations\n" +
@@ -283,7 +310,13 @@ func (s *AIService) handleHelp(lang string) intentResult {
 			"🛒 \"I want to order\" — Help with cart and ordering\n" +
 			"📍 \"Where's my order\" — Track your delivery\n" +
 			"🔥 \"What's trending\" — Popular dishes right now\n" +
-			"🎁 \"Any offers?\" — Current discounts and coupons"
+			"🎁 \"Any offers?\" — Current discounts and coupons\n" +
+			"❌ \"Cancel order\" — Cancel a pending order\n" +
+			"💰 \"Request refund\" — Submit a refund request\n" +
+			"🏠 \"Change address\" — Update delivery address\n" +
+			"🔄 \"Reorder\" — Repeat a previous order\n" +
+			"👤 \"My profile\" — View and update profile\n" +
+			"🎫 \"I have a problem\" — Create a support ticket"
 	}
 	return intentResult{intent: "help", reply: reply}
 }
@@ -372,15 +405,296 @@ func (s *AIService) handleSearch(ctx context.Context, msg, lang string) intentRe
 }
 
 func (s *AIService) handleOrderIntent(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
-	reply := "অর্ডার করতে চান? প্রথমে একটি রেস্তোরাঁ বাছুন, তারপর পছন্দের খাবার কার্টে যোগ করুন। আমি সাহায্য করছি!\n\nকী খেতে চান বলুন, আমি সেরা অপশন দেখাবো।"
+	if userID == uuid.Nil {
+		reply := "অর্ডার করতে হলে আগে লগইন করুন।"
+		if lang == "en" {
+			reply = "Please login first to place an order."
+		}
+		return intentResult{intent: "order_login_required", reply: reply,
+			action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/auth/login"}}}
+	}
+
+	query := extractOrderQuery(msg)
+	if query == "" {
+		reply := "কী অর্ডার করতে চান বলুন — যেমন 'বিরিয়ানি অর্ডার করো' বা 'পিজ্জা আনো'।"
+		if lang == "en" {
+			reply = "Tell me what to order — like 'order biryani' or 'get me pizza'."
+		}
+		return intentResult{intent: "order_clarify", reply: reply}
+	}
+
+	prefs, _ := s.GetUserPreferences(ctx, userID)
+	_ = prefs
+
+	type menuHit struct {
+		ProductID    uuid.UUID `gorm:"column:product_id"`
+		ProductName  string    `gorm:"column:product_name"`
+		Price        int64     `gorm:"column:price"`
+		MerchantID   uuid.UUID `gorm:"column:merchant_id"`
+		MerchantName string    `gorm:"column:merchant_name"`
+		PrepTime     int       `gorm:"column:prep_time"`
+		Rating       float64   `gorm:"column:rating"`
+	}
+
+	var hits []menuHit
+	searchSQL := `
+		SELECT p.id as product_id, p.name as product_name, p.price,
+			m.id as merchant_id, m.business_name as merchant_name,
+			COALESCE(m.prep_time_avg, 25) as prep_time,
+			COALESCE(m.rating_avg, 4.0) as rating
+		FROM products p
+		JOIN merchants m ON m.id = p.merchant_id
+		WHERE p.is_available = true AND p.deleted_at IS NULL
+			AND m.status = 'active' AND m.deleted_at IS NULL
+			AND (p.name ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ?)
+		ORDER BY rating DESC
+		LIMIT 10
+	`
+	pattern := "%" + query + "%"
+	s.db.WithContext(ctx).Raw(searchSQL, pattern, pattern).Scan(&hits)
+
+	if len(hits) == 0 {
+		reply := fmt.Sprintf("'%s' খুঁজে কোনো আইটেম পাওয়া যায়নি। অন্য কিছু ট্রাই করুন।", query)
+		if lang == "en" {
+			reply = fmt.Sprintf("No items found for '%s'. Try something else.", query)
+		}
+		return intentResult{intent: "order_not_found", reply: reply}
+	}
+
+	grouped := make(map[uuid.UUID][]menuHit)
+	var merchantOrder []uuid.UUID
+	for _, h := range hits {
+		if _, exists := grouped[h.MerchantID]; !exists {
+			merchantOrder = append(merchantOrder, h.MerchantID)
+		}
+		grouped[h.MerchantID] = append(grouped[h.MerchantID], h)
+	}
+
+	type cartItemDTO struct {
+		ProductID    string  `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		Quantity     int     `json:"quantity"`
+		UnitPrice    float64 `json:"unit_price"`
+		MerchantID   string  `json:"merchant_id"`
+		MerchantName string  `json:"merchant_name"`
+	}
+
+	bestMerchant := merchantOrder[0]
+	bestItems := grouped[bestMerchant]
+	var cartItems []cartItemDTO
+	var subtotal float64
+	for _, h := range bestItems {
+		if len(cartItems) >= 3 {
+			break
+		}
+		priceBDT := float64(h.Price) / 100.0
+		cartItems = append(cartItems, cartItemDTO{
+			ProductID:    h.ProductID.String(),
+			ProductName:  h.ProductName,
+			Quantity:     1,
+			UnitPrice:    priceBDT,
+			MerchantID:   h.MerchantID.String(),
+			MerchantName: h.MerchantName,
+		})
+		subtotal += priceBDT
+	}
+
+	deliveryFee := 60.0
+	total := subtotal + deliveryFee
+
+	var address string
+	var addrRow struct {
+		FullAddress string `gorm:"column:full_address"`
+	}
+	s.db.WithContext(ctx).Raw(
+		"SELECT full_address FROM user_addresses WHERE user_id = ? AND deleted_at IS NULL ORDER BY is_default DESC, created_at DESC LIMIT 1", userID,
+	).Scan(&addrRow)
+	address = addrRow.FullAddress
+
+	cartPreview := map[string]interface{}{
+		"merchant_id":   bestMerchant.String(),
+		"merchant_name": bestItems[0].MerchantName,
+		"items":         cartItems,
+		"subtotal":      subtotal,
+		"delivery_fee":  deliveryFee,
+		"total":         total,
+		"address":       address,
+	}
+
+	var sb strings.Builder
 	if lang == "en" {
-		reply = "Want to order? First pick a restaurant, then add items to your cart. I'll help!\n\nTell me what you're craving and I'll show you the best options."
+		sb.WriteString(fmt.Sprintf("I found **%s** for you! Here's your cart:\n\n", bestItems[0].MerchantName))
+	} else {
+		sb.WriteString(fmt.Sprintf("**%s** থেকে আপনার জন্য কার্ট তৈরি করেছি:\n\n", bestItems[0].MerchantName))
 	}
+	for i, item := range cartItems {
+		sb.WriteString(fmt.Sprintf("%d. %s — ৳%.0f\n", i+1, item.ProductName, item.UnitPrice))
+	}
+	if lang == "en" {
+		sb.WriteString(fmt.Sprintf("\nSubtotal: ৳%.0f + Delivery: ৳%.0f = **Total: ৳%.0f**", subtotal, deliveryFee, total))
+		if address != "" {
+			sb.WriteString(fmt.Sprintf("\nDelivery to: %s", address))
+		}
+		sb.WriteString("\n\n**Confirm this order?** Say 'yes' or 'no'.")
+	} else {
+		sb.WriteString(fmt.Sprintf("\nসাবটোটাল: ৳%.0f + ডেলিভারি: ৳%.0f = **মোট: ৳%.0f**", subtotal, deliveryFee, total))
+		if address != "" {
+			sb.WriteString(fmt.Sprintf("\nডেলিভারি ঠিকানা: %s", address))
+		}
+		sb.WriteString("\n\n**এই অর্ডার কনফার্ম করবেন?** 'হ্যাঁ' বা 'না' বলুন।")
+	}
+
 	return intentResult{
-		intent: "order",
-		reply:  reply,
-		action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/"}},
+		intent: "order_preview",
+		reply:  sb.String(),
+		action: &ChatAction{Type: "cart_preview", Payload: cartPreview},
 	}
+}
+
+func extractOrderQuery(msg string) string {
+	removeWords := []string{
+		"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add", "করো", "করে", "দাও", "আনো",
+		"আমার", "আমাকে", "জন্য", "একটু", "দিন", "প্লিজ", "please", "get", "me", "want",
+		"চাই", "লাগবে", "i", "to", "some", "করতে",
+	}
+	result := msg
+	for _, w := range removeWords {
+		result = strings.ReplaceAll(result, w, "")
+	}
+	return strings.TrimSpace(result)
+}
+
+func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, lang string, cartPayload interface{}) intentResult {
+	cartData, ok := cartPayload.(map[string]interface{})
+	if !ok || cartData == nil {
+		reply := "কোনো অর্ডার কনফার্ম করার জন্য তৈরি নেই। আগে কিছু অর্ডার করতে বলুন।"
+		if lang == "en" {
+			reply = "No order ready to confirm. Tell me what you'd like to order first."
+		}
+		return intentResult{intent: "order_no_cart", reply: reply}
+	}
+
+	merchantIDStr, _ := cartData["merchant_id"].(string)
+	merchantID, err := uuid.Parse(merchantIDStr)
+	if err != nil {
+		return intentResult{intent: "order_error", reply: "অর্ডার প্রসেস করতে সমস্যা হয়েছে।"}
+	}
+
+	items, _ := cartData["items"].([]interface{})
+	total, _ := cartData["total"].(float64)
+	address, _ := cartData["address"].(string)
+
+	if total > 5000 {
+		reply := fmt.Sprintf("⚠️ AI অর্ডারের সীমা ৳৫,০০০। আপনার কার্ট ৳%.0f। ম্যানুয়ালি অর্ডার করুন।", total)
+		if lang == "en" {
+			reply = fmt.Sprintf("⚠️ AI order limit is ৳5,000. Your cart is ৳%.0f. Please order manually.", total)
+		}
+		return intentResult{intent: "order_limit_exceeded", reply: reply,
+			action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/"}}}
+	}
+
+	orderID := uuid.New()
+	orderNumber := fmt.Sprintf("KZ-%s", strings.ToUpper(orderID.String()[:8]))
+
+	itemsTotal := int64(total*100) - 6000
+	if itemsTotal < 0 {
+		itemsTotal = 0
+	}
+
+	err = s.db.WithContext(ctx).Exec(`
+		INSERT INTO orders (id, order_number, user_id, merchant_id, status, order_type,
+			subtotal, delivery_fee, service_fee, tax_amount, discount_amount, tip_amount, total_amount,
+			payment_method, payment_status, delivery_address, created_at, updated_at)
+		VALUES (?, ?, ?, ?, 'pending', 'delivery',
+			?, 6000, 0, 0, 0, 0, ?,
+			'cod', 'pending', ?, now(), now())`,
+		orderID, orderNumber, userID, merchantID,
+		itemsTotal, int64(total*100), address,
+	).Error
+	if err != nil {
+		reply := "অর্ডার তৈরি করতে সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।"
+		if lang == "en" {
+			reply = "Failed to create order. Please try again."
+		}
+		return intentResult{intent: "order_error", reply: reply}
+	}
+
+	for _, rawItem := range items {
+		itemMap, ok := rawItem.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		productIDStr, _ := itemMap["product_id"].(string)
+		productName, _ := itemMap["product_name"].(string)
+		unitPrice, _ := itemMap["unit_price"].(float64)
+		qty := 1
+		if q, ok := itemMap["quantity"].(float64); ok && q > 0 {
+			qty = int(q)
+		}
+		s.db.WithContext(ctx).Exec(`
+			INSERT INTO order_items (id, order_id, product_id, product_name, quantity, unit_price, total_price, created_at)
+			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, now())`,
+			orderID, productIDStr, productName, qty, int64(unitPrice*100), int64(unitPrice*float64(qty)*100),
+		)
+	}
+
+	s.db.WithContext(ctx).Exec(`
+		INSERT INTO ai_order_audit (id, user_id, order_id, action, tool_name, spending_amount, user_confirmed, status, created_at)
+		VALUES (gen_random_uuid(), ?, ?, 'place_order', 'ai_agent', ?, true, 'completed', now())`,
+		userID, orderID, int64(total*100),
+	)
+
+	var sb strings.Builder
+	if lang == "en" {
+		sb.WriteString(fmt.Sprintf("✅ **Order placed successfully!**\n\nOrder: **%s**\nTotal: **৳%.0f**\n\nTrack your order for live updates.", orderNumber, total))
+	} else {
+		sb.WriteString(fmt.Sprintf("✅ **অর্ডার সফল হয়েছে!**\n\nঅর্ডার নম্বর: **%s**\nমোট: **৳%.0f**\n\nলাইভ আপডেটের জন্য অর্ডার ট্র্যাক করুন।", orderNumber, total))
+	}
+
+	return intentResult{
+		intent: "order_placed",
+		reply:  sb.String(),
+		action: &ChatAction{Type: "order_confirmed", Payload: map[string]interface{}{
+			"order_id":      orderID.String(),
+			"order_number":  orderNumber,
+			"total":         total,
+			"merchant_name": cartData["merchant_name"],
+		}},
+	}
+}
+
+func (s *AIService) handleOrderConfirmFromChat(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
+	var lastAction struct {
+		ActionPayload json.RawMessage `gorm:"column:action_payload"`
+	}
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT action_payload FROM ai_messages
+		WHERE conversation_id IN (
+			SELECT id FROM ai_conversations WHERE user_id = ? ORDER BY last_message_at DESC LIMIT 1
+		) AND role = 'assistant' AND action_type = 'cart_preview'
+		ORDER BY created_at DESC LIMIT 1`, userID,
+	).Scan(&lastAction).Error
+
+	if err != nil || len(lastAction.ActionPayload) == 0 {
+		reply := "কোনো পেন্ডিং অর্ডার নেই। আগে কিছু অর্ডার করতে বলুন।"
+		if lang == "en" {
+			reply = "No pending order found. Tell me what you'd like to order."
+		}
+		return intentResult{intent: "confirm_no_cart", reply: reply}
+	}
+
+	var cartPayload map[string]interface{}
+	if err := json.Unmarshal(lastAction.ActionPayload, &cartPayload); err != nil {
+		return intentResult{intent: "order_error", reply: "অর্ডার ডেটা পড়তে সমস্যা হয়েছে।"}
+	}
+
+	if payload, ok := cartPayload["payload"]; ok {
+		if pm, ok := payload.(map[string]interface{}); ok {
+			cartPayload = pm
+		}
+	}
+
+	return s.handleOrderConfirm(ctx, userID, lang, cartPayload)
 }
 
 func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang string) intentResult {

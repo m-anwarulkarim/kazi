@@ -90,6 +90,10 @@ class NotificationStore {
 		};
 
 		this.ws.onmessage = (event) => {
+			// Broadcast raw frame to badge-counts store and any other subscribers.
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(new CustomEvent('kazi:ws:message', { detail: event.data }));
+			}
 			try {
 				const data = JSON.parse(event.data);
 				if (data.type === 'notification') {

@@ -48,6 +48,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { setMode } from "mode-watcher";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
+  import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
 
@@ -831,6 +832,9 @@
         {/if}
         {@render children()}
       </main>
+
+      <!-- Push notification soft-prompt -->
+      <PushPermissionPrompt role="মার্চেন্ট" storageKey="kazi_merchant_push_dismissed" />
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav

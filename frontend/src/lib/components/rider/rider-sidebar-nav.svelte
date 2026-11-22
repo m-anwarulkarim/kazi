@@ -104,13 +104,15 @@
 						<div class="flex items-center gap-1.5 shrink-0">
 							{#if item.badge}
 								<span
-									class="px-1.5 py-0.5 rounded-md text-[9px] font-black tracking-wider uppercase shrink-0 {active
+									class="px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 {item.badgeType !== 'count' ? 'tracking-wider uppercase rounded-md text-[9px]' : ''} {active
 										? 'bg-white/20 text-white'
-										: item.badgeType === 'bonus'
-											? 'bg-violet-100 text-[#5B4DFF]'
-											: item.badgeType === 'risk'
-												? 'bg-rose-100 text-rose-700'
-												: 'bg-slate-100 text-slate-600'}"
+										: item.badgeType === 'count'
+											? 'bg-rose-500 text-white min-w-[20px] h-[20px] inline-flex items-center justify-center'
+											: item.badgeType === 'bonus'
+												? 'bg-violet-100 text-[#5B4DFF]'
+												: item.badgeType === 'risk'
+													? 'bg-rose-100 text-rose-700'
+													: 'bg-slate-100 text-slate-600'}"
 								>
 									{item.badge}
 								</span>

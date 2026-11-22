@@ -25,7 +25,7 @@ export interface MerchantSubNavItem {
 	href: string;
 	feature?: Feature;
 	badge?: string;
-	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
+	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default' | 'count';
 	isLive?: boolean;
 }
 
@@ -35,15 +35,16 @@ export interface MerchantNavItem {
 	icon: any;
 	feature?: Feature;
 	badge?: string;
-	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
+	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default' | 'count';
 	isLive?: boolean;
 	sectionLabel?: string;
 	hasSubmenu?: boolean;
 	submenu?: MerchantSubNavItem[];
 }
 
-export function getMerchantMainNavItems(): MerchantNavItem[] {
+export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdrawal?: number): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
+	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
 
 	return [
 		// Kitchen Operations
@@ -68,7 +69,9 @@ export function getMerchantMainNavItems(): MerchantNavItem[] {
 			title: isBn ? 'অর্ডার হিস্টোরি' : 'Order History',
 			href: '/merchant/orders',
 			icon: ShoppingBag,
-			feature: 'orders'
+			feature: 'orders',
+			badge: badge(merchantOrders),
+			badgeType: badge(merchantOrders) ? ('count' as const) : undefined
 		},
 		{
 			title: isBn ? 'কাজী রাইডার বুকিং' : 'Book KAZI Rider',
@@ -133,6 +136,8 @@ export function getMerchantMainNavItems(): MerchantNavItem[] {
 			href: '/merchant/payouts',
 			icon: Wallet,
 			feature: 'payouts',
+			badge: badge(merchantWithdrawal),
+			badgeType: badge(merchantWithdrawal) ? ('count' as const) : undefined,
 			sectionLabel: isBn ? 'হিসাব' : 'Finance'
 		},
 		{

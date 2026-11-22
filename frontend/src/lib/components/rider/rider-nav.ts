@@ -19,7 +19,7 @@ export interface RiderSubNavItem {
 	title: string;
 	href: string;
 	badge?: string;
-	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
+	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default' | 'count';
 	isLive?: boolean;
 }
 
@@ -28,15 +28,16 @@ export interface RiderNavItem {
 	href: string;
 	icon: any;
 	badge?: string;
-	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default';
+	badgeType?: 'live' | 'bonus' | 'risk' | 'ai' | 'default' | 'count';
 	isLive?: boolean;
 	sectionLabel?: string;
 	hasSubmenu?: boolean;
 	submenu?: RiderSubNavItem[];
 }
 
-export function getRiderMainNavItems(): RiderNavItem[] {
+export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
+	const cashoutBadge = pendingCashout && pendingCashout > 0 ? String(pendingCashout) : undefined;
 
 	return [
 		// Delivery & Navigation
@@ -92,7 +93,9 @@ export function getRiderMainNavItems(): RiderNavItem[] {
 		{
 			title: isBn ? 'ক্যাশআউট ও উত্তোলন' : 'Cashout',
 			href: '/rider/cashout',
-			icon: Wallet
+			icon: Wallet,
+			badge: cashoutBadge,
+			badgeType: cashoutBadge ? ('count' as const) : undefined
 		},
 
 		// Services & Account

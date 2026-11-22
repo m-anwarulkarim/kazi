@@ -8,6 +8,7 @@
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import RiderSidebarNav from './rider-sidebar-nav.svelte';
 	import { getRiderMainNavItems, type RiderNavItem } from './rider-nav';
+	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
 
 	interface Props {
 		openSubmenu: string | null;
@@ -31,7 +32,7 @@
 	let searchInputEl = $state<HTMLInputElement | null>(null);
 
 	const isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
-	const mainNavItems = $derived(getRiderMainNavItems());
+	const mainNavItems = $derived(getRiderMainNavItems(badgeCounts.counts.pending_cashout));
 
 	function handleLogout() {
 		auth.logout();
@@ -53,7 +54,12 @@
 		}
 
 		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		badgeCounts.fetch();
+		badgeCounts.connectWS();
+		return () => {
+			window.removeEventListener('keydown', handleKeyDown);
+			badgeCounts.disconnectWS();
+		};
 	});
 </script>
 

@@ -1,10 +1,21 @@
 <script lang="ts">
 	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
-	import { Wallet, CheckCircle2, AlertTriangle, Zap, ArrowRight, X, Info } from 'lucide-svelte';
-	import { BANK_SUGGESTIONS, PRESET_AMOUNTS } from '../constants';
+	import { Wallet, CheckCircle2, AlertTriangle, Zap, ArrowRight, X, Info, Clock } from 'lucide-svelte';
+	import { BANK_SUGGESTIONS } from '../constants';
 	import { formatMoney, getMethodLabel } from '../helpers';
 
 	let { selectedMethod, amountInput = $bindable(), accountNumber = $bindable(), accountName = $bindable(), bankName = $bindable(), saveAccount = $bindable(), availableBalancePaisa, walletBalancePaisa, minCashoutPaisa, dailyRemainingPaisa, activeMethodConfig, parsedAmountPaisa, projectedWalletBalancePaisa, amountFeedback, setAmountFromTaka, setPercentageAmount } = $props();
+
+	let dynamicPresets = $derived((() => {
+		const availTaka = Math.floor(availableBalancePaisa / 100);
+		const dailyTaka = Math.floor(dailyRemainingPaisa / 100);
+		const maxTaka = Math.min(availTaka, dailyTaka);
+		const minTaka = Math.ceil(minCashoutPaisa / 100);
+		if (maxTaka < minTaka) return [] as number[];
+		const steps = [100, 500, 1000, 2000, 5000];
+		const filtered = steps.filter(p => p >= minTaka && p < maxTaka);
+		return filtered.length >= 4 ? filtered.slice(0, 4) : [...filtered, maxTaka];
+	})());
 </script>
 
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -79,9 +90,20 @@
 			<span>{amountFeedback.text}</span>
 		</p>
 
+		{#if amountFeedback.tone === 'ok'}
+			<div class="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 px-4 py-3 flex items-center justify-between gap-3">
+				<div>
+					<div class="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">{i18n.isBangla ? 'আপনি পাবেন' : 'You will receive'}</div>
+					<div class="text-xl font-black font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">{formatMoney(parsedAmountPaisa)}</div>
+					<div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">{i18n.isBangla ? 'ফি: ৳০ — সম্পূর্ণ পরিমাণ পাবেন' : 'Fee: ৳0 — full amount credited'}</div>
+				</div>
+				<CheckCircle2 class="w-7 h-7 text-emerald-500 shrink-0" />
+			</div>
+		{/if}
+
 		<!-- Quick Preset Chips -->
 		<div class="flex items-center flex-wrap gap-1.5 pt-1">
-			{#each PRESET_AMOUNTS as preset (preset)}
+			{#each dynamicPresets as preset (preset)}
 				{@const disabled = preset * 100 > availableBalancePaisa || preset * 100 > dailyRemainingPaisa}
 				{@const isActive = parsedAmountPaisa === preset * 100}
 				<button
@@ -127,6 +149,17 @@
 
 	<!-- Dynamic Method Details Column -->
 	<div class="lg:col-span-7 space-y-4">
+		<div class="flex items-center gap-2 text-[11px] font-bold bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-600 dark:text-slate-300">
+			{#if selectedMethod === 'wallet'}
+				<Zap class="w-3.5 h-3.5 text-violet-500 shrink-0" />
+				<span>{i18n.isBangla ? 'পাওয়ার সময়:' : 'Processing time:'}</span>
+				<span class="font-black text-violet-600 dark:text-violet-300">{i18n.isBangla ? 'তাৎক্ষণিক ক্রেডিট' : 'Instant credit'}</span>
+			{:else}
+				<Clock class="w-3.5 h-3.5 text-amber-500 shrink-0" />
+				<span>{i18n.isBangla ? 'পাওয়ার সময়:' : 'Processing time:'}</span>
+				<span class="font-black text-slate-700 dark:text-slate-200">{activeMethodConfig?.badgeBn || activeMethodConfig?.badgeEn || '—'}</span>
+			{/if}
+		</div>
 		{#if selectedMethod === 'wallet'}
 			<div
 				class="rounded-2xl border border-violet-200/90 dark:border-violet-500/30 bg-gradient-to-br from-violet-50/90 via-indigo-50/60 to-white dark:from-violet-500/15 dark:via-indigo-500/10 dark:to-slate-950 p-5 space-y-4"

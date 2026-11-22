@@ -3,13 +3,15 @@
 	import { onMount } from "svelte";
 	import { toast } from "svelte-sonner";
 	import { goto } from "$app/navigation";
+	import { page } from "$app/state";
 	import { api } from "$lib/api";
 	import { auth } from "$lib/stores/auth.svelte";
 	import { i18n } from "$lib/i18n/index.svelte.js";
 	import { cart } from "$lib/stores/cart.svelte";
 	import { walletStore } from "$lib/stores/wallet.svelte";
 	import { removeCurrentPushToken } from "$lib/utils/push-notifications";
-	import { Wallet, Home, Store, Bike, ArrowRight } from "lucide-svelte";
+	import { Wallet, Package, MapPin, Tag, User, Gift, Users, HelpCircle, Settings } from "lucide-svelte";
+	import { toBengaliNum } from "./_lib/profile-data";
 	import type { AddressItem, UserProfile, CustomerOrder, FoodpandaTab } from "./_lib/types";
 	import GuestLoginCard from "./_components/GuestLoginCard.svelte";
 	import ProfileHeroCard from "./_components/ProfileHeroCard.svelte";
@@ -31,9 +33,42 @@
 	let addresses = $state<AddressItem[]>([]);
 	let orders = $state<CustomerOrder[]>([]);
 
-	// Foodpanda Style Navigation Tabs
-
+	// Active tab
 	let activeTab = $state<FoodpandaTab>('orders');
+
+	const tabTitles: Record<FoodpandaTab, string> = {
+		orders: 'আমার অর্ডার ও রিঅর্ডার',
+		profile: 'ব্যক্তিগত তথ্য ও নিরাপত্তা',
+		wallet: 'পেমেন্ট পদ্ধতি ও ওয়ালেট',
+		addresses: 'সংরক্ষিত ঠিকানাসমূহ',
+		vouchers: 'ভাউচার ও প্রমো কোড',
+		rewards: 'পয়েন্ট ও রিওয়ার্ড',
+		referrals: 'বন্ধু ইনভাইট ও রেফারেল',
+		help: 'সাহায্য ও সাপোর্ট সেন্টার',
+		settings: 'সেটিংস ও পছন্দসমূহ'
+	};
+
+	const mobileTabs = $derived.by(() => [
+		{ id: 'orders' as FoodpandaTab, label: 'অর্ডার', icon: Package, badge: toBengaliNum(orders.length) },
+		{ id: 'profile' as FoodpandaTab, label: 'তথ্য', icon: User },
+		{ id: 'wallet' as FoodpandaTab, label: 'ওয়ালেট', icon: Wallet, badge: walletStore.balanceFormatted },
+		{ id: 'addresses' as FoodpandaTab, label: 'ঠিকানা', icon: MapPin, badge: toBengaliNum(addresses.length) },
+		{ id: 'vouchers' as FoodpandaTab, label: 'ভাউচার', icon: Tag, badge: '৩টি' },
+		{ id: 'rewards' as FoodpandaTab, label: 'পয়েন্টস', icon: Gift, badge: '৪৫০' },
+		{ id: 'referrals' as FoodpandaTab, label: 'রেফারেল', icon: Users },
+		{ id: 'help' as FoodpandaTab, label: 'সহায়তা', icon: HelpCircle },
+		{ id: 'settings' as FoodpandaTab, label: 'সেটিংস', icon: Settings }
+	]);
+
+	function handleSelectTab(tab: FoodpandaTab) {
+		activeTab = tab;
+		if (typeof window !== 'undefined') {
+			// update URL without page reload
+			const url = new URL(window.location.href);
+			url.searchParams.set('tab', tab);
+			window.history.replaceState({}, '', url.toString());
+		}
+	}
 
 	// Profile Edit
 	let isEditingProfile = $state(false);
@@ -58,7 +93,6 @@
 	// Voucher Input
 	let promoCodeInput = $state('');
 	let applyingPromo = $state(false);
-
 
 	// Avatar Upload
 	let uploadingAvatar = $state(false);
@@ -246,7 +280,7 @@
 		}
 	}
 
-	// 1-Click Foodpanda Reorder
+	// 1-Click Reorder
 	function handleReorder(order: CustomerOrder) {
 		if (!order.items || order.items.length === 0) {
 			toast.info('এই অর্ডারের মেনু দেখতে রেস্তোরাঁ পেজে যান');
@@ -324,8 +358,11 @@
 		}
 	}
 
-
 	onMount(() => {
+		const qTab = page.url.searchParams.get('tab') as FoodpandaTab;
+		if (qTab && tabTitles[qTab]) {
+			activeTab = qTab;
+		}
 		loadCustomerData();
 	});
 </script>
@@ -334,90 +371,87 @@
 	<title>আমার অ্যাকাউন্ট ও প্রোফাইল | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-8">
-	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+<div class="min-h-screen bg-slate-50 dark:bg-[#04110D] py-3 sm:py-7 pb-36 sm:pb-28">
+	<div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-3.5 sm:space-y-6">
 
 		{#if !auth.isLoggedIn && !loading}
 			<GuestLoginCard {handleLogin} {isLoggingIn} bind:loginPassword bind:loginPhone />
 		{:else}
 
-			<ProfileHeroCard bind:activeTab bind:avatarInputEl {handleAvatarUpload} {profile} {uploadingAvatar} />
+			<!-- 1. PROFILE HERO CARD (Compact, Responsive Header) -->
+			<ProfileHeroCard
+				bind:activeTab
+				bind:avatarInputEl
+				{handleAvatarUpload}
+				{profile}
+				{uploadingAvatar}
+				onSelectTab={handleSelectTab}
+			/>
 
-			{#if auth.user?.role === 'customer' || !auth.user?.role}
-			<!-- Partner Onboarding Calls to Action for Logged-In Customers -->
-			<div class="bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-teal-500/10 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
-				<div class="space-y-1">
-					<div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-						পার্টনারশিপ সুযোগ / Partner Opportunities
-					</div>
-					<h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
-						কাজীর সাথে ব্যবসা বা ডেলিভারি পার্টনার হিসেবে কাজ করতে চান?
-					</h2>
-					<p class="text-xs text-slate-600 dark:text-slate-400">
-						সহজেই মার্চেন্ট বা রাইডার আবেদন জমা দিন এবং আপনার আবেদন স্ট্যাটাস ট্র্যাক করুন।
-					</p>
-				</div>
-				<div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
-					<a
-						href="/merchant/onboarding"
-						class="px-4 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
-					>
-						<Store class="w-4 h-4 text-amber-600 dark:text-amber-400" />
-						<span>Become a merchant / মার্চেন্ট হোন</span>
-					</a>
-					<a
-						href="/rider/onboarding"
-						class="px-4 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
-					>
-						<Bike class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-						<span>Become a rider / রাইডার হোন</span>
-					</a>
+			<!-- 2. MOBILE STICKY SEGMENTED TAB BAR (Mobile < lg only) -->
+			<div class="lg:hidden sticky top-[57px] z-20 -mx-3.5 px-3.5 py-2 bg-slate-50/95 dark:bg-[#04110D]/95 backdrop-blur-md border-y border-slate-200/80 dark:border-white/10 shadow-xs">
+				<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+					{#each mobileTabs as tab}
+						<button
+							type="button"
+							onclick={() => handleSelectTab(tab.id)}
+							class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer select-none active:scale-95 {activeTab === tab.id
+								? 'bg-[#00EB79] text-[#04110D] shadow-sm font-black'
+								: 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 hover:border-[#00EB79]/40'}"
+						>
+							<svelte:component this={tab.icon} class="w-3.5 h-3.5 {activeTab === tab.id ? 'text-[#04110D]' : 'text-[#00EB79]'}" />
+							<span>{tab.label}</span>
+							{#if tab.badge}
+								<span class="px-1.5 py-0.2 rounded-full text-[9px] font-bold {activeTab === tab.id ? 'bg-[#04110D]/15 text-[#04110D]' : 'bg-emerald-500/10 text-[#00EB79]'}">
+									{tab.badge}
+								</span>
+							{/if}
+						</button>
+					{/each}
 				</div>
 			</div>
-			{:else}
+
+			<!-- 3. ROLE BANNER FOR WORKERS (Admin / Merchant / Rider) -->
+			{#if auth.user?.role && auth.user?.role !== 'customer'}
 				{@const isBn = i18n.isBangla}
 				{@const portal = auth.user?.role === 'admin' || auth.user?.role === 'super_admin'
 					? { href: '/admin', label: isBn ? 'অ্যাডমিন কনসোল খুলুন' : 'Open admin console' }
 					: auth.isMerchant
 						? { href: '/merchant', label: isBn ? 'মার্চেন্ট পোর্টালে যান' : 'Go to merchant portal' }
 						: { href: '/rider', label: isBn ? 'রাইডার পোর্টালে যান' : 'Go to rider portal' }}
-				<div class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-					<p class="text-sm font-bold text-slate-800 dark:text-slate-200">
+				<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+					<p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
 						{isBn ? 'আপনার কাজের প্যানেল আলাদা পোর্টালে' : 'Your work tools live in your portal'}
 					</p>
-					<a href={portal.href} class="inline-flex items-center gap-2 rounded-2xl bg-[#5B4DFF] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#4838F5]">{portal.label} →</a>
+					<a href={portal.href} class="inline-flex items-center gap-1.5 rounded-xl bg-[#5B4DFF] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#4838F5]">{portal.label} →</a>
 				</div>
 			{/if}
 
-			<!-- ======================================================== -->
-			<!-- MAIN TWO-COLUMN FOODPANDA DASHBOARD                      -->
-			<!-- ======================================================== -->
+			<!-- 4. MAIN LAYOUT (Desktop: 2-column | Mobile: Direct Tab Content) -->
 			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-				<ProfileSidebar bind:activeTab {addresses} {handleLogout} {orders} {profile} />
+				<!-- Desktop Sidebar (Hidden on mobile < lg) -->
+				<div class="hidden lg:block lg:col-span-4 space-y-4">
+					<ProfileSidebar
+						bind:activeTab
+						{addresses}
+						{handleLogout}
+						{orders}
+						{profile}
+						onSelectTab={handleSelectTab}
+					/>
+				</div>
 
-				<!-- ==================================================== -->
-				<!-- RIGHT CONTENT AREA: ACTIVE TAB VIEW                  -->
-				<!-- ==================================================== -->
+				<!-- Active Tab Content Area (Always visible on mobile & desktop!) -->
 				<div class="lg:col-span-8 space-y-5">
-					
 					<OrdersTab {activeTab} {handleReorder} {orders} />
-
 					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
-
 					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel {savingAddress} bind:showAddAddress />
-
 					<WalletTab {activeTab} bind:showTopupModal />
-
 					<VouchersTab {activeTab} {applyingPromo} {copyToClipboard} {handleApplyPromo} bind:promoCodeInput />
-
 					<RewardsTab {activeTab} />
-
 					<ReferralsTab {activeTab} {copyToClipboard} />
-
 					<HelpTab {activeTab} />
-
-					<SettingsTab {activeTab} />
-
+					<SettingsTab {activeTab} {handleLogout} />
 				</div>
 			</div>
 

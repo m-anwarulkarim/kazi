@@ -205,6 +205,8 @@ func main() {
 	notifRepo := notification.NewNotificationRepository(db)
 	notifService := notification.NewNotificationServiceFull(notifRepo, rdb, pushSender, notifHub)
 	notifHandler := notification.NewNotificationHandlerWithHub(notifService, notifHub)
+	badgeSvc := notification.NewBadgeService(db, rdb, notifHub)
+	badgeHandler := notification.NewBadgeHandler(badgeSvc)
 
 	restService.SetNotificationService(notifService)
 	restService.SetStorageBaseURL(cfg.StorageURL)
@@ -280,6 +282,7 @@ func main() {
 	smartNotifEngine.StartScheduler(bgCtx)
 	// Realtime frames published by the Kafka worker (order/ride/parcel alerts) reach connected sockets via Redis.
 	notifHub.StartRedisBridge(bgCtx)
+	notifHub.StartAdminBadgeBridge(bgCtx)
 	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 
 	authMiddleware := middleware.RequireAuth(cfg.JWTAccessSecret, rdb)
@@ -423,6 +426,7 @@ func main() {
 
 		api.Route("/notifications", func(r chi.Router) {
 			notifHandler.RegisterRoutes(r, authMiddleware)
+			badgeHandler.RegisterBadgeRoutes(r, authMiddleware)
 		})
 
 		api.Route("/support", func(r chi.Router) {

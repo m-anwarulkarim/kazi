@@ -3,6 +3,7 @@ package ai
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -68,6 +69,7 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 		r.Group(func(limited chi.Router) {
 			limited.Use(h.rateLimitMiddleware)
 			limited.Post("/chat", h.Chat)
+			limited.Post("/chat/stream", h.ChatStream)
 			limited.Post("/translate", h.Translate)
 			limited.Post("/summarize", h.Summarize)
 			limited.Post("/generate", h.GenerateContent)
@@ -255,6 +257,78 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "chat response", resp)
+}
+
+func (h *AIHandler) ChatStream(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "login required")
+		return
+	}
+
+	var req ChatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.Message == "" {
+		response.Error(w, http.StatusBadRequest, "message is required")
+		return
+	}
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		response.Error(w, http.StatusInternalServerError, "streaming not supported")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	flusher.Flush()
+
+	resp, err := h.service.HandleChat(r.Context(), userID, req)
+	if err != nil {
+		sseData, _ := json.Marshal(map[string]string{"error": "chat error"})
+		fmt.Fprintf(w, "data: %s\n\n", sseData)
+		flusher.Flush()
+		return
+	}
+
+	words := strings.Fields(resp.Reply)
+	for i, word := range words {
+		token := word
+		if i < len(words)-1 {
+			token += " "
+		}
+		sseData, _ := json.Marshal(map[string]string{"token": token})
+		fmt.Fprintf(w, "data: %s\n\n", sseData)
+		flusher.Flush()
+	}
+
+	if resp.Action != nil {
+		actionData, _ := json.Marshal(map[string]interface{}{
+			"action": resp.Action,
+			"intent": resp.Intent,
+		})
+		fmt.Fprintf(w, "data: %s\n\n", actionData)
+		flusher.Flush()
+	}
+
+	if len(resp.Suggestions) > 0 {
+		sugData, _ := json.Marshal(map[string]interface{}{"suggestions": resp.Suggestions})
+		fmt.Fprintf(w, "data: %s\n\n", sugData)
+		flusher.Flush()
+	}
+
+	doneData, _ := json.Marshal(map[string]interface{}{
+		"done":            true,
+		"conversation_id": resp.ConversationID,
+		"intent":          resp.Intent,
+	})
+	fmt.Fprintf(w, "data: %s\n\n", doneData)
+	flusher.Flush()
 }
 
 func (h *AIHandler) GetChatHistory(w http.ResponseWriter, r *http.Request) {

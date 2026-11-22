@@ -4,7 +4,6 @@
   import { goto, afterNavigate } from "$app/navigation";
   import type { LayoutProps } from "./$types";
   import { toast } from "svelte-sonner";
-  import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
@@ -21,6 +20,8 @@
     isAdminDashboardActive,
     isAdminSubmenuParentActive,
   } from "$lib/components/admin/admin-nav";
+  import { badgeCounts } from "$lib/stores/badge-counts.svelte";
+  import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
 
@@ -29,29 +30,10 @@
   let authChecked = $state(false);
   let roleRefreshTried = false;
   let openSubmenu = $state<string | null>(null);
-  let pendingOrdersCount = $state(0);
-
   function toggleSidebar() {
     sidebarOpen = !sidebarOpen;
     if (typeof localStorage !== "undefined") {
       localStorage.setItem("kazi_portal_sidebar_open", String(sidebarOpen));
-    }
-  }
-
-  async function refreshPendingOrderBadge() {
-    if (!auth.isLoggedIn || !auth.isAdmin) return;
-    try {
-      const res = await api.get<{ counts_by_tab?: Record<string, number> }>(
-        "/admin/orders?limit=1&status=ALL",
-      );
-      if (res.success && res.data?.counts_by_tab) {
-        pendingOrdersCount =
-          res.data.counts_by_tab["PLACED"] ??
-          res.data.counts_by_tab["pending"] ??
-          0;
-      }
-    } catch {
-      // ignore background badge refresh errors
     }
   }
 
@@ -62,7 +44,7 @@
   );
 
   const dashboardSubItems = $derived(getDashboardSubItems());
-  const mainNavItems = $derived(getAdminMainNavItems(pendingOrdersCount));
+  const mainNavItems = $derived(getAdminMainNavItems(badgeCounts.counts));
   const currentTitle = $derived(getAdminPageTitle(page.url.pathname));
 
   function enforceAdminLightTheme() {
@@ -97,9 +79,9 @@
       );
       openSubmenu = matched ? matched.href : null;
     }
-    refreshPendingOrderBadge();
+    badgeCounts.fetch();
+    badgeCounts.connectWS();
     checkAdminAuth();
-    const badgeInterval = setInterval(refreshPendingOrderBadge, 45000);
 
     const onAuthExpired = () => {
       authChecked = true;
@@ -110,7 +92,7 @@
     window.addEventListener("auth:expired", onAuthExpired);
 
     return () => {
-      clearInterval(badgeInterval);
+      badgeCounts.disconnectWS();
       window.removeEventListener("auth:expired", onAuthExpired);
     };
   });
@@ -256,10 +238,13 @@
         {@render children()}
       </main>
 
+      <!-- Push notification soft-prompt -->
+      <PushPermissionPrompt role="অ্যাডমিন" storageKey="kazi_admin_push_dismissed" />
+
       <!-- Mobile Sticky Bottom Navigation -->
       <AdminBottomNav
         {mobileMenuOpen}
-        {pendingOrdersCount}
+        pendingOrdersCount={badgeCounts.counts.pending_orders}
         onOpenMenu={() => (mobileMenuOpen = true)}
       />
     </div>

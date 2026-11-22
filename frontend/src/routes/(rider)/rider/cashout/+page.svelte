@@ -584,6 +584,32 @@
 				{setPercentageAmount}
 			/>
 
+			<!-- Blocked Cashout Reason Banner -->
+			{#if depositRequiredPaisa > 0}
+				<div class="rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 flex items-start gap-3">
+					<svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+					<div>
+						<p class="text-sm font-black text-amber-700 dark:text-amber-300">
+							{i18n.isBangla ? 'আগে ক্যাশ ডিপোজিট করুন' : 'Cash deposit required first'}
+						</p>
+						<p class="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+							{i18n.isBangla
+								? `আপনার কাছে প্ল্যাটফর্মের ৳${Math.round(depositRequiredPaisa / 100)} টাকা আছে। ক্যাশআউটের আগে এই টাকা হাবে জমা দিন।`
+								: `You are holding ৳${Math.round(depositRequiredPaisa / 100)} of platform cash. Deposit it at a hub before cashout.`}
+						</p>
+					</div>
+				</div>
+			{:else if availableBalancePaisa < minCashoutPaisa && availableBalancePaisa > 0}
+				<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3 flex items-start gap-3">
+					<svg class="w-5 h-5 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
+					<p class="text-xs text-slate-600 dark:text-slate-400">
+						{i18n.isBangla
+							? `সর্বনিম্ন ক্যাশআউট পরিমাণ ৳${Math.round(minCashoutPaisa / 100)}। আরো ডেলিভারি করুন এবং ব্যালেন্স বাড়লে ক্যাশআউট করা যাবে।`
+							: `Minimum cashout is ৳${Math.round(minCashoutPaisa / 100)}. Complete more deliveries to reach the minimum.`}
+					</p>
+				</div>
+			{/if}
+
 			<!-- Submit Review Button -->
 			<div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">

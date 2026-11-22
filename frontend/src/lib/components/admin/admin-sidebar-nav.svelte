@@ -91,9 +91,11 @@
 					<span
 						class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
 							? 'bg-white/20 text-white'
-							: item.badgeType === 'hub'
-								? 'bg-[#ECEAFE] text-[#5B4DFF]'
-								: 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'}"
+							: item.badgeType === 'count'
+								? 'bg-rose-500 text-white'
+								: item.badgeType === 'hub'
+									? 'bg-[#ECEAFE] text-[#5B4DFF]'
+									: 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'}"
 					>
 						{item.badge}
 					</span>

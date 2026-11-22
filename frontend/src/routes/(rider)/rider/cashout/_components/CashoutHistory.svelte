@@ -35,24 +35,26 @@
 		<!-- Status Filter Pills -->
 		<div class="flex items-center flex-wrap gap-1.5">
 			{#each filterTabs as tab (tab.key)}
-				{@const count = historyCounts[tab.key]}
-				<button
-					type="button"
-					onclick={() => (statusFilter = tab.key)}
-					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {statusFilter ===
-					tab.key
-						? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
-						: 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}"
-				>
-					<span>{tab.label}</span>
-					<span
-						class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {statusFilter === tab.key
-							? 'bg-white/20 text-white'
-							: 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
+				{@const count = historyCounts[tab.key] ?? 0}
+				{#if tab.key === 'all' || count > 0}
+					<button
+						type="button"
+						onclick={() => (statusFilter = tab.key)}
+						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {statusFilter ===
+						tab.key
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+							: 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}"
 					>
-						{formatNumber(count)}
-					</span>
-				</button>
+						<span>{tab.label}</span>
+						<span
+							class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {statusFilter === tab.key
+								? 'bg-white/20 text-white'
+								: 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
+						>
+							{formatNumber(count)}
+						</span>
+					</button>
+				{/if}
 			{/each}
 		</div>
 	</div>

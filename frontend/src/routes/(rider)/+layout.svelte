@@ -44,6 +44,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { setMode } from "mode-watcher";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
+  import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
 
@@ -893,6 +894,9 @@
       >
         {@render children()}
       </main>
+
+      <!-- Push notification soft-prompt -->
+      <PushPermissionPrompt role="রাইডার" storageKey="kazi_rider_push_dismissed" />
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav
