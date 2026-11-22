@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button/index.js";
   import { Copy, RefreshCw, Tag, Sparkles } from "lucide-svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
   import { availableVouchers } from "../_lib/profile-data";
   import type { FoodpandaTab } from "../_lib/types";
 
@@ -19,6 +20,8 @@
     handleApplyPromo,
     promoCodeInput = $bindable(),
   }: Props = $props();
+
+  const isBn = $derived(i18n.isBangla);
 </script>
 
 <!-- ================================================ -->
@@ -29,9 +32,11 @@
 		<div>
 			<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Tag class="w-5 h-5 text-[#00EB79]" />
-				<span>ভাউচার ও প্রোমো কোড</span>
+				<span>{isBn ? 'ভাউচার ও প্রোমো কোড' : 'Vouchers & Promo Codes'}</span>
 			</h2>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার সকল সক্রিয় ডিসকাউন্ট কুপন ও কোড প্রয়োগ করুন।</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+				{isBn ? 'আপনার সকল সক্রিয় ডিসকাউন্ট কুপন ও কোড প্রয়োগ করুন।' : 'Apply active coupons and promotional vouchers to your order.'}
+			</p>
 		</div>
 
 		<!-- Apply Promo Code Input -->
@@ -41,7 +46,7 @@
 				<input
 					type="text"
 					bind:value={promoCodeInput}
-					placeholder="ভাউচার কোড লিখুন (যেমন: WELCOME50)"
+					placeholder={isBn ? "ভাউচার কোড লিখুন (যেমন: WELCOME50)" : "Enter promo code (e.g. WELCOME50)"}
 					class="w-full pl-10 pr-4 py-2.5 uppercase font-bold text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 				/>
 			</div>
@@ -53,14 +58,16 @@
 				{#if applyingPromo}
 					<RefreshCw class="w-3.5 h-3.5 animate-spin" />
 				{:else}
-					<span>প্রয়োগ করুন</span>
+					<span>{isBn ? 'প্রয়োগ করুন' : 'Apply'}</span>
 				{/if}
 			</Button>
 		</div>
 
 		<!-- Active Vouchers Grid -->
 		<div class="space-y-3 pt-2">
-			<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">সক্রিয় ভাউচারসমূহ</h3>
+			<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+				{isBn ? 'সক্রিয় ভাউচারসমূহ' : 'Available Vouchers'}
+			</h3>
 
 			{#each availableVouchers as v}
 				<div class="p-4 rounded-2xl border-2 border-dashed border-[#00EB79]/30 bg-emerald-50/20 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -71,21 +78,21 @@
 						<div>
 							<div class="flex items-center gap-2 flex-wrap">
 								<span class="font-black text-xs text-[#00EB79] font-mono tracking-wider bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-[#00EB79]/30">{v.code}</span>
-								<span class="text-xs font-bold text-slate-900 dark:text-white">{v.title}</span>
+								<span class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? v.titleBn : v.titleEn}</span>
 							</div>
 							<div class="text-[11px] text-slate-500 mt-0.5">
-								{v.desc} • <span class="text-emerald-700 dark:text-emerald-400 font-semibold">{v.expiry}</span>
+								{isBn ? v.descBn : v.descEn} • <span class="text-emerald-700 dark:text-emerald-400 font-semibold">{isBn ? v.expiryBn : v.expiryEn}</span>
 							</div>
 						</div>
 					</div>
 
 					<button
 						type="button"
-						onclick={() => copyToClipboard(v.code, `ভাউচার কোড "${v.code}" কপি করা হয়েছে!`)}
+						onclick={() => copyToClipboard(v.code, isBn ? `ভাউচার কোড "${v.code}" কপি করা হয়েছে!` : `Voucher code "${v.code}" copied!`)}
 						class="self-end sm:self-auto px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[#00EB79] font-bold text-xs border border-[#00EB79]/30 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-95"
 					>
 						<Copy class="w-3.5 h-3.5" />
-						<span>কপি কোড</span>
+						<span>{isBn ? 'কপি কোড' : 'Copy Code'}</span>
 					</button>
 				</div>
 			{/each}

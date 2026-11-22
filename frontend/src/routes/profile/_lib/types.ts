@@ -44,8 +44,11 @@ export interface CustomerOrder {
 	items?: OrderItemDetail[];
 }
 
+export type { RideTrip } from '../../rides/_lib/types';
+
 export type FoodpandaTab =
 	| 'orders'
+	| 'rides'
 	| 'profile'
 	| 'addresses'
 	| 'wallet'

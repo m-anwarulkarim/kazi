@@ -23,6 +23,8 @@
     onSelectTab,
   }: Props = $props();
 
+  const isBn = $derived(i18n.isBangla);
+
   function triggerTab(tab: FoodpandaTab) {
     activeTab = tab;
     onSelectTab?.(tab);
@@ -30,7 +32,7 @@
 
   // Who this account is, from the signed-in user's real role.
   const roleBadge = $derived.by(() => {
-    const bn = i18n.isBangla;
+    const bn = isBn;
     if (auth.user?.role === "super_admin" || auth.user?.role === "admin")
       return { label: bn ? "অ্যাডমিন" : "Admin", cls: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300" };
     if (auth.isMerchant)
@@ -65,13 +67,13 @@
 				onclick={() => avatarInputEl?.click()}
 				disabled={uploadingAvatar}
 				class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-[#00EB79] shrink-0 shadow-md group cursor-pointer"
-				title="প্রোফাইল ছবি পরিবর্তন করুন"
+				title={isBn ? "প্রোফাইল ছবি পরিবর্তন করুন" : "Change profile picture"}
 			>
 				{#if profile?.avatar_url}
 					<img src={profile.avatar_url} alt={profile.full_name} class="w-full h-full object-cover rounded-full" />
 				{:else}
 					<div class="w-full h-full rounded-full bg-gradient-to-tr from-[#00EB79] to-emerald-600 text-white flex items-center justify-center font-black text-2xl sm:text-3xl">
-						{profile?.full_name?.charAt(0) || 'ক'}
+						{profile?.full_name?.charAt(0) || (isBn ? 'ক' : 'K')}
 					</div>
 				{/if}
 				<!-- Hover Overlay on Desktop -->
@@ -83,7 +85,7 @@
 					{/if}
 				</div>
 				<!-- Always-visible Camera badge on Mobile Touch -->
-				<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-800 border-2 border-white dark:border-slate-700 flex items-center justify-center text-[#00EB79] shadow-sm" title="ছবি পরিবর্তন">
+				<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-800 border-2 border-white dark:border-slate-700 flex items-center justify-center text-[#00EB79] shadow-sm" title={isBn ? "ছবি পরিবর্তন" : "Change picture"}>
 					{#if uploadingAvatar}
 						<RefreshCw class="w-3 h-3 animate-spin" />
 					{:else}
@@ -95,7 +97,7 @@
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center gap-2 flex-wrap">
 					<h1 class="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate max-w-[200px] sm:max-w-none">
-						{profile?.full_name || 'আনোয়ারুল করিম'}
+						{profile?.full_name || (isBn ? 'ইউজার' : 'User')}
 					</h1>
 					<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {roleBadge.cls}" data-testid="role-badge">{roleBadge.label}</span>
 				</div>
@@ -126,12 +128,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Wallet class="w-3 h-3 text-[#00EB79] shrink-0" />
-					<span class="truncate">ওয়ালেট</span>
+					<span class="truncate">{isBn ? 'ওয়ালেট' : 'Wallet'}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
 					{walletStore.balanceFormatted}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-[#00EB79] group-hover:underline block mt-0.5">+ টপ-আপ</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-[#00EB79] group-hover:underline block mt-0.5">{isBn ? '+ টপ-আপ' : '+ Top-up'}</span>
 			</button>
 
 			<!-- 2. Rewards Points -->
@@ -142,12 +144,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Gift class="w-3 h-3 text-amber-500 shrink-0" />
-					<span class="truncate">পয়েন্টস</span>
+					<span class="truncate">{isBn ? 'পয়েন্টস' : 'Points'}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					৪৫০ pts
+					{isBn ? '৪৫০ pts' : '450 pts'}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">রিডিম</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">{isBn ? 'রিডিম' : 'Redeem'}</span>
 			</button>
 
 			<!-- 3. Active Vouchers -->
@@ -158,12 +160,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Tag class="w-3 h-3 text-emerald-500 shrink-0" />
-					<span class="truncate">ভাউচার</span>
+					<span class="truncate">{isBn ? 'ভাউচার' : 'Vouchers'}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					৩টি সক্রিয়
+					{isBn ? '৩টি সক্রিয়' : '3 Active'}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">অফার</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">{isBn ? 'অফার' : 'Offers'}</span>
 			</button>
 		</div>
 	</div>
