@@ -456,9 +456,9 @@
 							<h2 class="text-base font-bold text-slate-900 dark:text-white">
 								{i18n.isBangla ? 'ট্রাফিক সোর্স ও রেফারার' : 'Traffic Sources & Referrers'}
 							</h2>
-							<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-								{i18n.isBangla ? 'ভিজিটররা কোথা থেকে আপনার স্টোরে প্রবেশ করছে' : 'Where visitors are entering your store from'}
-							</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+							{i18n.isBangla ? 'ভিজিটররা কোথা থেকে আপনার স্টোরে প্রবেশ করছে' : 'Where visitors are entering your store from'}
+						</p>
 						</div>
 					</div>
 
@@ -587,7 +587,7 @@
 		</div>
 	</div>
 
-	<!-- E-Commerce Conversion Funnel -->
+	<!-- ── E-Commerce Conversion Funnel ── -->
 	<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6 sm:p-7">
 		<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
 			<div>
@@ -624,7 +624,7 @@
 		</div>
 	</div>
 
-	<!-- Popular Pages & Geo Locations (2-Column Grid) -->
+	<!-- ── Popular Pages & Geo Locations (2-Column Grid) ── -->
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 		<!-- Popular Pages -->
 		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6">
