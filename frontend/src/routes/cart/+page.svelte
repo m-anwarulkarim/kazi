@@ -203,6 +203,7 @@
 				merchant_id: targetMerchant,
 				items: cart.items.map((i) => ({
 					product_id: i.menuItemId,
+					item_name: i.name,
 					quantity: i.quantity,
 					addons: i.addons.map((a) => ({ addon_id: a.id }))
 				})),

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import {
 		TURBO_CATEGORIES,
@@ -19,23 +20,83 @@
 	let bannerTimer: ReturnType<typeof setInterval> | null = null;
 	let toastMessage = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+	let liveProducts = $state<TurboProduct[]>([]);
+	let loadingLive = $state(true);
 
 	// Dark store metadata
-	const DARK_STORE_ID = 'turbo-mart-central';
-	const DARK_STORE_NAME_EN = 'KAZI Turbo Mart (Express Dark Store)';
-	const DARK_STORE_NAME_BN = 'কাজী টার্বো মার্ট (এক্সপ্রেস ডার্ক স্টোর)';
+	const DARK_STORE_ID = '38252fd8-a189-4c36-851d-7251b9c74ad4';
+	const DARK_STORE_NAME_EN = 'KAZI Turbo Mart (Central Dark Store #04)';
+	const DARK_STORE_NAME_BN = 'কাজী টার্বো মার্ট (সেন্ট্রাল ডার্ক স্টোর #০৪)';
 
 	const STORE_HUBS = [
-		{ name: 'KAZI Central Dark Store #04', area: 'Dhanmondi / Mirpur Hub', eta: '15 min', status: 'Active' },
-		{ name: 'Shwapno Express Partner Hub', area: 'Gulshan / Banani', eta: '18 min', status: 'Active' },
-		{ name: 'Agora Quick-Commerce Pod', area: 'Uttara Sector 7', eta: '20 min', status: 'Active' }
+		{ name: 'KAZI Central Dark Store #04', area: 'Plot 5, Satmasjid Road, Dhanmondi', eta: '15 min', status: 'Active' },
+		{ name: 'Shwapno Express Partner Hub', area: 'Gulshan / Banani Hub', eta: '18 min', status: 'Active' },
+		{ name: 'Agora Quick-Commerce Pod', area: 'Uttara Sector 7 Hub', eta: '20 min', status: 'Active' }
 	];
 
-	// Banner Auto-cycle
-	onMount(() => {
+	// Banner Auto-cycle & Live DB Product Sync
+	onMount(async () => {
 		bannerTimer = setInterval(() => {
 			activeBannerIdx = (activeBannerIdx + 1) % TURBO_BANNERS.length;
 		}, 4500);
+
+		// Fetch live dark store products from database API
+		try {
+			const res = await api.get<any[]>(`/restaurants/${DARK_STORE_ID}/menu`);
+			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+				const dbList: TurboProduct[] = [];
+				for (const cat of res.data) {
+					if (Array.isArray(cat.products)) {
+						for (const p of cat.products) {
+							const price = typeof p.price === 'number' ? (p.price > 1000 ? p.price / 100 : p.price) : 95;
+							const origPrice =
+								p.compare_at_price && p.compare_at_price > 0
+									? p.compare_at_price > 1000
+										? p.compare_at_price / 100
+										: p.compare_at_price
+									: price + 10;
+
+							let catKey = 'dairy';
+							const cName = (cat.name || '').toLowerCase();
+							if (cName.includes('cook') || cName.includes('oil') || cName.includes('rice')) catKey = 'cooking';
+							else if (cName.includes('produce') || cName.includes('veg') || cName.includes('fruit')) catKey = 'produce';
+							else if (cName.includes('bake') || cName.includes('snack') || cName.includes('bread')) catKey = 'bakery';
+							else if (cName.includes('drink') || cName.includes('beverage')) catKey = 'drinks';
+
+							dbList.push({
+								id: p.id,
+								name: p.name,
+								nameBn: p.name_bn || p.name,
+								brand: 'KAZI Dark Store',
+								category: catKey,
+								categoryName: cat.name,
+								categoryNameBn: cat.name_bn || cat.name,
+								price: Math.round(price),
+								originalPrice: Math.round(origPrice),
+								unit: p.unit || '1 Pack',
+								unitBn: p.unit || '১ প্যাকেট',
+								image:
+									Array.isArray(p.image_urls) && p.image_urls[0]
+										? p.image_urls[0]
+										: p.image_url || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500',
+								inStock: p.is_available !== false,
+								rating: 4.9,
+								isFeatured: true
+							});
+						}
+					}
+				}
+				if (dbList.length > 0) {
+					const dbNames = new Set(dbList.map((x) => x.name.toLowerCase()));
+					const extraCurated = TURBO_PRODUCTS.filter((x) => !dbNames.has(x.name.toLowerCase()));
+					liveProducts = [...dbList, ...extraCurated];
+				}
+			}
+		} catch (e) {
+			console.error('Failed to load real dark store products', e);
+		} finally {
+			loadingLive = false;
+		}
 
 		return () => {
 			if (bannerTimer) clearInterval(bannerTimer);
@@ -52,8 +113,10 @@
 	}
 
 	// Filter & Sort Products
+	let activeCatalog = $derived(liveProducts.length > 0 ? liveProducts : TURBO_PRODUCTS);
+
 	let filteredProducts = $derived(() => {
-		let list = TURBO_PRODUCTS;
+		let list = activeCatalog;
 
 		// Category filter
 		if (selectedCategory !== 'all') {
@@ -94,8 +157,8 @@
 		return sorted;
 	});
 
-	// Super saver deals (discount >= 10 tk)
-	const superDeals = TURBO_PRODUCTS.filter((p) => p.originalPrice - p.price >= 15).slice(0, 8);
+	// Super saver deals (discount >= 15 tk)
+	let superDeals = $derived(activeCatalog.filter((p) => p.originalPrice - p.price >= 15).slice(0, 8));
 
 	// Cart Helpers
 	function getProductQty(productId: string): number {
@@ -144,8 +207,8 @@
 	}
 
 	function getCategoryCount(catKey: string): number {
-		if (catKey === 'all') return TURBO_PRODUCTS.length;
-		return TURBO_PRODUCTS.filter((p) => p.category === catKey).length;
+		if (catKey === 'all') return activeCatalog.length;
+		return activeCatalog.filter((p) => p.category === catKey).length;
 	}
 </script>
 
