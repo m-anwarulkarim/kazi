@@ -112,15 +112,15 @@
 
 <!-- 1. Top Navbar Header (Dual Mode: Crisp Classic Light | Obsidian-Emerald Dark) -->
 <header class="sticky top-0 z-30 w-full bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white transition-colors">
-	<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+	<div class="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
 		<!-- Left: KAZI Brand Logo + Horizontal Primary Nav Links -->
-		<div class="flex items-center gap-6 lg:gap-8 min-w-0">
+		<div class="flex items-center gap-4 lg:gap-8 shrink-0">
 			<!-- KAZI Brand Logo -->
 			<a href="/" onclick={closeAll} class="flex items-center gap-2 group shrink-0">
 				<div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 dark:from-[#00EB79] dark:to-[#00EB79] text-white dark:text-[#071913] flex items-center justify-center shadow-sm shadow-[#5B4DFF]/25 dark:shadow-[#00EB79]/25 group-hover:scale-105 transition-transform">
 					<Flame class="w-4.5 h-4.5 stroke-[2.5]" />
 				</div>
-				<span class="text-xl font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79] leading-none">
+				<span class="text-xl font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79] leading-none shrink-0">
 					KAZI
 				</span>
 			</a>
@@ -178,7 +178,7 @@
 		</div>
 
 		<!-- Right: Utility Icons + Get App / AI Pill + Sign In Button + Location + Theme + Language -->
-		<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
 			<!-- Search Trigger (Ctrl K) -->
 			<button
 				type="button"
@@ -188,7 +188,7 @@
 				}}
 				title="{t('search')} (Ctrl+K)"
 				aria-label={t('search')}
-				class="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer"
+				class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
 				<Search class="w-4 h-4" />
 			</button>
@@ -199,7 +199,7 @@
 				onclick={() => (isServicesOpen = false)}
 				title={t('cart')}
 				aria-label={t('cart')}
-				class="hidden sm:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors"
+				class="hidden sm:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors shrink-0"
 			>
 				<ShoppingBag class="w-4 h-4" />
 				{#if cart.totalCount > 0}
@@ -215,7 +215,7 @@
 					href="/notifications"
 					onclick={() => (isServicesOpen = false)}
 					title={t('admin_notifications')}
-					class="hidden md:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors"
+					class="hidden md:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors shrink-0"
 				>
 					<Bell class="w-4 h-4" />
 					{#if notifications.unreadCount > 0}
@@ -228,7 +228,7 @@
 			<a
 				href="/ai/assistant"
 				onclick={() => (isServicesOpen = false)}
-				class="hidden xl:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF]/10 hover:bg-[#5B4DFF]/15 text-[#5B4DFF] dark:bg-[#0B3828] dark:hover:bg-[#104C37] dark:text-[#00EB79] text-[13px] font-bold transition-colors whitespace-nowrap"
+				class="hidden xl:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF]/10 hover:bg-[#5B4DFF]/15 text-[#5B4DFF] dark:bg-[#0B3828] dark:hover:bg-[#104C37] dark:text-[#00EB79] text-[13px] font-bold transition-colors whitespace-nowrap shrink-0"
 			>
 				<Sparkles class="w-3.5 h-3.5" />
 				<span>AI</span>
@@ -239,7 +239,7 @@
 				<a
 					href="/profile"
 					onclick={() => (isServicesOpen = false)}
-					class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap"
+					class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
 				>
 					<User class="w-3.5 h-3.5 text-white dark:text-[#071913]" />
 					<span class="max-w-[90px] truncate">
@@ -250,7 +250,7 @@
 				<a
 					href="/auth/login"
 					onclick={() => (isServicesOpen = false)}
-					class="hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap"
+					class="hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap shrink-0"
 				>
 					{t('sign_in')}
 				</a>
@@ -264,7 +264,7 @@
 					showLocationModal = true;
 				}}
 				title={userLocation.areaName || (t('select_delivery_location'))}
-				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+				class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
 				<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
 					<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
@@ -275,7 +275,7 @@
 				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
 			</button>
 
-			<!-- Light / Dark Mode Toggle -->
+			<!-- Light / Dark Mode Toggle (Desktop only; kept in mobile drawer for mobile) -->
 			<button
 				type="button"
 				onclick={handleThemeToggle}
@@ -283,7 +283,7 @@
 					? t('switch_to_light')
 					: t('switch_to_dark')}
 				aria-label={publicTheme.isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-				class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-[#5B4DFF] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-[#00EB79] transition-all cursor-pointer shrink-0"
+				class="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-[#5B4DFF] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-[#00EB79] transition-all cursor-pointer shrink-0"
 			>
 				{#if publicTheme.isDark}
 					<Sun class="w-4 h-4" />
@@ -297,9 +297,9 @@
 				type="button"
 				onclick={handleLanguageToggle}
 				title={t('switch_to_english')}
-				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-[13px] font-bold transition-colors cursor-pointer shrink-0"
+				class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer shrink-0"
 			>
-				<Globe class="w-4 h-4 text-slate-500 dark:text-white/85" />
+				<Globe class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-white/85" />
 				<span>{t('en')}</span>
 			</button>
 
@@ -307,7 +307,7 @@
 			<button
 				type="button"
 				onclick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
-				class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+				class="lg:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-700 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 				aria-label="Toggle navigation menu"
 			>
 				{#if isMobileMenuOpen}
@@ -343,24 +343,25 @@
 				</div>
 				<span class="text-lg font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79]">KAZI</span>
 			</a>
-			<div class="flex items-center gap-1.5">
+			<div class="flex items-center gap-2">
+				<!-- Theme Toggle inside Drawer -->
 				<button
 					type="button"
 					onclick={handleThemeToggle}
-					class="px-2.5 h-8 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+					class="px-3 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
 				>
 					{#if publicTheme.isDark}
-						<Sun class="w-3.5 h-3.5" />
+						<Sun class="w-3.5 h-3.5 text-amber-400" />
 						<span>{t('light')}</span>
 					{:else}
-						<Moon class="w-3.5 h-3.5" />
+						<Moon class="w-3.5 h-3.5 text-slate-700" />
 						<span>{t('dark')}</span>
 					{/if}
 				</button>
 				<button
 					type="button"
 					onclick={closeAll}
-					class="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 flex items-center justify-center cursor-pointer"
+					class="w-8.5 h-8.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors"
 					aria-label="Close menu"
 				>
 					<X class="w-5 h-5" />
