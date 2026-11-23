@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { Car, Loader2, MapPin, Search } from "lucide-svelte";
+  import { ArrowUpRight, Car, Loader2, MapPin, Search } from "lucide-svelte";
   import { DHAKA_PRESETS, statusBadgeText } from "../_lib/ride-data";
   import type { RideTrip, LocationSuggestion } from "../_lib/types";
 
@@ -33,6 +33,18 @@
     selectHeroSuggestion,
     showHeroSuggestions = $bindable(),
   }: Props = $props();
+
+  function parseAddress(displayName: string): { title: string; subtitle: string } {
+    if (!displayName) return { title: '', subtitle: '' };
+    const parts = displayName.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length <= 1) {
+      return { title: parts[0] || displayName, subtitle: '' };
+    }
+    return {
+      title: parts[0],
+      subtitle: parts.slice(1).join(', ')
+    };
+  }
 </script>
 
 	<!-- ================================================================= -->
@@ -58,7 +70,7 @@
 		></div>
 
 		<!-- Centered Eyebrow + Headline + "Where to?" Pill Search -->
-		<div class="relative z-10 w-full max-w-3xl mx-auto px-5 text-center flex flex-col items-center">
+		<div class="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 text-center flex flex-col items-center">
 			<!-- Eyebrow Badge -->
 			<div class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00EB79] tracking-wide mb-3 drop-shadow">
 				<Car class="w-4 h-4" />
@@ -66,17 +78,17 @@
 			</div>
 
 			<!-- Big Display Title -->
-			<h1 class="text-4xl sm:text-6xl md:text-[68px] font-black tracking-tight leading-[1.08] mb-7 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
+			<h1 class="text-4xl sm:6xl md:text-[68px] font-black tracking-tight leading-[1.08] mb-7 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
 				<span class="text-white">{t('book_168')}</span>
 				<span class="text-[#00EB79]"> {t('rides_taxis')}</span>
 			</h1>
 
 			<!-- Careem Signature White Pill Search Bar ("Where to?") -->
-			<div class="relative w-full max-w-[540px]">
+			<div class="relative w-full max-w-xl sm:max-w-2xl lg:max-w-3xl mx-auto">
 				<form
 					onsubmit={handleHeroSearchSubmit}
 					data-keep-light
-					class="w-full h-14 sm:h-[60px] rounded-full bg-white shadow-[0_18px_45px_rgba(0,0,0,0.45)] flex items-center pl-6 pr-2 border border-white/80 focus-within:ring-4 focus-within:ring-[#00EB79]/35 transition-all"
+					class="w-full h-14 sm:h-[64px] rounded-full bg-white shadow-[0_20px_55px_rgba(0,0,0,0.55)] flex items-center pl-6 sm:pl-7 pr-2.5 border-2 border-white/95 focus-within:border-[#00EB79] focus-within:ring-4 focus-within:ring-[#00EB79]/25 transition-all"
 				>
 					<input
 						type="text"
@@ -89,14 +101,14 @@
 						onblur={() => setTimeout(() => (showHeroSuggestions = false), 220)}
 						placeholder={t('where_to')}
 						data-keep-light
-						class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base font-medium text-slate-800 placeholder:text-slate-400"
+						class="hero-search-input flex-1 bg-transparent border-0 outline-none text-base sm:text-lg font-semibold text-slate-900 placeholder:text-slate-400"
 					/>
 					<button
 						type="submit"
 						aria-label="Search destination"
-						class="w-11 h-11 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-sm"
+						class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-md"
 					>
-						<Search class="w-5 h-5" />
+						<Search class="w-5 h-5 sm:w-5 sm:h-5" />
 					</button>
 				</form>
 
@@ -104,42 +116,71 @@
 				{#if showHeroSuggestions}
 					<div
 						data-keep-light
-						class="absolute left-0 right-0 top-[calc(100%+10px)] rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-100 p-2 z-30 text-left max-h-72 overflow-y-auto"
+						class="hero-suggestion-dropdown absolute left-0 right-0 top-[calc(100%+12px)] rounded-3xl bg-white shadow-[0_25px_65px_-10px_rgba(0,0,0,0.55)] border border-slate-200/90 p-3 sm:p-4 z-40 text-left max-h-[380px] sm:max-h-[460px] overflow-y-auto"
 					>
 						{#if isSearchingHero}
-							<div class="p-3 text-xs text-slate-400 flex items-center gap-2">
-								<Loader2 class="w-3.5 h-3.5 animate-spin text-emerald-600" />
-								<span>{t('searching_address')}</span>
+							<div class="py-6 px-4 text-sm text-slate-700 flex items-center justify-center gap-3">
+								<Loader2 class="w-5 h-5 animate-spin text-emerald-600" />
+								<span class="suggestion-main-text font-semibold">{t('searching_address')}...</span>
 							</div>
 						{:else if heroSuggestions.length > 0}
-							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{t('search_results')}
-							</p>
-							<div class="space-y-1">
+							<div class="flex items-center justify-between px-3 py-2 border-b border-slate-100 mb-2">
+								<span class="suggestion-header-text text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+									{t('search_results')}
+								</span>
+								<span class="suggestion-badge-text text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+									{heroSuggestions.length} {isBn ? 'টি ফলাফল' : 'results'}
+								</span>
+							</div>
+							<div class="space-y-1.5">
 								{#each heroSuggestions as item}
+									{@const parsed = parseAddress(item.display_name)}
 									<button
 										type="button"
 										onmousedown={() => selectHeroSuggestion(item)}
-										class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer text-left"
+										data-keep-light
+										class="group w-full flex items-center gap-3.5 px-3.5 py-3 rounded-2xl bg-white hover:bg-emerald-50/70 border border-transparent hover:border-emerald-200/80 transition-all cursor-pointer text-left"
 									>
-										<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-										<span class="truncate">{item.display_name}</span>
+										<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors shadow-xs">
+											<MapPin class="w-4 h-4 sm:w-5 sm:h-5" />
+										</div>
+										<div class="flex-1 min-w-0">
+											<div class="suggestion-main-text text-sm sm:text-base font-bold text-slate-900 truncate">
+												{parsed.title}
+											</div>
+											{#if parsed.subtitle}
+												<div class="suggestion-sub-text text-xs text-slate-600 font-medium truncate mt-0.5">
+													{parsed.subtitle}
+												</div>
+											{/if}
+										</div>
+										<ArrowUpRight class="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors ml-1" />
 									</button>
 								{/each}
 							</div>
 						{:else}
-							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{t('popular_destinations_in_dhaka')}
-							</p>
-							<div class="grid grid-cols-2 gap-1">
+							<div class="px-3 py-2 border-b border-slate-100 mb-2.5">
+								<span class="suggestion-header-text text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+									{t('popular_destinations_in_dhaka')}
+								</span>
+							</div>
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								{#each DHAKA_PRESETS as preset}
 									<button
 										type="button"
 										onmousedown={() => pickHeroPreset(preset)}
-										class="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer"
+										data-keep-light
+										class="group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/80 hover:bg-emerald-50 border border-slate-200/60 hover:border-emerald-200 text-left transition-all cursor-pointer"
 									>
-										<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-										<span class="truncate">{isBn ? preset.label : preset.labelEn}</span>
+										<div class="w-8 h-8 rounded-xl bg-emerald-100/70 text-emerald-800 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+											<MapPin class="w-4 h-4" />
+										</div>
+										<div class="flex-1 min-w-0">
+											<div class="suggestion-main-text text-xs sm:text-sm font-bold text-slate-900 truncate">
+												{isBn ? preset.label : preset.labelEn}
+											</div>
+										</div>
+										<ArrowUpRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0" />
 									</button>
 								{/each}
 							</div>
@@ -170,4 +211,34 @@
 			<span class="w-[1.5px] h-7 bg-gradient-to-b from-[#00EB79] to-transparent"></span>
 		</button>
 	</section>
+
+<style>
+	:global(.hero-suggestion-dropdown) {
+		background-color: #ffffff !important;
+		color: #0f172a !important;
+	}
+	:global(.suggestion-main-text) {
+		color: #0f172a !important;
+		font-weight: 700 !important;
+	}
+	:global(.suggestion-sub-text) {
+		color: #475569 !important;
+		font-weight: 500 !important;
+	}
+	:global(.suggestion-header-text) {
+		color: #334155 !important;
+		font-weight: 800 !important;
+	}
+	:global(.suggestion-badge-text) {
+		color: #047857 !important;
+		font-weight: 700 !important;
+	}
+	:global(.hero-search-input) {
+		color: #0f172a !important;
+	}
+	:global(.hero-search-input::placeholder) {
+		color: #64748b !important;
+	}
+</style>
+
 

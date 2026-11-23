@@ -203,6 +203,8 @@ async function startNative(opts: SpeechOptions): Promise<SpeechSession | null> {
 	};
 }
 
+let activeWebRec: any = null;
+
 function startWeb(opts: SpeechOptions): SpeechSession | null {
 	const Api = webApi();
 	if (!Api) {
@@ -210,7 +212,17 @@ function startWeb(opts: SpeechOptions): SpeechSession | null {
 		opts.onEnd?.();
 		return null;
 	}
+
+	// Abort any existing web recognition session to prevent "already started" DOMException
+	if (activeWebRec) {
+		try {
+			activeWebRec.abort();
+		} catch {}
+		activeWebRec = null;
+	}
+
 	const rec = new Api();
+	activeWebRec = rec;
 	rec.lang = opts.lang;
 	rec.continuous = false;
 	rec.interimResults = true;
@@ -251,6 +263,9 @@ function startWeb(opts: SpeechOptions): SpeechSession | null {
 	rec.onend = () => {
 		if (ended) return;
 		ended = true;
+		if (activeWebRec === rec) {
+			activeWebRec = null;
+		}
 		const text = clean(finalText || lastText);
 		if (text) opts.onFinal(text);
 		else if (errorCode) opts.onError?.(errorCode);
@@ -258,18 +273,30 @@ function startWeb(opts: SpeechOptions): SpeechSession | null {
 		opts.onEnd?.();
 	};
 
-	try {
-		rec.start();
-	} catch (e: any) {
-		opts.onError?.('failed', e?.message);
-		opts.onEnd?.();
-		return null;
-	}
+	const attemptStart = (retriesLeft = 2) => {
+		try {
+			rec.start();
+		} catch (e: any) {
+			const msg = String(e?.message || '');
+			// If already started or aborting previous, wait 200ms and retry
+			if (/already started|invalidstate/i.test(msg) && retriesLeft > 0) {
+				setTimeout(() => attemptStart(retriesLeft - 1), 200);
+				return;
+			}
+			opts.onError?.('failed', msg);
+			opts.onEnd?.();
+			if (activeWebRec === rec) activeWebRec = null;
+		}
+	};
+
+	attemptStart();
+
 	return {
 		stop() {
 			try {
 				rec.stop();
 			} catch {}
+			if (activeWebRec === rec) activeWebRec = null;
 		}
 	};
 }

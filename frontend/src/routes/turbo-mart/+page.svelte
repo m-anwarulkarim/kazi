@@ -8,6 +8,7 @@
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { startSpeech, speechErrorMessage, type SpeechSession } from '$lib/utils/speech';
+	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { parseAiOrder, hasOrderIntent, type AiOrderResult } from './_lib/ai-order';
 
 	// State
@@ -270,6 +271,13 @@
 			isListening = false;
 			return;
 		}
+
+		// Prevent background AI assistant from conflicting over the mic
+		try {
+			voiceAI.stopWakeWordListening();
+			voiceAI.stopListening();
+		} catch {}
+
 		isListening = true;
 		showToast(t('listening_tell_me_what_to_order'));
 		voiceSession = await startSpeech({
