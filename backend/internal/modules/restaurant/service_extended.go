@@ -238,7 +238,7 @@ func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.U
 	docs[req.DocType] = fileURL
 	docJSON, _ := json.Marshal(docs)
 
-	updates := map[string]interface{}{"documents": docJSON}
+	updates := map[string]interface{}{"documents": models.JSON(docJSON)}
 	// Uploading never submits the application, and replacing a document after submission must
 	// not pull it back out of review: only a still-pending application becomes documents_uploaded.
 	if app.Status == models.MerchantOnboardingPending {
