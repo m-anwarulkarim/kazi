@@ -160,7 +160,30 @@
 			const near = await api.get<MartStore[]>(
 				`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius_km=10&business_type=grocery_mart&limit=10`
 			);
-			const list = Array.isArray(near?.data) ? near.data : [];
+			let list = Array.isArray(near?.data) ? near.data : [];
+			if (list.length === 0) {
+				// Fallback: broaden search radius for wider area
+				const broad = await api.get<MartStore[]>(
+					`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius_km=50&business_type=grocery_mart&limit=10`
+				);
+				list = Array.isArray(broad?.data) ? broad.data : [];
+			}
+			if (list.length === 0) {
+				// Fallback 2: get any active grocery merchant
+				const anyMart = await api.get<any[]>('/restaurants?business_type=grocery_mart&limit=10');
+				if (Array.isArray(anyMart?.data) && anyMart.data.length > 0) {
+					list = anyMart.data.map((m: any) => ({
+						id: m.id,
+						business_name: m.business_name || m.name,
+						full_address: m.full_address,
+						distance_km: 2.0,
+						prep_time_avg: m.prep_time_avg || 10,
+						location: m.location,
+						status: m.status,
+						is_busy: m.is_busy
+					}));
+				}
+			}
 			nearbyStores = list;
 			const openStores = list.filter((s) => s.status !== 'closed');
 			store = openStores[0] || null;
