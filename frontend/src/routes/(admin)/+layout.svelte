@@ -121,6 +121,7 @@
           window.location.href = `/admin/login?redirect=${encodeURIComponent(pathname)}`;
         }
       }, 800);
+      authChecked = true;
     } else if (!admin && !roleRefreshTried) {
       roleRefreshTried = true;
       const fallbackTimer = setTimeout(() => {

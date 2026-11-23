@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { UtensilsCrossed, Layers } from 'lucide-svelte';
 
 	let onCategories = $derived(page.url.pathname.startsWith('/merchant/menu/categories'));
@@ -13,10 +14,10 @@
 <nav class="flex items-center gap-1 border-b border-slate-200/80">
 	<a href="/merchant/menu" class="{base} {onCategories ? idle : active}">
 		<UtensilsCrossed class="w-4 h-4" />
-		<span>ডিশ</span>
+		<span>{i18n.isBangla ? 'ডিশ' : 'Dishes'}</span>
 	</a>
 	<a href="/merchant/menu/categories" class="{base} {onCategories ? active : idle}">
 		<Layers class="w-4 h-4" />
-		<span>ক্যাটাগরি</span>
+		<span>{i18n.isBangla ? 'ক্যাটাগরি' : 'Categories'}</span>
 	</a>
 </nav>

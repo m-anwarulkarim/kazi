@@ -175,7 +175,11 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 
 func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Merchant, error) {
 	var merchant models.Merchant
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").First(&merchant, "id = ?", id).Error
+	// Merchant.DeletedAt is a plain *time.Time, not gorm.DeletedAt, so GORM never auto-excludes
+	// soft-deleted rows here. Without this filter, an admin-deleted merchant's owner could still
+	// pass canManageMerchant() and keep toggling their store open/closed or editing its profile.
+	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+		First(&merchant, "id = ? AND deleted_at IS NULL", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -193,14 +197,17 @@ func (r *restaurantRepository) FindByUserID(ctx context.Context, userID uuid.UUI
 
 func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*models.Merchant, error) {
 	var merchant models.Merchant
+	// deleted_at IS NULL on every branch: see the comment on FindByID — Merchant.DeletedAt isn't
+	// GORM's special soft-delete type, so a deleted merchant's page would otherwise still resolve.
 	// 1. Exact slug match
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").Where("slug = ?", slug).First(&merchant).Error
+	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+		Where("slug = ? AND deleted_at IS NULL", slug).First(&merchant).Error
 	if err == nil {
 		return &merchant, nil
 	}
 	// 2. Fuzzy match on slug or business_name
 	err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
-		Where("slug ILIKE ? OR business_name ILIKE ?", "%"+slug+"%", "%"+slug+"%").
+		Where("(slug ILIKE ? OR business_name ILIKE ?) AND deleted_at IS NULL", "%"+slug+"%", "%"+slug+"%").
 		First(&merchant).Error
 	if err == nil {
 		return &merchant, nil
@@ -209,7 +216,7 @@ func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*mo
 	for _, part := range strings.Split(slug, "-") {
 		if len(part) >= 3 {
 			err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
-				Where("slug ILIKE ? OR business_name ILIKE ?", "%"+part+"%", "%"+part+"%").
+				Where("(slug ILIKE ? OR business_name ILIKE ?) AND deleted_at IS NULL", "%"+part+"%", "%"+part+"%").
 				First(&merchant).Error
 			if err == nil {
 				return &merchant, nil

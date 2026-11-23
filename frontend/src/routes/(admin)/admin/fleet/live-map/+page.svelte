@@ -9,6 +9,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import { getRiderEta } from '$lib/utils/rider-eta';
+	import DeleteRiderModal from './_components/DeleteRiderModal.svelte';
 	import {
 		MapPin,
 		Bike,
@@ -22,7 +23,8 @@
 		AlertCircle,
 		Sparkles,
 		Power,
-		PackageCheck
+		PackageCheck,
+		Trash2
 	} from 'lucide-svelte';
 
 	interface DriverItem {
@@ -152,6 +154,37 @@
 	);
 
 	let actionInProgress = $state<string | null>(null);
+	let deleteTarget = $state<DriverItem | null>(null);
+	let deletingRider = $state(false);
+
+	function openDeleteModal(d: DriverItem) {
+		deleteTarget = d;
+	}
+
+	function closeDeleteModal() {
+		deleteTarget = null;
+	}
+
+	async function confirmDeleteRider() {
+		if (!deleteTarget) return;
+		const target = deleteTarget;
+		const name = target.user?.full_name || `Rider #${target.id.slice(0, 6)}`;
+		deletingRider = true;
+		try {
+			const res = await api.delete(`/admin/fleet/drivers/${target.id}`);
+			if (res.success) {
+				toast.success(isBn ? `"${name}" সফলভাবে ডিলিট করা হয়েছে` : `"${name}" deleted successfully`);
+				deleteTarget = null;
+				await loadFleet(true);
+			} else {
+				toast.error(res.error || (isBn ? 'রাইডার ডিলিট করা যায়নি' : 'Failed to delete rider'));
+			}
+		} catch (err: any) {
+			toast.error(err?.message || (isBn ? 'রাইডার ডিলিট করার সময় ত্রুটি হয়েছে' : 'Error deleting rider'));
+		} finally {
+			deletingRider = false;
+		}
+	}
 
 	async function handleReleaseDriver(d: DriverItem) {
 		const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
@@ -607,6 +640,16 @@
 												{t('offline')}
 											{/if}
 										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											class="h-8 px-2.5 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100 hover:border-rose-400 cursor-pointer shadow-2xs"
+											onclick={() => openDeleteModal(d)}
+											disabled={actionInProgress === d.id || deletingRider}
+											title={isBn ? 'রাইডার ডিলিট করুন' : 'Delete rider'}
+										>
+											<Trash2 class="w-3.5 h-3.5" />
+										</Button>
 									</div>
 								</Table.TableCell>
 							</Table.TableRow>
@@ -617,3 +660,5 @@
 		</CardContent>
 	</Card>
 </div>
+
+<DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />

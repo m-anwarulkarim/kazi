@@ -220,7 +220,7 @@
 	let pickup = $state<[number, number] | null>(null);
 	let dropoff = $state<[number, number] | null>(null);
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
-	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('car');
+	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('bike');
 	let paymentMethod = $state<'cash' | 'wallet' | 'bkash'>('cash');
 	let guestName = $state('');
 	let guestPhone = $state('');
@@ -774,6 +774,11 @@
 					});
 				}
 				activeRide = (res.data as any).ride || res.data;
+				if (!pollTimer) {
+					pollTimer = setInterval(() => {
+						if (activeRide) syncActiveRide(true);
+					}, 4000);
+				}
 				toast.success(t('ride_requested_a_nearby_driver_will_accept_soon'));
 			} else {
 				toast.error(res.error || (t('could_not_book_ride')));

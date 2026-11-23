@@ -59,6 +59,7 @@ type AdminService interface {
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
+	DeleteDriver(ctx context.Context, driverID uuid.UUID) error
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
@@ -807,6 +808,26 @@ func (s *adminService) UpdateDriverStatus(ctx context.Context, driverID uuid.UUI
 		return nil, errors.New("status must be online, offline or busy | স্ট্যাটাস অবশ্যই online, offline বা busy হতে হবে")
 	}
 	return s.repo.UpdateDriverStatus(ctx, driverID, status)
+}
+
+func (s *adminService) DeleteDriver(ctx context.Context, driverID uuid.UUID) error {
+	name, err := s.repo.DeleteDriver(ctx, driverID)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = driverID.String()
+	}
+	s.logAdminAction(
+		ctx,
+		"Rider Deleted",
+		fmt.Sprintf("Soft-deleted rider '%s' and unassigned their active work", name),
+		"DRIVER",
+		driverID.String(),
+		"DELETED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
+	return nil
 }
 
 func (s *adminService) GetCustomers(ctx context.Context) ([]models.User, error) {

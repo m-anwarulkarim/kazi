@@ -545,7 +545,11 @@ func (e *Engine) SendForUser(
 	meal MealContext,
 ) (*SentPreview, error) {
 	matchedFood, queryKey := e.pickMatchedFood(topSearches, prefCuisines, scoresJSON, trigger, meal)
-	firstName := strings.Fields(strings.TrimSpace(fullName))[0]
+	nameFields := strings.Fields(strings.TrimSpace(fullName))
+	firstName := ""
+	if len(nameFields) > 0 {
+		firstName = nameFields[0]
+	}
 	if firstName == "" {
 		firstName = "প্রিয় গ্রাহক"
 	}

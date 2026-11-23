@@ -372,11 +372,7 @@ func (s *logisticsService) GetAvailableRides(ctx context.Context, driverID uuid.
 		}
 		// Privacy: driver hasn't accepted yet, strip passenger phone & email
 		clean := *sanitizeRideForDriver(&rides[i], false)
-		if driver != nil && driver.VehicleType != nil {
-			// Strict vehicle compatibility
-			if !rideMatchesDriverVehicle(*driver.VehicleType, clean.VehicleType) {
-				continue
-			}
+		if driver != nil {
 			// Distance filter: If driver has GPS location or working zone base location, only show within 15 km
 			if driverLat, driverLng, hasCoord := driverMatchCoord(driver); hasCoord {
 				dKm := haversineDistance(driverLat, driverLng, clean.PickupLocation.Lat, clean.PickupLocation.Lng)

@@ -46,6 +46,7 @@
     onResetFilters,
     loadError = "",
     sponsoredListings = [],
+    linkBase = "/restaurants",
   }: {
     restaurants: any[];
     loading: boolean;
@@ -58,6 +59,8 @@
     loadError?: string;
     /** Sponsored search ads to inject into the grid */
     sponsoredListings?: SponsoredAd[];
+    /** Route prefix for each card's link, e.g. "/turbo-mart" for store cards. */
+    linkBase?: string;
   } = $props();
 
   // Positions (0-indexed) where sponsored cards are injected
@@ -287,7 +290,7 @@
           <div>
             <!-- Rappi Cover Image with tags & Logo Avatar (Clickable to Restaurant Menu) -->
             <a
-              href="/restaurants/{r.slug || r.id}"
+              href="{linkBase}/{r.slug || r.id}"
               class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
               title="{r.business_name} - {isMartMode
                 ? 'পণ্য ও অর্ডার'
@@ -370,7 +373,7 @@
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <a
-                    href="/restaurants/{r.slug || r.id}"
+                    href="{linkBase}/{r.slug || r.id}"
                     class="hover:underline block"
                   >
                     <h3
@@ -436,7 +439,7 @@
               {t("halal_food")}
             </Badge>
             <a
-              href="/restaurants/{r.slug || r.id}"
+              href="{linkBase}/{r.slug || r.id}"
               class="inline-flex items-center gap-1.5 text-xs font-black text-violet-600 dark:text-violet-400 hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors cursor-pointer"
             >
               <span>{t("view_menu_and_order")}</span>

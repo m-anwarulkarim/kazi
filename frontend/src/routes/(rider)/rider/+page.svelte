@@ -107,6 +107,7 @@
 	let jobTab = $state<'food' | 'parcel'>('food');
 	let parcelCounts = $state({ active: 0, available: 0 });
 	let activeRide = $state<any | null>(null);
+	let availableRidesCount = $state(0);
 
 	// ─── Derived ─────────────────────────────────────────────────────
 	let activeInProgressOrders = $derived(
@@ -155,14 +156,23 @@
 
 	async function loadActiveRide() {
 		try {
-			const res = await api.get<any>('/logistics/drivers/rides/active');
-			if (res.success && res.data && res.data.id) {
-				activeRide = res.data;
+			const [activeRes, availRes] = await Promise.all([
+				api.get<any>('/logistics/drivers/rides/active'),
+				api.get<any[]>('/logistics/drivers/rides/available')
+			]);
+			if (activeRes.success && activeRes.data && activeRes.data.id) {
+				activeRide = activeRes.data;
 			} else {
 				activeRide = null;
 			}
+			if (availRes.success && Array.isArray(availRes.data)) {
+				availableRidesCount = availRes.data.length;
+			} else {
+				availableRidesCount = 0;
+			}
 		} catch {
 			activeRide = null;
+			availableRidesCount = 0;
 		}
 	}
 
@@ -565,7 +575,7 @@
 		<EarningsGrid {driverProfile} bind:earnings />
 	{/if}
 
-	<JobTypeSwitcher {activeInProgressOrders} {availableOrders} bind:jobTab {parcelCounts} {activeRide} />
+	<JobTypeSwitcher {activeInProgressOrders} {availableOrders} bind:jobTab {parcelCounts} {activeRide} {availableRidesCount} />
 
 	{#if activeRide && jobTab !== 'parcel'}
 		<div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-3 shadow-xs">

@@ -231,17 +231,21 @@
 		sliderRef.scrollBy({ left: dir === 'right' ? step : -step, behavior: 'smooth' });
 	}
 
+	let hasMounted = false;
+
 	onMount(async () => {
 		await Promise.all([loadCatalogAndPrefs(), loadFeed(), loadLiveContext()]);
+		hasMounted = true;
 	});
 
+	// Refetch whenever the user's location changes (not just on search tracking) so this
+	// section doesn't keep showing dishes/distances from wherever they were before.
 	$effect(() => {
 		const _rk = refreshKey;
 		const _lat = lat;
 		const _lng = lng;
-		if (_rk > 0) {
-			loadFeed();
-		}
+		if (!hasMounted) return;
+		loadFeed();
 	});
 </script>
 

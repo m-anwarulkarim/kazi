@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { i18n } from '$lib/i18n/index.svelte.js';
+
   let {
     orderNumber = '',
     total = 0,
@@ -18,8 +20,8 @@
 
 <div class="order-confirm">
   <div class="confirm-icon">✅</div>
-  <h3>অর্ডার সফল!</h3>
-  <p class="order-number">অর্ডার নম্বর: <strong>{orderNumber}</strong></p>
+  <h3>{i18n.isBangla ? 'অর্ডার সফল!' : 'Order Placed Successfully!'}</h3>
+  <p class="order-number">{i18n.isBangla ? 'অর্ডার নম্বর:' : 'Order Number:'} <strong>{orderNumber}</strong></p>
   <div class="order-details">
     <div class="detail-row">
       <span>🏪</span>
@@ -27,14 +29,14 @@
     </div>
     <div class="detail-row">
       <span>💰</span>
-      <span>মোট: {formatPrice(total)}</span>
+      <span>{i18n.isBangla ? 'মোট:' : 'Total:'} {formatPrice(total)}</span>
     </div>
     <div class="detail-row">
       <span>⏱️</span>
-      <span>আনুমানিক সময়: {estimatedTime} মিনিট</span>
+      <span>{i18n.isBangla ? `আনুমানিক সময়: ${estimatedTime} মিনিট` : `Estimated Time: ${estimatedTime} mins`}</span>
     </div>
   </div>
-  <a href="/orders" class="track-btn">📍 অর্ডার ট্র্যাক করুন</a>
+  <a href="/orders" class="track-btn">📍 {i18n.isBangla ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</a>
 </div>
 
 <style>

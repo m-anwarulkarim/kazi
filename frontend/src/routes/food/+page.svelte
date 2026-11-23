@@ -536,21 +536,31 @@
   let filteredRestaurants = $derived.by(() => {
     let list = restaurants;
 
-    // In Turbo Mart mode: show only grocery/mart type merchants
+    const martTypes = [
+      "grocery_mart",
+      "grocery",
+      "mart",
+      "supermart",
+      "pharmacy",
+      "convenience",
+    ];
     if (isMartMode) {
-      const martTypes = [
-        "grocery_mart",
-        "GROCERY_MART",
-        "grocery",
-        "mart",
-        "supermart",
-        "pharmacy",
-        "convenience",
-      ];
+      // Turbo Mart: show only grocery/mart type merchants.
       list = list.filter((r) =>
         martTypes.some((t) =>
           r.business_type?.toLowerCase().includes(t.toLowerCase()),
         ),
+      );
+    } else {
+      // Food: hide grocery/mart/pharmacy merchants — they belong on Turbo Mart, not
+      // mixed in as "restaurant" cards here. Merchants without a business_type (legacy
+      // rows) are kept, since they're assumed to be restaurants by default.
+      list = list.filter(
+        (r) =>
+          !r.business_type ||
+          !martTypes.some((t) =>
+            r.business_type!.toLowerCase().includes(t.toLowerCase()),
+          ),
       );
     }
 

@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { isValidCoordinate } from '$lib/utils/geo';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -28,8 +29,6 @@
 		{ label: '5 km', value: 5000 }
 	];
 
-	const BD_LAT_MIN = 20.5, BD_LAT_MAX = 26.7;
-	const BD_LNG_MIN = 88.0, BD_LNG_MAX = 92.7;
 
 	// ── State ──────────────────────────────────────────────────────────
 	let loading = $state(true);
@@ -105,11 +104,7 @@
 	);
 
 	// ── Helpers ────────────────────────────────────────────────────────
-	function isInsideBangladesh(lat: number, lng: number): boolean {
-		return lat >= BD_LAT_MIN && lat <= BD_LAT_MAX && lng >= BD_LNG_MIN && lng <= BD_LNG_MAX;
-	}
-
-	function formatDate(iso?: string): string {
+function formatDate(iso?: string): string {
 		if (!iso) return '';
 		return new Date(iso).toLocaleDateString(bn ? 'bn-BD' : 'en-US', {
 			day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -153,7 +148,7 @@
 			(pos) => {
 				const lat = pos.coords.latitude;
 				const lng = pos.coords.longitude;
-				if (!isInsideBangladesh(lat, lng)) {
+				if (!isValidCoordinate(lat, lng)) {
 					toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
 					gpsLoading = false;
 					return;
@@ -200,7 +195,7 @@
 	// ── Map click ─────────────────────────────────────────────────────
 	function handleMapClick(lat: number, lng: number) {
 		if (!pickMode) return;
-		if (!isInsideBangladesh(lat, lng)) {
+		if (!isValidCoordinate(lat, lng)) {
 			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
 			return;
 		}
@@ -212,7 +207,7 @@
 	// ── Save ───────────────────────────────────────────────────────────
 	async function saveZone() {
 		if (!hasDraft) return;
-		if (!isInsideBangladesh(draftLat!, draftLng!)) {
+		if (!isValidCoordinate(draftLat!, draftLng!)) {
 			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location outside Bangladesh');
 			return;
 		}
@@ -336,7 +331,7 @@
 	function pickSearchResult(result: { display_name: string; lat: string; lon: string }) {
 		const lat = parseFloat(result.lat);
 		const lng = parseFloat(result.lon);
-		if (!isInsideBangladesh(lat, lng)) {
+		if (!isValidCoordinate(lat, lng)) {
 			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
 			return;
 		}

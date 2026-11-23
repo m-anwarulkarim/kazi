@@ -18,8 +18,36 @@ function createLoaderStore() {
 	let timer: ReturnType<typeof setInterval> | null = null;
 	let fadeTimeout: ReturnType<typeof setTimeout> | null = null;
 	let resetTimeout: ReturnType<typeof setTimeout> | null = null;
+	let watchdogTimeout: ReturnType<typeof setTimeout> | null = null;
 	let activeRequests = 0;
 	let isNavigating = false;
+
+	function forceReset() {
+		if (timer) {
+			clearInterval(timer);
+			timer = null;
+		}
+		if (fadeTimeout) {
+			clearTimeout(fadeTimeout);
+			fadeTimeout = null;
+		}
+		if (resetTimeout) {
+			clearTimeout(resetTimeout);
+			resetTimeout = null;
+		}
+		if (watchdogTimeout) {
+			clearTimeout(watchdogTimeout);
+			watchdogTimeout = null;
+		}
+		activeRequests = 0;
+		isNavigating = false;
+		set({
+			active: false,
+			progress: 0,
+			opacity: 0,
+			startTime: 0
+		});
+	}
 
 	/**
 	 * Start loading state.
@@ -32,6 +60,10 @@ function createLoaderStore() {
 		} else {
 			activeRequests++;
 		}
+
+		if (watchdogTimeout) clearTimeout(watchdogTimeout);
+		// Safety watchdog: auto-reset if active for more than 4.5 seconds
+		watchdogTimeout = setTimeout(forceReset, 4500);
 
 		const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
@@ -104,6 +136,10 @@ function createLoaderStore() {
 
 		// Only complete when all navigations and active network requests have finished
 		if (!isNavigating && activeRequests === 0) {
+			if (watchdogTimeout) {
+				clearTimeout(watchdogTimeout);
+				watchdogTimeout = null;
+			}
 			if (timer) {
 				clearInterval(timer);
 				timer = null;

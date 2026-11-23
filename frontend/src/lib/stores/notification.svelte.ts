@@ -236,7 +236,10 @@ class NotificationStore {
 			window.dispatchEvent(new CustomEvent('kazi:new-notification', { detail: normalized }));
 		}
 
-		const linkUrl = typeof normalized.data?.link_url === 'string' ? normalized.data.link_url : '';
+		const linkUrl =
+			(typeof normalized.data?.link_url === 'string' && normalized.data.link_url) ||
+			(typeof normalized.data?.click_url === 'string' && normalized.data.click_url) ||
+			'';
 		if (linkUrl) {
 			toast.info(normalized.title, {
 				description: normalized.message,

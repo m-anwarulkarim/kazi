@@ -401,10 +401,13 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 			u["phone"] = nil
 		} else {
 			norm := normalizeBDPhone(*phone)
-			if !isValidBDMobile(norm) {
-				return nil, restoFixBadField("invalid_phone", "Valid Bangladeshi mobile number is required (01XXXXXXXXX) | সঠিক বাংলাদেশী মোবাইল নম্বর আবশ্যক (০১XXXXXXXXX)")
+			if isValidBDMobile(norm) {
+				u["phone"] = "+88" + norm
+			} else if intl, ok := normalizeInternationalPhone(*phone); ok {
+				u["phone"] = intl
+			} else {
+				return nil, restoFixBadField("invalid_phone", "Enter a valid mobile number | সঠিক মোবাইল নম্বর দিন")
 			}
-			u["phone"] = "+88" + norm
 		}
 	}
 	if addr := restoFixTrimmed(req.FullAddress); addr != nil {

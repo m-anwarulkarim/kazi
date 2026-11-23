@@ -1,4 +1,5 @@
 import { Banknote, Bike, Bus, Car, Crown, Smartphone, Wallet } from "lucide-svelte";
+import { isValidCoordinate } from "$lib/utils/geo";
 
 export const DHAKA_PRESETS = [
 	{ label: 'ধানমন্ডি ২৭', labelEn: 'Dhanmondi 27', lat: 23.7512, lng: 90.3742 },
@@ -72,9 +73,9 @@ export const CANCEL_REASONS = [
 	'অন্য যানবাহন পেয়েছি'
 ];
 
+/** @deprecated kept for existing callers; delegates to the shared, country-agnostic validator. */
 export function isInsideBangladesh(lat?: number | null, lng?: number | null): boolean {
-	if (lat == null || lng == null) return false;
-	return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+	return isValidCoordinate(lat, lng);
 }
 
 

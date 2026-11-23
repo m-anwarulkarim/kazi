@@ -43,6 +43,7 @@
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { riderDuty } from "$lib/stores/rider-duty.svelte";
+  import { api } from "$lib/api";
   import { setMode } from "mode-watcher";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
@@ -101,12 +102,17 @@
       goto(`/rider/login?redirect=${encodeURIComponent(pathname)}`, {
         replaceState: true,
       });
+      authChecked = true;
     } else if (!rider && !roleRefreshTried) {
       // The role saved in this browser can be older than the database: a rider approved after
       // this session started still looks like a customer here. Ask the server once (this also
       // issues a fresh token with the new role) before showing the "apply" screen.
       roleRefreshTried = true;
+      const fallbackTimer = setTimeout(() => {
+        authChecked = true;
+      }, 1000);
       auth.refreshProfile().finally(() => {
+        clearTimeout(fallbackTimer);
         authChecked = true;
       });
     } else {
@@ -172,6 +178,9 @@
     }
   }
 
+  let pendingRidesCount = $state(0);
+  let pendingRidesTimer: ReturnType<typeof setInterval> | null = null;
+
   const NAV_ITEMS = $derived([
     {
       title: t('active_runs'),
@@ -225,7 +234,7 @@
       title: t('ride_hailing'),
       href: "/rider/rides",
       icon: Car,
-      badge: null,
+      badge: pendingRidesCount > 0 ? formatNumber(pendingRidesCount) : null,
     },
     {
       title: t('rider_profile'),
@@ -264,6 +273,23 @@
       return page.url.pathname === "/rider" || page.url.pathname === "/rider/";
     }
     return page.url.pathname.startsWith(href);
+  }
+
+  async function checkPendingRides() {
+    if (isLoginPage || isOnboardingPage || !auth.isLoggedIn || !auth.isRider || !isOnline) {
+      pendingRidesCount = 0;
+      return;
+    }
+    try {
+      const res = await api.get<any[]>('/logistics/drivers/rides/available');
+      const count = res.success && Array.isArray(res.data) ? res.data.length : 0;
+      if (count > pendingRidesCount && soundEnabled && page.url.pathname !== '/rider/rides') {
+        notificationSound.playByType('ride_requested');
+      }
+      pendingRidesCount = count;
+    } catch {
+      // non-blocking
+    }
   }
 
   async function loadRiderProfile() {
@@ -313,6 +339,8 @@
     }
     if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
       loadRiderProfile();
+      checkPendingRides();
+      pendingRidesTimer = setInterval(checkPendingRides, 6000);
     }
     const handleSoundEvent = (e: Event) => {
       const d = (e as CustomEvent<{ enabled: boolean }>).detail;
@@ -320,8 +348,19 @@
     };
     window.addEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
 
+    const handleNewNotif = (e: Event) => {
+      const detail = (e as CustomEvent<any>).detail;
+      const type = (detail?.type || detail?.notif_type || '').toLowerCase();
+      if (type === 'ride_requested' || type === 'ride_opportunity' || detail?.data?.entity_type === 'ride') {
+        checkPendingRides();
+      }
+    };
+    window.addEventListener('kazi:new-notification', handleNewNotif);
+
     return () => {
       window.removeEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
+      window.removeEventListener('kazi:new-notification', handleNewNotif);
+      if (pendingRidesTimer) clearInterval(pendingRidesTimer);
     };
   });
 </script>
@@ -815,6 +854,30 @@
       <main
         class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto pb-24 lg:pb-7"
       >
+        {#if pendingRidesCount > 0 && page.url.pathname !== '/rider/rides'}
+          <div class="mb-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 flex items-center justify-between gap-3 shadow-md">
+            <div class="flex items-center gap-3">
+              <span class="w-3.5 h-3.5 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+              <div>
+                <p class="text-xs sm:text-sm font-black text-amber-950 flex items-center gap-1.5">
+                  <Car class="w-4 h-4 text-amber-600" />
+                  {i18n.isBangla ? `কাছেই ${formatNumber(pendingRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `${pendingRidesCount} new passenger ride request nearby!`}
+                </p>
+                <p class="text-[11px] sm:text-xs text-amber-800 mt-0.5">
+                  {i18n.isBangla ? 'প্যাসেঞ্জার পিকআপ করতে এখনই রাইড-হেইলিং কনসোলে যান।' : 'Open Ride Hailing console to view and accept the ride.'}
+                </p>
+              </div>
+            </div>
+            <a
+              href="/rider/rides"
+              class="px-3.5 sm:px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>{i18n.isBangla ? 'রাইড গ্রহণ করুন' : 'Accept Ride'}</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
+        {/if}
+
         {@render children()}
       </main>
 

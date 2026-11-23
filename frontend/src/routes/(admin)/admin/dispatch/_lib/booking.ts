@@ -1,4 +1,5 @@
 import { t } from '$lib/i18n/index.svelte.js';
+import { isValidCoordinate } from '$lib/utils/geo';
 // Booking helpers for the admin Dispatch Center manual-booking dialog (Stream F2).
 // Self-contained on purpose: only imports stable helpers + the shared API base URL.
 import { dispatchApi, DispatchHttpError } from './http';
@@ -111,18 +112,25 @@ export function localizeMessage(msg: unknown, isBn: boolean): string {
 	return isBn ? s.slice(idx + 3).trim() : s.slice(0, idx).trim();
 }
 
-/** Bangladesh mobile: 01XXXXXXXXX | 8801XXXXXXXXX | +8801XXXXXXXXX (operator 013-019). Returns 01XXXXXXXXX or null. */
+/**
+ * Bangladesh mobile: 01XXXXXXXXX | 8801XXXXXXXXX | +8801XXXXXXXXX (operator 013-019) -> 01XXXXXXXXX.
+ * Any other properly-formed international number (+<country code><7-14 digits>) is accepted
+ * and returned E.164-style instead of being rejected — this app isn't Bangladesh-only.
+ */
 export function normalizeBdPhone(raw: string): string | null {
 	let s = toAsciiDigits(raw).replace(/[\s\-().]/g, '');
-	if (s.startsWith('+')) s = s.slice(1);
+	const hadPlus = s.startsWith('+');
+	if (hadPlus) s = s.slice(1);
 	if (s.startsWith('8801')) s = s.slice(2);
 	else if (s.startsWith('00880')) s = s.slice(4);
-	if (!/^01[3-9]\d{8}$/.test(s)) return null;
-	return s;
+	if (/^01[3-9]\d{8}$/.test(s)) return s;
+	if (hadPlus && /^[1-9]\d{7,14}$/.test(s)) return `+${s}`;
+	return null;
 }
 
+/** @deprecated kept for existing callers; delegates to the shared, country-agnostic validator. */
 export function isInsideBangladesh(lat: number, lng: number): boolean {
-	return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+	return isValidCoordinate(lat, lng);
 }
 
 export function emptyPlace(): Place {

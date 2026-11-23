@@ -96,6 +96,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Get("/fleet/drivers", h.GetLiveDrivers)
 		r.Post("/fleet/drivers/{id}/release", h.ReleaseDriver)
 		r.Put("/fleet/drivers/{id}/status", h.UpdateDriverStatus)
+		r.Delete("/fleet/drivers/{id}", h.DeleteDriver)
 		r.Get("/stores", h.GetStores)
 		r.Post("/stores", h.CreateStore)
 		r.Put("/stores/{id}", h.UpdateStore)

@@ -1277,7 +1277,16 @@ func (h *LogisticsHandler) GeocodeSearch(w http.ResponseWriter, r *http.Request)
 		response.Success(w, http.StatusOK, "Locations", []GeocodeLocation{})
 		return
 	}
-	results, err := h.service.GeocodeSearch(r.Context(), q)
+	// Optional caller location: when present, search results are soft-biased toward it
+	// (country-agnostic "near me" ranking) instead of being forced into one hardcoded country.
+	var lat, lng *float64
+	if v, err := strconv.ParseFloat(r.URL.Query().Get("lat"), 64); err == nil && v != 0 {
+		lat = &v
+	}
+	if v, err := strconv.ParseFloat(r.URL.Query().Get("lng"), 64); err == nil && v != 0 {
+		lng = &v
+	}
+	results, err := h.service.GeocodeSearch(r.Context(), q, lat, lng)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

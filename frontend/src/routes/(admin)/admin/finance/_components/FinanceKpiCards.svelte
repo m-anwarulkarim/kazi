@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Wallet, TrendingUp, Banknote, Bike, Store, Receipt } from 'lucide-svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { formatTaka } from '../helpers';
 
 	let { summary, settlements, cashouts, ledger, loading, activeTab, statusFilter, loadFinance, pendingSettlementCount, pendingCashoutCount, totalPaidOutCombined, jumpTo } = $props();
@@ -27,7 +28,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-					মোট ডেলিভার্ড GMV
+					{i18n.isBangla ? 'মোট ডেলিভার্ড GMV' : 'Total Delivered GMV'}
 				</span>
 				<TrendingUp class="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#5B4DFF] transition-colors" />
 			</div>
@@ -35,7 +36,7 @@
 				{formatTaka(summary?.total_gmv)}
 			</p>
 			<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-				{(summary?.completed_orders || 0).toLocaleString('en-US')}টি সম্পন্ন অর্ডার
+				{i18n.isBangla ? `${(summary?.completed_orders || 0).toLocaleString()}টি সম্পন্ন অর্ডার` : `${(summary?.completed_orders || 0).toLocaleString()} completed orders`}
 			</p>
 		</button>
 
@@ -50,7 +51,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-					মোট কমিশন আয়
+					{i18n.isBangla ? 'মোট কমিশন আয়' : 'Total Commission'}
 				</span>
 				<Receipt class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 			</div>
@@ -58,7 +59,7 @@
 				{formatTaka(summary?.total_commission)}
 			</p>
 			<p class="text-[11px] text-emerald-600/90 dark:text-emerald-400/80 mt-1">
-				কমিশন লেজার দেখুন →
+				{i18n.isBangla ? 'কমিশন লেজার দেখুন →' : 'View Commission Ledger →'}
 			</p>
 		</button>
 
@@ -73,7 +74,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-					পেন্ডিং মার্চেন্ট সেটেলমেন্ট
+					{i18n.isBangla ? 'পেন্ডিং মার্চেন্ট সেটেলমেন্ট' : 'Pending Merchant Payouts'}
 				</span>
 				<Store class="w-4 h-4 text-amber-600 dark:text-amber-400" />
 			</div>
@@ -81,7 +82,7 @@
 				{formatTaka(summary?.pending_settlements)}
 			</p>
 			<p class="text-[11px] font-semibold text-amber-700/90 dark:text-amber-400/80 mt-1">
-				{pendingSettlementCount}টি রিকোয়েস্ট অপেক্ষমাণ
+				{i18n.isBangla ? `${pendingSettlementCount}টি রিকোয়েস্ট অপেক্ষমাণ` : `${pendingSettlementCount} request(s) awaiting`}
 			</p>
 		</button>
 
@@ -96,7 +97,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-orange-800 dark:text-orange-300">
-					পেন্ডিং রাইডার ক্যাশআউট
+					{i18n.isBangla ? 'পেন্ডিং রাইডার ক্যাশআউট' : 'Pending Rider Cashouts'}
 				</span>
 				<Bike class="w-4 h-4 text-orange-600 dark:text-orange-400" />
 			</div>
@@ -104,7 +105,7 @@
 				{formatTaka(summary?.pending_driver_cashouts)}
 			</p>
 			<p class="text-[11px] font-semibold text-orange-700/90 dark:text-orange-400/80 mt-1">
-				{pendingCashoutCount}টি ক্যাশআউট অপেক্ষমাণ
+				{i18n.isBangla ? `${pendingCashoutCount}টি ক্যাশআউট অপেক্ষমাণ` : `${pendingCashoutCount} cashout(s) awaiting`}
 			</p>
 		</button>
 
@@ -116,7 +117,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-sky-800 dark:text-sky-300">
-					মোট পরিশোধিত
+					{i18n.isBangla ? 'মোট পরিশোধিত' : 'Total Paid Out'}
 				</span>
 				<Banknote class="w-4 h-4 text-sky-600 dark:text-sky-400" />
 			</div>
@@ -124,7 +125,7 @@
 				{formatTaka(totalPaidOutCombined)}
 			</p>
 			<p class="text-[10px] text-sky-700/80 dark:text-sky-400/80 mt-1 truncate">
-				মার্চেন্ট {formatTaka(summary?.total_paid_out)} · রাইডার {formatTaka(summary?.total_driver_paid_out)}
+				{i18n.isBangla ? `মার্চেন্ট ${formatTaka(summary?.total_paid_out)} · রাইডার ${formatTaka(summary?.total_driver_paid_out)}` : `Merchants ${formatTaka(summary?.total_paid_out)} · Riders ${formatTaka(summary?.total_driver_paid_out)}`}
 			</p>
 		</button>
 
@@ -136,7 +137,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-violet-800 dark:text-violet-300">
-					কাস্টমার ওয়ালেট ফ্লোট
+					{i18n.isBangla ? 'কাস্টমার ওয়ালেট ফ্লোট' : 'Customer Wallet Float'}
 				</span>
 				<Wallet class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
 			</div>
@@ -144,7 +145,7 @@
 				{formatTaka(summary?.wallet_float)}
 			</p>
 			<p class="text-[11px] text-violet-700/80 dark:text-violet-400/80 mt-1">
-				প্ল্যাটফর্ম ওয়ালেট ব্যালেন্স
+				{i18n.isBangla ? 'প্ল্যাটফর্ম ওয়ালেট ব্যালেন্স' : 'Platform wallet escrow balance'}
 			</p>
 		</button>
 	</div>

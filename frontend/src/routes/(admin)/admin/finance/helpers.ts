@@ -1,4 +1,5 @@
 import { Wallet } from 'lucide-svelte';
+import { i18n } from '$lib/i18n/index.svelte.js';
 import type { MerchantSettlement, StatusFilter } from './types';
 
 export function formatTaka(paisa: number | null | undefined): string {
@@ -14,7 +15,7 @@ export function formatDateTime(dateStr: string | null | undefined): string {
 	if (!dateStr) return '—';
 	const d = new Date(dateStr);
 	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleString('bn-BD', {
+	return d.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
 		day: '2-digit',
 		month: 'short',
 		year: 'numeric',
@@ -61,7 +62,7 @@ export function getMethodBadgeStyle(method: string | undefined): { label: string
 		};
 	}
 	return {
-		label: method || 'অন্যান্য',
+		label: method || (i18n.isBangla ? 'অন্যান্য' : 'Other'),
 		cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 	};
 }
@@ -70,42 +71,42 @@ export function getStatusBadge(status: string): { label: string; cls: string } {
 	switch (status) {
 		case 'completed':
 			return {
-				label: 'সম্পন্ন',
+				label: i18n.isBangla ? 'সম্পন্ন' : 'Completed',
 				cls: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
 			};
 		case 'processing':
 			return {
-				label: 'প্রসেসিং',
+				label: i18n.isBangla ? 'প্রসেসিং' : 'Processing',
 				cls: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30'
 			};
 		case 'awaiting_second_approval':
 			return {
-				label: 'দ্বিতীয় অনুমোদনের অপেক্ষা',
+				label: i18n.isBangla ? 'দ্বিতীয় অনুমোদনের অপেক্ষা' : 'Awaiting 2nd Approval',
 				cls: 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
 			};
 		case 'pending':
 			return {
-				label: 'পেন্ডিং',
+				label: i18n.isBangla ? 'পেন্ডিং' : 'Pending',
 				cls: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
 			};
 		case 'rejected':
 			return {
-				label: 'রিজেক্টেড',
+				label: i18n.isBangla ? 'রিজেক্টেড' : 'Rejected',
 				cls: 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
 			};
 		case 'failed':
 			return {
-				label: 'ব্যর্থ',
+				label: i18n.isBangla ? 'ব্যর্থ' : 'Failed',
 				cls: 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
 			};
 		case 'cancelled':
 			return {
-				label: 'বাতিলকৃত',
+				label: i18n.isBangla ? 'বাতিলকৃত' : 'Cancelled',
 				cls: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
 			};
 		default:
 			return {
-				label: status || 'অজানা',
+				label: status || (i18n.isBangla ? 'অজানা' : 'Unknown'),
 				cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 			};
 	}

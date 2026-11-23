@@ -210,6 +210,7 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
+			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
 		ORDER BY m.rating_avg DESC NULLS LAST, distance_km ASC
 		LIMIT ?
 	`, lng, lat, limit).Scan(&rows)
@@ -715,6 +716,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
+			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
 		LIMIT 160
 	`, lng, lat).Scan(&rawDishes)
 
@@ -810,6 +812,13 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		if len(d.ImageURLs) > 0 {
 			img = d.ImageURLs[0]
 		}
+		// products.price/compare_at_price are stored in paisa (smallest unit); convert to
+		// taka here like GetFeaturedDishesBatch does, or the UI shows a 100x-inflated price.
+		var compareAtTaka *int64
+		if d.CompareAtPrice != nil {
+			v := *d.CompareAtPrice / 100
+			compareAtTaka = &v
+		}
 		scoredDishes = append(scoredDishes, scoredDish{
 			Score: math.Round(score*10) / 10,
 			Item: map[string]interface{}{
@@ -818,8 +827,8 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 				"name":             d.Name,
 				"name_bn":          d.NameBn,
 				"description":      d.Description,
-				"price":            d.Price,
-				"compare_at_price": d.CompareAtPrice,
+				"price":            d.Price / 100,
+				"compare_at_price": compareAtTaka,
 				"image_url":        img,
 				"restaurant_name":  d.RestaurantName,
 				"restaurant_slug":  d.RestaurantSlug,

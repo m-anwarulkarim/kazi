@@ -160,6 +160,18 @@
 			desc_bn: 'বিকাশ, নগদ, রকেট, কার্ড ও ক্যাশ অন ডেলিভারি গেটওয়ে',
 			desc_en: 'bKash, Nagad, Rocket, card, and Cash on Delivery gateways'
 		},
+		{
+			id: 'finance',
+			title: 'Payout & Finance Controls',
+			href: '/admin/settings/finance',
+			icon: DollarSign,
+			iconBg: 'bg-[#10B981]',
+			cardBg: 'bg-[#ECFDF5]',
+			borderColor: 'border-[#A7F3D0]',
+			category: 'payment',
+			desc_bn: 'উইথড্রয়াল সেফটি হোল্ড, সেটেলমেন্ট চক্র, প্রসেসিং ফি ও রিজার্ভ',
+			desc_en: 'Payout safety hold, settlement cycles, fees, and dispute reserves'
+		},
 
 		// Row 3
 		{

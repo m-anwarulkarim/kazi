@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { X, AlertTriangle, XCircle, Loader2 } from 'lucide-svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { cashoutFailPresets, settlementRejectPresets } from '../constants';
 	import { formatTaka } from '../helpers';
 
@@ -11,7 +12,7 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
 		<button
 			type="button"
-			aria-label="মডাল বন্ধ করুন"
+			aria-label={i18n.isBangla ? 'মডাল বন্ধ করুন' : 'Close modal'}
 			onclick={closeModals}
 			class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
 		></button>
@@ -28,14 +29,14 @@
 					<AlertTriangle class="w-5 h-5 text-rose-500" />
 					<h2 id="reject-modal-title" class="text-base font-black text-slate-900 dark:text-white">
 						{rejectModal.kind === 'settlement'
-							? 'সেটেলমেন্ট বাতিল/রিজেক্ট করুন'
-							: 'ক্যাশআউট ব্যর্থ মার্ক করুন'}
+							? (i18n.isBangla ? 'সেটেলমেন্ট বাতিল/রিজেক্ট করুন' : 'Reject Settlement')
+							: (i18n.isBangla ? 'ক্যাশআউট ব্যর্থ মার্ক করুন' : 'Mark Cashout as Failed')}
 					</h2>
 				</div>
 				<button
 					type="button"
 					onclick={closeModals}
-					aria-label="বন্ধ করুন"
+					aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
 					class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 				>
 					<X class="w-4 h-4" />
@@ -48,7 +49,7 @@
 				>
 					<p class="font-bold">{rejectModal.recipientName}</p>
 					<p>
-						পরিমাণ: <strong class="font-mono">{formatTaka(rejectModal.payablePaisa)}</strong> · মাধ্যম:
+						{i18n.isBangla ? 'পরিমাণ:' : 'Amount:'} <strong class="font-mono">{formatTaka(rejectModal.payablePaisa)}</strong> · {i18n.isBangla ? 'মাধ্যম:' : 'Method:'}
 						<strong>{rejectModal.method}</strong>
 					</p>
 				</div>
@@ -59,8 +60,8 @@
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
 						{rejectModal.kind === 'cashout'
-							? 'ব্যর্থতার কারণ *'
-							: 'রিজেক্টের কারণ (Rejection Reason)'}
+							? (i18n.isBangla ? 'ব্যর্থতার কারণ *' : 'Reason for Failure *')
+							: (i18n.isBangla ? 'রিজেক্টের কারণ (Rejection Reason)' : 'Reason for Rejection')}
 					</label>
 
 					<div class="flex flex-wrap gap-1.5">
@@ -84,8 +85,8 @@
 						bind:value={failureReasonInput}
 						required={rejectModal.kind === 'cashout'}
 						placeholder={rejectModal.kind === 'cashout'
-							? 'কেন ক্যাশআউট ব্যর্থ হলো তা লিখুন...'
-							: 'রিজেক্ট করার কারণ লিখুন (ঐচ্ছিক, তবে সুপারিশকৃত)...'}
+							? (i18n.isBangla ? 'কেন ক্যাশআউট ব্যর্থ হলো তা লিখুন...' : 'Specify why this cashout failed...')
+							: (i18n.isBangla ? 'রিজেক্ট করার কারণ লিখুন (ঐচ্ছিক, তবে সুপারিশকৃত)...' : 'Reason for rejection (recommended)...')}
 						class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
 					></textarea>
 				</div>
@@ -98,7 +99,7 @@
 						disabled={modalSubmitting}
 						class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
 					>
-						ফিরে যান
+						{i18n.isBangla ? 'ফিরে যান' : 'Back'}
 					</Button>
 					<Button
 						type="submit"
@@ -110,7 +111,7 @@
 						{:else}
 							<XCircle class="w-3.5 h-3.5 mr-1.5" />
 						{/if}
-						{rejectModal.kind === 'settlement' ? 'রিজেক্ট নিশ্চিত করুন' : 'ব্যর্থ মার্ক করুন'}
+						{rejectModal.kind === 'settlement' ? (i18n.isBangla ? 'রিজেক্ট নিশ্চিত করুন' : 'Confirm Rejection') : (i18n.isBangla ? 'ব্যর্থ মার্ক করুন' : 'Confirm Failure')}
 					</Button>
 				</div>
 			</form>

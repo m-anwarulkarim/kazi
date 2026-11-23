@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 )
@@ -121,18 +122,6 @@ func isDriverInCancelledList(metadata models.JSON, driverID uuid.UUID) bool {
 	return false
 }
 
-// anyResultInBangladesh matches the frontend's own filter (DeliveryStep.svelte)
-// so a Nominatim hit that lands outside Bangladesh doesn't get accepted here
-// only to be silently dropped by the client later.
-func anyResultInBangladesh(results []GeocodeLocation) bool {
-	for _, r := range results {
-		if r.Lat >= 20.5 && r.Lat <= 26.7 && r.Lng >= 88.0 && r.Lng <= 92.8 {
-			return true
-		}
-	}
-	return false
-}
-
 // canonicalizePlaceWord normalizes the common English-transliteration suffix
 // variants of Bengali place-name endings (e.g. "-gonj"/"-gunj" for গঞ্জ,
 // "-pore"/"-poor" for পুর) to the single spelling Nominatim actually indexes.
@@ -175,7 +164,7 @@ func normalizeGeocodeQuery(q string) string {
 	return strings.Join(fields, " ")
 }
 
-func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]GeocodeLocation, error) {
+func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64) ([]GeocodeLocation, error) {
 	trimmed := strings.TrimSpace(query)
 	if len(trimmed) < 2 {
 		return []GeocodeLocation{}, nil
@@ -183,7 +172,13 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]G
 
 	normalized := normalizeGeocodeQuery(trimmed)
 
+	// Caller location biases results (country-agnostic "near me" ranking) instead of being
+	// baked into the cache key — the same place name should resolve the same way for everyone
+	// searching from roughly the same area, so round to ~1 degree for a shared cache bucket.
 	cacheKey := fmt.Sprintf("geocode:search:%s", url.QueryEscape(strings.ToLower(normalized)))
+	if biasLat != nil && biasLng != nil {
+		cacheKey = fmt.Sprintf("%s:%.0f:%.0f", cacheKey, *biasLat, *biasLng)
+	}
 	if s.rdb != nil {
 		if cached, err := s.rdb.Get(ctx, cacheKey).Result(); err == nil && cached != "" {
 			var results []GeocodeLocation
@@ -196,6 +191,12 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]G
 	fetchNominatim := func(q string) []GeocodeLocation {
 		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&limit=6&addressdetails=1",
 			url.QueryEscape(q))
+		// Soft proximity bias (not a country filter): bounded=0 means Nominatim prefers results
+		// near the caller's location but still returns real matches anywhere else on Earth.
+		if biasLat != nil && biasLng != nil {
+			searchURL += fmt.Sprintf("&viewbox=%f,%f,%f,%f&bounded=0",
+				*biasLng-5, *biasLat+5, *biasLng+5, *biasLat-5)
+		}
 
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
 		if err != nil {
@@ -249,28 +250,27 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]G
 		return results
 	}
 
-	// An explicit foreign-country query (e.g. "London, UK") should not be
-	// forced into Bangladesh — only queries that don't name one get the
-	// Bangladesh-bbox bias below.
-	isExplicitForeignQuery := strings.Contains(normalized, "uk") || strings.Contains(normalized, "uae") || strings.Contains(normalized, "usa")
-
 	results := fetchNominatim(normalized)
 	if len(results) == 0 && normalized != trimmed {
 		results = fetchNominatim(trimmed)
 	}
-	// Nominatim can return real places that share a name with a Bangladeshi
-	// location but sit on the other side of the world (e.g. "Domar" also
-	// exists in Tibet). If nothing in the first pass is actually inside
-	// Bangladesh, retry biased towards it before trusting those results.
-	if !isExplicitForeignQuery && !anyResultInBangladesh(results) &&
-		!strings.Contains(normalized, "bangladesh") && !strings.Contains(normalized, "বাংলাদেশ") {
-		if bdResults := fetchNominatim(normalized + " bangladesh"); len(bdResults) > 0 {
-			results = bdResults
-		}
+
+	// Nominatim's own relevance ranking doesn't always put the nearest match first even with
+	// a viewbox bias (e.g. a more "prominent" same-named place worldwide can still rank above
+	// a closer, smaller one). Re-sort by actual distance to the caller when we know where they
+	// are, so "Domar" searched from Nilphamari surfaces the Nilphamari Domar first, not Tibet's.
+	if biasLat != nil && biasLng != nil && len(results) > 1 {
+		sort.SliceStable(results, func(i, j int) bool {
+			return haversineDistance(*biasLat, *biasLng, results[i].Lat, results[i].Lng) <
+				haversineDistance(*biasLat, *biasLng, results[j].Lat, results[j].Lng)
+		})
 	}
 
-	// Internal dictionary fallback for common places
-	if len(results) == 0 || (!isExplicitForeignQuery && !anyResultInBangladesh(results)) {
+	// Internal dictionary: last-resort offline fallback only (Nominatim unreachable / 0 results
+	// for a known place). Not used to override real Nominatim matches — when the caller's
+	// location is known, the viewbox bias above already resolves ambiguous same-named places
+	// (e.g. "Domar" existing in both Nilphamari and Tibet) toward wherever the caller actually is.
+	if len(results) == 0 {
 		lowerQ := strings.ToLower(normalized)
 		localDictionary := []GeocodeLocation{
 			{DisplayName: "Domar, Nilphamari", Lat: 26.1044, Lng: 88.8354},

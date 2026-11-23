@@ -1,6 +1,7 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Sparkles, Send, Bot, User, Loader2, UtensilsCrossed } from 'lucide-svelte';
@@ -21,19 +22,34 @@
 		suggestions?: string[];
 	}
 
+	function getInitialGreeting(): string {
+		return i18n.isBangla
+			? 'আসসালামু আলাইকুম! আমি কাজী AI শপিং অ্যাসিস্ট্যান্ট। আজ কী খেতে চান বলুন — আমি খুঁজে দিচ্ছি, এমনকি অর্ডারও করে দিতে পারবো!'
+			: "Hello! I am KAZI AI Shopping Assistant. Tell me what you'd like to eat today — I'll find dishes, customize, and even place the order for you!";
+	}
+
 	let messages = $state<ChatMsg[]>([
-		{ role: 'assistant', content: 'আসসালামু আলাইকুম! আমি কাজী AI শপিং অ্যাসিস্ট্যান্ট। আজ কী খেতে চান বলুন — আমি খুঁজে দিচ্ছি, এমনকি অর্ডারও করে দিতে পারবো!' }
+		{ role: 'assistant', content: getInitialGreeting() }
 	]);
 	let input = $state('');
 	let streaming = $state(false);
 	let activeController: AbortController | null = null;
 
-	const SUGGESTIONS = [
-		'বিরিয়ানি অর্ডার করো',
-		'আমার পছন্দের খাবার দিয়ে অর্ডার দাও',
-		'আজকের ট্রেন্ডিং কী?',
-		'কোনো অফার আছে?'
-	];
+	const suggestionsList = $derived(
+		i18n.isBangla
+			? [
+					'বিরিয়ানি অর্ডার করো',
+					'আমার পছন্দের খাবার দিয়ে অর্ডার দাও',
+					'আজকের ট্রেন্ডিং কী?',
+					'কোনো অফার আছে?'
+				]
+			: [
+					'Order Biryani',
+					'Order my favorite food',
+					"What's trending today?",
+					'Any special offers?'
+				]
+	);
 
 	onDestroy(() => {
 		activeController?.abort();
@@ -48,6 +64,7 @@
 		streaming = true;
 		const controller = new AbortController();
 		activeController = controller;
+		const currentLang = i18n.isBangla ? 'bn' : 'en';
 
 		try {
 			if (auth.token) {
@@ -57,7 +74,7 @@
 						'Content-Type': 'application/json',
 						Authorization: `Bearer ${auth.token}`
 					},
-					body: JSON.stringify({ message: text, lang: 'bn' }),
+					body: JSON.stringify({ message: text, lang: currentLang }),
 					signal: controller.signal
 				});
 
@@ -97,7 +114,7 @@
 			const pubRes = await fetch('/api/v1/ai/chat/public', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ message: text, language: 'bn' }),
+				body: JSON.stringify({ message: text, language: currentLang }),
 				signal: controller.signal
 			});
 			if (pubRes.ok) {
@@ -106,7 +123,9 @@
 				messages[idx].content =
 					chatData?.reply ||
 					chatData?.content ||
-					'আমি কাজী AI অ্যাসিস্ট্যান্ট — আপনাকে সাহায্য করতে প্রস্তুত।';
+					(i18n.isBangla
+						? 'আমি কাজী AI অ্যাসিস্ট্যান্ট — আপনাকে সাহায্য করতে প্রস্তুত।'
+						: 'I am KAZI AI Assistant — ready to assist you.');
 				if (chatData?.action) {
 					messages[idx].action = chatData.action;
 				}
@@ -114,11 +133,15 @@
 					messages[idx].suggestions = chatData.suggestions;
 				}
 			} else {
-				messages[idx].content = 'দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।';
+				messages[idx].content = i18n.isBangla
+					? 'দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।'
+					: 'Sorry, could not generate a response right now. Please try again shortly.';
 			}
 		} catch {
 			if (!messages[idx].content.trim()) {
-				messages[idx].content = 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।';
+				messages[idx].content = i18n.isBangla
+					? 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।'
+					: 'Connection to server was lost.';
 			}
 		} finally {
 			activeController = null;
@@ -127,56 +150,64 @@
 	}
 
 	function handleCartConfirm() {
-		sendMessage('হ্যাঁ, অর্ডার কনফার্ম করো');
+		sendMessage(i18n.isBangla ? 'হ্যাঁ, অর্ডার কনফার্ম করো' : 'Yes, confirm the order');
 	}
 
 	function handleCartReject() {
-		sendMessage('না, বাতিল করো');
+		sendMessage(i18n.isBangla ? 'না, বাতিল করো' : 'No, cancel it');
 	}
 
 	function handleRestaurantSelect(e: CustomEvent) {
 		const r = e.detail;
-		sendMessage(`${r.name} এর মেনু দেখাও`);
+		sendMessage(i18n.isBangla ? `${r.name} এর মেনু দেখাও` : `Show menu for ${r.name}`);
 	}
 
 	function handleAddToCart(e: CustomEvent) {
 		const items = e.detail;
 		const names = items.map((i: any) => i.product_name).join(', ');
-		sendMessage(`${names} অর্ডার করো`);
+		sendMessage(i18n.isBangla ? `${names} অর্ডার করো` : `Order ${names}`);
 	}
 </script>
 
-<svelte:head><title>AI শপিং অ্যাসিস্ট্যান্ট | KAZI SuperApp</title></svelte:head>
+<svelte:head>
+	<title>{i18n.isBangla ? 'AI শপিং অ্যাসিস্ট্যান্ট | KAZI SuperApp' : 'AI Shopping Assistant | KAZI SuperApp'}</title>
+</svelte:head>
 
 <div class="max-w-4xl mx-auto px-4 py-8 space-y-5">
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2"><Sparkles class="w-6 h-6 text-[#00EB79]" /> কাজী AI শপিং অ্যাসিস্ট্যান্ট</h1>
-			<p class="text-xs text-slate-500 mt-1">AI দিয়ে খাবার খুঁজুন, অর্ডার করুন — সব অটোমেটিক!</p>
+			<h1 class="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+				<Sparkles class="w-6 h-6 text-[#00EB79]" />
+				<span>{i18n.isBangla ? 'কাজী AI শপিং অ্যাসিস্ট্যান্ট' : 'KAZI AI Shopping Assistant'}</span>
+			</h1>
+			<p class="text-xs text-slate-500 mt-1">
+				{i18n.isBangla ? 'AI দিয়ে খাবার খুঁজুন, অর্ডার করুন — সব অটোমেটিক!' : 'Find food & order with AI — completely automated!'}
+			</p>
 		</div>
-		<a href="/ai/meal-planner" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 text-[#00EB79] text-xs font-bold border border-violet-200 hover:bg-violet-100">
-			<UtensilsCrossed class="w-3.5 h-3.5" /> AI মিল প্ল্যানার
+		<a href="/ai/meal-planner" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-[#00EB79] text-xs font-bold border border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/40">
+			<UtensilsCrossed class="w-3.5 h-3.5" />
+			<span>{i18n.isBangla ? 'AI মিল প্ল্যানার' : 'AI Meal Planner'}</span>
 		</a>
 	</div>
 
 	<div class="flex flex-wrap gap-2">
-		{#each SUGGESTIONS as s}
+		{#each suggestionsList as s}
 			<button type="button" onclick={() => sendMessage(s)} class="px-3 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#00EB79] text-slate-700 dark:text-slate-300 cursor-pointer">
 				{s}
 			</button>
 		{/each}
 	</div>
 
-	<Card class="rounded-3xl border-slate-200/80 shadow-sm">
+	<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 shadow-sm">
 		<CardContent class="p-5 space-y-4 min-h-[380px] max-h-[600px] overflow-y-auto">
 			{#each messages as msg}
 				<div class="flex items-start gap-3 {msg.role === 'user' ? 'flex-row-reverse' : ''}">
-					<div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 {msg.role === 'user' ? 'bg-[#00EB79] text-[#04110D]' : 'bg-violet-100 text-[#00EB79]'}">
+					<div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 {msg.role === 'user' ? 'bg-[#00EB79] text-[#04110D]' : 'bg-violet-100 dark:bg-violet-950/60 text-[#00EB79]'}">
 						{#if msg.role === 'user'}<User class="w-4 h-4" />{:else}<Bot class="w-4 h-4" />{/if}
 					</div>
 					<div class="max-w-[80%] space-y-3">
 						{#if msg.content}
-							<div class="p-3.5 rounded-2xl text-sm leading-relaxed whitespace-pre-line {msg.role === 'user' ? 'bg-[#00EB79] text-[#04110D]' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}">
+							<div class="p-3.5 rounded-2xl text-sm leading-relaxed whitespace-pre-line {msg.role === 'user' ? 'bg-[#00EB79] text-[#04110D] font-medium' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}">
 								{msg.content}
 							</div>
 						{/if}
@@ -228,7 +259,7 @@
 
 			{#if streaming}
 				<div class="flex items-center gap-2 text-xs text-slate-400">
-					<Loader2 class="w-3.5 h-3.5 animate-spin" /> AI ভাবছে...
+					<Loader2 class="w-3.5 h-3.5 animate-spin" /> {i18n.isBangla ? 'AI ভাবছে...' : 'AI is thinking...'}
 				</div>
 			{/if}
 		</CardContent>
@@ -236,11 +267,15 @@
 			<input
 				bind:value={input}
 				onkeydown={(e) => e.key === 'Enter' && sendMessage()}
-				placeholder="বাংলা বা ইংরেজিতে লিখুন... (যেমন: বিরিয়ানি অর্ডার করো)"
-				class="flex-1 h-11 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm"
+				placeholder={i18n.isBangla ? 'বাংলা বা ইংরেজিতে লিখুন... (যেমন: বিরিয়ানি অর্ডার করো)' : 'Type in English or Bangla... (e.g. Order Biryani)'}
+				class="flex-1 h-11 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
 			/>
-			<Button onclick={() => sendMessage()} disabled={streaming} class="h-11 px-5 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-xs cursor-pointer">
-				{#if streaming}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Send class="w-4 h-4 mr-1" /> পাঠান{/if}
+			<Button onclick={() => sendMessage()} disabled={streaming} class="h-11 px-5 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-xs cursor-pointer hover:bg-[#00d56c]">
+				{#if streaming}
+					<Loader2 class="w-4 h-4 animate-spin" />
+				{:else}
+					<Send class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'পাঠান' : 'Send'}
+				{/if}
 			</Button>
 		</div>
 	</Card>

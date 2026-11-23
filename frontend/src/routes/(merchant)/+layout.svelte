@@ -106,12 +106,17 @@
       goto(`/merchant/login?redirect=${encodeURIComponent(pathname)}`, {
         replaceState: true,
       });
+      authChecked = true;
     } else if (!merchant && !roleRefreshTried) {
       // The role saved in this browser can be older than the database: a merchant approved after
       // this session started still looks like a customer here. Ask the server once (this also
       // issues a fresh token with the new role) before showing the "apply" screen.
       roleRefreshTried = true;
+      const fallbackTimer = setTimeout(() => {
+        authChecked = true;
+      }, 1000);
       auth.refreshProfile().finally(() => {
+        clearTimeout(fallbackTimer);
         authChecked = true;
       });
     } else {

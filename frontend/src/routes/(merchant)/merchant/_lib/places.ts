@@ -5,6 +5,7 @@
  */
 import { api } from '$lib/api';
 import { t } from '$lib/i18n/index.svelte.js';
+import { isValidCoordinate as isValidCoordinateShared } from '$lib/utils/geo';
 
 export interface PlaceSuggestion {
 	display_name: string;
@@ -19,22 +20,29 @@ export function toAsciiDigits(s: string): string {
 	return s.replace(/[০-৯]/g, (d) => BN_DIGITS[d] ?? d);
 }
 
-/** 01XXXXXXXXX | 8801XXXXXXXXX | +8801XXXXXXXXX (operators 013-019) -> 01XXXXXXXXX, else null. */
+/**
+ * 01XXXXXXXXX | 8801XXXXXXXXX | +8801XXXXXXXXX (operators 013-019) -> 01XXXXXXXXX.
+ * Any other properly-formed international number (+<country code><7-14 digits>) is accepted
+ * and returned E.164-style instead of being rejected — this app isn't Bangladesh-only.
+ */
 export function normalizeBdPhone(raw: string): string | null {
 	let s = toAsciiDigits(raw).replace(/[\s\-().]/g, '');
-	if (s.startsWith('+')) s = s.slice(1);
+	const hadPlus = s.startsWith('+');
+	if (hadPlus) s = s.slice(1);
 	if (s.startsWith('8801')) s = s.slice(2);
 	else if (s.startsWith('00880')) s = s.slice(4);
-	return /^01[3-9]\d{8}$/.test(s) ? s : null;
+	if (/^01[3-9]\d{8}$/.test(s)) return s;
+	if (hadPlus && /^[1-9]\d{7,14}$/.test(s)) return `+${s}`;
+	return null;
 }
 
-/** Earth coordinate validation (-90 <= lat <= 90 and -180 <= lng <= 180). */
+/** @deprecated kept for existing callers; delegates to the shared, country-agnostic validator. */
 export function isInsideBangladesh(lat: number, lng: number): boolean {
-	return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0;
+	return isValidCoordinateShared(lat, lng);
 }
 
 export function isValidCoordinate(lat: number, lng: number): boolean {
-	return isInsideBangladesh(lat, lng);
+	return isValidCoordinateShared(lat, lng);
 }
 
 interface Preset {

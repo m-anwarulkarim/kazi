@@ -345,8 +345,8 @@
 		}
 	}
 
-	function triggerBadgeClass(t: string): string {
-		switch (t) {
+	function triggerBadgeClass(triggerKey: string): string {
+		switch (triggerKey) {
 			case 'rain':
 				return 'bg-sky-50 text-sky-700 border-sky-200';
 			case 'hot':

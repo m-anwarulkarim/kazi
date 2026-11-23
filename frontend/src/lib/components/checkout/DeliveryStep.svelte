@@ -8,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
+	import { isValidCoordinate } from '$lib/utils/geo';
 	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2 } from 'lucide-svelte';
 	import {
 		money,
@@ -42,8 +43,7 @@
 	let debounce: ReturnType<typeof setTimeout> | null = null;
 	let searchSeq = 0;
 
-	const inBangladesh = (lat: number, lng: number) =>
-		lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+	const inBangladesh = isValidCoordinate;
 
 	function onAddressInput(value: string) {
 		co.editAddressText(value);
@@ -58,7 +58,8 @@
 		const id = ++searchSeq;
 		debounce = setTimeout(async () => {
 			try {
-				const res = await api.get<Suggestion[]>(`/logistics/geocode?q=${encodeURIComponent(q)}`);
+				const biasParams = isValidCoordinate(co.lat, co.lng) ? `&lat=${co.lat}&lng=${co.lng}` : '';
+				const res = await api.get<Suggestion[]>(`/logistics/geocode?q=${encodeURIComponent(q)}${biasParams}`);
 				if (id !== searchSeq) return;
 				suggestions =
 					res.success && Array.isArray(res.data)

@@ -110,12 +110,16 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		}
 	}
 
-	// Validate phone
+	// Validate phone — Bangladeshi shorthand, or any international E.164 number.
 	cleanPhone := normalizeBDPhone(req.StorePhone)
-	if !isValidBDMobile(cleanPhone) {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Valid Bangladeshi mobile number is required (01XXXXXXXXX) | সঠিক বাংলাদেশী মোবাইল নম্বর আবশ্যক (০১XXXXXXXXX)")
+	var normPhone string
+	if isValidBDMobile(cleanPhone) {
+		normPhone = "+88" + cleanPhone
+	} else if intl, ok := normalizeInternationalPhone(req.StorePhone); ok {
+		normPhone = intl
+	} else {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Enter a valid mobile number | সঠিক মোবাইল নম্বর দিন")
 	}
-	normPhone := "+88" + cleanPhone
 
 	// Validate address
 	trimmedAddress := strings.TrimSpace(req.FullAddress)
@@ -483,6 +487,30 @@ func isAllDigits(s string) bool {
 
 func isValidBDMobile(s string) bool {
 	return len(s) == 11 && strings.HasPrefix(s, "01") && s[2] >= '3' && s[2] <= '9' && isAllDigits(s)
+}
+
+// normalizeInternationalPhone accepts any non-Bangladeshi E.164-shaped number
+// (+<country code><7-14 digits>) so onboarding/contact phone fields aren't
+// Bangladesh-only. Bangladeshi-specific payment accounts (bKash/Nagad/Rocket)
+// deliberately keep using isValidBDMobile unchanged — those are BD-only wallets.
+func normalizeInternationalPhone(raw string) (string, bool) {
+	var sb strings.Builder
+	for _, r := range raw {
+		if d, ok := bnDigits[r]; ok {
+			sb.WriteRune(d)
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+	s := strings.NewReplacer(" ", "", "-", "", "\t", "", "(", "", ")", "", ".", "").Replace(strings.TrimSpace(sb.String()))
+	if !strings.HasPrefix(s, "+") {
+		return "", false
+	}
+	digits := s[1:]
+	if len(digits) < 8 || len(digits) > 15 || digits[0] < '1' || digits[0] > '9' || !isAllDigits(digits) {
+		return "", false
+	}
+	return "+" + digits, true
 }
 
 func isValidRocket(s string) bool {

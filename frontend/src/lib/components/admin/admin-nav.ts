@@ -173,13 +173,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/gallery',
 			icon: ImageIcon
 		},
-		{
-			title: t('admin_nav_holo_demo'),
-			href: '/admin/demo',
-			icon: Sparkles,
-			badge: t('demo'),
-			badgeType: 'hub'
-		},
 
 		// Users & Support
 		{

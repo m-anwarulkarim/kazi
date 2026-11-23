@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -163,10 +164,10 @@
 					summary = res.data.summary;
 				}
 			} else {
-				toast.error('কনসাইনমেন্ট তালিকা লোড করতে সমস্যা হয়েছে');
+				toast.error(i18n.isBangla ? 'কনসাইনমেন্ট তালিকা লোড করতে সমস্যা হয়েছে' : 'Failed to load consignments list');
 			}
 		} catch (err) {
-			toast.error('সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
 		} finally {
 			loading = false;
 		}
@@ -200,13 +201,13 @@
 				{ simulate_advance: simulateAdvance }
 			);
 			if (res.success) {
-				toast.success(res.message || '3PL কুরিয়ার স্ট্যাটাস সিঙ্ক সম্পন্ন হয়েছে!');
+				toast.success(res.message || (i18n.isBangla ? '3PL কুরিয়ার স্ট্যাটাস সিঙ্ক সম্পন্ন হয়েছে!' : '3PL courier status synced successfully!'));
 				await loadConsignments(page);
 			} else {
-				toast.error(res.error || 'সিঙ্ক ব্যর্থ হয়েছে');
+				toast.error(res.error || (i18n.isBangla ? 'সিঙ্ক ব্যর্থ হয়েছে' : 'Sync failed'));
 			}
 		} catch (err) {
-			toast.error('সিঙ্ক করার সময় সমস্যা হয়েছে');
+			toast.error(i18n.isBangla ? 'সিঙ্ক করার সময় সমস্যা হয়েছে' : 'An error occurred during sync');
 		} finally {
 			syncing = false;
 		}
@@ -222,13 +223,13 @@
 				sync_order: true
 			});
 			if (res.success) {
-				toast.success(`স্ট্যাটাস আপডেট হয়েছে: ${getCourierBadge(newStatus).label}`);
+				toast.success(i18n.isBangla ? `স্ট্যাটাস আপডেট হয়েছে: ${getCourierBadge(newStatus).label}` : `Status updated: ${getCourierBadge(newStatus).label}`);
 				await loadConsignments(page);
 			} else {
-				toast.error(res.error || 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে');
+				toast.error(res.error || (i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Failed to update status'));
 			}
 		} catch {
-			toast.error('স্ট্যাটাস আপডেট করা যায়নি');
+			toast.error(i18n.isBangla ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Could not update status');
 		} finally {
 			updatingId = null;
 		}
@@ -254,7 +255,7 @@
 			}
 		} catch {
 			eligibleOrders = [];
-			toast.error('বুকিংযোগ্য অর্ডার লোড করা যায়নি');
+			toast.error(i18n.isBangla ? 'বুকিংযোগ্য অর্ডার লোড করা যায়নি' : 'Failed to load eligible orders');
 		} finally {
 			loadingEligible = false;
 		}
@@ -270,7 +271,7 @@
 
 	async function submitDirectBooking() {
 		if (!selectedOrderId) {
-			toast.error('একটি অর্ডার নির্বাচন করুন');
+			toast.error(i18n.isBangla ? 'একটি অর্ডার নির্বাচন করুন' : 'Please select an order');
 			return;
 		}
 		try {
@@ -282,14 +283,14 @@
 				delivery_notes: bookNote.trim()
 			});
 			if (res.success) {
-				toast.success(`${bookProvider.toUpperCase()} 3PL কুরিয়ার সফলভাবে বুক হয়েছে!`);
+				toast.success(i18n.isBangla ? `${bookProvider.toUpperCase()} 3PL কুরিয়ার সফলভাবে বুক হয়েছে!` : `${bookProvider.toUpperCase()} 3PL courier booked successfully!`);
 				showBookModal = false;
 				await loadConsignments(1);
 			} else {
-				toast.error(res.error || 'কুরিয়ার বুকিং ব্যর্থ হয়েছে');
+				toast.error(res.error || (i18n.isBangla ? 'কুরিয়ার বুকিং ব্যর্থ হয়েছে' : 'Courier booking failed'));
 			}
 		} catch {
-			toast.error('কুরিয়ার বুকিং করার সময় সমস্যা হয়েছে');
+			toast.error(i18n.isBangla ? 'কুরিয়ার বুকিং করার সময় সমস্যা হয়েছে' : 'An error occurred during booking');
 		} finally {
 			booking = false;
 		}
@@ -297,7 +298,7 @@
 
 	function copyText(txt: string, label: string) {
 		navigator.clipboard.writeText(txt);
-		toast.success(`${label} কপি করা হয়েছে: ${txt}`);
+		toast.success(i18n.isBangla ? `${label} কপি করা হয়েছে: ${txt}` : `${label} copied: ${txt}`);
 	}
 
 	function getCourierBadge(status: string): { label: string; class: string } {
@@ -305,23 +306,23 @@
 		switch (s) {
 			case 'placed':
 				return {
-					label: 'বুকড / প্রস্তুত',
+					label: i18n.isBangla ? 'বুকড / প্রস্তুত' : 'Booked / Ready',
 					class: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400'
 				};
 			case 'in_transit':
 			case 'picked_up':
 				return {
-					label: 'ইন-ট্রানজিট',
+					label: i18n.isBangla ? 'ইন-ট্রানজিট' : 'In Transit',
 					class: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400'
 				};
 			case 'delivered':
 				return {
-					label: 'ডেলিভার্ড',
+					label: i18n.isBangla ? 'ডেলিভার্ড' : 'Delivered',
 					class: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400'
 				};
 			case 'cancelled':
 				return {
-					label: 'বাতিল',
+					label: i18n.isBangla ? 'বাতিল' : 'Cancelled',
 					class: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400'
 				};
 			default:
@@ -354,7 +355,7 @@
 	function printChalan(c: ConsignmentView) {
 		const w = window.open('', '_blank', 'width=700,height=850');
 		if (!w) {
-			toast.error('পপ-আপ ব্লক করা আছে! অনুগ্রহ করে পপ-আপ অনুমতি দিন।');
+			toast.error(i18n.isBangla ? 'পপ-আপ ব্লক করা আছে! অনুগ্রহ করে পপ-আপ অনুমতি দিন।' : 'Pop-up blocked! Please allow pop-ups for this site.');
 			return;
 		}
 		const cod = Math.round((c.cod_amount || 0) / 100);
@@ -365,7 +366,7 @@
 			<html>
 			<head>
 				<meta charset="utf-8" />
-				<title>চালান - ${escapeHtml(c.tracking_code)}</title>
+				<title>Invoice - ${escapeHtml(c.tracking_code)}</title>
 				<style>
 					body { font-family: 'Segoe UI', Tahoma, sans-serif; padding: 28px; color: #0f172a; }
 					.box { border: 2px solid #0f172a; padding: 22px; max-width: 560px; margin: 0 auto; border-radius: 10px; }
@@ -388,7 +389,7 @@
 					<div class="header">
 						<div>
 							<div class="logo">KAZI SuperApp</div>
-							<div style="font-size:11px;color:#64748b;margin-top:2px;">3PL ডেলিভারি চালান / পার্সেল স্লিপ</div>
+							<div style="font-size:11px;color:#64748b;margin-top:2px;">3PL Delivery Chalan / Parcel Slip</div>
 						</div>
 						<span class="badge">${escapeHtml(c.courier_name)} (${escapeHtml(c.mode || 'sandbox')})</span>
 					</div>
@@ -396,25 +397,25 @@
 					<div class="tracking">${escapeHtml(c.tracking_code)}</div>
 
 					<div class="section">
-						<div class="section-title">প্রাপকের তথ্য (Customer Details)</div>
-						<div class="row"><span class="label">নাম:</span><span class="val">${escapeHtml(c.customer_name || 'N/A')}</span></div>
-						<div class="row"><span class="label">ফোন নম্বর:</span><span class="val">${escapeHtml(c.customer_phone || 'N/A')}</span></div>
-						<div class="row"><span class="label">ডেলিভারি ঠিকানা:</span><span class="val">${escapeHtml(c.delivery_address || 'N/A')}</span></div>
-						${c.delivery_notes ? `<div class="row"><span class="label">ডেলিভারি নোট:</span><span class="val">${escapeHtml(c.delivery_notes)}</span></div>` : ''}
+						<div class="section-title">Recipient Information (Customer Details)</div>
+						<div class="row"><span class="label">Name:</span><span class="val">${escapeHtml(c.customer_name || 'N/A')}</span></div>
+						<div class="row"><span class="label">Phone:</span><span class="val">${escapeHtml(c.customer_phone || 'N/A')}</span></div>
+						<div class="row"><span class="label">Delivery Address:</span><span class="val">${escapeHtml(c.delivery_address || 'N/A')}</span></div>
+						${c.delivery_notes ? `<div class="row"><span class="label">Notes:</span><span class="val">${escapeHtml(c.delivery_notes)}</span></div>` : ''}
 					</div>
 
 					<div class="section">
-						<div class="section-title">কনসাইনমেন্ট ও অর্ডার তথ্য</div>
-						<div class="row"><span class="label">অর্ডার নম্বর:</span><span class="val">${escapeHtml(orderRef)}</span></div>
-						<div class="row"><span class="label">মার্চেন্ট / শপ:</span><span class="val">${escapeHtml(c.merchant_name || 'KAZI Partner')}</span></div>
-						<div class="row"><span class="label">কনসাইনমেন্ট ID:</span><span class="val">${escapeHtml(c.consignment_id)}</span></div>
-						<div class="row"><span class="label">কুরিয়ার চার্জ:</span><span class="val">৳${charge.toLocaleString()}</span></div>
-						<div class="row"><span class="label">স্ট্যাটাস:</span><span class="val">${escapeHtml(c.courier_status.toUpperCase())}</span></div>
-						<div class="row"><span class="label">বুকিং তারিখ:</span><span class="val">${new Date(c.created_at).toLocaleString('bn-BD')}</span></div>
+						<div class="section-title">Consignment & Order Details</div>
+						<div class="row"><span class="label">Order Ref:</span><span class="val">${escapeHtml(orderRef)}</span></div>
+						<div class="row"><span class="label">Merchant / Store:</span><span class="val">${escapeHtml(c.merchant_name || 'KAZI Partner')}</span></div>
+						<div class="row"><span class="label">Consignment ID:</span><span class="val">${escapeHtml(c.consignment_id)}</span></div>
+						<div class="row"><span class="label">Courier Charge:</span><span class="val">৳${charge.toLocaleString()}</span></div>
+						<div class="row"><span class="label">Status:</span><span class="val">${escapeHtml(c.courier_status.toUpperCase())}</span></div>
+						<div class="row"><span class="label">Booked Date:</span><span class="val">${new Date(c.created_at).toLocaleString()}</span></div>
 					</div>
 
-					<div class="cod">সংগ্রহযোগ্য COD: ৳${cod.toLocaleString()}</div>
-					<div class="footer">KAZI SuperApp 3PL Logistics Hub • Printed ${new Date().toLocaleDateString('bn-BD')}</div>
+					<div class="cod">Collectible COD: ৳${cod.toLocaleString()}</div>
+					<div class="footer">KAZI SuperApp 3PL Logistics Hub • Printed ${new Date().toLocaleDateString()}</div>
 				</div>
 				<script>window.onload = function() { window.print(); };<\/script>
 			</body>
@@ -431,7 +432,7 @@
 </script>
 
 <svelte:head>
-	<title>৩পিএল কুরিয়ার হাব | KAZI Admin</title>
+	<title>{i18n.isBangla ? '৩পিএল কুরিয়ার হাব | KAZI Admin' : '3PL Courier Hub | KAZI Admin'}</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -440,12 +441,12 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<Truck class="w-7 h-7 text-[#5B4DFF]" />
-				<span>৩পিএল কুরিয়ার ও কনসাইনমেন্ট হাব</span>
+				<span>{i18n.isBangla ? '৩পিএল কুরিয়ার ও কনসাইনমেন্ট হাব' : '3PL Courier & Consignment Hub'}</span>
 			</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Steadfast, Pathao ও RedX কুরিয়ার বুকিং, লাইভ ট্র্যাকিং, ওয়েবহুক ও COD সেটেলমেন্ট
+				{i18n.isBangla ? 'Steadfast, Pathao ও RedX কুরিয়ার বুকিং, লাইভ ট্র্যাকিং, ওয়েবহুক ও COD সেটেলমেন্ট' : 'Steadfast, Pathao & RedX courier booking, live tracking, webhooks & COD settlements'}
 				{#if summary.last_synced_at}
-					<span class="ml-2 text-xs text-slate-400">• সর্বশেষ সিঙ্ক: {summary.last_synced_at}</span>
+					<span class="ml-2 text-xs text-slate-400">• {i18n.isBangla ? 'সর্বশেষ সিঙ্ক' : 'Last synced'}: {summary.last_synced_at}</span>
 				{/if}
 			</p>
 		</div>
@@ -456,7 +457,7 @@
 				onclick={openBookModal}
 			>
 				<Plus class="w-4 h-4" />
-				<span>নতুন কুরিয়ার বুক করুন</span>
+				<span>{i18n.isBangla ? 'নতুন কুরিয়ার বুক করুন' : 'Book New Courier'}</span>
 			</Button>
 
 			<Button
@@ -465,7 +466,7 @@
 				disabled={syncing}
 			>
 				<RefreshCw class="w-3.5 h-3.5 {syncing ? 'animate-spin' : ''}" />
-				<span>{syncing ? 'সিঙ্ক হচ্ছে...' : '৩পিএল স্ট্যাটাস সিঙ্ক'}</span>
+				<span>{syncing ? (i18n.isBangla ? 'সিঙ্ক হচ্ছে...' : 'Syncing...') : (i18n.isBangla ? '৩পিএল স্ট্যাটাস সিঙ্ক' : 'Sync 3PL Status')}</span>
 			</Button>
 
 			<a href="/admin/settings/courier">
@@ -474,7 +475,7 @@
 					class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs h-10 px-4 flex items-center gap-1.5"
 				>
 					<Settings class="w-3.5 h-3.5" />
-					<span>API সেটিংস</span>
+					<span>{i18n.isBangla ? 'API সেটিংস' : 'API Settings'}</span>
 				</Button>
 			</a>
 		</div>
@@ -485,8 +486,8 @@
 		<div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex flex-wrap items-center justify-between gap-3 text-xs">
 			<div class="flex items-center gap-2.5">
 				<ShieldCheck class="w-4 h-4 text-emerald-600 shrink-0" />
-				<span class="font-semibold">Live 3PL API সক্রিয় আছে</span>
-				<span class="text-emerald-700">— রিয়েল Steadfast / পার্টনার সার্ভারে সরাসরি পার্সেল বুকিং ও স্ট্যাটাস সিঙ্ক হবে।</span>
+				<span class="font-semibold">{i18n.isBangla ? 'Live 3PL API সক্রিয় আছে' : 'Live 3PL API is Active'}</span>
+				<span class="text-emerald-700">{i18n.isBangla ? '— রিয়েল Steadfast / পার্টনার সার্ভারে সরাসরি পার্সেল বুকিং ও স্ট্যাটাস সিঙ্ক হবে।' : '— Real parcels are booked and statuses synced with partner servers.'}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				{#each summary.providers as p}
@@ -502,11 +503,11 @@
 				<AlertTriangle class="w-4 h-4 text-amber-600 shrink-0" />
 				<div>
 					<span class="font-bold">
-						{summary.mode === 'not_configured' ? 'API কনফিগার করা হয়নি' : 'Sandbox / টেস্ট মোড চালু আছে'}
+						{summary.mode === 'not_configured' ? (i18n.isBangla ? 'API কনফিগার করা হয়নি' : 'API Not Configured') : (i18n.isBangla ? 'Sandbox / টেস্ট মোড চালু আছে' : 'Sandbox / Test Mode Active')}
 					</span>
 					<span class="ml-1 text-amber-800">
-						— লাইভ Steadfast/Pathao/RedX কী এখনো সেট করা হয়নি। প্রোডাকশন বুকিংয়ের জন্য
-						<a href="/admin/settings/courier" class="underline font-bold text-amber-950">API সেটিংস</a> থেকে আসল ক্রেডেনশিয়াল দিন।
+						{i18n.isBangla ? '— লাইভ Steadfast/Pathao/RedX কী এখনো সেট করা হয়নি। প্রোডাকশন বুকিংয়ের জন্য' : '— Live provider keys are not yet configured. For production orders, configure credentials in'}
+						<a href="/admin/settings/courier" class="underline font-bold text-amber-950">{i18n.isBangla ? 'API সেটিংস' : 'API Settings'}</a>.
 					</span>
 				</div>
 			</div>
@@ -518,13 +519,13 @@
 					onclick={() => syncWith3PL(true)}
 					disabled={syncing}
 				>
-					Sandbox ডেমো স্টেপ +১
+					{i18n.isBangla ? 'Sandbox টেস্ট স্টেপ +১' : 'Sandbox Test Step +1'}
 				</Button>
 			</div>
 		</div>
 	{/if}
 
-	<!-- Metrics Strip (100% consistent with Admin Dashboard Overview Banner!) -->
+	<!-- Metrics Strip -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
 			<CardContent class="p-5 flex items-center gap-4">
@@ -532,12 +533,12 @@
 					<Wallet class="w-6 h-6" />
 				</div>
 				<div>
-					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">নিট সেটেলমেন্ট (ডেলিভার্ড)</p>
+					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'নিট সেটেলমেন্ট (ডেলিভার্ড)' : 'Net Settlement (Delivered)'}</p>
 					<h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
 						৳{Math.round(summary.net_settlement_taka || 0).toLocaleString()}
 					</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						পেন্ডিং COD: ৳{Math.round(summary.pending_cod_taka || 0).toLocaleString()} • চার্জ: ৳{Math.round(summary.total_charges_taka || 0).toLocaleString()}
+						{i18n.isBangla ? 'পেন্ডিং COD' : 'Pending COD'}: ৳{Math.round(summary.pending_cod_taka || 0).toLocaleString()} • {i18n.isBangla ? 'চার্জ' : 'Charges'}: ৳{Math.round(summary.total_charges_taka || 0).toLocaleString()}
 					</p>
 				</div>
 			</CardContent>
@@ -549,12 +550,12 @@
 					<Package class="w-6 h-6" />
 				</div>
 				<div>
-					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">অ্যাক্টিভ / ইন-ট্রানজিট</p>
+					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'অ্যাক্টিভ / ইন-ট্রানজিট' : 'Active / In-Transit'}</p>
 					<h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-						{(summary.placed_count || 0) + (summary.in_transit_count || 0)} টি
+						{(summary.placed_count || 0) + (summary.in_transit_count || 0)}
 					</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						বুকড: {summary.placed_count || 0} • রাস্তায়: {summary.in_transit_count || 0}
+						{i18n.isBangla ? 'বুকড' : 'Booked'}: {summary.placed_count || 0} • {i18n.isBangla ? 'রাস্তায়' : 'In-transit'}: {summary.in_transit_count || 0}
 					</p>
 				</div>
 			</CardContent>
@@ -566,10 +567,10 @@
 					<CheckCircle2 class="w-6 h-6" />
 				</div>
 				<div>
-					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">সফল ডেলিভারি</p>
-					<h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">{summary.delivered_count || 0} টি</h3>
+					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'সফল ডেলিভারি' : 'Delivered Orders'}</p>
+					<h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">{summary.delivered_count || 0}</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						মোট: {summary.total_count || 0} • বাতিল: {summary.cancelled_count || 0}
+						{i18n.isBangla ? 'মোট' : 'Total'}: {summary.total_count || 0} • {i18n.isBangla ? 'বাতিল' : 'Cancelled'}: {summary.cancelled_count || 0}
 					</p>
 				</div>
 			</CardContent>
@@ -581,13 +582,13 @@
 					<Truck class="w-6 h-6" />
 				</div>
 				<div>
-					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">ইন্টিগ্রেশন ও রেট</p>
+					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'ইন্টিগ্রেশন ও রেট' : 'Integration & Rates'}</p>
 					<h3 class="text-lg font-bold mt-0.5 flex items-center gap-1.5 {summary.api_connected ? 'text-emerald-600' : 'text-amber-600'}">
 						<span class="w-2 h-2 rounded-full {summary.api_connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
-						<span>{summary.api_connected ? 'Live API কানেক্টেড' : summary.mode === 'not_configured' ? 'কনফিগার করা নেই' : 'Sandbox মোড'}</span>
+						<span>{summary.api_connected ? (i18n.isBangla ? 'Live API কানেক্টেড' : 'Live API Connected') : summary.mode === 'not_configured' ? (i18n.isBangla ? 'কনফিগার করা নেই' : 'Not Configured') : (i18n.isBangla ? 'Sandbox মোড' : 'Sandbox Mode')}</span>
 					</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						ঢাকা ৳{summary.dhaka_charge || 60} • ঢাকার বাইরে ৳{summary.outside_dhaka_charge || 120}
+						{i18n.isBangla ? 'ঢাকা' : 'Dhaka'} ৳{summary.dhaka_charge || 60} • {i18n.isBangla ? 'ঢাকার বাইরে' : 'Outside'} ৳{summary.outside_dhaka_charge || 120}
 					</p>
 				</div>
 			</CardContent>
@@ -600,10 +601,10 @@
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 				<div>
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white">
-						সকল কুরিয়ার কনসাইনমেন্ট ({total})
+						{i18n.isBangla ? `সকল কুরিয়ার কনসাইনমেন্ট (${total})` : `All Courier Consignments (${total})`}
 					</CardTitle>
 					<p class="text-xs text-slate-400 mt-0.5">
-						অর্ডার নম্বর, কাস্টমার তথ্য, ট্র্যাকিং কোড, লাইভ স্ট্যাটাস ও চালান প্রিন্ট
+						{i18n.isBangla ? 'অর্ডার নম্বর, কাস্টমার তথ্য, ট্র্যাকিং কোড, লাইভ স্ট্যাটাস ও চালান প্রিন্ট' : 'Order numbers, customer info, tracking codes, live status & print invoices'}
 					</p>
 				</div>
 
@@ -613,7 +614,7 @@
 						onchange={(e) => selectProviderFilter((e.target as HTMLSelectElement).value)}
 						class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200"
 					>
-						<option value="all">সব প্রোভাইডার</option>
+						<option value="all">{i18n.isBangla ? 'সব প্রোভাইডার' : 'All Providers'}</option>
 						<option value="steadfast">Steadfast</option>
 						<option value="pathao">Pathao</option>
 						<option value="redx">RedX</option>
@@ -624,7 +625,7 @@
 						<Input
 							bind:value={searchQuery}
 							oninput={handleSearchInput}
-							placeholder="ট্র্যাকিং, অর্ডার, নাম বা ফোন খুঁজুন..."
+							placeholder={i18n.isBangla ? 'ট্র্যাকিং, অর্ডার, নাম বা ফোন খুঁজুন...' : 'Search tracking, order, customer name or phone...'}
 							class="pl-10 h-10 bg-slate-50 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 rounded-xl text-xs focus-visible:ring-[#5B4DFF]"
 						/>
 					</div>
@@ -634,11 +635,11 @@
 			<!-- Status Filter Tabs -->
 			<div class="flex flex-wrap items-center gap-2">
 				{#each [
-					{ key: 'all', label: 'সবগুলো', count: summary.total_count },
-					{ key: 'placed', label: 'বুকড / প্রস্তুত', count: summary.placed_count },
-					{ key: 'in_transit', label: 'ইন-ট্রানজিট', count: summary.in_transit_count },
-					{ key: 'delivered', label: 'ডেলিভার্ড', count: summary.delivered_count },
-					{ key: 'cancelled', label: 'বাতিল', count: summary.cancelled_count }
+					{ key: 'all', label: i18n.isBangla ? 'সবগুলো' : 'All', count: summary.total_count },
+					{ key: 'placed', label: i18n.isBangla ? 'বুকড / প্রস্তুত' : 'Booked / Ready', count: summary.placed_count },
+					{ key: 'in_transit', label: i18n.isBangla ? 'ইন-ট্রানজিট' : 'In Transit', count: summary.in_transit_count },
+					{ key: 'delivered', label: i18n.isBangla ? 'ডেলিভার্ড' : 'Delivered', count: summary.delivered_count },
+					{ key: 'cancelled', label: i18n.isBangla ? 'বাতিল' : 'Cancelled', count: summary.cancelled_count }
 				] as tab}
 					<button
 						type="button"
@@ -660,12 +661,12 @@
 			<Table.Root>
 				<Table.Header class="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
 					<Table.Row>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">কনসাইনমেন্ট ও ট্র্যাকিং</Table.Head>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">অর্ডার ও কাস্টমার</Table.Head>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">কুরিয়ার</Table.Head>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">COD ও চার্জ</Table.Head>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">স্ট্যাটাস কন্ট্রোল</Table.Head>
-						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs text-right">অ্যাকশন</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">{i18n.isBangla ? 'কনসাইনমেন্ট ও ট্র্যাকিং' : 'Consignment & Tracking'}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">{i18n.isBangla ? 'অর্ডার ও কাস্টমার' : 'Order & Customer'}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">{i18n.isBangla ? 'কুরিয়ার' : 'Courier'}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">{i18n.isBangla ? 'COD ও চার্জ' : 'COD & Charge'}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs">{i18n.isBangla ? 'স্ট্যাটাস কন্ট্রোল' : 'Status Control'}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 dark:text-slate-300 text-xs text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -673,7 +674,7 @@
 						<Table.Row>
 							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-								<span>কনসাইনমেন্ট লোড হচ্ছে...</span>
+								<span>{i18n.isBangla ? 'কনসাইনমেন্ট লোড হচ্ছে...' : 'Loading consignments...'}</span>
 							</Table.Cell>
 						</Table.Row>
 					{:else if consignments.length > 0}
@@ -690,7 +691,7 @@
 									</div>
 									<button
 										type="button"
-										onclick={() => copyText(c.tracking_code, 'ট্র্যাকিং কোড')}
+										onclick={() => copyText(c.tracking_code, i18n.isBangla ? 'ট্র্যাকিং কোড' : 'Tracking Code')}
 										class="font-mono text-[11px] font-semibold text-[#5B4DFF] hover:underline flex items-center gap-1 mt-1"
 									>
 										<span>{c.tracking_code}</span>
@@ -741,7 +742,7 @@
 										৳{Math.round((c.cod_amount || 0) / 100).toLocaleString()}
 									</div>
 									<div class="text-[11px] text-slate-400">
-										চার্জ: ৳{Math.round((c.courier_charge || 0) / 100).toLocaleString()}
+										{i18n.isBangla ? 'চার্জ' : 'Charge'}: ৳{Math.round((c.courier_charge || 0) / 100).toLocaleString()}
 									</div>
 								</Table.Cell>
 
@@ -754,13 +755,13 @@
 											onchange={(e) => updateConsignmentStatus(c, (e.target as HTMLSelectElement).value)}
 											class="h-8 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer {badge.class}"
 										>
-											<option value="placed">বুকড / প্রস্তুত</option>
-											<option value="in_transit">ইন-ট্রানজিট</option>
-											<option value="delivered">ডেলিভার্ড</option>
-											<option value="cancelled">বাতিল</option>
+											<option value="placed">{i18n.isBangla ? 'বুকড / প্রস্তুত' : 'Booked / Ready'}</option>
+											<option value="in_transit">{i18n.isBangla ? 'ইন-ট্রানজিট' : 'In Transit'}</option>
+											<option value="delivered">{i18n.isBangla ? 'ডেলিভার্ড' : 'Delivered'}</option>
+											<option value="cancelled">{i18n.isBangla ? 'বাতিল' : 'Cancelled'}</option>
 										</select>
 										{#if c.order_status}
-											<span class="text-[10px] text-slate-400">অর্ডার: {c.order_status}</span>
+											<span class="text-[10px] text-slate-400">{i18n.isBangla ? 'অর্ডার' : 'Order'}: {c.order_status}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -774,7 +775,7 @@
 										onclick={() => printChalan(c)}
 									>
 										<Printer class="w-3.5 h-3.5 mr-1" />
-										<span>চালান প্রিন্ট</span>
+										<span>{i18n.isBangla ? 'চালান প্রিন্ট' : 'Print Invoice'}</span>
 									</Button>
 								</Table.Cell>
 							</Table.Row>
@@ -782,7 +783,7 @@
 					{:else}
 						<Table.Row>
 							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
-								এই ফিল্টারে কোনো কুরিয়ার কনসাইনমেন্ট পাওয়া যায়নি
+								{i18n.isBangla ? 'এই ফিল্টারে কোনো কুরিয়ার কনসাইনমেন্ট পাওয়া যায়নি' : 'No courier consignments found for this filter'}
 							</Table.Cell>
 						</Table.Row>
 					{/if}
@@ -793,7 +794,7 @@
 		<!-- Pagination Footer -->
 		{#if totalPages > 1}
 			<div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-				<span>পৃষ্ঠা {page} / {totalPages} (মোট {total} টি কনসাইনমেন্ট)</span>
+				<span>{i18n.isBangla ? `পৃষ্ঠা ${page} / ${totalPages} (মোট ${total} টি কনসাইনমেন্ট)` : `Page ${page} of ${totalPages} (${total} total consignments)`}</span>
 				<div class="flex items-center gap-2">
 					<Button
 						variant="outline"
@@ -826,7 +827,7 @@
 			<div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Truck class="w-5 h-5 text-[#5B4DFF]" />
-					<h3 class="font-bold text-slate-900 dark:text-white text-base">নতুন ৩পিএল কুরিয়ার বুকিং</h3>
+					<h3 class="font-bold text-slate-900 dark:text-white text-base">{i18n.isBangla ? 'নতুন ৩পিএল কুরিয়ার বুকিং' : 'Book 3PL Courier'}</h3>
 				</div>
 				<button
 					type="button"
@@ -841,16 +842,16 @@
 				{#if loadingEligible}
 					<div class="py-8 text-center text-xs text-slate-400">
 						<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-						<span>বুকিংযোগ্য অর্ডার লোড হচ্ছে...</span>
+						<span>{i18n.isBangla ? 'বুকিংযোগ্য অর্ডার লোড হচ্ছে...' : 'Loading eligible orders...'}</span>
 					</div>
 				{:else if eligibleOrders.length === 0}
 					<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 text-center">
-						বর্তমানে কুরিয়ার বুক করার মতো কোনো পেন্ডিং/অ্যাক্টিভ অর্ডার নেই।
+						{i18n.isBangla ? 'বর্তমানে কুরিয়ার বুক করার মতো কোনো পেন্ডিং/অ্যাক্টিভ অর্ডার নেই।' : 'No eligible pending orders found for courier booking at this moment.'}
 					</div>
 				{:else}
 					<div>
 						<label for="book-order-select" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-							অর্ডার নির্বাচন করুন
+							{i18n.isBangla ? 'অর্ডার নির্বাচন করুন' : 'Select Order'}
 						</label>
 						<select
 							id="book-order-select"
@@ -869,7 +870,7 @@
 					<div class="grid grid-cols-2 gap-3">
 						<div>
 							<label for="book-provider-select" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-								কুরিয়ার প্রোভাইডার
+								{i18n.isBangla ? 'কুরিয়ার প্রোভাইডার' : 'Courier Provider'}
 							</label>
 							<select
 								id="book-provider-select"
@@ -884,22 +885,22 @@
 
 						<div>
 							<label for="book-zone-select" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-								ডেলিভারি জোন (চার্জ)
+								{i18n.isBangla ? 'ডেলিভারি জোন (চার্জ)' : 'Delivery Zone (Charge)'}
 							</label>
 							<select
 								id="book-zone-select"
 								bind:value={bookZone}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
 							>
-								<option value="inside_dhaka">ঢাকার ভেতরে (৳{summary.dhaka_charge || 60})</option>
-								<option value="outside_dhaka">ঢাকার বাইরে (৳{summary.outside_dhaka_charge || 120})</option>
+								<option value="inside_dhaka">{i18n.isBangla ? `ঢাকার ভেতরে (৳${summary.dhaka_charge || 60})` : `Inside Dhaka (৳${summary.dhaka_charge || 60})`}</option>
+								<option value="outside_dhaka">{i18n.isBangla ? `ঢাকার বাইরে (৳${summary.outside_dhaka_charge || 120})` : `Outside Dhaka (৳${summary.outside_dhaka_charge || 120})`}</option>
 							</select>
 						</div>
 					</div>
 
 					<div>
 						<label for="book-cod-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-							COD অ্যামাউন্ট (টাকা)
+							{i18n.isBangla ? 'COD অ্যামাউন্ট (টাকা)' : 'COD Amount (BDT)'}
 						</label>
 						<Input
 							id="book-cod-input"
@@ -911,12 +912,12 @@
 
 					<div>
 						<label for="book-note-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-							ডেলিভারি নোট (ঐচ্ছিক)
+							{i18n.isBangla ? 'ডেলিভারি নোট (ঐচ্ছিক)' : 'Delivery Notes (Optional)'}
 						</label>
 						<Input
 							id="book-note-input"
 							bind:value={bookNote}
-							placeholder="যেমন: ফোন দিয়ে ডেলিভারি দেবেন..."
+							placeholder={i18n.isBangla ? 'যেমন: ফোন দিয়ে ডেলিভারি দেবেন...' : 'e.g. Call before delivery...'}
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
 						/>
 					</div>
@@ -925,14 +926,14 @@
 
 			<div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
 				<Button variant="outline" class="rounded-xl text-xs h-9" onclick={() => (showBookModal = false)}>
-					বাতিল
+					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
 				</Button>
 				<Button
 					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs h-9 px-5"
 					onclick={submitDirectBooking}
 					disabled={booking || !selectedOrderId}
 				>
-					{booking ? 'বুকিং হচ্ছে...' : 'কনসাইনমেন্ট বুক করুন'}
+					{booking ? (i18n.isBangla ? 'বুকিং হচ্ছে...' : 'Booking...') : (i18n.isBangla ? 'কনসাইনমেন্ট বুক করুন' : 'Confirm Booking')}
 				</Button>
 			</div>
 		</div>

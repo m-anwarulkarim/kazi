@@ -30,12 +30,30 @@
     });
 
     const originalFetch = window.fetch;
+    const SILENT_URLS = [
+      '/notifications/badges',
+      '/notifications/ws',
+      '/health',
+      '/analytics/track',
+      '/ai/review-summary',
+      '/media/',
+      '/internal/search'
+    ];
+
     window.fetch = async (...args) => {
-      globalLoader.start(false);
+      const url =
+        typeof args[0] === 'string'
+          ? args[0]
+          : args[0] instanceof URL
+          ? args[0].href
+          : (args[0] as any)?.url || '';
+      const isSilent = SILENT_URLS.some((u) => url.includes(u));
+
+      if (!isSilent) globalLoader.start(false);
       try {
         return await originalFetch(...args);
       } finally {
-        globalLoader.done(false);
+        if (!isSilent) globalLoader.done(false);
       }
     };
 

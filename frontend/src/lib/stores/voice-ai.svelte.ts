@@ -220,7 +220,9 @@ class VoiceAIStore {
 					if (detected) {
 						this.stopWakeWordListening();
 						this.open();
-						this.startListening();
+						// abort() doesn't release the OS mic handle instantly; starting the
+						// follow-up recognition right away can get zero audio ("no-speech").
+						setTimeout(() => this.startListening(), 250);
 						return;
 					}
 				}

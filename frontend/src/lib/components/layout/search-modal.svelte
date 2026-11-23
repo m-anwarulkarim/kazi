@@ -221,12 +221,16 @@
 		micPermissionBlocked = false;
 
 		// Stop the background voice assistant so both do not fight over the microphone.
+		// abort()/stop() don't release the OS mic handle instantly, so starting a new
+		// recognition session right away can get zero audio and end in "no-speech" —
+		// the same race already worked around in toggleVoiceLang() above.
 		try {
 			voiceAI.stopWakeWordListening();
 			voiceAI.stopListening();
 		} catch {}
-
 		recognition?.stop();
+		await new Promise((resolve) => setTimeout(resolve, 250));
+
 		isListening = true;
 		recognition = await startSpeech({
 			lang: voiceLang,

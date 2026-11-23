@@ -266,6 +266,8 @@ services:
     volumes:
       - backend_uploads:/home/kazi/uploads
       - ./serviceAccountKey.json:/home/kazi/serviceAccountKey.json:ro
+    ports:
+      - "8000:8000"
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/api/v1/health"]
       interval: 10s
@@ -335,6 +337,8 @@ services:
       VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: x-forwarded-host
+    ports:
+      - "3000:3000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
       interval: 10s
@@ -343,7 +347,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
     networks:
       - kazi_net
 

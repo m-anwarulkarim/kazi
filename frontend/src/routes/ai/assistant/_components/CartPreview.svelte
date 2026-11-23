@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher } from "svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
 
   interface CartItem {
     product_id: string;
@@ -25,11 +26,11 @@
   const dispatch = createEventDispatcher();
 
   function confirm() {
-    dispatch('confirm', cart);
+    dispatch("confirm", cart);
   }
 
   function reject() {
-    dispatch('reject');
+    dispatch("reject");
   }
 
   function formatPrice(amount: number): string {
@@ -50,22 +51,24 @@
           <span class="item-name">{item.product_name}</span>
           <span class="item-qty">×{item.quantity}</span>
         </div>
-        <span class="item-price">{formatPrice(item.unit_price * item.quantity)}</span>
+        <span class="item-price"
+          >{formatPrice(item.unit_price * item.quantity)}</span
+        >
       </div>
     {/each}
   </div>
 
   <div class="cart-summary">
     <div class="summary-row">
-      <span>সাবটোটাল</span>
+      <span>{i18n.isBangla ? "সাবটোটাল" : "Subtotal"}</span>
       <span>{formatPrice(cart.subtotal)}</span>
     </div>
     <div class="summary-row">
-      <span>ডেলিভারি ফি</span>
+      <span>{i18n.isBangla ? "ডেলিভারি ফি" : "Delivery Fee"}</span>
       <span>{formatPrice(cart.delivery_fee)}</span>
     </div>
     <div class="summary-row total">
-      <span>মোট</span>
+      <span>{i18n.isBangla ? "মোট" : "Total"}</span>
       <span>{formatPrice(cart.total)}</span>
     </div>
     {#if cart.address}
@@ -77,10 +80,10 @@
 
   <div class="cart-actions">
     <button class="btn-confirm" on:click={confirm}>
-      ✅ কনফার্ম অর্ডার
+      {i18n.isBangla ? "✅ কনফার্ম অর্ডার" : "✅ Confirm Order"}
     </button>
     <button class="btn-reject" on:click={reject}>
-      ❌ বাতিল
+      {i18n.isBangla ? "❌ বাতিল" : "❌ Cancel"}
     </button>
   </div>
 </div>
@@ -99,48 +102,41 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
   }
   .cart-header h3 {
     margin: 0;
     font-size: 15px;
-    font-weight: 600;
-  }
-  .cart-icon {
-    font-size: 20px;
+    font-weight: 700;
   }
   .cart-items {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 12px;
+    border-top: 1px dashed var(--border, #e2e8f0);
+    border-bottom: 1px dashed var(--border, #e2e8f0);
+    padding: 8px 0;
+    margin-bottom: 10px;
   }
   .cart-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 14px;
+    padding: 4px 0;
+    font-size: 13px;
   }
   .item-info {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
   .item-qty {
-    color: var(--muted, #64748b);
-    font-size: 13px;
+    color: #64748b;
   }
   .item-price {
-    font-weight: 500;
-    white-space: nowrap;
+    font-weight: 600;
   }
   .cart-summary {
-    border-top: 1px solid var(--border, #e2e8f0);
-    padding-top: 8px;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 14px;
+    font-size: 13px;
+    margin-bottom: 12px;
   }
   .summary-row {
     display: flex;
@@ -148,46 +144,40 @@
   }
   .summary-row.total {
     font-weight: 700;
-    font-size: 16px;
-    margin-top: 4px;
+    font-size: 14px;
+    border-top: 1px solid var(--border, #e2e8f0);
     padding-top: 6px;
-    border-top: 1px dashed var(--border, #e2e8f0);
+    margin-top: 4px;
   }
   .delivery-address {
-    font-size: 12px;
-    color: var(--muted, #64748b);
-    margin-top: 6px;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+    word-break: break-word;
   }
   .cart-actions {
     display: flex;
     gap: 8px;
-    margin-top: 12px;
   }
   .btn-confirm {
     flex: 1;
-    padding: 10px;
+    background: #00eb79;
+    color: #04110d;
     border: none;
+    padding: 8px 12px;
     border-radius: 8px;
-    background: #22c55e;
-    color: white;
-    font-weight: 600;
-    font-size: 14px;
+    font-weight: 700;
+    font-size: 12px;
     cursor: pointer;
-  }
-  .btn-confirm:hover {
-    background: #16a34a;
   }
   .btn-reject {
-    padding: 10px 16px;
-    border: 1px solid var(--border, #e2e8f0);
+    background: #f1f5f9;
+    color: #475569;
+    border: none;
+    padding: 8px 12px;
     border-radius: 8px;
-    background: transparent;
-    color: var(--fg, #334155);
-    font-size: 14px;
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
-  }
-  .btn-reject:hover {
-    background: #fee2e2;
-    border-color: #fca5a5;
   }
 </style>

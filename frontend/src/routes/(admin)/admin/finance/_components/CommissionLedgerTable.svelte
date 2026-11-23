@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Receipt, ExternalLink } from 'lucide-svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { formatDateTime, formatTaka } from '../helpers';
 
 	let { filteredLedger, ledgerTotals } = $props();
@@ -10,10 +11,10 @@
 	<div class="py-16 px-6 text-center space-y-2">
 		<Receipt class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700" />
 		<p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-			কোনো কমিশন লেজার এন্ট্রি পাওয়া যায়নি
+			{i18n.isBangla ? 'কোনো কমিশন লেজার এন্ট্রি পাওয়া যায়নি' : 'No commission ledger entries found'}
 		</p>
 		<p class="text-xs text-slate-400 dark:text-slate-500">
-			অর্ডার ডেলিভার্ড হলে কমিশন লেজার স্বয়ংক্রিয়ভাবে যুক্ত হবে
+			{i18n.isBangla ? 'অর্ডার ডেলিভার্ড হলে কমিশন লেজার স্বয়ংক্রিয়ভাবে যুক্ত হবে' : 'Commission ledger entries are automatically logged when orders are delivered'}
 		</p>
 	</div>
 {:else}
@@ -23,13 +24,13 @@
 				<tr
 					class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
 				>
-					<th class="px-4 py-3">অর্ডার নং</th>
-					<th class="px-4 py-3">মার্চেন্ট</th>
-					<th class="px-4 py-3 text-right">অর্ডার মোট</th>
-					<th class="px-4 py-3 text-center">কমিশন হার</th>
-					<th class="px-4 py-3 text-right">কমিশন আয়</th>
-					<th class="px-4 py-3 text-right">মার্চেন্ট নেট</th>
-					<th class="px-4 py-3 text-right">তারিখ</th>
+					<th class="px-4 py-3">{i18n.isBangla ? 'অর্ডার নং' : 'Order #'}</th>
+					<th class="px-4 py-3">{i18n.isBangla ? 'মার্চেন্ট' : 'Merchant'}</th>
+					<th class="px-4 py-3 text-right">{i18n.isBangla ? 'অর্ডার মোট' : 'Order Total'}</th>
+					<th class="px-4 py-3 text-center">{i18n.isBangla ? 'কমিশন হার' : 'Comm. Rate'}</th>
+					<th class="px-4 py-3 text-right">{i18n.isBangla ? 'কমিশন আয়' : 'Commission'}</th>
+					<th class="px-4 py-3 text-right">{i18n.isBangla ? 'মার্চেন্ট নেট' : 'Merchant Net'}</th>
+					<th class="px-4 py-3 text-right">{i18n.isBangla ? 'তারিখ' : 'Date'}</th>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -67,7 +68,7 @@
 							</span>
 							{#if (row.tax_on_commission || 0) > 0}
 								<span class="block text-[10px] text-slate-400">
-									ট্যাক্স: {formatTaka(row.tax_on_commission)}
+									{i18n.isBangla ? 'ট্যাক্স:' : 'Tax:'} {formatTaka(row.tax_on_commission)}
 								</span>
 							{/if}
 						</td>
@@ -85,7 +86,7 @@
 					class="border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-950/70 text-xs font-black"
 				>
 					<td colspan="2" class="px-4 py-3 text-slate-700 dark:text-slate-300">
-						মোট ({filteredLedger.length}টি এন্ট্রি)
+						{i18n.isBangla ? `মোট (${filteredLedger.length}টি এন্ট্রি)` : `Total (${filteredLedger.length} entries)`}
 					</td>
 					<td class="px-4 py-3 text-right font-mono text-slate-900 dark:text-white">
 						{formatTaka(ledgerTotals.orderTotal)}

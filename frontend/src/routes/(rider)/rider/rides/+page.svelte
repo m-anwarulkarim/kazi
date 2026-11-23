@@ -1034,19 +1034,32 @@
 								</div>
 							</div>
 
-							<Button
-								onclick={() => acceptRide(ride.id)}
-								disabled={!isOnline || acceptingId === ride.id}
-								class="w-full h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
-							>
-								{#if acceptingId === ride.id}
-									<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
-									{t('confirming')}
-								{:else}
-									<CheckCircle2 class="w-4 h-4 mr-1.5" />
-									{t('accept_ride')}
-								{/if}
-							</Button>
+							{#if !isVehicleMatch(ride.vehicle_type, driverProfile?.vehicle_type)}
+								<div class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 text-[11px] font-medium flex items-center gap-1.5">
+									<span>⚠️</span>
+									<span>{i18n.isBangla ? `এই রাইডের জন্য ${vehicleLabel(ride.vehicle_type)} প্রয়োজন (আপনার নিবন্ধিত বাহন: ${vehicleLabel(driverProfile?.vehicle_type)})` : `Requires ${vehicleLabel(ride.vehicle_type)} (Your vehicle: ${vehicleLabel(driverProfile?.vehicle_type)})`}</span>
+								</div>
+								<Button
+									disabled={true}
+									class="w-full h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed"
+								>
+									{i18n.isBangla ? 'বাহনের ধরন মেলেনি' : 'Vehicle mismatch'}
+								</Button>
+							{:else}
+								<Button
+									onclick={() => acceptRide(ride.id)}
+									disabled={!isOnline || acceptingId === ride.id}
+									class="w-full h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
+								>
+									{#if acceptingId === ride.id}
+										<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
+										{t('confirming')}
+									{:else}
+										<CheckCircle2 class="w-4 h-4 mr-1.5" />
+										{t('accept_ride')}
+									{/if}
+								</Button>
+							{/if}
 						</div>
 					{/each}
 				</div>

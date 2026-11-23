@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Upload, RefreshCw } from 'lucide-svelte';
@@ -29,7 +30,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error('ছবির সাইজ ৫MB এর বেশি হতে পারবে না');
+			toast.error(i18n.isBangla ? 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না' : 'Image size cannot exceed 5MB');
 			input.value = '';
 			return;
 		}
@@ -41,12 +42,12 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=menu', formData);
 			if (res.success && res.data?.url) {
 				form.image_url = res.data.url;
-				toast.success('ছবি আপলোড হয়েছে!');
+				toast.success(i18n.isBangla ? 'ছবি আপলোড হয়েছে!' : 'Image uploaded successfully!');
 			} else {
-				toast.error(res.error || 'ছবি আপলোড ব্যর্থ');
+				toast.error(res.error || (i18n.isBangla ? 'ছবি আপলোড ব্যর্থ' : 'Image upload failed'));
 			}
 		} catch {
-			toast.error('ছবি আপলোড করতে সার্ভার ত্রুটি');
+			toast.error(i18n.isBangla ? 'ছবি আপলোড করতে সার্ভার ত্রুটি' : 'Server error while uploading image');
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -68,64 +69,64 @@
 	<!-- Main details -->
 	<div class="lg:col-span-2 space-y-6">
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">মূল তথ্য</h2>
+			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'মূল তথ্য' : 'Basic Details'}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
-					<label for="pf-name" class={labelCls}>ডিশের নাম (English) *</label>
+					<label for="pf-name" class={labelCls}>{i18n.isBangla ? 'ডিশের নাম (English) *' : 'Dish Name (English) *'}</label>
 					<input id="pf-name" bind:value={form.name} placeholder="e.g. Special Kacchi Biryani" class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-name-bn" class={labelCls}>ডিশের নাম (বাংলা)</label>
-					<input id="pf-name-bn" bind:value={form.name_bn} placeholder="যেমন: স্পেশাল কাচ্চি বিরিয়ানি" class={inputCls} />
+					<label for="pf-name-bn" class={labelCls}>{i18n.isBangla ? 'ডিশের নাম (বাংলা)' : 'Dish Name (Bengali)'}</label>
+					<input id="pf-name-bn" bind:value={form.name_bn} placeholder={i18n.isBangla ? 'যেমন: স্পেশাল কাচ্চি বিরিয়ানি' : 'e.g. স্পেশাল কাচ্চি বিরিয়ানি'} class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-cat" class={labelCls}>ক্যাটাগরি</label>
+					<label for="pf-cat" class={labelCls}>{i18n.isBangla ? 'ক্যাটাগরি' : 'Category'}</label>
 					<select id="pf-cat" bind:value={form.category_id} class={inputCls}>
-						<option value="">ক্যাটাগরি ছাড়া (Uncategorized)</option>
+						<option value="">{i18n.isBangla ? 'ক্যাটাগরি ছাড়া (Uncategorized)' : 'Uncategorized'}</option>
 						{#each categories as c (c.id)}
-							<option value={c.id}>{c.name}</option>
+							<option value={c.id}>{i18n.isBangla ? (c.name_bn || c.name) : c.name}</option>
 						{/each}
 					</select>
 				</div>
 				<div>
-					<label for="pf-dietary" class={labelCls}>ডায়েটারি ধরন</label>
+					<label for="pf-dietary" class={labelCls}>{i18n.isBangla ? 'ডায়েটারি ধরন' : 'Dietary Type'}</label>
 					<select id="pf-dietary" bind:value={form.dietary_type} class={inputCls}>
-						<option value="NON_VEG">নন-ভেজ / হালাল (NON_VEG)</option>
-						<option value="VEG">ভেজিটেরিয়ান (VEG)</option>
-						<option value="SPICY">স্পাইসি / ঝাল (SPICY)</option>
+						<option value="NON_VEG">{i18n.isBangla ? 'নন-ভেজ / হালাল (NON_VEG)' : 'Non-Veg / Halal'}</option>
+						<option value="VEG">{i18n.isBangla ? 'ভেজিটেরিয়ান (VEG)' : 'Vegetarian (VEG)'}</option>
+						<option value="SPICY">{i18n.isBangla ? 'স্পাইসি / ঝাল (SPICY)' : 'Spicy'}</option>
 					</select>
 				</div>
 			</div>
 			<div>
-				<label for="pf-desc" class={labelCls}>বিবরণ</label>
+				<label for="pf-desc" class={labelCls}>{i18n.isBangla ? 'বিবরণ' : 'Description'}</label>
 				<textarea
 					id="pf-desc"
 					bind:value={form.description}
 					rows="3"
-					placeholder="খাবারের উপাদান ও স্বাদের বিবরণ"
+					placeholder={i18n.isBangla ? 'খাবারের উপাদান ও স্বাদের বিবরণ' : 'Description of ingredients and flavor profile'}
 					class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:border-[#5B4DFF] focus:outline-none"
 				></textarea>
 			</div>
 		</section>
 
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">মূল্য, স্টক ও প্রস্তুতি</h2>
+			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'মূল্য, স্টক ও প্রস্তুতি' : 'Pricing, Stock & Preparation'}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
-					<label for="pf-price" class={labelCls}>বিক্রয় মূল্য (৳ BDT) *</label>
+					<label for="pf-price" class={labelCls}>{i18n.isBangla ? 'বিক্রয় মূল্য (৳ BDT) *' : 'Selling Price (৳ BDT) *'}</label>
 					<input id="pf-price" type="number" min="1" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-compare" class={labelCls}>পূর্বের / কম্পেয়ার মূল্য (৳, ঐচ্ছিক)</label>
-					<input id="pf-compare" type="number" min="0" bind:value={form.compare_at_price} placeholder="যেমন: ৩২০" class="{inputCls} font-mono" />
+					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? 'পূর্বের / কম্পেয়ার মূল্য (৳, ঐচ্ছিক)' : 'Original / Compare-at Price (৳, optional)'}</label>
+					<input id="pf-compare" type="number" min="0" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-stock" class={labelCls}>স্টক পরিমাণ (টি)</label>
-					<input id="pf-stock" type="number" min="0" bind:value={form.stock_quantity} placeholder="৫০" class="{inputCls} font-mono" />
+					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>
+					<input id="pf-stock" type="number" min="0" bind:value={form.stock_quantity} placeholder="50" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-prep" class={labelCls}>প্রস্তুতির সময় (মিনিট)</label>
-					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="২০" class="{inputCls} font-mono" />
+					<label for="pf-prep" class={labelCls}>{i18n.isBangla ? 'প্রস্তুতির সময় (মিনিট)' : 'Prep Time (minutes)'}</label>
+					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="20" class="{inputCls} font-mono" />
 				</div>
 			</div>
 		</section>
@@ -134,13 +135,13 @@
 	<!-- Image -->
 	<div class="space-y-6">
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">ডিশের ছবি</h2>
+			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'ডিশের ছবি' : 'Dish Photo'}</h2>
 
 			<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
 				{#if form.image_url}
-					<img src={form.image_url} alt="প্রিভিউ" class="w-full h-full object-cover" />
+					<img src={form.image_url} alt={i18n.isBangla ? 'প্রিভিউ' : 'Preview'} class="w-full h-full object-cover" />
 				{:else}
-					<span class="text-xs text-slate-400">কোনো ছবি নেই</span>
+					<span class="text-xs text-slate-400">{i18n.isBangla ? 'কোনো ছবি নেই' : 'No photo uploaded'}</span>
 				{/if}
 			</div>
 
@@ -156,15 +157,15 @@
 				/>
 				{#if uploading}
 					<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-					<span>আপলোড হচ্ছে...</span>
+					<span>{i18n.isBangla ? 'আপলোড হচ্ছে...' : 'Uploading...'}</span>
 				{:else}
 					<Upload class="w-3.5 h-3.5" />
-					<span>ফাইল আপলোড</span>
+					<span>{i18n.isBangla ? 'ফাইল আপলোড' : 'Upload File'}</span>
 				{/if}
 			</label>
 
 			<div>
-				<label for="pf-img" class={labelCls}>অথবা ছবির URL</label>
+				<label for="pf-img" class={labelCls}>{i18n.isBangla ? 'অথবা ছবির URL' : 'Or Photo Image URL'}</label>
 				<input id="pf-img" bind:value={form.image_url} placeholder="https://..." class={inputCls} />
 			</div>
 
@@ -174,7 +175,7 @@
 					onclick={() => (form.image_url = '')}
 					class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
 				>
-					ছবি সরান
+					{i18n.isBangla ? 'ছবি সরান' : 'Remove Photo'}
 				</button>
 			{/if}
 		</section>
@@ -183,7 +184,7 @@
 	<!-- Actions -->
 	<div class="lg:col-span-3 flex justify-end gap-2 pt-4 border-t border-slate-200/80">
 		<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
-			বাতিল
+			{i18n.isBangla ? 'বাতিল' : 'Cancel'}
 		</Button>
 		<Button
 			type="submit"
@@ -191,7 +192,7 @@
 			disabled={saving || uploading}
 			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 		>
-			{saving ? 'সংরক্ষণ হচ্ছে...' : submitLabel}
+			{saving ? (i18n.isBangla ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : submitLabel}
 		</Button>
 	</div>
 </form>

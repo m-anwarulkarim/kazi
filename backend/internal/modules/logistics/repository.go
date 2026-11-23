@@ -104,7 +104,8 @@ func NewLogisticsRepository(db *gorm.DB) LogisticsRepository {
 
 func (r *logisticsRepository) FindDriverByID(ctx context.Context, id uuid.UUID) (*models.Driver, error) {
 	var driver models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").First(&driver, "id = ?", id).Error
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").
+		First(&driver, "id = ? AND deleted_at IS NULL", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -113,7 +114,11 @@ func (r *logisticsRepository) FindDriverByID(ctx context.Context, id uuid.UUID) 
 
 func (r *logisticsRepository) FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
 	var driver models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("user_id = ?", userID).First(&driver).Error
+	// Driver.DeletedAt is a plain *time.Time, not gorm.DeletedAt, so GORM never auto-excludes
+	// soft-deleted rows here — without this filter, an admin-deleted rider's account could keep
+	// resolving to their old driver record and keep working normally.
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").
+		Where("user_id = ? AND deleted_at IS NULL", userID).First(&driver).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

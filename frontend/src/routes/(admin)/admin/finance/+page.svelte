@@ -12,11 +12,10 @@
 	import RejectPayoutModal from './_components/RejectPayoutModal.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Phone, AlertTriangle, Loader2 } from 'lucide-svelte';
-
-
 
 	let summary = $state<FinanceSummary | null>(null);
 	let settlements = $state<MerchantSettlement[]>([]);
@@ -54,7 +53,6 @@
 	} | null>(null);
 	let failureReasonInput = $state('');
 
-
 	async function loadFinance() {
 		loading = true;
 		loadError = null;
@@ -71,33 +69,33 @@
 			if (sRes.status === 'fulfilled' && sRes.value.success && sRes.value.data) {
 				summary = sRes.value.data;
 			} else if (sRes.status === 'rejected') {
-				errors.push('সারাংশ');
+				errors.push(i18n.isBangla ? 'সারাংশ' : 'Summary');
 			}
 
 			if (pRes.status === 'fulfilled' && pRes.value.success && Array.isArray(pRes.value.data)) {
 				settlements = pRes.value.data;
 			} else if (pRes.status === 'rejected') {
-				errors.push('মার্চেন্ট সেটেলমেন্ট');
+				errors.push(i18n.isBangla ? 'মার্চেন্ট সেটেলমেন্ট' : 'Settlements');
 			}
 
 			if (cRes.status === 'fulfilled' && cRes.value.success && Array.isArray(cRes.value.data)) {
 				cashouts = cRes.value.data;
 			} else if (cRes.status === 'rejected') {
-				errors.push('রাইডার ক্যাশআউট');
+				errors.push(i18n.isBangla ? 'রাইডার ক্যাশআউট' : 'Cashouts');
 			}
 
 			if (lRes.status === 'fulfilled' && lRes.value.success && Array.isArray(lRes.value.data)) {
 				ledger = lRes.value.data;
 			} else if (lRes.status === 'rejected') {
-				errors.push('কমিশন লেজার');
+				errors.push(i18n.isBangla ? 'কমিশন লেজার' : 'Ledger');
 			}
 
 			if (errors.length > 0) {
-				loadError = `কিছু তথ্য লোড করা যায়নি (${errors.join(', ')})। আবার চেষ্টা করুন।`;
+				loadError = i18n.isBangla ? `কিছু তথ্য লোড করা যায়নি (${errors.join(', ')})। আবার চেষ্টা করুন।` : `Failed to load some data (${errors.join(', ')}). Please retry.`;
 				toast.error(loadError);
 			}
 		} catch (err) {
-			loadError = err instanceof Error ? err.message : 'ফিন্যান্স ডেটা লোড করা যায়নি';
+			loadError = err instanceof Error ? err.message : (i18n.isBangla ? 'ফিন্যান্স ডেটা লোড করা যায়নি' : 'Failed to load finance data');
 			toast.error(loadError);
 		} finally {
 			loading = false;
@@ -195,20 +193,19 @@
 		return { orderTotal, commissionTotal, merchantNetTotal };
 	});
 
-	async function copyText(text: string | null | undefined, key: string, label = 'নম্বর') {
+	async function copyText(text: string | null | undefined, key: string, label = (i18n.isBangla ? 'নম্বর' : 'Number')) {
 		if (!text) return;
 		try {
 			await navigator.clipboard.writeText(text);
 			copiedKey = key;
-			toast.success(`${label} কপি করা হয়েছে: ${text}`);
+			toast.success(i18n.isBangla ? `${label} কপি করা হয়েছে: ${text}` : `${label} copied: ${text}`);
 			setTimeout(() => {
 				if (copiedKey === key) copiedKey = null;
 			}, 1800);
 		} catch {
-			toast.error('ক্লিপবোর্ডে কপি করা যায়নি');
+			toast.error(i18n.isBangla ? 'ক্লিপবোর্ডে কপি করা যায়নি' : 'Failed to copy to clipboard');
 		}
 	}
-
 
 	function openPayoutModalForSettlement(st: MerchantSettlement) {
 		payoutModal = {
@@ -281,15 +278,15 @@
 			if (res.success) {
 				toast.success(
 					kind === 'settlement'
-						? 'সেটেলমেন্ট প্রসেসিং হিসেবে আপডেট হয়েছে'
-						: 'ক্যাশআউট প্রসেসিং হিসেবে আপডেট হয়েছে'
+						? (i18n.isBangla ? 'সেটেলমেন্ট প্রসেসিং হিসেবে আপডেট হয়েছে' : 'Settlement updated to processing')
+						: (i18n.isBangla ? 'ক্যাশআউট প্রসেসিং হিসেবে আপডেট হয়েছে' : 'Cashout updated to processing')
 				);
 				await loadFinance();
 			} else {
-				toast.error(res.error || res.message || 'স্ট্যাটাস আপডেট করা যায়নি');
+				toast.error(res.error || res.message || (i18n.isBangla ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Failed to update status'));
 			}
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে');
+			toast.error(err instanceof Error ? err.message : (i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Status update failed'));
 		} finally {
 			actionBusyId = null;
 		}
@@ -300,7 +297,7 @@
 		if (!payoutModal) return;
 		const ref = referenceInput.trim();
 		if (!ref) {
-			toast.error('অনুগ্রহ করে ট্রানজেকশন রেফারেন্স / TrxID লিখুন');
+			toast.error(i18n.isBangla ? 'অনুগ্রহ করে ট্রানজেকশন রেফারেন্স / TrxID লিখুন' : 'Please provide transaction reference / TrxID');
 			return;
 		}
 		modalSubmitting = true;
@@ -311,13 +308,13 @@
 					reference_no: ref
 				});
 				if (!res.success) {
-					toast.error(res.error || res.message || 'সেটেলমেন্ট পেইড করা যায়নি');
+					toast.error(res.error || res.message || (i18n.isBangla ? 'সেটেলমেন্ট পেইড করা যায়নি' : 'Failed to mark settlement as paid'));
 					return;
 				}
 				if ((res.data as any)?.awaiting_second_approval) {
-					toast.info(`${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে`);
+					toast.info(i18n.isBangla ? `${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে` : `${payoutModal.recipientName} — First approval recorded. Requires secondary admin approval.`);
 				} else {
-					toast.success(`${payoutModal.recipientName} — পে-আউট সম্পন্ন (TrxID: ${ref})`);
+					toast.success(i18n.isBangla ? `${payoutModal.recipientName} — পে-আউট সম্পন্ন (TrxID: ${ref})` : `${payoutModal.recipientName} — Payout marked completed (TrxID: ${ref})`);
 				}
 			} else {
 				const res = await api.put(`/admin/finance/driver-cashouts/${payoutModal.id}`, {
@@ -325,20 +322,20 @@
 					reference_id: ref
 				});
 				if (!res.success) {
-					toast.error(res.error || res.message || 'ক্যাশআউট পেইড করা যায়নি');
+					toast.error(res.error || res.message || (i18n.isBangla ? 'ক্যাশআউট পেইড করা যায়নি' : 'Failed to mark cashout as paid'));
 					return;
 				}
 				if ((res.data as any)?.awaiting_second_approval) {
-					toast.info(`${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে`);
+					toast.info(i18n.isBangla ? `${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে` : `${payoutModal.recipientName} — First approval recorded. Requires secondary admin approval.`);
 				} else {
-					toast.success(`${payoutModal.recipientName} — ক্যাশআউট সম্পন্ন (TrxID: ${ref})`);
+					toast.success(i18n.isBangla ? `${payoutModal.recipientName} — ক্যাশআউট সম্পন্ন (TrxID: ${ref})` : `${payoutModal.recipientName} — Cashout marked completed (TrxID: ${ref})`);
 				}
 			}
 			payoutModal = null;
 			referenceInput = '';
 			await loadFinance();
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'পে-আউট নিশ্চিত করতে সমস্যা হয়েছে');
+			toast.error(err instanceof Error ? err.message : (i18n.isBangla ? 'পে-আউট নিশ্চিত করতে সমস্যা হয়েছে' : 'Failed to confirm payout'));
 		} finally {
 			modalSubmitting = false;
 		}
@@ -349,7 +346,7 @@
 		if (!rejectModal) return;
 		const reason = failureReasonInput.trim();
 		if (rejectModal.kind === 'cashout' && !reason) {
-			toast.error('অনুগ্রহ করে ব্যর্থতার কারণ উল্লেখ করুন');
+			toast.error(i18n.isBangla ? 'অনুগ্রহ করে ব্যর্থতার কারণ উল্লেখ করুন' : 'Please provide reason for failure');
 			return;
 		}
 		modalSubmitting = true;
@@ -360,31 +357,30 @@
 					...(reason ? { failure_reason: reason } : {})
 				});
 				if (!res.success) {
-					toast.error(res.error || res.message || 'সেটেলমেন্ট বাতিল করা যায়নি');
+					toast.error(res.error || res.message || (i18n.isBangla ? 'সেটেলমেন্ট বাতিল করা যায়নি' : 'Failed to reject settlement'));
 					return;
 				}
-				toast.success(`${rejectModal.recipientName} — সেটেলমেন্ট রিজেক্ট করা হয়েছে`);
+				toast.success(i18n.isBangla ? `${rejectModal.recipientName} — সেটেলমেন্ট রিজেক্ট করা হয়েছে` : `${rejectModal.recipientName} — Settlement rejected`);
 			} else {
 				const res = await api.put(`/admin/finance/driver-cashouts/${rejectModal.id}`, {
 					status: 'failed',
 					failure_reason: reason
 				});
 				if (!res.success) {
-					toast.error(res.error || res.message || 'ক্যাশআউট ব্যর্থ মার্ক করা যায়নি');
+					toast.error(res.error || res.message || (i18n.isBangla ? 'ক্যাশআউট ব্যর্থ মার্ক করা যায়নি' : 'Failed to mark cashout as failed'));
 					return;
 				}
-				toast.success(`${rejectModal.recipientName} — ক্যাশআউট ব্যর্থ হিসেবে মার্ক হয়েছে`);
+				toast.success(i18n.isBangla ? `${rejectModal.recipientName} — ক্যাশআউট ব্যর্থ হিসেবে মার্ক হয়েছে` : `${rejectModal.recipientName} — Cashout marked as failed`);
 			}
 			rejectModal = null;
 			failureReasonInput = '';
 			await loadFinance();
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'অপারেশনটি ব্যর্থ হয়েছে');
+			toast.error(err instanceof Error ? err.message : (i18n.isBangla ? 'অপারেশনটি ব্যর্থ হয়েছে' : 'Operation failed'));
 		} finally {
 			modalSubmitting = false;
 		}
 	}
-
 
 	function exportCurrentTabCsv() {
 		exportTabCsv(activeTab, settlements, cashouts, filteredSettlements, filteredCashouts, filteredLedger);
@@ -398,7 +394,7 @@
 	onMount(loadFinance);
 </script>
 
-<svelte:head><title>ফিন্যান্স ও সেটেলমেন্ট | KAZI Admin</title></svelte:head>
+<svelte:head><title>{i18n.isBangla ? 'ফিন্যান্স ও সেটেলমেন্ট | KAZI Admin' : 'Finance & Settlements | KAZI Admin'}</title></svelte:head>
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="max-w-7xl mx-auto space-y-6 pb-10">
@@ -418,7 +414,7 @@
 				onclick={loadFinance}
 				class="font-bold underline hover:no-underline cursor-pointer shrink-0"
 			>
-				পুনরায় চেষ্টা
+				{i18n.isBangla ? 'পুনরায় চেষ্টা' : 'Retry'}
 			</button>
 		</div>
 	{/if}
@@ -462,7 +458,7 @@
 			{#if loading && settlements.length === 0 && cashouts.length === 0 && ledger.length === 0}
 				<div class="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
 					<Loader2 class="w-7 h-7 animate-spin text-[#5B4DFF]" />
-					<p class="text-xs font-semibold">ফিন্যান্স ডেটা লোড হচ্ছে...</p>
+					<p class="text-xs font-semibold">{i18n.isBangla ? 'ফিন্যান্স ডেটা লোড হচ্ছে...' : 'Loading finance data...'}</p>
 				</div>
 			{:else if activeTab === 'settlements'}
 				<SettlementsTable

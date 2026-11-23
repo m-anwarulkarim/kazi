@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
 
   interface MenuItem {
     id: string;
@@ -65,7 +66,7 @@
 
 <div class="menu-container">
   <div class="menu-header">
-    <h3>📋 {merchantName} মেনু</h3>
+    <h3>📋 {merchantName} {i18n.isBangla ? 'মেনু' : 'Menu'}</h3>
   </div>
 
   <div class="menu-items">
@@ -76,7 +77,7 @@
         on:click={() => toggleItem(item)}
       >
         <div class="item-main">
-          <span class="item-name">{item.name_bn || item.name}</span>
+          <span class="item-name">{i18n.isBangla && item.name_bn ? item.name_bn : item.name}</span>
           <span class="item-price">{formatPrice(item.price)}</span>
         </div>
         {#if selectedItems.has(item.id)}
@@ -96,93 +97,98 @@
 
   {#if totalSelected > 0}
     <button class="add-btn" on:click={addToCart}>
-      🛒 {totalSelected}টি আইটেম কার্টে যোগ করো
+      🛒 {i18n.isBangla ? `${totalSelected}টি আইটেম কার্টে যোগ করো` : `Add ${totalSelected} item(s) to Cart`}
     </button>
   {/if}
 </div>
 
 <style>
   .menu-container {
-    max-width: 360px;
+    background: var(--card-bg, #f8f9fa);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: 16px;
     margin: 8px 0;
+    max-width: 360px;
   }
   .menu-header h3 {
-    margin: 0 0 8px;
+    margin: 0 0 10px;
     font-size: 15px;
+    font-weight: 700;
   }
   .menu-items {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: 300px;
+    gap: 6px;
+    max-height: 220px;
     overflow-y: auto;
   }
   .menu-item {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 12px;
-    background: var(--card-bg, #f8f9fa);
-    border: 1px solid var(--border, #e2e8f0);
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
     border-radius: 8px;
+    border: 1px solid var(--border, #e2e8f0);
+    background: white;
     cursor: pointer;
     text-align: left;
-    font-family: inherit;
     transition: all 0.15s;
+    width: 100%;
   }
   .menu-item.selected {
-    border-color: #3b82f6;
-    background: #eff6ff;
+    border-color: #00eb79;
+    background: #f0fdf4;
   }
   .item-main {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    flex: 1;
+    margin-right: 8px;
+    font-size: 13px;
   }
   .item-name {
-    font-size: 14px;
+    font-weight: 500;
   }
   .item-price {
-    font-weight: 600;
-    font-size: 14px;
+    font-weight: 700;
     color: #059669;
   }
   .qty-control {
     display: flex;
     align-items: center;
-    gap: 12px;
-    justify-content: center;
+    gap: 4px;
+    background: white;
+    border-radius: 6px;
+    padding: 2px 4px;
+    border: 1px solid #cbd5e1;
   }
   .qty-btn {
-    width: 28px;
-    height: 28px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: white;
+    width: 20px;
+    height: 20px;
+    border: none;
+    background: #f1f5f9;
+    border-radius: 4px;
     cursor: pointer;
-    font-size: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
   }
   .qty {
-    font-weight: 600;
-    min-width: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 16px;
     text-align: center;
   }
   .add-btn {
     width: 100%;
-    margin-top: 8px;
-    padding: 10px;
+    margin-top: 10px;
+    padding: 9px;
+    background: #00eb79;
+    color: #04110d;
     border: none;
     border-radius: 8px;
-    background: #3b82f6;
-    color: white;
-    font-weight: 600;
-    font-size: 14px;
+    font-weight: 700;
+    font-size: 13px;
     cursor: pointer;
-  }
-  .add-btn:hover {
-    background: #2563eb;
   }
 </style>

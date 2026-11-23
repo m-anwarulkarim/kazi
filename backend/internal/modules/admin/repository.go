@@ -56,6 +56,7 @@ type AdminRepository interface {
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
+	DeleteDriver(ctx context.Context, driverID uuid.UUID) (string, error)
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
 	GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error)
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
@@ -223,7 +224,7 @@ func (r *adminRepo) SaveSetting(ctx context.Context, key, val, desc string) erro
 
 func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
 	var drivers []models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Find(&drivers).Error
+	err := r.db.WithContext(ctx).Preload("User").Where("deleted_at IS NULL").Find(&drivers).Error
 	return drivers, err
 }
 
@@ -312,6 +313,62 @@ func (r *adminRepo) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, 
 	var drv models.Driver
 	err := r.db.WithContext(ctx).Preload("User").Where("id = ?", driverID).First(&drv).Error
 	return &drv, err
+}
+
+// DeleteDriver soft-deletes a rider account (deleted_at, like DeleteStore for merchants) and
+// unassigns any active work first, the same way ReleaseDriver does, so an order/ride/parcel never
+// gets stuck pointing at a driver who can no longer act on it. Returns the rider's display name.
+func (r *adminRepo) DeleteDriver(ctx context.Context, driverID uuid.UUID) (string, error) {
+	var drv models.Driver
+	if err := r.db.WithContext(ctx).Preload("User").Where("id = ? AND deleted_at IS NULL", driverID).First(&drv).Error; err != nil {
+		return "", err
+	}
+	name := "Rider"
+	if drv.User != nil && drv.User.FullName != "" {
+		name = drv.User.FullName
+	}
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var pickedUpOrders []uuid.UUID
+		if err := tx.Raw(`SELECT id FROM orders WHERE driver_id = ? AND status IN ('picked_up', 'on_the_way')`, driverID).Scan(&pickedUpOrders).Error; err != nil {
+			return err
+		}
+		if len(pickedUpOrders) > 0 {
+			if err := tx.Exec(`UPDATE orders SET driver_id = NULL, status = 'ready', updated_at = now() WHERE id IN ?`, pickedUpOrders).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Exec(`
+			UPDATE orders SET driver_id = NULL, updated_at = now()
+			WHERE driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded')
+		`, driverID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
+			UPDATE parcel_orders SET driver_id = NULL, status = 'placed', updated_at = now()
+			WHERE driver_id = ? AND status NOT IN ('delivered', 'cancelled')
+		`, driverID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`
+			UPDATE ride_trips SET driver_id = NULL, status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin'
+			WHERE driver_id = ? AND status NOT IN ('completed', 'cancelled')
+		`, driverID).Error; err != nil {
+			return err
+		}
+		res := tx.Exec(`UPDATE drivers SET deleted_at = now(), status = 'offline', updated_at = now() WHERE id = ? AND deleted_at IS NULL`, driverID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
 func (r *adminRepo) GetCustomers(ctx context.Context) ([]models.User, error) {

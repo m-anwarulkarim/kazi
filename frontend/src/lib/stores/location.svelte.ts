@@ -26,9 +26,6 @@ export interface PlaceSuggestion {
 	lng: number;
 }
 
-// Rough bounding box of Bangladesh (west, south, east, north) to keep results in-country.
-const BD_BBOX = { west: 88.0, south: 20.5, east: 92.75, north: 26.7 };
-
 // Map centre used only until the customer picks a place or allows GPS. It is labelled
 // "Dhaka" honestly instead of pretending the customer is in a specific neighbourhood.
 const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka' };
@@ -332,18 +329,29 @@ class LocationStore {
 	}
 
 	/**
-	 * Searches places in Bangladesh. Uses Photon (good with partial and short names, e.g. "dom")
+	 * Searches places worldwide. Uses Photon (good with partial and short names, e.g. "dom")
 	 * and Nominatim (good with full names and Bangla) together and merges the results.
+	 * No country filter: when the user's location is known, results are soft-biased toward it
+	 * (like Google/Uber's "near me" ranking) instead of being restricted to one country, so a
+	 * place in any country can still be found and ambiguous same-named places resolve toward
+	 * wherever the user actually is.
 	 */
 	async searchPlaces(query: string, opts: { bangla?: boolean; signal?: AbortSignal } = {}): Promise<PlaceSuggestion[]> {
 		const q = query.trim();
 		if (q.length < 2) return [];
-		const { west, south, east, north } = BD_BBOX;
 		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
-		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&bbox=${west},${south},${east},${north}${near}`;
+		// Wide (~5 degree) soft bounding box centered on the user, only when we actually know
+		// where they are — otherwise omit it entirely so results aren't biased toward anywhere.
+		const biasBbox = this.locationDetected
+			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
+			: '';
+		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8${biasBbox}${near}`;
+		const nominatimViewbox = this.locationDetected
+			? `&viewbox=${this.lng - 5},${this.lat + 5},${this.lng + 5},${this.lat - 5}&bounded=0`
+			: '';
 		const nominatimUrl =
-			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=bd&dedupe=1` +
-			`&q=${encodeURIComponent(q)}&viewbox=${west},${north},${east},${south}`;
+			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&dedupe=1` +
+			`&q=${encodeURIComponent(q)}${nominatimViewbox}`;
 
 		const [photon, nominatim] = await Promise.allSettled([
 			fetch(photonUrl, { signal: opts.signal }).then((r) => (r.ok ? r.json() : null)),

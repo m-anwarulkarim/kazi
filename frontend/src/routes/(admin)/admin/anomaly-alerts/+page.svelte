@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -41,7 +42,7 @@
 			const res = await api.get(`/admin/anomaly-alerts${params}`);
 			alerts = (res.data as AnomalyAlert[]) || [];
 		} catch {
-			toast.error('এলার্ট লোড ব্যর্থ');
+			toast.error(i18n.isBangla ? 'এলার্ট লোড ব্যর্থ' : 'Failed to load alerts');
 		} finally {
 			loading = false;
 		}
@@ -50,10 +51,10 @@
 	async function acknowledge(id: string) {
 		try {
 			await api.put(`/admin/anomaly-alerts/${id}/acknowledge`);
-			toast.success('এলার্ট অ্যাকনলেজ করা হয়েছে');
+			toast.success(i18n.isBangla ? 'এলার্ট অ্যাকনলেজ করা হয়েছে' : 'Alert acknowledged successfully');
 			await loadAlerts();
 		} catch {
-			toast.error('অ্যাকনলেজ করতে ব্যর্থ');
+			toast.error(i18n.isBangla ? 'অ্যাকনলেজ করতে ব্যর্থ' : 'Failed to acknowledge alert');
 		}
 	}
 
@@ -63,24 +64,44 @@
 		info: 'bg-blue-100 text-blue-700 border-blue-200'
 	};
 
-	const severityIcons: Record<string, typeof AlertTriangle> = {
-		critical: Zap,
-		warning: AlertTriangle,
-		info: Bell
-	};
+	function getSeverityLabel(sev: string): string {
+		switch (sev) {
+			case 'critical':
+				return i18n.isBangla ? 'ক্রিটিক্যাল' : 'Critical';
+			case 'warning':
+				return i18n.isBangla ? 'সতর্কতা' : 'Warning';
+			case 'info':
+				return i18n.isBangla ? 'তথ্য' : 'Info';
+			default:
+				return sev;
+		}
+	}
 
-	const typeLabels: Record<string, string> = {
-		order_drop: 'অর্ডার ড্রপ',
-		revenue_drop: 'রেভিনিউ ড্রপ',
-		driver_shortage: 'ড্রাইভার শর্টেজ',
-		high_cancel_rate: 'ক্যান্সেলেশন বেশি',
-		delivery_delay: 'ডেলিভারি দেরি'
-	};
+	function getTypeLabel(type: string): string {
+		switch (type) {
+			case 'order_drop':
+				return i18n.isBangla ? 'অর্ডার ড্রপ' : 'Order Drop';
+			case 'revenue_drop':
+				return i18n.isBangla ? 'রেভিনিউ ড্রপ' : 'Revenue Drop';
+			case 'driver_shortage':
+				return i18n.isBangla ? 'ড্রাইভার শর্টেজ' : 'Rider Shortage';
+			case 'high_cancel_rate':
+				return i18n.isBangla ? 'ক্যান্সেলেশন বেশি' : 'High Cancellation Rate';
+			case 'delivery_delay':
+				return i18n.isBangla ? 'ডেলিভারি দেরি' : 'Delivery Delay';
+			default:
+				return type;
+		}
+	}
 
 	let unacknowledgedCount = $derived(alerts.filter(a => !a.is_acknowledged).length);
 
 	onMount(loadAlerts);
 </script>
+
+<svelte:head>
+	<title>{i18n.isBangla ? 'অ্যানোমালি এলার্ট | KAZI Admin' : 'Anomaly Alerts | KAZI Admin'}</title>
+</svelte:head>
 
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
@@ -89,18 +110,18 @@
 				<Activity class="w-5 h-5 text-rose-600" />
 			</div>
 			<div>
-				<h2 class="text-lg font-bold text-slate-900">অ্যানোমালি এলার্ট</h2>
-				<p class="text-sm text-slate-500">সিস্টেম অ্যানোমালি ও মেট্রিক্স মনিটরিং</p>
+				<h2 class="text-lg font-bold text-slate-900">{i18n.isBangla ? 'অ্যানোমালি এলার্ট' : 'Anomaly Alerts'}</h2>
+				<p class="text-sm text-slate-500">{i18n.isBangla ? 'সিস্টেম অ্যানোমালি ও মেট্রিক্স মনিটরিং' : 'System anomaly & metrics health monitor'}</p>
 			</div>
 			{#if unacknowledgedCount > 0}
-				<Badge class="bg-rose-600 text-white animate-pulse">{unacknowledgedCount} নতুন</Badge>
+				<Badge class="bg-rose-600 text-white animate-pulse">{unacknowledgedCount} {i18n.isBangla ? 'নতুন' : 'New'}</Badge>
 			{/if}
 		</div>
 		<div class="flex gap-2">
 			<select bind:value={filter} onchange={loadAlerts} class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-				<option value="">সব</option>
-				<option value="false">আনরিড</option>
-				<option value="true">অ্যাকনলেজড</option>
+				<option value="">{i18n.isBangla ? 'সব' : 'All'}</option>
+				<option value="false">{i18n.isBangla ? 'আনরিড' : 'Unacknowledged'}</option>
+				<option value="true">{i18n.isBangla ? 'অ্যাকনলেজড' : 'Acknowledged'}</option>
 			</select>
 			<Button variant="outline" size="sm" onclick={loadAlerts}>
 				<RefreshCw class="w-4 h-4" />
@@ -115,7 +136,7 @@
 			<Card class="border-l-4 {sev === 'critical' ? 'border-l-rose-500' : sev === 'warning' ? 'border-l-amber-500' : 'border-l-blue-500'}">
 				<CardContent class="p-4 flex items-center justify-between">
 					<div>
-						<p class="text-sm text-slate-500">{sev === 'critical' ? 'ক্রিটিক্যাল' : sev === 'warning' ? 'সতর্কতা' : 'তথ্য'}</p>
+						<p class="text-sm text-slate-500">{getSeverityLabel(sev)}</p>
 						<p class="text-2xl font-bold text-slate-900">{count}</p>
 					</div>
 					<div class="w-10 h-10 rounded-full {sev === 'critical' ? 'bg-rose-100' : sev === 'warning' ? 'bg-amber-100' : 'bg-blue-100'} flex items-center justify-center">
@@ -140,7 +161,7 @@
 		<Card>
 			<CardContent class="text-center py-12 text-slate-500">
 				<CheckCircle2 class="w-12 h-12 mx-auto mb-3 text-emerald-300" />
-				কোনো এলার্ট নেই — সব স্বাভাবিক!
+				{i18n.isBangla ? 'কোনো এলার্ট নেই — সব স্বাভাবিক!' : 'No anomalies detected — all systems healthy!'}
 			</CardContent>
 		</Card>
 	{:else}
@@ -162,11 +183,11 @@
 								<div>
 									<div class="flex items-center gap-2 mb-1">
 										<Badge class={severityColors[alert.severity] || 'bg-slate-100 text-slate-600'}>
-											{alert.severity === 'critical' ? 'ক্রিটিক্যাল' : alert.severity === 'warning' ? 'সতর্কতা' : 'তথ্য'}
+											{getSeverityLabel(alert.severity)}
 										</Badge>
-										<Badge variant="outline">{typeLabels[alert.alert_type] || alert.alert_type}</Badge>
+										<Badge variant="outline">{getTypeLabel(alert.alert_type)}</Badge>
 										{#if alert.is_acknowledged}
-											<Badge variant="secondary"><CheckCircle2 class="w-3 h-3 mr-1 inline" /> দেখা হয়েছে</Badge>
+											<Badge variant="secondary"><CheckCircle2 class="w-3 h-3 mr-1 inline" /> {i18n.isBangla ? 'দেখা হয়েছে' : 'Acknowledged'}</Badge>
 										{/if}
 									</div>
 									<h3 class="font-semibold text-slate-900">{alert.title}</h3>
@@ -175,17 +196,17 @@
 									{/if}
 									{#if alert.metric_name}
 										<p class="text-xs text-slate-400 mt-1">
-											{alert.metric_name}: প্রত্যাশিত {alert.expected_value?.toFixed(1)} → প্রকৃত {alert.actual_value?.toFixed(1)}
+											{alert.metric_name}: {i18n.isBangla ? 'প্রত্যাশিত' : 'expected'} {alert.expected_value?.toFixed(1)} → {i18n.isBangla ? 'প্রকৃত' : 'actual'} {alert.actual_value?.toFixed(1)}
 										</p>
 									{/if}
 									<p class="text-xs text-slate-400 mt-1 flex items-center gap-1">
-										<Clock class="w-3 h-3" /> {new Date(alert.created_at).toLocaleString('bn-BD')}
+										<Clock class="w-3 h-3" /> {new Date(alert.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 									</p>
 								</div>
 							</div>
 							{#if !alert.is_acknowledged}
 								<Button size="sm" variant="outline" onclick={() => acknowledge(alert.id)}>
-									<CheckCircle2 class="w-4 h-4 mr-1" /> অ্যাকনলেজ
+									<CheckCircle2 class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'অ্যাকনলেজ' : 'Acknowledge'}
 								</Button>
 							{/if}
 						</div>

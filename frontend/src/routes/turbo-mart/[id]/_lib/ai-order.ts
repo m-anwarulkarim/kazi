@@ -93,8 +93,8 @@ export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderRes
 			isOrderIntent: true,
 			items: [],
 			unmatchedTerms: [],
-			summaryBn: 'আপনি কী কী পণ্য অর্ডার করতে চান? যেমন: দুধ, ডিম, তেল, ব্রেড বা টমেটো।',
-			summaryEn: 'What would you like to order? E.g. milk, eggs, soybean oil, bread or tomatoes.',
+			summaryBn: 'আপনি এই স্টোর থেকে কোন পণ্যটি অর্ডার করতে চান? নাম বা বিবরণ বলুন বা লিখুন।',
+			summaryEn: 'What would you like to order from this store? Please speak or type the item name.',
 			totalAmount: 0,
 			requiresClarification: true
 		};

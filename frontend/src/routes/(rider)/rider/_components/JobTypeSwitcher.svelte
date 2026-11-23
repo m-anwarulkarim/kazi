@@ -10,6 +10,7 @@
     jobTab: 'food' | 'parcel';
     parcelCounts: any;
     activeRide?: any;
+    availableRidesCount?: number;
   }
 
   let {
@@ -18,6 +19,7 @@
     jobTab = $bindable(),
     parcelCounts,
     activeRide = null,
+    availableRidesCount = 0,
   }: Props = $props();
 </script>
 
@@ -49,18 +51,47 @@
 			href="/rider/rides"
 			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {activeRide
 				? 'bg-indigo-50 border border-indigo-400 text-indigo-700 shadow-xs'
+				: availableRidesCount > 0
+				? 'bg-amber-50 border border-amber-300 text-amber-800 shadow-xs'
 				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
 		>
-			<Car class="w-4 h-4 text-indigo-600" />
+			<Car class="w-4 h-4 {activeRide ? 'text-indigo-600' : availableRidesCount > 0 ? 'text-amber-600' : 'text-slate-600'}" />
 			<span>{t('ride_hailing')}</span>
 			{#if activeRide}
 				<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-indigo-600 text-white">
 					<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
 					{t('1_active')}
 				</span>
+			{:else if availableRidesCount > 0}
+				<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-500 text-white animate-bounce">
+					{formatNumber(availableRidesCount)} {t('new')}
+				</span>
 			{/if}
 		</a>
 	</div>
+
+	<!-- Incoming Ride Alert Banner when rides are waiting in queue -->
+	{#if availableRidesCount > 0 && !activeRide}
+		<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 shadow-xs">
+			<div class="flex items-center gap-3">
+				<span class="w-3 h-3 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+				<div>
+					<p class="text-xs font-black text-amber-950">
+						{i18n.isBangla ? `কাছেই ${formatNumber(availableRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `You have ${availableRidesCount} new passenger ride request nearby!`}
+					</p>
+					<p class="text-[11px] text-amber-800 mt-0.5">
+						{i18n.isBangla ? 'প্যাসেঞ্জার পিকআপ করতে এখনই রাইড-হেইলিং প্যানেল খুলুন।' : 'Open the Ride Hailing panel to view and accept the ride.'}
+					</p>
+				</div>
+			</div>
+			<a
+				href="/rider/rides"
+				class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 shadow-xs transition-colors"
+			>
+				{i18n.isBangla ? 'রাইড দেখুন →' : 'View Ride →'}
+			</a>
+		</div>
+	{/if}
 
 	<!-- Active Parcel Alert Banner when on Food tab -->
 	{#if parcelCounts.active > 0 && jobTab !== 'parcel'}

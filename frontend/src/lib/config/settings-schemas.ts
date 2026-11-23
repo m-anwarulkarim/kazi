@@ -128,6 +128,68 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 			{ key: 'sslcommerz_store_pass', label: 'SSLCommerz Store Password', type: 'password', defaultValue: '' }
 		]
 	},
+	finance: {
+		group: 'finance',
+		title: 'Payout & Finance Controls',
+		englishTitle: 'Payout & Finance Controls',
+		description: 'Configure payout safety hold periods, settlement cycles, processing fees, dual-approval thresholds, and dispute reserves.',
+		relatedLink: { label: 'Go to Finance & Settlements Dashboard →', href: '/admin/finance' },
+		fields: [
+			{
+				key: 'payout_account_hold_hours',
+				label: 'New Payout Account Safety Hold (Hours)',
+				type: 'number',
+				defaultValue: 24,
+				hint: 'Waiting period before a newly added payout account (bKash/Nagad/Bank) can receive withdrawals. Set to 0 to disable hold (immediate payout for testing).'
+			},
+			{
+				key: 'settlement_cycle',
+				label: 'Merchant Settlement Cycle',
+				type: 'select',
+				defaultValue: 'weekly',
+				options: [
+					{ value: 'daily', label: 'Daily (Every 24 Hours)' },
+					{ value: 'weekly', label: 'Weekly (Every Monday)' }
+				],
+				hint: 'Determines whether non-wallet merchant withdrawal requests can be submitted daily or on a weekly Monday cycle.'
+			},
+			{
+				key: 'rider_payout_fee_pct',
+				label: 'MFS Payout Processing Fee (%)',
+				type: 'number',
+				defaultValue: 1.5,
+				hint: 'Processing fee deducted on bKash, Nagad, and Rocket payout disbursements.'
+			},
+			{
+				key: 'payout_dual_approval_threshold',
+				label: 'Dual-Admin Approval Threshold (Paisa)',
+				type: 'number',
+				defaultValue: 2000000,
+				hint: 'Withdrawals above this amount (e.g. 2,000,000 paisa = ৳20,000) require approval from two distinct administrators for security.'
+			},
+			{
+				key: 'merchant_reserve_pct',
+				label: 'Dispute & Refund Reserve (%)',
+				type: 'number',
+				defaultValue: 0,
+				hint: 'Share of net earnings from the last 14 days held in reserve against potential customer dispute claims.'
+			},
+			{
+				key: 'default_commission_pct',
+				label: 'Platform Base Commission (%)',
+				type: 'number',
+				defaultValue: 15,
+				hint: 'Standard platform commission deducted from merchant food orders.'
+			},
+			{
+				key: 'rider_min_delivery_pay',
+				label: 'Rider Minimum Delivery Pay (Paisa)',
+				type: 'number',
+				defaultValue: 8000,
+				hint: 'Guaranteed minimum base pay per delivery in Paisa (8,000 paisa = ৳80).'
+			}
+		]
+	},
 	email: {
 		group: 'email',
 		title: 'ইমেইল ও SMTP কনফিগারেশন',
