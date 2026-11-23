@@ -56,12 +56,34 @@
   let aiExplanation = $state<string>("");
 
   const quickSuggestions = [
-    "কম তেলের কাচ্চি",
-    "বাজেট বিরিয়ানি",
-    "স্বাস্থ্যকর সালাদ",
-    "গরমে ঠাণ্ডা শরবত",
-    "স্পাইসি চিকেন বার্গার",
+    { bn: "কম তেলের কাচ্চি", en: "Low-oil Kacchi" },
+    { bn: "বাজেট বিরিয়ানি", en: "Budget Biryani" },
+    { bn: "স্বাস্থ্যকর সালাদ", en: "Healthy Salad" },
+    { bn: "গরমে ঠাণ্ডা শরবত", en: "Cold Drinks & Juice" },
+    { bn: "স্পাইসি চিকেন বার্গার", en: "Spicy Chicken Burger" },
   ];
+
+  const initialSuggestions = [
+    { bn: "বিরিয়ানি", en: "Biryani" },
+    { bn: "বার্গার", en: "Burger" },
+    { bn: "পিজ্জা", en: "Pizza" },
+    { bn: "চিকেন", en: "Chicken" },
+    { bn: "কাচ্চি", en: "Kacchi" },
+    { bn: "ফ্রাইড রাইস", en: "Fried Rice" },
+    { bn: "শর্মা", en: "Shawarma" },
+    { bn: "কফি", en: "Coffee" },
+  ];
+
+  let displayExplanation = $derived.by(() => {
+    if (!aiExplanation) return "";
+    if (!i18n.isBangla) {
+      if (aiIntent?.clean_query) {
+        return `Showing best restaurant & food results for "${aiIntent.clean_query}"`;
+      }
+      return `Showing best restaurant & food results for "${query}"`;
+    }
+    return aiExplanation;
+  });
 
   function selectQuickSearch(text: string) {
     query = text;
@@ -168,13 +190,17 @@
     const price = Math.round(pricePaisa / 100);
     const added = cart.addItem(
       product.merchant_id,
-      merchantName || (product as any).merchant_name || "রেস্তোরাঁ",
+      merchantName || (product as any).merchant_name || (i18n.isBangla ? "রেস্তোরাঁ" : "Restaurant"),
       { id: product.id, name: product.name, price },
       1,
       [],
     );
     if (added) {
-      toast.success(`"${product.name}" কার্টে যোগ করা হয়েছে!`);
+      toast.success(
+        i18n.isBangla
+          ? `"${product.name}" কার্টে যোগ করা হয়েছে!`
+          : `Added "${product.name}" to cart!`
+      );
     }
   }
 
@@ -191,7 +217,9 @@
 
 <svelte:head>
   <title
-    >{query ? `"${query}" সার্চ ফলাফল` : "খাবার ও রেস্তোরাঁ খুঁজুন"} | KAZI SuperApp</title
+    >{query
+      ? (i18n.isBangla ? `"${query}" সার্চ ফলাফল` : `"${query}" Search Results`)
+      : (i18n.isBangla ? "খাবার ও রেস্তোরাঁ খুঁজুন" : "Find Food & Restaurants")} | KAZI SuperApp</title
   >
 </svelte:head>
 
@@ -214,10 +242,10 @@
         <h1
           class="text-xl font-black text-slate-900 dark:text-white tracking-tight"
         >
-          খাবার ও রেস্তোরাঁ সার্চ করুন
+          {i18n.isBangla ? "খাবার ও রেস্তোরাঁ সার্চ করুন" : "Search Food & Restaurants"}
         </h1>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Meilisearch দ্বারা তাৎক্ষণিক fuzzy সার্চ
+          {i18n.isBangla ? "Meilisearch দ্বারা তাৎক্ষণিক fuzzy সার্চ" : "Instant fuzzy search powered by Meilisearch"}
         </p>
       </div>
     </div>
@@ -231,7 +259,9 @@
         <input
           type="text"
           bind:value={query}
-          placeholder="বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
+          placeholder={i18n.isBangla
+            ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
+            : "Biryani, burger, pizza, or healthy food..."}
           class="w-full pl-10 pr-10 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
         />
         {#if query}
@@ -253,9 +283,9 @@
       </div>
       <Button
         type="submit"
-        class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs"
+        class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs cursor-pointer"
       >
-        সার্চ করুন
+        {i18n.isBangla ? "সার্চ করুন" : "Search"}
       </Button>
     </form>
 
@@ -263,15 +293,15 @@
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-1.5 flex-wrap">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1"
-          >জনপ্রিয় সাজেশন:</span
+          >{i18n.isBangla ? "জনপ্রিয় সাজেশন:" : "Popular Suggestions:"}</span
         >
         {#each quickSuggestions as qs}
           <button
             type="button"
-            onclick={() => selectQuickSearch(qs)}
+            onclick={() => selectQuickSearch(i18n.isBangla ? qs.bn : qs.en)}
             class="text-xs px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-400 transition-all cursor-pointer shadow-2xs"
           >
-            {qs}
+            {i18n.isBangla ? qs.bn : qs.en}
           </button>
         {/each}
       </div>
@@ -289,7 +319,7 @@
         <Sparkles
           class="w-3.5 h-3.5 {isAIMode ? 'text-violet-600 animate-pulse' : ''}"
         />
-        <span>AI স্মার্ট সার্চ: {isAIMode ? "চালু" : "বন্ধ"}</span>
+        <span>{i18n.isBangla ? `AI স্মার্ট সার্চ: ${isAIMode ? "চালু" : "বন্ধ"}` : `AI Smart Search: ${isAIMode ? "ON" : "OFF"}`}</span>
       </button>
     </div>
 
@@ -297,7 +327,7 @@
       <div class="py-20 text-center">
         <Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-3">
-          KAZI AI সার্চ বিশ্লেষণ করছে...
+          {i18n.isBangla ? "KAZI AI সার্চ বিশ্লেষণ করছে..." : "KAZI AI is analyzing your search..."}
         </p>
       </div>
     {:else if searched && searchError}
@@ -306,7 +336,7 @@
       </div>
     {:else if searched}
       <!-- AI Intent Explanation Card -->
-      {#if aiExplanation}
+      {#if displayExplanation}
         <div
           class="p-4 rounded-2xl bg-gradient-to-r from-violet-500/10 via-indigo-500/10 to-cyan-500/10 border border-violet-500/20 flex items-start gap-3"
         >
@@ -319,7 +349,7 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span
                 class="text-xs font-black text-violet-700 dark:text-violet-300"
-                >KAZI AI স্মার্ট সার্চ অ্যানালাইসিস</span
+                >{i18n.isBangla ? "KAZI AI স্মার্ট সার্চ অ্যানালাইসিস" : "KAZI AI Smart Search Analysis"}</span
               >
               {#if aiIntent?.cuisine}
                 <Badge
@@ -353,7 +383,7 @@
             <p
               class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed"
             >
-              {aiExplanation}
+              {displayExplanation}
             </p>
           </div>
         </div>
@@ -367,7 +397,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          রেস্তোরাঁ ({merchants.length})
+          {i18n.isBangla ? "রেস্তোরাঁ" : "Restaurants"} ({merchants.length})
         </button>
         <button
           onclick={() => (activeTab = "products")}
@@ -376,7 +406,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          খাবার ({products.length})
+          {i18n.isBangla ? "খাবার" : "Food"} ({products.length})
         </button>
       </div>
 
@@ -388,10 +418,14 @@
           >
             <Store class="w-12 h-12 text-slate-300 mx-auto" />
             <h3 class="font-bold text-slate-700 dark:text-slate-300">
-              "{query}" দিয়ে কোনো রেস্তোরাঁ পাওয়া যায়নি
+              {i18n.isBangla
+                ? `"${query}" দিয়ে কোনো রেস্তোরাঁ পাওয়া যায়নি`
+                : `No restaurants found for "${query}"`}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
-              অন্য কোনো শব্দ দিয়ে সার্চ করুন
+              {i18n.isBangla
+                ? "অন্য কোনো শব্দ দিয়ে সার্চ করুন"
+                : "Try searching with different keywords"}
             </p>
           </div>
         {:else}
@@ -476,10 +510,14 @@
           >
             <ShoppingBag class="w-12 h-12 text-slate-300 mx-auto" />
             <h3 class="font-bold text-slate-700 dark:text-slate-300">
-              "{query}" দিয়ে কোনো খাবার পাওয়া যায়নি
+              {i18n.isBangla
+                ? `"${query}" দিয়ে কোনো খাবার পাওয়া যায়নি`
+                : `No food items found for "${query}"`}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
-              অন্য কোনো শব্দ দিয়ে সার্চ করুন
+              {i18n.isBangla
+                ? "অন্য কোনো শব্দ দিয়ে সার্চ করুন"
+                : "Try searching with different keywords"}
             </p>
           </div>
         {:else}
@@ -550,7 +588,7 @@
                       class="h-7 px-2.5 rounded-lg bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] text-[11px] font-bold shadow-xs cursor-pointer"
                     >
                       <Plus class="w-3.5 h-3.5 mr-0.5" />
-                      কার্ট
+                      {i18n.isBangla ? "কার্ট" : "Cart"}
                     </Button>
                   </div>
                 </div>
@@ -566,18 +604,18 @@
       >
         <Sparkles class="w-10 h-10 text-[#00EB79] mx-auto" />
         <h3 class="text-lg font-bold text-slate-900 dark:text-white">
-          কী খাবেন আজ?
+          {i18n.isBangla ? "কী খাবেন আজ?" : "What would you like to eat today?"}
         </h3>
         <div class="flex flex-wrap justify-center gap-2">
-          {#each ["বিরিয়ানি", "বার্গার", "পিজ্জা", "চিকেন", "কাচ্চি", "ফ্রাইড রাইস", "শর্মা", "কফি"] as suggestion}
+          {#each initialSuggestions as suggestion}
             <button
               onclick={() => {
-                query = suggestion;
+                query = i18n.isBangla ? suggestion.bn : suggestion.en;
                 performSearch();
               }}
               class="px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-violet-50 hover:border-[#00EB79]/40 hover:text-[#00EB79] transition-all cursor-pointer"
             >
-              {suggestion}
+              {i18n.isBangla ? suggestion.bn : suggestion.en}
             </button>
           {/each}
         </div>
