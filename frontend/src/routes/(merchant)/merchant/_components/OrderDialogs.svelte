@@ -9,7 +9,7 @@
 	import OrderTypeChip from './OrderTypeChip.svelte';
 	import type { OrderActions } from '../_lib/orders.svelte';
 	import { formatMoney, tr } from '../_lib/format';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 
 	let { actions }: { actions: OrderActions } = $props();
 
@@ -22,7 +22,7 @@
 	tone="info"
 	busy={a ? actions.isBusy(a.id) : false}
 	title={tr(`Accept order #${a?.order_number ?? ''}?`, `অর্ডার #${a?.order_number ?? ''} গ্রহণ করবেন?`)}
-	confirmLabel={tr('Accept order', 'অর্ডার গ্রহণ করুন')}
+	confirmLabel={t('accept_order')}
 	onconfirm={() => actions.confirmAccept()}
 	oncancel={() => actions.cancelAccept()}
 >
@@ -38,7 +38,7 @@
 		</ul>
 		<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer min-h-10">
 			<input type="checkbox" data-autofocus bind:checked={actions.startCookingOnAccept} class="w-5 h-5 accent-[#5B4DFF]" />
-			{tr('Start cooking right away', 'সঙ্গে সঙ্গে রান্না শুরু করুন')}
+			{t('start_cooking_right_away')}
 		</label>
 	{/if}
 </ConfirmDialog>

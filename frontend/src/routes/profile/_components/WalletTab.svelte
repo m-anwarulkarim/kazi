@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Button } from "$lib/components/ui/button/index.js";
   import { CheckCircle2, Wallet, Plus, ArrowUpRight, ShieldCheck } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
@@ -35,7 +36,7 @@
 						<Wallet class="w-3.5 h-3.5 text-[#00EB79]" />
 					</div>
 					<span class="text-xs uppercase font-extrabold tracking-wider text-emerald-100">
-						{isBn ? 'কাজী ওয়ালেট ব্যালেন্স (KaziPay)' : 'KAZIPAY WALLET BALANCE'}
+						{t('kazipay_wallet_balance')}
 					</span>
 				</div>
 				<div class="text-3xl sm:text-4xl font-black tracking-tight pt-1 text-white">
@@ -43,7 +44,7 @@
 				</div>
 				<div class="flex items-center gap-1.5 text-xs text-emerald-100/90 pt-0.5">
 					<ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" />
-					<span>{isBn ? 'ইনস্ট্যান্ট ক্যাশব্যাক, রিফান্ড ও দ্রুত ১-ট্যাপ চেকআউট' : 'Instant cashback, refunds & quick 1-tap checkout'}</span>
+					<span>{t('instant_cashback_refunds_quick_1tap_checkout')}</span>
 				</div>
 			</div>
 
@@ -53,7 +54,7 @@
 					class="w-full sm:w-auto bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-black text-xs sm:text-sm h-11 px-5 rounded-2xl shadow-lg shadow-[#00EB79]/25 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
 				>
 					<Plus class="w-4 h-4 stroke-[3]" />
-					<span>{isBn ? 'ব্যালেন্স যোগ করুন' : 'Add Balance'}</span>
+					<span>{t('add_balance')}</span>
 				</Button>
 			</div>
 		</div>
@@ -62,10 +63,10 @@
 		<div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
 			<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
 				<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
-					{isBn ? 'লেনদেন বিবরণী (Transactions)' : 'Transaction History'}
+					{t('transaction_history')}
 				</h3>
 				<span class="text-xs text-slate-400 font-semibold">
-					{toBengaliNum(walletStore.transactions.length, isBn)} {isBn ? 'টি রেকর্ড' : 'records'}
+					{toBengaliNum(walletStore.transactions.length, isBn)} {t('records')}
 				</span>
 			</div>
 
@@ -73,7 +74,7 @@
 				<div class="text-center py-10 space-y-2">
 					<Wallet class="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
 					<div class="text-xs text-slate-400 font-medium">
-						{isBn ? 'কোনো লেনদেন রেকর্ড পাওয়া যায়নি।' : 'No transaction records found.'}
+						{t('no_transaction_records_found')}
 					</div>
 				</div>
 			{:else}

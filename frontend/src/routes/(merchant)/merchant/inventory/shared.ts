@@ -1,5 +1,5 @@
 import { api } from '$lib/api';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { tr } from '../_lib/format';
 
 export interface InventoryItem {
@@ -75,15 +75,15 @@ export const REASONS: StockReason[] = ['restock', 'manual', 'return', 'expiry'];
 export function reasonLabel(r: string): string {
 	switch (r) {
 		case 'restock':
-			return tr('Restock', 'রিস্টক');
+			return t('minv_reason_restock');
 		case 'manual':
-			return tr('Manual adjustment', 'ম্যানুয়াল সমন্বয়');
+			return t('manual_adjustment');
 		case 'return':
-			return tr('Return', 'রিটার্ন');
+			return t('minv_reason_return');
 		case 'expiry':
-			return tr('Expired / spoilage', 'মেয়াদ উত্তীর্ণ / নষ্ট');
+			return t('expired_spoilage');
 		case 'order':
-			return tr('Customer order', 'কাস্টমার অর্ডার');
+			return t('customer_order');
 		default:
 			return r;
 	}
@@ -111,7 +111,7 @@ export function errMsg(err: unknown, fallback: string): string {
 export async function fetchInventory(): Promise<InventoryOverview> {
 	const res = await api.get<InventoryOverview>('/restaurants/my/inventory/items');
 	if (!res.success || !res.data) {
-		throw new Error(res.error || res.message || tr('Failed to load inventory', 'স্টক তথ্য লোড ব্যর্থ'));
+		throw new Error(res.error || res.message || t('failed_to_load_inventory'));
 	}
 	return {
 		items: Array.isArray(res.data.items) ? res.data.items : [],
@@ -122,7 +122,7 @@ export async function fetchInventory(): Promise<InventoryOverview> {
 export async function fetchLogs(productId: string): Promise<StockLog[]> {
 	const res = await api.get<StockLog[]>(`/restaurants/my/inventory/logs/${productId}?limit=25`);
 	if (!res.success) {
-		throw new Error(res.error || res.message || tr('Failed to load stock history', 'লগ লোড করতে সমস্যা'));
+		throw new Error(res.error || res.message || t('failed_to_load_stock_history'));
 	}
 	return Array.isArray(res.data) ? res.data : [];
 }
@@ -131,7 +131,7 @@ export async function fetchLogs(productId: string): Promise<StockLog[]> {
 export async function postStock(payload: StockPayload): Promise<StockResult | null> {
 	const res = await api.post<StockResult>('/restaurants/my/inventory/stock', payload);
 	if (!res.success) {
-		throw new Error(res.error || res.message || tr('Stock update failed', 'স্টক আপডেট ব্যর্থ'));
+		throw new Error(res.error || res.message || t('stock_update_failed'));
 	}
 	return res.data ?? null;
 }
@@ -139,6 +139,6 @@ export async function postStock(payload: StockPayload): Promise<StockResult | nu
 export async function putThreshold(value: number): Promise<void> {
 	const res = await api.put('/restaurants/my/inventory/threshold', { low_stock_threshold: value });
 	if (!res.success) {
-		throw new Error(res.error || res.message || tr('Failed to save threshold', 'থ্রেশহোল্ড সেভ ব্যর্থ'));
+		throw new Error(res.error || res.message || t('failed_to_save_threshold'));
 	}
 }

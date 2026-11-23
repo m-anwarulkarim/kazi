@@ -14,7 +14,7 @@
 	import CancelPayoutModal from './_components/CancelPayoutModal.svelte';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import PayoutStatement from '$lib/components/merchant/payout-statement.svelte';
 	import { toast } from 'svelte-sonner';
@@ -121,7 +121,7 @@
 			if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa <= 0) {
 				return {
 					tone: 'error',
-					text: i18n.isBangla ? 'সঠিক সংখ্যা লিখুন' : 'Please enter a valid number'
+					text: t('please_enter_a_valid_number')
 				};
 			}
 			if (parsedAmountPaisa < minPayoutPaisa) {
@@ -242,12 +242,8 @@
 			if (notify) {
 				toast.success(
 					data.source === 'saved'
-						? i18n.isBangla
-							? 'সেভড অ্যাকাউন্ট থেকে তথ্য পূরণ করা হয়েছে'
-							: 'Filled from your saved payout account'
-						: i18n.isBangla
-							? 'সর্বশেষ পেআউট অ্যাকাউন্ট থেকে তথ্য পূরণ করা হয়েছে'
-							: 'Filled from your most recent payout'
+						? t('filled_from_your_saved_payout_account')
+						: t('filled_from_your_most_recent_payout')
 				);
 			}
 		} else if (!notify) {
@@ -288,12 +284,12 @@
 	});
 
 	const filterTabs = $derived<{ key: HistoryFilter; label: string }[]>([
-		{ key: 'all', label: i18n.isBangla ? 'সব' : 'All' },
-		{ key: 'pending', label: i18n.isBangla ? 'অপেক্ষমান' : 'Pending' },
-		{ key: 'processing', label: i18n.isBangla ? 'প্রসেসিং' : 'Processing' },
-		{ key: 'completed', label: i18n.isBangla ? 'সম্পন্ন' : 'Completed' },
-		{ key: 'failed_rejected', label: i18n.isBangla ? 'ব্যর্থ/রিজেক্ট' : 'Failed / Rejected' },
-		{ key: 'cancelled', label: i18n.isBangla ? 'বাতিল' : 'Cancelled' }
+		{ key: 'all', label: t('ref_tab_all') },
+		{ key: 'pending', label: t('ref_tab_pending') },
+		{ key: 'processing', label: t('processing_105') },
+		{ key: 'completed', label: t('ref_tab_completed') },
+		{ key: 'failed_rejected', label: t('failed_rejected') },
+		{ key: 'cancelled', label: t('cancelled') }
 	]);
 
 	const filteredPayouts = $derived.by(() => {
@@ -344,7 +340,7 @@
 					? sumRes.value.error || sumRes.value.message
 					: undefined;
 			errors.push(
-				msg || (i18n.isBangla ? 'সামারি লোড হয়নি' : 'Failed to load summary')
+				msg || (t('failed_to_load_summary'))
 			);
 		}
 
@@ -358,7 +354,7 @@
 					? histRes.value.error || histRes.value.message
 					: undefined;
 			errors.push(
-				msg || (i18n.isBangla ? 'পেআউট হিস্টোরি লোড হয়নি' : 'Failed to load payout history')
+				msg || (t('failed_to_load_payout_history'))
 			);
 		}
 
@@ -372,7 +368,7 @@
 					? commRes.value.error || commRes.value.message
 					: undefined;
 			errors.push(
-				msg || (i18n.isBangla ? 'কমিশন ব্রেকডাউন লোড হয়নি' : 'Failed to load commissions')
+				msg || (t('failed_to_load_commissions'))
 			);
 		}
 
@@ -443,9 +439,7 @@
 			const cleanNum = normalizeDigits(accountNumber).replace(/[\s-]/g, '');
 			if (!/^01[3-9]\d{8}$/.test(cleanNum)) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)'
-						: 'Enter a valid 11-digit BD mobile number (e.g. 017XXXXXXXX)'
+					t('enter_a_valid_11digit_bd_mobile_number_eg_017xxxxx')
 				);
 				return;
 			}
@@ -454,9 +448,7 @@
 			const cleanNum = normalizeDigits(accountNumber).replace(/[\s-]/g, '');
 			if (!/^01[3-9]\d{8,9}$/.test(cleanNum)) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন (যেমন: 017XXXXXXXXX)'
-						: 'Enter a valid 11 or 12-digit Rocket number'
+					t('enter_a_valid_11_or_12digit_rocket_number')
 				);
 				return;
 			}
@@ -464,25 +456,21 @@
 		} else if (selectedMethod === 'bank') {
 			if (!bankName.trim()) {
 				toast.error(
-					i18n.isBangla ? 'ব্যাংকের নাম লিখুন' : 'Please enter your bank name'
+					t('please_enter_your_bank_name')
 				);
 				return;
 			}
 			const cleanAcc = normalizeDigits(accountNumber).trim();
 			if (cleanAcc.length < 6) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)'
-						: 'Enter a valid bank account number (min 6 characters)'
+					t('enter_a_valid_bank_account_number_min_6_characters')
 				);
 				return;
 			}
 			accountNumber = cleanAcc;
 			if (!accountName.trim()) {
 				toast.error(
-					i18n.isBangla
-						? 'অ্যাকাউন্ট হোল্ডারের নাম লিখুন'
-						: 'Please enter the account holder name'
+					t('please_enter_the_account_holder_name')
 				);
 				return;
 			}
@@ -527,16 +515,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'পেআউট অনুরোধ ব্যর্থ হয়েছে' : 'Payout request failed')
+						(t('payout_request_failed'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				err instanceof ApiError && err.status > 0
 					? err.message
-					: i18n.isBangla
-						? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-						: 'Server connection error'
+					: t('server_connection_error')
 			);
 		} finally {
 			submitting = false;
@@ -561,16 +547,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel payout')
+						(t('failed_to_cancel_payout'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				err instanceof ApiError && err.status > 0
 					? err.message
-					: i18n.isBangla
-						? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-						: 'Server connection error'
+					: t('server_connection_error')
 			);
 		} finally {
 			cancelling = false;
@@ -588,7 +572,7 @@
 				if (copiedId === rowId) copiedId = null;
 			}, 1800);
 		} catch {
-			toast.error(i18n.isBangla ? 'কপি করা যায়নি' : 'Failed to copy');
+			toast.error(t('failed_to_copy'));
 		}
 	}
 
@@ -610,7 +594,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'পেআউট ও সেটলমেন্ট' : 'Payouts & Settlement'} | KAZI Merchant</title>
+	<title>{t('payouts_settlement')} | KAZI Merchant</title>
 </svelte:head>
 <svelte:window onkeydown={handleKeydown} />
 
@@ -634,9 +618,7 @@
 				<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
 				<div>
 					<p class="font-bold">
-						{i18n.isBangla
-							? 'কিছু তথ্য লোড করতে সমস্যা হয়েছে'
-							: 'Some payout data could not be loaded'}
+						{t('some_payout_data_could_not_be_loaded')}
 					</p>
 					<p class="opacity-90 mt-0.5">{loadError}</p>
 				</div>
@@ -650,7 +632,7 @@
 				class="rounded-xl text-xs font-bold border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-500/20 shrink-0 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin' : ''}" />
-				<span>{i18n.isBangla ? 'পুনরায় চেষ্টা করুন' : 'Retry'}</span>
+				<span>{t('pm_retry')}</span>
 			</Button>
 		</div>
 	{/if}
@@ -707,12 +689,10 @@
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 				<div>
 					<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<span>{i18n.isBangla ? 'নতুন উত্তোলন অনুরোধ' : 'New Payout Request'}</span>
+						<span>{t('new_payout_request')}</span>
 					</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla
-							? 'পেমেন্ট মাধ্যম বেছে নিন, পরিমাণ লিখুন এবং লাইভ ফি ও নেট প্রাপ্য দেখে নিশ্চিত করুন'
-							: 'Choose your payout channel, enter the amount, and review live fees before confirming'}
+						{t('choose_your_payout_channel_enter_the_amount_and_re')}
 					</p>
 				</div>
 				<span

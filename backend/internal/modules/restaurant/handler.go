@@ -36,6 +36,7 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Get("/nearby", h.GetNearby)
 	r.Get("/search", h.SearchMerchants)
 	r.Get("/search/products", h.SearchProducts)
+	r.Get("/search/trending", h.GetTrending)
 	r.Post("/search/image", h.SearchByImage)
 	r.Get("/categories", h.GetMerchantCategories)
 	r.Get("/cuisines", h.GetMerchantCategories)
@@ -715,6 +716,35 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	response.Success(w, http.StatusOK, "Product search results", result)
+}
+
+// GetTrending returns the most-ordered dishes and the most-ordered nearby merchants.
+// Query: lat, lng (required), radius_km, days, limit.
+func (h *RestaurantHandler) GetTrending(w http.ResponseWriter, r *http.Request) {
+	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	if err1 != nil || err2 != nil {
+		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required | সঠিক অক্ষাংশ (lat) ও দ্রাঘিমাংশ (lng) আবশ্যক")
+		return
+	}
+	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+
+	svc, ok := h.service.(interface {
+		Trending(ctx context.Context, lat, lng, radiusKm float64, days, limit int) (*TrendingResult, error)
+	})
+	if !ok {
+		response.Error(w, http.StatusNotImplemented, "Trending is not available | ট্রেন্ডিং তথ্য পাওয়া যাচ্ছে না")
+		return
+	}
+	result, err := svc.Trending(r.Context(), lat, lng, radiusKm, days, limit)
+	if err != nil {
+		restoFixFail(w, "GetTrending", err, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	response.Success(w, http.StatusOK, "Trending", result)
 }
 
 // SearchByImage accepts a multipart image upload, identifies food using Claude AI,

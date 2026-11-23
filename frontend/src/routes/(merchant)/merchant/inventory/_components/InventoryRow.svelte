@@ -14,7 +14,7 @@
 		Infinity as InfinityIcon,
 		Boxes
 	} from 'lucide-svelte';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { tr } from '../../_lib/format';
 	import {
 		REASONS,
@@ -90,7 +90,7 @@
 		const ok = await onsave(
 			item,
 			payload,
-			enableTrack ? tr('Stock tracking started', 'স্টক ট্র্যাকিং চালু হয়েছে') : tr('Stock updated', 'স্টক আপডেট হয়েছে')
+			enableTrack ? t('stock_tracking_started') : t('stock_updated')
 		);
 		if (ok) cancel();
 	}
@@ -114,7 +114,7 @@
 			class="w-4 h-4 accent-[#5B4DFF] cursor-pointer"
 			checked={selected}
 			onchange={(e) => onselect(e.currentTarget.checked)}
-			aria-label={tr('Select', 'নির্বাচন')}
+			aria-label={t('select')}
 		/>
 	</td>
 
@@ -128,19 +128,19 @@
 	<td class="{td} whitespace-nowrap">
 		{#if oos}
 			<Badge class="border text-[10px] font-bold bg-rose-100 text-rose-700 border-rose-200">
-				<Ban class="w-3 h-3 mr-1" />{tr('Out of stock', 'স্টক আউট')}
+				<Ban class="w-3 h-3 mr-1" />{t('out_of_stock')}
 			</Badge>
 		{:else if low}
 			<Badge class="border text-[10px] font-bold bg-amber-100 text-amber-700 border-amber-200">
-				{formatNumber(item.stock_quantity)} {tr('left', 'বাকি')}
+				{formatNumber(item.stock_quantity)} {t('minv_badge_low')}
 			</Badge>
 		{:else if !item.track_stock}
 			<Badge class="border text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200">
-				<InfinityIcon class="w-3 h-3 mr-1" />{tr('Unlimited', 'আনলিমিটেড')}
+				<InfinityIcon class="w-3 h-3 mr-1" />{t('minv_badge_unlimited')}
 			</Badge>
 		{:else}
 			<Badge class="border text-[10px] font-bold bg-emerald-100 text-emerald-700 border-emerald-200">
-				{tr('In stock', 'স্টকে আছে')}
+				{t('in_stock')}
 			</Badge>
 		{/if}
 	</td>
@@ -172,7 +172,7 @@
 						class="w-8 h-8 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
 						onclick={() => setDraft(draft - 1)}
 						disabled={busy || draft <= 0}
-						aria-label={tr('Decrease', 'কমান')}
+						aria-label={t('decrease')}
 					>
 						<Minus class="w-3.5 h-3.5" />
 					</button>
@@ -185,14 +185,14 @@
 						oninput={(e) => setDraft(Number(e.currentTarget.value))}
 						onkeydown={onKey}
 						disabled={busy}
-						aria-label={tr('Quantity', 'পরিমাণ')}
+						aria-label={t('minv_field_qty')}
 					/>
 					<button
 						type="button"
 						class="w-8 h-8 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-40"
 						onclick={() => setDraft(draft + 1)}
 						disabled={busy}
-						aria-label={tr('Increase', 'বাড়ান')}
+						aria-label={t('increase')}
 					>
 						<Plus class="w-3.5 h-3.5" />
 					</button>
@@ -205,7 +205,7 @@
 							value={reason}
 							onchange={(e) => (reasonSel = e.currentTarget.value as StockReason)}
 							disabled={busy}
-							aria-label={tr('Reason', 'কারণ')}
+							aria-label={t('minv_field_reason')}
 						>
 							{#each REASONS as r (r)}
 								<option value={r}>{reasonLabel(r)}</option>
@@ -217,7 +217,7 @@
 						class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#5B4DFF] text-white hover:bg-[#4a3ee6] cursor-pointer disabled:opacity-60"
 						onclick={save}
 						disabled={busy}
-						aria-label={tr('Save', 'সেভ')}
+						aria-label={t('minv_threshold_save')}
 					>
 						{#if busy}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Check class="w-4 h-4" />{/if}
 					</button>
@@ -226,7 +226,7 @@
 						class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer"
 						onclick={cancel}
 						disabled={busy}
-						aria-label={tr('Cancel', 'বাতিল')}
+						aria-label={t('pm_cancel')}
 					>
 						<X class="w-4 h-4" />
 					</button>
@@ -242,7 +242,7 @@
 				disabled={busy}
 			>
 				<Boxes class="w-3.5 h-3.5 text-[#5B4DFF]" />
-				{tr('Track stock', 'স্টক ট্র্যাক করুন')}
+				{t('track_stock')}
 			</button>
 		{/if}
 	</td>
@@ -251,7 +251,7 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger
 				class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-				aria-label={tr('Actions', 'অ্যাকশন')}
+				aria-label={t('actions')}
 			>
 				<MoreVertical class="w-4 h-4" />
 			</DropdownMenu.Trigger>
@@ -259,33 +259,33 @@
 				{#if item.track_stock}
 					<DropdownMenu.Item
 						onSelect={() =>
-							onsave(item, { product_id: item.id, change_qty: 10, reason: 'restock', notes: 'Quick +10 restock' }, tr('+10 added', '+১০ যুক্ত হয়েছে'))}
+							onsave(item, { product_id: item.id, change_qty: 10, reason: 'restock', notes: 'Quick +10 restock' }, t('10_added'))}
 					>
-						<PackagePlus class="w-3.5 h-3.5" /> {tr('Add +10', '+১০ রিস্টক')}
+						<PackagePlus class="w-3.5 h-3.5" /> {t('add_10')}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						onSelect={() =>
-							onsave(item, { product_id: item.id, change_qty: 50, reason: 'restock', notes: 'Quick +50 restock' }, tr('+50 added', '+৫০ যুক্ত হয়েছে'))}
+							onsave(item, { product_id: item.id, change_qty: 50, reason: 'restock', notes: 'Quick +50 restock' }, t('50_added'))}
 					>
-						<PackagePlus class="w-3.5 h-3.5" /> {tr('Add +50', '+৫০ রিস্টক')}
+						<PackagePlus class="w-3.5 h-3.5" /> {t('add_50')}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						onSelect={() =>
-							onsave(item, { product_id: item.id, set_qty: 0, track_stock: true, reason: 'manual', notes: 'Marked out of stock' }, tr('Marked out of stock', 'স্টক আউট করা হয়েছে'))}
+							onsave(item, { product_id: item.id, set_qty: 0, track_stock: true, reason: 'manual', notes: 'Marked out of stock' }, t('marked_out_of_stock'))}
 					>
-						<Ban class="w-3.5 h-3.5" /> {tr('Mark out of stock', 'স্টক আউট করুন')}
+						<Ban class="w-3.5 h-3.5" /> {t('mark_out_of_stock')}
 					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 				{/if}
 				<DropdownMenu.Item onSelect={() => onlogs(item)}>
-					<History class="w-3.5 h-3.5" /> {tr('History', 'ইতিহাস')}
+					<History class="w-3.5 h-3.5" /> {t('history')}
 				</DropdownMenu.Item>
 				{#if item.track_stock}
 					<DropdownMenu.Item
 						onSelect={() =>
-							onsave(item, { product_id: item.id, track_stock: false, reason: 'manual', notes: 'Stopped tracking' }, tr('Tracking stopped', 'ট্র্যাকিং বন্ধ হয়েছে'))}
+							onsave(item, { product_id: item.id, track_stock: false, reason: 'manual', notes: 'Stopped tracking' }, t('tracking_stopped'))}
 					>
-						<InfinityIcon class="w-3.5 h-3.5" /> {tr('Stop tracking (unlimited)', 'ট্র্যাকিং বন্ধ (আনলিমিটেড)')}
+						<InfinityIcon class="w-3.5 h-3.5" /> {t('stop_tracking_unlimited')}
 					</DropdownMenu.Item>
 				{/if}
 			</DropdownMenu.Content>

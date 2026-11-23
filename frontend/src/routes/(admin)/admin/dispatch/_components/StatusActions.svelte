@@ -4,7 +4,7 @@
 	import { entityRef, isTerminal, nextActions } from '../_lib/helpers';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 	import type { DispatchItem, EntityType } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -46,10 +46,10 @@
 			disabled={busy}
 			class="{btn} border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60 font-bold cursor-pointer"
 			aria-label={isBn ? `${ref} — বাতিল করুন` : `${ref} — cancel`}
-			title={isBn ? 'বাতিল করুন' : 'Cancel'}
+			title={t('cancel')}
 		>
 			<XCircle class={icon} />
-			<span class="ml-1">{isBn ? 'বাতিল' : 'Cancel'}</span>
+			<span class="ml-1">{t('cancel')}</span>
 		</Button>
 	</div>
 {/if}

@@ -15,8 +15,9 @@
 		ZoomIn,
 		ZoomOut
 	} from 'lucide-svelte';
-	import { userLocation, POPULAR_HUBS, type SavedAddress } from '$lib/stores/location.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { userLocation, type SavedAddress, type PlaceSuggestion } from '$lib/stores/location.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -43,10 +44,19 @@
 	let isMapMoving = $state(false);
 
 	// Address search autocomplete suggestions
-	let suggestions = $state<Array<{ display_name: string; lat: number; lon: number }>>([]);
+	let suggestions = $state<PlaceSuggestion[]>([]);
 	let isSearching = $state(false);
+	let searchError = $state('');
+	let searchedOnce = $state(false);
+	let searchAbort: AbortController | null = null;
+	// Area name of the place picked from the suggestions (kept when the map settles there).
+	let selectedArea = $state('');
+	// Skip the reverse lookup after flying to a picked place, so its clean name stays.
+	let skipNextReverse = false;
 	let searchDebounceTimer: any = null;
 	let moveDebounceTimer: any = null;
+	/** True while the user is actively typing a search query (between first keystroke and results arriving). */
+	let userIsTypingSearch = $state(false);
 
 	function handleClose() {
 		isOpen = false;
@@ -145,13 +155,18 @@
 
 			// Debounce reverse geocoding
 			if (moveDebounceTimer) clearTimeout(moveDebounceTimer);
+			if (skipNextReverse) {
+				skipNextReverse = false;
+				return;
+			}
 			moveDebounceTimer = setTimeout(() => {
+				selectedArea = '';
 				fetchReverseGeocode(center.lat, center.lng);
 			}, 400);
 		});
 
-		// Initial geocode if address not yet set
-		if (!displayAddress || displayAddress === 'ধানমন্ডি, ঢাকা' || displayAddress === 'Dhanmondi, Dhaka') {
+		// Initial lookup when no real place is known yet
+		if (!userLocation.locationDetected || !displayAddress) {
 			fetchReverseGeocode(currentCenterLat, currentCenterLng);
 		}
 	}
@@ -163,7 +178,10 @@
 			const res = await userLocation.reverseGeocode(lat, lng);
 			if (res.address) {
 				displayAddress = res.address;
-				searchAddressQuery = res.address;
+				// Only update the search input if user is NOT actively typing/searching
+				if (!userIsTypingSearch) {
+					searchAddressQuery = res.address;
+				}
 			}
 			return res;
 		} catch (err) {
@@ -177,12 +195,12 @@
 	// Browser GPS Locate Me
 	function handleLocateMe() {
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			toast.error(i18n.isBangla ? 'আপনার ব্রাউজারে জিপিএস সুবিধা উপলব্ধ নেই।' : 'GPS is not supported in your browser.');
+			toast.error(t('gps_is_not_supported_in_your_browser'));
 			return;
 		}
 
 		isLocating = true;
-		toast.info(i18n.isBangla ? 'আপনার বর্তমান অবস্থান শনাক্ত করা হচ্ছে...' : 'Detecting your current location...');
+		toast.info(t('detecting_your_current_location'));
 
 		userLocation.startAutoLocation(
 			(loc) => {
@@ -191,6 +209,8 @@
 				currentCenterLng = loc.lng;
 				displayAddress = loc.address;
 				searchAddressQuery = loc.address;
+				selectedArea = loc.area;
+				skipNextReverse = true;
 				if (mapInstance) {
 					mapInstance.flyTo([loc.lat, loc.lng], 16, { duration: 1.0 });
 				} else {
@@ -201,8 +221,14 @@
 			(err) => {
 				isLocating = false;
 				console.warn('Geolocation error:', err);
-				toast.error(i18n.isBangla ? 'লাইভ লোকেশন পাওয়া যায়নি। ম্যাপে আপনার লোকেশন নির্বাচন করুন।' : 'Could not get live location. Please select your location on the map.');
-			}
+				const denied = (err as GeolocationPositionError)?.code === 1;
+				toast.error(
+					denied
+						? t('location_permission_is_off_allow_it_in_your_browse')
+						: t('could_not_get_your_live_location_search_your_area')
+				);
+			},
+			{ apply: false }
 		);
 	}
 
@@ -210,49 +236,55 @@
 	function handleAddressInput(e: Event) {
 		const q = (e.target as HTMLInputElement).value;
 		searchAddressQuery = q;
+		searchError = '';
+		userIsTypingSearch = true;
 
 		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		searchAbort?.abort();
 
-		if (!q || q.trim().length < 3) {
+		if (!q || q.trim().length < 2) {
 			suggestions = [];
 			isSearching = false;
+			searchedOnce = false;
+			userIsTypingSearch = false;
 			return;
 		}
 
 		isSearching = true;
 		searchDebounceTimer = setTimeout(async () => {
+			searchDebounceTimer = null;
+			const controller = new AbortController();
+			searchAbort = controller;
 			try {
-				const encoded = encodeURIComponent(q + ', Bangladesh');
-				const res = await fetch(
-					`https://nominatim.openstreetmap.org/search?format=json&q=${encoded}&countrycodes=bd&limit=5&addressdetails=1`,
-					{ headers: { 'Accept-Language': i18n.isBangla ? 'bn,en;q=0.8' : 'en,bn;q=0.8' } }
-				);
-				if (res.ok) {
-					const data = await res.json();
-					suggestions = data.map((item: any) => ({
-						display_name: item.display_name,
-						lat: parseFloat(item.lat),
-						lon: parseFloat(item.lon)
-					}));
-				}
-			} catch (err) {
-				console.warn('Search geocode error', err);
+				const found = await userLocation.searchPlaces(q, { bangla: i18n.isBangla, signal: controller.signal });
+				if (controller.signal.aborted) return;
+				suggestions = found;
+				searchedOnce = true;
+			} catch (err: any) {
+				if (err?.name === 'AbortError' || controller.signal.aborted) return;
+				console.warn('Place search error', err);
+				suggestions = [];
+				searchError = t('cannot_reach_the_location_service_check_your_inter');
 			} finally {
-				isSearching = false;
+				if (!controller.signal.aborted) isSearching = false;
 			}
-		}, 350);
+		}, 300);
 	}
 
 	// Select a suggested address
-	function selectSuggestion(item: { display_name: string; lat: number; lon: number }) {
-		searchAddressQuery = item.display_name;
-		displayAddress = item.display_name;
+	function selectSuggestion(item: PlaceSuggestion) {
+		searchAddressQuery = item.address;
+		displayAddress = item.address;
+		selectedArea = item.area;
 		currentCenterLat = item.lat;
-		currentCenterLng = item.lon;
+		currentCenterLng = item.lng;
 		suggestions = [];
+		searchedOnce = false;
+		userIsTypingSearch = false;
 
 		if (mapInstance) {
-			mapInstance.flyTo([item.lat, item.lon], 17, { duration: 1.2 });
+			skipNextReverse = true;
+			mapInstance.flyTo([item.lat, item.lng], 17, { duration: 1.2 });
 		}
 	}
 
@@ -267,8 +299,9 @@
 
 	// Confirm & Select Location ("FIND RESTAURANTS")
 	function confirmLocation() {
-		const finalAddress = displayAddress || searchAddressQuery || 'Dhanmondi, Dhaka';
-		const area = userLocation.extractAreaFromAddress(finalAddress);
+		const finalAddress =
+			displayAddress || searchAddressQuery || `${currentCenterLat.toFixed(5)}, ${currentCenterLng.toFixed(5)}`;
+		const area = selectedArea || userLocation.extractAreaFromAddress(finalAddress);
 
 		userLocation.setLocation(finalAddress, currentCenterLat, currentCenterLng, area);
 
@@ -290,25 +323,15 @@
 		handleClose();
 	}
 
-	// Quick Select Hub
-	function selectHub(hub: { name: string; lat: number; lng: number }) {
-		const fullAddress = hub.name.includes('Dhaka') || hub.name.includes('Nilphamari') || hub.name.includes('Rangpur') || hub.name.includes('ঢাকা')
-			? hub.name
-			: `${hub.name}, Bangladesh`;
-		userLocation.setLocation(fullAddress, hub.lat, hub.lng, hub.name);
-		if (onLocationChange) {
-			onLocationChange(fullAddress, hub.lat, hub.lng);
-		}
-		toast.success(i18n.isBangla ? `ডেলিভারি লোকেশন "${hub.name}" সেট করা হয়েছে!` : `Delivery location set to "${hub.name}"!`);
-		handleClose();
-	}
-
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
 			untrack(() => {
+				selectedArea = '';
 				openMapView();
-				handleLocateMe();
+				if (auth.isLoggedIn) userLocation.loadServerAddresses();
+				// Only look up GPS when no place is known yet; never override a chosen place.
+				if (!userLocation.locationDetected) handleLocateMe();
 			});
 		} else {
 			document.body.style.overflow = '';
@@ -395,21 +418,21 @@
 						</div>
 						<div>
 							<div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-								{i18n.isBangla ? 'বর্তমান অবস্থান ব্যবহার করুন (GPS)' : 'Use Current Location (GPS)'}
+								{t('use_current_location_gps')}
 							</div>
 							<div class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500">
-								{i18n.isBangla ? 'আপনার বর্তমান ডিভাইস লোকেশন স্বয়ংক্রিয়ভাবে শনাক্ত হবে' : 'Automatically detect your current device location'}
+								{t('automatically_detect_your_current_device_location')}
 							</div>
 						</div>
 					</div>
-					<span class="text-xs font-bold text-[#00EB79]">{i18n.isBangla ? 'ব্যবহার করুন' : 'Use'} &rarr;</span>
+					<span class="text-xs font-bold text-[#00EB79]">{t('use')} &rarr;</span>
 				</button>
 
 				<!-- 3. Saved Addresses Section -->
 				{#if userLocation.savedAddresses.length > 0}
 					<div class="space-y-2 pt-1">
 						<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-							{i18n.isBangla ? 'সংরক্ষিত ঠিকানা' : 'Saved Addresses'}
+							{t('saved_addresses')}
 						</div>
 						{#each userLocation.savedAddresses as addr}
 							<div
@@ -433,7 +456,7 @@
 										<div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
 											<span>{addr.label}</span>
 											{#if userLocation.address === addr.address}
-												<span class="text-[10px] bg-[#00EB79] text-[#04110D] px-1.5 py-0.2 rounded-full font-semibold">{i18n.isBangla ? 'বর্তমান' : 'Current'}</span>
+												<span class="text-[10px] bg-[#00EB79] text-[#04110D] px-1.5 py-0.2 rounded-full font-semibold">{t('current')}</span>
 											{/if}
 										</div>
 										<div class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 truncate">{addr.address}</div>
@@ -447,33 +470,13 @@
 									}}
 									class="text-[11px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-300 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 shrink-0"
 								>
-									{i18n.isBangla ? 'এডিট' : 'Edit'}
+									{t('edit')}
 								</button>
 							</div>
 						{/each}
 					</div>
 				{/if}
 
-				<!-- 4. Popular Hubs Section -->
-				<div class="space-y-2 pt-1">
-					<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
-						{i18n.isBangla ? 'জনপ্রিয় ডেলিভারি এলাকা' : 'Popular Delivery Hubs'}
-					</div>
-					<div class="grid grid-cols-2 gap-2">
-						{#each POPULAR_HUBS as hub}
-							<button
-								type="button"
-								onclick={() => selectHub(hub)}
-								class="p-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-bold transition-all cursor-pointer {userLocation.areaName === hub.name ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700/80'}"
-							>
-								<span class="truncate">{hub.name}</span>
-								{#if userLocation.areaName === hub.name}
-									<Check class="w-3.5 h-3.5 shrink-0" />
-								{/if}
-							</button>
-						{/each}
-					</div>
-				</div>
 			</div>
 		{/if}
 
@@ -514,13 +517,13 @@
 			</div>
 
 			<!-- Search / Address Input Bar (Matching Image 2) -->
-			<div class="p-3 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 relative shrink-0">
+			<div class="p-3 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 relative shrink-0 z-[1100]">
 				<div class="relative flex items-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 focus-within:border-[#00EB79] focus-within:ring-2 focus-within:ring-[#00EB79]/20 px-3 py-2 shadow-xs transition-all">
 					<input
 						type="text"
 						value={searchAddressQuery}
 						oninput={handleAddressInput}
-						placeholder={i18n.isBangla ? 'আপনার ঠিকানা লিখুন...' : 'Enter your address...'}
+						placeholder={t('enter_your_address')}
 						class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:text-slate-500 focus:outline-none pr-2"
 					/>
 
@@ -535,54 +538,38 @@
 						class="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-[#00EB79] py-1 px-2.5 rounded-xl hover:bg-slate-100 dark:bg-slate-800 transition-colors shrink-0 cursor-pointer border-l border-slate-200 dark:border-slate-700"
 					>
 						<Compass class="w-4 h-4 text-slate-700 dark:text-slate-300 {isLocating ? 'animate-spin' : ''}" />
-						<span class="whitespace-nowrap">{i18n.isBangla ? 'আমাকে খুঁজুন' : 'Locate me'}</span>
+						<span class="whitespace-nowrap">{t('locate_me')}</span>
 					</button>
-				</div>
-
-				<!-- Quick Location Chips (1-click jump for northern & key hubs) -->
-				<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none pt-2 pb-0.5">
-					<span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider shrink-0">
-						{i18n.isBangla ? 'দ্রুত হাব:' : 'Quick Hubs:'}
-					</span>
-					{#each [
-						{ name: 'Domar (Nilphamari)', nameBn: 'ডোমার (নীলফামারী)', lat: 26.1044, lng: 88.8354 },
-						{ name: 'Nilphamari Sadar', nameBn: 'নীলফামারী সদর', lat: 25.9318, lng: 88.8475 },
-						{ name: 'Debiganj', nameBn: 'দেবীগঞ্জ', lat: 26.1214, lng: 88.7591 },
-						{ name: 'Saidpur', nameBn: 'সৈয়দপুর', lat: 25.7787, lng: 88.8974 },
-						{ name: 'Rangpur', nameBn: 'রংপুর', lat: 25.7439, lng: 89.2752 },
-						{ name: 'Dhanmondi', nameBn: 'ধানমন্ডি', lat: 23.7461, lng: 90.3742 },
-						{ name: 'Gulshan', nameBn: 'গুলশান', lat: 23.7942, lng: 90.4045 }
-					] as chip}
-						<button
-							type="button"
-							onclick={() => {
-								currentCenterLat = chip.lat;
-								currentCenterLng = chip.lng;
-								if (mapInstance) {
-									mapInstance.flyTo([chip.lat, chip.lng], 16, { duration: 0.8 });
-								}
-								fetchReverseGeocode(chip.lat, chip.lng);
-							}}
-							class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all shrink-0 cursor-pointer {Math.abs(currentCenterLat - chip.lat) < 0.05 && Math.abs(currentCenterLng - chip.lng) < 0.05 ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'}"
-						>
-							📍 {i18n.isBangla ? chip.nameBn : chip.name}
-						</button>
-					{/each}
 				</div>
 
 				<!-- Suggestions Dropdown -->
 				{#if suggestions.length > 0}
-					<div class="absolute left-3 right-3 top-14 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-30 max-h-48 overflow-y-auto">
-						{#each suggestions as item}
+					<div class="absolute left-3 right-3 top-14 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-30 max-h-64 overflow-y-auto">
+						{#each suggestions as item (item.lat + ',' + item.lng + item.title)}
 							<button
 								type="button"
 								onclick={() => selectSuggestion(item)}
-								class="w-full px-3.5 py-2.5 text-left text-xs hover:bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex items-start gap-2 text-slate-700 dark:text-slate-300 transition-colors"
+								class="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex items-start gap-2.5 transition-colors cursor-pointer"
 							>
-								<MapPin class="w-3.5 h-3.5 text-[#00EB79] mt-0.5 shrink-0" />
-								<span class="line-clamp-2">{item.display_name}</span>
+								<MapPin class="w-4 h-4 text-[#00EB79] mt-0.5 shrink-0" />
+								<span class="min-w-0">
+									<span class="block text-xs font-bold text-slate-900 dark:text-white truncate">{item.title}</span>
+									{#if item.subtitle}
+										<span class="block text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.subtitle}</span>
+									{/if}
+								</span>
 							</button>
 						{/each}
+					</div>
+				{:else if searchError}
+					<div class="absolute left-3 right-3 top-14 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 rounded-2xl border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-semibold z-30">
+						{searchError}
+					</div>
+				{:else if searchedOnce && !isSearching && searchAddressQuery.trim().length >= 2}
+					<div class="absolute left-3 right-3 top-14 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 rounded-2xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs z-30">
+						{i18n.isBangla
+							? `"${searchAddressQuery.trim()}" নামে কোনো জায়গা পাওয়া যায়নি। কাছের বাজার বা উপজেলার নাম লিখুন, অথবা ম্যাপে পিন সরান।`
+							: `No place found for "${searchAddressQuery.trim()}". Try a nearby market or upazila name, or move the map pin.`}
 					</div>
 				{/if}
 			</div>
@@ -599,9 +586,9 @@
 						<div class="bg-[#244f77] text-white text-[11px] sm:text-xs font-bold px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-1.5 whitespace-nowrap {isMapMoving ? 'opacity-70 scale-95' : 'opacity-100 scale-100'} transition-all">
 							{#if isGeocoding}
 								<Loader2 class="w-3 h-3 animate-spin text-white" />
-								<span>{i18n.isBangla ? 'ঠিকানা খোঁজা হচ্ছে...' : 'Finding address...'}</span>
+								<span>{t('finding_address')}</span>
 							{:else}
-								<span>{i18n.isBangla ? 'এখানে ডেলিভারি করা হবে' : "We'll deliver here"}</span>
+								<span>{t('well_deliver_here')}</span>
 							{/if}
 						</div>
 
@@ -655,7 +642,7 @@
 				<div class="absolute bottom-3 left-3 right-16 z-[1000] pointer-events-none">
 					<div class="bg-white dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/90 shadow-md text-slate-800 text-[11px] font-semibold truncate flex items-center gap-1.5">
 						<MapPin class="w-3 h-3 text-[#00EB79] shrink-0" />
-						<span class="truncate">{displayAddress || (i18n.isBangla ? 'অবস্থান নির্বাচন করা হচ্ছে...' : 'Selecting location...')}</span>
+						<span class="truncate">{displayAddress || (t('selecting_location'))}</span>
 					</div>
 				</div>
 			</div>

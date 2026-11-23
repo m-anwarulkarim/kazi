@@ -244,11 +244,11 @@
 
 	async function handleSave() {
 		if (!formTitle.trim()) {
-			toast.error(isBn ? 'ভিডিও শিরোনাম (ইংরেজি) দেওয়া আবশ্যক' : 'Title is required');
+			toast.error(t('title_is_required'));
 			return;
 		}
 		if (!formVideoUrl.trim()) {
-			toast.error(isBn ? 'ভিডিও URL দেওয়া আবশ্যক' : 'Video URL is required');
+			toast.error(t('video_url_is_required'));
 			return;
 		}
 
@@ -297,7 +297,7 @@
 			if (isEditing) {
 				const res = await api.put(`/admin/tutorials/${formId}`, payload);
 				if (res.success) {
-					toast.success(isBn ? 'টিউটোরিয়াল সফলভাবে আপডেট করা হয়েছে' : 'Tutorial updated successfully');
+					toast.success(t('tutorial_updated_successfully'));
 					showModal = false;
 					await fetchTutorials();
 				} else {
@@ -306,7 +306,7 @@
 			} else {
 				const res = await api.post('/admin/tutorials', payload);
 				if (res.success) {
-					toast.success(isBn ? 'নতুন টিউটোরিয়াল যুক্ত করা হয়েছে' : 'Tutorial created successfully');
+					toast.success(t('tutorial_created_successfully'));
 					showModal = false;
 					await fetchTutorials();
 				} else {
@@ -325,7 +325,7 @@
 			const res = await api.patch<{ id: string; is_active: boolean }>(`/admin/tutorials/${tut.id}/toggle`, {});
 			if (res.success && res.data) {
 				tut.is_active = res.data.is_active;
-				toast.success(tut.is_active ? (isBn ? 'টিউটোরিয়াল চালু করা হয়েছে' : 'Tutorial activated') : (isBn ? 'টিউটোরিয়াল বন্ধ করা হয়েছে' : 'Tutorial deactivated'));
+				toast.success(tut.is_active ? (t('tutorial_activated')) : (t('tutorial_deactivated')));
 			} else {
 				toast.error(res.message || 'Failed to toggle status');
 			}
@@ -341,7 +341,7 @@
 		try {
 			const res = await api.delete(`/admin/tutorials/${tut.id}`);
 			if (res.success) {
-				toast.success(isBn ? 'টিউটোরিয়াল মুছে ফেলা হয়েছে' : 'Tutorial deleted');
+				toast.success(t('tutorial_deleted'));
 				tutorials = tutorials.filter((t) => t.id !== tut.id);
 				stats.total_videos = Math.max(0, stats.total_videos - 1);
 			} else {
@@ -366,28 +366,26 @@
 					<Video class="w-6 h-6" />
 				</div>
 				<h1 class="text-2xl md:text-3xl font-bold tracking-tight">
-					{isBn ? 'ভিডিও একাডেমি ও টিউটোরিয়াল কন্ট্রোল' : 'Video Tutorials & Academy Hub'}
+					{t('video_tutorials_academy_hub')}
 				</h1>
 				<Badge variant="outline" class="bg-primary/5 text-primary border-primary/20 text-xs">
-					{isBn ? 'নতুন ফিচার' : 'NEW HUB'}
+					{t('new_hub')}
 				</Badge>
 			</div>
 			<p class="text-sm text-muted-foreground mt-1">
-				{isBn
-					? 'মার্চেন্ট এবং রাইডারদের জন্য প্রশিক্ষণ ভিডিও ও গাইড তৈরি, টার্গেট অডিয়েন্স ও পাবলিশিং কন্ট্রোল করুন'
-					: 'Create and publish training videos, micro-learning guides, and in-app action workflows for merchants and riders'}
+				{t('create_and_publish_training_videos_microlearning_g')}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-2">
 			<Button variant="outline" size="sm" onclick={fetchTutorials} disabled={loading} class="gap-1.5">
 				<RefreshCw class="w-4 h-4 {loading ? 'animate-spin' : ''}" />
-				<span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 
 			<Button onclick={openCreateModal} class="gap-1.5 bg-primary text-primary-foreground shadow-sm">
 				<Plus class="w-4 h-4" />
-				<span>{isBn ? 'নতুন ভিডিও যোগ করুন' : 'Add New Video'}</span>
+				<span>{t('add_new_video')}</span>
 			</Button>
 		</div>
 	</div>
@@ -396,49 +394,49 @@
 	<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
 		<div class="p-4 rounded-2xl border border-border/60 bg-card shadow-sm space-y-1">
 			<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-				{isBn ? 'মোট টিউটোরিয়াল' : 'Total Videos'}
+				{t('total_videos')}
 			</span>
 			<div class="text-2xl font-bold text-foreground">
 				{formatNumber(stats.total_videos)}
 			</div>
 			<span class="text-xs text-muted-foreground flex items-center gap-1">
-				<Layers class="w-3.5 h-3.5 text-primary" /> {isBn ? 'সিস্টেম ভান্ডারে সংরক্ষিত' : 'In library'}
+				<Layers class="w-3.5 h-3.5 text-primary" /> {t('in_library')}
 			</span>
 		</div>
 
 		<div class="p-4 rounded-2xl border border-border/60 bg-card shadow-sm space-y-1">
 			<span class="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
-				<Store class="w-3.5 h-3.5" /> {isBn ? 'মার্চেন্ট একাডেমি' : 'Merchant Academy'}
+				<Store class="w-3.5 h-3.5" /> {t('merchant_academy')}
 			</span>
 			<div class="text-2xl font-bold text-foreground">
 				{formatNumber(stats.merchant_videos)}
 			</div>
 			<span class="text-xs text-muted-foreground">
-				{isBn ? 'রেস্তোরাঁ ও শপ পার্টনার' : 'Stores & Kitchens'}
+				{t('stores_kitchens')}
 			</span>
 		</div>
 
 		<div class="p-4 rounded-2xl border border-border/60 bg-card shadow-sm space-y-1">
 			<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-				<Bike class="w-3.5 h-3.5" /> {isBn ? 'রাইডার একাডেমি' : 'Rider Academy'}
+				<Bike class="w-3.5 h-3.5" /> {t('rider_academy')}
 			</span>
 			<div class="text-2xl font-bold text-foreground">
 				{formatNumber(stats.rider_videos)}
 			</div>
 			<span class="text-xs text-muted-foreground">
-				{isBn ? 'ডেলিভারি পার্টনার ও বাইকার' : 'Fleet & Drivers'}
+				{t('fleet_drivers')}
 			</span>
 		</div>
 
 		<div class="p-4 rounded-2xl border border-border/60 bg-card shadow-sm space-y-1">
 			<span class="text-xs font-medium text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1">
-				<Eye class="w-3.5 h-3.5" /> {isBn ? 'মোট ভিউজ' : 'Total Views'}
+				<Eye class="w-3.5 h-3.5" /> {t('total_views_81')}
 			</span>
 			<div class="text-2xl font-bold text-foreground">
 				{formatNumber(stats.total_views)}
 			</div>
 			<span class="text-xs text-muted-foreground">
-				{isBn ? 'পার্টনারদের দেখা হয়েছে' : 'Partner watches'}
+				{t('partner_watches')}
 			</span>
 		</div>
 	</div>
@@ -451,19 +449,19 @@
 				class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all {filterAudience === 'all' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
 				onclick={() => (filterAudience = 'all')}
 			>
-				{isBn ? 'সব অডিয়েন্স' : 'All Audience'}
+				{t('all_audience')}
 			</button>
 			<button
 				class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all {filterAudience === 'merchant' ? 'bg-card text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
 				onclick={() => (filterAudience = 'merchant')}
 			>
-				{isBn ? 'মার্চেন্ট' : 'Merchants'}
+				{t('merchants')}
 			</button>
 			<button
 				class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all {filterAudience === 'rider' ? 'bg-card text-emerald-600 dark:text-emerald-400 shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
 				onclick={() => (filterAudience = 'rider')}
 			>
-				{isBn ? 'রাইডার' : 'Riders'}
+				{t('riders')}
 			</button>
 		</div>
 
@@ -473,28 +471,28 @@
 				bind:value={filterCategory}
 				class="text-xs bg-muted/40 border border-border/60 rounded-xl px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 			>
-				<option value="all">{isBn ? 'সব ক্যাটাগরি' : 'All Categories'}</option>
-				<option value="operations">{isBn ? 'অপারেশনস ও KDS' : 'Operations & KDS'}</option>
-				<option value="finance">{isBn ? 'পেআউট ও ফিন্যান্স' : 'Finance & Payouts'}</option>
-				<option value="safety">{isBn ? 'নিরাপত্তা ও হাইজিন' : 'Safety & Policy'}</option>
-				<option value="features">{isBn ? 'নতুন ফিচার ও টুলস' : 'Features & Tools'}</option>
-				<option value="onboarding">{isBn ? 'অনবোর্ডিং ও শুরু' : 'Onboarding & Getting Started'}</option>
+				<option value="all">{t('all_categories')}</option>
+				<option value="operations">{t('operations_kds')}</option>
+				<option value="finance">{t('finance_payouts')}</option>
+				<option value="safety">{t('safety_policy')}</option>
+				<option value="features">{t('features_tools')}</option>
+				<option value="onboarding">{t('onboarding_getting_started')}</option>
 			</select>
 
 			<select
 				bind:value={filterStatus}
 				class="text-xs bg-muted/40 border border-border/60 rounded-xl px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 			>
-				<option value="all">{isBn ? 'সব স্ট্যাটাস' : 'All Status'}</option>
-				<option value="active">{isBn ? 'সক্রিয় (Active)' : 'Active'}</option>
-				<option value="inactive">{isBn ? 'নিষ্ক্রিয় (Inactive)' : 'Inactive'}</option>
+				<option value="all">{t('admin_filter_all_status')}</option>
+				<option value="active">{t('active')}</option>
+				<option value="inactive">{t('inactive')}</option>
 			</select>
 
 			<div class="relative min-w-[200px]">
 				<Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					bind:value={searchQuery}
-					placeholder={isBn ? 'শিরোনাম বা কিওয়ার্ড সার্চ...' : 'Search tutorials...'}
+					placeholder={t('search_tutorials')}
 					class="pl-8 text-xs h-8 rounded-xl bg-background"
 				/>
 			</div>
@@ -505,24 +503,22 @@
 	{#if loading && tutorials.length === 0}
 		<div class="py-16 text-center text-muted-foreground space-y-2">
 			<RefreshCw class="w-8 h-8 animate-spin mx-auto text-primary opacity-60" />
-			<p class="text-sm">{isBn ? 'টিউটোরিয়াল লোড হচ্ছে...' : 'Loading tutorials...'}</p>
+			<p class="text-sm">{t('loading_tutorials')}</p>
 		</div>
 	{:else if filteredTutorials.length === 0}
 		<div class="py-16 text-center border border-dashed border-border/60 rounded-2xl bg-muted/20 space-y-3">
 			<Video class="w-12 h-12 text-muted-foreground mx-auto opacity-40" />
 			<div class="space-y-1">
 				<h3 class="font-medium text-foreground">
-					{isBn ? 'কোনো ভিডিও টিউটোরিয়াল পাওয়া যায়নি' : 'No tutorials found'}
+					{t('no_tutorials_found')}
 				</h3>
 				<p class="text-xs text-muted-foreground max-w-sm mx-auto">
-					{isBn
-						? 'আপনার বর্তমান ফিল্টারের সাথে মিলে এমন কোনো টিউটোরিয়াল পাওয়া যায়নি। ফিল্টার পরিবর্তন করুন বা নতুন ভিডিও যোগ করুন।'
-						: 'No video tutorials match the selected audience or category. Clear filters or add a new video.'}
+					{t('no_video_tutorials_match_the_selected_audience_or')}
 				</p>
 			</div>
 			<Button size="sm" onclick={openCreateModal} class="gap-1 text-xs">
 				<Plus class="w-3.5 h-3.5" />
-				<span>{isBn ? 'প্রথম টিউটোরিয়াল যোগ করুন' : 'Add First Video'}</span>
+				<span>{t('add_first_video')}</span>
 			</Button>
 		</div>
 	{:else}
@@ -559,7 +555,7 @@
 						{#if item.is_featured}
 							<div class="absolute top-2.5 left-2.5 bg-amber-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
 								<Sparkles class="w-3 h-3 fill-white" />
-								<span>{isBn ? 'ফিচার্ড' : 'FEATURED'}</span>
+								<span>{t('featured_82')}</span>
 							</div>
 						{/if}
 					</div>
@@ -573,17 +569,17 @@
 									{#if item.audience === 'merchant'}
 										<Badge variant="outline" class="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border-blue-200 text-[10px] py-0">
 											<Store class="w-3 h-3 mr-1" />
-											{isBn ? 'মার্চেন্ট' : 'Merchant'}
+											{t('comm_type_merchant')}
 										</Badge>
 									{:else if item.audience === 'rider'}
 										<Badge variant="outline" class="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 text-[10px] py-0">
 											<Bike class="w-3 h-3 mr-1" />
-											{isBn ? 'রাইডার' : 'Rider'}
+											{t('ord_rider_assigned_label')}
 										</Badge>
 									{:else}
 										<Badge variant="outline" class="bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border-purple-200 text-[10px] py-0">
 											<Globe class="w-3 h-3 mr-1" />
-											{isBn ? 'উভয় পার্টনার' : 'All Partners'}
+											{t('all_partners')}
 										</Badge>
 									{/if}
 
@@ -646,7 +642,7 @@
 									onCheckedChange={() => toggleTutorialStatus(item)}
 								/>
 								<span class="text-[11px] font-medium {item.is_active ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}">
-									{item.is_active ? (isBn ? 'সক্রিয়' : 'Active') : (isBn ? 'বন্ধ' : 'Inactive')}
+									{item.is_active ? (t('active')) : (t('inactive'))}
 								</span>
 							</div>
 
@@ -657,7 +653,7 @@
 									size="icon"
 									class="h-7 w-7 text-muted-foreground hover:text-foreground"
 									onclick={() => openPreview(item)}
-									title={isBn ? 'প্রিভিউ দেখুন' : 'Preview'}
+									title={t('preview')}
 								>
 									<Eye class="w-3.5 h-3.5" />
 								</Button>
@@ -666,7 +662,7 @@
 									size="icon"
 									class="h-7 w-7 text-muted-foreground hover:text-primary"
 									onclick={() => openEditModal(item)}
-									title={isBn ? 'এডিট করুন' : 'Edit'}
+									title={t('edit')}
 								>
 									<Edit3 class="w-3.5 h-3.5" />
 								</Button>
@@ -675,7 +671,7 @@
 									size="icon"
 									class="h-7 w-7 text-muted-foreground hover:text-destructive"
 									onclick={() => deleteTutorial(item)}
-									title={isBn ? 'মুছে ফেলুন' : 'Delete'}
+									title={t('delete')}
 								>
 									<Trash2 class="w-3.5 h-3.5" />
 								</Button>
@@ -700,8 +696,8 @@
 					</div>
 					<h2 class="text-lg font-bold">
 						{isEditing
-							? (isBn ? 'টিউটোরিয়াল তথ্য সংশোধন' : 'Edit Tutorial Video')
-							: (isBn ? 'নতুন ভিডিও টিউটোরিয়াল যোগ করুন' : 'Add New Video Tutorial')}
+							? (t('edit_tutorial_video'))
+							: (t('add_new_video_tutorial'))}
 					</h2>
 				</div>
 				<button
@@ -718,7 +714,7 @@
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ভিডিও সোর্স' : 'Video Platform'}
+							{t('video_platform')}
 						</label>
 						<select
 							bind:value={formVideoSource}
@@ -732,7 +728,7 @@
 
 					<div class="md:col-span-2">
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ভিডিও URL (YouTube Link)' : 'Video URL *'}
+							{t('video_url')}
 						</label>
 						<Input
 							bind:value={formVideoUrl}
@@ -750,7 +746,7 @@
 						<div class="text-xs space-y-0.5">
 							<span class="font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
 								<Check class="w-3.5 h-3.5" />
-								{isBn ? 'ইউটিউব আইডি ও থাম্বনেইল সনাক্ত হয়েছে' : 'YouTube ID & thumbnail extracted'}
+								{t('youtube_id_thumbnail_extracted')}
 							</span>
 							<p class="text-muted-foreground font-mono text-[10px]">{formVideoId}</p>
 						</div>
@@ -761,31 +757,31 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'টার্গেট অডিয়েন্স (কারা দেখতে পারবে)' : 'Audience *'}
+							{t('audience_83')}
 						</label>
 						<select
 							bind:value={formAudience}
 							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl px-3 py-2 text-foreground focus:ring-1 focus:ring-primary"
 						>
-							<option value="merchant">{isBn ? 'মার্চেন্ট পোর্টাল (Merchant Portal)' : 'Merchant Portal'}</option>
-							<option value="rider">{isBn ? 'রাইডার পোর্টাল (Rider App)' : 'Rider Portal'}</option>
-							<option value="all">{isBn ? 'উভয় পোর্টাল (Both Merchant & Rider)' : 'All Partners'}</option>
+							<option value="merchant">{t('merchant_portal')}</option>
+							<option value="rider">{t('rider_portal')}</option>
+							<option value="all">{t('all_partners')}</option>
 						</select>
 					</div>
 
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ক্যাটাগরি' : 'Category *'}
+							{t('category_84')}
 						</label>
 						<select
 							bind:value={formCategory}
 							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl px-3 py-2 text-foreground focus:ring-1 focus:ring-primary"
 						>
-							<option value="operations">{isBn ? 'অপারেশনস ও KDS' : 'Operations & KDS'}</option>
-							<option value="finance">{isBn ? 'পেআউট ও ফিন্যান্স' : 'Finance & Payouts'}</option>
-							<option value="safety">{isBn ? 'নিরাপত্তা ও হাইজিন' : 'Safety & Policy'}</option>
-							<option value="features">{isBn ? 'নতুন ফিচার ও টুলস' : 'Features & Tools'}</option>
-							<option value="onboarding">{isBn ? 'অনবোর্ডিং ও শুরু' : 'Onboarding & Getting Started'}</option>
+							<option value="operations">{t('operations_kds')}</option>
+							<option value="finance">{t('finance_payouts')}</option>
+							<option value="safety">{t('safety_policy')}</option>
+							<option value="features">{t('features_tools')}</option>
+							<option value="onboarding">{t('onboarding_getting_started')}</option>
 						</select>
 					</div>
 				</div>
@@ -794,13 +790,13 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ভিডিও শিরোনাম (English) *' : 'Title (English) *'}
+							{t('title_english')}
 						</label>
 						<Input bind:value={formTitle} placeholder="e.g. How to manage live KDS" class="text-xs rounded-xl" />
 					</div>
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ভিডিও শিরোনাম (বাংলা)' : 'Title (Bangla)'}
+							{t('title_bangla')}
 						</label>
 						<Input bind:value={formTitleBn} placeholder="যেমন: লাইভ KDS পরিচালনা গাইড" class="text-xs rounded-xl" />
 					</div>
@@ -810,7 +806,7 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'বিবরণ (English)' : 'Description (English)'}
+							{t('description_english')}
 						</label>
 						<textarea
 							bind:value={formDescription}
@@ -821,7 +817,7 @@
 					</div>
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'বিবরণ (বাংলা)' : 'Description (Bangla)'}
+							{t('description_bangla')}
 						</label>
 						<textarea
 							bind:value={formDescriptionBn}
@@ -836,19 +832,19 @@
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'সময়কাল (সেকেন্ড)' : 'Duration (Seconds)'}
+							{t('duration_seconds')}
 						</label>
 						<Input type="number" bind:value={formDurationSeconds} min="10" max="7200" class="text-xs rounded-xl" />
 					</div>
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ক্রম নম্বর (Sort Order)' : 'Sort Order'}
+							{t('admin_col_sort_order')}
 						</label>
 						<Input type="number" bind:value={formSortOrder} min="0" class="text-xs rounded-xl" />
 					</div>
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'ট্যাগস (কমা দিয়ে পৃথক)' : 'Tags (comma separated)'}
+							{t('tags_comma_separated')}
 						</label>
 						<Input bind:value={formTagsInput} placeholder="kds, orders, live" class="text-xs rounded-xl" />
 					</div>
@@ -858,24 +854,24 @@
 				<div class="p-3.5 bg-muted/20 border border-border/50 rounded-2xl space-y-3">
 					<div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
 						<ExternalLink class="w-3.5 h-3.5 text-primary" />
-						<span>{isBn ? 'ইন-অ্যাপ অ্যাকশন বাটন (ভিডিও দেখে সরাসরি কাজের পেজে যাওয়ার বাটন)' : 'In-App Call to Action (CTA)'}</span>
+						<span>{t('inapp_call_to_action_cta')}</span>
 					</div>
 					<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
 						<div>
 							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
-								{isBn ? 'বাটন টেক্সট (EN)' : 'Button Label (EN)'}
+								{t('button_label_en')}
 							</label>
 							<Input bind:value={formActionLabel} placeholder="e.g. Open Live KDS" class="text-xs rounded-xl" />
 						</div>
 						<div>
 							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
-								{isBn ? 'বাটন টেক্সট (BN)' : 'Button Label (BN)'}
+								{t('button_label_bn')}
 							</label>
 							<Input bind:value={formActionLabelBn} placeholder="যেমন: লাইভ কিচেন খুলুন" class="text-xs rounded-xl" />
 						</div>
 						<div>
 							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
-								{isBn ? 'টার্গেট URL লিংক' : 'Target URL'}
+								{t('target_url')}
 							</label>
 							<Input bind:value={formActionUrl} placeholder="/merchant or /rider/cashout" class="text-xs rounded-xl" />
 						</div>
@@ -886,7 +882,7 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'মূল শিক্ষণীয় বিষয় (EN - প্রতি লাইনে ১টি)' : 'Key Takeaways (EN - 1 per line)'}
+							{t('key_takeaways_en_1_per_line')}
 						</label>
 						<textarea
 							bind:value={formKeyTakeawaysInput}
@@ -897,7 +893,7 @@
 					</div>
 					<div>
 						<label class="block text-xs font-medium text-foreground mb-1">
-							{isBn ? 'মূল শিক্ষণীয় বিষয় (BN - প্রতি লাইনে ১টি)' : 'Key Takeaways (BN - 1 per line)'}
+							{t('key_takeaways_bn_1_per_line')}
 						</label>
 						<textarea
 							bind:value={formKeyTakeawaysBnInput}
@@ -913,14 +909,14 @@
 					<div class="flex items-center gap-2">
 						<Switch bind:checked={formIsFeatured} />
 						<span class="text-xs font-medium">
-							{isBn ? 'ফিচার্ড ভিডিও হিসেবে পিন করুন' : 'Feature on hero shelf'}
+							{t('feature_on_hero_shelf')}
 						</span>
 					</div>
 
 					<div class="flex items-center gap-2">
 						<Switch bind:checked={formIsActive} />
 						<span class="text-xs font-medium">
-							{isBn ? 'অবিলম্বে প্রকাশ করুন (Active)' : 'Publish immediately (Active)'}
+							{t('publish_immediately_active')}
 						</span>
 					</div>
 				</div>
@@ -929,7 +925,7 @@
 			<!-- Modal Footer -->
 			<div class="p-5 border-t border-border/40 flex items-center justify-end gap-3 bg-muted/10">
 				<Button variant="outline" size="sm" onclick={() => (showModal = false)} disabled={saving}>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 				<Button size="sm" onclick={handleSave} disabled={saving} class="gap-1.5">
 					{#if saving}
@@ -937,7 +933,7 @@
 					{:else}
 						<Check class="w-3.5 h-3.5" />
 					{/if}
-					<span>{isBn ? 'সংরক্ষণ করুন' : 'Save Tutorial'}</span>
+					<span>{t('save_tutorial')}</span>
 				</Button>
 			</div>
 		</div>
@@ -977,7 +973,7 @@
 						</p>
 					</div>
 					<Button variant="outline" size="sm" onclick={() => (showPreviewModal = false)}>
-						{isBn ? 'বন্ধ করুন' : 'Close'}
+						{t('close')}
 					</Button>
 				</div>
 
@@ -986,7 +982,7 @@
 					<div class="p-3 bg-muted/30 rounded-2xl border border-border/40 space-y-1.5">
 						<span class="text-xs font-semibold text-foreground flex items-center gap-1.5">
 							<CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
-							{isBn ? 'মূল শিক্ষণীয় বিষয় (Key Takeaways)' : 'Key Takeaways'}
+							{t('key_takeaways')}
 						</span>
 						<ul class="space-y-1 text-xs text-muted-foreground">
 							{#each isBn ? previewTutorial.key_takeaways_bn || previewTutorial.key_takeaways || [] : previewTutorial.key_takeaways || [] as point}

@@ -1,37 +1,41 @@
 <script lang="ts">
 	import { navigating } from '$app/state';
 	import { globalLoader } from '$lib/loader';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	let progress = $state(0);
 	let visible = $state(false);
 
-	// Sync with global loader state
+	// Trigger on route navigation
 	$effect(() => {
+		const isNav = Boolean(navigating.to);
+		untrack(() => {
+			if (isNav) {
+				globalLoader.start(true);
+			} else {
+				globalLoader.done(true);
+			}
+		});
+	});
+
+	// Trigger on initial page load / hydration & sync with global loader state
+	onMount(() => {
+		if (typeof window === 'undefined') return;
+
 		const unsubscribe = globalLoader.subscribe((state) => {
 			visible = state.active || state.progress === 100;
 			progress = state.progress;
 		});
-		return unsubscribe;
-	});
 
-	// Trigger on route navigation
-	$effect(() => {
-		if (navigating.to) {
-			globalLoader.start(true);
-		} else {
-			globalLoader.done(true);
-		}
-	});
-
-	// Trigger on initial page load / hydration
-	onMount(() => {
 		globalLoader.start(true);
 		const timer = setTimeout(() => {
 			globalLoader.done(true);
 		}, 400);
 
-		return () => clearTimeout(timer);
+		return () => {
+			unsubscribe();
+			clearTimeout(timer);
+		};
 	});
 </script>
 

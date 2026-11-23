@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -134,7 +135,7 @@
 						<a href="/restaurants/{fav.merchant_id}">
 							<div class="relative h-36 bg-slate-100 dark:bg-slate-800 overflow-hidden">
 								<img
-									src={m?.cover_image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80'}
+									src={m?.cover_image_url || PLACEHOLDER_IMG}
 									alt={m?.business_name || 'রেস্তোরাঁ'}
 									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
 								/>
@@ -164,7 +165,7 @@
 								<div class="flex flex-wrap items-center gap-1.5">
 									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
 										<MapPin class="w-3 h-3 shrink-0" />
-										{favEta.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+										{favEta.distanceText} {t('away')}
 									</span>
 									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
 										<Clock class="w-3 h-3 shrink-0" />

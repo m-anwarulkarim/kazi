@@ -18,6 +18,21 @@ export function normalizeBdPhone(raw: string): string | null {
 	return /^01[3-9]\d{8}$/.test(s) ? s : null;
 }
 
+/**
+ * Normalizes any phone number:
+ * 1) If it matches Bangladeshi mobile format, returns 01XXXXXXXXX.
+ * 2) If it is an international number (e.g. +1, +44, +971, +966, +91), returns +XXXXXXXXXXXX.
+ */
+export function normalizePhone(raw: string): string | null {
+	const bd = normalizeBdPhone(raw);
+	if (bd) return bd;
+	let s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
+	if (/^\+?[1-9]\d{7,14}$/.test(s)) {
+		return s.startsWith('+') ? s : '+' + s;
+	}
+	return null;
+}
+
 /** Loose email shape check (the server is the real authority). */
 export function looksLikeEmail(value: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Car, Loader2, MapPin, Search } from "lucide-svelte";
   import { DHAKA_PRESETS, statusBadgeText } from "../_lib/ride-data";
   import type { RideTrip, LocationSuggestion } from "../_lib/types";
@@ -61,13 +62,13 @@
 			<!-- Eyebrow Badge -->
 			<div class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00EB79] tracking-wide mb-3 drop-shadow">
 				<Car class="w-4 h-4" />
-				<span>{isBn ? 'কাজী রাইডস' : 'Rides'}</span>
+				<span>{t('rides')}</span>
 			</div>
 
 			<!-- Big Display Title -->
 			<h1 class="text-4xl sm:text-6xl md:text-[68px] font-black tracking-tight leading-[1.08] mb-7 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]">
-				<span class="text-white">{isBn ? 'বুক করুন' : 'Book'}</span>
-				<span class="text-[#00EB79]"> {isBn ? 'রাইডস ও ট্যাক্সি' : 'Rides & Taxis'}</span>
+				<span class="text-white">{t('book_168')}</span>
+				<span class="text-[#00EB79]"> {t('rides_taxis')}</span>
 			</h1>
 
 			<!-- Careem Signature White Pill Search Bar ("Where to?") -->
@@ -86,7 +87,7 @@
 							handleHeroSearchInput(heroSearchQuery);
 						}}
 						onblur={() => setTimeout(() => (showHeroSuggestions = false), 220)}
-						placeholder={isBn ? 'কোথায় যাবেন? (যেমন: বনানী ১১, মিরপুর ২, এয়ারপোর্ট...)' : 'Where to?'}
+						placeholder={t('where_to')}
 						data-keep-light
 						class="flex-1 bg-transparent border-0 outline-none text-sm sm:text-base font-medium text-slate-800 placeholder:text-slate-400"
 					/>
@@ -108,11 +109,11 @@
 						{#if isSearchingHero}
 							<div class="p-3 text-xs text-slate-400 flex items-center gap-2">
 								<Loader2 class="w-3.5 h-3.5 animate-spin text-emerald-600" />
-								<span>{isBn ? 'ঠিকানা খোঁজা হচ্ছে...' : 'Searching address...'}</span>
+								<span>{t('searching_address')}</span>
 							</div>
 						{:else if heroSuggestions.length > 0}
 							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{isBn ? 'অনুসন্ধান ফলাফল' : 'Search Results'}
+								{t('search_results')}
 							</p>
 							<div class="space-y-1">
 								{#each heroSuggestions as item}
@@ -128,7 +129,7 @@
 							</div>
 						{:else}
 							<p class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-								{isBn ? 'জনপ্রিয় গন্তব্য (ঢাকা)' : 'Popular destinations in Dhaka'}
+								{t('popular_destinations_in_dhaka')}
 							</p>
 							<div class="grid grid-cols-2 gap-1">
 								{#each DHAKA_PRESETS as preset}
@@ -165,7 +166,7 @@
 			onclick={() => scrollToElement('ride-services')}
 			class="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-white/85 hover:text-[#00EB79] transition-colors cursor-pointer"
 		>
-			<span class="text-xs font-semibold tracking-wider">{isBn ? 'এক্সপ্লোর করুন' : 'Explore'}</span>
+			<span class="text-xs font-semibold tracking-wider">{t('explore_169')}</span>
 			<span class="w-[1.5px] h-7 bg-gradient-to-b from-[#00EB79] to-transparent"></span>
 		</button>
 	</section>

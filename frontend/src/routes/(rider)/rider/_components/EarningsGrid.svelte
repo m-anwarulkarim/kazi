@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Star, ArrowRight } from "lucide-svelte";
   import { formatNumber, formatPrice, i18n } from "$lib/i18n/index.svelte.js";
   import type { DriverProfile, EarningsSummary } from "../_lib/types";
@@ -49,7 +50,7 @@
     href="/rider/earnings"
     class="flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] hover:text-[#4838F5] shrink-0 transition-colors"
   >
-    {bn ? 'বিস্তারিত' : 'Full report'}
+    {t('full_report')}
     <ArrowRight class="w-3 h-3" />
   </a>
 </div>

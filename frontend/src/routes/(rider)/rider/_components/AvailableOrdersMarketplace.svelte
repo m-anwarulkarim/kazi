@@ -58,7 +58,7 @@
 								{i18n.isBangla ? `কাছেই ${formatNumber(parcelCounts.available)}টি অন-ডিমান্ড পার্সেল পিকআপ রিকোয়েস্ট অপেক্ষা করছে!` : `${parcelCounts.available} nearby on-demand parcel pickups available!`}
 							</p>
 							<p class="text-[11px] text-amber-700 mt-0.5">
-								{i18n.isBangla ? 'কাস্টমার বা স্টোর থেকে পার্সেল পৌঁছে দিয়ে বাড়তি আয় নিশ্চিত করুন।' : 'Pick up and deliver parcels to increase your daily earnings.'}
+								{t('pick_up_and_deliver_parcels_to_increase_your_daily')}
 							</p>
 						</div>
 					</div>
@@ -67,7 +67,7 @@
 						onclick={() => (jobTab = 'parcel')}
 						class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer shadow-xs transition-colors"
 					>
-						{i18n.isBangla ? 'পার্সেল গ্রহণ করুন →' : 'Accept Parcels →'}
+						{t('accept_parcels')}
 					</button>
 				</div>
 			{/if}
@@ -93,7 +93,7 @@
 						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 						<input
 							bind:value={nearbySearchQuery}
-							placeholder={i18n.isBangla ? 'অর্ডার, স্টোর বা এলাকা...' : 'Search order, store, area...'}
+							placeholder={t('search_order_store_area')}
 							class="w-full h-8.5 pl-8 pr-2.5 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 						/>
 					</div>
@@ -107,7 +107,7 @@
 								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
 								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							<span>{i18n.isBangla ? 'সব' : 'All'}</span>
+							<span>{t('ref_tab_all')}</span>
 							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'all' ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
 								{formatNumber(availableOrders.length)}
 							</span>
@@ -119,7 +119,7 @@
 								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
 								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							<span>{i18n.isBangla ? '≤ ৩ কিমি' : '≤ 3km'}</span>
+							<span>{t('3km')}</span>
 							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'short' ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
 								{formatNumber(nearbyShortCount)}
 							</span>
@@ -150,7 +150,7 @@
 				<div class="p-8 rounded-2xl bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-center shadow-xs">
 					<Search class="w-6 h-6 text-slate-300 dark:text-slate-600 mx-auto mb-1.5" />
 					<p class="text-xs font-semibold text-slate-600 dark:text-slate-300">
-						{i18n.isBangla ? 'সার্চ বা ফিল্টারের সাথে মিলে এমন কোনো অর্ডার পাওয়া যায়নি' : 'No available orders match your filter'}
+						{t('no_available_orders_match_your_filter')}
 					</p>
 				</div>
 			{:else}
@@ -161,13 +161,13 @@
 						<table class="w-full text-left border-collapse text-xs">
 							<thead class="bg-slate-50/90 dark:bg-white/5 border-b border-slate-200/70 dark:border-white/10 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
 								<tr>
-									<th class="py-3 px-3.5 whitespace-nowrap">{i18n.isBangla ? 'অর্ডার নং' : 'Order ID'}</th>
-									<th class="py-3 px-3 whitespace-nowrap">{i18n.isBangla ? 'পিকআপ স্টোর' : 'Pickup Store'}</th>
-									<th class="py-3 px-3 whitespace-nowrap">{i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Dropoff Address'}</th>
-									<th class="py-3 px-2.5 text-center whitespace-nowrap">{i18n.isBangla ? 'দূরত্ব' : 'Distance'}</th>
-									<th class="py-3 px-3 whitespace-nowrap">{i18n.isBangla ? 'কাস্টমার বিল' : 'Customer Bill'}</th>
-									<th class="py-3 px-3 text-right whitespace-nowrap">{i18n.isBangla ? 'রাইডার আয়' : 'Your Est. Pay'}</th>
-									<th class="py-3 px-3.5 text-right whitespace-nowrap">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</th>
+									<th class="py-3 px-3.5 whitespace-nowrap">{t('order_id')}</th>
+									<th class="py-3 px-3 whitespace-nowrap">{t('pickup_store')}</th>
+									<th class="py-3 px-3 whitespace-nowrap">{t('dropoff_address')}</th>
+									<th class="py-3 px-2.5 text-center whitespace-nowrap">{t('distance')}</th>
+									<th class="py-3 px-3 whitespace-nowrap">{t('customer_bill')}</th>
+									<th class="py-3 px-3 text-right whitespace-nowrap">{t('your_est_pay')}</th>
+									<th class="py-3 px-3.5 text-right whitespace-nowrap">{t('admin_col_action')}</th>
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-slate-100 dark:divide-white/5">
@@ -222,7 +222,7 @@
 											{#if jobEta(job.distance_km)}
 												<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-full">
 													{jobEta(job.distance_km)?.dist}
-													<span class="text-[#5B4DFF]">· {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {i18n.isBangla ? 'মি.' : 'min'}</span>
+													<span class="text-[#5B4DFF]">· {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {t('min')}</span>
 												</span>
 											{:else}
 												<span class="text-slate-400 text-[10px]">—</span>
@@ -247,7 +247,7 @@
 												{formatPrice(Math.round(jobFee / 100))}
 											</div>
 											<div class="text-[10px] text-slate-400">
-												{i18n.isBangla ? 'নিট আয়' : 'Net pay'}
+												{t('net_pay')}
 											</div>
 										</td>
 
@@ -277,14 +277,14 @@
 												<div class="text-xs grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white dark:bg-[#071912] p-3 rounded-xl border border-slate-200/60 dark:border-white/10">
 													<div>
 														<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-															{i18n.isBangla ? 'পিকআপের পূর্ণ তথ্য' : 'Pickup Details'}
+															{t('pickup_details')}
 														</p>
 														<p class="font-bold text-slate-800 dark:text-white">{job.merchant?.business_name}</p>
 														<p class="text-slate-500 text-[11px] mt-0.5">{job.merchant?.full_address || job.merchant?.address}</p>
 													</div>
 													<div>
 														<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-															{i18n.isBangla ? 'ড্রপঅফের পূর্ণ তথ্য' : 'Dropoff Details'}
+															{t('dropoff_details')}
 														</p>
 														<p class="text-slate-700 dark:text-slate-200">{job.delivery_address}</p>
 														<p class="text-[10px] text-slate-400 mt-1">
@@ -316,7 +316,7 @@
 										{/if}
 										{#if jobEta(job.distance_km)}
 											<span class="text-[10px] font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-1.5 py-0.2 rounded-md">
-												{jobEta(job.distance_km)?.dist} · {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {i18n.isBangla ? 'মি.' : 'min'}
+												{jobEta(job.distance_km)?.dist} · {formatNumber(jobEta(job.distance_km)?.mins ?? 0)} {t('min')}
 											</span>
 										{/if}
 									</div>

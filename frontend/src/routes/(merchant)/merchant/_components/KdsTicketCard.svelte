@@ -21,7 +21,7 @@
 		XCircle,
 		ShoppingBag
 	} from 'lucide-svelte';
-	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
@@ -87,7 +87,7 @@
 	);
 	const startsInText = $derived(() => {
 		if (startsInSeconds === null) return '';
-		if (startsInSeconds <= 0) return tr('Starts now', 'এখনই শুরু');
+		if (startsInSeconds <= 0) return t('starts_now');
 		const m = Math.ceil(startsInSeconds / 60);
 		if (m < 60) return tr(`Starts in ${m} min`, `${formatNumber(m)} মিনিটে শুরু`);
 		const h = Math.floor(m / 60);
@@ -120,7 +120,7 @@
 				onclick={printKot}
 				class="w-11 h-11 shrink-0 rounded-xl border border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 flex items-center justify-center cursor-pointer"
 				aria-label={tr(`Print kitchen ticket for order ${n}`, `অর্ডার ${n} এর কেওটি প্রিন্ট করুন`)}
-				title={tr('Print KOT', 'কেওটি প্রিন্ট করুন')}
+				title={t('ord_detail_btn_kot')}
 			>
 				<Printer class="w-5 h-5" />
 			</button>
@@ -130,7 +130,7 @@
 		{#if ticket.awaiting_payment}
 			<div class="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-3 py-2 rounded-xl flex items-center gap-1.5">
 				<CreditCard class="w-4 h-4 text-amber-600" aria-hidden="true" />
-				{tr('Awaiting online payment', 'অনলাইন পেমেন্টের অপেক্ষায়')}
+				{t('awaiting_online_payment')}
 			</div>
 		{/if}
 
@@ -139,7 +139,7 @@
 			<div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 flex items-center justify-between gap-2">
 				<span class="flex items-center gap-1.5">
 					<CalendarClock class="w-4 h-4 text-indigo-600" aria-hidden="true" />
-					{tr('Scheduled for', 'সময়সূচী:')} {scheduledTime}
+					{t('scheduled_for')} {scheduledTime}
 				</span>
 				<span class="px-2 py-0.5 rounded-full bg-white border border-indigo-200 font-black text-indigo-700">
 					{startsInText()}
@@ -153,7 +153,7 @@
 					class="inline-flex items-center gap-1.5 font-black px-2.5 py-1 rounded-full border {waiting >= 8
 						? 'bg-amber-50 text-amber-700 border-amber-200'
 						: 'bg-slate-50 text-slate-700 border-slate-200'}"
-					title={tr('Time since the order was placed', 'অর্ডার দেওয়ার পর কত সময় হয়েছে')}
+					title={t('time_since_the_order_was_placed')}
 				>
 					<Clock class="w-3.5 h-3.5" aria-hidden="true" />
 					{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
@@ -170,7 +170,7 @@
 					<Timer class="w-3.5 h-3.5" aria-hidden="true" />
 					{cancelIn > 0
 						? tr(`Auto-cancels in ${formatMmSs(cancelIn)}`, `${formatMmSs(cancelIn)} পরে স্বয়ংক্রিয় বাতিল`)
-						: tr('Auto-cancelling…', 'স্বয়ংক্রিয় বাতিল হচ্ছে…')}
+						: t('autocancelling')}
 				</span>
 			{/if}
 			{#if ticket.grand_total > 0}
@@ -203,27 +203,27 @@
 		{#if !ticket.requires_rider}
 			<div class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl flex items-center gap-1.5">
 				<Store class="w-4 h-4" aria-hidden="true" />
-				{ticket.order_type === 'dine_in' ? tr('Serve at the table — no rider', 'টেবিলে পরিবেশন — রাইডার লাগবে না') : tr('Customer collects — no rider', 'গ্রাহক নিজে নেবেন — রাইডার লাগবে না')}
+				{ticket.order_type === 'dine_in' ? t('serve_at_the_table_no_rider') : t('customer_collects_no_rider')}
 			</div>
 		{:else if rider && !done}
 			<div class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl flex items-center gap-1.5">
 				<Bike class="w-4 h-4" aria-hidden="true" />
-				{tr('Rider assigned', 'রাইডার নির্ধারিত')}
+				{t('rider_assigned_27')}
 				{#if eta}
-					<span class="font-semibold">· {eta.distanceText} · ~{eta.minutesText}{#if eta.stale} ({tr('old location', 'পুরনো লোকেশন')}){/if}</span>
+					<span class="font-semibold">· {eta.distanceText} · ~{eta.minutesText}{#if eta.stale} ({t('old_location')}){/if}</span>
 				{/if}
 			</div>
 		{:else if s === 'READY_FOR_PICKUP'}
 			<div class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl flex items-center gap-1.5">
 				<AlertTriangle class="w-4 h-4" aria-hidden="true" />
-				{tr('No rider yet', 'এখনো রাইডার নেই')}
+				{t('no_rider_yet')}
 			</div>
 		{/if}
 
 		{#if showPin}
 			<div class="p-3 rounded-2xl bg-amber-50 border-2 border-amber-300 flex items-center justify-between gap-2">
 				<span class="flex items-center gap-2 text-xs font-black text-amber-900">
-					<KeyRound class="w-4 h-4" aria-hidden="true" />{tr('Handover PIN', 'হ্যান্ডওভার পিন')}
+					<KeyRound class="w-4 h-4" aria-hidden="true" />{t('handover_pin')}
 				</span>
 				<span class="font-mono text-xl font-black tracking-widest text-amber-950 bg-white px-3 py-1 rounded-xl border border-amber-300">
 					{formatNumber(ticket.handover_pin)}
@@ -259,18 +259,18 @@
 					</div>
 				</li>
 			{:else}
-				<li class="text-xs text-slate-400">{tr('No items listed', 'কোনো আইটেম নেই')}</li>
+				<li class="text-xs text-slate-400">{t('no_items_listed')}</li>
 			{/each}
 		</ul>
 
 		{#if ticket.delivery_notes}
 			<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-				<span class="font-bold text-slate-900">{tr('Customer note', 'গ্রাহকের নোট')}:</span> "{ticket.delivery_notes}"
+				<span class="font-bold text-slate-900">{t('customer_note_28')}:</span> "{ticket.delivery_notes}"
 			</div>
 		{/if}
 
 		{#if open}
-			<div class="flex items-center justify-between gap-2" role="group" aria-label={tr('Prep time', 'প্রস্তুতির সময়')}>
+			<div class="flex items-center justify-between gap-2" role="group" aria-label={t('prep_time')}>
 				<span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
 					<Flame class="w-4 h-4 text-amber-500" aria-hidden="true" />
 					{tr(`Prep time: ${ticket.prep_time_min} min`, `প্রস্তুতির সময়: ${formatNumber(ticket.prep_time_min)} মি.`)}
@@ -300,29 +300,29 @@
 
 		{#if s === 'PICKED_UP' || s === 'ON_THE_WAY'}
 			<div class="p-3 rounded-2xl bg-cyan-50 border border-cyan-200 text-center text-xs font-bold text-cyan-800 flex items-center justify-center gap-1.5">
-				<Bike class="w-4 h-4" aria-hidden="true" />{tr('Rider is on the way to the customer', 'রাইডার খাবার নিয়ে গ্রাহকের কাছে যাচ্ছে')}
+				<Bike class="w-4 h-4" aria-hidden="true" />{t('rider_is_on_the_way_to_the_customer')}
 			</div>
 		{:else if s === 'DELIVERED'}
 			<div class="p-3 rounded-2xl bg-emerald-50 text-center text-xs font-bold text-emerald-700">
-				{ticket.requires_rider ? tr('Delivered', 'ডেলিভারি সম্পন্ন') : tr('Completed', 'সম্পন্ন')}
+				{ticket.requires_rider ? t('status_delivered') : t('mads_status_completed')}
 			</div>
 		{:else if s === 'CANCELLED' || s === 'REFUNDED'}
 			<div class="p-3 rounded-2xl bg-rose-50 text-center text-xs font-bold text-rose-700">
-				{s === 'CANCELLED' ? tr('Cancelled', 'বাতিল') : tr('Refunded', 'রিফান্ড')}
+				{s === 'CANCELLED' ? t('status_cancelled') : t('ref_stat_completed')}
 			</div>
 		{:else}
 			<!-- 3.4 Awaiting payment buttons: accept/cook/ready are NOT rendered, explanation shown, reject stays -->
 			{#if ticket.awaiting_payment}
 				<div class="flex items-center gap-2">
 					<div class="flex-1 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 text-center">
-						{tr('Cooking starts after online payment', 'অনলাইন পেমেন্ট সম্পন্ন হলে রান্না শুরু হবে')}
+						{t('cooking_starts_after_online_payment')}
 					</div>
 					<Button
 						variant="outline"
 						class="h-11 w-11 shrink-0 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 px-0 cursor-pointer"
 						disabled={actions.isBusy(ticket.id)}
 						aria-label={tr(`Reject order ${n}`, `অর্ডার ${n} বাতিল করুন`)}
-						title={tr('Reject order', 'অর্ডার বাতিল করুন')}
+						title={t('reject_order')}
 						onclick={() => actions.askReject(ticket)}
 					>
 						<XCircle class="w-4 h-4" />
@@ -332,7 +332,7 @@
 				<OrderActionButtons order={ticket} {actions} size="lg" />
 			{/if}
 			{#if s === 'READY_FOR_PICKUP' && ticket.requires_rider && rider}
-				<p class="text-[11px] text-slate-500 text-center">{tr('Waiting for the rider to pick this up.', 'রাইডার এসে নেওয়ার অপেক্ষায়।')}</p>
+				<p class="text-[11px] text-slate-500 text-center">{t('waiting_for_the_rider_to_pick_this_up')}</p>
 			{/if}
 		{/if}
 	</div>

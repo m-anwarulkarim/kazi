@@ -65,7 +65,7 @@
         return;
       }
       toast.success(
-        i18n.isBangla ? "অ্যাডমিন কনসোলে স্বাগতম!" : "Welcome to the admin console!",
+        t('welcome_to_the_admin_console'),
       );
       goto(redirectTo);
     } else {

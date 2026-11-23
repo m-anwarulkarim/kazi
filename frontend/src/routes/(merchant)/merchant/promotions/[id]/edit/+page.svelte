@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Tag, ArrowLeft, Trash2, Loader2 } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import PromoForm from '../../_components/PromoForm.svelte';
@@ -44,7 +44,7 @@
 			}
 
 			if (!promo) {
-				toast.error(isBn ? 'প্রমোশন পাওয়া যায়নি' : 'Promotion not found');
+				toast.error(t('promotion_not_found'));
 				goto('/merchant/promotions');
 				return;
 			}
@@ -62,7 +62,7 @@
 				ends_at: toLocalDatetimeInput(new Date(promo.ends_at))
 			};
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'লোড করতে ব্যর্থ' : 'Failed to load promotion'));
+			toast.error(err?.message || (t('failed_to_load_promotion')));
 			goto('/merchant/promotions');
 		} finally {
 			loading = false;
@@ -73,17 +73,17 @@
 		e.preventDefault();
 		const title = form.title.trim();
 		if (!title) {
-			toast.error(isBn ? 'প্রমোশনের নাম দিন' : 'Please enter a promotion title');
+			toast.error(t('please_enter_a_promotion_title'));
 			return;
 		}
 		if (!form.starts_at || !form.ends_at) {
-			toast.error(isBn ? 'শুরু ও শেষের সময় নির্ধারণ করুন' : 'Please provide start and end dates');
+			toast.error(t('please_provide_start_and_end_dates'));
 			return;
 		}
 		const startMs = new Date(form.starts_at).getTime();
 		const endMs = new Date(form.ends_at).getTime();
 		if (endMs <= startMs) {
-			toast.error(isBn ? 'শেষের সময় অবশ্যই শুরুর সময়ের পরে হতে হবে' : 'End date must be after start date');
+			toast.error(t('end_date_must_be_after_start_date'));
 			return;
 		}
 
@@ -103,33 +103,33 @@
 
 			const res = await api.put<any>(`/restaurants/my/promotions/${promoId}`, payload);
 			if (res.success) {
-				toast.success(isBn ? 'প্রমোশন সফলভাবে আপডেট হয়েছে!' : 'Promotion updated successfully!');
+				toast.success(t('promotion_updated_successfully'));
 				goto('/merchant/promotions');
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update promotion'));
+				toast.error(res.error || res.message || (t('failed_to_update_promotion')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সমস্যা হয়েছে' : 'An error occurred'));
+			toast.error(err?.message || (t('an_error_occurred')));
 		} finally {
 			saving = false;
 		}
 	}
 
 	async function handleDelete() {
-		if (!confirm(isBn ? 'আপনি কি নিশ্চিতভাবে এই প্রমোশনটি মুছে ফেলতে চান?' : 'Are you sure you want to delete this promotion?')) {
+		if (!confirm(t('are_you_sure_you_want_to_delete_this_promotion'))) {
 			return;
 		}
 		deleting = true;
 		try {
 			const res = await api.delete(`/restaurants/my/promotions/${promoId}`);
 			if (res.success) {
-				toast.success(isBn ? 'প্রমোশন মুছে ফেলা হয়েছে' : 'Promotion deleted successfully');
+				toast.success(t('promotion_deleted_successfully'));
 				goto('/merchant/promotions');
 			} else {
-				toast.error(res.error || (isBn ? 'মুছে ফেলা যায়নি' : 'Failed to delete'));
+				toast.error(res.error || (t('failed_to_delete')));
 			}
 		} catch {
-			toast.error(isBn ? 'মুছে ফেলা যায়নি' : 'Failed to delete');
+			toast.error(t('failed_to_delete'));
 		} finally {
 			deleting = false;
 		}
@@ -139,7 +139,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'প্রমোশন সম্পাদনা করুন' : 'Edit Promotion'} | KAZI Merchant</title>
+	<title>{t('edit_promotion')} | KAZI Merchant</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-6xl mx-auto pb-12">
@@ -149,17 +149,17 @@
 			<a
 				href="/merchant/promotions"
 				class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center transition-all shadow-2xs"
-				title={isBn ? 'প্রমোশন তালিকায় ফিরুন' : 'Back to Promotions'}
+				title={t('back_to_promotions')}
 			>
 				<ArrowLeft class="w-5 h-5" />
 			</a>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Tag class="w-6 h-6 text-[#5B4DFF]" />
-					<span>{isBn ? 'প্রমোশন সম্পাদনা করুন' : 'Edit Promotion'}</span>
+					<span>{t('edit_promotion')}</span>
 				</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{originalPromo?.title ? `"${originalPromo.title}" ${isBn ? 'এর শর্ত ও সময়সূচি পরিবর্তন করুন' : 'campaign details'}` : ''}
+					{originalPromo?.title ? `"${originalPromo.title}" ${t('campaign_details')}` : ''}
 				</p>
 			</div>
 		</div>
@@ -172,14 +172,14 @@
 			class="rounded-2xl border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 h-10 px-4 text-xs font-bold gap-1.5 cursor-pointer"
 		>
 			<Trash2 class="w-4 h-4" />
-			<span>{isBn ? 'প্রমোশন মুছুন' : 'Delete Promotion'}</span>
+			<span>{t('delete_promotion')}</span>
 		</Button>
 	</div>
 
 	{#if loading}
 		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200/80 shadow-xs">
 			<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto mb-3" />
-			<p class="text-xs font-bold text-slate-500">{isBn ? 'প্রমোশন লোড হচ্ছে…' : 'Loading promotion details…'}</p>
+			<p class="text-xs font-bold text-slate-500">{t('loading_promotion_details')}</p>
 		</div>
 	{:else}
 		<!-- Form & Live Preview Component -->

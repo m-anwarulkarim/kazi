@@ -1,5 +1,5 @@
 import { api, ApiError, formatApiError } from '$lib/api';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { User } from '$lib/types';
 
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
@@ -141,9 +141,9 @@ class AuthStore {
 				this.persist(res.data);
 				return { success: true };
 			}
-			return { success: false, error: res.error || (i18n.isBangla ? 'লগইন ব্যর্থ হয়েছে' : 'Login failed') };
+			return { success: false, error: res.error || (t('login_failed')) };
 		} catch (err) {
-			return authFailure(err, i18n.isBangla ? 'সার্ভার যোগাযোগে ত্রুটি' : 'Server communication error');
+			return authFailure(err, t('server_communication_error'));
 		} finally {
 			this.loading = false;
 		}
@@ -162,9 +162,9 @@ class AuthStore {
 				this.persist(res.data);
 				return { success: true };
 			}
-			return { success: false, error: res.error || (i18n.isBangla ? 'রেজিস্ট্রেশন ব্যর্থ হয়েছে' : 'Registration failed') };
+			return { success: false, error: res.error || (t('registration_failed')) };
 		} catch (err) {
-			return authFailure(err, i18n.isBangla ? 'সার্ভার যোগাযোগে ত্রুটি' : 'Server communication error');
+			return authFailure(err, t('server_communication_error'));
 		} finally {
 			this.loading = false;
 		}

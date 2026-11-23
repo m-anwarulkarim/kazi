@@ -111,7 +111,7 @@
 										for="courier-provider-select"
 										class="text-xs text-slate-700 block mb-1 font-medium"
 									>
-										{i18n.isBangla ? 'কুরিয়ার পার্টনার' : 'Courier Partner'}
+										{t('courier_partner')}
 									</label>
 									<select
 										id="courier-provider-select"
@@ -128,15 +128,15 @@
 										for="courier-zone-select"
 										class="text-xs text-slate-700 block mb-1 font-medium"
 									>
-										{i18n.isBangla ? 'ডেলিভারি জোন' : 'Delivery Zone'}
+										{t('admin_col_zone')}
 									</label>
 									<select
 										id="courier-zone-select"
 										bind:value={courierZone}
 										class="w-full h-10 px-2.5 bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs font-medium"
 									>
-										<option value="inside_dhaka">{i18n.isBangla ? 'ঢাকার ভেতরে' : 'Inside Dhaka'}</option>
-										<option value="outside_dhaka">{i18n.isBangla ? 'ঢাকার বাইরে' : 'Outside Dhaka'}</option>
+										<option value="inside_dhaka">{t('inside_dhaka')}</option>
+										<option value="outside_dhaka">{t('outside_dhaka')}</option>
 									</select>
 								</div>
 							</div>

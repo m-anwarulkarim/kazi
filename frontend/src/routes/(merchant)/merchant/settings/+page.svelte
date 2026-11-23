@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { errorCode, errorText, tr } from '../_lib/format';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -131,6 +131,8 @@
 	let bannerInputEl = $state<HTMLInputElement | null>(null);
 	// null = the field is empty = "clear this value" (sent deliberately as 0 / "")
 	let prepTime = $state<number | null>(null);
+	let manualDeliveryTimeMin = $state<number | null>(null);
+	let manualDeliveryTimeMax = $state<number | null>(null);
 	let minOrder = $state<number | null>(null);
 	let description = $state('');
 	let autoAccept = $state(false);
@@ -142,6 +144,8 @@
 	let saved = $state({
 		prepTime: 0,
 		minOrder: 0,
+		manualDeliveryTimeMin: 0,
+		manualDeliveryTimeMax: 0,
 		description: '',
 		autoAccept: false,
 		autoPrint: false,
@@ -153,6 +157,8 @@
 	const dirty = $derived(
 		(prepTime ?? 0) !== saved.prepTime ||
 			(minOrder ?? 0) !== saved.minOrder ||
+			(manualDeliveryTimeMin ?? 0) !== saved.manualDeliveryTimeMin ||
+			(manualDeliveryTimeMax ?? 0) !== saved.manualDeliveryTimeMax ||
 			description.trim() !== saved.description ||
 			autoAccept !== saved.autoAccept ||
 			autoPrint !== saved.autoPrint ||
@@ -223,6 +229,10 @@
 					const min = Number(data.config?.min_order_amount ?? data.min_order_amount ?? 0) || 0;
 				prepTime = prep > 0 ? prep : null;
 				minOrder = min > 0 ? min : null;
+				const mdtMin = Number((data as any).manual_delivery_time_min ?? 0) || 0;
+				const mdtMax = Number((data as any).manual_delivery_time_max ?? 0) || 0;
+				manualDeliveryTimeMin = mdtMin > 0 ? mdtMin : null;
+				manualDeliveryTimeMax = mdtMax > 0 ? mdtMax : null;
 				description = (data.description ?? '').trim();
 				autoAccept = data.auto_accept_orders ?? false;
 				autoPrint = data.auto_print_orders ?? false;
@@ -231,6 +241,8 @@
 				saved = {
 					prepTime: prep,
 					minOrder: min,
+					manualDeliveryTimeMin: mdtMin,
+					manualDeliveryTimeMax: mdtMax,
 					description,
 					autoAccept: data.auto_accept_orders ?? false,
 					autoPrint: data.auto_print_orders ?? false,
@@ -238,7 +250,7 @@
 					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1
 				};
 			} else if (resResult.status === 'rejected') {
-				toast.error(errorText(resResult.reason, tr('Could not load settings', 'সেটিংস লোড করতে সমস্যা হয়েছে')));
+				toast.error(errorText(resResult.reason, t('could_not_load_settings')));
 			}
 
 			if (
@@ -258,7 +270,7 @@
 				routingNumber = p.routing_number || '';
 			}
 		} catch {
-			toast.error(tr('Could not load settings', 'সেটিংস লোড করতে সমস্যা হয়েছে'));
+			toast.error(t('could_not_load_settings'));
 		} finally {
 			loading = false;
 		}
@@ -268,10 +280,10 @@
 		const e: { prep?: string; min?: string; desc?: string } = {};
 		const prep = prepTime ?? 0;
 		if (!Number.isFinite(prep) || prep < 0 || prep > 600 || !Number.isInteger(prep))
-			e.prep = tr('Enter whole minutes between 1 and 600 (or leave empty to clear)', '১ থেকে ৬০০ এর মধ্যে পূর্ণ মিনিট দিন (অথবা মুছতে ফাঁকা রাখুন)');
+			e.prep = t('enter_whole_minutes_between_1_and_600_or_leave_emp');
 		const min = minOrder ?? 0;
 		if (!Number.isFinite(min) || min < 0 || min > 10_000_000)
-			e.min = tr('Enter a valid amount (or leave empty for no minimum)', 'সঠিক পরিমাণ দিন (অথবা ন্যূনতম না চাইলে ফাঁকা রাখুন)');
+			e.min = t('enter_a_valid_amount_or_leave_empty_for_no_minimum');
 		if (description.length > DESC_MAX) e.desc = tr(`Maximum ${DESC_MAX} characters`, `সর্বোচ্চ ${DESC_MAX} অক্ষর`);
 		formErrors = e;
 		return !e.prep && !e.min && !e.desc;
@@ -283,6 +295,8 @@
 		// Only changed fields are sent. 0 / "" are deliberate "clear" values (the backend uses pointer fields).
 		const body: Record<string, unknown> = {};
 		if ((prepTime ?? 0) !== saved.prepTime) body.avg_prep_time = prepTime ?? 0;
+		if ((manualDeliveryTimeMin ?? 0) !== saved.manualDeliveryTimeMin) body.manual_delivery_time_min = manualDeliveryTimeMin ?? 0;
+		if ((manualDeliveryTimeMax ?? 0) !== saved.manualDeliveryTimeMax) body.manual_delivery_time_max = manualDeliveryTimeMax ?? 0;
 		if ((minOrder ?? 0) !== saved.minOrder) body.min_order_amount = minOrder ?? 0;
 		if (description.trim() !== saved.description) body.description = description.trim();
 		if (autoAccept !== saved.autoAccept) body.auto_accept_orders = autoAccept;
@@ -296,6 +310,8 @@
 			saved = {
 				prepTime: prepTime ?? 0,
 				minOrder: minOrder ?? 0,
+				manualDeliveryTimeMin: manualDeliveryTimeMin ?? 0,
+				manualDeliveryTimeMax: manualDeliveryTimeMax ?? 0,
 				description: description.trim(),
 				autoAccept,
 				autoPrint,
@@ -311,19 +327,19 @@
 			});
 			toast.success(
 				body.auto_print_orders === true
-					? tr('Saved. Auto-print is now active for new orders.', 'সংরক্ষিত। নতুন অর্ডারে স্বয়ংক্রিয় প্রিন্ট চালু হয়েছে।')
+					? t('saved_autoprint_is_now_active_for_new_orders')
 					: body.auto_accept_orders === true
-					? tr('Saved. New orders are now accepted automatically.', 'সংরক্ষিত। নতুন অর্ডার এখন স্বয়ংক্রিয়ভাবে গ্রহণ হবে।')
-					: tr('Settings saved', 'সেটিংস সংরক্ষিত হয়েছে')
+					? t('saved_new_orders_are_now_accepted_automatically')
+					: t('settings_saved')
 			);
 		} catch (e) {
 			const code = errorCode(e);
 			if (code === 'admin_only_field') {
-				toast.error(tr('Only the platform admin can feature a store. Contact support.', 'শুধু অ্যাডমিন স্টোর ফিচার্ড করতে পারেন। সাপোর্টে যোগাযোগ করুন।'));
+				toast.error(t('only_the_platform_admin_can_feature_a_store_contac'));
 			} else if (code === 'status_locked') {
-				toast.error(errorText(e, tr('The store status cannot be changed right now', 'স্টোরের স্ট্যাটাস এখন পরিবর্তন করা যাবে না')));
+				toast.error(errorText(e, t('the_store_status_cannot_be_changed_right_now')));
 			} else {
-				toast.error(errorText(e, tr('Could not save settings', 'সেটিংস সংরক্ষণ ব্যর্থ হয়েছে')));
+				toast.error(errorText(e, t('could_not_save_settings')));
 			}
 		} finally {
 			saving = false;
@@ -335,9 +351,9 @@
 			testPrinting = true;
 			const sampleHtml = generateTestKOT(restaurant?.business_name || merchantStore.profile?.name || 'KAZI POS');
 			await silentAutoPrint(sampleHtml, { title: 'KAZI Test Print', copies: autoPrintCopies });
-			toast.success(tr('Test print command sent to thermal printer!', 'থার্মাল প্রিন্টারে টেস্ট প্রিন্ট পাঠানো হয়েছে!'));
+			toast.success(t('test_print_command_sent_to_thermal_printer'));
 		} catch (e) {
-			toast.error(tr('Could not trigger test print', 'টেস্ট প্রিন্ট ট্রিগার করা যায়নি'));
+			toast.error(t('could_not_trigger_test_print'));
 		} finally {
 			testPrinting = false;
 		}
@@ -355,58 +371,44 @@
 
 		if (bkash && !isValidBd11(bkash)) {
 			toast.error(
-				i18n.isBangla
-					? 'সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)'
-					: 'Please enter a valid 11-digit bKash number (e.g. 017XXXXXXXX)'
+				t('please_enter_a_valid_11digit_bkash_number_eg_017xx')
 			);
 			return;
 		}
 		if (nagad && !isValidBd11(nagad)) {
 			toast.error(
-				i18n.isBangla
-					? 'সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 018XXXXXXXX)'
-					: 'Please enter a valid 11-digit Nagad number (e.g. 018XXXXXXXX)'
+				t('please_enter_a_valid_11digit_nagad_number_eg_018xx')
 			);
 			return;
 		}
 		if (rocket && !isValidRocket(rocket)) {
 			toast.error(
-				i18n.isBangla
-					? 'সঠিক ১১–১২ ডিজিটের রকেট নম্বর দিন (যেমন: 017XXXXXXXXX)'
-					: 'Please enter a valid 11–12 digit Rocket number'
+				t('please_enter_a_valid_1112_digit_rocket_number')
 			);
 			return;
 		}
 
 		if (defaultMethod === 'bkash' && !bkash) {
 			toast.error(
-				i18n.isBangla
-					? 'ডিফল্ট মাধ্যম বিকাশ নির্বাচন করেছেন — অনুগ্রহ করে বিকাশ নম্বর দিন'
-					: 'bKash is selected as default — please enter your bKash number'
+				t('bkash_is_selected_as_default_please_enter_your_bka')
 			);
 			return;
 		}
 		if (defaultMethod === 'nagad' && !nagad) {
 			toast.error(
-				i18n.isBangla
-					? 'ডিফল্ট মাধ্যম নগদ নির্বাচন করেছেন — অনুগ্রহ করে নগদ নম্বর দিন'
-					: 'Nagad is selected as default — please enter your Nagad number'
+				t('nagad_is_selected_as_default_please_enter_your_nag')
 			);
 			return;
 		}
 		if (defaultMethod === 'rocket' && !rocket) {
 			toast.error(
-				i18n.isBangla
-					? 'ডিফল্ট মাধ্যম রকেট নির্বাচন করেছেন — অনুগ্রহ করে রকেট নম্বর দিন'
-					: 'Rocket is selected as default — please enter your Rocket number'
+				t('rocket_is_selected_as_default_please_enter_your_ro')
 			);
 			return;
 		}
 		if (defaultMethod === 'bank' && (!bName || !bAccNum)) {
 			toast.error(
-				i18n.isBangla
-					? 'ব্যাংক ট্রান্সফারের জন্য ব্যাংকের নাম এবং অ্যাকাউন্ট নম্বর আবশ্যক'
-					: 'Bank name and account number are required for Bank Transfer'
+				t('bank_name_and_account_number_are_required_for_bank')
 			);
 			return;
 		}
@@ -436,24 +438,18 @@
 				bankAccountName = bAccName;
 				routingNumber = bRouting;
 				toast.success(
-					i18n.isBangla
-						? 'পেআউট ও ব্যাংক অ্যাকাউন্ট সফলভাবে সংরক্ষিত হয়েছে!'
-						: 'Payout & bank accounts saved successfully!'
+					t('payout_bank_accounts_saved_successfully')
 				);
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla
-							? 'পেআউট অ্যাকাউন্ট সংরক্ষণ ব্যর্থ হয়েছে'
-							: 'Failed to save payout accounts')
+						(t('failed_to_save_payout_accounts'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-					: 'Unable to connect to the server'
+				t('unable_to_connect_to_the_server')
 			);
 		} finally {
 			savingPayout = false;
@@ -466,14 +462,14 @@
 		if (!file || !merchantId) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error(tr('Image must be 5 MB or smaller', 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না'));
+			toast.error(t('image_must_be_5_mb_or_smaller'));
 			input.value = '';
 			return;
 		}
 
 		const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 		if (!allowed.includes(file.type)) {
-			toast.error(tr('Only JPG, PNG, WebP or GIF images are accepted', 'শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য'));
+			toast.error(t('only_jpg_png_webp_or_gif_images_are_accepted'));
 			input.value = '';
 			return;
 		}
@@ -489,13 +485,13 @@
 
 			const uploadRes = await api.upload<{ url: string }>(`/upload?folder=${folder}`, formData);
 			if (!uploadRes.success || !uploadRes.data?.url) {
-				toast.error(tr('Image upload failed', 'ছবি আপলোড ব্যর্থ হয়েছে'));
+				toast.error(t('image_upload_failed'));
 				return;
 			}
 			await setImage(isLogo ? 'logo_url' : 'cover_image_url', uploadRes.data.url);
-			toast.success(isLogo ? tr('Store logo updated', 'রেস্তোরাঁ লোগো আপডেট হয়েছে!') : tr('Cover banner updated', 'ব্যানার ছবি আপডেট হয়েছে!'));
+			toast.success(isLogo ? t('store_logo_updated') : t('cover_banner_updated'));
 		} catch (e) {
-			toast.error(errorText(e, tr('Could not update the image', 'ছবি আপডেট ব্যর্থ হয়েছে')));
+			toast.error(errorText(e, t('could_not_update_the_image')));
 		} finally {
 			if (isLogo) uploadingLogo = false;
 			else uploadingBanner = false;
@@ -523,9 +519,9 @@
 		removing = type;
 		try {
 			await setImage(type === 'logo' ? 'logo_url' : 'cover_image_url', '');
-			toast.success(type === 'logo' ? tr('Logo removed', 'লোগো সরানো হয়েছে') : tr('Banner removed', 'ব্যানার সরানো হয়েছে'));
+			toast.success(type === 'logo' ? t('logo_removed') : t('banner_removed'));
 		} catch (e) {
-			toast.error(errorText(e, tr('Could not remove the image', 'ছবি সরানো যায়নি')));
+			toast.error(errorText(e, t('could_not_remove_the_image')));
 		} finally {
 			removing = null;
 		}
@@ -538,9 +534,7 @@
 
 <svelte:head>
 	<title>
-		{i18n.isBangla
-			? 'রেস্তোরাঁ সেটিংস ও পেআউট অ্যাকাউন্ট | KAZI Merchant'
-			: 'Store Settings & Payout Accounts | KAZI Merchant'}
+		{t('store_settings_payout_accounts_kazi_merchant')}
 	</title>
 </svelte:head>
 
@@ -558,10 +552,10 @@
 				>
 					<Settings class="w-5 h-5" />
 				</div>
-				<span>{tr('Store operations & settings', 'রেস্তোরাঁ অপারেশন ও সেটিংস')}</span>
+				<span>{t('store_operations_settings')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				{tr('Prep time, minimum order, auto-accept and payout accounts', 'রান্না ও প্রস্তুতি সময়, মিনিমাম অর্ডার, স্বয়ংক্রিয় অর্ডার গ্রহণ এবং পেআউট অ্যাকাউন্ট কনফিগারেশন')}
+				{t('prep_time_minimum_order_autoaccept_and_payout_acco')}
 			</p>
 		</div>
 
@@ -575,19 +569,19 @@
 			{:else}
 				<Save class="w-4 h-4" />
 			{/if}
-			<span>{saving ? tr('Saving…', 'সংরক্ষণ হচ্ছে...') : dirty ? tr('Save settings', 'সেটিংস সংরক্ষণ করুন') : tr('No changes', 'কোনো পরিবর্তন নেই')}</span>
+			<span>{saving ? t('pm_saving') : dirty ? t('save_settings_24') : t('no_changes')}</span>
 		</Button>
 	</div>
 
 	{#if storeStatus === 'pending'}
 		<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2" role="status">
 			<Info class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-			{tr('Your store is awaiting admin approval. You can open or close it once it is approved.', 'আপনার স্টোর অ্যাডমিনের অনুমোদনের অপেক্ষায় আছে। অনুমোদন পেলে স্টোর খুলতে বা বন্ধ করতে পারবেন।')}
+			{t('your_store_is_awaiting_admin_approval_you_can_open')}
 		</div>
 	{:else if storeStatus === 'suspended'}
 		<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2" role="alert">
 			<Lock class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-			{tr('Your store is suspended. Contact support to reactivate it.', 'আপনার স্টোর স্থগিত করা হয়েছে। পুনরায় চালু করতে সাপোর্টে যোগাযোগ করুন।')}
+			{t('your_store_is_suspended_contact_support_to_reactiv')}
 		</div>
 	{/if}
 
@@ -596,10 +590,10 @@
 			<AlertCircle class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
 			<div class="space-y-1">
 				<p class="font-bold text-sm text-amber-950 dark:text-amber-100">
-					{tr('Add your store location so customers and riders can find you', 'আপনার স্টোরের লোকেশন যুক্ত করুন যেন কাস্টমার ও রাইডাররা আপনাকে সহজেই খুঁজে পায়')}
+					{t('add_your_store_location_so_customers_and_riders_ca')}
 				</p>
 				<p class="text-amber-800 dark:text-amber-300">
-					{tr('Your store needs an accurate map location to appear in nearby search results and calculate delivery distances.', 'কাছাকাছি সার্চে স্টোর দৃশ্যমান করতে এবং ডেলিভারি দূরত্ব ও ভাড়া সঠিকভাবে নির্ধারণে সঠিক লোকেশন প্রয়োজন।')}
+					{t('your_store_needs_an_accurate_map_location_to_appea')}
 				</p>
 			</div>
 		</div>
@@ -610,7 +604,7 @@
 			<div
 				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{tr('Loading settings…', 'সেটিংস লোড হচ্ছে...')}</p>
+			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{t('loading_settings')}</p>
 		</div>
 	{:else if restaurant}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -622,7 +616,7 @@
 					class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3"
 				>
 					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
-					<span>{tr('Restaurant profile & info', 'রেস্তোরাঁ পরিচিতি ও ইনফো')}</span>
+					<span>{t('restaurant_profile_info')}</span>
 				</div>
 
 				<!-- Logo & Banner Upload -->
@@ -646,11 +640,11 @@
 						type="button"
 						onclick={() => logoInputEl?.click()}
 						disabled={uploadingLogo}
-						aria-label={tr('Upload store logo', 'লোগো আপলোড করুন')}
+						aria-label={t('upload_store_logo')}
 						class="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer shrink-0"
 					>
 						{#if restaurant.logo_url}
-							<img src={restaurant.logo_url} alt={tr('Store logo', 'লোগো')} class="w-full h-full object-cover" />
+							<img src={restaurant.logo_url} alt={t('store_logo')} class="w-full h-full object-cover" />
 						{:else}
 							<div
 								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center"
@@ -673,18 +667,18 @@
 						type="button"
 						onclick={() => bannerInputEl?.click()}
 						disabled={uploadingBanner}
-						aria-label={tr('Upload cover banner', 'কভার ব্যানার আপলোড করুন')}
+						aria-label={t('upload_cover_banner')}
 						class="relative flex-1 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-violet-400 transition-colors group cursor-pointer"
 					>
 						{#if restaurant.banner_url}
-							<img src={restaurant.banner_url} alt={tr('Cover banner', 'ব্যানার')} class="w-full h-full object-cover" />
+							<img src={restaurant.banner_url} alt={t('cover_banner')} class="w-full h-full object-cover" />
 						{:else}
 							<div
 								class="w-full h-full bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center gap-1"
 							>
 								<ImagePlus class="w-5 h-5 text-slate-300 dark:text-slate-600" />
 								<span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium"
-									>{tr('Upload cover banner', 'কভার ব্যানার আপলোড করুন')}</span
+									>{t('upload_cover_banner')}</span
 								>
 							</div>
 						{/if}
@@ -700,7 +694,7 @@
 					</button>
 				</div>
 				<p class="text-[11px] text-slate-400 dark:text-slate-500">
-					{tr('Logo on the left (1:1 ratio), cover banner on the right (16:9 ratio). Maximum 5 MB.', 'বাম দিকে লোগো (১:১ রেশিও), ডানে কভার ব্যানার (১৬:৯ রেশিও)। সর্বোচ্চ ৫MB।')}
+					{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}
 				</p>
 				{#if restaurant.logo_url || restaurant.banner_url}
 					<div class="flex flex-wrap gap-2">
@@ -710,9 +704,9 @@
 								onclick={() => removeImage('logo')}
 								disabled={removing !== null}
 								class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-								aria-label={tr('Remove store logo', 'লোগো সরান')}
+								aria-label={t('remove_store_logo')}
 							>
-								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{tr('Remove logo', 'লোগো সরান')}
+								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{t('remove_logo')}
 							</button>
 						{/if}
 						{#if restaurant.banner_url}
@@ -721,9 +715,9 @@
 								onclick={() => removeImage('banner')}
 								disabled={removing !== null}
 								class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-								aria-label={tr('Remove cover banner', 'ব্যানার সরান')}
+								aria-label={t('remove_cover_banner')}
 							>
-								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{tr('Remove banner', 'ব্যানার সরান')}
+								<Trash2 class="w-3.5 h-3.5" aria-hidden="true" />{t('remove_banner')}
 							</button>
 						{/if}
 					</div>
@@ -731,7 +725,7 @@
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>{tr('Business / Store Name', 'রেস্তোরাঁর প্রাতিষ্ঠানিক নাম')}</span
+						>{t('business_store_name')}</span
 					>
 					<div
 						class="text-sm font-bold text-slate-900 dark:text-white p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
@@ -743,25 +737,25 @@
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>{tr('Address & Location', 'ঠিকানা ও লোকেশন')}</span
+						>{t('address_location_25')}</span
 					>
 					<div
 						class="text-xs text-slate-700 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
 					>
 						<MapPin class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-						<span>{restaurant.full_address || (i18n.isBangla ? 'ধানমন্ডি, ঢাকা' : 'Dhanmondi, Dhaka')}</span>
+						<span>{restaurant.full_address || (t('dhanmondi_dhaka'))}</span>
 					</div>
 				</div>
 
 				<div class="space-y-1.5">
 					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>{tr('Platform Commission Rate', 'প্ল্যাটফর্ম কমিশন রেট')}</span
+						>{t('platform_commission_rate')}</span
 					>
 					<div
 						class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center gap-2"
 					>
 						<Percent class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-						<span>{restaurant.commission_rate}% ({tr('Standard Merchant Partner Tier', 'স্ট্যান্ডার্ড মার্চেন্ট পার্টনার টিয়ার')})</span>
+						<span>{restaurant.commission_rate}% ({t('standard_merchant_partner_tier')})</span>
 					</div>
 				</div>
 			</div>
@@ -770,12 +764,12 @@
 			<div class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
 				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
 					<Clock class="w-4 h-4 text-amber-500" />
-					<span>{tr('Operations', 'অপারেশন প্যারামিটার কনফিগারেশন')}</span>
+					<span>{t('operations')}</span>
 				</div>
 
 				<div>
 					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{tr('Average prep time (minutes)', 'গড় রান্নার সময় (মিনিট)')}
+						{t('average_prep_time_minutes')}
 					</label>
 					<input
 						id="prep-time-input"
@@ -788,21 +782,63 @@
 						oninput={() => (formErrors = { ...formErrors, prep: undefined })}
 						aria-invalid={formErrors.prep ? 'true' : undefined}
 						aria-describedby="prep-time-help"
-						placeholder={tr('Not set', 'সেট করা নেই')}
+						placeholder={t('pm_secret_not_set')}
 						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.prep ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
 					/>
 					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
 						{formErrors.prep ??
-							tr(
-								'Customers see an estimated prep time based on this. Leave empty to clear it.',
-								'গ্রাহকরা এই সময় অনুযায়ী আনুমানিক প্রস্তুতির সময় দেখবেন। মুছতে ফাঁকা রাখুন।'
-							)}
+							t('customers_see_an_estimated_prep_time_based_on_this')}
+					</p>
+				</div>
+
+				<!-- Manual Delivery Time Range -->
+				<div class="sm:col-span-2">
+					<label class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						{t('manual_delivery_time_minutes')}
+					</label>
+					<div class="flex items-center gap-3">
+						<div class="flex-1">
+							<label for="manual-dt-min" class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">
+								{t('min_26')}
+							</label>
+							<input
+								id="manual-dt-min"
+								type="number"
+								min="5"
+								max="180"
+								step="5"
+								inputmode="numeric"
+								bind:value={manualDeliveryTimeMin}
+								placeholder={t('eg_30')}
+								class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							/>
+						</div>
+						<span class="text-slate-400 font-bold mt-5">—</span>
+						<div class="flex-1">
+							<label for="manual-dt-max" class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">
+								{t('max')}
+							</label>
+							<input
+								id="manual-dt-max"
+								type="number"
+								min="10"
+								max="240"
+								step="5"
+								inputmode="numeric"
+								bind:value={manualDeliveryTimeMax}
+								placeholder={t('eg_45')}
+								class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+							/>
+						</div>
+					</div>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">
+						{t('override_the_autocalculated_delivery_time_customer')}
 					</p>
 				</div>
 
 				<div>
 					<label for="min-order-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{tr('Minimum order amount (৳)', 'নূন্যতম অর্ডার পরিমাণ (৳)')}
+						{t('pm_min_amount')}
 					</label>
 					<input
 						id="min-order-input"
@@ -814,21 +850,18 @@
 						oninput={() => (formErrors = { ...formErrors, min: undefined })}
 						aria-invalid={formErrors.min ? 'true' : undefined}
 						aria-describedby="min-order-help"
-						placeholder={tr('No minimum', 'কোনো ন্যূনতম নেই')}
+						placeholder={t('no_minimum')}
 						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.min ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
 					/>
 					<p id="min-order-help" class="text-[11px] mt-1.5 {formErrors.min ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
 						{formErrors.min ??
-							tr(
-								'Customers cannot check out below this amount. Leave empty for no minimum.',
-								'এই পরিমাণের নিচে কাস্টমার চেকআউট করতে পারবে না। ন্যূনতম না চাইলে ফাঁকা রাখুন।'
-							)}
+							t('customers_cannot_check_out_below_this_amount_leave')}
 					</p>
 				</div>
 
 				<div>
 					<label for="desc-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold flex items-center justify-between mb-1.5">
-						<span>{tr('Store description', 'রেস্তোরাঁর বিবরণ')}</span>
+						<span>{t('store_description')}</span>
 						<span class="font-mono text-[10px] font-semibold {description.length > DESC_MAX ? 'text-rose-600' : 'text-slate-400'}">{description.length}/{DESC_MAX}</span>
 					</label>
 					<textarea
@@ -838,16 +871,16 @@
 						oninput={() => (formErrors = { ...formErrors, desc: undefined })}
 						aria-invalid={formErrors.desc ? 'true' : undefined}
 						aria-describedby="desc-help"
-						placeholder={tr('Tell customers about your store', 'গ্রাহকদের আপনার স্টোর সম্পর্কে জানান')}
+						placeholder={t('tell_customers_about_your_store')}
 						class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 {formErrors.desc ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'}"
 					></textarea>
 					<div class="flex items-center justify-between gap-2 mt-1.5">
 						<p id="desc-help" class="text-[11px] {formErrors.desc ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
-							{formErrors.desc ?? tr('Empty the box and save to remove the description.', 'বিবরণ মুছতে বক্স খালি করে সংরক্ষণ করুন।')}
+							{formErrors.desc ?? t('empty_the_box_and_save_to_remove_the_description')}
 						</p>
 						{#if description}
 							<button type="button" onclick={() => (description = '')} class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer min-h-8 shrink-0">
-								{tr('Clear', 'মুছুন')}
+								{t('clear')}
 							</button>
 						{/if}
 					</div>
@@ -857,13 +890,10 @@
 					<div class="flex items-center justify-between gap-4">
 						<div>
 							<div id="auto-accept-label" class="text-xs font-bold text-slate-900 dark:text-white">
-								{tr('Auto-accept orders', 'স্বয়ংক্রিয় অর্ডার গ্রহণ (Auto-Accept)')}
+								{t('autoaccept_orders')}
 							</div>
 							<div id="auto-accept-help" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-								{tr(
-									'New orders are confirmed instantly; online-payment orders are confirmed after the payment succeeds.',
-									'নতুন অর্ডার সঙ্গে সঙ্গে নিশ্চিত হবে; অনলাইন পেমেন্টের অর্ডার পেমেন্ট সফল হওয়ার পর নিশ্চিত হবে।'
-								)}
+								{t('new_orders_are_confirmed_instantly_onlinepayment_o')}
 							</div>
 						</div>
 						<Switch checked={autoAccept} onCheckedChange={(v) => (autoAccept = v)} aria-labelledby="auto-accept-label" aria-describedby="auto-accept-help" />
@@ -871,10 +901,7 @@
 					{#if autoAccept}
 						<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-start gap-1.5">
 							<Info class="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-							{tr(
-								'You will still hear the new-order sound and can cancel an order from the dashboard.',
-								'আপনি তবুও নতুন অর্ডারের সাউন্ড শুনবেন এবং ড্যাশবোর্ড থেকে অর্ডার বাতিল করতে পারবেন।'
-							)}
+							{t('you_will_still_hear_the_neworder_sound_and_can_can')}
 						</p>
 					{/if}
 				</div>
@@ -886,20 +913,17 @@
 							<div class="flex items-center gap-2">
 								<Printer class="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
 								<div id="auto-print-label" class="text-xs font-bold text-slate-900 dark:text-white">
-									{tr('Auto-Print Orders (POS / KOT)', 'স্বয়ংক্রিয় রসিদ ও কিচেন টিকিট প্রিন্ট (Auto-Print)')}
+									{t('autoprint_orders_pos_kot')}
 								</div>
 								{#if autoPrint}
 									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
 										<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-										{tr('Active', 'চালু')}
+										{t('pm_active')}
 									</span>
 								{/if}
 							</div>
 							<div id="auto-print-help" class="text-[11px] text-slate-500 dark:text-slate-400">
-								{tr(
-									'Automatically prints kitchen ticket (KOT) or customer receipt when a new order arrives.',
-									'নতুন অর্ডার আসামাত্রই কাউন্টার বা কিচেনের থার্মাল প্রিন্টারে স্বয়ংক্রিয়ভাবে টিকিট প্রিন্ট হবে।'
-								)}
+								{t('automatically_prints_kitchen_ticket_kot_or_custome')}
 							</div>
 						</div>
 						<Switch checked={autoPrint} onCheckedChange={(v) => (autoPrint = v)} aria-labelledby="auto-print-label" aria-describedby="auto-print-help" />
@@ -910,7 +934,7 @@
 							<!-- Format Selector -->
 							<div>
 								<div class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-									{tr('Print Format', 'প্রিন্ট ফরম্যাট')}
+									{t('print_format')}
 								</div>
 								<div class="grid grid-cols-3 gap-2">
 									<button
@@ -921,7 +945,7 @@
 											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
 									>
 										<div class="font-bold">KOT</div>
-										<div class="text-[10px] opacity-80">{tr('Kitchen Ticket', 'রান্নাঘর টিকিট')}</div>
+										<div class="text-[10px] opacity-80">{t('kitchen_ticket')}</div>
 									</button>
 									<button
 										type="button"
@@ -930,8 +954,8 @@
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
 											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
 									>
-										<div class="font-bold">{tr('Receipt', 'রসিদ')}</div>
-										<div class="text-[10px] opacity-80">{tr('Customer Bill', 'গ্রাহক রসিদ')}</div>
+										<div class="font-bold">{t('receipt')}</div>
+										<div class="text-[10px] opacity-80">{t('customer_bill')}</div>
 									</button>
 									<button
 										type="button"
@@ -940,8 +964,8 @@
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
 											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
 									>
-										<div class="font-bold">{tr('Both', 'উভয়')}</div>
-										<div class="text-[10px] opacity-80">{tr('KOT + Receipt', 'KOT ও রসিদ')}</div>
+										<div class="font-bold">{t('both')}</div>
+										<div class="text-[10px] opacity-80">{t('kot_receipt')}</div>
 									</button>
 								</div>
 							</div>
@@ -950,7 +974,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
 								<div class="flex items-center gap-2">
 									<span class="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-										{tr('Copies per order:', 'প্রতি অর্ডারে কপি:')}
+										{t('copies_per_order')}
 									</span>
 									<div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-white dark:bg-slate-800">
 										<button
@@ -988,7 +1012,7 @@
 									{:else}
 										<Printer class="w-3.5 h-3.5 mr-1.5" />
 									{/if}
-									{tr('Test Print', 'টেস্ট প্রিন্ট পাঠান')}
+									{t('test_print')}
 								</Button>
 							</div>
 
@@ -996,13 +1020,10 @@
 							<div class="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-[11px] text-blue-900 dark:text-blue-300 space-y-1">
 								<div class="font-bold flex items-center gap-1.5">
 									<Info class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-									<span>{tr('Silent POS Printing (Chrome Kiosk Mode):', 'সাইলেন্ট পিওএস প্রিন্টিং (ক্রোম কিয়স্ক মোড):')}</span>
+									<span>{t('silent_pos_printing_chrome_kiosk_mode')}</span>
 								</div>
 								<p class="text-[10.5px] text-blue-800/90 dark:text-blue-300/90 leading-relaxed">
-									{tr(
-										'To print tickets directly without showing print dialogs on your POS device, launch Google Chrome with the command below:',
-										'কাউন্টারের থার্মাল প্রিন্টারে কোনো প্রিন্ট ডায়লগ ছাড়াই সরাসরি প্রিন্ট করতে Google Chrome এই কমান্ডে ওপেন করুন:'
-									)}
+									{t('to_print_tickets_directly_without_showing_print_di')}
 								</p>
 								<code class="block font-mono text-[10px] bg-white/80 dark:bg-slate-900 px-2 py-1 rounded-md text-blue-950 dark:text-blue-200 border border-blue-200 dark:border-blue-800 select-all overflow-x-auto">
 									chrome.exe --kiosk --kiosk-printing http://localhost:3000/merchant/orders
@@ -1015,14 +1036,14 @@
 				<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
 					<div class="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
 						<Star class="w-4 h-4 text-amber-500" aria-hidden="true" />
-						<span>{tr('Featured placement', 'ফিচার্ড প্লেসমেন্ট')}</span>
+						<span>{t('featured_placement')}</span>
 						<span class="ml-auto inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full {restaurant.is_featured ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
 							<Lock class="w-3 h-3" aria-hidden="true" />
-							{restaurant.is_featured ? tr('Featured', 'ফিচার্ড') : tr('Not featured', 'ফিচার্ড নয়')}
+							{restaurant.is_featured ? t('featured') : t('not_featured')}
 						</span>
 					</div>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-						{tr('Contact admin to feature your store. This cannot be changed here.', 'আপনার স্টোর ফিচার্ড করতে অ্যাডমিনের সাথে যোগাযোগ করুন। এখান থেকে পরিবর্তন করা যায় না।')}
+						{t('contact_admin_to_feature_your_store_this_cannot_be')}
 					</p>
 				</div>
 			</div>
@@ -1044,14 +1065,10 @@
 					</div>
 					<div>
 						<h2 class="text-base font-black text-slate-900 dark:text-white">
-							{i18n.isBangla
-								? 'পেআউট ও ব্যাংক অ্যাকাউন্ট সেটিংস'
-								: 'Payout & Bank Accounts'}
+							{t('payout_bank_accounts')}
 						</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{i18n.isBangla
-								? 'দ্রুত পেআউট রিকোয়েস্টের জন্য আপনার ডিফল্ট মাধ্যম, এমএফএস নম্বর এবং ব্যাংক তথ্য সংরক্ষণ করুন'
-								: 'Save your preferred payout method, MFS numbers, and bank account details for faster withdrawals'}
+							{t('save_your_preferred_payout_method_mfs_numbers_and')}
 						</p>
 					</div>
 				</div>
@@ -1060,7 +1077,7 @@
 					href="/merchant/payouts"
 					class="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors shrink-0"
 				>
-					<span>{i18n.isBangla ? 'পেআউট পেজে যান' : 'Go to Payouts'}</span>
+					<span>{t('go_to_payouts')}</span>
 					<ArrowUpRight class="w-3.5 h-3.5" />
 				</a>
 			</div>
@@ -1068,7 +1085,7 @@
 			<!-- Default Payout Method Selector -->
 			<div class="space-y-2.5">
 				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-					{i18n.isBangla ? 'ডিফল্ট পেআউট মাধ্যম নির্বাচন করুন' : 'Default Payout Method'}
+					{t('default_payout_method')}
 				</span>
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
 					{#each PAYOUT_METHODS as method (method.id)}
@@ -1102,9 +1119,7 @@
 				<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
 					<Smartphone class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
 					<span>
-						{i18n.isBangla
-							? 'মোবাইল ব্যাংকিং (MFS) অ্যাকাউন্ট নম্বর'
-							: 'Mobile Financial Services (MFS) Numbers'}
+						{t('mobile_financial_services_mfs_numbers')}
 					</span>
 				</div>
 
@@ -1115,12 +1130,12 @@
 							for="payout-bkash-input"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
 						>
-							<span>{i18n.isBangla ? 'বিকাশ নম্বর (bKash)' : 'bKash Number'}</span>
+							<span>{t('bkash_number')}</span>
 							{#if defaultMethod === 'bkash'}
 								<span
 									class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-pink-100 dark:bg-pink-500/20 text-pink-700 dark:text-pink-300"
 								>
-									{i18n.isBangla ? 'ডিফল্ট' : 'Default'}
+									{t('default')}
 								</span>
 							{/if}
 						</label>
@@ -1139,14 +1154,12 @@
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
 								<AlertCircle class="w-3 h-3 shrink-0" />
 								<span>
-									{i18n.isBangla
-										? 'সঠিক ১১ ডিজিট BD নম্বর দিন (01X...)'
-										: 'Enter a valid 11-digit BD number (01X...)'}
+									{t('enter_a_valid_11digit_bd_number_01x')}
 								</span>
 							</p>
 						{:else}
 							<p class="text-[10px] text-slate-400 dark:text-slate-500">
-								{i18n.isBangla ? '১১ ডিজিটের পার্সোনাল বা মার্চেন্ট নম্বর' : '11-digit personal or merchant number'}
+								{t('11digit_personal_or_merchant_number')}
 							</p>
 						{/if}
 					</div>
@@ -1157,12 +1170,12 @@
 							for="payout-nagad-input"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
 						>
-							<span>{i18n.isBangla ? 'নগদ নম্বর (Nagad)' : 'Nagad Number'}</span>
+							<span>{t('nagad_number')}</span>
 							{#if defaultMethod === 'nagad'}
 								<span
 									class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300"
 								>
-									{i18n.isBangla ? 'ডিফল্ট' : 'Default'}
+									{t('default')}
 								</span>
 							{/if}
 						</label>
@@ -1181,14 +1194,12 @@
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
 								<AlertCircle class="w-3 h-3 shrink-0" />
 								<span>
-									{i18n.isBangla
-										? 'সঠিক ১১ ডিজিট BD নম্বর দিন (01X...)'
-										: 'Enter a valid 11-digit BD number (01X...)'}
+									{t('enter_a_valid_11digit_bd_number_01x')}
 								</span>
 							</p>
 						{:else}
 							<p class="text-[10px] text-slate-400 dark:text-slate-500">
-								{i18n.isBangla ? '১১ ডিজিটের নগদ অ্যাকাউন্ট নম্বর' : '11-digit Nagad account number'}
+								{t('11digit_nagad_account_number')}
 							</p>
 						{/if}
 					</div>
@@ -1199,12 +1210,12 @@
 							for="payout-rocket-input"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
 						>
-							<span>{i18n.isBangla ? 'রকেট নম্বর (Rocket)' : 'Rocket Number'}</span>
+							<span>{t('rocket_number')}</span>
 							{#if defaultMethod === 'rocket'}
 								<span
 									class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300"
 								>
-									{i18n.isBangla ? 'ডিফল্ট' : 'Default'}
+									{t('default')}
 								</span>
 							{/if}
 						</label>
@@ -1223,14 +1234,12 @@
 							<p class="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
 								<AlertCircle class="w-3 h-3 shrink-0" />
 								<span>
-									{i18n.isBangla
-										? 'সঠিক ১১–১২ ডিজিটের রকেট নম্বর দিন'
-										: 'Enter a valid 11–12 digit Rocket number'}
+									{t('enter_a_valid_1112_digit_rocket_number')}
 								</span>
 							</p>
 						{:else}
 							<p class="text-[10px] text-slate-400 dark:text-slate-500">
-								{i18n.isBangla ? '১১ অথবা ১২ ডিজিটের রকেট নম্বর' : '11 or 12-digit Rocket number'}
+								{t('11_or_12digit_rocket_number')}
 							</p>
 						{/if}
 					</div>
@@ -1245,16 +1254,14 @@
 					<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
 						<Landmark class="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
 						<span>
-							{i18n.isBangla
-								? 'ব্যাংক অ্যাকাউন্ট তথ্য (EFT / NPSB ট্রান্সফার)'
-								: 'Bank Account Details (EFT / NPSB Transfer)'}
+							{t('bank_account_details_eft_npsb_transfer')}
 						</span>
 					</div>
 					{#if defaultMethod === 'bank'}
 						<span
 							class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
 						>
-							{i18n.isBangla ? 'ডিফল্ট মাধ্যম' : 'Default Method'}
+							{t('default_method')}
 						</span>
 					{/if}
 				</div>
@@ -1265,12 +1272,12 @@
 							for="payout-bank-name"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 						>
-							{i18n.isBangla ? 'ব্যাংকের নাম' : 'Bank Name'}
+							{t('bank_name')}
 						</label>
 						<Input
 							id="payout-bank-name"
 							type="text"
-							placeholder={i18n.isBangla ? 'যেমন: Dutch-Bangla Bank / City Bank' : 'e.g. Dutch-Bangla Bank'}
+							placeholder={t('eg_dutchbangla_bank')}
 							bind:value={bankName}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
 						/>
@@ -1281,12 +1288,12 @@
 							for="payout-bank-branch"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 						>
-							{i18n.isBangla ? 'শাখার নাম (Branch)' : 'Branch Name'}
+							{t('branch_name')}
 						</label>
 						<Input
 							id="payout-bank-branch"
 							type="text"
-							placeholder={i18n.isBangla ? 'যেমন: ধানমন্ডি শাখা' : 'e.g. Dhanmondi Branch'}
+							placeholder={t('eg_dhanmondi_branch')}
 							bind:value={bankBranch}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
 						/>
@@ -1297,7 +1304,7 @@
 							for="payout-bank-routing"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 						>
-							{i18n.isBangla ? 'রাউটিং নম্বর (ঐচ্ছিক)' : 'Routing Number (Optional)'}
+							{t('routing_number_optional')}
 						</label>
 						<Input
 							id="payout-bank-routing"
@@ -1314,7 +1321,7 @@
 							for="payout-bank-acc-num"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 						>
-							{i18n.isBangla ? 'ব্যাংক অ্যাকাউন্ট নম্বর' : 'Bank Account Number'}
+							{t('bank_account_number_125')}
 						</label>
 						<Input
 							id="payout-bank-acc-num"
@@ -1330,14 +1337,12 @@
 							for="payout-bank-acc-name"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 						>
-							{i18n.isBangla ? 'অ্যাকাউন্ট হোল্ডারের নাম' : 'Account Holder Name'}
+							{t('account_holder_name_126')}
 						</label>
 						<Input
 							id="payout-bank-acc-name"
 							type="text"
-							placeholder={i18n.isBangla
-								? 'ব্যাংকে নিবন্ধিত ব্যক্তি বা প্রতিষ্ঠানের নাম'
-								: 'Registered account holder or business name'}
+							placeholder={t('registered_account_holder_or_business_name')}
 							bind:value={bankAccountName}
 							class="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF]"
 						/>
@@ -1350,9 +1355,7 @@
 				class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800"
 			>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
-					{i18n.isBangla
-						? 'সংরক্ষিত পেআউট অ্যাকাউন্ট আপনার পরবর্তী পেআউট রিকোয়েস্টে স্বয়ংক্রিয়ভাবে প্রি-ফিল হবে।'
-						: 'Saved payout details will automatically pre-fill on your next payout request.'}
+					{t('saved_payout_details_will_automatically_prefill_on')}
 				</p>
 
 				<div class="flex items-center gap-2 shrink-0">
@@ -1360,7 +1363,7 @@
 						href="/merchant/payouts"
 						class="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
 					>
-						<span>{i18n.isBangla ? 'পেআউট পেজে যান' : 'Go to Payouts'}</span>
+						<span>{t('go_to_payouts')}</span>
 						<ArrowUpRight class="w-3.5 h-3.5" />
 					</a>
 
@@ -1377,12 +1380,8 @@
 						{/if}
 						<span>
 							{savingPayout
-								? i18n.isBangla
-									? 'সংরক্ষণ হচ্ছে...'
-									: 'Saving...'
-								: i18n.isBangla
-									? 'পেআউট অ্যাকাউন্ট সংরক্ষণ করুন'
-									: 'Save Payout Accounts'}
+								? t('saving')
+								: t('save_payout_accounts')}
 						</span>
 					</Button>
 				</div>

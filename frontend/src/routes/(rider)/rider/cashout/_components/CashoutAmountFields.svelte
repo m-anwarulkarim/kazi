@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Wallet, CheckCircle2, AlertTriangle, Zap, ArrowRight, X, Info, Clock } from 'lucide-svelte';
 	import { BANK_SUGGESTIONS } from '../constants';
 	import { formatMoney, getMethodLabel } from '../helpers';
@@ -30,7 +30,7 @@
 				<span class="text-rose-500">*</span>
 			</label>
 			<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-				{i18n.isBangla ? 'উপলব্ধ:' : 'Available:'} {formatMoney(availableBalancePaisa)}
+				{t('available_132')} {formatMoney(availableBalancePaisa)}
 			</span>
 		</div>
 
@@ -62,7 +62,7 @@
 				<button
 					type="button"
 					onclick={() => (amountInput = '')}
-					aria-label={i18n.isBangla ? 'পরিমাণ মুছুন' : 'Clear amount'}
+					aria-label={t('clear_amount')}
 					class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
 				>
 					<X class="w-4 h-4" />
@@ -93,7 +93,7 @@
 		{#if amountFeedback.tone === 'ok'}
 			<div class="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 px-4 py-3 flex items-center justify-between gap-3">
 				<div>
-					<div class="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">{i18n.isBangla ? 'আপনি পাবেন' : 'You will receive'}</div>
+					<div class="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">{t('you_will_receive')}</div>
 					<div class="text-xl font-black font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">{formatMoney(parsedAmountPaisa)}</div>
 					<div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">{i18n.isBangla ? 'ফি: ৳০ — সম্পূর্ণ পরিমাণ পাবেন' : 'Fee: ৳0 — full amount credited'}</div>
 				</div>
@@ -130,7 +130,7 @@
 					? 'border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/40 cursor-not-allowed'
 					: 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 cursor-pointer'}"
 			>
-				{i18n.isBangla ? '৫০%' : '50%'}
+				{t('50')}
 			</button>
 
 			<button
@@ -142,7 +142,7 @@
 					? 'border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/40 cursor-not-allowed'
 					: 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-violet-300 hover:bg-[#5B4DFF]/15 dark:hover:bg-[#5B4DFF]/30 cursor-pointer'}"
 			>
-				{i18n.isBangla ? 'সব ব্যালেন্স' : 'All Balance'}
+				{t('all_balance')}
 			</button>
 		</div>
 	</div>
@@ -152,11 +152,11 @@
 		<div class="flex items-center gap-2 text-[11px] font-bold bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-600 dark:text-slate-300">
 			{#if selectedMethod === 'wallet'}
 				<Zap class="w-3.5 h-3.5 text-violet-500 shrink-0" />
-				<span>{i18n.isBangla ? 'পাওয়ার সময়:' : 'Processing time:'}</span>
-				<span class="font-black text-violet-600 dark:text-violet-300">{i18n.isBangla ? 'তাৎক্ষণিক ক্রেডিট' : 'Instant credit'}</span>
+				<span>{t('processing_time')}</span>
+				<span class="font-black text-violet-600 dark:text-violet-300">{t('instant_credit')}</span>
 			{:else}
 				<Clock class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-				<span>{i18n.isBangla ? 'পাওয়ার সময়:' : 'Processing time:'}</span>
+				<span>{t('processing_time')}</span>
 				<span class="font-black text-slate-700 dark:text-slate-200">{activeMethodConfig?.badgeBn || activeMethodConfig?.badgeEn || '—'}</span>
 			{/if}
 		</div>
@@ -172,14 +172,10 @@
 					</div>
 					<div>
 						<h3 class="text-sm font-black text-slate-900 dark:text-white">
-							{i18n.isBangla
-								? 'আপনার কাজী ওয়ালেটে তাৎক্ষণিকভাবে টাকা যুক্ত হবে — কোনো অপেক্ষা নেই!'
-								: 'Funds will be credited to your KAZI Wallet instantly — no waiting!'}
+							{t('funds_will_be_credited_to_your_kazi_wallet_instant')}
 						</h3>
 						<p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
-							{i18n.isBangla
-								? 'কোনো অ্যাকাউন্ট নম্বর লাগবে না। আপনার রাইডার অ্যাকাউন্টের সাথে সংযুক্ত কাজী ওয়ালেটে সাথে সাথেই ব্যালেন্স যুক্ত হবে।'
-								: 'No account number needed. Balance is instantly added to your linked KAZI Wallet.'}
+							{t('no_account_number_needed_balance_is_instantly_adde')}
 						</p>
 					</div>
 				</div>
@@ -189,7 +185,7 @@
 				>
 					<div>
 						<p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-							{i18n.isBangla ? 'বর্তমান ওয়ালেট ব্যালেন্স' : 'Current Wallet Balance'}
+							{t('current_wallet_balance')}
 						</p>
 						<p class="text-base font-black font-mono text-slate-800 dark:text-slate-200 mt-0.5">
 							{formatMoney(walletBalancePaisa)}
@@ -204,7 +200,7 @@
 
 					<div class="text-right">
 						<p class="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
-							{i18n.isBangla ? 'ট্রান্সফারের পর নতুন ব্যালেন্স' : 'Projected New Balance'}
+							{t('projected_new_balance')}
 						</p>
 						<p class="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
 							{formatMoney(projectedWalletBalancePaisa)}
@@ -219,16 +215,14 @@
 						for="cashout-bank-name"
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
-						{i18n.isBangla ? 'ব্যাংকের নাম' : 'Bank Name'}
+						{t('bank_name')}
 						<span class="text-rose-500">*</span>
 					</label>
 					<input
 						id="cashout-bank-name"
 						type="text"
 						bind:value={bankName}
-						placeholder={i18n.isBangla
-							? 'যেমন: BRAC Bank / Dutch-Bangla / Islami Bank'
-							: 'e.g. BRAC Bank / Dutch-Bangla / Islami Bank'}
+						placeholder={t('eg_brac_bank_dutchbangla_islami_bank')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
 					<div class="flex items-center flex-wrap gap-1.5 pt-0.5">
@@ -252,14 +246,14 @@
 						for="cashout-bank-account"
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
-						{i18n.isBangla ? 'অ্যাকাউন্ট নম্বর' : 'Bank Account Number'}
+						{t('bank_account_number_125')}
 						<span class="text-rose-500">*</span>
 					</label>
 					<input
 						id="cashout-bank-account"
 						type="text"
 						bind:value={accountNumber}
-						placeholder={i18n.isBangla ? 'ব্যাংক অ্যাকাউন্ট নম্বর' : 'Enter account number'}
+						placeholder={t('enter_account_number')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
 				</div>
@@ -269,14 +263,14 @@
 						for="cashout-bank-holder"
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
-						{i18n.isBangla ? 'অ্যাকাউন্ট হোল্ডারের নাম' : 'Account Holder Name'}
+						{t('account_holder_name_126')}
 						<span class="text-rose-500">*</span>
 					</label>
 					<input
 						id="cashout-bank-holder"
 						type="text"
 						bind:value={accountName}
-						placeholder={i18n.isBangla ? 'ব্যাংক অ্যাকাউন্টে থাকা নাম' : 'Full name on bank account'}
+						placeholder={t('full_name_on_bank_account')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
 				</div>
@@ -304,13 +298,9 @@
 					/>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">
 						{#if selectedMethod === 'rocket'}
-							{i18n.isBangla
-								? '১১ বা ১২ ডিজিটের রকেট নম্বর (যেমন: 017112233445)'
-								: '11 or 12-digit Rocket number (e.g. 017112233445)'}
+							{t('11_or_12digit_rocket_number_eg_017112233445')}
 						{:else}
-							{i18n.isBangla
-								? '১১ ডিজিটের পার্সোনাল নম্বর (013–019)'
-								: '11-digit BD personal mobile number (013–019)'}
+							{t('11digit_bd_personal_mobile_number_013019')}
 						{/if}
 					</p>
 				</div>
@@ -320,15 +310,13 @@
 						for="cashout-mfs-name"
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
-						{i18n.isBangla
-							? 'অ্যাকাউন্ট হোল্ডারের নাম (ঐচ্ছিক)'
-							: 'Account Holder Name (Optional)'}
+						{t('account_holder_name_optional')}
 					</label>
 					<input
 						id="cashout-mfs-name"
 						type="text"
 						bind:value={accountName}
-						placeholder={i18n.isBangla ? 'আপনার নাম লিখুন' : 'Enter account name'}
+						placeholder={t('enter_account_name')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
 				</div>
@@ -348,9 +336,7 @@
 						class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B4DFF] focus:ring-[#5B4DFF]"
 					/>
 					<span class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-						{i18n.isBangla
-							? 'পরবর্তী বারের জন্য এই পেআউট অ্যাকাউন্ট সেভ রাখুন'
-							: 'Save this payout account for future cashouts'}
+						{t('save_this_payout_account_for_future_cashouts')}
 					</span>
 				</label>
 			</div>

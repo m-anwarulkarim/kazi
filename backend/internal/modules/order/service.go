@@ -52,6 +52,11 @@ type OrderService interface {
 	CreateRefundClaim(ctx context.Context, userID uuid.UUID, req *CreateRefundClaimRequest) (*RefundClaim, error)
 	GetRefundClaims(ctx context.Context, status *string, limit, offset int) ([]RefundClaim, error)
 	UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error)
+	// Delivery Time Control
+	UpdateDeliveryTime(ctx context.Context, orderID, actorID uuid.UUID, actorRole string, req *UpdateDeliveryTimeRequest) (*models.OrderTimeExtension, error)
+	GetDeliveryTimeLogs(ctx context.Context, orderID uuid.UUID) ([]models.OrderTimeExtension, error)
+	UpdateMerchantDeliveryTime(ctx context.Context, merchantID uuid.UUID, req *MerchantDeliveryTimeRequest) error
+
 	SetMailer(mailer email.Mailer)
 	SetLoyaltyService(l loyalty.LoyaltyService)
 	AutoCancelStalePendingOrders(ctx context.Context) (int, error)
@@ -1031,4 +1036,111 @@ func (s *orderService) AwardDeliveryLoyaltyPoints(ctx context.Context, orderID u
 		return nil
 	}
 	return s.loyalty.EarnPoints(ctx, o.UserID, points, "order_delivered", &o.ID)
+}
+
+// ─── Delivery Time Control ────────────────────────────────────────
+
+func (s *orderService) UpdateDeliveryTime(ctx context.Context, orderID, actorID uuid.UUID, actorRole string, req *UpdateDeliveryTimeRequest) (*models.OrderTimeExtension, error) {
+	var o models.Order
+	if err := s.db.WithContext(ctx).Where("id = ?", orderID).First(&o).Error; err != nil {
+		return nil, fmt.Errorf("order not found: %w", err)
+	}
+
+	// Only allow changes on active orders
+	if o.Status == "delivered" || o.Status == "cancelled" {
+		return nil, errors.New("cannot change delivery time for completed or cancelled orders")
+	}
+
+	prevETA := 0
+	if o.EstimatedDeliveryTime != nil {
+		prevETA = *o.EstimatedDeliveryTime
+	}
+	newETA := prevETA + req.ExtraMinutes
+
+	status := "rider_update"
+	var driverID *uuid.UUID
+	var adminID *uuid.UUID
+	var adminNotes *string
+
+	if actorRole == "admin" || actorRole == "super_admin" {
+		status = "admin_override"
+		adminID = &actorID
+		if req.AdminNotes != "" {
+			adminNotes = &req.AdminNotes
+		}
+	} else {
+		driverID = &actorID
+	}
+
+	ext := models.OrderTimeExtension{
+		ID:                 uuid.New(),
+		OrderID:            orderID,
+		DriverID:           driverID,
+		ExtraMinutes:       req.ExtraMinutes,
+		Reason:             req.Reason,
+		Status:             status,
+		PreviousETAMinutes: &prevETA,
+		NewETAMinutes:      &newETA,
+		AdminID:            adminID,
+		AdminNotes:         adminNotes,
+	}
+
+	if err := s.db.WithContext(ctx).Create(&ext).Error; err != nil {
+		return nil, fmt.Errorf("failed to create time extension: %w", err)
+	}
+
+	// Update the order's ETA fields
+	totalExtended := 0
+	if o.ETAExtendedMinutes != nil {
+		totalExtended = *o.ETAExtendedMinutes
+	}
+	totalExtended += req.ExtraMinutes
+
+	updates := map[string]interface{}{
+		"eta_extended_minutes": totalExtended,
+		"eta_extension_reason": req.Reason,
+	}
+	if status == "admin_override" {
+		overrideTime := time.Now().Add(time.Duration(newETA) * time.Minute)
+		updates["admin_eta_override"] = overrideTime
+	}
+
+	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).Updates(updates).Error; err != nil {
+		return nil, fmt.Errorf("failed to update order ETA: %w", err)
+	}
+
+	// Notify customer about ETA change
+	if s.notifier != nil {
+		etaText := fmt.Sprintf("ডেলিভারি সময় %d মিনিট বাড়ানো হয়েছে। কারণ: %s / Delivery time extended by %d minutes. Reason: %s", req.ExtraMinutes, req.Reason, req.ExtraMinutes, req.Reason)
+		s.notifier.Notify(ctx, o.UserID, "order_eta_updated", "ডেলিভারি সময় আপডেট", etaText, map[string]interface{}{
+			"order_id":      orderID.String(),
+			"extra_minutes": req.ExtraMinutes,
+			"reason":        req.Reason,
+			"new_eta":       newETA,
+		})
+	}
+
+	return &ext, nil
+}
+
+func (s *orderService) GetDeliveryTimeLogs(ctx context.Context, orderID uuid.UUID) ([]models.OrderTimeExtension, error) {
+	var logs []models.OrderTimeExtension
+	if err := s.db.WithContext(ctx).Where("order_id = ?", orderID).Order("created_at DESC").Find(&logs).Error; err != nil {
+		return nil, err
+	}
+	return logs, nil
+}
+
+func (s *orderService) UpdateMerchantDeliveryTime(ctx context.Context, merchantID uuid.UUID, req *MerchantDeliveryTimeRequest) error {
+	updates := map[string]interface{}{}
+	if req.ManualDeliveryTimeMin != nil {
+		updates["manual_delivery_time_min"] = *req.ManualDeliveryTimeMin
+	}
+	if req.ManualDeliveryTimeMax != nil {
+		updates["manual_delivery_time_max"] = *req.ManualDeliveryTimeMax
+	}
+	if len(updates) == 0 {
+		return errors.New("no delivery time values provided")
+	}
+	return s.db.WithContext(ctx).Model(&models.Merchant{}).Where("id = ?", merchantID).Updates(updates).Error
 }

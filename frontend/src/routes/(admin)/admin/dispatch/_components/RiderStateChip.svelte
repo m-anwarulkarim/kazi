@@ -2,7 +2,7 @@
 	import { CheckCircle2, Phone, Clock, Store, Info } from 'lucide-svelte';
 	import { riderState, riderStateLabel, waitingMinutes, waitLevel, WAIT_CLASS, formatWaiting } from '../_lib/helpers';
 	import type { DispatchItem, EntityType } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { clock } from '../_lib/clock.svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -17,7 +17,7 @@
 	{#if state === 'assigned'}
 		<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
 			<CheckCircle2 class="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-			<span class="truncate {compact ? 'max-w-[100px]' : 'max-w-[180px]'}">{item.driver_name || (isBn ? 'নির্ধারিত' : 'Assigned')}</span>
+			<span class="truncate {compact ? 'max-w-[100px]' : 'max-w-[180px]'}">{item.driver_name || (t('assigned'))}</span>
 			{#if item.driver_vehicle_number}<span class="text-[9px] font-mono opacity-75">({item.driver_vehicle_number})</span>{/if}
 			{#if item.driver_phone}
 				<a href="tel:{item.driver_phone}" class="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-900" aria-label={isBn ? `${item.driver_name || 'রাইডার'}-কে কল করুন` : `Call ${item.driver_name || 'rider'}`}>

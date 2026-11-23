@@ -8,7 +8,7 @@
 		ChevronUp,
 		History
 	} from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let {
 		status = 'open',
@@ -89,7 +89,7 @@
 	<div class="flex items-center justify-between">
 		<h4 class="text-xs font-bold text-slate-800 flex items-center gap-2">
 			<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-			<span>{i18n.isBangla ? 'টিকেটের বর্তমান অগ্রগতি (Issue Tracker)' : 'Issue Progress Tracker'}</span>
+			<span>{t('issue_progress_tracker')}</span>
 		</h4>
 
 		<button
@@ -98,7 +98,7 @@
 			class="text-[11px] font-bold text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer"
 		>
 			<History class="w-3.5 h-3.5" />
-			<span>{i18n.isBangla ? 'টাইমলাইন ইতিহাস' : 'View Timeline Log'}</span>
+			<span>{t('view_timeline_log')}</span>
 			{#if showHistory}
 				<ChevronUp class="w-3 h-3" />
 			{:else}
@@ -168,7 +168,7 @@
 					<div class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
 					<div>
 						<p class="font-bold text-slate-800">
-							{i18n.isBangla ? 'টিকেট সমাধান সম্পন্ন ও ক্লোজড' : 'Ticket marked as resolved/closed'}
+							{t('ticket_marked_as_resolvedclosed')}
 						</p>
 						<span class="text-[10px] text-slate-400 font-mono">
 							{new Date(resolvedAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
@@ -182,7 +182,7 @@
 					<div class="w-2 h-2 rounded-full bg-[#5B4DFF] mt-1.5 shrink-0"></div>
 					<div>
 						<p class="font-bold text-slate-800">
-							{i18n.isBangla ? 'টিকেটে সর্বশেষ আপডেট ও অগ্রগতি' : 'Latest activity & status update'}
+							{t('latest_activity_status_update')}
 						</p>
 						<span class="text-[10px] text-slate-400 font-mono">
 							{new Date(updatedAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
@@ -196,7 +196,7 @@
 					<div class="w-2 h-2 rounded-full bg-slate-300 mt-1.5 shrink-0"></div>
 					<div>
 						<p class="font-bold text-slate-800">
-							{i18n.isBangla ? 'টিকেট সফলভাবে সিস্টেমে তৈরি হয়েছে' : 'Support ticket created'}
+							{t('support_ticket_created')}
 						</p>
 						<span class="text-[10px] text-slate-400 font-mono">
 							{new Date(createdAt).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -47,7 +47,7 @@
 	}
 
 	function formatDatePreview(iso: string): string {
-		if (!iso) return isBn ? 'মেয়াদ নির্ধারণ করা হয়নি' : 'No expiry set';
+		if (!iso) return t('no_expiry_set');
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return '—';
 		return d.toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
@@ -70,10 +70,10 @@
 					</div>
 					<div>
 						<h2 class="text-sm font-bold text-slate-900">
-							{isBn ? 'প্রমোশন শিরোনাম ও ধরণ' : 'Promotion Title & Type'}
+							{t('promotion_title_type')}
 						</h2>
 						<p class="text-[11px] text-slate-500">
-							{isBn ? 'গ্রাহকদের চোখে আকর্ষণীয় নাম ও ছাড়ের ধরণ নির্বাচন করুন' : 'Choose an engaging title and the discount model'}
+							{t('choose_an_engaging_title_and_the_discount_model')}
 						</p>
 					</div>
 				</div>
@@ -81,7 +81,7 @@
 				<!-- Title -->
 				<div class="space-y-1.5">
 					<label for="promo-title" class="text-xs font-bold text-slate-700 flex items-center justify-between">
-						<span>{isBn ? 'প্রমোশনের নাম / শিরোনাম *' : 'Promotion Title *'}</span>
+						<span>{t('promotion_title')}</span>
 						<span class="text-[10px] text-slate-400 font-normal">{form.title.length}/100</span>
 					</label>
 					<input
@@ -90,7 +90,7 @@
 						bind:value={form.title}
 						maxlength="100"
 						required
-						placeholder={isBn ? 'যেমন: উইকেন্ড কাচ্চি ধামাকা ২০% ছাড়' : 'e.g. Weekend Biryani 20% Off'}
+						placeholder={t('eg_weekend_biryani_20_off')}
 						class="w-full px-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] transition-all font-medium"
 					/>
 				</div>
@@ -98,7 +98,7 @@
 				<!-- Promotion Type Cards -->
 				<div class="space-y-2">
 					<span class="text-xs font-bold text-slate-700 block">
-						{isBn ? 'অফারের ধরণ নির্বাচন করুন *' : 'Select Discount Type *'}
+						{t('select_discount_type')}
 					</span>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						{#each PROMO_TYPES as type (type.key)}
@@ -148,10 +148,10 @@
 					</div>
 					<div>
 						<h2 class="text-sm font-bold text-slate-900">
-							{isBn ? 'ছাড় ও অর্ডারের শর্তাবলী' : 'Discount & Order Conditions'}
+							{t('discount_order_conditions')}
 						</h2>
 						<p class="text-[11px] text-slate-500">
-							{isBn ? 'ছাড়ের পরিমাণ, ন্যূনতম অর্ডার ও ব্যবহারের সীমা নির্ধারণ করুন' : 'Specify discount values, minimum spend, and limits'}
+							{t('specify_discount_values_minimum_spend_and_limits')}
 						</p>
 					</div>
 				</div>
@@ -161,7 +161,7 @@
 					{#if form.promo_type === 'percentage'}
 						<div class="space-y-1.5">
 							<label for="discount-val" class="text-xs font-bold text-slate-700 block">
-								{isBn ? 'ছাড়ের হার (%) *' : 'Discount Percentage (%) *'}
+								{t('discount_percentage')}
 							</label>
 							<div class="relative">
 								<input
@@ -179,7 +179,7 @@
 					{:else if form.promo_type === 'flat'}
 						<div class="space-y-1.5">
 							<label for="discount-val-flat" class="text-xs font-bold text-slate-700 block">
-								{isBn ? 'ছাড়ের পরিমাণ (৳) *' : 'Discount Amount (BDT) *'}
+								{t('discount_amount_bdt')}
 							</label>
 							<div class="relative">
 								<input
@@ -198,7 +198,7 @@
 					<!-- Min Order Amount -->
 					<div class="space-y-1.5">
 						<label for="min-order" class="text-xs font-bold text-slate-700 block">
-							{isBn ? 'ন্যূনতম অর্ডার মূল্য (৳)' : 'Minimum Order (BDT)'}
+							{t('comm_field_min_order')}
 						</label>
 						<div class="relative">
 							<input
@@ -211,14 +211,14 @@
 							/>
 							<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">৳</span>
 						</div>
-						<p class="text-[10px] text-slate-400">{isBn ? '০ দিলে কোনো ন্যূনতম লিমিট থাকবে না' : '0 means no minimum order required'}</p>
+						<p class="text-[10px] text-slate-400">{t('0_means_no_minimum_order_required')}</p>
 					</div>
 
 					<!-- Max Discount (for percentage) -->
 					{#if form.promo_type === 'percentage'}
 						<div class="space-y-1.5">
 							<label for="max-discount" class="text-xs font-bold text-slate-700 block">
-								{isBn ? 'সর্বোচ্চ ছাড়ের সীমা (৳) (ঐচ্ছিক)' : 'Maximum Discount Cap (BDT) (Optional)'}
+								{t('maximum_discount_cap_bdt_optional')}
 							</label>
 							<div class="relative">
 								<input
@@ -226,7 +226,7 @@
 									type="number"
 									min="1"
 									bind:value={form.max_discount_bdt}
-									placeholder={isBn ? 'লিমিটহীন (যেমন: ৳১০০)' : 'Unlimited (e.g. 100)'}
+									placeholder={t('unlimited_eg_100')}
 									class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
 								/>
 								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">৳</span>
@@ -237,17 +237,17 @@
 					<!-- Usage Limit -->
 					<div class="space-y-1.5">
 						<label for="usage-limit" class="text-xs font-bold text-slate-700 block">
-							{isBn ? 'সর্বমোট ব্যবহারের সীমা (ঐচ্ছিক)' : 'Total Usage Limit (Optional)'}
+							{t('total_usage_limit_optional')}
 						</label>
 						<input
 							id="usage-limit"
 							type="number"
 							min="1"
 							bind:value={form.usage_limit}
-							placeholder={isBn ? 'সীমাহীন (যেমন: ৫০ জন)' : 'Unlimited (e.g. 50)'}
+							placeholder={t('unlimited_eg_50')}
 							class="w-full px-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
 						/>
-						<p class="text-[10px] text-slate-400">{isBn ? 'খালি রাখলে সীমাহীন গ্রাহক ব্যবহার করতে পারবে' : 'Leave empty for unlimited redemptions'}</p>
+						<p class="text-[10px] text-slate-400">{t('leave_empty_for_unlimited_redemptions')}</p>
 					</div>
 				</div>
 			</div>
@@ -261,17 +261,17 @@
 						</div>
 						<div>
 							<h2 class="text-sm font-bold text-slate-900">
-								{isBn ? 'মেয়াদ ও সময়সূচি' : 'Schedule & Validity'}
+								{t('schedule_validity')}
 							</h2>
 							<p class="text-[11px] text-slate-500">
-								{isBn ? 'কখন অফার শুরু হবে এবং শেষ হবে' : 'When this promotion begins and ends'}
+								{t('when_this_promotion_begins_and_ends')}
 							</p>
 						</div>
 					</div>
 
 					<!-- Quick Presets -->
 					<div class="flex items-center gap-1.5">
-						<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">{isBn ? 'মেয়াদ:' : 'Duration:'}</span>
+						<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">{t('duration')}</span>
 						<button
 							type="button"
 							onclick={() => setDuration(3)}
@@ -306,7 +306,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1.5">
 						<label for="starts-at" class="text-xs font-bold text-slate-700 block">
-							{isBn ? 'শুরুর সময় *' : 'Starts At *'}
+							{t('starts_at_118')}
 						</label>
 						<input
 							id="starts-at"
@@ -319,7 +319,7 @@
 
 					<div class="space-y-1.5">
 						<label for="ends-at" class="text-xs font-bold text-slate-700 block">
-							{isBn ? 'শেষের সময় *' : 'Ends At *'}
+							{t('ends_at_119')}
 						</label>
 						<input
 							id="ends-at"
@@ -341,7 +341,7 @@
 					class="rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 h-11 px-5 font-bold text-xs cursor-pointer gap-2"
 				>
 					<ArrowLeft class="w-4 h-4" />
-					<span>{isBn ? 'বাতিল ও ফিরে যান' : 'Cancel & Back'}</span>
+					<span>{t('cancel_back')}</span>
 				</Button>
 
 				<Button
@@ -351,13 +351,13 @@
 				>
 					{#if saving}
 						<Loader2 class="w-4 h-4 animate-spin" />
-						<span>{isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…'}</span>
+						<span>{t('pm_saving')}</span>
 					{:else}
 						<CheckCircle2 class="w-4 h-4" />
 						<span>
 							{isEditing
-								? (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')
-								: (isBn ? 'প্রমোশন প্রকাশ করুন' : 'Publish Promotion')}
+								? (t('save_changes'))
+								: (t('publish_promotion'))}
 						</span>
 					{/if}
 				</Button>
@@ -371,18 +371,16 @@
 					<div class="flex items-center gap-2">
 						<Sparkles class="w-4 h-4 text-amber-400" />
 						<span class="text-xs font-black uppercase tracking-wider text-slate-300">
-							{isBn ? 'কাস্টমার অ্যাপ লাইভ প্রিভিউ' : 'Live Customer App Preview'}
+							{t('live_customer_app_preview')}
 						</span>
 					</div>
 					<Badge class="bg-amber-400/20 text-amber-300 border-amber-400/30 text-[10px] font-bold">
-						{isBn ? 'সরাসরি প্রিভিউ' : 'LIVE PREVIEW'}
+						{t('live_preview_120')}
 					</Badge>
 				</div>
 
 				<p class="text-[11px] text-slate-400">
-					{isBn
-						? 'গ্রাহকরা KAZI কাস্টমার অ্যাপে আপনার প্রমোশন কুপন যেভাবে দেখতে পাবে:'
-						: 'This is exactly how customers will see your coupon card:'}
+					{t('this_is_exactly_how_customers_will_see_your_coupon')}
 				</p>
 
 				<!-- Realistic Customer App Ticket/Coupon Card -->
@@ -398,7 +396,7 @@
 									{getDiscountBadgeText(form.promo_type, form.discount_value, isBn)}
 								</span>
 								<h3 class="text-sm font-black text-slate-900 mt-1 line-clamp-1">
-									{form.title.trim() || (isBn ? 'আপনার প্রমোশনের নাম' : 'Your Promotion Title')}
+									{form.title.trim() || (t('your_promotion_title'))}
 								</h3>
 							</div>
 						</div>
@@ -410,21 +408,21 @@
 					<!-- Conditions & Validity -->
 					<div class="space-y-1.5 text-xs text-slate-600">
 						<div class="flex items-center justify-between text-[11px]">
-							<span class="text-slate-400">{isBn ? 'ন্যূনতম অর্ডার:' : 'Min. Order:'}</span>
+							<span class="text-slate-400">{t('min_order_116')}</span>
 							<span class="font-bold text-slate-800">
-								{form.min_order_bdt > 0 ? `৳${formatNumber(form.min_order_bdt)}` : (isBn ? 'কোনো শর্ত নেই' : 'No min. order')}
+								{form.min_order_bdt > 0 ? `৳${formatNumber(form.min_order_bdt)}` : (t('no_min_order_121'))}
 							</span>
 						</div>
 
 						{#if form.promo_type === 'percentage' && form.max_discount_bdt}
 							<div class="flex items-center justify-between text-[11px]">
-								<span class="text-slate-400">{isBn ? 'সর্বোচ্চ ছাড়:' : 'Max Discount:'}</span>
+								<span class="text-slate-400">{t('max_discount')}</span>
 								<span class="font-bold text-emerald-600">৳{formatNumber(form.max_discount_bdt)}</span>
 							</div>
 						{/if}
 
 						<div class="flex items-center justify-between text-[11px]">
-							<span class="text-slate-400">{isBn ? 'মেয়াদ শেষ:' : 'Valid Till:'}</span>
+							<span class="text-slate-400">{t('valid_till')}</span>
 							<span class="font-semibold text-slate-700 flex items-center gap-1">
 								<Calendar class="w-3 h-3 text-slate-400" />
 								{formatDatePreview(form.ends_at)}
@@ -435,7 +433,7 @@
 					<!-- Simulated Apply Button -->
 					<div class="pt-2">
 						<div class="w-full py-2 bg-[#5B4DFF] text-white rounded-xl text-center text-xs font-bold shadow-sm">
-							{isBn ? 'অর্ডারে কুপন ব্যবহার করুন' : 'APPLY THIS COUPON'}
+							{t('apply_this_coupon')}
 						</div>
 					</div>
 				</div>
@@ -443,12 +441,10 @@
 				<div class="rounded-xl bg-slate-800/80 p-3 text-[11px] text-slate-300 space-y-1 border border-slate-700">
 					<p class="font-bold text-slate-200 flex items-center gap-1.5">
 						<CheckCircle2 class="w-3.5 h-3.5 text-emerald-400" />
-						{isBn ? 'অটোমেটিক কুপন অ্যাপ্লাই' : 'Automatic In-Cart Discounts'}
+						{t('automatic_incart_discounts')}
 					</p>
 					<p class="text-slate-400 text-[10px]">
-						{isBn
-							? 'কাস্টমারের কার্টে ন্যূনতম শর্ত পূরণ হলে এই অফারটি স্বয়ংক্রিয়ভাবে ডিসকাউন্ট হিসেবে প্রযোজ্য হবে।'
-							: 'Customers meeting the minimum order will automatically get this discount applied.'}
+						{t('customers_meeting_the_minimum_order_will_automatic')}
 					</p>
 				</div>
 			</div>

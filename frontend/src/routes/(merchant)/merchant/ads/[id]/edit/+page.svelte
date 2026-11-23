@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -63,7 +63,7 @@
 				form.cta_link = cr.cta_link || '/food';
 			}
 		} catch (err: any) {
-			toast.error(isBn ? 'বিজ্ঞাপন লোড করা যায়নি' : 'Failed to load ad details');
+			toast.error(t('failed_to_load_ad_details'));
 		} finally {
 			loading = false;
 		}
@@ -72,11 +72,11 @@
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'বিজ্ঞাপনের নাম দিন' : 'Enter ad name');
+			toast.error(t('enter_ad_name'));
 			return;
 		}
 		if (form.budget_daily_bdt > form.budget_total_bdt) {
-			toast.error(isBn ? 'দৈনিক বাজেট মোট বাজেটের চেয়ে বেশি হতে পারে না' : 'Daily budget cannot exceed total budget');
+			toast.error(t('daily_budget_cannot_exceed_total_budget'));
 			return;
 		}
 
@@ -97,7 +97,7 @@
 			};
 
 			await api.put(`/restaurants/my/ads/${adId}`, payload);
-			toast.success(isBn ? 'বিজ্ঞাপন সফলভাবে আপডেট করা হয়েছে!' : 'Ad updated successfully!');
+			toast.success(t('ad_updated_successfully'));
 			goto('/merchant/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to update ad');
@@ -108,7 +108,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'বিজ্ঞাপন এডিট করুন' : 'Edit Ad'} — KAZI Merchant</title>
+	<title>{t('edit_ad')} — KAZI Merchant</title>
 </svelte:head>
 
 <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
@@ -123,10 +123,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Megaphone class="w-6 h-6 text-indigo-600" />
-				{isBn ? 'বিজ্ঞাপন এডিট করুন (Edit Ad)' : 'Edit Ad Campaign'}
+				{t('mads_edit_title')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? 'বাজেট, সময়সীমা, ব্যানার এবং আকর্ষণীয় টেক্সট পরিবর্তন করুন' : 'Update budget, dates, headlines, and creative media'}
+				{t('update_budget_dates_headlines_and_creative_media')}
 			</p>
 		</div>
 	</div>
@@ -134,7 +134,7 @@
 	{#if loading}
 		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
 			<div class="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			{isBn ? 'বিজ্ঞাপন ডাটা লোড হচ্ছে...' : 'Loading ad details...'}
+			{t('loading_ad_details')}
 		</Card>
 	{:else}
 		<form onsubmit={handleSubmit} class="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -144,12 +144,12 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
 					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
 						<Tag class="w-4 h-4 text-indigo-600" />
-						{isBn ? 'ক্যাম্পেইনের নাম ও স্ট্যাটাস' : 'Campaign Basics'}
+						{t('campaign_basics')}
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-700">
-							{isBn ? 'বিজ্ঞাপনের নাম' : 'Ad Campaign Name'}
+							{t('ad_campaign_name')}
 						</label>
 						<input
 							type="text"
@@ -161,7 +161,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'বিজ্ঞাপনের ধরন' : 'Placement Type'}
+								{t('placement_type')}
 							</label>
 							<div class="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600 uppercase">
 								{form.type.replace('_', ' ')}
@@ -170,14 +170,14 @@
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'স্ট্যাটাস' : 'Status'}
+								{t('admin_col_status')}
 							</label>
 							<select
 								bind:value={form.status}
 								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							>
-								<option value="active">{isBn ? 'সক্রিয় (Active)' : 'Active'}</option>
-								<option value="paused">{isBn ? 'পজ (Paused)' : 'Paused'}</option>
+								<option value="active">{t('active')}</option>
+								<option value="paused">{t('mads_status_paused')}</option>
 							</select>
 						</div>
 					</div>
@@ -187,13 +187,13 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
 					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
 						<DollarSign class="w-4 h-4 text-emerald-600" />
-						{isBn ? 'বাজেট ও সময়সীমা' : 'Budget & Schedule'}
+						{t('budget_schedule')}
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'মোট বাজেট (৳)' : 'Total Budget (BDT)'}
+								{t('mads_field_total')}
 							</label>
 							<div class="relative">
 								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">৳</span>
@@ -209,7 +209,7 @@
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'দৈনিক বাজেট (৳)' : 'Daily Budget (BDT)'}
+								{t('daily_budget_bdt')}
 							</label>
 							<div class="relative">
 								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">৳</span>
@@ -227,7 +227,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'শুরুর তারিখ' : 'Start Date'}
+								{t('mads_field_starts')}
 							</label>
 							<input
 								type="date"
@@ -238,7 +238,7 @@
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'শেষের তারিখ' : 'End Date'}
+								{t('mads_field_ends')}
 							</label>
 							<input
 								type="date"
@@ -253,36 +253,36 @@
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 sm:p-7 space-y-5">
 					<div class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
 						<ImageIcon class="w-4 h-4 text-purple-600" />
-						{isBn ? 'বিজ্ঞাপনের ব্যানার ও কনটেন্ট' : 'Ad Creative Copy & Media'}
+						{t('ad_creative_copy_media')}
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-700">
-							{isBn ? 'প্রধান শিরোনাম (Headline)' : 'Ad Headline'}
+							{t('ad_headline')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.headline}
-							placeholder={isBn ? 'যেমন: বিশেষ বিরিয়ানি কম্বো অফার!' : 'e.g. 50% Off Mega Biryani Feast'}
+							placeholder={t('eg_50_off_mega_biryani_feast')}
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-700">
-							{isBn ? 'বিজ্ঞাপনের বিস্তারিত (Body Copy)' : 'Body Description'}
+							{t('body_description')}
 						</label>
 						<textarea
 							rows="3"
 							bind:value={form.body}
-							placeholder={isBn ? 'অফার সম্পর্কে বিস্তারিত লিখুন...' : 'Describe your offer...'}
+							placeholder={t('describe_your_offer')}
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-none"
 						></textarea>
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-700">
-							{isBn ? 'ব্যানার ছবি / ইমেজ URL' : 'Banner Image URL'}
+							{t('banner_image_url')}
 						</label>
 						<input
 							type="url"
@@ -295,22 +295,22 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'বাটনের লেখা (CTA Text)' : 'Call To Action (CTA)'}
+								{t('call_to_action_cta')}
 							</label>
 							<select
 								bind:value={form.cta_text}
 								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 							>
-								<option value="Order Now">{isBn ? 'অর্ডার করুন (Order Now)' : 'Order Now'}</option>
-								<option value="View Menu">{isBn ? 'মেনু দেখুন (View Menu)' : 'View Menu'}</option>
-								<option value="Get Offer">{isBn ? 'অফার নিন (Get Offer)' : 'Get Offer'}</option>
-								<option value="Learn More">{isBn ? 'বিস্তারিত জানুন (Learn More)' : 'Learn More'}</option>
+								<option value="Order Now">{t('order_now')}</option>
+								<option value="View Menu">{t('view_menu')}</option>
+								<option value="Get Offer">{t('get_offer')}</option>
+								<option value="Learn More">{t('learn_more')}</option>
 							</select>
 						</div>
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-700">
-								{isBn ? 'ক্লিক লিংক (Target Link)' : 'Target Route'}
+								{t('target_route')}
 							</label>
 							<input
 								type="text"
@@ -329,7 +329,7 @@
 						onclick={() => goto('/merchant/ads')}
 						class="rounded-xl px-5"
 					>
-						{isBn ? 'বাতিল' : 'Cancel'}
+						{t('cancel')}
 					</Button>
 					<Button
 						type="submit"
@@ -338,10 +338,10 @@
 					>
 						{#if saving}
 							<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-							{isBn ? 'আপডেট হচ্ছে...' : 'Saving...'}
+							{t('saving')}
 						{:else}
 							<CheckCircle2 class="w-4 h-4 mr-2" />
-							{isBn ? 'আপডেট সেভ করুন' : 'Save Changes'}
+							{t('save_changes')}
 						{/if}
 					</Button>
 				</div>
@@ -353,10 +353,10 @@
 					<div class="flex items-center justify-between mb-3 px-1">
 						<span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
 							<Smartphone class="w-4 h-4 text-indigo-600" />
-							{isBn ? 'লাইভ কাস্টমার অ্যাপ প্রিভিউ' : 'Live Customer App Simulator'}
+							{t('live_customer_app_simulator')}
 						</span>
 						<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-							{isBn ? 'রিয়েল-টাইম' : 'Live Preview'}
+							{t('live_preview')}
 						</span>
 					</div>
 
@@ -377,7 +377,7 @@
 							<!-- Phone Screen Body -->
 							<div class="flex-1 p-3 bg-slate-50 space-y-3 overflow-y-auto">
 								<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-									{isBn ? 'স্পনসরড বিজ্ঞাপন স্লট' : 'Sponsored Placement'}
+									{t('sponsored_placement')}
 								</div>
 
 								<!-- Sponsored Card Simulation -->
@@ -393,7 +393,7 @@
 												}}
 											/>
 											<span class="absolute top-2 left-2 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/60 text-white backdrop-blur-xs">
-												{isBn ? 'স্পনসরড' : 'SPONSORED'}
+												{t('sponsored_93')}
 											</span>
 										</div>
 									{:else}
@@ -407,10 +407,10 @@
 
 									<div class="p-3.5 space-y-1.5">
 										<div class="font-extrabold text-sm text-slate-900 leading-tight">
-											{form.headline || (isBn ? 'আপনার বিজ্ঞাপনের শিরোনাম' : 'Your Ad Headline Here')}
+											{form.headline || (t('your_ad_headline_here'))}
 										</div>
 										<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-											{form.body || (isBn ? 'এখানে অফারের আকর্ষণীয় বিবরণ দেখানো হবে যা ক্রেতাদের আকৃষ্ট করবে।' : 'Detailed promotional copy will appear here directly to your target customers.')}
+											{form.body || (t('detailed_promotional_copy_will_appear_here_directl'))}
 										</p>
 										<div class="pt-2 flex items-center justify-between border-t border-slate-100">
 											<span class="text-[10px] font-bold text-indigo-600">

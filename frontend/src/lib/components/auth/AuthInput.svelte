@@ -2,7 +2,7 @@
 	import type { Icon as LucideIcon } from 'lucide-svelte';
 	import type { FullAutoFill } from 'svelte/elements';
 	import { Eye, EyeOff, CheckCircle2 } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	interface Props {
 		id: string;
@@ -80,7 +80,7 @@
 				type="button"
 				onclick={() => (show = !show)}
 				class="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:text-slate-200"
-				aria-label={show ? (i18n.isBangla ? 'পাসওয়ার্ড লুকান' : 'Hide password') : i18n.isBangla ? 'পাসওয়ার্ড দেখান' : 'Show password'}
+				aria-label={show ? (t('hide_password')) : t('show_password')}
 				aria-pressed={show}
 			>
 				{#if show}<EyeOff class="h-4 w-4" aria-hidden="true" />{:else}<Eye class="h-4 w-4" aria-hidden="true" />{/if}

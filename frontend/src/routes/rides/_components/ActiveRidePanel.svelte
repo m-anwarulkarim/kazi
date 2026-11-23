@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { CheckCircle2, Copy, KeyRound, Loader2, Phone, QrCode, ScanLine, Star, XCircle } from "lucide-svelte";
@@ -9,6 +10,7 @@
 
   let qrCanvas: HTMLCanvasElement;
   let qrGenerated = $state(false);
+  let showPinCode = $state(false);
 
   $effect(() => {
     const pin = activeRide?.metadata?.start_pin;
@@ -102,17 +104,45 @@
 										</p>
 									</div>
 
-									<!-- QR Canvas — PIN এনকোড করা, plain text নেই -->
-									<div class="rounded-xl overflow-hidden shadow-md border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50">
+									<!-- QR Canvas — tap to reveal PIN code -->
+									<button
+										type="button"
+										class="rounded-xl overflow-hidden shadow-md border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 cursor-pointer transition-transform active:scale-95 relative"
+										onclick={() => (showPinCode = !showPinCode)}
+									>
 										<canvas
 											bind:this={qrCanvas}
 											class="block"
 											style="width:160px;height:160px;"
 										></canvas>
-									</div>
+										{#if !showPinCode}
+											<div class="absolute inset-0 flex items-end justify-center pb-1.5 pointer-events-none">
+												<span class="bg-emerald-900/70 text-emerald-100 text-[9px] font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
+													{t('tap_to_reveal_code')}
+												</span>
+											</div>
+										{/if}
+									</button>
 
-									<p class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug max-w-[200px]">
-										ড্রাইভারকে এই QR কোডটি স্ক্যান করতে দিন — PIN কোড স্ক্রিনে দেখা যাবে না
+									<!-- Revealed PIN Code -->
+									{#if showPinCode && activeRide.metadata?.start_pin}
+										<div class="flex items-center gap-2 mt-1">
+											<span class="font-mono font-black text-2xl tracking-[0.3em] text-emerald-700 dark:text-[#00EB79]">
+												{activeRide.metadata.start_pin}
+											</span>
+											<button
+												type="button"
+												onclick={() => copyPIN(activeRide.metadata?.start_pin || '')}
+												class="w-7 h-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 text-emerald-700 dark:text-[#00EB79] flex items-center justify-center cursor-pointer transition-colors"
+												title={t('copy_pin')}
+											>
+												<Copy class="w-3.5 h-3.5" />
+											</button>
+										</div>
+									{/if}
+
+									<p class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug max-w-[220px]">
+										{t('let_the_driver_scan_the_qr_or_tap_to_reveal_the_co')}
 									</p>
 								</div>
 							{/if}
@@ -142,7 +172,7 @@
 													{:else}
 														<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-[#00EB79] font-bold text-[10px]">
 															<Star class="w-3 h-3 fill-emerald-400" />
-															{isBn ? 'নতুন ক্যাপ্টেন' : 'New Captain'}
+															{t('new_captain')}
 														</span>
 													{/if}
 													{#if driverDistanceKm !== null}
@@ -158,7 +188,7 @@
 												href="tel:{activeRide.driver.user.phone}"
 												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors"
 											>
-												<Phone class="w-3.5 h-3.5" /> {isBn ? 'কল' : 'Call'}
+												<Phone class="w-3.5 h-3.5" /> {t('call')}
 											</a>
 										{/if}
 									</div>
@@ -167,9 +197,9 @@
 								<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-3">
 									<Loader2 class="w-5 h-5 animate-spin shrink-0 text-amber-500" />
 									<div>
-										<p class="font-bold">{isBn ? 'কাছাকাছি অনলাইন ড্রাইভারদের কাছে রিকোয়েস্ট পাঠানো হয়েছে' : 'Request sent to nearby online drivers'}</p>
+										<p class="font-bold">{t('request_sent_to_nearby_online_drivers')}</p>
 										<p class="text-[11px] opacity-80 mt-0.5">
-											{isBn ? 'যেকোনো ড্রাইভার গ্রহণ করার সাথে সাথে এখানে ড্রাইভারের নাম ও নম্বর দেখাবে।' : 'Once a driver accepts, driver details and real-time tracking will appear here.'}
+											{t('once_a_driver_accepts_driver_details_and_realtime')}
 										</p>
 									</div>
 								</div>
@@ -180,21 +210,21 @@
 								<div class="flex items-start gap-2">
 									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
 									<div>
-										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'পিকআপ' : 'Pickup'}</p>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t('otype_pickup')}</p>
 										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
 									</div>
 								</div>
 								<div class="flex items-start gap-2">
 									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
 									<div>
-										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{isBn ? 'গন্তব্য' : 'Dropoff'}</p>
+										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t('dropoff')}</p>
 										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
 									</div>
 								</div>
 								<div class="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-									<span>{isBn ? 'পেমেন্ট' : 'Payment'}: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
+									<span>{t('admin_col_payment')}: <b class="text-slate-800 dark:text-white">{paymentMethodLabel(activeRide.payment_method)}</b></span>
 									{#if activeRide.distance_meters}
-										<span>{isBn ? 'দূরত্ব' : 'Distance'}: <b>{(activeRide.distance_meters / 1000).toFixed(1)} {isBn ? 'কিমি' : 'km'}</b></span>
+										<span>{t('distance')}: <b>{(activeRide.distance_meters / 1000).toFixed(1)} {t('km')}</b></span>
 									{/if}
 								</div>
 							</div>
@@ -207,11 +237,11 @@
 										onclick={() => (showCancelBox = true)}
 										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
 									>
-										<XCircle class="w-4 h-4 mr-1.5" /> {isBn ? 'রাইড বাতিল করুন' : 'Cancel Ride'}
+										<XCircle class="w-4 h-4 mr-1.5" /> {t('cancel_ride')}
 									</Button>
 								{:else}
 									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20 dark:bg-rose-950/20">
-										<p class="text-xs font-bold text-slate-800 dark:text-white">{isBn ? 'রাইড বাতিলের কারণ নির্বাচন করুন:' : 'Select cancellation reason:'}</p>
+										<p class="text-xs font-bold text-slate-800 dark:text-white">{t('select_cancellation_reason')}</p>
 										<div class="space-y-1.5">
 											{#each CANCEL_REASONS as reason}
 												<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -228,7 +258,7 @@
 										</div>
 										<input
 											bind:value={cancelReason}
-											placeholder={isBn ? 'অথবা অন্য কোনো কারণ লিখুন' : 'Or enter custom reason'}
+											placeholder={t('or_enter_custom_reason')}
 											class="w-full h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#04110D] text-slate-900 dark:text-white"
 										/>
 										<div class="flex gap-2 pt-1">
@@ -238,7 +268,7 @@
 												onclick={() => (showCancelBox = false)}
 												class="flex-1 rounded-xl text-xs cursor-pointer border-slate-200 dark:border-white/10 dark:text-white"
 											>
-												{isBn ? 'ফিরে যান' : 'Back'}
+												{t('back')}
 											</Button>
 											<Button
 												size="sm"
@@ -246,7 +276,7 @@
 												disabled={cancelling}
 												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
 											>
-												{cancelling ? (isBn ? 'বাতিল হচ্ছে...' : 'Cancelling...') : isBn ? 'নিশ্চিত বাতিল' : 'Confirm Cancel'}
+												{cancelling ? (t('cancelling')) : t('confirm_cancel')}
 											</Button>
 										</div>
 									</div>

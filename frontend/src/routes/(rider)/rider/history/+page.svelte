@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
-  import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+  import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
   import { toast } from 'svelte-sonner';
   import { ArrowLeft, CheckCircle2, History } from 'lucide-svelte';
 
@@ -25,9 +25,9 @@
     try {
       const res = await api.get<DeliveryHistory[]>('/logistics/drivers/deliveries?limit=50');
       if (res.success && Array.isArray(res.data)) history = res.data;
-      else toast.error(res.message || (i18n.isBangla ? 'ইতিহাস লোড করা যায়নি' : 'Failed to load history'));
+      else toast.error(res.message || (t('failed_to_load_history')));
     } catch {
-      toast.error(i18n.isBangla ? 'সার্ভার সংযোগ ব্যর্থ' : 'Server connection failed');
+      toast.error(t('server_connection_failed'));
     } finally {
       loading = false;
     }
@@ -39,14 +39,14 @@
 </script>
 
 <svelte:head>
-  <title>{i18n.isBangla ? 'ডেলিভারি ইতিহাস' : 'Delivery History'} | KAZI Rider</title>
+  <title>{t('delivery_history')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl">
   <div class="flex items-center gap-3">
     <a href="/rider" class="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors">
       <ArrowLeft class="w-3.5 h-3.5" />
-      {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
+      {t('back_to_dashboard')}
     </a>
   </div>
 
@@ -54,12 +54,12 @@
     <div>
       <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
         <History class="w-6 h-6 text-[#5B4DFF]" />
-        {bn ? 'ডেলিভারি ইতিহাস' : 'Delivery History'}
+        {t('delivery_history')}
       </h1>
-      <p class="text-xs text-slate-500 mt-1">{bn ? 'সম্পন্ন ডেলিভারির তালিকা' : 'Your completed deliveries'}</p>
+      <p class="text-xs text-slate-500 mt-1">{t('your_completed_deliveries')}</p>
     </div>
     {#if !loading}
-      <span class="text-xs font-bold text-slate-400">{history.length} {bn ? 'টি ডেলিভারি' : 'deliveries'}</span>
+      <span class="text-xs font-bold text-slate-400">{history.length} {t('deliveries')}</span>
     {/if}
   </div>
 
@@ -80,7 +80,7 @@
     {:else if history.length === 0}
       <div class="py-16 text-center space-y-2">
         <History class="w-10 h-10 text-slate-300 mx-auto" />
-        <p class="text-sm font-bold text-slate-500">{bn ? 'এখনও কোনো ডেলিভারি নেই' : 'No deliveries yet'}</p>
+        <p class="text-sm font-bold text-slate-500">{t('no_deliveries_yet_18')}</p>
       </div>
     {:else}
       <div class="divide-y divide-slate-100">

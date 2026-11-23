@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Bike, Check, KeyRound, MapPin, Navigation, Phone, ShieldCheck, UtensilsCrossed, Clock, Bell, AlertTriangle, X, Send, Sliders } from "lucide-svelte";
+  import { Bike, Check, KeyRound, MapPin, Navigation, Phone, ShieldCheck, UtensilsCrossed, Clock, Bell, AlertTriangle, X, Send, Sliders, ScanLine, QrCode } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { formatNumber, formatPrice, i18n, t } from "$lib/i18n/index.svelte.js";
@@ -62,9 +63,7 @@
     const r = extensionReason.trim();
     if (r.length < 5) {
       toast.error(
-        i18n.isBangla
-          ? "সময় বৃদ্ধির কারণ কমপক্ষে ৫ অক্ষরের হতে হবে"
-          : "Reason must be at least 5 characters long"
+        t('reason_must_be_at_least_5_characters_long')
       );
       return;
     }
@@ -89,11 +88,11 @@
         toast.error(
           res.message ||
             res.error ||
-            (i18n.isBangla ? "সময় বৃদ্ধি করা যায়নি" : "Failed to extend delivery time")
+            (t('failed_to_extend_delivery_time'))
         );
       }
     } catch {
-      toast.error(i18n.isBangla ? "সার্ভারে সংযোগ ব্যর্থ হয়েছে" : "Server error");
+      toast.error(t('server_error'));
     } finally {
       extending = false;
     }
@@ -106,20 +105,18 @@
       const res = await api.post(`/logistics/orders/${activeOrder.id}/trigger-arrival-alert`, {});
       if (res.success) {
         toast.success(
-          i18n.isBangla
-            ? "গ্রাহকের কাছে উপস্থিতির সতর্কবার্তা পাঠানো হয়েছে!"
-            : "Arrival alert sent to customer!"
+          t('arrival_alert_sent_to_customer_143')
         );
         activeOrder.arrival_alert_sent_at = new Date().toISOString();
       } else {
         toast.error(
           res.message ||
             res.error ||
-            (i18n.isBangla ? "সতর্কবার্তা পাঠানো যায়নি" : "Failed to send alert")
+            (t('failed_to_send_alert'))
         );
       }
     } catch {
-      toast.error(i18n.isBangla ? "সার্ভারে সংযোগ ব্যর্থ হয়েছে" : "Server error");
+      toast.error(t('server_error'));
     } finally {
       triggeringArrival = false;
     }
@@ -140,9 +137,129 @@
         activeOrder.arrival_alert_minutes = mins;
       }
     } catch {
-      toast.error(i18n.isBangla ? "আপডেট করা যায়নি" : "Failed to update setting");
+      toast.error(t('failed_to_update_setting'));
     }
   }
+
+  // QR Scanner State
+  let showQrScanner = $state(false);
+  let scannerVideo: HTMLVideoElement | null = $state(null);
+  let scannerStream: MediaStream | null = null;
+  let scanInterval: ReturnType<typeof setInterval> | null = null;
+  let scanCanvas: HTMLCanvasElement | null = $state(null);
+
+  function openQrScanner() {
+    showQrScanner = true;
+    startCamera();
+  }
+
+  function closeQrScanner() {
+    showQrScanner = false;
+    stopCamera();
+  }
+
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+      scannerStream = stream;
+      await new Promise((r) => setTimeout(r, 100));
+      if (scannerVideo) {
+        scannerVideo.srcObject = stream;
+        await scannerVideo.play();
+        startScanning();
+      }
+    } catch (err) {
+      console.error("Camera access error:", err);
+      toast.error(t("camera_access_denied_grant_camera_permission_or_en"));
+      closeQrScanner();
+    }
+  }
+
+  function stopCamera() {
+    if (scanInterval) {
+      clearInterval(scanInterval);
+      scanInterval = null;
+    }
+    if (scannerStream) {
+      scannerStream.getTracks().forEach((t) => t.stop());
+      scannerStream = null;
+    }
+    if (scannerVideo) {
+      scannerVideo.srcObject = null;
+    }
+  }
+
+  function startScanning() {
+    if (!scannerVideo || !scanCanvas) return;
+    const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+
+    const hasBarcodeDetector = typeof (window as any).BarcodeDetector !== "undefined";
+    let detector: any = null;
+    if (hasBarcodeDetector) {
+      try {
+        detector = new (window as any).BarcodeDetector({ formats: ["qr_code"] });
+      } catch {
+        detector = null;
+      }
+    }
+
+    scanInterval = setInterval(async () => {
+      if (!scannerVideo || scannerVideo.readyState < 2 || !scanCanvas) return;
+      scanCanvas.width = scannerVideo.videoWidth || 640;
+      scanCanvas.height = scannerVideo.videoHeight || 480;
+      ctx.drawImage(scannerVideo, 0, 0, scanCanvas.width, scanCanvas.height);
+
+      if (detector) {
+        try {
+          const barcodes = await detector.detect(scanCanvas);
+          for (const barcode of barcodes) {
+            const val = (barcode.rawValue || "").trim();
+            let otp = "";
+            if (val.startsWith("KAZI-PIN:")) {
+              otp = val.replace("KAZI-PIN:", "").trim();
+            } else if (val.startsWith("KAZI-OTP:")) {
+              otp = val.replace("KAZI-OTP:", "").trim();
+            } else if (/^\d{4}$/.test(val)) {
+              otp = val;
+            }
+            if (otp.length === 4) {
+              handleScannedOtp(otp);
+              return;
+            }
+          }
+        } catch {}
+      } else {
+        if (scanInterval) {
+          clearInterval(scanInterval);
+          scanInterval = null;
+        }
+        toast.info(t("qr_scanner_not_supported_in_this_browser_enter_pin"));
+        closeQrScanner();
+      }
+    }, 300);
+  }
+
+  function handleScannedOtp(otp: string) {
+    currentOtp = otp;
+    toast.success(
+      i18n.isBangla
+        ? `QR কোড স্ক্যান সফল! ওটিপি: ${otp}`
+        : `QR scanned successfully! OTP: ${otp}`
+    );
+    closeQrScanner();
+    setTimeout(() => {
+      if (activeOrder) {
+        submitDeliveryVerification(activeOrder.id);
+      }
+    }, 400);
+  }
+
+  onDestroy(() => {
+    stopCamera();
+  });
 </script>
 
 	<!-- ═══════════════════════════════════════════════════════════════ -->
@@ -160,7 +277,7 @@
 		{#if activeInProgressOrders.length > 1}
 			<div class="flex items-center gap-2 flex-wrap">
 				<span class="text-[11px] font-bold text-slate-500">
-					{i18n.isBangla ? 'চলমান অর্ডারসমূহ:' : 'Active Orders:'}
+					{t('active_orders_144')}
 				</span>
 				{#each activeInProgressOrders as ao}
 					<button
@@ -194,7 +311,7 @@
 					{#if Number(activeOrder.eta_extended_minutes) > 0}
 						<Badge class="bg-amber-100 text-amber-900 border-amber-300 font-bold text-[11px] px-2.5 py-1 flex items-center gap-1 shadow-2xs" title={activeOrder.eta_extension_reason || ''}>
 							<Clock class="w-3 h-3 text-amber-700" />
-							<span>+{activeOrder.eta_extended_minutes} {i18n.isBangla ? 'মি. বর্ধিত' : 'm extended'}</span>
+							<span>+{activeOrder.eta_extended_minutes} {t('m_extended')}</span>
 						</Badge>
 					{/if}
 
@@ -206,7 +323,7 @@
 						onclick={() => (showExtendModal = true)}
 					>
 						<Clock class="w-3.5 h-3.5 text-amber-700" />
-						<span>{i18n.isBangla ? '+ সময় বৃদ্ধি' : '+ Time'}</span>
+						<span>{t('time_145')}</span>
 					</Button>
 
 					<a
@@ -214,7 +331,7 @@
 						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
 					>
 						<Navigation class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'লাইভ নেভিগেশন' : 'Navigate'}
+						{t('navigate')}
 					</a>
 					<Badge class="font-mono text-xs font-bold bg-white text-slate-800 border-slate-200 px-3 py-1.5 shadow-2xs">
 						# {activeOrder.order_number}
@@ -254,7 +371,7 @@
 									href="tel:{activeOrder.merchant.phone}"
 									class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
 								>
-									<Phone class="w-3 h-3" /> {i18n.isBangla ? 'কল' : 'Call'}
+									<Phone class="w-3 h-3" /> {t('call')}
 								</a>
 							{/if}
 						</div>
@@ -264,7 +381,7 @@
 							<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t('items_list')}</span>
 							{#each activeOrder.items as itm}
 								<div class="flex items-center justify-between text-xs font-medium text-slate-700">
-									<span>• {itm.product_name || itm.item_name || (i18n.isBangla ? 'আইটেম' : 'Item')}</span>
+									<span>• {itm.product_name || itm.item_name || (t('item'))}</span>
 									<span class="font-mono font-bold text-slate-500">× {formatNumber(itm.quantity)}</span>
 								</div>
 							{/each}
@@ -299,12 +416,10 @@
 				<div class="p-5 rounded-2xl bg-white border border-[#5B4DFF]/30 shadow-xs space-y-3">
 					<div class="flex items-center gap-2 text-xs font-bold text-[#5B4DFF]">
 						<Bike class="w-4 h-4 text-[#5B4DFF]" />
-						{i18n.isBangla ? 'গ্রাহকের দিকে রওনা দিন' : 'Head to the customer'}
+						{t('head_to_the_customer')}
 					</div>
 					<p class="text-xs text-slate-600 leading-relaxed">
-						{i18n.isBangla
-							? 'খাবার সংগ্রহ সম্পন্ন হয়েছে। গ্রাহককে জানাতে নিচে ট্যাপ করুন।'
-							: "You've collected the order. Let the customer know you're heading their way."}
+						{t('youve_collected_the_order_let_the_customer_know_yo')}
 					</p>
 					<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
 						<Button
@@ -315,9 +430,7 @@
 							<Bike class="w-4 h-4 mr-1.5" />
 							{settingOnTheWay
 								? t('loading')
-								: i18n.isBangla
-									? 'গ্রাহকের দিকে রওনা দিলাম'
-									: "I'm on the way"}
+								: t('im_on_the_way')}
 						</Button>
 					</div>
 				</div>
@@ -361,16 +474,16 @@
 						</div>
 						<div>
 							<h3 class="text-xs font-bold text-slate-900 flex items-center gap-2">
-								<span>{i18n.isBangla ? 'গ্রাহক উপস্থিতি সতর্কবার্তা' : 'Customer Arrival Alert'}</span>
+								<span>{t('customer_arrival_alert')}</span>
 								{#if activeOrder.arrival_alert_sent_at}
 									<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-										{i18n.isBangla ? 'পাঠানো হয়েছে' : 'Sent'}
+										{t('sent')}
 									</span>
 								{/if}
 							</h3>
 							<p class="text-[11px] text-slate-500">
 								{#if activeOrder.arrival_alert_sent_at}
-									{i18n.isBangla ? 'গ্রাহককে সতর্কবার্তা পাঠানো হয়েছে, প্রস্তুত থাকতে বলা হয়েছে।' : 'Customer notified to be ready for arrival.'}
+									{t('customer_notified_to_be_ready_for_arrival')}
 								{:else}
 									{i18n.isBangla ? `স্বয়ংক্রিয়ভাবে ${activeOrder.arrival_alert_minutes || 5} মিনিট আগে যাবে, অথবা এখনই জানান:` : `Auto-triggers ${activeOrder.arrival_alert_minutes || 5}m before arrival, or notify now:`}
 								{/if}
@@ -386,14 +499,14 @@
 								class="px-2 py-1 rounded-md transition-all cursor-pointer {(activeOrder.arrival_alert_minutes || 5) === 3 ? 'bg-white shadow-2xs text-teal-700 font-black' : 'text-slate-500 hover:text-slate-900'}"
 								onclick={() => handleSetArrivalMinutes(3)}
 							>
-								{i18n.isBangla ? '৩ মি.' : '3m'}
+								{t('3m')}
 							</button>
 							<button
 								type="button"
 								class="px-2 py-1 rounded-md transition-all cursor-pointer {(activeOrder.arrival_alert_minutes || 5) === 5 ? 'bg-white shadow-2xs text-teal-700 font-black' : 'text-slate-500 hover:text-slate-900'}"
 								onclick={() => handleSetArrivalMinutes(5)}
 							>
-								{i18n.isBangla ? '৫ মি.' : '5m'}
+								{t('5m')}
 							</button>
 						</div>
 
@@ -406,7 +519,7 @@
 								disabled={triggeringArrival}
 							>
 								<Bell class="w-3.5 h-3.5 text-teal-600" />
-								<span>{triggeringArrival ? (i18n.isBangla ? 'পাঠানো হচ্ছে...' : 'Sending...') : (i18n.isBangla ? 'কাছাকাছি আসছি জানান' : 'Notify Arriving')}</span>
+								<span>{triggeringArrival ? (t('sending')) : (t('notify_arriving'))}</span>
 							</Button>
 						{/if}
 					</div>
@@ -432,7 +545,16 @@
 							class="h-12 max-w-xs rounded-xl bg-slate-50 border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-slate-400 focus-visible:ring-emerald-500"
 						/>
 						<Button
-							class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm shadow-emerald-600/20 shrink-0"
+							type="button"
+							variant="outline"
+							class="h-12 px-4 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
+							onclick={openQrScanner}
+						>
+							<ScanLine class="w-4 h-4 text-emerald-600" />
+							<span>{t('scan_qr_code')}</span>
+						</Button>
+						<Button
+							class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm shadow-emerald-600/20 shrink-0 cursor-pointer"
 							onclick={() => submitDeliveryVerification(activeOrder!.id)}
 							disabled={verifyingDelivery}
 						>
@@ -470,10 +592,10 @@
 					</div>
 					<div>
 						<h3 class="font-black text-sm text-slate-900">
-							{i18n.isBangla ? 'ডেলিভারি সময় বৃদ্ধি করুন' : 'Request Extra Delivery Time'}
+							{t('request_extra_delivery_time')}
 						</h3>
 						<p class="text-[11px] text-slate-500">
-							{i18n.isBangla ? 'গ্রাহকের ফোনে তাৎক্ষণিক নতুন সময় আপডেট হবে' : 'Instantly updates customer tracking countdown'}
+							{t('instantly_updates_customer_tracking_countdown')}
 						</p>
 					</div>
 				</div>
@@ -489,7 +611,7 @@
 			<!-- Extra minutes chips -->
 			<div class="space-y-2">
 				<span class="block text-xs font-bold text-slate-700">
-					{i18n.isBangla ? 'কত মিনিট সময় বেশি লাগবে?' : 'How many extra minutes do you need?'}
+					{t('how_many_extra_minutes_do_you_need')}
 				</span>
 				<div class="grid grid-cols-5 gap-2">
 					{#each [5, 10, 15, 20, 30] as mins}
@@ -498,7 +620,7 @@
 							class="py-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer {extraMinutes === mins ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
 							onclick={() => (extraMinutes = mins)}
 						>
-							+{mins} {i18n.isBangla ? 'মি.' : 'm'}
+							+{mins} {t('m')}
 						</button>
 					{/each}
 				</div>
@@ -507,7 +629,7 @@
 			<!-- Preset reasons chips -->
 			<div class="space-y-2">
 				<span class="block text-xs font-bold text-slate-700">
-					{i18n.isBangla ? 'সময় বৃদ্ধির কারণ (একটি নির্বাচন করুন):' : 'Reason for extra time (Select one):'}
+					{t('reason_for_extra_time_select_one')}
 				</span>
 				<div class="flex flex-wrap gap-1.5">
 					{#each reasonChips as rc}
@@ -525,13 +647,13 @@
 			<!-- Reason Input / Textarea -->
 			<div class="space-y-1.5">
 				<label for="extension-reason-input" class="block text-xs font-bold text-slate-700">
-					{i18n.isBangla ? 'বিস্তারিত কারণ লিখুন (কমপক্ষে ৫ অক্ষর):' : 'Detailed reason (min 5 chars):'}
+					{t('detailed_reason_min_5_chars')}
 				</label>
 				<textarea
 					id="extension-reason-input"
 					rows="2"
 					bind:value={extensionReason}
-					placeholder={i18n.isBangla ? 'যেমন: রাস্তায় তীব্র যানজট রয়েছে, পৌঁছাতে অতিরিক্ত সময় লাগছে...' : 'e.g. Heavy traffic jam on main road, delayed arrival...'}
+					placeholder={t('eg_heavy_traffic_jam_on_main_road_delayed_arrival')}
 					class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all"
 				></textarea>
 			</div>
@@ -539,9 +661,7 @@
 			<div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-100 text-[11px] text-amber-900 flex items-start gap-2">
 				<Clock class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
 				<span>
-					{i18n.isBangla
-						? 'অনুরোধ করার সাথে সাথে গ্রাহকের অ্যাপে সময়টি যুক্ত হবে। অ্যাডমিন পরবর্তীতে এটি নিরীক্ষা বা সমন্বয় করতে পারেন।'
-						: 'Time will be instantly updated for the customer. Admin can review or adjust if necessary.'}
+					{t('time_will_be_instantly_updated_for_the_customer_ad')}
 				</span>
 			</div>
 
@@ -553,7 +673,7 @@
 					onclick={() => (showExtendModal = false)}
 					disabled={extending}
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 				<Button
 					size="sm"
@@ -566,9 +686,81 @@
 					{:else}
 						<Send class="w-3.5 h-3.5" />
 					{/if}
-					<span>{extending ? (i18n.isBangla ? 'যুক্ত হচ্ছে...' : 'Applying...') : (i18n.isBangla ? 'সময় বৃদ্ধি করুন' : 'Confirm +Time')}</span>
+					<span>{extending ? (t('applying')) : (t('confirm_time'))}</span>
 				</Button>
 			</div>
 		</div>
 	</div>
 {/if}
+
+<!-- QR Scanner Modal -->
+{#if showQrScanner}
+	<div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex flex-col items-center justify-center p-4">
+		<div class="w-full max-w-md bg-slate-900 rounded-3xl p-5 border border-slate-700 text-white space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+			<div class="flex items-center justify-between">
+				<div class="flex items-center gap-2">
+					<ScanLine class="w-5 h-5 text-emerald-400" />
+					<h3 class="font-bold text-base">{t('scan_qr_code')}</h3>
+				</div>
+				<button
+					type="button"
+					onclick={closeQrScanner}
+					class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+					aria-label="Close scanner"
+				>
+					<X class="w-5 h-5" />
+				</button>
+			</div>
+
+			<!-- Video viewport -->
+			<div class="relative w-full aspect-square rounded-2xl overflow-hidden bg-black flex items-center justify-center">
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<video
+					bind:this={scannerVideo}
+					playsinline
+					autoplay
+					muted
+					class="w-full h-full object-cover"
+				></video>
+
+				<!-- Scan overlay frame -->
+				<div class="absolute inset-8 border-2 border-emerald-400/80 rounded-2xl pointer-events-none">
+					<div class="absolute -top-1 -left-1 w-5 h-5 border-t-4 border-l-4 border-emerald-400 rounded-tl-lg"></div>
+					<div class="absolute -top-1 -right-1 w-5 h-5 border-t-4 border-r-4 border-emerald-400 rounded-tr-lg"></div>
+					<div class="absolute -bottom-1 -left-1 w-5 h-5 border-b-4 border-l-4 border-emerald-400 rounded-bl-lg"></div>
+					<div class="absolute -bottom-1 -right-1 w-5 h-5 border-b-4 border-r-4 border-emerald-400 rounded-br-lg"></div>
+				</div>
+
+				<!-- Scan line animation -->
+				<div class="absolute left-8 right-8 h-0.5 bg-emerald-400/70 animate-scan-line"></div>
+			</div>
+
+			<!-- Offscreen canvas for frame capture -->
+			<canvas bind:this={scanCanvas} class="hidden"></canvas>
+
+			<p class="text-xs text-center text-slate-400">
+				{i18n.isBangla
+					? 'কাস্টমারের ফোনের QR কোডটি ক্যামেরার সামনে ধরুন, এটি স্বয়ংক্রিয়ভাবে স্ক্যান হবে।'
+					: 'Hold the customer\'s QR code in front of the camera, it will scan automatically.'}
+			</p>
+
+			<Button
+				variant="outline"
+				class="w-full rounded-xl border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white"
+				onclick={closeQrScanner}
+			>
+				{t('cancel')}
+			</Button>
+		</div>
+	</div>
+{/if}
+
+<style>
+	@keyframes scan-line {
+		0%, 100% { top: 2rem; opacity: 0.4; }
+		50% { top: calc(100% - 2rem); opacity: 1; }
+	}
+	:global(.animate-scan-line) {
+		animation: scan-line 2.5s ease-in-out infinite;
+	}
+</style>

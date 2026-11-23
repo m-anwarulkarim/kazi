@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -90,7 +90,7 @@
 				geoZones = geoRes.data;
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্জ জোন লোড ব্যর্থ হয়েছে' : 'Failed to load surge zones');
+			toast.error(t('failed_to_load_surge_zones'));
 		} finally {
 			loading = false;
 		}
@@ -99,16 +99,16 @@
 	async function saveZone() {
 		const trimmedName = form.name.trim();
 		if (trimmedName.length < 2) {
-			toast.error(i18n.isBangla ? 'কমপক্ষে ২ অক্ষরের নাম লিখুন' : 'Name must be at least 2 characters');
+			toast.error(t('name_must_be_at_least_2_characters'));
 			return;
 		}
 		const mult = Number(form.surge_multiplier);
 		if (Number.isNaN(mult) || mult < 1.0 || mult > 5.0) {
-			toast.error(i18n.isBangla ? 'মাল্টিপ্লায়ার ১.০ থেকে ৫.০ এর মধ্যে হতে হবে' : 'Multiplier must be between 1.0 and 5.0');
+			toast.error(t('multiplier_must_be_between_10_and_50'));
 			return;
 		}
 		if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
-			toast.error(i18n.isBangla ? 'শেষের সময় শুরুর সময়ের পরে হতে হবে' : 'End time must be after start time');
+			toast.error(t('end_time_must_be_after_start_time'));
 			return;
 		}
 
@@ -148,16 +148,16 @@
 			if (res.success) {
 				toast.success(
 					editingId
-						? (i18n.isBangla ? 'সার্জ জোন আপডেট হয়েছে' : 'Surge zone updated')
-						: (i18n.isBangla ? 'সার্জ জোন তৈরি হয়েছে' : 'Surge zone created')
+						? (t('surge_zone_updated'))
+						: (t('surge_zone_created'))
 				);
 				resetForm();
 				await loadZones();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'সেভ করতে ব্যর্থ' : 'Failed to save surge zone'));
+				toast.error(res.message || (t('failed_to_save_surge_zone')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			saving = false;
 		}
@@ -170,33 +170,33 @@
 			if (res.success) {
 				toast.success(
 					nextActive
-						? (i18n.isBangla ? 'সার্জ চালু করা হয়েছে' : 'Surge activated')
-						: (i18n.isBangla ? 'সার্জ বন্ধ করা হয়েছে' : 'Surge paused')
+						? (t('surge_activated'))
+						: (t('surge_paused'))
 				);
 				await loadZones();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to update status'));
+				toast.error(res.message || (t('failed_to_update_status')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		}
 	}
 
 	async function deleteZone(id: string) {
 		const ok = confirm(
-			i18n.isBangla ? 'এই সার্জ জোন মুছে ফেলতে চান?' : 'Are you sure you want to delete this surge zone?'
+			t('are_you_sure_you_want_to_delete_this_surge_zone')
 		);
 		if (!ok) return;
 		try {
 			const res = await api.delete(`/admin/surge-zones/${id}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'সার্জ জোন মুছে ফেলা হয়েছে' : 'Surge zone deleted');
+				toast.success(t('surge_zone_deleted'));
 				await loadZones();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'মুছতে ব্যর্থ' : 'Failed to delete surge zone'));
+				toast.error(res.message || (t('failed_to_delete_surge_zone')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		}
 	}
 
@@ -226,7 +226,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'সার্জ প্রাইসিং' : 'Surge Pricing'} | KAZI Admin</title>
+	<title>{t('admin_nav_surge_pricing')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -239,18 +239,16 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h1 class="text-xl font-bold text-slate-900 tracking-tight">
-						{i18n.isBangla ? 'সার্জ প্রাইসিং' : 'Surge Pricing'}
+						{t('admin_nav_surge_pricing')}
 					</h1>
 					{#if activeCount > 0}
 						<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-bold">
-							{formatNumber(activeCount)} {i18n.isBangla ? 'সক্রিয়' : 'Active'}
+							{formatNumber(activeCount)} {t('active')}
 						</Badge>
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla
-						? 'ডিমান্ড ও জোন-ভিত্তিক লাইভ ডেলিভারি ফি মাল্টিপ্লায়ার নিয়ন্ত্রণ'
-						: 'Live demand and zone-based delivery fee multipliers applied directly at checkout'}
+					{t('live_demand_and_zonebased_delivery_fee_multipliers')}
 				</p>
 			</div>
 		</div>
@@ -260,7 +258,7 @@
 			</Button>
 			<Button size="sm" class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 px-4 text-xs font-semibold" onclick={() => { resetForm(); showForm = true; }}>
 				<Plus class="w-3.5 h-3.5 mr-1.5" />
-				{i18n.isBangla ? 'নতুন সার্জ জোন' : 'New Surge Zone'}
+				{t('new_surge_zone')}
 			</Button>
 		</div>
 	</div>
@@ -268,15 +266,15 @@
 	<!-- KPI Summary -->
 	<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-			<div class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'মোট সার্জ রুল' : 'Total Surge Rules'}</div>
+			<div class="text-xs font-semibold text-slate-500">{t('total_surge_rules')}</div>
 			<div class="text-2xl font-black text-slate-900 mt-1.5 font-mono">{formatNumber(zones.length)}</div>
 		</div>
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-			<div class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'সক্রিয় সার্জ জোন' : 'Active Surge Zones'}</div>
+			<div class="text-xs font-semibold text-slate-500">{t('active_surge_zones')}</div>
 			<div class="text-2xl font-black text-amber-600 mt-1.5 font-mono">{formatNumber(activeCount)}</div>
 		</div>
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-			<div class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'সর্বোচ্চ সক্রিয় মাল্টিপ্লায়ার' : 'Peak Active Multiplier'}</div>
+			<div class="text-xs font-semibold text-slate-500">{t('peak_active_multiplier')}</div>
 			<div class="text-2xl font-black text-[#5B4DFF] mt-1.5 font-mono">{peakMultiplier.toFixed(2)}x</div>
 		</div>
 	</div>
@@ -287,25 +285,25 @@
 			<CardHeader class="pb-3 border-b border-slate-100">
 				<CardTitle class="text-sm font-bold text-slate-900">
 					{editingId
-						? (i18n.isBangla ? 'সার্জ জোন এডিট করুন' : 'Edit Surge Zone')
-						: (i18n.isBangla ? 'নতুন সার্জ জোন তৈরি করুন' : 'Create Surge Zone')}
+						? (t('edit_surge_zone'))
+						: (t('create_surge_zone'))}
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="pt-5 space-y-4">
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 					<div>
 						<label for="surge-name" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'রুলের নাম *' : 'Rule Name *'}
+							{t('rule_name')}
 						</label>
-						<Input id="surge-name" bind:value={form.name} placeholder={i18n.isBangla ? 'যেমন: ধানমন্ডি রেইন সার্জ' : 'e.g. Dhanmondi Rain Surge'} class="rounded-xl border-slate-200/80" />
+						<Input id="surge-name" bind:value={form.name} placeholder={t('eg_dhanmondi_rain_surge')} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="surge-geo-zone" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'সার্ভিস জোন (ঐচ্ছিক)' : 'Service Zone (Optional)'}
+							{t('service_zone_optional')}
 						</label>
 						<select id="surge-geo-zone" bind:value={form.zone_id} class="w-full h-10 rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800">
-							<option value="">{i18n.isBangla ? 'সব জোন (গ্লোবাল)' : 'All Zones (Global)'}</option>
+							<option value="">{t('all_zones_global')}</option>
 							{#each geoZones as gz}
 								<option value={gz.id}>{gz.name}{gz.city_name ? ` (${gz.city_name})` : ''}</option>
 							{/each}
@@ -314,28 +312,28 @@
 
 					<div>
 						<label for="surge-mult" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'মাল্টিপ্লায়ার (1.0 - 5.0) *' : 'Multiplier (1.0 - 5.0) *'}
+							{t('multiplier_10_50')}
 						</label>
 						<Input id="surge-mult" type="number" bind:value={form.surge_multiplier} min={1} max={5} step={0.1} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="surge-reason" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'কারণ' : 'Reason'}
+							{t('minv_field_reason')}
 						</label>
-						<Input id="surge-reason" bind:value={form.reason} placeholder={i18n.isBangla ? 'ভারী বৃষ্টি, পিক আওয়ার ইত্যাদি' : 'Heavy rain, peak dinner rush, etc.'} class="rounded-xl border-slate-200/80" />
+						<Input id="surge-reason" bind:value={form.reason} placeholder={t('heavy_rain_peak_dinner_rush_etc')} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="surge-start" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'শুরুর সময় (ঐচ্ছিক)' : 'Starts At (Optional)'}
+							{t('starts_at_optional')}
 						</label>
 						<Input id="surge-start" type="datetime-local" bind:value={form.starts_at} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="surge-end" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'শেষের সময় (ঐচ্ছিক)' : 'Ends At (Optional)'}
+							{t('ends_at_optional')}
 						</label>
 						<Input id="surge-end" type="datetime-local" bind:value={form.ends_at} class="rounded-xl border-slate-200/80" />
 					</div>
@@ -344,13 +342,13 @@
 				<div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
 					<label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
 						<input type="checkbox" bind:checked={form.auto_trigger} class="rounded border-slate-300 text-[#5B4DFF]" />
-						<span>{i18n.isBangla ? 'অটো-ট্রিগার চালু করুন' : 'Enable Auto-Trigger'}</span>
+						<span>{t('enable_autotrigger')}</span>
 					</label>
 
 					{#if form.auto_trigger}
 						<div class="flex items-center gap-2">
 							<label for="surge-threshold" class="text-xs text-slate-500">
-								{i18n.isBangla ? 'পেন্ডিং অর্ডার থ্রেশহোল্ড:' : 'Pending orders threshold:'}
+								{t('pending_orders_threshold')}
 							</label>
 							<Input id="surge-threshold" type="number" bind:value={form.trigger_threshold} min={1} max={1000} class="w-24 h-8 text-xs rounded-xl border-slate-200/80" />
 						</div>
@@ -360,11 +358,11 @@
 				<div class="flex gap-2 pt-2">
 					<Button onclick={saveZone} disabled={saving} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs h-9 px-4">
 						<Save class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'সংরক্ষণ করুন' : 'Save Rule'}
+						{t('save_rule')}
 					</Button>
 					<Button variant="outline" onclick={resetForm} class="rounded-xl border-slate-200/80 text-xs h-9 px-4">
 						<X class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+						{t('cancel')}
 					</Button>
 				</div>
 			</CardContent>
@@ -384,12 +382,10 @@
 						<Zap class="w-6 h-6" />
 					</div>
 					<h3 class="text-sm font-bold text-slate-700">
-						{i18n.isBangla ? 'কোনো সার্জ জোন কনফিগার করা নেই' : 'No Surge Zones Configured'}
+						{t('no_surge_zones_configured')}
 					</h3>
 					<p class="text-xs text-slate-400 mt-1">
-						{i18n.isBangla
-							? 'নতুন সার্জ জোন যোগ করলে চেকআউটে স্বয়ংক্রিয়ভাবে ডেলিভারি ফি মাল্টিপ্লায়ার প্রয়োগ হবে।'
-							: 'Add a surge rule to dynamically multiply delivery fees during high demand or bad weather.'}
+						{t('add_a_surge_rule_to_dynamically_multiply_delivery')}
 					</p>
 				</div>
 			{:else}
@@ -397,13 +393,13 @@
 					<Table.Root>
 						<Table.Header class="bg-slate-50/80 border-b border-slate-100">
 							<Table.Row>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'রুল ও জোন' : 'Rule & Zone'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'মাল্টিপ্লায়ার' : 'Multiplier'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'কারণ' : 'Reason'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'ট্রিগার মোড' : 'Trigger Mode'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'সময়সূচি' : 'Window'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600 text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Actions'}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('rule_zone')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('multiplier')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('minv_field_reason')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('trigger_mode')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('window')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600 text-right">{t('actions')}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -413,7 +409,7 @@
 										<div class="font-bold text-xs text-slate-900">{z.name}</div>
 										<div class="text-[11px] text-slate-400 mt-0.5 inline-flex items-center gap-1">
 											<MapPin class="w-3 h-3" />
-											<span>{z.zone_name || (i18n.isBangla ? 'গ্লোবাল (সব জোন)' : 'Global (All Zones)')}</span>
+											<span>{z.zone_name || (t('global_all_zones'))}</span>
 										</div>
 									</Table.Cell>
 									<Table.Cell>
@@ -430,7 +426,7 @@
 											</Badge>
 										{:else}
 											<Badge variant="outline" class="border-slate-200 text-slate-600 text-[10px]">
-												{i18n.isBangla ? 'ম্যানুয়াল' : 'Manual'}
+												{t('manual')}
 											</Badge>
 										{/if}
 									</Table.Cell>
@@ -440,7 +436,7 @@
 											<span>
 												{z.ends_at
 													? new Date(z.ends_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-													: (i18n.isBangla ? 'সীমাহীন' : 'No expiry')}
+													: (t('no_expiry'))}
 											</span>
 										</div>
 									</Table.Cell>
@@ -448,11 +444,11 @@
 										<button type="button" onclick={() => toggleActive(z)} class="cursor-pointer">
 											{#if z.is_active}
 												<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-bold">
-													{i18n.isBangla ? 'সক্রিয়' : 'Active'}
+													{t('active')}
 												</Badge>
 											{:else}
 												<Badge variant="outline" class="border-slate-200 text-slate-500 text-[11px]">
-													{i18n.isBangla ? 'বন্ধ' : 'Paused'}
+													{t('mads_status_paused')}
 												</Badge>
 											{/if}
 										</button>

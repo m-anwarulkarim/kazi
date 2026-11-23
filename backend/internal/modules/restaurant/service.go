@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"math/rand"
 	"net/http"
@@ -416,8 +417,8 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		lat := math.Round(*req.Latitude*1e6) / 1e6
 		lng := math.Round(*req.Longitude*1e6) / 1e6
 		if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
-			lat < 20.5 || lat > 26.7 || lng < 88.0 || lng > 92.8 {
-			return nil, restoFixBadField("invalid_coordinates", "Coordinates must be inside Bangladesh (lat 20.5-26.7, lng 88.0-92.8) | স্থানাঙ্ক অবশ্যই বাংলাদেশের অভ্যন্তরে হতে হবে (অক্ষাংশ ২০.৫-২৬.৭, দ্রাঘিমাংশ ৮৮.০-৯২.৮)")
+			lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0 {
+			return nil, restoFixBadField("invalid_coordinates", "Coordinates must be valid geographical coordinates (lat -90 to 90, lng -180 to 180) | সঠিক ভৌগোলিক অবস্থান নির্বাচন করুন")
 		}
 		u["location"] = gorm.Expr(`ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography`, lng, lat)
 		u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb`)
@@ -738,7 +739,7 @@ func (s *restaurantService) invalidateMenuCache(ctx context.Context, merchantID 
 	}
 }
 
-func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
+func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -752,7 +753,7 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 	cleanQ := strings.TrimSpace(query)
 	q := "%" + cleanQ + "%"
 	qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
-	_ = s.db.WithContext(ctx).Raw(`
+	if err := s.db.WithContext(ctx).Raw(`
 		SELECT *,
 			CASE WHEN location IS NOT NULL THEN
 				ROUND((ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
@@ -762,7 +763,9 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 			AND (business_name ILIKE ? OR REPLACE(business_name, '''', '') ILIKE ? OR description ILIKE ? OR full_address ILIKE ?)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, q, qNoApos, q, q, limit, offset).Scan(&hits).Error
+	`, lng, lat, q, qNoApos, q, q, limit, offset).Scan(&hits).Error; err != nil {
+		log.Printf("SearchMerchants query failed for %q: %v", query, err)
+	}
 
 	return &search.SearchResult{
 		Hits:      hits,
@@ -771,7 +774,7 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 	}, nil
 }
 
-func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
+func (s *restaurantService) searchProductsTerm(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 20
 	}
@@ -829,13 +832,178 @@ func (s *restaurantService) SearchProducts(ctx context.Context, query string, me
 	sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)
 
-	_ = s.db.WithContext(ctx).Raw(sqlQuery, args...).Scan(&hits).Error
+	if err := s.db.WithContext(ctx).Raw(sqlQuery, args...).Scan(&hits).Error; err != nil {
+		log.Printf("SearchProducts query failed for %q: %v", query, err)
+	}
 
 	return &search.SearchResult{
 		Hits:      hits,
 		TotalHits: int64(len(hits)),
 		Query:     query,
 	}, nil
+}
+
+// searchStopWords are filler words people say in voice search ("I want a burger",
+// "আমি বিরিয়ানি খাব") that never match a product or store name.
+var searchStopWords = map[string]bool{
+	"i": true, "want": true, "a": true, "an": true, "the": true, "some": true, "me": true,
+	"show": true, "find": true, "search": true, "for": true, "order": true, "please": true,
+	"get": true, "give": true, "need": true, "to": true, "eat": true, "buy": true, "near": true,
+	"আমি": true, "আমার": true, "চাই": true, "খাব": true, "খাবো": true, "দাও": true, "দেখাও": true,
+	"অর্ডার": true, "করো": true, "করুন": true, "একটা": true, "একটি": true, "কিছু": true, "প্লিজ": true,
+}
+
+// cleanSearchQuery trims the punctuation speech recognition adds ("Burger.", "বিরিয়ানি।").
+func cleanSearchQuery(q string) string {
+	q = strings.TrimSpace(q)
+	q = strings.Trim(q, " .,!?;:।\"'`")
+	return strings.Join(strings.Fields(q), " ")
+}
+
+// searchFallbackTerms returns the meaningful words of a multi-word query, longest first,
+// so "I want kacchi biryani" can still find "Kacchi" when the whole phrase matches nothing.
+func searchFallbackTerms(q string) []string {
+	words := strings.Fields(q)
+	if len(words) < 2 {
+		return nil
+	}
+	var terms []string
+	seen := map[string]bool{}
+	for _, w := range words {
+		w = strings.Trim(w, " .,!?;:।\"'`")
+		lw := strings.ToLower(w)
+		if len([]rune(w)) < 2 || searchStopWords[lw] || seen[lw] {
+			continue
+		}
+		seen[lw] = true
+		terms = append(terms, w)
+	}
+	sort.SliceStable(terms, func(i, j int) bool { return len([]rune(terms[i])) > len([]rune(terms[j])) })
+	return terms
+}
+
+// SearchMerchants searches active stores by the whole query, then word by word.
+func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
+	clean := cleanSearchQuery(query)
+	res, err := s.searchMerchantsTerm(ctx, clean, limit, offset, coords...)
+	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 {
+		return res, err
+	}
+	for _, term := range searchFallbackTerms(clean) {
+		if r, e := s.searchMerchantsTerm(ctx, term, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
+			r.Query = query
+			return r, nil
+		}
+	}
+	return res, nil
+}
+
+// SearchProducts searches products by the whole query, then word by word.
+func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
+	clean := cleanSearchQuery(query)
+	res, err := s.searchProductsTerm(ctx, clean, merchantID, limit, offset, coords...)
+	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 || clean == "" {
+		return res, err
+	}
+	for _, term := range searchFallbackTerms(clean) {
+		if r, e := s.searchProductsTerm(ctx, term, merchantID, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
+			r.Query = query
+			return r, nil
+		}
+	}
+	return res, nil
+}
+
+// TrendingDish is a product ranked by how many units were really ordered recently.
+type TrendingDish struct {
+	ProductID    uuid.UUID `json:"product_id" gorm:"column:product_id"`
+	Name         string    `json:"name" gorm:"column:name"`
+	NameBn       string    `json:"name_bn,omitempty" gorm:"column:name_bn"`
+	MerchantID   uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
+	MerchantName string    `json:"merchant_name" gorm:"column:merchant_name"`
+	MerchantSlug string    `json:"merchant_slug" gorm:"column:merchant_slug"`
+	ImageURL     string    `json:"image_url,omitempty" gorm:"column:image_url"`
+	Price        int64     `json:"price" gorm:"column:price"`
+	OrderCount   int64     `json:"order_count" gorm:"column:order_count"`
+}
+
+// PopularMerchant is a nearby active merchant with its real recent order count.
+type PopularMerchant struct {
+	ID          uuid.UUID `json:"id" gorm:"column:id"`
+	Name        string    `json:"business_name" gorm:"column:business_name"`
+	Slug        string    `json:"slug" gorm:"column:slug"`
+	LogoURL     string    `json:"logo_url,omitempty" gorm:"column:logo_url"`
+	CoverURL    string    `json:"cover_image_url,omitempty" gorm:"column:cover_image_url"`
+	RatingAvg   float64   `json:"rating_avg" gorm:"column:rating_avg"`
+	RatingCount int       `json:"rating_count" gorm:"column:rating_count"`
+	DistanceKm  float64   `json:"distance_km" gorm:"column:distance_km"`
+	OrderCount  int64     `json:"order_count" gorm:"column:order_count"`
+}
+
+// TrendingResult is what the search screen shows before the customer types anything.
+type TrendingResult struct {
+	Dishes    []TrendingDish    `json:"dishes"`
+	Merchants []PopularMerchant `json:"merchants"`
+	Days      int               `json:"days"`
+	RadiusKm  float64           `json:"radius_km"`
+}
+
+// Trending returns the most-ordered dishes of the last `days` days and the nearby merchants
+// ranked by real order count, both limited to merchants within radiusKm of the customer.
+// Nothing is invented: with no orders the dish list is empty.
+func (s *restaurantService) Trending(ctx context.Context, lat, lng, radiusKm float64, days, limit int) (*TrendingResult, error) {
+	if days <= 0 || days > 90 {
+		days = 30
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 8
+	}
+	if radiusKm <= 0 || radiusKm > 50 {
+		radiusKm = 15
+	}
+	res := &TrendingResult{Dishes: []TrendingDish{}, Merchants: []PopularMerchant{}, Days: days, RadiusKm: radiusKm}
+
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT p.id AS product_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
+			m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug,
+			COALESCE(p.image_urls[1], '') AS image_url, p.price,
+			SUM(oi.quantity)::bigint AS order_count
+		FROM order_items oi
+		JOIN orders o ON o.id = oi.order_id
+		JOIN products p ON p.id = oi.product_id
+		JOIN merchants m ON m.id = p.merchant_id
+		WHERE o.created_at >= now() - (? * interval '1 day')
+			AND o.status NOT IN ('cancelled', 'refunded')
+			AND p.deleted_at IS NULL AND p.is_available = true
+			AND m.status = 'active' AND m.deleted_at IS NULL
+			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+		GROUP BY p.id, p.name, p.name_bn, m.id, m.business_name, m.slug, p.image_urls, p.price
+		ORDER BY order_count DESC
+		LIMIT ?
+	`, days, lng, lat, radiusKm, limit).Scan(&res.Dishes).Error; err != nil {
+		return nil, fmt.Errorf("trending dishes: %w", err)
+	}
+
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT m.id, m.business_name, m.slug,
+			COALESCE(m.logo_url, '') AS logo_url, COALESCE(m.cover_image_url, '') AS cover_image_url,
+			COALESCE(m.rating_avg, 0) AS rating_avg, COALESCE(m.rating_count, 0) AS rating_count,
+			ROUND((ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1) AS distance_km,
+			COALESCE(oc.cnt, 0) AS order_count
+		FROM merchants m
+		LEFT JOIN (
+			SELECT merchant_id, COUNT(*)::bigint AS cnt FROM orders
+			WHERE created_at >= now() - (? * interval '1 day') AND status NOT IN ('cancelled', 'refunded')
+			GROUP BY merchant_id
+		) oc ON oc.merchant_id = m.id
+		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+		ORDER BY order_count DESC, m.rating_avg DESC NULLS LAST, distance_km ASC
+		LIMIT ?
+	`, lng, lat, days, lng, lat, radiusKm, limit).Scan(&res.Merchants).Error; err != nil {
+		return nil, fmt.Errorf("popular merchants: %w", err)
+	}
+	return res, nil
 }
 
 func (s *restaurantService) indexMerchant(m *models.Merchant) {
@@ -921,9 +1089,15 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 	}
 
 	isFallback := false
+	if geminiKey == "" {
+		log.Printf("SearchByImage: GEMINI_API_KEY is not set, image search cannot identify food")
+	} else if err != nil {
+		log.Printf("SearchByImage: Gemini food detection failed: %v", err)
+	}
 	if err != nil || len(detectedFoods) == 0 {
-		isFallback = true
-		detectedFoods = []string{"কাচ্চি", "বিরিয়ানি", "বার্গার", "পিজ্জা"}
+		// Never invent foods: return an empty, flagged result so the app can say
+		// "could not identify" instead of showing unrelated results.
+		return &ImageSearchResponse{DetectedFoods: []string{}, IsFallback: true}, nil
 	}
 
 	bestQuery := ""
@@ -1028,11 +1202,18 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	models := []string{"gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"}
+	// gemini-2.0 / 1.5 models are retired; use the same current aliases as internal/ai.
+	// Lite first: it's the fastest model and good enough for a 5-keyword food
+	// list, so the common case returns in ~1-2s instead of waiting out a slower
+	// model's timeout first. The heavier models stay as accuracy fallbacks.
+	models := []string{"gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"}
 	var lastErr error
 
+	// 25s per attempt meant a user could wait up to 75s (3 models x 25s) before
+	// seeing "could not identify" — tight enough to fail fast, long enough for
+	// a real response under normal load.
 	httpClient := &http.Client{
-		Timeout: 6 * time.Second,
+		Timeout: 8 * time.Second,
 	}
 
 	for _, model := range models {
@@ -1068,7 +1249,11 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 			return []string{}, nil
 		}
 
-		text := strings.TrimSpace(apiResp.Candidates[0].Content.Parts[0].Text)
+		var sb strings.Builder
+		for _, p := range apiResp.Candidates[0].Content.Parts {
+			sb.WriteString(p.Text)
+		}
+		text := strings.TrimSpace(sb.String())
 		// Extract JSON array from the response text (handling possible markdown or prose wrapper).
 		start := strings.Index(text, "[")
 		end := strings.LastIndex(text, "]")

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { api } from "$lib/api";
 	import { i18n } from "$lib/i18n/index.svelte.js";
 	import { toast } from "svelte-sonner";
@@ -33,16 +34,14 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? "টাইম এক্সটেনশন সফলভাবে বাতিল করা হয়েছে"
-						: "Time extension successfully reverted"
+					t('time_extension_successfully_reverted')
 				);
 				await onRefresh();
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? "ব্যর্থ হয়েছে" : "Action failed"));
+				toast.error(res.message || res.error || (t('action_failed')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? "সার্ভারে যোগাযোগ ব্যর্থ হয়েছে" : "Server error");
+			toast.error(t('server_error'));
 		} finally {
 			submitting = false;
 		}
@@ -59,18 +58,16 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? "ডেলিভারি সময় সফলভাবে সমন্বয় করা হয়েছে"
-						: "Delivery time adjusted successfully"
+					t('delivery_time_adjusted_successfully')
 				);
 				showAdjustModal = false;
 				adminNotes = "";
 				await onRefresh();
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? "ব্যর্থ হয়েছে" : "Action failed"));
+				toast.error(res.message || res.error || (t('action_failed')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? "সার্ভারে যোগাযোগ ব্যর্থ হয়েছে" : "Server error");
+			toast.error(t('server_error'));
 		} finally {
 			submitting = false;
 		}
@@ -83,17 +80,17 @@
 			<div class="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
 				<Clock class="w-4 h-4" />
 			</div>
-			<span>{i18n.isBangla ? "ডেলিভারি সময় ও এক্সটেনশন মনিটরিং" : "Delivery Time & Extension Oversight"}</span>
+			<span>{t('delivery_time_extension_oversight')}</span>
 		</div>
 		<div>
 			{#if hasExtension}
 				<Badge class="bg-amber-100 text-amber-800 border-amber-200 font-bold text-xs flex items-center gap-1">
 					<AlertTriangle class="w-3 h-3" />
-					<span>+{order.eta_extended_minutes} {i18n.isBangla ? "মি. বর্ধিত" : "m extended"}</span>
+					<span>+{order.eta_extended_minutes} {t('m_extended')}</span>
 				</Badge>
 			{:else}
 				<Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 font-bold text-xs">
-					{i18n.isBangla ? "অন-টাইম" : "On-Time"}
+					{t('ontime')}
 				</Badge>
 			{/if}
 		</div>
@@ -104,18 +101,18 @@
 		<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
 			<span class="text-slate-500 font-semibold flex items-center gap-1.5">
 				<Clock class="w-3.5 h-3.5 text-slate-400" />
-				{i18n.isBangla ? "রাইডারের বর্ধিত সময়:" : "Rider Added Time:"}
+				{t('rider_added_time')}
 			</span>
 			<p class="font-bold text-slate-900 text-sm">
 				{#if hasExtension}
-					+{order.eta_extended_minutes} {i18n.isBangla ? "মিনিট (অটো-অ্যাপ্রুভড)" : "minutes (auto-applied)"}
+					+{order.eta_extended_minutes} {t('minutes_autoapplied')}
 				{:else}
-					{i18n.isBangla ? "কোনো অতিরিক্ত সময় চাওয়া হয়নি" : "No extension requested"}
+					{t('no_extension_requested')}
 				{/if}
 			</p>
 			{#if order.eta_extension_reason}
 				<p class="text-[11px] text-amber-800 font-medium bg-amber-50/60 p-1.5 rounded-lg border border-amber-100 mt-1">
-					<span class="font-bold">{i18n.isBangla ? "কারণ:" : "Reason:"}</span> {order.eta_extension_reason}
+					<span class="font-bold">{t('reason')}</span> {order.eta_extension_reason}
 				</p>
 			{/if}
 		</div>
@@ -123,12 +120,12 @@
 		<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
 			<span class="text-slate-500 font-semibold flex items-center gap-1.5">
 				<Bell class="w-3.5 h-3.5 text-slate-400" />
-				{i18n.isBangla ? "গ্রাহক প্রক্সিমিটি অ্যালার্ট:" : "Customer Proximity Alert:"}
+				{t('customer_proximity_alert')}
 			</span>
 			{#if arrivalAlertSent}
 				<p class="font-bold text-emerald-700 flex items-center gap-1.5 text-xs">
 					<CheckCircle2 class="w-3.5 h-3.5 text-emerald-600" />
-					<span>{i18n.isBangla ? "সতর্কবার্তা গ্রাহককে পৌঁছেছে" : "Arrival alert sent to customer"}</span>
+					<span>{t('arrival_alert_sent_to_customer')}</span>
 				</p>
 			{:else}
 				<p class="font-bold text-slate-700 text-xs">
@@ -152,7 +149,7 @@
 			}}
 		>
 			<Sliders class="w-3.5 h-3.5 text-violet-600" />
-			<span>{i18n.isBangla ? "সময় পরিবর্তন/সমন্বয়" : "Adjust Time"}</span>
+			<span>{t('adjust_time')}</span>
 		</Button>
 
 		{#if hasExtension}
@@ -164,7 +161,7 @@
 				disabled={submitting}
 			>
 				<RotateCcw class="w-3.5 h-3.5 text-rose-600" />
-				<span>{i18n.isBangla ? "এক্সটেনশন বাতিল করুন" : "Revert Extension"}</span>
+				<span>{t('revert_extension')}</span>
 			</Button>
 		{/if}
 	</div>
@@ -184,10 +181,10 @@
 				</div>
 				<div>
 					<h3 class="font-extrabold text-sm text-slate-900">
-						{i18n.isBangla ? "ডেলিভারি সময় সমন্বয়" : "Adjust Delivery Time"}
+						{t('adjust_delivery_time')}
 					</h3>
 					<p class="text-[11px] text-slate-500">
-						{i18n.isBangla ? "নতুন অতিরিক্ত সময় ও কারণ উল্লেখ করুন" : "Set override minutes and admin note"}
+						{t('set_override_minutes_and_admin_note')}
 					</p>
 				</div>
 			</div>
@@ -195,7 +192,7 @@
 			<div class="space-y-3">
 				<div>
 					<label for="override-minutes" class="block text-xs font-bold text-slate-700 mb-1">
-						{i18n.isBangla ? "অতিরিক্ত মিনিট (০ দিলে বাতিল হবে):" : "Extra minutes (0 to remove):"}
+						{t('extra_minutes_0_to_remove')}
 					</label>
 					<Input
 						id="override-minutes"
@@ -209,12 +206,12 @@
 
 				<div>
 					<label for="admin-notes" class="block text-xs font-bold text-slate-700 mb-1">
-						{i18n.isBangla ? "অ্যাডমিন নোট / কারণ:" : "Admin note / reason:"}
+						{t('admin_note_reason')}
 					</label>
 					<Input
 						id="admin-notes"
 						type="text"
-						placeholder={i18n.isBangla ? "যেমন: ট্রাফিকের কারণে ১০ মিনিট অনুমোদন" : "e.g. Approved 10m for rain"}
+						placeholder={t('eg_approved_10m_for_rain')}
 						bind:value={adminNotes}
 						class="h-10 rounded-xl"
 					/>
@@ -229,7 +226,7 @@
 					onclick={() => (showAdjustModal = false)}
 					disabled={submitting}
 				>
-					{i18n.isBangla ? "বাতিল" : "Cancel"}
+					{t('cancel')}
 				</Button>
 				<Button
 					size="sm"
@@ -240,7 +237,7 @@
 					{#if submitting}
 						<Loader2 class="w-3.5 h-3.5 animate-spin" />
 					{/if}
-					<span>{i18n.isBangla ? "সংরক্ষণ করুন" : "Save Changes"}</span>
+					<span>{t('save_changes')}</span>
 				</Button>
 			</div>
 		</div>

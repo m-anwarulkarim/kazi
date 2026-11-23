@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { csvCell } from './helpers';
 import type { MerchantPayout, CommissionEntry } from './types';
 
@@ -12,9 +12,7 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 	if (activeTab === 'history') {
 		if (filteredPayouts.length === 0) {
 			toast.error(
-				i18n.isBangla
-					? 'এক্সপোর্ট করার মতো কোনো পেআউট রেকর্ড নেই'
-					: 'No payout records available to export'
+				t('no_payout_records_available_to_export')
 			);
 			return;
 		}
@@ -52,9 +50,7 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 	} else {
 		if (commissions.length === 0) {
 			toast.error(
-				i18n.isBangla
-					? 'এক্সপোর্ট করার মতো কোনো কমিশন রেকর্ড নেই'
-					: 'No commission records available to export'
+				t('no_commission_records_available_to_export')
 			);
 			return;
 		}

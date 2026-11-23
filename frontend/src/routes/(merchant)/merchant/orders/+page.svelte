@@ -4,7 +4,7 @@
 	 * (../_lib, ../_components); this page only adds search, status tabs, the table/rows layout and receipts.
 	 */
 	import { onMount } from 'svelte';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		Package,
@@ -51,14 +51,14 @@
 	let expandedOrderId = $state<string | null>(null);
 
 	const TABS = $derived<{ key: TabKey; label: string; statuses?: OrderStatus[] }[]>([
-		{ key: 'pending', label: tr('New', 'নতুন'), statuses: ['PLACED'] },
-		{ key: 'confirmed', label: tr('Accepted', 'গৃহীত'), statuses: ['ACCEPTED_BY_RESTAURANT'] },
-		{ key: 'preparing', label: tr('Preparing', 'রান্না হচ্ছে'), statuses: ['PREPARING'] },
-		{ key: 'ready', label: tr('Ready', 'প্রস্তুত'), statuses: ['READY_FOR_PICKUP'] },
-		{ key: 'on_the_way', label: tr('On the way', 'পথে আছে'), statuses: ['PICKED_UP', 'ON_THE_WAY'] },
-		{ key: 'delivered', label: tr('Completed', 'সম্পন্ন'), statuses: ['DELIVERED'] },
-		{ key: 'cancelled', label: tr('Cancelled', 'বাতিল'), statuses: ['CANCELLED', 'REFUNDED'] },
-		{ key: 'all', label: tr('All orders', 'সকল অর্ডার') }
+		{ key: 'pending', label: t('new_3'), statuses: ['PLACED'] },
+		{ key: 'confirmed', label: t('accepted'), statuses: ['ACCEPTED_BY_RESTAURANT'] },
+		{ key: 'preparing', label: t('status_preparing'), statuses: ['PREPARING'] },
+		{ key: 'ready', label: t('ready'), statuses: ['READY_FOR_PICKUP'] },
+		{ key: 'on_the_way', label: t('on_the_way_3'), statuses: ['PICKED_UP', 'ON_THE_WAY'] },
+		{ key: 'delivered', label: t('mads_status_completed'), statuses: ['DELIVERED'] },
+		{ key: 'cancelled', label: t('status_cancelled'), statuses: ['CANCELLED', 'REFUNDED'] },
+		{ key: 'all', label: t('all_orders') }
 	]);
 
 	function tabCount(statuses?: OrderStatus[]): number {
@@ -115,20 +115,20 @@
 
 {#snippet riderCell(ord: MerchantOrder)}
 	{#if !ord.requires_rider}
-		<span class="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700"><Store class="w-3 h-3" aria-hidden="true" />{tr('Customer collects', 'গ্রাহক নিজে নেবেন')}</span>
+		<span class="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700"><Store class="w-3 h-3" aria-hidden="true" />{t('customer_collects')}</span>
 	{:else if hasRider(ord)}
 		{@const eta = getRiderEta(ord.rider_lat, ord.rider_lng, ord.merchant_lat, ord.merchant_lng, ord.rider_location_updated_at)}
-		<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><Bike class="w-3 h-3" aria-hidden="true" />{tr('Assigned', 'নির্ধারিত')}</span>
+		<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><Bike class="w-3 h-3" aria-hidden="true" />{t('assigned')}</span>
 		{#if eta}
 			<div class="mt-1 text-[10px] font-semibold text-slate-600 flex items-center gap-1 {eta.stale ? 'opacity-60' : ''}">
 				<MapPin class="w-3 h-3" aria-hidden="true" />{eta.distanceText} · ~{eta.minutesText}
-				{#if eta.stale}<span class="text-amber-600">({tr('old location', 'পুরনো লোকেশন')})</span>{/if}
+				{#if eta.stale}<span class="text-amber-600">({t('old_location')})</span>{/if}
 			</div>
 		{/if}
 	{:else if ord.status === 'DELIVERED' || ord.status === 'CANCELLED' || ord.status === 'REFUNDED'}
 		<span class="text-slate-400 text-[11px]">—</span>
 	{:else}
-		<span class="text-[10px] font-bold text-slate-500">{tr('No rider yet', 'এখনো রাইডার নেই')}</span>
+		<span class="text-[10px] font-bold text-slate-500">{t('no_rider_yet')}</span>
 	{/if}
 {/snippet}
 
@@ -138,7 +138,7 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
 				<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><Package class="w-5 h-5" /></div>
-				<span>{tr('Order History & Management', 'অর্ডার হিস্টোরি ও ম্যানেজমেন্ট')}</span>
+				<span>{t('order_history_management')}</span>
 			</h1>
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
@@ -155,10 +155,10 @@
 				class="rounded-xl border-slate-200/80 text-slate-700 hover:bg-slate-50 h-10 gap-1.5 cursor-pointer"
 				onclick={() => store.refresh(true)}
 				disabled={poller.refreshing}
-				aria-label={tr('Refresh orders', 'অর্ডার রিফ্রেশ করুন')}
+				aria-label={t('refresh_orders')}
 			>
 				<RotateCw class="w-3.5 h-3.5 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span class="text-xs">{tr('Refresh', 'রিফ্রেশ')}</span>
+				<span class="text-xs">{t('common.refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -170,15 +170,15 @@
 			<input
 				type="text"
 				bind:value={searchQuery}
-				aria-label={tr('Search orders', 'অর্ডার খুঁজুন')}
-				placeholder={tr('Search order #, address, or item…', 'অর্ডার #, ঠিকানা বা আইটেম খুঁজুন…')}
+				aria-label={t('search_orders')}
+				placeholder={t('search_order_address_or_item')}
 				class="w-full pl-9 pr-10 h-10 text-xs bg-white border border-slate-200/80 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
 			/>
 			{#if searchQuery}
 				<button
 					type="button"
 					onclick={() => (searchQuery = '')}
-					aria-label={tr('Clear search', 'সার্চ মুছুন')}
+					aria-label={t('clear_search')}
 					class="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
 				>
 					<X class="w-3.5 h-3.5" />
@@ -186,7 +186,7 @@
 			{/if}
 		</div>
 
-		<div class="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-semibold flex-1" role="tablist" aria-label={tr('Order status', 'অর্ডারের অবস্থা')}>
+		<div class="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-semibold flex-1" role="tablist" aria-label={t('order_status')}>
 			{#each TABS as tab (tab.key)}
 				<button
 					type="button"
@@ -208,27 +208,27 @@
 	{#if poller.loading && !poller.hasLoadedOnce}
 		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80" role="status">
 			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{tr('Loading orders…', 'অর্ডার লোড হচ্ছে…')}</p>
+			<p class="text-xs font-semibold text-slate-500">{t('loading_orders_4')}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
 		<div class="p-12 rounded-2xl border border-rose-200 bg-rose-50 text-center space-y-3" role="alert">
 			<WifiOff class="w-9 h-9 text-rose-400 mx-auto" />
-			<p class="text-sm font-bold text-rose-700">{tr('Could not load orders', 'অর্ডার লোড করা যায়নি')}</p>
+			<p class="text-sm font-bold text-rose-700">{t('could_not_load_orders')}</p>
 			<p class="text-xs text-rose-600">{poller.errorMessage}</p>
-			<Button class="h-11 rounded-xl cursor-pointer" onclick={() => store.refresh(true)}>{tr('Try again', 'আবার চেষ্টা করুন')}</Button>
+			<Button class="h-11 rounded-xl cursor-pointer" onclick={() => store.refresh(true)}>{t('try_again')}</Button>
 		</div>
 	{:else if filtered.length === 0}
 		<div class="p-16 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
 			<Package class="w-12 h-12 text-slate-300 mx-auto" />
 			<p class="text-base font-bold text-slate-800">
-				{searchQuery ? tr('No orders match your search', 'সার্চের সাথে মিলে এমন কোনো অর্ডার নেই') : tr('No orders in this tab', 'এই বিভাগে কোনো অর্ডার নেই')}
+				{searchQuery ? t('no_orders_match_your_search') : t('no_orders_in_this_tab')}
 			</p>
 		</div>
 	{:else}
 		<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
 			<div class="px-4 py-3 bg-slate-50/60 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500">
 				<span>{tr(`Showing ${filtered.length} orders`, `মোট ${formatNumber(filtered.length)}টি অর্ডার`)}</span>
-				<span class="text-[11px] text-slate-400">{tr('Use the arrow to see items & print', 'তীর চিহ্নে ক্লিক করে বিস্তারিত ও প্রিন্ট দেখুন')}</span>
+				<span class="text-[11px] text-slate-400">{t('use_the_arrow_to_see_items_print')}</span>
 			</div>
 
 			<!-- Desktop table -->
@@ -236,13 +236,13 @@
 				<table class="w-full text-left border-collapse text-xs">
 					<thead class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 						<tr>
-							<th scope="col" class="py-3 px-3.5 whitespace-nowrap">{tr('Order & time', 'অর্ডার নং ও সময়')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{tr('Address', 'ঠিকানা')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{tr('Items', 'আইটেম')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{tr('Total & payment', 'বিল ও পেমেন্ট')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{tr('Status', 'স্ট্যাটাস')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{tr('Rider', 'রাইডার')}</th>
-							<th scope="col" class="py-3 px-3.5 text-right whitespace-nowrap">{tr('Actions', 'অ্যাকশন')}</th>
+							<th scope="col" class="py-3 px-3.5 whitespace-nowrap">{t('order_time')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('address_104')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('items')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('total_payment')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('comm_col_status')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('ord_rider_assigned_label')}</th>
+							<th scope="col" class="py-3 px-3.5 text-right whitespace-nowrap">{t('actions')}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-100">
@@ -269,7 +269,7 @@
 								</td>
 								<td class="py-3 px-3 min-w-[160px] max-w-[220px]">
 									{#if ord.order_type === 'pickup' || ord.order_type === 'dine_in'}
-										<span class="text-slate-500 text-[11px]">{ord.order_type === 'dine_in' ? tr('Dine-in', 'ডাইন-ইন') : tr('Pickup at store', 'দোকান থেকে পিকআপ')}</span>
+										<span class="text-slate-500 text-[11px]">{ord.order_type === 'dine_in' ? t('otype_dine_in') : t('pickup_at_store')}</span>
 									{:else if ord.delivery_address}
 										<div class="text-slate-700 truncate flex items-center gap-1" title={ord.delivery_address}>
 											<MapPin class="w-3 h-3 text-emerald-500 shrink-0" aria-hidden="true" /><span class="truncate">{ord.delivery_address}</span>
@@ -294,7 +294,7 @@
 										{/if}
 										<div class="min-w-0">
 											<div class="text-slate-800 font-medium truncate" title={summary(ord)}>
-												{summary(ord) || tr('Order items', 'আইটেম তালিকা')}
+												{summary(ord) || t('order_items_23')}
 											</div>
 											<div class="text-[10px] text-slate-400 mt-0.5">{tr(`${ord.items.length} items`, `${formatNumber(ord.items.length)} ধরনের পদ`)}</div>
 										</div>
@@ -316,10 +316,10 @@
 								<td class="py-3 px-3 whitespace-nowrap">{@render riderCell(ord)}</td>
 								<td class="py-3 px-3.5 text-right whitespace-nowrap">
 									<div class="flex items-center justify-end gap-1.5">
-										<button type="button" onclick={() => printKot(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)} title={tr('Print KOT', 'কেওটি প্রিন্ট')}>
+										<button type="button" onclick={() => printKot(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)} title={t('ord_detail_btn_kot')}>
 											<Printer class="w-3.5 h-3.5" />
 										</button>
-										<button type="button" onclick={() => printReceipt(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)} title={tr('Print receipt', 'রিসিট প্রিন্ট')}>
+										<button type="button" onclick={() => printReceipt(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)} title={t('print_receipt')}>
 											<Receipt class="w-3.5 h-3.5" />
 										</button>
 										<OrderActionButtons order={ord} actions={actions} size="sm" />
@@ -353,7 +353,7 @@
 							<div class="font-mono font-black text-slate-900 text-sm">{formatMoney(ord.grand_total)}</div>
 						</div>
 						<div class="text-xs space-y-0.5">
-							<p class="truncate font-medium text-slate-800 flex items-center gap-1.5"><ShoppingBag class="w-3 h-3 text-[#5B4DFF] shrink-0" aria-hidden="true" /><span class="truncate">{summary(ord) || tr('Order items', 'আইটেম তালিকা')}</span></p>
+							<p class="truncate font-medium text-slate-800 flex items-center gap-1.5"><ShoppingBag class="w-3 h-3 text-[#5B4DFF] shrink-0" aria-hidden="true" /><span class="truncate">{summary(ord) || t('order_items_23')}</span></p>
 							{#if ord.requires_rider && ord.delivery_address}
 								<p class="truncate text-[11px] text-slate-500 flex items-center gap-1.5"><MapPin class="w-3 h-3 text-emerald-500 shrink-0" aria-hidden="true" /><span class="truncate">{ord.delivery_address}</span></p>
 							{/if}
@@ -364,7 +364,7 @@
 								<button type="button" onclick={() => printKot(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)}><Printer class="w-4 h-4" /></button>
 								<button type="button" onclick={() => printReceipt(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)}><Receipt class="w-4 h-4" /></button>
 								<button type="button" onclick={() => toggleExpand(ord.id)} aria-expanded={isExpanded} class="px-3 min-h-10 text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
-									{isExpanded ? tr('Less ✕', 'সংক্ষেপ ✕') : tr('Details ↓', 'বিস্তারিত ↓')}
+									{isExpanded ? t('less') : t('details')}
 								</button>
 							</div>
 							<OrderActionButtons order={ord} actions={actions} size="sm" />
@@ -382,7 +382,7 @@
 {#snippet details(ord: MerchantOrder)}
 	<div class="rounded-xl bg-white p-4 border border-slate-200/80 space-y-4">
 		<div>
-			<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">{tr('Ordered items & notes', 'অর্ডারের পদসমূহ ও নির্দেশিকা')}</span>
+			<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">{t('ordered_items_notes')}</span>
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				{#each ord.items as itm (itm.id ?? itm.item_name)}
 					<div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 text-xs">
@@ -418,20 +418,20 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
 			<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
 				<div class="flex items-center gap-1.5 text-slate-500 font-bold mb-1">
-					<MapPin class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" /><span>{tr('Delivery address & customer note', 'ডেলিভারি ঠিকানা ও গ্রাহকের নোট')}</span>
+					<MapPin class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" /><span>{t('delivery_address_customer_note')}</span>
 				</div>
-				<div class="text-slate-800 font-medium">{ord.requires_rider ? ord.delivery_address || '—' : tr('No delivery — customer comes to the store', 'ডেলিভারি নেই — গ্রাহক দোকানে আসবেন')}</div>
-				{#if ord.delivery_notes}<div class="text-[11px] text-amber-700 mt-1 italic">{tr('Customer note:', 'গ্রাহকের নোট:')} {ord.delivery_notes}</div>{/if}
-				{#if ord.cancel_reason}<div class="text-[11px] text-rose-700 mt-1">{tr('Cancel reason:', 'বাতিলের কারণ:')} {ord.cancel_reason}</div>{/if}
+				<div class="text-slate-800 font-medium">{ord.requires_rider ? ord.delivery_address || '—' : t('no_delivery_customer_comes_to_the_store')}</div>
+				{#if ord.delivery_notes}<div class="text-[11px] text-amber-700 mt-1 italic">{t('customer_note')} {ord.delivery_notes}</div>{/if}
+				{#if ord.cancel_reason}<div class="text-[11px] text-rose-700 mt-1">{t('cancel_reason')} {ord.cancel_reason}</div>{/if}
 			</div>
 			<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1.5">
-				<div class="flex items-center gap-1.5 text-slate-500 font-bold"><Banknote class="w-3.5 h-3.5 text-[#5B4DFF]" aria-hidden="true" /><span>{tr('Payment breakdown', 'পেমেন্ট হিসেব')}</span></div>
-				<div class="flex justify-between text-slate-600"><span>{tr('Subtotal', 'আইটেম মোট')}</span><span class="font-mono">{formatMoney(ord.items_total)}</span></div>
-				{#if ord.delivery_fee > 0}<div class="flex justify-between text-slate-600"><span>{tr('Delivery fee', 'ডেলিভারি ফি')}</span><span class="font-mono">{formatMoney(ord.delivery_fee)}</span></div>{/if}
-				{#if ord.discount_amount > 0}<div class="flex justify-between text-emerald-600"><span>{tr('Discount', 'ডিসকাউন্ট')}</span><span class="font-mono">-{formatMoney(ord.discount_amount)}</span></div>{/if}
-				<div class="flex justify-between text-slate-900 font-bold border-t border-slate-200/70 pt-1"><span>{tr('Total', 'সর্বমোট')}</span><span class="font-mono">{formatMoney(ord.grand_total)}</span></div>
+				<div class="flex items-center gap-1.5 text-slate-500 font-bold"><Banknote class="w-3.5 h-3.5 text-[#5B4DFF]" aria-hidden="true" /><span>{t('payment_breakdown')}</span></div>
+				<div class="flex justify-between text-slate-600"><span>{t('subtotal')}</span><span class="font-mono">{formatMoney(ord.items_total)}</span></div>
+				{#if ord.delivery_fee > 0}<div class="flex justify-between text-slate-600"><span>{t('delivery_fee_7')}</span><span class="font-mono">{formatMoney(ord.delivery_fee)}</span></div>{/if}
+				{#if ord.discount_amount > 0}<div class="flex justify-between text-emerald-600"><span>{t('discount')}</span><span class="font-mono">-{formatMoney(ord.discount_amount)}</span></div>{/if}
+				<div class="flex justify-between text-slate-900 font-bold border-t border-slate-200/70 pt-1"><span>{t('ord_detail_col_total')}</span><span class="font-mono">{formatMoney(ord.grand_total)}</span></div>
 				{#if ord.requires_rider && ord.handover_pin}
-					<div class="flex justify-between text-amber-800 font-bold pt-1"><span>{tr('Rider handover PIN', 'রাইডার হ্যান্ডওভার পিন')}</span><span class="font-mono tracking-wider">{formatNumber(ord.handover_pin)}</span></div>
+					<div class="flex justify-between text-amber-800 font-bold pt-1"><span>{t('rider_handover_pin')}</span><span class="font-mono tracking-wider">{formatNumber(ord.handover_pin)}</span></div>
 				{/if}
 			</div>
 		</div>

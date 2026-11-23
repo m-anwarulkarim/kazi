@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Sparkles } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -31,17 +31,15 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'কাজী সুপার-অ্যাপ সার্ভিস হাব | KAZI' : 'KAZI SuperApp Service Hub | KAZI'}</title>
+	<title>{t('kazi_superapp_service_hub_kazi')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto px-4 py-8 space-y-6">
 	<div class="rounded-3xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] border border-[#00EB79]/20 text-white p-8 shadow-lg">
 		<Badge class="bg-white/20 text-white border-white/30 mb-2"><Sparkles class="w-3.5 h-3.5 mr-1" /> ALL-IN-ONE SUPERAPP</Badge>
-		<h1 class="text-3xl font-black">{isBn ? 'কাজী সুপার-অ্যাপ সার্ভিস হাব' : 'KAZI SuperApp Service Hub'}</h1>
+		<h1 class="text-3xl font-black">{t('kazi_superapp_service_hub')}</h1>
 		<p class="text-sm text-white/90 mt-1">
-			{isBn
-				? 'ফুড, মার্ট, ফার্মেসি, পার্সেল, রাইড, হোম সার্ভিস, ফিনটেক ও AI — সবকিছু এক প্ল্যাটফর্মে'
-				: 'Food, Mart, Pharmacy, Parcel, Rides, Home Services, Fintech & AI — everything in one platform'}
+			{t('food_mart_pharmacy_parcel_rides_home_services_fint')}
 		</p>
 	</div>
 

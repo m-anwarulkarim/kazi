@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from "svelte";
 	import { goto } from "$app/navigation";
 	import { api } from "$lib/api";
@@ -34,48 +36,40 @@
 	const CATEGORY_TABS = $derived([
 		{
 			key: 'rides' as CategoryTabKey,
-			title: isBn ? 'রাইডস' : 'Rides',
-			subtitle: isBn ? 'প্রতিদিনের এসি কার, অন-ডিমান্ড' : 'Everyday cars, on demand',
-			bannerTitle: isBn ? 'রাইডস' : 'Rides',
-			bannerDesc: isBn
-				? 'কাজী-তে রাইড অর্ডার করুন এবং নিরাপদে ও দ্রুত গন্তব্যে পৌঁছান।'
-				: 'Order a ride with KAZI, and go further, faster.',
+			title: t('rides'),
+			subtitle: t('everyday_cars_on_demand'),
+			bannerTitle: t('rides'),
+			bannerDesc: t('order_a_ride_with_kazi_and_go_further_faster'),
 			bannerImage: '/images/rides/banner-rides.jpg',
 			vehicle: 'car' as const,
 			showTitleInBanner: true
 		},
 		{
 			key: 'bike' as CategoryTabKey,
-			title: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
-			subtitle: isBn ? 'ঢাকার সবচেয়ে সাশ্রয়ী দ্রুত রাইড' : "Dhaka's most affordable rides",
-			bannerTitle: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
-			bannerDesc: isBn
-				? 'যানজট এড়িয়ে মুহূর্তেই পৌঁছান অফিস বা ক্লাসে — একদম সাশ্রয়ী ভাড়ায়।'
-				: 'Beat city traffic in minutes with verified KAZI bike captains at upfront fares.',
+			title: t('bike_express'),
+			subtitle: t('dhakas_most_affordable_rides'),
+			bannerTitle: t('bike_express'),
+			bannerDesc: t('beat_city_traffic_in_minutes_with_verified_kazi_bi'),
 			bannerImage: '/images/rides/fleet-bike.jpg',
 			vehicle: 'bike' as const,
 			showTitleInBanner: true
 		},
 		{
 			key: 'airport' as CategoryTabKey,
-			title: isBn ? 'সিটি ও এয়ারপোর্ট' : 'City & Airport',
-			subtitle: isBn ? 'এখন কাজী-তেই প্রিমিয়াম ট্রান্সফার' : 'Now on KAZI',
-			bannerTitle: isBn ? 'এয়ারপোর্ট ও ইন্টারসিটি' : 'City & Airport',
-			bannerDesc: isBn
-				? 'হযরত শাহজালাল আন্তর্জাতিক বিমানবন্দর ও ইন্টারসিটি যাত্রায় প্রশস্ত এসি সেডান।'
-				: 'Spacious, reliable pickups and seamless drop-offs at every airport terminal and city route.',
+			title: t('city_airport'),
+			subtitle: t('now_on_kazi'),
+			bannerTitle: t('city_airport'),
+			bannerDesc: t('spacious_reliable_pickups_and_seamless_dropoffs_at'),
 			bannerImage: '/images/rides/need-airport.jpg',
 			vehicle: 'premium' as const,
 			showTitleInBanner: true
 		},
 		{
 			key: 'school' as CategoryTabKey,
-			title: isBn ? 'স্কুল রাইডস' : 'School Rides',
-			subtitle: isBn ? 'শিশুদের জন্য নিরাপদ প্যাকেজ' : 'Safe packages for kids',
+			title: t('school_rides'),
+			subtitle: t('safe_packages_for_kids'),
 			bannerTitle: '',
-			bannerDesc: isBn
-				? 'মাত্র এক ট্যাপেই কাস্টমাইজড স্কুল রাইডস প্যাকেজ নিন — আপনার সন্তানের নিরাপদ ও নিশ্চিন্ত যাতায়াতের জন্য।'
-				: "With just a tap, you can purchase a School Rides package that's exclusively customised to meet yours and your child's needs.",
+			bannerDesc: t('with_just_a_tap_you_can_purchase_a_school_rides_pa'),
 			bannerImage: '/images/rides/banner-school.jpg',
 			vehicle: 'car' as const,
 			showTitleInBanner: false
@@ -86,60 +80,48 @@
 
 	const SCHOOL_HIGHLIGHTS = $derived([
 		{
-			title: isBn ? 'নিয়মিত স্কুল যাতায়াত' : 'Daily School Commute',
-			desc: isBn ? 'বাচ্চাদের প্রতিদিনের স্কুল পিক ও ড্রপের জন্য বিশ্বস্ত ভেরিফায়েড ক্যাপ্টেন।' : 'Trusted verified captains for daily school pickups and drop-offs.'
+			title: t('daily_school_commute'),
+			desc: t('trusted_verified_captains_for_daily_school_pickups')
 		},
 		{
-			title: isBn ? 'স্বচ্ছ আপফ্রন্ট ভাড়া' : 'Upfront Fares',
-			desc: isBn
-				? 'পিক-আওয়ারের যানজটেও অতিরিক্ত কোনো হিডেন চার্জ ছাড়াই স্বচ্ছ আপফ্রন্ট রেট।'
-				: 'Transparent upfront rates with zero hidden charges during morning school rush.'
+			title: t('upfront_fares'),
+			desc: t('transparent_upfront_rates_with_zero_hidden_charges')
 		},
 		{
-			title: isBn ? 'সন্তান থাকুক নিরাপদ হাতে' : 'Your kids are in safe hands',
-			desc: isBn
-				? 'রিয়েল-টাইম GPS ট্র্যাকিং, ৪-ডিজিট Safety PIN ও লাইভ আপডেটে প্রতিটি মুহূর্তের নজরদারি।'
-				: "Real-time tracking, 4-digit Safety PIN, and notifications to keep you updated on your child's journey."
+			title: t('your_kids_are_in_safe_hands'),
+			desc: t('realtime_tracking_4digit_safety_pin_and_notificati')
 		}
 	]);
 
 	const RIDE_NEEDS = $derived([
 		{
 			id: 'effortless',
-			title: isBn ? 'সহজ রাইড বুকিং' : 'Effortless ride booking',
-			desc: isBn
-				? 'ইকোনমি বাইক থেকে প্রিমিয়াম সেডান — অগ্রিম ভাড়া দেখে মুহূর্তেই রাইড বেছে নিন।'
-				: 'From economy to premium options — pick the ride that fits the moment, with upfront fares.',
+			title: t('effortless_ride_booking'),
+			desc: t('from_economy_to_premium_options_pick_the_ride_that'),
 			image: '/images/rides/fleet-comfort.jpg',
 			vehicle: 'car' as const,
 			presetDropoff: null as (typeof DHAKA_PRESETS)[number] | null
 		},
 		{
 			id: 'airport',
-			title: isBn ? 'এয়ারপোর্ট রাইডস' : 'Airport rides',
-			desc: isBn
-				? 'প্রশস্ত ও আরামদায়ক গাড়িতে বিমানবন্দরের যেকোনো টার্মিনালে ঝামেলামুক্ত ড্রপ-অফ।'
-				: 'Comfortable and spacious rides with seamless drop-offs at every airport terminal.',
+			title: t('airport_rides'),
+			desc: t('comfortable_and_spacious_rides_with_seamless_dropo'),
 			image: '/images/rides/need-airport.jpg',
 			vehicle: 'premium' as const,
 			presetDropoff: DHAKA_PRESETS[7]
 		},
 		{
 			id: 'intercity',
-			title: isBn ? 'ইন্টারসিটি রুটস' : 'Intercity routes',
-			desc: isBn
-				? 'ঢাকা থেকে গাজীপুর, নারায়ণগঞ্জ, সাভার বা আশেপাশের শহরে আরামদায়ক ভ্রমণ।'
-				: 'Convenient city-to-city travel across Dhaka, Gazipur, Narayanganj, and beyond.',
+			title: t('intercity_routes'),
+			desc: t('convenient_citytocity_travel_across_dhaka_gazipur'),
 			image: '/images/rides/need-intercity.jpg',
 			vehicle: 'shuttle' as const,
 			presetDropoff: DHAKA_PRESETS[4]
 		},
 		{
 			id: 'flexible',
-			title: isBn ? 'ফ্লেক্সিবল ট্রাভেল অপশন' : 'Flexible travel options',
-			desc: isBn
-				? 'অফিস যাতায়াত, গেস্ট বুকিং ও ৪-ডিজিট সেফটি পিন সহ সম্পূর্ণ নিরাপদ রাইড।'
-				: 'On-demand pickups, guest bookings, and 4-digit Safety Start PIN protection.',
+			title: t('flexible_travel_options'),
+			desc: t('ondemand_pickups_guest_bookings_and_4digit_safety'),
 			image: '/images/rides/need-flexible.jpg',
 			vehicle: 'bike' as const,
 			presetDropoff: DHAKA_PRESETS[1]
@@ -149,72 +131,60 @@
 	const FLEET_ITEMS = $derived([
 		{
 			id: 'comfort',
-			name: isBn ? 'কমফোর্ট' : 'Comfort',
-			pillSub: isBn ? 'প্রতিদিনের প্রিমিয়াম' : 'Everyday premium',
-			desc: isBn
-				? 'প্রতিদিনের অফিস ও শহরের ভ্রমণের জন্য আমাদের প্রিমিয়াম এসি সেডান ব্যবহার করুন। আরামে ও নিশ্চিন্তে পৌঁছে যান আপনার গন্তব্যে।'
-				: "Use our Premium AC rides for everyday trips and commutes. We'll get you where you need to go so you don't have to.",
-			cta: isBn ? 'কমফোর্ট বুক করুন' : 'Book Comfort',
+			name: t('comfort'),
+			pillSub: t('everyday_premium'),
+			desc: t('use_our_premium_ac_rides_for_everyday_trips_and_co'),
+			cta: t('book_comfort'),
 			image: '/images/rides/fleet-comfort.jpg',
 			vehicle: 'car' as const,
 			icon: Car
 		},
 		{
 			id: 'executive',
-			name: isBn ? 'এক্সিকিউটিভ' : 'Executive',
-			pillSub: isBn ? 'বিজনেস ক্লাস' : 'Business class',
-			desc: isBn
-				? 'মাত্র কয়েক ক্লিকেই উপভোগ করুন সর্বোচ্চ আরাম ও আভিজাত্য। কর্পোরেট মিটিং বা বিশেষ উপলক্ষে স্টাইলে ভ্রমণ করুন।'
-				: 'Enjoy the ultimate convenience in a ride, with just a few clicks. Travel in comfort and in style.',
-			cta: isBn ? 'এক্সিকিউটিভ বুক করুন' : 'Book Executive',
+			name: t('executive'),
+			pillSub: t('business_class'),
+			desc: t('enjoy_the_ultimate_convenience_in_a_ride_with_just'),
+			cta: t('book_executive'),
 			image: '/images/rides/fleet-executive.jpg',
 			vehicle: 'premium' as const,
 			icon: Crown
 		},
 		{
 			id: 'max',
-			name: isBn ? 'ম্যাক্স' : 'Max',
-			pillSub: isBn ? '৬ সিট পর্যন্ত' : 'Up to 6 seats',
-			desc: isBn
-				? 'বন্ধু বা বড় পরিবারের সাথে ভ্রমণ করছেন? আমাদের প্রশস্ত ম্যাক্স রাইডে একসাথে ৬ জন পর্যন্ত আরামে যেতে পারবেন।'
-				: 'Are you traveling in a big group? Take our spacious Max rides; we can take up to six people to their next destination.',
-			cta: isBn ? 'ম্যাক্স বুক করুন' : 'Book Max',
+			name: t('max'),
+			pillSub: t('up_to_6_seats'),
+			desc: t('are_you_traveling_in_a_big_group_take_our_spacious'),
+			cta: t('book_max'),
 			image: '/images/rides/fleet-max.jpg',
 			vehicle: 'shuttle' as const,
 			icon: Users
 		},
 		{
 			id: 'premier-max',
-			name: isBn ? 'প্রিমিয়ার ম্যাক্স / শাটল' : 'Premier Max',
-			pillSub: isBn ? 'লাক্সারি ৬ সিট' : 'Luxury 6 seats',
-			desc: isBn
-				? 'বড় পরিবার, ফ্রেন্ডস গ্রুপ বা এয়ারপোর্ট লাগেজ সহ ভ্রমণের জন্য প্রশস্ত ৬ সিটের আরামদায়ক মিনিভ্যান।'
-				: 'Comfortable 6-seat minivan for large families, group outings, and airport transfers with generous luggage space.',
-			cta: isBn ? 'ম্যাক্স বুক করুন' : 'Book Premier Max',
+			name: t('premier_max'),
+			pillSub: t('luxury_6_seats'),
+			desc: t('comfortable_6seat_minivan_for_large_families_group'),
+			cta: t('book_premier_max'),
 			image: '/images/rides/fleet-premier-max.jpg',
 			vehicle: 'shuttle' as const,
 			icon: Bus
 		},
 		{
 			id: 'kids',
-			name: isBn ? 'কিডস ও ফ্যামিলি' : 'Kids & Family',
-			pillSub: isBn ? 'চাইল্ড সেফটি ও কেয়ার' : 'Child Safety & Care',
-			desc: isBn
-				? 'শিশুদের নিরাপদ ভ্রমণের জন্য প্রশিক্ষিত ও বিশ্বস্ত ক্যাপ্টেন, ৪-ডিজিট সেফটি স্টার্ট পিন এবং সার্বক্ষণিক লাইভ GPS ট্র্যাকিং।'
-				: 'Safe family rides with courteous vetted captains, 4-digit Safety PIN, and 24/7 real-time tracking.',
-			cta: isBn ? 'কিডস রাইড বুক করুন' : 'Book Kids',
+			name: t('kids_family'),
+			pillSub: t('child_safety_care'),
+			desc: t('safe_family_rides_with_courteous_vetted_captains_4'),
+			cta: t('book_kids'),
 			image: '/images/rides/fleet-kids.jpg',
 			vehicle: 'car' as const,
 			icon: Baby
 		},
 		{
 			id: 'bike',
-			name: isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express',
-			pillSub: isBn ? 'দ্রুত ও সাশ্রয়ী' : 'Fast & affordable',
-			desc: isBn
-				? 'ঢাকার যানজট কাটিয়ে সবচেয়ে কম সময়ে ও কম খরচে গন্তব্যে পৌঁছানোর সেরা মাধ্যম — প্রতিটি রাইডে হেলমেট ও লাইভ ট্র্যাকিং নিশ্চিত।'
-				: 'Zip through city traffic in half the time with verified KAZI bike riders, protective helmets, and upfront fares.',
-			cta: isBn ? 'বাইক বুক করুন' : 'Book Bike Express',
+			name: t('bike_express'),
+			pillSub: t('fast_affordable'),
+			desc: t('zip_through_city_traffic_in_half_the_time_with_ver'),
+			cta: t('book_bike_express'),
 			image: '/images/rides/fleet-bike.jpg',
 			vehicle: 'bike' as const,
 			icon: Bike
@@ -223,34 +193,24 @@
 
 	const FAQS = $derived([
 		{
-			q: isBn ? 'কাজী সুপারঅ্যাপে কীভাবে রাইড বুক করব?' : 'How do I book a ride on KAZI?',
-			a: isBn
-				? 'উপরের "কোথায় যাবেন?" সার্চ বারে অথবা লাইভ বুকিং ম্যাপে পিকআপ ও গন্তব্য নির্বাচন করুন, পছন্দের গাড়ি/বাইক বেছে অগ্রিম ভাড়া দেখে "রাইড কনফার্ম করুন" বাটনে ক্লিক করুন। কাছাকাছি অনলাইন ক্যাপ্টেন সাথে সাথেই গ্রহণ করবেন।'
-				: 'Enter your destination in the "Where to?" search bar or pin your pickup and dropoff on the live map, choose your vehicle type, check the upfront fare estimate, and tap Confirm Ride.'
+			q: t('how_do_i_book_a_ride_on_kazi'),
+			a: t('enter_your_destination_in_the_where_to_search_bar')
 		},
 		{
-			q: isBn ? 'কাজী কি ইন্টারসিটি ও এয়ারপোর্ট ট্রাভেল সেবা দেয়?' : 'Does KAZI offer Airport and Intercity travel?',
-			a: isBn
-				? 'হ্যাঁ! হযরত শাহজালাল আন্তর্জাতিক বিমানবন্দর পিকআপ/ড্রপ-অফ ছাড়াও ঢাকা থেকে গাজীপুর, নারায়ণগঞ্জ, সাভার ও আশেপাশের রুটে কমফোর্ট, এক্সিকিউটিভ ও প্রিমিয়ার ম্যাক্স গাড়ি বুক করা যায়।'
-				: 'Yes! You can book Comfort, Executive, or Premier Max vehicles for seamless Airport transfers and intercity trips around Dhaka, Gazipur, Narayanganj, and beyond.'
+			q: t('does_kazi_offer_airport_and_intercity_travel'),
+			a: t('yes_you_can_book_comfort_executive_or_premier_max')
 		},
 		{
-			q: isBn ? 'বাইক এক্সপ্রেস ও কমফোর্ট কারের মধ্যে পার্থক্য কী?' : "What's the difference between Bike Express and Comfort rides?",
-			a: isBn
-				? 'বাইক এক্সপ্রেস একজনের দ্রুত ও সাশ্রয়ী যাতায়াতের জন্য আদর্শ, আর কমফোর্ট/এক্সিকিউটিভ হলো শীতাতপ নিয়ন্ত্রিত (AC) প্রিমিয়াম সেডান যা পরিবার, অফিস বা বৃষ্টির দিনের জন্য আরামদায়ক।'
-				: 'Bike Express is designed for ultra-fast, budget-friendly solo city commutes, while Comfort and Executive offer air-conditioned sedans with extra legroom and luggage space.'
+			q: t('whats_the_difference_between_bike_express_and_comf'),
+			a: t('bike_express_is_designed_for_ultrafast_budgetfrien')
 		},
 		{
-			q: isBn ? 'কাজী রাইডের ভাড়া কীভাবে হিসাব করা হয়?' : 'How is my KAZI ride fare calculated?',
-			a: isBn
-				? 'রাইড কনফার্ম করার আগেই বেস ফেয়ার ও GPS দূরত্ব অনুযায়ী স্বচ্ছ অগ্রিম ভাড়া (Upfront Fare) দেখানো হয়। আপনি ক্যাশ, কাজী ওয়ালেট বা বিকাশে পেমেন্ট করতে পারবেন।'
-				: 'Your fare is calculated transparently before booking using a base fare plus GPS route distance, with zero hidden charges. Pay via Cash, KAZI Wallet, or bKash.'
+			q: t('how_is_my_kazi_ride_fare_calculated'),
+			a: t('your_fare_is_calculated_transparently_before_booki')
 		},
 		{
-			q: isBn ? 'যাত্রীদের নিরাপত্তার জন্য কাজী কী ব্যবস্থা রেখেছে?' : 'How does KAZI ensure passenger safety?',
-			a: isBn
-				? 'প্রতিটি বুকিংয়ে একটি ইউনিক ৪-ডিজিট সেফটি স্টার্ট পিন তৈরি হয় — আপনি গাড়িতে উঠে পিন বললে তবেই ট্রিপ শুরু হবে। এছাড়াও প্রতিটি ড্রাইভার NID ভেরিফায়েড এবং পুরো যাত্রা লাইভ GPS-এ ট্র্যাক হয়।'
-				: 'Every booking generates a unique 4-digit Safety Start PIN that only you can share with the Captain to begin the trip, backed by verified driver profiles and real-time GPS tracking.'
+			q: t('how_does_kazi_ensure_passenger_safety'),
+			a: t('every_booking_generates_a_unique_4digit_safety_sta')
 		}
 	]);
 
@@ -314,23 +274,27 @@
 			return presetMatches;
 		}
 
-		// Controlled backend proxy with Redis cache & compliant User-Agent
-		if (trimmed.length >= 3) {
-			try {
-				const res = await api.get<LocationSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(trimmed)}`);
-				if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-					const uniqueRemote = res.data
-						.filter((r) => isInsideBangladesh(r.lat, r.lng))
-						.filter(
-							(r) => !presetMatches.some((p) => Math.abs(p.lat - r.lat) < 0.005 && Math.abs(p.lng - r.lng) < 0.005)
-						);
-					return [...presetMatches, ...uniqueRemote];
-				}
-			} catch {
-				// fallback to preset matches on network error
-			}
+		// Real places: the backend geocoder plus the shared place search (handles short and
+		// partial names like "dom" or "mirpur 10"), merged without duplicates.
+		const [backend, shared] = await Promise.allSettled([
+			trimmed.length >= 3
+				? api.get<LocationSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(trimmed)}`)
+				: Promise.resolve(null),
+			userLocation.searchPlaces(trimmed, { bangla: isBn })
+		]);
+		const merged: LocationSuggestion[] = [...presetMatches];
+		const pushUnique = (r: LocationSuggestion) => {
+			if (!isInsideBangladesh(r.lat, r.lng)) return;
+			if (merged.some((m) => Math.abs(m.lat - r.lat) < 0.003 && Math.abs(m.lng - r.lng) < 0.003)) return;
+			merged.push(r);
+		};
+		if (shared.status === 'fulfilled') {
+			for (const p of shared.value) pushUnique({ display_name: p.subtitle ? `${p.title}, ${p.subtitle}` : p.title, lat: p.lat, lng: p.lng });
 		}
-		return presetMatches;
+		if (backend.status === 'fulfilled' && backend.value?.success && Array.isArray(backend.value.data)) {
+			for (const r of backend.value.data) pushUnique(r);
+		}
+		return merged.slice(0, 10);
 	}
 
 	function handleHeroSearchInput(query: string) {
@@ -349,7 +313,7 @@
 
 	function selectHeroSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			toast.warning(t('selected_location_is_outside_bangladesh'));
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -360,7 +324,7 @@
 		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 			getEstimate();
 		} else {
-			toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup point.');
+			toast.info(t('destination_set_now_set_your_pickup_point'));
 		}
 		scrollToElement('ride-booking-studio');
 	}
@@ -381,7 +345,7 @@
 
 	function selectDropoffSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			toast.warning(t('selected_location_is_outside_bangladesh'));
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -390,7 +354,7 @@
 		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 			getEstimate();
 		} else {
-			toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set your pickup point.');
+			toast.info(t('destination_set_now_set_your_pickup_point'));
 		}
 	}
 
@@ -410,7 +374,7 @@
 
 	function selectPickupSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected location is outside Bangladesh');
+			toast.warning(t('selected_location_is_outside_bangladesh'));
 			return;
 		}
 		pickup = [item.lat, item.lng];
@@ -419,28 +383,28 @@
 		if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
 			getEstimate();
 		} else {
-			toast.info(isBn ? 'পিকআপ সেট হয়েছে। এখন কোথায় যাবেন (গন্তব্য) নির্বাচন করুন।' : 'Pickup set. Now select your destination.');
+			toast.info(t('pickup_set_now_select_your_destination'));
 		}
 	}
 
 
 	function statusLabelBn(status?: string): string {
 		switch (status) {
-			case 'requested': return isBn ? 'খোঁজা হচ্ছে' : 'Searching';
-			case 'accepted': return isBn ? 'ড্রাইভার নিশ্চিত' : 'Driver Accepted';
-			case 'driver_arriving': return isBn ? 'পিকআপে আসছে' : 'Arriving';
-			case 'in_progress': return isBn ? 'চলমান' : 'In Progress';
-			case 'completed': return isBn ? 'সম্পন্ন' : 'Completed';
-			case 'cancelled': return isBn ? 'বাতিল' : 'Cancelled';
+			case 'requested': return t('searching');
+			case 'accepted': return t('driver_accepted');
+			case 'driver_arriving': return t('arriving');
+			case 'in_progress': return t('in_progress');
+			case 'completed': return t('ref_tab_completed');
+			case 'cancelled': return t('cancelled');
 			default: return status || '';
 		}
 	}
 
 	function paymentMethodLabel(method?: string): string {
 		switch (method) {
-			case 'wallet': return isBn ? 'কাজী ওয়ালেট' : 'Wallet';
-			case 'bkash': return isBn ? 'বিকাশ' : 'bKash';
-			default: return isBn ? 'ক্যাশ' : 'Cash';
+			case 'wallet': return t('wallet');
+			case 'bkash': return t('pm_bkash');
+			default: return t('cod_tag');
 		}
 	}
 
@@ -555,7 +519,7 @@
 			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 				getEstimate();
 			} else {
-				toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set pickup location.');
+				toast.info(t('destination_set_now_set_pickup_location'));
 			}
 			scrollToElement('ride-booking-studio');
 			return;
@@ -568,7 +532,7 @@
 		}
 
 		// 3. Otherwise warn user to select an exact location from dropdown
-		toast.warning(isBn ? 'তালিকা থেকে সুনির্দিষ্ট গন্তব্য নির্বাচন করুন' : 'Please select an exact location from the list');
+		toast.warning(t('please_select_an_exact_location_from_the_list'));
 		showHeroSuggestions = true;
 	}
 
@@ -580,7 +544,7 @@
 			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 				getEstimate();
 			} else {
-				toast.info(isBn ? 'গন্তব্য সেট হয়েছে। এখন কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।' : 'Destination set. Now set pickup location.');
+				toast.info(t('destination_set_now_set_pickup_location'));
 			}
 		}
 		showHeroSuggestions = false;
@@ -590,7 +554,7 @@
 	function handleMapClick(lat: number, lng: number) {
 		if (activeRide) return;
 		if (!isInsideBangladesh(lat, lng)) {
-			toast.warning(isBn ? 'নির্বাচিত অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Selected point is outside Bangladesh');
+			toast.warning(t('selected_point_is_outside_bangladesh'));
 			return;
 		}
 		if (pinMode === 'pickup') {
@@ -621,7 +585,7 @@
 
 	function useMyLocation() {
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			toast.error(isBn ? 'আপনার ব্রাউজার GPS সাপোর্ট করে না' : 'Browser does not support GPS');
+			toast.error(t('browser_does_not_support_gps'));
 			return;
 		}
 		navigator.geolocation.getCurrentPosition(
@@ -629,22 +593,20 @@
 				const { latitude, longitude } = pos.coords;
 				if (!isInsideBangladesh(latitude, longitude)) {
 					toast.warning(
-						isBn
-							? 'আপনার ডিভাইসের বর্তমান অবস্থান বাংলাদেশ সার্ভিস জোনের বাইরে। অনুগ্রহ করে সার্চ বা ম্যাপ থেকে পিকআপ নির্বাচন করুন।'
-							: 'Current device position is outside Bangladesh service zone. Please search or pin on map.'
+						t('current_device_position_is_outside_bangladesh_serv')
 					);
 					return;
 				}
 				pickup = [latitude, longitude];
-				pickupAddress = isBn ? 'আমার বর্তমান GPS অবস্থান' : 'My Current GPS Location';
-				toast.success(isBn ? 'বর্তমান GPS অবস্থান পিকআপ হিসেবে সেট হয়েছে' : 'Current GPS location set as pickup');
+				pickupAddress = t('my_current_gps_location');
+				toast.success(t('current_gps_location_set_as_pickup'));
 				if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
 					getEstimate();
 				} else {
-					toast.info(isBn ? 'এখন কোথায় যাবেন (গন্তব্য) নির্বাচন করুন' : 'Now select your dropoff destination');
+					toast.info(t('now_select_your_dropoff_destination'));
 				}
 			},
-			() => toast.error(isBn ? 'লোকেশন পারমিশন পাওয়া যায়নি' : 'Location permission denied'),
+			() => toast.error(t('location_permission_denied')),
 			{ timeout: 8000, enableHighAccuracy: true }
 		);
 	}
@@ -660,7 +622,7 @@
 			estimate = null;
 			estimating = false;
 			if (!isSilent) {
-				toast.error(isBn ? 'পিকআপ বা গন্তব্য বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ' : 'Location outside Bangladesh service zone');
+				toast.error(t('location_outside_bangladesh_service_zone'));
 			}
 			return;
 		}
@@ -750,30 +712,30 @@
 
 	async function requestRide() {
 		if (!pickup || !dropoff || !pickupAddress.trim() || !dropoffAddress.trim()) {
-			toast.error(isBn ? 'অনুগ্রহ করে পিকআপ এবং গন্তব্য নির্বাচন করুন' : 'Please select both pickup and destination');
+			toast.error(t('please_select_both_pickup_and_destination'));
 			return;
 		}
 		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
-			toast.error(isBn ? 'পিকআপ বা গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে' : 'Location is outside Bangladesh service zone');
+			toast.error(t('location_is_outside_bangladesh_service_zone'));
 			return;
 		}
 		if (!estimate) {
-			toast.error(isBn ? 'ভাড়া নির্ধারণ করা যায়নি, অনুগ্রহ করে আবার চেষ্টা করুন' : 'Fare not calculated, please retry');
+			toast.error(t('fare_not_calculated_please_retry'));
 			return;
 		}
 
 		const cleanPhone = guestPhone.trim().replace(/[\s-]/g, '');
 		if (!auth.isLoggedIn) {
 			if (!cleanPhone) {
-				toast.error(isBn ? 'রাইড বুক করতে মোবাইল নম্বর দিন' : 'Please enter your phone number to book');
+				toast.error(t('please_enter_your_phone_number_to_book'));
 				return;
 			}
 			if (!/^(\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
-				toast.error(isBn ? 'সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)' : 'Please enter a valid 11-digit Bangladeshi mobile number');
+				toast.error(t('please_enter_a_valid_11digit_bangladeshi_mobile_nu'));
 				return;
 			}
 			if (paymentMethod === 'wallet') {
-				toast.error(isBn ? 'ওয়ালেট ব্যবহারের জন্য লগইন প্রয়োজন, ক্যাশ বা বিকাশ নির্বাচন করুন' : 'Wallet requires login. Please select Cash or bKash');
+				toast.error(t('wallet_requires_login_please_select_cash_or_bkash'));
 				paymentMethod = 'cash';
 				return;
 			}
@@ -793,7 +755,7 @@
 				expected_fare: estimate?.total_fare
 			};
 			if (!auth.isLoggedIn) {
-				payload.customer_name = guestName.trim() || (isBn ? 'গেস্ট রাইডার' : 'Guest Rider');
+				payload.customer_name = guestName.trim() || (t('guest_rider'));
 				payload.customer_phone = cleanPhone;
 			}
 
@@ -812,16 +774,16 @@
 					});
 				}
 				activeRide = (res.data as any).ride || res.data;
-				toast.success(isBn ? 'রাইড রিকোয়েস্ট পাঠানো হয়েছে! অনলাইন ড্রাইভার গ্রহণ করলেই কনফার্ম হবে।' : 'Ride requested! A nearby driver will accept soon.');
+				toast.success(t('ride_requested_a_nearby_driver_will_accept_soon'));
 			} else {
-				toast.error(res.error || (isBn ? 'রাইড বুক করা যায়নি' : 'Could not book ride'));
+				toast.error(res.error || (t('could_not_book_ride')));
 			}
 		} catch (err: any) {
 			if (err.message && err.message.includes('ভাড়া পরিবর্তিত')) {
 				toast.warning(err.message);
 				getEstimate(true);
 			} else {
-				toast.error(err.message || (isBn ? 'রাইড বুক করা যায়নি' : 'Could not book ride'));
+				toast.error(err.message || (t('could_not_book_ride')));
 			}
 		} finally {
 			booking = false;
@@ -889,7 +851,7 @@
 					const { latitude, longitude } = pos.coords;
 					if (isInsideBangladesh(latitude, longitude)) {
 						pickup = [latitude, longitude];
-						pickupAddress = isBn ? 'আমার বর্তমান অবস্থান (GPS)' : 'Current Location (GPS)';
+						pickupAddress = t('current_location_gps');
 						if (dropoff && isInsideBangladesh(dropoff[0], dropoff[1])) {
 							getEstimate(true);
 						}
@@ -909,7 +871,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'কাজী রাইডস ও ট্যাক্সি | KAZI SuperApp' : 'Book Rides & Taxis | KAZI SuperApp'}</title>
+	<title>{t('book_rides_taxis_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="w-full overflow-x-clip">
@@ -924,16 +886,12 @@
 			<div>
 				<div class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00EB79] mb-1">
 					<ShieldCheck class="w-4 h-4" />
-					<span>{isBn ? 'লাইভ GPS ও ৪-ডিজিট সেফটি পিন' : 'LIVE GPS & 4-DIGIT SAFETY PIN'}</span>
+					<span>{t('live_gps_4digit_safety_pin')}</span>
 				</div>
 				<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
 					{activeRide
-						? isBn
-							? 'আপনার চলমান রাইড ট্র্যাকার'
-							: 'Your Live Ride Tracker'
-						: isBn
-							? 'ম্যাপে রাইড বুক করুন ও অগ্রিম ভাড়া দেখুন'
-							: 'Book Your Ride & Check Upfront Fare'}
+						? t('your_live_ride_tracker')
+						: t('book_your_ride_check_upfront_fare')}
 				</h2>
 			</div>
 			<div class="flex items-center gap-2">

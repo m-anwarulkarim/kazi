@@ -97,7 +97,7 @@ func extractRideStartPIN(raw models.JSON) string {
 }
 
 func isValidBangladeshCoord(lat, lng float64) bool {
-	return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8
+	return lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0
 }
 
 func isDriverInCancelledList(metadata models.JSON, driverID uuid.UUID) bool {
@@ -121,13 +121,69 @@ func isDriverInCancelledList(metadata models.JSON, driverID uuid.UUID) bool {
 	return false
 }
 
+// anyResultInBangladesh matches the frontend's own filter (DeliveryStep.svelte)
+// so a Nominatim hit that lands outside Bangladesh doesn't get accepted here
+// only to be silently dropped by the client later.
+func anyResultInBangladesh(results []GeocodeLocation) bool {
+	for _, r := range results {
+		if r.Lat >= 20.5 && r.Lat <= 26.7 && r.Lng >= 88.0 && r.Lng <= 92.8 {
+			return true
+		}
+	}
+	return false
+}
+
+// canonicalizePlaceWord normalizes the common English-transliteration suffix
+// variants of Bengali place-name endings (e.g. "-gonj"/"-gunj" for গঞ্জ,
+// "-pore"/"-poor" for পুর) to the single spelling Nominatim actually indexes.
+// Without this, every new spelling anyone types (debigonj, debigunj,
+// debiganj, ...) needs its own one-off fix in the list below — this covers
+// the whole family of spellings at once instead of patching one word at a time.
+func canonicalizePlaceWord(w string) string {
+	switch {
+	case strings.HasSuffix(w, "gonj"):
+		return strings.TrimSuffix(w, "gonj") + "ganj"
+	case strings.HasSuffix(w, "gunj"):
+		return strings.TrimSuffix(w, "gunj") + "ganj"
+	case strings.HasSuffix(w, "pore") && len(w) > 4:
+		return strings.TrimSuffix(w, "pore") + "pur"
+	case strings.HasSuffix(w, "poor") && len(w) > 4:
+		return strings.TrimSuffix(w, "poor") + "pur"
+	default:
+		return w
+	}
+}
+
+func normalizeGeocodeQuery(q string) string {
+	s := strings.ToLower(strings.TrimSpace(q))
+	// Replace common Bengali phonetics & transliterations for specific
+	// well-known names that don't fit the generic suffix rule above.
+	s = strings.ReplaceAll(s, "nilfamari", "nilphamari")
+	s = strings.ReplaceAll(s, "bogra", "bogura")
+	s = strings.ReplaceAll(s, "chittagong", "chattogram")
+	s = strings.ReplaceAll(s, "comilla", "cumilla")
+	s = strings.ReplaceAll(s, "jessore", "jashore")
+	s = strings.ReplaceAll(s, "barisal", "barishal")
+	// Clean punctuation spacing: " , " -> ", "
+	s = strings.ReplaceAll(s, " ,", ",")
+	s = strings.ReplaceAll(s, ", ", " ")
+	s = strings.ReplaceAll(s, ",", " ")
+	fields := strings.Fields(s)
+	for i, f := range fields {
+		fields[i] = canonicalizePlaceWord(f)
+	}
+	return strings.Join(fields, " ")
+}
+
 func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]GeocodeLocation, error) {
 	trimmed := strings.TrimSpace(query)
 	if len(trimmed) < 2 {
 		return []GeocodeLocation{}, nil
 	}
 
-	cacheKey := fmt.Sprintf("geocode:search:%s", url.QueryEscape(strings.ToLower(trimmed)))
+	normalized := normalizeGeocodeQuery(trimmed)
+
+	cacheKey := fmt.Sprintf("geocode:search:%s", url.QueryEscape(strings.ToLower(normalized)))
 	if s.rdb != nil {
 		if cached, err := s.rdb.Get(ctx, cacheKey).Result(); err == nil && cached != "" {
 			var results []GeocodeLocation
@@ -137,57 +193,117 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string) ([]G
 		}
 	}
 
-	searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&countrycodes=bd&limit=6&addressdetails=1",
-		url.QueryEscape(trimmed+", Bangladesh"))
+	fetchNominatim := func(q string) []GeocodeLocation {
+		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&limit=6&addressdetails=1",
+			url.QueryEscape(q))
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
-	req.Header.Set("Accept-Language", "bn,en;q=0.8")
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
+		if err != nil {
+			return nil
+		}
+		req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
+		req.Header.Set("Accept-Language", "bn,en;q=0.8")
 
-	client := &http.Client{Timeout: 4 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return []GeocodeLocation{}, nil
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return []GeocodeLocation{}, nil
-	}
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return []GeocodeLocation{}, nil
-	}
-
-	var rawList []struct {
-		DisplayName string `json:"display_name"`
-		Lat         string `json:"lat"`
-		Lon         string `json:"lon"`
-	}
-	if err := json.Unmarshal(bodyBytes, &rawList); err != nil {
-		return []GeocodeLocation{}, nil
-	}
-
-	results := make([]GeocodeLocation, 0, len(rawList))
-	for _, item := range rawList {
-		var lat, lng float64
-		fmt.Sscanf(item.Lat, "%f", &lat)
-		fmt.Sscanf(item.Lon, "%f", &lng)
-		if isValidBangladeshCoord(lat, lng) {
-			parts := strings.Split(item.DisplayName, ",")
-			shortName := item.DisplayName
-			if len(parts) > 3 {
-				shortName = strings.TrimSpace(strings.Join(parts[:3], ", "))
+		client := &http.Client{Timeout: 4 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			if resp != nil && resp.Body != nil {
+				resp.Body.Close()
 			}
-			results = append(results, GeocodeLocation{
-				DisplayName: shortName,
-				Lat:         lat,
-				Lng:         lng,
-			})
+			return nil
+		}
+		defer resp.Body.Close()
+
+		bodyBytes, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil
+		}
+
+		var rawList []struct {
+			DisplayName string `json:"display_name"`
+			Lat         string `json:"lat"`
+			Lon         string `json:"lon"`
+		}
+		if err := json.Unmarshal(bodyBytes, &rawList); err != nil {
+			return nil
+		}
+
+		results := make([]GeocodeLocation, 0, len(rawList))
+		for _, item := range rawList {
+			var lat, lng float64
+			fmt.Sscanf(item.Lat, "%f", &lat)
+			fmt.Sscanf(item.Lon, "%f", &lng)
+			if lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0 {
+				parts := strings.Split(item.DisplayName, ",")
+				shortName := item.DisplayName
+				if len(parts) > 3 {
+					shortName = strings.TrimSpace(strings.Join(parts[:3], ", "))
+				}
+				results = append(results, GeocodeLocation{
+					DisplayName: shortName,
+					Lat:         lat,
+					Lng:         lng,
+				})
+			}
+		}
+		return results
+	}
+
+	// An explicit foreign-country query (e.g. "London, UK") should not be
+	// forced into Bangladesh — only queries that don't name one get the
+	// Bangladesh-bbox bias below.
+	isExplicitForeignQuery := strings.Contains(normalized, "uk") || strings.Contains(normalized, "uae") || strings.Contains(normalized, "usa")
+
+	results := fetchNominatim(normalized)
+	if len(results) == 0 && normalized != trimmed {
+		results = fetchNominatim(trimmed)
+	}
+	// Nominatim can return real places that share a name with a Bangladeshi
+	// location but sit on the other side of the world (e.g. "Domar" also
+	// exists in Tibet). If nothing in the first pass is actually inside
+	// Bangladesh, retry biased towards it before trusting those results.
+	if !isExplicitForeignQuery && !anyResultInBangladesh(results) &&
+		!strings.Contains(normalized, "bangladesh") && !strings.Contains(normalized, "বাংলাদেশ") {
+		if bdResults := fetchNominatim(normalized + " bangladesh"); len(bdResults) > 0 {
+			results = bdResults
+		}
+	}
+
+	// Internal dictionary fallback for common places
+	if len(results) == 0 || (!isExplicitForeignQuery && !anyResultInBangladesh(results)) {
+		lowerQ := strings.ToLower(normalized)
+		localDictionary := []GeocodeLocation{
+			{DisplayName: "Domar, Nilphamari", Lat: 26.1044, Lng: 88.8354},
+			{DisplayName: "Saidpur, Nilphamari", Lat: 25.7787, Lng: 88.8974},
+			{DisplayName: "Jaldhaka, Nilphamari", Lat: 26.0094, Lng: 89.0232},
+			{DisplayName: "Dimla, Nilphamari", Lat: 26.1287, Lng: 88.9287},
+			{DisplayName: "Kishoreganj, Nilphamari", Lat: 25.9100, Lng: 89.0294},
+			{DisplayName: "Nilphamari Sadar", Lat: 25.9318, Lng: 88.8475},
+			{DisplayName: "Rangpur Sadar", Lat: 25.7439, Lng: 89.2752},
+			{DisplayName: "Dinajpur Sadar", Lat: 25.6279, Lng: 88.6332},
+			{DisplayName: "Panchagarh Sadar", Lat: 26.3354, Lng: 88.5517},
+			{DisplayName: "Thakurgaon Sadar", Lat: 26.0337, Lng: 88.4617},
+			{DisplayName: "Bogura Sadar", Lat: 24.8465, Lng: 89.3777},
+			{DisplayName: "Dhanmondi, Dhaka", Lat: 23.7512, Lng: 90.3742},
+			{DisplayName: "Gulshan, Dhaka", Lat: 23.7808, Lng: 90.4168},
+			{DisplayName: "Banani, Dhaka", Lat: 23.7937, Lng: 90.4066},
+			{DisplayName: "Uttara, Dhaka", Lat: 23.8682, Lng: 90.4003},
+			{DisplayName: "Mirpur, Dhaka", Lat: 23.8069, Lng: 90.3687},
+			{DisplayName: "London, United Kingdom", Lat: 51.5074, Lng: -0.1278},
+			{DisplayName: "Dubai, United Arab Emirates", Lat: 25.2048, Lng: 55.2708},
+			{DisplayName: "New York, USA", Lat: 40.7128, Lng: -74.0060},
+		}
+		var dictMatches []GeocodeLocation
+		for _, loc := range localDictionary {
+			locName := strings.ToLower(loc.DisplayName)
+			if strings.Contains(locName, lowerQ) || strings.Contains(lowerQ, strings.Split(locName, ",")[0]) {
+				dictMatches = append(dictMatches, loc)
+			}
+		}
+		// Prefer a known local match over Nominatim's same-name-wrong-country
+		// hits; only keep the foreign results if nothing local matched.
+		if len(dictMatches) > 0 {
+			results = dictMatches
 		}
 	}
 

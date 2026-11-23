@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -40,7 +41,7 @@
       } else
         toast.error(
           res.error ||
-            (isBn ? "খেলতে অনুগ্রহ করে লগইন করুন" : "Please log in to play"),
+            (t('please_log_in_to_play')),
         );
     } finally {
       spinning = false;
@@ -52,9 +53,7 @@
 
 <svelte:head
   ><title
-    >{isBn
-      ? "রিওয়ার্ড গেমস ও ডেইলি স্ট্রিক | KAZI"
-      : "Reward Games & Daily Streak | KAZI"}</title
+    >{t('reward_games_daily_streak_kazi')}</title
   ></svelte:head
 >
 
@@ -68,24 +67,20 @@
         {isBn ? "KAZI PLAY & WIN" : "KAZI PLAY & WIN"}</Badge
       >
       <h1 class="text-3xl font-black">
-        {isBn
-          ? "স্পিন-টু-উইন, ডেইলি স্ট্রিক ও মিস্ট্রি বক্স"
-          : "Spin-to-Win, Daily Streaks & Mystery Box"}
+        {t('spintowin_daily_streaks_mystery_box')}
       </h1>
       <p class="text-sm text-white/90 mt-1">
-        {isBn
-          ? "প্রতিদিন খেলুন এবং ফ্রি ডেলিভারি কুপন ও লয়্যালটি পয়েন্ট জিতুন!"
-          : "Play every day and win free delivery coupons and loyalty points!"}
+        {t('play_every_day_and_win_free_delivery_coupons_and_l')}
       </p>
     </div>
     <div class="bg-white/20 backdrop-blur-md rounded-2xl px-5 py-3 text-center">
       <div class="text-xs font-bold">
-        {isBn ? "ডেইলি স্ট্রিক" : "Daily Streak"}
+        {t('daily_streak')}
       </div>
       <div class="text-3xl font-black flex items-center justify-center gap-1">
         <Flame class="w-6 h-6" />
         {status.streak_days}
-        {isBn ? "দিন" : "days"}
+        {t('days')}
       </div>
     </div>
   </div>
@@ -106,7 +101,7 @@
   {/if}
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-    {#each [{ id: "spin_wheel", title: isBn ? "লাকি স্পিন হুইল" : "Lucky Spin Wheel", desc: isBn ? "চাকা ঘুরিয়ে ১৫০ পয়েন্ট বা ফ্রি ডেলিভারি জিতুন" : "Spin the wheel to win 150 points or free delivery", emoji: "🎡", btn: isBn ? "স্পিন করুন" : "Spin Now" }, { id: "mystery_box", title: isBn ? "মিস্ট্রি গিফট বক্স" : "Mystery Gift Box", desc: isBn ? "গোপন বক্স খুলে সারপ্রাইজ ভাউচার পান" : "Open the secret box for a surprise voucher", emoji: "🎁", btn: isBn ? "বক্স খুলুন" : "Open Box" }, { id: "daily_streak", title: isBn ? "ডেইলি চেক-ইন বোনাস" : "Daily Check-in Bonus", desc: isBn ? "টানা লগইনে নিশ্চিত রিওয়ার্ড ক্লেইম করুন" : "Claim a guaranteed reward for consecutive logins", emoji: "🔥", btn: isBn ? "ক্লেইম করুন" : "Claim Now" }] as g}
+    {#each [{ id: "spin_wheel", title: t('lucky_spin_wheel'), desc: t('spin_the_wheel_to_win_150_points_or_free_delivery'), emoji: "🎡", btn: t('spin_now') }, { id: "mystery_box", title: t('mystery_gift_box'), desc: t('open_the_secret_box_for_a_surprise_voucher'), emoji: "🎁", btn: t('open_box') }, { id: "daily_streak", title: t('daily_checkin_bonus'), desc: t('claim_a_guaranteed_reward_for_consecutive_logins'), emoji: "🔥", btn: t('claim_now') }] as g}
       <Card class="rounded-3xl border-slate-200/80 text-center">
         <CardContent class="p-6 space-y-3">
           <div class="text-5xl {spinning ? 'animate-bounce' : ''}">
@@ -122,7 +117,7 @@
             class="w-full rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-bold cursor-pointer"
           >
             <Sparkles class="w-3.5 h-3.5 mr-1" />
-            {spinning ? (isBn ? "অপেক্ষা করুন..." : "Please wait...") : g.btn}
+            {spinning ? (t('please_wait')) : g.btn}
           </Button>
         </CardContent>
       </Card>
@@ -134,7 +129,7 @@
       <CardContent class="p-5 space-y-2">
         <h3 class="text-sm font-bold flex items-center gap-1.5">
           <Gift class="w-4 h-4 text-[#00EB79]" />
-          {isBn ? "সাম্প্রতিক পুরস্কারসমূহ" : "Recent Rewards"}
+          {t('recent_rewards')}
         </h3>
         {#each status.history as h}
           <div

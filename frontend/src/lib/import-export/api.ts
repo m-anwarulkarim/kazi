@@ -1,5 +1,5 @@
 import { api, ApiError, PUBLIC_API_URL } from '$lib/api';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 export type Area = 'admin' | 'merchant';
 
@@ -104,7 +104,7 @@ export function pickLang(message: string): string {
 /** Friendly text for any error thrown while talking to the import/export API. */
 export function errorText(err: unknown): string {
 	if (err instanceof ApiError && err.message) return pickLang(err.message);
-	return i18n.isBangla ? 'সার্ভারের সাথে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।' : 'Could not reach the server. Please try again.';
+	return t('could_not_reach_the_server_please_try_again');
 }
 
 export function rowErrorText(e: RowError): string {

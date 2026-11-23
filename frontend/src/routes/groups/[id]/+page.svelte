@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -76,10 +76,10 @@
 			if (res.success && res.data) {
 				dashboard = res.data;
 			} else {
-				toast.error(i18n.isBangla ? 'গ্রুপ ডাটা লোড ব্যর্থ' : 'Failed to load group details');
+				toast.error(t('failed_to_load_group_details'));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগে ত্রুটি' : 'Server connection error');
+			toast.error(t('server_connection_error'));
 		} finally {
 			loading = false;
 		}
@@ -88,25 +88,25 @@
 	async function addMember() {
 		const trimmedPhone = addPhone.trim();
 		if (!trimmedPhone) {
-			toast.error(i18n.isBangla ? 'ফোন নম্বর লিখুন' : 'Please enter a phone number');
+			toast.error(t('please_enter_a_phone_number'));
 			return;
 		}
 		if (!BD_PHONE_RE.test(trimmedPhone)) {
-			toast.error(i18n.isBangla ? 'সঠিক বাংলাদেশি ফোন নম্বর দিন (যেমন: 01XXXXXXXXX)' : 'Enter a valid Bangladeshi phone number (e.g. 01XXXXXXXXX)');
+			toast.error(t('enter_a_valid_bangladeshi_phone_number_eg_01xxxxxx'));
 			return;
 		}
 		addingMember = true;
 		try {
 			const res = await api.post(`/groups/${groupId}/members`, { phone: addPhone.trim() });
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'সদস্য যোগ হয়েছে!' : 'Member added!');
+				toast.success(t('member_added'));
 				addPhone = '';
 				await loadDashboard();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'সদস্য যোগ করা যায়নি' : 'Could not add member'));
+				toast.error(res.error || (t('could_not_add_member')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগে ত্রুটি' : 'Server connection error');
+			toast.error(t('server_connection_error'));
 		} finally {
 			addingMember = false;
 		}
@@ -122,13 +122,13 @@
 		try {
 			const res = await api.delete(`/groups/${groupId}/members/${userId}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'সদস্য সরানো হয়েছে' : 'Member removed');
+				toast.success(t('member_removed'));
 				await loadDashboard();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'সদস্য সরাতে ব্যর্থ' : 'Failed to remove member'));
+				toast.error(res.error || (t('failed_to_remove_member')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগে ত্রুটি' : 'Server connection error');
+			toast.error(t('server_connection_error'));
 		} finally {
 			removingId = '';
 		}
@@ -138,7 +138,7 @@
 		if (!limitUserId || !limitAmount) return;
 		const parsed = parseFloat(limitAmount);
 		if (isNaN(parsed) || parsed < 0) {
-			toast.error(i18n.isBangla ? 'সঠিক পরিমাণ লিখুন' : 'Enter a valid amount');
+			toast.error(t('enter_a_valid_amount'));
 			return;
 		}
 		settingLimit = true;
@@ -146,15 +146,15 @@
 			const amount = Math.round(parsed * 100);
 			const res = await api.put(`/groups/${groupId}/members/${limitUserId}/limit`, { spending_limit: amount });
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'খরচ সীমা সেট হয়েছে' : 'Spending limit updated');
+				toast.success(t('spending_limit_updated'));
 				limitUserId = '';
 				limitAmount = '';
 				await loadDashboard();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'সীমা সেট ব্যর্থ' : 'Failed to update limit'));
+				toast.error(res.error || (t('failed_to_update_limit')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগে ত্রুটি' : 'Server connection error');
+			toast.error(t('server_connection_error'));
 		} finally {
 			settingLimit = false;
 		}
@@ -165,9 +165,9 @@
 	}
 
 	function roleLabel(role: string): string {
-		if (role === 'owner') return i18n.isBangla ? 'মালিক' : 'Owner';
-		if (role === 'admin') return i18n.isBangla ? 'অ্যাডমিন' : 'Admin';
-		return i18n.isBangla ? 'সদস্য' : 'Member';
+		if (role === 'owner') return t('owner');
+		if (role === 'admin') return t('admin');
+		return t('member');
 	}
 
 	onMount(() => {
@@ -177,7 +177,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'গ্রুপ বিস্তারিত' : 'Group Details'} | KAZI SuperApp</title>
+	<title>{t('group_details')} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
@@ -190,7 +190,7 @@
 			</a>
 			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 				<Users2 class="w-5 h-5 text-violet-500" />
-				{dashboard?.name || (i18n.isBangla ? 'গ্রুপ বিস্তারিত' : 'Group Details')}
+				{dashboard?.name || (t('group_details'))}
 			</h1>
 		</div>
 
@@ -200,14 +200,14 @@
 			<Card class="rounded-2xl border-0 shadow-lg">
 				<CardContent class="py-12 text-center">
 					<Users2 class="w-12 h-12 mx-auto text-slate-300 mb-4" />
-					<p class="text-slate-500">{i18n.isBangla ? 'গ্রুপ দেখতে লগইন করুন' : 'Sign in to view this group'}</p>
+					<p class="text-slate-500">{t('sign_in_to_view_this_group')}</p>
 				</CardContent>
 			</Card>
 		{:else if !dashboard}
 			<Card class="rounded-2xl border-0 shadow-lg dark:bg-slate-900">
 				<CardContent class="py-12 text-center">
 					<Users2 class="w-12 h-12 mx-auto text-slate-300 mb-4" />
-					<p class="text-slate-600 dark:text-slate-400">{i18n.isBangla ? 'গ্রুপ পাওয়া যায়নি' : 'Group not found'}</p>
+					<p class="text-slate-600 dark:text-slate-400">{t('group_not_found')}</p>
 				</CardContent>
 			</Card>
 		{:else}
@@ -217,25 +217,25 @@
 					<div class="flex items-center gap-2 mb-3">
 						{#if dashboard.type === 'corporate'}
 							<Building2 class="w-5 h-5" />
-							<span class="text-sm font-medium opacity-90">{i18n.isBangla ? 'কর্পোরেট গ্রুপ' : 'Corporate Group'}</span>
+							<span class="text-sm font-medium opacity-90">{t('corporate_group')}</span>
 						{:else}
 							<Home class="w-5 h-5" />
-							<span class="text-sm font-medium opacity-90">{i18n.isBangla ? 'পরিবার গ্রুপ' : 'Family Group'}</span>
+							<span class="text-sm font-medium opacity-90">{t('family_group')}</span>
 						{/if}
 					</div>
 					<div class="text-2xl font-black">{dashboard.name}</div>
 					<div class="flex gap-6 mt-4 text-xs">
 						<div>
-							<p class="opacity-75">{i18n.isBangla ? 'সদস্য সংখ্যা' : 'Members'}</p>
+							<p class="opacity-75">{t('members_147')}</p>
 							<p class="text-lg font-bold">{dashboard.member_count}</p>
 						</div>
 						<div>
-							<p class="opacity-75">{i18n.isBangla ? 'মোট খরচ' : 'Total Spent'}</p>
+							<p class="opacity-75">{t('total_spent')}</p>
 							<p class="text-lg font-bold">{formatTaka(dashboard.total_spent)}</p>
 						</div>
 						{#if dashboard.budget_limit > 0}
 							<div>
-								<p class="opacity-75">{i18n.isBangla ? 'বাজেট লিমিট' : 'Budget Limit'}</p>
+								<p class="opacity-75">{t('budget_limit')}</p>
 								<p class="text-lg font-bold">{formatTaka(dashboard.budget_limit)}</p>
 							</div>
 						{/if}
@@ -244,7 +244,7 @@
 					{#if dashboard.budget_limit > 0}
 						<div class="mt-4">
 							<div class="flex justify-between text-xs opacity-75 mb-1">
-								<span>{i18n.isBangla ? 'বাজেট ব্যবহার' : 'Budget Usage'}</span>
+								<span>{t('budget_usage')}</span>
 								<span>{budgetUsedPercent}%</span>
 							</div>
 							<div class="w-full bg-white/20 rounded-full h-2.5">
@@ -263,14 +263,14 @@
 					<CardHeader class="pb-3">
 						<CardTitle class="text-base font-bold flex items-center gap-2">
 							<Plus class="w-4 h-4 text-violet-500" />
-							{i18n.isBangla ? 'সদস্য যোগ করুন' : 'Add Member'}
+							{t('add_member')}
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<div class="flex gap-2">
-							<Input placeholder={i18n.isBangla ? 'ফোন নম্বর (01XXXXXXXXX)' : 'Phone number (01XXXXXXXXX)'} bind:value={addPhone} class="rounded-xl" />
+							<Input placeholder={t('phone_number_01xxxxxxxxx')} bind:value={addPhone} class="rounded-xl" />
 							<Button onclick={addMember} disabled={addingMember} class="rounded-xl bg-violet-600 hover:bg-violet-700 shrink-0">
-								{#if addingMember}<Loader2 class="w-4 h-4 animate-spin" />{:else}{i18n.isBangla ? 'যোগ' : 'Add'}{/if}
+								{#if addingMember}<Loader2 class="w-4 h-4 animate-spin" />{:else}{t('add')}{/if}
 							</Button>
 						</div>
 					</CardContent>
@@ -287,7 +287,7 @@
 				<CardContent class="space-y-2">
 					{#if !dashboard.members || dashboard.members.length === 0}
 						<p class="text-sm text-slate-500 text-center py-6">
-							{i18n.isBangla ? 'কোনো সদস্য নেই' : 'No members yet'}
+							{t('no_members_yet')}
 						</p>
 					{:else}
 						{#each dashboard.members as member}
@@ -301,7 +301,7 @@
 								<div class="flex-1 min-w-0">
 									<div class="flex items-center gap-2">
 										<p class="text-sm font-semibold text-slate-800 dark:text-white truncate">
-											{member.full_name || member.phone || (i18n.isBangla ? 'সদস্য' : 'Member')}
+											{member.full_name || member.phone || (t('member'))}
 										</p>
 										<Badge class="text-[10px] {member.role === 'owner' ? 'bg-amber-100 text-amber-700' : member.role === 'admin' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">
 											{roleLabel(member.role)}
@@ -310,12 +310,12 @@
 									<div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
 										<span class="flex items-center gap-1">
 											<TrendingUp class="w-3 h-3" />
-											{i18n.isBangla ? 'খরচ:' : 'Spent:'} {formatTaka(member.total_spent)}
+											{t('spent')} {formatTaka(member.total_spent)}
 										</span>
 										{#if member.spending_limit > 0}
 											<span class="flex items-center gap-1">
 												<Wallet class="w-3 h-3" />
-												{i18n.isBangla ? 'সীমা:' : 'Limit:'} {formatTaka(member.spending_limit)}
+												{t('limit')} {formatTaka(member.spending_limit)}
 											</span>
 										{/if}
 									</div>
@@ -325,7 +325,7 @@
 										<button
 											onclick={() => { limitUserId = member.user_id; }}
 											class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-											title={i18n.isBangla ? 'খরচ সীমা সেট' : 'Set spending limit'}
+											title={t('set_spending_limit')}
 										>
 											<Settings class="w-3.5 h-3.5" />
 										</button>
@@ -333,7 +333,7 @@
 											onclick={() => removeMember(member.user_id)}
 											disabled={removingId === member.user_id}
 											class="p-1.5 rounded-lg text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
-											title={i18n.isBangla ? 'সদস্য সরান' : 'Remove member'}
+											title={t('remove_member')}
 										>
 											{#if removingId === member.user_id}
 												<Loader2 class="w-3.5 h-3.5 animate-spin" />
@@ -351,22 +351,22 @@
 										{i18n.isBangla ? `${member.full_name || member.phone || 'সদস্য'}-কে সরাতে চান?` : `Remove ${member.full_name || member.phone || 'member'}?`}
 									</p>
 									<Button onclick={() => removeMember(member.user_id)} size="sm" class="rounded-xl bg-red-600 hover:bg-red-700 h-8 text-xs">
-										{i18n.isBangla ? 'নিশ্চিত' : 'Confirm'}
+										{t('confirm')}
 									</Button>
 									<Button onclick={() => (confirmRemoveId = '')} variant="outline" size="sm" class="rounded-xl h-8 text-xs">
-										{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+										{t('cancel')}
 									</Button>
 								</div>
 							{/if}
 
 							{#if limitUserId === member.user_id}
 								<div class="ml-13 flex gap-2 mt-1 mb-2">
-									<Input type="number" placeholder={i18n.isBangla ? 'সীমা (টাকা)' : 'Limit (BDT)'} bind:value={limitAmount} class="rounded-xl h-8 text-xs" />
+									<Input type="number" placeholder={t('limit_bdt')} bind:value={limitAmount} class="rounded-xl h-8 text-xs" />
 									<Button onclick={setSpendingLimit} disabled={settingLimit} size="sm" class="rounded-xl bg-violet-600 hover:bg-violet-700 h-8 text-xs">
-										{#if settingLimit}<Loader2 class="w-3 h-3 animate-spin" />{:else}{i18n.isBangla ? 'সেট' : 'Set'}{/if}
+										{#if settingLimit}<Loader2 class="w-3 h-3 animate-spin" />{:else}{t('pm_secret_set')}{/if}
 									</Button>
 									<Button onclick={() => { limitUserId = ''; limitAmount = ''; }} variant="outline" size="sm" class="rounded-xl h-8 text-xs">
-										{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+										{t('cancel')}
 									</Button>
 								</div>
 							{/if}

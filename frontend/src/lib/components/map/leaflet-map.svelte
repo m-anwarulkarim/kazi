@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	export interface MapMarker {
 		id: string;
@@ -192,7 +192,7 @@
 	<div bind:this={mapEl} class="w-full h-full z-0"></div>
 	{#if !mapReady}
 		<div class="absolute inset-0 flex items-center justify-center bg-slate-100/80 dark:bg-slate-900/80 text-xs font-semibold text-slate-500">
-			{i18n.isBangla ? 'ম্যাপ লোড হচ্ছে...' : 'Loading map...'}
+			{t('loading_map')}
 		</div>
 	{/if}
 </div>

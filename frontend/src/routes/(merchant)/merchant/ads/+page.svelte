@@ -230,14 +230,14 @@
 			} else {
 				toast.error(
 					res.error ||
-						(i18n.isBangla ? 'অ্যাড ক্যাম্পেইন লোড করা যায়নি' : 'Failed to load ad campaigns')
+						(t('failed_to_load_ad_campaigns'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'অ্যাড ক্যাম্পেইন লোড ব্যর্থ' : 'Failed to load ad campaigns'
+					t('failed_to_load_ad_campaigns')
 				)
 			);
 		} finally {
@@ -293,7 +293,7 @@
 		e.preventDefault();
 		const trimmedName = form.name.trim();
 		if (!trimmedName) {
-			toast.error(i18n.isBangla ? 'ক্যাম্পেইনের নাম লিখুন' : 'Please enter a campaign name');
+			toast.error(t('please_enter_a_campaign_name'));
 			return;
 		}
 		const totalBdt = Number(form.budget_total_bdt);
@@ -320,9 +320,7 @@
 		}
 		if (dailyBdt > totalBdt) {
 			toast.error(
-				i18n.isBangla
-					? 'দৈনিক লিমিট মোট বাজেটের বেশি হতে পারবে না'
-					: 'Daily limit cannot exceed total budget'
+				t('daily_limit_cannot_exceed_total_budget')
 			);
 			return;
 		}
@@ -331,9 +329,7 @@
 			const en = new Date(form.ends_at).getTime();
 			if (en <= s) {
 				toast.error(
-					i18n.isBangla
-						? 'শেষের তারিখ শুরুর তারিখের পরে হতে হবে'
-						: 'End date must be after start date'
+					t('end_date_must_be_after_start_date')
 				);
 				return;
 			}
@@ -358,12 +354,8 @@
 			if (res.success) {
 				toast.success(
 					editingId
-						? i18n.isBangla
-							? 'অ্যাড ক্যাম্পেইন আপডেট হয়েছে!'
-							: 'Ad campaign updated!'
-						: i18n.isBangla
-							? 'স্পন্সরড অ্যাড ক্যাম্পেইন চালু হয়েছে!'
-							: 'Sponsored ad campaign launched!'
+						? t('ad_campaign_updated')
+						: t('sponsored_ad_campaign_launched')
 				);
 				closeForm();
 				await loadAds();
@@ -371,14 +363,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'সংরক্ষণ করা যায়নি' : 'Failed to save campaign')
+						(t('failed_to_save_campaign'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'ক্যাম্পেইন সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save campaign'
+					t('failed_to_save_campaign')
 				)
 			);
 		} finally {
@@ -394,26 +386,22 @@
 			if (res.success) {
 				toast.success(
 					next === 'active'
-						? i18n.isBangla
-							? 'ক্যাম্পেইন চালু হয়েছে'
-							: 'Campaign resumed'
-						: i18n.isBangla
-							? 'ক্যাম্পেইন পজ করা হয়েছে'
-							: 'Campaign paused'
+						? t('campaign_resumed')
+						: t('campaign_paused')
 				);
 				await loadAds();
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to update status')
+						(t('failed_to_update_status'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to update status'
+					t('failed_to_update_status')
 				)
 			);
 		} finally {
@@ -429,23 +417,21 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'টেস্ট ক্লিক রেকর্ড হয়েছে এবং খরচ আপডেট হয়েছে'
-						: 'Test click recorded & spend updated'
+					t('test_click_recorded_spend_updated')
 				);
 				await loadAds();
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'টেস্ট ক্লিক ব্যর্থ হয়েছে' : 'Failed to simulate click')
+						(t('failed_to_simulate_click'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'টেস্ট ক্লিক ব্যর্থ হয়েছে' : 'Failed to simulate click'
+					t('failed_to_simulate_click')
 				)
 			);
 		} finally {
@@ -459,21 +445,21 @@
 		try {
 			const res = await api.delete(`/restaurants/my/ads/${deleteTarget.id}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'ক্যাম্পেইন মুছে ফেলা হয়েছে' : 'Campaign deleted');
+				toast.success(t('campaign_deleted'));
 				deleteTarget = null;
 				await loadAds();
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'ক্যাম্পেইন মোছা যায়নি' : 'Failed to delete campaign')
+						(t('failed_to_delete_campaign'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'ক্যাম্পেইন মোছা যায়নি' : 'Failed to delete campaign'
+					t('failed_to_delete_campaign')
 				)
 			);
 		} finally {
@@ -584,7 +570,7 @@
 						{summary.roas > 0 ? `${formatNumber(summary.roas.toFixed(1))}x` : '—'}
 					</p>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'কনভার্সন' : 'Conversions'}: {formatNumber(summary.total_conversions)}
+						{t('conversions')}: {formatNumber(summary.total_conversions)}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
@@ -724,7 +710,7 @@
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-violet-200 hover:bg-violet-50 transition-colors shadow-2xs"
 								>
 									<TrendingUp class="w-3.5 h-3.5 text-[#5B4DFF]" />
-									<span>{i18n.isBangla ? 'অ্যানালিটিক্স' : 'Analytics'}</span>
+									<span>{t('analytics')}</span>
 								</a>
 
 								<a
@@ -797,12 +783,12 @@
 							<div class="md:col-span-6 flex items-center flex-wrap md:justify-end gap-2">
 								<div class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] flex items-center gap-1.5">
 									<Eye class="w-3.5 h-3.5 text-slate-400" />
-									<span class="text-slate-500">{i18n.isBangla ? 'ইমপ্রেশন' : 'Impr.'}:</span>
+									<span class="text-slate-500">{t('impr')}:</span>
 									<strong class="text-slate-800">{formatNumber(ad.impressions || 0)}</strong>
 								</div>
 								<div class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] flex items-center gap-1.5">
 									<MousePointerClick class="w-3.5 h-3.5 text-sky-500" />
-									<span class="text-slate-500">{i18n.isBangla ? 'ক্লিক' : 'Clicks'}:</span>
+									<span class="text-slate-500">{t('clicks')}:</span>
 									<strong class="text-slate-800">{formatNumber(ad.clicks || 0)}</strong>
 								</div>
 								<div class="px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200/70 text-[11px] flex items-center gap-1">

@@ -5,7 +5,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n';
+	import { i18n, t} from '$lib/i18n';
 	import {
 		Headphones,
 		RefreshCw,
@@ -64,18 +64,14 @@
 			}
 			toast.success(
 				resolveAfter
-					? isBn
-						? 'রিপ্লাই পাঠানো ও টিকেট সমাধান সম্পন্ন!'
-						: 'Reply sent and ticket resolved!'
-					: isBn
-						? 'রিপ্লাই পাঠানো হয়েছে'
-						: 'Reply sent successfully'
+					? t('reply_sent_and_ticket_resolved')
+					: t('reply_sent_successfully')
 			);
 			replyText = '';
 			if (resolveAfter) selectedTicket = null;
 			await loadTickets();
 		} catch {
-			toast.error(isBn ? 'রিপ্লাই পাঠানো যায়নি' : 'Failed to send reply');
+			toast.error(t('failed_to_send_reply'));
 		} finally {
 			sendingReply = false;
 		}
@@ -114,7 +110,7 @@
 				}
 			}
 		} catch {
-			toast.error(isBn ? 'সাপোর্ট টিকেট লোড করতে সমস্যা হয়েছে' : 'Failed to load support tickets');
+			toast.error(t('failed_to_load_support_tickets'));
 			tickets = [];
 			total = 0;
 		} finally {
@@ -124,37 +120,37 @@
 
 	function statusInfo(status: string, bn: boolean): { label: string; cls: string } {
 		const map: Record<string, { label: string; cls: string }> = {
-			open: { label: bn ? 'খোলা' : 'Open', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-			in_progress: { label: bn ? 'প্রক্রিয়াধীন' : 'In Progress', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-			resolved: { label: bn ? 'সমাধান হয়েছে' : 'Resolved', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-			closed: { label: bn ? 'বন্ধ' : 'Closed', cls: 'bg-slate-50 text-slate-600 border-slate-200' }
+			open: { label: t('open'), cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+			in_progress: { label: t('in_progress'), cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+			resolved: { label: t('resolved'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+			closed: { label: t('closed'), cls: 'bg-slate-50 text-slate-600 border-slate-200' }
 		};
 		return map[status] ?? { label: status, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
 	}
 
 	function priorityInfo(priority: string, bn: boolean): { label: string; cls: string } {
 		const map: Record<string, { label: string; cls: string }> = {
-			urgent: { label: bn ? 'জরুরি' : 'Urgent', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-			high: { label: bn ? 'উচ্চ' : 'High', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
-			medium: { label: bn ? 'মাঝারি' : 'Medium', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-			low: { label: bn ? 'কম' : 'Low', cls: 'bg-slate-50 text-slate-600 border-slate-200' }
+			urgent: { label: t('urgent'), cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+			high: { label: t('high'), cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+			medium: { label: t('medium'), cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+			low: { label: t('low'), cls: 'bg-slate-50 text-slate-600 border-slate-200' }
 		};
 		return map[priority] ?? { label: priority, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
 	}
 
 	let filterTabs = $derived([
-		['all', isBn ? 'সব' : 'All'],
-		['open', isBn ? 'খোলা' : 'Open'],
-		['in_progress', isBn ? 'প্রক্রিয়াধীন' : 'In Progress'],
-		['resolved', isBn ? 'সমাধান হয়েছে' : 'Resolved'],
-		['closed', isBn ? 'বন্ধ' : 'Closed']
+		['all', t('ref_tab_all')],
+		['open', t('open')],
+		['in_progress', t('in_progress')],
+		['resolved', t('resolved')],
+		['closed', t('closed')]
 	]);
 
 	onMount(loadTickets);
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'সাপোর্ট টিকেট' : 'Support Tickets'} | KAZI Admin</title>
+	<title>{t('admin_nav_support_tickets')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-7 max-w-7xl mx-auto">
@@ -163,12 +159,10 @@
 		<div>
 			<h1 class="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
 				<Headphones class="w-6 h-6 text-[#5B4DFF]" />
-				{isBn ? 'সাপোর্ট টিকেট ম্যানেজমেন্ট' : 'Support Ticket Management'}
+				{t('support_ticket_management')}
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				{isBn
-					? 'গ্রাহকদের সমস্যা, অভিযোগ ও সহযোগিতার অনুরোধ পরিচালনা করুন'
-					: 'Manage customer complaints, queries, and assistance requests'}
+				{t('manage_customer_complaints_queries_and_assistance')}
 			</p>
 		</div>
 		<Button
@@ -178,7 +172,7 @@
 			disabled={loading}
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
@@ -187,7 +181,7 @@
 		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'মোট টিকেট' : 'Total Tickets'}
+					{t('total_tickets')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
 					<MessageSquare class="w-4 h-4" />
@@ -202,7 +196,7 @@
 		>
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'খোলা' : 'Open'}
+					{t('open')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 					<AlertCircle class="w-4 h-4" />
@@ -217,7 +211,7 @@
 		>
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'প্রক্রিয়াধীন' : 'In Progress'}
+					{t('in_progress')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 					<Clock class="w-4 h-4" />
@@ -232,7 +226,7 @@
 		>
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'সমাধান হয়েছে' : 'Resolved'}
+					{t('resolved')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<CheckCircle2 class="w-4 h-4" />
@@ -264,7 +258,7 @@
 				<input
 					bind:value={searchQuery}
 					type="text"
-					placeholder={isBn ? 'টিকেট খুঁজুন...' : 'Search tickets...'}
+					placeholder={t('search_tickets')}
 					class="pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] focus:bg-white w-52 transition-all"
 				/>
 			</div>
@@ -273,24 +267,18 @@
 		{#if loading}
 			<div class="py-20 text-center">
 				<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-				<p class="text-xs text-slate-500">{isBn ? 'টিকেট লোড হচ্ছে...' : 'Loading tickets...'}</p>
+				<p class="text-xs text-slate-500">{t('loading_tickets')}</p>
 			</div>
 		{:else if filteredTickets.length === 0}
 			<div class="py-20 text-center space-y-3">
 				<Headphones class="w-12 h-12 text-slate-300 mx-auto" />
 				<p class="text-sm font-bold text-slate-600">
 					{searchQuery
-						? isBn
-							? 'অনুসন্ধানে কোনো টিকেট পাওয়া যায়নি'
-							: 'No tickets match your search'
-						: isBn
-							? 'এই বিভাগে কোনো সাপোর্ট টিকেট নেই'
-							: 'No support tickets in this section'}
+						? t('no_tickets_match_your_search')
+						: t('no_support_tickets_in_this_section')}
 				</p>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
-					{isBn
-						? 'গ্রাহকরা অ্যাপ থেকে সাপোর্ট টিকেট জমা দিলে এখানে দেখাবে'
-						: 'When customers submit support tickets from the app, they will appear here'}
+					{t('when_customers_submit_support_tickets_from_the_app')}
 				</p>
 			</div>
 		{:else}
@@ -298,13 +286,13 @@
 				<Table.Root>
 					<Table.Header class="bg-slate-50/70 border-b border-slate-100">
 						<Table.Row>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'টিকেট' : 'Ticket'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'বিষয়' : 'Subject'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'ক্যাটাগরি' : 'Category'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'অগ্রাধিকার' : 'Priority'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'তারিখ' : 'Date'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('ticket')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('subject')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_category')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('comm_col_priority')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('ref_col_date')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600 text-right">{t('admin_col_action')}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -340,7 +328,7 @@
 										onclick={() => (selectedTicket = ticket)}
 										class="inline-flex items-center gap-1 text-xs text-[#5B4DFF] font-semibold hover:underline cursor-pointer"
 									>
-										{isBn ? 'রিপ্লাই / সমাধান' : 'Reply / Resolve'}
+										{t('reply_resolve')}
 										<ChevronRight class="w-3.5 h-3.5" />
 									</button>
 								</Table.Cell>
@@ -357,10 +345,10 @@
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<h3 class="text-sm font-black text-slate-900">
-						{isBn ? 'টিকেট' : 'Ticket'} #{selectedTicket.ticket_number ?? selectedTicket.id.slice(0, 8)} — {selectedTicket.subject}
+						{t('ticket')} #{selectedTicket.ticket_number ?? selectedTicket.id.slice(0, 8)} — {selectedTicket.subject}
 					</h3>
 					<p class="text-xs text-slate-600 mt-1">
-						{selectedTicket.description || (isBn ? 'কাস্টমার সাপোর্ট অনুরোধ' : 'Customer support request')}
+						{selectedTicket.description || (t('customer_support_request'))}
 					</p>
 				</div>
 				<button
@@ -368,13 +356,13 @@
 					onclick={() => (selectedTicket = null)}
 					class="text-xs font-bold text-slate-400 hover:text-slate-700 cursor-pointer"
 				>
-					{isBn ? 'বন্ধ করুন ✕' : 'Close ✕'}
+					{t('close_79')}
 				</button>
 			</div>
 			<textarea
 				bind:value={replyText}
 				rows="3"
-				placeholder={isBn ? 'কাস্টমারের জন্য আপনার উত্তর লিখুন...' : 'Write your response to the customer...'}
+				placeholder={t('write_your_response_to_the_customer')}
 				class="w-full p-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 			></textarea>
 			<div class="flex justify-end gap-2">
@@ -385,7 +373,7 @@
 					onclick={() => sendTicketReply(false)}
 					class="rounded-xl text-xs cursor-pointer border-slate-200"
 				>
-					{isBn ? 'শুধু রিপ্লাই পাঠান' : 'Send Reply Only'}
+					{t('send_reply_only')}
 				</Button>
 				<Button
 					size="sm"
@@ -393,7 +381,7 @@
 					onclick={() => sendTicketReply(true)}
 					class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
 				>
-					{isBn ? 'রিপ্লাই ও সমাধান (Resolve)' : 'Reply & Resolve'}
+					{t('reply_resolve_80')}
 				</Button>
 			</div>
 		</div>

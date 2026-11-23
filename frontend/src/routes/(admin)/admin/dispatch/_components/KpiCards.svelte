@@ -2,7 +2,7 @@
 	import { Radio } from 'lucide-svelte';
 	import { formatDigits, isOrderTerminal, isParcelTerminal, isRideTerminal } from '../_lib/helpers';
 	import type { DispatchOrder, DispatchParcel, DispatchRide, DispatchStats, StatusFilter, VerticalTab } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -49,7 +49,7 @@
 			: ''}"
 	>
 		<p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-			<Radio class="w-3.5 h-3.5 animate-pulse" /> {isBn ? "অনলাইন রাইডার" : "Online Riders"}
+			<Radio class="w-3.5 h-3.5 animate-pulse" /> {t('admin_kpi_online_riders')}
 		</p>
 		<p class="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1">{formatDigits(stats.online_drivers)}</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -67,9 +67,9 @@
 			? 'ring-2 ring-amber-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">{isBn ? 'ব্যস্ত রাইডার' : 'Busy Riders'}</p>
+		<p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">{t('busy_riders')}</p>
 		<p class="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono mt-1">{formatDigits(stats.busy_drivers)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? 'ট্রিপ/ডেলিভারিতে আছে' : 'On trip / delivery'}</p>
+		<p class="text-[10px] text-slate-500 dark:text-slate-400">{t('on_trip_delivery')}</p>
 	</button>
 
 	<button
@@ -83,7 +83,7 @@
 			? 'ring-2 ring-[#5B4DFF] ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি অর্ডার' : 'Unassigned Orders'}</p>
+		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_orders')}</p>
 		<p class="text-2xl font-black text-[#5B4DFF] dark:text-indigo-400 font-mono mt-1">{formatDigits(stats.unassigned_orders)}</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeOrders)}` : `In flight: ${activeOrders}`}</p>
 	</button>
@@ -99,7 +99,7 @@
 			? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি রাইড' : 'Unassigned Rides'}</p>
+		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_rides')}</p>
 		<p class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono mt-1">{formatDigits(stats.unassigned_rides)}</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeRides)}` : `In flight: ${activeRides}`}</p>
 	</button>
@@ -115,7 +115,7 @@
 			? 'ring-2 ring-rose-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{isBn ? 'অ্যাসাইন বাকি পার্সেল' : 'Unassigned Parcels'}</p>
+		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_parcels')}</p>
 		<p class="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono mt-1">{formatDigits(stats.unassigned_parcels)}</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeParcels)}` : `In flight: ${activeParcels}`}</p>
 	</button>

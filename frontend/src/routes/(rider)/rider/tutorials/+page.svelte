@@ -70,13 +70,13 @@
 	function getCategoryLabel(cat: string): string {
 		switch (cat.toLowerCase()) {
 			case 'operations':
-				return isBn ? 'ডেলিভারি ট্রিপ ও নেভিগেশন' : 'Delivery & Navigation';
+				return t('delivery_navigation');
 			case 'finance':
-				return isBn ? 'ক্যাশ ইন হ্যান্ড ও ডিপোজিট' : 'Cash & Cashout';
+				return t('cash_cashout');
 			case 'features':
-				return isBn ? 'বোনাস ও ডেইলি কোয়েস্ট' : 'Quests & Bonuses';
+				return t('quests_bonuses');
 			case 'safety':
-				return isBn ? 'নিরাপত্তা ও হেলমেট রুলস' : 'Safety & Regulations';
+				return t('safety_regulations');
 			default:
 				return cat.charAt(0).toUpperCase() + cat.slice(1);
 		}
@@ -135,19 +135,17 @@
 		<div class="relative z-10 space-y-2 max-w-xl">
 			<div class="flex items-center gap-2">
 				<Badge class="bg-white/20 text-white border-0 text-xs font-semibold backdrop-blur-xs">
-					{isBn ? 'রাইডার একাডেমি' : 'Rider Academy'}
+					{t('rider_academy')}
 				</Badge>
 				<span class="text-xs text-white/80 flex items-center gap-1">
-					<Sparkles class="w-3.5 h-3.5" /> {isBn ? 'মাইক্রো-লার্নিং হাব' : 'Micro-Learning'}
+					<Sparkles class="w-3.5 h-3.5" /> {t('microlearning')}
 				</span>
 			</div>
 			<h1 class="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
-				{isBn ? 'দৈনিক ইনকাম বাড়ানোর সহজ গাইড' : 'Boost Your Daily Delivery Earnings'}
+				{t('boost_your_daily_delivery_earnings')}
 			</h1>
 			<p class="text-xs md:text-sm text-white/90 leading-relaxed">
-				{isBn
-					? 'কীভাবে ট্রিপ একসেপ্ট করবেন, পিক আওয়ার বোনাস ক্লেইম করবেন এবং ক্যাশ ইন হ্যান্ড লিমিট নিরাপদে জমা দেবেন তার বাস্তব ভিডিও।'
-					: 'Watch quick 2-minute video guides on accepting runs, claiming peak hour multipliers and zero-fee cash deposits.'}
+				{t('watch_quick_2minute_video_guides_on_accepting_runs')}
 			</p>
 		</div>
 
@@ -163,7 +161,7 @@
 			<Search class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
 			<Input
 				bind:value={searchQuery}
-				placeholder={isBn ? 'যে বিষয়ে ভিডিও দেখতে চান তা সার্চ করুন...' : 'Search tutorial topics...'}
+				placeholder={t('search_tutorial_topics')}
 				class="pl-10 text-xs h-10 rounded-2xl bg-card border-border/60 shadow-xs"
 			/>
 		</div>
@@ -173,31 +171,31 @@
 				class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'all' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 				onclick={() => (selectedCategory = 'all')}
 			>
-				{isBn ? 'সকল ভিডিও' : 'All Guides'}
+				{t('all_guides')}
 			</button>
 			<button
 				class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'operations' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 				onclick={() => (selectedCategory = 'operations')}
 			>
-				{isBn ? 'ডেলিভারি ট্রিপ' : 'Delivery Runs'}
+				{t('delivery_runs')}
 			</button>
 			<button
 				class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'finance' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 				onclick={() => (selectedCategory = 'finance')}
 			>
-				{isBn ? 'ক্যাশ ও ডিপোজিট' : 'Cash & Deposit'}
+				{t('cash_deposit')}
 			</button>
 			<button
 				class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'features' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 				onclick={() => (selectedCategory = 'features')}
 			>
-				{isBn ? 'বোনাস ও কোয়েস্ট' : 'Bonus & Quests'}
+				{t('bonus_quests')}
 			</button>
 			<button
 				class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'safety' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 				onclick={() => (selectedCategory = 'safety')}
 			>
-				{isBn ? 'নিরাপত্তা' : 'Safety'}
+				{t('safety')}
 			</button>
 		</div>
 	</div>
@@ -206,21 +204,21 @@
 	{#if loading}
 		<div class="py-16 text-center text-muted-foreground space-y-2">
 			<RefreshCw class="w-8 h-8 animate-spin mx-auto text-emerald-600 opacity-60" />
-			<p class="text-sm">{isBn ? 'রাইডার ভিডিও লোড হচ্ছে...' : 'Loading tutorials...'}</p>
+			<p class="text-sm">{t('loading_tutorials')}</p>
 		</div>
 	{:else if filteredTutorials.length === 0}
 		<div class="py-16 text-center border border-dashed border-border/60 rounded-3xl bg-muted/20 space-y-3">
 			<Video class="w-12 h-12 text-muted-foreground mx-auto opacity-40" />
 			<div class="space-y-1">
 				<h3 class="font-medium text-foreground">
-					{isBn ? 'কোনো ভিডিও টিউটোরিয়াল পাওয়া যায়নি' : 'No video guides found'}
+					{t('no_video_guides_found')}
 				</h3>
 				<p class="text-xs text-muted-foreground max-w-sm mx-auto">
-					{isBn ? 'অন্য কোনো বিষয় লিখে অনুসন্ধান করুন।' : 'Try searching for another topic.'}
+					{t('try_searching_for_another_topic')}
 				</p>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => { selectedCategory = 'all'; searchQuery = ''; }}>
-				{isBn ? 'সব গাইড দেখুন' : 'Show All'}
+				{t('show_all')}
 			</Button>
 		</div>
 	{:else}
@@ -252,7 +250,7 @@
 						{#if tut.is_featured}
 							<div class="absolute top-2.5 left-2.5 bg-amber-500 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
 								<Sparkles class="w-3 h-3 fill-white" />
-								<span>{isBn ? 'জরুরি গাইড' : 'RECOMMENDED'}</span>
+								<span>{t('recommended')}</span>
 							</div>
 						{/if}
 					</div>
@@ -336,7 +334,7 @@
 							</Badge>
 							<span class="text-xs text-muted-foreground flex items-center gap-1">
 								<Eye class="w-3.5 h-3.5" />
-								{formatNumber(activeVideo.views_count)} {isBn ? 'বার দেখা হয়েছে' : 'views'}
+								{formatNumber(activeVideo.views_count)} {t('views')}
 							</span>
 						</div>
 						<h2 class="text-base md:text-lg font-bold text-foreground">
@@ -360,7 +358,7 @@
 					<div class="p-3.5 bg-muted/40 rounded-2xl border border-border/50 space-y-2">
 						<span class="text-xs font-bold text-foreground flex items-center gap-1.5">
 							<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-							{isBn ? 'রাইডারের যা মনে রাখা জরুরি:' : 'Key Rules & Takeaways:'}
+							{t('key_rules_takeaways')}
 						</span>
 						<ul class="space-y-1.5 text-xs text-muted-foreground">
 							{#each isBn ? activeVideo.key_takeaways_bn || activeVideo.key_takeaways || [] : activeVideo.key_takeaways || [] as point}
@@ -376,7 +374,7 @@
 				<!-- Modal Footer with CTA Button -->
 				<div class="flex items-center justify-between pt-2 border-t border-border/40">
 					<Button variant="outline" size="sm" onclick={() => (activeVideo = null)}>
-						{isBn ? 'বন্ধ করুন' : 'Close'}
+						{t('close')}
 					</Button>
 
 					{#if activeVideo.action_url}

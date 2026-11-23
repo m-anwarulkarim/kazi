@@ -6,7 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import { FlaskConical, Plus, Pause, Play } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n';
+	import { i18n, t} from '$lib/i18n';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -27,7 +27,7 @@
 			type: 'ab_test'
 		});
 		if (res.success) {
-			toast.success(isBn ? 'নতুন A/B এক্সপেরিমেন্ট চালু হয়েছে!' : 'New A/B experiment launched!');
+			toast.success(t('new_ab_experiment_launched'));
 			name = '';
 			description = '';
 			await loadExp();
@@ -51,19 +51,17 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'A/B এক্সপেরিমেন্ট' : 'A/B Experiments'} | KAZI Admin</title>
+	<title>{t('ab_experiments')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto space-y-6">
 	<div>
 		<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 			<FlaskConical class="w-6 h-6 text-[#5B4DFF]" />
-			{isBn ? 'জিও A/B টেস্টিং ও এক্সপেরিমেন্ট' : 'Geo A/B Testing & Experiments'}
+			{t('geo_ab_testing_experiments')}
 		</h1>
 		<p class="text-xs text-slate-500 mt-1">
-			{isBn
-				? 'ডেলিভারি ফি, চেকআউট ফ্লো ও প্রমোশনের কনভার্শন টেস্ট পরিচালনা করুন'
-				: 'Run conversion experiments on delivery fees, checkout flows, and promotions'}
+			{t('run_conversion_experiments_on_delivery_fees_checko')}
 		</p>
 	</div>
 
@@ -71,12 +69,12 @@
 		<CardContent class="p-4 flex flex-wrap gap-2">
 			<input
 				bind:value={name}
-				placeholder={isBn ? 'এক্সপেরিমেন্টের নাম (যেমন: Free Delivery Banner Test)' : 'Experiment name (e.g. Free Delivery Banner Test)'}
+				placeholder={t('experiment_name_eg_free_delivery_banner_test')}
 				class="flex-1 min-w-[200px] h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 			/>
 			<input
 				bind:value={description}
-				placeholder={isBn ? 'সংক্ষিপ্ত বিবরণ' : 'Short description'}
+				placeholder={t('short_description')}
 				class="flex-1 min-w-[200px] h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 			/>
 			<Button
@@ -84,7 +82,7 @@
 				class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4d3ee0] text-white text-xs font-bold cursor-pointer"
 			>
 				<Plus class="w-4 h-4 mr-1" />
-				{isBn ? 'চালু করুন' : 'Launch'}
+				{t('launch')}
 			</Button>
 		</CardContent>
 	</Card>
@@ -97,10 +95,10 @@
 						<div class="flex items-center gap-2">
 							<h3 class="font-bold text-sm text-slate-900">{exp.name}</h3>
 							<Badge class={exp.status === 'running' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}>
-								{exp.status === 'running' ? (isBn ? 'চলমান' : 'Running') : (isBn ? 'পজ' : 'Paused')}
+								{exp.status === 'running' ? (t('running')) : (t('mads_status_paused'))}
 							</Badge>
 						</div>
-						<p class="text-xs text-slate-500 mt-0.5">{exp.description || (isBn ? 'কন্ট্রোল (৫০%) বনাম ভ্যারিয়েন্ট A (৫০%)' : 'Control (50%) vs Variant A (50%)')}</p>
+						<p class="text-xs text-slate-500 mt-0.5">{exp.description || (t('control_50_vs_variant_a_50'))}</p>
 					</div>
 					<Button
 						size="sm"
@@ -110,10 +108,10 @@
 					>
 						{#if exp.status === 'running'}
 							<Pause class="w-3.5 h-3.5 mr-1" />
-							{isBn ? 'পজ' : 'Pause'}
+							{t('mads_btn_pause')}
 						{:else}
 							<Play class="w-3.5 h-3.5 mr-1" />
-							{isBn ? 'চালু' : 'Start'}
+							{t('start')}
 						{/if}
 					</Button>
 				</CardContent>

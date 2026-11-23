@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Briefcase, Check, Home, MapPin, Plus, RefreshCw, Trash2, X } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -41,10 +42,10 @@
 		<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-3">
 			<div>
 				<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-					{isBn ? 'সংরক্ষিত ঠিকানাসমূহ' : 'Saved Addresses'}
+					{t('saved_addresses')}
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn ? 'অর্ডারের সময় দ্রুততম ডেলিভারির জন্য আপনার বাসা ও অফিসের ঠিকানা সেভ রাখুন।' : 'Save your home and office locations for instant one-click ordering.'}
+					{t('save_your_home_and_office_locations_for_instant_on')}
 				</p>
 			</div>
 
@@ -55,10 +56,10 @@
 			>
 				{#if showAddAddress}
 					<X class="w-3.5 h-3.5" />
-					<span>{isBn ? 'বাতিল' : 'Cancel'}</span>
+					<span>{t('cancel')}</span>
 				{:else}
 					<Plus class="w-3.5 h-3.5" />
-					<span>{isBn ? '+ নতুন ঠিকানা যোগ' : '+ Add New Address'}</span>
+					<span>{t('add_new_address')}</span>
 				{/if}
 			</Button>
 		</div>
@@ -67,14 +68,14 @@
 		{#if showAddAddress}
 			<div class="p-4 sm:p-5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-4">
 				<h3 class="text-xs font-extrabold text-[#00EB79] uppercase tracking-wider">
-					{isBn ? 'নতুন ডেলিভারি ঠিকানা ফরম' : 'Add New Delivery Address'}
+					{t('add_new_delivery_address')}
 				</h3>
 
 				<form onsubmit={(e) => { e.preventDefault(); handleAddAddress(); }} class="space-y-3.5">
 					<!-- Label selector -->
 					<div>
 						<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-							{isBn ? 'ঠিকানার ধরন' : 'Address Type'}
+							{t('address_type')}
 						</span>
 						<div class="flex items-center gap-2 flex-wrap">
 							{#each ['Home', 'Work', 'Other'] as lbl}
@@ -85,7 +86,7 @@
 										? 'bg-[#00EB79] text-[#04110D] shadow-2xs font-extrabold'
 										: 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'}"
 								>
-									{lbl === 'Home' ? (isBn ? 'বাসা (Home)' : 'Home') : lbl === 'Work' ? (isBn ? 'অফিস (Work)' : 'Work') : (isBn ? 'অন্যান্য (Other)' : 'Other')}
+									{lbl === 'Home' ? (t('home')) : lbl === 'Work' ? (t('work')) : (t('other'))}
 								</button>
 							{/each}
 						</div>
@@ -94,13 +95,13 @@
 					<!-- Detailed Address Line -->
 					<div>
 						<label for="addr-line" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-							{isBn ? 'বিস্তারিত ঠিকানা (বাড়ি, রোড, এলাকা)' : 'Detailed Address (House, Road, Area)'}
+							{t('detailed_address_house_road_area')}
 						</label>
 						<input
 							id="addr-line"
 							type="text"
 							bind:value={newAddressLine}
-							placeholder={isBn ? "যেমন: বাড়ি ৪৫, রোড ৮, ধানমন্ডি, ঢাকা" : "e.g. House 45, Road 8, Dhanmondi, Dhaka"}
+							placeholder={t('eg_house_45_road_8_dhanmondi_dhaka')}
 							class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 						/>
 					</div>
@@ -108,13 +109,13 @@
 					<!-- Delivery Notes -->
 					<div>
 						<label for="addr-inst" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-							{isBn ? 'ডেলিভারি রাইডারের জন্য নোট (ঐচ্ছিক)' : 'Delivery Instructions for Rider (Optional)'}
+							{t('delivery_instructions_for_rider_optional')}
 						</label>
 						<input
 							id="addr-inst"
 							type="text"
 							bind:value={newInstructions}
-							placeholder={isBn ? "যেমন: লিফটের ৪, ডোরবেল বাজান" : "e.g. Lift 4, please ring the bell"}
+							placeholder={t('eg_lift_4_please_ring_the_bell')}
 							class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 						/>
 					</div>
@@ -128,7 +129,7 @@
 							class="w-4 h-4 rounded border-slate-300 text-[#00EB79] focus:ring-[#00EB79]"
 						/>
 						<label for="addr-default" class="text-xs text-slate-600 dark:text-slate-400 font-medium">
-							{isBn ? 'এটি আমার প্রাইমারি ডেলিভারি ঠিকানা হিসেবে নির্ধারণ করুন' : 'Set as my primary delivery address'}
+							{t('set_as_my_primary_delivery_address')}
 						</label>
 					</div>
 
@@ -140,9 +141,9 @@
 						>
 							{#if savingAddress}
 								<RefreshCw class="w-3.5 h-3.5 animate-spin mr-1.5" />
-								<span>{isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...'}</span>
+								<span>{t('saving')}</span>
 							{:else}
-								<span>{isBn ? 'ঠিকানা সেভ করুন' : 'Save Address'}</span>
+								<span>{t('save_address')}</span>
 							{/if}
 						</Button>
 						<Button
@@ -151,7 +152,7 @@
 							class="text-xs h-10 px-4 rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 cursor-pointer"
 							onclick={() => (showAddAddress = false)}
 						>
-							{isBn ? 'বাতিল' : 'Cancel'}
+							{t('cancel')}
 						</Button>
 					</div>
 				</form>
@@ -164,16 +165,16 @@
 				<div class="col-span-full py-12 text-center space-y-3">
 					<MapPin class="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
 					<div class="text-sm font-bold text-slate-700 dark:text-slate-300">
-						{isBn ? 'কোনো ঠিকানা সংরক্ষিত নেই' : 'No saved addresses yet'}
+						{t('no_saved_addresses_yet')}
 					</div>
 					<p class="text-xs text-slate-400">
-						{isBn ? 'অর্ডারের সময় দ্রুত ডেলিভারির জন্য আপনার ঠিকানা সেভ রাখুন।' : 'Save your delivery addresses for quick and convenient orders.'}
+						{t('save_your_delivery_addresses_for_quick_and_conveni')}
 					</p>
 					<Button
 						class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 mt-1 cursor-pointer"
 						onclick={() => (showAddAddress = true)}
 					>
-						{isBn ? '+ প্রথম ঠিকানা যোগ করুন' : '+ Add First Address'}
+						{t('add_first_address')}
 					</Button>
 				</div>
 			{/if}
@@ -193,14 +194,14 @@
 									{/if}
 								</div>
 								<span class="font-black text-xs text-slate-900 dark:text-white">
-									{addr.label === 'Home' ? (isBn ? 'বাসা' : 'Home') : addr.label === 'Work' ? (isBn ? 'অফিস' : 'Work') : (isBn ? 'অন্যান্য' : 'Other')}
+									{addr.label === 'Home' ? (t('home')) : addr.label === 'Work' ? (t('work')) : (t('other'))}
 								</span>
 							</div>
 
 							{#if addr.is_default}
 								<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
 									<Check class="w-3 h-3 stroke-[3]" />
-									<span>{isBn ? 'ডিফল্ট' : 'Default'}</span>
+									<span>{t('default')}</span>
 								</span>
 							{/if}
 						</div>
@@ -211,7 +212,7 @@
 
 						{#if addr.delivery_instructions}
 							<p class="text-[11px] text-slate-400 italic">
-								{isBn ? 'নোট' : 'Note'}: {addr.delivery_instructions}
+								{t('note_33')}: {addr.delivery_instructions}
 							</p>
 						{/if}
 					</div>
@@ -221,10 +222,10 @@
 							type="button"
 							onclick={() => handleDeleteAddress(addr.id)}
 							class="text-[11px] font-bold text-rose-500 hover:text-rose-700 flex items-center gap-1 cursor-pointer transition-colors p-1"
-							title={isBn ? "ঠিকানা মুছুন" : "Delete address"}
+							title={t('delete_address')}
 						>
 							<Trash2 class="w-3.5 h-3.5" />
-							<span>{isBn ? 'ডিলিট' : 'Delete'}</span>
+							<span>{t('delete')}</span>
 						</button>
 					</div>
 				</div>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -72,17 +72,17 @@
 		const bn = i18n.isBangla;
 		switch (s) {
 			case 'placed':
-				return { text: bn ? 'পিকআপের অপেক্ষায়' : 'Awaiting Pickup', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+				return { text: t('awaiting_pickup'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
 			case 'rider_assigned':
-				return { text: bn ? 'পিকআপে যাচ্ছেন' : 'Heading to Pickup', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+				return { text: t('heading_to_pickup'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
 			case 'picked_up':
-				return { text: bn ? 'পিকআপ সম্পন্ন' : 'Picked Up', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+				return { text: t('status_picked_up'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
 			case 'in_transit':
-				return { text: bn ? 'ডেলিভারির পথে' : 'In Transit', cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+				return { text: t('admin_courier_in_transit'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
 			case 'delivered':
-				return { text: bn ? 'ডেলিভারি সম্পন্ন' : 'Delivered', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+				return { text: t('status_delivered'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'cancelled':
-				return { text: bn ? 'বাতিল' : 'Cancelled', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+				return { text: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
 			default:
 				return { text: s, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 		}
@@ -101,7 +101,7 @@
 			if (histRes.success && Array.isArray(histRes.data)) historyParcels = histRes.data;
 			onCountChange?.({ active: activeParcels.length, available: availableParcels.length });
 		} catch {
-			if (!silent) toast.error(i18n.isBangla ? 'পার্সেল তথ্য লোড করা যায়নি' : 'Failed to load parcel jobs');
+			if (!silent) toast.error(t('failed_to_load_parcel_jobs'));
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -110,17 +110,17 @@
 
 	async function acceptParcel(id: string) {
 		if (!isOnline) {
-			toast.error(i18n.isBangla ? 'পার্সেল গ্রহণ করতে প্রথমে অনলাইন হোন' : 'Go online first to accept parcel jobs');
+			toast.error(t('go_online_first_to_accept_parcel_jobs'));
 			return;
 		}
 		acceptingId = id;
 		try {
 			const res = await api.post(`/verticals/drivers/parcels/${id}/accept`, {});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'পার্সেল পিকআপ গ্রহণ করেছেন! প্রেরকের ঠিকানায় যান।' : 'Parcel pickup accepted! Head to sender location.');
+				toast.success(t('parcel_pickup_accepted_head_to_sender_location'));
 				await loadAll(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'পার্সেল গ্রহণ করা যায়নি' : 'Could not accept parcel'));
+				toast.error(res.message || res.error || (t('could_not_accept_parcel')));
 				await loadAll(true);
 			}
 		} finally {
@@ -136,7 +136,7 @@
 		if (status === 'picked_up') {
 			const pin = (pinInputs[parcel.id] || '').trim();
 			if (pin.length < 4) {
-				toast.error(i18n.isBangla ? 'পিকআপ নিশ্চিত করতে প্রেরকের ৪-ডিজিট পিন দিন' : 'Enter the sender 4-digit pickup PIN');
+				toast.error(t('enter_the_sender_4digit_pickup_pin'));
 				return;
 			}
 			payload.pin = pin;
@@ -144,7 +144,7 @@
 		if (status === 'delivered') {
 			const otp = (otpInputs[parcel.id] || '').trim();
 			if (otp.length < 4) {
-				toast.error(i18n.isBangla ? 'ডেলিভারি সম্পন্ন করতে প্রাপকের ৪-ডিজিট ওটিপি দিন' : 'Enter the recipient 4-digit delivery OTP');
+				toast.error(t('enter_the_recipient_4digit_delivery_otp'));
 				return;
 			}
 			payload.otp = otp;
@@ -155,10 +155,10 @@
 			const res = await api.put(`/verticals/parcels/${parcel.id}/status`, payload);
 			if (res.success) {
 				if (status === 'picked_up') {
-					toast.success(i18n.isBangla ? 'পিকআপ পিন যাচাই সম্পন্ন! এখন প্রাপকের ঠিকানায় রওনা দিন।' : 'Pickup PIN verified! Head to recipient address.');
+					toast.success(t('pickup_pin_verified_head_to_recipient_address'));
 					pinInputs[parcel.id] = '';
 				} else if (status === 'in_transit') {
-					toast.success(i18n.isBangla ? 'পার্সেল পথে আছে হিসেবে আপডেট হয়েছে।' : 'Parcel marked as in transit.');
+					toast.success(t('parcel_marked_as_in_transit'));
 				} else if (status === 'delivered') {
 					toast.success(
 						i18n.isBangla
@@ -167,11 +167,11 @@
 					);
 					otpInputs[parcel.id] = '';
 				} else {
-					toast.info(i18n.isBangla ? 'পার্সেল বাতিল করা হয়েছে' : 'Parcel cancelled');
+					toast.info(t('parcel_cancelled'));
 				}
 				await loadAll(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+				toast.error(res.message || res.error || (t('update_failed')));
 			}
 		} finally {
 			updatingId = null;
@@ -193,10 +193,10 @@
 	<div class="flex items-center justify-between flex-wrap gap-2">
 		<div class="flex items-center gap-2">
 			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold">
-				{i18n.isBangla ? 'সক্রিয় পার্সেল:' : 'Active Parcels:'} {formatNumber(activeParcels.length)}
+				{t('active_parcels')} {formatNumber(activeParcels.length)}
 			</Badge>
 			<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-xs font-bold">
-				{i18n.isBangla ? 'নতুন পিকআপ:' : 'Available Pickups:'} {formatNumber(availableParcels.length)}
+				{t('available_pickups')} {formatNumber(availableParcels.length)}
 			</Badge>
 		</div>
 		<div class="flex items-center gap-2">
@@ -207,7 +207,7 @@
 				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
 			>
 				<History class="w-3.5 h-3.5 mr-1.5" />
-				{i18n.isBangla ? 'হিস্ট্রি' : 'History'} ({formatNumber(historyParcels.length)})
+				{t('history')} ({formatNumber(historyParcels.length)})
 			</Button>
 			<Button
 				variant="outline"
@@ -217,7 +217,7 @@
 				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 		</div>
 	</div>
@@ -225,14 +225,14 @@
 	{#if loading}
 		<div class="py-12 text-center bg-white rounded-3xl border border-slate-200/80">
 			<Loader2 class="w-7 h-7 animate-spin text-emerald-600 mx-auto" />
-			<p class="text-xs text-slate-500 mt-2">{i18n.isBangla ? 'পার্সেল জব লোড হচ্ছে...' : 'Loading parcel jobs...'}</p>
+			<p class="text-xs text-slate-500 mt-2">{t('loading_parcel_jobs')}</p>
 		</div>
 	{:else}
 		{#if activeParcels.length > 0}
 			<div class="space-y-4">
 				<h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
 					<Truck class="w-4 h-4 text-emerald-600" />
-					<span>{i18n.isBangla ? 'আপনার চলমান পার্সেল ডেলিভারি' : 'Your Active Parcel Deliveries'} ({formatNumber(activeParcels.length)})</span>
+					<span>{t('your_active_parcel_deliveries')} ({formatNumber(activeParcels.length)})</span>
 				</h3>
 
 				{#each activeParcels as p}
@@ -247,15 +247,15 @@
 								{/if}
 								{#if p.is_fragile}
 									<Badge class="bg-rose-50 text-rose-600 border-rose-200 text-[10px] font-bold">
-										<AlertTriangle class="w-3 h-3 mr-1" /> {i18n.isBangla ? 'ভঙ্গুর' : 'Fragile'}
+										<AlertTriangle class="w-3 h-3 mr-1" /> {t('fragile')}
 									</Badge>
 								{/if}
 							</div>
 							<div class="flex items-center gap-3 text-xs">
-								<span class="font-black text-emerald-600 font-mono">{i18n.isBangla ? 'আয়:' : 'Fee:'} {formatBDT(p.delivery_fee)}</span>
+								<span class="font-black text-emerald-600 font-mono">{t('fee_15')} {formatBDT(p.delivery_fee)}</span>
 								{#if Number(p.cod_amount) > 0}
 									<Badge class="bg-amber-100 text-amber-800 border-amber-200 font-mono font-black">
-										<Banknote class="w-3 h-3 mr-1" /> {i18n.isBangla ? 'ক্যাশ সংগ্রহ:' : 'Collect COD:'} {formatBDT(p.cod_amount)}
+										<Banknote class="w-3 h-3 mr-1" /> {t('collect_cod')} {formatBDT(p.cod_amount)}
 									</Badge>
 								{/if}
 							</div>
@@ -264,7 +264,7 @@
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
 							<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-start justify-between gap-2">
 								<div>
-									<p class="text-[10px] font-bold text-slate-500 uppercase">{i18n.isBangla ? 'পিকআপ (প্রেরক)' : 'Pickup (Sender)'}</p>
+									<p class="text-[10px] font-bold text-slate-500 uppercase">{t('pickup_sender')}</p>
 									<p class="font-bold text-slate-900 mt-0.5">{p.sender_name}</p>
 									<p class="text-slate-600 mt-0.5 flex items-start gap-1">
 										<MapPin class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" /> {p.pickup_address}
@@ -272,14 +272,14 @@
 								</div>
 								{#if p.sender_phone}
 									<a href="tel:{p.sender_phone}" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold inline-flex items-center gap-1 shrink-0">
-										<Phone class="w-3 h-3" /> {i18n.isBangla ? 'কল' : 'Call'}
+										<Phone class="w-3 h-3" /> {t('call')}
 									</a>
 								{/if}
 							</div>
 
 							<div class="p-3.5 rounded-2xl bg-emerald-50/40 border border-emerald-200/70 flex items-start justify-between gap-2">
 								<div>
-									<p class="text-[10px] font-bold text-emerald-700 uppercase">{i18n.isBangla ? 'ডেলিভারি (প্রাপক)' : 'Delivery (Recipient)'}</p>
+									<p class="text-[10px] font-bold text-emerald-700 uppercase">{t('delivery_recipient')}</p>
 									<p class="font-bold text-slate-900 mt-0.5">{p.receiver_name}</p>
 									<p class="text-slate-600 mt-0.5 flex items-start gap-1">
 										<MapPin class="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" /> {p.dropoff_address}
@@ -287,7 +287,7 @@
 								</div>
 								{#if p.receiver_phone}
 									<a href="tel:{p.receiver_phone}" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold inline-flex items-center gap-1 shrink-0">
-										<Phone class="w-3 h-3" /> {i18n.isBangla ? 'কল' : 'Call'}
+										<Phone class="w-3 h-3" /> {t('call')}
 									</a>
 								{/if}
 							</div>
@@ -297,13 +297,13 @@
 							<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
 								<div class="flex items-center gap-1.5 text-xs font-bold text-amber-800 shrink-0">
 									<KeyRound class="w-4 h-4" />
-									{i18n.isBangla ? 'প্রেরকের ৪-ডিজিট পিকআপ পিন:' : 'Sender 4-digit Pickup PIN:'}
+									{t('sender_4digit_pickup_pin')}
 								</div>
 								<input
 									bind:value={pinInputs[p.id]}
 									maxlength="4"
 									inputmode="numeric"
-									placeholder={i18n.isBangla ? '৪-ডিজিট পিন' : '4-digit PIN'}
+									placeholder={t('4digit_pin')}
 									class="h-10 px-3 rounded-xl border border-amber-200 bg-white font-mono font-black tracking-[0.25em] text-center text-sm sm:w-36"
 								/>
 								<Button
@@ -311,7 +311,7 @@
 									disabled={updatingId === p.id}
 									class="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
 								>
-									{i18n.isBangla ? 'পিকআপ কনফার্ম করুন' : 'Confirm Pickup'}
+									{t('confirm_pickup')}
 								</Button>
 								<Button
 									variant="outline"
@@ -320,7 +320,7 @@
 									disabled={updatingId === p.id}
 									class="h-10 rounded-xl border-rose-200 text-rose-600 text-xs font-bold cursor-pointer"
 								>
-									<XCircle class="w-3.5 h-3.5 mr-1" /> {i18n.isBangla ? 'বাতিল' : 'Cancel'}
+									<XCircle class="w-3.5 h-3.5 mr-1" /> {t('cancel')}
 								</Button>
 							</div>
 						{:else if p.status === 'picked_up' || p.status === 'in_transit'}
@@ -332,18 +332,18 @@
 										disabled={updatingId === p.id}
 										class="h-10 rounded-xl border-emerald-200 text-emerald-700 text-xs font-bold cursor-pointer"
 									>
-										<Truck class="w-3.5 h-3.5 mr-1.5" /> {i18n.isBangla ? 'পথে আছি' : 'Mark In Transit'}
+										<Truck class="w-3.5 h-3.5 mr-1.5" /> {t('mark_in_transit')}
 									</Button>
 								{/if}
 								<div class="flex items-center gap-1.5 text-xs font-bold text-emerald-800 shrink-0">
 									<ShieldCheck class="w-4 h-4" />
-									{i18n.isBangla ? 'প্রাপকের ৪-ডিজিট ওটিপি:' : 'Recipient 4-digit OTP:'}
+									{t('recipient_4digit_otp')}
 								</div>
 								<input
 									bind:value={otpInputs[p.id]}
 									maxlength="4"
 									inputmode="numeric"
-									placeholder={i18n.isBangla ? '৪-ডিজিট ওটিপি' : '4-digit OTP'}
+									placeholder={t('4digit_otp')}
 									class="h-10 px-3 rounded-xl border border-emerald-200 bg-white font-mono font-black tracking-[0.25em] text-center text-sm sm:w-36"
 								/>
 								<Button
@@ -351,7 +351,7 @@
 									disabled={updatingId === p.id}
 									class="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
 								>
-									<CheckCircle2 class="w-4 h-4 mr-1.5" /> {i18n.isBangla ? 'ডেলিভারি সম্পন্ন' : 'Complete Delivery'}
+									<CheckCircle2 class="w-4 h-4 mr-1.5" /> {t('complete_delivery_btn')}
 								</Button>
 							</div>
 						{/if}
@@ -363,17 +363,17 @@
 		<div class="space-y-3">
 			<h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
 				<Package class="w-4 h-4 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'কাছাকাছি নতুন পার্সেল পিকআপ' : 'Nearby Parcel Pickups'} ({formatNumber(availableParcels.length)})</span>
+				<span>{t('nearby_parcel_pickups')} ({formatNumber(availableParcels.length)})</span>
 			</h3>
 
 			{#if availableParcels.length === 0}
 				<div class="bg-white rounded-3xl border border-slate-200/80 p-10 text-center space-y-2">
 					<Package class="w-9 h-9 text-slate-300 mx-auto" />
 					<p class="text-sm font-bold text-slate-700">
-						{i18n.isBangla ? 'এখন কোনো নতুন পার্সেল পিকআপ রিকোয়েস্ট নেই' : 'No new parcel pickup requests right now'}
+						{t('no_new_parcel_pickup_requests_right_now')}
 					</p>
 					<p class="text-xs text-slate-500">
-						{i18n.isBangla ? 'কাস্টমার বা মার্চেন্ট পার্সেল বুক করলেই এখানে চলে আসবে।' : 'New customer and merchant parcel requests will appear here automatically.'}
+						{t('new_customer_and_merchant_parcel_requests_will_app')}
 					</p>
 				</div>
 			{:else}
@@ -386,11 +386,11 @@
 										<span class="font-mono text-xs font-black text-[#5B4DFF]">#{p.tracking_code}</span>
 										<Badge variant="outline" class="text-[10px] uppercase">{p.parcel_category} · {p.weight_kg}kg</Badge>
 										{#if p.is_fragile}
-											<Badge class="bg-rose-50 text-rose-600 border-rose-200 text-[10px]">{i18n.isBangla ? 'ভঙ্গুর' : 'Fragile'}</Badge>
+											<Badge class="bg-rose-50 text-rose-600 border-rose-200 text-[10px]">{t('fragile')}</Badge>
 										{/if}
 									</div>
 									<p class="text-[11px] text-slate-500 mt-1">
-										{i18n.isBangla ? 'প্রেরক:' : 'Sender:'} <b>{p.sender_name}</b> → {i18n.isBangla ? 'প্রাপক:' : 'Receiver:'} <b>{p.receiver_name}</b>
+										{t('sender')} <b>{p.sender_name}</b> → {t('receiver')} <b>{p.receiver_name}</b>
 									</p>
 								</div>
 								<div class="text-right shrink-0">
@@ -418,11 +418,11 @@
 								class="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
 							>
 								{#if acceptingId === p.id}
-									<Loader2 class="w-4 h-4 mr-1.5 animate-spin" /> {i18n.isBangla ? 'গ্রহণ হচ্ছে...' : 'Accepting...'}
+									<Loader2 class="w-4 h-4 mr-1.5 animate-spin" /> {t('accepting')}
 								{:else if !isOnline}
-									{i18n.isBangla ? 'অনলাইন হয়ে গ্রহণ করুন' : 'Go Online to Accept'}
+									{t('go_online_to_accept')}
 								{:else}
-									<CheckCircle2 class="w-4 h-4 mr-1.5" /> {i18n.isBangla ? 'পার্সেল গ্রহণ করুন' : 'Accept Pickup'}
+									<CheckCircle2 class="w-4 h-4 mr-1.5" /> {t('accept_pickup')}
 								{/if}
 							</Button>
 						</div>
@@ -434,11 +434,11 @@
 		{#if showHistory}
 			<div class="space-y-2.5 pt-2">
 				<h3 class="text-xs font-black text-slate-500 uppercase tracking-wider">
-					{i18n.isBangla ? 'সম্পন্ন পার্সেল হিস্ট্রি' : 'Completed Parcel History'}
+					{t('completed_parcel_history')}
 				</h3>
 				{#if historyParcels.length === 0}
 					<div class="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-xs text-slate-500">
-						{i18n.isBangla ? 'এখনও কোনো পার্সেল হিস্ট্রি নেই' : 'No completed parcels yet'}
+						{t('no_completed_parcels_yet')}
 					</div>
 				{:else}
 					{#each historyParcels as h}

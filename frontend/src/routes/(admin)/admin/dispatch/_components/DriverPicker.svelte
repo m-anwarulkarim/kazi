@@ -4,7 +4,7 @@
 	import { dispatchApi } from '../_lib/http';
 	import { driverCapacityLabel, driverStatusColor, driverStatusLabel, driverWorkload, extractErrorMessage, formatDigits, locationAgeLabel, localizedMessage } from '../_lib/helpers';
 	import type { DispatchDriver, EntityType } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -66,7 +66,7 @@
 			usingFallback = false;
 		} catch (err) {
 			if (id !== seq) return;
-			loadError = extractErrorMessage(err, isBn ? 'রাইডারদের তালিকা লোড করা যায়নি' : 'Could not load riders');
+			loadError = extractErrorMessage(err, t('could_not_load_riders'));
 			// degrade gracefully: workload-sorted overview list without distance
 			list = [...fallbackDrivers].sort((a, b) => driverWorkload(a) - driverWorkload(b));
 			usingFallback = true;
@@ -169,7 +169,7 @@
 	onclick={openPanel}
 	aria-haspopup="listbox"
 	aria-expanded={open}
-	aria-label={isBn ? 'রাইডার নির্বাচন করুন' : 'Choose a rider'}
+	aria-label={t('choose_a_rider')}
 	class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full text-left {compact
 		? 'h-7 px-2 text-[10px] min-w-[120px]'
 		: 'h-9 px-3 text-xs min-w-[200px]'}"
@@ -181,18 +181,18 @@
 			<span class="text-[10px] text-[#5B4DFF] dark:text-indigo-400 font-bold shrink-0">{formatDigits(selected.distance_km.toFixed(1))} km</span>
 		{/if}
 	{:else}
-		<span class="truncate flex-1 text-slate-500 dark:text-slate-400">{placeholder ?? (isBn ? 'রাইডার নির্বাচন করুন' : 'Choose rider')}</span>
+		<span class="truncate flex-1 text-slate-500 dark:text-slate-400">{placeholder ?? (t('choose_rider'))}</span>
 	{/if}
 	<ChevronDown class="w-3 h-3 shrink-0 text-slate-400" />
 </button>
 
 {#if open}
-	<button type="button" tabindex="-1" aria-label={isBn ? 'বন্ধ করুন' : 'Close'} class="fixed inset-0 z-[55] {sheet ? 'bg-black/40' : 'cursor-default'}" onclick={() => closePanel()}></button>
+	<button type="button" tabindex="-1" aria-label={t('close')} class="fixed inset-0 z-[55] {sheet ? 'bg-black/40' : 'cursor-default'}" onclick={() => closePanel()}></button>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		bind:this={panelEl}
 		role="dialog"
-		aria-label={isBn ? 'রাইডার নির্বাচন' : 'Rider picker'}
+		aria-label={t('rider_picker')}
 		tabindex="-1"
 		onkeydown={onKey}
 		style={panelStyle}
@@ -211,8 +211,8 @@
 					aria-expanded="true"
 					aria-controls="{uid}-list"
 					aria-activedescendant="{uid}-opt-{activeIndex}"
-					aria-label={isBn ? 'রাইডার খুঁজুন' : 'Search riders'}
-					placeholder={isBn ? 'নাম, ফোন বা গাড়ির নম্বর...' : 'Name, phone or plate...'}
+					aria-label={t('search_riders')}
+					placeholder={t('name_phone_or_plate')}
 					class="h-9 w-full pl-8 pr-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/40"
 				/>
 			</div>
@@ -224,9 +224,9 @@
 			>
 				<Sparkles class="w-3.5 h-3.5" />
 				{#if bestMatch}
-					{isBn ? 'সেরা মিল' : 'Best match'}: {bestMatch.full_name}{typeof bestMatch.distance_km === 'number' ? ` · ${formatDigits(bestMatch.distance_km.toFixed(1))} km` : ''}
+					{t('best_match')}: {bestMatch.full_name}{typeof bestMatch.distance_km === 'number' ? ` · ${formatDigits(bestMatch.distance_km.toFixed(1))} km` : ''}
 				{:else}
-					{isBn ? 'সেরা মিল (কেউ নেই)' : 'Best match (none available)'}
+					{t('best_match_none_available')}
 				{/if}
 			</button>
 		</div>
@@ -234,17 +234,17 @@
 		{#if loadError}
 			<div class="px-3 py-2 text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 flex items-center gap-1.5">
 				<AlertTriangle class="w-3 h-3 shrink-0" />
-				<span class="flex-1">{loadError}{usingFallback ? (isBn ? ' — দূরত্ব ছাড়া তালিকা দেখানো হচ্ছে' : ' — showing list without distances') : ''}</span>
-				<button type="button" onclick={load} class="underline font-bold cursor-pointer inline-flex items-center gap-0.5"><RefreshCw class="w-3 h-3" />{isBn ? 'আবার' : 'Retry'}</button>
+				<span class="flex-1">{loadError}{usingFallback ? (t('showing_list_without_distances')) : ''}</span>
+				<button type="button" onclick={load} class="underline font-bold cursor-pointer inline-flex items-center gap-0.5"><RefreshCw class="w-3 h-3" />{t('pm_retry')}</button>
 			</div>
 		{/if}
 
-		<div id="{uid}-list" role="listbox" aria-label={isBn ? 'রাইডার তালিকা' : 'Riders'} class="overflow-y-auto flex-1 min-h-[80px]">
+		<div id="{uid}-list" role="listbox" aria-label={t('riders')} class="overflow-y-auto flex-1 min-h-[80px]">
 			{#if loading && list.length === 0}
 				<div class="py-8 text-center text-xs text-slate-500"><Loader2 class="w-5 h-5 animate-spin mx-auto text-[#5B4DFF]" /></div>
 			{:else if visible.length === 0}
 				<div class="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
-					{query ? (isBn ? 'কোনো রাইডার মেলেনি' : 'No rider matches your search') : isBn ? 'কোনো রাইডার নেই' : 'No riders available'}
+					{query ? (t('no_rider_matches_your_search')) : t('no_riders_available')}
 				</div>
 			{:else}
 				{#each visible as d, i (d.id)}
@@ -272,17 +272,17 @@
 								<span>{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
 								<span class="inline-flex items-center gap-0.5"><Star class="w-2.5 h-2.5 text-amber-500 fill-amber-400" />{Number(d.rating_avg || 0).toFixed(1)}</span>
 								<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}">
-									<span>{isBn ? 'ক্যাপাসিটি' : 'Cap'}:</span>
+									<span>{t('cap')}:</span>
 									<b>{driverCapacityLabel(d)}</b>
 								</span>
 								{#if typeof d.distance_km === 'number'}
-									<span class="inline-flex items-center gap-0.5 font-bold text-[#5B4DFF] dark:text-indigo-300"><MapPin class="w-2.5 h-2.5" />{formatDigits(d.distance_km.toFixed(1))} {isBn ? 'কিমি' : 'km'}</span>
+									<span class="inline-flex items-center gap-0.5 font-bold text-[#5B4DFF] dark:text-indigo-300"><MapPin class="w-2.5 h-2.5" />{formatDigits(d.distance_km.toFixed(1))} {t('km')}</span>
 								{/if}
-								<span>{isBn ? 'লোকেশন' : 'Location'}: {locationAgeLabel(d.location_age_sec)}</span>
+								<span>{t('location')}: {locationAgeLabel(d.location_age_sec)}</span>
 							</span>
 							{#if disabledRow}
 								<span class="block text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-									{localizedMessage(d.unassignable_reason, isBn) || (isBn ? 'অ্যাসাইন করা যাবে না' : 'Cannot be assigned')}
+									{localizedMessage(d.unassignable_reason, isBn) || (t('cannot_be_assigned'))}
 								</span>
 							{/if}
 						</span>

@@ -152,7 +152,7 @@
           </div>
           <div>
             <h2 id="status-modal-title" class="text-sm font-bold text-slate-900">
-              {i18n.isBangla ? "অর্ডার স্ট্যাটাস নিশ্চিতকরণ" : "Confirm Order Status"}
+              {t('confirm_order_status')}
             </h2>
             <p class="text-[11px] text-slate-400">
               #{order?.order_number || ""}
@@ -176,7 +176,7 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3">
           <div class="flex-1 text-center">
             <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              {i18n.isBangla ? "বর্তমান স্ট্যাটাস" : "Current"}
+              {t('current')}
             </div>
             <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border {getStatusBadgeClass(order?.status || '')}">
               {getStatusLabel(order?.status || "")}
@@ -189,7 +189,7 @@
 
           <div class="flex-1 text-center">
             <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              {i18n.isBangla ? "নতুন স্ট্যাটাস" : "Target"}
+              {t('target')}
             </div>
             <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border {getStatusBadgeClass(targetStatus)}">
               {getStatusLabel(targetStatus)}
@@ -205,12 +205,12 @@
         <!-- Optional Staff/Admin Note -->
         <div>
           <label for="status-note-input" class="text-xs font-semibold text-slate-700 block mb-1.5">
-            {i18n.isBangla ? "অ্যাডমিন নোট (ঐচ্ছিক)" : "Admin Note (Optional)"}
+            {t('admin_note_optional')}
           </label>
           <Input
             id="status-note-input"
             bind:value={statusNote}
-            placeholder={i18n.isBangla ? "যেমন: কাস্টমার বা রেস্তোরাঁ কনফার্ম করেছে..." : "e.g. Confirmed with kitchen..."}
+            placeholder={t('eg_confirmed_with_kitchen')}
             class="text-xs rounded-xl border-slate-200 bg-slate-50 focus-visible:ring-[#5B4DFF]"
           />
         </div>
@@ -232,9 +232,9 @@
           >
             {#if updatingStatus}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>{i18n.isBangla ? "আপডেট হচ্ছে..." : "Updating..."}</span>
+              <span>{t('minv_btn_updating')}</span>
             {:else}
-              <span>{i18n.isBangla ? "হ্যাঁ, পরিবর্তন করুন" : "Confirm Change"}</span>
+              <span>{t('confirm_change')}</span>
             {/if}
           </Button>
         </div>

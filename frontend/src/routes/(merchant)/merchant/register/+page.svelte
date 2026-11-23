@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -8,7 +9,8 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
-  import { normalizeBdPhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
+  import { normalizePhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
+  import { userLocation } from "$lib/stores/location.svelte";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
   import {
     UtensilsCrossed,
@@ -30,7 +32,8 @@
     User,
     Bike,
     Building2,
-    Clock
+    Clock,
+    Crosshair
   } from "lucide-svelte";
 
   let businessName = $state("");
@@ -38,8 +41,10 @@
   let ownerName = $state("");
   let phone = $state("");
   let email = $state("");
-  let city = $state("Dhaka");
+  let city = $state("");
   let address = $state("");
+  let detectedCoords = $state<{ lat: number; lng: number } | null>(null);
+  let detectingLocation = $state(false);
   let password = $state("");
   let confirmPassword = $state("");
   let showPassword = $state(false);
@@ -53,6 +58,7 @@
     ownerName?: string;
     phone?: string;
     email?: string;
+    city?: string;
     address?: string;
     password?: string;
     confirmPassword?: string;
@@ -63,11 +69,11 @@
   const strength = $derived(passwordStrength(password));
   const strengthLabel = $derived(
     [
-      isBn ? "অন্তত ৬ অক্ষর" : "At least 6 characters",
-      isBn ? "দুর্বল" : "Weak",
-      isBn ? "মোটামুটি" : "Fair",
-      isBn ? "ভালো" : "Good",
-      isBn ? "শক্তিশালী" : "Strong"
+      t('at_least_6_characters'),
+      t('weak'),
+      t('fair'),
+      t('good'),
+      t('strong')
     ][strength]
   );
   const strengthColor = ["bg-slate-300", "bg-rose-500", "bg-amber-500", "bg-orange-400", "bg-emerald-400"];
@@ -79,23 +85,212 @@
     { id: "pharmacy", labelBn: "ফার্মেসি", labelEn: "Pharmacy", icon: Pill, descBn: "ওষুধ ও হেলথকেয়ার", descEn: "Medicine & Health" }
   ];
 
-  const CITIES = [
+  const DEFAULT_CITIES = [
+    { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
+    { id: "Domar", nameBn: "ডোমার", nameEn: "Domar" },
+    { id: "Saidpur", nameBn: "সৈয়দপুর", nameEn: "Saidpur" },
+    { id: "Rangpur", nameBn: "রংপুর", nameEn: "Rangpur" },
+    { id: "Dinajpur", nameBn: "দিনাজপুর", nameEn: "Dinajpur" },
     { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
     { id: "Chattogram", nameBn: "চট্টগ্রাম", nameEn: "Chattogram" },
     { id: "Sylhet", nameBn: "সিলেট", nameEn: "Sylhet" },
     { id: "Rajshahi", nameBn: "রাজশাহী", nameEn: "Rajshahi" },
-    { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" }
+    { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" },
+    { id: "Barishal", nameBn: "বরিশাল", nameEn: "Barishal" },
+    { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "Mymensingh" },
+    { id: "Bogura", nameBn: "বগুড়া", nameEn: "Bogura" },
+    { id: "Cumilla", nameBn: "কুমিল্লা", nameEn: "Cumilla" },
+    { id: "Cox's Bazar", nameBn: "কক্সবাজার", nameEn: "Cox's Bazar" },
+    { id: "Gazipur", nameBn: "গাজীপুর", nameEn: "Gazipur" },
+    { id: "Narayanganj", nameBn: "নারায়ণগঞ্জ", nameEn: "Narayanganj" },
+    { id: "Jessore", nameBn: "যশোর", nameEn: "Jessore" },
+    { id: "Kushtia", nameBn: "কুষ্টিয়া", nameEn: "Kushtia" },
+    { id: "Panchagarh", nameBn: "পঞ্চগড়", nameEn: "Panchagarh" },
+    { id: "Thakurgaon", nameBn: "ঠাকুরগাঁও", nameEn: "Thakurgaon" },
+    { id: "London", nameBn: "লন্ডন", nameEn: "London" },
+    { id: "Dubai", nameBn: "দুবাই", nameEn: "Dubai" },
+    { id: "New York", nameBn: "নিউ ইয়র্ক", nameEn: "New York" },
+    { id: "Toronto", nameBn: "টরন্টো", nameEn: "Toronto" },
+    { id: "Kuala Lumpur", nameBn: "কুয়ালালামপুর", nameEn: "Kuala Lumpur" },
+    { id: "Riyadh", nameBn: "রিয়াদ", nameEn: "Riyadh" }
   ];
 
+  let availableCities = $state<Array<{ id: string; nameBn: string; nameEn: string }>>(DEFAULT_CITIES);
+
   const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+    Nilphamari: { lat: 25.9318, lng: 88.8475 },
+    Domar: { lat: 26.1044, lng: 88.8354 },
+    Saidpur: { lat: 25.7787, lng: 88.8974 },
+    Rangpur: { lat: 25.7439, lng: 89.2752 },
+    Dinajpur: { lat: 25.6279, lng: 88.6332 },
     Dhaka: { lat: 23.8103, lng: 90.4125 },
     Chattogram: { lat: 22.3569, lng: 91.7832 },
     Sylhet: { lat: 24.8949, lng: 91.8687 },
     Rajshahi: { lat: 24.3745, lng: 88.6042 },
-    Khulna: { lat: 22.8456, lng: 89.5403 }
+    Khulna: { lat: 22.8456, lng: 89.5403 },
+    Barishal: { lat: 22.7010, lng: 90.3535 },
+    Mymensingh: { lat: 24.7471, lng: 90.4203 },
+    Bogura: { lat: 24.8465, lng: 89.3777 },
+    Cumilla: { lat: 23.4607, lng: 91.1809 },
+    "Cox's Bazar": { lat: 21.4272, lng: 92.0058 },
+    Gazipur: { lat: 23.9999, lng: 90.4203 },
+    Narayanganj: { lat: 23.6238, lng: 90.5000 },
+    Jessore: { lat: 23.1664, lng: 89.2081 },
+    Kushtia: { lat: 23.9013, lng: 89.1204 },
+    Panchagarh: { lat: 26.3354, lng: 88.5517 },
+    Thakurgaon: { lat: 26.0337, lng: 88.4617 },
+    London: { lat: 51.5074, lng: -0.1278 },
+    Dubai: { lat: 25.2048, lng: 55.2708 },
+    "New York": { lat: 40.7128, lng: -74.0060 },
+    Toronto: { lat: 43.6532, lng: -79.3832 },
+    "Kuala Lumpur": { lat: 3.1390, lng: 101.6869 },
+    Riyadh: { lat: 24.7136, lng: 46.6753 }
   };
 
-  onMount(() => {
+  function resolveCoordinates(cityName: string, addrText: string): { lat: number; lng: number } {
+    const text = (addrText + " " + cityName).toLowerCase();
+    
+    // Sub-district / Upazila granular coordinates
+    if (text.includes("domar") || text.includes("ডোমার")) {
+      return { lat: 26.1044, lng: 88.8354 }; // Domar, Nilphamari
+    }
+    if (text.includes("saidpur") || text.includes("সৈয়দপুর") || text.includes("সৈয়দপুর")) {
+      return { lat: 25.7787, lng: 88.8974 }; // Saidpur, Nilphamari
+    }
+    if (text.includes("jaldhaka") || text.includes("জলঢাকা")) {
+      return { lat: 26.0094, lng: 89.0232 }; // Jaldhaka, Nilphamari
+    }
+    if (text.includes("dimla") || text.includes("ডিমলা")) {
+      return { lat: 26.1287, lng: 88.9287 }; // Dimla, Nilphamari
+    }
+    if (text.includes("debiganj") || text.includes("দেবীগঞ্জ")) {
+      return { lat: 26.1214, lng: 88.7591 }; // Debiganj
+    }
+    if (text.includes("kishoreganj") || text.includes("কিশোরগঞ্জ")) {
+      return { lat: 25.9100, lng: 89.0294 }; // Kishoreganj, Nilphamari
+    }
+    if (text.includes("nilphamari") || text.includes("নীলফামারী") || text.includes("nilfamari")) {
+      return { lat: 25.9318, lng: 88.8475 }; // Nilphamari Sadar
+    }
+    if (text.includes("rangpur") || text.includes("রংপুর")) {
+      return { lat: 25.7439, lng: 89.2752 };
+    }
+    if (text.includes("dinajpur") || text.includes("দিনাজপুর")) {
+      return { lat: 25.6279, lng: 88.6332 };
+    }
+    if (text.includes("panchagarh") || text.includes("পঞ্চগড়")) {
+      return { lat: 26.3354, lng: 88.5517 };
+    }
+    if (text.includes("thakurgaon") || text.includes("ঠাকুরগাঁও")) {
+      return { lat: 26.0337, lng: 88.4617 };
+    }
+    if (text.includes("bogura") || text.includes("বগুড়া") || text.includes("bogra")) {
+      return { lat: 24.8465, lng: 89.3777 };
+    }
+    if (text.includes("barishal") || text.includes("বরিশাল")) {
+      return { lat: 22.7010, lng: 90.3535 };
+    }
+    if (text.includes("mymensingh") || text.includes("ময়মনসিংহ")) {
+      return { lat: 24.7471, lng: 90.4203 };
+    }
+    if (text.includes("cumilla") || text.includes("comilla") || text.includes("কুমিল্লা")) {
+      return { lat: 23.4607, lng: 91.1809 };
+    }
+    if (text.includes("chattogram") || text.includes("চট্টগ্রাম") || text.includes("chittagong")) {
+      return { lat: 22.3569, lng: 91.7832 };
+    }
+    if (text.includes("sylhet") || text.includes("সিলেট")) {
+      return { lat: 24.8949, lng: 91.8687 };
+    }
+    if (text.includes("rajshahi") || text.includes("রাজশাহী")) {
+      return { lat: 24.3745, lng: 88.6042 };
+    }
+    if (text.includes("khulna") || text.includes("খুলনা")) {
+      return { lat: 22.8456, lng: 89.5403 };
+    }
+    if (text.includes("london") || text.includes("লন্ডন")) {
+      return { lat: 51.5074, lng: -0.1278 };
+    }
+    if (text.includes("dubai") || text.includes("দুবাই")) {
+      return { lat: 25.2048, lng: 55.2708 };
+    }
+    if (text.includes("new york") || text.includes("নিউ ইয়র্ক")) {
+      return { lat: 40.7128, lng: -74.0060 };
+    }
+    if (text.includes("toronto") || text.includes("টরন্টো")) {
+      return { lat: 43.6532, lng: -79.3832 };
+    }
+    for (const [k, v] of Object.entries(CITY_COORDS)) {
+      if (text.includes(k.toLowerCase())) return v;
+    }
+    return { lat: 23.8103, lng: 90.4125 };
+  }
+
+  function handleAddressInput() {
+    clearErrors();
+    const lower = address.toLowerCase();
+    if (!city) {
+      if (
+        lower.includes("domar") ||
+        lower.includes("ডোমার") ||
+        lower.includes("nilfamari") ||
+        lower.includes("nilphamari") ||
+        lower.includes("নীলফামারী") ||
+        lower.includes("saidpur") ||
+        lower.includes("সৈয়দপুর") ||
+        lower.includes("সৈয়দপুর") ||
+        lower.includes("jaldhaka") ||
+        lower.includes("জলঢাকা")
+      ) {
+        city = "Nilphamari";
+      } else if (lower.includes("rangpur") || lower.includes("রংপুর")) {
+        city = "Rangpur";
+      } else if (lower.includes("london") || lower.includes("লন্ডন")) {
+        city = "London";
+      } else if (lower.includes("dubai") || lower.includes("দুবাই")) {
+        city = "Dubai";
+      }
+    }
+  }
+
+  async function detectCurrentLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error(t('geolocation_not_supported_by_your_browser'));
+      return;
+    }
+    detectingLocation = true;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        detectedCoords = { lat, lng };
+        try {
+          const rev = await userLocation.reverseGeocode(lat, lng);
+          if (rev.area && !rev.area.includes(`${lat.toFixed(2)}`)) {
+            city = rev.area.split(",")[0].trim();
+          }
+          if (rev.address && !rev.address.includes(`${lat.toFixed(2)}`)) {
+            address = rev.address;
+          }
+        } catch (e) {
+          console.warn("Reverse geocode notice:", e);
+        }
+        detectingLocation = false;
+        toast.success(
+          isBn
+            ? `লাইভ জিপিএস স্থানাঙ্ক সফলভাবে লক করা হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+            : `GPS coordinates locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+        );
+      },
+      (err) => {
+        detectingLocation = false;
+        toast.error(t('please_allow_location_permission_or_type_manually'));
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  onMount(async () => {
     if (auth.isLoggedIn) {
       if (auth.isMerchant) {
         goto("/merchant");
@@ -106,6 +301,28 @@
         if (!phone && auth.user.phone) phone = auth.user.phone;
         if (!email && auth.user.email) email = auth.user.email;
       }
+    }
+    try {
+      const res = await api.get<any>("/logistics/cities");
+      const list = res?.data || (Array.isArray(res) ? res : []);
+      if (Array.isArray(list) && list.length > 0) {
+        const mapped = list.map((c: any) => {
+          const name = c.name || "";
+          const found = DEFAULT_CITIES.find(
+            (dc) => dc.id.toLowerCase() === name.toLowerCase() || dc.nameEn.toLowerCase() === name.toLowerCase()
+          );
+          return {
+            id: name,
+            nameBn: found ? found.nameBn : name,
+            nameEn: found ? found.nameEn : name
+          };
+        });
+        if (mapped.length > 0) {
+          availableCities = mapped;
+        }
+      }
+    } catch (e) {
+      // Fallback already in availableCities
     }
   });
 
@@ -118,39 +335,42 @@
     e.preventDefault();
     clearErrors();
 
-    const normalizedPhone = normalizeBdPhone(phone);
+    const normalizedPhone = normalizePhone(phone);
     if (!businessName.trim() || businessName.trim().length < 2) {
-      errors.businessName = isBn ? "দোকান বা রেস্তোরাঁর নাম লিখুন (কমপক্ষে ২ অক্ষর)" : "Enter store or business name";
+      errors.businessName = t('enter_store_or_business_name');
     }
     if (!ownerName.trim() || ownerName.trim().length < 2) {
-      errors.ownerName = isBn ? "মালিক বা ম্যানেজারের পুরো নাম লিখুন" : "Enter owner or manager's full name";
+      errors.ownerName = t('enter_owner_or_managers_full_name');
     }
     if (!normalizedPhone) {
-      errors.phone = isBn ? "সঠিক ১১ ডিজিট বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)" : "Enter a valid 11-digit mobile number";
+      errors.phone = t('enter_a_valid_mobile_phone_number');
     }
     if (email.trim() && !looksLikeEmail(email)) {
-      errors.email = isBn ? "সঠিক ইমেইল ঠিকানা দিন" : "Enter a valid email address";
+      errors.email = t('enter_a_valid_email_address');
+    }
+    if (!city.trim()) {
+      errors.city = t('enter_your_city_or_region');
     }
     if (!address.trim() || address.trim().length < 5) {
-      errors.address = isBn ? "দোকানের সম্পূর্ণ ঠিকানা লিখুন (রোড, এরিয়া)" : "Enter complete store address";
+      errors.address = t('enter_complete_store_address');
     }
     if (!auth.isLoggedIn) {
       if (!password || password.length < 6) {
-        errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
+        errors.password = t('password_must_be_at_least_6_characters');
       }
       if (password !== confirmPassword) {
-        errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+        errors.confirmPassword = t('passwords_do_not_match');
       }
     }
     if (!agreeTerms) {
-      errors.terms = isBn ? "শর্তাবলীতে সম্মতি দেওয়া আবশ্যক" : "You must agree to the merchant terms";
+      errors.terms = t('you_must_agree_to_the_merchant_terms');
     }
 
     if (Object.keys(errors).length > 0) return;
 
     submitting = true;
     try {
-      const coords = CITY_COORDS[city] || { lat: 23.8103, lng: 90.4125 };
+      const coords = detectedCoords || resolveCoordinates(city, address);
 
       const createOnboardingDraft = async () => {
         try {
@@ -171,9 +391,7 @@
       if (auth.isLoggedIn) {
         await createOnboardingDraft();
         toast.success(
-          isBn
-            ? "মার্চেন্ট আবেদন শুরু হয়েছে! পরবর্তী ধাপে শপ প্রোফাইল সম্পন্ন করুন।"
-            : "Merchant application started! Please complete your shop profile."
+          t('merchant_application_started_please_complete_your')
         );
         goto("/merchant/onboarding");
         return;
@@ -195,9 +413,7 @@
           if (loginRes.success) {
             await createOnboardingDraft();
             toast.success(
-              isBn
-                ? "আপনার অ্যাকাউন্টে লগইন সম্পন্ন হয়েছে! পরবর্তী ধাপে শপ প্রোফাইল সম্পন্ন করুন।"
-                : "Signed in successfully! Please complete your merchant store profile."
+              t('signed_in_successfully_please_complete_your_mercha_123')
             );
             goto("/merchant/onboarding");
             return;
@@ -216,9 +432,7 @@
       await createOnboardingDraft();
 
       toast.success(
-        isBn
-          ? "মার্চেন্ট রেজিস্ট্রেশন সফল! পরবর্তী ধাপে শপ প্রোফাইল সম্পন্ন করুন।"
-          : "Registration successful! Please complete your merchant store profile."
+        t('registration_successful_please_complete_your_merch')
       );
       goto("/merchant/onboarding");
     } catch (err: any) {
@@ -230,7 +444,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "KAZI মার্চেন্ট রেজিস্ট্রেশন | রেস্তোরাঁ ও কিচেন পার্টনার সাইন আপ" : "KAZI Merchant Registration | Restaurant & Kitchen Sign Up"}</title>
+  <title>{t('kazi_merchant_registration_restaurant_kitchen_sign')}</title>
 </svelte:head>
 
 <div
@@ -271,7 +485,7 @@
           >
         </div>
         <div class="text-[11px] text-slate-400">
-          {isBn ? "রেস্তোরাঁ ও লাইভ কিচেন পার্টনার" : "Restaurant & Live Kitchen Partner"}
+          {t('restaurant_live_kitchen_partner')}
         </div>
       </div>
     </a>
@@ -285,7 +499,7 @@
         href="/merchant/login"
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
-        <span>{isBn ? "ইতিমধ্যে পার্টনার? লগইন" : "Already a partner? Sign in"}</span>
+        <span>{t('already_a_partner_sign_in')}</span>
         <ArrowRight class="w-3.5 h-3.5 text-amber-400" />
       </a>
     </div>
@@ -307,15 +521,13 @@
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold mb-3"
         >
           <Store class="w-4 h-4 text-amber-400" />
-          <span>{isBn ? "নতুন মার্চেন্ট পার্টনার সাইন আপ" : "New Merchant Sign Up"}</span>
+          <span>{t('new_merchant_sign_up')}</span>
         </div>
         <h1 class="text-2xl font-black text-white tracking-tight">
-          {isBn ? "আপনার ব্যবসা কাজী প্ল্যাটফর্মে যুক্ত করুন" : "Register Your Business on KAZI"}
+          {t('register_your_business_on_kazi')}
         </h1>
         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-          {isBn
-            ? "রেস্তোরাঁ, ক্লাউড কিচেন বা গ্রোসারি স্টোর সাইন আপ করুন এবং দ্রুত ডেলিভারির মাধ্যমে আপনার সেলস বাড়ান।"
-            : "Reach thousands of hungry customers and grow your restaurant with real-time orders."}
+          {t('reach_thousands_of_hungry_customers_and_grow_your')}
         </p>
       </div>
 
@@ -331,16 +543,14 @@
                 <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
               </div>
               <p class="text-slate-300 text-[11px] leading-relaxed">
-                {isBn
-                  ? 'আপনার বর্তমান অ্যাকাউন্ট দিয়ে সরাসরি মার্চেন্ট অনবোর্ডিং শুরু করতে পারেন, অথবা নিচে শপের তথ্য পূরণ করে জমা দিন।'
-                  : 'You can proceed directly to onboarding, or fill in your store details below.'}
+                {t('you_can_proceed_directly_to_onboarding_or_fill_in')}
               </p>
             </div>
             <a
               href="/merchant/onboarding"
               class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
             >
-              {isBn ? 'সরাসরি আবেদন' : 'Go to Onboarding'}
+              {t('go_to_onboarding')}
             </a>
           </div>
         {/if}
@@ -348,7 +558,7 @@
         <!-- Store / Business Name -->
         <div class="space-y-1.5">
           <label for="reg-bizname" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "রেস্তোরাঁ বা দোকানের নাম" : "Store or Restaurant Name"}</span>
+            <span>{t('store_or_restaurant_name')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
@@ -358,7 +568,7 @@
               bind:value={businessName}
               oninput={clearErrors}
               type="text"
-              placeholder={isBn ? "যেমন: কাচ্চি ভাই বা গ্রিন গ্রোসারি" : "e.g. Sultan's Dine or Green Grocery"}
+              placeholder={t('eg_sultans_dine_or_green_grocery')}
               class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.businessName ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
             />
           </div>
@@ -370,7 +580,7 @@
         <!-- Business Category Selector -->
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "ব্যবসার ধরন নির্বাচন করুন" : "Business Category"}</span>
+            <span>{t('business_category')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="grid grid-cols-2 gap-2">
@@ -400,7 +610,7 @@
         <!-- Owner Name -->
         <div class="space-y-1.5">
           <label for="reg-owner" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "মালিক বা ম্যানেজারের নাম" : "Owner / Manager Full Name"}</span>
+            <span>{t('owner_manager_full_name')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
@@ -410,7 +620,7 @@
               bind:value={ownerName}
               oninput={clearErrors}
               type="text"
-              placeholder={isBn ? "আপনার পুরো নাম লিখুন" : "e.g. Md. Anwarul Karim"}
+              placeholder={t('eg_md_anwarul_karim')}
               class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.ownerName ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
             />
           </div>
@@ -424,7 +634,7 @@
           <!-- Mobile Phone -->
           <div class="space-y-1.5">
             <label for="reg-merchant-phone" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "যোগাযোগের ফোন নম্বর" : "Contact Phone"}</span>
+              <span>{t('contact_phone')}</span>
               <span class="text-rose-400 text-xs">*</span>
             </label>
             <div class="relative">
@@ -446,8 +656,8 @@
           <!-- Email (Optional) -->
           <div class="space-y-1.5">
             <label for="reg-merchant-email" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "ব্যবসায়িক ইমেইল" : "Business Email"}</span>
-              <span class="text-[10px] text-slate-400">{isBn ? "ঐচ্ছিক" : "Optional"}</span>
+              <span>{t('business_email')}</span>
+              <span class="text-[10px] text-slate-400">{t('optional')}</span>
             </label>
             <div class="relative">
               <Mail class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -466,34 +676,75 @@
           </div>
         </div>
 
+        <!-- Location Helper / Auto-Detect GPS -->
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-orange-500/10 border border-orange-500/20">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400 shrink-0">
+              <Crosshair class="w-4 h-4 {detectingLocation ? 'animate-spin' : ''}" />
+            </div>
+            <div>
+              <div class="text-xs font-bold text-white">
+                {t('autodetect_gps_location')}
+              </div>
+              <div class="text-[11px] text-slate-400">
+                {#if detectedCoords}
+                  <span class="text-emerald-400 font-mono">📍 {detectedCoords.lat.toFixed(4)}, {detectedCoords.lng.toFixed(4)} ({t('locked')})</span>
+                {:else}
+                  {t('works_in_any_city_or_country_worldwide')}
+                {/if}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick={detectCurrentLocation}
+            disabled={detectingLocation}
+            class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm shadow-orange-500/20 shrink-0"
+          >
+            {#if detectingLocation}
+              <Loader2 class="w-3.5 h-3.5 animate-spin" />
+              <span>{t('detecting')}</span>
+            {:else}
+              <Crosshair class="w-3.5 h-3.5" />
+              <span>{t('get_gps')}</span>
+            {/if}
+          </button>
+        </div>
+
         <!-- City & Store Address Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <!-- City -->
           <div class="space-y-1.5 sm:col-span-1">
             <label for="reg-merchant-city" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "শহর" : "City"}</span>
+              <span>{t('city_region')}</span>
               <span class="text-rose-400 text-xs">*</span>
             </label>
             <div class="relative">
               <MapPin class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
+              <input
                 id="reg-merchant-city"
                 bind:value={city}
-                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#171024] border border-white/10 text-white text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all appearance-none cursor-pointer"
-              >
-                {#each CITIES as c}
-                  <option value={c.id} class="bg-[#171024] text-white">
-                    {isBn ? c.nameBn : c.nameEn}
-                  </option>
+                oninput={clearErrors}
+                list="global-city-options"
+                type="text"
+                placeholder={t('eg_nilphamari_domar_london')}
+                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.city ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+              />
+              <datalist id="global-city-options">
+                {#each availableCities as c}
+                  <option value={c.id}>{isBn ? c.nameBn : c.nameEn}</option>
                 {/each}
-              </select>
+              </datalist>
             </div>
+            {#if errors.city}
+              <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.city}</p>
+            {/if}
           </div>
 
           <!-- Full Address -->
           <div class="space-y-1.5 sm:col-span-2">
             <label for="reg-merchant-address" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "দোকান বা কিচেনের সম্পূর্ণ ঠিকানা" : "Full Store Address"}</span>
+              <span>{t('full_store_address')}</span>
               <span class="text-rose-400 text-xs">*</span>
             </label>
             <div class="relative">
@@ -501,9 +752,9 @@
               <input
                 id="reg-merchant-address"
                 bind:value={address}
-                oninput={clearErrors}
+                oninput={handleAddressInput}
                 type="text"
-                placeholder={isBn ? "হাউস #, রোড #, এলাকা (যেমন: বনানী, ঢাকা)" : "Shop #, Road #, Area"}
+                placeholder={t('shop_road_area')}
                 class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.address ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
               />
             </div>
@@ -519,7 +770,7 @@
             <!-- Password -->
             <div class="space-y-1.5">
               <label for="reg-merchant-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-                <span>{isBn ? "লগইন পাসওয়ার্ড" : "Password"}</span>
+                <span>{t('password')}</span>
                 <span class="text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
@@ -529,7 +780,7 @@
                   bind:value={password}
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
-                  placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
+                  placeholder={t('min_6_characters')}
                   class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
                 />
                 <button
@@ -552,7 +803,7 @@
             <!-- Confirm Password -->
             <div class="space-y-1.5">
               <label for="reg-merchant-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-                <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
+                <span>{t('confirm_password')}</span>
                 <span class="text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
@@ -562,7 +813,7 @@
                   bind:value={confirmPassword}
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
-                  placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
+                  placeholder={t('reenter_password')}
                   class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
                 />
               </div>
@@ -586,7 +837,7 @@
         {:else}
           <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
             <Lock class="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{isBn ? "আপনার বর্তমান লগইন অ্যাকাউন্টের ক্রেডেনশিয়াল ব্যবহৃত হবে।" : "Your current logged in account credentials will be used."}</span>
+            <span>{t('your_current_logged_in_account_credentials_will_be')}</span>
           </div>
         {/if}
 
@@ -599,9 +850,7 @@
               class="mt-1 rounded border-white/20 bg-white/10 text-orange-500 focus:ring-orange-500"
             />
             <span class="text-xs text-slate-300 leading-relaxed">
-              {isBn
-                ? "আমি KAZI মার্চেন্ট চুক্তি, কমিশন হার, খাদ্যমান নীতিমালা এবং অটো পেআউট পলিসি মেনে চলতে সম্মত।"
-                : "I agree to the KAZI Merchant Agreement, commission terms, food safety guidelines, and payout terms."}
+              {t('i_agree_to_the_kazi_merchant_agreement_commission')}
             </span>
           </label>
           {#if errors.terms}
@@ -617,9 +866,9 @@
         >
           {#if submitting}
             <Loader2 class="w-4 h-4 animate-spin" />
-            <span>{isBn ? "মার্চেন্ট একাউন্ট তৈরি হচ্ছে..." : "Creating Merchant Account..."}</span>
+            <span>{t('creating_merchant_account')}</span>
           {:else}
-            <span>{isBn ? "অ্যাকাউন্ট তৈরি করুন ও শপ সেটআপ করুন" : "Register Store & Proceed"}</span>
+            <span>{t('register_store_proceed')}</span>
             <ArrowRight class="w-4 h-4" />
           {/if}
         </Button>
@@ -627,13 +876,13 @@
         <!-- Login Switcher -->
         <div class="text-center pt-2">
           <span class="text-xs text-slate-400">
-            {isBn ? "ইতিমধ্যে মার্চেন্ট অ্যাকাউন্ট আছে?" : "Already have a merchant account?"}
+            {t('already_have_a_merchant_account')}
           </span>
           <a
             href="/merchant/login"
             class="text-xs text-amber-400 hover:text-amber-300 font-bold hover:underline ml-1.5 transition-colors"
           >
-            {isBn ? "লগইন করুন" : "Sign in here"}
+            {t('sign_in_here')}
           </a>
         </div>
       </form>
@@ -642,36 +891,36 @@
       <div class="mt-6 pt-5 border-t border-white/[0.08] grid grid-cols-3 gap-2 text-center text-[10px] text-slate-400">
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <Clock class="w-3.5 h-3.5 text-amber-400 mx-auto mb-1" />
-          <span>{isBn ? "রিয়েল-টাইম কিচেন KDS" : "Real-time kitchen KDS"}</span>
+          <span>{t('realtime_kitchen_kds_124')}</span>
         </div>
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <DollarSign class="w-3.5 h-3.5 text-emerald-400 mx-auto mb-1" />
-          <span>{isBn ? "দৈনিক অটো পেআউট" : "Daily auto payouts"}</span>
+          <span>{t('daily_auto_payouts')}</span>
         </div>
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <Shield class="w-3.5 h-3.5 text-rose-400 mx-auto mb-1" />
-          <span>{isBn ? "মার্চেন্ট ডেডিকেটেড সাপোর্ট" : "24/7 dedicated support"}</span>
+          <span>{t('247_dedicated_support')}</span>
         </div>
       </div>
     </div>
 
     <!-- Portal Switchers -->
     <div class="mt-6 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-2">
-      <p class="text-xs text-slate-400 font-semibold">{isBn ? "অন্যান্য পোর্টাল?" : "Other Portals"}</p>
+      <p class="text-xs text-slate-400 font-semibold">{t('other_portals')}</p>
       <div class="flex items-center justify-center gap-2 flex-wrap">
         <a
           href="/auth/login"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <User class="w-3.5 h-3.5 text-cyan-400" />
-          <span>{isBn ? "কাস্টমার লগইন" : "Customer Login"}</span>
+          <span>{t('customer_login')}</span>
         </a>
         <a
           href="/rider/register"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <Bike class="w-3.5 h-3.5 text-emerald-400" />
-          <span>{isBn ? "রাইডার রেজিস্ট্রেশন" : "Rider Sign Up"}</span>
+          <span>{t('rider_sign_up')}</span>
         </a>
       </div>
     </div>
@@ -679,6 +928,6 @@
 
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
-    <p>© 2026 KAZI SuperApp Merchant Network. {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}</p>
+    <p>© 2026 KAZI SuperApp Merchant Network. {t('all_rights_reserved')}</p>
   </footer>
 </div>

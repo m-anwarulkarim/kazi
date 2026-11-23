@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from "$lib/stores/location.svelte";
 	import { onMount } from "svelte";
 	import { toast } from "svelte-sonner";
@@ -41,29 +42,29 @@
 	let activeTab = $state<FoodpandaTab>('orders');
 
 	const tabTitles = $derived<Record<FoodpandaTab, string>>({
-		orders: isBn ? 'আমার অর্ডার ও রিঅর্ডার' : 'My Orders & Reorder',
-		rides: isBn ? 'আমার রাইডস ও ট্রিপ হিস্ট্রি' : 'My Rides & Trip History',
-		profile: isBn ? 'ব্যক্তিগত তথ্য ও নিরাপত্তা' : 'Profile & Security',
-		wallet: isBn ? 'পেমেন্ট পদ্ধতি ও ওয়ালেট' : 'Payment Methods & Wallet',
-		addresses: isBn ? 'সংরক্ষিত ঠিকানাসমূহ' : 'Saved Addresses',
-		vouchers: isBn ? 'ভাউচার ও প্রমো কোড' : 'Vouchers & Promo Codes',
-		rewards: isBn ? 'পয়েন্ট ও রিওয়ার্ড' : 'Points & Rewards',
-		referrals: isBn ? 'বন্ধু ইনভাইট ও রেফারেল' : 'Invite Friends & Referrals',
-		help: isBn ? 'সাহায্য ও সাপোর্ট সেন্টার' : 'Help & Support Center',
-		settings: isBn ? 'সেটিংস ও পছন্দসমূহ' : 'Settings & Preferences'
+		orders: t('my_orders_reorder'),
+		rides: t('my_rides_trip_history'),
+		profile: t('profile_security'),
+		wallet: t('payment_methods_wallet'),
+		addresses: t('saved_addresses'),
+		vouchers: t('vouchers_promo_codes'),
+		rewards: t('points_rewards'),
+		referrals: t('invite_friends_referrals'),
+		help: t('help_support_center'),
+		settings: t('settings_preferences')
 	});
 
 	const mobileTabs = $derived.by(() => [
-		{ id: 'orders' as FoodpandaTab, label: isBn ? 'অর্ডার' : 'Orders', icon: Package, badge: toBengaliNum(orders.length, isBn) },
-		{ id: 'rides' as FoodpandaTab, label: isBn ? 'রাইডস' : 'Rides', icon: Car, badge: toBengaliNum(rides.length, isBn) },
-		{ id: 'profile' as FoodpandaTab, label: isBn ? 'তথ্য' : 'Profile', icon: User },
-		{ id: 'wallet' as FoodpandaTab, label: isBn ? 'ওয়ালেট' : 'Wallet', icon: Wallet, badge: walletStore.balanceFormatted },
-		{ id: 'addresses' as FoodpandaTab, label: isBn ? 'ঠিকানা' : 'Addresses', icon: MapPin, badge: toBengaliNum(addresses.length, isBn) },
-		{ id: 'vouchers' as FoodpandaTab, label: isBn ? 'ভাউচার' : 'Vouchers', icon: Tag, badge: isBn ? '৩টি' : '3' },
-		{ id: 'rewards' as FoodpandaTab, label: isBn ? 'পয়েন্টস' : 'Points', icon: Gift, badge: isBn ? '৪৫০' : '450' },
-		{ id: 'referrals' as FoodpandaTab, label: isBn ? 'রেফারেল' : 'Referral', icon: Users },
-		{ id: 'help' as FoodpandaTab, label: isBn ? 'সহায়তা' : 'Help', icon: HelpCircle },
-		{ id: 'settings' as FoodpandaTab, label: isBn ? 'সেটিংস' : 'Settings', icon: Settings }
+		{ id: 'orders' as FoodpandaTab, label: t('orders'), icon: Package, badge: toBengaliNum(orders.length, isBn) },
+		{ id: 'rides' as FoodpandaTab, label: t('rides'), icon: Car, badge: toBengaliNum(rides.length, isBn) },
+		{ id: 'profile' as FoodpandaTab, label: t('profile'), icon: User },
+		{ id: 'wallet' as FoodpandaTab, label: t('wallet'), icon: Wallet, badge: walletStore.balanceFormatted },
+		{ id: 'addresses' as FoodpandaTab, label: t('addresses'), icon: MapPin, badge: toBengaliNum(addresses.length, isBn) },
+		{ id: 'vouchers' as FoodpandaTab, label: t('vouchers'), icon: Tag, badge: t('3') },
+		{ id: 'rewards' as FoodpandaTab, label: t('points'), icon: Gift, badge: t('450') },
+		{ id: 'referrals' as FoodpandaTab, label: t('referral'), icon: Users },
+		{ id: 'help' as FoodpandaTab, label: t('help'), icon: HelpCircle },
+		{ id: 'settings' as FoodpandaTab, label: t('settings'), icon: Settings }
 	]);
 
 	function handleSelectTab(tab: FoodpandaTab) {
@@ -111,13 +112,13 @@
 
 		const maxSize = 5 * 1024 * 1024;
 		if (file.size > maxSize) {
-			toast.error(isBn ? 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না' : 'Image size cannot exceed 5MB');
+			toast.error(t('image_size_cannot_exceed_5mb'));
 			return;
 		}
 
 		const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 		if (!allowed.includes(file.type)) {
-			toast.error(isBn ? 'শুধুমাত্র JPG, PNG, WebP বা GIF ফরম্যাট গ্রহণযোগ্য' : 'Only JPG, PNG, WebP or GIF formats are supported');
+			toast.error(t('only_jpg_png_webp_or_gif_formats_are_supported'));
 			return;
 		}
 
@@ -128,19 +129,19 @@
 
 			const uploadRes = await api.upload<{ url: string }>('/upload?folder=avatars', formData);
 			if (!uploadRes.success || !uploadRes.data?.url) {
-				toast.error(isBn ? 'ছবি আপলোড ব্যর্থ হয়েছে' : 'Image upload failed');
+				toast.error(t('image_upload_failed'));
 				return;
 			}
 
 			const updateRes = await api.put<UserProfile>('/auth/me', { avatar_url: uploadRes.data.url });
 			if (updateRes.success && updateRes.data) {
 				profile = updateRes.data;
-				toast.success(isBn ? 'প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!' : 'Profile picture updated successfully!');
+				toast.success(t('profile_picture_updated_successfully'));
 			} else {
-				toast.error(isBn ? 'প্রোফাইল আপডেট ব্যর্থ হয়েছে' : 'Failed to update profile');
+				toast.error(t('failed_to_update_profile'));
 			}
 		} catch {
-			toast.error(isBn ? 'ছবি আপলোডে সার্ভার এরর' : 'Server error uploading image');
+			toast.error(t('server_error_uploading_image'));
 		} finally {
 			uploadingAvatar = false;
 			input.value = '';
@@ -196,13 +197,13 @@
 			isLoggingIn = true;
 			const result = await auth.login(loginPhone.trim(), loginPassword.trim());
 			if (result.success) {
-				toast.success(isBn ? 'কাস্টমার অ্যাকাউন্টে সফলভাবে লগইন হয়েছে!' : 'Signed in successfully!');
+				toast.success(t('signed_in_successfully'));
 				await loadCustomerData();
 			} else {
-				toast.error(result.error || (isBn ? 'লগইন ব্যর্থ' : 'Login failed'));
+				toast.error(result.error || (t('login_failed')));
 			}
 		} catch {
-			toast.error(isBn ? 'লগইন সার্ভার এরর' : 'Server error signing in');
+			toast.error(t('server_error_signing_in'));
 		} finally {
 			isLoggingIn = false;
 		}
@@ -215,13 +216,13 @@
 		addresses = [];
 		orders = [];
 		rides = [];
-		toast.success(isBn ? 'সফলভাবে লগআউট হয়েছে' : 'Logged out successfully');
+		toast.success(t('logged_out_successfully'));
 		goto('/');
 	}
 
 	async function handleSaveProfile() {
 		if (!editFullName.trim()) {
-			toast.error(isBn ? 'দয়া করে সম্পূর্ণ নাম লিখুন' : 'Please enter your full name');
+			toast.error(t('please_enter_your_full_name'));
 			return;
 		}
 
@@ -234,12 +235,12 @@
 			if (res.success && res.data) {
 				profile = res.data;
 				isEditingProfile = false;
-				toast.success(isBn ? 'ব্যক্তিগত তথ্য সফলভাবে আপডেট করা হয়েছে!' : 'Personal information updated successfully!');
+				toast.success(t('personal_information_updated_successfully'));
 			} else {
-				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update profile'));
+				toast.error(res.error || (t('failed_to_update_profile')));
 			}
 		} catch (err) {
-			toast.error(isBn ? 'সার্ভার এরর' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			savingProfile = false;
 		}
@@ -247,7 +248,7 @@
 
 	async function handleAddAddress() {
 		if (!newAddressLine.trim()) {
-			toast.error(isBn ? 'দয়া করে বিস্তারিত ডেলিভারি ঠিকানা লিখুন' : 'Please enter complete delivery address');
+			toast.error(t('please_enter_complete_delivery_address'));
 			return;
 		}
 
@@ -268,12 +269,12 @@
 				newAddressLine = '';
 				newInstructions = '';
 				newIsDefault = false;
-				toast.success(isBn ? 'নতুন ডেলিভারি ঠিকানা সফলভাবে সংরক্ষণ করা হয়েছে!' : 'New delivery address saved successfully!');
+				toast.success(t('new_delivery_address_saved_successfully'));
 			} else {
-				toast.error(res.error || (isBn ? 'ঠিকানা সেভ করা যায়নি' : 'Failed to save address'));
+				toast.error(res.error || (t('failed_to_save_address')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার এরর' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			savingAddress = false;
 		}
@@ -284,19 +285,19 @@
 			const res = await api.delete(`/auth/addresses/${id}`);
 			if (res.success) {
 				addresses = addresses.filter((a) => a.id !== id);
-				toast.success(isBn ? 'ঠিকানা মুছে ফেলা হয়েছে' : 'Address deleted successfully');
+				toast.success(t('address_deleted_successfully'));
 			} else {
-				toast.error(isBn ? 'ঠিকানা ডিলিট করা যায়নি' : 'Failed to delete address');
+				toast.error(t('failed_to_delete_address'));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার এরর' : 'Server error');
+			toast.error(t('server_error'));
 		}
 	}
 
 	// 1-Click Reorder
 	function handleReorder(order: CustomerOrder) {
 		if (!order.items || order.items.length === 0) {
-			toast.info(isBn ? 'এই অর্ডারের মেনু দেখতে রেস্তোরাঁ পেজে যান' : 'Visit the restaurant page to view the menu');
+			toast.info(t('visit_the_restaurant_page_to_view_the_menu'));
 			return;
 		}
 
@@ -335,7 +336,7 @@
 			const res = await walletStore.topUp(topupAmount * 100, topupMethod);
 			if (res.success) {
 				if (res.gateway_url) {
-					const gatewayName = topupMethod === 'bkash' ? (isBn ? 'বিকাশ' : 'bKash') : (isBn ? 'কার্ড / মোবাইল ব্যাংকিং (SSLCommerz)' : 'Card / Net Banking (SSLCommerz)');
+					const gatewayName = topupMethod === 'bkash' ? (t('pm_bkash')) : (t('card_net_banking_sslcommerz'));
 					toast.info(isBn ? `${gatewayName} পেমেন্ট গেটওয়েতে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName}...`);
 					window.location.href = res.gateway_url;
 					return;
@@ -345,7 +346,7 @@
 					: (isBn ? `৳${toBengaliNum(topupAmount, isBn)} সফলভাবে কাজিপে ওয়ালেটে জমা হয়েছে!` : `৳${topupAmount} added to your KaziPay wallet successfully!`));
 				showTopupModal = false;
 			} else {
-				toast.error(res.error || (isBn ? 'টপ-আপ সম্পন্ন হয়নি' : 'Top-up failed'));
+				toast.error(res.error || (t('topup_failed')));
 			}
 		} finally {
 			isTopupLoading = false;
@@ -355,7 +356,7 @@
 	// Apply Promo Code
 	function handleApplyPromo() {
 		if (!promoCodeInput.trim()) {
-			toast.error(isBn ? 'দয়া করে ভাউচার কোড লিখুন' : 'Please enter a voucher code');
+			toast.error(t('please_enter_a_voucher_code'));
 			return;
 		}
 		applyingPromo = true;
@@ -385,7 +386,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'আমার অ্যাকাউন্ট ও প্রোফাইল | KAZI SuperApp' : 'My Account & Profile | KAZI SuperApp'}</title>
+	<title>{t('my_account_profile_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#04110D] pt-4 sm:pt-7 pb-36 sm:pb-28">
@@ -433,13 +434,13 @@
 			{#if auth.user?.role && auth.user?.role !== 'customer'}
 				{@const isBn = i18n.isBangla}
 				{@const portal = auth.user?.role === 'admin' || auth.user?.role === 'super_admin'
-					? { href: '/admin', label: isBn ? 'অ্যাডমিন কনসোল খুলুন' : 'Open admin console' }
+					? { href: '/admin', label: t('open_admin_console') }
 					: auth.isMerchant
-						? { href: '/merchant', label: isBn ? 'মার্চেন্ট পোর্টালে যান' : 'Go to merchant portal' }
-						: { href: '/rider', label: isBn ? 'রাইডার পোর্টালে যান' : 'Go to rider portal' }}
+						? { href: '/merchant', label: t('go_to_merchant_portal_161') }
+						: { href: '/rider', label: t('go_to_rider_portal_162') }}
 				<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4">
 					<p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
-						{isBn ? 'আপনার কাজের প্যানেল আলাদা পোর্টালে' : 'Your work tools live in your portal'}
+						{t('your_work_tools_live_in_your_portal')}
 					</p>
 					<a href={portal.href} class="inline-flex items-center gap-1.5 rounded-xl bg-[#5B4DFF] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#4838F5]">{portal.label} →</a>
 				</div>

@@ -4,7 +4,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import NewTicketModal from './_components/NewTicketModal.svelte';
 	import TicketTimeline from './_components/TicketTimeline.svelte';
@@ -127,9 +127,7 @@
 		} catch {
 			if (!silent) {
 				toast.error(
-					i18n.isBangla
-						? 'সাপোর্ট টিকেট লোড করতে সমস্যা হয়েছে'
-						: 'Failed to load support tickets'
+					t('failed_to_load_support_tickets')
 				);
 			}
 		} finally {
@@ -171,14 +169,14 @@
 			const res = await api.put(`/support/tickets/${activeTicketDetails.id}/close`, {});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla ? 'টিকেটটি সফলভাবে বন্ধ করা হয়েছে' : 'Ticket closed successfully'
+					t('ticket_closed_successfully')
 				);
 				activeTicketDetails.status = 'closed';
 				showRateModal = true;
 				await loadTickets(true);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'টিকেট বন্ধ করা যায়নি' : 'Failed to close ticket');
+			toast.error(t('failed_to_close_ticket'));
 		}
 	}
 
@@ -192,7 +190,7 @@
 				copiedOrderId = true;
 				setTimeout(() => (copiedOrderId = false), 2000);
 			}
-			toast.success(i18n.isBangla ? 'কপিবোর্ডে কপি হয়েছে' : 'Copied to clipboard');
+			toast.success(t('copied_to_clipboard'));
 		}
 	}
 
@@ -216,37 +214,37 @@
 		switch (cat) {
 			case 'order_issue':
 				return {
-					label: i18n.isBangla ? 'অর্ডার ও ডেলিভারি' : 'Order & Delivery',
+					label: t('order_delivery'),
 					icon: ShoppingBag,
 					cls: 'bg-rose-50 text-rose-700 border-rose-200'
 				};
 			case 'payment':
 				return {
-					label: i18n.isBangla ? 'পে-আউট ও বিলিং' : 'Payout & Billing',
+					label: t('payout_billing'),
 					icon: CreditCard,
 					cls: 'bg-emerald-50 text-emerald-700 border-emerald-200'
 				};
 			case 'driver':
 				return {
-					label: i18n.isBangla ? 'রাইডার সংক্রান্ত' : 'Rider Behavior',
+					label: t('rider_behavior'),
 					icon: Bike,
 					cls: 'bg-amber-50 text-amber-700 border-amber-200'
 				};
 			case 'merchant':
 				return {
-					label: i18n.isBangla ? 'মেনু ও ক্যাটালগ' : 'Menu & Catalog',
+					label: t('menu_catalog'),
 					icon: UtensilsCrossed,
 					cls: 'bg-violet-50 text-[#5B4DFF] border-violet-200'
 				};
 			case 'account':
 				return {
-					label: i18n.isBangla ? 'অ্যাকাউন্ট ও KYB' : 'Account & KYB',
+					label: t('account_kyb'),
 					icon: Settings,
 					cls: 'bg-blue-50 text-blue-700 border-blue-200'
 				};
 			default:
 				return {
-					label: i18n.isBangla ? 'অন্যান্য সহায়তা' : 'General Support',
+					label: t('general_support'),
 					icon: HelpCircle,
 					cls: 'bg-slate-50 text-slate-700 border-slate-200'
 				};
@@ -257,31 +255,31 @@
 		switch (status) {
 			case 'open':
 				return {
-					label: i18n.isBangla ? 'অপেক্ষমাণ (Pending)' : 'Pending',
+					label: t('ref_tab_pending'),
 					cls: 'bg-blue-50 text-blue-700 border-blue-200',
 					dot: 'bg-blue-500'
 				};
 			case 'waiting':
 				return {
-					label: i18n.isBangla ? 'এজেন্ট নিযুক্ত' : 'Assigned',
+					label: t('assigned'),
 					cls: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 					dot: 'bg-indigo-500'
 				};
 			case 'in_progress':
 				return {
-					label: i18n.isBangla ? 'প্রক্রিয়াধীন' : 'In Review',
+					label: t('in_review_127'),
 					cls: 'bg-amber-50 text-amber-700 border-amber-200',
 					dot: 'bg-amber-500'
 				};
 			case 'resolved':
 				return {
-					label: i18n.isBangla ? 'সমাধান হয়েছে' : 'Resolved',
+					label: t('resolved'),
 					cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 					dot: 'bg-emerald-500'
 				};
 			case 'closed':
 				return {
-					label: i18n.isBangla ? 'বন্ধ' : 'Closed',
+					label: t('closed'),
 					cls: 'bg-slate-100 text-slate-600 border-slate-200',
 					dot: 'bg-slate-400'
 				};
@@ -298,17 +296,17 @@
 		switch (prio) {
 			case 'urgent':
 				return {
-					label: i18n.isBangla ? 'জরুরি' : 'Urgent',
+					label: t('urgent'),
 					cls: 'bg-rose-50 text-rose-700 border-rose-200'
 				};
 			case 'high':
 				return {
-					label: i18n.isBangla ? 'উচ্চ' : 'High',
+					label: t('high'),
 					cls: 'bg-orange-50 text-orange-700 border-orange-200'
 				};
 			default:
 				return {
-					label: i18n.isBangla ? 'স্বাভাবিক' : 'Normal',
+					label: t('normal'),
 					cls: 'bg-slate-100 text-slate-600 border-slate-200'
 				};
 		}
@@ -318,7 +316,7 @@
 		if (!timestamp) return '';
 		const diff = Date.now() - new Date(timestamp).getTime();
 		const mins = Math.floor(diff / 60000);
-		if (mins < 1) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+		if (mins < 1) return t('admin_courier_just_now');
 		if (mins < 60) return i18n.isBangla ? `${formatNumber(mins)} মিনিট আগে` : `${mins}m ago`;
 		const hours = Math.floor(mins / 60);
 		if (hours < 24) return i18n.isBangla ? `${formatNumber(hours)} ঘণ্টা আগে` : `${hours}h ago`;
@@ -341,9 +339,7 @@
 
 <svelte:head>
 	<title>
-		{i18n.isBangla
-			? 'মার্চেন্ট সাপোর্ট ও ডিসপিউট রেজোলিউশন | KAZI Merchant'
-			: 'Merchant Support & Dispute Resolution | KAZI Merchant'}
+		{t('merchant_support_dispute_resolution_kazi_merchant')}
 	</title>
 </svelte:head>
 
@@ -357,14 +353,10 @@
 				</div>
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black tracking-tight">
-						{i18n.isBangla
-							? 'মার্চেন্ট সাপোর্ট ও পার্টনার কেয়ার'
-							: 'Merchant Support & Partner Care'}
+						{t('merchant_support_partner_care')}
 					</h1>
 					<p class="text-xs text-slate-300">
-						{i18n.isBangla
-							? '২৪/৭ লাইভ অর্ডার সমাধান, পে-আউট অনুসন্ধান ও বিরোধ নিষ্পত্তির নির্ভরযোগ্য ডায়াগনস্টিক হাব'
-							: '24/7 live order resolution, payout assistance, and dispute settlement hub'}
+						{t('247_live_order_resolution_payout_assistance_and_di')}
 					</p>
 				</div>
 			</div>
@@ -380,7 +372,7 @@
 				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all shadow-xs cursor-pointer"
 			>
 				<MessageCircle class="w-4 h-4 text-emerald-400 fill-emerald-400" />
-				<span>{i18n.isBangla ? 'WhatsApp সাপোর্ট' : 'Prefer WhatsApp?'}</span>
+				<span>{t('prefer_whatsapp')}</span>
 			</a>
 
 			<!-- Hotline Call -->
@@ -389,7 +381,7 @@
 				class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
 			>
 				<Phone class="w-4 h-4 text-amber-300" />
-				<span>{i18n.isBangla ? 'হটলাইন: ০৯৬১২৩৪৫৬৭৮' : 'Hotline: 09612345678'}</span>
+				<span>{t('hotline_09612345678')}</span>
 			</a>
 
 			<!-- Open Ticket CTA -->
@@ -399,7 +391,7 @@
 				class="h-10 px-4 rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-[#5B4DFF]/30 cursor-pointer"
 			>
 				<Plus class="w-4 h-4 mr-1.5" />
-				{i18n.isBangla ? 'নতুন সাপোর্ট টিকেট' : '+ New Ticket'}
+				{t('new_ticket')}
 			</Button>
 		</div>
 	</div>
@@ -416,7 +408,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{i18n.isBangla ? 'মোট টিকেট' : 'All Issues'}
+					{t('all_issues')}
 				</span>
 				<div class="w-7 h-7 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 					<MessageSquare class="w-3.5 h-3.5" />
@@ -437,7 +429,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
-					{i18n.isBangla ? 'অপেক্ষমাণ' : 'Pending'}
+					{t('ref_tab_pending')}
 				</span>
 				<div class="w-7 h-7 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 					<Clock class="w-3.5 h-3.5" />
@@ -458,7 +450,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
-					{i18n.isBangla ? 'তদন্তাধীন' : 'In Review'}
+					{t('in_review_127')}
 				</span>
 				<div class="w-7 h-7 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 					<AlertCircle class="w-3.5 h-3.5" />
@@ -479,7 +471,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
-					{i18n.isBangla ? 'সমাধান হয়েছে' : 'Solved'}
+					{t('solved')}
 				</span>
 				<div class="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<CheckCircle2 class="w-3.5 h-3.5" />
@@ -500,7 +492,7 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-					{i18n.isBangla ? 'বন্ধ (Closed)' : 'Closed'}
+					{t('closed')}
 				</span>
 				<div class="w-7 h-7 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center">
 					<Lock class="w-3.5 h-3.5" />
@@ -524,7 +516,7 @@
 						<input
 							type="text"
 							bind:value={searchQuery}
-							placeholder={i18n.isBangla ? 'টিকেট আইডি, বিষয় বা অর্ডার নম্বর...' : 'Search tickets or orders...'}
+							placeholder={t('search_tickets_or_orders')}
 							class="w-full h-10 pl-10 pr-3 rounded-2xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 bg-slate-50/50"
 						/>
 					</div>
@@ -534,7 +526,7 @@
 						onclick={() => loadTickets()}
 						disabled={loading}
 						class="h-10 px-3 rounded-2xl border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0"
-						title={i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+						title={t('refresh')}
 					>
 						<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
 					</Button>
@@ -569,7 +561,7 @@
 					<div class="py-16 text-center rounded-3xl bg-white border border-slate-200/90">
 						<div class="w-8 h-8 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
 						<p class="text-xs text-slate-500 font-medium">
-							{i18n.isBangla ? 'টিকেট লোড হচ্ছে...' : 'Loading tickets...'}
+							{t('loading_tickets')}
 						</p>
 					</div>
 				{:else if filteredTickets.length === 0}
@@ -580,13 +572,11 @@
 						<div>
 							<p class="text-sm font-bold text-slate-700">
 								{searchQuery
-									? (i18n.isBangla ? 'অনুসন্ধানে কোনো টিকেট মেলেনি' : 'No tickets match search')
-									: (i18n.isBangla ? 'এই বিভাগে কোনো টিকেট নেই' : 'No tickets in this section')}
+									? (t('no_tickets_match_search'))
+									: (t('no_tickets_in_this_section'))}
 							</p>
 							<p class="text-xs text-slate-400 max-w-xs mx-auto mt-1">
-								{i18n.isBangla
-									? 'যেকোনো সমস্যার জন্য উপরের বোতাম থেকে নতুন সাপোর্ট টিকেট খুলুন।'
-									: 'Click "+ New Ticket" above to reach partner care.'}
+								{t('click_new_ticket_above_to_reach_partner_care')}
 							</p>
 						</div>
 						<Button
@@ -595,20 +585,20 @@
 							class="rounded-xl bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer"
 						>
 							<Plus class="w-3.5 h-3.5 mr-1.5" />
-							{i18n.isBangla ? 'নতুন টিকেট খুলুন' : 'Open Ticket'}
+							{t('open_ticket')}
 						</Button>
 					</div>
 				{:else}
-					{#each filteredTickets as t (t.id)}
-						{@const isSelected = selectedTicketId === t.id}
-						{@const catMeta = getCategoryMeta(t.category)}
-						{@const stMeta = getStatusMeta(t.status)}
-						{@const priMeta = getPriorityMeta(t.priority)}
+					{#each filteredTickets as ticket (ticket.id)}
+						{@const isSelected = selectedTicketId === ticket.id}
+						{@const catMeta = getCategoryMeta(ticket.category)}
+						{@const stMeta = getStatusMeta(ticket.status)}
+						{@const priMeta = getPriorityMeta(ticket.priority)}
 						{@const CatIcon = catMeta.icon}
 
 						<button
 							type="button"
-							onclick={() => selectTicket(t)}
+							onclick={() => selectTicket(ticket)}
 							class="w-full text-left p-4 rounded-3xl border transition-all cursor-pointer relative group {isSelected
 								? 'bg-violet-50/50 border-[#5B4DFF] ring-2 ring-[#5B4DFF]/20 shadow-sm'
 								: 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-xs'}"
@@ -621,26 +611,26 @@
 										<span>{catMeta.label}</span>
 									</span>
 
-									{#if t.order_id}
+									{#if ticket.order_id}
 										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono bg-slate-100 text-slate-700">
 											<ShoppingBag class="w-2.5 h-2.5 text-[#5B4DFF]" />
-											#{t.order_id.slice(0, 8)}
+											#{ticket.order_id.slice(0, 8)}
 										</span>
 									{/if}
 								</div>
 
 								<span class="text-[10px] text-slate-400 font-medium whitespace-nowrap">
-									{getRelativeTime(t.created_at)}
+									{getRelativeTime(ticket.created_at)}
 								</span>
 							</div>
 
 							<!-- Subject & Snippet -->
 							<div class="space-y-1">
 								<h3 class="text-xs font-bold text-slate-900 group-hover:text-[#5B4DFF] transition-colors line-clamp-1">
-									{t.subject}
+									{ticket.subject}
 								</h3>
 								<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-									{t.description}
+									{ticket.description}
 								</p>
 							</div>
 
@@ -654,13 +644,13 @@
 								</div>
 
 								<div class="flex items-center gap-2">
-									{#if t.priority === 'urgent'}
+									{#if ticket.priority === 'urgent'}
 										<span class="text-[10px] font-black uppercase text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">
-											{i18n.isBangla ? 'জরুরি' : 'Urgent'}
+											{t('urgent')}
 										</span>
 									{/if}
 									<span class="text-[10px] font-mono font-bold text-slate-400">
-										#{t.ticket_number || t.id.slice(0, 8)}
+										#{ticket.ticket_number || ticket.id.slice(0, 8)}
 									</span>
 								</div>
 							</div>
@@ -686,7 +676,7 @@
 						class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B4DFF] bg-violet-50 px-3 py-1.5 rounded-xl cursor-pointer"
 					>
 						<ChevronLeft class="w-4 h-4" />
-						<span>{i18n.isBangla ? 'টিকেট তালিকায় ফিরুন' : 'Back to Ticket List'}</span>
+						<span>{t('back_to_ticket_list')}</span>
 					</button>
 				</div>
 
@@ -701,7 +691,7 @@
 										type="button"
 										onclick={() => copyToClipboard(activeTicketDetails?.ticket_number || activeTicketDetails?.id || '', 'ticket')}
 										class="text-slate-400 hover:text-slate-700 cursor-pointer"
-										title={i18n.isBangla ? 'কপি করুন' : 'Copy'}
+										title={t('ord_detail_copy')}
 									>
 										{#if copiedTicketId}
 											<Check class="w-3 h-3 text-emerald-600" />
@@ -735,7 +725,7 @@
 									class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
 								>
 									<CheckCircle2 class="w-3.5 h-3.5 mr-1" />
-									{i18n.isBangla ? 'সমাধান গ্রহণ ও টিকেট বন্ধ' : 'Accept & Close'}
+									{t('accept_close')}
 								</Button>
 							{:else if activeTicketDetails.status === 'closed'}
 								<button
@@ -744,7 +734,7 @@
 									class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors cursor-pointer"
 								>
 									<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-									<span>{i18n.isBangla ? 'রেটিং দিন' : 'Rate Us'}</span>
+									<span>{t('rate_us')}</span>
 								</button>
 							{/if}
 						</div>
@@ -755,7 +745,7 @@
 						<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
 							<div class="flex items-center gap-2">
 								<ShoppingBag class="w-4 h-4 text-[#5B4DFF]" />
-								<span class="font-bold text-slate-700">{i18n.isBangla ? 'সম্পর্কিত অর্ডার:' : 'Linked Order:'}</span>
+								<span class="font-bold text-slate-700">{t('linked_order')}</span>
 								<span class="font-mono font-semibold text-slate-900">#{activeTicketDetails.order_id.slice(0, 8)}</span>
 								<button
 									type="button"
@@ -774,7 +764,7 @@
 								href="/merchant/orders"
 								class="text-[#5B4DFF] hover:underline font-bold flex items-center gap-1 text-[11px]"
 							>
-								<span>{i18n.isBangla ? 'অর্ডার দেখুন' : 'View Order'}</span>
+								<span>{t('view_order')}</span>
 								<ExternalLink class="w-3 h-3" />
 							</a>
 						</div>
@@ -783,7 +773,7 @@
 					<!-- Original Description Quote -->
 					<div class="p-3.5 rounded-2xl bg-slate-50/60 border border-slate-100 text-xs text-slate-600 leading-relaxed">
 						<span class="font-bold text-slate-800 block mb-1">
-							{i18n.isBangla ? 'মার্চেন্টের বিবরণ:' : 'Initial Description:'}
+							{t('initial_description')}
 						</span>
 						<p class="whitespace-pre-wrap select-text">{activeTicketDetails.description}</p>
 					</div>
@@ -816,12 +806,10 @@
 					</div>
 					<div class="space-y-1.5 max-w-md mx-auto">
 						<h3 class="text-base font-extrabold text-slate-900">
-							{i18n.isBangla ? 'একটি টিকেট নির্বাচন করুন বা নতুন শুরু করুন' : 'Select a Ticket or Open a New One'}
+							{t('select_a_ticket_or_open_a_new_one')}
 						</h3>
 						<p class="text-xs text-slate-500 leading-relaxed">
-							{i18n.isBangla
-								? 'বাম পাশের তালিকা থেকে যেকোনো টিকেটে ক্লিক করে এর অগ্রগতি ও সাপোর্ট টিমের সাথে চ্যাট দেখুন।'
-								: 'Choose an active ticket from the left panel to review live progress and chat with our team.'}
+							{t('choose_an_active_ticket_from_the_left_panel_to_rev')}
 						</p>
 					</div>
 
@@ -830,33 +818,33 @@
 						class="rounded-2xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 text-white text-xs font-bold px-6 shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
 					>
 						<Plus class="w-4 h-4 mr-1.5" />
-						{i18n.isBangla ? 'নতুন সাপোর্ট টিকেট তৈরি করুন' : 'Create New Support Ticket'}
+						{t('create_new_support_ticket')}
 					</Button>
 
 					<!-- Quick Knowledge Base FAQs -->
 					<div class="pt-6 border-t border-slate-100 text-left space-y-3">
 						<h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 							<BookOpen class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{i18n.isBangla ? 'সাধারণ প্রশ্নোত্তর (FAQs)' : 'Quick Knowledge Base'}</span>
+							<span>{t('quick_knowledge_base')}</span>
 						</h4>
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each [
 								{
-									q: i18n.isBangla ? 'পে-আউট কত দ্রুত সম্পন্ন হয়?' : 'How long do payouts take?',
-									a: i18n.isBangla ? 'স্বয়ংক্রিয়ভাবে প্রতি মঙ্গল ও শুক্রবার, অথবা রিকোয়েস্টের ২৪ ঘণ্টার মধ্যে।' : 'Every Tuesday & Friday automatically, or within 24h of request.'
+									q: t('how_long_do_payouts_take'),
+									a: t('every_tuesday_friday_automatically_or_within_24h_o')
 								},
 								{
-									q: i18n.isBangla ? 'রাইডার দেরিতে পৌঁছালে কী করব?' : 'What to do if rider is delayed?',
-									a: i18n.isBangla ? 'অর্ডার পেজ থেকে "Re-dispatch" করুন অথবা সাপোর্ট টিকেটে অর্ডার আইডি যুক্ত করুন।' : 'Use "Re-dispatch" from the Orders page or open an Urgent ticket.'
+									q: t('what_to_do_if_rider_is_delayed'),
+									a: t('use_redispatch_from_the_orders_page_or_open_an_urg')
 								},
 								{
-									q: i18n.isBangla ? 'রাশ আওয়ার মোড কীভাবে কাজ করে?' : 'How does Rush Hour work?',
-									a: i18n.isBangla ? 'টপ বারে রাশ আওয়ার চালু করলে কাস্টমারের ডেলিভারি সময়ে +১৫ মিনিট যুক্ত হয়।' : 'Turning on Rush Hour adds +15 mins to customer delivery estimates.'
+									q: t('how_does_rush_hour_work'),
+									a: t('turning_on_rush_hour_adds_15_mins_to_customer_deli')
 								},
 								{
-									q: i18n.isBangla ? 'অন্যায় কাস্টমার রিফান্ড কীভাবে চ্যালেঞ্জ করবেন?' : 'How to dispute a refund deduction?',
-									a: i18n.isBangla ? 'অর্ডার ডিসপিউট ক্যাটাগরিতে টিকেটে প্যাকেজিংয়ের ছবি সংযুক্ত করে জমা দিন।' : 'Submit an Order Dispute ticket with photos of packaged items.'
+									q: t('how_to_dispute_a_refund_deduction'),
+									a: t('submit_an_order_dispute_ticket_with_photos_of_pack')
 								}
 							] as faq}
 								<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">

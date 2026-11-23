@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -54,7 +54,7 @@
 				form.cta_link = res.cta_link || '/food';
 			}
 		} catch (err: any) {
-			toast.error(isBn ? 'বিজ্ঞাপন লোড করা যায়নি' : 'Failed to load ad');
+			toast.error(t('failed_to_load_ad'));
 		} finally {
 			loading = false;
 		}
@@ -63,7 +63,7 @@
 	async function handleUpdate(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'বিজ্ঞাপনের নাম দিন' : 'Enter ad name');
+			toast.error(t('enter_ad_name'));
 			return;
 		}
 
@@ -79,7 +79,7 @@
 				cta_text: form.cta_text.trim() || undefined,
 				cta_link: form.cta_link.trim() || undefined
 			});
-			toast.success(isBn ? 'বিজ্ঞাপন সফলভাবে আপডেট হয়েছে!' : 'Ad updated successfully!');
+			toast.success(t('ad_updated_successfully'));
 			goto('/admin/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to update ad');
@@ -90,7 +90,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'বিজ্ঞাপন এডিট' : 'Edit Ad Creative'} — KAZI Admin</title>
+	<title>{t('edit_ad_creative')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-6 pb-20">
@@ -105,7 +105,7 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Pencil class="w-6 h-6 text-indigo-600" />
-				{isBn ? 'বিজ্ঞাপন এডিট করুন (Creative Studio)' : 'Edit Ad Creative'}
+				{t('edit_ad_creative')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">Campaign: {form.campaign_name} • Set: {form.ad_set_name} • {form.merchant_name}</p>
 		</div>
@@ -113,7 +113,7 @@
 
 	{#if loading}
 		<div class="p-12 text-center text-slate-400 font-medium">
-			{isBn ? 'লোড হচ্ছে...' : 'Loading...'}
+			{t('loading')}
 		</div>
 	{:else}
 		<form onsubmit={handleUpdate} class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -123,7 +123,7 @@
 					<!-- Ad Name -->
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'বিজ্ঞাপনের নাম' : 'Ad Name'}
+							{t('ad_name')}
 						</label>
 						<input
 							type="text"
@@ -135,7 +135,7 @@
 					<!-- Format & Status -->
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'ফরম্যাট' : 'Format'}</label>
+							<label class="block text-xs font-semibold text-slate-700 mb-1">{t('format')}</label>
 							<select
 								bind:value={form.format}
 								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
@@ -147,14 +147,14 @@
 						</div>
 
 						<div>
-							<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'স্ট্যাটাস' : 'Status'}</label>
+							<label class="block text-xs font-semibold text-slate-700 mb-1">{t('admin_col_status')}</label>
 							<select
 								bind:value={form.status}
 								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 							>
-								<option value="active">{isBn ? 'সক্রিয় (Active)' : 'Active'}</option>
-								<option value="paused">{isBn ? 'পজ (Paused)' : 'Paused'}</option>
-								<option value="archived">{isBn ? 'আর্কাইভ (Archived)' : 'Archived'}</option>
+								<option value="active">{t('active')}</option>
+								<option value="paused">{t('mads_status_paused')}</option>
+								<option value="archived">{t('archived')}</option>
 							</select>
 						</div>
 					</div>
@@ -162,7 +162,7 @@
 					<!-- Media Image URL -->
 					<div class="space-y-1.5 pt-2 border-t border-slate-100">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'ব্যানার ইমেজ লিংক (Media URL)' : 'Banner Image URL'}
+							{t('banner_image_url')}
 						</label>
 						<input
 							type="url"
@@ -176,7 +176,7 @@
 					<div class="space-y-4 pt-2 border-t border-slate-100">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-								{isBn ? 'প্রধান শিরোনাম (Headline)' : 'Headline'}
+								{t('headline')}
 							</label>
 							<input
 								type="text"
@@ -187,7 +187,7 @@
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-								{isBn ? 'অফার টেক্সট (Body Copy)' : 'Body Description'}
+								{t('body_description')}
 							</label>
 							<textarea
 								rows="3"
@@ -201,7 +201,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-								{isBn ? 'কল-টু-অ্যাকশন (CTA)' : 'Call To Action'}
+								{t('call_to_action')}
 							</label>
 							<select
 								bind:value={form.cta_text}
@@ -216,7 +216,7 @@
 
 						<div class="space-y-1.5">
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-								{isBn ? 'ল্যান্ডিং লিংক (Target URL)' : 'Destination URL'}
+								{t('destination_url')}
 							</label>
 							<input
 								type="text"
@@ -233,14 +233,14 @@
 						href="/admin/ads"
 						class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
 					>
-						{isBn ? 'বাতিল' : 'Cancel'}
+						{t('cancel')}
 					</a>
 					<Button
 						type="submit"
 						disabled={saving}
 						class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 					>
-						{saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')}
+						{saving ? (t('saving')) : (t('save_changes'))}
 					</Button>
 				</div>
 			</div>
@@ -250,7 +250,7 @@
 				<div class="text-center mb-3">
 					<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
 						<Smartphone class="w-3.5 h-3.5 text-indigo-600" />
-						<span>{isBn ? 'কাস্টমার অ্যাপ লাইভ প্রিভিউ' : 'Live Customer App Mockup'}</span>
+						<span>{t('live_customer_app_mockup')}</span>
 					</span>
 				</div>
 
@@ -270,7 +270,7 @@
 
 						<div class="flex-1 p-3 space-y-3 overflow-y-auto">
 							<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-								{isBn ? 'আজকের বিশেষ আয়োজন' : 'Sponsored Feed'}
+								{t('sponsored_feed')}
 							</div>
 
 							<!-- THE LIVE AD CARD IN SIMULATOR -->
@@ -283,7 +283,7 @@
 										<span class="text-[11px] font-bold text-slate-800">{form.merchant_name}</span>
 									</div>
 									<span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-sm bg-slate-100 text-slate-500 font-mono">
-										{isBn ? 'স্পনসর্ড' : 'Sponsored'}
+										{t('sponsored')}
 									</span>
 								</div>
 
@@ -305,10 +305,10 @@
 
 								<div class="p-3 space-y-1.5">
 									<h4 class="text-xs font-black text-slate-900 leading-tight">
-										{form.headline || (isBn ? 'শিরোনাম লিখুন...' : 'Enter headline...')}
+										{form.headline || (t('enter_headline'))}
 									</h4>
 									<p class="text-[10px] text-slate-600 line-clamp-2 leading-relaxed">
-										{form.body || (isBn ? 'অফারের বিবরণ লিখুন...' : 'Enter description...')}
+										{form.body || (t('enter_description'))}
 									</p>
 
 									<div class="pt-1.5">

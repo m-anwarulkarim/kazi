@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -35,15 +36,13 @@
       const res = await api.post(`/verticals/sustainability/rescue/${id}`, {});
       if (res.success) {
         toast.success(
-          isBn
-            ? "সারপ্লাস ফুড রেসকিউ ব্যাগ রিজার্ভ হয়েছে! খাদ্য অপচয় রোধে ধন্যবাদ 🌱"
-            : "Surplus food rescue bag reserved! Thanks for helping reduce food waste 🌱",
+          t('surplus_food_rescue_bag_reserved_thanks_for_helpin'),
         );
         await loadData();
       } else
         toast.error(
           res.error ||
-            (isBn ? "রিজার্ভ করতে লগইন করুন" : "Please log in to reserve"),
+            (t('please_log_in_to_reserve')),
         );
     } catch {
       toast.error(isBn ? rescueCatchErrorLabel : "Please log in to reserve");
@@ -55,9 +54,7 @@
 
 <svelte:head
   ><title
-    >{isBn
-      ? "সাসটেইনেবিলিটি ও ফুড রেসকিউ | KAZI"
-      : "Sustainability & Food Rescue | KAZI"}</title
+    >{t('sustainability_food_rescue_kazi')}</title
   ></svelte:head
 >
 
@@ -70,14 +67,10 @@
       {isBn ? "KAZI GREEN INITIATIVE" : "KAZI GREEN INITIATIVE"}</Badge
     >
     <h1 class="text-3xl font-black">
-      {isBn
-        ? "কার্বন রিসিট ও সারপ্লাস ফুড রেসকিউ"
-        : "Carbon Receipts & Surplus Food Rescue"}
+      {t('carbon_receipts_surplus_food_rescue')}
     </h1>
     <p class="text-sm text-white/90 mt-1">
-      {isBn
-        ? "৫০–৬০% ছাড়ে রেস্তোরাঁর বাড়তি তাজা খাবার রেসকিউ করুন এবং কার্বন নিঃসরণ কমান"
-        : "Rescue restaurant surplus fresh food at 50-60% off and reduce carbon emissions"}
+      {t('rescue_restaurant_surplus_fresh_food_at_5060_off_a')}
     </p>
   </div>
 
@@ -86,7 +79,7 @@
       <Card class="rounded-2xl border-emerald-200"
         ><CardContent class="p-4"
           ><p class="text-xs text-slate-500">
-            {isBn ? "আপনার ইকো-ক্রেডিট" : "Your Eco-Credits"}
+            {t('your_ecocredits')}
           </p>
           <p class="text-2xl font-black text-emerald-600">
             {profile.eco_credits} pts
@@ -96,7 +89,7 @@
       <Card class="rounded-2xl"
         ><CardContent class="p-4"
           ><p class="text-xs text-slate-500">
-            {isBn ? "কার্বন ফুটপ্রিন্ট ট্র্যাকড" : "Carbon Footprint Tracked"}
+            {t('carbon_footprint_tracked')}
           </p>
           <p class="text-2xl font-black text-slate-900">
             {(profile.carbon_kg || 0).toFixed(2)} kg CO₂
@@ -106,11 +99,11 @@
       <Card class="rounded-2xl"
         ><CardContent class="p-4"
           ><p class="text-xs text-slate-500">
-            {isBn ? "বৃক্ষরোপণ সমতুল্য" : "Trees Equivalent"}
+            {t('trees_equivalent')}
           </p>
           <p class="text-2xl font-black text-teal-600">
             {(profile.trees_equivalent || 0).toFixed(1)}
-            {isBn ? "টি গাছ" : "trees"}
+            {t('trees')}
           </p></CardContent
         ></Card
       >
@@ -122,9 +115,7 @@
       class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2"
     >
       <Recycle class="w-5 h-5 text-emerald-600" />
-      {isBn
-        ? "আজকের সারপ্লাস ফুড রেসকিউ ব্যাগ"
-        : "Today's Surplus Food Rescue Bags"} ({offers.length})
+      {t('todays_surplus_food_rescue_bags')} ({offers.length})
     </h2>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {#each offers as off}

@@ -14,12 +14,12 @@ import (
 
 const (
 	workingZoneMinRadiusM  = 500
-	workingZoneMaxRadiusM  = 10000
+	workingZoneMaxRadiusM  = 50000
 	workingZoneDefaultM    = 2000
-	bangladeshLatMin       = 20.5
-	bangladeshLatMax       = 26.7
-	bangladeshLngMin       = 88.0
-	bangladeshLngMax       = 92.7
+	earthLatMin            = -90.0
+	earthLatMax            = 90.0
+	earthLngMin            = -180.0
+	earthLngMax            = 180.0
 )
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
@@ -106,11 +106,11 @@ func (s *workingZoneService) GetWorkingZone(ctx context.Context, driverID uuid.U
 }
 
 func (s *workingZoneService) SetWorkingZone(ctx context.Context, driverID uuid.UUID, req SetWorkingZoneRequest) (*WorkingZoneResponse, error) {
-	if req.Lat < bangladeshLatMin || req.Lat > bangladeshLatMax ||
-		req.Lng < bangladeshLngMin || req.Lng > bangladeshLngMax {
+	if req.Lat < earthLatMin || req.Lat > earthLatMax ||
+		req.Lng < earthLngMin || req.Lng > earthLngMax {
 		return nil, newRideError(http.StatusUnprocessableEntity,
-			"লোকেশন বাংলাদেশের বাইরে — অনুগ্রহ করে বাংলাদেশের মধ্যের একটি স্থান বেছে নিন",
-			"Location is outside Bangladesh — please choose a location within Bangladesh")
+			"লোকেশন সঠিক নয় — অনুগ্রহ করে সঠিক স্থান বেছে নিন",
+			"Location is invalid — please choose a valid location")
 	}
 	r := req.RadiusM
 	if r < workingZoneMinRadiusM || r > workingZoneMaxRadiusM {

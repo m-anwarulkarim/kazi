@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
@@ -117,21 +118,8 @@
 	}
 
 	function getItemImage(item: MenuItem): string {
-		if (item.image_urls?.[0]) return item.image_urls[0];
-		const name = item.name.toLowerCase();
-		if (name.includes('কাচ্চি') || name.includes('বিরিয়ানি') || name.includes('পোলাও')) {
-			return 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80';
-		}
-		if (name.includes('বার্গার')) {
-			return 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80';
-		}
-		if (name.includes('রেজালা') || name.includes('মাংস') || name.includes('কারি')) {
-			return 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80';
-		}
-		if (name.includes('মিষ্টি') || name.includes('ডেজার্ট') || name.includes('কেক')) {
-			return 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&auto=format&fit=crop&q=80';
-		}
-		return 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80';
+		// Only the merchant's own photo; otherwise a neutral placeholder (no stock food photos).
+		return item.image_urls?.[0] || PLACEHOLDER_IMG;
 	}
 
 	function priceTaka(paisa: number): number { return Math.round(paisa / 100); }
@@ -226,7 +214,7 @@
 
 	function handleAddToCart(item: MenuItem) {
 		if (item.is_available === false) {
-			toast.error(i18n.isBangla ? 'এই আইটেমটি এখন স্টকে নেই' : 'This item is currently out of stock');
+			toast.error(t('this_item_is_currently_out_of_stock'));
 			return;
 		}
 		const pricePaisa = item.price;
@@ -315,7 +303,7 @@
 					</span>
 					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 font-bold text-[10px]">
 						<Navigation class="w-3 h-3" />
-						{deliveryEstimate.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+						{deliveryEstimate.distanceText} {t('away')}
 					</span>
 					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
 						<Clock class="w-3 h-3" />
@@ -353,7 +341,7 @@
 				<div class="flex flex-wrap items-center gap-3 text-xs font-semibold pt-1">
 					<div class="flex items-center gap-1.5 text-amber-400 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Star class="w-3.5 h-3.5 fill-amber-400" />
-						<span>{toBengaliNum(restaurant?.rating_avg || 4.8)} {t('rating_label')}</span>
+						<span>{restaurant?.rating_avg ? `${toBengaliNum(Number(restaurant.rating_avg).toFixed(1))} ${t('rating_label')}` : (t('no_ratings_yet'))}</span>
 					</div>
 					<div class="flex items-center gap-1.5 text-slate-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Clock class="w-3.5 h-3.5 text-emerald-400" />
@@ -363,7 +351,7 @@
 						<div
 							class="flex items-center gap-1.5 text-amber-950 bg-amber-400 px-3 py-1.5 rounded-xl font-black"
 							role="status"
-							title={i18n.isBangla ? 'দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে' : 'This store is busy — delivery may take a little longer'}
+							title={t('this_store_is_busy_delivery_may_take_a_little_long')}
 						>
 							<Clock class="w-3.5 h-3.5" />
 							<span>{i18n.isBangla ? `ব্যস্ত — প্রায় +${toBengaliNum(restaurant.eta_extra_minutes || 15)} মিনিট` : `Busy — about +${restaurant.eta_extra_minutes || 15} min`}</span>
@@ -371,7 +359,7 @@
 					{/if}
 					<div class="flex items-center gap-1.5 text-cyan-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
 						<Navigation class="w-3.5 h-3.5 text-cyan-400" />
-						<span>{deliveryEstimate.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}</span>
+						<span>{deliveryEstimate.distanceText} {t('away')}</span>
 					</div>
 					<div class="flex items-center gap-1.5 text-[#04110D] bg-[#00EB79]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30">
 						<ShieldCheck class="w-3.5 h-3.5" />
@@ -483,7 +471,7 @@
 												type="button"
 												onclick={() => (detailItem = item)}
 												class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 cursor-pointer text-left"
-												title={i18n.isBangla ? 'বিস্তারিত দেখুন' : 'View details'}
+												title={t('view_details_165')}
 											>
 												<img
 													src={dishImg}
@@ -525,7 +513,7 @@
 														<div class="flex flex-wrap items-center gap-1.5 mt-2">
 															<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold">
 																<MapPin class="w-3 h-3 shrink-0" />
-																<span>{deliveryEstimate.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}</span>
+																<span>{deliveryEstimate.distanceText} {t('away')}</span>
 															</span>
 															<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold">
 																<Clock class="w-3 h-3 shrink-0" />
@@ -602,7 +590,7 @@
 												disabled={item.is_available === false}
 											>
 												<Plus class="w-3.5 h-3.5" />
-												<span>{item.is_available === false ? (i18n.isBangla ? 'স্টক আউট' : 'Out of stock') : t('add_to_cart')}</span>
+												<span>{item.is_available === false ? (t('out_of_stock')) : t('add_to_cart')}</span>
 											</Button>
 										</div>
 									</CardContent>
@@ -649,7 +637,7 @@
 					<div class="absolute bottom-3 left-3 flex items-center gap-2">
 						<span class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-cyan-300 text-xs font-bold flex items-center gap-1">
 							<Navigation class="w-3.5 h-3.5" />
-							{deliveryEstimate.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+							{deliveryEstimate.distanceText} {t('away')}
 						</span>
 						<span class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-emerald-300 text-xs font-bold flex items-center gap-1">
 							<Clock class="w-3.5 h-3.5" />
@@ -674,7 +662,7 @@
 						<div class="flex items-center justify-between text-xs">
 							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 								<MapPin class="w-3.5 h-3.5 text-rose-500" />
-								{i18n.isBangla ? 'লোকেশন দূরত্ব' : 'Distance'}
+								{t('distance')}
 							</span>
 							<span class="font-bold text-slate-900 dark:text-white">
 								{deliveryEstimate.distanceText} ({userLocation.areaName})
@@ -683,7 +671,7 @@
 						<div class="flex items-center justify-between text-xs">
 							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 								<Store class="w-3.5 h-3.5 text-[#00EB79]" />
-								{i18n.isBangla ? 'রেস্তোরাঁর অবস্থান' : 'Store Location'}
+								{t('store_location')}
 							</span>
 							<span class="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[200px]">
 								{restaurant?.full_address || restaurant?.business_name}
@@ -692,7 +680,7 @@
 						<div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
 							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 								<Clock class="w-3.5 h-3.5 text-emerald-500" />
-								{i18n.isBangla ? 'সম্ভাব্য ডেলিভারি সময়' : 'Estimated Delivery'}
+								{t('estimated_delivery')}
 							</span>
 							<span class="font-black text-emerald-600 dark:text-emerald-400">
 								{deliveryEstimate.etaText}

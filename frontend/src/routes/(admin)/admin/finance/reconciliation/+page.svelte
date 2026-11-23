@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,7 +30,7 @@
 			if (res.success && Array.isArray(res.data)) {
 				runs = res.data;
 				if (!selected && runs.length) selected = runs[0];
-			} else error = res.error || res.message || (isBn ? 'লোড করা যায়নি' : 'Could not load');
+			} else error = res.error || res.message || (t('could_not_load'));
 		} catch (e) { error = e instanceof Error ? e.message : String(e); }
 		finally { loading = false; }
 	}
@@ -40,7 +40,7 @@
 		try {
 			const res = await api.post<Run>('/admin/finance/reconciliation/run?window_days=7');
 			if (res.success && res.data) {
-				toast.success(res.data.issue_count === 0 ? (isBn ? 'সব হিসাব মিলেছে' : 'Everything reconciles') : (isBn ? `${res.data.issue_count}টি সমস্যা পাওয়া গেছে` : `${res.data.issue_count} issue(s) found`));
+				toast.success(res.data.issue_count === 0 ? (t('everything_reconciles')) : (isBn ? `${res.data.issue_count}টি সমস্যা পাওয়া গেছে` : `${res.data.issue_count} issue(s) found`));
 				selected = res.data;
 				await load();
 			} else toast.error(res.error || res.message || 'Failed');
@@ -59,26 +59,26 @@
 	onMount(load);
 </script>
 
-<svelte:head><title>{isBn ? 'হিসাব মিলানো' : 'Reconciliation'} — KAZI Admin</title></svelte:head>
+<svelte:head><title>{t('reconciliation')} — KAZI Admin</title></svelte:head>
 
 <div class="p-4 sm:p-6 space-y-5 max-w-6xl mx-auto">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-xl font-black text-slate-900 dark:text-white">{isBn ? 'হিসাব মিলানো (Reconciliation)' : 'Reconciliation'}</h1>
-			<p class="text-xs text-slate-500">{isBn ? 'প্রতিদিন স্বয়ংক্রিয়ভাবে চলে। খাতা, পুরনো টেবিল ও পে-আউট মিলিয়ে দেখে।' : 'Runs automatically every day. Compares the ledger, legacy tables and payouts.'}</p>
+			<h1 class="text-xl font-black text-slate-900 dark:text-white">{t('reconciliation')}</h1>
+			<p class="text-xs text-slate-500">{t('runs_automatically_every_day_compares_the_ledger_l')}</p>
 		</div>
 		<div class="flex gap-2">
-			<Button variant="outline" size="sm" onclick={load} disabled={loading}><RefreshCw class="w-3.5 h-3.5 mr-1 {loading ? 'animate-spin' : ''}" />{isBn ? 'রিফ্রেশ' : 'Refresh'}</Button>
-			<Button size="sm" onclick={runNow} disabled={running}>{#if running}<Loader2 class="w-3.5 h-3.5 mr-1 animate-spin" />{:else}<PlayCircle class="w-3.5 h-3.5 mr-1" />{/if}{isBn ? 'এখনই চালান' : 'Run now'}</Button>
+			<Button variant="outline" size="sm" onclick={load} disabled={loading}><RefreshCw class="w-3.5 h-3.5 mr-1 {loading ? 'animate-spin' : ''}" />{t('refresh')}</Button>
+			<Button size="sm" onclick={runNow} disabled={running}>{#if running}<Loader2 class="w-3.5 h-3.5 mr-1 animate-spin" />{:else}<PlayCircle class="w-3.5 h-3.5 mr-1" />{/if}{t('run_now')}</Button>
 		</div>
 	</div>
 
 	{#if loading && runs.length === 0}
-		<div class="flex items-center justify-center py-16 text-slate-500"><Loader2 class="w-5 h-5 animate-spin mr-2" />{isBn ? 'লোড হচ্ছে…' : 'Loading…'}</div>
+		<div class="flex items-center justify-center py-16 text-slate-500"><Loader2 class="w-5 h-5 animate-spin mr-2" />{t('loading_1')}</div>
 	{:else if error}
 		<Card><CardContent class="p-6 text-sm text-rose-600">{error}</CardContent></Card>
 	{:else if runs.length === 0}
-		<Card><CardContent class="p-6 text-sm text-slate-500">{isBn ? 'এখনও কোনো রান হয়নি। "এখনই চালান" চাপুন।' : 'No runs yet. Press "Run now".'}</CardContent></Card>
+		<Card><CardContent class="p-6 text-sm text-slate-500">{t('no_runs_yet_press_run_now')}</CardContent></Card>
 	{:else}
 		<div class="grid lg:grid-cols-3 gap-4">
 			<Card class="lg:col-span-1">
@@ -88,12 +88,12 @@
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-xs font-bold">{fmt(r.started_at)}</span>
 								{#if r.issue_count === 0}
-									<Badge variant="outline" class="text-[10px] border-emerald-200 text-emerald-700">{isBn ? 'ঠিক' : 'OK'}</Badge>
+									<Badge variant="outline" class="text-[10px] border-emerald-200 text-emerald-700">{t('ok')}</Badge>
 								{:else}
-									<Badge variant="outline" class="text-[10px] border-rose-200 text-rose-700">{r.issue_count} {isBn ? 'সমস্যা' : 'issues'}</Badge>
+									<Badge variant="outline" class="text-[10px] border-rose-200 text-rose-700">{r.issue_count} {t('issues')}</Badge>
 								{/if}
 							</div>
-							<div class="text-[10px] text-slate-500 mt-0.5">{r.trigger} · {r.window_days} {isBn ? 'দিন' : 'days'} · {r.status}</div>
+							<div class="text-[10px] text-slate-500 mt-0.5">{r.trigger} · {r.window_days} {t('days')} · {r.status}</div>
 						</button>
 					{/each}
 				</CardContent>
@@ -103,7 +103,7 @@
 				{#if selected}
 					<Card>
 						<CardContent class="p-4">
-							<h2 class="text-sm font-bold mb-3">{isBn ? 'চেকসমূহ' : 'Checks'} — {fmt(selected.started_at)}</h2>
+							<h2 class="text-sm font-bold mb-3">{t('checks')} — {fmt(selected.started_at)}</h2>
 							<div class="space-y-2">
 								{#each selected.report?.checks ?? [] as c (c.name)}
 									<div class="flex items-start gap-2 text-sm">
@@ -117,13 +117,13 @@
 
 					<Card>
 						<CardContent class="p-4">
-							<h2 class="text-sm font-bold mb-3">{isBn ? 'ব্যর্থ চেকের বিবরণ' : 'Failed check details'}</h2>
+							<h2 class="text-sm font-bold mb-3">{t('failed_check_details')}</h2>
 							{#if (selected.report?.issues ?? []).length === 0}
-								<p class="text-sm text-emerald-600">{isBn ? 'কোনো অসঙ্গতি নেই।' : 'No discrepancies.'}</p>
+								<p class="text-sm text-emerald-600">{t('no_discrepancies')}</p>
 							{:else}
 								<div class="overflow-x-auto max-h-96 overflow-y-auto">
 									<table class="w-full text-xs">
-										<thead><tr class="text-left text-slate-500 border-b border-slate-200 dark:border-slate-700"><th class="py-2 pr-2">{isBn ? 'চেক' : 'Check'}</th><th class="pr-2">{isBn ? 'রেফারেন্স' : 'Ref'}</th><th class="pr-2">{isBn ? 'বিবরণ' : 'Detail'}</th><th class="text-right">{isBn ? 'পার্থক্য' : 'Diff'}</th></tr></thead>
+										<thead><tr class="text-left text-slate-500 border-b border-slate-200 dark:border-slate-700"><th class="py-2 pr-2">{t('check')}</th><th class="pr-2">{t('ref')}</th><th class="pr-2">{t('detail')}</th><th class="text-right">{t('diff')}</th></tr></thead>
 										<tbody>
 											{#each selected.report.issues as i, idx (idx)}
 												<tr class="border-b border-slate-100 dark:border-slate-800 align-top"><td class="py-1.5 pr-2 font-semibold">{i.check}</td><td class="pr-2 font-mono">{i.ref}</td><td class="pr-2">{i.detail}</td><td class="text-right">{i.amount ? bdt(i.amount) : ''}</td></tr>
@@ -131,7 +131,7 @@
 										</tbody>
 									</table>
 								</div>
-								{#if selected.report.truncated}<p class="text-[11px] text-slate-500 mt-2">{isBn ? 'তালিকা ছোট করা হয়েছে।' : 'List truncated.'}</p>{/if}
+								{#if selected.report.truncated}<p class="text-[11px] text-slate-500 mt-2">{t('list_truncated')}</p>{/if}
 							{/if}
 						</CardContent>
 					</Card>

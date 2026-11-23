@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -19,6 +19,7 @@
 		MapPin,
 		Clock,
 		DollarSign,
+		Sparkles,
 		ShieldCheck
 	} from 'lucide-svelte';
 
@@ -103,7 +104,7 @@
 			if (form.placements.length > 1) {
 				form.placements = form.placements.filter((p) => p !== id);
 			} else {
-				toast.error(isBn ? 'কমপক্ষে একটি প্লেসমেন্ট সিলেক্ট করতে হবে' : 'Select at least one placement');
+				toast.error(t('select_at_least_one_placement'));
 			}
 		} else {
 			form.placements = [...form.placements, id];
@@ -113,11 +114,11 @@
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.campaign_id) {
-			toast.error(isBn ? 'একটি ক্যাম্পেইন নির্বাচন করুন' : 'Please select a campaign');
+			toast.error(t('please_select_a_campaign'));
 			return;
 		}
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'অ্যাড সেটের নাম দিন' : 'Please enter ad set name');
+			toast.error(t('please_enter_ad_set_name'));
 			return;
 		}
 
@@ -145,7 +146,7 @@
 			};
 
 			await api.post('/admin/ads/ad-sets', payload);
-			toast.success(isBn ? 'অ্যাড সেট তৈরি সম্পন্ন হয়েছে!' : 'Ad Set created successfully!');
+			toast.success(t('ad_set_created_successfully'));
 			goto('/admin/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to create ad set');
@@ -156,7 +157,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'নতুন অ্যাড সেট তৈরি' : 'Create Ad Set'} — KAZI Admin</title>
+	<title>{t('create_ad_set_23')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto space-y-6 pb-20">
@@ -171,10 +172,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Target class="w-6 h-6 text-indigo-600" />
-				{isBn ? 'নতুন অ্যাড সেট তৈরি করুন (Level 2: Targeting & Delivery)' : 'Create New Ad Set (Level 2)'}
+				{t('create_new_ad_set_level_2')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? 'টার্গেটিং অডিয়েন্স, বিজ্ঞাপনের প্লেসমেন্ট, এবং CPC/CPM বিডিং ও বাজেট নির্ধারণ করুন।' : 'Set target audience, placements, bidding model, and schedule'}
+				{t('set_target_audience_placements_bidding_model_and_s')}
 			</p>
 		</div>
 	</div>
@@ -187,13 +188,13 @@
 				<!-- Campaign Picker -->
 				<div class="space-y-1.5">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'মূল ক্যাম্পেইন বেছে নিন' : 'Parent Campaign'}
+						{t('parent_campaign')}
 					</label>
 					<select
 						bind:value={form.campaign_id}
 						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 					>
-						<option value="">{isBn ? '-- ক্যাম্পেইন নির্বাচন করুন --' : '-- Select Campaign --'}</option>
+						<option value="">{t('select_campaign')}</option>
 						{#each campaigns as c}
 							<option value={c.id}>{c.name} ({c.merchant_name})</option>
 						{/each}
@@ -203,12 +204,12 @@
 				<!-- Ad Set Name -->
 				<div class="space-y-1.5 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'অ্যাড সেটের নাম' : 'Ad Set Name'}
+						{t('ad_set_name')}
 					</label>
 					<input
 						type="text"
 						bind:value={form.name}
-						placeholder={isBn ? 'যেমন: ধানমন্ডি ফুড লাভার্স (অ্যান্ড্রয়েড)' : 'e.g. Dhanmondi Foodies - Android'}
+						placeholder={t('eg_dhanmondi_foodies_android')}
 						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 					/>
 				</div>
@@ -217,7 +218,7 @@
 				<div class="space-y-3 pt-2 border-t border-slate-100">
 					<div class="flex items-center justify-between">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'প্লেসমেন্টসমূহ (কোথায় দেখাবে)' : 'Placements (Delivery Locations)'}
+							{t('placements_delivery_locations')}
 						</label>
 						<span class="text-[11px] font-bold text-indigo-600 font-mono">{form.placements.length} selected</span>
 					</div>
@@ -249,7 +250,7 @@
 				<!-- Audience Targeting (Tabs) -->
 				<div class="space-y-4 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'অডিয়েন্স টার্গেটিং ধরন (Audience Type)' : 'Audience Targeting'}
+						{t('audience_targeting')}
 					</label>
 
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -277,7 +278,7 @@
 						{#if form.audience_type === 'core'}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<MapPin class="w-4 h-4 text-indigo-600" />
-								<span>{isBn ? 'টার্গেট সার্ভিস জোন / এলাকা' : 'Target Service Zones'}</span>
+								<span>{t('target_service_zones')}</span>
 							</div>
 							<div class="flex flex-wrap gap-2">
 								{#each zones as z}
@@ -296,42 +297,38 @@
 									</button>
 								{/each}
 								{#if zones.length === 0}
-									<span class="text-xs text-slate-400">{isBn ? 'সমস্ত এলাকায় স্বয়ংক্রিয়ভাবে সক্রিয়' : 'Active across all zones'}</span>
+									<span class="text-xs text-slate-400">{t('active_across_all_zones')}</span>
 								{/if}
 							</div>
 						{:else if form.audience_type === 'behavioral'}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<Users class="w-4 h-4 text-indigo-600" />
-								<span>{isBn ? 'ব্যবহারকারীর আচরণভিত্তিক সেগমেন্ট' : 'User Behavior Segment'}</span>
+								<span>{t('user_behavior_segment')}</span>
 							</div>
 							<select
 								bind:value={form.user_segment}
 								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
 							>
-								<option value="all">{isBn ? 'সকল সক্রিয় ইউজার' : 'All active users'}</option>
-								<option value="active_7d">{isBn ? 'বিগত ৭ দিনে অর্ডার দেওয়া কাস্টমার' : 'Ordered in last 7 days'}</option>
-								<option value="cart_abandoners">{isBn ? 'কার্টে খাবার রেখে অর্ডার না করা ইউজার' : 'Cart abandoners'}</option>
-								<option value="high_value">{isBn ? 'হাই-ভ্যালু কাস্টমার (১০+ অর্ডার)' : 'High value (10+ orders)'}</option>
+								<option value="all">{t('all_active_users')}</option>
+								<option value="active_7d">{t('ordered_in_last_7_days')}</option>
+								<option value="cart_abandoners">{t('cart_abandoners')}</option>
+								<option value="high_value">{t('high_value_10_orders')}</option>
 							</select>
 						{:else if form.audience_type === 'retargeting'}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<Clock class="w-4 h-4 text-indigo-600" />
-								<span>{isBn ? 'রিটার্গেটিং উইন্ডো' : 'Retargeting Window'}</span>
+								<span>{t('retargeting_window')}</span>
 							</div>
 							<p class="text-xs text-slate-600">
-								{isBn
-									? 'যারা পূর্বে এই রেস্টুরেন্ট/প্রোডাক্ট পেজ ভিজিট করেছে কিন্তু অর্ডার দেয়নি, তাদেরকে পুনরায় আকর্ষণ করুন।'
-									: 'Re-engage users who viewed this store/menu but left without checking out.'}
+								{t('reengage_users_who_viewed_this_storemenu_but_left')}
 							</p>
 						{:else}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<Sparkles class="w-4 h-4 text-indigo-600" />
-								<span>{isBn ? 'AI লুকঅ্যালাইক অডিয়েন্স' : 'AI Lookalike Audience'}</span>
+								<span>{t('ai_lookalike_audience')}</span>
 							</div>
 							<p class="text-xs text-slate-600">
-								{isBn
-									? 'এই মার্চেন্টের সেরা ২৫% কাস্টমারের সাথে আচরণগত মিল থাকা শীর্ষ নতুন ইউজারদের চিহ্নিত করা হয়েছে।'
-									: 'Matches top 25% highest converting customer profiles.'}
+								{t('matches_top_25_highest_converting_customer_profile')}
 							</p>
 						{/if}
 					</div>
@@ -340,7 +337,7 @@
 				<!-- Bidding & Budget -->
 				<div class="space-y-4 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'বিডিং মডেল ও বাজেট' : 'Bidding Model & Budget'}
+						{t('bidding_model_budget')}
 					</label>
 
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -353,7 +350,7 @@
 								: 'border-slate-200 hover:bg-slate-50 text-slate-700'}"
 						>
 							<div class="text-xs font-extrabold text-slate-900 uppercase">CPC (Cost Per Click)</div>
-							<div class="text-[11px] text-slate-500 mt-0.5">{isBn ? 'প্রতি ক্লিকে টাকা কাটবে' : 'Pay per link click'}</div>
+							<div class="text-[11px] text-slate-500 mt-0.5">{t('pay_per_link_click')}</div>
 						</button>
 
 						<!-- CPM -->
@@ -365,7 +362,7 @@
 								: 'border-slate-200 hover:bg-slate-50 text-slate-700'}"
 						>
 							<div class="text-xs font-extrabold text-slate-900 uppercase">CPM (Cost Per 1,000)</div>
-							<div class="text-[11px] text-slate-500 mt-0.5">{isBn ? 'প্রতি ১০০০ ভিউতে টাকা কাটবে' : 'Pay per 1k views'}</div>
+							<div class="text-[11px] text-slate-500 mt-0.5">{t('pay_per_1k_views')}</div>
 						</button>
 
 						<!-- CPA -->
@@ -377,7 +374,7 @@
 								: 'border-slate-200 hover:bg-slate-50 text-slate-700'}"
 						>
 							<div class="text-xs font-extrabold text-slate-900 uppercase">CPA (Cost Per Action)</div>
-							<div class="text-[11px] text-slate-500 mt-0.5">{isBn ? 'সরাসরি অর্ডার হলে কাটবে' : 'Pay per order'}</div>
+							<div class="text-[11px] text-slate-500 mt-0.5">{t('pay_per_order')}</div>
 						</button>
 					</div>
 
@@ -396,7 +393,7 @@
 						</div>
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{isBn ? 'দৈনিক বাজেট (Daily Budget BDT)' : 'Daily Budget (BDT)'}
+								{t('daily_budget_bdt')}
 							</label>
 							<input
 								type="number"
@@ -412,7 +409,7 @@
 				<!-- Schedule -->
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_starts')}</label>
 						<input
 							type="date"
 							bind:value={form.starts_at}
@@ -420,7 +417,7 @@
 						/>
 					</div>
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শেষের তারিখ' : 'End Date'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_ends')}</label>
 						<input
 							type="date"
 							bind:value={form.ends_at}
@@ -436,14 +433,14 @@
 					href="/admin/ads"
 					class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
 				>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</a>
 				<Button
 					type="submit"
 					disabled={saving}
 					class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 				>
-					{saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'অ্যাড সেট তৈরি করুন' : 'Create Ad Set')}
+					{saving ? (t('saving')) : (t('create_ad_set_23'))}
 				</Button>
 			</div>
 		</div>
@@ -454,7 +451,7 @@
 				<div class="flex items-center gap-2 pb-3 border-b border-slate-100">
 					<Users class="w-4 h-4 text-indigo-600" />
 					<h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
-						{isBn ? 'আনুমানিক অডিয়েন্স সাইজ' : 'Audience Definition'}
+						{t('audience_definition')}
 					</h3>
 				</div>
 
@@ -462,8 +459,8 @@
 					<!-- Gauge Meter -->
 					<div class="space-y-1.5">
 						<div class="flex items-center justify-between text-[11px] font-bold">
-							<span class="text-slate-500">{isBn ? 'অডিয়েন্স পরিধি' : 'Reach Gauge'}</span>
-							<span class="text-emerald-600 font-extrabold">{isBn ? 'উপযুক্ত (Broad)' : 'Great Size'}</span>
+							<span class="text-slate-500">{t('reach_gauge')}</span>
+							<span class="text-emerald-600 font-extrabold">{t('great_size')}</span>
 						</div>
 						<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
 							<div class="w-1/4 h-full bg-amber-400"></div>
@@ -471,25 +468,25 @@
 							<div class="w-1/4 h-full bg-indigo-500"></div>
 						</div>
 						<div class="flex justify-between text-[9px] text-slate-400 font-semibold">
-							<span>{isBn ? 'সীমিত' : 'Specific'}</span>
-							<span>{isBn ? 'উপযুক্ত' : 'Balanced'}</span>
-							<span>{isBn ? 'বিস্তৃত' : 'Broad'}</span>
+							<span>{t('specific')}</span>
+							<span>{t('aigov_filter_balanced')}</span>
+							<span>{t('broad')}</span>
 						</div>
 					</div>
 
 					<!-- Estimated Daily Results -->
 					<div class="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100/80 space-y-2">
 						<div class="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">
-							{isBn ? 'দৈনিক আনুমানিক ফলাফল' : 'Estimated Daily Results'}
+							{t('estimated_daily_results')}
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-xs text-slate-600">{isBn ? 'দৈনিক ইমপ্রেশন:' : 'Daily Reach:'}</span>
+							<span class="text-xs text-slate-600">{t('daily_reach')}</span>
 							<span class="text-xs font-bold font-mono text-slate-900">
 								{formatNumber(Math.round(form.budget_bdt * 8.5))} - {formatNumber(Math.round(form.budget_bdt * 14.2))}
 							</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-xs text-slate-600">{isBn ? 'দৈনিক লিংক ক্লিক:' : 'Daily Link Clicks:'}</span>
+							<span class="text-xs text-slate-600">{t('daily_link_clicks')}</span>
 							<span class="text-xs font-bold font-mono text-indigo-600">
 								{formatNumber(Math.round(form.budget_bdt / (form.bid_amount_bdt || 10)))} - {formatNumber(Math.round(form.budget_bdt * 1.5 / (form.bid_amount_bdt || 10)))}
 							</span>
@@ -500,15 +497,15 @@
 					<div class="space-y-2 pt-2 text-xs">
 						<div class="flex items-center gap-2 text-slate-600">
 							<ShieldCheck class="w-3.5 h-3.5 text-emerald-600" />
-							<span>{isBn ? 'বিডিং:' : 'Bidding:'} <strong class="text-slate-900 uppercase font-mono">{form.bid_model}</strong></span>
+							<span>{t('bidding')} <strong class="text-slate-900 uppercase font-mono">{form.bid_model}</strong></span>
 						</div>
 						<div class="flex items-center gap-2 text-slate-600">
 							<ShieldCheck class="w-3.5 h-3.5 text-emerald-600" />
-							<span>{isBn ? 'প্লেসমেন্ট:' : 'Placements:'} <strong class="text-slate-900 font-mono">{form.placements.length} active</strong></span>
+							<span>{t('placements')} <strong class="text-slate-900 font-mono">{form.placements.length} active</strong></span>
 						</div>
 						<div class="flex items-center gap-2 text-slate-600">
 							<ShieldCheck class="w-3.5 h-3.5 text-emerald-600" />
-							<span>{isBn ? 'দৈনিক বাজেট:' : 'Daily:'} <strong class="text-slate-900 font-mono">{formatPrice(form.budget_bdt)}</strong></span>
+							<span>{t('daily')} <strong class="text-slate-900 font-mono">{formatPrice(form.budget_bdt)}</strong></span>
 						</div>
 					</div>
 				</div>

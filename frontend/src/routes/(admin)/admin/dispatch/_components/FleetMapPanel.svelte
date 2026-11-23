@@ -6,7 +6,7 @@
 	import { driverStatusText } from '../_lib/booking';
 	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
 	import { driverLocationAgeSec, formatLocationAge, isLocationStale } from '../_lib/map-markers';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -48,20 +48,20 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
 					<Navigation class="w-4 h-4 text-[#5B4DFF]" />
-					<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'লাইভ ফ্লিট ও ডিসপ্যাচ ম্যাপ' : 'Live Fleet & Dispatch Map'}</h2>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">{t('live_fleet_dispatch_map')}</h2>
 				</div>
 				<div class="flex items-center gap-2 text-[11px] font-bold flex-wrap">
 					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
 						<Bike class="w-3.5 h-3.5 shrink-0" />
-						<span>{isBn ? 'রাইডার' : 'Riders'} ({formatDigits(ridersShown)})</span>
+						<span>{t('riders')} ({formatDigits(ridersShown)})</span>
 					</span>
 					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
 						<Utensils class="w-3.5 h-3.5 shrink-0" />
-						<span>{isBn ? 'পিকআপ' : 'Pickups'} ({formatDigits(mapCounts?.pickupsOnMap ?? 0)})</span>
+						<span>{t('pickups')} ({formatDigits(mapCounts?.pickupsOnMap ?? 0)})</span>
 					</span>
 					<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60">
 						<MapPin class="w-3.5 h-3.5 shrink-0" />
-						<span>{isBn ? 'ড্রপ-অফ' : 'Drop-offs'} ({formatDigits(mapCounts?.dropoffsOnMap ?? 0)})</span>
+						<span>{t('dropoffs')} ({formatDigits(mapCounts?.dropoffsOnMap ?? 0)})</span>
 					</span>
 				</div>
 			</div>
@@ -69,17 +69,17 @@
 			<div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
 				<label class="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
 					<input type="checkbox" bind:checked={hideOffline} class="rounded" />
-					{isBn ? 'অফলাইন রাইডার লুকান' : 'Hide offline riders'}
+					{t('hide_offline_riders')}
 					{#if offlineHidden > 0}
 						<span class="font-normal text-slate-500 dark:text-slate-400">({isBn ? `${formatDigits(offlineHidden)} জন লুকানো` : `${offlineHidden} hidden`})</span>
 					{/if}
 				</label>
-				<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400" aria-label={isBn ? 'ম্যাপ লিজেন্ড' : 'Map legend'}>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>{isBn ? 'অনলাইন' : 'Online'}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>{isBn ? 'ব্যস্ত' : 'Busy'}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>{isBn ? 'অফলাইন' : 'Offline'}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500/40 ring-1 ring-emerald-500/60"></span>{isBn ? 'ফ্যাকাশে = ৫ মিনিটের বেশি পুরনো লোকেশন' : 'Faded = location older than 5 min'}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>{isBn ? 'রাইডার দরকার' : 'Awaiting rider'}</li>
+				<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400" aria-label={t('map_legend')}>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>{t('online')}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>{t('admin_call_busy')}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>{t('offline')}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500/40 ring-1 ring-emerald-500/60"></span>{t('faded_location_older_than_5_min')}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>{t('awaiting_rider')}</li>
 				</ul>
 			</div>
 
@@ -93,19 +93,19 @@
 			<div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
 				<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
 					<Radio class="w-4 h-4 text-emerald-500" />
-					{isBn ? 'রাইডার ফ্লিট স্ট্যাটাস' : 'Rider Fleet Status'}
+					{t('rider_fleet_status')}
 				</h2>
 				<span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
 					{filteredFleetDrivers.length}/{drivers.length}
 				</span>
 			</div>
 
-			<div class="flex items-center gap-1.5 py-2 flex-wrap" role="group" aria-label={isBn ? 'স্ট্যাটাস ফিল্টার' : 'Status filter'}>
+			<div class="flex items-center gap-1.5 py-2 flex-wrap" role="group" aria-label={t('status_filter')}>
 				{#each [
-					{ k: 'all', l: isBn ? 'সব' : 'All' },
-					{ k: 'online', l: isBn ? 'অনলাইন' : 'Online' },
-					{ k: 'busy', l: isBn ? 'ব্যস্ত' : 'Busy' },
-					{ k: 'offline', l: isBn ? 'অফলাইন' : 'Offline' }
+					{ k: 'all', l: t('ref_tab_all') },
+					{ k: 'online', l: t('online') },
+					{ k: 'busy', l: t('admin_call_busy') },
+					{ k: 'offline', l: t('offline') }
 				] as tab (tab.k)}
 					<button
 						type="button"
@@ -123,7 +123,7 @@
 			<div class="space-y-2 overflow-y-auto max-h-[296px] pr-1">
 				{#if filteredFleetDrivers.length === 0}
 					<div class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-						{isBn ? 'কোনো রাইডার পাওয়া যায়নি।' : 'No riders found.'}
+						{t('no_riders_found')}
 					</div>
 				{:else}
 					{#each filteredFleetDrivers as d (d.id)}
@@ -140,7 +140,7 @@
 										></span>
 										<span class="text-xs font-black text-slate-900 dark:text-white truncate">{d.full_name}</span>
 										{#if d.is_verified}
-											<ShieldCheck class="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-label={isBn ? 'যাচাইকৃত' : 'Verified'} />
+											<ShieldCheck class="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-label={t('verified')} />
 										{/if}
 									</div>
 									<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -157,7 +157,7 @@
 										class="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70 text-[10px] font-bold border border-emerald-200/80 dark:border-emerald-800"
 										aria-label={isBn ? `${d.full_name} কে কল করুন` : `Call ${d.full_name}`}
 									>
-										<Phone class="w-3 h-3" /> {isBn ? 'কল' : 'Call'}
+										<Phone class="w-3 h-3" /> {t('call')}
 									</a>
 								{/if}
 							</div>
@@ -192,7 +192,7 @@
 									</span>
 								{:else}
 									<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
-										{isBn ? 'লোকেশন নেই' : 'No location'}
+										{t('no_location')}
 									</span>
 								{/if}
 								{#if d.location_mode === 'working_zone'}
@@ -200,7 +200,7 @@
 										type="button"
 										disabled={actions.busy[d.id] === 'location-mode'}
 										onclick={() => actions.forceRiderLocationMode(d.id, 'live_gps', d.full_name)}
-										title={isBn ? 'এই রাইডার সেভ করা Working Zone থেকে অর্ডার পাচ্ছেন। ক্লিক করে লাইভ GPS-এ ফিরিয়ে আনুন।' : 'This rider is matched by their saved Working Zone. Click to force back to live GPS.'}
+										title={t('this_rider_is_matched_by_their_saved_working_zone')}
 										class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-60 cursor-pointer"
 									>
 										{#if actions.busy[d.id] === 'location-mode'}

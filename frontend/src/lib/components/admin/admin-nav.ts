@@ -107,23 +107,23 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/orders',
 			icon: ShoppingBag,
 			badge: ordersBadge,
-			sectionLabel: isBn ? 'অপারেশন' : 'Operations'
+			sectionLabel: t('operations')
 		},
 		{
-			title: isBn ? 'সব বুকিং' : 'All Bookings',
+			title: t('all_bookings'),
 			href: '/admin/bookings',
 			icon: ShoppingBag
 		},
 		{
-			title: isBn ? 'ডিসপ্যাচ কন্ট্রোল' : 'Dispatch Center',
+			title: t('dispatch_center'),
 			href: '/admin/dispatch',
 			icon: Bike,
-			badge: isBn ? 'লাইভ' : 'LIVE',
+			badge: t('pm_live'),
 			badgeType: 'hub',
 			isLive: true
 		},
 		{
-			title: isBn ? 'স্মার্ট ট্রিগার' : 'Smart Triggers',
+			title: t('smart_triggers'),
 			href: '/admin/smart-triggers',
 			icon: CloudRain,
 			badge: 'AUTO',
@@ -133,7 +133,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_courier_hub'),
 			href: '/admin/courier-hub',
 			icon: Truck,
-			badge: isBn ? 'হাব' : 'Hub',
+			badge: t('hub'),
 			badgeType: 'hub'
 		},
 
@@ -142,7 +142,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_products'),
 			href: '/admin/catalog/products',
 			icon: Package,
-			sectionLabel: isBn ? 'ক্যাটালগ' : 'Catalog'
+			sectionLabel: t('catalog')
 		},
 		{
 			title: t('admin_nav_catalog'),
@@ -157,7 +157,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 
 		// Marketing
 		{
-			title: isBn ? 'অ্যাড ম্যানেজার' : 'Ads Manager',
+			title: t('ads_manager'),
 			href: '/admin/ads',
 			icon: Megaphone,
 			badge: 'META',
@@ -177,7 +177,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_holo_demo'),
 			href: '/admin/demo',
 			icon: Sparkles,
-			badge: isBn ? 'ডেমো' : 'DEMO',
+			badge: t('demo'),
 			badgeType: 'hub'
 		},
 
@@ -186,7 +186,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_customers'),
 			href: '/admin/customers',
 			icon: Users,
-			sectionLabel: isBn ? 'ব্যবহারকারী' : 'Users'
+			sectionLabel: t('users')
 		},
 		{
 			title: t('admin_nav_support_tickets'),
@@ -215,15 +215,15 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 
 		// Riders
 		{
-			title: isBn ? 'রাইডার ইনসেন্টিভ' : 'Rider Incentives',
+			title: t('rider_incentives'),
 			href: '/admin/rider-incentives',
 			icon: Trophy,
-			badge: isBn ? 'বোনাস' : 'BONUS',
+			badge: t('bonus'),
 			badgeType: 'hub',
-			sectionLabel: isBn ? 'রাইডার' : 'Riders'
+			sectionLabel: t('riders')
 		},
 		{
-			title: isBn ? 'শিফট ও বাতিল অনুমোদন' : 'Shifts & Cancellations',
+			title: t('shifts_cancellations'),
 			href: '/admin/shifts',
 			icon: Calendar
 		},
@@ -242,27 +242,27 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined
 		},
 		{
-			title: isBn ? 'সার্ভিস জোন' : 'Geo Zones',
+			title: t('geo_zones'),
 			href: '/admin/zones',
 			icon: Radio
 		},
 
 		// Finance
 		{
-			title: isBn ? 'ফিন্যান্স ও সেটেলমেন্ট' : 'Finance & Settlements',
+			title: t('finance_settlements'),
 			href: '/admin/finance',
 			icon: TrendingUp,
 			badge: badge(c.pending_withdrawals),
 			badgeType: badge(c.pending_withdrawals) ? 'count' : undefined,
-			sectionLabel: isBn ? 'হিসাব' : 'Finance'
+			sectionLabel: t('finance')
 		},
 		{
-			title: isBn ? 'লাভ-ক্ষতি (P&L)' : 'Profit & Loss',
+			title: t('profit_loss'),
 			href: '/admin/finance/pnl',
 			icon: TrendingUp
 		},
 		{
-			title: isBn ? 'হিসাব মিলানো' : 'Reconciliation',
+			title: t('reconciliation'),
 			href: '/admin/finance/reconciliation',
 			icon: Activity
 		},
@@ -272,27 +272,27 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: BadgeDollarSign
 		},
 		{
-			title: isBn ? 'রাইডারের ক্যাশ জমা' : 'Rider Cash Deposits',
+			title: t('rider_cash_deposits'),
 			href: '/admin/finance/cash-deposits',
 			icon: Store
 		},
 		{
-			title: isBn ? 'ব্যাকফিল প্রিভিউ' : 'Backfill Preview',
+			title: t('backfill_preview'),
 			href: '/admin/finance/backfill',
 			icon: Layers
 		},
 
 		// Analytics & AI
 		{
-			title: isBn ? 'AI গভর্ন্যান্স ও BI' : 'AI Governance & BI',
+			title: t('ai_governance_bi'),
 			href: '/admin/ai-governance',
 			icon: Sparkles,
 			badge: 'AI',
 			badgeType: 'hub',
-			sectionLabel: isBn ? 'বিশ্লেষণ' : 'Analytics'
+			sectionLabel: t('analytics')
 		},
 		{
-			title: isBn ? 'AI বিজনেস ইনসাইটস' : 'AI NL BI',
+			title: t('ai_nl_bi'),
 			href: '/admin/analytics/ai-insights',
 			icon: Sparkles,
 			badge: 'BI',
@@ -319,7 +319,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: TrendingUp
 		},
 		{
-			title: isBn ? 'এ/বি এক্সপেরিমেন্ট' : 'A/B Experiments',
+			title: t('ab_experiments'),
 			href: '/admin/analytics/experiments',
 			icon: Sliders
 		},
@@ -329,7 +329,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_settings'),
 			href: '/admin/settings',
 			icon: Settings,
-			sectionLabel: isBn ? 'সিস্টেম' : 'System'
+			sectionLabel: t('system')
 		},
 		{
 			title: t('admin_nav_ip_block'),
@@ -337,30 +337,30 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: ShieldAlert
 		},
 		{
-			title: isBn ? 'ফ্রড ডিটেকশন' : 'Fraud Detection',
+			title: t('fraud_detection'),
 			href: '/admin/security/fraud',
 			icon: Activity,
-			badge: isBn ? 'ঝুঁকি' : 'Risk'
+			badge: t('risk')
 		},
 		{
-			title: isBn ? 'অডিট লগস' : 'Audit Logs',
+			title: t('audit_logs'),
 			href: '/admin/audit-logs',
 			icon: Activity
 		},
 		{
-			title: isBn ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export',
+			title: t('import_export'),
 			href: '/admin/import-export',
 			icon: ArrowLeftRight
 		},
 		{
-			title: isBn ? 'ভিডিও একাডেমি' : 'Video Academy',
+			title: t('video_academy'),
 			href: '/admin/tutorials',
 			icon: Video,
-			badge: isBn ? 'নতুন' : 'NEW',
+			badge: t('new'),
 			badgeType: 'hub'
 		},
 		{
-			title: isBn ? 'আর্কাইভ' : 'Archive',
+			title: t('archive'),
 			href: '/admin/archive',
 			icon: Archive
 		}

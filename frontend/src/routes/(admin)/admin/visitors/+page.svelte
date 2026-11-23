@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -139,11 +139,11 @@
 	let visitorLogs = $state<VisitorLog[]>([]);
 
 	const dateRanges = $derived([
-		{ key: 'today', label: i18n.isBangla ? 'আজকে' : 'Today' },
-		{ key: 'yesterday', label: i18n.isBangla ? 'গতকাল' : 'Yesterday' },
-		{ key: '7days', label: i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days' },
-		{ key: '30days', label: i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days' },
-		{ key: 'this_month', label: i18n.isBangla ? 'এই মাস' : 'This Month' }
+		{ key: 'today', label: t('today') },
+		{ key: 'yesterday', label: t('yesterday') },
+		{ key: '7days', label: t('last_7_days') },
+		{ key: '30days', label: t('last_30_days') },
+		{ key: 'this_month', label: t('this_month') }
 	]);
 
 	let topSourceName = $derived(stats.traffic_sources?.[0]?.name || '—');
@@ -167,7 +167,7 @@
 		const pct = (val: number) => (val > 0 ? Math.max(6, Math.round((val / base) * 100)) : 0);
 		return [
 			{
-				label: i18n.isBangla ? 'পেজ ভিউ' : 'Page Views',
+				label: t('page_views'),
 				value: f.pv_raw,
 				pct: pct(f.pv_raw),
 				icon: Eye,
@@ -175,7 +175,7 @@
 				badge: 'bg-violet-50 text-[#5B4DFF]'
 			},
 			{
-				label: i18n.isBangla ? 'কন্টেন্ট ভিউ' : 'Content Views',
+				label: t('content_views'),
 				value: f.content_raw,
 				pct: pct(f.content_raw),
 				icon: MousePointerClick,
@@ -183,7 +183,7 @@
 				badge: 'bg-indigo-50 text-indigo-600'
 			},
 			{
-				label: i18n.isBangla ? 'কার্টে যুক্ত' : 'Add to Cart',
+				label: t('add_to_cart'),
 				value: f.cart_raw,
 				pct: pct(f.cart_raw),
 				icon: ShoppingCart,
@@ -191,7 +191,7 @@
 				badge: 'bg-blue-50 text-blue-600'
 			},
 			{
-				label: i18n.isBangla ? 'চেকআউট শুরু' : 'Checkout Started',
+				label: t('checkout_started'),
 				value: f.checkout_raw,
 				pct: pct(f.checkout_raw),
 				icon: CreditCard,
@@ -199,7 +199,7 @@
 				badge: 'bg-amber-50 text-amber-600'
 			},
 			{
-				label: i18n.isBangla ? 'সফল অর্ডার' : 'Orders Placed',
+				label: t('orders_placed'),
 				value: f.order_raw,
 				pct: pct(f.order_raw),
 				icon: CheckCircle2,
@@ -242,7 +242,7 @@
 			}
 		} catch {
 			if (!silent) {
-				toast.error(i18n.isBangla ? 'ভিজিটর অ্যানালিটিক্স লোড করা যায়নি' : 'Failed to load visitor analytics');
+				toast.error(t('failed_to_load_visitor_analytics'));
 			}
 		} finally {
 			if (!silent) loading = false;
@@ -268,7 +268,7 @@
 					);
 					await loadAnalytics(true);
 				} else {
-					toast.error(res.message || (i18n.isBangla ? 'আনব্লক ব্যর্থ হয়েছে' : 'Failed to unblock IP'));
+					toast.error(res.message || (t('failed_to_unblock_ip')));
 				}
 			} else {
 				const res = await api.post('/admin/security/blocked-ips', {
@@ -284,11 +284,11 @@
 					);
 					await loadAnalytics(true);
 				} else {
-					toast.error(res.message || (i18n.isBangla ? 'আইপি ব্লক ব্যর্থ হয়েছে' : 'Failed to block IP'));
+					toast.error(res.message || (t('failed_to_block_ip')));
 				}
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			blockingIp = null;
 		}
@@ -299,7 +299,7 @@
 		const d = new Date(dateStr);
 		const now = new Date();
 		const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
-		if (diffMins < 1) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+		if (diffMins < 1) return t('admin_courier_just_now');
 		if (diffMins < 60) return i18n.isBangla ? `${formatNumber(diffMins)} মিনিট আগে` : `${diffMins}m ago`;
 		const diffHrs = Math.floor(diffMins / 60);
 		if (diffHrs < 24) return i18n.isBangla ? `${formatNumber(diffHrs)} ঘণ্টা আগে` : `${diffHrs}h ago`;
@@ -320,7 +320,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'ভিজিটর ও ট্রাফিক অ্যানালিটিক্স' : 'Visitor & Traffic Analytics'} | KAZI Admin</title>
+	<title>{t('visitor_traffic_analytics')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -329,17 +329,15 @@
 		<div>
 			<div class="flex items-center gap-2.5">
 				<h1 class="text-2xl font-bold text-slate-900 tracking-tight">
-					{i18n.isBangla ? 'ভিজিটর ও ট্রাফিক অ্যানালিটিক্স' : 'Visitor & Traffic Analytics'}
+					{t('visitor_traffic_analytics')}
 				</h1>
 				<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
 					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-					{i18n.isBangla ? 'লাইভ টেলিমেট্রি' : 'LIVE TELEMETRY'}
+					{t('live_telemetry')}
 				</span>
 			</div>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'স্টোরফ্রন্টের রিয়েল-টাইম ভিজিটর সেশন, কনভার্সন ফানেল, ডিভাইস এবং আইপি মনিটরিং'
-					: 'Real-time storefront visitor sessions, conversion funnel, devices, and IP firewall controls'}
+				{t('realtime_storefront_visitor_sessions_conversion_fu')}
 			</p>
 		</div>
 
@@ -350,7 +348,7 @@
 			disabled={loading}
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+			<span>{t('refresh')}</span>
 		</Button>
 	</div>
 
@@ -374,7 +372,7 @@
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
 		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'এখন অনলাইনে' : 'Live Online (5m)'}</span>
+				<span class="text-xs font-semibold text-slate-500">{t('live_online_5m')}</span>
 				<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<Radio class="w-4 h-4" />
 				</div>
@@ -382,56 +380,56 @@
 			<div class="mt-3 flex items-baseline gap-2">
 				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.live_online_count)}</span>
 				<span class="text-xs font-semibold text-emerald-600">
-					{i18n.isBangla ? 'সক্রিয় সেশন' : 'active sessions'}
+					{t('active_sessions')}
 				</span>
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1.5">
-				{i18n.isBangla ? 'গত ৫ মিনিটে সক্রিয় ভিজিটর' : 'Distinct human sessions in the last 5 min'}
+				{t('distinct_human_sessions_in_the_last_5_min')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'ইউনিক ভিজিটর' : 'Unique Visitors'}</span>
+				<span class="text-xs font-semibold text-slate-500">{t('unique_visitors')}</span>
 				<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 					<Users class="w-4 h-4" />
 				</div>
 			</div>
 			<div class="mt-3 flex items-baseline gap-2">
 				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.unique_visitors_count)}</span>
-				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'সেশন' : 'sessions'}</span>
+				<span class="text-xs text-slate-400 font-medium">{t('sessions')}</span>
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1.5">
-				{i18n.isBangla ? 'নির্বাচিত সময়ে মোট ইউনিক ভিজিটর' : 'Unique browser sessions in selected range'}
+				{t('unique_browser_sessions_in_selected_range')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'মোট পেজ ভিউ' : 'Total Pageviews'}</span>
+				<span class="text-xs font-semibold text-slate-500">{t('total_pageviews')}</span>
 				<div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 					<Eye class="w-4 h-4" />
 				</div>
 			</div>
 			<div class="mt-3 flex items-baseline gap-2">
 				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.pageviews_count)}</span>
-				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'ভিউ' : 'views'}</span>
+				<span class="text-xs text-slate-400 font-medium">{t('views')}</span>
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1.5">
-				{i18n.isBangla ? 'বট বাদে প্রকৃত পেজ ভিজিট' : 'Human pageviews excluding bot traffic'}
+				{t('human_pageviews_excluding_bot_traffic')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'কনভার্সন রেট' : 'Conversion Rate'}</span>
+				<span class="text-xs font-semibold text-slate-500">{t('conversion_rate')}</span>
 				<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 					<TrendingUp class="w-4 h-4" />
 				</div>
 			</div>
 			<div class="mt-3 flex items-baseline gap-2">
 				<span class="text-3xl font-black text-slate-900 font-mono">{formatNumber(stats.conversion_rate_pct)}%</span>
-				<span class="text-xs text-slate-400 font-medium">{i18n.isBangla ? 'অর্ডার সাকসেস' : 'order success'}</span>
+				<span class="text-xs text-slate-400 font-medium">{t('order_success')}</span>
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1.5">
 				{i18n.isBangla
@@ -454,23 +452,23 @@
 						</div>
 						<div>
 							<h2 class="text-base font-bold text-slate-900 dark:text-white">
-								{i18n.isBangla ? 'ট্রাফিক সোর্স ও রেফারার' : 'Traffic Sources & Referrers'}
+								{t('traffic_sources_referrers')}
 							</h2>
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-							{i18n.isBangla ? 'ভিজিটররা কোথা থেকে আপনার স্টোরে প্রবেশ করছে' : 'Where visitors are entering your store from'}
+							{t('where_visitors_are_entering_your_store_from')}
 						</p>
 						</div>
 					</div>
 
 					<span class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-800/40 shrink-0">
-						{i18n.isBangla ? 'শীর্ষ সোর্স:' : 'Top Source:'} {topSourceName}
+						{t('top_source')} {topSourceName}
 					</span>
 				</div>
 
 				<!-- Source Items List -->
 				{#if stats.traffic_sources.length === 0}
 					<div class="py-12 text-center text-xs text-slate-400">
-						{i18n.isBangla ? 'এখনও কোনো ট্রাফিক সোর্স রেকর্ড হয়নি' : 'No traffic sources recorded yet'}
+						{t('no_traffic_sources_recorded_yet')}
 					</div>
 				{:else}
 					<div class="space-y-4 pt-2">
@@ -489,7 +487,7 @@
 									<!-- Right visitor count & percentage -->
 									<div class="flex items-center gap-4">
 										<span class="font-bold text-slate-800 dark:text-slate-200 font-mono">
-											{formatNumber(src.count)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+											{formatNumber(src.count)} {t('visitors')}
 										</span>
 										<span class="font-bold text-purple-600 dark:text-purple-400 w-12 text-right font-mono">
 											{formatNumber(src.percentage)}%
@@ -521,10 +519,10 @@
 					</div>
 					<div>
 						<h2 class="text-base font-bold text-slate-900 dark:text-white">
-							{i18n.isBangla ? 'ডিভাইস ও ব্রাউজার অ্যানালিটিক্স' : 'Device & Browser Analytics'}
+							{t('device_browser_analytics')}
 						</h2>
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-							{i18n.isBangla ? 'মোবাইল বনাম ডেস্কটপ ব্যবহারকারীর অনুপাত' : 'Ratio of mobile vs desktop users'}
+							{t('ratio_of_mobile_vs_desktop_users')}
 						</p>
 					</div>
 				</div>
@@ -535,13 +533,13 @@
 					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
 						<Monitor class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
 						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'ডেস্কটপ' : 'Desktop'}
+							{t('desktop')}
 						</div>
 						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
 							{formatNumber(stats.device_breakdown.desktop_pct)}%
 						</div>
 						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
-							{formatNumber(stats.device_breakdown.desktop)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+							{formatNumber(stats.device_breakdown.desktop)} {t('visitors')}
 						</div>
 					</div>
 
@@ -549,13 +547,13 @@
 					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
 						<Smartphone class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
 						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'মোবাইল' : 'Mobile'}
+							{t('mobile')}
 						</div>
 						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
 							{formatNumber(stats.device_breakdown.mobile_pct)}%
 						</div>
 						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
-							{formatNumber(stats.device_breakdown.mobile)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+							{formatNumber(stats.device_breakdown.mobile)} {t('visitors')}
 						</div>
 					</div>
 
@@ -563,13 +561,13 @@
 					<div class="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-1.5 transition-all hover:border-slate-200">
 						<Tablet class="w-5 h-5 text-purple-600 dark:text-purple-400 mb-1" />
 						<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'ট্যাবলেট' : 'Tablet'}
+							{t('tablet')}
 						</div>
 						<div class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
 							{formatNumber(stats.device_breakdown.tablet_pct)}%
 						</div>
 						<div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium font-mono">
-							{formatNumber(stats.device_breakdown.tablet)} {i18n.isBangla ? 'ভিজিটর' : 'visitors'}
+							{formatNumber(stats.device_breakdown.tablet)} {t('visitors')}
 						</div>
 					</div>
 				</div>
@@ -579,9 +577,7 @@
 			<div class="mt-6 p-3.5 sm:p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/30 flex items-center gap-3">
 				<Sparkles class="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
 				<p class="text-xs font-medium text-purple-900 dark:text-purple-200 leading-relaxed">
-					{i18n.isBangla
-						? 'টিপস: বাংলাদেশে শতকরা ৯০%-এর বেশি ই-কমার্স ট্রাফিক মোবাইল ডিভাইসের মাধ্যমে আসে।'
-						: 'Tip: Over 90% of e-commerce traffic in Bangladesh originates from mobile devices.'}
+					{t('tip_over_90_of_ecommerce_traffic_in_bangladesh_ori')}
 				</p>
 			</div>
 		</div>
@@ -592,14 +588,14 @@
 		<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
 			<div>
 				<h2 class="text-sm font-bold text-slate-900 dark:text-white">
-					{i18n.isBangla ? 'ই-কমার্স কনভার্সন ফানেল' : 'E-Commerce Conversion Funnel'}
+					{t('ecommerce_conversion_funnel')}
 				</h2>
 				<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-					{i18n.isBangla ? 'ভিজিট থেকে শুরু করে অর্ডার সম্পন্ন হওয়া পর্যন্ত বাস্তব ধাপসমূহ' : 'Real shopper journey from pageview to completed order'}
+					{t('real_shopper_journey_from_pageview_to_completed_or')}
 				</p>
 			</div>
 			<Badge variant="outline" class="border-purple-200 text-purple-600 bg-purple-50 text-[11px] font-semibold">
-				{i18n.isBangla ? 'রিয়েল ডাটা' : 'Real Data'}
+				{t('real_data')}
 			</Badge>
 		</div>
 
@@ -629,13 +625,13 @@
 		<!-- Popular Pages -->
 		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6">
 			<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{i18n.isBangla ? 'জনপ্রিয় পেজসমূহ' : 'Popular Pages'}</h2>
+				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{t('popular_pages')}</h2>
 				<ShoppingBag class="w-4 h-4 text-slate-400" />
 			</div>
 
 			{#if stats.popular_pages.length === 0}
 				<div class="py-10 text-center text-xs text-slate-400">
-					{i18n.isBangla ? 'এখনও কোনো পেজ ভিউ রেকর্ড হয়নি' : 'No pageviews recorded yet'}
+					{t('no_pageviews_recorded_yet')}
 				</div>
 			{:else}
 				<div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
@@ -657,13 +653,13 @@
 		<!-- Geo Locations -->
 		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xs p-6">
 			<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{i18n.isBangla ? 'ভিজিটর লোকেশন' : 'Visitor Locations'}</h2>
+				<h2 class="text-sm font-bold text-slate-900 dark:text-white">{t('visitor_locations')}</h2>
 				<Globe class="w-4 h-4 text-slate-400" />
 			</div>
 
 			{#if stats.geo_locations.length === 0}
 				<div class="py-10 text-center text-xs text-slate-400">
-					{i18n.isBangla ? 'এখনও কোনো লোকেশন রেকর্ড হয়নি' : 'No visitor locations recorded yet'}
+					{t('no_visitor_locations_recorded_yet')}
 				</div>
 			{:else}
 				<div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
@@ -695,7 +691,7 @@
 				</div>
 				<div>
 					<h2 class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? 'রিয়েল-টাইম ভিজিটর লগ' : 'Real-Time Visitor Logs'}
+						{t('realtime_visitor_logs')}
 					</h2>
 					<p class="text-[11px] text-slate-400">
 						{i18n.isBangla
@@ -710,7 +706,7 @@
 				<Input
 					type="text"
 					bind:value={searchQuery}
-					placeholder={i18n.isBangla ? 'আইপি, পেজ বা লোকেশন খুঁজুন...' : 'Search IP, page, or location...'}
+					placeholder={t('search_ip_page_or_location')}
 					class="pl-8 h-9 text-xs rounded-xl border-slate-200/80 bg-slate-50/70 focus:bg-white"
 				/>
 			</div>
@@ -720,32 +716,30 @@
 			<table class="w-full text-left text-xs">
 				<thead class="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold">
 					<tr>
-						<th class="py-3 px-5">{i18n.isBangla ? 'সময়' : 'Time'}</th>
-						<th class="py-3 px-5">{i18n.isBangla ? 'পেজ ও ইভেন্ট' : 'Page & Event'}</th>
-						<th class="py-3 px-5">{i18n.isBangla ? 'ট্রাফিক সোর্স' : 'Source'}</th>
-						<th class="py-3 px-5">{i18n.isBangla ? 'ডিভাইস ও ব্রাউজার' : 'Device & Browser'}</th>
-						<th class="py-3 px-5">{i18n.isBangla ? 'লোকেশন' : 'Location'}</th>
-						<th class="py-3 px-5">{i18n.isBangla ? 'আইপি অ্যাড্রেস' : 'IP Address'}</th>
-						<th class="py-3 px-5 text-right">{i18n.isBangla ? 'অ্যাকশন (WAF)' : 'WAF Action'}</th>
+						<th class="py-3 px-5">{t('time')}</th>
+						<th class="py-3 px-5">{t('page_event')}</th>
+						<th class="py-3 px-5">{t('source')}</th>
+						<th class="py-3 px-5">{t('device_browser')}</th>
+						<th class="py-3 px-5">{t('location')}</th>
+						<th class="py-3 px-5">{t('ip_address')}</th>
+						<th class="py-3 px-5 text-right">{t('waf_action')}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100">
 					{#if loading}
 						<tr>
 							<td colspan="7" class="py-10 text-center text-slate-400">
-								{i18n.isBangla ? 'ভিজিটর লগ লোড হচ্ছে...' : 'Loading visitor logs...'}
+								{t('loading_visitor_logs')}
 							</td>
 						</tr>
 					{:else if filteredVisitorLogs.length === 0}
 						<tr>
 							<td colspan="7" class="py-12 text-center text-slate-400">
 								<div class="font-semibold text-slate-600">
-									{i18n.isBangla ? 'কোনো ভিজিটর রেকর্ড পাওয়া যায়নি' : 'No visitor logs recorded yet'}
+									{t('no_visitor_logs_recorded_yet')}
 								</div>
 								<div class="text-[11px] mt-1">
-									{i18n.isBangla
-										? 'কাস্টমাররা স্টোরফ্রন্ট ভিজিট করলে রিয়েল-টাইম ডেটা এখানে স্বয়ংক্রিয়ভাবে যুক্ত হবে।'
-										: 'Real visitor sessions will appear here automatically as users browse the storefront.'}
+									{t('real_visitor_sessions_will_appear_here_automatical')}
 								</div>
 							</td>
 						</tr>
@@ -816,7 +810,7 @@
 											onclick={() => toggleBlockIp(visitor)}
 										>
 											<Check class="w-3 h-3" />
-											<span>{i18n.isBangla ? 'আনব্লক' : 'Unblock'}</span>
+											<span>{t('unblock')}</span>
 										</Button>
 									{:else}
 										<Button
@@ -827,7 +821,7 @@
 											onclick={() => toggleBlockIp(visitor)}
 										>
 											<Ban class="w-3.5 h-3.5" />
-											<span>{i18n.isBangla ? 'আইপি ব্লক' : 'Block IP'}</span>
+											<span>{t('block_ip')}</span>
 										</Button>
 									{/if}
 								</td>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -28,25 +29,25 @@
     if (p.startsWith("/admin"))
       return {
         href: "/admin",
-        label: isBn ? "এডমিন ড্যাশবোর্ড" : "Admin Dashboard",
+        label: t('admin_dashboard_title'),
       };
     if (p.startsWith("/merchant"))
       return {
         href: "/merchant",
-        label: isBn ? "মার্চেন্ট ড্যাশবোর্ড" : "Merchant Dashboard",
+        label: t('merchant_dashboard'),
       };
     if (p.startsWith("/rider"))
       return {
         href: "/rider",
-        label: isBn ? "রাইডার ড্যাশবোর্ড" : "Rider Dashboard",
+        label: t('rider_dashboard'),
       };
-    return { href: "/", label: isBn ? "হোম পেজে ফিরে যান" : "Back to Home" };
+    return { href: "/", label: t('back_to_home') };
   });
 </script>
 
 <svelte:head>
   <title
-    >{page.status} - {isBn ? "সমস্যা দেখা দিয়েছে" : "Something went wrong"} | KAZI
+    >{page.status} - {t('something_went_wrong')} | KAZI
     SuperApp</title
   >
 </svelte:head>
@@ -73,17 +74,15 @@
       class="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2"
     >
       {#if page.status === 404}
-        {isBn ? "পৃষ্ঠাটি খুঁজে পাওয়া যায়নি" : "Page Not Found"}
+        {t('page_not_found')}
       {:else}
-        {isBn ? "সার্ভারে সাময়িক সমস্যা হয়েছে" : "Temporary Server Error"}
+        {t('temporary_server_error')}
       {/if}
     </h1>
 
     <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
       {page.error?.message ||
-        (isBn
-          ? "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে। দয়া করে পেজটি রিফ্রেশ করুন অথবা হোম পেজে ফিরে যান।"
-          : "An unexpected error occurred. Please refresh the page or return to home.")}
+        (t('an_unexpected_error_occurred_please_refresh_the_pa'))}
     </p>
 
     <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -93,7 +92,7 @@
         class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-bold transition-all shadow-md shadow-[#00EB79]/25 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
       >
         <RotateCcw class="w-3.5 h-3.5" />
-        <span>{isBn ? "রিলোড করুন" : "Reload Page"}</span>
+        <span>{t('reload_page')}</span>
       </button>
 
       <a

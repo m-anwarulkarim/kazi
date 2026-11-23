@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { notifications } from '$lib/stores/notification.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { initPushNotifications } from '$lib/utils/push-notifications';
@@ -71,7 +71,7 @@
 		const now = new Date();
 		const diff = now.getTime() - d.getTime();
 		const mins = Math.floor(diff / 60000);
-		if (mins < 1) return isBn ? 'এইমাত্র' : 'Just now';
+		if (mins < 1) return t('admin_courier_just_now');
 		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
 		const hrs = Math.floor(mins / 60);
 		if (hrs < 24) return isBn ? `${hrs} ঘন্টা আগে` : `${hrs}h ago`;
@@ -89,11 +89,11 @@
 			pushPerm = Notification.permission;
 		}
 		if (res.ok) {
-			toast.success(isBn ? '🎉 পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!' : '🎉 Push notifications enabled!');
+			toast.success(t('push_notifications_enabled'));
 			if ('Notification' in window && Notification.permission === 'granted') {
 				try {
 					new Notification('🎉 KAZI SuperApp', {
-						body: isBn ? 'ডিভাইস নোটিফিকেশন সফলভাবে চালু হয়েছে!' : 'Device push notifications are now active!',
+						body: t('device_push_notifications_are_now_active'),
 						icon: '/favicon.svg'
 					});
 				} catch (e) {
@@ -102,9 +102,7 @@
 			}
 		} else if (res.permission === 'denied') {
 			toast.error(
-				isBn
-					? '⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।'
-					: '⚠️ Notifications blocked! Click the lock/settings icon in address bar to Allow.'
+				t('notifications_blocked_click_the_locksettings_icon')
 			);
 		} else {
 			toast.info(
@@ -125,9 +123,7 @@
 			await api.post('/notifications/test', {});
 			if (res.ok) {
 				toast.success(
-					isBn
-						? '🎉 টেস্ট পুশ পাঠানো হয়েছে (ডিভাইসের নোটিফিকেশন চেক করুন)!'
-						: '🎉 Test push sent (check your device notification)!'
+					t('test_push_sent_check_your_device_notification')
 				);
 				if ('Notification' in window && Notification.permission === 'granted') {
 					try {
@@ -141,15 +137,11 @@
 				}
 			} else if (res.permission === 'denied') {
 				toast.error(
-					isBn
-						? '⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications: Allow করুন।'
-						: '⚠️ Notifications are blocked in browser! Click the lock/settings icon next to address bar and Allow notifications.'
+					t('notifications_are_blocked_in_browser_click_the_loc')
 				);
 			} else if (res.permission === 'default') {
 				toast.info(
-					isBn
-						? '⚠️ ব্রাউজার নোটিফিকেশন পারমিশন বক্সে "Allow" দিন।'
-						: '⚠️ Please click "Allow" on the browser notification prompt.'
+					t('please_click_allow_on_the_browser_notification_pro')
 				);
 			} else {
 				toast.error(
@@ -160,7 +152,7 @@
 			}
 			await notifications.fetch();
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'নোটিফিকেশন পাঠাতে সমস্যা হয়েছে' : 'Failed to send test push'));
+			toast.error(e?.message || (t('failed_to_send_test_push')));
 		} finally {
 			isTestingPush = false;
 		}
@@ -177,7 +169,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'নোটিফিকেশন | KAZI SuperApp' : 'Notifications | KAZI SuperApp'}</title>
+	<title>{t('notifications_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#04110D] py-6 px-4 sm:px-6 lg:px-8">
@@ -192,7 +184,7 @@
 				<div>
 					<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<Bell class="w-5 h-5 text-[#00EB79]" />
-						{isBn ? 'নোটিফিকেশন' : 'Notifications'}
+						{t('notifications')}
 					</h1>
 					{#if notifications.unreadCount > 0}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -215,7 +207,7 @@
 						{:else}
 							<Send class="w-3.5 h-3.5" />
 						{/if}
-						{isBn ? 'টেস্ট পুশ' : 'Test Push'}
+						{t('test_push')}
 					</Button>
 				{/if}
 				{#if notifications.items.length > 0 && notifications.unreadCount > 0}
@@ -226,7 +218,7 @@
 						class="rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-1"
 					>
 						<CheckCheck class="w-3.5 h-3.5" />
-						{isBn ? 'সব পড়া হয়েছে' : 'Mark all read'}
+						{t('mark_all_read')}
 					</Button>
 				{/if}
 			</div>
@@ -240,10 +232,10 @@
 					</div>
 					<div>
 						<h4 class="text-sm font-bold text-amber-800 dark:text-amber-300">
-							{isBn ? 'ব্রাউজারে নোটিফিকেশন ব্লক করা আছে' : 'Notifications Blocked in Browser'}
+							{t('notifications_blocked_in_browser')}
 						</h4>
 						<p class="text-xs text-amber-700/80 dark:text-amber-400/80">
-							{isBn ? 'ডিভাইসের স্ক্রিনে নোটিফিকেশন পেতে অ্যাড্রেস বারের বামের আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।' : 'Click the site info/lock icon in your address bar and set Notifications to Allow.'}
+							{t('click_the_site_infolock_icon_in_your_address_bar_a')}
 						</p>
 					</div>
 				</div>
@@ -253,7 +245,7 @@
 					variant="outline"
 					class="border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 text-xs font-bold rounded-xl shrink-0"
 				>
-					{isBn ? 'যাচাই করুন' : 'Re-check'}
+					{t('recheck')}
 				</Button>
 			</div>
 		{:else if auth.user && pushPerm !== 'granted'}
@@ -264,10 +256,10 @@
 					</div>
 					<div>
 						<h4 class="text-sm font-bold text-slate-800 dark:text-slate-200">
-							{isBn ? 'ব্রাউজার পুশ নোটিফিকেশন চালু করুন' : 'Enable Browser Push Notifications'}
+							{t('enable_browser_push_notifications')}
 						</h4>
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							{isBn ? 'অর্ডার আপডেট ও অফার সাথে সাথে স্ক্রিনে পেতে নোটিফিকেশন এলাউ করুন' : 'Get instant real-time alerts for orders and exclusive promos'}
+							{t('get_instant_realtime_alerts_for_orders_and_exclusi')}
 						</p>
 					</div>
 				</div>
@@ -276,7 +268,7 @@
 					size="sm"
 					class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold rounded-xl text-xs shrink-0"
 				>
-					{isBn ? 'অনুমতি দিন' : 'Enable'}
+					{t('enable')}
 				</Button>
 			</div>
 		{/if}
@@ -285,27 +277,27 @@
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
 				<LogIn class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
 				<h3 class="font-bold text-slate-700 dark:text-slate-300">
-					{isBn ? 'নোটিফিকেশন দেখতে লগইন করুন' : 'Sign in to view notifications'}
+					{t('sign_in_to_view_notifications')}
 				</h3>
 				<a href="/auth/login">
 					<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
-						{isBn ? 'লগইন করুন' : 'Sign In'}
+						{t('sign_in')}
 					</Button>
 				</a>
 			</div>
 		{:else if notifications.loading}
 			<div class="py-20 text-center">
 				<Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
-				<p class="text-sm text-slate-500 mt-3">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+				<p class="text-sm text-slate-500 mt-3">{t('loading')}</p>
 			</div>
 		{:else if notifications.items.length === 0}
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
 				<BellOff class="w-14 h-14 text-slate-200 dark:text-slate-700 mx-auto" />
 				<h3 class="font-bold text-slate-700 dark:text-slate-300 text-lg">
-					{isBn ? 'কোনো নোটিফিকেশন নেই' : 'No notifications yet'}
+					{t('no_notifications_yet')}
 				</h3>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
-					{isBn ? 'অর্ডার আপডেট, অফার ও প্রোমো সব এখানে আসবে' : 'Order updates, exclusive offers, and alerts will appear here'}
+					{t('order_updates_exclusive_offers_and_alerts_will_app')}
 				</p>
 			</div>
 		{:else}
@@ -342,7 +334,7 @@
 								<p class="text-[11px] text-slate-400 dark:text-slate-500">{formatTime(notif.created_at)}</p>
 								{#if linkUrl}
 									<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-[#00EB79] border border-emerald-200 dark:border-emerald-800/70 text-[11px] font-bold">
-										<span>{isBn ? 'খাবার দেখুন →' : 'Explore →'}</span>
+										<span>{t('explore')}</span>
 										<ArrowUpRight class="w-3 h-3" />
 									</span>
 								{/if}

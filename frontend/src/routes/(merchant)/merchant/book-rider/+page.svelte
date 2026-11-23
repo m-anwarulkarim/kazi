@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   /**
    * Merchant "book an on-demand rider" page.
    *  - Nearby riders are ANONYMISED by the backend: counts, nearest distance, ETA and per-vehicle chips only.
@@ -137,7 +138,7 @@
     toMessage: (e) =>
       errorText(
         e,
-        tr("Could not refresh riders", "রাইডারের তথ্য রিফ্রেশ করা যায়নি"),
+        t('could_not_refresh_riders'),
       ),
   });
 
@@ -209,7 +210,7 @@
             lat: dropLat as number,
             lng: dropLng as number,
             kind: "customer",
-            label: tr("Customer drop-off", "কাস্টমারের ড্রপ-অফ"),
+            label: t('customer_dropoff_6'),
           },
         ]
       : [],
@@ -262,10 +263,10 @@
           )
         : "",
       toNum(weightKg, 1) !== 1
-        ? `${toNum(weightKg, 1)} ${tr("kg", "কেজি")}`
+        ? `${toNum(weightKg, 1)} ${t('kg')}`
         : "",
-      isFragile ? tr("Fragile", "ভঙ্গুর") : "",
-      notes.trim() ? tr("Note", "নোট") : "",
+      isFragile ? t('fragile') : "",
+      notes.trim() ? t('note_33') : "",
     ].filter(Boolean),
   );
 
@@ -359,7 +360,7 @@
       return;
     }
     setDrop(lat, lng);
-    toast.info(tr("Drop-off pin set", "ড্রপ-অফ পিন সেট হয়েছে"));
+    toast.info(t('dropoff_pin_set'));
   }
 
   function pickSuggestion(s: PlaceSuggestion) {
@@ -448,14 +449,14 @@
   function validate(): boolean {
     const e: Partial<Record<FieldKey, string>> = {};
     if (!receiverName.trim())
-      e.name = tr("Enter the customer name", "কাস্টমারের নাম দিন");
+      e.name = t('enter_the_customer_name');
     if (!normalizeBdPhone(receiverPhone))
       e.phone = tr(
         "Enter a valid mobile number (e.g. 017XXXXXXXX)",
         "সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)",
       );
     if (!addressText.trim())
-      e.dropoff = tr("Enter the delivery address", "ডেলিভারি ঠিকানা দিন");
+      e.dropoff = t('enter_the_delivery_address');
     else if (
       dropLat === null ||
       dropLng === null ||
@@ -473,7 +474,7 @@
           "সংগ্রহের পরিমাণ দিন, অথবা প্রিপেইড বাছুন",
         );
       else if (cod > 1_000_000)
-        e.cod = tr("Enter a valid amount", "সঠিক পরিমাণ দিন");
+        e.cod = t('enter_a_valid_amount');
     }
     const w = toNum(weightKg, 0);
     if (!(w > 0 && w <= 20)) {
@@ -660,7 +661,7 @@
         reason: "Cancelled by merchant",
       });
       toast.success(
-        tr("Rider request cancelled", "রাইডার রিকোয়েস্ট বাতিল করা হয়েছে"),
+        t('rider_request_cancelled'),
       );
       cancelTarget = null;
       void poller.refresh(true);
@@ -668,7 +669,7 @@
       toast.error(
         errorText(
           e,
-          tr("Could not cancel the request", "রিকোয়েস্ট বাতিল করা যায়নি"),
+          t('could_not_cancel_the_request'),
         ),
       );
     } finally {
@@ -713,7 +714,7 @@
         class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5"
       >
         <Bike class="w-7 h-7 text-[#5B4DFF]" aria-hidden="true" />
-        {tr("Book an on-demand KAZI rider", "অন-ডিমান্ড KAZI রাইডার বুক করুন")}
+        {t('book_an_ondemand_kazi_rider')}
       </h1>
       <p class="text-xs text-slate-500 mt-1">
         {tr(
@@ -735,10 +736,10 @@
         onclick={() => poller.refresh(true)}
         disabled={poller.refreshing}
         class="rounded-xl min-h-10 text-xs font-bold cursor-pointer gap-1.5"
-        aria-label={tr("Refresh", "রিফ্রেশ")}
+        aria-label={t('common.refresh')}
       >
         <RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin' : ''}" />
-        <span class="hidden sm:inline">{tr("Refresh", "রিফ্রেশ")}</span>
+        <span class="hidden sm:inline">{t('common.refresh')}</span>
       </Button>
     </div>
   </div>
@@ -811,8 +812,8 @@
               aria-hidden="true"
             />
             <span class="truncate"
-              ><b class="text-slate-700">{tr("Pickup", "পিকআপ")}:</b>
-              {profile?.name || tr("Your store", "আপনার স্টোর")}</span
+              ><b class="text-slate-700">{t('otype_pickup')}:</b>
+              {profile?.name || t('your_store')}</span
             >
           </div>
         </div>
@@ -857,7 +858,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="br-name" class={labelCls}
-              >{tr("Customer name", "কাস্টমারের নাম")}
+              >{t('customer_name')}
               <span class="text-rose-500" aria-hidden="true">*</span></label
             >
             <input
@@ -868,7 +869,7 @@
               aria-required="true"
               aria-invalid={errors.name ? "true" : undefined}
               aria-describedby={errors.name ? "br-name-err" : undefined}
-              placeholder={tr("e.g. Rafi Ahmed", "যেমন: রাফি আহমেদ")}
+              placeholder={t('eg_rafi_ahmed')}
               class="{inputCls} {errors.name
                 ? 'border-rose-400 bg-rose-50/40'
                 : 'border-slate-200'}"
@@ -882,7 +883,7 @@
           </div>
           <div>
             <label for="br-phone" class={labelCls}
-              >{tr("Customer phone", "কাস্টমারের ফোন")}
+              >{t('customer_phone')}
               <span class="text-rose-500" aria-hidden="true">*</span></label
             >
             <input
@@ -912,7 +913,7 @@
         <!-- Address + map together -->
         <div class="relative">
           <label for="br-dropoff" class={labelCls}
-            >{tr("Delivery address", "ডেলিভারি ঠিকানা")}
+            >{t('co_address_label')}
             <span class="text-rose-500" aria-hidden="true">*</span></label
           >
           <input
@@ -977,7 +978,7 @@
           <div
             class="flex flex-wrap gap-1.5 mt-2"
             role="group"
-            aria-label={tr("Quick areas", "দ্রুত এলাকা")}
+            aria-label={t('quick_areas')}
           >
             {#each AREA_PRESETS as a (a.en)}
               <button
@@ -1057,7 +1058,7 @@
         <!-- Payment -->
         <fieldset class="space-y-2">
           <legend class="text-[11px] font-bold text-slate-500 mb-1"
-            >{tr("Payment", "পেমেন্ট পদ্ধতি")}</legend
+            >{t('co_step_payment')}</legend
           >
           <div class="grid grid-cols-2 gap-2">
             <button
@@ -1113,7 +1114,7 @@
                 inputmode="decimal"
                 bind:value={codAmount}
                 oninput={() => (errors = { ...errors, cod: undefined })}
-                placeholder={tr("e.g. 850", "যেমন: ৮৫০")}
+                placeholder={t('eg_850')}
                 aria-required="true"
                 aria-invalid={errors.cod ? "true" : undefined}
                 class="{inputCls} font-mono font-bold {errors.cod
@@ -1147,11 +1148,11 @@
             class="w-full min-h-11 px-3.5 flex items-center justify-between gap-2 text-left cursor-pointer"
           >
             <span class="font-bold text-slate-700"
-              >{tr("More options", "অতিরিক্ত অপশন")}
+              >{t('more_options')}
               <span class="font-semibold text-slate-400"
                 >· {moreSummary.length > 0
                   ? moreSummary.join(", ")
-                  : tr("type, weight, note", "ধরন, ওজন, নোট")}</span
+                  : t('type_weight_note')}</span
               >
             </span>
             <ChevronDown
@@ -1169,7 +1170,7 @@
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label for="br-cat" class={labelCls}
-                    >{tr("Type", "ধরন")}</label
+                    >{t('admin_col_type')}</label
                   >
                   <select
                     id="br-cat"
@@ -1183,7 +1184,7 @@
                 </div>
                 <div>
                   <label for="br-weight" class={labelCls}
-                    >{tr("Weight (kg)", "ওজন (কেজি)")}</label
+                    >{t('weight_kg')}</label
                   >
                   <input
                     id="br-weight"
@@ -1292,7 +1293,7 @@
               </p>
             {:else if estimate}
               <p class="text-[11px] font-bold text-slate-500">
-                {tr("Delivery fee", "ডেলিভারি ফি")}
+                {t('delivery_fee_7')}
               </p>
               <p class="text-lg font-black font-mono text-slate-900">
                 {formatMoney(estimate.delivery_fee_bdt)}
@@ -1364,7 +1365,7 @@
           <div
             class="flex items-center gap-1.5 flex-wrap"
             role="group"
-            aria-label={tr("Filter requests", "রিকোয়েস্ট ফিল্টার")}
+            aria-label={t('filter_requests')}
           >
             {#each [["all", "All", "সব"], ["active", "Active", "চলমান"], ["delivered", "Done", "সম্পন্ন"], ["cancelled", "Cancelled", "বাতিল"]] as [k, en, bn] (k)}
               <button
@@ -1387,7 +1388,7 @@
             <div
               class="space-y-3"
               role="status"
-              aria-label={tr("Loading", "লোড হচ্ছে")}
+              aria-label={t('loading_8')}
             >
               <div class="h-24 rounded-2xl bg-slate-100 animate-pulse"></div>
               <div class="h-24 rounded-2xl bg-slate-100 animate-pulse"></div>
@@ -1396,7 +1397,7 @@
             <div class="py-10 text-center space-y-2">
               <Bike class="w-9 h-9 text-slate-300 mx-auto" />
               <p class="text-xs font-bold text-slate-600">
-                {tr("No rider booked yet", "এখনো কোনো রাইডার বুক করা হয়নি")}
+                {t('no_rider_booked_yet')}
               </p>
               <p class="text-[11px] text-slate-400">
                 {tr(
@@ -1418,7 +1419,7 @@
                 type="button"
                 onclick={() => (statusFilter = "all")}
                 class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer min-h-10"
-                >{tr("Show all", "সব দেখুন")}</button
+                >{t('show_all_9')}</button
               >
             </div>
           {:else}
@@ -1443,9 +1444,9 @@
   open={reviewOpen}
   tone="info"
   busy={submitting}
-  title={tr("Review and book", "রিভিউ করে বুক করুন")}
-  confirmLabel={tr("Book KAZI rider", "রাইডার বুক করুন")}
-  cancelLabel={tr("Edit", "এডিট করুন")}
+  title={t('review_and_book')}
+  confirmLabel={t('book_kazi_rider_10')}
+  cancelLabel={t('co_edit')}
   onconfirm={book}
   oncancel={() => (reviewOpen = false)}
 >
@@ -1453,19 +1454,19 @@
     class="rounded-xl border border-slate-200 divide-y divide-slate-100 text-xs"
   >
     <div class="flex justify-between gap-3 p-3">
-      <dt class="text-slate-500 shrink-0">{tr("Pickup", "পিকআপ")}</dt>
+      <dt class="text-slate-500 shrink-0">{t('otype_pickup')}</dt>
       <dd class="font-bold text-slate-900 text-right">
-        {profile?.name || tr("Your store", "আপনার স্টোর")}
+        {profile?.name || t('your_store')}
       </dd>
     </div>
     <div class="flex justify-between gap-3 p-3">
-      <dt class="text-slate-500 shrink-0">{tr("Customer", "কাস্টমার")}</dt>
+      <dt class="text-slate-500 shrink-0">{t('ref_col_customer')}</dt>
       <dd class="font-bold text-slate-900 text-right">
         {receiverName.trim()} · {receiverPhone.trim()}
       </dd>
     </div>
     <div class="flex justify-between gap-3 p-3">
-      <dt class="text-slate-500 shrink-0">{tr("Drop-off", "ড্রপ-অফ")}</dt>
+      <dt class="text-slate-500 shrink-0">{t('dropoff_155')}</dt>
       <dd class="font-bold text-slate-900 text-right">
         {addressText.trim()}
         {#if addressEdited}<span
@@ -1478,13 +1479,13 @@
       </dd>
     </div>
     <div class="flex justify-between gap-3 p-3">
-      <dt class="text-slate-500 shrink-0">{tr("Payment", "পেমেন্ট")}</dt>
+      <dt class="text-slate-500 shrink-0">{t('co_step_payment')}</dt>
       <dd
         class="font-bold text-right {paymentMethod === 'cod'
           ? 'text-amber-800'
           : 'text-emerald-700'}"
       >
-        {#if paymentMethod === "cod"}{tr("Rider collects", "রাইডার নেবে")}
+        {#if paymentMethod === "cod"}{t('rider_collects')}
           {formatMoney(toNum(codAmount, 0))}{:else}{tr(
             "Prepaid — no cash",
             "প্রিপেইড — নগদ নেই",
@@ -1492,25 +1493,25 @@
       </dd>
     </div>
     <div class="flex justify-between gap-3 p-3">
-      <dt class="text-slate-500 shrink-0">{tr("Parcel", "পার্সেল")}</dt>
+      <dt class="text-slate-500 shrink-0">{t('parcel')}</dt>
       <dd class="font-bold text-slate-900 text-right">
         {tr(
           CATEGORIES.find((c) => c[0] === category)?.[1] ?? category,
           CATEGORIES.find((c) => c[0] === category)?.[2] ?? category,
         )} · {toNum(weightKg, 1)}
-        {tr("kg", "কেজি")}{#if isFragile}
-          · {tr("Fragile", "ভঙ্গুর")}{/if}
+        {t('kg')}{#if isFragile}
+          · {t('fragile')}{/if}
       </dd>
     </div>
     {#if notes.trim()}
       <div class="flex justify-between gap-3 p-3">
-        <dt class="text-slate-500 shrink-0">{tr("Note", "নোট")}</dt>
+        <dt class="text-slate-500 shrink-0">{t('note_33')}</dt>
         <dd class="font-semibold text-slate-700 text-right">{notes.trim()}</dd>
       </div>
     {/if}
     <div class="flex justify-between gap-3 p-3">
       <dt class="text-slate-500 shrink-0">
-        {tr("Assigned rider", "রাইডার নির্ধারণ")}
+        {t('assigned_rider')}
       </dt>
       <dd class="font-bold text-slate-900 text-right">
         {#if preferredDriverId}
@@ -1532,7 +1533,7 @@
     </div>
     <div class="flex justify-between gap-3 p-3 bg-[#5B4DFF]/5">
       <dt class="text-slate-600 font-bold shrink-0">
-        {tr("Delivery fee", "ডেলিভারি ফি")}
+        {t('delivery_fee_7')}
       </dt>
       <dd class="font-black font-mono text-slate-900 text-right">
         {#if estimate}
@@ -1542,10 +1543,10 @@
             · {km(toNum(estimate.distance_km))}</span
           >
         {:else if estimating}
-          {tr("Calculating…", "হিসাব হচ্ছে…")}
+          {t('calculating_11')}
         {:else}
           <span class="font-sans font-semibold text-slate-500"
-            >{tr("Shown after booking", "বুক করার পরে দেখানো হবে")}</span
+            >{t('shown_after_booking')}</span
           >
         {/if}
       </dd>
@@ -1564,10 +1565,10 @@
   open={result !== null}
   tone="info"
   title={result?.assigned
-    ? tr("Rider confirmed!", "রাইডার নিশ্চিত হয়েছে!")
-    : tr("Rider request created", "রাইডার রিকোয়েস্ট তৈরি হয়েছে")}
-  confirmLabel={tr("Done", "ঠিক আছে")}
-  cancelLabel={tr("Close", "বন্ধ করুন")}
+    ? t('rider_confirmed')
+    : t('rider_request_created')}
+  confirmLabel={t('ref_done')}
+  cancelLabel={t('pm_close')}
   onconfirm={() => (result = null)}
   oncancel={() => (result = null)}
 >
@@ -1593,7 +1594,7 @@
       <div class="flex items-center justify-between gap-2 p-3">
         <div class="min-w-0">
           <div class="text-[10px] font-bold text-slate-500 uppercase">
-            {tr("Tracking code", "ট্র্যাকিং কোড")}
+            {t('tracking_code')}
           </div>
           <div class="font-mono font-black text-sm text-[#5B4DFF] break-all">
             {r.tracking_code}
@@ -1603,9 +1604,9 @@
           type="button"
           data-autofocus
           onclick={() =>
-            copy(r.tracking_code, tr("Tracking code", "ট্র্যাকিং কোড"))}
+            copy(r.tracking_code, t('tracking_code'))}
           class="w-11 h-11 shrink-0 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center cursor-pointer"
-          aria-label={tr("Copy tracking code", "ট্র্যাকিং কোড কপি করুন")}
+          aria-label={t('copy_tracking_code')}
         >
           <Copy class="w-4 h-4" />
         </button>
@@ -1614,7 +1615,7 @@
         <div class="flex items-center justify-between gap-2 p-3 bg-amber-50/50">
           <div>
             <div class="text-[10px] font-bold text-amber-800 uppercase">
-              {tr("Pickup PIN — tell the rider", "পিকআপ পিন — রাইডারকে বলুন")}
+              {t('pickup_pin_tell_the_rider')}
             </div>
             <div
               class="font-mono font-black text-xl tracking-widest text-amber-950"
@@ -1625,9 +1626,9 @@
           <button
             type="button"
             onclick={() =>
-              copy(r.pickup_pin as string, tr("Pickup PIN", "পিকআপ পিন"))}
+              copy(r.pickup_pin as string, t('pickup_pin_160'))}
             class="w-11 h-11 shrink-0 rounded-xl border border-amber-200 hover:bg-amber-100 flex items-center justify-center cursor-pointer"
-            aria-label={tr("Copy pickup PIN", "পিকআপ পিন কপি করুন")}
+            aria-label={t('copy_pickup_pin')}
           >
             <Copy class="w-4 h-4" />
           </button>
@@ -1654,10 +1655,10 @@
               onclick={() =>
                 copy(
                   r.delivery_otp as string,
-                  tr("Delivery OTP", "ডেলিভারি ওটিপি"),
+                  t('delivery_otp'),
                 )}
               class="w-11 h-11 shrink-0 rounded-xl border border-emerald-200 hover:bg-emerald-100 flex items-center justify-center cursor-pointer"
-              aria-label={tr("Copy delivery OTP", "ডেলিভারি ওটিপি কপি করুন")}
+              aria-label={t('copy_delivery_otp')}
             >
               <Copy class="w-4 h-4" />
             </button>
@@ -1687,7 +1688,7 @@
         </div>
       {/if}
       <div class="flex items-center justify-between gap-2 p-3">
-        <span class="text-slate-500">{tr("Delivery fee", "ডেলিভারি ফি")}</span>
+        <span class="text-slate-500">{t('delivery_fee_7')}</span>
         <span class="font-mono font-black text-slate-900">
           {r.delivery_fee_bdt !== undefined
             ? formatMoney(r.delivery_fee_bdt)
@@ -1716,9 +1717,9 @@
   open={cancelTarget !== null}
   tone="danger"
   busy={cancelling}
-  title={tr("Cancel this rider request?", "এই রাইডার রিকোয়েস্ট বাতিল করবেন?")}
-  confirmLabel={tr("Yes, cancel request", "হ্যাঁ, বাতিল করুন")}
-  cancelLabel={tr("Keep it", "রেখে দিন")}
+  title={t('cancel_this_rider_request')}
+  confirmLabel={t('yes_cancel_request')}
+  cancelLabel={t('keep_it')}
   onconfirm={confirmCancel}
   oncancel={() => (cancelTarget = null)}
 >

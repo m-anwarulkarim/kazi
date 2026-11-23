@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -6,7 +7,7 @@
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -204,8 +205,11 @@
 										const searchStr = `${it.name} ${it.description || ''} ${cat.name || ''}`.toLowerCase();
 										const matches = keywords.some((kw) => searchStr.includes(kw.toLowerCase()));
 										if (matches) {
-											const basePrice = it.price ? Math.round(it.price / 100) : (it.base_price || 250);
-											const discountPrice = it.compare_at_price ? Math.round(it.compare_at_price / 100) : (it.discount_price || 0);
+											// price is the selling price in poisha; compare_at_price (if higher) is the old price.
+											const sell = Math.round((it.price || 0) / 100);
+											const old = it.compare_at_price && it.compare_at_price > it.price ? Math.round(it.compare_at_price / 100) : 0;
+											const basePrice = old || sell;
+											const discountPrice = old ? sell : 0;
 											dishes.push({
 												id: it.id,
 												restaurantId: r.id,
@@ -217,11 +221,11 @@
 												imageUrl:
 													(it.image_urls && it.image_urls[0]) ||
 													it.image_url ||
-													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80',
-												foodType: it.food_type || 'HALAL',
-												spicyLevel: it.spicy_level || 'MEDIUM',
-												rating: r.rating_avg || r.rating || 4.8,
-												prepTime: r.prep_time_avg || r.avg_prep_time || 25,
+													PLACEHOLDER_IMG,
+												foodType: it.food_type || '',
+												spicyLevel: it.spicy_level || '',
+												rating: r.rating_avg || 0,
+												prepTime: r.prep_time_avg || r.avg_prep_time || 20,
 												distanceKm: r.distance_km,
 												merchantLat: r.location?.lat,
 												merchantLng: r.location?.lng,
@@ -408,9 +412,6 @@
 						class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
 					/>
 					<div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
-					<div class="absolute bottom-2 left-2 text-[10px] font-bold text-amber-300">
-						১০০% হালাল ও ফ্রেশ
-					</div>
 				</div>
 			</div>
 		</div>
@@ -538,8 +539,12 @@
 								</a>
 
 								<div class="flex items-center gap-1 bg-black/40 backdrop-blur-xs px-1.5 py-0.5 rounded-md text-[10px] font-bold text-amber-400 shrink-0">
-									<Star class="w-3 h-3 fill-amber-400 text-amber-400" />
-									<span>{dish.rating}</span>
+									{#if dish.rating > 0}
+										<Star class="w-3 h-3 fill-amber-400 text-amber-400" />
+										<span>{dish.rating.toFixed(1)}</span>
+									{:else}
+										<span class="text-emerald-300">{t('new_3')}</span>
+									{/if}
 								</div>
 							</div>
 						</div>
@@ -558,7 +563,7 @@
 							<div class="flex flex-wrap items-center gap-1.5 pt-1">
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
 									<MapPin class="w-3 h-3 shrink-0" />
-									{dishEta.distanceText} {i18n.isBangla ? 'দূরে' : 'away'}
+									{dishEta.distanceText} {t('away')}
 								</span>
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
 									<Clock class="w-3 h-3 shrink-0" />

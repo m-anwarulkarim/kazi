@@ -12,7 +12,7 @@
       variant="outline"
       class="border-violet-500/30 text-violet-600 dark:text-violet-400 bg-violet-500/10 text-xs font-bold"
     >
-      {i18n.isBangla ? "সহজ ৩টি ধাপ" : "Easy 3 Steps"}
+      {t('easy_3_steps')}
     </Badge>
     <h2
       class="text-2xl font-black text-slate-900 dark:text-white tracking-tight"
@@ -20,9 +20,7 @@
       {t("how_it_works")}
     </h2>
     <p class="text-xs text-slate-500 dark:text-slate-400">
-      {i18n.isBangla
-        ? "অর্ডার থেকে শুরু করে গরম খাবার পাওয়া পর্যন্ত নিখুঁত ও সুরক্ষিত প্রক্রিয়া"
-        : "Seamless & secure process from ordering to hot delivery"}
+      {t('seamless_secure_process_from_ordering_to_hot_deliv')}
     </p>
   </div>
 

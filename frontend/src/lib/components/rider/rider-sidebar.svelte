@@ -36,7 +36,7 @@
 
 	function handleLogout() {
 		auth.logout();
-		toast.success(isBn ? 'রাইডার পোর্টাল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Rider Portal');
+		toast.success(t('signed_out_from_rider_portal'));
 		goto('/rider/login');
 	}
 
@@ -82,7 +82,7 @@
 					</div>
 					<div class="text-[11px] text-slate-400 font-medium mt-0.5 truncate flex items-center gap-1.5">
 						<span class="w-1.5 h-1.5 rounded-full {isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}"></span>
-						<span>{isOnline ? (isBn ? 'অন-ডিউটি সক্রিয়' : 'On-Duty Active') : (isBn ? 'অফ-ডিউটি' : 'Off-Duty')}</span>
+						<span>{isOnline ? (t('onduty_active')) : (t('off_duty'))}</span>
 					</div>
 				</div>
 			{/if}
@@ -98,7 +98,7 @@
 					bind:this={searchInputEl}
 					type="text"
 					bind:value={searchQuery}
-					placeholder={isBn ? 'টুলস বা রুট খুঁজুন...' : 'Search tools or runs...'}
+					placeholder={t('search_tools_or_runs')}
 					class="w-full pl-10 pr-14 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] focus:bg-white transition-all shadow-2xs"
 				/>
 				<span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400 bg-slate-200/70 px-1.5 py-0.5 rounded-md font-semibold">
@@ -112,7 +112,7 @@
 				type="button"
 				onclick={() => onToggleSidebar?.()}
 				class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 hover:text-[#5B4DFF] hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-				title={isBn ? 'টুলস খুঁজুন' : 'Search tools'}
+				title={t('search_tools')}
 				aria-label={t('search')}
 			>
 				<Search class="w-[18px] h-[18px]" />
@@ -135,7 +135,7 @@
 			<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
-					<span class="text-xs font-bold text-slate-800">{isBn ? 'ডিউটি শিফট' : 'Shift Duty'}</span>
+					<span class="text-xs font-bold text-slate-800">{t('shift_duty')}</span>
 				</div>
 				<Switch
 					checked={isOnline}
@@ -150,7 +150,7 @@
 				type="button"
 				onclick={onToggleDuty}
 				disabled={isTogglingDuty}
-				title="{isBn ? 'ডিউটি শিফট' : 'Shift Duty'} ({isOnline ? (isBn ? 'অন' : 'Online') : (isBn ? 'অফ' : 'Offline')})"
+				title="{t('shift_duty')} ({isOnline ? (t('online')) : (t('offline'))})"
 				class="w-11 h-11 rounded-xl border flex items-center justify-center transition-colors cursor-pointer {isOnline
 					? 'bg-emerald-50 border-emerald-200 text-emerald-600'
 					: 'bg-slate-50 border-slate-200/80 text-slate-400 hover:text-slate-600'}"

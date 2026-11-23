@@ -1,4 +1,4 @@
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { FraudAlert, FraudScoreResult, RuleBreakdownItem, SimulatorInput } from './types';
 import { ALERT_TYPE_META } from './constants';
 
@@ -40,7 +40,7 @@ export function getAlertTypeMeta(type: string) {
 			color: meta.color
 		};
 	}
-	const readable = (type || (i18n.isBangla ? 'অজানা অ্যালার্ট' : 'Unknown Alert'))
+	const readable = (type || (t('unknown_alert')))
 		.replace(/_/g, ' ')
 		.replace(/\b\w/g, (c) => c.toUpperCase());
 	return {
@@ -87,30 +87,30 @@ export function formatDetailBadges(al: FraudAlert): FormattedDetailBadge[] {
 		if (lk === 'ip' || lk === 'ip_address') {
 			badges.push({ key: k, label: 'IP', value: String(v), mono: true, highlight: true });
 		} else if (lk === 'rule') {
-			badges.push({ key: k, label: i18n.isBangla ? 'রুল' : 'Rule', value: String(v), mono: true });
+			badges.push({ key: k, label: t('rule'), value: String(v), mono: true });
 		} else if (lk === 'attempts' || lk === 'coupon_attempts_24h') {
-			badges.push({ key: k, label: i18n.isBangla ? 'চেষ্টা' : 'Attempts', value: i18n.isBangla ? `${v} বার` : `${v} times` });
+			badges.push({ key: k, label: t('attempts'), value: i18n.isBangla ? `${v} বার` : `${v} times` });
 		} else if (lk === 'amount_bdt' || lk === 'amount' || lk === 'order_amount') {
 			const num = Number(v);
 			badges.push({
 				key: k,
-				label: i18n.isBangla ? 'অর্ডার মূল্য' : 'Order Value',
+				label: t('order_value'),
 				value: Number.isFinite(num) ? `৳${num.toLocaleString('en-BD')}` : `৳${v}`
 			});
 		} else if (lk === 'orders_last_10m' || lk === 'orders_count') {
-			badges.push({ key: k, label: i18n.isBangla ? '১০ মি. অর্ডার' : '10m Orders', value: i18n.isBangla ? `${v}টি` : `${v}` });
+			badges.push({ key: k, label: t('10m_orders'), value: i18n.isBangla ? `${v}টি` : `${v}` });
 		} else if (lk === 'geo_distance_km' || lk === 'distance_km') {
-			badges.push({ key: k, label: i18n.isBangla ? 'জিও দূরত্ব' : 'Geo Distance', value: i18n.isBangla ? `${v} কিমি` : `${v} km` });
+			badges.push({ key: k, label: t('geo_distance'), value: i18n.isBangla ? `${v} কিমি` : `${v} km` });
 		} else if (lk === 'payment_method') {
-			badges.push({ key: k, label: i18n.isBangla ? 'পেমেন্ট' : 'Payment', value: String(v).toUpperCase() });
+			badges.push({ key: k, label: t('admin_col_payment'), value: String(v).toUpperCase() });
 		} else if (lk === 'new_device') {
-			badges.push({ key: k, label: i18n.isBangla ? 'নতুন ডিভাইস' : 'New Device', value: v ? (i18n.isBangla ? 'হ্যাঁ' : 'Yes') : (i18n.isBangla ? 'না' : 'No') });
+			badges.push({ key: k, label: t('new_device'), value: v ? (t('yes')) : (t('no')) });
 		} else if (lk === 'verdict') {
-			badges.push({ key: k, label: i18n.isBangla ? 'সিদ্ধান্ত' : 'Verdict', value: String(v).toUpperCase() });
+			badges.push({ key: k, label: t('verdict'), value: String(v).toUpperCase() });
 		} else if (lk === 'note' || lk === 'reason' || lk === 'message') {
-			badges.push({ key: k, label: i18n.isBangla ? 'নোট' : 'Notes', value: String(v) });
+			badges.push({ key: k, label: t('notes_70'), value: String(v) });
 		} else if (lk === 'reasons' && Array.isArray(v) && v.length > 0) {
-			badges.push({ key: k, label: i18n.isBangla ? 'কারণ' : 'Reasons', value: v.map(String).join(' · ') });
+			badges.push({ key: k, label: t('reasons'), value: v.map(String).join(' · ') });
 		} else if (Array.isArray(v)) {
 			if (v.length > 0) {
 				badges.push({
@@ -120,7 +120,7 @@ export function formatDetailBadges(al: FraudAlert): FormattedDetailBadge[] {
 				});
 			}
 		} else if (typeof v === 'boolean') {
-			badges.push({ key: k, label: k.replace(/_/g, ' '), value: v ? (i18n.isBangla ? 'হ্যাঁ' : 'Yes') : (i18n.isBangla ? 'না' : 'No') });
+			badges.push({ key: k, label: k.replace(/_/g, ' '), value: v ? (t('yes')) : (t('no')) });
 		} else if (typeof v !== 'object') {
 			badges.push({ key: k, label: k.replace(/_/g, ' '), value: String(v) });
 		}
@@ -130,11 +130,11 @@ export function formatDetailBadges(al: FraudAlert): FormattedDetailBadge[] {
 }
 
 export function formatRelativeTime(iso?: string): string {
-	if (!iso) return i18n.isBangla ? 'অজানা সময়' : 'Unknown time';
+	if (!iso) return t('unknown_time');
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return iso;
 	const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-	if (diffSec < 60) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+	if (diffSec < 60) return t('admin_courier_just_now');
 	const diffMin = Math.floor(diffSec / 60);
 	if (diffMin < 60) return i18n.isBangla ? `${diffMin} মিনিট আগে` : `${diffMin}m ago`;
 	const diffHr = Math.floor(diffMin / 60);
@@ -176,25 +176,25 @@ export function getEffectiveRuleBreakdown(result: FraudScoreResult | null, sim: 
 		},
 		{
 			rule: 'velocity',
-			label: i18n.isBangla ? '১০ মিনিটে অতিরিক্ত অর্ডার (≥৩)' : 'High Velocity Orders (≥3 in 10m)',
+			label: t('high_velocity_orders_3_in_10m'),
 			points: 35,
 			triggered: sim.orders_last_10m >= 3
 		},
 		{
 			rule: 'new_device',
-			label: i18n.isBangla ? 'অপরিচিত নতুন ডিভাইস' : 'Unknown New Device',
+			label: t('unknown_new_device'),
 			points: 15,
 			triggered: sim.new_device
 		},
 		{
 			rule: 'geo_mismatch',
-			label: i18n.isBangla ? 'জিও-মিসম্যাচ (>২৫ কিমি)' : 'Geo-Mismatch (>25 km)',
+			label: t('geomismatch_25_km'),
 			points: 25,
 			triggered: sim.geo_distance_km > 25
 		},
 		{
 			rule: 'coupon_abuse',
-			label: i18n.isBangla ? '২৪ ঘণ্টায় কুপন অপব্যবহার (≥৪)' : 'Coupon Abuse in 24h (≥4 attempts)',
+			label: t('coupon_abuse_in_24h_4_attempts'),
 			points: 20,
 			triggered: sim.coupon_attempts_24h >= 4
 		}

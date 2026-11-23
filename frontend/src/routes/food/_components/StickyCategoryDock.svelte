@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Camera, ChevronDown, ChevronLeft, ChevronRight, MapPin, Mic, Search, X } from "lucide-svelte";
   import { searchModal } from "$lib/stores/search-modal.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
@@ -112,7 +113,7 @@
                 handleFoodSearchSubmit();
               }
             }}
-            placeholder={isBn ? "রেস্তোরাঁ খুঁজুন..." : "Search for restaurants"}
+            placeholder={t('search_for_restaurants')}
             class="flex-1 min-w-0 bg-transparent border-0 outline-none text-xs font-medium text-slate-800 dark:text-white placeholder:text-slate-400"
           />
           {#if searchQuery}
@@ -205,7 +206,7 @@
               <div
                 class="w-10 h-10 rounded-full bg-[#00EB79] text-[#04110D] flex items-center justify-center font-black text-[10px] tracking-tight shadow-xs"
               >
-                {isBn ? "নতুন" : "New"}
+                {t('new_3')}
               </div>
             </div>
             <span
@@ -214,7 +215,7 @@
                 ? 'text-emerald-700 dark:text-[#00EB79]'
                 : 'text-slate-700 dark:text-slate-300'}"
             >
-              {isBn ? "নতুন ও জনপ্রিয়" : "New Additions"}
+              {t('new_additions')}
             </span>
           </button>
 
@@ -266,7 +267,7 @@
             <span
               class="mt-1.5 text-[11px] font-bold leading-tight text-center line-clamp-2 text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-[#00EB79]"
             >
-              {isBn ? "এক্সক্লুসিভ অফার" : "Exclusive Offers"}
+              {t('exclusive_offers')}
             </span>
           </button>
         </div>

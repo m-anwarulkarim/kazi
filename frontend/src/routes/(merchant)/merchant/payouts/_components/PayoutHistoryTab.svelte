@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Wallet, Clock, CheckCircle2, History, AlertTriangle, Copy, Check, Ban } from 'lucide-svelte';
@@ -43,16 +43,12 @@
 			<History class="w-6 h-6" />
 		</div>
 		<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-			{i18n.isBangla ? 'কোনো পেআউট রেকর্ড পাওয়া যায়নি' : 'No payout records found'}
+			{t('no_payout_records_found')}
 		</p>
 		<p class="text-xs text-slate-500 dark:text-slate-400">
 			{statusFilter === 'all'
-				? i18n.isBangla
-					? 'উপরের ফর্ম থেকে আপনার প্রথম উত্তোলন অনুরোধ জমা দিন।'
-					: 'Submit your first payout request using the form above.'
-				: i18n.isBangla
-					? 'এই স্ট্যাটাসে কোনো পেআউট নেই।'
-					: 'There are no payouts with this status.'}
+				? t('submit_your_first_payout_request_using_the_form_ab')
+				: t('there_are_no_payouts_with_this_status')}
 		</p>
 	</div>
 {:else}
@@ -92,18 +88,18 @@
 								class="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono"
 							>
 								<span>
-									{i18n.isBangla ? 'মোট:' : 'Gross:'}
+									{t('gross')}
 									<strong class="text-slate-700 dark:text-slate-200">
 										{formatMoney(p.amount)}
 									</strong>
 								</span>
 								<span>•</span>
 								<span class="text-rose-600 dark:text-rose-400">
-									{i18n.isBangla ? 'ফি:' : 'Fee:'} -{formatMoney(p.fee)}
+									{t('fee_15')} -{formatMoney(p.fee)}
 								</span>
 								<span>•</span>
 								<span class="text-emerald-600 dark:text-emerald-400 font-bold">
-									{i18n.isBangla ? 'নেট:' : 'Net:'} {formatMoney(p.net_amount)}
+									{t('net_110')} {formatMoney(p.net_amount)}
 								</span>
 							</div>
 						{/if}
@@ -112,9 +108,7 @@
 						<div class="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs">
 							{#if mCfg.value === 'wallet'}
 								<span class="font-semibold text-[#5B4DFF] dark:text-violet-300">
-									{i18n.isBangla
-										? 'কাজী ওয়ালেট (তাৎক্ষণিক ক্রেডিট)'
-										: 'KAZI Wallet (Instant Credit)'}
+									{t('kazi_wallet_instant_credit_111')}
 								</span>
 							{:else}
 								{#if p.account_number}
@@ -136,13 +130,13 @@
 						>
 							<span class="inline-flex items-center gap-1">
 								<Clock class="w-3 h-3" />
-								{i18n.isBangla ? 'অনুরোধ:' : 'Requested:'}
+								{t('requested_112')}
 								{formatDateTime(p.created_at)}
 							</span>
 							{#if p.settled_at}
 								<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
 									<CheckCircle2 class="w-3 h-3" />
-									{i18n.isBangla ? 'সেটলড:' : 'Settled:'}
+									{t('settled')}
 									{formatDateTime(p.settled_at)}
 								</span>
 							{/if}
@@ -158,8 +152,8 @@
 									<button
 										type="button"
 										onclick={() => copyReference(p.reference_id!, p.id)}
-										aria-label={i18n.isBangla ? 'TrxID কপি করুন' : 'Copy TrxID'}
-										title={i18n.isBangla ? 'TrxID কপি করুন' : 'Copy TrxID'}
+										aria-label={t('copy_trxid')}
+										title={t('copy_trxid')}
 										class="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-500/25 transition-colors cursor-pointer"
 									>
 										{#if copiedId === p.id}
@@ -181,16 +175,10 @@
 								<span>
 									<strong>
 										{p.status === 'cancelled'
-											? i18n.isBangla
-												? 'বাতিলের কারণ:'
-												: 'Cancel Reason:'
+											? t('cancel_reason_113')
 											: p.status === 'rejected'
-												? i18n.isBangla
-													? 'রিজেকশনের কারণ:'
-													: 'Rejection Reason:'
-												: i18n.isBangla
-													? 'ব্যর্থতার কারণ:'
-													: 'Failure Reason:'}
+												? t('rejection_reason_66')
+												: t('failure_reason')}
 									</strong>
 									{p.failure_reason}
 								</span>
@@ -209,7 +197,7 @@
 							class="rounded-xl text-xs font-bold border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
 						>
 							<Ban class="w-3.5 h-3.5 mr-1.5" />
-							<span>{i18n.isBangla ? 'বাতিল করুন' : 'Cancel'}</span>
+							<span>{t('cancel')}</span>
 						</Button>
 					</div>
 				{/if}

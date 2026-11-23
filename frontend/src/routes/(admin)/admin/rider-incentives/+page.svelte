@@ -200,9 +200,7 @@
 			}
 		} catch (err: any) {
 			toast.error(
-				i18n.isBangla
-					? 'ইনসেন্টিভ ডাটা লোড করতে সমস্যা হয়েছে'
-					: 'Failed to load incentive data'
+				t('failed_to_load_incentive_data')
 			);
 		} finally {
 			loading = false;
@@ -234,7 +232,7 @@
 				toast.error(res.message || 'Action failed');
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Status toggle failed');
+			toast.error(t('status_toggle_failed'));
 		} finally {
 			togglingId = null;
 		}
@@ -280,15 +278,15 @@
 
 	async function saveRule() {
 		if (!form.name.trim()) {
-			toast.error(i18n.isBangla ? 'ইনসেন্টিভের নাম লিখুন' : 'Please enter challenge name');
+			toast.error(t('please_enter_challenge_name'));
 			return;
 		}
 		if (form.target_value <= 0) {
-			toast.error(i18n.isBangla ? 'সঠিক টার্গেট ভ্যালু দিন' : 'Target must be > 0');
+			toast.error(t('target_must_be_0'));
 			return;
 		}
 		if (form.bonus_taka <= 0) {
-			toast.error(i18n.isBangla ? 'সঠিক বোনাস অ্যামাউন্ট দিন' : 'Bonus amount must be > 0');
+			toast.error(t('bonus_amount_must_be_0'));
 			return;
 		}
 
@@ -326,9 +324,7 @@
 				);
 				if (res.success) {
 					toast.success(
-						i18n.isBangla
-							? 'ইনসেন্টিভ সফলভাবে আপডেট করা হয়েছে'
-							: 'Incentive updated successfully'
+						t('incentive_updated_successfully')
 					);
 					formModalOpen = false;
 					await loadData(true);
@@ -343,9 +339,7 @@
 				);
 				if (res.success) {
 					toast.success(
-						i18n.isBangla
-							? 'নতুন ইনসেন্টিভ সফলভাবে তৈরি হয়েছে'
-							: 'New incentive created successfully'
+						t('new_incentive_created_successfully')
 					);
 					formModalOpen = false;
 					await loadData(true);
@@ -374,9 +368,7 @@
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'অংশগ্রহণকারী তালিকা লোড করা যায়নি'
-					: 'Failed to load participants'
+				t('failed_to_load_participants')
 			);
 		} finally {
 			loadingParticipants = false;
@@ -395,9 +387,7 @@
 			const res = await api.delete(`/admin/rider-incentives/${ruleToDelete.id}`);
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'ইনসেন্টিভ সফলভাবে মুছে ফেলা হয়েছে'
-						: 'Incentive rule deleted'
+					t('incentive_rule_deleted')
 				);
 				deleteModalOpen = false;
 				ruleToDelete = null;
@@ -406,7 +396,7 @@
 				toast.error(res.message || 'Delete failed');
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ডিলিট করতে সমস্যা হয়েছে' : 'Failed to delete rule');
+			toast.error(t('failed_to_delete_rule'));
 		} finally {
 			deleting = false;
 		}
@@ -418,7 +408,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'রাইডার ইনসেন্টিভ কন্ট্রোল' : 'Rider Incentives Control'} | Admin</title>
+	<title>{t('rider_incentives_control')} | Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto pb-12">
@@ -429,12 +419,10 @@
 				<div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
 					<Trophy class="w-5 h-5" />
 				</div>
-				<span>{i18n.isBangla ? 'রাইডার ইনসেন্টিভ ও কোয়েস্ট কন্ট্রোল' : 'Rider Incentives & Quests Control'}</span>
+				<span>{t('rider_incentives_quests_control')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'টার্গেট-ভিত্তিক ডেলিভারি বোনাস, পিক আওয়ার বুস্ট ও রাইডার চ্যালেঞ্জ তৈরি ও নিয়ন্ত্রণ করুন'
-					: 'Create, monitor and control target-based delivery quests, peak hour boosts and rewards'}
+				{t('create_monitor_and_control_targetbased_delivery_qu')}
 			</p>
 		</div>
 
@@ -447,7 +435,7 @@
 				class="h-10 rounded-xl border-slate-200 text-xs font-bold gap-2 text-slate-700 bg-white hover:bg-slate-50 cursor-pointer"
 			>
 				<RefreshCw class="w-4 h-4 text-slate-500 {refreshing ? 'animate-spin' : ''}" />
-				<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 
 			<Button
@@ -455,7 +443,7 @@
 				class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-2 px-4 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
 			>
 				<Plus class="w-4 h-4" />
-				<span>{i18n.isBangla ? '+ নতুন ইনসেন্টিভ' : '+ New Incentive'}</span>
+				<span>{t('new_incentive')}</span>
 			</Button>
 		</div>
 	</div>
@@ -465,7 +453,7 @@
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{i18n.isBangla ? 'সক্রিয় ক্যাম্পেইন' : 'Active Campaigns'}
+					{t('mads_stat_active')}
 				</span>
 				<div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<Sparkles class="w-4 h-4" />
@@ -475,14 +463,14 @@
 				{formatNumber(kpis.active_campaigns)}
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1">
-				{i18n.isBangla ? 'বর্তমান লাইভ কোয়েস্ট' : 'Live quests running'}
+				{t('live_quests_running')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{i18n.isBangla ? 'অংশগ্রহণকারী রাইডার' : 'Riders Engaged'}
+					{t('riders_engaged')}
 				</span>
 				<div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
 					<Users class="w-4 h-4" />
@@ -492,14 +480,14 @@
 				{formatNumber(kpis.total_riders_participating)}
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1">
-				{i18n.isBangla ? 'টার্গেটে ছুটছেন' : 'Pursuing active targets'}
+				{t('pursuing_active_targets')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{i18n.isBangla ? 'সম্পন্ন কোয়েস্ট' : 'Quests Completed'}
+					{t('quests_completed')}
 				</span>
 				<div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
 					<CheckCircle2 class="w-4 h-4" />
@@ -509,14 +497,14 @@
 				{formatNumber(kpis.total_quests_completed)}
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1">
-				{i18n.isBangla ? 'সফল টার্গেট পূরণ' : 'Targets achieved'}
+				{t('targets_achieved')}
 			</p>
 		</div>
 
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{i18n.isBangla ? 'মোট বোনাস বিতরণ' : 'Total Bonus Paid'}
+					{t('total_bonus_paid')}
 				</span>
 				<div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
 					<Trophy class="w-4 h-4" />
@@ -526,7 +514,7 @@
 				{formatMoney(kpis.total_bonus_paid)}
 			</div>
 			<p class="text-[11px] text-slate-400 mt-1">
-				{i18n.isBangla ? 'রাইডারদের প্রদত্ত ইনসেন্টিভ' : 'Disbursed to drivers'}
+				{t('disbursed_to_drivers')}
 			</p>
 		</div>
 	</div>
@@ -564,7 +552,7 @@
 			<input
 				type="text"
 				bind:value={searchQuery}
-				placeholder={i18n.isBangla ? 'ইনসেন্টিভ খুঁজুন...' : 'Search challenges...'}
+				placeholder={t('search_challenges')}
 				class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20"
 			/>
 		</div>
@@ -579,17 +567,15 @@
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-16 text-center shadow-xs">
 			<Trophy class="w-12 h-12 text-slate-300 mx-auto mb-3" />
 			<p class="text-base font-bold text-slate-700">
-				{i18n.isBangla ? 'কোনো ইনসেন্টিভ রুল পাওয়া যায়নি' : 'No incentive rules found'}
+				{t('no_incentive_rules_found')}
 			</p>
 			<p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-				{i18n.isBangla
-					? 'নতুন একটি ডেলিভারি বা পিক আওয়ার ইনসেন্টিভ ক্যাম্পেইন তৈরি করতে উপরের বাটনে ক্লিক করুন।'
-					: 'Click the "+ New Incentive" button above to launch your first delivery challenge.'}
+				{t('click_the_new_incentive_button_above_to_launch_you')}
 			</p>
 			<div class="pt-4">
 				<Button onclick={openCreateModal} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl">
 					<Plus class="w-4 h-4 mr-1.5" />
-					<span>{i18n.isBangla ? 'প্রথম ইনসেন্টিভ তৈরি করুন' : 'Create First Incentive'}</span>
+					<span>{t('create_first_incentive')}</span>
 				</Button>
 			</div>
 		</div>
@@ -612,7 +598,7 @@
 											{rule.name}
 										</h3>
 										<Badge class="{rule.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500'} text-[10px] font-bold">
-											{rule.is_active ? (i18n.isBangla ? 'সক্রিয়' : 'Active') : (i18n.isBangla ? 'স্থগিত' : 'Paused')}
+											{rule.is_active ? (t('active')) : (t('mads_status_paused'))}
 										</Badge>
 										<Badge variant="outline" class="text-[10px] font-medium text-slate-600 bg-slate-50">
 											{i18n.isBangla
@@ -629,7 +615,7 @@
 							</div>
 
 							<!-- Active Switch -->
-							<div class="flex items-center gap-1.5 shrink-0" title={i18n.isBangla ? 'সক্রিয় / স্থগিত করুন' : 'Toggle active status'}>
+							<div class="flex items-center gap-1.5 shrink-0" title={t('toggle_active_status')}>
 								<Switch
 									checked={rule.is_active}
 									onCheckedChange={() => toggleActive(rule)}
@@ -642,19 +628,19 @@
 						<div class="grid grid-cols-2 gap-2 bg-slate-50/80 rounded-xl p-3 border border-slate-100">
 							<div>
 								<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-									{i18n.isBangla ? 'টার্গেট লক্ষ্যমাত্রা' : 'Target Goal'}
+									{t('target_goal')}
 								</span>
 								<span class="text-sm font-black text-slate-800 font-mono mt-0.5 inline-block">
 									{formatNumber(rule.target_value)}
 									<span class="text-xs font-semibold text-slate-500">
-										{rule.incentive_type === 'earnings_target' ? '৳' : (i18n.isBangla ? 'টি কাজ' : 'jobs')}
+										{rule.incentive_type === 'earnings_target' ? '৳' : (t('jobs'))}
 									</span>
 								</span>
 							</div>
 
 							<div>
 								<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-									{i18n.isBangla ? 'পুরস্কার বোনাস' : 'Reward Bonus'}
+									{t('reward_bonus')}
 								</span>
 								<span class="text-sm font-black text-emerald-600 font-mono mt-0.5 inline-block">
 									{formatMoney(rule.bonus_amount)}
@@ -679,7 +665,7 @@
 							{#if rule.ends_at}
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">
 									<Calendar class="w-3 h-3" />
-									<span>{i18n.isBangla ? 'মেয়াদ:' : 'Ends:'} {formatShortDate(rule.ends_at)}</span>
+									<span>{t('ends')} {formatShortDate(rule.ends_at)}</span>
 								</span>
 							{/if}
 						</div>
@@ -689,19 +675,19 @@
 					<div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 						<!-- Mini Stats Pill -->
 						<div class="flex items-center gap-3 text-xs text-slate-600">
-							<span title={i18n.isBangla ? 'মোট অংশগ্রহণকারী' : 'Riders engaged'} class="flex items-center gap-1">
+							<span title={t('riders_engaged_67')} class="flex items-center gap-1">
 								<Users class="w-3.5 h-3.5 text-blue-500" />
 								<strong class="font-mono">{formatNumber(rule.participants_count)}</strong>
-								<span class="text-[11px] text-slate-400">{i18n.isBangla ? 'জন' : 'riders'}</span>
+								<span class="text-[11px] text-slate-400">{t('riders_68')}</span>
 							</span>
 							<span class="text-slate-300">•</span>
-							<span title={i18n.isBangla ? 'টার্গেট পূরণ করেছে' : 'Achieved target'} class="flex items-center gap-1">
+							<span title={t('achieved_target')} class="flex items-center gap-1">
 								<CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
 								<strong class="font-mono text-emerald-600">{formatNumber(rule.completed_count)}</strong>
-								<span class="text-[11px] text-slate-400">{i18n.isBangla ? 'সফল' : 'done'}</span>
+								<span class="text-[11px] text-slate-400">{t('done')}</span>
 							</span>
 							<span class="text-slate-300">•</span>
-							<span title={i18n.isBangla ? 'মোট বোনাস ব্যয়' : 'Disbursed bonus'}>
+							<span title={t('disbursed_bonus')}>
 								<strong class="font-mono text-[#5B4DFF]">{formatMoney(rule.total_bonus_paid)}</strong>
 							</span>
 						</div>
@@ -713,10 +699,10 @@
 								size="sm"
 								onclick={() => openParticipantsModal(rule)}
 								class="h-8 rounded-lg text-xs font-bold gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
-								title={i18n.isBangla ? 'রাইডারদের অগ্রগতি দেখুন' : 'View rider progress'}
+								title={t('view_rider_progress')}
 							>
 								<Eye class="w-3.5 h-3.5 text-slate-500" />
-								<span>{i18n.isBangla ? 'অংশগ্রহণকারী' : 'Riders'}</span>
+								<span>{t('riders')}</span>
 							</Button>
 
 							<Button
@@ -724,7 +710,7 @@
 								size="sm"
 								onclick={() => openEditModal(rule)}
 								class="h-8 w-8 p-0 rounded-lg border-slate-200 text-slate-600 hover:text-[#5B4DFF] hover:bg-indigo-50 cursor-pointer"
-								title={i18n.isBangla ? 'এডিট করুন' : 'Edit'}
+								title={t('edit')}
 							>
 								<Edit3 class="w-3.5 h-3.5" />
 							</Button>
@@ -734,7 +720,7 @@
 								size="sm"
 								onclick={() => confirmDelete(rule)}
 								class="h-8 w-8 p-0 rounded-lg border-rose-200 text-rose-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-								title={i18n.isBangla ? 'মুছে ফেলুন' : 'Delete'}
+								title={t('delete')}
 							>
 								<Trash2 class="w-3.5 h-3.5" />
 							</Button>
@@ -761,11 +747,11 @@
 					<div>
 						<h2 class="text-base font-black text-slate-900">
 							{editingRule
-								? (i18n.isBangla ? 'ইনসেন্টিভ আপডেট করুন' : 'Edit Incentive Challenge')
-								: (i18n.isBangla ? 'নতুন ইনসেন্টিভ তৈরি করুন' : 'Create New Incentive Challenge')}
+								? (t('edit_incentive_challenge'))
+								: (t('create_new_incentive_challenge'))}
 						</h2>
 						<p class="text-[11px] text-slate-500">
-							{i18n.isBangla ? 'টার্গেট পূরণকারী রাইডারদের স্বয়ংক্রিয় বোনাস দিন' : 'Set automated rules for performance bonuses'}
+							{t('set_automated_rules_for_performance_bonuses')}
 						</p>
 					</div>
 				</div>
@@ -784,12 +770,12 @@
 				<!-- Name -->
 				<div class="space-y-1">
 					<label class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? 'চ্যালেঞ্জের নাম' : 'Challenge Name'} <span class="text-rose-500">*</span>
+						{t('challenge_name')} <span class="text-rose-500">*</span>
 					</label>
 					<Input
 						type="text"
 						bind:value={form.name}
-						placeholder={i18n.isBangla ? 'উদা: শুক্রবারের মেগা রাইডার কোয়েস্ট' : 'e.g. Friday Evening Mega Quest'}
+						placeholder={t('eg_friday_evening_mega_quest')}
 						class="rounded-xl h-10 text-xs"
 					/>
 				</div>
@@ -797,12 +783,12 @@
 				<!-- Description -->
 				<div class="space-y-1">
 					<label class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? 'বিবরণ (রাইডার অ্যাপে যা দেখাবে)' : 'Description (Visible to Riders)'}
+						{t('description_visible_to_riders')}
 					</label>
 					<textarea
 						bind:value={form.description}
 						rows="2"
-						placeholder={i18n.isBangla ? 'উদা: আজ সন্ধ্যায় ৫টি সফল ট্রিপ সম্পন্ন করলেই ৳২৫০ নগদ বোনাস!' : 'Short description for drivers'}
+						placeholder={t('short_description_for_drivers')}
 						class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 resize-none"
 					></textarea>
 				</div>
@@ -811,7 +797,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'চ্যালেঞ্জের ধরন' : 'Incentive Type'} <span class="text-rose-500">*</span>
+							{t('incentive_type')} <span class="text-rose-500">*</span>
 						</label>
 						<select
 							bind:value={form.incentive_type}
@@ -825,15 +811,15 @@
 
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'মেয়াদ কাল (Period)' : 'Recurrence / Period'} <span class="text-rose-500">*</span>
+							{t('recurrence_period')} <span class="text-rose-500">*</span>
 						</label>
 						<select
 							bind:value={form.period}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20"
 						>
-							<option value="daily">{i18n.isBangla ? 'দৈনিক (Daily — রাত ১২টায় রিসেট)' : 'Daily (Resets midnight)'}</option>
-							<option value="weekly">{i18n.isBangla ? 'সাপ্তাহিক (Weekly — প্রতি রবিবার রিসেট)' : 'Weekly (Resets Sunday)'}</option>
-							<option value="monthly">{i18n.isBangla ? 'মাসিক (Monthly — মাসের শেষে রিসেট)' : 'Monthly'}</option>
+							<option value="daily">{t('daily_resets_midnight')}</option>
+							<option value="weekly">{t('weekly_resets_sunday')}</option>
+							<option value="monthly">{t('monthly')}</option>
 						</select>
 					</div>
 				</div>
@@ -842,7 +828,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'টার্গেট লক্ষ্যমাত্রা' : 'Target Goal'} <span class="text-rose-500">*</span>
+							{t('target_goal')} <span class="text-rose-500">*</span>
 						</label>
 						<div class="relative">
 							<Input
@@ -852,14 +838,14 @@
 								class="rounded-xl h-10 text-xs font-mono font-bold pr-16"
 							/>
 							<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-								{form.incentive_type === 'earnings_target' ? 'BDT' : (i18n.isBangla ? 'টি কাজ' : 'jobs')}
+								{form.incentive_type === 'earnings_target' ? 'BDT' : (t('jobs'))}
 							</span>
 						</div>
 					</div>
 
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'বোনাস পরিমাণ (টাকা)' : 'Bonus Amount (BDT)'} <span class="text-rose-500">*</span>
+							{t('bonus_amount_bdt')} <span class="text-rose-500">*</span>
 						</label>
 						<div class="relative">
 							<Input
@@ -879,12 +865,12 @@
 					<div class="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
 						<div class="flex items-center gap-1.5 text-xs font-bold text-amber-800">
 							<Clock class="w-4 h-4 text-amber-600" />
-							<span>{i18n.isBangla ? 'পিক আওয়ার সময়সীমা নির্ধারণ (২৪ ঘণ্টা ফরম্যাট)' : 'Peak Hour Window (24h Format)'}</span>
+							<span>{t('peak_hour_window_24h_format')}</span>
 						</div>
 						<div class="grid grid-cols-2 gap-3">
 							<div class="space-y-1">
 								<label class="text-[11px] font-bold text-slate-600">
-									{i18n.isBangla ? 'শুরুর সময় (ঘণ্টা)' : 'Start Hour'}
+									{t('start_hour')}
 								</label>
 								<Input
 									type="number"
@@ -899,7 +885,7 @@
 							</div>
 							<div class="space-y-1">
 								<label class="text-[11px] font-bold text-slate-600">
-									{i18n.isBangla ? 'শেষের সময় (ঘণ্টা)' : 'End Hour'}
+									{t('end_hour')}
 								</label>
 								<Input
 									type="number"
@@ -920,7 +906,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'শুরুর তারিখ (ঐচ্ছিক)' : 'Start Date (Optional)'}
+							{t('comm_field_starts_at')}
 						</label>
 						<Input
 							type="date"
@@ -931,7 +917,7 @@
 
 					<div class="space-y-1">
 						<label class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? 'শেষের তারিখ (ঐচ্ছিক)' : 'End Date (Optional)'}
+							{t('comm_field_ends_at')}
 						</label>
 						<Input
 							type="date"
@@ -945,10 +931,10 @@
 				<div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
 					<div>
 						<span class="text-xs font-bold text-slate-800 block">
-							{i18n.isBangla ? 'সরাসরি সক্রিয় করুন' : 'Activate Immediately'}
+							{t('activate_immediately')}
 						</span>
 						<span class="text-[11px] text-slate-400">
-							{i18n.isBangla ? 'অন থাকলে রাইডাররা অ্যাপে সাথে সাথে দেখতে পাবে' : 'Live to all eligible drivers'}
+							{t('live_to_all_eligible_drivers')}
 						</span>
 					</div>
 					<Switch bind:checked={form.is_active} />
@@ -963,7 +949,7 @@
 					disabled={saving}
 					class="rounded-xl text-xs font-bold h-10 px-4"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 
 				<Button
@@ -973,10 +959,10 @@
 				>
 					{#if saving}
 						<RefreshCw class="w-4 h-4 mr-2 animate-spin" />
-						<span>{i18n.isBangla ? 'সংরক্ষণ হচ্ছে...' : 'Saving...'}</span>
+						<span>{t('saving')}</span>
 					{:else}
 						<Check class="w-4 h-4 mr-1.5" />
-						<span>{editingRule ? (i18n.isBangla ? 'আপডেট করুন' : 'Update Incentive') : (i18n.isBangla ? 'তৈরি করুন' : 'Create Incentive')}</span>
+						<span>{editingRule ? (t('update_incentive')) : (t('create_incentive'))}</span>
 					{/if}
 				</Button>
 			</div>
@@ -1002,8 +988,8 @@
 						</Badge>
 					</div>
 					<p class="text-xs text-slate-500 mt-0.5">
-						{i18n.isBangla ? 'টার্গেট:' : 'Target:'} {formatNumber(selectedRuleForParticipants.target_value)} •
-						{i18n.isBangla ? 'মোট অংশগ্রহণকারী:' : 'Total Pursuing:'} {formatNumber(participants.length)} {i18n.isBangla ? 'জন' : 'riders'}
+						{t('target_69')} {formatNumber(selectedRuleForParticipants.target_value)} •
+						{t('total_pursuing')} {formatNumber(participants.length)} {t('riders_68')}
 					</p>
 				</div>
 
@@ -1021,13 +1007,13 @@
 				{#if loadingParticipants}
 					<div class="py-16 text-center">
 						<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-						<p class="text-xs text-slate-400">{i18n.isBangla ? 'ডাটা লোড হচ্ছে...' : 'Loading participants...'}</p>
+						<p class="text-xs text-slate-400">{t('loading_participants')}</p>
 					</div>
 				{:else if participants.length === 0}
 					<div class="py-12 text-center text-slate-400">
 						<Users class="w-10 h-10 mx-auto mb-2 text-slate-300" />
 						<p class="text-xs font-bold text-slate-500">
-							{i18n.isBangla ? 'এখনো কোনো রাইডার এই চ্যালেঞ্জে কাজ শুরু করেননি' : 'No drivers have made progress on this quest yet'}
+							{t('no_drivers_have_made_progress_on_this_quest_yet')}
 						</p>
 					</div>
 				{:else}
@@ -1044,7 +1030,7 @@
 											<span class="text-[11px] text-slate-400 font-mono">{p.driver_phone}</span>
 										</div>
 										<span class="text-[10px] text-slate-400 capitalize">
-											{p.vehicle_type} • {i18n.isBangla ? 'তারিখ:' : 'Date:'} {p.period_date}
+											{p.vehicle_type} • {t('date')} {p.period_date}
 										</span>
 									</div>
 								</div>
@@ -1068,15 +1054,15 @@
 									<div>
 										{#if p.bonus_paid}
 											<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-												{i18n.isBangla ? 'ক্লেইমড ✓' : 'Claimed ✓'}
+												{t('claimed')}
 											</Badge>
 										{:else if p.is_completed}
 											<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-bold">
-												{i18n.isBangla ? 'সম্পন্ন' : 'Ready'}
+												{t('ready')}
 											</Badge>
 										{:else}
 											<Badge class="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-medium">
-												{i18n.isBangla ? 'চলমান' : 'In Progress'}
+												{t('in_progress')}
 											</Badge>
 										{/if}
 									</div>
@@ -1095,7 +1081,7 @@
 					onclick={() => (participantsModalOpen = false)}
 					class="rounded-xl text-xs font-bold"
 				>
-					{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					{t('close')}
 				</Button>
 			</div>
 		</div>
@@ -1114,10 +1100,10 @@
 
 			<div>
 				<h3 class="text-base font-bold text-slate-900">
-					{i18n.isBangla ? 'ইনসেন্টিভটি মুছে ফেলতে নিশ্চিত?' : 'Delete Incentive Rule?'}
+					{t('delete_incentive_rule')}
 				</h3>
 				<p class="text-xs text-slate-500 mt-1">
-					"{ruleToDelete.name}" {i18n.isBangla ? 'চ্যালেঞ্জটি মুছে ফেলা হবে। রাইডাররা আর এটি দেখতে পাবে না।' : 'will be removed permanently.'}
+					"{ruleToDelete.name}" {t('will_be_removed_permanently')}
 				</p>
 			</div>
 
@@ -1128,7 +1114,7 @@
 					disabled={deleting}
 					class="rounded-xl text-xs font-bold h-10 flex-1"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 
 				<Button
@@ -1137,8 +1123,8 @@
 					class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold h-10 flex-1 shadow-xs"
 				>
 					{deleting
-						? (i18n.isBangla ? 'ডিলিট হচ্ছে...' : 'Deleting...')
-						: (i18n.isBangla ? 'হ্যাঁ, মুছুন' : 'Yes, Delete')}
+						? (t('deleting'))
+						: (t('yes_delete'))}
 				</Button>
 			</div>
 		</div>

@@ -1,3 +1,6 @@
+import { api } from '$lib/api';
+import { t } from '$lib/i18n/index.svelte.js';
+
 export interface SavedAddress {
 	id: string;
 	label: 'Home' | 'Work' | 'Other' | string;
@@ -9,146 +12,168 @@ export interface SavedAddress {
 	icon?: string;
 }
 
-export interface HubLocation {
-	name: string;
+/** One place suggestion from the geocoder, already formatted for display. */
+export interface PlaceSuggestion {
+	/** Short name, e.g. "Domar Bazar" */
+	title: string;
+	/** Where it is, e.g. "Domar, Nilphamari, Rangpur" */
+	subtitle: string;
+	/** "title, subtitle" without repeats; what gets saved as the address */
+	address: string;
+	/** The locality to show in headers, e.g. "Domar" */
+	area: string;
 	lat: number;
 	lng: number;
 }
 
-export const POPULAR_HUBS: HubLocation[] = [
-	{ name: 'Domar (Nilphamari)', lat: 26.1044, lng: 88.8354 },
-	{ name: 'Nilphamari Sadar', lat: 25.9318, lng: 88.8475 },
-	{ name: 'Debiganj', lat: 26.1214, lng: 88.7591 },
-	{ name: 'Saidpur', lat: 25.7787, lng: 88.8974 },
-	{ name: 'Rangpur', lat: 25.7439, lng: 89.2752 },
-	{ name: 'Dhanmondi', lat: 23.7461, lng: 90.3742 },
-	{ name: 'Banani & Gulshan', lat: 23.7942, lng: 90.4045 },
-	{ name: 'Mirpur', lat: 23.8041, lng: 90.3654 },
-	{ name: 'Uttara', lat: 23.8759, lng: 90.3795 },
-	{ name: 'Old Dhaka', lat: 23.7104, lng: 90.4074 }
-];
+// Rough bounding box of Bangladesh (west, south, east, north) to keep results in-country.
+const BD_BBOX = { west: 88.0, south: 20.5, east: 92.75, north: 26.7 };
 
-export const DHAKA_HUBS = POPULAR_HUBS;
+// Map centre used only until the customer picks a place or allows GPS. It is labelled
+// "Dhaka" honestly instead of pretending the customer is in a specific neighbourhood.
+const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka' };
 
-const BN_TO_EN_AREA: Record<string, string> = {
-	'ডোমার': 'Domar',
-	'ডোমার (নীলফামারী)': 'Domar (Nilphamari)',
-	'নীলফামারী সদর': 'Nilphamari Sadar',
-	'নীলফামারী': 'Nilphamari',
-	'দেবীগঞ্জ': 'Debiganj',
-	'সৈয়দপুর': 'Saidpur',
-	'সৈয়দপুর': 'Saidpur',
-	'রংপুর': 'Rangpur',
-	'ধানমন্ডি': 'Dhanmondi',
-	'বনানী ও গুলশান': 'Banani & Gulshan',
-	'গুলশান': 'Gulshan',
-	'বনানী': 'Banani',
-	'মিরপুর': 'Mirpur',
-	'উত্তরা': 'Uttara',
-	'পুরান ঢাকা': 'Old Dhaka',
-	'ঢাকা': 'Dhaka',
-	'আপনার এলাকা': 'Your Area'
-};
+const STORAGE_KEY = 'kazi_user_location';
+// Ids of the demo addresses older builds put in every browser; removed on load.
+const LEGACY_DEMO_ADDRESS_IDS = new Set(['home-1', 'work-1']);
 
-function normalizeAreaToEnglish(name: string): string {
-	if (!name) return 'Dhanmondi';
-	const trimmed = name.trim();
-	if (BN_TO_EN_AREA[trimmed]) return BN_TO_EN_AREA[trimmed];
-	for (const [bn, en] of Object.entries(BN_TO_EN_AREA)) {
-		if (trimmed.includes(bn)) return trimmed.replaceAll(bn, en);
+function uniqueParts(parts: Array<string | undefined | null>): string[] {
+	const out: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of parts) {
+		if (!raw) continue;
+		let p = String(raw).trim();
+		if (p.includes('|')) p = p.split('|')[0].trim();
+		// Drop "Division", "District", "Upazila" suffixes for a cleaner line.
+		p = p.replace(/\s+(Division|District|Upazila|Sadar Upazila|City Corporation|বিভাগ|জেলা|উপজেলা)$/i, '').trim();
+		if (!p || /^\d{4}$/.test(p) || p === 'Bangladesh' || p === 'বাংলাদেশ') continue;
+		const key = p.toLowerCase();
+		if ([...seen].some((s) => s === key || s.includes(key) || key.includes(s))) continue;
+		seen.add(key);
+		out.push(p);
 	}
-	return trimmed;
+	return out;
+}
+
+/** Formats a Nominatim result (with addressdetails=1) into a short, readable place. */
+function formatNominatim(item: any): PlaceSuggestion | null {
+	const lat = parseFloat(item?.lat);
+	const lng = parseFloat(item?.lon);
+	if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+	const a = item.address || {};
+	const name = item.name || a.amenity || a.shop || a.building || a.road || '';
+	const locality =
+		a.neighbourhood || a.quarter || a.suburb || a.city_district || a.residential || a.hamlet || a.village || '';
+	const town = a.town || a.city || a.municipality || '';
+	const district = a.state_district || a.county || a.district || '';
+	const division = a.state || '';
+	const parts = uniqueParts([name, locality, town, district, division]);
+	if (parts.length === 0) {
+		const fallback = uniqueParts(String(item.display_name || '').split(','));
+		if (fallback.length === 0) return null;
+		parts.push(...fallback.slice(0, 3));
+	}
+	const title = parts[0];
+	const subtitle = parts.slice(1, 4).join(', ');
+	const area = uniqueParts([locality, town, district])[0] || title;
+	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng };
+}
+
+/** Formats a Photon (komoot) GeoJSON feature into a short, readable place. */
+function formatPhoton(f: any): PlaceSuggestion | null {
+	const c = f?.geometry?.coordinates;
+	if (!Array.isArray(c) || c.length < 2) return null;
+	const [lng, lat] = c;
+	const p = f.properties || {};
+	if (p.countrycode && String(p.countrycode).toUpperCase() !== 'BD') return null;
+	const streetLine = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
+	const parts = uniqueParts([p.name || streetLine, p.locality, p.district, p.city, p.county, p.state]);
+	if (parts.length === 0) return null;
+	const title = parts[0];
+	const subtitle = parts.slice(1, 4).join(', ');
+	const area = uniqueParts([p.locality, p.district, p.city, p.county])[0] || title;
+	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng };
 }
 
 class LocationStore {
-	lat = $state<number>(23.7461);
-	lng = $state<number>(90.3742);
-	address = $state<string>('Dhanmondi, Dhaka');
-	areaName = $state<string>('Dhanmondi');
+	lat = $state<number>(DEFAULT_CENTER.lat);
+	lng = $state<number>(DEFAULT_CENTER.lng);
+	address = $state<string>(DEFAULT_CENTER.name);
+	areaName = $state<string>(DEFAULT_CENTER.name);
 	isLocating = $state<boolean>(false);
+	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
+	/** True when the customer picked the place themselves; GPS then never overrides it. */
+	manuallySelected = $state<boolean>(false);
 	watchId: number | null = null;
-	savedAddresses = $state<SavedAddress[]>([
-		{
-			id: 'home-1',
-			label: 'Home',
-			address: 'Road 27, Dhanmondi, Dhaka 1209',
-			areaName: 'Dhanmondi',
-			lat: 23.7461,
-			lng: 90.3742,
-			details: 'House 45, Apt 5B'
-		},
-		{
-			id: 'work-1',
-			label: 'Work',
-			address: 'Gulshan Avenue, Gulshan-2, Dhaka 1212',
-			areaName: 'Gulshan',
-			lat: 23.7942,
-			lng: 90.4045,
-			details: 'Tower 7, Level 9'
-		}
-	]);
+	savedAddresses = $state<SavedAddress[]>([]);
+	/** Bumped on every manual choice so a GPS answer that arrives later is ignored. */
+	private locateGeneration = 0;
 
 	constructor() {
-		if (typeof window !== 'undefined') {
-			const saved = localStorage.getItem('kazi_user_location');
-			if (saved) {
-				try {
-					const data = JSON.parse(saved);
-					if (data.lat) this.lat = data.lat;
-					if (data.lng) this.lng = data.lng;
-					if (data.address) this.address = normalizeAreaToEnglish(data.address);
-					if (data.areaName) this.areaName = normalizeAreaToEnglish(data.areaName);
-					if (data.savedAddresses && Array.isArray(data.savedAddresses)) {
-						this.savedAddresses = data.savedAddresses.map((a: SavedAddress) => ({
-							...a,
-							areaName: normalizeAreaToEnglish(a.areaName),
-							address: normalizeAreaToEnglish(a.address)
-						}));
-					}
-					this.locationDetected = true;
-				} catch (e) {
-					console.error('Failed to load saved location:', e);
-				}
+		if (typeof window === 'undefined') return;
+		try {
+			const saved = localStorage.getItem(STORAGE_KEY);
+			if (!saved) return;
+			const data = JSON.parse(saved);
+			if (typeof data.lat === 'number' && typeof data.lng === 'number') {
+				this.lat = data.lat;
+				this.lng = data.lng;
+				this.locationDetected = true;
 			}
+			if (data.address) this.address = data.address;
+			if (data.areaName) this.areaName = data.areaName;
+			this.manuallySelected = data.manual === true;
+			if (Array.isArray(data.savedAddresses)) {
+				this.savedAddresses = data.savedAddresses.filter(
+					(a: SavedAddress) => a && !LEGACY_DEMO_ADDRESS_IDS.has(a.id)
+				);
+			}
+		} catch (e) {
+			console.error('Failed to load saved location:', e);
 		}
 	}
 
 	private persist() {
-		if (typeof window !== 'undefined') {
-			try {
-				localStorage.setItem(
-					'kazi_user_location',
-					JSON.stringify({
-						lat: this.lat,
-						lng: this.lng,
-						address: this.address,
-						areaName: this.areaName,
-						savedAddresses: this.savedAddresses
-					})
-				);
-			} catch (e) {
-				console.error('Failed to persist location:', e);
-			}
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.setItem(
+				STORAGE_KEY,
+				JSON.stringify({
+					lat: this.lat,
+					lng: this.lng,
+					address: this.address,
+					areaName: this.areaName,
+					manual: this.manuallySelected,
+					savedAddresses: this.savedAddresses.filter((a) => !a.id.startsWith('srv_'))
+				})
+			);
+		} catch (e) {
+			console.error('Failed to persist location:', e);
 		}
 	}
 
-	setLocation(address: string, lat: number, lng: number, areaName?: string) {
-		this.address = normalizeAreaToEnglish(address);
+	/**
+	 * Sets the delivery location. `manual` (default true) marks a place the customer chose:
+	 * it stops any GPS lookup in flight so that lookup cannot overwrite the choice.
+	 */
+	setLocation(address: string, lat: number, lng: number, areaName?: string, manual = true) {
+		if (manual) {
+			this.locateGeneration++;
+			this.stopWatching();
+			this.isLocating = false;
+		}
+		this.address = (address || '').trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 		this.lat = lat;
 		this.lng = lng;
-		this.areaName = normalizeAreaToEnglish(areaName || this.extractAreaFromAddress(address));
+		this.areaName = (areaName || this.extractAreaFromAddress(this.address)).trim();
 		this.locationDetected = true;
+		this.manuallySelected = manual;
 		this.persist();
 	}
 
 	addSavedAddress(addr: Omit<SavedAddress, 'id'>) {
-		const newAddr: SavedAddress = {
-			...addr,
-			areaName: normalizeAreaToEnglish(addr.areaName),
-			address: normalizeAreaToEnglish(addr.address),
-			id: 'addr_' + Date.now()
-		};
+		const newAddr: SavedAddress = { ...addr, id: 'addr_' + Date.now() };
 		this.savedAddresses = [newAddr, ...this.savedAddresses];
 		this.persist();
 		return newAddr;
@@ -159,180 +184,216 @@ class LocationStore {
 		this.persist();
 	}
 
-	extractAreaFromAddress(fullAddr: string): string {
-		if (!fullAddr) return 'Your Area';
-		const normalized = normalizeAreaToEnglish(fullAddr);
-		for (const hub of DHAKA_HUBS) {
-			if (normalized.includes(hub.name)) return hub.name;
+	/** Loads the signed-in customer's saved addresses from the server (merged with local ones). */
+	async loadServerAddresses(): Promise<void> {
+		try {
+			const res = await api.get<any[]>('/auth/addresses');
+			if (!res?.success || !Array.isArray(res.data)) return;
+			const server: SavedAddress[] = res.data
+				.filter((a) => a?.location && (a.location.lat || a.location.lng))
+				.map((a) => ({
+					id: 'srv_' + a.id,
+					label: a.label || 'Other',
+					address: a.full_address,
+					areaName: a.area || a.city || this.extractAreaFromAddress(a.full_address),
+					lat: a.location.lat,
+					lng: a.location.lng,
+					details: [a.floor_unit, a.building_name, a.landmark].filter(Boolean).join(', ') || undefined
+				}));
+			const local = this.savedAddresses.filter((a) => !a.id.startsWith('srv_'));
+			this.savedAddresses = [...server, ...local];
+		} catch {
+			// Not signed in or offline: keep whatever is stored locally.
 		}
-		const parts = normalized.split(',');
-		if (parts.length > 0) {
-			for (const rawPart of parts) {
-				let part = rawPart.trim();
-				if (part.includes('|')) {
-					const sub = part.split('|');
-					part = (sub[0] || sub[1]).trim();
-				}
-				if (/^[A-Za-z]\d+/.test(part)) continue;
-				if (part === 'বাংলাদেশ' || part === 'Bangladesh') continue;
-				if (part.length > 0) return part;
-			}
-		}
-		return normalized.slice(0, 15);
 	}
 
+	extractAreaFromAddress(fullAddr: string): string {
+		if (!fullAddr) return '';
+		const parts = uniqueParts(fullAddr.split(','));
+		for (const part of parts) {
+			// Skip house/road numbers like "House 12" or "R7".
+			if (/^[A-Za-z]?\d+[A-Za-z]?$/.test(part) || /^(house|road|plot|flat|holding)\b/i.test(part)) continue;
+			return part;
+		}
+		return parts[0] || fullAddr.slice(0, 24);
+	}
+
+	stopWatching() {
+		if (this.watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+			navigator.geolocation.clearWatch(this.watchId);
+		}
+		this.watchId = null;
+	}
+
+	/**
+	 * Finds the device location. Results are only applied while no manual choice has been made
+	 * since the lookup started. Pass `apply: false` to only receive the result (e.g. to move a map).
+	 */
 	startAutoLocation(
 		onResolved?: (res: { address: string; area: string; lat: number; lng: number }) => void,
-		onError?: (err: GeolocationPositionError) => void
+		onError?: (err: GeolocationPositionError) => void,
+		opts: { apply?: boolean } = {}
 	) {
+		const apply = opts.apply !== false;
 		if (typeof window === 'undefined' || !navigator.geolocation) {
 			if (onError) onError({ code: 2, message: 'Geolocation not supported' } as GeolocationPositionError);
 			return;
 		}
 
+		const generation = ++this.locateGeneration;
 		this.isLocating = true;
-		let bestAccuracy = 999999;
+		let bestAccuracy = Number.POSITIVE_INFINITY;
+		let resolvedOnce = false;
 
 		const handleSuccess = async (pos: GeolocationPosition) => {
-			this.isLocating = false;
+			if (generation !== this.locateGeneration) return; // a newer lookup or a manual choice won
 			const { latitude, longitude, accuracy } = pos.coords;
+			if (accuracy > bestAccuracy) return;
+			bestAccuracy = accuracy;
+			const res = await this.reverseGeocode(latitude, longitude);
+			if (generation !== this.locateGeneration) return;
+			this.isLocating = false;
+			if (apply) this.setLocation(res.address, latitude, longitude, res.area, false);
+			resolvedOnce = true;
+			onResolved?.({ address: res.address, area: res.area, lat: latitude, lng: longitude });
+			if (accuracy < 100) this.stopWatching();
+		};
 
-			if (accuracy <= bestAccuracy) {
-				bestAccuracy = accuracy;
-				const res = await this.reverseGeocode(latitude, longitude);
-				this.setLocation(res.address, latitude, longitude, res.area);
-				this.locationDetected = true;
-				if (onResolved) {
-					onResolved({ address: res.address, area: res.area, lat: latitude, lng: longitude });
-				}
-			}
-
-			if (accuracy < 100 && this.watchId !== null) {
-				navigator.geolocation.clearWatch(this.watchId);
-				this.watchId = null;
-			}
+		const handleError = (err: GeolocationPositionError) => {
+			if (generation !== this.locateGeneration || resolvedOnce) return;
+			this.isLocating = false;
+			console.warn('Geolocation error:', err.message);
+			onError?.(err);
 		};
 
 		navigator.geolocation.getCurrentPosition(
 			handleSuccess,
-			(err) => {
-				// Fallback to low accuracy (WiFi/cellular/IP) if high accuracy fails or times out
-				navigator.geolocation.getCurrentPosition(
-					handleSuccess,
-					(lowAccErr) => {
-						this.isLocating = false;
-						console.warn('Geolocation error:', lowAccErr.message);
-						if (onError) onError(lowAccErr);
-					},
-					{ enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-				);
+			() => {
+				// High accuracy failed or timed out: try the network/Wi-Fi position.
+				navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
+					enableHighAccuracy: false,
+					timeout: 10000,
+					maximumAge: 60000
+				});
 			},
-			{ enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+			{ enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
 		);
 
 		try {
-			if (this.watchId !== null) {
-				navigator.geolocation.clearWatch(this.watchId);
-			}
-			this.watchId = navigator.geolocation.watchPosition(
-				handleSuccess,
-				(err) => {
-					this.isLocating = false;
-					if (onError) onError(err);
-				},
-				{ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-			);
-
+			this.stopWatching();
+			this.watchId = navigator.geolocation.watchPosition(handleSuccess, () => {}, {
+				enableHighAccuracy: true,
+				timeout: 15000,
+				maximumAge: 0
+			});
 			setTimeout(() => {
-				if (this.watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
-					navigator.geolocation.clearWatch(this.watchId);
-					this.watchId = null;
-				}
-			}, 12000);
+				if (generation === this.locateGeneration) this.stopWatching();
+			}, 15000);
 		} catch (e) {
 			console.warn('WatchPosition not supported:', e);
 		}
 	}
 
-	async detectLiveLocation(force = true): Promise<boolean> {
-		if (typeof window === 'undefined' || !navigator.geolocation) {
-			return false;
-		}
-
-		this.isLocating = true;
+	/** Detects the live location only when the customer has not chosen a place themselves. */
+	async detectLiveLocation(force = false): Promise<boolean> {
+		if (typeof window === 'undefined' || !navigator.geolocation) return false;
+		if (this.manuallySelected && !force) return false;
 		return new Promise((resolve) => {
-			this.startAutoLocation(() => {
-				resolve(true);
-			});
-			setTimeout(() => resolve(true), 4000);
+			this.startAutoLocation(
+				() => resolve(true),
+				() => resolve(false)
+			);
+			setTimeout(() => resolve(this.locationDetected), 10000);
 		});
 	}
 
+	/** Turns coordinates into a short address. Never guesses: on failure it returns the coordinates. */
 	async reverseGeocode(lat: number, lng: number): Promise<{ address: string; area: string }> {
+		const lang = typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn,en;q=0.8' : 'en,bn;q=0.8';
 		try {
-			const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-			const res = await fetch(url, {
-				headers: {
-					'Accept-Language': 'en,bn;q=0.8'
-				}
-			});
+			const res = await fetch(
+				`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+				{ headers: { 'Accept-Language': lang } }
+			);
 			if (res.ok) {
 				const data = await res.json();
-				if (data && data.address) {
-					const addr = data.address;
-
-					const rawResidential = addr.residential || '';
-					const cleanResidential = rawResidential.includes('|')
-						? rawResidential.split('|')[0].trim()
-						: rawResidential;
-
-					const localName =
-						addr.town ||
-						addr.city ||
-						cleanResidential ||
-						addr.suburb ||
-						addr.neighbourhood ||
-						addr.village ||
-						addr.county ||
-						addr.road ||
-						'';
-
-					let cleanArea = localName;
-					if (/^[A-Za-z]\d+/.test(cleanArea) && (addr.town || addr.city || addr.county)) {
-						cleanArea = addr.town || addr.city || addr.county;
-					}
-
-					const district = addr.state_district || addr.district || '';
-					const division = addr.state || '';
-
-					const parts = [cleanArea, district, division].filter(Boolean);
-					const formatted = parts.length > 0 ? parts.join(', ') : data.display_name;
-
-					return {
-						address: normalizeAreaToEnglish(formatted),
-						area: normalizeAreaToEnglish(cleanArea || district || 'Your Area')
-					};
+				const place = data && !data.error ? formatNominatim({ ...data, name: '' }) : null;
+				if (place) {
+					const road = data.address?.road;
+					const address = uniqueParts([road, ...place.address.split(',')]).slice(0, 4).join(', ');
+					return { address, area: place.area };
 				}
 			}
 		} catch (err) {
-			console.warn('Reverse geocode fetch failed, using nearest landmark fallback', err);
+			console.warn('Reverse geocode failed', err);
 		}
+		const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+		return { address: coords, area: coords };
+	}
 
-		let closest = DHAKA_HUBS[0];
-		let minDistance = Number.MAX_VALUE;
-		for (const hub of DHAKA_HUBS) {
-			const dist = Math.hypot(hub.lat - lat, hub.lng - lng);
-			if (dist < minDistance) {
-				minDistance = dist;
-				closest = hub;
+	/**
+	 * Searches places in Bangladesh. Uses Photon (good with partial and short names, e.g. "dom")
+	 * and Nominatim (good with full names and Bangla) together and merges the results.
+	 */
+	async searchPlaces(query: string, opts: { bangla?: boolean; signal?: AbortSignal } = {}): Promise<PlaceSuggestion[]> {
+		const q = query.trim();
+		if (q.length < 2) return [];
+		const { west, south, east, north } = BD_BBOX;
+		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
+		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&bbox=${west},${south},${east},${north}${near}`;
+		const nominatimUrl =
+			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=bd&dedupe=1` +
+			`&q=${encodeURIComponent(q)}&viewbox=${west},${north},${east},${south}`;
+
+		const [photon, nominatim] = await Promise.allSettled([
+			fetch(photonUrl, { signal: opts.signal }).then((r) => (r.ok ? r.json() : null)),
+			fetch(nominatimUrl, {
+				signal: opts.signal,
+				headers: { 'Accept-Language': opts.bangla ? 'bn,en;q=0.8' : 'en,bn;q=0.8' }
+			}).then((r) => (r.ok ? r.json() : null))
+		]);
+
+		const results: PlaceSuggestion[] = [];
+		if (nominatim.status === 'fulfilled' && Array.isArray(nominatim.value)) {
+			for (const item of nominatim.value) {
+				const p = formatNominatim(item);
+				if (p) results.push(p);
 			}
 		}
+		if (photon.status === 'fulfilled' && Array.isArray(photon.value?.features)) {
+			for (const f of photon.value.features) {
+				const p = formatPhoton(f);
+				if (p) results.push(p);
+			}
+		}
+		if (photon.status === 'rejected' && nominatim.status === 'rejected') {
+			throw new Error('place search unavailable');
+		}
 
-		return {
-			address: `${closest.name}, Bangladesh`,
-			area: closest.name
-		};
+		// Drop near-duplicates (same name within ~300 m).
+		const unique: PlaceSuggestion[] = [];
+		for (const r of results) {
+			const dup = unique.some(
+				(u) =>
+					u.title.toLowerCase() === r.title.toLowerCase() &&
+					Math.abs(u.lat - r.lat) < 0.003 &&
+					Math.abs(u.lng - r.lng) < 0.003
+			);
+			if (!dup) unique.push(r);
+		}
+		return unique.slice(0, 8);
 	}
 }
 
 export const userLocation = new LocationStore();
+
+/** @deprecated Service areas are no longer hardcoded; kept so older imports still compile. */
+export interface HubLocation {
+	name: string;
+	lat: number;
+	lng: number;
+}
+/** @deprecated Always empty: places come from search or GPS. */
+export const POPULAR_HUBS: HubLocation[] = [];
+/** @deprecated Always empty. */
+export const DHAKA_HUBS = POPULAR_HUBS;

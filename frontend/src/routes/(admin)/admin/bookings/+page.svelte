@@ -3,7 +3,7 @@
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
   import { api } from "$lib/api";
-  import { i18n, formatNumber, formatPrice } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, formatPrice, t} from "$lib/i18n/index.svelte.js";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -91,9 +91,9 @@
 
   // ── labels ────────────────────────────────────────────────────────────
   const kindLabel = (k: string) => {
-    if (k === "food") return isBn ? "খাবার/মার্ট" : "Food/Mart";
-    if (k === "ride") return isBn ? "রাইড" : "Ride";
-    return isBn ? "পার্সেল" : "Parcel";
+    if (k === "food") return t('foodmart');
+    if (k === "ride") return t('ride');
+    return t('parcel');
   };
 
   const kindBadgeClass: Record<string, string> = {
@@ -211,7 +211,7 @@
     const ts = Date.parse(iso);
     if (!Number.isFinite(ts)) return "";
     const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-    if (diffSec < 60) return isBn ? "এইমাত্র" : "Just now";
+    if (diffSec < 60) return t('admin_courier_just_now');
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60)
       return isBn ? `${formatNumber(diffMin)} মি. আগে` : `${diffMin}m ago`;
@@ -339,7 +339,7 @@
         error =
           res.error ||
           res.message ||
-          (isBn ? "ডাটা লোড করা যায়নি" : "Failed to load bookings");
+          (t('failed_to_load_bookings'));
       }
     } catch (e) {
       if (reqId !== activeRequestId) return;
@@ -347,9 +347,7 @@
         error =
           e instanceof Error
             ? e.message
-            : isBn
-              ? "ডাটা লোড করা যায়নি"
-              : "Failed to load bookings";
+            : t('failed_to_load_bookings');
       }
     } finally {
       if (reqId === activeRequestId) loading = false;
@@ -403,9 +401,7 @@
 
   function onDateChange() {
     if (dateRangeInvalid) {
-      error = isBn
-        ? "শুরুর তারিখ শেষ তারিখের পরে হতে পারবে না"
-        : "The start date cannot be after the end date";
+      error = t('the_start_date_cannot_be_after_the_end_date');
       return;
     }
     reset();
@@ -512,7 +508,7 @@
         if (copiedRef === ref) copiedRef = "";
       }, 2000);
     } catch {
-      toast.error(isBn ? "কপি করা যায়নি" : "Could not copy to clipboard");
+      toast.error(t('could_not_copy_to_clipboard'));
     }
   }
 
@@ -559,7 +555,7 @@
 
 <svelte:head>
   <title
-    >{isBn ? "সব বুকিং ও অর্ডার" : "All Bookings & Orders"} · KAZI Admin</title
+    >{t('all_bookings_orders')} · KAZI Admin</title
   >
 </svelte:head>
 
@@ -628,7 +624,7 @@
         class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 font-bold text-[10px] whitespace-nowrap"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-        <span>{isBn ? "রাইডার অপেক্ষমাণ" : "Waiting"}</span>
+        <span>{t('waiting')}</span>
       </span>
       <button
         type="button"
@@ -642,15 +638,15 @@
           : `${b.ref} — assign a rider`}
       >
         <Bike class="w-3 h-3" aria-hidden="true" />
-        <span>{isBn ? "অ্যাসাইন" : "Assign"}</span>
+        <span>{t('assign')}</span>
       </button>
     {:else if rs === "not_needed"}
       <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-        {isBn ? "রাইডার লাগবে না" : "No rider needed"}
+        {t('no_rider_needed')}
       </span>
     {:else if rs === "merchant"}
       <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-        {isBn ? "মার্চেন্টের অপেক্ষায়" : "Awaiting merchant"}
+        {t('awaiting_merchant')}
       </span>
     {:else}
       <span class="text-slate-400 text-xs">—</span>
@@ -670,7 +666,7 @@
         <div
           class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0 -mx-1 px-1"
           role="group"
-          aria-label={isBn ? "বুকিংয়ের ধরন" : "Booking type"}
+          aria-label={t('booking_type')}
         >
           {#each ["all", "food", "ride", "parcel"] as k (k)}
             {@const isSelected = type === k}
@@ -691,9 +687,7 @@
               {/if}
               <span
                 >{k === "all"
-                  ? isBn
-                    ? "সকল বুকিং"
-                    : "All Bookings"
+                  ? t('all_bookings')
                   : kindLabel(k)}</span
               >
               {#if data}
@@ -721,24 +715,24 @@
           <select
             bind:value={assigned}
             onchange={reset}
-            aria-label={isBn ? "রাইডার ফিল্টার" : "Rider filter"}
+            aria-label={t('rider_filter')}
             class={selectCls}
           >
-            <option value="">{isBn ? "রাইডার: সকল" : "Rider: Any"}</option>
+            <option value="">{t('rider_any')}</option>
             <option value="no"
-              >{isBn ? "রাইডার ছাড়া (অপেক্ষমাণ)" : "Awaiting rider"}</option
+              >{t('awaiting_rider')}</option
             >
-            <option value="yes">{isBn ? "রাইডার নির্ধারিত" : "Assigned"}</option
+            <option value="yes">{t('assigned')}</option
             >
           </select>
 
           <select
             bind:value={statusFilter}
             onchange={reset}
-            aria-label={isBn ? "স্ট্যাটাস ফিল্টার" : "Status filter"}
+            aria-label={t('status_filter')}
             class={selectCls}
           >
-            <option value="">{isBn ? "স্ট্যাটাস: সকল" : "Status: All"}</option>
+            <option value="">{t('status_all')}</option>
             {#each statusOptions as o (o.v)}
               <option value={o.v}>{isBn ? o.bn : o.en}</option>
             {/each}
@@ -747,17 +741,17 @@
           <select
             bind:value={sort}
             onchange={reset}
-            aria-label={isBn ? "সর্টিং" : "Sort order"}
+            aria-label={t('sort_order')}
             class={selectCls}
           >
-            <option value="newest">{isBn ? "নতুন আগে" : "Newest first"}</option>
-            <option value="oldest">{isBn ? "পুরনো আগে" : "Oldest first"}</option
+            <option value="newest">{t('newest_first')}</option>
+            <option value="oldest">{t('oldest_first')}</option
             >
             <option value="amount_desc"
-              >{isBn ? "বেশি টাকা আগে" : "Amount: high → low"}</option
+              >{t('amount_high_low')}</option
             >
             <option value="amount_asc"
-              >{isBn ? "কম টাকা আগে" : "Amount: low → high"}</option
+              >{t('amount_low_high')}</option
             >
           </select>
 
@@ -769,7 +763,7 @@
               class="col-span-2 sm:col-span-1 h-9 px-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer justify-center"
             >
               <X class="w-3.5 h-3.5 mr-1" />
-              <span>{isBn ? "ফিল্টার মুছুন" : "Reset"}</span>
+              <span>{t('reset')}</span>
             </Button>
           {/if}
         </div>
@@ -783,17 +777,15 @@
           <input
             bind:value={q}
             oninput={onSearch}
-            aria-label={isBn ? "বুকিং সার্চ" : "Search bookings"}
-            placeholder={isBn
-              ? "রেফারেন্স আইডি, কাস্টমার নাম, ফোন বা ঠিকানা দিয়ে সার্চ করুন..."
-              : "Search by reference ID, customer name, phone or address..."}
+            aria-label={t('search_bookings')}
+            placeholder={t('search_by_reference_id_customer_name_phone_or_addr')}
             class="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B4DFF] focus:ring-1 focus:ring-[#5B4DFF] transition-all"
           />
           {#if q.trim()}
             <button
               type="button"
               onclick={clearSearch}
-              aria-label={isBn ? "সার্চ মুছুন" : "Clear search"}
+              aria-label={t('clear_search')}
               class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
             >
               <X class="w-3.5 h-3.5" />
@@ -804,7 +796,7 @@
           <label
             class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-1 sm:flex-none"
           >
-            <span class="shrink-0">{isBn ? "থেকে" : "From"}</span>
+            <span class="shrink-0">{t('from')}</span>
             <input
               type="date"
               bind:value={dateFrom}
@@ -816,7 +808,7 @@
           <label
             class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-1 sm:flex-none"
           >
-            <span class="shrink-0">{isBn ? "পর্যন্ত" : "To"}</span>
+            <span class="shrink-0">{t('to')}</span>
             <input
               type="date"
               bind:value={dateTo}
@@ -838,14 +830,14 @@
                 ? 'animate-spin text-[#5B4DFF]'
                 : 'text-slate-500'}"
             />
-            <span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
+            <span>{t('refresh')}</span>
           </Button>
           <a
             href="/admin/dispatch"
             class="h-10 px-3.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer whitespace-nowrap"
           >
             <Bike class="w-3.5 h-3.5" />
-            <span>{isBn ? "ডিসপ্যাচ সেন্টার" : "Dispatch Center"}</span>
+            <span>{t('dispatch_center')}</span>
           </a>
         </div>
       </div>
@@ -897,14 +889,10 @@
             <ClipboardList class="w-6 h-6" />
           </div>
           <p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-            {isBn
-              ? "কোনো বুকিং বা অর্ডার পাওয়া যায়নি"
-              : "No bookings or orders found"}
+            {t('no_bookings_or_orders_found')}
           </p>
           <p class="text-xs text-slate-400">
-            {isBn
-              ? "অন্য কোনো ফিল্টার বা সার্চ দিয়ে চেষ্টা করুন।"
-              : "Try adjusting your filters or search keywords."}
+            {t('try_adjusting_your_filters_or_search_keywords')}
           </p>
         </div>
       {:else}
@@ -951,12 +939,12 @@
               <div class="min-w-0">
                 <span
                   class="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider"
-                  >{isBn ? "কাস্টমার" : "Customer"}</span
+                  >{t('admin_col_customer')}</span
                 >
                 <div
                   class="font-bold text-slate-800 dark:text-slate-200 truncate text-xs"
                 >
-                  {b.customer_name || (isBn ? "সাধারণ গ্রাহক" : "Customer")}
+                  {b.customer_name || (t('admin_col_customer'))}
                 </div>
                 {#if b.customer_phone}
                   <div class="text-[10px] text-slate-500 font-mono truncate">
@@ -967,7 +955,7 @@
               <div class="min-w-0">
                 <span
                   class="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider"
-                  >{isBn ? "রাইডার" : "Rider"}</span
+                  >{t('ord_rider_assigned_label')}</span
                 >
                 {@render riderCell(b, true)}
               </div>
@@ -997,13 +985,13 @@
                   class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#5B4DFF] hover:text-white text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
                 >
                   <Eye class="w-3 h-3" />
-                  <span>{isBn ? "কুইক ভিউ" : "Quick"}</span>
+                  <span>{t('quick')}</span>
                 </button>
                 <a
                   href={detailHref(b)}
                   class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF] hover:text-white text-xs font-bold transition-all cursor-pointer"
                 >
-                  <span>{isBn ? "পূর্ণাঙ্গ" : "Full"}</span>
+                  <span>{t('full')}</span>
                   <ArrowRight class="w-3 h-3" />
                 </a>
               </div>
@@ -1023,43 +1011,43 @@
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 w-20 lg:w-24 shrink-0"
-              >{isBn ? "ধরন" : "Type"}</th
+              >{t('admin_col_type')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 w-28 shrink-0"
-              >{isBn ? "রেফারেন্স" : "Ref"}</th
+              >{t('ref')}</th
             >
             <th scope="col" class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3"
-              >{isBn ? "কাস্টমার" : "Customer"}</th
+              >{t('admin_col_customer')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 min-w-[140px] max-w-[200px]"
-              >{isBn ? "পিকআপ → ড্রপ" : "Pickup → Drop"}</th
+              >{t('pickup_drop')}</th
             >
             <th scope="col" class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3"
-              >{isBn ? "রাইডার" : "Rider"}</th
+              >{t('ord_rider_assigned_label')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 whitespace-nowrap"
-              >{isBn ? "স্ট্যাটাস" : "Status"}</th
+              >{t('admin_col_status')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 text-right whitespace-nowrap"
-              >{isBn ? "বিল / ভাড়া" : "Amount"}</th
+              >{t('ref_col_amount')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 whitespace-nowrap"
-              >{isBn ? "সময়" : "Time"}</th
+              >{t('time')}</th
             >
             <th
               scope="col"
               class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-20 bg-slate-50 dark:bg-slate-800 border-l border-slate-200/80 dark:border-slate-800 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
-              >{isBn ? "অ্যাকশন" : "Action"}</th
+              >{t('admin_col_action')}</th
             >
           </tr>
         </thead>
@@ -1090,14 +1078,10 @@
                   <ClipboardList class="w-6 h-6" />
                 </div>
                 <p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  {isBn
-                    ? "কোনো বুকিং বা অর্ডার পাওয়া যায়নি"
-                    : "No bookings or orders found"}
+                  {t('no_bookings_or_orders_found')}
                 </p>
                 <p class="text-xs text-slate-400">
-                  {isBn
-                    ? "অন্য কোনো ফিল্টার বা সার্চ দিয়ে চেষ্টা করুন।"
-                    : "Try adjusting your filters or search keywords."}
+                  {t('try_adjusting_your_filters_or_search_keywords')}
                 </p>
               </td>
             </tr>
@@ -1119,9 +1103,7 @@
                     type="button"
                     onclick={(e) => copyRef(b.ref, e)}
                     class="font-black text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer text-xs"
-                    title={isBn
-                      ? "কপি করতে ক্লিক করুন"
-                      : "Click to copy reference"}
+                    title={t('click_to_copy_reference')}
                   >
                     <span class="truncate">{b.ref}</span>
                     {#if copiedRef === b.ref}
@@ -1139,7 +1121,7 @@
                     class="font-bold text-slate-900 dark:text-white truncate max-w-[110px] lg:max-w-[140px] xl:max-w-[170px]"
                     title={b.customer_name || "Customer"}
                   >
-                    {b.customer_name || (isBn ? "সাধারণ গ্রাহক" : "Customer")}
+                    {b.customer_name || (t('admin_col_customer'))}
                   </div>
                   <div
                     class="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate"
@@ -1215,23 +1197,19 @@
                       type="button"
                       onclick={() => openDrawer(b)}
                       class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF] hover:bg-[#5B4DFF]/10 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] text-xs font-bold transition-all cursor-pointer"
-                      title={isBn
-                        ? "কুইক ভিউ ড্রয়ার খুলুন"
-                        : "Quick view drawer"}
+                      title={t('quick_view_drawer')}
                     >
                       <Eye class="w-3.5 h-3.5" />
                       <span class="sr-only xl:not-sr-only text-[11px]"
-                        >{isBn ? "কুইক" : "Quick"}</span
+                        >{t('quick')}</span
                       >
                     </button>
                     <a
                       href={detailHref(b)}
                       class="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#5B4DFF]/10 hover:bg-[#5B4DFF] text-[#5B4DFF] hover:text-white text-xs font-bold transition-all cursor-pointer"
-                      title={isBn
-                        ? "পূর্ণাঙ্গ পেজে বিস্তারিত দেখুন"
-                        : "View Full Details"}
+                      title={t('view_full_details')}
                     >
-                      <span class="text-[11px]">{isBn ? "দেখুন" : "View"}</span>
+                      <span class="text-[11px]">{t('view')}</span>
                       <ArrowRight class="w-3 h-3" />
                     </a>
                   </div>
@@ -1252,21 +1230,21 @@
           class="w-full sm:w-auto text-slate-500 dark:text-slate-400 flex items-center justify-between sm:justify-start gap-2 flex-wrap"
         >
           <span>
-            {isBn ? "দেখাচ্ছে" : "Showing"}
+            {t('showing')}
             <strong class="text-slate-800 dark:text-white font-mono"
               >{formatNumber(offset + 1)}</strong
             >–<strong class="text-slate-800 dark:text-white font-mono"
               >{formatNumber(Math.min(offset + PAGE, data.total))}</strong
             >
-            {isBn ? "মোট" : "of"}
+            {t('of')}
             <strong class="text-slate-800 dark:text-white font-mono"
               >{formatNumber(data.total)}</strong
             >
-            {isBn ? "টি বুকিং" : "bookings"}
+            {t('bookings')}
           </span>
           <span class="hidden sm:inline">•</span>
           <label class="flex items-center gap-1">
-            <span>{isBn ? "প্রতি পেজে:" : "Per page:"}</span>
+            <span>{t('per_page')}</span>
             <select
               bind:value={PAGE}
               onchange={reset}
@@ -1289,7 +1267,7 @@
             class="flex-1 sm:flex-none justify-center rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1"
           >
             <ChevronLeft class="w-3.5 h-3.5" />
-            <span>{isBn ? "আগের" : "Prev"}</span>
+            <span>{t('prev')}</span>
           </Button>
           <Button
             variant="outline"
@@ -1298,7 +1276,7 @@
             onclick={() => goTo(offset + PAGE)}
             class="flex-1 sm:flex-none justify-center rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1"
           >
-            <span>{isBn ? "পরের" : "Next"}</span>
+            <span>{t('next')}</span>
             <ChevronRight class="w-3.5 h-3.5" />
           </Button>
         </div>
@@ -1337,7 +1315,7 @@
           bind:this={drawerCloseBtn}
           type="button"
           onclick={closeDrawer}
-          aria-label={isBn ? "বন্ধ করুন" : "Close details"}
+          aria-label={t('close_details')}
           class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
@@ -1352,7 +1330,7 @@
             <div
               class="text-[11px] font-bold text-slate-400 uppercase tracking-wider"
             >
-              {isBn ? "রেফারেন্স আইডি" : "REFERENCE ID"}
+              {t('reference_id')}
             </div>
             <div class="flex items-center gap-2 mt-0.5">
               <h2
@@ -1364,7 +1342,7 @@
               <button
                 type="button"
                 onclick={(e) => copyRef(selectedBooking!.ref, e)}
-                aria-label={isBn ? "রেফারেন্স কপি করুন" : "Copy reference"}
+                aria-label={t('copy_reference')}
                 class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
               >
                 {#if copiedRef === selectedBooking.ref}
@@ -1389,7 +1367,7 @@
             <div
               class="text-[11px] font-bold text-slate-400 uppercase tracking-wider"
             >
-              {isBn ? "মোট বিল" : "TOTAL AMOUNT"}
+              {t('total_amount')}
             </div>
             <div
               class="font-mono text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5"
@@ -1406,7 +1384,7 @@
             class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
           >
             <MapPin class="w-3.5 h-3.5 text-[#5B4DFF]" />
-            <span>{isBn ? "রুট ও লোকেশন" : "Route & Location"}</span>
+            <span>{t('route_location')}</span>
           </div>
           <div class="space-y-2.5">
             <div class="flex items-start gap-2.5">
@@ -1420,12 +1398,8 @@
                   class="text-[10px] font-bold text-slate-400 block uppercase"
                 >
                   {selectedBooking.kind === "food"
-                    ? isBn
-                      ? "রেস্তোরাঁ / পিকআপ"
-                      : "Merchant / Pickup"
-                    : isBn
-                      ? "পিকআপ স্থান"
-                      : "Pickup Address"}
+                    ? t('merchant_pickup')
+                    : t('pickup_address')}
                 </span>
                 <div
                   class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 break-words"
@@ -1446,9 +1420,7 @@
               <div class="min-w-0 flex-1">
                 <span
                   class="text-[10px] font-bold text-slate-400 block uppercase"
-                  >{isBn
-                    ? "ড্রপঅফ / ডেলিভারি ঠিকানা"
-                    : "Dropoff / Delivery Address"}</span
+                  >{t('dropoff_delivery_address')}</span
                 >
                 <div
                   class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 break-words"
@@ -1467,7 +1439,7 @@
             class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
           >
             <User class="w-3.5 h-3.5 text-blue-500" />
-            <span>{isBn ? "গ্রাহক তথ্য" : "Customer Details"}</span>
+            <span>{t('customer_details')}</span>
           </div>
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
@@ -1475,7 +1447,7 @@
                 class="text-xs font-bold text-slate-900 dark:text-white truncate"
               >
                 {selectedBooking.customer_name ||
-                  (isBn ? "সাধারণ গ্রাহক" : "Customer")}
+                  (t('admin_col_customer'))}
               </div>
               {#if selectedBooking.customer_phone}
                 <div
@@ -1491,7 +1463,7 @@
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500 hover:text-white text-blue-600 dark:text-blue-400 text-xs font-bold transition-all shrink-0 cursor-pointer"
               >
                 <Phone class="w-3.5 h-3.5" />
-                <span>{isBn ? "কল করুন" : "Call"}</span>
+                <span>{t('call')}</span>
               </a>
             {/if}
           </div>
@@ -1505,9 +1477,7 @@
           >
             <Bike class="w-3.5 h-3.5 text-emerald-500" />
             <span
-              >{isBn
-                ? "রাইডার / ড্রাইভার তথ্য"
-                : "Rider / Driver Details"}</span
+              >{t('rider_driver_details')}</span
             >
           </div>
           {#if selectedBooking.driver_id}
@@ -1532,7 +1502,7 @@
                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all shrink-0 cursor-pointer"
                 >
                   <Phone class="w-3.5 h-3.5" />
-                  <span>{isBn ? "কল করুন" : "Call"}</span>
+                  <span>{t('call')}</span>
                 </a>
               {/if}
             </div>
@@ -1545,36 +1515,26 @@
               />
               <div>
                 <div class="font-bold">
-                  {isBn
-                    ? "রাইডার অপেক্ষমাণ (কোনো রাইডার অ্যাসাইন হয়নি)"
-                    : "Awaiting Rider Acceptance"}
+                  {t('awaiting_rider_acceptance')}
                 </div>
                 <div
                   class="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-0.5"
                 >
-                  {isBn
-                    ? 'নিচ থেকে রাইডার বেছে এখানেই অ্যাসাইন করুন, অথবা "অটো" চাপলে সবচেয়ে কাছের রাইডার পাবেন।'
-                    : 'Pick a rider below and assign right here, or press "Auto" to get the closest one.'}
+                  {t('pick_a_rider_below_and_assign_right_here_or_press')}
                 </div>
               </div>
             </div>
           {:else if riderState(selectedBooking) === "not_needed"}
             <div class="text-xs text-slate-500 italic">
-              {isBn
-                ? "এই অর্ডারে (পিকআপ/ডাইন-ইন) রাইডার লাগবে না।"
-                : "This order (pickup / dine-in) does not need a rider."}
+              {t('this_order_pickup_dinein_does_not_need_a_rider')}
             </div>
           {:else if riderState(selectedBooking) === "merchant"}
             <div class="text-xs text-slate-500 italic">
-              {isBn
-                ? "মার্চেন্ট অর্ডার কনফার্ম করলে রাইডার অ্যাসাইন করা যাবে।"
-                : "A rider can be assigned once the merchant confirms the order."}
+              {t('a_rider_can_be_assigned_once_the_merchant_confirms')}
             </div>
           {:else}
             <div class="text-xs text-slate-400 italic">
-              {isBn
-                ? "এই বুকিংয়ে কোনো রাইডার অ্যাসাইন ছিল না।"
-                : "No rider was assigned to this booking."}
+              {t('no_rider_was_assigned_to_this_booking')}
             </div>
           {/if}
 
@@ -1601,12 +1561,8 @@
         >
           <span>
             {selectedBooking.kind === "food"
-              ? isBn
-                ? "সম্পূর্ণ অর্ডার ম্যানেজমেন্ট খুলুন"
-                : "Open Order Management"
-              : isBn
-                ? "পূর্ণাঙ্গ বিস্তারিত দেখুন"
-                : "Open full details"}
+              ? t('open_order_management')
+              : t('open_full_details')}
           </span>
           <ArrowRight class="w-4 h-4" />
         </a>
@@ -1622,9 +1578,7 @@
             (selectedBooking.kind === "food" &&
               selectedBooking.unified_status === "placed" &&
               !selectedBooking.driver_id)}
-          disabledHint={isBn
-            ? "শুধু সম্পন্ন, বাতিল বা রাইডার-ছাড়া নতুন বুকিং মুছা যায়"
-            : "Only finished, cancelled or not-yet-taken new bookings can be deleted"}
+          disabledHint={t('only_finished_cancelled_or_notyettaken_new_booking')}
           onDone={() => {
             closeDrawer();
             void load(true);
@@ -1636,7 +1590,7 @@
             class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-rose-300 text-rose-700 dark:text-rose-400 text-xs font-bold cursor-pointer"
           >
             <Bike class="w-3.5 h-3.5" />
-            <span>{isBn ? "ডিসপ্যাচ ম্যাপে দেখুন" : "See on dispatch map"}</span
+            <span>{t('see_on_dispatch_map')}</span
             >
           </a>
         {/if}
@@ -1646,7 +1600,7 @@
           onclick={closeDrawer}
           class="w-full sm:w-auto rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
         >
-          {isBn ? "বন্ধ করুন" : "Close"}
+          {t('close')}
         </Button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
 
 const envApiUrl =
@@ -159,9 +159,7 @@ class ApiClient {
 				0,
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'সার্ভার যোগাযোগে ত্রুটি'
-						: 'Network error — could not reach server'
+					: t('network_error_could_not_reach_server')
 			);
 		}
 
@@ -181,9 +179,7 @@ class ApiClient {
 			}
 			throw new ApiError(
 				401,
-				i18n.isBangla
-					? 'সেশন শেষ হয়েছে — পুনরায় লগইন করুন'
-					: 'Session expired — please sign in again'
+				t('session_expired_please_sign_in_again')
 			);
 		}
 
@@ -250,5 +246,5 @@ export function formatApiError(err: unknown, fallback?: string): string {
 		}
 		return msg;
 	}
-	return fallback || (i18n.isBangla ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error');
+	return fallback || (t('server_connection_error'));
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Button } from "$lib/components/ui/button/index.js";
   import { Copy, RefreshCw, Tag, Sparkles } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -32,10 +33,10 @@
 		<div>
 			<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Tag class="w-5 h-5 text-[#00EB79]" />
-				<span>{isBn ? 'ভাউচার ও প্রোমো কোড' : 'Vouchers & Promo Codes'}</span>
+				<span>{t('vouchers_promo_codes')}</span>
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				{isBn ? 'আপনার সকল সক্রিয় ডিসকাউন্ট কুপন ও কোড প্রয়োগ করুন।' : 'Apply active coupons and promotional vouchers to your order.'}
+				{t('apply_active_coupons_and_promotional_vouchers_to_y')}
 			</p>
 		</div>
 
@@ -46,7 +47,7 @@
 				<input
 					type="text"
 					bind:value={promoCodeInput}
-					placeholder={isBn ? "ভাউচার কোড লিখুন (যেমন: WELCOME50)" : "Enter promo code (e.g. WELCOME50)"}
+					placeholder={t('enter_promo_code_eg_welcome50')}
 					class="w-full pl-10 pr-4 py-2.5 uppercase font-bold text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 				/>
 			</div>
@@ -58,7 +59,7 @@
 				{#if applyingPromo}
 					<RefreshCw class="w-3.5 h-3.5 animate-spin" />
 				{:else}
-					<span>{isBn ? 'প্রয়োগ করুন' : 'Apply'}</span>
+					<span>{t('apply')}</span>
 				{/if}
 			</Button>
 		</div>
@@ -66,7 +67,7 @@
 		<!-- Active Vouchers Grid -->
 		<div class="space-y-3 pt-2">
 			<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
-				{isBn ? 'সক্রিয় ভাউচারসমূহ' : 'Available Vouchers'}
+				{t('available_vouchers')}
 			</h3>
 
 			{#each availableVouchers as v}
@@ -92,7 +93,7 @@
 						class="self-end sm:self-auto px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[#00EB79] font-bold text-xs border border-[#00EB79]/30 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-95"
 					>
 						<Copy class="w-3.5 h-3.5" />
-						<span>{isBn ? 'কপি কোড' : 'Copy Code'}</span>
+						<span>{t('copy_code')}</span>
 					</button>
 				</div>
 			{/each}

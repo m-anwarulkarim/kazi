@@ -4,7 +4,7 @@
  * Rides: requested, accepted, driver_arriving, in_progress, completed, cancelled (there is NO 'arrived').
  * Parcels: placed, rider_assigned, picked_up, in_transit, delivered, cancelled.
  */
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { clock } from './clock.svelte';
 import type { DispatchItem, DispatchOrder, DispatchParcel, DispatchRide, EntityType, StatusFilter } from './types';
 
@@ -64,15 +64,15 @@ export function riderStateLabel(state: RiderState, kind: EntityType, item: Dispa
 	switch (state) {
 		case 'not_needed': {
 			const type = norm((item as DispatchOrder).order_type);
-			const what = type === 'dine_in' ? (isBn ? 'ডাইন-ইন' : 'dine-in') : isBn ? 'পিকআপ' : 'pickup';
+			const what = type === 'dine_in' ? (t('dinein')) : t('pickup_41');
 			return isBn ? `রাইডার লাগবে না (${what})` : `No rider needed (${what})`;
 		}
 		case 'awaiting_merchant':
-			return isBn ? 'মার্চেন্টের অপেক্ষায়' : 'Awaiting merchant';
+			return t('awaiting_merchant');
 		case 'awaiting_rider':
-			return kind === 'order' ? (isBn ? 'রাইডার নেই' : 'No rider') : isBn ? 'ড্রাইভার অপেক্ষমাণ' : 'Awaiting driver';
+			return kind === 'order' ? (t('no_rider')) : t('awaiting_driver');
 		default:
-			return isBn ? 'রাইডার নেই' : 'No rider';
+			return t('no_rider');
 	}
 }
 
@@ -131,16 +131,16 @@ export function getOrderNextAction(status?: string): { status: string; label: st
 	const isBn = bn();
 	switch (norm(status)) {
 		case 'pending':
-			return { status: 'confirmed', label: isBn ? 'কনফার্ম' : 'Confirm' };
+			return { status: 'confirmed', label: t('confirm') };
 		case 'confirmed':
-			return { status: 'preparing', label: isBn ? 'প্রস্তুতি' : 'Preparing' };
+			return { status: 'preparing', label: t('status_preparing') };
 		case 'preparing':
-			return { status: 'ready', label: isBn ? 'প্রস্তুত' : 'Ready' };
+			return { status: 'ready', label: t('ready') };
 		case 'ready':
-			return { status: 'picked_up', label: isBn ? 'পিকআপ' : 'Pickup' };
+			return { status: 'picked_up', label: t('otype_pickup') };
 		case 'picked_up':
 		case 'on_the_way':
-			return { status: 'delivered', label: isBn ? 'ডেলিভারড' : 'Delivered' };
+			return { status: 'delivered', label: t('delivered') };
 		default:
 			return null;
 	}
@@ -156,13 +156,13 @@ export function nextActions(kind: EntityType, item: DispatchItem): NextAction[] 
 	}
 	if (kind === 'ride') {
 		const out: NextAction[] = [];
-		if (['accepted', 'driver_arriving'].includes(st)) out.push({ status: 'in_progress', label: isBn ? 'যাত্রা শুরু' : 'Start trip', tone: 'indigo' });
-		if (['accepted', 'driver_arriving', 'in_progress'].includes(st)) out.push({ status: 'completed', label: isBn ? 'সম্পন্ন' : 'Complete', tone: 'emerald' });
+		if (['accepted', 'driver_arriving'].includes(st)) out.push({ status: 'in_progress', label: t('start_trip'), tone: 'indigo' });
+		if (['accepted', 'driver_arriving', 'in_progress'].includes(st)) out.push({ status: 'completed', label: t('complete'), tone: 'emerald' });
 		return out;
 	}
 	const out: NextAction[] = [];
-	if (st === 'rider_assigned' || (st === 'placed' && item.driver_id)) out.push({ status: 'picked_up', label: isBn ? 'পিকআপ' : 'Pickup', tone: 'indigo' });
-	if (['picked_up', 'in_transit'].includes(st)) out.push({ status: 'delivered', label: isBn ? 'ডেলিভারড' : 'Delivered', tone: 'emerald' });
+	if (st === 'rider_assigned' || (st === 'placed' && item.driver_id)) out.push({ status: 'picked_up', label: t('otype_pickup'), tone: 'indigo' });
+	if (['picked_up', 'in_transit'].includes(st)) out.push({ status: 'delivered', label: t('delivered'), tone: 'emerald' });
 	return out;
 }
 
@@ -240,9 +240,9 @@ export function matchesParcelSearch(p: DispatchParcel, q: string): boolean {
 /** Human reference used in toasts and dialogs: "Order #1234", "Ride 1a2b3c4d", "Parcel #KZA-XXXX". */
 export function entityRef(kind: EntityType, item: DispatchItem): string {
 	const isBn = bn();
-	if (kind === 'order') return `${isBn ? 'অর্ডার' : 'Order'} #${(item as DispatchOrder).order_number}`;
-	if (kind === 'ride') return `${isBn ? 'রাইড' : 'Ride'} #${item.id.slice(0, 8)}`;
-	return `${isBn ? 'পার্সেল' : 'Parcel'} #${(item as DispatchParcel).tracking_code}`;
+	if (kind === 'order') return `${t('ref_col_order')} #${(item as DispatchOrder).order_number}`;
+	if (kind === 'ride') return `${t('ride')} #${item.id.slice(0, 8)}`;
+	return `${t('parcel')} #${(item as DispatchParcel).tracking_code}`;
 }
 
 /** Minutes since `iso` (null when unknown). */

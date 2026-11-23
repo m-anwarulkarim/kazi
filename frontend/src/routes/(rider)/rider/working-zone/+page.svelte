@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -77,7 +77,7 @@
 	const hasDraft = $derived(draftLat !== null && draftLng !== null);
 
 	const activeZoneName = $derived(
-		savedZone?.zone_name || (bn ? 'সেভ করা Working Zone' : 'your Working Zone')
+		savedZone?.zone_name || (t('your_working_zone'))
 	);
 
 	const mapCenter = $derived<[number, number]>(

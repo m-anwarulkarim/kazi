@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, {
 		type MapCircle,
 		type MapMarker
@@ -121,9 +121,9 @@
 
 	function demandLabel(level?: string): string {
 		const bn = i18n.isBangla;
-		if (level === 'high') return bn ? 'উচ্চ' : 'High';
-		if (level === 'medium') return bn ? 'মাঝারি' : 'Med';
-		return bn ? 'স্বাভাবিক' : 'Normal';
+		if (level === 'high') return t('high');
+		if (level === 'medium') return t('med');
+		return t('normal');
 	}
 
 	function demandBarWidth(score: number): string {
@@ -152,9 +152,9 @@
 				fillOpacity: isSelected ? 0.42 : isHigh ? 0.34 : 0.22,
 				popup: `<div style="font-size:12px;min-width:160px;">
 					<div style="font-weight:700;margin-bottom:4px;">${z.zone_name || 'Zone'}</div>
-					<div>${i18n.isBangla ? 'সার্জ' : 'Surge'}: <b>${(z.surge_multiplier ?? 1).toFixed(2)}x</b></div>
-					<div>${i18n.isBangla ? 'অর্ডার' : 'Orders'}: ${z.active_orders} · ${i18n.isBangla ? 'রাইডার' : 'Riders'}: ${z.active_drivers}</div>
-					<div>${i18n.isBangla ? 'অপেক্ষা' : 'Wait'}: ~${z.estimated_wait_min || 5} ${i18n.isBangla ? 'মি.' : 'min'}</div>
+					<div>${t('surge')}: <b>${(z.surge_multiplier ?? 1).toFixed(2)}x</b></div>
+					<div>${t('orders')}: ${z.active_orders} · ${t('riders')}: ${z.active_drivers}</div>
+					<div>${t('wait')}: ~${z.estimated_wait_min || 5} ${t('min')}</div>
 				</div>`
 			};
 		})
@@ -162,7 +162,7 @@
 
 	let markers = $derived<MapMarker[]>([
 		...(gpsPos
-			? [{ id: 'me', lat: gpsPos[0], lng: gpsPos[1], kind: 'rider' as const, label: i18n.isBangla ? 'আপনি' : 'You', popup: i18n.isBangla ? '<b>আপনার অবস্থান</b>' : '<b>Your position</b>' }]
+			? [{ id: 'me', lat: gpsPos[0], lng: gpsPos[1], kind: 'rider' as const, label: t('you'), popup: t('byour_positionb') }]
 			: []),
 		...zones
 			.filter((z) => z.demand_level === 'high' || z.active_orders > 0 || (z.surge_multiplier ?? 1) > 1.0)
@@ -172,7 +172,7 @@
 				lng: z.lng,
 				kind: (z.demand_level === 'high' || (z.surge_multiplier ?? 1) > 1.0 ? 'hot' : 'pin') as 'hot' | 'pin',
 				label: `${z.zone_name || 'Zone'} (${(z.surge_multiplier ?? 1).toFixed(1)}x)`,
-				popup: `<b>${z.zone_name || (i18n.isBangla ? 'ডেলিভারি জোন' : 'Zone')}</b><br/>${zoneAction(z)}`
+				popup: `<b>${z.zone_name || (t('comm_type_zone'))}</b><br/>${zoneAction(z)}`
 			}))
 	]);
 
@@ -193,10 +193,10 @@
 				lastUpdated = new Date();
 				if (zones.length === 0) selectedZone = null;
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'হিটম্যাপ লোড ব্যর্থ' : 'Failed to load heatmap'));
+				toast.error(res.message || res.error || (t('failed_to_load_heatmap')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'হিটম্যাপ লোড করতে সমস্যা হয়েছে' : 'Failed to load demand heatmap');
+			toast.error(t('failed_to_load_demand_heatmap'));
 		} finally {
 			loading = false;
 		}
@@ -245,7 +245,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'লাইভ ডিমান্ড হিটম্যাপ' : 'AI Demand Heatmap'} | KAZI Rider</title>
+	<title>{t('ai_demand_heatmap')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="space-y-4 max-w-5xl mx-auto">
@@ -255,10 +255,10 @@
 		<div>
 			<h1 class="text-lg font-black text-slate-900 flex items-center gap-2">
 				<Flame class="w-5 h-5 text-rose-500" />
-				{i18n.isBangla ? 'লাইভ ডিমান্ড হিটম্যাপ' : 'Live Demand Heatmap'}
+				{t('live_demand_heatmap')}
 			</h1>
 			<p class="text-[11px] text-slate-400 mt-0.5">
-				{i18n.isBangla ? 'রিয়েল-টাইম অর্ডার ঘনত্ব ও সার্জ জোন' : 'Real-time order density & surge zones'}
+				{t('realtime_order_density_surge_zones')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2 shrink-0">
@@ -285,10 +285,10 @@
 	<!-- ── Stats strip ── -->
 	<div class="grid grid-cols-4 gap-2">
 		{#each [
-			{ label: i18n.isBangla ? 'জোন' : 'Zones', val: formatNumber(zones.length), Icon: MapPin, color: 'text-violet-600' },
-			{ label: i18n.isBangla ? 'অর্ডার' : 'Orders', val: formatNumber(totalLiveOrders), Icon: Package, color: 'text-rose-500' },
-			{ label: i18n.isBangla ? 'রাইডার' : 'Riders', val: formatNumber(totalOnlineDrivers), Icon: Users, color: 'text-emerald-600' },
-			{ label: i18n.isBangla ? 'পিক সার্জ' : 'Peak Surge', val: `${peakSurge.toFixed(1)}x`, Icon: Zap, color: 'text-amber-500' }
+			{ label: t('zones'), val: formatNumber(zones.length), Icon: MapPin, color: 'text-violet-600' },
+			{ label: t('orders'), val: formatNumber(totalLiveOrders), Icon: Package, color: 'text-rose-500' },
+			{ label: t('riders'), val: formatNumber(totalOnlineDrivers), Icon: Users, color: 'text-emerald-600' },
+			{ label: t('peak_surge'), val: `${peakSurge.toFixed(1)}x`, Icon: Zap, color: 'text-amber-500' }
 		] as s}
 			<div class="bg-white border border-slate-200/80 rounded-xl p-2.5 flex items-center gap-2 shadow-xs">
 				<svelte:component this={s.Icon} class="w-4 h-4 {s.color} shrink-0" />
@@ -309,10 +309,10 @@
 					<div class="flex items-center gap-1.5 mb-0.5">
 						<Star class="w-3.5 h-3.5 text-yellow-300 fill-yellow-300" />
 						<span class="text-[10px] font-bold text-violet-200 uppercase tracking-wide">
-							{i18n.isBangla ? 'AI সুপারিশ — এখনই যান' : 'AI Pick — Go Now'}
+							{t('ai_pick_go_now')}
 						</span>
 					</div>
-					<div class="font-black text-sm truncate">{bestZone.zone_name || (i18n.isBangla ? 'সেরা জোন' : 'Best Zone')}</div>
+					<div class="font-black text-sm truncate">{bestZone.zone_name || (t('best_zone'))}</div>
 					<div class="flex items-center gap-2 mt-1 flex-wrap">
 						<span class="text-[11px] text-violet-200 flex items-center gap-1">
 							<Zap class="w-3 h-3 text-yellow-300" />
@@ -321,16 +321,16 @@
 						<span class="text-[11px] text-violet-200">·</span>
 						<span class="text-[11px] text-violet-200 flex items-center gap-1">
 							<Package class="w-3 h-3" />
-							{bestZone.active_orders} {i18n.isBangla ? 'অর্ডার' : 'orders'}
+							{bestZone.active_orders} {t('orders_count_badge')}
 						</span>
 						{#if bestZone.distance_km != null}
 							<span class="text-[11px] text-violet-200">·</span>
 							<span class="text-[11px] text-violet-200">
-								{bestZone.distance_km.toFixed(1)}{i18n.isBangla ? 'কিমি' : 'km'}
+								{bestZone.distance_km.toFixed(1)}{t('km')}
 							</span>
 						{/if}
 						<span class="text-[11px] font-bold text-yellow-300 ml-1">
-							{i18n.isBangla ? 'আনু.' : 'Est.'} {estEarnings(bestZone)}/{i18n.isBangla ? 'অর্ডার' : 'order'}
+							{t('est')} {estEarnings(bestZone)}/{t('order')}
 						</span>
 					</div>
 				</div>
@@ -340,7 +340,7 @@
 					class="bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl text-xs font-bold shrink-0 h-9 px-3 cursor-pointer"
 				>
 					<Navigation class="w-3.5 h-3.5 mr-1" />
-					{i18n.isBangla ? 'যান' : 'Go'}
+					{t('go')}
 				</Button>
 			</div>
 		</div>
@@ -360,15 +360,15 @@
 		<div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-xl px-2.5 py-1.5 border border-slate-200/60 shadow-sm flex items-center gap-3 text-[10px] font-bold text-slate-600">
 			<span class="flex items-center gap-1">
 				<span class="w-2.5 h-2.5 rounded-full bg-rose-500 opacity-80 inline-block"></span>
-				{i18n.isBangla ? 'উচ্চ' : 'High'}
+				{t('high')}
 			</span>
 			<span class="flex items-center gap-1">
 				<span class="w-2.5 h-2.5 rounded-full bg-amber-400 opacity-80 inline-block"></span>
-				{i18n.isBangla ? 'মাঝারি' : 'Med'}
+				{t('med')}
 			</span>
 			<span class="flex items-center gap-1">
 				<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 opacity-80 inline-block"></span>
-				{i18n.isBangla ? 'স্বাভাবিক' : 'Low'}
+				{t('low')}
 			</span>
 		</div>
 		{#if lastUpdated}
@@ -385,9 +385,9 @@
 				<Filter class="w-3 h-3" />
 			</span>
 			{#each [
-				{ val: 'all', label: i18n.isBangla ? 'সব' : 'All' },
-				{ val: 'high', label: i18n.isBangla ? 'উচ্চ' : 'High' },
-				{ val: 'medium', label: i18n.isBangla ? 'মাঝারি' : 'Med' }
+				{ val: 'all', label: t('ref_tab_all') },
+				{ val: 'high', label: t('high') },
+				{ val: 'medium', label: t('med') }
 			] as f}
 				<button
 					onclick={() => (filterLevel = f.val as typeof filterLevel)}
@@ -406,8 +406,8 @@
 				>
 					<ArrowUpDown class="w-3 h-3" />
 					{sortBy === 'demand'
-						? (i18n.isBangla ? 'চাহিদা অনুযায়ী' : 'By Demand')
-						: (i18n.isBangla ? 'দূরত্ব অনুযায়ী' : 'By Distance')}
+						? (t('by_demand'))
+						: (t('by_distance'))}
 				</button>
 			</div>
 		</div>
@@ -424,16 +424,16 @@
 		<div class="bg-white border border-slate-200/80 rounded-2xl p-8 text-center">
 			<Flame class="w-8 h-8 text-slate-200 mx-auto mb-2" />
 			<p class="text-sm font-bold text-slate-700">
-				{i18n.isBangla ? 'কোনো সক্রিয় জোন নেই' : 'No Active Zones'}
+				{t('no_active_zones')}
 			</p>
 			<p class="text-xs text-slate-400 mt-1">
-				{i18n.isBangla ? 'ডেটা আসলে এখানে দেখা যাবে' : 'Zones will appear as demand builds'}
+				{t('zones_will_appear_as_demand_builds')}
 			</p>
 		</div>
 	{:else if displayZones.length === 0}
 		<div class="bg-white border border-slate-200/80 rounded-2xl p-6 text-center">
 			<p class="text-sm text-slate-500">
-				{i18n.isBangla ? 'এই ফিল্টারে কোনো জোন নেই' : 'No zones match this filter'}
+				{t('no_zones_match_this_filter')}
 			</p>
 		</div>
 	{:else}
@@ -456,7 +456,7 @@
 					{#if isBest}
 						<span class="absolute -top-1.5 -right-1.5 bg-violet-600 text-white text-[9px] font-black rounded-full px-1.5 py-0.5 flex items-center gap-0.5 shadow">
 							<Star class="w-2.5 h-2.5 fill-white" />
-							{i18n.isBangla ? 'সেরা' : 'Best'}
+							{t('best')}
 						</span>
 					{/if}
 
@@ -465,7 +465,7 @@
 						<div class="min-w-0">
 							<h3 class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
 								<MapPin class="w-3.5 h-3.5 {isHigh ? 'text-rose-500' : 'text-slate-400'} shrink-0" />
-								<span class="truncate">{zone.zone_name || (i18n.isBangla ? 'ডেলিভারি জোন' : 'Zone')}</span>
+								<span class="truncate">{zone.zone_name || (t('comm_type_zone'))}</span>
 							</h3>
 							<p class="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{zoneAction(zone)}</p>
 						</div>
@@ -483,7 +483,7 @@
 					<!-- Demand bar -->
 					<div>
 						<div class="flex justify-between text-[9px] text-slate-400 mb-1">
-							<span>{i18n.isBangla ? 'চাহিদা মাত্রা' : 'Demand'}</span>
+							<span>{t('demand')}</span>
 							<span class="font-mono font-bold text-slate-600">{Math.min(100, Math.round(zone.demand_score))}%</span>
 						</div>
 						<div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -494,24 +494,24 @@
 					<!-- Stats row -->
 					<div class="grid grid-cols-3 gap-1.5 text-center bg-slate-50 rounded-xl p-2 border border-slate-100">
 						<div>
-							<div class="text-[9px] text-slate-400">{i18n.isBangla ? 'অর্ডার' : 'Orders'}</div>
+							<div class="text-[9px] text-slate-400">{t('orders')}</div>
 							<div class="text-xs font-black text-slate-900 font-mono">{formatNumber(zone.active_orders)}</div>
 						</div>
 						<div>
-							<div class="text-[9px] text-slate-400">{i18n.isBangla ? 'রাইডার' : 'Riders'}</div>
+							<div class="text-[9px] text-slate-400">{t('riders')}</div>
 							<div class="text-xs font-black text-slate-900 font-mono">{formatNumber(zone.active_drivers)}</div>
 						</div>
 						<div>
 							<div class="text-[9px] text-slate-400">
 								{gpsPos && zone.distance_km != null
-									? (i18n.isBangla ? 'দূরত্ব' : 'Dist.')
-									: (i18n.isBangla ? 'অপেক্ষা' : 'Wait')}
+									? (t('dist'))
+									: (t('wait'))}
 							</div>
 							<div class="text-xs font-black text-emerald-600 font-mono">
 								{#if gpsPos && zone.distance_km != null}
-									{zone.distance_km.toFixed(1)}{i18n.isBangla ? 'কিমি' : 'km'}
+									{zone.distance_km.toFixed(1)}{t('km')}
 								{:else}
-									~{zone.estimated_wait_min || 5}{i18n.isBangla ? 'মি' : 'm'}
+									~{zone.estimated_wait_min || 5}{t('m')}
 								{/if}
 							</div>
 						</div>
@@ -522,7 +522,7 @@
 						<span class="text-[10px] font-bold text-slate-500 flex items-center gap-1">
 							<TrendingUp class="w-3 h-3 text-emerald-500" />
 							<span class="text-emerald-600">{estEarnings(zone)}</span>
-							<span class="text-slate-400">/{i18n.isBangla ? 'অর্ডার' : 'order'}</span>
+							<span class="text-slate-400">/{t('order')}</span>
 						</span>
 						<Button
 							size="sm"
@@ -530,7 +530,7 @@
 							class="h-7 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
 						>
 							<Navigation class="w-3 h-3 mr-1" />
-							{i18n.isBangla ? 'নেভিগেট' : 'Go'}
+							{t('go')}
 						</Button>
 					</div>
 				</div>

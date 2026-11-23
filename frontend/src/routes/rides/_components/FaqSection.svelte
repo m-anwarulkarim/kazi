@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ChevronDown } from "lucide-svelte";
 
   interface Props {
@@ -19,7 +20,7 @@
 	<!-- ================================================================= -->
 	<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-20 space-y-5">
 		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-			{isBn ? 'সাধারণ জিজ্ঞাসা' : 'Frequently asked questions'}
+			{t('frequently_asked_questions')}
 		</h2>
 
 		<div

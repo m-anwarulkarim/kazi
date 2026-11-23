@@ -3,15 +3,81 @@ package platform
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
-	"net/http"
-	"strconv"
-	"strings"
 )
+
+// ── Targeting definition ────────────────────────────────────────────
+
+type adTargeting struct {
+	Cities          []string `json:"cities,omitempty"`
+	Zones           []string `json:"zones,omitempty"`
+	UserSegments    []string `json:"user_segments,omitempty"`
+	TimeSlots       []string `json:"time_slots,omitempty"`       // "breakfast","lunch","afternoon","dinner","late_night"
+	MinOrderValue   int64    `json:"min_order_value,omitempty"`  // poisha
+	DeviceTypes     []string `json:"device_types,omitempty"`     // "android","ios","web"
+	CuisineTypes    []string `json:"cuisine_types,omitempty"`    // "biriyani","pizza" etc.
+	DaysOfWeek      []int    `json:"days_of_week,omitempty"`     // 0=Sun..6=Sat
+	MaxFrequency    int      `json:"max_frequency,omitempty"`    // max impressions per user per day
+	NewUsersOnly    bool     `json:"new_users_only,omitempty"`
+	ReturningOnly   bool     `json:"returning_only,omitempty"`
+}
+
+func parseTargeting(raw json.RawMessage) *adTargeting {
+	if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
+		return nil
+	}
+	var t adTargeting
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return nil
+	}
+	return &t
+}
+
+// currentTimeSlot returns the time-of-day slot for targeting.
+func currentTimeSlot() string {
+	h := time.Now().UTC().Add(6 * time.Hour).Hour() // UTC+6 (Bangladesh)
+	switch {
+	case h >= 6 && h < 11:
+		return "breakfast"
+	case h >= 11 && h < 15:
+		return "lunch"
+	case h >= 15 && h < 17:
+		return "afternoon"
+	case h >= 17 && h < 22:
+		return "dinner"
+	default:
+		return "late_night"
+	}
+}
+
+func containsStr(list []string, val string) bool {
+	for _, v := range list {
+		if strings.EqualFold(v, val) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsInt(list []int, val int) bool {
+	for _, v := range list {
+		if v == val {
+			return true
+		}
+	}
+	return false
+}
+
+// ── Serve Active Ads (with targeting) ───────────────────────────────
 
 func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	placementParam := strings.TrimSpace(r.URL.Query().Get("type"))
@@ -38,36 +104,184 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		limit = 25
 	}
 
+	// Optional targeting context from query params
+	qCity := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("city")))
+	qZone := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("zone")))
+	qDevice := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("device")))
+
+	// Identify user for frequency capping
+	var userID *uuid.UUID
+	if uid := middleware.GetUserID(r); uid != uuid.Nil {
+		u := uid
+		userID = &u
+	}
+
 	type servedAd struct {
-		ID           uuid.UUID `json:"id" gorm:"column:id"`
-		MerchantID   uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
-		MerchantName string    `json:"merchant_name" gorm:"column:merchant_name"`
-		MerchantSlug string    `json:"merchant_slug" gorm:"column:merchant_slug"`
-		LogoURL      string    `json:"logo_url" gorm:"column:logo_url"`
-		RatingAvg    float64   `json:"rating_avg" gorm:"column:rating_avg"`
-		Name         string    `json:"name" gorm:"column:name"`
-		Type         string    `json:"type" gorm:"column:type"`
-		BidAmount    int64     `json:"bid_amount" gorm:"column:bid_amount"`
+		ID           uuid.UUID       `json:"id" gorm:"column:id"`
+		MerchantID   uuid.UUID       `json:"merchant_id" gorm:"column:merchant_id"`
+		MerchantName string          `json:"merchant_name" gorm:"column:merchant_name"`
+		MerchantSlug string          `json:"merchant_slug" gorm:"column:merchant_slug"`
+		LogoURL      string          `json:"logo_url" gorm:"column:logo_url"`
+		BannerURL    string          `json:"banner_url" gorm:"column:banner_url"`
+		RatingAvg    float64         `json:"rating_avg" gorm:"column:rating_avg"`
+		RatingCount  int64           `json:"rating_count" gorm:"column:rating_count"`
+		Name         string          `json:"name" gorm:"column:name"`
+		Type         string          `json:"type" gorm:"column:type"`
+		BidAmount    int64           `json:"bid_amount" gorm:"column:bid_amount"`
+		Headline     *string         `json:"headline,omitempty" gorm:"column:headline"`
+		Body         *string         `json:"body,omitempty" gorm:"column:body"`
+		MediaURL     *string         `json:"media_url,omitempty" gorm:"column:media_url"`
+		CTAText      *string         `json:"cta_text,omitempty" gorm:"column:cta_text"`
+		CTALink      *string         `json:"cta_link,omitempty" gorm:"column:cta_link"`
+		Targeting    json.RawMessage `json:"-" gorm:"column:targeting"`
 	}
 
 	ads := []servedAd{}
 	q := h.db.WithContext(r.Context()).Table("ad_campaigns c").
-		Select(`c.id, c.merchant_id, COALESCE(m.business_name, '') AS merchant_name, COALESCE(m.slug, '') AS merchant_slug, COALESCE(m.logo_url, '') AS logo_url, COALESCE(m.rating_avg, 0) AS rating_avg, COALESCE(c.name, '') AS name, COALESCE(c.type, 'sponsored_search') AS type, COALESCE(c.bid_amount, 0) AS bid_amount`).
+		Select(`c.id, c.merchant_id,
+			COALESCE(m.business_name, '') AS merchant_name,
+			COALESCE(m.slug, '') AS merchant_slug,
+			COALESCE(m.logo_url, '') AS logo_url,
+			COALESCE(m.banner_url, m.cover_image_url, '') AS banner_url,
+			COALESCE(m.rating_avg, 0) AS rating_avg,
+			COALESCE(m.rating_count, 0) AS rating_count,
+			COALESCE(c.name, '') AS name,
+			COALESCE(c.type, 'sponsored_search') AS type,
+			COALESCE(c.bid_amount, 0) AS bid_amount,
+			ad.headline, ad.body, ad.media_url, ad.cta_text, ad.cta_link,
+			c.targeting`).
 		Joins("JOIN merchants m ON m.id = c.merchant_id").
+		Joins(`LEFT JOIN LATERAL (
+			SELECT a.headline, a.body, a.media_url, a.cta_text, a.cta_link
+			FROM ads a
+			WHERE a.campaign_id = c.id AND a.status = 'active'
+			ORDER BY a.created_at DESC LIMIT 1
+		) ad ON true`).
 		Where("c.status = 'active' AND (c.budget_total IS NULL OR c.budget_total = 0 OR c.spent_total < c.budget_total)").
 		Where("(c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at >= now())")
+
 	if filterType != "" {
 		q = q.Where("c.type = ?", filterType)
 	}
-	if err := q.Order("c.bid_amount DESC, c.created_at DESC").Limit(limit).Scan(&ads).Error; err != nil {
+
+	// Fetch more than limit so we can filter by targeting in-memory
+	fetchLimit := limit * 3
+	if fetchLimit > 75 {
+		fetchLimit = 75
+	}
+	if err := q.Order("c.bid_amount DESC, c.created_at DESC").Limit(fetchLimit).Scan(&ads).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load active ads")
 		return
 	}
 	if ads == nil {
 		ads = []servedAd{}
 	}
-	response.Success(w, http.StatusOK, "Active ad campaigns", ads)
+
+	// Build frequency cap map: campaign_id -> impressions today for this user
+	freqMap := map[uuid.UUID]int64{}
+	if userID != nil && len(ads) > 0 {
+		type freqRow struct {
+			CampaignID uuid.UUID `gorm:"column:campaign_id"`
+			Cnt        int64     `gorm:"column:cnt"`
+		}
+		var rows []freqRow
+		campIDs := make([]uuid.UUID, len(ads))
+		for i, a := range ads {
+			campIDs[i] = a.ID
+		}
+		_ = h.db.WithContext(r.Context()).Raw(`
+			SELECT campaign_id, COUNT(*) AS cnt
+			FROM ad_impressions
+			WHERE user_id = ? AND campaign_id IN ? AND created_at >= CURRENT_DATE
+			GROUP BY campaign_id`, *userID, campIDs).Scan(&rows).Error
+		for _, row := range rows {
+			freqMap[row.CampaignID] = row.Cnt
+		}
+	}
+
+	// Apply targeting filter
+	now := time.Now().UTC().Add(6 * time.Hour) // Bangladesh time
+	slot := currentTimeSlot()
+	weekday := int(now.Weekday()) // 0=Sun..6=Sat
+
+	type outputAd struct {
+		ID           uuid.UUID `json:"id"`
+		MerchantID   uuid.UUID `json:"merchant_id"`
+		MerchantName string    `json:"merchant_name"`
+		MerchantSlug string    `json:"merchant_slug"`
+		LogoURL      string    `json:"logo_url"`
+		BannerURL    string    `json:"banner_url"`
+		RatingAvg    float64   `json:"rating_avg"`
+		RatingCount  int64     `json:"rating_count"`
+		Name         string    `json:"name"`
+		Type         string    `json:"type"`
+		BidAmount    int64     `json:"bid_amount"`
+		Headline     *string   `json:"headline,omitempty"`
+		Body         *string   `json:"body,omitempty"`
+		MediaURL     *string   `json:"media_url,omitempty"`
+		CTAText      *string   `json:"cta_text,omitempty"`
+		CTALink      *string   `json:"cta_link,omitempty"`
+	}
+
+	result := make([]outputAd, 0, limit)
+	for _, a := range ads {
+		if len(result) >= limit {
+			break
+		}
+
+		tgt := parseTargeting(a.Targeting)
+		if tgt != nil {
+			// City filter
+			if len(tgt.Cities) > 0 && qCity != "" && !containsStr(tgt.Cities, qCity) {
+				continue
+			}
+			// Zone filter
+			if len(tgt.Zones) > 0 && qZone != "" && !containsStr(tgt.Zones, qZone) {
+				continue
+			}
+			// Device filter
+			if len(tgt.DeviceTypes) > 0 && qDevice != "" && !containsStr(tgt.DeviceTypes, qDevice) {
+				continue
+			}
+			// Time slot filter
+			if len(tgt.TimeSlots) > 0 && !containsStr(tgt.TimeSlots, slot) {
+				continue
+			}
+			// Day of week filter
+			if len(tgt.DaysOfWeek) > 0 && !containsInt(tgt.DaysOfWeek, weekday) {
+				continue
+			}
+			// Frequency cap
+			if tgt.MaxFrequency > 0 && userID != nil {
+				if cnt, ok := freqMap[a.ID]; ok && cnt >= int64(tgt.MaxFrequency) {
+					continue
+				}
+			}
+		}
+
+		result = append(result, outputAd{
+			ID:           a.ID,
+			MerchantID:   a.MerchantID,
+			MerchantName: a.MerchantName,
+			MerchantSlug: a.MerchantSlug,
+			LogoURL:      a.LogoURL,
+			BannerURL:    a.BannerURL,
+			RatingAvg:    a.RatingAvg,
+			RatingCount:  a.RatingCount,
+			Name:         a.Name,
+			Type:         a.Type,
+			BidAmount:    a.BidAmount,
+			Headline:     a.Headline,
+			Body:         a.Body,
+			MediaURL:     a.MediaURL,
+			CTAText:      a.CTAText,
+			CTALink:      a.CTALink,
+		})
+	}
+	response.Success(w, http.StatusOK, "Active ad campaigns", result)
 }
+
+// ── Event Tracking ──────────────────────────────────────────────────
 
 func (h *Handler) RecordMerchantAdEvent(w http.ResponseWriter, r *http.Request) {
 	mid := h.resolveMerchantID(r)

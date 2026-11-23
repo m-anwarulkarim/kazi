@@ -4,7 +4,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import {
 		BarChart3,
 		TrendingUp,
@@ -100,9 +100,7 @@
 			if (pRes.success) peakHours = Array.isArray(pRes.data) ? pRes.data : [];
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'অ্যানালিটিক্স লোড করতে সমস্যা হয়েছে'
-					: 'Failed to load analytics data'
+				t('failed_to_load_analytics_data')
 			);
 		} finally {
 			loading = false;
@@ -120,9 +118,7 @@
 	function downloadCsvReport() {
 		if (!summary) {
 			toast.error(
-				i18n.isBangla
-					? 'ডাউনলোড করার মতো ডাটা নেই'
-					: 'No data available to download'
+				t('no_data_available_to_download')
 			);
 			return;
 		}
@@ -180,9 +176,7 @@
 		document.body.removeChild(a);
 		URL.revokeObjectURL(url);
 		toast.success(
-			i18n.isBangla
-				? 'CSV রিপোর্ট ডাউনলোড শুরু হয়েছে!'
-				: 'CSV report download started!'
+			t('csv_report_download_started')
 		);
 	}
 
@@ -199,12 +193,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<BarChart3 class="w-6 h-6 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'অ্যানালিটিক্স ও সেলস রিপোর্ট' : 'Analytics & Sales Report'}</span>
+				<span>{t('analytics_sales_report')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{i18n.isBangla
-					? 'বিক্রি, ডেলিভার্ড রেভিনিউ, কাস্টমার রিটেনশন ও কিচেন পারফরম্যান্স ড্যাশবোর্ড'
-					: 'Sales, delivered revenue, customer retention & kitchen performance dashboard'}
+				{t('sales_delivered_revenue_customer_retention_kitchen')}
 			</p>
 		</div>
 
@@ -214,9 +206,9 @@
 				onchange={() => loadAll()}
 				class="h-9 text-xs px-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-700 cursor-pointer"
 			>
-				<option value={7}>{i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days'}</option>
-				<option value={30}>{i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days'}</option>
-				<option value={90}>{i18n.isBangla ? 'গত ৯০ দিন' : 'Last 90 Days'}</option>
+				<option value={7}>{t('last_7_days')}</option>
+				<option value={30}>{t('last_30_days')}</option>
+				<option value={90}>{t('last_90_days')}</option>
 			</select>
 
 			<Button
@@ -227,7 +219,7 @@
 				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
 				<Download class="w-3.5 h-3.5 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'CSV রিপোর্ট ডাউনলোড' : 'Download CSV'}</span>
+				<span>{t('download_csv')}</span>
 			</Button>
 
 			<Button
@@ -238,7 +230,7 @@
 				class="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
 				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -247,17 +239,17 @@
 		<div class="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-slate-200/80">
 			<div class="w-9 h-9 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mb-3"></div>
 			<p class="text-xs font-semibold text-slate-500">
-				{i18n.isBangla ? 'অ্যানালিটিক্স ডাটা লোড হচ্ছে...' : 'Loading analytics data...'}
+				{t('loading_analytics_data')}
 			</p>
 		</div>
 	{:else if !summary}
 		<div class="p-16 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3">
 			<BarChart3 class="w-12 h-12 text-slate-300 mx-auto" />
 			<p class="text-base font-bold text-slate-800">
-				{i18n.isBangla ? 'অ্যানালিটিক্স ডাটা পাওয়া যায়নি' : 'No analytics data found'}
+				{t('no_analytics_data_found')}
 			</p>
 			<Button variant="outline" size="sm" onclick={loadAll} class="rounded-xl text-xs cursor-pointer">
-				{i18n.isBangla ? 'পুনরায় চেষ্টা করুন' : 'Try Again'}
+				{t('try_again_95')}
 			</Button>
 		</div>
 	{:else}
@@ -267,7 +259,7 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-2.5 shadow-xs">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-bold text-slate-500">
-						{i18n.isBangla ? 'আজকের ডেলিভারি ও রেভিনিউ' : "Today's Delivery & Revenue"}
+						{t('todays_delivery_revenue')}
 					</span>
 					<div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 						<ShoppingCart class="w-4 h-4" />
@@ -276,10 +268,10 @@
 				<p class="text-2xl font-black text-slate-900 font-mono">{paisa(summary.today_revenue)}</p>
 				<div class="flex items-center justify-between text-[11px]">
 					<Badge class="bg-blue-50 text-blue-700 border-blue-200 text-[10px] font-bold">
-						{formatNumber(summary.today_orders)} {i18n.isBangla ? 'টি ডেলিভার্ড' : 'Delivered'}
+						{formatNumber(summary.today_orders)} {t('delivered')}
 					</Badge>
 					<span class="text-slate-400 font-mono">
-						{i18n.isBangla ? 'গড়' : 'Avg'} {paisa(summary.today_avg_order)}
+						{t('avg')} {paisa(summary.today_avg_order)}
 					</span>
 				</div>
 			</div>
@@ -288,7 +280,7 @@
 			<div class="bg-white rounded-2xl border border-violet-200/80 p-5 space-y-2.5 shadow-xs">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-bold text-[#5B4DFF]">
-						{i18n.isBangla ? 'নির্বাচিত সময়ের রেভিনিউ' : 'Period Revenue'}
+						{t('period_revenue')}
 					</span>
 					<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 						<Calendar class="w-4 h-4" />
@@ -300,7 +292,7 @@
 						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} Days`}
 					</Badge>
 					<span class="text-slate-600 font-bold">
-						{formatNumber(summary.period_orders)} {i18n.isBangla ? 'টি অর্ডার' : 'orders'}
+						{formatNumber(summary.period_orders)} {t('orders_count_badge')}
 					</span>
 				</div>
 			</div>
@@ -309,7 +301,7 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-2.5 shadow-xs">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-bold text-slate-500">
-						{i18n.isBangla ? 'মাসিক ডেলিভার্ড রেভিনিউ' : 'Monthly Delivered Revenue'}
+						{t('monthly_delivered_revenue')}
 					</span>
 					<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 						<TrendingUp class="w-4 h-4" />
@@ -318,10 +310,10 @@
 				<p class="text-2xl font-black text-slate-900 font-mono">{paisa(summary.month_revenue)}</p>
 				<div class="flex items-center justify-between text-[11px]">
 					<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-						{i18n.isBangla ? 'এই মাস' : 'This Month'}
+						{t('this_month')}
 					</Badge>
 					<span class="text-slate-600 font-bold">
-						{formatNumber(summary.month_orders)} {i18n.isBangla ? 'টি অর্ডার' : 'orders'}
+						{formatNumber(summary.month_orders)} {t('orders_count_badge')}
 					</span>
 				</div>
 			</div>
@@ -330,7 +322,7 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-2.5 shadow-xs">
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-bold text-slate-500">
-						{i18n.isBangla ? 'সর্বমোট ডেলিভার্ড রেভিনিউ' : 'Lifetime Delivered Revenue'}
+						{t('lifetime_delivered_revenue')}
 					</span>
 					<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 						<Award class="w-4 h-4" />
@@ -339,10 +331,10 @@
 				<p class="text-2xl font-black text-slate-900 font-mono">{paisa(summary.total_revenue)}</p>
 				<div class="flex items-center justify-between text-[11px]">
 					<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-bold">
-						{i18n.isBangla ? 'লাইফটাইম' : 'Lifetime'}
+						{t('lifetime')}
 					</Badge>
 					<span class="text-slate-600 font-bold">
-						{formatNumber(summary.total_orders)} {i18n.isBangla ? 'টি অর্ডার' : 'orders'}
+						{formatNumber(summary.total_orders)} {t('orders_count_badge')}
 					</span>
 				</div>
 			</div>
@@ -354,7 +346,7 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'গড় অর্ডার ভ্যালু' : 'Avg Order Value'}
+						{t('mcop_metric_aov')}
 					</p>
 					<p class="text-xl font-black text-slate-900 font-mono mt-0.5">{paisa(avgOrderVal)}</p>
 					<p class="text-[11px] text-slate-400 mt-0.5">
@@ -372,13 +364,13 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'সফল ডেলিভারি হার' : 'Completion Rate'}
+						{t('completion_rate')}
 					</p>
 					<p class="text-xl font-black text-emerald-600 font-mono mt-0.5">
 						{fmtPct(summary.completion_rate)}
 					</p>
 					<p class="text-[11px] text-slate-500 mt-0.5">
-						{i18n.isBangla ? 'সক্রিয়:' : 'Active:'} <b class="text-slate-700">{formatNumber(summary.active_orders)}</b> · {i18n.isBangla ? 'বাতিল:' : 'Cancelled:'}
+						{t('active_96')} <b class="text-slate-700">{formatNumber(summary.active_orders)}</b> · {t('cancelled_97')}
 						<b class="text-rose-600">{formatNumber(summary.cancelled_orders)}</b>
 					</p>
 				</div>
@@ -391,13 +383,13 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'গড় প্রস্তুতি সময়' : 'Avg Prep Time'}
+						{t('admin_col_prep_time')}
 					</p>
 					<p class="text-xl font-black text-slate-900 font-mono mt-0.5">
-						{formatNumber(Number(summary.avg_prep_time || 0).toFixed(1))} {i18n.isBangla ? 'মিনিট' : 'mins'}
+						{formatNumber(Number(summary.avg_prep_time || 0).toFixed(1))} {t('mins_98')}
 					</p>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'কিচেন ডিসপ্যাচ স্পিড' : 'Kitchen dispatch speed'}
+						{t('kitchen_dispatch_speed')}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -409,13 +401,13 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'রিপিট কাস্টমার' : 'Repeat Customers'}
+						{t('repeat_customers')}
 					</p>
 					<p class="text-xl font-black text-[#5B4DFF] font-mono mt-0.5">
 						{fmtPct(summary.repeat_customer_pct)}
 					</p>
 					<p class="text-[11px] text-slate-500 mt-0.5">
-						{formatNumber(summary.repeat_customers)} / {formatNumber(summary.unique_customers)} {i18n.isBangla ? 'জন কাস্টমার' : 'customers'}
+						{formatNumber(summary.repeat_customers)} / {formatNumber(summary.unique_customers)} {t('customers')}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center shrink-0">
@@ -427,11 +419,11 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'এই সপ্তাহের রেভিনিউ' : 'This Week Revenue'}
+						{t('this_week_revenue')}
 					</p>
 					<p class="text-xl font-black text-slate-900 font-mono mt-0.5">{paisa(summary.week_revenue)}</p>
 					<p class="text-[11px] text-slate-500 mt-0.5">
-						{formatNumber(summary.week_orders)} {i18n.isBangla ? 'টি ডেলিভার্ড অর্ডার' : 'delivered orders'}
+						{formatNumber(summary.week_orders)} {t('delivered_orders')}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
@@ -443,7 +435,7 @@
 			<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3">
 				<div>
 					<p class="text-[11px] font-bold text-slate-500">
-						{i18n.isBangla ? 'অর্ডার বাতিল হার' : 'Cancellation Rate'}
+						{t('cancellation_rate')}
 					</p>
 					<p class="text-xl font-black text-rose-600 font-mono mt-0.5">
 						{fmtPct(summary.cancellation_rate)}
@@ -465,7 +457,7 @@
 			<div class="flex items-center justify-between gap-2 mb-4">
 				<div>
 					<h3 class="text-sm font-black text-slate-900">
-						{i18n.isBangla ? 'দৈনিক রেভিনিউ চার্ট' : 'Daily Revenue Chart'}
+						{t('daily_revenue_chart')}
 					</h3>
 					<p class="text-[11px] text-slate-400">
 						{i18n.isBangla
@@ -474,7 +466,7 @@
 					</p>
 				</div>
 				<Badge class="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-mono">
-					{formatNumber(revenueChart.length)} {i18n.isBangla ? 'দিন' : 'Days'}
+					{formatNumber(revenueChart.length)} {t('days_99')}
 				</Badge>
 			</div>
 
@@ -487,9 +479,7 @@
 							: `No delivered revenue recorded in the last ${chartDays} days`}
 					</p>
 					<p class="text-[11px] text-slate-400">
-						{i18n.isBangla
-							? 'অর্ডার ডেলিভারি সম্পন্ন হলে এখানে দৈনিক গ্রাফ দেখা যাবে'
-							: 'Daily trends will appear here once orders are delivered'}
+						{t('daily_trends_will_appear_here_once_orders_are_deli')}
 					</p>
 				</div>
 			{:else}
@@ -498,7 +488,7 @@
 						{@const pct = Math.max(Math.round((point.revenue / maxRevenue) * 100), 6)}
 						<div
 							class="flex flex-col items-center justify-end gap-1 min-w-[40px] flex-1 h-full group"
-							title="{point.date}: {paisa(point.revenue)} ({formatNumber(point.orders)} {i18n.isBangla ? 'অর্ডার' : 'orders'})"
+							title="{point.date}: {paisa(point.revenue)} ({formatNumber(point.orders)} {t('orders_count_badge')})"
 						>
 							<span class="text-[9px] text-slate-500 font-mono whitespace-nowrap">
 								{paisa(point.revenue)}
@@ -524,7 +514,7 @@
 				<div class="flex items-center justify-between mb-3">
 					<h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">
 						<Flame class="w-4 h-4 text-amber-500" />
-						<span>{i18n.isBangla ? 'টপ সেলিং আইটেম' : 'Top Selling Items'}</span>
+						<span>{t('top_selling_items')}</span>
 					</h3>
 					<span class="text-[11px] text-slate-400">
 						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} days`}
@@ -535,12 +525,10 @@
 					<div class="py-10 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-2">
 						<ShoppingCart class="w-8 h-8 text-slate-300 mx-auto" />
 						<p class="text-xs font-bold text-slate-600">
-							{i18n.isBangla ? 'এই সময়ে কোনো টপ আইটেম ডাটা নেই' : 'No top items data for this period'}
+							{t('no_top_items_data_for_this_period')}
 						</p>
 						<p class="text-[11px] text-slate-400">
-							{i18n.isBangla
-								? 'বিক্রি শুরু হলে সবচেয়ে জনপ্রিয় ডিশগুলো এখানে তালিকাভুক্ত হবে'
-								: 'Popular dishes will be listed here as sales occur'}
+							{t('popular_dishes_will_be_listed_here_as_sales_occur')}
 						</p>
 					</div>
 				{:else}
@@ -570,7 +558,7 @@
 				<div class="flex items-center justify-between mb-3">
 					<h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">
 						<Clock class="w-4 h-4 text-[#5B4DFF]" />
-						<span>{i18n.isBangla ? 'পিক আওয়ার (ব্যস্ততম সময়)' : 'Peak Hours'}</span>
+						<span>{t('peak_hours')}</span>
 					</h3>
 					<span class="text-[11px] text-slate-400">
 						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} days`}
@@ -581,12 +569,10 @@
 					<div class="py-10 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-2">
 						<Clock class="w-8 h-8 text-slate-300 mx-auto" />
 						<p class="text-xs font-bold text-slate-600">
-							{i18n.isBangla ? 'পিক আওয়ারের কোনো ডাটা এখনো পাওয়া যায়নি' : 'No peak hours data available yet'}
+							{t('no_peak_hours_data_available_yet')}
 						</p>
 						<p class="text-[11px] text-slate-400">
-							{i18n.isBangla
-								? 'অর্ডার আসতে থাকলে কোন সময় সবচেয়ে বেশি চাপ থাকে তা এখানে দেখাবে'
-								: 'Peak order volumes by hour will appear as orders come in'}
+							{t('peak_order_volumes_by_hour_will_appear_as_orders_c')}
 						</p>
 					</div>
 				{:else}

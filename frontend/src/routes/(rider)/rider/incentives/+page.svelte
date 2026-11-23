@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
@@ -54,10 +55,10 @@
   let selectedPeriod = $state<PeriodFilter>("all");
 
   const PERIOD_TABS = $derived<{ value: PeriodFilter; label: string }[]>([
-    { value: "all", label: i18n.isBangla ? "সব" : "All" },
-    { value: "daily", label: i18n.isBangla ? "দৈনিক" : "Daily" },
-    { value: "weekly", label: i18n.isBangla ? "সাপ্তাহিক" : "Weekly" },
-    { value: "monthly", label: i18n.isBangla ? "মাসিক" : "Monthly" },
+    { value: "all", label: t('ref_tab_all') },
+    { value: "daily", label: t('mads_daily_label') },
+    { value: "weekly", label: t('weekly') },
+    { value: "monthly", label: t('monthly') },
   ]);
 
   const typeIcons: Record<string, typeof Trophy> = {
@@ -164,9 +165,7 @@
       }
     } catch {
       toast.error(
-        i18n.isBangla
-          ? "ইনসেন্টিভ লোড করতে ব্যর্থ"
-          : "Failed to load incentives",
+        t('failed_to_load_incentives'),
       );
     } finally {
       loading = false;
@@ -192,16 +191,12 @@
       } else {
         toast.error(
           res.error ||
-            (i18n.isBangla
-              ? "বোনাস সংগ্রহ করতে সমস্যা হয়েছে"
-              : "Failed to claim bonus"),
+            (t('failed_to_claim_bonus')),
         );
       }
     } catch {
       toast.error(
-        i18n.isBangla
-          ? "বোনাস সংগ্রহ করতে সার্ভার ত্রুটি হয়েছে"
-          : "Server error while claiming bonus",
+        t('server_error_while_claiming_bonus'),
       );
     } finally {
       claimingId = null;
@@ -215,7 +210,7 @@
 
 <svelte:head>
   <title
-    >{i18n.isBangla ? "ইনসেন্টিভ ও বোনাস" : "Incentives & Bonuses"} | KAZI Rider</title
+    >{t('incentives_bonuses')} | KAZI Rider</title
   >
 </svelte:head>
 
@@ -227,12 +222,10 @@
         <div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
           <Trophy class="w-5 h-5" />
         </div>
-        <span>{i18n.isBangla ? "ইনসেন্টিভ ও বোনাস" : "Incentives & Bonuses"}</span>
+        <span>{t('incentives_bonuses')}</span>
       </h1>
       <p class="text-xs text-slate-500 mt-1">
-        {i18n.isBangla
-          ? "টার্গেট পূরণ করে তাৎক্ষণিক বোনাস সংগ্রহ করুন"
-          : "Complete delivery targets to earn and claim instant bonus payouts"}
+        {t('complete_delivery_targets_to_earn_and_claim_instan')}
       </p>
     </div>
 
@@ -244,7 +237,7 @@
       class="h-10 rounded-xl border-slate-200 text-xs font-bold gap-2 text-slate-700 bg-white hover:bg-slate-50 cursor-pointer self-start sm:self-auto"
     >
       <RefreshCw class="w-4 h-4 text-slate-500 {refreshing ? 'animate-spin' : ''}" />
-      <span>{i18n.isBangla ? "রিফ্রেশ" : "Refresh"}</span>
+      <span>{t('refresh')}</span>
     </Button>
   </div>
 
@@ -260,7 +253,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            {i18n.isBangla ? "সক্রিয় টার্গেট" : "Active Targets"}
+            {t('active_targets')}
           </span>
           <Target class="w-4 h-4 text-[#5B4DFF]" />
         </div>
@@ -272,7 +265,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            {i18n.isBangla ? "সম্পন্ন কুয়েস্ট" : "Completed Quests"}
+            {t('completed_quests')}
           </span>
           <CheckCircle2 class="w-4 h-4 text-emerald-500" />
         </div>
@@ -284,7 +277,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs {claimableBonus > 0 ? 'ring-2 ring-amber-200 bg-amber-50/30' : ''}">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            {i18n.isBangla ? "সংগ্রহযোগ্য বোনাস" : "Claimable Bonus"}
+            {t('claimable_bonus')}
           </span>
           <Sparkles class="w-4 h-4 text-amber-500" />
         </div>
@@ -296,7 +289,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            {i18n.isBangla ? "প্রাপ্ত বোনাস" : "Paid Bonus"}
+            {t('paid_bonus')}
           </span>
           <Wallet class="w-4 h-4 text-[#5B4DFF]" />
         </div>
@@ -340,14 +333,10 @@
       >
         <Trophy class="w-12 h-12 text-slate-300 mx-auto mb-3" />
         <p class="text-sm font-bold text-slate-600">
-          {i18n.isBangla
-            ? "এখন কোনো সক্রিয় ইনসেন্টিভ নেই"
-            : "No active incentives right now"}
+          {t('no_active_incentives_right_now')}
         </p>
         <p class="text-xs text-slate-400 mt-1">
-          {i18n.isBangla
-            ? "শীঘ্রই নতুন টার্গেট যুক্ত হবে"
-            : "New bonus targets will be available soon"}
+          {t('new_bonus_targets_will_be_available_soon')}
         </p>
       </div>
     {:else if filteredIncentives.length === 0}
@@ -356,9 +345,7 @@
       >
         <Target class="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
         <p class="text-sm font-bold text-slate-600">
-          {i18n.isBangla
-            ? "এই সময়সীমায় কোনো ইনসেন্টিভ নেই"
-            : "No incentives in this period"}
+          {t('no_incentives_in_this_period')}
         </p>
       </div>
     {:else}
@@ -429,9 +416,7 @@
                     : 'bg-amber-50 text-amber-700 border-amber-200'} text-[10px] font-bold"
                 >
                   {inc.is_completed
-                    ? i18n.isBangla
-                      ? "সম্পন্ন ✓"
-                      : "Completed ✓"
+                    ? t('completed')
                     : getPeriodLabel(inc.period)}
                 </Badge>
                 {#if inc.is_completed}
@@ -475,7 +460,7 @@
                   ? 'text-emerald-600'
                   : 'text-slate-900'}"
               >
-                {i18n.isBangla ? "বোনাস:" : "Bonus:"}
+                {t('bonus_133')}
                 {formatMoney(inc.bonus_amount)}
               </span>
             </div>
@@ -489,7 +474,7 @@
                 >
                   {#if claimingId === inc.id}
                     <Loader2 class="w-4 h-4 animate-spin" />
-                    <span>{i18n.isBangla ? "সংগ্রহ হচ্ছে..." : "Claiming..."}</span>
+                    <span>{t('claiming')}</span>
                   {:else}
                     <Gift class="w-4 h-4" />
                     <span>
@@ -505,7 +490,7 @@
                 class="flex items-center gap-2 text-xs text-emerald-600 font-semibold pt-0.5"
               >
                 <CheckCircle2 class="w-4 h-4" />
-                {i18n.isBangla ? "বোনাস প্রদান করা হয়েছে" : "Bonus credited"}
+                {t('bonus_credited')}
               </div>
             {/if}
           </div>

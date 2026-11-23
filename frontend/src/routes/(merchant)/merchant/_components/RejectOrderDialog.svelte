@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	/**
 	 * Replaces `window.prompt` for rejecting an order: reason chips + free text.
 	 * The reason is required (the customer sees it). `onconfirm` receives the final reason text.
@@ -21,11 +22,11 @@
 	} = $props();
 
 	const CHIPS = $derived([
-		tr('Item out of stock', 'আইটেম স্টকে নেই'),
-		tr('Kitchen too busy', 'কিচেনে অনেক চাপ'),
-		tr('Closing soon', 'দোকান বন্ধ হবে'),
-		tr('Cannot deliver to this address', 'এই ঠিকানায় ডেলিভারি সম্ভব নয়'),
-		tr('Customer asked to cancel', 'গ্রাহক বাতিল করতে বলেছেন')
+		t('item_out_of_stock'),
+		t('kitchen_too_busy'),
+		t('closing_soon'),
+		t('cannot_deliver_to_this_address'),
+		t('customer_asked_to_cancel')
 	]);
 
 	let text = $state('');
@@ -52,16 +53,16 @@
 	{busy}
 	tone="danger"
 	title={tr(`Reject order #${orderNumber}?`, `অর্ডার #${orderNumber} বাতিল করবেন?`)}
-	confirmLabel={tr('Reject order', 'অর্ডার বাতিল করুন')}
-	cancelLabel={tr('Keep order', 'অর্ডার রাখুন')}
+	confirmLabel={t('reject_order')}
+	cancelLabel={t('keep_order')}
 	confirmDisabled={reason.length === 0}
 	onconfirm={() => onconfirm(reason)}
 	{oncancel}
 >
 	<p class="text-slate-600 text-xs">
-		{tr('The customer will be told why. Pick a reason or write your own.', 'গ্রাহককে কারণ জানানো হবে। একটি কারণ বেছে নিন বা নিজে লিখুন।')}
+		{t('the_customer_will_be_told_why_pick_a_reason_or_wri')}
 	</p>
-	<div class="flex flex-wrap gap-2" role="group" aria-label={tr('Reject reasons', 'বাতিলের কারণ')}>
+	<div class="flex flex-wrap gap-2" role="group" aria-label={t('reject_reasons')}>
 		{#each CHIPS as c}
 			<button
 				type="button"
@@ -76,14 +77,14 @@
 		{/each}
 	</div>
 	<label class="block">
-		<span class="text-[11px] font-bold text-slate-500">{tr('Reason', 'কারণ')}</span>
+		<span class="text-[11px] font-bold text-slate-500">{t('minv_field_reason')}</span>
 		<textarea
 			data-autofocus
 			bind:value={text}
 			oninput={() => (chip = CHIPS.includes(text) ? text : null)}
 			rows="2"
 			maxlength="200"
-			placeholder={tr('Write a short reason…', 'সংক্ষেপে কারণ লিখুন…')}
+			placeholder={t('write_a_short_reason')}
 			class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400"
 		></textarea>
 	</label>

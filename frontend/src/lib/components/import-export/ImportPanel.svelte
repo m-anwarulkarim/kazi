@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import {
 		type Area,
 		type ImportDataset,
@@ -88,15 +88,15 @@
 		if (!f) return;
 		const name = f.name.toLowerCase();
 		if (!name.endsWith('.csv') && !name.endsWith('.xlsx')) {
-			fileProblem = bn ? 'শুধু .csv বা .xlsx ফাইল দেওয়া যাবে।' : 'Only .csv or .xlsx files are accepted.';
+			fileProblem = t('only_csv_or_xlsx_files_are_accepted');
 			return;
 		}
 		if (f.size > MAX_UPLOAD_BYTES) {
-			fileProblem = bn ? 'ফাইলটি ৫ MB এর বেশি বড়।' : 'The file is larger than 5 MB.';
+			fileProblem = t('the_file_is_larger_than_5_mb');
 			return;
 		}
 		if (f.size === 0) {
-			fileProblem = bn ? 'ফাইলটি খালি।' : 'The file is empty.';
+			fileProblem = t('the_file_is_empty');
 			return;
 		}
 		file = f;
@@ -154,8 +154,8 @@
 	function done() {
 		stopPolling();
 		onFinished?.();
-		if (job?.status === 'done') toast.success(bn ? 'ইমপোর্ট সম্পন্ন হয়েছে' : 'Import finished');
-		else toast.error(bn ? 'ইমপোর্ট ব্যর্থ হয়েছে' : 'Import failed');
+		if (job?.status === 'done') toast.success(t('import_finished'));
+		else toast.error(t('import_failed'));
 	}
 
 	async function confirm() {
@@ -192,7 +192,7 @@
 
 <section aria-labelledby="import-title" class="space-y-5">
 	<div>
-		<h2 id="import-title" class="text-sm font-black text-slate-900 dark:text-white">{bn ? 'কী ইমপোর্ট করবেন?' : 'What do you want to import?'}</h2>
+		<h2 id="import-title" class="text-sm font-black text-slate-900 dark:text-white">{t('what_do_you_want_to_import')}</h2>
 		<div class="mt-3 grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-labelledby="import-title">
 			{#each datasets as d (d.key)}
 				{@const Icon = icons[d.key] ?? FileText}
@@ -216,8 +216,8 @@
 		<div class="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
-					<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{bn ? 'ধাপ ১ · টেমপ্লেট' : 'Step 1 · Template'}</h3>
-					<p class="mt-1 text-xs text-slate-500">{bn ? 'টেমপ্লেটটি নামিয়ে সেটিতে তথ্য বসান। একই কোড/নাম আবার দিলে আগেরটি আপডেট হবে।' : 'Download the template and fill it in. The same code/name again updates the existing record.'}</p>
+					<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{t('step_1_template')}</h3>
+					<p class="mt-1 text-xs text-slate-500">{t('download_the_template_and_fill_it_in_the_same_code')}</p>
 				</div>
 				<div class="flex gap-2">
 					<button type="button" onclick={() => downloadTemplate('csv')} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText class="h-3.5 w-3.5" aria-hidden="true" />CSV</button>
@@ -225,18 +225,18 @@
 				</div>
 			</div>
 			<button type="button" onclick={() => (showColumns = !showColumns)} aria-expanded={showColumns} class="mt-3 inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#5B4DFF] focus:outline-none focus-visible:underline">
-				<Info class="h-3.5 w-3.5" aria-hidden="true" />{bn ? 'কলামগুলোর বিবরণ' : 'Column guide'}
+				<Info class="h-3.5 w-3.5" aria-hidden="true" />{t('column_guide')}
 				<ChevronDown class="h-3.5 w-3.5 transition {showColumns ? 'rotate-180' : ''}" aria-hidden="true" />
 			</button>
 			{#if showColumns}
 				<div class="mt-3 overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
 					<table class="w-full text-left text-xs">
-						<thead class="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:bg-slate-800/60"><tr><th class="px-3 py-2">{bn ? 'কলাম' : 'Column'}</th><th class="px-3 py-2">{bn ? 'আবশ্যক' : 'Required'}</th><th class="px-3 py-2">{bn ? 'বিবরণ' : 'Details'}</th><th class="px-3 py-2">{bn ? 'উদাহরণ' : 'Example'}</th></tr></thead>
+						<thead class="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:bg-slate-800/60"><tr><th class="px-3 py-2">{t('column')}</th><th class="px-3 py-2">{t('required')}</th><th class="px-3 py-2">{t('ref_btn_view')}</th><th class="px-3 py-2">{t('example')}</th></tr></thead>
 						<tbody>
 							{#each current.columns as c (c.name)}
 								<tr class="border-t border-slate-100 dark:border-slate-800">
 									<td class="px-3 py-2 font-mono font-bold">{c.name}</td>
-									<td class="px-3 py-2">{#if c.required}<span class="font-bold text-rose-600">{bn ? 'হ্যাঁ' : 'Yes'}</span>{:else}<span class="text-slate-400">{bn ? 'না' : 'No'}</span>{/if}</td>
+									<td class="px-3 py-2">{#if c.required}<span class="font-bold text-rose-600">{t('yes')}</span>{:else}<span class="text-slate-400">{t('no')}</span>{/if}</td>
 									<td class="px-3 py-2 text-slate-600 dark:text-slate-300">{colHelp(c)}</td>
 									<td class="px-3 py-2 font-mono text-slate-500">{c.example}</td>
 								</tr>
@@ -248,9 +248,9 @@
 		</div>
 
 		<div class="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-			<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{bn ? 'ধাপ ২ · ফাইল আপলোড' : 'Step 2 · Upload'}</h3>
+			<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{t('step_2_upload')}</h3>
 			{#if needsStore}
-				<div class="mt-3 max-w-md"><MerchantPicker bind:value={merchantId} required label={bn ? 'কোন স্টোরে ইমপোর্ট হবে' : 'Import into which store'} onchange={() => { preview = null; }} /></div>
+				<div class="mt-3 max-w-md"><MerchantPicker bind:value={merchantId} required label={t('import_into_which_store')} onchange={() => { preview = null; }} /></div>
 			{/if}
 			<input bind:this={fileInput} type="file" accept=".csv,.xlsx" class="sr-only" tabindex="-1" aria-hidden="true" onchange={(e) => acceptFile((e.currentTarget as HTMLInputElement).files?.[0])} />
 			<div
@@ -265,33 +265,33 @@
 						{#if file.name.toLowerCase().endsWith('.xlsx')}<FileSpreadsheet class="h-4 w-4 text-emerald-600" aria-hidden="true" />{:else}<FileText class="h-4 w-4 text-slate-500" aria-hidden="true" />{/if}
 						<span class="max-w-[16rem] truncate">{file.name}</span>
 						<span class="text-xs text-slate-400">{(file.size / 1024).toFixed(0)} KB</span>
-						<button type="button" onclick={resetFlow} disabled={running} class="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] disabled:opacity-40" aria-label={bn ? 'ফাইল সরান' : 'Remove file'}><X class="h-3.5 w-3.5" aria-hidden="true" /></button>
+						<button type="button" onclick={resetFlow} disabled={running} class="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] disabled:opacity-40" aria-label={t('remove_file')}><X class="h-3.5 w-3.5" aria-hidden="true" /></button>
 					</div>
 				{:else}
 					<Upload class="h-6 w-6 text-slate-400" aria-hidden="true" />
-					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">{bn ? 'ফাইলটি এখানে ছেড়ে দিন' : 'Drop your file here'}</p>
-					<p class="text-xs text-slate-500">{bn ? '.csv বা .xlsx · সর্বোচ্চ ৫ MB · ১০,০০০ সারি' : '.csv or .xlsx · max 5 MB · up to 10,000 rows'}</p>
-					<button type="button" onclick={() => fileInput?.click()} class="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{bn ? 'ফাইল বেছে নিন' : 'Choose a file'}</button>
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">{t('drop_your_file_here')}</p>
+					<p class="text-xs text-slate-500">{t('csv_or_xlsx_max_5_mb_up_to_10000_rows')}</p>
+					<button type="button" onclick={() => fileInput?.click()} class="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{t('choose_a_file')}</button>
 				{/if}
 			</div>
 			{#if fileProblem}<p class="mt-3 flex items-start gap-1.5 text-xs font-semibold text-rose-600" role="alert"><AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{fileProblem}</p>{/if}
 			<div class="mt-4 flex justify-end">
 				<button type="button" onclick={check} disabled={!canCheck || running} class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-black text-white transition hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900">
 					{#if previewing}<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{:else}<CheckCircle2 class="h-4 w-4" aria-hidden="true" />{/if}
-					{bn ? 'ফাইল যাচাই করুন' : 'Check file'}
+					{t('check_file')}
 				</button>
 			</div>
 		</div>
 
 		{#if preview}
 			<div class="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" aria-live="polite">
-				<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{bn ? 'ধাপ ৩ · পর্যালোচনা' : 'Step 3 · Review'}</h3>
+				<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{t('step_3_review')}</h3>
 				<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
 					{#each [
-						{ l: bn ? 'মোট সারি' : 'Total rows', v: preview.total, c: 'text-slate-900 dark:text-white' },
-						{ l: bn ? 'নতুন হবে' : 'New', v: preview.create, c: 'text-emerald-600' },
-						{ l: bn ? 'আপডেট হবে' : 'Updates', v: preview.update, c: 'text-[#5B4DFF]' },
-						{ l: bn ? 'ত্রুটিপূর্ণ সারি' : 'Rows with errors', v: preview.invalid, c: preview.invalid ? 'text-rose-600' : 'text-slate-400' }
+						{ l: t('total_rows'), v: preview.total, c: 'text-slate-900 dark:text-white' },
+						{ l: t('new_3'), v: preview.create, c: 'text-emerald-600' },
+						{ l: t('updates'), v: preview.update, c: 'text-[#5B4DFF]' },
+						{ l: t('rows_with_errors'), v: preview.invalid, c: preview.invalid ? 'text-rose-600' : 'text-slate-400' }
 					] as s (s.l)}
 						<div class="rounded-2xl bg-slate-50 px-4 py-3 dark:bg-slate-800/60"><p class="text-[11px] font-bold text-slate-500">{s.l}</p><p class="text-xl font-black {s.c}">{s.v.toLocaleString(bn ? 'bn-BD' : 'en-US')}</p></div>
 					{/each}

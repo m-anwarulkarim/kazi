@@ -5,7 +5,7 @@
 	import { normalizeStatus } from '$lib/utils';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Card } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -79,7 +79,7 @@
 			if (res.success && res.data && res.data.items && res.data.items.length > 0) {
 				cart.clear();
 				const restId = res.data.restaurant_id;
-				const restName = res.data.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant');
+				const restName = res.data.merchant_name || (t('restaurant'));
 				for (const itm of res.data.items) {
 					cart.addItem(
 						restId,
@@ -89,13 +89,13 @@
 						[]
 					);
 				}
-				toast.success(i18n.isBangla ? 'আগের অর্ডারের সব আইটেম কার্টে যোগ হয়েছে!' : 'All items from your previous order added to cart!');
+				toast.success(t('all_items_from_your_previous_order_added_to_cart'));
 				goto('/cart');
 			} else {
-				toast.error(i18n.isBangla ? 'এই অর্ডারের আইটেমগুলো কার্টে যোগ করা যায়নি' : 'Could not add items from this order to cart');
+				toast.error(t('could_not_add_items_from_this_order_to_cart'));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'রি-অর্ডার করতে সমস্যা হয়েছে' : 'Failed to reorder');
+			toast.error(t('failed_to_reorder'));
 		} finally {
 			reorderingId = null;
 		}
@@ -105,21 +105,21 @@
 		const bn = i18n.isBangla;
 		switch (status) {
 			case 'PLACED':
-				return { label: bn ? 'অর্ডার প্রাপ্ত' : 'Order Placed', class: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+				return { label: t('order_placed'), class: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
 			case 'ACCEPTED_BY_RESTAURANT':
-				return { label: bn ? 'কিচেনে গৃহীত' : 'Accepted', class: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
+				return { label: t('accepted'), class: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
 			case 'PREPARING':
-				return { label: bn ? 'রান্না চলছে' : 'Preparing', class: 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800 animate-pulse' };
+				return { label: t('status_preparing'), class: 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800 animate-pulse' };
 			case 'READY_FOR_PICKUP':
-				return { label: bn ? 'পিকআপের জন্য তৈরি' : 'Ready for Pickup', class: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' };
+				return { label: t('status_ready'), class: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' };
 			case 'RIDER_ASSIGNED':
-				return { label: bn ? 'রাইডার প্রস্তুত' : 'Rider Assigned', class: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800' };
+				return { label: t('status_rider_assigned'), class: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800' };
 			case 'PICKED_UP':
-				return { label: bn ? 'অন দ্য ওয়ে' : 'On the Way', class: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+				return { label: t('on_the_way_26'), class: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
 			case 'DELIVERED':
-				return { label: bn ? 'ডেলিভারি সম্পন্ন' : 'Delivered', class: 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-800' };
+				return { label: t('status_delivered'), class: 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border-green-200 dark:border-green-800' };
 			case 'CANCELLED':
-				return { label: bn ? 'বাতিলকৃত' : 'Cancelled', class: 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
+				return { label: t('status_cancelled'), class: 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
 			default:
 				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
@@ -138,17 +138,17 @@
 			if (res.success && Array.isArray(res.data)) {
 				orders = res.data.map((o) => ({ ...o, status: normalizeStatus(o.status) }));
 				if (showToast) {
-					toast.success(i18n.isBangla ? 'অর্ডার তালিকা রিফ্রেশ সম্পন্ন' : 'Orders refreshed');
+					toast.success(t('orders_refreshed'));
 				}
 			} else {
 				if (res.error?.toLowerCase().includes('unauthorized') || res.message?.toLowerCase().includes('authorization')) {
 					auth.logout();
 				} else {
-					error = res.error || res.message || (i18n.isBangla ? 'অর্ডার হিস্ট্রি লোড করা সম্ভব হয়নি' : 'Failed to load order history');
+					error = res.error || res.message || (t('failed_to_load_order_history'));
 				}
 			}
 		} catch {
-			error = i18n.isBangla ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error';
+			error = t('server_connection_error');
 		} finally {
 			loading = false;
 		}
@@ -156,7 +156,7 @@
 
 	async function handleLogin() {
 		if (!loginPhone.trim() || !loginPassword.trim()) {
-			toast.error(i18n.isBangla ? 'ফোন নম্বর ও পাসওয়ার্ড লিখুন' : 'Please enter your phone number and password');
+			toast.error(t('please_enter_your_phone_number_and_password'));
 			return;
 		}
 
@@ -164,13 +164,13 @@
 		try {
 			const res = await auth.login(loginPhone.trim(), loginPassword.trim());
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'সফলভাবে লগইন হয়েছে!' : 'Signed in successfully!');
+				toast.success(t('signed_in_successfully'));
 				await fetchOrders();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'লগইন ব্যর্থ হয়েছে' : 'Sign in failed'));
+				toast.error(res.error || (t('sign_in_failed')));
 			}
 		} catch (err: any) {
-			toast.error(err.message || (i18n.isBangla ? 'লগইন সার্ভার এরর' : 'Sign in server error'));
+			toast.error(err.message || (t('sign_in_server_error')));
 		} finally {
 			isLoggingIn = false;
 		}
@@ -180,14 +180,14 @@
 		removeCurrentPushToken().catch(() => {});
 		auth.logout();
 		orders = [];
-		toast.info(i18n.isBangla ? 'লগআউট সফল হয়েছে' : 'Signed out successfully');
+		toast.info(t('signed_out_successfully'));
 	}
 
 	function handleTrackGuestOrder(e: SubmitEvent) {
 		e.preventDefault();
 		const trimmed = guestOrderInput.trim().replace(/^#/, '');
 		if (!trimmed) {
-			toast.error(i18n.isBangla ? 'দয়া করে অর্ডার নম্বর বা আইডি লিখুন' : 'Please enter an order number or ID');
+			toast.error(t('please_enter_an_order_number_or_id'));
 			return;
 		}
 		goto(`/orders/track/${encodeURIComponent(trimmed)}`);
@@ -216,7 +216,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'আমার অর্ডারসমূহ' : 'My Orders'} | KAZI SuperApp</title>
+	<title>{t('my_orders')} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
@@ -232,10 +232,10 @@
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<ShoppingBag class="w-6 h-6 text-[#00EB79]" />
-						<span>{i18n.isBangla ? 'আমার অর্ডারসমূহ' : 'My Orders'}</span>
+						<span>{t('my_orders')}</span>
 					</h1>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'আপনার সাম্প্রতিক এবং অতীতের সকল অর্ডারের তালিকা ও লাইভ ট্র্যাকিং' : 'View your active and past orders with live tracking'}
+						{t('view_your_active_and_past_orders_with_live_trackin')}
 					</p>
 				</div>
 			</div>
@@ -250,7 +250,7 @@
 						disabled={loading}
 					>
 						<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#00EB79]' : ''}" />
-						<span class="text-xs hidden sm:inline">{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+						<span class="text-xs hidden sm:inline">{t('refresh')}</span>
 					</Button>
 					<Button
 						variant="outline"
@@ -259,7 +259,7 @@
 						onclick={handleLogout}
 					>
 						<LogOut class="w-3.5 h-3.5" />
-						<span class="text-xs hidden sm:inline">{i18n.isBangla ? 'লগআউট' : 'Sign Out'}</span>
+						<span class="text-xs hidden sm:inline">{t('sign_out')}</span>
 					</Button>
 				</div>
 			{/if}
@@ -270,7 +270,7 @@
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<div class="w-10 h-10 border-4 border-[#00EB79] border-t-transparent rounded-full animate-spin"></div>
 					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">
-						{i18n.isBangla ? 'অর্ডার লোড হচ্ছে...' : 'Loading orders...'}
+						{t('loading_orders')}
 					</p>
 				</div>
 			</Card>
@@ -283,10 +283,10 @@
 						</div>
 						<div>
 							<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight">
-								{i18n.isBangla ? 'আপনার অর্ডার দেখতে লগইন করুন' : 'Sign in to view your orders'}
+								{t('sign_in_to_view_your_orders')}
 							</h2>
 							<p class="text-xs text-slate-500 dark:text-slate-400">
-								{i18n.isBangla ? 'মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে আপনার অর্ডার হিস্টোরি দেখুন' : 'Enter your phone number and password to access order history'}
+								{t('enter_your_phone_number_and_password_to_access_ord')}
 							</p>
 						</div>
 					</div>
@@ -294,7 +294,7 @@
 					<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4 pt-2">
 						<div>
 							<label for="order-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-								{i18n.isBangla ? 'ফোন নম্বর' : 'Phone Number'}
+								{t('phone')}
 							</label>
 							<div class="relative">
 								<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -310,7 +310,7 @@
 
 						<div>
 							<label for="order-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-								{i18n.isBangla ? 'পাসওয়ার্ড' : 'Password'}
+								{t('password')}
 							</label>
 							<div class="relative">
 								<Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -318,7 +318,7 @@
 									id="order-pass"
 									type="password"
 									bind:value={loginPassword}
-									placeholder={i18n.isBangla ? 'পাসওয়ার্ড লিখুন' : 'Enter password'}
+									placeholder={t('enter_password')}
 									class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#00EB79]"
 								/>
 							</div>
@@ -331,9 +331,9 @@
 						>
 							{#if isLoggingIn}
 								<RotateCw class="w-4 h-4 animate-spin" />
-								<span>{i18n.isBangla ? 'লগইন হচ্ছে...' : 'Signing in...'}</span>
+								<span>{t('signing_in')}</span>
 							{:else}
-								<span>{i18n.isBangla ? 'লগইন করে অর্ডার দেখুন' : 'Sign In & View Orders'}</span>
+								<span>{t('sign_in_view_orders')}</span>
 								<ArrowRight class="w-4 h-4" />
 							{/if}
 						</Button>
@@ -347,12 +347,10 @@
 						</div>
 						<div>
 							<h3 class="text-base font-black tracking-tight">
-								{i18n.isBangla ? 'লগইন ছাড়াই অর্ডার ট্র্যাক করুন' : 'Track Order Without Signing In'}
+								{t('track_order_without_signing_in')}
 							</h3>
 							<p class="text-xs text-slate-300 mt-1">
-								{i18n.isBangla
-									? 'আপনার এসএমএস বা নোটিফিকেশনে পাওয়া অর্ডার নম্বর দিয়ে সরাসরি ডেলিভারির লাইভ অবস্থান দেখুন।'
-									: 'Enter your order number from SMS or notifications to track live delivery status.'}
+								{t('enter_your_order_number_from_sms_or_notifications')}
 							</p>
 						</div>
 					</div>
@@ -360,13 +358,13 @@
 					<form onsubmit={handleTrackGuestOrder} class="space-y-3">
 						<div>
 							<label for="guest-order-no" class="block text-[11px] font-semibold text-slate-300 mb-1">
-								{i18n.isBangla ? 'অর্ডার নম্বর বা আইডি' : 'Order Number or ID'}
+								{t('order_number_or_id')}
 							</label>
 							<input
 								id="guest-order-no"
 								type="text"
 								bind:value={guestOrderInput}
-								placeholder={i18n.isBangla ? 'যেমন: ORD-20261115-001 বা 1' : 'e.g. ORD-20261115-001'}
+								placeholder={t('eg_ord20261115001')}
 								class="w-full px-3.5 py-2.5 bg-white/10 border border-white/20 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-violet-400"
 							/>
 						</div>
@@ -375,14 +373,14 @@
 							type="submit"
 							class="w-full bg-white dark:bg-slate-900 hover:bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl h-10 text-xs font-bold gap-1.5 shadow-sm"
 						>
-							<span>{i18n.isBangla ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</span>
+							<span>{t('track_order')}</span>
 							<ArrowRight class="w-3.5 h-3.5" />
 						</Button>
 					</form>
 
 					<div class="text-[11px] text-slate-400 flex items-center gap-1.5 pt-2 border-t border-white/10">
 						<PackageCheck class="w-4 h-4 text-emerald-400 shrink-0" />
-						<span>{i18n.isBangla ? 'রাইডারের লাইভ জিপিএস লোকেশন ও ডেলিভারি ওটিপি ট্র্যাক করুন' : 'Track live rider GPS location & delivery OTP'}</span>
+						<span>{t('track_live_rider_gps_location_delivery_otp')}</span>
 					</div>
 				</div>
 			</div>
@@ -396,7 +394,7 @@
 						class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9 gap-1.5"
 					>
 						<RotateCw class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'পুনরায় চেষ্টা করুন' : 'Try Again'}</span>
+						<span>{t('try_again_95')}</span>
 					</Button>
 				</div>
 			</Card>
@@ -410,7 +408,7 @@
 						<div class="flex items-center gap-2">
 							<span class="text-sm font-bold text-slate-900 dark:text-white">{auth.user?.full_name || 'Asif Ahmed'}</span>
 							<Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] px-1.5 py-0">
-								{i18n.isBangla ? 'ভেরিফাইড কাস্টমার' : 'Verified Customer'}
+								{t('verified_customer')}
 							</Badge>
 						</div>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
@@ -422,7 +420,7 @@
 
 				<div class="flex items-center gap-3">
 					<div class="text-right">
-						<span class="text-[11px] text-slate-400">{i18n.isBangla ? 'অর্ডারের সংখ্যা' : 'Total Orders'}</span>
+						<span class="text-[11px] text-slate-400">{t('ord_detail_total_orders')}</span>
 						<p class="text-sm font-black text-[#00EB79]">
 							{i18n.isBangla ? `${orders.length}টি অর্ডার` : `${orders.length} orders`}
 						</p>
@@ -467,17 +465,15 @@
 						<ShoppingBag class="w-12 h-12 text-slate-300" />
 						<p class="text-base font-bold text-slate-800 dark:text-white">
 							{selectedTab === 'ALL'
-								? (i18n.isBangla ? 'এখনো কোনো অর্ডার করেননি' : 'No orders yet')
-								: (i18n.isBangla ? 'এই ক্যাটাগরিতে কোনো অর্ডার পাওয়া যায়নি' : 'No orders found in this category')}
+								? (t('no_orders_yet'))
+								: (t('no_orders_found_in_this_category'))}
 						</p>
 						<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-							{i18n.isBangla
-								? 'আপনার পছন্দের রেস্তোরাঁ থেকে সুস্বাদু খাবার অথবা টার্বো মার্ট থেকে গ্রোসারি অর্ডার করুন।'
-								: 'Order delicious food from your favorite restaurants or groceries from Turbo Mart.'}
+							{t('order_delicious_food_from_your_favorite_restaurant')}
 						</p>
 						<a href="/">
 							<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9 mt-2">
-								{i18n.isBangla ? 'মেনু ব্রাউজ করুন' : 'Browse Menu'}
+								{t('browse_menu')}
 							</Button>
 						</a>
 					</div>
@@ -503,7 +499,7 @@
 
 									<div class="flex items-center gap-3">
 										<div class="text-right">
-											<span class="text-xs text-slate-400">{i18n.isBangla ? 'সর্বমোট' : 'Total'}</span>
+											<span class="text-xs text-slate-400">{t('total')}</span>
 											<p class="text-base font-black text-[#00EB79] font-mono">৳{ord.grand_total}</p>
 										</div>
 
@@ -515,12 +511,12 @@
 											class="rounded-xl text-xs h-9 border-violet-200 text-[#00EB79] hover:bg-violet-50 font-bold cursor-pointer"
 										>
 											<RotateCw class="w-3.5 h-3.5 mr-1 {reorderingId === ord.id ? 'animate-spin' : ''}" />
-											{i18n.isBangla ? 'রি-অর্ডার' : 'Reorder'}
+											{t('reorder')}
 										</Button>
 
 										<a href="/orders/track/{ord.id}">
 											<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9 gap-1.5 shadow-xs">
-												<span>{i18n.isBangla ? 'ট্র্যাক করুন' : 'Track'}</span>
+												<span>{t('track')}</span>
 												<ArrowRight class="w-3.5 h-3.5" />
 											</Button>
 										</a>
@@ -543,7 +539,7 @@
 												</p>
 											{/if}
 										{:else}
-											<p class="text-xs text-slate-500 italic">{i18n.isBangla ? 'অর্ডারের আইটেম বিস্তারিত' : 'Order item details'}</p>
+											<p class="text-xs text-slate-500 italic">{t('order_item_details')}</p>
 										{/if}
 									</div>
 

@@ -1,6 +1,6 @@
 import { ApiError } from '$lib/api';
 import { DispatchHttpError } from './http';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
 import type { DhakaPreset, DispatchDriver } from './types';
 import { DHAKA_PRESETS } from './types';
@@ -83,12 +83,12 @@ export function driverCapacityLabel(d: { active_total?: number; active_orders?: 
 
 export function driverOptionLabel(d: DispatchDriver): string {
 	const statusBadge = d.status === 'online' 
-		? (i18n.isBangla ? '● অনলাইন' : '● Online') 
+		? (t('online_42')) 
 		: d.status === 'busy' 
-			? (i18n.isBangla ? '● ব্যস্ত' : '● Busy') 
-			: (i18n.isBangla ? '○ অফলাইন' : '○ Offline');
+			? (t('busy')) 
+			: (t('offline_43'));
 	const plate = d.vehicle_number ? ' · ' + d.vehicle_number : '';
-	const capStr = ' [' + (i18n.isBangla ? 'ক্যাপাসিটি: ' : 'Cap: ') + driverCapacityLabel(d) + ']';
+	const capStr = ' [' + (t('cap_44')) + driverCapacityLabel(d) + ']';
 	return statusBadge + ' | ' + d.full_name + ' (' + d.vehicle_type + plate + ')' + capStr + ' · ★' + Number(d.rating_avg || 5).toFixed(1);
 }
 
@@ -97,7 +97,7 @@ export function timeAgo(iso?: string, referenceMs = clock.now): string {
 	const ts = Date.parse(iso);
 	if (!Number.isFinite(ts)) return '';
 	const diffSec = Math.max(0, Math.floor((referenceMs - ts) / 1000));
-	if (diffSec < 60) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+	if (diffSec < 60) return t('admin_courier_just_now');
 	const diffMin = Math.floor(diffSec / 60);
 	if (diffMin < 60) return i18n.isBangla ? `${formatDigits(diffMin)} মি. আগে` : `${diffMin}m ago`;
 	const diffHr = Math.floor(diffMin / 60);
@@ -146,8 +146,8 @@ export function driverStatusColor(status?: string): string {
 
 export function locationAgeLabel(sec?: number | null): string {
 	const isBn = i18n.isBangla;
-	if (sec === null || sec === undefined || !Number.isFinite(sec)) return isBn ? 'লোকেশন নেই' : 'no location';
-	if (sec < 60) return isBn ? 'এইমাত্র' : 'just now';
+	if (sec === null || sec === undefined || !Number.isFinite(sec)) return t('no_location_45');
+	if (sec < 60) return t('just_now');
 	const min = Math.floor(sec / 60);
 	if (min < 60) return isBn ? `${formatDigits(min)} মি. আগে` : `${min}m ago`;
 	const hr = Math.floor(min / 60);
@@ -157,7 +157,7 @@ export function locationAgeLabel(sec?: number | null): string {
 
 export function formatWaiting(min: number): string {
 	const isBn = i18n.isBangla;
-	const text = min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min} ${isBn ? 'মিনিট' : 'min'}`;
+	const text = min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min} ${t('min')}`;
 	return isBn
 		? `${formatDigits(min >= 60 ? `${Math.floor(min / 60)} ঘণ্টা ${min % 60} মি.` : `${min} মিনিট`)} ধরে অপেক্ষায়`
 		: `waiting ${text}`;
@@ -165,7 +165,7 @@ export function formatWaiting(min: number): string {
 
 export function driverStatusLabel(status?: string): string {
 	const st = (status || '').toLowerCase();
-	if (st === 'online') return i18n.isBangla ? 'অনলাইন' : 'Online';
-	if (st === 'busy') return i18n.isBangla ? 'ব্যস্ত' : 'Busy';
-	return i18n.isBangla ? 'অফলাইন' : 'Offline';
+	if (st === 'online') return t('online');
+	if (st === 'busy') return t('admin_call_busy');
+	return t('offline');
 }

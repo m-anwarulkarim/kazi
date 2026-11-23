@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowRight, Search } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -28,12 +29,12 @@
 								<span>{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ ফলাফল দেখুন` : `View all results for "${searchQuery}"`}</span>
 							</div>
 							<p class="text-[10px] text-slate-500 dark:text-slate-400">
-								{i18n.isBangla ? 'ক্লিক করলে বিস্তারিত মেনু ও ফলাফল পেজে নিয়ে যাবে' : 'Click to open full results page'}
+								{t('click_to_open_full_results_page')}
 							</p>
 						</div>
 					</div>
 					<div class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00EB79] text-[#081C15] font-black text-xs shrink-0 shadow-2xs group-hover:bg-[#00d66c] transition-colors">
-						<span>{i18n.isBangla ? 'যান' : 'Go'}</span>
+						<span>{t('go')}</span>
 						<ArrowRight class="w-3.5 h-3.5" />
 					</div>
 				</button>

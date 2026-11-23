@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { merchantStore, featureForPath, type Feature } from "./merchant/_lib/merchant.svelte";
   import { sound } from "./merchant/_lib/sound.svelte";
   import { errorText } from "./merchant/_lib/format";
@@ -133,10 +133,10 @@
   const roleLabel = $derived(
     {
       owner: t("merchant_manager"),
-      manager: i18n.isBangla ? "ম্যানেজার" : "Manager",
-      cashier: i18n.isBangla ? "ক্যাশিয়ার" : "Cashier",
-      kitchen: i18n.isBangla ? "কিচেন স্টাফ" : "Kitchen staff",
-      staff: i18n.isBangla ? "স্টাফ" : "Staff",
+      manager: t('manager'),
+      cashier: t('cashier'),
+      kitchen: t('kitchen_staff'),
+      staff: t('staff'),
     }[merchantStore.role],
   );
   let mobileMenuOpen = $state(false);
@@ -166,130 +166,130 @@
 
   const ALL_NAV_ITEMS = $derived([
     {
-      title: i18n.isBangla ? "লাইভ কিচেন" : "Live KDS",
+      title: t('live_kds'),
       href: "/merchant",
       feature: "dashboard" as Feature,
       icon: CookingPot,
-      badge: i18n.isBangla ? "লাইভ" : "Live",
+      badge: t('live'),
     },
     {
-      title: i18n.isBangla ? "কানবান কিচেন বোর্ড" : "Kanban KDS",
+      title: t('kanban_kds'),
       href: "/merchant/kds",
       feature: "kds" as Feature,
       icon: CookingPot,
       badge: "KDS",
     },
     {
-      title: i18n.isBangla ? "অর্ডার হিস্টোরি" : "Order History",
+      title: t('order_history'),
       href: "/merchant/orders",
       feature: "orders" as Feature,
       icon: ShoppingBag,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "রাইডার বুক করুন" : "Book KAZI Rider",
+      title: t('book_kazi_rider'),
       href: "/merchant/book-rider",
       feature: "book_rider" as Feature,
       icon: Bike,
-      badge: i18n.isBangla ? "এক্সপ্রেস" : "Express",
+      badge: t('express'),
     },
     {
-      title: i18n.isBangla ? "মেনু ও স্টক" : "Menu & Stock",
+      title: t('menu_and_stock'),
       href: "/merchant/menu",
       feature: "menu" as Feature,
       icon: UtensilsCrossed,
-      badge: i18n.isBangla ? "সক্রিয়" : "Active",
+      badge: t('active'),
     },
     {
-      title: i18n.isBangla ? "অ্যানালিটিক্স" : "Analytics",
+      title: t('analytics'),
       href: "/merchant/analytics",
       feature: "analytics" as Feature,
       icon: BarChart3,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "স্পন্সরড অ্যাডস" : "Sponsored Ads",
+      title: t('sponsored_ads'),
       href: "/merchant/ads",
       feature: "ads" as Feature,
       icon: Tag,
       badge: "ROAS",
     },
     {
-      title: i18n.isBangla ? "এআই কো-পাইলট" : "AI Copilot",
+      title: t('ai_copilot'),
       href: "/merchant/ai-copilot",
       feature: "copilot" as Feature,
       icon: Sparkles,
       badge: "AI",
     },
     {
-      title: i18n.isBangla ? "পেআউট" : "Payouts",
+      title: t('payouts'),
       href: "/merchant/payouts",
       feature: "payouts" as Feature,
       icon: Wallet,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "ইনভেন্টরি" : "Inventory",
+      title: t('inventory'),
       href: "/merchant/inventory",
       feature: "inventory" as Feature,
       icon: Package,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "প্রমোশন" : "Promotions",
+      title: t('promotions'),
       href: "/merchant/promotions",
       feature: "promotions" as Feature,
       icon: Tag,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "রিভিউ" : "Reviews",
+      title: t('reviews'),
       href: "/merchant/reviews",
       feature: "reviews" as Feature,
       icon: Star,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "স্টাফ" : "Staff",
+      title: t('staff'),
       href: "/merchant/staff",
       feature: "staff" as Feature,
       icon: Users,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "ইমপোর্ট / এক্সপোর্ট" : "Import / Export",
+      title: t('import_export'),
       href: "/merchant/import-export",
       feature: "import_export" as Feature,
       icon: ArrowLeftRight,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "অনবোর্ডিং" : "Onboarding",
+      title: t('onboarding'),
       href: "/merchant/onboarding",
       feature: "onboarding" as Feature,
       icon: ClipboardCheck,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "স্টোর সেটিংস" : "Store Settings",
+      title: t('store_settings'),
       href: "/merchant/settings",
       feature: "settings" as Feature,
       icon: Settings,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "পার্টনার সাপোর্ট" : "Partner Support",
+      title: t('partner_support'),
       href: "/merchant/support",
       feature: "support" as Feature,
       icon: ClipboardCheck,
       badge: "",
     },
     {
-      title: i18n.isBangla ? "টিউটোরিয়াল একাডেমি" : "Video Academy",
+      title: t('video_academy'),
       href: "/merchant/tutorials",
       feature: "tutorials" as Feature,
       icon: Video,
-      badge: i18n.isBangla ? "নতুন" : "NEW",
+      badge: t('new'),
     },
   ]);
 
@@ -314,24 +314,23 @@
   // Staff role guard: send e.g. kitchen staff away from pages they may not use.
   $effect(() => {
     if (!authChecked || isLoginPage || isOnboardingPage || !merchantStore.loaded) return;
-    const feature = featureForPath(page.url.pathname);
-    if (feature && !merchantStore.canAccess(feature)) {
-      toast.error(
-        i18n.isBangla
-          ? "এই পেজ দেখার অনুমতি আপনার নেই"
-          : "You do not have access to this page",
-      );
-      goto("/merchant", { replaceState: true });
-    }
+    const path = page.url.pathname;
+    const feature = featureForPath(path);
+    untrack(() => {
+      if (feature && !merchantStore.canAccess(feature) && path !== "/merchant") {
+        toast.error(
+          t('you_do_not_have_access_to_this_page'),
+        );
+        goto("/merchant", { replaceState: true });
+      }
+    });
   });
 
   async function toggleBusyMode() {
     const profile = merchantStore.profile;
     if (!profile) {
       toast.error(
-        i18n.isBangla
-          ? "রেস্তোরাঁর তথ্য এখনো লোড হয়নি"
-          : "Restaurant data is still loading",
+        t('restaurant_data_is_still_loading'),
       );
       return;
     }
@@ -343,24 +342,18 @@
       merchantStore.patch({ is_busy: nextState });
       if (nextState) {
         toast.warning(
-          i18n.isBangla
-            ? "রাশ মোড চালু: গ্রাহকরা আপনার স্টোরে “প্রায় +১৫ মিনিট” ব্যস্ততার ব্যাজ দেখবেন এবং ডেলিভারি সময় ১৫ মিনিট বেশি দেখাবে।"
-            : "Rush mode ON: customers will see a “Busy — about +15 min” badge on your store and delivery estimates get 15 extra minutes.",
+          t('rush_mode_on_customers_will_see_a_busy_about_15_mi'),
         );
       } else {
         toast.success(
-          i18n.isBangla
-            ? "স্বাভাবিক মোড: ব্যস্ততার ব্যাজ ও অতিরিক্ত ১৫ মিনিট সরানো হয়েছে"
-            : "Normal mode: the busy badge and the extra 15 minutes are removed",
+          t('normal_mode_the_busy_badge_and_the_extra_15_minute'),
         );
       }
     } catch (e) {
       toast.error(
         errorText(
           e,
-          i18n.isBangla
-            ? "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে"
-            : "Failed to update status",
+          t('failed_to_update_status'),
         ),
       );
     } finally {
@@ -372,9 +365,7 @@
     merchantStore.reset();
     auth.logout();
     toast.success(
-      i18n.isBangla
-        ? "সফলভাবে কিচেন পোর্টাল থেকে লগআউট হয়েছে"
-        : "Signed out from Merchant Portal",
+      t('signed_out_from_merchant_portal'),
     );
     goto("/merchant/login");
   }
@@ -429,14 +420,14 @@
         </div>
         <div>
           <span class="font-black text-slate-900 tracking-tight text-sm">KAZI MERCHANT ONBOARDING</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রেস্তোরাঁ ও কিচেন পার্টনার আবেদন পোর্টাল' : 'Merchant & Kitchen Partner Onboarding'}</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{t('merchant_kitchen_partner_onboarding')}</span>
         </div>
       </a>
       <div class="flex items-center gap-3">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
-          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+          {t('logout')}
         </Button>
       </div>
     </header>
@@ -453,14 +444,14 @@
         </div>
         <div>
           <span class="font-black text-slate-900 tracking-tight text-sm">KAZI MERCHANT PORTAL</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রেস্তোরাঁ ও কিচেন পার্টনার পোর্টাল' : 'Merchant & Kitchen Partner Portal'}</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{t('merchant_kitchen_partner_portal')}</span>
         </div>
       </a>
       <div class="flex items-center gap-3">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
-          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+          {t('logout')}
         </Button>
       </div>
     </header>
@@ -471,12 +462,10 @@
         </div>
         <div class="space-y-2">
           <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            {i18n.isBangla ? 'মার্চেন্ট পার্টনার হতে আবেদন করুন' : 'Apply to become a merchant partner'}
+            {t('apply_to_become_a_merchant_partner')}
           </h1>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {i18n.isBangla
-              ? 'আপনার অ্যাকাউন্টটি বর্তমানে সাধারণ গ্রাহক হিসেবে সক্রিয়। রেস্তোরাঁ ও কিচেন পরিচালনা করতে মার্চেন্ট অনবোর্ডিং আবেদন সম্পন্ন করুন।'
-              : 'You are currently logged in as a customer. To access the merchant portal and management tools, please apply to become a merchant partner.'}
+            {t('you_are_currently_logged_in_as_a_customer_to_acces')}
           </p>
         </div>
         <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -485,13 +474,13 @@
             class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
           >
             <Store class="w-4 h-4" />
-            <span>{i18n.isBangla ? 'মার্চেন্ট আবেদন ফরম খুলুন' : 'Apply to become a merchant'}</span>
+            <span>{t('apply_to_become_a_merchant')}</span>
           </a>
           <a
             href="/"
             class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
           >
-            <span>{i18n.isBangla ? 'মূল সাইটে ফিরুন' : 'Back to Home'}</span>
+            <span>{t('back_to_home')}</span>
           </a>
         </div>
       </div>
@@ -542,7 +531,7 @@
               size="icon"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100"
               onclick={() => (mobileMenuOpen = false)}
-              aria-label={i18n.isBangla ? "মেনু বন্ধ করুন" : "Close menu"}
+              aria-label={t('close_menu')}
             >
               <X class="w-4 h-4" />
             </Button>
@@ -620,7 +609,7 @@
             type="button"
             onclick={() => (mobileMenuOpen = true)}
             class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-            aria-label={i18n.isBangla ? "মেনু খুলুন" : "Open menu"}
+            aria-label={t('open_menu')}
           >
             <MenuIcon class="w-4 h-4" />
           </button>
@@ -643,9 +632,7 @@
             type="button"
             onclick={() =>
               toast.info(
-                i18n.isBangla
-                  ? "মার্চেন্ট হেল্পলাইন: ১৬২১৬"
-                  : "Merchant Helpline: 16216",
+                t('merchant_helpline_16216'),
               )}
             class="w-10 h-10 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all cursor-pointer"
             title={t("admin_support")}
@@ -705,12 +692,8 @@
             onclick={toggleSidebar}
             class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title={sidebarOpen
-              ? i18n.isBangla
-                ? "সাইডবার বন্ধ করুন"
-                : "Hide sidebar"
-              : i18n.isBangla
-                ? "সাইডবার খুলুন"
-                : "Open sidebar"}
+              ? t('hide_sidebar')
+              : t('open_sidebar')}
             aria-label={sidebarOpen ? "Hide sidebar" : "Open sidebar"}
           >
             {#if sidebarOpen}
@@ -818,9 +801,7 @@
             class="w-full flex items-center justify-center gap-2 min-h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold cursor-pointer hover:bg-amber-100"
           >
             <Volume2 class="w-4 h-4" />
-            {i18n.isBangla
-              ? "নতুন অর্ডারের শব্দ শুনতে এখানে ট্যাপ করুন"
-              : "Tap here to enable new-order sound"}
+            {t('tap_here_to_enable_neworder_sound')}
           </button>
         {/if}
         {#if merchantStore.loaded && !merchantStore.profile}
@@ -828,9 +809,9 @@
             class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700"
             role="alert"
           >
-            <span>{i18n.isBangla ? "স্টোরের তথ্য লোড করা যায়নি" : "Could not load your store"}</span>
+            <span>{t('could_not_load_your_store')}</span>
             <button type="button" class="underline font-bold cursor-pointer min-h-10" onclick={() => merchantStore.load(true)}>
-              {i18n.isBangla ? "আবার চেষ্টা" : "Retry"}
+              {t('pm_retry')}
             </button>
           </div>
         {/if}
@@ -859,7 +840,7 @@
                 : 'stroke-[1.75]'}"
             />
             <span class="text-[10px] font-bold mt-1 tracking-tight"
-              >{i18n.isBangla ? "কিচেন" : "Live KDS"}</span
+              >{t('live_kds')}</span
             >
           </a>
 
@@ -895,7 +876,7 @@
                 : 'stroke-[1.75]'}"
             />
             <span class="text-[10px] font-bold mt-1 tracking-tight"
-              >{i18n.isBangla ? "মেনু" : "Menu"}</span
+              >{t('menu')}</span
             >
           </a>
 
@@ -908,7 +889,7 @@
           >
             <MenuIcon class="w-5 h-5 stroke-[1.75]" />
             <span class="text-[10px] font-bold mt-1 tracking-tight"
-              >{i18n.isBangla ? "আরও" : "More"}</span
+              >{t('more')}</span
             >
           </button>
         </div>

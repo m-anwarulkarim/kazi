@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	/**
 	 * All lifecycle buttons for ONE order, driven by `orderFlags(order)` and the shared `OrderActions`.
 	 * Used by `OrderCard` (size "lg": big touch targets) and the orders table/rows (size "sm").
@@ -49,24 +50,24 @@
 				onclick={() => actions.askAccept(order)}
 			>
 				<CookingPot class={iconSize} />
-				{tr('Accept', 'গ্রহণ করুন')}
+				{t('accept_job')}
 			</Button>
 
 			<Button
 				variant="outline"
 				class="{h} rounded-xl border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 font-extrabold gap-1.5 px-3 cursor-pointer shrink-0"
 				disabled={busy}
-				title={tr('Offer substitute deal if item is out of stock', 'আইটেম না থাকলে বিকল্প অফার পাঠান')}
+				title={t('offer_substitute_deal_if_item_is_out_of_stock')}
 				onclick={() => actions.askSubstitute(order)}
 			>
 				<Sparkles class="{iconSize} text-purple-600" />
-				<span class="hidden sm:inline">{tr('Offer Deal', 'বিকল্প অফার')}</span>
+				<span class="hidden sm:inline">{t('offer_deal')}</span>
 			</Button>
 		{:else if f.isNegotiating && !counterSub}
 			<div class="flex-1 flex items-center justify-between gap-2 p-2 px-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-bold">
 				<div class="flex items-center gap-1.5 min-w-0">
 					<span class="w-2 h-2 rounded-full bg-purple-600 animate-ping shrink-0"></span>
-					<span class="truncate">{tr('Waiting for customer deal response…', 'কাস্টমারের অফার সম্মতির অপেক্ষায়…')}</span>
+					<span class="truncate">{t('waiting_for_customer_deal_response')}</span>
 				</div>
 				<Button
 					variant="ghost"
@@ -74,7 +75,7 @@
 					class="h-7 text-[11px] px-2 text-purple-600 hover:bg-purple-100 dark:hover:bg-purple-900/40 rounded-lg shrink-0 font-bold"
 					onclick={() => actions.askSubstitute(order)}
 				>
-					{tr('New Deal', 'নতুন অফার')}
+					{t('new_deal')}
 				</Button>
 			</div>
 		{:else if f.canStartCooking}
@@ -85,7 +86,7 @@
 				onclick={() => actions.startCooking(order)}
 			>
 				<CookingPot class={iconSize} />
-				{busy ? tr('Please wait…', 'অপেক্ষা করুন…') : tr('Start cooking', 'রান্না শুরু')}
+				{busy ? t('please_wait_1') : t('start_cooking')}
 			</Button>
 		{:else if f.canMarkReady}
 			<Button
@@ -95,7 +96,7 @@
 				onclick={() => actions.markReady(order)}
 			>
 				<CheckCircle2 class={iconSize} />
-				{busy ? tr('Please wait…', 'অপেক্ষা করুন…') : tr('Mark ready', 'প্রস্তুত')}
+				{busy ? t('please_wait_1') : t('mark_ready')}
 			</Button>
 		{:else if f.canMarkCollected}
 			<Button
@@ -106,10 +107,10 @@
 			>
 				<PackageCheck class={iconSize} />
 				{busy
-					? tr('Please wait…', 'অপেক্ষা করুন…')
+					? t('please_wait_1')
 					: order.order_type === 'dine_in'
-						? tr('Mark as served', 'পরিবেশন হয়েছে')
-						: tr('Mark as collected', 'বুঝিয়ে দেওয়া হয়েছে')}
+						? t('mark_as_served')
+						: t('mark_as_collected')}
 			</Button>
 		{/if}
 
@@ -119,7 +120,7 @@
 				class="{h} w-11 shrink-0 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 px-0 cursor-pointer"
 				disabled={busy}
 				aria-label={tr(`Reject order ${n}`, `অর্ডার ${n} বাতিল করুন`)}
-				title={tr('Reject order', 'অর্ডার বাতিল করুন')}
+				title={t('reject_order')}
 				onclick={() => actions.askReject(order)}
 			>
 				<XCircle class={iconSize} />
@@ -136,10 +137,10 @@
 			onclick={() => actions.dispatchRider(order)}
 		>
 			<Bike class={iconSize} />
-			{dispatching ? tr('Finding rider…', 'রাইডার খোঁজা হচ্ছে…') : tr('Call nearby rider', 'নিকটস্থ রাইডার ডাকুন')}
+			{dispatching ? t('finding_rider') : t('call_nearby_rider')}
 		</Button>
 		{#if f.dispatchDisabled}
-			<p class="text-[11px] text-slate-500">{tr('Accept the order first to call a rider.', 'রাইডার ডাকতে আগে অর্ডার গ্রহণ করুন।')}</p>
+			<p class="text-[11px] text-slate-500">{t('accept_the_order_first_to_call_a_rider')}</p>
 		{/if}
 	{/if}
 </div>

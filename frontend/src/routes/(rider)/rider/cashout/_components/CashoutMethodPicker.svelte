@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Check, BookmarkCheck } from 'lucide-svelte';
 	import { METHODS } from '../constants';
 	import { getMethodBadge, getMethodLabel } from '../helpers';
@@ -12,7 +12,7 @@
 		id="payment-method-label"
 		class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide"
 	>
-		{i18n.isBangla ? 'পেমেন্ট মাধ্যম নির্বাচন করুন' : 'Select Payment Method'}
+		{t('payment_method')}
 	</p>
 
 	{#if selectedMethod !== 'wallet' && savedForSelected.hasAny}
@@ -24,7 +24,7 @@
 			<BookmarkCheck class="w-5 h-5 text-[#5B4DFF] dark:text-violet-300 shrink-0" />
 			<div class="flex-1 min-w-0">
 				<p class="text-[10px] font-black uppercase tracking-wide text-[#5B4DFF] dark:text-violet-300">
-					{i18n.isBangla ? 'সেভড অ্যাকাউন্ট পাওয়া গেছে — ট্যাপ করে ব্যবহার করুন' : 'Saved account found — tap to use'}
+					{t('saved_account_found_tap_to_use')}
 				</p>
 				{#if savedForSelected.number}
 					<p class="text-xs font-mono font-black text-slate-700 dark:text-slate-200 mt-0.5 truncate">
@@ -33,7 +33,7 @@
 				{/if}
 			</div>
 			<span class="shrink-0 px-3 py-1.5 rounded-xl bg-[#5B4DFF] text-white text-[11px] font-black">
-				{i18n.isBangla ? 'ব্যবহার করুন' : 'Use'}
+				{t('use')}
 			</span>
 		</button>
 	{/if}

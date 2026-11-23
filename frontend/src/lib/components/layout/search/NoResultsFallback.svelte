@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowRight, Search, Sparkles } from "lucide-svelte";
   import { goto } from "$app/navigation";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -33,7 +34,7 @@
 								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
 							</h3>
 							<p class="text-xs text-slate-400">
-								{i18n.isBangla ? 'হয়তো এটি আপনার এলাকায় সরাসরি নেই। সম্পূর্ণ সার্চ পেজে দেখতে নিচের বাটনে ক্লিক করুন:' : 'It may not be available in your area. View all matches on the Search page:'}
+								{t('it_may_not_be_available_in_your_area_view_all_matc')}
 							</p>
 
 							<!-- Direct navigation button to Search page -->
@@ -53,7 +54,7 @@
 						<!-- Fallback category chips -->
 						<div>
 							<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-								{i18n.isBangla ? 'আপনার পছন্দ হতে পারে' : 'You might like'}
+								{t('you_might_like')}
 							</div>
 							<div class="flex flex-wrap gap-2">
 								{#each fallbackCategories as cat}
@@ -61,7 +62,7 @@
 										type="button"
 										onclick={() => {
 											handleClose();
-											goto(`/category/${cat.query}`);
+											goto(`/search?q=${encodeURIComponent(cat.query)}`);
 										}}
 										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
 									>

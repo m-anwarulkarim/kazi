@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import AuthAlert from '$lib/components/auth/AuthAlert.svelte';
 	import AuthInput from '$lib/components/auth/AuthInput.svelte';
@@ -36,14 +36,14 @@
 		clear();
 		const normalized = normalizeBdPhone(phone);
 		if (!normalized) {
-			phoneError = bn ? 'সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)' : 'Enter a valid mobile number (01XXXXXXXXX)';
+			phoneError = t('enter_a_valid_mobile_number_01xxxxxxxxx');
 			return;
 		}
 		const result = await auth.sendOtp(normalized);
 		if (result.success) {
 			sentTo = normalized;
 			code = '';
-			toast.success(bn ? 'কোড পাঠানো হয়েছে' : 'Code sent');
+			toast.success(t('code_sent'));
 		} else {
 			feedback = describeAuthFailure({ status: result.status, code: result.code, message: result.error }, bn);
 		}
@@ -55,14 +55,14 @@
 		clear();
 		const digits = toAsciiDigits(code).replace(/\D/g, '');
 		if (digits.length !== 6) {
-			codeError = bn ? '৬ সংখ্যার কোডটি দিন' : 'Enter the 6-digit code';
+			codeError = t('enter_the_6digit_code');
 			return;
 		}
 		verifying = true;
 		try {
 			const result = await auth.verifyOtp(sentTo, digits);
 			if (result.success) {
-				toast.success(bn ? 'লগইন সফল হয়েছে' : 'You are signed in');
+				toast.success(t('you_are_signed_in'));
 				afterLogin(redirect);
 			} else {
 				feedback = describeAuthFailure({ status: result.status, code: result.code, message: result.error }, bn);
@@ -85,17 +85,17 @@
 </script>
 
 <svelte:head>
-	<title>{bn ? 'OTP দিয়ে লগইন' : 'Sign in with OTP'} | KAZI SuperApp</title>
+	<title>{t('sign_in_with_otp')} | KAZI SuperApp</title>
 </svelte:head>
 
-<AuthShell active="otp" title={bn ? 'OTP দিয়ে লগইন' : 'Sign in with an OTP code'} subtitle={sentTo ? (bn ? `${sentTo} নম্বরে পাঠানো কোডটি দিন` : `Enter the code sent to ${sentTo}`) : bn ? 'পাসওয়ার্ড ছাড়াই, ফোনে পাঠানো কোড দিয়ে' : 'No password needed — just the code we text you'}>
+<AuthShell active="otp" title={t('sign_in_with_an_otp_code')} subtitle={sentTo ? (bn ? `${sentTo} নম্বরে পাঠানো কোডটি দিন` : `Enter the code sent to ${sentTo}`) : t('no_password_needed_just_the_code_we_text_you')}>
 	<AuthAlert {feedback} variant="light" onDismiss={() => (feedback = null)} />
 
 	{#if !sentTo}
 		<form onsubmit={sendCode} class="mt-4 space-y-4" novalidate>
 			<AuthInput
 				id="otp-phone"
-				label={bn ? 'মোবাইল নম্বর' : 'Mobile number'}
+				label={t('mobile_number_23')}
 				bind:value={phone}
 				type="tel"
 				icon={Phone}
@@ -109,9 +109,9 @@
 			/>
 			<Button type="submit" disabled={auth.loading} class="h-11 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] text-sm font-bold text-white shadow-md hover:brightness-125">
 				{#if auth.loading}
-					<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{bn ? 'পাঠানো হচ্ছে…' : 'Sending…'}
+					<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{t('sending_153')}
 				{:else}
-					<MessageSquare class="mr-2 h-4 w-4" aria-hidden="true" />{bn ? 'কোড পাঠান' : 'Send code'}
+					<MessageSquare class="mr-2 h-4 w-4" aria-hidden="true" />{t('send_code')}
 				{/if}
 			</Button>
 		</form>
@@ -119,7 +119,7 @@
 		<form onsubmit={verify} class="mt-4 space-y-4" novalidate>
 			<AuthInput
 				id="otp-code"
-				label={bn ? 'ভেরিফিকেশন কোড' : 'Verification code'}
+				label={t('verification_code')}
 				bind:value={code}
 				icon={Shield}
 				autocomplete="one-time-code"
@@ -132,21 +132,21 @@
 			/>
 			<Button type="submit" disabled={auth.loading} class="h-11 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] text-sm font-bold text-white shadow-md hover:brightness-125">
 				{#if auth.loading}
-					<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{bn ? 'যাচাই হচ্ছে…' : 'Verifying…'}
+					<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{t('verifying_24')}
 				{:else}
-					<Shield class="mr-2 h-4 w-4" aria-hidden="true" />{bn ? 'যাচাই করুন' : 'Verify'}
+					<Shield class="mr-2 h-4 w-4" aria-hidden="true" />{t('verify')}
 				{/if}
 			</Button>
 
 			<div class="flex items-center justify-between text-xs">
 				<button type="button" onclick={() => { sentTo = null; code = ''; clear(); }} class="cursor-pointer font-semibold text-slate-500 hover:underline dark:text-slate-400">
-					{bn ? '← নম্বর পরিবর্তন করুন' : '← Change number'}
+					{t('change_number')}
 				</button>
 				{#if auth.otpCountdown > 0}
 					<span class="text-slate-500 dark:text-slate-400" aria-live="polite">{bn ? `${auth.otpCountdown} সেকেন্ড পরে আবার পাঠানো যাবে` : `Resend in ${auth.otpCountdown}s`}</span>
 				{:else}
 					<button type="button" onclick={() => sendCode()} disabled={auth.loading} class="inline-flex cursor-pointer items-center gap-1 font-bold text-violet-600 hover:underline disabled:opacity-50 dark:text-violet-400">
-						<RefreshCw class="h-3 w-3" aria-hidden="true" />{bn ? 'আবার কোড পাঠান' : 'Resend code'}
+						<RefreshCw class="h-3 w-3" aria-hidden="true" />{t('resend_code')}
 					</button>
 				{/if}
 			</div>

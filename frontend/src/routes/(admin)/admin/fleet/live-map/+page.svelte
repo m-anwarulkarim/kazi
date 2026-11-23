@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -90,8 +90,8 @@
 	}
 
 	function ageLabel(sec: number | null): string {
-		if (sec === null) return isBn ? 'অজানা' : 'unknown';
-		if (sec < 60) return isBn ? 'এইমাত্র' : 'just now';
+		if (sec === null) return t('unknown');
+		if (sec < 60) return t('just_now');
 		const m = Math.floor(sec / 60);
 		if (m < 60) return isBn ? `${m} মি. আগে` : `${m} min ago`;
 		const h = Math.floor(m / 60);
@@ -102,10 +102,10 @@
 
 	const statusLabel = (s: string) =>
 		s === 'online'
-			? isBn ? 'অনলাইন' : 'Online'
+			? t('online')
 			: s === 'busy'
-				? isBn ? 'ব্যস্ত' : 'Busy'
-				: isBn ? 'অফলাইন' : 'Offline';
+				? t('admin_call_busy')
+				: t('offline');
 
 	let orderEtas = $derived(
 		activeOrders
@@ -179,7 +179,7 @@
 				throw new Error(res.message || 'Release failed');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'রাইডার খালি করা যায়নি' : 'Failed to release rider'));
+			toast.error(err?.message || (t('failed_to_release_rider')));
 		} finally {
 			actionInProgress = null;
 		}
@@ -202,7 +202,7 @@
 				throw new Error(res.message || 'Status update failed');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'স্ট্যাটাস আপডেট করা যায়নি' : 'Failed to update status'));
+			toast.error(err?.message || (t('failed_to_update_status')));
 		} finally {
 			actionInProgress = null;
 		}
@@ -217,7 +217,7 @@
 				const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
 				const etaInfo = etaByDriver.get(d.id);
 				const etaLine = etaInfo?.eta
-					? `<div style="margin-top:4px;color:#5B4DFF;font-weight:600;">${isBn ? 'অর্ডার' : 'Order'} #${esc(etaInfo.order.order_number)}: ${isBn ? 'কাস্টমার' : 'customer'} ${esc(etaInfo.eta.distanceText)} · ~${esc(etaInfo.eta.minutesText)}</div>`
+					? `<div style="margin-top:4px;color:#5B4DFF;font-weight:600;">${t('ref_col_order')} #${esc(etaInfo.order.order_number)}: ${t('customer_50')} ${esc(etaInfo.eta.distanceText)} · ~${esc(etaInfo.eta.minutesText)}</div>`
 					: '';
 				const age = gpsAgeSec(d);
 				const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC);
@@ -240,19 +240,19 @@
 					label: `${name} (${st})${stale ? ' ⚠' : ''}`,
 					popup: `<div style="font-size:12px;min-width:180px;">
 						<div style="font-weight:700;margin-bottom:4px;color:#0f172a;">${esc(name)}</div>
-						<div>${isBn ? 'স্ট্যাটাস' : 'Status'}: <b>${esc(st)}</b></div>
-						<div>${isBn ? 'গাড়ি' : 'Vehicle'}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
-						<div>${isBn ? 'চলমান লোড' : 'Active Load'}: <b>${activeCount}/${maxCap} ${isBn ? 'অর্ডার' : 'orders'}</b></div>
-						<div>${isBn ? 'ফোন' : 'Phone'}: ${esc(d.user?.phone || 'N/A')}</div>
-						<div>${isBn ? 'রেটিং' : 'Rating'}: ⭐ ${esc((d.rating_avg || 5).toFixed(1))} | ${isBn ? 'ট্রিপ' : 'Trips'}: ${esc(d.total_deliveries || 0)}</div>
+						<div>${t('admin_col_status')}: <b>${esc(st)}</b></div>
+						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
+						<div>${t('active_load')}: <b>${activeCount}/${maxCap} ${t('orders_count_badge')}</b></div>
+						<div>${t('phone_51')}: ${esc(d.user?.phone || 'N/A')}</div>
+						<div>${t('rating')}: ⭐ ${esc((d.rating_avg || 5).toFixed(1))} | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
 						${etaLine}
-						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${isBn ? 'GPS সর্বশেষ' : 'GPS last seen'}: ${esc(ageLabel(age))}${stale ? (isBn ? ' — পুরনো লোকেশন হতে পারে' : ' — location may be outdated') : ''}</div>
+						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${t('gps_last_seen')}: ${esc(ageLabel(age))}${stale ? (t('location_may_be_outdated')) : ''}</div>
 						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:flex;gap:6px;">
 							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="flex:1;background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
-								${isBn ? '⚡ খালি করুন' : '⚡ Release'}
+								${t('release_52')}
 							</button>
 							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="flex:1;background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
-								${d.status === 'offline' ? (isBn ? 'অনলাইন' : 'Go Online') : (isBn ? 'অফলাইন' : 'Go Offline')}
+								${d.status === 'offline' ? (t('go_online')) : (t('go_offline'))}
 							</button>
 						</div>
 					</div>`
@@ -281,9 +281,7 @@
 			}
 		} catch {
 			if (reqId !== activeRequestId) return;
-			refreshError = isBn
-				? 'ফ্লিট ডাটা আপডেট করা যায়নি — দেখানো তথ্য পুরনো হতে পারে।'
-				: 'Could not refresh fleet data — what you see may be outdated.';
+			refreshError = t('could_not_refresh_fleet_data_what_you_see_may_be_o');
 			if (!silent) toast.error(refreshError);
 		} finally {
 			if (reqId === activeRequestId) loading = false;
@@ -333,7 +331,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'লাইভ ফ্লিট ম্যাপ' : 'Live Fleet Map'} | KAZI SuperApp Admin</title>
+	<title>{t('live_fleet_map')} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -342,19 +340,17 @@
 		<div>
 			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<MapPin class="w-7 h-7 text-[#5B4DFF]" />
-				<span>{isBn ? 'লাইভ ফ্লিট জিপিএস ট্র্যাকিং (Fleet Live Map)' : 'Live Fleet GPS Tracking'}</span>
+				<span>{t('live_fleet_gps_tracking')}</span>
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				{isBn
-					? 'PostGIS ও Leaflet সমন্বিত রিয়েল-টাইম রাইডার অবস্থান ও ডেলিভারি ফ্লিট মনিটরিং'
-					: 'Real-time rider locations and delivery fleet monitoring (PostGIS + Leaflet)'}
+				{t('realtime_rider_locations_and_delivery_fleet_monito')}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-2 flex-wrap">
 			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold px-3 py-1">
 				<Radio class="w-3.5 h-3.5 mr-1 animate-pulse" />
-				{onlineCount} {isBn ? 'অনলাইন' : 'online'} · {busyCount} {isBn ? 'ব্যস্ত' : 'busy'}
+				{onlineCount} {t('online_53')} · {busyCount} {t('busy_54')}
 			</Badge>
 			{#if updatedLabel}
 				<span class="text-[11px] text-slate-400" aria-live="polite">{updatedLabel}</span>
@@ -367,7 +363,7 @@
 				onclick={() => (autoRefresh = !autoRefresh)}
 			>
 				<Clock class="w-3.5 h-3.5 mr-1.5" />
-				{isBn ? 'অটো-রিফ্রেশ' : 'Auto-refresh'}: {autoRefresh ? (isBn ? 'চালু' : 'On') : isBn ? 'বন্ধ' : 'Off'}
+				{t('autorefresh')}: {autoRefresh ? (t('co_on')) : t('admin_status_inactive')}
 			</Button>
 			<Button
 				variant="outline"
@@ -375,7 +371,7 @@
 				class="h-9 w-9 rounded-xl border-slate-200"
 				onclick={() => loadFleet()}
 				disabled={loading}
-				aria-label={isBn ? 'রিফ্রেশ' : 'Refresh'}
+				aria-label={t('refresh')}
 			>
 				<RefreshCw class="w-4 h-4 {loading ? 'animate-spin' : ''}" />
 			</Button>
@@ -385,7 +381,7 @@
 	{#if refreshError}
 		<div role="alert" class="p-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium flex items-center justify-between gap-2">
 			<span class="flex items-center gap-2"><AlertCircle class="w-4 h-4 shrink-0" />{refreshError}</span>
-			<button type="button" onclick={() => loadFleet()} class="font-bold underline cursor-pointer">{isBn ? 'আবার চেষ্টা' : 'Retry'}</button>
+			<button type="button" onclick={() => loadFleet()} class="font-bold underline cursor-pointer">{t('pm_retry')}</button>
 		</div>
 	{/if}
 
@@ -394,7 +390,7 @@
 		<Card class="rounded-2xl border-slate-200/80">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'মোট রাইডার' : 'Total riders'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('total_riders')}</p>
 					<p class="text-2xl font-black text-slate-900 dark:text-white">{drivers.length}</p>
 				</div>
 				<Users class="w-7 h-7 text-[#5B4DFF]" />
@@ -403,7 +399,7 @@
 		<Card class="rounded-2xl border-emerald-200/80 bg-emerald-50/30">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-emerald-700 font-medium">{isBn ? 'অনলাইন ফ্রি' : 'Online & free'}</p>
+					<p class="text-xs text-emerald-700 font-medium">{t('online_free')}</p>
 					<p class="text-2xl font-black text-emerald-700">{onlineCount}</p>
 				</div>
 				<CheckCircle2 class="w-7 h-7 text-emerald-600" />
@@ -412,7 +408,7 @@
 		<Card class="rounded-2xl border-amber-200/80 bg-amber-50/30">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-amber-700 font-medium">{isBn ? 'ডেলিভারিতে ব্যস্ত' : 'Busy on a job'}</p>
+					<p class="text-xs text-amber-700 font-medium">{t('busy_on_a_job')}</p>
 					<p class="text-2xl font-black text-amber-700">{busyCount}</p>
 				</div>
 				<Bike class="w-7 h-7 text-amber-600" />
@@ -421,7 +417,7 @@
 		<Card class="rounded-2xl border-slate-200/80">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'অফলাইন' : 'Offline'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('offline')}</p>
 					<p class="text-2xl font-black text-slate-700 dark:text-slate-300">{offlineCount}</p>
 					{#if staleCount > 0}
 						<p class="text-[10px] text-amber-600 font-semibold mt-0.5">
@@ -435,7 +431,7 @@
 	</div>
 
 	<!-- Filter Pills -->
-	<div class="flex items-center gap-2 flex-wrap" role="group" aria-label={isBn ? 'রাইডার ফিল্টার' : 'Rider filter'}>
+	<div class="flex items-center gap-2 flex-wrap" role="group" aria-label={t('rider_filter')}>
 		{#each [
 			{ id: 'all', label: isBn ? `সব (${drivers.length})` : `All (${drivers.length})` },
 			{ id: 'online', label: isBn ? `অনলাইন (${onlineCount})` : `Online (${onlineCount})` },
@@ -466,9 +462,7 @@
 				fitBounds={mapMarkers.length > 1}
 			/>
 			<p class="text-[10px] text-slate-400 mt-2 px-1">
-				{isBn
-					? 'ধূসর মার্কার = অফলাইন অথবা ৫ মিনিটের বেশি পুরনো GPS।'
-					: 'Grey marker = offline or GPS older than 5 minutes.'}
+				{t('grey_marker_offline_or_gps_older_than_5_minutes')}
 			</p>
 		</CardContent>
 	</Card>
@@ -478,7 +472,7 @@
 		<Card class="rounded-3xl border-slate-200/80 overflow-hidden">
 			<CardHeader class="border-b border-slate-100 pb-4">
 				<CardTitle class="text-base font-bold">
-					{isBn ? 'চলমান ডেলিভারি ETA' : 'Active delivery ETAs'} ({orderEtas.length})
+					{t('active_delivery_etas')} ({orderEtas.length})
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="p-0 divide-y divide-slate-100">
@@ -487,13 +481,13 @@
 						<div class="min-w-0">
 							<div class="font-bold text-slate-900 dark:text-white">#{x.order.order_number}</div>
 							<div class="text-slate-500 truncate">
-								{x.order.driver_name || (isBn ? 'রাইডার' : 'Rider')} → {x.order.customer_name || (isBn ? 'কাস্টমার' : 'Customer')}
+								{x.order.driver_name || (t('ord_rider_assigned_label'))} → {x.order.customer_name || (t('admin_col_customer'))}
 							</div>
 						</div>
 						<div class="text-right shrink-0 font-semibold text-[#5B4DFF]">
 							{x.eta?.distanceText} · ~{x.eta?.minutesText}
 							{#if x.eta?.stale}
-								<div class="text-[10px] text-amber-600 font-medium">{isBn ? 'পুরনো লোকেশন' : 'Outdated location'}</div>
+								<div class="text-[10px] text-amber-600 font-medium">{t('outdated_location')}</div>
 							{/if}
 						</div>
 					</div>
@@ -506,28 +500,28 @@
 	<Card class="rounded-3xl border-slate-200/80 overflow-hidden">
 		<CardHeader class="border-b border-slate-100 pb-4">
 			<CardTitle class="text-base font-bold">
-				{isBn ? 'ফ্লিট রাইডার তালিকা' : 'Fleet riders'} ({filteredDrivers.length})
+				{t('fleet_riders')} ({filteredDrivers.length})
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="p-0 overflow-x-auto">
 			<Table.Root>
 				<Table.TableHeader>
 					<Table.TableRow class="bg-slate-50/70">
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'রাইডার' : 'Rider'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'বাহন ও নম্বর' : 'Vehicle'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'চলমান লোড' : 'Active Load'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'রেটিং' : 'Rating'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'ট্রিপ' : 'Trips'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold">{isBn ? 'GPS অবস্থান' : 'GPS location'}</Table.TableHead>
-						<Table.TableHead class="text-xs font-bold text-right">{isBn ? 'অ্যাকশন' : 'Actions'}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('ord_rider_assigned_label')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('vehicle_49')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('admin_col_status')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('active_load')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('rating')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('trips')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold">{t('gps_location')}</Table.TableHead>
+						<Table.TableHead class="text-xs font-bold text-right">{t('actions')}</Table.TableHead>
 					</Table.TableRow>
 				</Table.TableHeader>
 				<Table.TableBody>
 					{#if filteredDrivers.length === 0}
 						<Table.TableRow>
 							<Table.TableCell colspan={8} class="text-center py-8 text-sm text-slate-400">
-								{isBn ? 'কোনো রাইডার পাওয়া যায়নি' : 'No riders found'}
+								{t('no_riders_found_55')}
 							</Table.TableCell>
 						</Table.TableRow>
 					{:else}
@@ -564,7 +558,7 @@
 								<Table.TableCell>
 									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold {activeCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
 										<PackageCheck class="w-3.5 h-3.5" />
-										{activeCount}/{maxCap} {isBn ? 'অর্ডার' : 'cap'}
+										{activeCount}/{maxCap} {t('cap_56')}
 									</div>
 								</Table.TableCell>
 								<Table.TableCell class="text-xs font-semibold">
@@ -578,10 +572,10 @@
 									{#if d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)}
 										{d.current_location.lat.toFixed(4)}, {d.current_location.lng.toFixed(4)}
 										<div class="font-sans text-[10px] {stale ? 'text-amber-600 font-semibold' : 'text-slate-400'}">
-											{ageLabel(age)}{stale ? (isBn ? ' · পুরনো' : ' · outdated') : ''}
+											{ageLabel(age)}{stale ? (t('outdated')) : ''}
 										</div>
 									{:else}
-										<span class="text-slate-400 italic font-sans">{isBn ? 'GPS সিগন্যাল নেই' : 'No GPS signal'}</span>
+										<span class="text-slate-400 italic font-sans">{t('no_gps_signal')}</span>
 									{/if}
 								</Table.TableCell>
 								<Table.TableCell class="text-right">
@@ -592,10 +586,10 @@
 											class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer shadow-2xs"
 											onclick={() => handleReleaseDriver(d)}
 											disabled={actionInProgress === d.id}
-											title={isBn ? 'রাইডারকে খালি করে অনলাইন করুন' : 'Release rider & set online'}
+											title={t('release_rider_set_online')}
 										>
 											<Sparkles class="w-3.5 h-3.5 mr-1 text-emerald-600 {actionInProgress === d.id ? 'animate-spin' : ''}" />
-											{isBn ? 'খালি করুন' : 'Release'}
+											{t('release')}
 										</Button>
 										<Button
 											variant="outline"
@@ -603,14 +597,14 @@
 											class="h-8 px-2.5 rounded-xl text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
 											onclick={() => handleToggleStatus(d)}
 											disabled={actionInProgress === d.id}
-											title={d.status === 'offline' ? (isBn ? 'অনলাইন করুন' : 'Set online') : (isBn ? 'অফলাইন করুন' : 'Set offline')}
+											title={d.status === 'offline' ? (t('set_online')) : (t('set_offline'))}
 										>
 											{#if d.status === 'offline'}
 												<Radio class="w-3.5 h-3.5 mr-1 text-emerald-500" />
-												{isBn ? 'অনলাইন' : 'Online'}
+												{t('online')}
 											{:else}
 												<Power class="w-3.5 h-3.5 mr-1 text-slate-400" />
-												{isBn ? 'অফলাইন' : 'Offline'}
+												{t('offline')}
 											{/if}
 										</Button>
 									</div>

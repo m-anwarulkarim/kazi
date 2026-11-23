@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { i18n } from "$lib/i18n";
 
@@ -170,7 +171,7 @@
       ) {
         cities = citiesRes.value.data;
       } else if (citiesRes.status === "rejected") {
-        errs.push(isBn ? "সিটি তালিকা" : "City list");
+        errs.push(t('city_list'));
       }
 
       if (
@@ -180,7 +181,7 @@
       ) {
         zones = zonesRes.value.data;
       } else if (zonesRes.status === "rejected") {
-        errs.push(isBn ? "জোন তালিকা" : "Zone list");
+        errs.push(t('zone_list'));
       }
 
       if (errs.length > 0) {
@@ -193,9 +194,7 @@
       loadError =
         err instanceof Error
           ? err.message
-          : isBn
-            ? "জোন ডেটা লোড করা যায়নি"
-            : "Failed to load zone data";
+          : t('failed_to_load_zone_data');
       toast.error(loadError);
     } finally {
       loading = false;
@@ -256,19 +255,15 @@
       const stores = Number(z.store_count) || 0;
       const drivers = Number(z.driver_count) || 0;
       const statusLabel = z.is_active
-        ? isBn
-          ? "সক্রিয়"
-          : "Active"
-        : isBn
-          ? "নিষ্ক্রিয়"
-          : "Inactive";
+        ? t('active')
+        : t('inactive');
       const popupHtml = `<div style="font-family:inherit;min-width:170px;line-height:1.45;">
 				<div style="font-weight:800;font-size:13px;color:#0f172a;">${escapeHtml(z.name)}</div>
 				<div style="font-size:11px;color:#475569;margin-top:2px;">${escapeHtml(z.city_name)} · ${escapeHtml(meta.bn)} (${escapeHtml(meta.en)})</div>
 				<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;">
 					<span style="padding:2px 7px;border-radius:999px;background:${z.is_active ? "#dcfce7" : "#e2e8f0"};color:${z.is_active ? "#15803d" : "#475569"};">${statusLabel}</span>
-					<span style="padding:2px 7px;border-radius:999px;background:#ede9fe;color:#5b4dff;">${isBn ? "স্টোর:" : "Stores:"} ${stores}</span>
-					<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#b45309;">${isBn ? "রাইডার:" : "Riders:"} ${drivers}</span>
+					<span style="padding:2px 7px;border-radius:999px;background:#ede9fe;color:#5b4dff;">${t('stores_85')} ${stores}</span>
+					<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#b45309;">${t('riders_86')} ${drivers}</span>
 				</div>
 			</div>`;
       return {
@@ -290,20 +285,16 @@
       const stores = Number(z.store_count) || 0;
       const drivers = Number(z.driver_count) || 0;
       const statusLabel = z.is_active
-        ? isBn
-          ? "সক্রিয়"
-          : "Active"
-        : isBn
-          ? "নিষ্ক্রিয়"
-          : "Inactive";
+        ? t('active')
+        : t('inactive');
       const popupHtml = `<div style="font-family:inherit;min-width:175px;line-height:1.45;">
 				<div style="font-weight:800;font-size:13px;color:#0f172a;">${escapeHtml(z.name)}</div>
-				<div style="font-size:11px;color:#475569;margin-top:2px;">${isBn ? "সিটি:" : "City:"} <strong>${escapeHtml(z.city_name)}</strong></div>
-				<div style="font-size:11px;color:#475569;">${isBn ? "ধরন:" : "Type:"} ${escapeHtml(isBn ? meta.bn : meta.en)}</div>
+				<div style="font-size:11px;color:#475569;margin-top:2px;">${t('city')} <strong>${escapeHtml(z.city_name)}</strong></div>
+				<div style="font-size:11px;color:#475569;">${t('type')} ${escapeHtml(isBn ? meta.bn : meta.en)}</div>
 				<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;">
 					<span style="padding:2px 7px;border-radius:999px;background:${z.is_active ? "#dcfce7" : "#e2e8f0"};color:${z.is_active ? "#15803d" : "#475569"};">${statusLabel}</span>
-					<span style="padding:2px 7px;border-radius:999px;background:#ede9fe;color:#5b4dff;">${isBn ? "স্টোর:" : "Stores:"} ${stores}</span>
-					<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#b45309;">${isBn ? "রাইডার:" : "Riders:"} ${drivers}</span>
+					<span style="padding:2px 7px;border-radius:999px;background:#ede9fe;color:#5b4dff;">${t('stores_85')} ${stores}</span>
+					<span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#b45309;">${t('riders_86')} ${drivers}</span>
 				</div>
 			</div>`;
       return {
@@ -320,7 +311,7 @@
 
   const selectedCityNameForModal = $derived(
     cities.find((c) => c.id === formCityId)?.name ||
-      (isBn ? "নির্বাচিত সিটি" : "Selected City"),
+      (t('selected_city')),
   );
 
   function openCreateModal(prefill?: { lat: number; lng: number }) {
@@ -367,9 +358,7 @@
     const coords = getCityPresetCoords(formCityId);
     if (!coords) {
       toast.info(
-        isBn
-          ? "এই সিটির ডিফল্ট কো-অর্ডিনেট সার্ভার থেকে স্বয়ংক্রিয়ভাবে নির্ধারিত হবে"
-          : "Default city coordinates will be assigned automatically by server",
+        t('default_city_coordinates_will_be_assigned_automati'),
       );
       return;
     }
@@ -386,12 +375,12 @@
     e.preventDefault();
     const trimmedName = formName.trim();
     if (!trimmedName) {
-      toast.error(isBn ? "জোনের নাম আবশ্যক" : "Zone name is required");
+      toast.error(t('zone_name_is_required'));
       return;
     }
     if (cities.length > 0 && !formCityId) {
       toast.error(
-        isBn ? "অনুগ্রহ করে একটি সিটি নির্বাচন করুন" : "Please select a city",
+        t('please_select_a_city'),
       );
       return;
     }
@@ -413,9 +402,7 @@
         lngNum > 180
       ) {
         toast.error(
-          isBn
-            ? "সঠিক অক্ষাংশ (Lat) ও দ্রাঘিমাংশ (Lng) লিখুন অথবা দুটোই ফাঁকা রাখুন"
-            : "Enter valid latitude and longitude or leave both empty",
+          t('enter_valid_latitude_and_longitude_or_leave_both_e'),
         );
         return;
       }
@@ -442,7 +429,7 @@
           toast.error(
             res.error ||
               res.message ||
-              (isBn ? "নতুন জোন তৈরি করা যায়নি" : "Failed to create new zone"),
+              (t('failed_to_create_new_zone')),
           );
           return;
         }
@@ -457,7 +444,7 @@
           toast.error(
             res.error ||
               res.message ||
-              (isBn ? "জোন আপডেট করা যায়নি" : "Failed to update zone"),
+              (t('failed_to_update_zone')),
           );
           return;
         }
@@ -474,9 +461,7 @@
       toast.error(
         err instanceof Error
           ? err.message
-          : isBn
-            ? "জোন সংরক্ষণ ব্যর্থ হয়েছে"
-            : "Failed to save zone",
+          : t('failed_to_save_zone'),
       );
     } finally {
       saving = false;
@@ -503,9 +488,7 @@
         toast.error(
           res.error ||
             res.message ||
-            (isBn
-              ? "জোন স্ট্যাটাস আপডেট করা যায়নি"
-              : "Failed to update zone status"),
+            (t('failed_to_update_zone_status')),
         );
         return;
       }
@@ -521,9 +504,7 @@
       toast.error(
         err instanceof Error
           ? err.message
-          : isBn
-            ? "স্ট্যাটাস আপডেট ব্যর্থ হয়েছে"
-            : "Status update failed",
+          : t('status_update_failed'),
       );
     } finally {
       togglingId = null;
@@ -540,7 +521,7 @@
         toast.error(
           res.error ||
             res.message ||
-            (isBn ? "জোনটি মুছা যায়নি" : "Failed to delete zone"),
+            (t('failed_to_delete_zone')),
         );
         return;
       }
@@ -555,9 +536,7 @@
       toast.error(
         err instanceof Error
           ? err.message
-          : isBn
-            ? "ব্যবহৃত জোন মুছা যায়নি"
-            : "Cannot delete zone in use",
+          : t('cannot_delete_zone_in_use'),
       );
     } finally {
       deleting = false;
@@ -574,7 +553,7 @@
 </script>
 
 <svelte:head
-  ><title>{isBn ? "জিও জোন ম্যানেজার" : "Geo Zone Manager"} | KAZI Admin</title
+  ><title>{t('geo_zone_manager')} | KAZI Admin</title
   ></svelte:head
 >
 <svelte:window onkeydown={handleKeydown} />
@@ -591,14 +570,10 @@
         >
           <MapPin class="w-5 h-5" />
         </span>
-        {isBn
-          ? "সার্ভিস জোন ও কভারেজ ম্যানেজার"
-          : "Service Zone & Coverage Manager"}
+        {t('service_zone_coverage_manager')}
       </h1>
       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-        {isBn
-          ? "শহরভিত্তিক ডেলিভারি জোন, লাইভ কভারেজ ম্যাপ, সংযুক্ত স্টোর ও রাইডার পরিচালনা করুন"
-          : "Manage city-level delivery zones, live coverage map, connected stores, and active riders"}
+        {t('manage_citylevel_delivery_zones_live_coverage_map')}
       </p>
     </div>
 
@@ -611,10 +586,10 @@
       >
         {#if showMap}
           <EyeOff class="w-3.5 h-3.5 mr-1.5" />
-          {isBn ? "ম্যাপ লুকান" : "Hide Map"}
+          {t('hide_map')}
         {:else}
           <MapIcon class="w-3.5 h-3.5 mr-1.5" />
-          {isBn ? "ম্যাপ দেখুন" : "Show Map"}
+          {t('show_map')}
         {/if}
       </Button>
       <Button
@@ -625,7 +600,7 @@
         class="rounded-xl text-xs font-semibold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
       >
         <RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-        {isBn ? "রিফ্রেশ" : "Refresh"}
+        {t('refresh')}
       </Button>
       <Button
         size="sm"
@@ -633,7 +608,7 @@
         class="rounded-xl bg-[#5B4DFF] hover:bg-[#4c3ee6] text-white text-xs font-bold cursor-pointer shadow-xs"
       >
         <Plus class="w-4 h-4 mr-1" />
-        {isBn ? "নতুন জোন যোগ করুন" : "Add New Zone"}
+        {t('add_new_zone')}
       </Button>
     </div>
   </div>
@@ -651,7 +626,7 @@
         onclick={loadData}
         class="font-bold underline hover:no-underline cursor-pointer shrink-0"
       >
-        {isBn ? "পুনরায় চেষ্টা" : "Retry"}
+        {t('pm_retry')}
       </button>
     </div>
   {/if}
@@ -668,7 +643,7 @@
     >
       <div class="flex items-center justify-between">
         <span class="text-xs font-semibold text-slate-500 dark:text-slate-400"
-          >{isBn ? "মোট জোন" : "Total Zones"}</span
+          >{t('total_zones')}</span
         >
         <Globe class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
       </div>
@@ -676,7 +651,7 @@
         {zones.length}
       </p>
       <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-        {isBn ? "সব জোন ও ফিল্টার রিসেট" : "All zones & reset filters"}
+        {t('all_zones_reset_filters')}
       </p>
     </button>
 
@@ -691,7 +666,7 @@
       <div class="flex items-center justify-between">
         <span
           class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-          >{isBn ? "সক্রিয় জোন" : "Active Zones"}</span
+          >{t('active_zones')}</span
         >
         <CheckCircle2 class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
       </div>
@@ -701,7 +676,7 @@
         {activeZonesCount}
       </p>
       <p class="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-1">
-        {isBn ? "লাইভ ডেলিভারি চালু আছে" : "Live delivery active"}
+        {t('live_delivery_active')}
       </p>
     </button>
 
@@ -715,7 +690,7 @@
     >
       <div class="flex items-center justify-between">
         <span class="text-xs font-semibold text-slate-600 dark:text-slate-400"
-          >{isBn ? "নিষ্ক্রিয় জোন" : "Inactive Zones"}</span
+          >{t('inactive_zones')}</span
         >
         <PauseCircle class="w-4 h-4 text-slate-500 dark:text-slate-400" />
       </div>
@@ -723,7 +698,7 @@
         {inactiveZonesCount}
       </p>
       <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-        {isBn ? "সাময়িকভাবে বন্ধ আছে" : "Temporarily paused"}
+        {t('temporarily_paused')}
       </p>
     </button>
 
@@ -736,14 +711,14 @@
         <span
           class="text-xs font-semibold text-violet-800 dark:text-violet-300"
         >
-          {isBn ? "মোট সিটি ও সংযুক্ত স্টোর" : "Total Cities & Stores"}
+          {t('total_cities_stores')}
         </span>
         <Building2 class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
       </div>
       <p class="text-xl font-black text-[#5B4DFF] dark:text-violet-300 mt-2">
         {uniqueCitiesCount}
-        {isBn ? "টি সিটি" : "Cities"} · {totalStoresCount}
-        {isBn ? "টি স্টোর" : "Stores"}
+        {t('cities')} · {totalStoresCount}
+        {t('stores_57')}
       </p>
       <p class="text-[11px] text-violet-700/80 dark:text-violet-400/80 mt-1">
         {isBn
@@ -764,14 +739,14 @@
         <div class="flex items-center gap-2">
           <MapIcon class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
           <h2 class="text-sm font-bold text-slate-900 dark:text-white">
-            {isBn ? "লাইভ সার্ভিস কভারেজ ম্যাপ" : "Live Service Coverage Map"}
+            {t('live_service_coverage_map')}
           </h2>
           <Badge
             variant="outline"
             class="text-[10px] font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
           >
             {mappedZones.length}/{filteredZones.length}
-            {isBn ? "জোন ম্যাপে প্রদর্শিত" : "zones displayed on map"}
+            {t('zones_displayed_on_map')}
           </Badge>
         </div>
         <div
@@ -779,11 +754,11 @@
         >
           <span class="inline-flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-            {isBn ? "সক্রিয় জোন" : "Active Zone"}
+            {t('active_zone')}
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-            {isBn ? "নিষ্ক্রিয় জোন" : "Inactive Zone"}
+            {t('inactive_zone')}
           </span>
         </div>
       </div>
@@ -812,7 +787,7 @@
                 class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400 shrink-0"
               />
               <span>
-                {isBn ? "নির্বাচিত ম্যাপ পয়েন্ট:" : "Selected Map Point:"}
+                {t('selected_map_point')}
                 <strong class="font-mono"
                   >{pickedCoords.lat.toFixed(5)}, {pickedCoords.lng.toFixed(
                     5,
@@ -827,12 +802,12 @@
                 class="h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4c3ee6] text-white text-[11px] font-bold cursor-pointer"
               >
                 <Plus class="w-3.5 h-3.5 mr-1" />
-                {isBn ? "এখানে নতুন জোন যোগ করুন" : "Add New Zone Here"}
+                {t('add_new_zone_here')}
               </Button>
               <button
                 type="button"
                 onclick={() => (pickedCoords = null)}
-                aria-label={isBn ? "পয়েন্ট মুছুন" : "Clear Point"}
+                aria-label={t('clear_point')}
                 class="p-1 rounded-lg text-violet-600 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-500/20 cursor-pointer"
               >
                 <X class="w-3.5 h-3.5" />
@@ -841,9 +816,7 @@
           </div>
         {:else}
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
-            {isBn
-              ? "টিপস: যেকোনো জোনের মার্কার বা সার্কেলে ক্লিক করে স্টোর ও রাইডার সংখ্যা দেখুন, অথবা ম্যাপের যেকোনো স্থানে ক্লিক করে নতুন জোনের কো-অর্ডিনেট নিন।"
-              : "Tip: Click any zone marker or circle to view store & rider counts, or click anywhere on the map to set new zone coordinates."}
+            {t('tip_click_any_zone_marker_or_circle_to_view_store')}
           </p>
         {/if}
       </CardContent>
@@ -866,16 +839,14 @@
           <input
             type="text"
             bind:value={searchQuery}
-            placeholder={isBn
-              ? "জোন বা সিটির নাম খুঁজুন..."
-              : "Search by zone or city name..."}
+            placeholder={t('search_by_zone_or_city_name')}
             class="w-full h-10 pl-9 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
           />
           {#if searchQuery.trim()}
             <button
               type="button"
               onclick={() => (searchQuery = "")}
-              aria-label={isBn ? "সার্চ মুছুন" : "Clear search"}
+              aria-label={t('clear_search')}
               class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
             >
               <X class="w-3.5 h-3.5" />
@@ -886,11 +857,11 @@
         <!-- City Filter -->
         <select
           bind:value={selectedCityFilter}
-          aria-label={isBn ? "সিটি ফিল্টার" : "City filter"}
+          aria-label={t('city_filter')}
           class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
         >
           <option value="all"
-            >{isBn ? "সব সিটি" : "All Cities"} ({cityFilterOptions.length})</option
+            >{t('all_cities')} ({cityFilterOptions.length})</option
           >
           {#each cityFilterOptions as cityName (cityName)}
             <option value={cityName}>{cityName}</option>
@@ -908,7 +879,7 @@
             ? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
             : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          {isBn ? "সব" : "All"} ({zones.length})
+          {t('ref_tab_all')} ({zones.length})
         </button>
         <button
           type="button"
@@ -918,7 +889,7 @@
             ? 'bg-emerald-600 text-white border-emerald-600'
             : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          {isBn ? "সক্রিয়" : "Active"} ({activeZonesCount})
+          {t('active')} ({activeZonesCount})
         </button>
         <button
           type="button"
@@ -928,7 +899,7 @@
             ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
             : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          {isBn ? "নিষ্ক্রিয়" : "Inactive"} ({inactiveZonesCount})
+          {t('inactive')} ({inactiveZonesCount})
         </button>
       </div>
     </CardContent>
@@ -963,12 +934,10 @@
       <CardContent class="py-16 px-6 text-center space-y-3">
         <MapPin class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700" />
         <p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-          {isBn ? "কোনো সার্ভিস জোন পাওয়া যায়নি" : "No service zones found"}
+          {t('no_service_zones_found')}
         </p>
         <p class="text-xs text-slate-400 dark:text-slate-500">
-          {isBn
-            ? "ফিল্টার রিসেট করুন অথবা নতুন একটি সার্ভিস জোন যোগ করুন"
-            : "Reset filters or add a new service zone"}
+          {t('reset_filters_or_add_a_new_service_zone')}
         </p>
         <div class="flex items-center justify-center gap-2 pt-1">
           {#if searchQuery || selectedCityFilter !== "all" || statusFilter !== "all"}
@@ -978,7 +947,7 @@
               onclick={resetFilters}
               class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
             >
-              {isBn ? "ফিল্টার রিসেট" : "Reset Filters"}
+              {t('ord_clear_filters')}
             </Button>
           {/if}
           <Button
@@ -987,7 +956,7 @@
             class="rounded-xl bg-[#5B4DFF] hover:bg-[#4c3ee6] text-white text-xs font-bold cursor-pointer"
           >
             <Plus class="w-3.5 h-3.5 mr-1" />
-            {isBn ? "নতুন জোন যোগ করুন" : "Add New Zone"}
+            {t('add_new_zone')}
           </Button>
         </div>
       </CardContent>
@@ -1040,8 +1009,7 @@
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
                     : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'}"
                 >
-                  z.is_active ? (isBn ? 'সক্রিয়' : 'Active') : (isBn ?
-                  'নিষ্ক্রিয়' : 'Inactive')
+                  z.is_active ? (t('active')) : (t('inactive'))
                 </Badge>
               </div>
 
@@ -1051,7 +1019,7 @@
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold"
                 >
                   <Store class="w-3.5 h-3.5" />
-                  {isBn ? "স্টোর:" : "Stores:"}
+                  {t('stores_85')}
                   {storeCount}
                   {isBn ? "টি" : ""}
                 </span>
@@ -1059,7 +1027,7 @@
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50/80 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold"
                 >
                   <Bike class="w-3.5 h-3.5" />
-                  {isBn ? "রাইডার:" : "Riders:"}
+                  {t('riders_86')}
                   {driverCount}
                   {isBn ? "জন" : ""}
                 </span>
@@ -1075,7 +1043,7 @@
                       4,
                     )}
                   {:else}
-                    {isBn ? "কো-অর্ডিনেট সেট করা নেই" : "Coordinates not set"}
+                    {t('coordinates_not_set')}
                   {/if}
                 </span>
               </div>
@@ -1098,10 +1066,9 @@
                   class="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
                 >
                   {#if togglingId === z.id}
-                    {isBn ? "আপডেট হচ্ছে..." : "Updating..."}
+                    {t('minv_btn_updating')}
                   {:else}
-                    z.is_active ? (isBn ? 'চালু' : 'Active') : (isBn ? 'বন্ধ' :
-                    'Inactive')
+                    z.is_active ? (t('active')) : (t('inactive'))
                   {/if}
                 </span>
               </div>
@@ -1114,7 +1081,7 @@
                   class="h-8 px-2.5 rounded-xl text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Pencil class="w-3.5 h-3.5 mr-1" />
-                  {isBn ? "এডিট" : "Edit"}
+                  {t('edit')}
                 </Button>
                 <button
                   type="button"
@@ -1126,9 +1093,7 @@
                     ? isBn
                       ? `এই জোনে ${storeCount}টি স্টোর ও ${driverCount}জন রাইডার সংযুক্ত থাকায় মুছা যাবে না`
                       : `Cannot delete zone with ${storeCount} stores and ${driverCount} riders connected`
-                    : isBn
-                      ? "জোনটি মুছুন"
-                      : "Delete zone"}
+                    : t('delete_zone')}
                   aria-label={isBn
                     ? `${z.name} ডিলিট করুন`
                     : `Delete ${z.name}`}
@@ -1152,7 +1117,7 @@
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <button
       type="button"
-      aria-label={isBn ? "মডাল বন্ধ করুন" : "Close modal"}
+      aria-label={t('close_modal')}
       onclick={closeModals}
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
     ></button>
@@ -1170,20 +1135,16 @@
             id="zone-modal-title"
             class="text-base font-black text-slate-900 dark:text-white"
           >
-            modalMode === 'create' ? (isBn ? 'নতুন সার্ভিস জোন যোগ করুন' : 'Add
-            New Service Zone') : (isBn ? 'সার্ভিস জোন এডিট করুন' : 'Edit Service
-            Zone')
+            modalMode === 'create' ? (t('add_new_service_zone')) : (t('edit_service_zone'))
           </h2>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
-            {isBn
-              ? "সিটি, জোনের নাম, ধরন এবং ঐচ্ছিক GPS কেন্দ্র নির্ধারণ করুন"
-              : "Set city, zone name, type, and optional GPS center"}
+            {t('set_city_zone_name_type_and_optional_gps_center')}
           </p>
         </div>
         <button
           type="button"
           onclick={closeModals}
-          aria-label={isBn ? "বন্ধ করুন" : "Close"}
+          aria-label={t('close')}
           class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <X class="w-4 h-4" />
@@ -1197,7 +1158,7 @@
             for="zone-city-select"
             class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
           >
-            {isBn ? "সিটি নির্বাচন করুন" : "Select City"}
+            {t('select_city')}
             <span class="text-rose-500">*</span>
           </label>
           <select
@@ -1208,15 +1169,13 @@
           >
             {#if cities.length === 0}
               <option value=""
-                >{isBn ? "ডিফল্ট সিটি (Dhaka)" : "Default City (Dhaka)"}</option
+                >{t('default_city_dhaka')}</option
               >
             {:else}
               {#each cities as city (city.id)}
                 <option value={city.id}>
                   {city.name}{city.is_active === false
-                    ? isBn
-                      ? " (নিষ্ক্রিয়)"
-                      : " (Inactive)"
+                    ? t('inactive_87')
                     : ""}
                 </option>
               {/each}
@@ -1230,7 +1189,7 @@
             for="zone-name-input"
             class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
           >
-            {isBn ? "জোনের নাম" : "Zone Name"}
+            {t('zone_name')}
             <span class="text-rose-500">*</span>
           </label>
           <input
@@ -1238,9 +1197,7 @@
             type="text"
             bind:value={formName}
             required
-            placeholder={isBn
-              ? "যেমন: বনানী, উত্তরা সেক্টর ৭, নীলফামারী সদর"
-              : "e.g. Banani, Uttara Sector 7, Nilphamari Sadar"}
+            placeholder={t('eg_banani_uttara_sector_7_nilphamari_sadar')}
             class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
           />
         </div>
@@ -1251,7 +1208,7 @@
             for="zone-type-select"
             class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
           >
-            {isBn ? "জোনের ধরন" : "Zone Type"}
+            {t('zone_type')}
           </label>
           <select
             id="zone-type-select"
@@ -1268,9 +1225,7 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {isBn
-                ? "কেন্দ্রের অক্ষাংশ ও দ্রাঘিমাংশ (ঐচ্ছিক)"
-                : "Center Coordinates (Optional)"}
+              {t('center_coordinates_optional')}
             </span>
             <button
               type="button"
@@ -1278,7 +1233,7 @@
               class="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B4DFF] dark:text-violet-400 hover:underline cursor-pointer"
             >
               <Crosshair class="w-3 h-3" />
-              {isBn ? "সিটির কেন্দ্র বসান" : "Set City Center"}
+              {t('set_city_center')}
             </button>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -1287,7 +1242,7 @@
                 for="zone-lat-input"
                 class="text-[11px] text-slate-500 dark:text-slate-400 block mb-1"
               >
-                {isBn ? "অক্ষাংশ (Latitude)" : "Latitude"}
+                {t('latitude')}
               </label>
               <input
                 id="zone-lat-input"
@@ -1303,7 +1258,7 @@
                 for="zone-lng-input"
                 class="text-[11px] text-slate-500 dark:text-slate-400 block mb-1"
               >
-                {isBn ? "দ্রাঘিমাংশ (Longitude)" : "Longitude"}
+                {t('longitude')}
               </label>
               <input
                 id="zone-lng-input"
@@ -1330,17 +1285,15 @@
         >
           <div>
             <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {isBn ? "জোনটি সক্রিয় রাখুন" : "Keep Zone Active"}
+              {t('keep_zone_active')}
             </p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "চালু থাকলে এই জোনে কাস্টমার ও রাইডার সার্ভিস সচল থাকবে"
-                : "When enabled, customer ordering and rider dispatch will operate in this zone"}
+              {t('when_enabled_customer_ordering_and_rider_dispatch')}
             </p>
           </div>
           <Switch
             bind:checked={formActive}
-            aria-label={isBn ? "জোন সক্রিয় রাখুন" : "Keep zone active"}
+            aria-label={t('keep_zone_active_88')}
           />
         </div>
 
@@ -1352,7 +1305,7 @@
             disabled={saving}
             class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
           >
-            {isBn ? "বাতিল" : "Cancel"}
+            {t('cancel')}
           </Button>
           <Button
             type="submit"
@@ -1366,8 +1319,7 @@
             {:else}
               <CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
             {/if}
-            modalMode === 'create' ? (isBn ? 'জোন তৈরি করুন' : 'Create Zone') : (isBn
-            ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')
+            modalMode === 'create' ? (t('create_zone')) : (t('save_changes'))
           </Button>
         </div>
       </form>
@@ -1380,7 +1332,7 @@
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <button
       type="button"
-      aria-label={isBn ? "মডাল বন্ধ করুন" : "Close modal"}
+      aria-label={t('close_modal')}
       onclick={closeModals}
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
     ></button>
@@ -1399,13 +1351,13 @@
             id="delete-zone-modal-title"
             class="text-base font-black text-slate-900 dark:text-white"
           >
-            {isBn ? "জোন মুছে ফেলতে চান?" : "Delete Zone?"}
+            {t('delete_zone_89')}
           </h2>
         </div>
         <button
           type="button"
           onclick={closeModals}
-          aria-label={isBn ? "বন্ধ করুন" : "Close"}
+          aria-label={t('close')}
           class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <X class="w-4 h-4" />
@@ -1418,17 +1370,15 @@
         >
           <p class="font-bold text-sm">{deleteTarget.name}</p>
           <p>
-            {isBn ? "সিটি:" : "City:"} <strong>{deleteTarget.city_name}</strong>
-            · {isBn ? "ধরন:" : "Type:"}
+            {t('city')} <strong>{deleteTarget.city_name}</strong>
+            · {t('type')}
             {isBn
               ? getTypeMeta(deleteTarget.type).bn
               : getTypeMeta(deleteTarget.type).en}
           </p>
         </div>
         <p class="text-xs text-slate-600 dark:text-slate-400">
-          {isBn
-            ? "জোনটি মুছে ফেলা হলে এটি আর পুনরুদ্ধার করা যাবে না। আপনি কি নিশ্চিত?"
-            : "Once deleted, this zone cannot be recovered. Are you sure?"}
+          {t('once_deleted_this_zone_cannot_be_recovered_are_you')}
         </p>
 
         <div class="flex items-center justify-end gap-2 pt-2">
@@ -1439,7 +1389,7 @@
             disabled={deleting}
             class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
           >
-            {isBn ? "না, ফিরে যান" : "No, Cancel"}
+            {t('no_cancel')}
           </Button>
           <Button
             type="button"
@@ -1452,7 +1402,7 @@
             {:else}
               <Trash2 class="w-3.5 h-3.5 mr-1.5" />
             {/if}
-            {isBn ? "হ্যাঁ, মুছে ফেলুন" : "Yes, Delete"}
+            {t('yes_delete')}
           </Button>
         </div>
       </div>

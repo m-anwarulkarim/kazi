@@ -95,9 +95,7 @@
 				toast.error(
 					rulesRes.error ||
 						rulesRes.message ||
-						(i18n.isBangla
-							? 'কমিশন রুলস লোড করতে ব্যর্থ হয়েছে'
-							: 'Failed to load commission rules')
+						(t('failed_to_load_commission_rules'))
 				);
 			}
 
@@ -112,9 +110,7 @@
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'কমিশন রুলস লোড করতে ব্যর্থ হয়েছে'
-						: 'Failed to load commission rules';
+					: t('failed_to_load_commission_rules');
 			toast.error(msg);
 		} finally {
 			loading = false;
@@ -137,7 +133,7 @@
 			if (c) return i18n.isBangla ? c.name_bn || c.name : c.name;
 			return rule.category_name || rule.category_id?.slice(0, 8) || '—';
 		}
-		return i18n.isBangla ? 'সকল অর্ডার' : 'All Orders';
+		return t('admin_tab_all');
 	}
 
 
@@ -171,28 +167,26 @@
 	async function saveRule() {
 		const trimmedName = form.name.trim();
 		if (!trimmedName) {
-			toast.error(i18n.isBangla ? 'রুলের নাম আবশ্যক' : 'Rule name is required');
+			toast.error(t('rule_name_is_required'));
 			return;
 		}
 		if (form.rule_type === 'zone' && !form.zone_id) {
-			toast.error(i18n.isBangla ? 'একটি জোন নির্বাচন করুন' : 'Please select a zone');
+			toast.error(t('please_select_a_zone'));
 			return;
 		}
 		if (form.rule_type === 'merchant' && !form.merchant_id) {
-			toast.error(i18n.isBangla ? 'একটি মার্চেন্ট নির্বাচন করুন' : 'Please select a merchant');
+			toast.error(t('please_select_a_merchant'));
 			return;
 		}
 		if (form.rule_type === 'category' && !form.category_id) {
-			toast.error(i18n.isBangla ? 'একটি ক্যাটাগরি নির্বাচন করুন' : 'Please select a category');
+			toast.error(t('please_select_a_category'));
 			return;
 		}
 
 		const pct = Number(form.commission_pct);
 		if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
 			toast.error(
-				i18n.isBangla
-					? 'কমিশন হার ০% থেকে ১০০% এর মধ্যে হতে হবে'
-					: 'Commission rate must be between 0% and 100%'
+				t('commission_rate_must_be_between_0_and_100')
 			);
 			return;
 		}
@@ -201,9 +195,7 @@
 		const minBdt = Number(form.min_order_bdt);
 		if (!Number.isFinite(feeBdt) || feeBdt < 0 || !Number.isFinite(minBdt) || minBdt < 0) {
 			toast.error(
-				i18n.isBangla
-					? 'সার্ভিস ফি এবং মিনিমাম অর্ডার ঋণাত্মক হতে পারবে না'
-					: 'Service fee and minimum order cannot be negative'
+				t('service_fee_and_minimum_order_cannot_be_negative')
 			);
 			return;
 		}
@@ -211,9 +203,7 @@
 		if (form.starts_at && form.ends_at) {
 			if (new Date(form.ends_at).getTime() <= new Date(form.starts_at).getTime()) {
 				toast.error(
-					i18n.isBangla
-						? 'শেষের তারিখ অবশ্যই শুরুর তারিখের পরে হতে হবে'
-						: 'End date must be after start date'
+					t('end_date_must_be_after_start_date')
 				);
 				return;
 			}
@@ -247,12 +237,8 @@
 			if (res.success) {
 				toast.success(
 					editingId
-						? i18n.isBangla
-							? 'কমিশন রুল আপডেট হয়েছে'
-							: 'Commission rule updated successfully'
-						: i18n.isBangla
-							? 'নতুন কমিশন রুল তৈরি হয়েছে'
-							: 'Commission rule created successfully'
+						? t('commission_rule_updated_successfully')
+						: t('commission_rule_created_successfully')
 				);
 				resetForm();
 				await loadAll();
@@ -260,16 +246,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'রুল সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save rule')
+						(t('failed_to_save_rule'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'রুল সংরক্ষণ ব্যর্থ হয়েছে'
-						: 'Failed to save rule';
+					: t('failed_to_save_rule');
 			toast.error(msg);
 		} finally {
 			saving = false;
@@ -285,28 +269,22 @@
 			if (res.success) {
 				toast.success(
 					rule.is_active
-						? i18n.isBangla
-							? 'রুল নিষ্ক্রিয় করা হয়েছে'
-							: 'Rule deactivated'
-						: i18n.isBangla
-							? 'রুল সক্রিয় করা হয়েছে'
-							: 'Rule activated'
+						? t('rule_deactivated')
+						: t('rule_activated')
 				);
 				await loadAll();
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to toggle status')
+						(t('failed_to_toggle_status'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'স্ট্যাটাস পরিবর্তন ব্যর্থ'
-						: 'Failed to toggle status';
+					: t('failed_to_toggle_status');
 			toast.error(msg);
 		} finally {
 			togglingId = null;
@@ -325,7 +303,7 @@
 			const res = await api.delete(`/admin/commission-rules/${deleteTarget.id}`);
 			if (res.success) {
 				toast.success(
-					i18n.isBangla ? 'কমিশন রুল মুছে ফেলা হয়েছে' : 'Commission rule deleted'
+					t('commission_rule_deleted')
 				);
 				deleteModalOpen = false;
 				deleteTarget = null;
@@ -334,16 +312,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'রুল মুছতে ব্যর্থ হয়েছে' : 'Failed to delete rule')
+						(t('failed_to_delete_rule'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'রুল মুছতে ব্যর্থ হয়েছে'
-						: 'Failed to delete rule';
+					: t('failed_to_delete_rule');
 			toast.error(msg);
 		} finally {
 			deleting = false;
@@ -354,7 +330,7 @@
 		const amt = Number(simAmountBDT);
 		if (!Number.isFinite(amt) || amt <= 0) {
 			toast.error(
-				i18n.isBangla ? 'সঠিক অর্ডার মূল্য লিখুন' : 'Enter a valid order amount'
+				t('enter_a_valid_order_amount')
 			);
 			return;
 		}
@@ -374,16 +350,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'সিমুলেশন ব্যর্থ হয়েছে' : 'Simulation failed')
+						(t('simulation_failed'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'সিমুলেশন ব্যর্থ হয়েছে'
-						: 'Simulation failed';
+					: t('simulation_failed');
 			toast.error(msg);
 		} finally {
 			simulating = false;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { History, Receipt, Calculator } from 'lucide-svelte';
 
 	let { payouts, commissions, activeTab = $bindable() } = $props();
@@ -10,7 +10,7 @@
 >
 	<div
 		role="tablist"
-		aria-label={i18n.isBangla ? 'লেজার ট্যাবসমূহ' : 'Ledger Tabs'}
+		aria-label={t('ledger_tabs')}
 		class="inline-flex items-center p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 self-start"
 	>
 		<button
@@ -24,7 +24,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<History class="w-3.5 h-3.5" />
-			<span>{i18n.isBangla ? 'পেআউট হিস্টোরি' : 'Payout History'}</span>
+			<span>{t('payout_history')}</span>
 			<span
 				class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono {activeTab === 'history'
 					? 'bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/25 text-[#5B4DFF] dark:text-violet-300'
@@ -44,7 +44,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<Receipt class="w-3.5 h-3.5" />
-			<span>{i18n.isBangla ? 'কমিশন ব্রেকডাউন' : 'Commission Breakdown'}</span>
+			<span>{t('commission_breakdown')}</span>
 			<span
 				class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono {activeTab ===
 				'commission'
@@ -65,7 +65,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<Calculator class="w-3.5 h-3.5" />
-			<span>{i18n.isBangla ? 'স্টেটমেন্ট' : 'Statement'}</span>
+			<span>{t('statement')}</span>
 		</button>
 	</div>
 
@@ -75,7 +75,7 @@
 				? `সর্বশেষ ${formatNumber(payouts.length)} টি পেআউট রেকর্ড`
 				: `Showing latest ${payouts.length} payout records`}
 		{:else if activeTab === 'statement'}
-			{i18n.isBangla ? 'সেটেলমেন্ট স্টেটমেন্ট (বাংলাদেশ সময়)' : 'Settlement statement (Bangladesh time)'}
+			{t('settlement_statement_bangladesh_time')}
 		{:else}
 			{i18n.isBangla
 				? `সর্বশেষ ${formatNumber(commissions.length)} টি অর্ডার কমিশন`

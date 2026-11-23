@@ -33,6 +33,7 @@
     Volume2,
     VolumeX,
     Video,
+    History,
   } from "lucide-svelte";
   import { notificationSound, NOTIFICATION_SOUND_EVENT } from "$lib/utils/notification-sound";
   import { initPushNotifications } from "$lib/utils/push-notifications";
@@ -173,67 +174,73 @@
 
   const NAV_ITEMS = $derived([
     {
-      title: i18n.isBangla ? "চলমান ডেলিভারি" : "Active Runs",
+      title: t('active_runs'),
       href: "/rider",
       icon: Bike,
-      badge: i18n.isBangla ? "লাইভ" : "Live",
+      badge: t('live'),
     },
     {
-      title: i18n.isBangla ? "এআই ডিমান্ড হিটম্যাপ" : "AI Demand Heatmap",
+      title: t('ai_demand_heatmap'),
       href: "/rider/heatmap",
       icon: Flame,
       badge: "AI",
     },
     {
-      title: i18n.isBangla ? "লাইভ নেভিগেশন" : "Live Navigation",
+      title: t('live_navigation'),
       href: "/rider/navigation",
       icon: Navigation,
       badge: "GPS",
     },
     {
-      title: i18n.isBangla ? "শিফট বুকিং" : "Shift Booking",
+      title: t('shift_booking'),
       href: "/rider/shifts",
       icon: Compass,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "উপার্জন ও হিসাব" : "Earnings & Accounts",
+      title: t('earnings_and_accounts'),
       href: "/rider/earnings",
       icon: DollarSign,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "ইনসেন্টিভ ও বোনাস" : "Incentives & Bonus",
+      title: t('incentives_and_bonus'),
       href: "/rider/incentives",
       icon: Trophy,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "ক্যাশআউট" : "Cashout",
+      title: t('cashout'),
       href: "/rider/cashout",
       icon: Wallet,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "রাইড হেইলিং" : "Ride Hailing",
+      title: t('delivery_history'),
+      href: "/rider/history",
+      icon: History,
+      badge: null,
+    },
+    {
+      title: t('ride_hailing'),
       href: "/rider/rides",
       icon: Car,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "রাইডার প্রোফাইল" : "Rider Profile",
+      title: t('rider_profile'),
       href: "/rider/profile",
       icon: User,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "অনবোর্ডিং" : "Onboarding",
+      title: t('onboarding'),
       href: "/rider/onboarding",
       icon: ClipboardCheck,
       badge: null,
     },
     {
-      title: i18n.isBangla ? "জরুরি সহায়তা" : "SOS Emergency",
+      title: t('sos_emergency'),
       href: "/rider/sos",
       icon: ShieldAlert,
       badge: null,
@@ -245,10 +252,10 @@
       badge: "GPS",
     },
     {
-      title: i18n.isBangla ? "রাইডার একাডেমি" : "Rider Academy",
+      title: t('rider_academy'),
       href: "/rider/tutorials",
       icon: Video,
-      badge: i18n.isBangla ? "নতুন" : "NEW",
+      badge: t('new'),
     },
   ]);
 
@@ -269,24 +276,18 @@
     if (nextState !== null) {
         if (isOnline) {
           toast.success(
-            i18n.isBangla
-              ? "আপনি এখন অন-ডিউটি! নতুন অর্ডারের নোটিফিকেশন পাবেন"
-              : "You are now On-Duty! Receiving live delivery requests",
+            t('you_are_now_onduty_receiving_live_delivery_request'),
           );
           // Auto-prompt push notification permission and register FCM token
           initPushNotifications().catch(() => {});
         } else {
           toast.warning(
-            i18n.isBangla
-              ? "আপনি এখন অফ-ডিউটি। নতুন ডেলিভারি পাওয়া স্থগিত রয়েছে"
-              : "You are now Off-Duty. New delivery requests paused",
+            t('you_are_now_offduty_new_delivery_requests_paused'),
           );
         }
     } else {
       toast.error(
-            (i18n.isBangla
-              ? "শিফট স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে"
-              : "Failed to update duty status"),
+            (t('failed_to_update_duty_status')),
         );
     }
   }
@@ -298,9 +299,7 @@
       localStorage.removeItem("access_token");
     }
     toast.success(
-      i18n.isBangla
-        ? "রাইডার পোর্টাল থেকে লগআউট সম্পন্ন হয়েছে"
-        : "Signed out from Rider Portal",
+      t('signed_out_from_rider_portal'),
     );
     goto("/rider/login");
   }
@@ -360,14 +359,14 @@
         </div>
         <div>
           <span class="font-black text-slate-900 tracking-tight text-sm">KAZI RIDER ONBOARDING</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'ডেলিভারি পার্টনার আবেদন ও ভেরিফিকেশন' : 'Rider Application & Verification'}</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{t('rider_application_verification')}</span>
         </div>
       </a>
       <div class="flex items-center gap-3">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
-          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+          {t('logout')}
         </Button>
       </div>
     </header>
@@ -384,14 +383,14 @@
         </div>
         <div>
           <span class="font-black text-slate-900 tracking-tight text-sm">KAZI RIDER PORTAL</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{i18n.isBangla ? 'রাইডার ফ্লিট প্ল্যাটফর্ম' : 'Rider Fleet Platform'}</span>
+          <span class="block text-[10px] text-slate-500 font-medium">{t('rider_fleet_platform')}</span>
         </div>
       </a>
       <div class="flex items-center gap-3">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
-          {i18n.isBangla ? 'লগআউট' : 'Logout'}
+          {t('logout')}
         </Button>
       </div>
     </header>
@@ -402,12 +401,10 @@
         </div>
         <div class="space-y-2">
           <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            {i18n.isBangla ? 'রাইডার পার্টনার হতে আবেদন করুন' : 'Apply to become a rider partner'}
+            {t('apply_to_become_a_rider_partner')}
           </h1>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {i18n.isBangla
-              ? 'আপনার অ্যাকাউন্টটি বর্তমানে সাধারণ গ্রাহক হিসেবে সক্রিয়। রাইডার ড্যাশবোর্ড ও ডেলিভারি টুল ব্যবহার করতে রাইডার অনবোর্ডিং আবেদন সম্পন্ন করুন।'
-              : 'You are currently logged in as a customer. To access the rider dashboard and tools, please apply to become a rider partner.'}
+            {t('you_are_currently_logged_in_as_a_customer_to_acces_130')}
           </p>
         </div>
         <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -416,13 +413,13 @@
             class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
           >
             <Bike class="w-4 h-4" />
-            <span>{i18n.isBangla ? 'রাইডার আবেদন ফরম খুলুন' : 'Apply to become a rider'}</span>
+            <span>{t('apply_to_become_a_rider')}</span>
           </a>
           <a
             href="/"
             class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
           >
-            <span>{i18n.isBangla ? 'মূল সাইটে ফিরুন' : 'Back to Home'}</span>
+            <span>{t('back_to_home')}</span>
           </a>
         </div>
       </div>
@@ -556,7 +553,7 @@
               <div class="flex flex-col text-left">
                 <span class="text-xs font-bold text-slate-900"
                   >{auth.user?.full_name ||
-                    (i18n.isBangla ? "রাইডার" : "Rider")}</span
+                    (t('ord_rider_assigned_label'))}</span
                 >
                 <span class="text-[10px] text-slate-500">
                   {vehicleLabel(rider?.vehicle_type)} • {formatNumber(
@@ -607,7 +604,7 @@
             type="button"
             onclick={() => (mobileMenuOpen = true)}
             class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-            aria-label={i18n.isBangla ? "মেনু খুলুন" : "Open menu"}
+            aria-label={t('open_menu')}
           >
             <MenuIcon class="w-4 h-4" />
           </button>
@@ -632,9 +629,7 @@
             type="button"
             onclick={() =>
               toast.info(
-                i18n.isBangla
-                  ? "রাইডার হেল্পলাইন ও সাপোর্ট: ১৬২১৬"
-                  : "Rider Helpline & Support: 16216",
+                t('rider_helpline_support_16216'),
               )}
             class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
             title={t("admin_support")}
@@ -649,16 +644,16 @@
               soundEnabled = next;
               toast.success(
                 next
-                  ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু করা হয়েছে' : 'Sound alerts enabled')
-                  : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ করা হয়েছে' : 'Sound alerts muted')
+                  ? (t('sound_alerts_enabled'))
+                  : (t('sound_alerts_muted'))
               );
             }}
             class="w-8 h-8 rounded-full {soundEnabled
               ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-2xs'
               : 'bg-slate-100/90 text-slate-400'} flex items-center justify-center active:scale-95 transition-all cursor-pointer"
             title={soundEnabled
-              ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু (মিউট করতে ক্লিক করুন)' : 'Sound alerts on (click to mute)')
-              : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ (চালু করতে ক্লিক করুন)' : 'Sound alerts muted (click to enable)')}
+              ? (t('sound_alerts_on_click_to_mute'))
+              : (t('sound_alerts_muted_click_to_enable'))}
             aria-label="Toggle Sound Alert"
           >
             {#if soundEnabled}
@@ -683,9 +678,7 @@
             type="button"
             onclick={() =>
               toast.info(
-                i18n.isBangla
-                  ? "জিপিএস সংকেত সক্রিয় (উচ্চ নির্ভুলতা)"
-                  : "GPS radar signal active (High precision 3m)",
+                t('gps_radar_signal_active_high_precision_3m'),
               )}
             class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center active:scale-95 transition-all"
             title="GPS"
@@ -713,12 +706,8 @@
             onclick={toggleSidebar}
             class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title={sidebarOpen
-              ? i18n.isBangla
-                ? "সাইডবার বন্ধ করুন"
-                : "Hide sidebar"
-              : i18n.isBangla
-                ? "সাইডবার খুলুন"
-                : "Open sidebar"}
+              ? t('hide_sidebar')
+              : t('open_sidebar')}
             aria-label={sidebarOpen ? "Hide sidebar" : "Open sidebar"}
           >
             {#if sidebarOpen}
@@ -758,7 +747,7 @@
           <a
             href="/rider/working-zone"
             class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] transition-colors"
-            title={i18n.isBangla ? "Working Zone সেট করুন" : "Set Working Zone"}
+            title={t('set_working_zone')}
           >
             <MapPin class="w-4 h-4 text-[#5B4DFF]" />
             <span>{t("gps_tracking_active")}</span>
@@ -787,24 +776,24 @@
               soundEnabled = next;
               toast.success(
                 next
-                  ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু করা হয়েছে' : 'Sound alerts enabled')
-                  : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ করা হয়েছে' : 'Sound alerts muted')
+                  ? (t('sound_alerts_enabled'))
+                  : (t('sound_alerts_muted'))
               );
             }}
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer {soundEnabled
               ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
               : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'}"
             title={soundEnabled
-              ? (i18n.isBangla ? 'সাউন্ড অ্যালার্ট চালু (মিউট করতে ক্লিক করুন)' : 'Sound alerts on (click to mute)')
-              : (i18n.isBangla ? 'সাউন্ড অ্যালার্ট বন্ধ (চালু করতে ক্লিক করুন)' : 'Sound alerts muted (click to enable)')}
+              ? (t('sound_alerts_on_click_to_mute'))
+              : (t('sound_alerts_muted_click_to_enable'))}
             aria-label="Toggle Sound Alert"
           >
             {#if soundEnabled}
               <Volume2 class="w-4 h-4 text-emerald-600" />
-              <span class="hidden xl:inline">{i18n.isBangla ? 'সাউন্ড সক্রিয়' : 'Sound ON'}</span>
+              <span class="hidden xl:inline">{t('sound_on_131')}</span>
             {:else}
               <VolumeX class="w-4 h-4 text-slate-400" />
-              <span class="hidden xl:inline">{i18n.isBangla ? 'সাউন্ড বন্ধ' : 'Sound Muted'}</span>
+              <span class="hidden xl:inline">{t('sound_muted')}</span>
             {/if}
           </button>
 
@@ -900,7 +889,7 @@
           >
             <MenuIcon class="w-5 h-5 stroke-[1.75]" />
             <span class="text-[10px] font-bold mt-1 tracking-tight"
-              >{i18n.isBangla ? "আরও" : "More"}</span
+              >{t('more')}</span
             >
           </button>
         </div>

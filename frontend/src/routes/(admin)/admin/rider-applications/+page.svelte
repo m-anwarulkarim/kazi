@@ -4,7 +4,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -134,7 +134,7 @@
 			if (err instanceof ApiError) {
 				toast.error(err.message);
 			} else {
-				toast.error(i18n.isBangla ? 'রাইডার আবেদন লোড ব্যর্থ হয়েছে' : 'Failed to load rider applications');
+				toast.error(t('failed_to_load_rider_applications'));
 			}
 		} finally {
 			loading = false;
@@ -148,11 +148,11 @@
 		forceReason = ''
 	) {
 		if (action === 'reject' && !rejectReason.trim()) {
-			toast.error(i18n.isBangla ? 'প্রত্যাখ্যানের কারণ লিখুন' : 'Please enter a rejection reason');
+			toast.error(t('please_enter_a_rejection_reason'));
 			return;
 		}
 		if (action === 'approve' && force && !forceReason.trim()) {
-			toast.error(i18n.isBangla ? 'ফোর্স অনুমোদনের জন্য কারণ আবশ্যক' : 'Reason is required for force approval');
+			toast.error(t('reason_is_required_for_force_approval'));
 			return;
 		}
 
@@ -169,22 +169,18 @@
 				if (action === 'approve') {
 					toast.success(
 						force
-							? (i18n.isBangla
-									? 'রাইডার ফোর্স অনুমোদিত এবং সক্রিয় করা হয়েছে (অডিট সংরক্ষিত)!'
-									: 'Rider force-approved and activated (audited)!')
-							: (i18n.isBangla
-									? 'রাইডার সফলভাবে অনুমোদিত এবং সক্রিয় করা হয়েছে!'
-									: 'Rider application approved and activated!')
+							? (t('rider_forceapproved_and_activated_audited'))
+							: (t('rider_application_approved_and_activated'))
 					);
 				} else {
-					toast.success(i18n.isBangla ? 'আবেদন প্রত্যাখ্যান করা হয়েছে' : 'Application rejected');
+					toast.success(t('application_rejected'));
 				}
 				rejectReason = '';
 				missingDocsModal.open = false;
 				selectedApp = null;
 				await loadApps();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'রিভিউ সংরক্ষণ ব্যর্থ' : 'Failed to submit review'));
+				toast.error(res.message || (t('failed_to_submit_review')));
 			}
 		} catch (err: unknown) {
 			if (err instanceof ApiError) {
@@ -202,7 +198,7 @@
 					toast.error(err.message);
 				}
 			} else {
-				toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+				toast.error(t('could_not_connect_to_server'));
 			}
 		} finally {
 			reviewing = false;
@@ -218,27 +214,27 @@
 			open: true,
 			type: 'approve',
 			app,
-			title: i18n.isBangla ? 'রাইডার অনুমোদন নিশ্চিত করুন?' : 'Confirm Rider Approval?',
+			title: t('confirm_rider_approval'),
 			message: i18n.isBangla
 				? `"${app.full_name}" কে ফ্লিটে সক্রিয় করা হবে।`
 				: `"${app.full_name}" will be activated in the fleet.`,
-			confirmLabel: i18n.isBangla ? 'হ্যাঁ, অনুমোদন দিন' : 'Yes, Approve',
+			confirmLabel: t('yes_approve'),
 			confirmClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
 		};
 	}
 
 	function promptReject(app: RiderApp) {
 		if (!rejectReason.trim()) {
-			toast.error(i18n.isBangla ? 'প্রত্যাখ্যানের কারণ লিখুন' : 'Please enter a rejection reason');
+			toast.error(t('please_enter_a_rejection_reason'));
 			return;
 		}
 		confirmDialog = {
 			open: true,
 			type: 'reject',
 			app,
-			title: i18n.isBangla ? 'আবেদন প্রত্যাখ্যান নিশ্চিত করুন?' : 'Confirm Application Rejection?',
+			title: t('confirm_application_rejection'),
 			message: i18n.isBangla ? `কারণ: ${rejectReason.trim()}` : `Reason: ${rejectReason.trim()}`,
-			confirmLabel: i18n.isBangla ? 'হ্যাঁ, প্রত্যাখ্যান করুন' : 'Yes, Reject',
+			confirmLabel: t('yes_reject'),
 			confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white'
 		};
 	}
@@ -248,11 +244,11 @@
 			open: true,
 			type: 'archive',
 			app,
-			title: i18n.isBangla ? '⚠️ সতর্কতা: এই আবেদন এখনো রিভিউ হয়নি' : '⚠️ Warning: Application Not Yet Reviewed',
+			title: t('warning_application_not_yet_reviewed'),
 			message: i18n.isBangla
 				? `"${app.full_name}"-এর আবেদন রিভিউ ছাড়াই আর্কাইভ করা হবে।`
 				: `"${app.full_name}"'s application will be archived without review.`,
-			confirmLabel: i18n.isBangla ? 'তবুও আর্কাইভ করুন' : 'Archive Anyway',
+			confirmLabel: t('archive_anyway'),
 			confirmClass: 'bg-amber-600 hover:bg-amber-700 text-white'
 		};
 	}
@@ -279,20 +275,20 @@
 			const res = await api.post('/admin/archive', {
 				entity_type: 'rider_application',
 				id: app.id,
-				reason: i18n.isBangla ? 'রিভিউ ছাড়া অ্যাডমিন দ্বারা আর্কাইভ করা হয়েছে' : 'Archived by admin without review'
+				reason: t('archived_by_admin_without_review')
 			});
 			if (res.success) {
 				toast.success(i18n.isBangla ? `${app.full_name} আর্কাইভ করা হয়েছে` : `${app.full_name} archived`);
 				if (selectedApp?.id === app.id) selectedApp = null;
 				await loadApps();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'আর্কাইভ ব্যর্থ হয়েছে' : 'Failed to archive'));
+				toast.error(res.message || (t('failed_to_archive')));
 			}
 		} catch (err: unknown) {
 			if (err instanceof ApiError) {
 				toast.error(err.message);
 			} else {
-				toast.error(i18n.isBangla ? 'আর্কাইভ করা যায়নি' : 'Could not archive application');
+				toast.error(t('could_not_archive_application'));
 			}
 		}
 	}
@@ -307,15 +303,15 @@
 	function getStatusBadge(status: string) {
 		switch (status) {
 			case 'approved':
-				return { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved' };
+				return { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: t('ref_tab_approved') };
 			case 'under_review':
-				return { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review' };
+				return { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', label: t('under_review') };
 			case 'documents_uploaded':
-				return { bg: 'bg-blue-50 text-blue-700 border-blue-200', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded' };
+				return { bg: 'bg-blue-50 text-blue-700 border-blue-200', label: t('docs_uploaded') };
 			case 'rejected':
-				return { bg: 'bg-rose-50 text-rose-700 border-rose-200', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected' };
+				return { bg: 'bg-rose-50 text-rose-700 border-rose-200', label: t('ref_tab_rejected') };
 			default:
-				return { bg: 'bg-amber-50 text-amber-700 border-amber-200', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending' };
+				return { bg: 'bg-amber-50 text-amber-700 border-amber-200', label: t('ref_tab_pending') };
 		}
 	}
 
@@ -354,11 +350,11 @@
 	let riderDocs = $derived.by(() => {
 		if (!selectedApp) return [];
 		return [
-			{ key: 'nid_front', label: i18n.isBangla ? 'NID সামনে' : 'NID Front', url: selectedApp.nid_front_url, icon: CreditCard },
-			{ key: 'nid_back', label: i18n.isBangla ? 'NID পেছনে' : 'NID Back', url: selectedApp.nid_back_url, icon: CreditCard },
-			{ key: 'license', label: i18n.isBangla ? 'ড্রাইভিং লাইসেন্স' : 'Driving License', url: selectedApp.license_url, icon: FileCheck },
-			{ key: 'vehicle_photo', label: i18n.isBangla ? 'গাড়ির ছবি' : 'Vehicle Photo', url: selectedApp.vehicle_photo_url, icon: Camera },
-			{ key: 'selfie', label: i18n.isBangla ? 'ভেরিফিকেশন সেলফি' : 'Verification Selfie', url: selectedApp.selfie_url, icon: Camera }
+			{ key: 'nid_front', label: t('nid_front'), url: selectedApp.nid_front_url, icon: CreditCard },
+			{ key: 'nid_back', label: t('nid_back'), url: selectedApp.nid_back_url, icon: CreditCard },
+			{ key: 'license', label: t('driving_license'), url: selectedApp.license_url, icon: FileCheck },
+			{ key: 'vehicle_photo', label: t('vehicle_photo'), url: selectedApp.vehicle_photo_url, icon: Camera },
+			{ key: 'selfie', label: t('verification_selfie'), url: selectedApp.selfie_url, icon: Camera }
 		];
 	});
 
@@ -378,7 +374,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'রাইডার আবেদন ও অনুমোদন' : 'Rider Applications & Approvals'} | KAZI Admin</title>
+	<title>{t('rider_applications_approvals')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -391,18 +387,16 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h1 class="text-xl font-bold text-slate-900 tracking-tight">
-						{i18n.isBangla ? 'রাইডার আবেদন ও অনুমোদন' : 'Rider Onboarding Applications'}
+						{t('rider_onboarding_applications')}
 					</h1>
 					{#if pendingReviewCount > 0}
 						<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-bold">
-							{formatNumber(pendingReviewCount)} {i18n.isBangla ? 'অপেক্ষমাণ' : 'Pending Review'}
+							{formatNumber(pendingReviewCount)} {t('ref_stat_pending')}
 						</Badge>
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla
-						? 'নতুন রাইডারদের তথ্য, এনআইডি, ড্রাইভিং লাইসেন্স যাচাই ও সক্রিয়করণ করুন।'
-						: 'Verify KYC documents, driving licenses, vehicle info, and activate new riders.'}
+					{t('verify_kyc_documents_driving_licenses_vehicle_info')}
 				</p>
 			</div>
 		</div>
@@ -415,7 +409,7 @@
 			class="h-9 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold gap-1.5 self-start sm:self-auto cursor-pointer"
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-			{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
@@ -423,28 +417,28 @@
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
 		<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
 			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-slate-500">{i18n.isBangla ? 'মোট আবেদন' : 'Total Applications'}</p>
+				<p class="text-xs font-medium text-slate-500">{t('total_applications')}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono">{formatNumber(allApps.length)}</p>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-amber-200 bg-amber-50/40 shadow-xs">
 			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-amber-700">{i18n.isBangla ? 'রিভিউ অপেক্ষমাণ' : 'Pending Review'}</p>
+				<p class="text-xs font-medium text-amber-700">{t('ref_stat_pending')}</p>
 				<p class="text-2xl font-black text-amber-800 font-mono">{formatNumber(pendingReviewCount)}</p>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-emerald-200 bg-emerald-50/40 shadow-xs">
 			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-emerald-700">{i18n.isBangla ? 'অনুমোদিত' : 'Approved'}</p>
+				<p class="text-xs font-medium text-emerald-700">{t('ref_tab_approved')}</p>
 				<p class="text-2xl font-black text-emerald-800 font-mono">{formatNumber(approvedCount)}</p>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-rose-200 bg-rose-50/40 shadow-xs">
 			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-rose-700">{i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected'}</p>
+				<p class="text-xs font-medium text-rose-700">{t('ref_tab_rejected')}</p>
 				<p class="text-2xl font-black text-rose-800 font-mono">{formatNumber(rejectedCount)}</p>
 			</CardContent>
 		</Card>
@@ -457,7 +451,7 @@
 			<Input
 				type="text"
 				bind:value={searchQuery}
-				placeholder={i18n.isBangla ? 'নাম, ফোন বা লাইসেন্স দিয়ে খুঁজুন...' : 'Search by name, phone, license...'}
+				placeholder={t('search_by_name_phone_license')}
 				class="pl-9 h-9 text-xs rounded-xl border-slate-200 focus-visible:ring-1 focus-visible:ring-[#5B4DFF]"
 			/>
 		</div>
@@ -465,12 +459,12 @@
 		<!-- Status Pills -->
 		<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
 			{#each [
-				{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending', count: statusCounts.pending },
-				{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded', count: statusCounts.documents_uploaded },
-				{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review', count: statusCounts.under_review },
-				{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved', count: statusCounts.approved },
-				{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected', count: statusCounts.rejected },
-				{ id: '', label: i18n.isBangla ? 'সকল' : 'All', count: statusCounts.all }
+				{ id: 'pending', label: t('ref_tab_pending'), count: statusCounts.pending },
+				{ id: 'documents_uploaded', label: t('docs_uploaded'), count: statusCounts.documents_uploaded },
+				{ id: 'under_review', label: t('under_review'), count: statusCounts.under_review },
+				{ id: 'approved', label: t('ref_tab_approved'), count: statusCounts.approved },
+				{ id: 'rejected', label: t('ref_tab_rejected'), count: statusCounts.rejected },
+				{ id: '', label: t('ref_tab_all'), count: statusCounts.all }
 			] as tab}
 				<button
 					type="button"
@@ -497,18 +491,18 @@
 			{#if loading}
 				<div class="p-16 text-center text-slate-400 text-xs">
 					<RefreshCw class="w-6 h-6 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-					{i18n.isBangla ? 'তথ্য লোড হচ্ছে...' : 'Loading applications...'}
+					{t('loading_applications')}
 				</div>
 			{:else if filteredApps.length === 0}
 				<div class="p-16 text-center space-y-2">
 					<Bike class="w-10 h-10 text-slate-300 mx-auto" />
 					<p class="text-sm font-semibold text-slate-700">
-						{i18n.isBangla ? 'কোনো আবেদন পাওয়া যায়নি' : 'No rider applications found'}
+						{t('no_rider_applications_found')}
 					</p>
 					<p class="text-xs text-slate-400">
 						{searchQuery || statusFilter
-							? i18n.isBangla ? 'ফিল্টার বা সার্চ পরিবর্তন করে দেখুন।' : 'Try clearing search or filters.'
-							: i18n.isBangla ? 'নতুন রাইডার রেজিস্ট্রেশন করলে এখানে জমা হবে।' : 'When new riders apply, they will appear here.'}
+							? t('try_clearing_search_or_filters')
+							: t('when_new_riders_apply_they_will_appear_here')}
 					</p>
 				</div>
 			{:else}
@@ -516,11 +510,11 @@
 					<Table.Root>
 						<Table.Header class="bg-slate-50/70">
 							<Table.Row class="hover:bg-transparent">
-								<Table.Head class="text-xs font-bold text-slate-600 py-3">{i18n.isBangla ? 'আবেদনকারী' : 'Applicant'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'যানবাহন ও শহর' : 'Vehicle & City'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'তারিখ' : 'Date'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600 text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600 py-3">{t('applicant')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('vehicle_city')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('ref_col_date')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600 text-right">{t('admin_col_action')}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -568,8 +562,8 @@
 											variant="ghost"
 											size="sm"
 											onclick={() => { selectedApp = app; detailTab = 'info'; nidVerified = false; rejectReason = ''; }}
-											title={i18n.isBangla ? "যাচাই" : "Review"}
-											aria-label={(i18n.isBangla ? "যাচাই: " : "Review: ") + app.full_name}
+											title={t('review')}
+											aria-label={(t('review_63')) + app.full_name}
 											class="h-8 w-8 p-0 rounded-lg text-xs font-semibold text-[#5B4DFF] hover:bg-violet-50 hover:text-[#5B4DFF] cursor-pointer"
 										>
 											<Eye class="h-4 w-4" aria-hidden="true" />
@@ -578,8 +572,8 @@
 											<button
 												type="button"
 												onclick={() => promptArchive(app)}
-												title={i18n.isBangla ? 'আর্কাইভ/মুছুন (সতর্কতা সহ)' : 'Archive/Delete (with warning)'}
-												aria-label={(i18n.isBangla ? 'মুছুন: ' : 'Delete: ') + app.full_name}
+												title={t('archivedelete_with_warning')}
+												aria-label={(t('delete_64')) + app.full_name}
 												class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-600 h-8 w-8 cursor-pointer transition focus:outline-none ml-1 align-middle"
 											>
 												<Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -643,8 +637,8 @@
 							<button
 								type="button"
 								onclick={() => promptArchive(app)}
-								title={i18n.isBangla ? 'আর্কাইভ/মুছুন (সতর্কতা সহ)' : 'Archive/Delete (with warning)'}
-								aria-label={(i18n.isBangla ? 'মুছুন: ' : 'Delete: ') + app.full_name}
+								title={t('archivedelete_with_warning')}
+								aria-label={(t('delete_65')) + app.full_name}
 								class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-600 h-8 w-8 cursor-pointer transition focus:outline-none"
 							>
 								<Trash2 class="h-4 w-4" aria-hidden="true" />
@@ -664,7 +658,7 @@
 							type="button"
 							onclick={() => (selectedApp = null)}
 							class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer text-base font-bold transition"
-							title={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+							title={t('close')}
 						>
 							✕
 						</button>
@@ -681,7 +675,7 @@
 							: 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'}"
 					>
 						<User class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'আবেদনকারীর তথ্য' : 'Applicant Info'}
+						{t('applicant_info')}
 					</button>
 
 					<button
@@ -692,7 +686,7 @@
 							: 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'}"
 					>
 						<FileCheck class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'যাচাইয়ের কাগজপত্র' : 'KYC Documents'}
+						{t('kyc_documents')}
 						{#if riderUploadedDocs.length > 0}
 							<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-violet-100 text-[#5B4DFF] font-bold">
 								{riderUploadedDocs.length}/{riderDocs.length}
@@ -707,17 +701,17 @@
 						<!-- Tab 1: Applicant Info -->
 						<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-xs">
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'আবেদনকারীর নাম' : 'Full Name'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('full_name')}</span>
 								<span class="font-bold text-slate-900 text-sm mt-0.5 block">{app.full_name || '—'}</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'মোবাইল নম্বর' : 'Phone'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('phone_51')}</span>
 								<span class="font-bold text-slate-900 font-mono text-sm mt-0.5 block">{app.phone || '—'}</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'যানবাহনের ধরন' : 'Vehicle Type'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('vehicle_type')}</span>
 								<span class="font-bold text-slate-800 capitalize flex items-center gap-1.5 mt-0.5">
 									<Icon class="w-3.5 h-3.5 text-[#5B4DFF]" />
 									{app.vehicle_type || '—'}
@@ -725,29 +719,29 @@
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'যানবাহন নম্বর' : 'Vehicle Number'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('vehicle_number')}</span>
 								<span class="font-bold text-slate-800 font-mono mt-0.5 block">{app.vehicle_number || '—'}</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'এনআইডি নম্বর' : 'NID Number'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('nid_number')}</span>
 								<span class="font-bold text-slate-800 font-mono mt-0.5 block">{app.nid_number || '—'}</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'ড্রাইভিং লাইসেন্স' : 'License No'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('license_no')}</span>
 								<span class="font-bold text-slate-800 font-mono mt-0.5 block">{app.license_number || '—'}</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'লাইসেন্স মেয়াদ' : 'License Expiry'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('license_expiry')}</span>
 								<span class="font-bold text-slate-800 font-mono mt-0.5 block">
 									{app.license_expiry ? new Date(app.license_expiry).toLocaleDateString() : '—'}
 								</span>
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'সার্ভিস জোন / শহর' : 'Service City'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('service_city')}</span>
 								<span class="font-bold text-slate-800 mt-0.5 flex items-center gap-1">
 									<MapPin class="w-3.5 h-3.5 text-slate-400" />
 									{app.city?.name || 'Dhaka'}
@@ -755,7 +749,7 @@
 							</div>
 
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
-								<span class="text-slate-400 block text-[11px] font-medium">{i18n.isBangla ? 'আবেদনের তারিখ' : 'Application Date'}</span>
+								<span class="text-slate-400 block text-[11px] font-medium">{t('application_date')}</span>
 								<span class="font-bold text-slate-800 font-mono mt-0.5 block">
 									{app.created_at ? new Date(app.created_at).toLocaleDateString() : '—'}
 								</span>
@@ -765,7 +759,7 @@
 						<!-- Rejection Reason if already rejected -->
 						{#if app.rejection_reason}
 							<div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-								<span class="font-bold block mb-0.5">{i18n.isBangla ? 'পূর্ববর্তী প্রত্যাখ্যানের কারণ:' : 'Rejection Reason:'}</span>
+								<span class="font-bold block mb-0.5">{t('rejection_reason_66')}</span>
 								{app.rejection_reason}
 							</div>
 						{/if}
@@ -775,7 +769,7 @@
 							<div class="flex items-center justify-between">
 								<h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
 									<FileCheck class="w-3.5 h-3.5 text-[#5B4DFF]" />
-									{i18n.isBangla ? 'সংযুক্ত ডকুমেন্টসমূহ (KYC)' : 'KYC Verification Documents'}
+									{t('kyc_verification_documents')}
 								</h4>
 								<span class="text-xs text-slate-500">
 									{i18n.isBangla ? `মোট ${formatNumber(riderUploadedDocs.length)} টি ডকুমেন্ট আপলোড হয়েছে` : `${riderUploadedDocs.length} uploaded`}
@@ -794,7 +788,7 @@
 													if (idx !== -1) lightboxIndex = idx;
 												}}
 												class="relative w-full h-36 bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer focus:outline-none"
-												title={i18n.isBangla ? 'ক্লিক করে বড় করে দেখুন' : 'Click to inspect in lightbox'}
+												title={t('click_to_inspect_in_lightbox')}
 											>
 												<img
 													src={mediaUrl(doc.url)}
@@ -810,7 +804,7 @@
 													<div class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
 														<Eye class="w-3.5 h-3.5 text-white" />
 													</div>
-													<span class="text-[10px] font-bold">{i18n.isBangla ? 'বড় করে দেখুন' : 'Inspect'}</span>
+													<span class="text-[10px] font-bold">{t('aigov_btn_inspect')}</span>
 												</div>
 											</button>
 
@@ -822,7 +816,7 @@
 													target="_blank"
 													rel="noopener noreferrer"
 													class="text-slate-400 hover:text-[#5B4DFF] p-1 rounded-md hover:bg-slate-50 shrink-0"
-													title={i18n.isBangla ? 'নতুন ট্যাবে আসল ফাইল খুলুন' : 'Open in new tab'}
+													title={t('open_in_new_tab_60')}
 												>
 													<ExternalLink class="w-3.5 h-3.5" />
 												</a>
@@ -836,7 +830,7 @@
 											</div>
 											<span class="text-xs text-amber-600 font-semibold flex items-center gap-1">
 												<AlertCircle class="w-3.5 h-3.5" />
-												{i18n.isBangla ? 'আপলোড হয়নি' : 'Missing'}
+												{t('missing')}
 											</span>
 										</div>
 									{/if}
@@ -859,7 +853,7 @@
 									class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
 								/>
 								<label for="modal-nid-verified-toggle" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">
-									{i18n.isBangla ? 'জাতীয় পরিচয়পত্র (NID) যাচাইকৃত চিহ্নিত করুন' : 'Mark NID as Verified'}
+									{t('mark_nid_as_verified')}
 								</label>
 							</div>
 
@@ -869,7 +863,7 @@
 									id="modal-reject-reason"
 									type="text"
 									bind:value={rejectReason}
-									placeholder={i18n.isBangla ? 'প্রত্যাখ্যানের কারণ (যদি বাদ দিতে চান)...' : 'Rejection reason (if rejecting)...'}
+									placeholder={t('rejection_reason_if_rejecting')}
 									class="h-8.5 text-xs rounded-xl bg-white"
 								/>
 							</div>
@@ -882,7 +876,7 @@
 								onclick={() => (selectedApp = null)}
 								class="h-9 px-4 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
 							>
-								{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+								{t('close')}
 							</Button>
 
 							<Button
@@ -893,7 +887,7 @@
 								class="h-9 px-4 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-xs gap-1.5 cursor-pointer"
 							>
 								<XCircle class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'প্রত্যাখ্যান' : 'Reject'}
+								{t('ref_btn_reject')}
 							</Button>
 
 							<Button
@@ -903,7 +897,7 @@
 								class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-xs"
 							>
 								<CheckCircle2 class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'অনুমোদন দিন' : 'Approve Rider'}
+								{t('approve_rider')}
 							</Button>
 						</div>
 					{:else}
@@ -911,9 +905,7 @@
 							<div class="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
 								<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
 								<span>
-									{i18n.isBangla
-										? 'এই রাইডার অনুমোদিত ও ফ্লিটে সক্রিয় করা হয়েছে।'
-										: 'This rider has been approved and is active in the fleet.'}
+									{t('this_rider_has_been_approved_and_is_active_in_the')}
 								</span>
 							</div>
 
@@ -923,7 +915,7 @@
 								onclick={() => (selectedApp = null)}
 								class="h-9 px-4 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
 							>
-								{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+								{t('close')}
 							</Button>
 						</div>
 					{/if}
@@ -972,7 +964,7 @@
 						onclick={() => (confirmDialog.open = false)}
 						class="rounded-xl border-slate-200 text-xs font-semibold cursor-pointer"
 					>
-						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+						{t('cancel')}
 					</Button>
 					<Button
 						size="sm"
@@ -996,7 +988,7 @@
 					</div>
 					<div>
 						<h3 class="text-sm font-bold text-slate-900">
-							{i18n.isBangla ? 'প্রয়োজনীয় কাগজপত্র অনুপস্থিত' : 'Mandatory Documents Missing'}
+							{t('mandatory_documents_missing')}
 						</h3>
 						<p class="text-xs text-slate-500 mt-1 leading-relaxed">
 							{missingDocsModal.message}
@@ -1006,7 +998,7 @@
 
 				<div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2">
 					<div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-						{i18n.isBangla ? 'অনুপস্থিত নথিপত্র:' : 'Missing Documents:'}
+						{t('missing_documents')}
 					</div>
 					<div class="flex flex-wrap gap-1.5">
 						{#each missingDocsModal.missing as docKey}
@@ -1021,17 +1013,15 @@
 					<div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
 						<div class="flex items-center gap-2 text-xs font-bold text-slate-900">
 							<ShieldAlert class="w-4 h-4 text-violet-600" />
-							<span>{i18n.isBangla ? 'ফোর্স অনুমোদন (শুধুমাত্র সুপার অ্যাডমিন)' : 'Force Approve (Super Admin Only)'}</span>
+							<span>{t('force_approve_super_admin_only')}</span>
 						</div>
 						<p class="text-[11px] text-slate-500 leading-normal">
-							{i18n.isBangla
-								? 'সুপার অ্যাডমিন হিসেবে আপনি অনুপস্থিত কাগজপত্র থাকা সত্ত্বেও রাইডার অনুমোদন করতে পারেন। এই কার্যক্রমটি অডিট ট্রেইলে সংরক্ষিত হবে।'
-								: 'As a super admin, you may override missing documents. This action will be recorded in the security audit trail.'}
+							{t('as_a_super_admin_you_may_override_missing_document')}
 						</p>
 						<Input
 							type="text"
 							bind:value={missingDocsModal.forceReason}
-							placeholder={i18n.isBangla ? 'ফোর্স অনুমোদনের কারণ লিখুন (আবশ্যক)...' : 'Enter justification / reason (required)...'}
+							placeholder={t('enter_justification_reason_required')}
 							class="h-9 text-xs rounded-xl bg-white"
 						/>
 						<Button
@@ -1041,14 +1031,12 @@
 							class="w-full h-9 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-xs shadow-xs"
 						>
 							<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-							{i18n.isBangla ? 'ফোর্স অনুমোদন নিশ্চিত করুন' : 'Confirm Force Approval'}
+							{t('confirm_force_approval')}
 						</Button>
 					</div>
 				{:else}
 					<div class="p-3 bg-slate-100 rounded-xl text-[11px] text-slate-600 text-center">
-						{i18n.isBangla
-							? 'শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন।'
-							: 'Only a super admin can force approve applications with missing documents.'}
+						{t('only_a_super_admin_can_force_approve_applications')}
 					</div>
 				{/if}
 
@@ -1059,7 +1047,7 @@
 						onclick={() => (missingDocsModal.open = false)}
 						class="rounded-xl border-slate-200 text-xs font-medium"
 					>
-						{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+						{t('close')}
 					</Button>
 				</div>
 			</div>

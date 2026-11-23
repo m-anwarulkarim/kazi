@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import {
 		Flame,
 		Car,
@@ -62,48 +62,48 @@
 
 	const SERVICES = $derived([
 		{
-			title: isBn ? 'ফুড ডেলিভারি' : 'Food',
-			subtitle: isBn ? 'সেরা রেস্তোরাঁ থেকে গরম খাবার ৩০ মিনিটে' : 'Top restaurants delivered hot in 30 mins',
+			title: t('food'),
+			subtitle: t('top_restaurants_delivered_hot_in_30_mins'),
 			href: '/food',
 			icon: UtensilsCrossed,
 			accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
-			badge: isBn ? 'জনপ্রিয়' : 'Popular'
+			badge: t('popular')
 		},
 		{
-			title: isBn ? 'রাইডস' : 'Rides',
-			subtitle: isBn ? 'বাইক, কার ও প্রিমিয়াম সেডান নিরাপদ রাইড' : 'Bike, Car & Comfort rides across the city',
+			title: t('rides'),
+			subtitle: t('bike_car_comfort_rides_across_the_city'),
 			href: '/rides',
 			icon: Car,
 			accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60',
-			badge: isBn ? 'লাইভ GPS' : 'Live GPS'
+			badge: t('live_gps')
 		},
 		{
-			title: isBn ? 'টার্বো মার্ট' : 'Turbo Mart',
-			subtitle: isBn ? 'নিত্যপ্রয়োজনীয় গ্রোসারি মাত্র ১৫ মিনিটে' : 'Daily groceries & essentials in 15 mins',
+			title: t('turbo_mart'),
+			subtitle: t('daily_groceries_essentials_in_15_mins'),
 			href: '/turbo-mart',
 			icon: Zap,
 			accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60',
 			badge: '15 min'
 		},
 		{
-			title: isBn ? 'পার্সেল ও বক্স' : 'Parcel & Box',
-			subtitle: isBn ? 'শহরের যেকোনো প্রান্তে দ্রুত ডোর-টু-ডোর ডেলিভারি' : 'Instant door-to-door city courier',
+			title: t('parcel_box'),
+			subtitle: t('instant_doortodoor_city_courier'),
 			href: '/parcel',
 			icon: Package,
 			accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60',
 			badge: ''
 		},
 		{
-			title: isBn ? 'ফার্মেসি' : 'Pharmacy',
-			subtitle: isBn ? '২৪/৭ আসল ওষুধ ও হেলথকেয়ার ডেলিভারি' : '24/7 authentic medicines & healthcare',
+			title: t('pharmacy'),
+			subtitle: t('247_authentic_medicines_healthcare'),
 			href: '/pharmacy',
 			icon: HeartPulse,
 			accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
 			badge: '24/7'
 		},
 		{
-			title: isBn ? 'কাজী পে ও ওয়ালেট' : 'KAZI Pay',
-			subtitle: isBn ? 'ইনস্ট্যান্ট পেমেন্ট, বিল পে ও ক্যাশব্যাক' : 'Instant wallet, bills & rewards cashback',
+			title: t('kazi_pay'),
+			subtitle: t('instant_wallet_bills_rewards_cashback'),
 			href: '/wallet',
 			icon: Wallet,
 			accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
@@ -113,7 +113,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'KAZI — সবকিছুর সুপারঅ্যাপ | রাইডস, ফুড, মার্ট ও পার্সেল' : 'KAZI — The Everything App | Rides, Food, Mart & More'}</title>
+	<title>{t('kazi_the_everything_app_rides_food_mart_more')}</title>
 </svelte:head>
 
 <div class="bg-[#F8F9FD] dark:bg-[#04110D] text-slate-900 dark:text-white transition-colors">
@@ -144,7 +144,7 @@
 		<div class="relative z-10 max-w-3xl mx-auto px-5 text-center flex flex-col items-center">
 			<!-- Eyebrow -->
 			<p class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.28em] text-white/80 mb-3 sm:mb-4 drop-shadow">
-				{isBn ? 'বাংলাদেশের সবকিছুর সুপারঅ্যাপ' : 'THE EVERYTHING APP'}
+				{t('the_everything_app')}
 			</p>
 
 			<!-- Giant Iconic KAZI Brand Wordmark -->
@@ -159,13 +159,13 @@
 
 			<!-- Animated Cycling Tagline ("Get [rides] and everything else") -->
 			<p class="text-base sm:text-xl md:text-2xl font-medium text-white/90 tracking-tight mb-7 sm:mb-8 flex items-center justify-center flex-wrap gap-x-2">
-				<span>{isBn ? 'একই অ্যাপে' : 'Get'}</span>
+				<span>{t('get')}</span>
 				{#key wordIndex}
 					<span class="text-[#00EB79] font-extrabold inline-block min-w-[78px] sm:min-w-[100px] animate-in fade-in slide-in-from-bottom-1 duration-300">
 						{activeWord}
 					</span>
 				{/key}
-				<span>{isBn ? 'এবং আরও সবকিছু' : 'and everything else'}</span>
+				<span>{t('and_everything_else')}</span>
 			</p>
 
 			<!-- Dual Sleek Careem-Style CTA Buttons -->
@@ -175,7 +175,7 @@
 					class="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-xl bg-[#0B3D2C]/95 hover:bg-[#10543D] text-[#00EB79] border border-[#00EB79]/25 text-sm font-bold transition-all shadow-lg shadow-black/30 hover:scale-[1.02]"
 				>
 					<UtensilsCrossed class="w-4 h-4" />
-					<span>{isBn ? 'ফুড অর্ডার করুন' : 'Order Food'}</span>
+					<span>{t('order_food')}</span>
 				</a>
 
 				{#if auth.isLoggedIn}
@@ -184,14 +184,14 @@
 						class="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-xl bg-white hover:bg-slate-100 text-[#071913] text-sm font-bold transition-all shadow-lg shadow-black/30 hover:scale-[1.02]"
 					>
 						<Car class="w-4 h-4" />
-						<span>{isBn ? 'রাইড বুক করুন' : 'Book a Ride'}</span>
+						<span>{t('book_a_ride')}</span>
 					</a>
 				{:else}
 					<a
 						href="/auth/login"
 						class="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-white hover:bg-slate-100 text-[#071913] text-sm font-bold transition-all shadow-lg shadow-black/30 hover:scale-[1.02]"
 					>
-						<span>{isBn ? 'সাইন ইন' : 'Sign In'}</span>
+						<span>{t('sign_in')}</span>
 					</a>
 				{/if}
 			</div>
@@ -199,16 +199,16 @@
 			<!-- Compact Quick-Switch Pills (Rides · Food · Mart · AI) -->
 			<div class="mt-8 flex items-center justify-center flex-wrap gap-2">
 				<a href="/rides" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
-					{isBn ? '🚗 রাইডস' : '🚗 Rides'}
+					{t('rides_17')}
 				</a>
 				<a href="/food" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
-					{isBn ? '🍔 ফুড' : '🍔 Food'}
+					{t('food_18')}
 				</a>
 				<a href="/turbo-mart" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
-					{isBn ? '⚡ টার্বো মার্ট' : '⚡ Turbo Mart'}
+					{t('turbo_mart_19')}
 				</a>
 				<a href="/parcel" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
-					{isBn ? '📦 পার্সেল' : '📦 Parcel'}
+					{t('parcel_20')}
 				</a>
 			</div>
 		</div>
@@ -228,7 +228,7 @@
 		<button
 			type="button"
 			onclick={toggleMute}
-			title={isMuted ? (isBn ? 'সাউন্ড চালু করুন' : 'Unmute video') : (isBn ? 'মিউট করুন' : 'Mute video')}
+			title={isMuted ? (t('unmute_video')) : (t('mute_video'))}
 			aria-label={isMuted ? 'Unmute video' : 'Mute video'}
 			class="absolute bottom-6 right-5 z-10 w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/15 text-white/80 hover:text-[#00EB79] flex items-center justify-center transition-colors cursor-pointer"
 		>
@@ -247,10 +247,10 @@
 		<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
 			<div>
 				<p class="text-xs font-bold uppercase tracking-[0.22em] text-[#5B4DFF] dark:text-[#00EB79] mb-2">
-					{isBn ? 'আমাদের সার্ভিসসমূহ' : 'OUR SERVICES'}
+					{t('our_services')}
 				</p>
 				<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-					{isBn ? 'দৈনন্দিন সব প্রয়োজন, এক প্ল্যাটফর্মে' : 'Everything you need, in one tap'}
+					{t('everything_you_need_in_one_tap')}
 				</h2>
 			</div>
 			<a
@@ -258,7 +258,7 @@
 				class="inline-flex items-center gap-2 text-xs font-bold text-[#5B4DFF] hover:text-[#4838F5] dark:text-[#00EB79] dark:hover:text-emerald-300 transition-colors self-start sm:self-auto"
 			>
 				<Sparkles class="w-4 h-4" />
-				<span>{isBn ? 'কাজী AI অ্যাসিস্ট্যান্ট ব্যবহার করুন' : 'Try KAZI AI Assistant'}</span>
+				<span>{t('try_kazi_ai_assistant')}</span>
 				<ArrowRight class="w-3.5 h-3.5" />
 			</a>
 		</div>
@@ -305,23 +305,23 @@
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 				<div class="p-6 rounded-2xl bg-[#F8F9FD] border border-slate-200/80 dark:bg-white/[0.03] dark:border-white/10 space-y-2">
 					<Clock class="w-6 h-6 text-[#5B4DFF] dark:text-[#00EB79]" />
-					<h3 class="text-base font-bold text-slate-900 dark:text-white">{isBn ? 'সুপার-ফাস্ট ডেলিভারি' : 'Lightning Fast'}</h3>
+					<h3 class="text-base font-bold text-slate-900 dark:text-white">{t('lightning_fast')}</h3>
 					<p class="text-xs text-slate-500 dark:text-white/60 leading-relaxed">
-						{isBn ? 'টার্বো মার্টে ১৫ মিনিটে গ্রোসারি ও ৩০ মিনিটে পছন্দের রেস্তোরাঁর খাবার আপনার দরজায়।' : '15-minute Turbo Mart groceries and 30-minute hot food delivery right to your doorstep.'}
+						{t('15minute_turbo_mart_groceries_and_30minute_hot_foo')}
 					</p>
 				</div>
 				<div class="p-6 rounded-2xl bg-[#F8F9FD] border border-slate-200/80 dark:bg-white/[0.03] dark:border-white/10 space-y-2">
 					<ShieldCheck class="w-6 h-6 text-[#5B4DFF] dark:text-[#00EB79]" />
-					<h3 class="text-base font-bold text-slate-900 dark:text-white">{isBn ? 'লাইভ GPS ও SOS নিরাপত্তা' : 'Live GPS & SOS Safety'}</h3>
+					<h3 class="text-base font-bold text-slate-900 dark:text-white">{t('live_gps_sos_safety')}</h3>
 					<p class="text-xs text-slate-500 dark:text-white/60 leading-relaxed">
-						{isBn ? 'প্রতিটি রাইড ও অর্ডারে রিয়েল-টাইম ম্যাপ ট্র্যাকিং, ভেরিফায়েড রাইডার এবং ২৪/৭ সেফটি সাপোর্ট।' : 'Real-time route tracking, verified captains, and 24/7 safety monitoring on every trip.'}
+						{t('realtime_route_tracking_verified_captains_and_247')}
 					</p>
 				</div>
 				<div class="p-6 rounded-2xl bg-[#F8F9FD] border border-slate-200/80 dark:bg-white/[0.03] dark:border-white/10 space-y-2">
 					<Sparkles class="w-6 h-6 text-[#5B4DFF] dark:text-[#00EB79]" />
-					<h3 class="text-base font-bold text-slate-900 dark:text-white">{isBn ? 'AI স্মার্ট সুপারঅ্যাপ' : 'AI-Powered Experience'}</h3>
+					<h3 class="text-base font-bold text-slate-900 dark:text-white">{t('aipowered_experience')}</h3>
 					<p class="text-xs text-slate-500 dark:text-white/60 leading-relaxed">
-						{isBn ? 'বাংলা ও ইংরেজি ভয়েস অ্যাসিস্ট্যান্ট দিয়ে খাবার খুঁজুন, মিল প্ল্যান করুন এবং তাৎক্ষণিক সাপোর্ট পান।' : 'Search with voice, plan meals, and get instant smart recommendations in Bangla & English.'}
+						{t('search_with_voice_plan_meals_and_get_instant_smart')}
 					</p>
 				</div>
 			</div>
@@ -330,24 +330,24 @@
 			<div class="rounded-3xl bg-gradient-to-r from-[#5B4DFF] via-indigo-600 to-violet-600 dark:from-[#0A2B1F] dark:via-[#0B3627] dark:to-[#08241A] border border-indigo-500/20 dark:border-[#00EB79]/20 p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-lg">
 				<div class="max-w-xl">
 					<p class="text-[11px] font-bold uppercase tracking-[0.2em] text-white/80 dark:text-[#00EB79] mb-2">
-						{isBn ? 'কাজীর সাথে যুক্ত হোন' : 'GROW WITH KAZI'}
+						{t('grow_with_kazi')}
 					</p>
 					<h3 class="text-2xl sm:text-3xl font-black text-white">
-						{isBn ? 'পার্টনার, রাইডার অথবা বিজনেস হিসেবে শুরু করুন' : 'Partner as a Merchant, Rider, or Enterprise'}
+						{t('partner_as_a_merchant_rider_or_enterprise')}
 					</h3>
 				</div>
 				<div class="flex flex-wrap gap-3">
 					<a href="/merchant/login" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-100 text-[#5B4DFF] dark:bg-[#00EB79] dark:hover:bg-[#00d46d] dark:text-[#04110D] text-xs font-black transition-colors shadow-xs">
 						<Store class="w-4 h-4" />
-						<span>{isBn ? 'মার্চেন্ট পোর্টাল' : 'Merchant Portal'}</span>
+						<span>{t('merchant_portal')}</span>
 					</a>
 					<a href="/rider/login" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/15 text-xs font-bold transition-colors">
 						<Bike class="w-4 h-4 text-white dark:text-[#00EB79]" />
-						<span>{isBn ? 'রাইডার হন' : 'Become a Rider'}</span>
+						<span>{t('become_a_rider_21')}</span>
 					</a>
 					<a href="/corporate" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 dark:bg-white/10 dark:hover:bg-white/20 dark:border-white/15 text-xs font-bold transition-colors">
 						<Briefcase class="w-4 h-4 text-white dark:text-[#00EB79]" />
-						<span>{isBn ? 'কর্পোরেট বিজনেস' : 'KAZI Business'}</span>
+						<span>{t('kazi_business')}</span>
 					</a>
 				</div>
 			</div>

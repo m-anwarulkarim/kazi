@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, formatApiError } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -110,7 +110,7 @@
 		const suffix = h >= 12 ? 'PM' : 'AM';
 		const h12 = h % 12 === 0 ? 12 : h % 12;
 		// Preserve leading zero for minutes in both scripts
-		const mFmt = String(formatNumber(mNum)).padStart(2, i18n.isBangla ? '০' : '0');
+		const mFmt = String(formatNumber(mNum)).padStart(2, t('0'));
 		return `${formatNumber(h12)}:${mFmt} ${suffix}`;
 	}
 
@@ -138,10 +138,10 @@
 				slots = Array.isArray(res.data.slots) ? res.data.slots : [];
 				recentSessions = Array.isArray(res.data.recent_sessions) ? res.data.recent_sessions : [];
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট তালিকা লোড করা যায়নি' : 'Failed to load shift schedule'));
+				toast.error(res.message || res.error || (t('failed_to_load_shift_schedule')));
 			}
 		} catch (err: any) {
-			toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সংযোগ করা যায়নি' : 'Failed to connect to server'));
+			toast.error(formatApiError(err, t('failed_to_connect_to_server')));
 		} finally {
 			loading = false;
 		}
@@ -168,11 +168,11 @@
 				);
 				await loadShifts(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'শিফট বুক করা যায়নি' : 'Could not book shift'));
+				toast.error(res.message || res.error || (t('could_not_book_shift')));
 				await loadShifts(true);
 			}
 		} catch (err: any) {
-			toast.error(formatApiError(err, i18n.isBangla ? 'শিফট বুকিং ব্যর্থ হয়েছে' : 'Shift booking failed'));
+			toast.error(formatApiError(err, t('shift_booking_failed')));
 		} finally {
 			busySlotId = null;
 		}
@@ -183,9 +183,7 @@
 		const reason = cancellationReason.trim();
 		if (reason.length < 5) {
 			toast.error(
-				i18n.isBangla
-					? 'বাতিলের কারণ কমপক্ষে ৫ অক্ষরের হতে হবে'
-					: 'Cancellation reason must be at least 5 characters'
+				t('cancellation_reason_must_be_at_least_5_characters')
 			);
 			return;
 		}
@@ -209,11 +207,11 @@
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'অনুরোধ পাঠাতে সমস্যা হয়েছে' : 'Could not submit cancellation request')
+						(t('could_not_submit_cancellation_request'))
 				);
 			}
 		} catch (err: any) {
-			toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Failed to connect to server'));
+			toast.error(formatApiError(err, t('failed_to_connect_to_server')));
 		} finally {
 			submittingCancellation = false;
 		}
@@ -225,7 +223,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'শিফট বুকিং ও ক্যালেন্ডার' : 'Shift Booking & Calendar'} | KAZI Rider</title>
+	<title>{t('shift_booking_calendar')} | KAZI Rider</title>
 </svelte:head>
 
 <!-- Cancellation Request Modal -->
@@ -243,10 +241,10 @@
 					</div>
 					<div>
 						<h2 class="text-base font-black text-slate-900">
-							{i18n.isBangla ? 'শিফট বাতিলের অনুরোধ' : 'Request Shift Cancellation'}
+							{t('request_shift_cancellation')}
 						</h2>
 						<p class="text-[11px] text-slate-500">
-							{i18n.isBangla ? 'সরাসরি বাতিল করা যাবে না, কারণ উল্লেখ করে অনুরোধ পাঠান' : 'Direct cancel not permitted. Submit reason for review.'}
+							{t('direct_cancel_not_permitted_submit_reason_for_revi')}
 						</p>
 					</div>
 				</div>
@@ -285,7 +283,7 @@
 			<!-- Quick Presets -->
 			<div class="space-y-1.5">
 				<label class="text-[11px] font-bold text-slate-700 block">
-					{i18n.isBangla ? 'বাতিলের কারণ নির্বাচন করুন:' : 'Select quick reason:'}
+					{t('select_quick_reason')}
 				</label>
 				<div class="flex flex-wrap gap-1.5">
 					{#each reasonPresets as preset}
@@ -305,17 +303,17 @@
 			<!-- Detailed Textarea -->
 			<div class="space-y-1.5">
 				<label for="cancellation-reason" class="text-[11px] font-bold text-slate-700 block">
-					{i18n.isBangla ? 'সুনির্দিষ্ট কারণ লিখুন (অ্যাডমিনের পর্যালোচনার জন্য) *' : 'Explain specific reason (for admin review) *'}
+					{t('explain_specific_reason_for_admin_review')}
 				</label>
 				<textarea
 					id="cancellation-reason"
 					bind:value={cancellationReason}
 					rows="3"
-					placeholder={i18n.isBangla ? 'কেন শিফটটি করতে পারছেন না বিস্তারিত লিখুন...' : 'Please explain why you cannot attend this shift...'}
+					placeholder={t('please_explain_why_you_cannot_attend_this_shift')}
 					class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 text-slate-800 placeholder:text-slate-400 resize-none"
 				></textarea>
 				<div class="flex items-center justify-between text-[10px] text-slate-400">
-					<span>{i18n.isBangla ? 'কমপক্ষে ৫ অক্ষর প্রয়োজনীয়' : 'Minimum 5 characters required'}</span>
+					<span>{t('minimum_5_characters_required')}</span>
 					<span>{cancellationReason.length}/250</span>
 				</div>
 			</div>
@@ -324,9 +322,7 @@
 			<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800 leading-relaxed flex items-start gap-2">
 				<Clock class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
 				<span>
-					{i18n.isBangla
-						? 'অনুরোধটি জমা দিলে অ্যাডমিন অনুমোদন দেওয়া পর্যন্ত আপনার শিফটটি বহাল থাকবে এবং স্লট ফ্রি হবে না।'
-						: 'Once submitted, your shift remains assigned until an administrator approves the cancellation.'}
+					{t('once_submitted_your_shift_remains_assigned_until_a')}
 				</span>
 			</div>
 
@@ -340,7 +336,7 @@
 					onclick={() => (requestCancelSlot = null)}
 					class="rounded-xl text-xs font-semibold cursor-pointer"
 				>
-					{i18n.isBangla ? 'ফিরে যান' : 'Go Back'}
+					{t('go_back_139')}
 				</Button>
 				<Button
 					type="button"
@@ -351,10 +347,10 @@
 				>
 					{#if submittingCancellation}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						{i18n.isBangla ? 'অনুরোধ পাঠানো হচ্ছে...' : 'Submitting...'}
+						{t('submitting')}
 					{:else}
 						<Send class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'অনুরোধ পাঠান' : 'Submit Request'}
+						{t('submit_request')}
 					{/if}
 				</Button>
 			</div>
@@ -369,15 +365,11 @@
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 				<Calendar class="w-6 h-6 text-emerald-600" />
 				<span>
-					{i18n.isBangla
-						? 'শিফট বুকিং ও পিক-আওয়ার ক্যালেন্ডার'
-						: 'Shift Booking & Peak-Hour Calendar'}
+					{t('shift_booking_peakhour_calendar')}
 				</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'পিক-আওয়ার শিফট আগে থেকে বুক করে নিশ্চিত বোনাস ও অগ্রাধিকার ডিসপ্যাচ পান'
-					: 'Pre-book peak-hour shifts across active delivery zones for guaranteed bonuses & priority dispatch'}
+				{t('prebook_peakhour_shifts_across_active_delivery_zon')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -395,7 +387,7 @@
 				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 		</div>
 	</div>
@@ -419,10 +411,10 @@
 		{#if zoneNames.length > 0}
 			<select
 				bind:value={filterZone}
-				aria-label={i18n.isBangla ? 'জোন ফিল্টার' : 'Filter by zone'}
+				aria-label={t('filter_by_zone')}
 				class="h-9 px-3 rounded-xl bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
 			>
-				<option value="all">{i18n.isBangla ? 'সব জোন' : 'All Zones'}</option>
+				<option value="all">{t('all_zones')}</option>
 				{#each zoneNames as zName}
 					<option value={zName}>{zName}</option>
 				{/each}
@@ -442,10 +434,10 @@
 			<CardContent class="p-10 text-center space-y-2">
 				<Calendar class="w-9 h-9 text-slate-300 mx-auto" />
 				<p class="text-sm font-bold text-slate-800">
-					{i18n.isBangla ? 'এই ফিল্টারে কোনো শিফট স্লট নেই' : 'No shift slots available for this filter'}
+					{t('no_shift_slots_available_for_this_filter')}
 				</p>
 				<p class="text-xs text-slate-500">
-					{i18n.isBangla ? 'অন্য দিন বা জোন নির্বাচন করে দেখুন।' : 'Try selecting another day or delivery zone.'}
+					{t('try_selecting_another_day_or_delivery_zone')}
 				</p>
 			</CardContent>
 		</Card>
@@ -476,29 +468,29 @@
 									{#if shift.is_peak}
 										<Badge class="bg-rose-100 text-rose-700 border-rose-200 text-[10px] font-bold">
 											<Zap class="w-3 h-3 mr-0.5" />
-											{i18n.isBangla ? 'পিক আওয়ার' : 'Peak Hour'}
+											{t('peak_hour')}
 										</Badge>
 									{/if}
 									{#if isFull}
 										<Badge class="bg-slate-100 text-slate-500 border-slate-200 text-[10px] font-bold">
-											{i18n.isBangla ? 'পূর্ণ' : 'Full'}
+											{t('full')}
 										</Badge>
 									{/if}
 									{#if shift.is_booked}
 										{#if shift.booking_status === 'cancellation_requested'}
 											<Badge class="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold">
 												<Clock class="w-3 h-3 mr-0.5" />
-												{i18n.isBangla ? 'বাতিলের অনুরোধ অপেক্ষমাণ' : 'Cancellation Pending'}
+												{t('cancellation_pending')}
 											</Badge>
 										{:else if shift.booking_status === 'cancellation_rejected'}
 											<Badge class="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
 												<AlertTriangle class="w-3 h-3 mr-0.5" />
-												{i18n.isBangla ? 'বাতিল প্রত্যাখ্যাত (বুকড)' : 'Cancel Rejected (Booked)'}
+												{t('cancel_rejected_booked')}
 											</Badge>
 										{:else}
 											<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">
 												<CheckCircle2 class="w-3 h-3 mr-0.5" />
-												{i18n.isBangla ? 'বুকড' : 'Booked'}
+												{t('booked')}
 											</Badge>
 										{/if}
 									{/if}
@@ -515,7 +507,7 @@
 									{/if}
 								</div>
 								<div class="text-[10px] text-slate-400">
-									{i18n.isBangla ? 'শিফট বোনাস' : 'Shift Bonus'}
+									{t('shift_bonus')}
 								</div>
 							</div>
 						</div>
@@ -537,11 +529,11 @@
 						<div class="space-y-1">
 							<div class="flex items-center justify-between text-[10px] font-semibold">
 								<span class="text-slate-500">
-									{i18n.isBangla ? 'ক্যাপাসিটি' : 'Capacity'}
+									{t('capacity_140')}
 								</span>
 								<span class="{isFull ? 'text-rose-600' : 'text-slate-500'}">
 									{#if isFull}
-										{i18n.isBangla ? 'স্লট পূর্ণ' : 'Slot Full'}
+										{t('slot_full')}
 									{:else}
 										{i18n.isBangla
 											? `বাকি: ${formatNumber(shift.spots_left)} / ${formatNumber(shift.max_capacity)}`
@@ -571,7 +563,7 @@
 							{#if shift.is_booked && shift.booking_status === 'cancellation_requested'}
 								<span class="text-[11px] font-medium text-amber-700 flex items-center gap-1">
 									<Clock class="w-3.5 h-3.5" />
-									{i18n.isBangla ? 'পর্যালোচনা চলছে...' : 'Review pending...'}
+									{t('review_pending')}
 								</span>
 								<Button
 									size="sm"
@@ -579,11 +571,11 @@
 									disabled={true}
 									class="rounded-xl text-xs font-bold border-amber-200 bg-amber-50 text-amber-800 opacity-90 cursor-not-allowed"
 								>
-									{i18n.isBangla ? 'বাতিলের অনুরোধ জমা আছে' : 'Cancellation Under Review'}
+									{t('cancellation_under_review')}
 								</Button>
 							{:else if shift.is_booked}
 								<span class="text-[11px] font-semibold text-emerald-700">
-									{i18n.isBangla ? 'শিফট নিশ্চিত রয়েছে' : 'Shift confirmed'}
+									{t('shift_confirmed')}
 								</span>
 								<Button
 									size="sm"
@@ -598,10 +590,10 @@
 								>
 									{#if isBusy}
 										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-										{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
+										{t('minv_btn_updating')}
 									{:else}
 										<AlertTriangle class="w-3.5 h-3.5 mr-1.5" />
-										{i18n.isBangla ? 'বাতিলের অনুরোধ' : 'Request Cancel'}
+										{t('request_cancel')}
 									{/if}
 								</Button>
 							{:else}
@@ -615,9 +607,9 @@
 								>
 									{#if isBusy}
 										<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-										{i18n.isBangla ? 'অপেক্ষা করুন...' : 'Updating...'}
+										{t('minv_btn_updating')}
 									{:else}
-										{i18n.isBangla ? 'শিফট বুক করুন' : 'Book Shift'}
+										{t('book_shift')}
 									{/if}
 								</Button>
 							{/if}
@@ -634,10 +626,10 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
 					<History class="w-4 h-4 text-[#5B4DFF]" />
-					<span>{i18n.isBangla ? 'সাম্প্রতিক ডিউটি সেশন লগ' : 'Recent Duty Sessions'}</span>
+					<span>{t('recent_duty_sessions')}</span>
 				</h2>
 				<span class="text-[11px] font-semibold text-slate-400">
-					{formatNumber(recentSessions.length)} {i18n.isBangla ? 'টি সেশন' : 'sessions'}
+					{formatNumber(recentSessions.length)} {t('sessions')}
 				</span>
 			</div>
 
@@ -653,7 +645,7 @@
 				</div>
 			{:else if recentSessions.length === 0}
 				<p class="text-xs text-slate-500 py-4 text-center">
-					{i18n.isBangla ? 'এখনও কোনো ডিউটি সেশন রেকর্ড নেই।' : 'No duty sessions recorded yet.'}
+					{t('no_duty_sessions_recorded_yet')}
 				</p>
 			{:else}
 				<div class="divide-y divide-slate-100">
@@ -672,11 +664,11 @@
 									</span>
 									{#if !sess.ended_at}
 										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-											{i18n.isBangla ? 'চলমান' : 'Active'}
+											{t('active')}
 										</Badge>
 									{:else if dur != null}
 										<span class="text-[11px] text-slate-400 font-mono">
-											{formatNumber(dur)} {i18n.isBangla ? 'মি.' : 'min'}
+											{formatNumber(dur)} {t('min')}
 										</span>
 									{/if}
 								</div>
@@ -684,7 +676,7 @@
 							<div class="text-right font-mono shrink-0">
 								<span class="font-bold text-emerald-600">{formatPrice(Math.round((sess.total_earned || 0) / 100))}</span>
 								<span class="text-[11px] text-slate-400 ml-2">
-									({formatNumber(sess.total_deliveries || 0)} {i18n.isBangla ? 'অর্ডার' : 'trips'})
+									({formatNumber(sess.total_deliveries || 0)} {t('trips_141')})
 								</span>
 							</div>
 						</div>

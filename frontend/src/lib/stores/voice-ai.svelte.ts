@@ -1,5 +1,6 @@
 import { api } from '$lib/api';
 import { auth } from '$lib/stores/auth.svelte';
+import { startSpeech, isSpeechSupported, needsAppUpdateForSpeech, speechErrorMessage, type SpeechSession } from '$lib/utils/speech';
 
 type SpeechRecognitionInstance = any;
 
@@ -51,6 +52,7 @@ class VoiceAIStore {
 	micPermission = $state<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown');
 
 	private recognition: SpeechRecognitionInstance = null;
+	private nativeSession: SpeechSession | null = null;
 	private wakeRecognition: SpeechRecognitionInstance = null;
 	private synthesis: SpeechSynthesis | null = null;
 	private msgCounter = 0;
@@ -267,6 +269,32 @@ class VoiceAIStore {
 		if (this.isListening || this.isProcessing) return;
 
 		const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+		// Inside the Android APK there is no Web Speech API: use the native plugin instead.
+		if (!SpeechRecognitionAPI && (isSpeechSupported() || needsAppUpdateForSpeech())) {
+			this.transcript = '';
+			this.error = null;
+			this.isListening = true;
+			startSpeech({
+				lang: this.language === 'bn' ? 'bn-BD' : 'en-US',
+				onPartial: (text) => {
+					this.transcript = text;
+				},
+				onFinal: (text) => {
+					this.transcript = text;
+					this.sendMessage(text, true);
+				},
+				onError: (code, detail) => {
+					if (code === 'permission-denied') this.micPermission = 'denied';
+					if (code !== 'no-speech') this.error = speechErrorMessage(code, this.language === 'bn', detail);
+				},
+				onEnd: () => {
+					this.isListening = false;
+				}
+			}).then((session) => {
+				this.nativeSession = session;
+			});
+			return;
+		}
 		if (!SpeechRecognitionAPI) {
 			this.error = this.language === 'bn'
 				? 'আপনার ব্রাউজার ভয়েস সাপোর্ট করে না'
@@ -339,6 +367,8 @@ class VoiceAIStore {
 
 	stopListening() {
 		this.isListening = false;
+		this.nativeSession?.stop();
+		this.nativeSession = null;
 		try { this.recognition?.stop(); } catch {}
 		this.stopAudioLevelMonitor();
 	}

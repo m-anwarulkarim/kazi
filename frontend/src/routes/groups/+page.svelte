@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -51,7 +51,7 @@
 				groups = data.groups ?? data.items ?? data ?? [];
 			}
 		} catch {
-			toast.error(isBn ? 'গ্রুপ লোড করতে সমস্যা' : 'Failed to load groups');
+			toast.error(t('failed_to_load_groups'));
 		} finally {
 			loading = false;
 		}
@@ -59,14 +59,14 @@
 
 	async function createGroup() {
 		if (!newName.trim()) {
-			toast.error(isBn ? 'গ্রুপের নাম লিখুন' : 'Enter a group name');
+			toast.error(t('enter_a_group_name'));
 			return;
 		}
 		let budget = 0;
 		if (newBudget.trim()) {
 			const parsed = parseFloat(newBudget);
 			if (isNaN(parsed) || parsed < 0) {
-				toast.error(isBn ? 'সঠিক বাজেট লিখুন' : 'Enter a valid budget');
+				toast.error(t('enter_a_valid_budget'));
 				return;
 			}
 			budget = Math.round(parsed * 100);
@@ -79,16 +79,16 @@
 				budget_limit: budget
 			});
 			if (res.success) {
-				toast.success(isBn ? 'গ্রুপ তৈরি হয়েছে!' : 'Group created!');
+				toast.success(t('group_created'));
 				newName = '';
 				newBudget = '';
 				showCreate = false;
 				await loadGroups();
 			} else {
-				toast.error(res.error || (isBn ? 'গ্রুপ তৈরি ব্যর্থ' : 'Failed to create group'));
+				toast.error(res.error || (t('failed_to_create_group')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভারে যোগাযোগে ত্রুটি' : 'Server connection error');
+			toast.error(t('server_connection_error'));
 		} finally {
 			creating = false;
 		}
@@ -105,7 +105,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'গ্রুপ অ্যাকাউন্ট' : 'Group Accounts'} | KAZI SuperApp</title>
+	<title>{t('group_accounts')} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
@@ -119,12 +119,12 @@
 				</a>
 				<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<Users2 class="w-5 h-5 text-violet-500" />
-					{isBn ? 'গ্রুপ অ্যাকাউন্ট' : 'Group Accounts'}
+					{t('group_accounts')}
 				</h1>
 			</div>
 			<Button onclick={() => showCreate = !showCreate} size="sm" class="rounded-xl bg-violet-600 hover:bg-violet-700">
 				<Plus class="w-4 h-4 mr-1" />
-				{isBn ? 'নতুন গ্রুপ' : 'New Group'}
+				{t('new_group')}
 			</Button>
 		</div>
 
@@ -134,7 +134,7 @@
 			<Card class="rounded-2xl border-0 shadow-lg">
 				<CardContent class="py-12 text-center">
 					<Users2 class="w-12 h-12 mx-auto text-slate-300 mb-4" />
-					<p class="text-slate-500">{isBn ? 'গ্রুপ দেখতে লগইন করুন' : 'Sign in to view groups'}</p>
+					<p class="text-slate-500">{t('sign_in_to_view_groups')}</p>
 				</CardContent>
 			</Card>
 		{:else}
@@ -142,10 +142,10 @@
 			{#if showCreate}
 				<Card class="rounded-2xl border-0 shadow-lg dark:bg-slate-900">
 					<CardHeader class="pb-3">
-						<CardTitle class="text-base font-bold">{isBn ? 'নতুন গ্রুপ তৈরি' : 'Create New Group'}</CardTitle>
+						<CardTitle class="text-base font-bold">{t('create_new_group')}</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3">
-						<Input placeholder={isBn ? 'গ্রুপের নাম' : 'Group name'} bind:value={newName} class="rounded-xl" />
+						<Input placeholder={t('group_name')} bind:value={newName} class="rounded-xl" />
 						<div class="grid grid-cols-2 gap-2">
 							<button
 								onclick={() => newType = 'family'}
@@ -153,7 +153,7 @@
 									{newType === 'family' ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-slate-200 dark:border-slate-700'}"
 							>
 								<Home class="w-4 h-4 {newType === 'family' ? 'text-violet-600' : 'text-slate-400'}" />
-								<span class="text-sm font-medium {newType === 'family' ? 'text-violet-700' : 'text-slate-600'}">{isBn ? 'পরিবার' : 'Family'}</span>
+								<span class="text-sm font-medium {newType === 'family' ? 'text-violet-700' : 'text-slate-600'}">{t('family')}</span>
 							</button>
 							<button
 								onclick={() => newType = 'corporate'}
@@ -161,13 +161,13 @@
 									{newType === 'corporate' ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-slate-200 dark:border-slate-700'}"
 							>
 								<Building2 class="w-4 h-4 {newType === 'corporate' ? 'text-violet-600' : 'text-slate-400'}" />
-								<span class="text-sm font-medium {newType === 'corporate' ? 'text-violet-700' : 'text-slate-600'}">{isBn ? 'কর্পোরেট' : 'Corporate'}</span>
+								<span class="text-sm font-medium {newType === 'corporate' ? 'text-violet-700' : 'text-slate-600'}">{t('corporate')}</span>
 							</button>
 						</div>
-						<Input type="number" placeholder={isBn ? 'বাজেট লিমিট (টাকা, ঐচ্ছিক)' : 'Budget limit (BDT, optional)'} bind:value={newBudget} class="rounded-xl" />
+						<Input type="number" placeholder={t('budget_limit_bdt_optional')} bind:value={newBudget} class="rounded-xl" />
 						<Button onclick={createGroup} disabled={creating} class="w-full rounded-xl bg-violet-600 hover:bg-violet-700">
 							{#if creating}<Loader2 class="w-4 h-4 animate-spin mr-1" />{/if}
-							{isBn ? 'গ্রুপ তৈরি করুন' : 'Create Group'}
+							{t('create_group')}
 						</Button>
 					</CardContent>
 				</Card>
@@ -178,8 +178,8 @@
 				<Card class="rounded-2xl border-0 shadow-lg dark:bg-slate-900">
 					<CardContent class="py-12 text-center">
 						<Users2 class="w-12 h-12 mx-auto text-slate-300 mb-4" />
-						<p class="text-slate-600 dark:text-slate-400 font-medium">{isBn ? 'কোনো গ্রুপ নেই' : 'No groups yet'}</p>
-						<p class="text-sm text-slate-400 mt-1">{isBn ? 'পরিবার বা কর্পোরেট গ্রুপ তৈরি করে শেয়ারড বাজেটে অর্ডার দিন' : 'Create a family or corporate group to order on a shared budget'}</p>
+						<p class="text-slate-600 dark:text-slate-400 font-medium">{t('no_groups_yet')}</p>
+						<p class="text-sm text-slate-400 mt-1">{t('create_a_family_or_corporate_group_to_order_on_a_s')}</p>
 					</CardContent>
 				</Card>
 			{:else}
@@ -207,7 +207,7 @@
 											<div class="flex items-center gap-3 mt-0.5 text-xs text-slate-500">
 												<span class="flex items-center gap-1">
 													<Users2 class="w-3 h-3" />
-													{group.member_count ?? '—'} {isBn ? 'সদস্য' : 'members'}
+													{group.member_count ?? '—'} {t('members')}
 												</span>
 												{#if group.budget_limit > 0}
 													<span class="flex items-center gap-1">

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { CheckCircle2, Loader2, X, ShieldCheck } from 'lucide-svelte';
 
 	interface Props {
@@ -27,16 +27,14 @@
 	const bn = $derived(i18n.isBangla);
 
 	const resolvedTitle = $derived(
-		title ?? (bn ? 'আবেদনটি এখন জমা দেবেন?' : 'Submit your application?')
+		title ?? (t('submit_your_application'))
 	);
 	const resolvedDesc = $derived(
 		description ??
-			(bn
-				? 'জমা দিলে আবেদন অ্যাডমিনের রিভিউতে যাবে। তারপরেও দরকার হলে ছবি বদলাতে পারবেন।'
-				: 'It will go to the admin team for review. You can still replace a photo afterwards if needed.')
+			(t('it_will_go_to_the_admin_team_for_review_you_can_st'))
 	);
-	const resolvedConfirm = $derived(confirmLabel ?? (bn ? 'হ্যাঁ, জমা দিন' : 'Yes, submit'));
-	const resolvedCancel = $derived(cancelLabel ?? (bn ? 'আরেকবার দেখি' : 'Not yet'));
+	const resolvedConfirm = $derived(confirmLabel ?? (t('yes_submit')));
+	const resolvedCancel = $derived(cancelLabel ?? (t('not_yet')));
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (open && e.key === 'Escape' && !loading) onCancel();
@@ -56,7 +54,7 @@
 		<button
 			type="button"
 			class="absolute inset-0 cursor-default bg-slate-900/50 backdrop-blur-sm"
-			aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+			aria-label={t('pm_close')}
 			onclick={onCancel}
 			tabindex="-1"
 			disabled={loading}
@@ -69,7 +67,7 @@
 				onclick={onCancel}
 				disabled={loading}
 				class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-				aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+				aria-label={t('pm_close')}
 			>
 				<X class="h-4 w-4" />
 			</button>
@@ -95,7 +93,7 @@
 				>
 					{#if loading}
 						<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />
-						{bn ? 'জমা হচ্ছে…' : 'Submitting…'}
+						{t('submitting_9')}
 					{:else}
 						<CheckCircle2 class="h-4 w-4" aria-hidden="true" />
 						{resolvedConfirm}

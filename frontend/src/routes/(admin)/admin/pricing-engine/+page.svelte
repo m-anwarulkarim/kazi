@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -118,7 +118,7 @@
 				geoZones = zoneRes.data;
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'প্রাইসিং কনফিগ লোড ব্যর্থ হয়েছে' : 'Failed to load pricing configs');
+			toast.error(t('failed_to_load_pricing_configs'));
 		} finally {
 			loading = false;
 		}
@@ -127,7 +127,7 @@
 	async function saveConfig() {
 		const trimmedName = form.name.trim();
 		if (trimmedName.length < 2) {
-			toast.error(i18n.isBangla ? 'কমপক্ষে ২ অক্ষরের নাম লিখুন' : 'Name must be at least 2 characters');
+			toast.error(t('name_must_be_at_least_2_characters'));
 			return;
 		}
 		const basePaisa = Math.round(Math.max(0, Number(form.base_fare_bdt) || 0) * 100);
@@ -138,7 +138,7 @@
 		const maxFarePaisa = maxStr !== '' ? Math.round(Math.max(0, Number(maxStr)) * 100) : undefined;
 
 		if (maxFarePaisa !== undefined && maxFarePaisa > 0 && maxFarePaisa < minFarePaisa) {
-			toast.error(i18n.isBangla ? 'সর্বোচ্চ ভাড়া ন্যূনতম ভাড়ার চেয়ে কম হতে পারবে না' : 'Max fare cannot be less than min fare');
+			toast.error(t('max_fare_cannot_be_less_than_min_fare'));
 			return;
 		}
 
@@ -180,16 +180,16 @@
 			if (res.success) {
 				toast.success(
 					editingId
-						? (i18n.isBangla ? 'প্রাইসিং কনফিগ আপডেট হয়েছে' : 'Pricing config updated')
-						: (i18n.isBangla ? 'প্রাইসিং কনফিগ তৈরি হয়েছে' : 'Pricing config created')
+						? (t('pricing_config_updated'))
+						: (t('pricing_config_created'))
 				);
 				resetForm();
 				await loadConfigs();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'সেভ করতে ব্যর্থ' : 'Failed to save config'));
+				toast.error(res.message || (t('failed_to_save_config')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			saving = false;
 		}
@@ -202,33 +202,33 @@
 			if (res.success) {
 				toast.success(
 					nextActive
-						? (i18n.isBangla ? 'কনফিগ সক্রিয় করা হয়েছে' : 'Config activated')
-						: (i18n.isBangla ? 'কনফিগ নিষ্ক্রিয় করা হয়েছে' : 'Config deactivated')
+						? (t('config_activated'))
+						: (t('config_deactivated'))
 				);
 				await loadConfigs();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to update status'));
+				toast.error(res.message || (t('failed_to_update_status')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		}
 	}
 
 	async function deleteConfig(id: string) {
 		const ok = confirm(
-			i18n.isBangla ? 'এই প্রাইসিং কনফিগ মুছে ফেলতে চান?' : 'Are you sure you want to delete this pricing config?'
+			t('are_you_sure_you_want_to_delete_this_pricing_confi')
 		);
 		if (!ok) return;
 		try {
 			const res = await api.delete(`/admin/pricing-configs/${id}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'কনফিগ মুছে ফেলা হয়েছে' : 'Pricing config deleted');
+				toast.success(t('pricing_config_deleted'));
 				await loadConfigs();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'মুছতে ব্যর্থ' : 'Failed to delete config'));
+				toast.error(res.message || (t('failed_to_delete_config')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		}
 	}
 
@@ -253,21 +253,21 @@
 	function getTypeLabel(type: string): string {
 		switch (type) {
 			case 'delivery':
-				return i18n.isBangla ? 'ডেলিভারি ফি' : 'Delivery Fee';
+				return t('delivery_fee');
 			case 'parcel':
-				return i18n.isBangla ? 'পার্সেল ডেলিভারি' : 'Parcel Delivery';
+				return t('parcel_delivery');
 			case 'ride_bike':
-				return i18n.isBangla ? 'বাইক রাইড' : 'Bike Ride';
+				return t('bike_ride');
 			case 'ride_car':
-				return i18n.isBangla ? 'কার রাইড' : 'Car Ride';
+				return t('car_ride');
 			case 'ride_premium':
-				return i18n.isBangla ? 'প্রিমিয়াম রাইড' : 'Premium Ride';
+				return t('premium_ride');
 			case 'ride_shuttle':
-				return i18n.isBangla ? 'শাটল রাইড' : 'Shuttle Ride';
+				return t('shuttle_ride');
 			case 'service_fee':
-				return i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee';
+				return t('comm_col_fee');
 			case 'platform_fee':
-				return i18n.isBangla ? 'প্ল্যাটফর্ম ফি' : 'Platform Fee';
+				return t('platform_fee');
 			default:
 				return type;
 		}
@@ -277,7 +277,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'ডায়নামিক প্রাইসিং ইঞ্জিন' : 'Dynamic Pricing Engine'} | KAZI Admin</title>
+	<title>{t('dynamic_pricing_engine')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -289,12 +289,10 @@
 			</div>
 			<div>
 				<h1 class="text-xl font-bold text-slate-900 tracking-tight">
-					{i18n.isBangla ? 'ডায়নামিক প্রাইসিং ইঞ্জিন' : 'Dynamic Pricing Engine'}
+					{t('dynamic_pricing_engine')}
 				</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla
-						? 'ডেলিভারি, সার্ভিস এবং প্ল্যাটফর্ম ফি ও মাল্টিপ্লায়ার কনফিগারেশন'
-						: 'Configure live delivery, service, and platform fee rules with weather, night, and peak multipliers'}
+					{t('configure_live_delivery_service_and_platform_fee_r')}
 				</p>
 			</div>
 		</div>
@@ -304,7 +302,7 @@
 			</Button>
 			<Button size="sm" class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 px-4 text-xs font-semibold" onclick={() => { resetForm(); showForm = true; }}>
 				<Plus class="w-3.5 h-3.5 mr-1.5" />
-				{i18n.isBangla ? 'নতুন কনফিগ' : 'New Config'}
+				{t('new_config')}
 			</Button>
 		</div>
 	</div>
@@ -315,41 +313,41 @@
 			<CardHeader class="pb-3 border-b border-slate-100">
 				<CardTitle class="text-sm font-bold text-slate-900">
 					{editingId
-						? (i18n.isBangla ? 'প্রাইসিং কনফিগ এডিট করুন' : 'Edit Pricing Config')
-						: (i18n.isBangla ? 'নতুন প্রাইসিং কনফিগ' : 'New Pricing Config')}
+						? (t('edit_pricing_config'))
+						: (t('new_pricing_config'))}
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="pt-5 space-y-4">
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 					<div>
 						<label for="cfg-name" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'কনফিগের নাম *' : 'Config Name *'}
+							{t('config_name')}
 						</label>
-						<Input id="cfg-name" bind:value={form.name} placeholder={i18n.isBangla ? 'যেমন: ঢাকা স্ট্যান্ডার্ড ডেলিভারি' : 'e.g. Dhaka Standard Delivery'} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-name" bind:value={form.name} placeholder={t('eg_dhaka_standard_delivery')} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-type" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'ধরন *' : 'Fee Type *'}
+							{t('fee_type')}
 						</label>
 						<select id="cfg-type" bind:value={form.config_type} class="w-full h-10 rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800">
-							<option value="delivery">{i18n.isBangla ? 'ফুড / ডেলিভারি ফি' : 'Food Delivery Fee'}</option>
-							<option value="parcel">{i18n.isBangla ? 'পার্সেল ডেলিভারি (Parcel)' : 'Parcel Delivery'}</option>
-							<option value="ride_bike">{i18n.isBangla ? 'বাইক রাইড (Bike Ride)' : 'Bike Ride'}</option>
-							<option value="ride_car">{i18n.isBangla ? 'কার রাইড (Car Ride)' : 'Car Ride'}</option>
-							<option value="ride_premium">{i18n.isBangla ? 'প্রিমিয়াম রাইড (Premium Ride)' : 'Premium Ride'}</option>
-							<option value="ride_shuttle">{i18n.isBangla ? 'শাটল রাইড (Shuttle Ride)' : 'Shuttle Ride'}</option>
-							<option value="service_fee">{i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee'}</option>
-							<option value="platform_fee">{i18n.isBangla ? 'প্ল্যাটফর্ম ফি' : 'Platform Fee'}</option>
+							<option value="delivery">{t('food_delivery_fee')}</option>
+							<option value="parcel">{t('parcel_delivery')}</option>
+							<option value="ride_bike">{t('bike_ride')}</option>
+							<option value="ride_car">{t('car_ride')}</option>
+							<option value="ride_premium">{t('premium_ride')}</option>
+							<option value="ride_shuttle">{t('shuttle_ride')}</option>
+							<option value="service_fee">{t('comm_col_fee')}</option>
+							<option value="platform_fee">{t('platform_fee')}</option>
 						</select>
 					</div>
 
 					<div>
 						<label for="cfg-zone" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'সার্ভিস জোন (ঐচ্ছিক)' : 'Service Zone (Optional)'}
+							{t('service_zone_optional')}
 						</label>
 						<select id="cfg-zone" bind:value={form.zone_id} class="w-full h-10 rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800">
-							<option value="">{i18n.isBangla ? 'সব জোন (গ্লোবাল)' : 'All Zones (Global)'}</option>
+							<option value="">{t('all_zones_global')}</option>
 							{#each geoZones as gz}
 								<option value={gz.id}>{gz.name}{gz.city_name ? ` (${gz.city_name})` : ''}</option>
 							{/each}
@@ -358,55 +356,55 @@
 
 					<div>
 						<label for="cfg-base" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'বেস ফেয়ার (৳)' : 'Base Fare (BDT)'}
+							{t('base_fare_bdt')}
 						</label>
 						<Input id="cfg-base" type="number" bind:value={form.base_fare_bdt} min={0} step={1} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-km" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'প্রতি কি.মি. (৳)' : 'Per km Rate (BDT)'}
+							{t('per_km_rate_bdt')}
 						</label>
 						<Input id="cfg-km" type="number" bind:value={form.per_km_bdt} min={0} step={0.5} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-min-rate" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'প্রতি মিনিট (৳)' : 'Per min Rate (BDT)'}
+							{t('per_min_rate_bdt')}
 						</label>
 						<Input id="cfg-min-rate" type="number" bind:value={form.per_min_bdt} min={0} step={0.5} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-min-fare" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'মিনিমাম ফেয়ার (৳)' : 'Min Fare (BDT)'}
+							{t('min_fare_bdt')}
 						</label>
 						<Input id="cfg-min-fare" type="number" bind:value={form.min_fare_bdt} min={0} step={1} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-max-fare" class="text-xs font-semibold text-slate-700 mb-1.5 block">
-							{i18n.isBangla ? 'সর্বোচ্চ ফেয়ার ক্যাপ (৳, ঐচ্ছিক)' : 'Max Fare Cap (BDT, Optional)'}
+							{t('max_fare_cap_bdt_optional')}
 						</label>
-						<Input id="cfg-max-fare" type="number" bind:value={form.max_fare_bdt} min={0} step={1} placeholder={i18n.isBangla ? 'সীমাহীন' : 'No cap'} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-max-fare" type="number" bind:value={form.max_fare_bdt} min={0} step={1} placeholder={t('no_cap')} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div class="grid grid-cols-3 gap-2">
 						<div>
 							<label for="cfg-rain" class="text-[11px] font-semibold text-slate-600 mb-1.5 block">
-								{i18n.isBangla ? 'বৃষ্টি' : 'Rain'}
+								{t('rain')}
 							</label>
 							<Input id="cfg-rain" type="number" bind:value={form.rain_multiplier} min={1} max={5} step={0.05} class="rounded-xl border-slate-200/80 px-2 text-xs" />
 						</div>
 						<div>
 							<label for="cfg-night" class="text-[11px] font-semibold text-slate-600 mb-1.5 block">
-								{i18n.isBangla ? 'রাত' : 'Night'}
+								{t('night')}
 							</label>
 							<Input id="cfg-night" type="number" bind:value={form.night_multiplier} min={1} max={5} step={0.05} class="rounded-xl border-slate-200/80 px-2 text-xs" />
 						</div>
 						<div>
 							<label for="cfg-peak" class="text-[11px] font-semibold text-slate-600 mb-1.5 block">
-								{i18n.isBangla ? 'পিক' : 'Peak'}
+								{t('peak')}
 							</label>
 							<Input id="cfg-peak" type="number" bind:value={form.peak_multiplier} min={1} max={5} step={0.05} class="rounded-xl border-slate-200/80 px-2 text-xs" />
 						</div>
@@ -416,11 +414,11 @@
 				<div class="flex gap-2 pt-2">
 					<Button onclick={saveConfig} disabled={saving} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs h-9 px-4">
 						<Save class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'সংরক্ষণ করুন' : 'Save Config'}
+						{t('save_config')}
 					</Button>
 					<Button variant="outline" onclick={resetForm} class="rounded-xl border-slate-200/80 text-xs h-9 px-4">
 						<X class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+						{t('cancel')}
 					</Button>
 				</div>
 			</CardContent>
@@ -440,7 +438,7 @@
 						<Sliders class="w-6 h-6" />
 					</div>
 					<h3 class="text-sm font-bold text-slate-700">
-						{i18n.isBangla ? 'কোনো প্রাইসিং কনফিগ নেই' : 'No Pricing Configs Configured'}
+						{t('no_pricing_configs_configured')}
 					</h3>
 					<p class="text-xs text-slate-400 mt-1">
 						{i18n.isBangla
@@ -453,14 +451,14 @@
 					<Table.Root>
 						<Table.Header class="bg-slate-50/80 border-b border-slate-100">
 							<Table.Row>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'কনফিগ ও জোন' : 'Config & Zone'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'ধরন' : 'Type'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'বেস' : 'Base'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? '/কি.মি. · /মি.' : '/km · /min'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'মিন / ম্যাক্স' : 'Min / Max'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'মাল্টিপ্লায়ার' : 'Multipliers'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-								<Table.Head class="text-xs font-bold text-slate-600 text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Actions'}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('config_zone')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_type')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('base')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('km_min')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('min_max')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('multipliers')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
+								<Table.Head class="text-xs font-bold text-slate-600 text-right">{t('actions')}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -470,7 +468,7 @@
 										<div class="font-bold text-xs text-slate-900">{c.name}</div>
 										<div class="text-[11px] text-slate-400 mt-0.5 inline-flex items-center gap-1">
 											<MapPin class="w-3 h-3" />
-											<span>{c.zone_name || (i18n.isBangla ? 'গ্লোবাল' : 'Global')}</span>
+											<span>{c.zone_name || (t('comm_type_global'))}</span>
 										</div>
 									</Table.Cell>
 									<Table.Cell>
@@ -494,11 +492,11 @@
 										<button type="button" onclick={() => toggleActive(c)} class="cursor-pointer">
 											{#if c.is_active}
 												<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-bold">
-													{i18n.isBangla ? 'সক্রিয়' : 'Active'}
+													{t('active')}
 												</Badge>
 											{:else}
 												<Badge variant="outline" class="border-slate-200 text-slate-500 text-[11px]">
-													{i18n.isBangla ? 'নিষ্ক্রিয়' : 'Inactive'}
+													{t('inactive')}
 												</Badge>
 											{/if}
 										</button>
@@ -527,39 +525,39 @@
 		<CardHeader class="pb-3 border-b border-slate-100">
 			<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 				<Calculator class="w-4 h-4 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'লাইভ ডেলিভারি ফেয়ার সিমুলেটর' : 'Live Delivery Fare Simulator'}</span>
+				<span>{t('live_delivery_fare_simulator')}</span>
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="pt-5">
 			<div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
 				<div>
 					<label for="sim-km" class="text-xs font-semibold text-slate-600 mb-1.5 block">
-						{i18n.isBangla ? 'দূরত্ব (কি.মি.)' : 'Distance (km)'}
+						{t('distance_km')}
 					</label>
 					<Input id="sim-km" type="number" bind:value={simDistanceKm} min={0} max={50} step={0.5} class="rounded-xl border-slate-200/80" />
 				</div>
 				<div>
 					<label for="sim-min" class="text-xs font-semibold text-slate-600 mb-1.5 block">
-						{i18n.isBangla ? 'সময় (মিনিট)' : 'Duration (min)'}
+						{t('duration_min')}
 					</label>
 					<Input id="sim-min" type="number" bind:value={simDurationMin} min={0} max={180} step={1} class="rounded-xl border-slate-200/80" />
 				</div>
 				<div class="flex flex-wrap gap-3 pb-2">
 					<label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
 						<input type="checkbox" bind:checked={simRain} class="rounded border-slate-300" />
-						<span>{i18n.isBangla ? 'বৃষ্টি' : 'Rain'}</span>
+						<span>{t('rain')}</span>
 					</label>
 					<label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
 						<input type="checkbox" bind:checked={simNight} class="rounded border-slate-300" />
-						<span>{i18n.isBangla ? 'রাত' : 'Night'}</span>
+						<span>{t('night')}</span>
 					</label>
 					<label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
 						<input type="checkbox" bind:checked={simPeak} class="rounded border-slate-300" />
-						<span>{i18n.isBangla ? 'পিক' : 'Peak'}</span>
+						<span>{t('peak')}</span>
 					</label>
 				</div>
 				<div class="p-3.5 rounded-xl bg-violet-50/70 border border-violet-200/70 text-right">
-					<div class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'আনুমানিক ডেলিভারি ফি' : 'Estimated Delivery Fee'}</div>
+					<div class="text-[11px] font-semibold text-slate-500">{t('estimated_delivery_fee')}</div>
 					<div class="text-2xl font-black text-[#5B4DFF] font-mono mt-0.5">{formatPrice(simulatedFareBDT)}</div>
 				</div>
 			</div>

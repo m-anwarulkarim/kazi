@@ -19,6 +19,11 @@ const config: CapacitorConfig = {
     // the WebView after ~5 minutes in the background.
     // https://github.com/capacitor-community/background-geolocation/issues/89
     useLegacyBridge: true
+  },
+  plugins: {
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert']
+    }
   }
 };
 

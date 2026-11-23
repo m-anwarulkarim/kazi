@@ -5,7 +5,7 @@
 	import { dispatchApi } from '../_lib/http';
 	import { extractErrorMessage } from '../_lib/helpers';
 	import type { EntityType, RevealedCodes } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -43,7 +43,7 @@
 				if (remaining <= 0) hide();
 			}, 1000);
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'কোড দেখানো যায়নি' : 'Could not load codes'));
+			toast.error(extractErrorMessage(err, t('could_not_load_codes')));
 		} finally {
 			loading = false;
 		}
@@ -54,7 +54,7 @@
 			await navigator.clipboard.writeText(value);
 			toast.success(isBn ? `${label} কপি হয়েছে` : `${label} copied`);
 		} catch {
-			toast.error(isBn ? 'কপি করা যায়নি' : 'Copy failed');
+			toast.error(t('copy_failed'));
 		}
 	}
 
@@ -73,7 +73,7 @@
 							onclick={() => copy(String(codes?.[l.key] ?? ''), isBn ? l.bn : l.en)}
 							class="p-0.5 rounded hover:bg-amber-200/60 dark:hover:bg-amber-900 cursor-pointer"
 							aria-label={isBn ? `${l.bn} কপি করুন` : `Copy ${l.en}`}
-							title={isBn ? 'কপি' : 'Copy'}
+							title={t('ord_detail_copy')}
 						>
 							<Copy class="w-3 h-3" />
 						</button>
@@ -81,16 +81,16 @@
 				{/if}
 			{/each}
 			{#if !LABELS.some((l) => codes?.[l.key])}
-				<span class="text-[10px] text-slate-500">{isBn ? 'কোনো কোড নেই' : 'No codes'}</span>
+				<span class="text-[10px] text-slate-500">{t('no_codes')}</span>
 			{/if}
 			<button
 				type="button"
 				onclick={hide}
 				class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
-				aria-label={isBn ? 'কোড লুকান' : 'Hide codes'}
+				aria-label={t('hide_codes')}
 			>
 				<EyeOff class="w-3 h-3" />
-				{isBn ? 'লুকান' : 'Hide'} ({remaining}s)
+				{t('pm_hide')} ({remaining}s)
 			</button>
 		{:else}
 			<button
@@ -98,10 +98,10 @@
 				onclick={reveal}
 				disabled={loading}
 				class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold cursor-pointer disabled:opacity-60"
-				title={isBn ? 'PIN/OTP দেখুন (অডিট লগ হবে)' : 'Show PIN/OTP (audit logged)'}
+				title={t('show_pinotp_audit_logged')}
 			>
 				{#if loading}<Loader2 class="w-3 h-3 animate-spin" />{:else if compact}<KeyRound class="w-3 h-3" />{:else}<Eye class="w-3 h-3" />{/if}
-				{isBn ? 'কোড দেখুন' : 'Show codes'}
+				{t('show_codes')}
 			</button>
 		{/if}
 	</div>

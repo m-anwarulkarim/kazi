@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Wallet, Clock, CheckCircle2, Zap, TrendingUp } from 'lucide-svelte';
 	import { formatMoney } from '../helpers';
 
@@ -14,7 +14,7 @@
 		<div class="flex items-start justify-between gap-2">
 			<div>
 				<p class="text-[11px] font-semibold text-white/80">
-					{i18n.isBangla ? 'উত্তোলনযোগ্য ব্যালেন্স' : 'Available Balance'}
+					{t('admin_courier_avail_bal')}
 				</p>
 				<p class="text-2xl font-black font-mono tracking-tight mt-1">
 					{formatMoney(availableBalancePaisa)}
@@ -27,7 +27,7 @@
 
 		<div class="mt-3.5 pt-2.5 border-t border-white/15 space-y-1.5">
 			<div class="flex items-center justify-between text-[10px] font-semibold text-white/85">
-				<span>{i18n.isBangla ? 'দৈনিক সীমা' : 'Daily Limit'}</span>
+				<span>{t('daily_limit')}</span>
 				<span class="font-mono">{formatNumber(dailyProgressPct)}%</span>
 			</div>
 			<div class="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
@@ -48,7 +48,7 @@
 	>
 		<div class="flex items-start justify-between gap-2">
 			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-				{i18n.isBangla ? 'অপেক্ষমান পেআউট' : 'Pending Payouts'}
+				{t('pending_payouts')}
 			</p>
 			<span
 				class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"
@@ -76,7 +76,7 @@
 	>
 		<div class="flex items-start justify-between gap-2">
 			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-				{i18n.isBangla ? 'এই মাসের রেভিনিউ' : 'This Month Revenue'}
+				{t('this_month_revenue')}
 			</p>
 			<span
 				class="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0"
@@ -88,7 +88,7 @@
 			{formatMoney(thisMonthRevenuePaisa)}
 		</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-3 leading-snug">
-			{i18n.isBangla ? 'কমিশন:' : 'Comm:'}
+			{t('comm_114')}
 			<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
 				{formatMoney(thisMonthCommissionPaisa)}
 			</span>
@@ -104,7 +104,7 @@
 	>
 		<div class="flex items-start justify-between gap-2">
 			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-				{i18n.isBangla ? 'সর্বমোট উত্তোলিত' : 'Total Paid Out'}
+				{t('total_paid_out')}
 			</p>
 			<span
 				class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
@@ -117,17 +117,17 @@
 		</p>
 		<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-3 leading-snug">
 			{#if totalFeesPaidPaisa > 0}
-				{i18n.isBangla ? 'মোট প্রসেসিং ফি:' : 'Total fees paid:'}
+				{t('total_fees_paid')}
 				<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
 					{formatMoney(totalFeesPaidPaisa)}
 				</span>
 			{:else if summary?.lifetime_net && summary.lifetime_net > 0}
-				{i18n.isBangla ? 'মোট নেট উপার্জন:' : 'Lifetime net:'}
+				{t('lifetime_net')}
 				<span class="font-mono font-bold text-slate-700 dark:text-slate-300">
 					{formatMoney(summary.lifetime_net)}
 				</span>
 			{:else}
-				{i18n.isBangla ? 'সেটলড উত্তোলনসমূহ' : 'Settled withdrawals'}
+				{t('settled_withdrawals')}
 			{/if}
 		</p>
 	</div>
@@ -138,7 +138,7 @@
 	>
 		<div class="flex items-start justify-between gap-2">
 			<p class="text-[11px] font-semibold text-violet-700 dark:text-violet-300">
-				{i18n.isBangla ? 'কাজী ওয়ালেট' : 'KAZI Wallet'}
+				{t('ref_method_wallet')}
 			</p>
 			<span
 				class="w-7 h-7 rounded-lg bg-[#5B4DFF]/15 dark:bg-[#5B4DFF]/30 text-[#5B4DFF] dark:text-violet-300 flex items-center justify-center shrink-0"
@@ -153,7 +153,7 @@
 			<span
 				class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 dark:bg-[#5B4DFF]/25 text-[#5B4DFF] dark:text-violet-200 border border-[#5B4DFF]/20 dark:border-violet-400/30"
 			>
-				{i18n.isBangla ? 'তাৎক্ষণিক ⚡ • ০% ফি' : 'Instant ⚡ • 0% Fee'}
+				{t('instant_0_fee')}
 			</span>
 		</div>
 	</div>

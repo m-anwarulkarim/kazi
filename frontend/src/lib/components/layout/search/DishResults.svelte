@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { Plus, Sparkles } from "lucide-svelte";
   import { cart } from "$lib/stores/cart.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -28,8 +30,8 @@
 							<Sparkles class="w-4 h-4 text-emerald-600" />
 							<span>
 								{detectedFoods.length > 0
-									? (i18n.isBangla ? 'AI-পাওয়া আইটেমস' : 'AI-Detected Items')
-									: (i18n.isBangla ? 'খাবার আইটেমস' : 'Menu Items')}
+									? (t('aidetected_items'))
+									: (t('menu_items'))}
 								({apiProducts.length})
 							</span>
 						</div>
@@ -67,7 +69,7 @@
 											handleAddToCart({
 												id: product.id,
 												restaurantId: product.merchant_id || '',
-												restaurantName: i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant',
+												restaurantName: t('restaurant'),
 												name: product.name,
 												basePrice: Math.round(product.price / 100),
 												discountPrice: 0,
@@ -76,7 +78,7 @@
 										}}
 										class="w-8 h-8 rounded-full bg-[#00EB79]/10 dark:bg-emerald-950/60 hover:bg-[#00EB79] text-[#00EB79] dark:text-emerald-300 hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"
 										aria-label="Add to cart"
-										title={i18n.isBangla ? 'কার্টে যোগ করুন' : 'Add to cart'}
+										title={t('add_to_cart_6')}
 									>
 										<Plus class="w-4 h-4" />
 									</button>
@@ -91,7 +93,7 @@
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-emerald-600" />
-							<span>{i18n.isBangla ? 'খাবার' : 'Dishes'} ({filteredDishes.length})</span>
+							<span>{t('dishes')} ({filteredDishes.length})</span>
 						</div>
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each filteredDishes.slice(0, 8) as dish}
@@ -104,7 +106,7 @@
 										<div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/60">
 											<img
 												src={dish.imageUrl ||
-													'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&auto=format&fit=crop&q=80'}
+													PLACEHOLDER_IMG}
 												alt={dish.name}
 												class="w-full h-full object-cover group-hover:scale-105 transition-transform"
 											/>

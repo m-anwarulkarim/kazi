@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -118,7 +118,7 @@
 				data = res.data;
 			}
 		} catch {
-			toast.error(isBn ? 'জিও-ইভেন্ট তথ্য লোড ব্যর্থ' : 'Failed to load geo-events');
+			toast.error(t('failed_to_load_geoevents'));
 		} finally {
 			loading = false;
 		}
@@ -149,7 +149,7 @@
 
 	async function handleDispatch(dispatchNow: boolean) {
 		if (!title.trim() || !body.trim()) {
-			toast.error(isBn ? 'অনুগ্রহ করে শিরোনাম ও বার্তা লিখুন' : 'Title and body are required');
+			toast.error(t('title_and_body_are_required'));
 			return;
 		}
 
@@ -169,20 +169,16 @@
 			if (res.success) {
 				toast.success(
 					dispatchNow
-						? isBn
-							? '🚀 ইভেন্ট নোটিফিকেশন আশেপাশের গ্রাহকদের পাঠানো হয়েছে!'
-							: 'Geo-notification broadcasted to nearby users!'
-						: isBn
-							? 'ইভেন্ট সফলভাবে সংরক্ষিত হয়েছে'
-							: 'Event saved successfully'
+						? t('geonotification_broadcasted_to_nearby_users')
+						: t('event_saved_successfully')
 				);
 				await loadOverview();
 				await estimateAudience();
 			} else {
-				toast.error(res.error || (isBn ? 'অপারেশন ব্যর্থ হয়েছে' : 'Operation failed'));
+				toast.error(res.error || (t('operation_failed')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার সংযোগে ত্রুটি' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			sending = false;
 		}
@@ -200,13 +196,13 @@
 				body: hotspot.recommended_msg || `${hotspot.zone_name} এলাকায় চমৎকার খাবার দ্রুত ডেলিভারিতে অর্ডার করুন!`
 			});
 			if (res.success) {
-				toast.success(res.message || (isBn ? 'হটস্পট পুশ নোটিফিকেশন পাঠানো হয়েছে!' : 'Hotspot push dispatched!'));
+				toast.success(res.message || (t('hotspot_push_dispatched')));
 				await loadOverview();
 			} else {
-				toast.error(res.error || (isBn ? 'ব্যর্থ হয়েছে' : 'Failed to dispatch'));
+				toast.error(res.error || (t('failed_to_dispatch')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			triggeringHotspot = null;
 		}
@@ -262,7 +258,7 @@
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
 					<p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-						{isBn ? 'মোট জিও ইভেন্ট' : 'Total Geo-Events'}
+						{t('total_geoevents')}
 					</p>
 					<p class="text-2xl font-black text-slate-900 mt-1">
 						{data?.stats.total_events ?? 0}
@@ -278,7 +274,7 @@
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
 					<p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-						{isBn ? 'আজকের সক্রিয় ইভেন্ট' : 'Active Events Today'}
+						{t('active_events_today')}
 					</p>
 					<p class="text-2xl font-black text-emerald-600 mt-1">
 						{data?.stats.active_today ?? 0}
@@ -294,7 +290,7 @@
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
 					<p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-						{isBn ? 'মোট পাঠানো পুশ নোটিফিকেশন' : 'Total Pushes Delivered'}
+						{t('total_pushes_delivered')}
 					</p>
 					<p class="text-2xl font-black text-slate-900 mt-1">
 						{data?.stats.total_sent ?? 0}
@@ -310,7 +306,7 @@
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
 					<p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-						{isBn ? 'লাইভ ক্রাউড হটস্পট' : 'Detected Hotspots'}
+						{t('detected_hotspots')}
 					</p>
 					<p class="text-2xl font-black text-rose-600 mt-1">
 						{data?.hotspots.length ?? 0}
@@ -333,11 +329,11 @@
 						<span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
 					</span>
 					<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
-						<span>{isBn ? 'উপায় ৩: লাইভ ক্রাউড স্পাইক ও হিটম্যাপ হটস্পট (Automated Crowd Spike Alerts)' : 'Method 3: Live Crowd Spike & Heatmap Hotspots'}</span>
+						<span>{t('method_3_live_crowd_spike_heatmap_hotspots')}</span>
 					</CardTitle>
 				</div>
 				<Badge class="bg-rose-500 text-white font-extrabold text-[10px] px-2 py-0.5">
-					{isBn ? 'রিয়েল-টাইম ডিমান্ড অ্যালার্ট' : 'Real-time Demand Spike'}
+					{t('realtime_demand_spike')}
 				</Badge>
 			</CardHeader>
 			<CardContent class="p-4">
@@ -358,8 +354,8 @@
 									{spot.recommended_msg}
 								</p>
 								<div class="mt-2.5 flex items-center gap-3 text-[11px] font-semibold text-slate-500">
-									<span>📦 {isBn ? 'সক্রিয় অর্ডার' : 'Active Orders'}: <strong class="text-slate-800">{spot.active_orders}</strong></span>
-									<span>👥 {isBn ? 'টার্গেট গ্রাহক' : 'Target Audience'}: <strong class="text-slate-800">{spot.audience_count}</strong></span>
+									<span>📦 {t('active_orders')}: <strong class="text-slate-800">{spot.active_orders}</strong></span>
+									<span>👥 {t('target_audience')}: <strong class="text-slate-800">{spot.audience_count}</strong></span>
 								</div>
 							</div>
 							<div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -375,7 +371,7 @@
 									}}
 									class="text-[11px] font-bold text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer"
 								>
-									<span>{isBn ? 'ম্যাপে দেখুন' : 'View on Map'}</span>
+									<span>{t('view_on_map')}</span>
 									<ArrowRight class="w-3 h-3" />
 								</button>
 								<Button
@@ -389,7 +385,7 @@
 									{:else}
 										<Send class="w-3 h-3" />
 									{/if}
-									<span>{isBn ? '১-ক্লিকে পুশ' : '1-Click Push'}</span>
+									<span>{t('1click_push')}</span>
 								</Button>
 							</div>
 						</div>
@@ -407,10 +403,10 @@
 				<CardHeader class="pb-3 border-b border-slate-100">
 					<CardTitle class="text-base font-black text-slate-900 flex items-center gap-2">
 						<Radio class="w-4 h-4 text-[#5B4DFF]" />
-						<span>{isBn ? 'উপায় ১: জিও-ইভেন্ট ক্রিয়েটর ও পুশ স্টুডিও' : 'Method 1: Geo-Event Push Studio'}</span>
+						<span>{t('method_1_geoevent_push_studio')}</span>
 					</CardTitle>
 					<p class="text-xs text-slate-500">
-						{isBn ? 'ম্যাপে ক্লিক করে বা ভেন্যু সিলেক্ট করে নির্দিষ্ট রেডিয়াসের মানুষদের টার্গেট করুন' : 'Pick a location and radius on map to target nearby customers'}
+						{t('pick_a_location_and_radius_on_map_to_target_nearby')}
 					</p>
 				</CardHeader>
 
@@ -418,7 +414,7 @@
 					<!-- Preset Venue Quick Buttons -->
 					<div>
 						<label class="block text-xs font-bold text-slate-700 mb-1.5">
-							{isBn ? 'জনপ্রিয় ভেন্যুসমূহ (Quick Presets):' : 'Popular Venue Presets:'}
+							{t('popular_venue_presets')}
 						</label>
 						<div class="flex flex-wrap gap-1.5">
 							{#each VENUE_PRESETS as p}
@@ -456,10 +452,10 @@
 						<div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
 							<span class="flex items-center gap-1.5">
 								<SlidersHorizontal class="w-3.5 h-3.5 text-slate-400" />
-								<span>{isBn ? 'টার্গেট রেডিয়াস (Radius in Km)' : 'Target Radius'}</span>
+								<span>{t('target_radius')}</span>
 							</span>
 							<span class="text-[#5B4DFF] font-black text-sm">
-								{(radiusMeters / 1000).toFixed(1)} {isBn ? 'কি.মি.' : 'km'}
+								{(radiusMeters / 1000).toFixed(1)} {t('km')}
 							</span>
 						</div>
 						<input
@@ -482,12 +478,12 @@
 					<!-- Event Title -->
 					<div>
 						<label class="block text-xs font-bold text-slate-700 mb-1">
-							{isBn ? 'ইভেন্টের নাম / নোটিফিকেশন টাইটেল' : 'Notification Title'}
+							{t('notification_title')}
 						</label>
 						<input
 							type="text"
 							bind:value={title}
-							placeholder={isBn ? 'যেমন: মিরপুর ক্রিকেট ম্যাচ স্পেশাল!' : 'e.g. Cricket Match Food Special!'}
+							placeholder={t('eg_cricket_match_food_special')}
 							class="w-full text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 						/>
 					</div>
@@ -495,12 +491,12 @@
 					<!-- Message Body -->
 					<div>
 						<label class="block text-xs font-bold text-slate-700 mb-1">
-							{isBn ? 'পুশ নোটিফিকেশন বার্তা (Body)' : 'Push Message Body'}
+							{t('push_message_body')}
 						</label>
 						<textarea
 							rows="3"
 							bind:value={body}
-							placeholder={isBn ? 'গ্রাহকের স্ক্রিনে যে মেসেজটি ভেসে উঠবে...' : 'The text that appears on customer mobile screens...'}
+							placeholder={t('the_text_that_appears_on_customer_mobile_screens')}
 							class="w-full text-xs font-medium px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF] resize-none"
 						></textarea>
 					</div>
@@ -509,7 +505,7 @@
 					<div>
 						<label class="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
 							<Tag class="w-3.5 h-3.5 text-emerald-600" />
-							<span>{isBn ? 'যুক্ত কুপন কোড (ঐচ্ছিক)' : 'Linked Coupon Code (Optional)'}</span>
+							<span>{t('linked_coupon_code_optional')}</span>
 						</label>
 						<input
 							type="text"
@@ -523,15 +519,15 @@
 					<div class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-50/70 to-violet-50/50 border border-indigo-100 flex items-center justify-between">
 						<div>
 							<p class="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">
-								{isBn ? 'সম্ভাব্য টার্গেট অডিয়েন্স' : 'Estimated Target Reach'}
+								{t('estimated_target_reach')}
 							</p>
 							<p class="text-lg font-black text-[#5B4DFF] mt-0.5 flex items-center gap-1.5">
 								<Users class="w-4 h-4" />
 								{#if estimating}
-									<span class="text-xs text-slate-400 font-normal">{isBn ? 'হিসাব হচ্ছে...' : 'Calculating...'}</span>
+									<span class="text-xs text-slate-400 font-normal">{t('calculating')}</span>
 								{:else}
-									<span>{estimatedUsers} {isBn ? 'জন গ্রাহক' : 'Customers'}</span>
-									<span class="text-xs text-slate-500 font-semibold font-mono">({activeTokens} {isBn ? 'ডিভাইস' : 'devices'})</span>
+									<span>{estimatedUsers} {t('admin_nav_customers')}</span>
+									<span class="text-xs text-slate-500 font-semibold font-mono">({activeTokens} {t('devices')})</span>
 								{/if}
 							</p>
 						</div>
@@ -555,10 +551,10 @@
 						>
 							{#if sending}
 								<Loader2 class="w-3.5 h-3.5 animate-spin" />
-								<span>{isBn ? 'পাঠানো হচ্ছে...' : 'Broadcasting...'}</span>
+								<span>{t('broadcasting')}</span>
 							{:else}
 								<Send class="w-3.5 h-3.5" />
-								<span>{isBn ? '🚀 এখনই পুশ পাঠান (Send Now)' : '🚀 Broadcast Push Now'}</span>
+								<span>{t('broadcast_push_now')}</span>
 							{/if}
 						</Button>
 
@@ -568,7 +564,7 @@
 							disabled={sending}
 							class="rounded-xl text-xs font-bold cursor-pointer py-2.5 border-slate-200 text-slate-700 hover:bg-slate-100"
 						>
-							<span>{isBn ? 'সেভ করুন' : 'Save Draft'}</span>
+							<span>{t('save_draft')}</span>
 						</Button>
 					</div>
 				</CardContent>
@@ -582,14 +578,14 @@
 					<div>
 						<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
 							<Layers class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{isBn ? 'ইন্টারেক্টিভ জিও-ফেন্স ম্যাপ' : 'Interactive Geofence Map'}</span>
+							<span>{t('interactive_geofence_map')}</span>
 						</CardTitle>
 						<p class="text-xs text-slate-400">
-							{isBn ? 'ম্যাপের যেকোনো জায়গায় ক্লিক করে ইভেন্টের স্থান নির্ধারণ করুন' : 'Click anywhere on map to reposition event center'}
+							{t('click_anywhere_on_map_to_reposition_event_center')}
 						</p>
 					</div>
 					<Badge class="bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold">
-						{isBn ? 'সার্কেল ব্যাসার্ধ:' : 'Circle Radius:'} {(radiusMeters / 1000).toFixed(1)} km
+						{t('circle_radius')} {(radiusMeters / 1000).toFixed(1)} km
 					</Badge>
 				</CardHeader>
 
@@ -605,11 +601,11 @@
 					<div class="p-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
 						<span class="flex items-center gap-1.5">
 							<span class="w-2.5 h-2.5 rounded-full bg-[#5B4DFF]"></span>
-							<span>{isBn ? 'টার্গেট ইভেন্ট কেন্দ্র ও সার্কেল' : 'Target Event Center'}</span>
+							<span>{t('target_event_center')}</span>
 						</span>
 						<span class="flex items-center gap-1.5">
 							<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-							<span>{isBn ? 'লাইভ ক্রাউড হটস্পট' : 'Detected Hotspots'}</span>
+							<span>{t('detected_hotspots')}</span>
 						</span>
 						<span class="text-[11px] text-slate-400 font-mono">
 							Lat: {currentLat.toFixed(4)}, Lng: {currentLng.toFixed(4)}
@@ -625,7 +621,7 @@
 		<CardHeader class="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
 			<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
 				<Calendar class="w-4 h-4 text-[#5B4DFF]" />
-				<span>{isBn ? 'সাম্প্রতিক প্রেরিত জিও-ইভেন্ট হিস্ট্রি' : 'Recent Geo-Event History'}</span>
+				<span>{t('recent_geoevent_history')}</span>
 			</CardTitle>
 			<Button
 				variant="outline"
@@ -635,7 +631,7 @@
 				class="h-8 rounded-lg text-xs font-bold cursor-pointer gap-1"
 			>
 				<RefreshCw class="w-3 h-3 {loading ? 'animate-spin' : ''}" />
-				<span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 		</CardHeader>
 
@@ -643,21 +639,21 @@
 			<table class="w-full text-left text-xs border-collapse">
 				<thead>
 					<tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
-						<th class="py-3 px-4">{isBn ? 'ইভেন্ট শিরোনাম' : 'Event Title'}</th>
-						<th class="py-3 px-3">{isBn ? 'সোর্স' : 'Source'}</th>
-						<th class="py-3 px-3">{isBn ? 'রেডিয়াস' : 'Radius'}</th>
-						<th class="py-3 px-3">{isBn ? 'টার্গেট ইউজার' : 'Targeted'}</th>
-						<th class="py-3 px-3">{isBn ? 'সফল ডেলিভারি' : 'Sent Count'}</th>
-						<th class="py-3 px-3">{isBn ? 'কুপন' : 'Coupon'}</th>
-						<th class="py-3 px-3">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-						<th class="py-3 px-4">{isBn ? 'সময়' : 'Dispatched At'}</th>
+						<th class="py-3 px-4">{t('event_title')}</th>
+						<th class="py-3 px-3">{t('source')}</th>
+						<th class="py-3 px-3">{t('radius')}</th>
+						<th class="py-3 px-3">{t('targeted')}</th>
+						<th class="py-3 px-3">{t('sent_count')}</th>
+						<th class="py-3 px-3">{t('coupon')}</th>
+						<th class="py-3 px-3">{t('admin_col_status')}</th>
+						<th class="py-3 px-4">{t('dispatched_at')}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100 font-medium text-slate-700">
 					{#if (data?.events ?? []).length === 0}
 						<tr>
 							<td colspan="8" class="text-center py-8 text-slate-400">
-								{isBn ? 'কোনো জিও-ইভেন্ট রেকর্ড পাওয়া যায়নি' : 'No geo-events recorded yet'}
+								{t('no_geoevents_recorded_yet')}
 							</td>
 						</tr>
 					{:else}
@@ -668,7 +664,7 @@
 								</td>
 								<td class="py-3 px-3">
 									<Badge class="text-[10px] font-bold {evt.source === 'crowd_spike_auto' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'}">
-										{evt.source === 'crowd_spike_auto' ? (isBn ? '🔥 অটো স্পাইক' : 'Auto Spike') : (isBn ? 'ম্যানুয়াল অ্যাডমিন' : 'Admin')}
+										{evt.source === 'crowd_spike_auto' ? (t('auto_spike')) : (t('admin'))}
 									</Badge>
 								</td>
 								<td class="py-3 px-3 font-mono">

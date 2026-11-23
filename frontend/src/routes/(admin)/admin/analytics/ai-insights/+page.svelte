@@ -3,7 +3,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Sparkles, Send, Loader2, BarChart3 } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n';
+	import { i18n, t} from '$lib/i18n';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -40,19 +40,17 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'AI BI ইনসাইটস' : 'AI BI Insights'} | KAZI Admin</title>
+	<title>{t('ai_bi_insights')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto space-y-6">
 	<div>
 		<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 			<BarChart3 class="w-6 h-6 text-[#5B4DFF]" />
-			{isBn ? 'ন্যাচারাল ল্যাঙ্গুয়েজ AI BI ড্যাশবোর্ড' : 'Natural Language AI BI Dashboard'}
+			{t('natural_language_ai_bi_dashboard')}
 		</h1>
 		<p class="text-xs text-slate-500 mt-1">
-			{isBn
-				? 'বাংলা বা ইংরেজিতে প্রশ্ন করুন — লাইভ ডাটাবেজ মেট্রিক্স থেকে তাৎক্ষণিক এক্সিকিউটিভ বিশ্লেষণ পান'
-				: 'Ask questions in Bengali or English — get instant executive insights from live database metrics'}
+			{t('ask_questions_in_bengali_or_english_get_instant_ex')}
 		</p>
 	</div>
 
@@ -72,7 +70,7 @@
 		<input
 			bind:value={question}
 			onkeydown={(e) => e.key === 'Enter' && askBI()}
-			placeholder={isBn ? 'যেকোনো বিজনেস প্রশ্ন লিখুন...' : 'Ask any business intelligence question...'}
+			placeholder={t('ask_any_business_intelligence_question')}
 			class="flex-1 h-12 px-4 rounded-2xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 		/>
 		<Button
@@ -84,7 +82,7 @@
 				<Loader2 class="w-4 h-4 animate-spin" />
 			{:else}
 				<Send class="w-4 h-4 mr-1.5" />
-				{isBn ? 'বিশ্লেষণ করুন' : 'Analyze'}
+				{t('analyze')}
 			{/if}
 		</Button>
 	</div>
@@ -93,25 +91,25 @@
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 				<CardContent class="p-4">
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'মোট অর্ডার' : 'Total Orders'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('ord_detail_total_orders')}</p>
 					<p class="text-2xl font-black text-slate-900 mt-1">{result.metrics?.total_orders ?? 0}</p>
 				</CardContent>
 			</Card>
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 				<CardContent class="p-4">
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'ডেলিভার্ড GMV' : 'Delivered GMV'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('delivered_gmv')}</p>
 					<p class="text-2xl font-black text-emerald-600 mt-1">৳{(result.gmv_bdt || 0).toLocaleString()}</p>
 				</CardContent>
 			</Card>
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 				<CardContent class="p-4">
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'মার্চেন্ট' : 'Merchants'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('merchants')}</p>
 					<p class="text-2xl font-black text-slate-900 mt-1">{result.metrics?.total_merchants ?? 0}</p>
 				</CardContent>
 			</Card>
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 				<CardContent class="p-4">
-					<p class="text-xs text-slate-500 font-medium">{isBn ? 'সক্রিয় রাইডার' : 'Active Riders'}</p>
+					<p class="text-xs text-slate-500 font-medium">{t('active_riders')}</p>
 					<p class="text-2xl font-black text-[#5B4DFF] mt-1">{result.metrics?.active_drivers ?? 0}</p>
 				</CardContent>
 			</Card>
@@ -120,7 +118,7 @@
 			<CardContent class="p-6 space-y-2">
 				<div class="text-xs font-bold text-[#5B4DFF] flex items-center gap-1.5">
 					<Sparkles class="w-4 h-4" />
-					{isBn ? 'AI এক্সিকিউটিভ উত্তর' : 'AI Executive Answer'}
+					{t('ai_executive_answer')}
 				</div>
 				<p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{result.answer}</p>
 			</CardContent>

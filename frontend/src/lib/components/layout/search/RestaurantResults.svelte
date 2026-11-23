@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { Star, Store } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import type { ApiMerchantHit } from "./types";
@@ -27,7 +29,7 @@
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
 							<Store class="w-4 h-4 text-[#00EB79]" />
-							<span>{i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurants'} ({apiMerchants.length})</span>
+							<span>{t('restaurants')} ({apiMerchants.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each apiMerchants.slice(0, 4) as r}
@@ -38,7 +40,7 @@
 								>
 									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
-											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
+											src={r.logo_url || r.cover_image_url || PLACEHOLDER_IMG}
 											alt={r.business_name || ''}
 											class="w-full h-full object-cover group-hover:scale-105 transition-transform"
 										/>
@@ -65,7 +67,7 @@
 					<div class="p-4 space-y-3">
 						<div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
 							<Store class="w-4 h-4 text-[#00EB79]" />
-							<span>{i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurants'} ({filteredRestaurants.length})</span>
+							<span>{t('restaurants')} ({filteredRestaurants.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each filteredRestaurants.slice(0, 4) as r}
@@ -76,7 +78,7 @@
 								>
 									<div class="w-12 h-12 rounded-xl bg-violet-50 dark:bg-slate-700 overflow-hidden shrink-0">
 										<img
-											src={r.banner_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=120&auto=format&fit=crop&q=80'}
+											src={r.logo_url || r.cover_image_url || r.banner_url || PLACEHOLDER_IMG}
 											alt={getRestaurantName(r)}
 											class="w-full h-full object-cover group-hover:scale-105 transition-transform"
 										/>
@@ -94,7 +96,7 @@
 												<span>•</span>
 											{/if}
 											{#if getRestaurantPrepTime(r)}
-												<span>{getRestaurantPrepTime(r)} {i18n.isBangla ? 'মিনিট' : 'min'}</span>
+												<span>{getRestaurantPrepTime(r)} {t('min')}</span>
 											{/if}
 										</div>
 									</div>

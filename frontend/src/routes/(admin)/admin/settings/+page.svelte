@@ -40,13 +40,13 @@
 	let configuredGroups = $state<Set<string>>(new Set());
 
 	let categoryTabs = $derived([
-		{ id: 'all', label: isBn ? 'সব (২৫)' : 'All (25)' },
-		{ id: 'logistics', label: isBn ? 'লজিস্টিকস' : 'Logistics' },
-		{ id: 'payment', label: isBn ? 'পেমেন্ট' : 'Payment' },
-		{ id: 'marketing', label: isBn ? 'মার্কেটিং ও ট্র্যাকিং' : 'Marketing & Tracking' },
-		{ id: 'notification', label: isBn ? 'SMS ও ইমেইল' : 'SMS & Email' },
-		{ id: 'store', label: isBn ? 'অর্ডার ও স্টোর' : 'Store & Orders' },
-		{ id: 'general', label: isBn ? 'জেনারেল ও সিকিউরিটি' : 'General & Security' }
+		{ id: 'all', label: t('all_25') },
+		{ id: 'logistics', label: t('logistics') },
+		{ id: 'payment', label: t('admin_col_payment') },
+		{ id: 'marketing', label: t('marketing_tracking') },
+		{ id: 'notification', label: t('sms_email') },
+		{ id: 'store', label: t('store_orders') },
+		{ id: 'general', label: t('general_security') }
 	]);
 
 	onMount(async () => {
@@ -457,7 +457,7 @@
 			<span>
 				{isBn ? `মোট ${settingsList.length}টি সেটিংস মডিউল · ` : `Total ${settingsList.length} settings modules · `}
 				<b class="text-emerald-600">{configuredGroups.size}</b>
-				{isBn ? 'টি কাস্টম কনফিগারড' : ' custom configured'}
+				{t('custom_configured')}
 			</span>
 		</div>
 	</div>
@@ -511,7 +511,7 @@
 							</h3>
 							{#if isConfigured}
 								<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">
-									{isBn ? 'সক্রিয়' : 'Active'}
+									{t('active')}
 								</Badge>
 							{/if}
 						</div>

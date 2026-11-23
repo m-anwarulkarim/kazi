@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
   import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
@@ -21,7 +23,7 @@
       <h2
         class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white"
       >
-        {isBn ? "প্রিমিয়াম পিকস" : "Premium picks"}
+        {t('premium_picks')}
       </h2>
       <div class="flex items-center gap-2">
         <button
@@ -64,7 +66,7 @@
             <img
               src={rest.banner_url ||
                 rest.cover_image_url ||
-                "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&auto=format&fit=crop&q=80"}
+                PLACEHOLDER_IMG}
               alt={rest.business_name}
               loading="lazy"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -73,9 +75,7 @@
             {#if rest.is_busy}
               <span
                 class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-500/90 backdrop-blur-md text-slate-950 text-[10px] font-black pointer-events-none"
-                title={i18n.isBangla
-                  ? "দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে"
-                  : "This store is busy — delivery may take a little longer"}
+                title={t('this_store_is_busy_delivery_may_take_a_little_long')}
               >
                 {i18n.isBangla
                   ? `ব্যস্ত +${formatNumber(rest.eta_extra_minutes || 15)} মিনিট`
@@ -95,9 +95,9 @@
               <span
                 class="inline-flex items-center gap-0.5 text-emerald-700 dark:text-[#00EB79] font-extrabold"
               >
-                ★ {(rest.rating_avg || 4.7).toFixed(1)}
+                ★ {rest.rating_avg ? rest.rating_avg.toFixed(1) : (t('new_3'))}
               </span>
-              <span class="text-slate-400">({rest.rating_count || 120})</span>
+              {#if rest.rating_count}<span class="text-slate-400">({rest.rating_count})</span>{/if}
               <span>·</span>
               <span class="font-bold text-slate-800 dark:text-white"
                 >{eta.minMinutes} min</span

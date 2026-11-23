@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import ConfirmDialog from '../../dispatch/_components/ConfirmDialog.svelte';
 	import { ChevronDown, Loader2, Lock } from 'lucide-svelte';
 
@@ -77,7 +77,7 @@
 
 	function choose(value: string, blocked: boolean) {
 		if (blocked) {
-			toast.info(bn ? 'এই ধাপের আগে অর্ডারে একটি রাইডার দিতে হবে (ডিসপ্যাচ থেকে)।' : 'Assign a rider (from Dispatch) before moving the order to this step.');
+			toast.info(t('assign_a_rider_from_dispatch_before_moving_the_ord'));
 			return;
 		}
 		closeMenu();
@@ -100,10 +100,10 @@
 				confirming = null;
 				onChanged();
 			} else {
-				toast.error(res.error || (bn ? 'স্ট্যাটাস বদলানো যায়নি' : 'Could not change the status'));
+				toast.error(res.error || (t('could_not_change_the_status')));
 			}
 		} catch (err) {
-			toast.error(err instanceof ApiError && err.message ? err.message : bn ? 'স্ট্যাটাস বদলানো যায়নি' : 'Could not change the status');
+			toast.error(err instanceof ApiError && err.message ? err.message : t('could_not_change_the_status'));
 		} finally {
 			busy = false;
 		}
@@ -120,7 +120,7 @@
 <svelte:window onkeydown={onKeydown} onscroll={() => open && closeMenu()} onresize={() => open && closeMenu()} />
 
 {#if options.length === 0}
-	<span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold {badgeClass(status)}" title={bn ? 'এই অবস্থা আর বদলানো যায় না' : 'This status is final'}>
+	<span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold {badgeClass(status)}" title={t('this_status_is_final')}>
 		{statusLabel(status)}
 		<Lock class="h-3 w-3 opacity-60" aria-hidden="true" />
 	</span>
@@ -132,7 +132,7 @@
 		disabled={busy}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label={(bn ? 'স্ট্যাটাস বদলান: ' : 'Change status: ') + '#' + orderNumber + ' (' + statusLabel(status) + ')'}
+		aria-label={(t('change_status')) + '#' + orderNumber + ' (' + statusLabel(status) + ')'}
 		class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] disabled:opacity-60 {badgeClass(status)}"
 	>
 		{statusLabel(status)}
@@ -141,9 +141,9 @@
 {/if}
 
 {#if open}
-	<button type="button" class="fixed inset-0 z-[70] cursor-default" aria-label={bn ? 'বন্ধ করুন' : 'Close'} onclick={closeMenu} tabindex="-1"></button>
-	<div class="fixed z-[71] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900" style={menuStyle} role="menu" aria-label={bn ? 'নতুন স্ট্যাটাস' : 'New status'}>
-		<p class="px-2.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{bn ? 'স্ট্যাটাস বদলান' : 'Move to'}</p>
+	<button type="button" class="fixed inset-0 z-[70] cursor-default" aria-label={t('pm_close')} onclick={closeMenu} tabindex="-1"></button>
+	<div class="fixed z-[71] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900" style={menuStyle} role="menu" aria-label={t('new_status')}>
+		<p class="px-2.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{t('move_to')}</p>
 		{#each options as opt (opt.value)}
 			<button
 				type="button"
@@ -155,7 +155,7 @@
 					<span class="h-2 w-2 rounded-full border {badgeClass(opt.value)}"></span>
 					<span class={opt.value === 'cancelled' || opt.value === 'refunded' ? 'text-rose-600' : 'text-slate-800 dark:text-slate-200'}>{statusLabel(opt.value)}</span>
 				</span>
-				{#if opt.blocked}<span class="text-[10px] font-medium text-amber-600">{bn ? 'রাইডার লাগবে' : 'needs rider'}</span>{/if}
+				{#if opt.blocked}<span class="text-[10px] font-medium text-amber-600">{t('needs_rider_16')}</span>{/if}
 			</button>
 		{/each}
 	</div>
@@ -163,9 +163,9 @@
 
 <ConfirmDialog
 	open={confirming !== null}
-	title={confirming === 'refunded' ? (bn ? 'রিফান্ড করবেন?' : 'Refund this order?') : bn ? 'অর্ডার বাতিল করবেন?' : 'Cancel this order?'}
+	title={confirming === 'refunded' ? (t('refund_this_order')) : t('cancel_this_order')}
 	tone="danger"
-	confirmLabel={confirming === 'refunded' ? (bn ? 'হ্যাঁ, রিফান্ড' : 'Yes, refund') : bn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel it'}
+	confirmLabel={confirming === 'refunded' ? (t('yes_refund')) : t('yes_cancel_it')}
 	confirmDisabled={reason.trim().length < 3}
 	{busy}
 	onconfirm={() => confirming && apply(confirming, reason)}
@@ -173,16 +173,16 @@
 >
 	<p>
 		<b>#{orderNumber}</b>
-		{confirming === 'refunded' ? (bn ? 'রিফান্ড হবে এবং হিসাবে উল্টো এন্ট্রি যাবে।' : 'will be refunded and the accounting will be reversed.') : bn ? 'বাতিল হবে এবং কাস্টমারকে জানানো হবে।' : 'will be cancelled and the customer will be told.'}
+		{confirming === 'refunded' ? (t('will_be_refunded_and_the_accounting_will_be_revers')) : t('will_be_cancelled_and_the_customer_will_be_told')}
 	</p>
-	<label for="status-reason-{id}" class="block text-xs font-bold text-slate-700 dark:text-slate-200">{bn ? 'কারণ (আবশ্যক)' : 'Reason (required)'}</label>
+	<label for="status-reason-{id}" class="block text-xs font-bold text-slate-700 dark:text-slate-200">{t('reason_required')}</label>
 	<textarea
 		id="status-reason-{id}"
 		data-autofocus
 		bind:value={reason}
 		rows="2"
 		maxlength="300"
-		placeholder={bn ? 'কেন?' : 'Why?'}
+		placeholder={t('why')}
 		class="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#5B4DFF] focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 dark:border-slate-700 dark:bg-slate-800"
 	></textarea>
 </ConfirmDialog>

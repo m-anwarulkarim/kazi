@@ -76,6 +76,8 @@ func main() {
 	notifHandler.SetNotifier(notifier)
 	driverHandler := handlers.NewDriverEventHandler(db, rdb, zapLog)
 	driverHandler.SetNotifier(notifier)
+	rideHandler := handlers.NewRideEventHandler(db, zapLog)
+	rideHandler.SetNotifier(notifier)
 
 	consumer.Register(events.TopicOrderPlaced, orderHandler.HandleOrderPlaced)
 	consumer.Register(events.TopicOrderStatusChanged, orderHandler.HandleOrderStatusChanged)
@@ -85,6 +87,8 @@ func main() {
 	consumer.Register(events.TopicDriverAssigned, driverHandler.HandleDriverAssigned)
 	consumer.Register(events.TopicDriverLocationUpdated, driverHandler.HandleDriverLocationUpdated)
 	consumer.Register(events.TopicNotificationSend, notifHandler.HandleSendNotification)
+	consumer.Register(events.TopicRideRequested, rideHandler.HandleRideRequested)
+	consumer.Register(events.TopicRideStatusChanged, rideHandler.HandleRideStatusChanged)
 
 	// Bizmation ERP webhook sync — a separate consumer group so it never
 	// competes with or overrides the primary order/payment/driver handlers

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -48,7 +48,7 @@
 
 	onMount(async () => {
 		try {
-			const res = await api.get<any>('/admin/stores');
+			const res = (await api.get<any>('/admin/stores')) as any;
 			const list = res?.data || res?.stores || res?.merchants || (Array.isArray(res) ? res : []);
 			if (Array.isArray(list)) {
 				stores = list;
@@ -66,11 +66,11 @@
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'ক্যাম্পেইনের নাম দিন' : 'Please enter campaign name');
+			toast.error(t('please_enter_campaign_name'));
 			return;
 		}
 		if (!form.is_platform_wide && !form.merchant_id) {
-			toast.error(isBn ? 'একটি মার্চেন্ট নির্বাচন করুন অথবা প্ল্যাটফর্ম-ওয়াইড বেছে নিন' : 'Select a merchant or platform-wide');
+			toast.error(t('select_a_merchant_or_platformwide'));
 			return;
 		}
 
@@ -96,7 +96,7 @@
 			}
 
 			await api.post('/admin/ads/campaigns', payload);
-			toast.success(isBn ? 'ক্যাম্পেইন সফলভাবে তৈরি হয়েছে!' : 'Campaign created successfully!');
+			toast.success(t('campaign_created_successfully'));
 			goto('/admin/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to create campaign');
@@ -107,7 +107,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'নতুন ক্যাম্পেইন তৈরি' : 'Create Campaign'} — KAZI Admin</title>
+	<title>{t('create_campaign_26')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-4xl mx-auto space-y-6 pb-20">
@@ -122,10 +122,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Megaphone class="w-6 h-6 text-indigo-600" />
-				{isBn ? 'নতুন ক্যাম্পেইন তৈরি করুন (Level 1: Campaign)' : 'Create New Campaign (Level 1)'}
+				{t('create_new_campaign_level_1')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? 'ক্যাম্পেইনের মূল লক্ষ্য (Objective) এবং স্পনসর নির্বাচন করুন' : 'Define campaign objective, entity, and overall goal'}
+				{t('define_campaign_objective_entity_and_overall_goal')}
 			</p>
 		</div>
 	</div>
@@ -136,7 +136,7 @@
 			<!-- Merchant Selection -->
 			<div class="space-y-3">
 				<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-					{isBn ? 'বিজ্ঞাপনের স্পনসর / মার্চেন্ট' : 'Ad Sponsor / Merchant'}
+					{t('ad_sponsor_merchant')}
 				</label>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<button
@@ -153,8 +153,8 @@
 							<Sparkles class="w-5 h-5" />
 						</div>
 						<div>
-							<div class="text-sm font-bold text-slate-900">{isBn ? 'প্ল্যাটফর্ম-ওয়াইড (KAZI SuperApp)' : 'Platform-Wide (KAZI SuperApp)'}</div>
-							<div class="text-xs text-slate-500">{isBn ? 'সুপারঅ্যাপ ব্র্যান্ডিং বা জেনেরিক প্রোমো' : 'SuperApp brand promotion'}</div>
+							<div class="text-sm font-bold text-slate-900">{t('platformwide_kazi_superapp')}</div>
+							<div class="text-xs text-slate-500">{t('superapp_brand_promotion')}</div>
 						</div>
 					</button>
 
@@ -174,8 +174,8 @@
 							<Store class="w-5 h-5" />
 						</div>
 						<div>
-							<div class="text-sm font-bold text-slate-900">{isBn ? 'নির্দিষ্ট মার্চেন্ট / রেস্টুরেন্ট' : 'Specific Merchant / Store'}</div>
-							<div class="text-xs text-slate-500">{isBn ? 'কোনো স্টোর বা পার্টনারের জন্য স্পনসর্ড' : 'Sponsored by merchant'}</div>
+							<div class="text-sm font-bold text-slate-900">{t('specific_merchant_store')}</div>
+							<div class="text-xs text-slate-500">{t('sponsored_by_merchant')}</div>
 						</div>
 					</button>
 				</div>
@@ -183,20 +183,20 @@
 				{#if !form.is_platform_wide}
 					<div class="pt-2">
 						<label class="block text-xs font-semibold text-slate-700 mb-1">
-							{isBn ? 'মার্চেন্ট বেছে নিন' : 'Select Merchant'}
+							{t('comm_field_merchant')}
 						</label>
 						<select
 							bind:value={form.merchant_id}
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						>
-							<option value="">{isBn ? '-- মার্চেন্ট সিলেক্ট করুন --' : '-- Select a Merchant --'}</option>
+							<option value="">{t('select_a_merchant')}</option>
 							{#each stores as st}
 								<option value={st.id}>{st.business_name || st.name || 'Store'} ({st.slug || st.id.slice(0, 8)})</option>
 							{/each}
 						</select>
 						{#if stores.length === 0 && !loadingStores}
 							<p class="text-xs text-amber-600 mt-1.5">
-								{isBn ? 'কোনো মার্চেন্ট পাওয়া যায়নি। আপনি প্ল্যাটফর্ম-ওয়াইড (KAZI SuperApp) বেছে নিতে পারেন।' : 'No merchants found. You can choose Platform-Wide (KAZI SuperApp).'}
+								{t('no_merchants_found_you_can_choose_platformwide_kaz')}
 							</p>
 						{/if}
 					</div>
@@ -206,12 +206,12 @@
 			<!-- Campaign Name -->
 			<div class="space-y-1.5 pt-2 border-t border-slate-100">
 				<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-					{isBn ? 'ক্যাম্পেইনের নাম' : 'Campaign Name'}
+					{t('mads_field_name')}
 				</label>
 				<input
 					type="text"
 					bind:value={form.name}
-					placeholder={isBn ? 'যেমন: উইকেন্ড ধামাকা বিরিয়ানি ফেস্ট' : 'e.g. Weekend Foodie Mega Fest'}
+					placeholder={t('eg_weekend_foodie_mega_fest')}
 					class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 				/>
 			</div>
@@ -219,7 +219,7 @@
 			<!-- Campaign Objective (Meta-Style 3 Cards) -->
 			<div class="space-y-3 pt-2 border-t border-slate-100">
 				<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-					{isBn ? 'ক্যাম্পেইনের মূল লক্ষ্য (Campaign Objective)' : 'Campaign Objective'}
+					{t('campaign_objective')}
 				</label>
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
 					<!-- Awareness Card -->
@@ -239,9 +239,9 @@
 							{/if}
 						</div>
 						<div>
-							<div class="text-sm font-bold text-slate-900">{isBn ? 'পরিচিতি (Awareness)' : 'Awareness'}</div>
+							<div class="text-sm font-bold text-slate-900">{t('awareness')}</div>
 							<p class="text-xs text-slate-500 mt-1">
-								{isBn ? 'সর্বোচ্চ সংখ্যক মানুষের কাছে বিজ্ঞাপনটি প্রদর্শন করুন (Reach & Impressions)।' : 'Maximize reach and impressions to build brand awareness.'}
+								{t('maximize_reach_and_impressions_to_build_brand_awar')}
 							</p>
 						</div>
 					</button>
@@ -263,9 +263,9 @@
 							{/if}
 						</div>
 						<div>
-							<div class="text-sm font-bold text-slate-900">{isBn ? 'ট্রাফিক (Traffic)' : 'Traffic'}</div>
+							<div class="text-sm font-bold text-slate-900">{t('traffic')}</div>
 							<p class="text-xs text-slate-500 mt-1">
-								{isBn ? 'স্টোর বা প্রোডাক্ট পেজে সবচেয়ে বেশি ইউজার ক্লিক আনুন।' : 'Send more people to your store page or product menu.'}
+								{t('send_more_people_to_your_store_page_or_product_men')}
 							</p>
 						</div>
 					</button>
@@ -287,9 +287,9 @@
 							{/if}
 						</div>
 						<div>
-							<div class="text-sm font-bold text-slate-900">{isBn ? 'কনভার্সন (Conversion)' : 'Conversion'}</div>
+							<div class="text-sm font-bold text-slate-900">{t('conversion')}</div>
 							<p class="text-xs text-slate-500 mt-1">
-								{isBn ? 'সরাসরি খাবার বা পণ্য অর্ডার করাতে অ্যালগরিদম অপটিমাইজ করুন।' : 'Optimize delivery for direct purchases and orders.'}
+								{t('optimize_delivery_for_direct_purchases_and_orders')}
 							</p>
 						</div>
 					</button>
@@ -299,7 +299,7 @@
 			<!-- Dates & Status -->
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
 				<div>
-					<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
+					<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_starts')}</label>
 					<input
 						type="date"
 						bind:value={form.starts_at}
@@ -307,7 +307,7 @@
 					/>
 				</div>
 				<div>
-					<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শেষের তারিখ' : 'End Date'}</label>
+					<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_ends')}</label>
 					<input
 						type="date"
 						bind:value={form.ends_at}
@@ -315,14 +315,14 @@
 					/>
 				</div>
 				<div>
-					<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'প্রাথমিক স্ট্যাটাস' : 'Initial Status'}</label>
+					<label class="block text-xs font-semibold text-slate-700 mb-1">{t('initial_status')}</label>
 					<select
 						bind:value={form.status}
 						class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 					>
-						<option value="active">{isBn ? 'সরাসরি চালু (Active)' : 'Active'}</option>
-						<option value="paused">{isBn ? 'পজ করে রাখা (Paused)' : 'Paused'}</option>
-						<option value="draft">{isBn ? 'ড্রাফট (Draft)' : 'Draft'}</option>
+						<option value="active">{t('active')}</option>
+						<option value="paused">{t('mads_status_paused')}</option>
+						<option value="draft">{t('mads_status_draft')}</option>
 					</select>
 				</div>
 			</div>
@@ -334,14 +334,14 @@
 				href="/admin/ads"
 				class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
 			>
-				{isBn ? 'বাতিল' : 'Cancel'}
+				{t('cancel')}
 			</a>
 			<Button
 				type="submit"
 				disabled={saving}
 				class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 			>
-				{saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'ক্যাম্পেইন তৈরি করুন' : 'Create Campaign')}
+				{saving ? (t('saving')) : (t('create_campaign_26'))}
 			</Button>
 		</div>
 	</form>

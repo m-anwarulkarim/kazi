@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -102,7 +102,7 @@
 		const mNum = parseInt(mStr || '0', 10);
 		const suffix = h >= 12 ? 'PM' : 'AM';
 		const h12 = h % 12 === 0 ? 12 : h % 12;
-		const mFmt = String(formatNumber(mNum)).padStart(2, i18n.isBangla ? '০' : '0');
+		const mFmt = String(formatNumber(mNum)).padStart(2, t('0'));
 		return `${formatNumber(h12)}:${mFmt} ${suffix}`;
 	}
 
@@ -137,10 +137,10 @@
 			}
 
 			if (overviewRes.status === 'rejected' && cancelRes.status === 'rejected') {
-				toast.error(i18n.isBangla ? 'ডেটা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load shifts data');
+				toast.error(t('failed_to_load_shifts_data'));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ডেটা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load shifts data');
+			toast.error(t('failed_to_load_shifts_data'));
 		} finally {
 			loading = false;
 		}
@@ -159,10 +159,10 @@
 				);
 				await loadData(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'অনুমোদন ব্যর্থ হয়েছে' : 'Approval failed'));
+				toast.error(res.message || res.error || (t('approval_failed')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Connection error');
+			toast.error(t('connection_error'));
 		} finally {
 			processingBookingId = null;
 		}
@@ -192,11 +192,11 @@
 				await loadData(true);
 			} else {
 				toast.error(
-					res.message || res.error || (i18n.isBangla ? 'প্রত্যাখ্যান ব্যর্থ হয়েছে' : 'Rejection failed')
+					res.message || res.error || (t('rejection_failed'))
 				);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে' : 'Connection error');
+			toast.error(t('connection_error'));
 		} finally {
 			rejecting = false;
 		}
@@ -228,7 +228,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'রাইডার শিফট ও বাতিল অনুমোদন' : 'Rider Shifts & Cancellation Approval'} | KAZI Admin</title>
+	<title>{t('rider_shifts_cancellation_approval')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto p-4 md:p-6">
@@ -237,12 +237,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
 				<Calendar class="w-7 h-7 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'শিফট বুকিং ও বাতিল অনুমোদন' : 'Shifts & Cancellation Management'}</span>
+				<span>{t('shifts_cancellation_management')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'রাইডারদের শিফট শিডিউল মনিটরিং এবং বাতিলের কারণ পর্যালোচনা করে অনুমোদন বা প্রত্যাখ্যান করুন'
-					: 'Monitor rider shifts and review cancellation requests submitted by riders'}
+				{t('monitor_rider_shifts_and_review_cancellation_reque')}
 			</p>
 		</div>
 
@@ -255,7 +253,7 @@
 				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 		</div>
 	</div>
@@ -270,7 +268,7 @@
 				</div>
 				<div>
 					<p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{i18n.isBangla ? 'মোট শিফট স্লট' : 'Total Shift Slots'}
+						{t('total_shift_slots')}
 					</p>
 					<p class="text-xl font-black text-slate-900 mt-0.5">
 						{formatNumber(totalSlots)}
@@ -287,7 +285,7 @@
 				</div>
 				<div>
 					<p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{i18n.isBangla ? 'সক্রিয় শিফট বুকিং' : 'Active Shift Bookings'}
+						{t('active_shift_bookings')}
 					</p>
 					<p class="text-xl font-black text-slate-900 mt-0.5">
 						{formatNumber(activeBookings)}
@@ -304,7 +302,7 @@
 				</div>
 				<div>
 					<p class="text-[11px] font-semibold text-amber-800 uppercase tracking-wider">
-						{i18n.isBangla ? 'অপেক্ষমাণ বাতিলের অনুরোধ' : 'Pending Cancellations'}
+						{t('pending_cancellations')}
 					</p>
 					<div class="flex items-center gap-2 mt-0.5">
 						<p class="text-xl font-black text-amber-900">
@@ -312,7 +310,7 @@
 						</p>
 						{#if pendingCount > 0}
 							<Badge class="bg-amber-200/80 text-amber-900 border-amber-300 text-[10px] font-bold">
-								{i18n.isBangla ? 'রিভিউ প্রয়োজন' : 'Action Required'}
+								{t('action_required')}
 							</Badge>
 						{/if}
 					</div>
@@ -332,7 +330,7 @@
 		>
 			<span class="flex items-center gap-2">
 				<AlertTriangle class="w-4 h-4" />
-				<span>{i18n.isBangla ? 'শিফট বাতিলের অনুরোধ' : 'Cancellation Requests'}</span>
+				<span>{t('cancellation_requests')}</span>
 				{#if pendingCount > 0}
 					<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
 						{formatNumber(pendingCount)}
@@ -350,7 +348,7 @@
 		>
 			<span class="flex items-center gap-2">
 				<Layers class="w-4 h-4" />
-				<span>{i18n.isBangla ? 'শিফট স্লট ও ক্যাপাসিটি মনিটরিং' : 'Shift Slots & Capacity'}</span>
+				<span>{t('shift_slots_capacity')}</span>
 				<span class="text-[10px] text-slate-400 font-mono">({formatNumber(slots.length)})</span>
 			</span>
 		</button>
@@ -387,7 +385,7 @@
 					<Input
 						type="text"
 						bind:value={searchQuery}
-						placeholder={i18n.isBangla ? 'রাইডার, ফোন, শিফট বা জোন খুঁজুন...' : 'Search rider, phone, shift, zone...'}
+						placeholder={t('search_rider_phone_shift_zone')}
 						class="pl-9 h-9 text-xs rounded-xl border-slate-200"
 					/>
 				</div>
@@ -405,12 +403,12 @@
 					<CardContent class="p-12 text-center space-y-2">
 						<CheckCircle2 class="w-10 h-10 text-emerald-500 mx-auto" />
 						<p class="text-sm font-bold text-slate-800">
-							{i18n.isBangla ? 'কোনো বাতিলের অনুরোধ পাওয়া যায়নি' : 'No cancellation requests found'}
+							{t('no_cancellation_requests_found')}
 						</p>
 						<p class="text-xs text-slate-500">
 							{statusFilter === 'pending'
-								? (i18n.isBangla ? 'বর্তমানে কোনো অপেক্ষমাণ বাতিলের অনুরোধ নেই।' : 'No pending shift cancellations right now.')
-								: (i18n.isBangla ? 'অন্য কোনো ফিল্টার নির্বাচন করে দেখুন।' : 'Try selecting another status filter.')}
+								? (t('no_pending_shift_cancellations_right_now'))
+								: (t('try_selecting_another_status_filter'))}
 						</p>
 					</CardContent>
 				</Card>
@@ -429,22 +427,22 @@
 											{#if item.status === 'cancellation_requested'}
 												<Badge class="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold">
 													<AlertTriangle class="w-3 h-3 mr-1" />
-													{i18n.isBangla ? 'অনুমোদনের অপেক্ষায়' : 'Pending Approval'}
+													{t('pending_approval')}
 												</Badge>
 											{:else if item.status === 'cancelled'}
 												<Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold">
 													<CheckCircle2 class="w-3 h-3 mr-1" />
-													{i18n.isBangla ? 'অনুমোদিত (বাতিল সম্পন্ন)' : 'Approved (Cancelled)'}
+													{t('approved_cancelled')}
 												</Badge>
 											{:else if item.status === 'cancellation_rejected'}
 												<Badge class="bg-rose-100 text-rose-800 border-rose-200 text-[10px] font-bold">
 													<XCircle class="w-3 h-3 mr-1" />
-													{i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected'}
+													{t('ref_tab_rejected')}
 												</Badge>
 											{/if}
 
 											<span class="text-[11px] text-slate-400 font-mono">
-												{i18n.isBangla ? 'অনুরোধের সময়: ' : 'Requested: '}
+												{t('requested')}
 												{formatDateTime(item.cancellation_requested_at)}
 											</span>
 										</div>
@@ -475,7 +473,7 @@
 										<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-wrap items-center gap-4 text-xs">
 											<div>
 												<span class="text-[10px] font-semibold text-slate-400 block uppercase">
-													{i18n.isBangla ? 'শিফট' : 'Shift'}
+													{t('shift')}
 												</span>
 												<span class="font-bold text-slate-800">
 													{i18n.isBangla ? item.shift_title_bn : item.shift_title}
@@ -484,7 +482,7 @@
 
 											<div>
 												<span class="text-[10px] font-semibold text-slate-400 block uppercase">
-													{i18n.isBangla ? 'তারিখ ও সময়' : 'Date & Time'}
+													{t('admin_col_date_time')}
 												</span>
 												<span class="font-semibold text-slate-700">
 													{item.shift_date} ({formatTime12h(item.start_time)} – {formatTime12h(item.end_time)})
@@ -493,7 +491,7 @@
 
 											<div>
 												<span class="text-[10px] font-semibold text-slate-400 block uppercase">
-													{i18n.isBangla ? 'জোন' : 'Zone'}
+													{t('comm_type_zone')}
 												</span>
 												<span class="font-semibold text-slate-700 flex items-center gap-1">
 													<MapPin class="w-3 h-3 text-slate-400" />
@@ -504,7 +502,7 @@
 											{#if item.bonus_amount > 0}
 												<div>
 													<span class="text-[10px] font-semibold text-slate-400 block uppercase">
-														{i18n.isBangla ? 'শিফট বোনাস' : 'Bonus'}
+														{t('bonus_76')}
 													</span>
 													<span class="font-bold text-emerald-600 font-mono">
 														+{formatPrice(Math.round(item.bonus_amount / 100))}
@@ -517,10 +515,10 @@
 										<div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-1">
 											<div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
 												<FileText class="w-3.5 h-3.5 text-amber-700" />
-												<span>{i18n.isBangla ? 'রাইডারের প্রদত্ত কারণ:' : 'Reason from Rider:'}</span>
+												<span>{t('reason_from_rider')}</span>
 											</div>
 											<p class="text-xs text-amber-950 font-medium leading-relaxed pl-5">
-												"{item.cancellation_reason || (i18n.isBangla ? 'কোনো কারণ উল্লেখ করা হয়নি' : 'No reason provided')}"
+												"{item.cancellation_reason || (t('no_reason_provided'))}"
 											</p>
 										</div>
 
@@ -529,13 +527,13 @@
 											<div class="text-[11px] text-slate-500 pl-1 space-y-0.5 border-l-2 border-slate-200 ml-1">
 												{#if item.reviewed_at}
 													<p>
-														{i18n.isBangla ? 'পর্যালোচনা সম্পন্ন: ' : 'Reviewed on: '}
+														{t('reviewed_on')}
 														<span class="font-semibold">{formatDateTime(item.reviewed_at)}</span>
 													</p>
 												{/if}
 												{#if item.admin_notes}
 													<p>
-														{i18n.isBangla ? 'অ্যাডমিন মন্তব্য: ' : 'Admin note: '}
+														{t('admin_note')}
 														<span class="font-medium text-slate-700">{item.admin_notes}</span>
 													</p>
 												{/if}
@@ -554,10 +552,10 @@
 											>
 												{#if isBusy}
 													<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-													{i18n.isBangla ? 'অপেক্ষা...' : 'Processing...'}
+													{t('processing')}
 												{:else}
 													<Check class="w-3.5 h-3.5 mr-1.5" />
-													{i18n.isBangla ? 'অনুমোদন করুন' : 'Approve'}
+													{t('ref_btn_approve')}
 												{/if}
 											</Button>
 
@@ -569,7 +567,7 @@
 												class="w-full sm:w-auto rounded-xl text-xs font-bold border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
 											>
 												<X class="w-3.5 h-3.5 mr-1.5" />
-												{i18n.isBangla ? 'প্রত্যাখ্যান করুন' : 'Reject'}
+												{t('ref_btn_reject')}
 											</Button>
 										</div>
 									{/if}
@@ -596,7 +594,7 @@
 					<CardContent class="p-12 text-center space-y-2">
 						<Calendar class="w-10 h-10 text-slate-300 mx-auto" />
 						<p class="text-sm font-bold text-slate-800">
-							{i18n.isBangla ? 'কোনো শিফট স্লট পাওয়া যায়নি' : 'No shift slots found'}
+							{t('no_shift_slots_found')}
 						</p>
 					</CardContent>
 				</Card>
@@ -611,11 +609,11 @@
 									<div>
 										<div class="flex items-center gap-1.5 flex-wrap">
 											<Badge variant="outline" class="text-[10px] font-bold border-slate-200/80">
-												{slot.day_key === 'today' ? (i18n.isBangla ? 'আজ' : 'Today') : (i18n.isBangla ? 'আগামীকাল' : 'Tomorrow')} · {slot.shift_date}
+												{slot.day_key === 'today' ? (t('today')) : (t('tomorrow'))} · {slot.shift_date}
 											</Badge>
 											{#if slot.is_peak}
 												<Badge class="bg-rose-100 text-rose-700 border-rose-200 text-[10px] font-bold">
-													{i18n.isBangla ? 'পিক' : 'Peak'}
+													{t('peak')}
 												</Badge>
 											{/if}
 										</div>
@@ -646,10 +644,10 @@
 								<!-- Progress Bar -->
 								<div class="space-y-1 pt-1">
 									<div class="flex items-center justify-between text-[10px] font-semibold">
-										<span class="text-slate-500">{i18n.isBangla ? 'বুকিং স্ট্যাটাস' : 'Booking Status'}</span>
+										<span class="text-slate-500">{t('booking_status')}</span>
 										<span class="{isFull ? 'text-rose-600' : 'text-slate-700'}">
 											{formatNumber(slot.booked_count)} / {formatNumber(slot.max_capacity)}
-											({formatNumber(slot.spots_left)} {i18n.isBangla ? 'খালি' : 'left'})
+											({formatNumber(slot.spots_left)} {t('minv_badge_low')})
 										</span>
 									</div>
 									<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -687,10 +685,10 @@
 					</div>
 					<div>
 						<h2 class="text-base font-black text-slate-900">
-							{i18n.isBangla ? 'বাতিলের অনুরোধ প্রত্যাখ্যান' : 'Reject Shift Cancellation'}
+							{t('reject_shift_cancellation')}
 						</h2>
 						<p class="text-[11px] text-slate-500">
-							{i18n.isBangla ? 'প্রত্যাখ্যান করলে রাইডারের শিফটটি বলবৎ থাকবে' : 'The shift booking will remain active for this rider'}
+							{t('the_shift_booking_will_remain_active_for_this_ride')}
 						</p>
 					</div>
 				</div>
@@ -711,19 +709,19 @@
 					{i18n.isBangla ? rejectTargetItem.shift_title_bn : rejectTargetItem.shift_title} · {rejectTargetItem.shift_date}
 				</p>
 				<p class="text-amber-900 font-medium text-[11px]">
-					{i18n.isBangla ? 'কারণ: ' : 'Reason: '} "{rejectTargetItem.cancellation_reason}"
+					{t('reason')} "{rejectTargetItem.cancellation_reason}"
 				</p>
 			</div>
 
 			<div class="space-y-1.5">
 				<label for="reject-admin-notes" class="text-xs font-bold text-slate-700 block">
-					{i18n.isBangla ? 'প্রত্যাখ্যানের মন্তব্য (রাইডার নোটিফিকেশনে দেখতে পাবে)' : 'Rejection note (rider will see this in notification)'}
+					{t('rejection_note_rider_will_see_this_in_notification')}
 				</label>
 				<textarea
 					id="reject-admin-notes"
 					bind:value={rejectNotes}
 					rows="3"
-					placeholder={i18n.isBangla ? 'প্রত্যাখ্যানের সুনির্দিষ্ট কারণ লিখুন...' : 'Explain why the cancellation request is rejected...'}
+					placeholder={t('explain_why_the_cancellation_request_is_rejected')}
 					class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 text-slate-800 placeholder:text-slate-400 resize-none"
 				></textarea>
 			</div>
@@ -737,7 +735,7 @@
 					onclick={() => (rejectTargetItem = null)}
 					class="rounded-xl text-xs font-semibold cursor-pointer"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 				<Button
 					type="button"
@@ -748,10 +746,10 @@
 				>
 					{#if rejecting}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						{i18n.isBangla ? 'প্রত্যাখ্যান করা হচ্ছে...' : 'Rejecting...'}
+						{t('rejecting')}
 					{:else}
 						<XCircle class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'প্রত্যাখ্যান নিশ্চিত করুন' : 'Confirm Rejection'}
+						{t('ref_confirm_reject')}
 					{/if}
 				</Button>
 			</div>

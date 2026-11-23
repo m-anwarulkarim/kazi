@@ -32,7 +32,7 @@
 	function handleLogout() {
 		merchantStore.reset();
 		auth.logout();
-		toast.success(isBn ? 'মার্চেন্ট পোর্টাল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Merchant Portal');
+		toast.success(t('signed_out_from_merchant_portal'));
 		goto('/merchant/login');
 	}
 
@@ -77,7 +77,7 @@
 						<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 text-[#5B4DFF] font-black shrink-0">PRO</span>
 					</div>
 					<div class="text-[11px] text-slate-400 font-medium mt-0.5 truncate">
-						{merchantName || (isBn ? 'কিচেন ও অর্ডার ম্যানেজমেন্ট' : 'Kitchen & Order Operations')}
+						{merchantName || (t('kitchen_order_operations'))}
 					</div>
 				</div>
 			{/if}
@@ -93,7 +93,7 @@
 					bind:this={searchInputEl}
 					type="text"
 					bind:value={searchQuery}
-					placeholder={isBn ? 'টুলস বা মেনু খুঁজুন...' : 'Search tools or menu...'}
+					placeholder={t('search_tools_or_menu')}
 					class="w-full pl-10 pr-14 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] focus:bg-white transition-all shadow-2xs"
 				/>
 				<span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400 bg-slate-200/70 px-1.5 py-0.5 rounded-md font-semibold">
@@ -107,7 +107,7 @@
 				type="button"
 				onclick={() => onToggleSidebar?.()}
 				class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 hover:text-[#5B4DFF] hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-				title={isBn ? 'টুলস খুঁজুন' : 'Search tools'}
+				title={t('search_tools')}
 				aria-label={t('search')}
 			>
 				<Search class="w-[18px] h-[18px]" />

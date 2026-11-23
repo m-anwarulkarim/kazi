@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Clock, Percent } from 'lucide-svelte';
 	import { formatDateTime, formatMoney, formatOrderRef, getPaymentMethodBadge } from '../helpers';
 
@@ -15,12 +15,10 @@
 			<Percent class="w-6 h-6" />
 		</div>
 		<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-			{i18n.isBangla ? 'কোনো কমিশন রেকর্ড নেই' : 'No commission records yet'}
+			{t('no_commission_records_yet')}
 		</p>
 		<p class="text-xs text-slate-500 dark:text-slate-400">
-			{i18n.isBangla
-				? 'অর্ডার ডেলিভারি সম্পন্ন হলে প্রতিটি অর্ডারের কমিশন ও নেট প্রাপ্য এখানে দেখাবে।'
-				: 'Commission breakdown and net payouts for delivered orders will appear here.'}
+			{t('commission_breakdown_and_net_payouts_for_delivered')}
 		</p>
 	</div>
 {:else}
@@ -55,7 +53,7 @@
 						class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300"
 					>
 						<span>
-							{i18n.isBangla ? 'অর্ডার মোট:' : 'Order Total:'}
+							{t('order_total')}
 							<strong class="font-mono text-slate-900 dark:text-white">
 								{formatMoney(c.order_total)}
 							</strong>
@@ -70,7 +68,7 @@
 						{#if c.tax_on_commission && c.tax_on_commission > 0}
 							<span class="text-slate-300 dark:text-slate-700">|</span>
 							<span class="text-amber-600 dark:text-amber-400">
-								{i18n.isBangla ? 'ভ্যাট/ট্যাক্স:' : 'Tax:'}
+								{t('tax_107')}
 								<strong class="font-mono">-{formatMoney(c.tax_on_commission)}</strong>
 							</span>
 						{/if}
@@ -84,7 +82,7 @@
 
 				<div class="sm:text-right shrink-0 flex sm:flex-col items-baseline sm:items-end justify-between gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
 					<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-						{i18n.isBangla ? 'মার্চেন্ট নেট' : 'Net to Merchant'}
+						{t('comm_sim_net_merchant')}
 					</span>
 					<span class="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
 						{formatMoney(c.net_to_merchant)}
@@ -110,20 +108,20 @@
 		</div>
 		<div>
 			<p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-				{i18n.isBangla ? 'মোট কমিশন ও ট্যাক্স' : 'Total Commission & Tax'}
+				{t('total_commission_tax')}
 			</p>
 			<p class="text-sm font-black font-mono text-rose-600 dark:text-rose-400 mt-0.5">
 				-{formatMoney(commissionTotals.commission + commissionTotals.tax)}
 				{#if commissionTotals.tax > 0}
 					<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 ml-1">
-						({i18n.isBangla ? 'ট্যাক্স:' : 'Tax:'} {formatMoney(commissionTotals.tax)})
+						({t('tax_107')} {formatMoney(commissionTotals.tax)})
 					</span>
 				{/if}
 			</p>
 		</div>
 		<div class="sm:text-right">
 			<p class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-				{i18n.isBangla ? 'মোট নেট উপার্জন' : 'Total Net to Merchant'}
+				{t('total_net_to_merchant')}
 			</p>
 			<p class="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
 				{formatMoney(commissionTotals.net)}

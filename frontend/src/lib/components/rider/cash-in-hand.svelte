@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -67,9 +67,7 @@
 		if (parsedPaisa < 100)
 			return i18n.isBangla ? 'সর্বনিম্ন ৳১ জমা দিন' : 'Minimum deposit is ৳1';
 		if (parsedPaisa > held)
-			return i18n.isBangla
-				? 'হাতের নগদ টাকার বেশি জমা দেওয়া যাবে না'
-				: 'Cannot deposit more than your cash in hand';
+			return t('cannot_deposit_more_than_your_cash_in_hand');
 		return '';
 	});
 	const refRequired = $derived(method !== 'agent_hub');
@@ -124,22 +122,22 @@
 		switch (s) {
 			case 'pending':
 				return {
-					label: i18n.isBangla ? 'অ্যাডমিন যাচাইয়ের অপেক্ষায়' : 'Awaiting admin confirmation',
+					label: t('awaiting_admin_confirmation'),
 					cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
 				};
 			case 'confirmed':
 				return {
-					label: i18n.isBangla ? 'নিশ্চিত হয়েছে' : 'Confirmed',
+					label: t('status_confirmed'),
 					cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
 				};
 			case 'rejected':
 				return {
-					label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected',
+					label: t('ref_tab_rejected'),
 					cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
 				};
 			default:
 				return {
-					label: i18n.isBangla ? 'বাতিল' : 'Cancelled',
+					label: t('cancelled'),
 					cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 				};
 		}
@@ -191,9 +189,7 @@
 			if (res.success) {
 				showModal = false;
 				toast.success(
-					i18n.isBangla
-						? 'জমার অনুরোধ জমা হয়েছে — অ্যাডমিন যাচাই করলে আপনার হিসাব থেকে কমবে'
-						: 'Deposit request submitted — your cash balance drops once an admin confirms it'
+					t('deposit_request_submitted_your_cash_balance_drops')
 				);
 				showHistory = true;
 				await load();
@@ -210,7 +206,7 @@
 		cancellingId = id;
 		try {
 			await api.post(`/logistics/drivers/cash/deposits/${id}/cancel`, {});
-			toast.success(i18n.isBangla ? 'অনুরোধ বাতিল হয়েছে' : 'Request cancelled');
+			toast.success(t('request_cancelled'));
 			await load();
 		} catch (err) {
 			toast.error(errMessage(err, 'বাতিল করা যায়নি', 'Could not cancel request'));
@@ -231,18 +227,16 @@
 {#if loading}
 	<div class="h-36 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse"></div>
 {:else if status}
-	<section class="rounded-2xl border {tone.card} p-4 shadow-xs space-y-3" aria-label={i18n.isBangla ? 'হাতের নগদ টাকা' : 'Cash in hand'}>
+	<section class="rounded-2xl border {tone.card} p-4 shadow-xs space-y-3" aria-label={t('cash_in_hand')}>
 		<div class="flex items-start justify-between gap-3">
 			<div class="min-w-0">
 				<p class="text-[11px] font-bold uppercase tracking-wide {tone.text} flex items-center gap-1.5">
 					<Banknote class="w-3.5 h-3.5" />
-					{i18n.isBangla ? 'হাতে থাকা নগদ (ক্যাশ ইন হ্যান্ড)' : 'Cash in hand'}
+					{t('cash_in_hand')}
 				</p>
 				<p class="text-2xl font-black font-mono tracking-tight mt-1 {tone.text}">{formatMoney(held)}</p>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-					{i18n.isBangla
-						? 'ক্যাশ অন ডেলিভারি/নগদ রাইডের টাকা, যা প্ল্যাটফর্মকে জমা দিতে হবে'
-						: 'COD / cash-ride money you owe the platform'}
+					{t('cod_cashride_money_you_owe_the_platform')}
 				</p>
 			</div>
 			<Button
@@ -251,7 +245,7 @@
 				class="rounded-xl h-9 px-3 text-xs font-bold shrink-0 cursor-pointer"
 			>
 				<ArrowUpFromLine class="w-3.5 h-3.5 mr-1.5" />
-				{i18n.isBangla ? 'টাকা জমা দিন' : 'Deposit cash'}
+				{t('deposit_cash')}
 			</Button>
 		</div>
 
@@ -273,36 +267,32 @@
 			<div class="rounded-xl bg-rose-100/70 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 p-2.5 text-[12px] text-rose-800 dark:text-rose-200 space-y-1.5">
 				<div class="flex items-center gap-1.5 font-bold">
 					<Ban class="w-3.5 h-3.5 shrink-0" />
-					{i18n.isBangla ? 'নগদ সীমা পূর্ণ — COD অর্ডার ও ক্যাশ রাইড বন্ধ' : 'Cash limit reached — COD orders & cash rides paused'}
+					{t('cash_limit_reached_cod_orders_cash_rides_paused')}
 				</div>
 				<ul class="space-y-0.5 pl-5 list-disc text-[11px]">
-					<li>{i18n.isBangla ? 'এখনই নিকটস্থ হাবে গিয়ে নগদ জমা দিন' : 'Go to the nearest hub and deposit cash now'}</li>
-					<li>{i18n.isBangla ? 'অথবা নিচের "টাকা জমা দিন" বোতামে bKash/Nagad করুন' : 'Or use the "Deposit cash" button to pay via bKash/Nagad'}</li>
-					<li>{i18n.isBangla ? 'অ্যাডমিন নিশ্চিত করলে কাজ আবার শুরু হবে' : 'Once admin confirms, jobs will resume automatically'}</li>
+					<li>{t('go_to_the_nearest_hub_and_deposit_cash_now')}</li>
+					<li>{t('or_use_the_deposit_cash_button_to_pay_via_bkashnag')}</li>
+					<li>{t('once_admin_confirms_jobs_will_resume_automatically')}</li>
 				</ul>
 			</div>
 		{:else if level === 'warning'}
 			<div class="rounded-xl bg-amber-100/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-2.5 text-[12px] text-amber-800 dark:text-amber-200 space-y-1">
 				<div class="flex items-center gap-1.5 font-bold">
 					<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
-					{i18n.isBangla ? 'সতর্কতা — সীমার ৮০% পূর্ণ হয়েছে' : 'Warning — 80% of your cash limit used'}
+					{t('warning_80_of_your_cash_limit_used')}
 				</div>
 				<p class="text-[11px]">
-					{i18n.isBangla
-						? 'কাজ বন্ধ হওয়ার আগে টাকা জমা দিন। হাবে সরাসরি দিতে পারেন অথবা উপরের বোতামে bKash/Nagad করতে পারেন।'
-						: 'Deposit before jobs get paused. Drop off at a hub or use the button above to pay via bKash/Nagad.'}
+					{t('deposit_before_jobs_get_paused_drop_off_at_a_hub_o')}
 				</p>
 			</div>
 		{/if}
 
 		<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 p-2.5 text-[11px] text-slate-600 dark:text-slate-300">
 			<p class="font-bold text-slate-700 dark:text-slate-200 mb-0.5">
-				{i18n.isBangla ? '💡 সাধারণত আলাদা জমা দিতে হয় না' : '💡 Usually no manual deposit needed'}
+				{t('usually_no_manual_deposit_needed')}
 			</p>
 			<p>
-				{i18n.isBangla
-					? 'ক্যাশআউটের সময় এই টাকা স্বয়ংক্রিয়ভাবে আপনার আয় থেকে বাদ যায়। শুধু উপরের সীমা ছাড়িয়ে গেলে তখন জমা দিতে হবে।'
-					: 'At cashout, this amount is automatically deducted from your earnings. Only deposit manually when approaching the limit above.'}
+				{t('at_cashout_this_amount_is_automatically_deducted_f')}
 			</p>
 		</div>
 
@@ -316,7 +306,7 @@
 					{#if pendingCount > 0}
 						{i18n.isBangla ? `${formatNumber(pendingCount)}টি অপেক্ষায়` : `${pendingCount} pending`} •
 					{/if}
-					{showHistory ? (i18n.isBangla ? 'লুকান' : 'Hide') : i18n.isBangla ? 'জমার ইতিহাস' : 'Deposit history'}
+					{showHistory ? (t('pm_hide')) : t('deposit_history')}
 				</button>
 			{/if}
 		</div>
@@ -344,7 +334,7 @@
 								<button
 									type="button"
 									class="p-1 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
-									aria-label={i18n.isBangla ? 'অনুরোধ বাতিল' : 'Cancel request'}
+									aria-label={t('cancel_request')}
 									disabled={cancellingId === d.id}
 									onclick={() => cancelRequest(d.id)}
 								>
@@ -363,7 +353,7 @@
 			class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
 			role="dialog"
 			aria-modal="true"
-			aria-label={i18n.isBangla ? 'নগদ টাকা জমা' : 'Deposit cash'}
+			aria-label={t('deposit_cash')}
 		>
 			<button type="button" class="absolute inset-0 cursor-default" aria-label="Close" onclick={() => (showModal = false)}></button>
 			<form
@@ -372,7 +362,7 @@
 			>
 				<div class="flex items-center justify-between">
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{i18n.isBangla ? 'নগদ টাকা জমা দিন' : 'Deposit cash'}
+						{t('deposit_cash')}
 					</h3>
 					<button type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Close" onclick={() => (showModal = false)}>
 						<X class="w-4 h-4" />
@@ -385,9 +375,7 @@
 						: `You hold ${formatMoney(held)}. This is usually auto-deducted at cashout — only deposit here when nearing the limit.`}
 				</div>
 				<p class="text-[12px] text-slate-500 dark:text-slate-400">
-					{i18n.isBangla
-						? 'নিচের মাধ্যমে টাকা পাঠিয়ে লেনদেনের রেফারেন্স দিন। অ্যাডমিন যাচাই করলে আপনার হিসাব কমবে।'
-						: 'Send the money via one of the methods below and enter the reference. Balance drops once an admin confirms.'}
+					{t('send_the_money_via_one_of_the_methods_below_and_en')}
 				</p>
 
 				<div class="space-y-1.5">
@@ -408,7 +396,7 @@
 
 				<div class="space-y-1.5">
 					<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-						{i18n.isBangla ? 'কীভাবে জমা দিয়েছেন' : 'How did you pay'}
+						{t('how_did_you_pay')}
 					</span>
 					<div class="flex flex-wrap gap-2">
 						{#each METHODS as m (m.value)}
@@ -429,8 +417,8 @@
 				<div class="space-y-1.5">
 					<label class="text-[11px] font-bold text-slate-700 dark:text-slate-300" for="dep-ref">
 						{method === 'agent_hub'
-							? (i18n.isBangla ? 'হাবের রশিদ নম্বর (ঐচ্ছিক)' : 'Hub receipt number (optional)')
-							: (i18n.isBangla ? 'ট্রানজ্যাকশন আইডি (TrxID)' : 'Transaction ID (TrxID)')}
+							? (t('hub_receipt_number_optional'))
+							: (t('transaction_id_trxid'))}
 					</label>
 					<input
 						id="dep-ref"
@@ -439,26 +427,24 @@
 						maxlength="120"
 						autocomplete="off"
 						placeholder={method === 'agent_hub'
-							? (i18n.isBangla ? 'হাব থেকে রশিদ পেলে লিখুন' : 'Enter receipt number if given')
-							: (i18n.isBangla ? 'যেমন: 8C6NXXXXXX' : 'e.g. 8C6NXXXXXX')}
+							? (t('enter_receipt_number_if_given'))
+							: (t('eg_8c6nxxxxxx'))}
 						class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono placeholder:text-slate-400 placeholder:font-sans"
 					/>
 					{#if method !== 'agent_hub'}
 						<p class="text-[10px] text-slate-400 dark:text-slate-500">
-							{i18n.isBangla
-								? 'bKash/Nagad/Rocket app-এ টাকা পাঠানোর পর TrxID পাবেন'
-								: 'Find the TrxID in your bKash/Nagad/Rocket app after sending'}
+							{t('find_the_trxid_in_your_bkashnagadrocket_app_after')}
 						</p>
 					{/if}
 				</div>
 
 				<Button type="submit" disabled={!canSubmit} class="w-full h-11 rounded-xl font-bold cursor-pointer">
 					{#if submitting}<Loader2 class="w-4 h-4 mr-2 animate-spin" />{:else}<CheckCircle2 class="w-4 h-4 mr-2" />{/if}
-					{i18n.isBangla ? 'জমার অনুরোধ পাঠান' : 'Submit deposit request'}
+					{t('submit_deposit_request')}
 				</Button>
 				<p class="text-[10px] text-center text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
 					<Clock class="w-3 h-3" />
-					{i18n.isBangla ? 'একই রেফারেন্স দুবার ব্যবহার করা যায় না' : 'The same reference cannot be used twice'}
+					{t('the_same_reference_cannot_be_used_twice')}
 				</p>
 			</form>
 		</div>

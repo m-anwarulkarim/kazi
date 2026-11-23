@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -40,7 +40,7 @@
 				creative = data.creative || {};
 			}
 		} catch (err: any) {
-			toast.error(isBn ? 'বিজ্ঞাপন লোড করা যায়নি' : 'Failed to load ad');
+			toast.error(t('failed_to_load_ad'));
 		} finally {
 			loading = false;
 		}
@@ -60,7 +60,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'বিজ্ঞাপন পারফরম্যান্স ও বিশ্লেষণ' : 'Ad Performance Analytics'} — KAZI Merchant</title>
+	<title>{t('ad_performance_analytics')} — KAZI Merchant</title>
 </svelte:head>
 
 <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
@@ -76,7 +76,7 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h1 class="text-2xl font-black text-slate-900 tracking-tight">
-						{ad?.name || (isBn ? 'বিজ্ঞাপন বিবরণ' : 'Ad Details')}
+						{ad?.name || (t('ad_details'))}
 					</h1>
 					{#if ad}
 						<span
@@ -89,7 +89,7 @@
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{isBn ? 'বিজ্ঞাপনের বিস্তারিত রিচ, ক্লিক, ব্যয় এবং কনভার্সন বিশ্লেষণ' : 'Detailed performance, reach, spend, and ROAS metrics'}
+					{t('detailed_performance_reach_spend_and_roas_metrics')}
 				</p>
 			</div>
 		</div>
@@ -104,10 +104,10 @@
 				>
 					{#if ad.status === 'active'}
 						<Pause class="w-3.5 h-3.5 mr-1.5 text-amber-600" />
-						{isBn ? 'পজ করুন' : 'Pause'}
+						{t('mads_btn_pause')}
 					{:else}
 						<Play class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-						{isBn ? 'চালু করুন' : 'Resume'}
+						{t('mads_btn_resume')}
 					{/if}
 				</Button>
 
@@ -117,7 +117,7 @@
 					class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer shadow-sm shadow-indigo-500/20"
 				>
 					<Edit3 class="w-3.5 h-3.5 mr-1.5" />
-					{isBn ? 'এডিট করুন' : 'Edit Ad'}
+					{t('edit_ad')}
 				</Button>
 			</div>
 		{/if}
@@ -126,29 +126,29 @@
 	{#if loading}
 		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
 			<div class="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			{isBn ? 'বিজ্ঞাপন লোড হচ্ছে...' : 'Loading ad details...'}
+			{t('loading_ad_details')}
 		</Card>
 	{:else if !ad}
 		<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-12 text-center text-slate-400">
-			{isBn ? 'কোনো বিজ্ঞাপন পাওয়া যায়নি' : 'Ad not found'}
+			{t('ad_not_found')}
 		</Card>
 	{:else}
 		<!-- 4 KPI Summary Cards -->
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
 				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-					<span>{isBn ? 'মোট ইমপ্রেশন (দেখা)' : 'Total Impressions'}</span>
+					<span>{t('total_impressions')}</span>
 					<div class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Eye class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
 					{formatNumber(ad.impressions || 0)}
 				</div>
-				<p class="text-[11px] text-slate-400">{isBn ? 'কাস্টমারদের স্ক্রিনে দেখানো হয়েছে' : 'Shown to customers'}</p>
+				<p class="text-[11px] text-slate-400">{t('shown_to_customers')}</p>
 			</Card>
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
 				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-					<span>{isBn ? 'মোট ক্লিক (Clicks)' : 'Total Clicks'}</span>
+					<span>{t('total_clicks')}</span>
 					<div class="p-1.5 rounded-lg bg-purple-50 text-purple-600"><MousePointerClick class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
@@ -162,25 +162,25 @@
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
 				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-					<span>{isBn ? 'অর্ডার কনভার্সন' : 'Conversions / Orders'}</span>
+					<span>{t('conversions_orders')}</span>
 					<div class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><ShoppingBag class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
 					{formatNumber(ad.conversions || 0)}
 				</div>
-				<p class="text-[11px] text-slate-400">{isBn ? 'সরাসরি বিজ্ঞাপন থেকে আসা অর্ডার' : 'Direct orders placed'}</p>
+				<p class="text-[11px] text-slate-400">{t('direct_orders_placed')}</p>
 			</Card>
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
 				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-					<span>{isBn ? 'মোট ব্যয় (Spend)' : 'Total Spent'}</span>
+					<span>{t('total_spent')}</span>
 					<div class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><DollarSign class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
 					৳{formatNumber((ad.spent_total || 0) / 100)}
 				</div>
 				<p class="text-[11px] text-slate-400">
-					{isBn ? 'বাজেট:' : 'Budget:'} ৳{formatNumber((ad.budget_total || 0) / 100)}
+					{t('budget_91')} ৳{formatNumber((ad.budget_total || 0) / 100)}
 				</p>
 			</Card>
 		</div>
@@ -192,31 +192,31 @@
 				<!-- Campaign Configuration Details -->
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-4">
 					<h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-3">
-						{isBn ? 'ক্যাম্পেইন কনফিগারেশন' : 'Campaign Settings'}
+						{t('campaign_settings')}
 					</h3>
 					<div class="grid grid-cols-2 gap-4 text-xs">
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'প্লেসমেন্ট স্লট:' : 'Placement Slot:'}</span>
+							<span class="text-slate-400 font-medium">{t('placement_slot')}</span>
 							<p class="font-bold text-slate-800 uppercase mt-0.5">{ad.type?.replace('_', ' ')}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'মূল লক্ষ্য (Objective):' : 'Objective:'}</span>
+							<span class="text-slate-400 font-medium">{t('objective_92')}</span>
 							<p class="font-bold text-slate-800 uppercase mt-0.5">{ad.objective || 'Traffic'}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'দৈনিক বাজেট:' : 'Daily Budget:'}</span>
+							<span class="text-slate-400 font-medium">{t('daily_budget')}</span>
 							<p class="font-bold text-slate-800 mt-0.5">৳{formatNumber((ad.budget_daily || 0) / 100)}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'সর্বোচ্চ বিড (CPC):' : 'Max Bid Amount:'}</span>
+							<span class="text-slate-400 font-medium">{t('max_bid_amount')}</span>
 							<p class="font-bold text-slate-800 mt-0.5">৳{formatNumber((ad.bid_amount || 0) / 100)}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'শুরুর সময়:' : 'Starts At:'}</span>
+							<span class="text-slate-400 font-medium">{t('starts_at')}</span>
 							<p class="font-bold text-slate-800 mt-0.5">{ad.starts_at ? new Date(ad.starts_at).toLocaleDateString() : 'Immediate'}</p>
 						</div>
 						<div>
-							<span class="text-slate-400 font-medium">{isBn ? 'শেষের সময়:' : 'Ends At:'}</span>
+							<span class="text-slate-400 font-medium">{t('ends_at')}</span>
 							<p class="font-bold text-slate-800 mt-0.5">{ad.ends_at ? new Date(ad.ends_at).toLocaleDateString() : 'Continuous'}</p>
 						</div>
 					</div>
@@ -225,7 +225,7 @@
 				<!-- Budget Utilization Meter -->
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-3">
 					<div class="flex items-center justify-between text-sm">
-						<span class="font-extrabold text-slate-900">{isBn ? 'বাজেট ব্যবহার (Budget Spent)' : 'Budget Utilization'}</span>
+						<span class="font-extrabold text-slate-900">{t('budget_utilization')}</span>
 						<span class="text-xs font-bold text-indigo-600">
 							{ad.budget_total > 0 ? (((ad.spent_total || 0) / ad.budget_total) * 100).toFixed(1) : 0}%
 						</span>
@@ -247,7 +247,7 @@
 			<div class="lg:col-span-5 space-y-4">
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-4">
 					<h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-3">
-						{isBn ? 'লাইভ ক্রিয়েটিভ কার্ড' : 'Creative Preview'}
+						{t('creative_preview')}
 					</h3>
 
 					<div class="rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-white">

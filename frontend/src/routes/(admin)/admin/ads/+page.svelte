@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -164,7 +164,7 @@
 			if (ad?.ads) ads = ad.ads;
 			else if (Array.isArray(ad)) ads = ad;
 		} catch (err: any) {
-			toast.error(isBn ? 'ডেটা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load ad data');
+			toast.error(t('failed_to_load_ad_data'));
 		} finally {
 			loading = false;
 		}
@@ -204,33 +204,33 @@
 	}
 
 	async function deleteCampaign(id: string) {
-		if (!confirm(isBn ? 'আপনি কি নিশ্চিতভাবে এই ক্যাম্পেইনটি ডিলিট করতে চান?' : 'Are you sure you want to delete this campaign?')) return;
+		if (!confirm(t('are_you_sure_you_want_to_delete_this_campaign'))) return;
 		try {
 			await api.delete(`/admin/ads/campaigns/${id}`);
 			campaigns = campaigns.filter((c) => c.id !== id);
-			toast.success(isBn ? 'ক্যাম্পেইন ডিলিট সম্পন্ন' : 'Campaign deleted');
+			toast.success(t('campaign_deleted'));
 		} catch (err: any) {
 			toast.error(err.message || 'Error deleting');
 		}
 	}
 
 	async function deleteAdSet(id: string) {
-		if (!confirm(isBn ? 'আপনি কি নিশ্চিতভাবে এই অ্যাড সেটটি ডিলিট করতে চান?' : 'Are you sure you want to delete this ad set?')) return;
+		if (!confirm(t('are_you_sure_you_want_to_delete_this_ad_set'))) return;
 		try {
 			await api.delete(`/admin/ads/ad-sets/${id}`);
 			adSets = adSets.filter((s) => s.id !== id);
-			toast.success(isBn ? 'অ্যাড সেট ডিলিট সম্পন্ন' : 'Ad Set deleted');
+			toast.success(t('ad_set_deleted'));
 		} catch (err: any) {
 			toast.error(err.message || 'Error deleting');
 		}
 	}
 
 	async function deleteAd(id: string) {
-		if (!confirm(isBn ? 'আপনি কি নিশ্চিতভাবে এই বিজ্ঞাপনটি ডিলিট করতে চান?' : 'Are you sure you want to delete this ad?')) return;
+		if (!confirm(t('are_you_sure_you_want_to_delete_this_ad'))) return;
 		try {
 			await api.delete(`/admin/ads/creatives/${id}`);
 			ads = ads.filter((a) => a.id !== id);
-			toast.success(isBn ? 'বিজ্ঞাপন ডিলিট সম্পন্ন' : 'Ad deleted');
+			toast.success(t('ad_deleted'));
 		} catch (err: any) {
 			toast.error(err.message || 'Error deleting');
 		}
@@ -242,7 +242,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'অ্যাড ম্যানেজার (Meta Ads)' : 'Ads Manager'} — KAZI Admin</title>
+	<title>{t('ads_manager')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto pb-16">
@@ -253,16 +253,14 @@
 			<div>
 				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold mb-3">
 					<Sparkles class="w-3.5 h-3.5" />
-					<span>{isBn ? 'মেটা অ্যাড ম্যানেজার আর্কিটেকচার' : 'Meta Ads Engine'}</span>
+					<span>{t('meta_ads_engine')}</span>
 				</div>
 				<h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-3">
 					<Megaphone class="w-7 h-7 text-indigo-400" />
-					{isBn ? 'KAZI অ্যাড ম্যানেজার' : 'KAZI Ads Manager'}
+					{t('kazi_ads_manager')}
 				</h1>
 				<p class="text-indigo-200/80 text-sm mt-1 max-w-xl">
-					{isBn
-						? 'ফেসবুক অ্যাডস-এর মতো ৩-স্তরবিশিষ্ট ক্যাম্পেইন, অ্যাড সেট ও ক্রিয়েটিভ নিয়ন্ত্রণ কেন্দ্র।'
-						: 'Enterprise 3-level Facebook-inspired advertising platform: Campaigns, Ad Sets & Creatives.'}
+					{t('enterprise_3level_facebookinspired_advertising_pla')}
 				</p>
 			</div>
 
@@ -273,21 +271,21 @@
 					class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
 				>
 					<Plus class="w-4 h-4" />
-					{isBn ? '+ নতুন ক্যাম্পেইন' : '+ Create Campaign'}
+					{t('create_campaign')}
 				</a>
 				<a
 					href="/admin/ads/ad-sets/create"
 					class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl backdrop-blur-xs transition-all cursor-pointer border border-white/15"
 				>
 					<Plus class="w-4 h-4" />
-					{isBn ? '+ নতুন অ্যাড সেট' : '+ Create Ad Set'}
+					{t('create_ad_set')}
 				</a>
 				<a
 					href="/admin/ads/creatives/create"
 					class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl backdrop-blur-xs transition-all cursor-pointer border border-white/15"
 				>
 					<Plus class="w-4 h-4" />
-					{isBn ? '+ নতুন অ্যাড (Creative)' : '+ Create Ad'}
+					{t('create_ad')}
 				</a>
 			</div>
 		</div>
@@ -297,45 +295,45 @@
 	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'সক্রিয় ক্যাম্পেইন' : 'Active Campaigns'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('mads_stat_active')}</div>
 				<div class="text-2xl font-black text-slate-900 mt-1 font-mono">{formatNumber(summary.active_count)}</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{isBn ? 'মোট' : 'Total'}: {formatNumber(summary.total_campaigns)}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('total')}: {formatNumber(summary.total_campaigns)}</div>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'অ্যাড সেট ও ক্রিয়েটিভ' : 'Sets & Ads'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('sets_ads')}</div>
 				<div class="text-2xl font-black text-indigo-600 mt-1 font-mono">
 					{formatNumber(summary.total_ad_sets)} / {formatNumber(summary.total_ads)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{isBn ? 'সেট / বিজ্ঞাপন' : 'Sets / Creatives'}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('sets_creatives')}</div>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'মোট খরচ (Spent)' : 'Total Spent'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('total_spent')}</div>
 				<div class="text-2xl font-black text-emerald-600 mt-1 font-mono">
 					{formatPrice(summary.total_spent / 100)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{isBn ? 'বাজেট' : 'Budget'}: {formatPrice(summary.total_budget / 100)}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('budget')}: {formatPrice(summary.total_budget / 100)}</div>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'ইমপ্রেশন (Reach)' : 'Impressions'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('impressions')}</div>
 				<div class="text-2xl font-black text-slate-900 mt-1 font-mono">
 					{formatNumber(summary.total_impressions)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{isBn ? 'বিজ্ঞাপন ভিউ' : 'Total views'}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('total_views')}</div>
 			</CardContent>
 		</Card>
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'মোট ক্লিক ও CTR' : 'Clicks & CTR'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('clicks_ctr')}</div>
 				<div class="text-2xl font-black text-amber-600 mt-1 font-mono">
 					{formatNumber(summary.total_clicks)}
 				</div>
@@ -345,11 +343,11 @@
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isBn ? 'কনভার্সন ও সেলস' : 'Conversions'}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('conversions')}</div>
 				<div class="text-2xl font-black text-purple-600 mt-1 font-mono">
 					{formatNumber(summary.total_conversions)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{isBn ? 'সরাসরি অর্ডার' : 'Direct orders'}</div>
+				<div class="text-[11px] text-slate-400 mt-0.5">{t('direct_orders')}</div>
 			</CardContent>
 		</Card>
 	</div>
@@ -367,7 +365,7 @@
 						: 'text-slate-600 hover:text-slate-900'}"
 				>
 					<Megaphone class="w-3.5 h-3.5" />
-					<span>{isBn ? '১. ক্যাম্পেইন' : '1. Campaigns'}</span>
+					<span>{t('1_campaigns')}</span>
 					<span class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200/80 font-mono text-slate-700">{formatNumber(campaigns.length)}</span>
 				</button>
 
@@ -379,7 +377,7 @@
 						: 'text-slate-600 hover:text-slate-900'}"
 				>
 					<Target class="w-3.5 h-3.5" />
-					<span>{isBn ? '২. অ্যাড সেট' : '2. Ad Sets'}</span>
+					<span>{t('2_ad_sets')}</span>
 					<span class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200/80 font-mono text-slate-700">{formatNumber(adSets.length)}</span>
 				</button>
 
@@ -391,7 +389,7 @@
 						: 'text-slate-600 hover:text-slate-900'}"
 				>
 					<Layers class="w-3.5 h-3.5" />
-					<span>{isBn ? '৩. বিজ্ঞাপন (Creatives)' : '3. Ads'}</span>
+					<span>{t('3_ads')}</span>
 					<span class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200/80 font-mono text-slate-700">{formatNumber(ads.length)}</span>
 				</button>
 			</div>
@@ -404,7 +402,7 @@
 						type="text"
 						bind:value={searchQuery}
 						oninput={() => loadAll()}
-						placeholder={isBn ? 'নাম বা মার্চেন্ট দিয়ে খুঁজুন...' : 'Search by name/merchant...'}
+						placeholder={t('search_by_namemerchant')}
 						class="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-48 sm:w-60"
 					/>
 				</div>
@@ -414,17 +412,17 @@
 					onchange={() => loadAll()}
 					class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500"
 				>
-					<option value="all">{isBn ? 'সকল স্ট্যাটাস' : 'All Status'}</option>
-					<option value="active">{isBn ? 'সক্রিয় (Active)' : 'Active'}</option>
-					<option value="paused">{isBn ? 'পজ করা (Paused)' : 'Paused'}</option>
-					<option value="draft">{isBn ? 'ড্রাফট (Draft)' : 'Draft'}</option>
+					<option value="all">{t('admin_filter_all_status')}</option>
+					<option value="active">{t('active')}</option>
+					<option value="paused">{t('mads_status_paused')}</option>
+					<option value="draft">{t('mads_status_draft')}</option>
 				</select>
 
 				<button
 					type="button"
 					onclick={loadAll}
 					class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors"
-					title={isBn ? 'রিফ্রেশ' : 'Refresh'}
+					title={t('refresh')}
 				>
 					<RefreshCw class="w-4 h-4 {loading ? 'animate-spin' : ''}" />
 				</button>
@@ -439,23 +437,23 @@
 					<table class="w-full text-left border-collapse text-xs">
 						<thead>
 							<tr class="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
-								<th class="py-3 px-3">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-								<th class="py-3 px-3">{isBn ? 'ক্যাম্পেইনের নাম' : 'Campaign Name'}</th>
-								<th class="py-3 px-3">{isBn ? 'অবজেক্টিভ' : 'Objective'}</th>
-								<th class="py-3 px-3">{isBn ? 'মার্চেন্ট / ব্র্যান্ড' : 'Merchant'}</th>
-								<th class="py-3 px-3 text-center">{isBn ? 'সেট / অ্যাড' : 'Sets/Ads'}</th>
-								<th class="py-3 px-3">{isBn ? 'বাজেট' : 'Budget'}</th>
-								<th class="py-3 px-3">{isBn ? 'খরচ (Spent)' : 'Spent'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ইমপ্রেশন' : 'Impressions'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ক্লিক (CTR)' : 'Clicks (CTR)'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+								<th class="py-3 px-3">{t('admin_col_status')}</th>
+								<th class="py-3 px-3">{t('mads_field_name')}</th>
+								<th class="py-3 px-3">{t('objective')}</th>
+								<th class="py-3 px-3">{t('comm_type_merchant')}</th>
+								<th class="py-3 px-3 text-center">{t('setsads')}</th>
+								<th class="py-3 px-3">{t('budget')}</th>
+								<th class="py-3 px-3">{t('mads_spent_label')}</th>
+								<th class="py-3 px-3 text-right">{t('impressions')}</th>
+								<th class="py-3 px-3 text-right">{t('clicks_ctr_22')}</th>
+								<th class="py-3 px-3 text-right">{t('admin_col_action')}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100">
 							{#if campaigns.length === 0}
 								<tr>
 									<td colspan="10" class="py-12 text-center text-slate-400 font-medium">
-										{isBn ? 'কোনো ক্যাম্পেইন পাওয়া যায়নি' : 'No campaigns found'}
+										{t('no_campaigns_found')}
 									</td>
 								</tr>
 							{:else}
@@ -472,10 +470,10 @@
 											>
 												{#if c.status === 'active'}
 													<Play class="w-3 h-3 fill-emerald-600 text-emerald-600" />
-													<span>{isBn ? 'চলছে' : 'Active'}</span>
+													<span>{t('active')}</span>
 												{:else}
 													<Pause class="w-3 h-3 text-slate-500" />
-													<span>{isBn ? 'পজ' : 'Paused'}</span>
+													<span>{t('mads_status_paused')}</span>
 												{/if}
 											</button>
 										</td>
@@ -542,14 +540,14 @@
 												<a
 													href="/admin/ads/campaigns/{c.id}"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'বিস্তারিত দেখুন' : 'View Campaign'}
+													title={t('view_campaign')}
 												>
 													<Eye class="w-3.5 h-3.5" />
 												</a>
 												<a
 													href="/admin/ads/campaigns/{c.id}/edit"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'এডিট করুন' : 'Edit Campaign'}
+													title={t('edit_campaign')}
 												>
 													<Pencil class="w-3.5 h-3.5" />
 												</a>
@@ -557,7 +555,7 @@
 													type="button"
 													onclick={() => deleteCampaign(c.id)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-													title={isBn ? 'ডিলিট করুন' : 'Delete'}
+													title={t('delete')}
 												>
 													<Trash2 class="w-3.5 h-3.5" />
 												</button>
@@ -575,23 +573,23 @@
 					<table class="w-full text-left border-collapse text-xs">
 						<thead>
 							<tr class="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
-								<th class="py-3 px-3">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-								<th class="py-3 px-3">{isBn ? 'অ্যাড সেটের নাম' : 'Ad Set Name'}</th>
-								<th class="py-3 px-3">{isBn ? 'মূল ক্যাম্পেইন' : 'Parent Campaign'}</th>
-								<th class="py-3 px-3">{isBn ? 'অডিয়েন্স' : 'Audience'}</th>
-								<th class="py-3 px-3">{isBn ? 'বিড মডেল' : 'Bid Model'}</th>
-								<th class="py-3 px-3">{isBn ? 'বাজেট' : 'Budget'}</th>
-								<th class="py-3 px-3">{isBn ? 'খরচ (Spent)' : 'Spent'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ইমপ্রেশন' : 'Impressions'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ক্লিক (CTR)' : 'Clicks (CTR)'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+								<th class="py-3 px-3">{t('admin_col_status')}</th>
+								<th class="py-3 px-3">{t('ad_set_name')}</th>
+								<th class="py-3 px-3">{t('parent_campaign')}</th>
+								<th class="py-3 px-3">{t('audience')}</th>
+								<th class="py-3 px-3">{t('bid_model')}</th>
+								<th class="py-3 px-3">{t('budget')}</th>
+								<th class="py-3 px-3">{t('mads_spent_label')}</th>
+								<th class="py-3 px-3 text-right">{t('impressions')}</th>
+								<th class="py-3 px-3 text-right">{t('clicks_ctr_22')}</th>
+								<th class="py-3 px-3 text-right">{t('admin_col_action')}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100">
 							{#if adSets.length === 0}
 								<tr>
 									<td colspan="10" class="py-12 text-center text-slate-400 font-medium">
-										{isBn ? 'কোনো অ্যাড সেট পাওয়া যায়নি' : 'No ad sets found'}
+										{t('no_ad_sets_found')}
 									</td>
 								</tr>
 							{:else}
@@ -608,10 +606,10 @@
 											>
 												{#if s.status === 'active'}
 													<Play class="w-3 h-3 fill-emerald-600 text-emerald-600" />
-													<span>{isBn ? 'চলছে' : 'Active'}</span>
+													<span>{t('active')}</span>
 												{:else}
 													<Pause class="w-3 h-3 text-slate-500" />
-													<span>{isBn ? 'পজ' : 'Paused'}</span>
+													<span>{t('mads_status_paused')}</span>
 												{/if}
 											</button>
 										</td>
@@ -672,14 +670,14 @@
 												<a
 													href="/admin/ads/ad-sets/{s.id}"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'বিস্তারিত দেখুন' : 'View Ad Set'}
+													title={t('view_ad_set')}
 												>
 													<Eye class="w-3.5 h-3.5" />
 												</a>
 												<a
 													href="/admin/ads/ad-sets/{s.id}/edit"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'অ্যাড সেট এডিট' : 'Edit Ad Set'}
+													title={t('edit_ad_set')}
 												>
 													<Pencil class="w-3.5 h-3.5" />
 												</a>
@@ -687,7 +685,7 @@
 													type="button"
 													onclick={() => deleteAdSet(s.id)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-													title={isBn ? 'ডিলিট করুন' : 'Delete'}
+													title={t('delete')}
 												>
 													<Trash2 class="w-3.5 h-3.5" />
 												</button>
@@ -705,23 +703,23 @@
 					<table class="w-full text-left border-collapse text-xs">
 						<thead>
 							<tr class="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
-								<th class="py-3 px-3">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-								<th class="py-3 px-3">{isBn ? 'মিডিয়া ও বিজ্ঞাপন' : 'Ad Creative'}</th>
-								<th class="py-3 px-3">{isBn ? 'অ্যাড সেট ও ক্যাম্পেইন' : 'Set & Campaign'}</th>
-								<th class="py-3 px-3">{isBn ? 'ফরম্যাট' : 'Format'}</th>
-								<th class="py-3 px-3">{isBn ? 'হেডলাইন ও কপি' : 'Headline & Copy'}</th>
-								<th class="py-3 px-3">{isBn ? 'CTA বাটন' : 'CTA'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ইমপ্রেশন' : 'Impressions'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'ক্লিক (CTR)' : 'Clicks'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'অর্ডার (Conv)' : 'Orders'}</th>
-								<th class="py-3 px-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+								<th class="py-3 px-3">{t('admin_col_status')}</th>
+								<th class="py-3 px-3">{t('ad_creative')}</th>
+								<th class="py-3 px-3">{t('set_campaign')}</th>
+								<th class="py-3 px-3">{t('format')}</th>
+								<th class="py-3 px-3">{t('headline_copy')}</th>
+								<th class="py-3 px-3">{t('cta')}</th>
+								<th class="py-3 px-3 text-right">{t('impressions')}</th>
+								<th class="py-3 px-3 text-right">{t('clicks')}</th>
+								<th class="py-3 px-3 text-right">{t('orders')}</th>
+								<th class="py-3 px-3 text-right">{t('admin_col_action')}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100">
 							{#if ads.length === 0}
 								<tr>
 									<td colspan="10" class="py-12 text-center text-slate-400 font-medium">
-										{isBn ? 'কোনো বিজ্ঞাপন পাওয়া যায়নি' : 'No ads found'}
+										{t('no_ads_found')}
 									</td>
 								</tr>
 							{:else}
@@ -738,10 +736,10 @@
 											>
 												{#if a.status === 'active'}
 													<Play class="w-3 h-3 fill-emerald-600 text-emerald-600" />
-													<span>{isBn ? 'চলছে' : 'Active'}</span>
+													<span>{t('active')}</span>
 												{:else}
 													<Pause class="w-3 h-3 text-slate-500" />
-													<span>{isBn ? 'পজ' : 'Paused'}</span>
+													<span>{t('mads_status_paused')}</span>
 												{/if}
 											</button>
 										</td>
@@ -814,14 +812,14 @@
 												<a
 													href="/admin/ads/creatives/{a.id}"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'প্রিভিউ ও বিস্তারিত' : 'Preview Ad'}
+													title={t('preview_ad')}
 												>
 													<Eye class="w-3.5 h-3.5" />
 												</a>
 												<a
 													href="/admin/ads/creatives/{a.id}/edit"
 													class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors"
-													title={isBn ? 'বিজ্ঞাপন এডিট' : 'Edit Ad'}
+													title={t('edit_ad')}
 												>
 													<Pencil class="w-3.5 h-3.5" />
 												</a>
@@ -829,7 +827,7 @@
 													type="button"
 													onclick={() => deleteAd(a.id)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-													title={isBn ? 'ডিলিট করুন' : 'Delete'}
+													title={t('delete')}
 												>
 													<Trash2 class="w-3.5 h-3.5" />
 												</button>

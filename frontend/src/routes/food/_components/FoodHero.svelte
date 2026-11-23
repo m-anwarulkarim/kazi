@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ChevronDown, MapPin, Search, UtensilsCrossed, X, Zap } from "lucide-svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import type { RestaurantNearby } from "../_lib/types";
@@ -58,7 +59,7 @@
         class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00EB79] tracking-wide mb-3 drop-shadow"
       >
         <UtensilsCrossed class="w-4 h-4" />
-        <span>{isBn ? "কাজী ফুড" : "KAZI Food"}</span>
+        <span>{t('kazi_food')}</span>
       </div>
 
       <!-- Big Centered Headline -->
@@ -82,9 +83,7 @@
       <p
         class="text-sm sm:text-base text-white/85 font-medium mb-7 max-w-xl drop-shadow"
       >
-        {isBn
-          ? "আপনার পছন্দের রেস্তোরাঁর গরম খাবার পৌঁছে যাবে কয়েক মিনিটেই।"
-          : "Your favourite restaurants, delivered in minutes."}
+        {t('your_favourite_restaurants_delivered_in_minutes')}
       </p>
 
       <!-- Careem Signature White Pill Location + Search Bar -->
@@ -113,9 +112,7 @@
         <input
           type="text"
           bind:value={searchQuery}
-          placeholder={isBn
-            ? "রেস্তোরাঁ বা পছন্দের খাবার খুঁজুন..."
-            : "Search for restaurants or dish"}
+          placeholder={t('search_for_restaurants_or_dish')}
           data-keep-light
           class="flex-1 min-w-0 bg-transparent border-0 outline-none px-2.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"
         />
@@ -148,13 +145,13 @@
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs font-bold text-white"
         >
           <Zap class="w-3.5 h-3.5 text-[#00EB79]" />
-          <span>{isBn ? "দ্রুত ডেলিভারি" : "Fast delivery"}</span>
+          <span>{t('fast_delivery')}</span>
         </span>
         <span
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs font-bold text-white"
         >
           <span class="text-[#00EB79] font-black">৳0</span>
-          <span>{isBn ? "ডেলিভারি ফি KAZI+ এ" : "delivery with KAZI+"}</span>
+          <span>{t('delivery_with_kazi')}</span>
         </span>
       </div>
     </div>
@@ -166,7 +163,7 @@
       class="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-white/85 hover:text-[#00EB79] transition-colors cursor-pointer"
     >
       <span class="text-xs font-semibold tracking-wide"
-        >{isBn ? "রেস্তোরাঁ দেখুন" : "Browse restaurants"}</span
+        >{t('browse_restaurants_146')}</span
       >
       <span class="w-[1.5px] h-7 bg-gradient-to-b from-[#00EB79] to-transparent"
       ></span>

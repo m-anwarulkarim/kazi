@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 /**
  * Friendly, bilingual feedback for every sign-in problem.
  *
@@ -61,89 +62,89 @@ export function describeAuthFailure(input: AuthFailureInput, isBangla: boolean):
 			return {
 				tone: 'error',
 				code,
-				title: pick(isBangla, "We couldn't sign you in", 'লগইন করা যায়নি'),
-				message: pick(isBangla, 'The phone/email or password does not match our records.', 'ফোন/ইমেইল বা পাসওয়ার্ড আমাদের তথ্যের সাথে মিলছে না।'),
-				hint: pick(isBangla, 'Check for typos, or use "Forgot password" to reset it.', 'বানান দেখে নিন, অথবা "পাসওয়ার্ড ভুলে গেছেন?" চেপে নতুন পাসওয়ার্ড নিন।')
+				title: t('we_couldnt_sign_you_in'),
+				message: t('the_phoneemail_or_password_does_not_match_our_reco'),
+				hint: t('check_for_typos_or_use_forgot_password_to_reset_it')
 			};
 		case 'account_disabled':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, 'Your account is paused', 'আপনার অ্যাকাউন্ট বন্ধ আছে'),
-				message: pick(isBangla, 'This account is currently disabled, so you cannot sign in.', 'এই অ্যাকাউন্টটি এখন বন্ধ থাকায় লগইন করা যাচ্ছে না।'),
-				hint: pick(isBangla, 'Please contact support and we will help you get back in.', 'সাপোর্টে যোগাযোগ করুন, আমরা আবার চালু করতে সাহায্য করব।')
+				title: t('your_account_is_paused'),
+				message: t('this_account_is_currently_disabled_so_you_cannot_s'),
+				hint: t('please_contact_support_and_we_will_help_you_get_ba')
 			};
 		case 'identifier_required':
 		case 'validation_error':
 			return {
 				tone: 'info',
 				code,
-				title: pick(isBangla, 'Almost there', 'আর একটু বাকি'),
-				message: pick(isBangla, 'Please enter your phone number or email, and your password.', 'আপনার ফোন নম্বর বা ইমেইল এবং পাসওয়ার্ড দিন।')
+				title: t('almost_there'),
+				message: t('please_enter_your_phone_number_or_email_and_your_p')
 			};
 		case 'otp_incorrect':
 			return {
 				tone: 'error',
 				code,
-				title: pick(isBangla, 'That code is not right', 'কোডটি সঠিক নয়'),
-				message: pick(isBangla, 'The verification code does not match.', 'ভেরিফিকেশন কোডটি মিলছে না।'),
-				hint: pick(isBangla, 'Check the SMS we sent and type the digits again.', 'আমাদের পাঠানো এসএমএসটি দেখে আবার সঠিক সংখ্যাগুলো দিন।')
+				title: t('that_code_is_not_right'),
+				message: t('the_verification_code_does_not_match'),
+				hint: t('check_the_sms_we_sent_and_type_the_digits_again')
 			};
 		case 'otp_expired':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, 'This code has expired', 'কোডটির মেয়াদ শেষ'),
-				message: pick(isBangla, 'Verification codes only work for a couple of minutes.', 'ভেরিফিকেশন কোড মাত্র কয়েক মিনিট কাজ করে।'),
-				hint: pick(isBangla, 'Request a new code and try again.', 'নতুন কোড চেয়ে আবার চেষ্টা করুন।')
+				title: t('this_code_has_expired'),
+				message: t('verification_codes_only_work_for_a_couple_of_minut'),
+				hint: t('request_a_new_code_and_try_again')
 			};
 		case 'otp_rate_limited':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, 'Too many code requests', 'অনেকবার কোড চাওয়া হয়েছে'),
-				message: pick(isBangla, 'To keep your account safe we limit how often a code can be sent.', 'আপনার অ্যাকাউন্টের নিরাপত্তার জন্য কোড পাঠানোর সংখ্যা সীমিত।'),
-				hint: pick(isBangla, 'Wait a few minutes, then ask for a new code.', 'কয়েক মিনিট অপেক্ষা করে আবার কোড চান।')
+				title: t('too_many_code_requests'),
+				message: t('to_keep_your_account_safe_we_limit_how_often_a_cod'),
+				hint: t('wait_a_few_minutes_then_ask_for_a_new_code')
 			};
 		case 'otp_send_failed':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, "We couldn't send the SMS", 'এসএমএস পাঠানো যায়নি'),
-				message: pick(isBangla, 'The SMS did not go out just now.', 'এই মুহূর্তে এসএমএস পাঠানো সম্ভব হয়নি।'),
-				hint: pick(isBangla, 'Try again shortly, or sign in with your password.', 'একটু পরে আবার চেষ্টা করুন, অথবা পাসওয়ার্ড দিয়ে লগইন করুন।')
+				title: t('we_couldnt_send_the_sms'),
+				message: t('the_sms_did_not_go_out_just_now'),
+				hint: t('try_again_shortly_or_sign_in_with_your_password')
 			};
 		case 'google_auth_failed':
 			return {
 				tone: 'error',
 				code,
-				title: pick(isBangla, 'Google sign-in did not finish', 'গুগল লগইন সম্পন্ন হয়নি'),
-				message: pick(isBangla, 'We could not confirm your Google account.', 'আপনার গুগল অ্যাকাউন্ট যাচাই করা যায়নি।'),
-				hint: pick(isBangla, 'Try again, or sign in with your phone/email and password.', 'আবার চেষ্টা করুন, অথবা ফোন/ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।')
+				title: t('google_signin_did_not_finish'),
+				message: t('we_could_not_confirm_your_google_account'),
+				hint: t('try_again_or_sign_in_with_your_phoneemail_and_pass')
 			};
 		case 'session_expired':
 			return {
 				tone: 'info',
 				code,
-				title: pick(isBangla, 'Your session ended', 'আপনার সেশন শেষ হয়েছে'),
-				message: pick(isBangla, 'For your safety you were signed out.', 'নিরাপত্তার জন্য আপনাকে লগআউট করা হয়েছে।'),
-				hint: pick(isBangla, 'Please sign in again to continue.', 'চালিয়ে যেতে আবার লগইন করুন।')
+				title: t('your_session_ended'),
+				message: t('for_your_safety_you_were_signed_out'),
+				hint: t('please_sign_in_again_to_continue')
 			};
 		case 'phone_taken':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, 'This number is already registered', 'এই নম্বরটি আগেই নিবন্ধিত'),
-				message: pick(isBangla, 'An account with this phone number already exists.', 'এই ফোন নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে।'),
-				hint: pick(isBangla, 'Sign in instead, or reset your password if you forgot it.', 'নতুন করে না খুলে লগইন করুন, পাসওয়ার্ড ভুলে গেলে রিসেট করুন।')
+				title: t('this_number_is_already_registered'),
+				message: t('an_account_with_this_phone_number_already_exists'),
+				hint: t('sign_in_instead_or_reset_your_password_if_you_forg')
 			};
 		case 'email_taken':
 			return {
 				tone: 'warning',
 				code,
-				title: pick(isBangla, 'This email is already registered', 'এই ইমেইলটি আগেই নিবন্ধিত'),
-				message: pick(isBangla, 'An account with this email already exists.', 'এই ইমেইলে আগে থেকেই একটি অ্যাকাউন্ট আছে।'),
-				hint: pick(isBangla, 'Sign in instead, or reset your password if you forgot it.', 'নতুন করে না খুলে লগইন করুন, পাসওয়ার্ড ভুলে গেলে রিসেট করুন।')
+				title: t('this_email_is_already_registered'),
+				message: t('an_account_with_this_email_already_exists'),
+				hint: t('sign_in_instead_or_reset_your_password_if_you_forg')
 			};
 		case 'auth_unavailable':
 		case 'registration_failed':
@@ -155,27 +156,27 @@ export function describeAuthFailure(input: AuthFailureInput, isBangla: boolean):
 		return {
 			tone: 'warning',
 			code: 'network',
-			title: pick(isBangla, 'No connection', 'সংযোগ পাওয়া যাচ্ছে না'),
-			message: pick(isBangla, 'We could not reach the server.', 'সার্ভারে পৌঁছানো যায়নি।'),
-			hint: pick(isBangla, 'Check your internet connection and try again.', 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।')
+			title: t('no_connection'),
+			message: t('we_could_not_reach_the_server'),
+			hint: t('check_your_internet_connection_and_try_again')
 		};
 	}
 	if (status === 429) {
 		return {
 			tone: 'warning',
 			code: 'rate_limited',
-			title: pick(isBangla, 'Slow down a little', 'একটু ধীরে চেষ্টা করুন'),
-			message: pick(isBangla, 'Too many attempts in a short time.', 'অল্প সময়ে অনেকবার চেষ্টা করা হয়েছে।'),
-			hint: pick(isBangla, 'Wait a minute, then try again.', 'এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।')
+			title: t('slow_down_a_little'),
+			message: t('too_many_attempts_in_a_short_time'),
+			hint: t('wait_a_minute_then_try_again')
 		};
 	}
 	if (status === 403) {
 		return {
 			tone: 'warning',
 			code: 'forbidden',
-			title: pick(isBangla, 'Access was blocked', 'প্রবেশ আটকে দেওয়া হয়েছে'),
-			message: pick(isBangla, 'Your request was blocked for security reasons.', 'নিরাপত্তার কারণে আপনার অনুরোধটি আটকে দেওয়া হয়েছে।'),
-			hint: pick(isBangla, 'Refresh the page and try again. If it keeps happening, contact support.', 'পেজ রিফ্রেশ করে আবার চেষ্টা করুন। বারবার হলে সাপোর্টে জানান।')
+			title: t('access_was_blocked'),
+			message: t('your_request_was_blocked_for_security_reasons'),
+			hint: t('refresh_the_page_and_try_again_if_it_keeps_happeni')
 		};
 	}
 	if (status >= 500) return serverTrouble(isBangla, 'server_error');
@@ -183,8 +184,8 @@ export function describeAuthFailure(input: AuthFailureInput, isBangla: boolean):
 	return {
 		tone: 'error',
 		code: code ?? 'unknown',
-		title: pick(isBangla, 'Something went wrong', 'কিছু একটা সমস্যা হয়েছে'),
-		message: server || pick(isBangla, 'We could not complete that. Please try again.', 'কাজটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।')
+		title: t('something_went_wrong'),
+		message: server || t('we_could_not_complete_that_please_try_again')
 	};
 }
 
@@ -192,9 +193,9 @@ function serverTrouble(isBangla: boolean, code: string): AuthFeedback {
 	return {
 		tone: 'warning',
 		code,
-		title: pick(isBangla, 'We hit a problem on our side', 'আমাদের দিকে একটি সমস্যা হয়েছে'),
-		message: pick(isBangla, 'Nothing is wrong with your details.', 'আপনার দেওয়া তথ্যে কোনো সমস্যা নেই।'),
-		hint: pick(isBangla, 'Please try again in a moment.', 'একটু পরে আবার চেষ্টা করুন।')
+		title: t('we_hit_a_problem_on_our_side'),
+		message: t('nothing_is_wrong_with_your_details'),
+		hint: t('please_try_again_in_a_moment')
 	};
 }
 
@@ -202,11 +203,11 @@ function serverTrouble(isBangla: boolean, code: string): AuthFeedback {
 export function missingCredentialsFeedback(isBangla: boolean, field: 'both' | 'identifier' | 'password' = 'both'): AuthFeedback {
 	const message =
 		field === 'identifier'
-			? pick(isBangla, 'Enter your phone number or email.', 'আপনার ফোন নম্বর বা ইমেইল দিন।')
+			? t('enter_your_phone_number_or_email')
 			: field === 'password'
-				? pick(isBangla, 'Enter your password.', 'আপনার পাসওয়ার্ড দিন।')
-				: pick(isBangla, 'Please enter your phone number or email, and your password.', 'আপনার ফোন নম্বর বা ইমেইল এবং পাসওয়ার্ড দিন।');
-	return { tone: 'info', code: 'validation_error', title: pick(isBangla, 'Almost there', 'আর একটু বাকি'), message };
+				? t('enter_your_password')
+				: t('please_enter_your_phone_number_or_email_and_your_p');
+	return { tone: 'info', code: 'validation_error', title: t('almost_there'), message };
 }
 
 /** Signed in correctly, but the account has no access to this portal. */
@@ -215,12 +216,12 @@ export function portalAccessFeedback(audience: AuthAudience, isBangla: boolean):
 		return {
 			tone: 'warning',
 			code: 'not_admin',
-			title: pick(isBangla, 'Admin access required', 'এটি শুধু অ্যাডমিনদের জন্য'),
-			message: pick(isBangla, 'Your account does not have administrator access. You have been signed out.', 'আপনার অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই। আপনাকে লগআউট করা হয়েছে।'),
-			hint: pick(isBangla, 'Sign in with an administrator account, or return to the main site.', 'অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন, অথবা মূল সাইটে ফিরে যান।'),
-			actionLabel: pick(isBangla, 'Customer Sign In', 'কাস্টমার লগইন'),
+			title: t('admin_no_access'),
+			message: t('your_account_does_not_have_administrator_access_yo'),
+			hint: t('sign_in_with_an_administrator_account_or_return_to'),
+			actionLabel: t('customer_sign_in'),
 			actionHref: '/auth/login',
-			secondaryLabel: pick(isBangla, 'Go to Home', 'মূল সাইটে যান'),
+			secondaryLabel: t('go_to_home'),
 			secondaryHref: '/'
 		};
 	}
@@ -228,20 +229,12 @@ export function portalAccessFeedback(audience: AuthAudience, isBangla: boolean):
 		return {
 			tone: 'warning',
 			code: 'not_rider',
-			title: pick(isBangla, 'No Rider Account Found', 'কোনো রাইডার অ্যাকাউন্ট নেই'),
-			message: pick(
-				isBangla,
-				'No active rider partner profile is linked to these credentials. You have been signed out.',
-				'এই ফোন/ইমেইলে কোনো সক্রিয় রাইডার প্রোফাইল নেই। আপনাকে লগআউট করা হয়েছে।'
-			),
-			hint: pick(
-				isBangla,
-				'Would you like to deliver with KAZI? Sign up for a rider partner account.',
-				'কাজী ফ্লিটে রাইডার হিসেবে যোগ দিতে চান? এখনই নতুন রাইডার অ্যাকাউন্ট তৈরি করুন।'
-			),
-			actionLabel: pick(isBangla, 'Sign Up as Rider', 'নতুন রাইডার সাইন আপ'),
+			title: t('no_rider_account_found'),
+			message: t('no_active_rider_partner_profile_is_linked_to_these'),
+			hint: t('would_you_like_to_deliver_with_kazi_sign_up_for_a'),
+			actionLabel: t('sign_up_as_rider'),
 			actionHref: '/rider/register',
-			secondaryLabel: pick(isBangla, 'Customer Sign In', 'কাস্টমার লগইন'),
+			secondaryLabel: t('customer_sign_in'),
 			secondaryHref: '/auth/login'
 		};
 	}
@@ -249,20 +242,12 @@ export function portalAccessFeedback(audience: AuthAudience, isBangla: boolean):
 	return {
 		tone: 'warning',
 		code: 'not_merchant',
-		title: pick(isBangla, 'No Merchant Account Found', 'কোনো মার্চেন্ট অ্যাকাউন্ট নেই'),
-		message: pick(
-			isBangla,
-			'No active merchant partner profile is linked to these credentials. You have been signed out.',
-			'এই ফোন/ইমেইলে কোনো সক্রিয় মার্চেন্ট প্রোফাইল নেই। আপনাকে লগআউট করা হয়েছে।'
-		),
-		hint: pick(
-			isBangla,
-			'Would you like to partner your restaurant or store? Register your merchant account.',
-			'আপনার রেস্তোরাঁ বা স্টোর রেজিস্টার করতে চান? এখনই মার্চেন্ট হিসেবে সাইন আপ করুন।'
-		),
-		actionLabel: pick(isBangla, 'Register Merchant Store', 'মার্চেন্ট সাইন আপ'),
+		title: t('no_merchant_account_found'),
+		message: t('no_active_merchant_partner_profile_is_linked_to_th'),
+		hint: t('would_you_like_to_partner_your_restaurant_or_store'),
+		actionLabel: t('register_merchant_store'),
 		actionHref: '/merchant/register',
-		secondaryLabel: pick(isBangla, 'Customer Sign In', 'কাস্টমার লগইন'),
+		secondaryLabel: t('customer_sign_in'),
 		secondaryHref: '/auth/login'
 	};
 }
@@ -275,24 +260,24 @@ export function portalAccessFeedback(audience: AuthAudience, isBangla: boolean):
 export function wrongPortalFeedback(audience: 'merchant' | 'rider', role: string | null | undefined, isBangla: boolean): AuthFeedback {
 	const own =
 		role === 'admin' || role === 'super_admin'
-			? pick(isBangla, 'an Admin', 'অ্যাডমিন')
+			? t('an_admin')
 			: role === 'merchant'
-				? pick(isBangla, 'a Merchant', 'মার্চেন্ট')
+				? t('a_merchant')
 				: role === 'rider' || role === 'driver'
-					? pick(isBangla, 'a Rider', 'রাইডার')
-					: pick(isBangla, 'a Customer', 'কাস্টমার');
-	const here = audience === 'merchant' ? pick(isBangla, 'Merchant', 'মার্চেন্ট') : pick(isBangla, 'Rider', 'রাইডার');
+					? t('a_rider')
+					: t('a_customer');
+	const here = audience === 'merchant' ? t('comm_type_merchant') : t('ord_rider_assigned_label');
 
-	let actionLabel = pick(isBangla, 'Customer Login', 'কাস্টমার লগইন');
+	let actionLabel = t('customer_login');
 	let actionHref = '/auth/login';
 	if (role === 'admin' || role === 'super_admin') {
-		actionLabel = pick(isBangla, 'Go to Admin Login', 'অ্যাডমিন লগইন');
+		actionLabel = t('go_to_admin_login');
 		actionHref = '/admin/login';
 	} else if (role === 'merchant') {
-		actionLabel = pick(isBangla, 'Go to Merchant Login', 'মার্চেন্ট লগইন');
+		actionLabel = t('go_to_merchant_login');
 		actionHref = '/merchant/login';
 	} else if (role === 'rider' || role === 'driver') {
-		actionLabel = pick(isBangla, 'Go to Rider Login', 'রাইডার লগইন');
+		actionLabel = t('go_to_rider_login');
 		actionHref = '/rider/login';
 	}
 
@@ -305,14 +290,10 @@ export function wrongPortalFeedback(audience: 'merchant' | 'rider', role: string
 			`This account is registered as ${own}, so it cannot sign in here. You have been signed out.`,
 			`এই অ্যাকাউন্টটি ${own} অ্যাকাউন্ট, তাই এখানে লগইন সম্ভব নয়। আপনাকে লগআউট করা হয়েছে।`
 		),
-		hint: pick(
-			isBangla,
-			'Please use the portal matching your account type, or register as a partner.',
-			'আপনার অ্যাকাউন্টের ধরন অনুযায়ী সঠিক পোর্টালে যান, অথবা পার্টনার হিসেবে সাইন আপ করুন।'
-		),
+		hint: t('please_use_the_portal_matching_your_account_type_o'),
 		actionLabel,
 		actionHref,
-		secondaryLabel: audience === 'rider' ? pick(isBangla, 'Sign Up as Rider', 'রাইডার সাইন আপ') : pick(isBangla, 'Sign Up as Merchant', 'মার্চেন্ট সাইন আপ'),
+		secondaryLabel: audience === 'rider' ? t('sign_up_as_rider') : t('sign_up_as_merchant'),
 		secondaryHref: audience === 'rider' ? '/rider/register' : '/merchant/register'
 	};
 }

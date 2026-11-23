@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
@@ -48,6 +50,7 @@
   let products = $state<Product[]>([]);
   let loading = $state(false);
   let searched = $state(false);
+  let searchError = $state("");
   let isAIMode = $state(true);
   let aiIntent = $state<NLPIntent | null>(null);
   let aiExplanation = $state<string>("");
@@ -83,6 +86,9 @@
     searched = true;
     aiIntent = null;
     aiExplanation = "";
+    searchError = "";
+    merchants = [];
+    products = [];
 
     try {
       const lat = userLocation.lat;
@@ -136,9 +142,13 @@
         if (products.length === 0 && pRes?.success && pRes.data) {
           products = (pRes.data as any).hits ?? (pRes.data as any) ?? [];
         }
+        if (!mRes?.success && !pRes?.success) {
+          searchError = t('could_not_reach_the_search_server_check_your_conne');
+        }
       }
     } catch {
-      toast.error("সার্চে সমস্যা হয়েছে");
+      searchError = t('search_failed_please_try_again');
+      toast.error(searchError);
     } finally {
       loading = false;
     }
@@ -153,10 +163,8 @@
   }
 
   function handleAddToCart(product: Product, merchantName: string) {
-    const pricePaisa =
-      product.compare_at_price && product.compare_at_price > 0
-        ? product.compare_at_price
-        : product.price;
+    // `price` is the selling price; compare_at_price is only the old (crossed-out) price.
+    const pricePaisa = product.price;
     const price = Math.round(pricePaisa / 100);
     const added = cart.addItem(
       product.merchant_id,
@@ -292,6 +300,10 @@
           KAZI AI সার্চ বিশ্লেষণ করছে...
         </p>
       </div>
+    {:else if searched && searchError}
+      <div class="py-12 text-center rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 text-sm font-semibold text-rose-700 dark:text-rose-300 px-4">
+        {searchError}
+      </div>
     {:else if searched}
       <!-- AI Intent Explanation Card -->
       {#if aiExplanation}
@@ -402,7 +414,7 @@
                 >
                   <img
                     src={m.cover_image_url ||
-                      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80"}
+                      PLACEHOLDER_IMG}
                     alt={m.business_name}
                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
@@ -434,7 +446,7 @@
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
                       <MapPin class="w-3 h-3 shrink-0" />
-                      {mEta.distanceText} {i18n.isBangla ? "দূরে" : "away"}
+                      {mEta.distanceText} {t('away')}
                     </span>
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
                       <Clock class="w-3 h-3 shrink-0" />
@@ -488,7 +500,7 @@
                 >
                   <img
                     src={p.image_url ||
-                      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&auto=format&fit=crop&q=80"}
+                      PLACEHOLDER_IMG}
                     alt={p.name}
                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
@@ -520,7 +532,7 @@
                   <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                     <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold">
                       <MapPin class="w-2.5 h-2.5 shrink-0" />
-                      {pEta.distanceText} {i18n.isBangla ? "দূরে" : "away"}
+                      {pEta.distanceText} {t('away')}
                     </span>
                     <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
                       <Clock class="w-2.5 h-2.5 shrink-0" />

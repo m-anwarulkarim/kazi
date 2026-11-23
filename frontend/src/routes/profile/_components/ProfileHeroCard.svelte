@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Camera, Check, Gift, Mail, Phone, RefreshCw, Tag, Wallet } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -67,13 +68,13 @@
 				onclick={() => avatarInputEl?.click()}
 				disabled={uploadingAvatar}
 				class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-[#00EB79] shrink-0 shadow-md group cursor-pointer"
-				title={isBn ? "প্রোফাইল ছবি পরিবর্তন করুন" : "Change profile picture"}
+				title={t('change_profile_picture')}
 			>
 				{#if profile?.avatar_url}
 					<img src={profile.avatar_url} alt={profile.full_name} class="w-full h-full object-cover rounded-full" />
 				{:else}
 					<div class="w-full h-full rounded-full bg-gradient-to-tr from-[#00EB79] to-emerald-600 text-white flex items-center justify-center font-black text-2xl sm:text-3xl">
-						{profile?.full_name?.charAt(0) || (isBn ? 'ক' : 'K')}
+						{profile?.full_name?.charAt(0) || (t('k'))}
 					</div>
 				{/if}
 				<!-- Hover Overlay on Desktop -->
@@ -85,7 +86,7 @@
 					{/if}
 				</div>
 				<!-- Always-visible Camera badge on Mobile Touch -->
-				<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-800 border-2 border-white dark:border-slate-700 flex items-center justify-center text-[#00EB79] shadow-sm" title={isBn ? "ছবি পরিবর্তন" : "Change picture"}>
+				<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-800 border-2 border-white dark:border-slate-700 flex items-center justify-center text-[#00EB79] shadow-sm" title={t('change_picture')}>
 					{#if uploadingAvatar}
 						<RefreshCw class="w-3 h-3 animate-spin" />
 					{:else}
@@ -97,7 +98,7 @@
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center gap-2 flex-wrap">
 					<h1 class="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate max-w-[200px] sm:max-w-none">
-						{profile?.full_name || (isBn ? 'ইউজার' : 'User')}
+						{profile?.full_name || (t('user'))}
 					</h1>
 					<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {roleBadge.cls}" data-testid="role-badge">{roleBadge.label}</span>
 				</div>
@@ -128,12 +129,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Wallet class="w-3 h-3 text-[#00EB79] shrink-0" />
-					<span class="truncate">{isBn ? 'ওয়ালেট' : 'Wallet'}</span>
+					<span class="truncate">{t('wallet')}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
 					{walletStore.balanceFormatted}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-[#00EB79] group-hover:underline block mt-0.5">{isBn ? '+ টপ-আপ' : '+ Top-up'}</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-[#00EB79] group-hover:underline block mt-0.5">{t('topup')}</span>
 			</button>
 
 			<!-- 2. Rewards Points -->
@@ -144,12 +145,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Gift class="w-3 h-3 text-amber-500 shrink-0" />
-					<span class="truncate">{isBn ? 'পয়েন্টস' : 'Points'}</span>
+					<span class="truncate">{t('points')}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					{isBn ? '৪৫০ pts' : '450 pts'}
+					{t('450_pts')}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">{isBn ? 'রিডিম' : 'Redeem'}</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-amber-600 group-hover:underline block mt-0.5">{t('redeem')}</span>
 			</button>
 
 			<!-- 3. Active Vouchers -->
@@ -160,12 +161,12 @@
 			>
 				<div class="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
 					<Tag class="w-3 h-3 text-emerald-500 shrink-0" />
-					<span class="truncate">{isBn ? 'ভাউচার' : 'Vouchers'}</span>
+					<span class="truncate">{t('vouchers')}</span>
 				</div>
 				<div class="text-xs sm:text-base font-black text-slate-900 dark:text-white mt-0.5 truncate">
-					{isBn ? '৩টি সক্রিয়' : '3 Active'}
+					{t('3_active')}
 				</div>
-				<span class="text-[9px] sm:text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">{isBn ? 'অফার' : 'Offers'}</span>
+				<span class="text-[9px] sm:text-[10px] font-bold text-emerald-600 group-hover:underline block mt-0.5">{t('offers')}</span>
 			</button>
 		</div>
 	</div>

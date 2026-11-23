@@ -13,7 +13,7 @@ import {
 	MapPin,
 	Video
 } from 'lucide-svelte';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 export interface RiderSubNavItem {
 	title: string;
@@ -42,29 +42,29 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 	return [
 		// Delivery & Navigation
 		{
-			title: isBn ? 'চলমান ডেলিভারি' : 'Active Runs',
+			title: t('active_runs'),
 			href: '/rider',
 			icon: Bike,
-			badge: isBn ? 'লাইভ' : 'LIVE',
+			badge: t('pm_live'),
 			badgeType: 'live',
 			isLive: true
 		},
 		{
-			title: isBn ? 'এআই ডিমান্ড হিটম্যাপ' : 'AI Demand Heatmap',
+			title: t('ai_demand_heatmap'),
 			href: '/rider/heatmap',
 			icon: Flame,
 			badge: 'AI',
 			badgeType: 'ai'
 		},
 		{
-			title: isBn ? 'লাইভ নেভিগেশন' : 'Live Navigation',
+			title: t('live_navigation'),
 			href: '/rider/navigation',
 			icon: Navigation,
 			badge: 'GPS',
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'সার্ভিস জোন' : 'Working Zone',
+			title: t('working_zone'),
 			href: '/rider/working-zone',
 			icon: MapPin,
 			badge: 'GPS',
@@ -73,25 +73,25 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 
 		// Earnings & Shifts
 		{
-			title: isBn ? 'শিফট বুকিং' : 'Shift Booking',
+			title: t('shift_booking'),
 			href: '/rider/shifts',
 			icon: Compass,
-			sectionLabel: isBn ? 'উপার্জন' : 'Earnings'
+			sectionLabel: t('earnings')
 		},
 		{
-			title: isBn ? 'উপার্জন ও হিসাব' : 'Earnings & Accounts',
+			title: t('earnings_and_accounts'),
 			href: '/rider/earnings',
 			icon: DollarSign
 		},
 		{
-			title: isBn ? 'ইনসেন্টিভ ও বোনাস' : 'Incentives & Quests',
+			title: t('incentives_quests'),
 			href: '/rider/incentives',
 			icon: Trophy,
-			badge: isBn ? 'বোনাস' : 'BONUS',
+			badge: t('bonus'),
 			badgeType: 'bonus'
 		},
 		{
-			title: isBn ? 'ক্যাশআউট ও উত্তোলন' : 'Cashout',
+			title: t('cashout'),
 			href: '/rider/cashout',
 			icon: Wallet,
 			badge: cashoutBadge,
@@ -100,32 +100,32 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 
 		// Services & Account
 		{
-			title: isBn ? 'রাইড হেইলিং' : 'Ride Hailing',
+			title: t('ride_hailing'),
 			href: '/rider/rides',
 			icon: Car,
-			sectionLabel: isBn ? 'অ্যাকাউন্ট' : 'Account'
+			sectionLabel: t('account')
 		},
 		{
-			title: isBn ? 'রাইডার প্রোফাইল' : 'Rider Profile',
+			title: t('rider_profile'),
 			href: '/rider/profile',
 			icon: User
 		},
 		{
-			title: isBn ? 'জরুরি সহায়তা (SOS)' : 'SOS Emergency',
+			title: t('sos_emergency'),
 			href: '/rider/sos',
 			icon: ShieldAlert,
 			badge: 'SOS',
 			badgeType: 'risk'
 		},
 		{
-			title: isBn ? 'রাইডার একাডেমি' : 'Rider Academy',
+			title: t('rider_academy'),
 			href: '/rider/tutorials',
 			icon: Video,
-			badge: isBn ? 'নতুন' : 'NEW',
+			badge: t('new'),
 			badgeType: 'bonus'
 		},
 		{
-			title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding',
+			title: t('onboarding'),
 			href: '/rider/onboarding',
 			icon: ClipboardCheck
 		}

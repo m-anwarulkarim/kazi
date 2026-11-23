@@ -2,14 +2,12 @@
 	import { onMount } from 'svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
-	import {
-		TURBO_CATEGORIES,
-		TURBO_BANNERS,
-		TURBO_PRODUCTS,
-		type TurboProduct,
-		type TurboCategory
-	} from './_lib/products-data';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { TURBO_CATEGORIES, type TurboProduct, type TurboCategory } from './_lib/products-data';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
+	import { startSpeech, speechErrorMessage, type SpeechSession } from '$lib/utils/speech';
 	import { parseAiOrder, hasOrderIntent, type AiOrderResult } from './_lib/ai-order';
 
 	// State
@@ -17,8 +15,6 @@
 	let searchQuery = $state('');
 	let sortBy = $state<'popular' | 'price_asc' | 'price_desc' | 'discount'>('popular');
 	let onlyDeals = $state(false);
-	let activeBannerIdx = $state(0);
-	let bannerTimer: ReturnType<typeof setInterval> | null = null;
 	let toastMessage = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let liveProducts = $state<TurboProduct[]>([]);
@@ -27,87 +23,182 @@
 	// AI Search & Voice Ordering State
 	let isListening = $state(false);
 	let aiOrderModal = $state<AiOrderResult | null>(null);
-	let recognition: any = null;
+	let voiceSession: SpeechSession | null = null;
 	let aiProcessing = $state(false);
 
-	// Dark store metadata
-	const DARK_STORE_ID = '38252fd8-a189-4c36-851d-7251b9c74ad4';
-	const DARK_STORE_NAME_EN = 'KAZI Turbo Mart (Central Dark Store #04)';
-	const DARK_STORE_NAME_BN = 'কাজী টার্বো মার্ট (সেন্ট্রাল ডার্ক স্টোর #০৪)';
+	// The store is the nearest real grocery / dark store that delivers to the customer.
+	interface MartStore {
+		id: string;
+		business_name: string;
+		full_address?: string;
+		distance_km?: number;
+		prep_time_avg?: number;
+		location?: { lat: number; lng: number };
+		status?: string;
+		is_busy?: boolean;
+	}
+	let nearbyStores = $state<MartStore[]>([]);
+	let store = $state<MartStore | null>(null);
+	let storeError = $state('');
+	let storeName = $derived(store?.business_name || '');
+	let storeEta = $derived(
+		store
+			? getDeliveryEstimate({
+					distanceKm: store.distance_km,
+					merchantLat: store.location?.lat,
+					merchantLng: store.location?.lng,
+					userLat: userLocation.lat,
+					userLng: userLocation.lng,
+					prepTimeMin: store.prep_time_avg || 10
+				})
+			: null
+	);
 
-	const STORE_HUBS = [
-		{ name: 'KAZI Central Dark Store #04', area: 'Plot 5, Satmasjid Road, Dhanmondi', eta: '15 min', status: 'Active' },
-		{ name: 'Shwapno Express Partner Hub', area: 'Gulshan / Banani Hub', eta: '18 min', status: 'Active' },
-		{ name: 'Agora Quick-Commerce Pod', area: 'Uttara Sector 7 Hub', eta: '20 min', status: 'Active' }
-	];
+	// Real categories derived from the loaded menu
+	interface LiveCategory {
+		key: string;
+		name: string;
+		nameBn: string;
+		icon: string;
+		color: string;
+		count: number;
+	}
+	let liveCategories = $derived.by<LiveCategory[]>(() => {
+		const catMap = new Map<string, { name: string; nameBn: string; count: number }>();
+		for (const p of liveProducts) {
+			const existing = catMap.get(p.category);
+			if (existing) {
+				existing.count++;
+			} else {
+				catMap.set(p.category, { name: p.categoryName, nameBn: p.categoryNameBn, count: 1 });
+			}
+		}
+		const fallbackMeta: Record<string, { icon: string; color: string }> = {
+			dairy: { icon: '🥛', color: 'bg-blue-500/10 text-blue-600' },
+			produce: { icon: '🥬', color: 'bg-green-500/10 text-green-600' },
+			bakery: { icon: '🍞', color: 'bg-amber-500/10 text-amber-600' },
+			drinks: { icon: '🧃', color: 'bg-cyan-500/10 text-cyan-600' },
+			snacks: { icon: '🍪', color: 'bg-orange-500/10 text-orange-600' },
+			cooking: { icon: '🍚', color: 'bg-yellow-500/10 text-yellow-700' },
+			personal: { icon: '🧴', color: 'bg-pink-500/10 text-pink-600' },
+			cleaning: { icon: '🧹', color: 'bg-purple-500/10 text-purple-600' },
+			other: { icon: '🛍️', color: 'bg-slate-500/10 text-slate-600' }
+		};
+		const cats: LiveCategory[] = [
+			{ key: 'all', name: 'All Products', nameBn: 'সব পণ্য', icon: '⚡', color: 'bg-emerald-500/10 text-emerald-600', count: liveProducts.length }
+		];
+		for (const [key, val] of catMap) {
+			const meta = fallbackMeta[key] || { icon: '🏷️', color: 'bg-slate-500/10 text-slate-600' };
+			cats.push({ key, name: val.name, nameBn: val.nameBn, icon: meta.icon, color: meta.color, count: val.count });
+		}
+		return cats;
+	});
 
-	// Banner Auto-cycle & Live DB Product Sync
-	onMount(async () => {
-		bannerTimer = setInterval(() => {
-			activeBannerIdx = (activeBannerIdx + 1) % TURBO_BANNERS.length;
-		}, 4500);
+	function selectStore(s: MartStore) {
+		store = s;
+		loadStoreMenu(s.id);
+	}
 
-		// Fetch live dark store products from database API
+	function categoryKeyFor(name: string): string {
+		const c = (name || '').toLowerCase();
+		if (/(milk|dairy|egg|দুধ|ডিম|ডেইরি)/.test(c)) return 'dairy';
+		if (/(veg|fruit|produce|fresh|সবজি|ফল)/.test(c)) return 'produce';
+		if (/(bake|bread|bakery|বেকারি|রুটি)/.test(c)) return 'bakery';
+		if (/(drink|beverage|juice|water|পানীয়|জুস)/.test(c)) return 'drinks';
+		if (/(snack|chips|biscuit|chocolate|স্ন্যাকস|বিস্কুট)/.test(c)) return 'snacks';
+		if (/(rice|oil|dal|lentil|spice|flour|cook|চাল|তেল|ডাল|মসলা|আটা)/.test(c)) return 'cooking';
+		if (/(personal|care|soap|shampoo|tooth|সাবান|শ্যাম্পু)/.test(c)) return 'personal';
+		if (/(clean|detergent|home|ডিটারজেন্ট|ক্লিন)/.test(c)) return 'cleaning';
+		return 'other';
+	}
+
+	async function loadStoreMenu(storeId: string) {
+		loadingLive = true;
+		liveProducts = [];
+		selectedCategory = 'all';
 		try {
-			const res = await api.get<any[]>(`/restaurants/${DARK_STORE_ID}/menu`);
-			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-				const dbList: TurboProduct[] = [];
-				for (const cat of res.data) {
-					if (Array.isArray(cat.products)) {
-						for (const p of cat.products) {
-							const price = typeof p.price === 'number' ? (p.price > 1000 ? p.price / 100 : p.price) : 95;
-							const origPrice =
-								p.compare_at_price && p.compare_at_price > 0
-									? p.compare_at_price > 1000
-										? p.compare_at_price / 100
-										: p.compare_at_price
-									: price + 10;
-
-							let catKey = 'dairy';
-							const cName = (cat.name || '').toLowerCase();
-							if (cName.includes('cook') || cName.includes('oil') || cName.includes('rice')) catKey = 'cooking';
-							else if (cName.includes('produce') || cName.includes('veg') || cName.includes('fruit')) catKey = 'produce';
-							else if (cName.includes('bake') || cName.includes('snack') || cName.includes('bread')) catKey = 'bakery';
-							else if (cName.includes('drink') || cName.includes('beverage')) catKey = 'drinks';
-
-							dbList.push({
-								id: p.id,
-								name: p.name,
-								nameBn: p.name_bn || p.name,
-								brand: 'KAZI Dark Store',
-								category: catKey,
-								categoryName: cat.name,
-								categoryNameBn: cat.name_bn || cat.name,
-								price: Math.round(price),
-								originalPrice: Math.round(origPrice),
-								unit: p.unit || '1 Pack',
-								unitBn: p.unit || '১ প্যাকেট',
-								image:
-									Array.isArray(p.image_urls) && p.image_urls[0]
-										? p.image_urls[0]
-										: p.image_url || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500',
-								inStock: p.is_available !== false,
-								rating: 4.9,
-								isFeatured: true
-							});
-						}
-					}
-				}
-				if (dbList.length > 0) {
-					const dbNames = new Set(dbList.map((x) => x.name.toLowerCase()));
-					const extraCurated = TURBO_PRODUCTS.filter((x) => !dbNames.has(x.name.toLowerCase()));
-					liveProducts = [...dbList, ...extraCurated];
+			const res = await api.get<any[]>(`/restaurants/${storeId}/menu`);
+			const dbList: TurboProduct[] = [];
+			for (const cat of Array.isArray(res?.data) ? res.data : []) {
+				for (const p of Array.isArray(cat.products) ? cat.products : []) {
+					const price = Math.round((p.price || 0) / 100);
+					const old = p.compare_at_price && p.compare_at_price > p.price ? Math.round(p.compare_at_price / 100) : price;
+					const catKey = categoryKeyFor(`${cat.name || ''} ${p.name || ''}`);
+					dbList.push({
+						id: p.id,
+						name: p.name,
+						nameBn: p.name_bn || p.name,
+						brand: store?.business_name || '',
+						category: catKey,
+						categoryName: cat.name || '',
+						categoryNameBn: cat.name_bn || cat.name || '',
+						price,
+						originalPrice: old,
+						unit: p.unit || '',
+						unitBn: p.unit || '',
+						image: (Array.isArray(p.image_urls) && p.image_urls[0]) || p.image_url || PLACEHOLDER_IMG,
+						inStock: p.is_available !== false,
+						rating: 0,
+						isFeatured: !!p.is_featured
+					});
 				}
 			}
+			liveProducts = dbList;
 		} catch (e) {
-			console.error('Failed to load real dark store products', e);
+			console.error('Failed to load store menu', e);
 		} finally {
 			loadingLive = false;
 		}
+	}
 
+	async function loadStore() {
+		loadingLive = true;
+		storeError = '';
+		liveProducts = [];
+		nearbyStores = [];
+		try {
+			const near = await api.get<MartStore[]>(
+				`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius_km=10&business_type=grocery_mart&limit=10`
+			);
+			const list = Array.isArray(near?.data) ? near.data : [];
+			nearbyStores = list;
+			const openStores = list.filter((s) => s.status !== 'closed');
+			store = openStores[0] || null;
+			if (!store) {
+				if (list.length > 0) {
+					// All stores closed
+					storeError = i18n.isBangla
+						? `${userLocation.areaName || 'আপনার এলাকা'}-এ সব গ্রোসারি স্টোর বন্ধ। পরে আবার চেষ্টা করুন।`
+						: `All grocery stores near ${userLocation.areaName || 'your area'} are closed. Try again later.`;
+				} else {
+					storeError = i18n.isBangla
+						? `${userLocation.areaName || 'আপনার এলাকা'}-এ এখনো কোনো গ্রোসারি স্টোর ডেলিভারি দিচ্ছে না।`
+						: `No grocery store delivers to ${userLocation.areaName || 'your area'} yet.`;
+				}
+				return;
+			}
+			await loadStoreMenu(store.id);
+		} catch (e) {
+			console.error('Failed to load grocery store', e);
+			storeError = t('could_not_load_the_store_check_the_server_or_your');
+		} finally {
+			loadingLive = false;
+		}
+	}
+
+	let lastStoreKey = '';
+	$effect(() => {
+		const key = `${userLocation.lat.toFixed(3)},${userLocation.lng.toFixed(3)}`;
+		if (key !== lastStoreKey) {
+			lastStoreKey = key;
+			loadStore();
+		}
+	});
+
+	onMount(() => {
 		return () => {
-			if (bannerTimer) clearInterval(bannerTimer);
 			if (toastTimer) clearTimeout(toastTimer);
+			voiceSession?.stop();
 		};
 	});
 
@@ -128,10 +219,10 @@
 		aiProcessing = false;
 
 		if (parsed.items.length > 0) {
-			const storeName = i18n.isBangla ? DARK_STORE_NAME_BN : DARK_STORE_NAME_EN;
+			if (!store) return;
 			for (const it of parsed.items) {
 				cart.addItem(
-					DARK_STORE_ID,
+					store.id,
 					storeName,
 					{
 						id: it.product.id,
@@ -149,50 +240,34 @@
 		}
 	}
 
-	function startVoiceRecognition() {
+	async function startVoiceRecognition() {
 		if (typeof window === 'undefined') return;
-		const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-		if (!SpeechRec) {
-			showToast(i18n.isBangla ? 'আপনার ব্রাউজারে ভয়েস সাপোর্ট নেই' : 'Voice recognition not supported');
-			return;
-		}
-
-		if (isListening && recognition) {
-			recognition.stop();
+		if (isListening) {
+			voiceSession?.stop();
 			isListening = false;
 			return;
 		}
-
-		try {
-			recognition = new SpeechRec();
-			recognition.lang = i18n.isBangla ? 'bn-BD' : 'en-US';
-			recognition.interimResults = false;
-			recognition.maxAlternatives = 1;
-
-			recognition.onstart = () => {
-				isListening = true;
-				showToast(i18n.isBangla ? '🎙️ শুনছি... কী অর্ডার করতে চান বলুন' : '🎙️ Listening... Tell me what to order');
-			};
-
-			recognition.onresult = (event: any) => {
-				const transcript = event.results[0][0].transcript;
-				searchQuery = transcript;
+		isListening = true;
+		showToast(t('listening_tell_me_what_to_order'));
+		voiceSession = await startSpeech({
+			lang: i18n.isBangla ? 'bn-BD' : 'en-US',
+			onPartial: (text) => {
+				searchQuery = text;
+			},
+			onFinal: (text) => {
 				isListening = false;
-				triggerAiOrder(transcript);
-			};
-
-			recognition.onerror = () => {
+				searchQuery = text;
+				triggerAiOrder(text);
+			},
+			onError: (code, detail) => {
 				isListening = false;
-			};
-
-			recognition.onend = () => {
+				showToast(speechErrorMessage(code, i18n.isBangla, detail));
+			},
+			onEnd: () => {
 				isListening = false;
-			};
-
-			recognition.start();
-		} catch {
-			isListening = false;
-		}
+				voiceSession = null;
+			}
+		});
 	}
 
 	function handleSearchKeydown(e: KeyboardEvent) {
@@ -209,7 +284,7 @@
 	}
 
 	// Filter & Sort Products
-	let activeCatalog = $derived(liveProducts.length > 0 ? liveProducts : TURBO_PRODUCTS);
+	let activeCatalog = $derived(liveProducts);
 
 	let filteredProducts = $derived(() => {
 		let list = activeCatalog;
@@ -247,7 +322,7 @@
 			sorted.sort((a, b) => (b.originalPrice - b.price) - (a.originalPrice - a.price));
 		} else {
 			// popular / featured
-			sorted.sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || b.rating - a.rating);
+			sorted.sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
 		}
 
 		return sorted;
@@ -263,11 +338,11 @@
 	}
 
 	function handleAddToCart(product: TurboProduct) {
-		const storeName = i18n.isBangla ? DARK_STORE_NAME_BN : DARK_STORE_NAME_EN;
+		if (!store) return;
 		const itemName = i18n.isBangla ? product.nameBn : product.name;
 
 		const ok = cart.addItem(
-			DARK_STORE_ID,
+			store.id,
 			storeName,
 			{
 				id: product.id,
@@ -306,14 +381,22 @@
 		if (catKey === 'all') return activeCatalog.length;
 		return activeCatalog.filter((p) => p.category === catKey).length;
 	}
+
+	function getStoreEta(s: MartStore) {
+		return getDeliveryEstimate({
+			distanceKm: s.distance_km,
+			merchantLat: s.location?.lat,
+			merchantLng: s.location?.lng,
+			userLat: userLocation.lat,
+			userLng: userLocation.lng,
+			prepTimeMin: s.prep_time_avg || 10
+		});
+	}
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'কাজী টার্বো মার্ট — ১৫ মিনিটে গ্রোসারি ডেলিভারি' : 'KAZI Turbo Mart — 15 Min Grocery Express'}</title>
-	<meta
-		name="description"
-		content="Fastest 15–20 minutes grocery, milk, fresh produce & daily dark store delivery in Dhaka with KAZI Turbo Mart."
-	/>
+	<title>{t('kazi_turbo_mart_grocery_delivery')}</title>
+	<meta name="description" content="Order groceries and daily essentials from stores near you with KAZI Turbo Mart." />
 </svelte:head>
 
 <!-- Toast Notification -->
@@ -332,7 +415,7 @@
 			<!-- Title & Live ETA Badge -->
 			<div class="flex items-center gap-3">
 				<a href="/" class="text-xs text-slate-500 hover:text-emerald-500 flex items-center gap-1 font-medium">
-					← {i18n.isBangla ? 'হোম' : 'Home'}
+					← {t('home')}
 				</a>
 				<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
 				<div class="flex items-center gap-2">
@@ -342,15 +425,13 @@
 					<div>
 						<h1 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2 leading-none">
 							<span class="bg-gradient-to-r from-emerald-500 via-teal-400 to-green-500 bg-clip-text text-transparent">
-								{i18n.isBangla ? 'কাজী টার্বো মার্ট' : 'KAZI Turbo Mart'}
+								{t('kazi_turbo_mart')}
 							</span>
-							<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-								{i18n.isBangla ? '১৫-২০ মি. গ্যারান্টি' : '15–20 Mins Delivery'}
-							</span>
+							{#if storeEta}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">{storeEta.etaShortText}</span>{/if}
 						</h1>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
 							<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-							<span>{i18n.isBangla ? 'নিকটস্থ ডার্ক স্টোর: হাব #০৪ (সক্রিয়)' : 'Nearest Micro-Hub: Hub #04 (Live)'}</span>
+							<span>{store ? store.business_name : storeError ? (t('no_store_in_this_area')) : (t('finding_a_store'))}</span>
 						</p>
 					</div>
 				</div>
@@ -363,7 +444,7 @@
 						type="text"
 						bind:value={searchQuery}
 						onkeydown={handleSearchKeydown}
-						placeholder={i18n.isBangla ? '🔍 খুঁজুন বা বলুন "২টা দুধ ও ডিম অর্ডার করতে চাই"...' : '🔍 Search or say "Order 2 milk & 1 bread"...'}
+						placeholder={t('search_or_say_order_2_milk_1_bread')}
 						class="w-full pl-9 pr-24 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
 					/>
 					<span class="absolute left-3 top-2.5 sm:top-3 text-slate-400 text-xs">🔍</span>
@@ -383,7 +464,7 @@
 						<!-- Voice Microphone -->
 						<button
 							onclick={startVoiceRecognition}
-							title={i18n.isBangla ? 'ভয়েস দিয়ে বলুন কী অর্ডার করবেন' : 'Voice Order'}
+							title={t('voice_order')}
 							class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition {isListening
 								? 'bg-red-500 text-white animate-pulse'
 								: 'bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60'}"
@@ -394,11 +475,11 @@
 						<!-- AI Order Trigger Pill -->
 						<button
 							onclick={() => triggerAiOrder(searchQuery || 'অর্ডার করতে চাই')}
-							title={i18n.isBangla ? 'কাজী AI অটো-অর্ডার' : 'KAZI AI Auto-Order'}
+							title={t('kazi_ai_autoorder')}
 							class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition active:scale-95"
 						>
 							<span>✨</span>
-							<span class="hidden sm:inline font-black">{i18n.isBangla ? 'AI অর্ডার' : 'AI Order'}</span>
+							<span class="hidden sm:inline font-black">{t('ai_order')}</span>
 						</button>
 					</div>
 				</div>
@@ -410,21 +491,21 @@
 						onclick={() => handleQuickAiOrder('২ প্যাকেট দুধ আর ১ ডজন ডিম অর্ডার করতে চাই')}
 						class="hover:text-emerald-500 underline decoration-dotted transition"
 					>
-						"{i18n.isBangla ? '২টি দুধ ও ডিম অর্ডার করো' : 'Order 2 Milk & Eggs'}"
+						"{t('order_2_milk_eggs')}"
 					</button>
 					<span>•</span>
 					<button
 						onclick={() => handleQuickAiOrder('১ লিটার তেল এবং ১টি ব্রেড পাঠিয়ে দাও')}
 						class="hover:text-emerald-500 underline decoration-dotted transition"
 					>
-						"{i18n.isBangla ? '১ লিটার তেল ও ব্রেড' : '1L Oil & Bread'}"
+						"{t('1l_oil_bread')}"
 					</button>
 					<span>•</span>
 					<button
 						onclick={() => handleQuickAiOrder('১ কেজি তাজা টমেটো কিনবো')}
 						class="hover:text-emerald-500 underline decoration-dotted transition"
 					>
-						"{i18n.isBangla ? '১ কেজি টমেটো' : '1kg Tomato'}"
+						"{t('1kg_tomato')}"
 					</button>
 				</div>
 			</div>
@@ -435,7 +516,7 @@
 					href="/cart"
 					class="hidden md:flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm transition"
 				>
-					<span>🛒 {cart.totalCount} {i18n.isBangla ? 'টি' : 'items'}</span>
+					<span>🛒 {cart.totalCount} {t('admin_unit_pcs')}</span>
 					<span>•</span>
 					<span>৳{cart.itemsTotal}</span>
 				</a>
@@ -444,62 +525,111 @@
 	</div>
 
 	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 space-y-6">
-		<!-- Hero Banner Carousel -->
-		<div class="relative rounded-2xl overflow-hidden shadow-md border border-emerald-500/20 bg-slate-900 text-white min-h-[160px] sm:min-h-[190px] flex items-center">
-			{#each TURBO_BANNERS as b, idx}
-				<div
-					class="absolute inset-0 bg-gradient-to-r {b.bg} transition-opacity duration-700 flex items-center justify-between p-6 sm:p-8"
-					class:opacity-100={activeBannerIdx === idx}
-					class:opacity-0={activeBannerIdx !== idx}
-					class:pointer-events-none={activeBannerIdx !== idx}
-				>
-					<div class="max-w-xl space-y-2 z-10">
-						<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-sm text-emerald-300 border border-white/20">
-							{i18n.isBangla ? b.tagBn : b.tag}
-						</span>
-						<h2 class="text-lg sm:text-2xl font-black tracking-tight leading-snug">
-							{i18n.isBangla ? b.titleBn : b.title}
-						</h2>
-						<p class="text-xs sm:text-sm text-slate-200 font-normal">
-							{i18n.isBangla ? b.subtitleBn : b.subtitle}
-						</p>
-					</div>
-
-					<!-- Visual Badge -->
-					<div class="hidden sm:flex flex-col items-center justify-center w-28 h-28 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-2 text-center">
-						<span class="text-2xl">⚡</span>
-						<span class="text-xs font-black text-emerald-300 uppercase mt-1">15-20 Min</span>
-						<span class="text-[10px] text-slate-300">Doorstep Delivery</span>
-					</div>
-				</div>
-			{/each}
-
-			<!-- Dot indicators -->
-			<div class="absolute bottom-3 left-6 sm:left-8 flex items-center gap-1.5 z-20">
-				{#each TURBO_BANNERS as _, idx}
-					<button
-						onclick={() => (activeBannerIdx = idx)}
-						class="h-1.5 rounded-full transition-all duration-300 {activeBannerIdx === idx ? 'w-6 bg-emerald-400' : 'w-2 bg-white/40'}"
-						aria-label="Slide {idx + 1}"
-					></button>
-				{/each}
+		<!-- Store that serves this location (real data) -->
+		{#if loadingLive}
+			<div class="h-28 rounded-2xl bg-slate-200 dark:bg-emerald-950/30 animate-pulse"></div>
+		{:else if storeError}
+			<div class="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-6 text-center space-y-1">
+				<div class="text-3xl">🏬</div>
+				<h2 class="text-sm sm:text-base font-bold text-amber-800 dark:text-amber-200">{storeError}</h2>
+				<p class="text-xs text-amber-700/80 dark:text-amber-300/80">
+					{t('try_another_delivery_location')}
+				</p>
 			</div>
-		</div>
+		{:else if store}
+			<!-- Active store card -->
+			<div class="rounded-2xl bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white p-5 sm:p-6 flex items-center justify-between gap-4 shadow-md">
+				<div class="space-y-1 min-w-0">
+					<span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/15 text-emerald-300">
+						{t('your_nearest_store')}
+					</span>
+					<h2 class="text-lg sm:text-2xl font-black tracking-tight truncate">{store.business_name}</h2>
+					{#if store.full_address}
+						<p class="text-xs text-slate-200 truncate">{store.full_address}</p>
+					{/if}
+					{#if store.is_busy}
+						<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30">
+							🔥 {t('busy_may_take_longer')}
+						</span>
+					{/if}
+				</div>
+				{#if storeEta}
+					<div class="shrink-0 text-center rounded-2xl bg-white/10 border border-white/20 px-4 py-3">
+						<div class="text-sm sm:text-base font-black text-emerald-300">{storeEta.etaShortText}</div>
+						<div class="text-[10px] text-slate-300">{storeEta.distanceText}</div>
+					</div>
+				{/if}
+			</div>
+
+			<!-- Nearby store selector row (if more than 1 store) -->
+			{#if nearbyStores.length > 1}
+				<div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-emerald-500/20">
+					<span class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+						{t('other_stores')}
+					</span>
+					{#each nearbyStores as s}
+						{@const eta = getStoreEta(s)}
+						{@const isClosed = s.status === 'closed'}
+						<button
+							onclick={() => !isClosed && selectStore(s)}
+							disabled={isClosed}
+							class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border {store?.id === s.id
+								? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+								: isClosed
+									? 'bg-slate-100 dark:bg-slate-800/50 text-slate-400 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-60'
+									: 'bg-white dark:bg-[#0c1f17] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-emerald-500/15 hover:border-emerald-500/40'}"
+						>
+							<span class="truncate max-w-[120px]">{s.business_name}</span>
+							{#if isClosed}
+								<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-400">
+									{t('closed')}
+								</span>
+							{:else if s.is_busy}
+								<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-500">🔥</span>
+							{/if}
+							{#if eta && !isClosed}
+								<span class="text-[10px] px-1.5 py-0.5 rounded-full {store?.id === s.id ? 'bg-white/20' : 'bg-slate-100 dark:bg-emerald-950/60'} text-slate-500 dark:text-slate-400">
+									{eta.etaShortText}
+								</span>
+							{/if}
+						</button>
+					{/each}
+				</div>
+			{/if}
+
+			<!-- Empty products state -->
+			{#if !loadingLive && liveProducts.length === 0}
+				<div class="rounded-2xl border border-slate-200 dark:border-emerald-500/20 bg-white dark:bg-[#0c1f17] p-8 text-center space-y-2">
+					<div class="text-4xl">📦</div>
+					<h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">
+						{t('no_products_added_to_this_store_yet')}
+					</h3>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						{t('the_store_owner_will_add_products_soon_try_another')}
+					</p>
+					{#if nearbyStores.length > 1}
+						<p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+							↑ {t('select_another_store_above')}
+						</p>
+					{/if}
+				</div>
+			{/if}
+		{/if}
 
 		<!-- Categories Horizontal Rail -->
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
 				<h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 					<span>🏷️</span>
-					<span>{i18n.isBangla ? 'ক্যাটাগরি সমূহ' : 'Categories'}</span>
+					<span>{t('categories')}</span>
 				</h3>
 				<span class="text-xs text-slate-400">
-					{TURBO_CATEGORIES.length - 1} {i18n.isBangla ? 'টি বিভাগ' : 'Categories available'}
+					{liveCategories.length - 1} {t('categories_available')}
 				</span>
 			</div>
 
 			<div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-emerald-500/20">
-				{#each TURBO_CATEGORIES as cat}
+				{#each liveCategories as cat}
 					<button
 						onclick={() => (selectedCategory = cat.key)}
 						class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all border {selectedCategory === cat.key
@@ -509,7 +639,7 @@
 						<span class="text-base">{cat.icon}</span>
 						<span>{i18n.isBangla ? cat.nameBn : cat.name}</span>
 						<span class="text-[10px] px-1.5 py-0.5 rounded-full opacity-80 {selectedCategory === cat.key ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-emerald-950/60 text-slate-500 dark:text-slate-400'}">
-							{getCategoryCount(cat.key)}
+							{cat.count}
 						</span>
 					</button>
 				{/each}
@@ -526,13 +656,13 @@
 						</span>
 						<div>
 							<h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-								<span>{i18n.isBangla ? 'আজকের সুপার সেভার ডিল' : "Today's Super Savers"}</span>
+								<span>{t('todays_super_savers')}</span>
 								<span class="text-[10px] bg-orange-500 text-white px-2 py-0.5 rounded-full font-bold">
-									{i18n.isBangla ? 'সর্বোচ্চ ছাড়' : 'Max Savings'}
+									{t('max_savings')}
 								</span>
 							</h3>
 							<p class="text-xs text-slate-500 dark:text-slate-400">
-								{i18n.isBangla ? 'সীমিত সময়ের জন্য বিশেষ মূল্য ছাড়!' : 'Limited quantity flash discounts on daily staples!'}
+								{t('limited_quantity_flash_discounts_on_daily_staples')}
 							</p>
 						</div>
 					</div>
@@ -540,7 +670,7 @@
 						onclick={() => (onlyDeals = !onlyDeals)}
 						class="text-xs font-semibold px-3 py-1.5 rounded-lg border {onlyDeals ? 'bg-orange-500 text-white border-orange-500' : 'bg-white/10 text-orange-400 border-orange-500/30 hover:bg-orange-500/10'} transition"
 					>
-						{onlyDeals ? (i18n.isBangla ? 'সব দেখান' : 'Show All') : (i18n.isBangla ? 'সব ডিল ফিল্টার' : 'Filter All Deals')}
+						{onlyDeals ? (t('show_all')) : (t('filter_all_deals'))}
 					</button>
 				</div>
 
@@ -578,7 +708,7 @@
 											onclick={() => handleAddToCart(p)}
 											class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg shadow-sm"
 										>
-											+ {i18n.isBangla ? 'যোগ' : 'Add'}
+											+ {t('add')}
 										</button>
 									{:else}
 										<div class="flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/40 text-white rounded-lg px-1.5 py-0.5 text-xs font-bold">
@@ -599,10 +729,10 @@
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-emerald-500/15">
 			<div class="flex items-center gap-2">
 				<span class="text-xs font-bold text-slate-500 dark:text-slate-400">
-					{i18n.isBangla ? 'মোট পণ্য:' : 'Showing:'}
+					{t('showing_176')}
 				</span>
 				<span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
-					{filteredProducts().length} {i18n.isBangla ? 'টি পাওয়া গেছে' : 'items'}
+					{filteredProducts().length} {t('admin_unit_pcs')}
 				</span>
 				{#if searchQuery}
 					<span class="text-xs text-slate-400">
@@ -620,7 +750,7 @@
 						: 'bg-white dark:bg-[#0c1f17] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-emerald-500/20'}"
 				>
 					<span>🔥</span>
-					<span>{i18n.isBangla ? 'শুধু ডিসকাউন্ট' : 'Only Discounts'}</span>
+					<span>{t('only_discounts')}</span>
 				</button>
 
 				<!-- Sort Dropdown -->
@@ -628,10 +758,10 @@
 					bind:value={sortBy}
 					class="text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-[#0c1f17] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium"
 				>
-					<option value="popular">{i18n.isBangla ? 'জনপ্রিয়তা অনুযায়ী' : 'Most Popular'}</option>
-					<option value="discount">{i18n.isBangla ? 'সর্বোচ্চ ছাড়' : 'Highest Discount'}</option>
-					<option value="price_asc">{i18n.isBangla ? 'কম দাম থেকে বেশি' : 'Price: Low to High'}</option>
-					<option value="price_desc">{i18n.isBangla ? 'বেশি দাম থেকে কম' : 'Price: High to Low'}</option>
+					<option value="popular">{t('most_popular')}</option>
+					<option value="discount">{t('highest_discount')}</option>
+					<option value="price_asc">{t('price_low_to_high')}</option>
+					<option value="price_desc">{t('price_high_to_low')}</option>
 				</select>
 			</div>
 		</div>
@@ -641,12 +771,10 @@
 			<div class="text-center py-16 px-4 bg-white dark:bg-[#0c1f17] rounded-2xl border border-dashed border-slate-300 dark:border-emerald-500/20 space-y-3">
 				<div class="text-4xl">🛒</div>
 				<h4 class="text-base font-bold text-slate-700 dark:text-slate-200">
-					{i18n.isBangla ? 'কোনো পণ্য খুঁজে পাওয়া যায়নি' : 'No products matched your search'}
+					{t('no_products_matched_your_search')}
 				</h4>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
-					{i18n.isBangla
-						? 'অনুগ্রহ করে অন্য কোনো কি-ওয়ার্ড দিয়ে খুঁজুন অথবা ক্যাটাগরি পরিবর্তন করুন।'
-						: 'Try searching with a different keyword or reset the category filter.'}
+					{t('try_searching_with_a_different_keyword_or_reset_th')}
 				</p>
 				<button
 					onclick={() => {
@@ -656,7 +784,7 @@
 					}}
 					class="text-xs font-semibold px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-500"
 				>
-					{i18n.isBangla ? 'সব পণ্য দেখুন' : 'View All Products'}
+					{t('view_all_products')}
 				</button>
 			</div>
 		{:else}
@@ -684,7 +812,7 @@
 							<!-- Discount Badge -->
 							{#if discount > 0}
 								<span class="absolute top-2 right-2 bg-red-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow">
-									{Math.round((discount / product.originalPrice) * 100)}% {i18n.isBangla ? 'ছাড়' : 'OFF'}
+									{Math.round((discount / product.originalPrice) * 100)}% {t('off')}
 								</span>
 							{/if}
 
@@ -699,9 +827,7 @@
 							<div>
 								<div class="flex items-center justify-between text-[11px] text-slate-400">
 									<span class="font-medium truncate">{product.brand}</span>
-									<span class="text-amber-500 font-bold flex items-center gap-0.5">
-										★ {product.rating}
-									</span>
+
 								</div>
 
 								<h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 mt-0.5 leading-snug">
@@ -740,7 +866,7 @@
 										class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1"
 									>
 										<span>+</span>
-										<span>{i18n.isBangla ? 'যোগ' : 'ADD'}</span>
+										<span>{t('add_177')}</span>
 									</button>
 								{:else}
 									<div class="flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/40 text-white rounded-xl px-2 py-1 text-xs font-bold shadow-sm">
@@ -768,65 +894,6 @@
 			</div>
 		{/if}
 
-		<!-- Micro-Fulfillment & Partner Dark Stores Information -->
-		<div class="mt-12 p-6 rounded-2xl bg-white dark:bg-[#0a1b13] border border-slate-200 dark:border-emerald-500/20 shadow-xs space-y-4">
-			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-				<div>
-					<h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<span>🏬</span>
-						<span>{i18n.isBangla ? 'আমাদের এক্সপ্রেস ডার্ক স্টোর ও পার্টনার নেটওয়ার্ক' : 'Express Dark Store & Supermarket Network'}</span>
-					</h3>
-					<p class="text-xs text-slate-500 dark:text-slate-400">
-						{i18n.isBangla
-							? 'আপনার এলাকার নিকটতম মাইক্রো-ফুলফিলমেন্ট হাব থেকে ডেলিভারি পার্টনার ১৫-২০ মিনিটে পণ্য পৌঁছে দেয়।'
-							: 'Orders are picked and packed in 3 minutes from your local micro-hub for 15–20m delivery.'}
-					</p>
-				</div>
-				<span class="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 self-start">
-					<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-					{i18n.isBangla ? 'সকল হাব খোলা আছে' : 'All Hubs Operational'}
-				</span>
-			</div>
-
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-				{#each STORE_HUBS as hub}
-					<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-emerald-950/20 border border-slate-200 dark:border-emerald-500/15 flex items-center justify-between">
-						<div>
-							<h4 class="text-xs font-bold text-slate-800 dark:text-slate-200">{hub.name}</h4>
-							<p class="text-[11px] text-slate-500 dark:text-slate-400">{hub.area}</p>
-						</div>
-						<div class="text-right">
-							<span class="text-xs font-black text-emerald-600 dark:text-emerald-400 block">⚡ {hub.eta}</span>
-							<span class="text-[10px] text-slate-400">{hub.status}</span>
-						</div>
-					</div>
-				{/each}
-			</div>
-
-			<!-- Assurance Badges -->
-			<div class="pt-4 border-t border-slate-100 dark:border-emerald-500/10 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-				<div class="p-2">
-					<span class="text-xl">⏱️</span>
-					<h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">{i18n.isBangla ? '১৫-২০ মিনিট' : '15–20 Mins'}</h5>
-					<p class="text-[10px] text-slate-400">{i18n.isBangla ? 'দ্রুততম ডেলিভারি' : 'Express SLA'}</p>
-				</div>
-				<div class="p-2">
-					<span class="text-xl">🛡️</span>
-					<h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">{i18n.isBangla ? '১০০% টাটকা' : '100% Fresh'}</h5>
-					<p class="text-[10px] text-slate-400">{i18n.isBangla ? 'খামার থেকে সংগ্রহ' : 'Quality Guaranteed'}</p>
-				</div>
-				<div class="p-2">
-					<span class="text-xl">💰</span>
-					<h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">{i18n.isBangla ? 'ন্যায্য মূল্য' : 'Best Prices'}</h5>
-					<p class="text-[10px] text-slate-400">{i18n.isBangla ? 'সরাসরি ডিলার রেট' : 'Direct Wholesale Rates'}</p>
-				</div>
-				<div class="p-2">
-					<span class="text-xl">🔄</span>
-					<h5 class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">{i18n.isBangla ? 'সহজ রিটার্ন' : 'Easy Return'}</h5>
-					<p class="text-[10px] text-slate-400">{i18n.isBangla ? 'দরজায় ইনস্ট্যান্ট রিফান্ড' : 'Instant at Doorstep'}</p>
-				</div>
-			</div>
-		</div>
 	</main>
 
 	<!-- Sticky Bottom Floating Mini-Cart Strip -->
@@ -840,7 +907,7 @@
 					<div>
 						<div class="flex items-center gap-2">
 							<span class="text-sm sm:text-base font-black">
-								{cart.totalCount} {i18n.isBangla ? 'টি আইটেম' : 'Items'}
+								{cart.totalCount} {t('items')}
 							</span>
 							<span class="text-xs text-emerald-300 font-bold">•</span>
 							<span class="text-sm sm:text-base font-black text-emerald-300">
@@ -848,7 +915,7 @@
 							</span>
 						</div>
 						<p class="text-[11px] text-emerald-200/90 flex items-center gap-1 font-medium">
-							<span>⚡ {i18n.isBangla ? '১৫–২০ মিনিটে ডেলিভারি নিশ্চিত' : '15–20 mins express delivery guarantee'}</span>
+							{#if storeEta}<span>⚡ {i18n.isBangla ? `আনুমানিক ডেলিভারি ${storeEta.etaShortText}` : `Estimated delivery ${storeEta.etaShortText}`}</span>{/if}
 						</p>
 					</div>
 				</div>
@@ -858,7 +925,7 @@
 						href="/cart"
 						class="px-4 sm:px-6 py-2.5 bg-white text-emerald-900 hover:bg-emerald-50 font-black text-xs sm:text-sm rounded-xl shadow-md transition active:scale-95 flex items-center gap-2 whitespace-nowrap"
 					>
-						<span>{i18n.isBangla ? 'কার্ট ও চেকআউট' : 'View Cart & Pay'}</span>
+						<span>{t('view_cart_pay')}</span>
 						<span>→</span>
 					</a>
 				</div>
@@ -879,14 +946,12 @@
 						<div>
 							<h3 class="text-sm sm:text-base font-black flex items-center gap-2">
 								<span class="bg-gradient-to-r from-purple-500 via-indigo-400 to-emerald-400 bg-clip-text text-transparent">
-									{i18n.isBangla ? 'কাজী AI অর্ডার অ্যাসিস্ট্যান্ট' : 'KAZI AI Conversational Order'}
+									{t('kazi_ai_conversational_order')}
 								</span>
-								<span class="text-[9px] bg-purple-500/20 text-purple-600 dark:text-purple-300 px-2 py-0.5 rounded-full font-bold border border-purple-500/30">
-									15-20m Express
-								</span>
+								
 							</h3>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400">
-								{i18n.isBangla ? 'আপনার কণ্ঠ ও টেক্সট নির্দেশ বুঝে সরাসরি কার্টে তৈরি করা হয়েছে' : 'Parsed from your voice/text instruction'}
+								{t('parsed_from_your_voicetext_instruction')}
 							</p>
 						</div>
 					</div>
@@ -903,7 +968,7 @@
 					<div class="space-y-3">
 						<div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-700 dark:text-purple-300 font-medium flex items-center gap-2">
 							<span>🎉</span>
-							<span>{i18n.isBangla ? 'দারুণ! আপনার কাঙ্ক্ষিত পণ্যগুলো স্বয়ংক্রিয়ভাবে কার্টে যোগ হয়েছে:' : 'Success! The following items are added to your cart:'}</span>
+							<span>{t('success_the_following_items_are_added_to_your_cart')}</span>
 						</div>
 
 						<div class="space-y-2 max-h-52 overflow-y-auto pr-1">
@@ -930,15 +995,15 @@
 
 						<!-- Pricing Summary -->
 						<div class="pt-2 border-t border-slate-100 dark:border-emerald-500/10 flex items-center justify-between text-xs">
-							<span class="text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'পণ্য মূল্য:' : 'Items Total:'}</span>
+							<span class="text-slate-500 dark:text-slate-400">{t('items_total')}</span>
 							<span class="font-black text-slate-800 dark:text-slate-200">৳{aiOrderModal.totalAmount}</span>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'এক্সপ্রেস ডেলিভারি চার্জ:' : 'Express Delivery:'}</span>
+							<span class="text-slate-500 dark:text-slate-400">{t('express_delivery')}</span>
 							<span class="font-black text-emerald-600 dark:text-emerald-400">৳30</span>
 						</div>
 						<div class="flex items-center justify-between text-sm font-black pt-1 border-t border-dashed border-slate-200 dark:border-emerald-500/20">
-							<span>{i18n.isBangla ? 'সর্বমোট পরিশোধযোগ্য:' : 'Total Payable:'}</span>
+							<span>{t('total_payable_178')}</span>
 							<span class="text-emerald-500 text-base">৳{aiOrderModal.totalAmount + 30}</span>
 						</div>
 
@@ -948,13 +1013,13 @@
 								href="/cart"
 								class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm text-center shadow-lg shadow-emerald-500/20 transition active:scale-98 flex items-center justify-center gap-2"
 							>
-								<span>{i18n.isBangla ? 'সরাসরি চেকআউট ও পেমেন্ট করুন →' : 'Proceed to Checkout & Pay →'}</span>
+								<span>{t('proceed_to_checkout_pay')}</span>
 							</a>
 							<button
 								onclick={() => (aiOrderModal = null)}
 								class="py-3 px-4 rounded-xl border border-slate-200 dark:border-emerald-500/20 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-emerald-950/30 transition"
 							>
-								{i18n.isBangla ? 'আরও কিনুন' : 'Keep Browsing'}
+								{t('keep_browsing')}
 							</button>
 						</div>
 					</div>
@@ -966,7 +1031,7 @@
 						</p>
 						<div class="space-y-1.5">
 							<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-								{i18n.isBangla ? 'এক ক্লিকে অর্ডার করুন:' : 'One-Click Quick Orders:'}
+								{t('oneclick_quick_orders')}
 							</span>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								<button
@@ -976,7 +1041,6 @@
 									<span>🥛</span>
 									<div>
 										<span class="block text-slate-800 dark:text-slate-200">২টি দুধ ও ১ ডজন ডিম</span>
-										<span class="text-[10px] text-emerald-500 font-semibold">৳৩৫০ • ১৫ মিনিট</span>
 									</div>
 								</button>
 
@@ -987,7 +1051,6 @@
 									<span>🛢️</span>
 									<div>
 										<span class="block text-slate-800 dark:text-slate-200">১ লিটার তেল ও ১টি ব্রেড</span>
-										<span class="text-[10px] text-emerald-500 font-semibold">৳২৪০ • ১৫ মিনিট</span>
 									</div>
 								</button>
 
@@ -998,7 +1061,6 @@
 									<span>🍅</span>
 									<div>
 										<span class="block text-slate-800 dark:text-slate-200">১ কেজি টমেটো ও ডিম</span>
-										<span class="text-[10px] text-emerald-500 font-semibold">৳২৪০ • ১৫ মিনিট</span>
 									</div>
 								</button>
 
@@ -1009,7 +1071,6 @@
 									<span>🍞</span>
 									<div>
 										<span class="block text-slate-800 dark:text-slate-200">ব্রেড ও তরল দুধ</span>
-										<span class="text-[10px] text-emerald-500 font-semibold">৳১৫০ • ১৫ মিনিট</span>
 									</div>
 								</button>
 							</div>

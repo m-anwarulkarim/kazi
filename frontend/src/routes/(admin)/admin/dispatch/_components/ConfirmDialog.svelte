@@ -3,7 +3,7 @@
 	import { tick } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { X, AlertTriangle, Info } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -86,7 +86,7 @@
 		<button
 			type="button"
 			tabindex="-1"
-			aria-label={isBn ? 'বন্ধ করুন' : 'Close'}
+			aria-label={t('close')}
 			onclick={() => !busy && oncancel()}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
@@ -100,7 +100,7 @@
 					type="button"
 					onclick={() => !busy && oncancel()}
 					class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400"
-					aria-label={isBn ? 'ডায়ালগ বন্ধ করুন' : 'Close dialog'}
+					aria-label={t('close_dialog')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -109,7 +109,7 @@
 				{@render children?.()}
 				<div class="flex gap-2 pt-1">
 					<Button variant="outline" onclick={oncancel} disabled={busy} class="flex-1 h-9 rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700 dark:text-slate-200">
-						{cancelLabel ?? (isBn ? 'ফিরে যান' : 'Go back')}
+						{cancelLabel ?? (t('go_back'))}
 					</Button>
 					<Button onclick={onconfirm} disabled={busy || confirmDisabled} class="flex-1 h-9 rounded-xl text-white text-xs font-black cursor-pointer {toneBtn}">
 						{confirmLabel}

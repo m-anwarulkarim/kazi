@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 import { tr } from '../_lib/format';
 
 export interface NearbyRiders {
@@ -77,20 +77,20 @@ export function stepIndex(status: string): number {
 
 export const isActive = (s: string) => s !== 'delivered' && s !== 'cancelled';
 
-export function vehicleLabel(t: string): string {
-	switch (t.toLowerCase()) {
+export function vehicleLabel(vehicleType: string): string {
+	switch (vehicleType.toLowerCase()) {
 		case 'bike':
 		case 'motorcycle':
-			return tr('Bike', 'বাইক');
+			return t('bike');
 		case 'cycle':
 		case 'bicycle':
-			return tr('Bicycle', 'সাইকেল');
+			return t('bicycle');
 		case 'car':
-			return tr('Car', 'গাড়ি');
+			return t('car');
 		case 'van':
-			return tr('Van', 'ভ্যান');
+			return t('van');
 		default:
-			return t;
+			return vehicleType;
 	}
 }
 
@@ -101,19 +101,19 @@ export function km(n: number): string {
 export function statusBadge(s: string): { label: string; cls: string } {
 	switch (s) {
 		case 'placed':
-			return { label: tr('Finding a rider', 'রাইডার খোঁজা হচ্ছে'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+			return { label: t('finding_a_rider'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
 		case 'rider_assigned':
-			return { label: tr('Rider confirmed', 'রাইডার নিশ্চিত'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+			return { label: t('rider_confirmed_12'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
 		case 'picked_up':
-			return { label: tr('Picked up', 'পিকআপ সম্পন্ন'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+			return { label: t('picked_up_13'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
 		case 'in_transit':
-			return { label: tr('On the way', 'পথে আছে'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+			return { label: t('on_the_way_3'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
 		case 'delivered':
-			return { label: tr('Delivered', 'ডেলিভারি সম্পন্ন'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+			return { label: t('status_delivered'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 		case 'cancelled':
-			return { label: tr('Cancelled', 'বাতিল'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+			return { label: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
 		default:
-			return { label: tr('In progress', 'চলমান'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+			return { label: t('in_progress_14'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 	}
 }
 
@@ -122,7 +122,7 @@ export async function copy(value: string, label: string) {
 		await navigator.clipboard.writeText(value);
 		toast.success(tr(`${label} copied`, `${label} কপি হয়েছে`));
 	} catch {
-		toast.error(tr('Could not copy — select and copy it manually', 'কপি করা যায়নি — হাতে সিলেক্ট করে কপি করুন'));
+		toast.error(t('could_not_copy_select_and_copy_it_manually'));
 	}
 }
 

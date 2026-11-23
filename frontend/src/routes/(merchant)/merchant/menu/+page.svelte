@@ -3,11 +3,12 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
 		UtensilsCrossed,
@@ -49,6 +50,8 @@
 	let updatingItemId = $state<string | null>(null);
 	let uploadingItemId = $state<string | null>(null);
 	let generatingItemId = $state<string | null>(null);
+	let confirmTargetItem = $state<MenuItem | null>(null);
+	let confirmingState = $state(false);
 
 	// Search, filter & sort
 	let searchQuery = $state('');
@@ -122,6 +125,21 @@
 			toast.error('মেনু আইটেম লোড করতে সমস্যা হয়েছে');
 		}
 		loading = false;
+	}
+
+	function openStockConfirm(item: MenuItem) {
+		confirmTargetItem = item;
+	}
+
+	async function confirmStockToggle() {
+		if (!confirmTargetItem) return;
+		confirmingState = true;
+		try {
+			await toggleAvailability(confirmTargetItem);
+		} finally {
+			confirmingState = false;
+			confirmTargetItem = null;
+		}
 	}
 
 	async function toggleAvailability(item: MenuItem) {
@@ -455,7 +473,7 @@
 						<th class={th}>{@render sortBtn('price', 'মূল্য')}</th>
 						<th class={th}>{@render sortBtn('stock', 'স্টক')}</th>
 						<th class={th}>প্রস্তুতি</th>
-						<th class={th}>লাইভ স্টক</th>
+						<th class="{th} text-center min-w-[140px]">লাইভ স্টক</th>
 						<th class="{th} text-right">অ্যাকশন</th>
 					</tr>
 				</thead>
@@ -547,13 +565,42 @@
 								{/if}
 							</td>
 
-							<!-- Availability switch -->
-							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'}">
-								<Switch
-									checked={item.is_available}
-									onCheckedChange={() => toggleAvailability(item)}
+							<!-- Availability switch / Live stock button -->
+							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} text-center whitespace-nowrap">
+								<button
+									type="button"
+									onclick={() => openStockConfirm(item)}
 									disabled={updatingItemId === item.id}
-								/>
+									title={item.is_available ? 'ক্লিক করলে স্টক-আউট কনফার্মেশন আসবে' : 'ক্লিক করলে লাইভ চালু কনফার্মেশন আসবে'}
+									class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer select-none active:scale-95 disabled:opacity-50 {item.is_available
+										? 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-400/40 text-emerald-700 shadow-xs'
+										: 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400/40 text-rose-700 shadow-xs'}"
+								>
+									<!-- Animated Switch Track & Knob -->
+									<div
+										class="w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center {item.is_available ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'}"
+									>
+										<div class="w-3.5 h-3.5 rounded-full bg-white shadow-sm flex items-center justify-center">
+											{#if updatingItemId === item.id}
+												<RefreshCw class="w-2 h-2 text-slate-500 animate-spin" />
+											{/if}
+										</div>
+									</div>
+
+									<!-- Clear Label with Live Pulse Beacon -->
+									<div class="flex items-center gap-1.5 text-left">
+										{#if item.is_available}
+											<span class="relative flex h-2 w-2">
+												<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+												<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+											</span>
+											<span class="text-xs font-bold text-emerald-800">চালু</span>
+										{:else}
+											<span class="inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+											<span class="text-xs font-bold text-rose-800">বন্ধ</span>
+										{/if}
+									</div>
+								</button>
 							</td>
 
 							<!-- Actions -->
@@ -597,3 +644,101 @@
 		</p>
 	{/if}
 </div>
+
+<!-- Live Stock Toggle Confirmation Modal -->
+<Dialog.Root
+	open={confirmTargetItem !== null}
+	onOpenChange={(open) => {
+		if (!open && !confirmingState) confirmTargetItem = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md rounded-3xl p-6 bg-white border border-slate-200 shadow-2xl">
+		{#if confirmTargetItem}
+			{@const isTurningOff = confirmTargetItem.is_available}
+			<Dialog.Header>
+				<Dialog.Title class="flex items-center gap-3 text-base font-black text-slate-900">
+					{#if isTurningOff}
+						<span class="w-10 h-10 rounded-2xl bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
+							<AlertCircle class="w-5 h-5" />
+						</span>
+						<span>ডিশটি স্টক-আউট করতে চান?</span>
+					{:else}
+						<span class="w-10 h-10 rounded-2xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center shrink-0">
+							<CheckCircle2 class="w-5 h-5" />
+						</span>
+						<span>ডিশটি লাইভ চালু করতে চান?</span>
+					{/if}
+				</Dialog.Title>
+				<Dialog.Description class="text-xs text-slate-600 pt-3 leading-relaxed">
+					<!-- Dish Preview Card -->
+					<div class="flex items-center gap-3 p-3 my-2 rounded-2xl border {isTurningOff ? 'bg-rose-50/50 border-rose-200/80' : 'bg-emerald-50/50 border-emerald-200/80'}">
+						{#if confirmTargetItem.image_url}
+							<img src={confirmTargetItem.image_url} alt={confirmTargetItem.name} class="w-12 h-12 rounded-xl object-cover border border-slate-200" />
+						{:else}
+							<div class="w-12 h-12 rounded-xl bg-white flex items-center justify-center border border-slate-200 text-slate-400">
+								<UtensilsCrossed class="w-5 h-5" />
+							</div>
+						{/if}
+						<div class="min-w-0 flex-1">
+							<p class="font-bold text-slate-900 truncate">{confirmTargetItem.name}</p>
+							{#if confirmTargetItem.name_bn && confirmTargetItem.name_bn !== confirmTargetItem.name}
+								<p class="text-[11px] text-slate-500 truncate">{confirmTargetItem.name_bn}</p>
+							{/if}
+							<p class="text-xs font-mono font-bold text-[#5B4DFF] mt-0.5">৳{confirmTargetItem.base_price}</p>
+						</div>
+						<div class="text-right shrink-0">
+							{#if isTurningOff}
+								<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
+									স্টক-আউট হবে
+								</span>
+							{:else}
+								<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
+									ইন-স্টক হবে
+								</span>
+							{/if}
+						</div>
+					</div>
+
+					<p class="text-slate-600 mt-2 text-xs">
+						{#if isTurningOff}
+							স্টক-আউট নিশ্চিত করলে ডিশটি তাৎক্ষণিকভাবে অ্যাপে <strong class="text-rose-700">"স্টক শেষ"</strong> হিসেবে দেখাবে এবং গ্রাহকরা এটি নতুন করে অর্ডার করতে পারবেন না।
+						{:else}
+							লাইভ চালু করলে ডিশটি তাৎক্ষণিকভাবে অ্যাপে <strong class="text-emerald-700">"ইন-স্টক"</strong> হিসেবে সবার সামনে চলে আসবে এবং গ্রাহকরা সরাসরি অর্ডার করতে পারবেন।
+						{/if}
+					</p>
+				</Dialog.Description>
+			</Dialog.Header>
+
+			<Dialog.Footer class="flex sm:justify-end gap-2 pt-4 border-t border-slate-100">
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={confirmingState}
+					onclick={() => (confirmTargetItem = null)}
+					class="rounded-xl text-xs font-semibold cursor-pointer px-4"
+				>
+					বাতিল
+				</Button>
+				<Button
+					type="button"
+					size="sm"
+					disabled={confirmingState}
+					onclick={confirmStockToggle}
+					class="rounded-xl text-xs font-bold cursor-pointer px-5 gap-1.5 shadow-sm {isTurningOff
+						? 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/20'
+						: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20'}"
+				>
+					{#if confirmingState}
+						<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+						<span>আপডেট হচ্ছে...</span>
+					{:else if isTurningOff}
+						<span>হ্যাঁ, স্টক-আউট করুন</span>
+					{:else}
+						<span>হ্যাঁ, লাইভ চালু করুন</span>
+					{/if}
+				</Button>
+			</Dialog.Footer>
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>

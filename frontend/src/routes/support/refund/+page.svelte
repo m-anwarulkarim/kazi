@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -51,7 +51,7 @@
 				claims = res.data.refunds ?? [];
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'রিফান্ড দাবি লোড করতে সমস্যা হয়েছে' : 'Failed to load refund claims');
+			toast.error(t('failed_to_load_refund_claims'));
 		} finally {
 			loading = false;
 		}
@@ -59,7 +59,7 @@
 
 	async function createClaim() {
 		if (!formOrderId.trim() || !formAmount.trim() || !formReason.trim()) {
-			toast.error(i18n.isBangla ? 'অর্ডার আইডি, পরিমাণ ও কারণ আবশ্যক' : 'Order ID, amount, and reason are required');
+			toast.error(t('order_id_amount_and_reason_are_required'));
 			return;
 		}
 
@@ -80,16 +80,16 @@
 
 			const res = await api.post<RefundClaim>('/support/refunds', body);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'রিফান্ড দাবি সফলভাবে জমা হয়েছে!' : 'Refund claim submitted successfully!');
+				toast.success(t('refund_claim_submitted_successfully'));
 				formOrderId = '';
 				formAmount = '';
 				formReason = '';
 				await loadClaims();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'রিফান্ড দাবি জমা করতে ব্যর্থ হয়েছে' : 'Failed to submit refund claim'));
+				toast.error(res.message || (t('failed_to_submit_refund_claim')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			submitting = false;
 		}
@@ -99,15 +99,15 @@
 		const bn = i18n.isBangla;
 		switch (status.toLowerCase()) {
 			case 'pending':
-				return { text: bn ? 'অপেক্ষমান' : 'Pending', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+				return { text: t('ref_tab_pending'), class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
 			case 'approved':
 			case 'processed':
 			case 'completed':
-				return { text: bn ? 'প্রদান হয়েছে' : 'Completed', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+				return { text: t('mads_status_completed'), class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
 			case 'rejected':
-				return { text: bn ? 'প্রত্যাখ্যাত' : 'Rejected', class: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
+				return { text: t('ref_tab_rejected'), class: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' };
 			case 'credited':
-				return { text: bn ? 'ওয়ালেটে জমা' : 'Credited to Wallet', class: 'bg-violet-50 dark:bg-violet-900/30 text-[#00EB79] dark:text-violet-300 border-violet-200 dark:border-violet-800' };
+				return { text: t('credited_to_wallet'), class: 'bg-violet-50 dark:bg-violet-900/30 text-[#00EB79] dark:text-violet-300 border-violet-200 dark:border-violet-800' };
 			default:
 				return { text: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700' };
 		}
@@ -129,7 +129,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'রিফান্ড দাবি' : 'Refund Claims'} | KAZI SuperApp</title>
+	<title>{t('admin_nav_refund_claims')} | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen pb-20">
@@ -141,10 +141,10 @@
 				</div>
 				<div>
 					<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-						{i18n.isBangla ? 'রিফান্ড দাবি' : 'Refund Claims'}
+						{t('admin_nav_refund_claims')}
 					</h1>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'টিকেটের বিপরীতে রিফান্ডের জন্য আবেদন করুন' : 'Submit and track refund requests for your orders'}
+						{t('submit_and_track_refund_requests_for_your_orders')}
 					</p>
 				</div>
 			</div>
@@ -153,7 +153,7 @@
 				class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors"
 			>
 				<ArrowLeft class="w-3.5 h-3.5" />
-				<span>{i18n.isBangla ? 'সাপোর্ট সেন্টারে ফিরুন' : 'Back to Support Center'}</span>
+				<span>{t('back_to_support_center')}</span>
 			</a>
 		</div>
 
@@ -161,20 +161,20 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Plus class="w-4 h-4 text-amber-600" />
-					{i18n.isBangla ? 'নতুন রিফান্ড দাবি জমা দিন' : 'Submit New Refund Claim'}
+					{t('submit_new_refund_claim')}
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-4">
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 					<div class="space-y-1.5">
 						<label for="orderId" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'অর্ডার আইডি *' : 'Order ID *'}
+							{t('order_id_172')}
 						</label>
 						<Input
 							id="orderId"
 							type="text"
 							bind:value={formOrderId}
-							placeholder={i18n.isBangla ? 'অর্ডার আইডি' : 'Enter Order ID'}
+							placeholder={t('enter_order_id')}
 							class="rounded-xl"
 						/>
 					</div>
@@ -194,27 +194,27 @@
 
 					<div class="space-y-1.5">
 						<label for="refundTo" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'রিফান্ড গন্তব্য' : 'Refund Destination'}
+							{t('refund_destination')}
 						</label>
 						<select
 							id="refundTo"
 							bind:value={formRefundTo}
 							class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:bg-white transition-all"
 						>
-							<option value="wallet">{i18n.isBangla ? 'ওয়ালেটে জমা' : 'KAZI Wallet (Instant)'}</option>
-							<option value="original">{i18n.isBangla ? 'মূল পেমেন্ট মাধ্যমে' : 'Original Payment Method'}</option>
+							<option value="wallet">{t('kazi_wallet_instant')}</option>
+							<option value="original">{t('original_payment_method')}</option>
 						</select>
 					</div>
 				</div>
 
 				<div class="space-y-1.5">
 					<label for="reason" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-						{i18n.isBangla ? 'কারণ *' : 'Reason *'}
+						{t('reason_173')}
 					</label>
 					<textarea
 						id="reason"
 						bind:value={formReason}
-						placeholder={i18n.isBangla ? 'রিফান্ডের কারণ বিস্তারিত লিখুন...' : 'Describe the reason for your refund request...'}
+						placeholder={t('describe_the_reason_for_your_refund_request')}
 						rows="3"
 						class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:bg-white transition-all resize-none"
 					></textarea>
@@ -227,10 +227,10 @@
 				>
 					{#if submitting}
 						<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
-						{i18n.isBangla ? 'জমা দেওয়া হচ্ছে...' : 'Submitting...'}
+						{t('submitting')}
 					{:else}
 						<BanknoteArrowDown class="w-4 h-4 mr-1.5" />
-						{i18n.isBangla ? 'রিফান্ড দাবি জমা দিন' : 'Submit Refund Claim'}
+						{t('submit_refund_claim')}
 					{/if}
 				</Button>
 			</CardContent>
@@ -240,14 +240,14 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Clock class="w-4.5 h-4.5 text-amber-600" />
-					{i18n.isBangla ? 'আমার রিফান্ড দাবিসমূহ' : 'My Refund Claims'}
+					{t('my_refund_claims')}
 				</h2>
 				<button
 					onclick={loadClaims}
 					class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#00EB79] flex items-center gap-1.5 transition-colors cursor-pointer"
 				>
 					<RefreshCw class="w-3.5 h-3.5" />
-					{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+					{t('refresh')}
 				</button>
 			</div>
 
@@ -262,10 +262,10 @@
 					<CardContent class="py-12 text-center space-y-3">
 						<Wallet class="w-12 h-12 text-slate-300 mx-auto" />
 						<h3 class="font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'কোনো রিফান্ড দাবি নেই' : 'No Refund Claims'}
+							{t('no_refund_claims')}
 						</h3>
 						<p class="text-xs text-slate-400 dark:text-slate-500">
-							{i18n.isBangla ? 'আপনার কোনো রিফান্ড দাবি এখনও জমা দেওয়া হয়নি।' : 'You have not submitted any refund claims yet.'}
+							{t('you_have_not_submitted_any_refund_claims_yet')}
 						</p>
 					</CardContent>
 				</Card>
@@ -279,16 +279,16 @@
 									<div class="flex-1 min-w-0 space-y-1.5">
 										<div class="flex items-center gap-2 flex-wrap">
 											<span class="text-xs font-mono font-bold text-amber-600">
-												{i18n.isBangla ? 'রিফান্ড' : 'Refund'} #{claim.id}
+												{t('refund')} #{claim.id}
 											</span>
 											<Badge variant="outline" class="text-[10px] font-bold {badge.class}">
 												{badge.text}
 											</Badge>
 										</div>
 										<div class="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-											<span>{i18n.isBangla ? 'অর্ডার' : 'Order'} #{claim.order_id}</span>
+											<span>{t('ref_col_order')} #{claim.order_id}</span>
 											{#if claim.refund_to}
-												<span>→ {claim.refund_to === 'wallet' ? (i18n.isBangla ? 'ওয়ালেট' : 'Wallet') : (i18n.isBangla ? 'মূল মাধ্যম' : 'Original Method')}</span>
+												<span>→ {claim.refund_to === 'wallet' ? (t('wallet')) : (t('ref_method_original'))}</span>
 											{/if}
 										</div>
 										{#if claim.reason}
@@ -296,26 +296,26 @@
 										{/if}
 										{#if claim.review_notes}
 											<p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-slate-200/70 dark:border-slate-700">
-												<span class="font-bold">{i18n.isBangla ? 'অ্যাডমিন নোট:' : 'Admin Note:'}</span> {claim.review_notes}
+												<span class="font-bold">{t('admin_note_174')}</span> {claim.review_notes}
 											</p>
 										{/if}
 									</div>
 
 									<div class="text-right shrink-0 space-y-1.5">
 										<div class="space-y-0.5">
-											<p class="text-xs text-slate-500 dark:text-slate-400">{i18n.isBangla ? 'দাবিকৃত' : 'Claimed'}</p>
+											<p class="text-xs text-slate-500 dark:text-slate-400">{t('claimed_175')}</p>
 											<p class="text-base font-black text-slate-900 dark:text-white">৳{(claim.amount / 100).toFixed(0)}</p>
 										</div>
 										{#if claim.status.toLowerCase() === 'rejected'}
 											<div class="flex items-center gap-1 text-[11px] text-rose-600 justify-end">
 												<XCircle class="w-3 h-3" />
-												<span>{i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected'}</span>
+												<span>{t('ref_tab_rejected')}</span>
 											</div>
 										{/if}
 										<p class="text-[10px] text-slate-400 dark:text-slate-500">{formatDate(claim.created_at)}</p>
 										{#if claim.processed_at}
 											<p class="text-[10px] text-emerald-500">
-												{i18n.isBangla ? 'প্রসেস:' : 'Processed:'} {formatDate(claim.processed_at)}
+												{t('processed')} {formatDate(claim.processed_at)}
 											</p>
 										{/if}
 									</div>

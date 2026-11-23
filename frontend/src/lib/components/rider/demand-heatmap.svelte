@@ -2,7 +2,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -138,7 +138,7 @@
 				fetchAIAdvice();
 			}
 		} catch {
-			if (!silent) toast.error(i18n.isBangla ? 'ডিমান্ড হিটম্যাপ লোড করতে সমস্যা হয়েছে' : 'Failed to load demand heatmap');
+			if (!silent) toast.error(t('failed_to_load_demand_heatmap'));
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -237,7 +237,7 @@
 			weight: 3,
 			fillOpacity: 1
 		})
-			.bindTooltip(i18n.isBangla ? 'আপনার বর্তমান অবস্থান' : 'Your current location', { direction: 'top' })
+			.bindTooltip(t('your_current_location'), { direction: 'top' })
 			.addTo(layerGroup);
 
 		for (const z of zones) {
@@ -254,8 +254,8 @@
 
 			circle.bindTooltip(
 				`<div style="font-family:sans-serif;font-size:11px;line-height:1.4">
-					<strong>${z.zone_name || (i18n.isBangla ? 'হটস্পট' : 'Hotspot')}</strong><br/>
-					${i18n.isBangla ? 'অর্ডার' : 'Orders'}: ${z.active_orders} · ${i18n.isBangla ? 'সার্জ' : 'Surge'}: ${z.surge_multiplier.toFixed(1)}x
+					<strong>${z.zone_name || (t('hotspot'))}</strong><br/>
+					${t('orders')}: ${z.active_orders} · ${t('surge')}: ${z.surge_multiplier.toFixed(1)}x
 				</div>`,
 				{ sticky: true }
 			);
@@ -295,23 +295,23 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h2 class="text-sm sm:text-base font-black text-slate-900">
-						{i18n.isBangla ? 'এআই ডিমান্ড হিটম্যাপ ও স্মার্ট সময়' : 'AI Demand Heatmap & Smart ETA'}
+						{t('ai_demand_heatmap_smart_eta')}
 					</h2>
 					<Badge class="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
-						{i18n.isBangla ? 'লাইভ' : 'Live'}
+						{t('live')}
 					</Badge>
 				</div>
 				<p class="text-[11px] text-slate-500">
-					{i18n.isBangla ? 'বেশি অর্ডার ও সার্জ বোনাস এলাকা দেখে দ্রুত পজিশন নিন' : 'Find high-demand zones with surge bonuses and navigate fast'}
+					{t('find_highdemand_zones_with_surge_bonuses_and_navig')}
 				</p>
 			</div>
 		</div>
 
 		<div class="flex items-center gap-2">
 			<div class="hidden md:flex items-center gap-2 text-[10px] font-semibold text-slate-500 mr-2">
-				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> {i18n.isBangla ? 'উচ্চ সার্জ' : 'High Surge'}</span>
-				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> {i18n.isBangla ? 'মাঝারি' : 'Moderate'}</span>
-				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> {i18n.isBangla ? 'স্বাভাবিক' : 'Normal'}</span>
+				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> {t('high_surge')}</span>
+				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> {t('moderate')}</span>
+				<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> {t('normal')}</span>
 			</div>
 			<Button
 				variant="outline"
@@ -321,7 +321,7 @@
 				disabled={refreshing}
 			>
 				<RotateCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -331,7 +331,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2 text-xs font-black text-[#5B4DFF]">
 					<Sparkles class="w-4 h-4" />
-					<span>{i18n.isBangla ? 'কাজী এআই রাইডার কোচ' : 'KAZI AI Rider Coach'}</span>
+					<span>{t('kazi_ai_rider_coach')}</span>
 				</div>
 				<div class="flex items-center gap-2">
 					<Badge class="bg-white text-slate-700 border-slate-200 text-[10px] font-bold">
@@ -361,7 +361,7 @@
 					<div class="text-center space-y-2">
 						<div class="w-7 h-7 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
 						<p class="text-[11px] font-bold text-slate-600">
-							{i18n.isBangla ? 'হিটম্যাপ জোন লোড হচ্ছে...' : 'Loading heatmap zones...'}
+							{t('loading_heatmap_zones')}
 						</p>
 					</div>
 				</div>
@@ -375,14 +375,14 @@
 						<div>
 							<div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
 								<MapPin class="w-3 h-3 text-rose-500" />
-								<span>{i18n.isBangla ? 'নির্বাচিত হটস্পট' : 'Selected Hotspot'}</span>
+								<span>{t('selected_hotspot')}</span>
 							</div>
 							<h3 class="text-sm font-black text-slate-900 mt-0.5">
-								{selectedZone.zone_name || (i18n.isBangla ? 'ডিমান্ড জোন' : 'Demand Zone')}
+								{selectedZone.zone_name || (t('demand_zone'))}
 							</h3>
 						</div>
 						<Badge class="{demandBadgeClass(selectedZone.demand_level)} border text-[10px] font-bold shrink-0">
-							{selectedZone.surge_multiplier.toFixed(1)}x {i18n.isBangla ? 'সার্জ' : 'Surge'}
+							{selectedZone.surge_multiplier.toFixed(1)}x {t('surge')}
 						</Badge>
 					</div>
 
@@ -390,17 +390,17 @@
 						<div class="p-2.5 rounded-xl bg-white border border-slate-200/70 text-center">
 							<Package class="w-3.5 h-3.5 text-[#5B4DFF] mx-auto mb-1" />
 							<div class="text-sm font-black font-mono text-slate-900">{selectedZone.active_orders}</div>
-							<div class="text-[10px] text-slate-400">{i18n.isBangla ? 'সক্রিয় অর্ডার' : 'Active Orders'}</div>
+							<div class="text-[10px] text-slate-400">{t('active_orders')}</div>
 						</div>
 						<div class="p-2.5 rounded-xl bg-white border border-slate-200/70 text-center">
 							<Users class="w-3.5 h-3.5 text-emerald-600 mx-auto mb-1" />
 							<div class="text-sm font-black font-mono text-slate-900">{selectedZone.active_drivers}</div>
-							<div class="text-[10px] text-slate-400">{i18n.isBangla ? 'রাইডার' : 'Riders'}</div>
+							<div class="text-[10px] text-slate-400">{t('riders')}</div>
 						</div>
 						<div class="p-2.5 rounded-xl bg-white border border-slate-200/70 text-center">
 							<TrendingUp class="w-3.5 h-3.5 text-rose-500 mx-auto mb-1" />
 							<div class="text-sm font-black font-mono text-slate-900">{Math.round(selectedZone.demand_score)}</div>
-							<div class="text-[10px] text-slate-400">{i18n.isBangla ? 'ডিমান্ড স্কোর' : 'Demand Score'}</div>
+							<div class="text-[10px] text-slate-400">{t('demand_score')}</div>
 						</div>
 					</div>
 
@@ -408,7 +408,7 @@
 						<div class="flex items-center justify-between">
 							<span class="text-[11px] font-bold text-[#5B4DFF] flex items-center gap-1">
 								<Clock class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'স্মার্ট রুট ও ডায়নামিক ইটিএ' : 'Smart Route & Dynamic ETA'}
+								{t('smart_route_dynamic_eta')}
 							</span>
 							{#if zoneEta}
 								<Badge class="{trafficBadgeClass(zoneEta.traffic_level)} border text-[10px] font-bold">
@@ -419,20 +419,20 @@
 
 						{#if loadingEta}
 							<div class="text-xs text-slate-400 py-1">
-								{i18n.isBangla ? 'রিয়েল-টাইম সময় হিসাব হচ্ছে...' : 'Calculating real-time ETA...'}
+								{t('calculating_realtime_eta')}
 							</div>
 						{:else if zoneEta}
 							<div class="flex items-baseline justify-between">
 								<div>
 									<span class="text-xl font-black font-mono text-slate-900">
-										{zoneEta.estimated_minutes} {i18n.isBangla ? 'মিনিট' : 'min'}
+										{zoneEta.estimated_minutes} {t('min')}
 									</span>
 									<span class="text-[11px] text-slate-500 ml-1.5">
-										({zoneEta.road_distance_km.toFixed(1)} {i18n.isBangla ? 'কিমি রাস্তা' : 'km road'})
+										({zoneEta.road_distance_km.toFixed(1)} {t('km_road')})
 									</span>
 								</div>
 								<span class="text-[11px] font-bold text-emerald-700 font-mono">
-									{i18n.isBangla ? 'পৌঁছাবেন' : 'ETA'} ~{zoneEta.arrival_time}
+									{t('eta')} ~{zoneEta.arrival_time}
 								</span>
 							</div>
 							<p class="text-[11px] text-slate-600 leading-snug flex items-start gap-1.5">
@@ -453,7 +453,7 @@
 						onclick={() => selectedZone && openGoogleMapsNav(selectedZone.lat, selectedZone.lng)}
 					>
 						<Navigation class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'এই হটস্পটে নেভিগেট করুন' : 'Navigate to Hotspot'}</span>
+						<span>{t('navigate_to_hotspot')}</span>
 						<ExternalLink class="w-3 h-3 opacity-80" />
 					</Button>
 				</div>
@@ -473,7 +473,7 @@
 						<div class="min-w-0">
 							<div class="text-xs font-bold text-slate-900 truncate">{z.zone_name}</div>
 							<div class="text-[10px] text-slate-500">
-								{z.active_orders} {i18n.isBangla ? 'অর্ডার' : 'orders'} · {z.distance_km ? `${z.distance_km.toFixed(1)} ${i18n.isBangla ? 'কিমি' : 'km'}` : demandLabel(z.demand_level)}
+								{z.active_orders} {t('orders_count_badge')} · {z.distance_km ? `${z.distance_km.toFixed(1)} ${t('km')}` : demandLabel(z.demand_level)}
 							</div>
 						</div>
 						<Badge class="{demandBadgeClass(z.demand_level)} border text-[10px] font-mono font-bold shrink-0">

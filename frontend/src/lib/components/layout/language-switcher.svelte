@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Globe, Check } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -66,11 +66,11 @@
 		type="button"
 		onclick={handleToggle}
 		class="inline-flex items-center justify-center h-8.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-800/90 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-slate-700 dark:text-slate-200 hover:text-[#00EB79] transition-all text-xs font-extrabold gap-1 cursor-pointer shadow-2xs active:scale-95 {customClass}"
-		title={i18n.isBangla ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+		title={t('switch_to_english')}
 		aria-label="Toggle language"
 	>
 		<Globe class="w-3.5 h-3.5 text-[#00EB79]" />
-		<span class="tracking-tight">{i18n.isBangla ? 'EN' : 'বাং'}</span>
+		<span class="tracking-tight">{t('en')}</span>
 	</button>
 {:else}
 	<!-- Default Pill (Desktop / Header standard) -->

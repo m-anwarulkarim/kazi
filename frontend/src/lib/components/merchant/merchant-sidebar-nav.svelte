@@ -169,7 +169,7 @@
 								{#if sub.isLive}
 									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold shrink-0">
 										<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-										{isBn ? 'লাইভ' : 'LIVE'}
+										{t('pm_live')}
 									</span>
 								{:else if sub.badge}
 									<span
@@ -216,7 +216,7 @@
 					{#if item.isLive}
 						<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
 							<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
-							{isBn ? 'লাইভ' : 'LIVE'}
+							{t('pm_live')}
 						</span>
 					{:else if item.badge}
 						<span
@@ -236,7 +236,7 @@
 
 	{#if filteredItems.length === 0}
 		<div class="px-3 py-8 text-center text-xs text-slate-400">
-			{isBn ? 'কোনো মেনু পাওয়া যায়নি' : 'No menu items found'}
+			{t('no_menu_items_found')}
 		</div>
 	{/if}
 </nav>

@@ -209,5 +209,5 @@ func (h *Handler) writeAuditErr(r *http.Request, action, resourceType, resourceI
 // ── Phase 4: Admin Dispatch Control Center ──────────────────────────
 
 func isValidBangladeshCoord(lat, lng float64) bool {
-	return lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8
+	return lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0
 }

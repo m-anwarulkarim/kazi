@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -97,15 +97,15 @@
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.campaign_id) {
-			toast.error(isBn ? 'ক্যাম্পেইন নির্বাচন করুন' : 'Select a campaign');
+			toast.error(t('select_a_campaign'));
 			return;
 		}
 		if (!form.ad_set_id) {
-			toast.error(isBn ? 'অ্যাড সেট নির্বাচন করুন' : 'Select an ad set');
+			toast.error(t('select_an_ad_set'));
 			return;
 		}
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'বিজ্ঞাপনের নাম দিন' : 'Enter ad name');
+			toast.error(t('enter_ad_name'));
 			return;
 		}
 
@@ -127,7 +127,7 @@
 			};
 
 			await api.post('/admin/ads/creatives', payload);
-			toast.success(isBn ? 'বিজ্ঞাপন সফলভাবে তৈরি হয়েছে!' : 'Ad Creative created successfully!');
+			toast.success(t('ad_creative_created_successfully'));
 			goto('/admin/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to create ad');
@@ -138,7 +138,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'নতুন বিজ্ঞাপন তৈরি (Creative Studio)' : 'Create Ad Creative'} — KAZI Admin</title>
+	<title>{t('create_ad_creative')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-6 pb-20">
@@ -153,10 +153,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Layers class="w-6 h-6 text-indigo-600" />
-				{isBn ? 'বিজ্ঞাপন ও ক্রিয়েটিভ তৈরি (Level 3: Creative Studio)' : 'Create Ad Creative (Level 3)'}
+				{t('create_ad_creative_level_3')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? 'ব্যানার, শিরোনাম, কপিরাইট টেক্সট এবং ডানপাশে লাইভ মোবাইল প্রিভিউ দেখুন।' : 'Visual creative, copy, call-to-action button, and live preview'}
+				{t('visual_creative_copy_calltoaction_button_and_live')}
 			</p>
 		</div>
 	</div>
@@ -170,7 +170,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'ক্যাম্পেইন' : 'Campaign'}
+							{t('campaign')}
 						</label>
 						<select
 							bind:value={form.campaign_id}
@@ -185,14 +185,14 @@
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'অ্যাড সেট' : 'Ad Set'}
+							{t('ad_set')}
 						</label>
 						<select
 							bind:value={form.ad_set_id}
 							class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
 						>
 							{#if filteredSets.length === 0}
-								<option value="">{isBn ? '-- কোনো অ্যাড সেট নেই --' : '-- No Ad Sets in this Campaign --'}</option>
+								<option value="">{t('no_ad_sets_in_this_campaign')}</option>
 							{:else}
 								{#each filteredSets as s}
 									<option value={s.id}>{s.name}</option>
@@ -205,12 +205,12 @@
 				<!-- Ad Name -->
 				<div class="space-y-1.5 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'বিজ্ঞাপনের নাম' : 'Ad Name'}
+						{t('ad_name')}
 					</label>
 					<input
 						type="text"
 						bind:value={form.name}
-						placeholder={isBn ? 'যেমন: কাচ্চি কম্বো হিরো ব্যানার' : 'e.g. Biryani Hero Banner #1'}
+						placeholder={t('eg_biryani_hero_banner_1')}
 						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
 					/>
 				</div>
@@ -218,7 +218,7 @@
 				<!-- Creative Format Selector -->
 				<div class="space-y-2 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'বিজ্ঞাপনের ফরম্যাট' : 'Ad Format'}
+						{t('ad_format')}
 					</label>
 					<div class="grid grid-cols-3 gap-2.5">
 						{#each [
@@ -242,7 +242,7 @@
 				<!-- Media Image URL -->
 				<div class="space-y-1.5 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'ব্যানার ইমেজ লিংক (Media URL)' : 'Banner Image URL'}
+						{t('banner_image_url')}
 					</label>
 					<input
 						type="url"
@@ -251,7 +251,7 @@
 						class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
 					/>
 					<p class="text-[11px] text-slate-400">
-						{isBn ? 'সুপারিশকৃত সাইজ: ১২০০x৬২৮ পিক্সেল (১৬:৯ ব্যানার) অথবা স্কয়ার ১০৮০x১০৮০।' : 'Recommended: 1200x628 banner or 1080x1080 square'}
+						{t('recommended_1200x628_banner_or_1080x1080_square')}
 					</p>
 				</div>
 
@@ -259,24 +259,24 @@
 				<div class="space-y-4 pt-2 border-t border-slate-100">
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'প্রধান শিরোনাম (Primary Headline)' : 'Headline'}
+							{t('headline')}
 						</label>
 						<input
 							type="text"
 							bind:value={form.headline}
-							placeholder={isBn ? 'যেমন: উইকেন্ড ধামাকা ২৫% অফ!' : 'e.g. 25% Off This Weekend!'}
+							placeholder={t('eg_25_off_this_weekend')}
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
 						/>
 					</div>
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'বিস্তারিত অফার টেক্সট (Body Copy)' : 'Body Description'}
+							{t('body_description')}
 						</label>
 						<textarea
 							rows="3"
 							bind:value={form.body}
-							placeholder={isBn ? 'অফারের আকর্ষণীয় বিবরণ লিখুন...' : 'Describe your tempting offer...'}
+							placeholder={t('describe_your_tempting_offer')}
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all resize-none"
 						></textarea>
 					</div>
@@ -286,7 +286,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'কল-টু-অ্যাকশন (CTA)' : 'Call To Action'}
+							{t('call_to_action')}
 						</label>
 						<select
 							bind:value={form.cta_text}
@@ -301,7 +301,7 @@
 
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{isBn ? 'ল্যান্ডিং লিংক (Target URL)' : 'Destination URL'}
+							{t('destination_url')}
 						</label>
 						<input
 							type="text"
@@ -319,14 +319,14 @@
 					href="/admin/ads"
 					class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
 				>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</a>
 				<Button
 					type="submit"
 					disabled={saving}
 					class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 				>
-					{saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'বিজ্ঞাপন প্রকাশ করুন' : 'Publish Ad')}
+					{saving ? (t('saving')) : (t('publish_ad'))}
 				</Button>
 			</div>
 		</div>
@@ -336,7 +336,7 @@
 			<div class="text-center mb-3">
 				<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
 					<Smartphone class="w-3.5 h-3.5 text-indigo-600" />
-					<span>{isBn ? 'কাস্টমার অ্যাপ লাইভ প্রিভিউ' : 'Live Customer App Mockup'}</span>
+					<span>{t('live_customer_app_mockup')}</span>
 				</span>
 			</div>
 
@@ -362,7 +362,7 @@
 					<div class="flex-1 p-3 space-y-3 overflow-y-auto">
 						<!-- Simulated App Feed Item -->
 						<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-							{isBn ? 'আজকের বিশেষ আয়োজন' : 'Sponsored Feed'}
+							{t('sponsored_feed')}
 						</div>
 
 						<!-- THE LIVE AD CARD IN SIMULATOR -->
@@ -376,7 +376,7 @@
 									<span class="text-[11px] font-bold text-slate-800">KAZI SuperApp</span>
 								</div>
 								<span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-sm bg-slate-100 text-slate-500 font-mono">
-									{isBn ? 'স্পনসর্ড' : 'Sponsored'}
+									{t('sponsored')}
 								</span>
 							</div>
 
@@ -400,10 +400,10 @@
 							<!-- Copy & Headline -->
 							<div class="p-3 space-y-1.5">
 								<h4 class="text-xs font-black text-slate-900 leading-tight">
-									{form.headline || (isBn ? 'শিরোনাম লিখুন...' : 'Enter headline...')}
+									{form.headline || (t('enter_headline'))}
 								</h4>
 								<p class="text-[10px] text-slate-600 line-clamp-2 leading-relaxed">
-									{form.body || (isBn ? 'অফারের বিবরণ লিখুন...' : 'Enter description...')}
+									{form.body || (t('enter_description'))}
 								</p>
 
 								<!-- CTA Button -->

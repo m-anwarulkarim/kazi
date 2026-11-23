@@ -65,3 +65,8 @@ videoImgPcV3.mp4
 # DB backups
 backups/
 scratch/
+
+# Temporary and migration scripts
+analyze_*.py
+i18n_migrate*.py
+*google-services*.json

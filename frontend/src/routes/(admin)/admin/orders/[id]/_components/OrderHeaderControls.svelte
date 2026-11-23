@@ -157,7 +157,7 @@
 
 				{#if order && (order as any).archived}
 					<span class="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-500">
-						{i18n.isBangla ? "আর্কাইভে আছে" : "Archived"}
+						{t('archived')}
 					</span>
 				{:else if order}
 					<ArchiveAction

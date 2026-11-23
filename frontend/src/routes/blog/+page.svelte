@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -60,8 +60,8 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ব্লগ ও রেসিপি | KAZI' : 'Blog & Recipes | KAZI'}</title>
-	<meta name="description" content={isBn ? 'KAZI-র ফুড ব্লগ, রেসিপি ও খবর।' : 'Food stories, recipes and news from KAZI.'} />
+	<title>{t('blog_recipes_kazi')}</title>
+	<meta name="description" content={t('food_stories_recipes_and_news_from_kazi')} />
 </svelte:head>
 
 <div class="max-w-6xl mx-auto px-4 py-8 space-y-6">
@@ -70,9 +70,9 @@
 			<BookOpen class="w-6 h-6 text-[#00EB79]" />
 		</div>
 		<div>
-			<h1 class="text-2xl sm:text-3xl font-black tracking-tight">{isBn ? 'ব্লগ ও রেসিপি' : 'Blog & Recipes'}</h1>
+			<h1 class="text-2xl sm:text-3xl font-black tracking-tight">{t('blog_recipes')}</h1>
 			<p class="text-xs sm:text-sm text-white/80 mt-1">
-				{isBn ? 'খাবার, রেসিপি আর KAZI-র খবর এক জায়গায়' : 'Food stories, recipes and the latest from KAZI'}
+				{t('food_stories_recipes_and_the_latest_from_kazi')}
 			</p>
 		</div>
 	</div>
@@ -85,16 +85,16 @@
 		<Card class="rounded-3xl">
 			<CardContent class="p-12 text-center space-y-2">
 				<BookOpen class="w-12 h-12 text-slate-300 mx-auto" />
-				<h2 class="font-bold text-slate-800">{isBn ? 'ব্লগ শীঘ্রই আসছে' : 'Blog coming soon'}</h2>
-				<p class="text-xs text-slate-500">{isBn ? 'আমরা নতুন কিছু নিয়ে আসছি, চোখ রাখুন।' : 'We are cooking up something new. Stay tuned.'}</p>
+				<h2 class="font-bold text-slate-800">{t('blog_coming_soon')}</h2>
+				<p class="text-xs text-slate-500">{t('we_are_cooking_up_something_new_stay_tuned')}</p>
 			</CardContent>
 		</Card>
 	{:else if posts.length === 0}
 		<Card class="rounded-3xl">
 			<CardContent class="p-12 text-center space-y-2">
 				<BookOpen class="w-12 h-12 text-slate-300 mx-auto" />
-				<h2 class="font-bold text-slate-800">{isBn ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</h2>
-				<p class="text-xs text-slate-500">{isBn ? 'শীঘ্রই নতুন আর্টিকেল প্রকাশিত হবে।' : 'New articles will be published soon.'}</p>
+				<h2 class="font-bold text-slate-800">{t('no_posts_yet')}</h2>
+				<p class="text-xs text-slate-500">{t('new_articles_will_be_published_soon')}</p>
 			</CardContent>
 		</Card>
 	{:else}
@@ -112,7 +112,7 @@
 							{/if}
 							{#if post.is_featured}
 								<Badge class="absolute top-2.5 left-2.5 bg-amber-400 text-slate-900 border-0 text-[10px] font-bold">
-									{isBn ? 'ফিচার্ড' : 'Featured'}
+									{t('featured')}
 								</Badge>
 							{/if}
 						</div>
@@ -134,11 +134,11 @@
 		{#if totalPages > 1}
 			<div class="flex items-center justify-center gap-3 pt-2">
 				<Button variant="outline" disabled={page <= 1} onclick={() => loadPosts(page - 1)} class="rounded-xl text-xs font-bold">
-					{isBn ? 'আগের পেজ' : 'Previous'}
+					{t('admin_prev')}
 				</Button>
 				<span class="text-xs font-bold text-slate-600">{page} / {totalPages}</span>
 				<Button variant="outline" disabled={page >= totalPages} onclick={() => loadPosts(page + 1)} class="rounded-xl text-xs font-bold gap-1">
-					{isBn ? 'পরের পেজ' : 'Next'} <ArrowRight class="w-3.5 h-3.5" />
+					{t('next')} <ArrowRight class="w-3.5 h-3.5" />
 				</Button>
 			</div>
 		{/if}

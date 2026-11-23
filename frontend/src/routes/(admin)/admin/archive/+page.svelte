@@ -4,7 +4,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import ArchiveAction, { type ArchiveEntity } from '$lib/components/admin/ArchiveAction.svelte';
 	import { Archive, Search, Loader2, ShoppingBag, Car, Package, Store, Bike } from 'lucide-svelte';
@@ -30,11 +30,11 @@
 	const PAGE = 25;
 
 	const tabs = $derived([
-		{ id: 'order' as ArchiveEntity, label: bn ? 'অর্ডার' : 'Orders', icon: ShoppingBag },
-		{ id: 'ride' as ArchiveEntity, label: bn ? 'রাইড' : 'Rides', icon: Car },
-		{ id: 'parcel' as ArchiveEntity, label: bn ? 'পার্সেল' : 'Parcels', icon: Package },
-		{ id: 'merchant_application' as ArchiveEntity, label: bn ? 'মার্চেন্ট আবেদন' : 'Merchant applications', icon: Store },
-		{ id: 'rider_application' as ArchiveEntity, label: bn ? 'রাইডার আবেদন' : 'Rider applications', icon: Bike }
+		{ id: 'order' as ArchiveEntity, label: t('admin_nav_orders'), icon: ShoppingBag },
+		{ id: 'ride' as ArchiveEntity, label: t('rides'), icon: Car },
+		{ id: 'parcel' as ArchiveEntity, label: t('parcels_38'), icon: Package },
+		{ id: 'merchant_application' as ArchiveEntity, label: t('merchant_applications'), icon: Store },
+		{ id: 'rider_application' as ArchiveEntity, label: t('rider_applications'), icon: Bike }
 	]);
 
 	let type = $state<ArchiveEntity>('order');

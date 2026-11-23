@@ -169,7 +169,7 @@
 				if (copiedKey === key) copiedKey = null;
 			}, 1800);
 		} catch {
-			toast.error(i18n.isBangla ? 'কপি করা যায়নি' : 'Could not copy to clipboard');
+			toast.error(t('could_not_copy_to_clipboard'));
 		}
 	}
 
@@ -187,11 +187,11 @@
 	function sentimentLabel(sentiment: string): string {
 		switch (sentiment?.toLowerCase()) {
 			case 'positive':
-				return i18n.isBangla ? 'ইতিবাচক (Positive)' : 'Positive';
+				return t('positive');
 			case 'negative':
-				return i18n.isBangla ? 'নেতিবাচক (Negative)' : 'Negative';
+				return t('negative');
 			default:
-				return i18n.isBangla ? 'নিরপেক্ষ (Neutral)' : 'Neutral';
+				return t('neutral');
 		}
 	}
 
@@ -256,16 +256,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'AI উত্তর দিতে পারেনি' : 'AI could not generate a response')
+						(t('ai_could_not_generate_a_response'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla
-						? 'AI সার্ভারে যোগাযোগ করা যায়নি'
-						: 'Could not reach AI Copilot service'
+					t('could_not_reach_ai_copilot_service')
 				)
 			);
 		} finally {
@@ -280,7 +278,7 @@
 	async function generateMenuCopy(e: SubmitEvent) {
 		e.preventDefault();
 		if (!menuItemName.trim()) {
-			toast.error(i18n.isBangla ? 'ডিশের নাম লিখুন' : 'Please enter a dish name');
+			toast.error(t('please_enter_a_dish_name'));
 			return;
 		}
 		genLoading = true;
@@ -304,20 +302,20 @@
 					cached: res.data.cached
 				};
 				toast.success(
-					i18n.isBangla ? 'মেনু বিবরণ তৈরি হয়েছে!' : 'Appetizing menu copy generated!'
+					t('appetizing_menu_copy_generated')
 				);
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'মেনু বিবরণ তৈরি করা যায়নি' : 'Failed to generate menu copy')
+						(t('failed_to_generate_menu_copy'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'মেনু বিবরণ তৈরি ব্যর্থ হয়েছে' : 'Failed to generate menu copy'
+					t('failed_to_generate_menu_copy')
 				)
 			);
 		} finally {
@@ -342,7 +340,7 @@
 		e.preventDefault();
 		if (!reviewText.trim()) {
 			toast.error(
-				i18n.isBangla ? 'কাস্টমারের রিভিউ লিখুন' : 'Please enter or select a customer review'
+				t('please_enter_or_select_a_customer_review')
 			);
 			return;
 		}
@@ -367,20 +365,20 @@
 					cached: res.data.cached
 				};
 				toast.success(
-					i18n.isBangla ? 'রিভিউ রিপ্লাই তৈরি হয়েছে!' : 'Smart review reply drafted!'
+					t('smart_review_reply_drafted')
 				);
 			} else {
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'রিপ্লাই তৈরি করা যায়নি' : 'Failed to draft review reply')
+						(t('failed_to_draft_review_reply'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				extractErrMsg(
 					err,
-					i18n.isBangla ? 'রিপ্লাই তৈরি ব্যর্থ হয়েছে' : 'Failed to draft review reply'
+					t('failed_to_draft_review_reply')
 				)
 			);
 		} finally {
@@ -423,7 +421,7 @@
 					</div>
 					{#if copilotMetrics?.orders_today != null}
 						<span class="text-[11px] font-semibold text-slate-500">
-							{i18n.isBangla ? 'আজকের অর্ডার' : "Today's Orders"}:
+							{t('todays_orders')}:
 							<strong class="text-slate-800">{formatNumber(copilotMetrics.orders_today)}</strong>
 						</span>
 					{/if}
@@ -498,7 +496,7 @@
 					<div class="flex items-center flex-wrap gap-1.5 pt-1">
 						<span class="text-[11px] font-bold text-slate-500 inline-flex items-center gap-1 mr-1">
 							<Flame class="w-3.5 h-3.5 text-orange-500" />
-							{i18n.isBangla ? 'টপ আইটেম:' : 'Top Items:'}
+							{t('top_items')}
 						</span>
 						{#each copilotMetrics.top_items as item}
 							<span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
@@ -744,10 +742,10 @@
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
 							>
 								<option value="NON_VEG">
-									{i18n.isBangla ? 'নন-ভেজ (Non-Veg)' : 'Non-Veg'}
+									{t('non_veg')}
 								</option>
 								<option value="VEG">
-									{i18n.isBangla ? 'ভেজ (Veg)' : 'Veg'}
+									{t('veg_94')}
 								</option>
 							</select>
 						</div>
@@ -761,9 +759,9 @@
 								bind:value={menuSpicyLevel}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"
 							>
-								<option value="mild">{i18n.isBangla ? 'কম ঝাল (Mild)' : 'Mild'}</option>
-								<option value="medium">{i18n.isBangla ? 'মাঝারি ঝাল (Medium)' : 'Medium'}</option>
-								<option value="hot">{i18n.isBangla ? 'বেশি ঝাল (Hot)' : 'Hot & Spicy'}</option>
+								<option value="mild">{t('mild')}</option>
+								<option value="medium">{t('medium')}</option>
+								<option value="hot">{t('hot_spicy')}</option>
 							</select>
 						</div>
 					</div>
@@ -883,11 +881,11 @@
 								bind:value={reviewRating}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
 							>
-								<option value={5}>⭐ {formatNumber(5)} {i18n.isBangla ? 'স্টার' : 'Stars'}</option>
-								<option value={4}>⭐ {formatNumber(4)} {i18n.isBangla ? 'স্টার' : 'Stars'}</option>
-								<option value={3}>⭐ {formatNumber(3)} {i18n.isBangla ? 'স্টার' : 'Stars'}</option>
-								<option value={2}>⭐ {formatNumber(2)} {i18n.isBangla ? 'স্টার' : 'Stars'}</option>
-								<option value={1}>⭐ {formatNumber(1)} {i18n.isBangla ? 'স্টার' : 'Star'}</option>
+								<option value={5}>⭐ {formatNumber(5)} {t('stars')}</option>
+								<option value={4}>⭐ {formatNumber(4)} {t('stars')}</option>
+								<option value={3}>⭐ {formatNumber(3)} {t('stars')}</option>
+								<option value={2}>⭐ {formatNumber(2)} {t('stars')}</option>
+								<option value={1}>⭐ {formatNumber(1)} {t('star')}</option>
 							</select>
 						</div>
 

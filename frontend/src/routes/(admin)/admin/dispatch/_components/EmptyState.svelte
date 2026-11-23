@@ -4,7 +4,7 @@
 	import { STATUS_CHIPS } from '../_lib/types';
 	import { formatDigits } from '../_lib/helpers';
 	import type { StatusFilter, VerticalTab } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -49,7 +49,7 @@
 		{#if searchQuery.trim()}
 			{isBn ? `"${searchQuery}" এর জন্য কোনো ${NOUN[kind].bn} পাওয়া যায়নি` : `No ${NOUN[kind].en} found matching "${searchQuery}"`}
 		{:else if statusFilter === 'unassigned'}
-			{isBn ? 'চমৎকার! রাইডারের অপেক্ষায় কিছু নেই।' : 'All clear! Nothing is waiting for a rider.'}
+			{t('all_clear_nothing_is_waiting_for_a_rider')}
 		{:else if statusFilter !== 'all'}
 			{isBn ? `"${filterLabel}" ফিল্টারে কোনো ${NOUN[kind].bn} নেই` : `No ${NOUN[kind].en} under "${filterLabel}"`}
 		{:else}
@@ -58,7 +58,7 @@
 	</p>
 	{#if searchQuery.trim() && others.length > 0}
 		<div class="inline-flex flex-wrap items-center justify-center gap-2 p-3 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/30 text-[#5B4DFF] dark:text-indigo-400 text-xs">
-			<span>{isBn ? 'অন্যান্য সেকশনে ফলাফল পাওয়া গেছে:' : 'Matches found in other sections:'}</span>
+			<span>{t('matches_found_in_other_sections')}</span>
 			{#each others as k (k)}
 				{@const Icon = icons[k]}
 				<button
@@ -78,12 +78,12 @@
 	<div class="flex items-center justify-center gap-2 pt-1">
 		{#if searchQuery.trim()}
 			<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold cursor-pointer" onclick={() => (searchQuery = '')}>
-				<X class="w-3.5 h-3.5 mr-1" />{isBn ? 'সার্চ মুছুন' : 'Clear search'}
+				<X class="w-3.5 h-3.5 mr-1" />{t('clear_search')}
 			</Button>
 		{/if}
 		{#if statusFilter !== 'all'}
 			<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold cursor-pointer" onclick={() => (statusFilter = 'all')}>
-				{isBn ? 'সব স্ট্যাটাস দেখুন' : 'Show all statuses'}
+				{t('show_all_statuses')}
 			</Button>
 		{/if}
 	</div>

@@ -2,7 +2,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { History, Loader2, Clock } from 'lucide-svelte';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { tr } from '../../_lib/format';
 	import { reasonBadgeClass, reasonLabel, type StockLog } from '../shared';
 
@@ -37,7 +37,7 @@
 		<Dialog.Header class="p-5 pb-3 border-b border-slate-100">
 			<Dialog.Title class="text-sm font-black text-slate-900 flex items-center gap-2">
 				<History class="w-4 h-4 text-[#5B4DFF]" />
-				<span>{tr('Stock change history', 'স্টক পরিবর্তনের ইতিহাস')}</span>
+				<span>{t('stock_change_history')}</span>
 			</Dialog.Title>
 			{#if productName}
 				<Dialog.Description class="text-xs font-bold text-[#5B4DFF] pt-0.5">
@@ -50,11 +50,11 @@
 			{#if loading}
 				<div class="p-8 flex items-center justify-center gap-2 text-xs text-slate-500">
 					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-					<span>{tr('Loading...', 'লোড হচ্ছে...')}</span>
+					<span>{t('loading')}</span>
 				</div>
 			{:else if logs.length === 0}
 				<div class="p-8 text-center text-xs text-slate-400">
-					{tr('No stock changes recorded for this product yet', 'এই প্রোডাক্টের এখনো কোনো স্টক লগ নেই')}
+					{t('no_stock_changes_recorded_for_this_product_yet')}
 				</div>
 			{:else}
 				{#each logs as log (log.id)}

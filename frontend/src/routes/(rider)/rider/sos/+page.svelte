@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -46,31 +46,31 @@
 	const SOS_TYPES = $derived([
 		{
 			value: 'emergency',
-			label: i18n.isBangla ? 'জরুরি বিপদ' : 'Emergency',
+			label: t('emergency'),
 			icon: AlertTriangle,
 			color: 'bg-rose-500'
 		},
 		{
 			value: 'accident',
-			label: i18n.isBangla ? 'দুর্ঘটনা' : 'Accident',
+			label: t('accident'),
 			icon: Car,
 			color: 'bg-orange-500'
 		},
 		{
 			value: 'harassment',
-			label: i18n.isBangla ? 'হয়রানি' : 'Harassment',
+			label: t('harassment'),
 			icon: UserX,
 			color: 'bg-purple-500'
 		},
 		{
 			value: 'vehicle_breakdown',
-			label: i18n.isBangla ? 'গাড়ি নষ্ট' : 'Vehicle Breakdown',
+			label: t('vehicle_breakdown'),
 			icon: Wrench,
 			color: 'bg-amber-500'
 		},
 		{
 			value: 'other',
-			label: i18n.isBangla ? 'অন্যান্য' : 'Other',
+			label: t('other'),
 			icon: HelpCircle,
 			color: 'bg-slate-500'
 		}
@@ -106,7 +106,7 @@
 						lat: activeSOS.latitude,
 						lng: activeSOS.longitude,
 						kind: 'hot',
-						label: i18n.isBangla ? 'SOS লোকেশন' : 'SOS Broadcast Pin'
+						label: t('sos_broadcast_pin')
 					}
 				]
 			: effectivePos
@@ -116,7 +116,7 @@
 							lat: effectivePos[0],
 							lng: effectivePos[1],
 							kind: 'rider',
-							label: i18n.isBangla ? 'আপনার অবস্থান' : 'Your Location'
+							label: t('your_location')
 						}
 					]
 				: []
@@ -131,13 +131,13 @@
 		const bn = i18n.isBangla;
 		switch (status) {
 			case 'active':
-				return { text: bn ? 'সক্রিয়' : 'Active', cls: 'bg-rose-100 text-rose-700 border-rose-200' };
+				return { text: t('pm_active'), cls: 'bg-rose-100 text-rose-700 border-rose-200' };
 			case 'acknowledged':
-				return { text: bn ? 'টিম গ্রহণ করেছে' : 'Acknowledged', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+				return { text: t('acknowledged'), cls: 'bg-amber-100 text-amber-800 border-amber-200' };
 			case 'resolved':
-				return { text: bn ? 'সমাধান সম্পন্ন' : 'Resolved', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+				return { text: t('resolved'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'false_alarm':
-				return { text: bn ? 'ভুল সংকেত' : 'False Alarm', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+				return { text: t('false_alarm'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 			default:
 				return { text: status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 		}
@@ -184,8 +184,8 @@
 			if (res.success) {
 				toast.success(
 					targetStatus === 'false_alarm'
-						? i18n.isBangla ? 'অ্যালার্ট ভুল সংকেত হিসেবে বন্ধ করা হয়েছে' : 'SOS marked as false alarm and closed'
-						: i18n.isBangla ? 'জরুরি অ্যালার্ট সফলভাবে সমাধান ও বন্ধ করা হয়েছে' : 'SOS alert resolved and closed'
+						? t('sos_marked_as_false_alarm_and_closed')
+						: t('sos_alert_resolved_and_closed')
 				);
 				activeSOS = null;
 				selectedType = '';
@@ -196,12 +196,12 @@
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'অ্যালার্ট বন্ধ করা সম্ভব হয়নি' : 'Failed to close SOS alert')
+						(t('failed_to_close_sos_alert'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla ? 'সার্ভারে যোগাযোগ ব্যর্থ হয়েছে' : 'Server connection error'
+				t('server_connection_error')
 			);
 		} finally {
 			resolving = false;
@@ -228,9 +228,7 @@
 	async function triggerSOS() {
 		if (!selectedType) {
 			toast.error(
-				i18n.isBangla
-					? 'জরুরি অবস্থার ধরন নির্বাচন করুন'
-					: 'Please select an emergency type'
+				t('please_select_an_emergency_type')
 			);
 			return;
 		}
@@ -240,9 +238,7 @@
 		if (!coords) {
 			triggering = false;
 			toast.error(
-				i18n.isBangla
-					? 'GPS লোকেশন পাওয়া যায়নি — অনুগ্রহ করে ব্রাউজারে লোকেশন পারমিশন চালু করুন'
-					: 'Unable to determine GPS location — please enable browser location permission'
+				t('unable_to_determine_gps_location_please_enable_bro')
 			);
 			return;
 		}
@@ -258,20 +254,18 @@
 				activeSOS = res.data;
 				confirmingTrigger = false;
 				toast.success(
-					i18n.isBangla
-						? 'জরুরি সংকেত পাঠানো হয়েছে! সাহায্য আসছে।'
-						: 'SOS alert sent! Help is on the way.'
+					t('sos_alert_sent_help_is_on_the_way')
 				);
 				await loadAll(true);
 			} else {
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'সংকেত পাঠাতে ব্যর্থ' : 'Failed to send SOS alert')
+						(t('failed_to_send_sos_alert'))
 				);
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে সমস্যা হয়েছে' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			triggering = false;
 		}
@@ -302,7 +296,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'জরুরি সহায়তা' : 'SOS Emergency'} | KAZI Rider</title>
+	<title>{t('sos_emergency')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl">
@@ -311,23 +305,21 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 				<ShieldAlert class="w-6 h-6 text-rose-600" />
-				<span>{i18n.isBangla ? 'জরুরি সহায়তা (SOS)' : 'SOS Emergency Assistance'}</span>
+				<span>{t('sos_emergency_assistance')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'বিপদে পড়লে তাৎক্ষণিক সাহায্যের জন্য লাইভ লোকেশনসহ জরুরি সংকেত পাঠান'
-					: 'Broadcast an instant SOS alert with your live GPS location to our safety dispatch team'}
+				{t('broadcast_an_instant_sos_alert_with_your_live_gps')}
 			</p>
 		</div>
 		{#if gpsPos}
 			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold self-start sm:self-auto">
 				<Compass class="w-3.5 h-3.5 mr-1" />
-				{i18n.isBangla ? 'লাইভ GPS সংযুক্ত' : 'Live GPS Locked'}
+				{t('live_gps_locked')}
 			</Badge>
 		{:else if effectivePos}
 			<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-xs font-bold self-start sm:self-auto">
 				<Compass class="w-3.5 h-3.5 mr-1" />
-				{i18n.isBangla ? 'সর্বশেষ সংরক্ষিত GPS' : 'Last Known GPS'}
+				{t('last_known_gps')}
 			</Badge>
 		{/if}
 	</div>
@@ -343,18 +335,14 @@
 				<ShieldAlert class="w-14 h-14 text-rose-500 mx-auto animate-pulse" />
 				<div class="flex items-center justify-center gap-2">
 					<h2 class="text-lg font-black text-rose-900">
-						{i18n.isBangla ? 'জরুরি সংকেত সক্রিয় আছে' : 'SOS Alert Active'}
+						{t('sos_alert_active')}
 					</h2>
 					<Badge class="text-xs font-bold {st.cls}">{st.text}</Badge>
 				</div>
 				<p class="text-xs text-rose-700 max-w-lg mx-auto">
 					{activeSOS.status === 'acknowledged'
-						? i18n.isBangla
-							? 'নিরাপত্তা টিম আপনার সংকেত গ্রহণ করেছে এবং যোগাযোগ করছে। নিরাপদ স্থানে থাকুন।'
-							: 'Our safety dispatch team has acknowledged your alert and is reaching out. Stay in a safe spot.'
-						: i18n.isBangla
-							? 'কন্ট্রোল রুম ও ইমার্জেন্সি রেসপন্স টিম আপনার লোকেশন ট্র্যাক করছে। দয়া করে নিরাপদ স্থানে অবস্থান করুন।'
-							: 'Our safety control room and emergency response team are tracking your location. Please stay in a safe spot.'}
+						? t('our_safety_dispatch_team_has_acknowledged_your_ale')
+						: t('our_safety_control_room_and_emergency_response_tea')}
 				</p>
 
 				<div class="flex flex-wrap items-center justify-center gap-3 text-xs text-rose-700 font-semibold pt-1">
@@ -387,14 +375,14 @@
 				<a href="tel:999" class="w-full sm:w-auto">
 					<Button class="bg-rose-600 hover:bg-rose-700 text-white w-full sm:w-auto px-6 h-11 rounded-xl text-xs font-bold cursor-pointer">
 						<Phone class="w-4 h-4 mr-2" />
-						{i18n.isBangla ? '৯৯৯ এ কল করুন' : 'Call 999'}
+						{t('call_999')}
 					</Button>
 				</a>
 				{#if safetyProfile?.sos_contact_phone}
 					<a href="tel:{safetyProfile.sos_contact_phone}" class="w-full sm:w-auto">
 						<Button variant="outline" class="border-rose-200 bg-white hover:bg-rose-100 text-rose-800 w-full sm:w-auto px-5 h-11 rounded-xl text-xs font-bold cursor-pointer">
 							<Phone class="w-4 h-4 mr-2" />
-							{safetyProfile.sos_contact_name || (i18n.isBangla ? 'জরুরি কন্টাক্ট' : 'Emergency Contact')}
+							{safetyProfile.sos_contact_name || (t('emergency_contact'))}
 						</Button>
 					</a>
 				{/if}
@@ -406,8 +394,8 @@
 				>
 					<CheckCircle2 class="w-4 h-4 mr-2 text-emerald-600" />
 					{resolving
-						? i18n.isBangla ? 'বন্ধ করা হচ্ছে...' : 'Closing...'
-						: i18n.isBangla ? 'আমি এখন নিরাপদ' : 'I Am Safe Now'}
+						? t('closing')
+						: t('i_am_safe_now')}
 				</Button>
 				<Button
 					variant="ghost"
@@ -416,7 +404,7 @@
 					disabled={resolving}
 				>
 					<XCircle class="w-4 h-4 mr-1.5" />
-					{i18n.isBangla ? 'ভুল সংকেত' : 'False Alarm'}
+					{t('false_alarm')}
 				</Button>
 			</div>
 		</div>
@@ -425,7 +413,7 @@
 			<!-- SOS Trigger Form -->
 			<div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5 shadow-xs">
 				<h2 class="text-base font-bold text-slate-900">
-					{i18n.isBangla ? 'জরুরি অবস্থার ধরন নির্বাচন করুন' : 'Select Emergency Type'}
+					{t('select_emergency_type')}
 				</h2>
 
 				<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -451,25 +439,21 @@
 
 				<div class="space-y-1.5">
 					<label for="sos_desc" class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? 'বিস্তারিত (ঐচ্ছিক)' : 'Details (Optional)'}
+						{t('details_optional')}
 					</label>
 					<textarea
 						id="sos_desc"
 						bind:value={description}
 						class="w-full px-3 py-2 rounded-xl border border-slate-200/80 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-rose-300"
 						rows="3"
-						placeholder={i18n.isBangla
-							? 'কি ঘটেছে সংক্ষেপে লিখুন...'
-							: 'Briefly describe what happened...'}
+						placeholder={t('briefly_describe_what_happened')}
 					></textarea>
 				</div>
 
 				{#if confirmingTrigger}
 					<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-3">
 						<p class="text-xs font-bold text-rose-900">
-							{i18n.isBangla
-								? 'আপনি কি নিশ্চিত যে লাইভ লোকেশনসহ জরুরি SOS সংকেত পাঠাতে চান?'
-								: 'Confirm sending a live SOS emergency alert with your current GPS coordinates?'}
+							{t('confirm_sending_a_live_sos_emergency_alert_with_yo')}
 						</p>
 						<div class="flex items-center gap-2">
 							<Button
@@ -482,7 +466,7 @@
 								{:else}
 									<ShieldAlert class="w-4 h-4 mr-2" />
 								{/if}
-								{i18n.isBangla ? 'হ্যাঁ, এখনই SOS পাঠান' : 'Yes, Send SOS Now'}
+								{t('yes_send_sos_now')}
 							</Button>
 							<Button
 								variant="outline"
@@ -490,7 +474,7 @@
 								disabled={triggering}
 								class="h-11 rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer"
 							>
-								{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+								{t('cancel')}
 							</Button>
 						</div>
 					</div>
@@ -499,9 +483,7 @@
 						onclick={() => {
 							if (!selectedType) {
 								toast.error(
-									i18n.isBangla
-										? 'জরুরি অবস্থার ধরন নির্বাচন করুন'
-										: 'Please select an emergency type'
+									t('please_select_an_emergency_type')
 								);
 								return;
 							}
@@ -511,7 +493,7 @@
 						disabled={!selectedType}
 					>
 						<ShieldAlert class="w-5 h-5 mr-2" />
-						{i18n.isBangla ? 'জরুরি সংকেত পাঠান' : 'Send SOS Alert'}
+						{t('send_sos_alert')}
 					</Button>
 				{/if}
 			</div>
@@ -522,34 +504,32 @@
 					<div class="flex items-center justify-between">
 						<h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
 							<UserCheck class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{i18n.isBangla ? 'ব্যক্তিগত জরুরি কন্টাক্ট' : 'Personal Emergency Contact'}</span>
+							<span>{t('personal_emergency_contact_142')}</span>
 						</h3>
 						<a href="/rider/profile" class="text-[11px] font-bold text-[#5B4DFF] hover:underline">
-							{i18n.isBangla ? 'সম্পাদনা' : 'Edit'}
+							{t('edit')}
 						</a>
 					</div>
 					{#if safetyProfile?.sos_contact_phone}
 						<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
 							<p class="text-sm font-bold text-slate-900">
-								{safetyProfile.sos_contact_name || (i18n.isBangla ? 'জরুরি ব্যক্তি' : 'Emergency Contact')}
+								{safetyProfile.sos_contact_name || (t('emergency_contact'))}
 							</p>
 							<p class="text-xs font-mono text-slate-600">{safetyProfile.sos_contact_phone}</p>
 						</div>
 						<a href="tel:{safetyProfile.sos_contact_phone}" class="block">
 							<Button variant="outline" size="sm" class="w-full rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer">
 								<Phone class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-								{i18n.isBangla ? 'এখনই কল করুন' : 'Call Emergency Contact'}
+								{t('call_emergency_contact')}
 							</Button>
 						</a>
 					{:else}
 						<p class="text-xs text-slate-500">
-							{i18n.isBangla
-								? 'এখনও কোনো জরুরি কন্টাক্ট যোগ করা হয়নি। প্রোফাইল থেকে একজন বিশ্বস্ত ব্যক্তির নম্বর যুক্ত করুন।'
-								: 'No emergency contact saved yet. Add a trusted contact in Rider Profile for instant SOS notifications.'}
+							{t('no_emergency_contact_saved_yet_add_a_trusted_conta')}
 						</p>
 						<a href="/rider/profile" class="block">
 							<Button variant="outline" size="sm" class="w-full rounded-xl border-slate-200/80 text-xs font-bold cursor-pointer">
-								{i18n.isBangla ? 'জরুরি কন্টাক্ট যোগ করুন' : 'Add Emergency Contact'}
+								{t('add_emergency_contact')}
 							</Button>
 						</a>
 					{/if}
@@ -559,26 +539,26 @@
 					<div class="flex items-center gap-2">
 						<AlertTriangle class="w-4 h-4 text-amber-600 shrink-0" />
 						<p class="text-xs font-black text-amber-900 uppercase tracking-wider">
-							{i18n.isBangla ? 'জরুরি হটলাইন নম্বর' : 'Emergency Hotlines'}
+							{t('emergency_hotlines')}
 						</p>
 					</div>
 					<div class="space-y-1.5 text-xs text-amber-800">
 						<p class="flex items-center justify-between">
-							<span>{i18n.isBangla ? 'জাতীয় জরুরি সেবা' : 'National Emergency'}</span>
+							<span>{t('national_emergency')}</span>
 							<a href="tel:999" class="font-mono font-black underline">
-								{i18n.isBangla ? '৯৯৯' : '999'}
+								{t('999')}
 							</a>
 						</p>
 						<p class="flex items-center justify-between">
-							<span>{i18n.isBangla ? 'ফায়ার সার্ভিস' : 'Fire Service'}</span>
+							<span>{t('fire_service')}</span>
 							<a href="tel:16163" class="font-mono font-black underline">
-								{i18n.isBangla ? '১৬১৬৩' : '16163'}
+								{t('16163')}
 							</a>
 						</p>
 						<p class="flex items-center justify-between">
-							<span>{i18n.isBangla ? 'কাজী রাইডার সাপোর্ট' : 'KAZI Rider Support'}</span>
+							<span>{t('kazi_rider_support')}</span>
 							<a href="tel:16216" class="font-mono font-black underline">
-								{i18n.isBangla ? '১৬২১৬' : '16216'}
+								{t('16216')}
 							</a>
 						</p>
 					</div>
@@ -592,16 +572,16 @@
 		<div class="flex items-center justify-between">
 			<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
 				<History class="w-4 h-4 text-rose-500" />
-				<span>{i18n.isBangla ? 'নিরাপত্তা ইভেন্ট হিস্ট্রি' : 'Safety Incident History'}</span>
+				<span>{t('safety_incident_history')}</span>
 			</h2>
 			<span class="text-[11px] font-semibold text-slate-400">
-				{formatNumber(sosHistory.length)} {i18n.isBangla ? 'টি রেকর্ড' : 'records'}
+				{formatNumber(sosHistory.length)} {t('records')}
 			</span>
 		</div>
 
 		{#if sosHistory.length === 0}
 			<p class="text-xs text-slate-500 py-4 text-center">
-				{i18n.isBangla ? 'কোনো পূর্ববর্তী SOS রেকর্ড নেই — নিরাপদে রাইড করুন!' : 'No past SOS incidents recorded — ride safe!'}
+				{t('no_past_sos_incidents_recorded_ride_safe')}
 			</p>
 		{:else}
 			<div class="divide-y divide-slate-100">

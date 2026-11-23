@@ -4,7 +4,7 @@
 	import { normalizeStatus } from '$lib/utils';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { calculateDistanceKm, formatDistanceLabel, getDeliveryEstimate } from '$lib/utils/delivery-eta';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -162,7 +162,7 @@
 						lat: gpsPos[0],
 						lng: gpsPos[1],
 						kind: 'rider' as const,
-						label: i18n.isBangla ? 'আপনার অবস্থান' : 'Your Location'
+						label: t('your_location')
 					}
 				]
 			: []),
@@ -274,10 +274,10 @@
 						code: o.order_number,
 						status: norm,
 						isPickedUp: norm === 'PICKED_UP',
-						pickupLabel: o.merchant?.business_name || (i18n.isBangla ? 'রেস্তোরাঁ পিকআপ' : 'Restaurant Pickup'),
+						pickupLabel: o.merchant?.business_name || (t('restaurant_pickup_135')),
 						pickupAddress: o.merchant?.full_address || '',
 						pickupCoord: validCoord(o.merchant?.location?.lat, o.merchant?.location?.lng),
-						dropLabel: i18n.isBangla ? 'কাস্টমার ড্রপ-অফ' : 'Customer Drop-off',
+						dropLabel: t('customer_dropoff'),
 						dropAddress: o.delivery_address || '',
 						dropCoord: validCoord(o.delivery_location?.lat, o.delivery_location?.lng),
 						deliveryPhotoUrl: o.delivery_photo_url
@@ -293,10 +293,10 @@
 						code: p.tracking_code,
 						status: p.status,
 						isPickedUp: p.status === 'picked_up' || p.status === 'in_transit',
-						pickupLabel: p.sender_name || (i18n.isBangla ? 'পার্সেল পিকআপ' : 'Parcel Pickup'),
+						pickupLabel: p.sender_name || (t('parcel_pickup')),
 						pickupAddress: p.pickup_address || '',
 						pickupCoord: validCoord(p.pickup_lat, p.pickup_lng),
-						dropLabel: p.receiver_name || (i18n.isBangla ? 'প্রাপকের ঠিকানা' : 'Recipient Drop-off'),
+						dropLabel: p.receiver_name || (t('recipient_dropoff')),
 						dropAddress: p.dropoff_address || '',
 						dropCoord: validCoord(p.dropoff_lat, p.dropoff_lng)
 					});
@@ -310,7 +310,7 @@
 				null;
 			await refreshETA(current);
 		} catch {
-			toast.error(i18n.isBangla ? 'নেভিগেশন তথ্য লোড করা যায়নি' : 'Failed to load navigation data');
+			toast.error(t('failed_to_load_navigation_data'));
 		} finally {
 			loading = false;
 		}
@@ -325,9 +325,7 @@
 	async function fetchAIRouteAdvice() {
 		if (!activeJob) {
 			toast.info(
-				i18n.isBangla
-					? 'রুট পরামর্শ পেতে প্রথমে একটি সক্রিয় অর্ডার গ্রহণ করুন'
-					: 'Accept an active delivery first to get tailored route advice'
+				t('accept_an_active_delivery_first_to_get_tailored_ro')
 			);
 			return;
 		}
@@ -346,10 +344,10 @@
 			if (res.success && res.data) {
 				routeAdvice = res.data;
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'এআই রুট পরামর্শ লোড করা যায়নি' : 'Failed to load AI route advice'));
+				toast.error(res.message || res.error || (t('failed_to_load_ai_route_advice')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'এআই রুট পরামর্শ লোড করা যায়নি' : 'Failed to load AI route advice');
+			toast.error(t('failed_to_load_ai_route_advice'));
 		} finally {
 			loadingAdvice = false;
 		}
@@ -365,7 +363,7 @@
 			fd.append('file', file);
 			const upRes = await api.upload<{ url: string }>('/upload?folder=deliveries', fd);
 			if (!upRes.success || !upRes.data?.url) {
-				toast.error(upRes.message || upRes.error || (i18n.isBangla ? 'ফটো আপলোড ব্যর্থ হয়েছে' : 'Photo upload failed'));
+				toast.error(upRes.message || upRes.error || (t('photo_upload_failed')));
 				return;
 			}
 			const saveRes = await api.post(`/orders/${activeJob.id}/photo`, { photo_url: upRes.data.url });
@@ -375,12 +373,12 @@
 						? { ...j, deliveryPhotoUrl: upRes.data!.url }
 						: j
 				);
-				toast.success(i18n.isBangla ? 'ডেলিভারি প্রুফ ফটো সফলভাবে সংরক্ষিত হয়েছে!' : 'Delivery proof photo saved!');
+				toast.success(t('delivery_proof_photo_saved'));
 			} else {
-				toast.error(saveRes.message || saveRes.error || (i18n.isBangla ? 'প্রুফ সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save delivery proof'));
+				toast.error(saveRes.message || saveRes.error || (t('failed_to_save_delivery_proof')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ফটো আপলোড করা যায়নি' : 'Photo upload failed');
+			toast.error(t('photo_upload_failed'));
 		} finally {
 			uploadingPhoto = false;
 			input.value = '';
@@ -437,7 +435,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'লাইভ নেভিগেশন' : 'Live Navigation'} | KAZI Rider</title>
+	<title>{t('live_navigation')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="space-y-5 max-w-5xl mx-auto">
@@ -446,19 +444,17 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 				<Navigation class="w-6 h-6 text-emerald-600" />
-				<span>{i18n.isBangla ? 'লাইভ নেভিগেশন ও রুট গাইড' : 'Live Navigation & Route Guide'}</span>
+				<span>{t('live_navigation_route_guide')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'পিকআপ থেকে ড্রপ-অফ পর্যন্ত রিয়েল-টাইম রুট, ট্রাফিক সময় এবং ডেলিভারি প্রুফ'
-					: 'Real-time pickup to drop-off routing, live traffic ETA & delivery proof'}
+				{t('realtime_pickup_to_dropoff_routing_live_traffic_et')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
 			{#if gpsPos}
 				<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-bold">
 					<Compass class="w-3.5 h-3.5 mr-1" />
-					{i18n.isBangla ? 'GPS সক্রিয়' : 'Live GPS'}
+					{t('live_gps')}
 				</Badge>
 			{/if}
 			{#if activeJob}
@@ -474,7 +470,7 @@
 					{:else}
 						<Sparkles class="w-3.5 h-3.5 mr-1.5 text-violet-600" />
 					{/if}
-					{i18n.isBangla ? 'এআই রুট টিপস' : 'AI Route Tips'}
+					{t('ai_route_tips')}
 				</Button>
 			{/if}
 			<Button
@@ -485,7 +481,7 @@
 				class="rounded-xl text-xs font-bold border-slate-200/80 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 		</div>
 	</div>
@@ -494,7 +490,7 @@
 	{#if jobs.length > 1}
 		<div class="flex items-center gap-2 flex-wrap">
 			<span class="text-xs font-bold text-slate-500">
-				{i18n.isBangla ? 'সক্রিয় ডেলিভারি নির্বাচন করুন:' : 'Select Active Delivery:'}
+				{t('select_active_delivery')}
 			</span>
 			{#each jobs as job}
 				{@const key = `${job.kind}:${job.id}`}
@@ -522,7 +518,7 @@
 			<CardContent class="py-16 text-center space-y-2">
 				<Loader2 class="w-7 h-7 animate-spin text-[#5B4DFF] mx-auto" />
 				<p class="text-xs font-semibold text-slate-500">
-					{i18n.isBangla ? 'সক্রিয় রুট লোড হচ্ছে...' : 'Loading active route...'}
+					{t('loading_active_route')}
 				</p>
 			</CardContent>
 		</Card>
@@ -535,12 +531,10 @@
 				</div>
 				<div class="space-y-1">
 					<h2 class="text-base font-black text-slate-900">
-						{i18n.isBangla ? 'নেভিগেট করার জন্য কোনো সক্রিয় ডেলিভারি নেই' : 'No Active Delivery to Navigate'}
+						{t('no_active_delivery_to_navigate')}
 					</h2>
 					<p class="text-xs text-slate-500 max-w-md mx-auto">
-						{i18n.isBangla
-							? 'কোনো ফুড বা পার্সেল অর্ডার গ্রহণ করলেই এখানে পিকআপ থেকে কাস্টমারের ঠিকানা পর্যন্ত লাইভ ম্যাপ ও ইটিএ দেখাবে।'
-							: 'Accept a food or parcel delivery from Active Runs to unlock live turn-by-turn routing, traffic ETA, and delivery proof upload.'}
+						{t('accept_a_food_or_parcel_delivery_from_active_runs')}
 					</p>
 				</div>
 				<div class="flex items-center justify-center gap-2.5 pt-1 flex-wrap">
@@ -549,14 +543,14 @@
 						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold shadow-xs transition-colors"
 					>
 						<Bike class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'অর্ডার গ্রহণ করুন' : 'Go to Active Runs'}
+						{t('go_to_active_runs')}
 					</a>
 					<a
 						href="/rider/heatmap"
 						class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
 					>
 						<Flame class="w-3.5 h-3.5 text-rose-500" />
-						{i18n.isBangla ? 'ডিমান্ড হিটম্যাপ দেখুন' : 'View Demand Heatmap'}
+						{t('view_demand_heatmap')}
 					</a>
 				</div>
 			</CardContent>
@@ -575,29 +569,29 @@
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 				<Card class="rounded-2xl border-emerald-200 bg-emerald-50/40">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-emerald-700 font-semibold">{i18n.isBangla ? 'সম্ভাব্য সময়' : 'Estimated ETA'}</p>
+						<p class="text-[11px] text-emerald-700 font-semibold">{t('estimated_eta')}</p>
 						<p class="text-xl font-black text-emerald-800 font-mono">
-							{formatNumber(liveEta?.minutes ?? eta.estimated_minutes)} {i18n.isBangla ? 'মিনিট' : 'min'}
+							{formatNumber(liveEta?.minutes ?? eta.estimated_minutes)} {t('min')}
 						</p>
 					</CardContent>
 				</Card>
 				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'রুট দূরত্ব' : 'Route Distance'}</p>
+						<p class="text-[11px] text-slate-500 font-semibold">{t('route_distance_136')}</p>
 						<p class="text-xl font-black text-slate-900 font-mono">
-							{liveEta ? liveEta.distanceText : `${formatNumber((eta.road_distance_km ?? 0).toFixed(1))} ${i18n.isBangla ? 'কিমি' : 'km'}`}
+							{liveEta ? liveEta.distanceText : `${formatNumber((eta.road_distance_km ?? 0).toFixed(1))} ${t('km')}`}
 						</p>
 					</CardContent>
 				</Card>
 				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'ট্রাফিক অবস্থা' : 'Traffic Status'}</p>
+						<p class="text-[11px] text-slate-500 font-semibold">{t('traffic_status')}</p>
 						<p class="text-sm font-black text-amber-600 mt-1">{trafficText(eta)}</p>
 					</CardContent>
 				</Card>
 				<Card class="rounded-2xl border-slate-200/80 bg-white">
 					<CardContent class="p-3.5">
-						<p class="text-[11px] text-slate-500 font-semibold">{i18n.isBangla ? 'পৌঁছানোর সময়' : 'Arrival Time'}</p>
+						<p class="text-[11px] text-slate-500 font-semibold">{t('arrival_time')}</p>
 						<p class="text-lg font-black text-violet-700 font-mono">{liveEta?.arrival ?? eta.arrival_time}</p>
 					</CardContent>
 				</Card>
@@ -622,7 +616,7 @@
 						{/if}
 						{#if routeAdvice.peak_window}
 							<p class="text-[11px] text-violet-600 font-semibold pt-0.5">
-								{i18n.isBangla ? 'পিক উইন্ডো:' : 'Peak Window:'} {routeAdvice.peak_window}
+								{t('peak_window')} {routeAdvice.peak_window}
 							</p>
 						{/if}
 					</div>
@@ -657,12 +651,12 @@
 							</Badge>
 							<Badge class={activeJob.isPickedUp ? 'bg-indigo-50 text-indigo-700 border-indigo-200 font-bold' : 'bg-amber-50 text-amber-700 border-amber-200 font-bold'}>
 								{activeJob.isPickedUp
-									? i18n.isBangla ? 'ডেলিভারি পর্যায়' : 'Drop-off Phase'
-									: i18n.isBangla ? 'পিকআপ পর্যায়' : 'Pickup Phase'}
+									? t('dropoff_phase')
+									: t('pickup_phase')}
 							</Badge>
 							{#if activeJob.deliveryPhotoUrl}
 								<Badge class="bg-violet-100 text-violet-700 border-violet-200 font-bold">
-									<CheckCircle2 class="w-3 h-3 mr-1" /> {i18n.isBangla ? 'প্রুফ যুক্ত' : 'Proof Attached'}
+									<CheckCircle2 class="w-3 h-3 mr-1" /> {t('proof_attached')}
 								</Badge>
 							{/if}
 						</div>
@@ -671,13 +665,13 @@
 							<p class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
 								<UtensilsCrossed class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
 								<span>
-									<b>{i18n.isBangla ? 'পিকআপ:' : 'Pickup:'}</b> {activeJob.pickupLabel}{activeJob.pickupAddress ? ` — ${activeJob.pickupAddress}` : ''}
+									<b>{t('pickup')}</b> {activeJob.pickupLabel}{activeJob.pickupAddress ? ` — ${activeJob.pickupAddress}` : ''}
 								</span>
 							</p>
 							<p class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
 								<MapPin class="w-4 h-4 text-emerald-600 shrink-0" />
 								<span>
-									{activeJob.dropAddress || (i18n.isBangla ? 'ঠিকানা নির্ধারিত নয়' : 'Address not specified')}
+									{activeJob.dropAddress || (t('address_not_specified'))}
 								</span>
 							</p>
 						</div>
@@ -705,8 +699,8 @@
 							>
 								<Camera class="w-3.5 h-3.5 mr-1.5" />
 								{uploadingPhoto
-									? i18n.isBangla ? 'আপলোড হচ্ছে...' : 'Uploading...'
-									: i18n.isBangla ? 'ডেলিভারি প্রুফ ছবি' : 'Delivery Proof Photo'}
+									? t('uploading')
+									: t('delivery_proof_photo')}
 							</Button>
 						{/if}
 						{#if !activeJob.isPickedUp && (activeJob.pickupCoord || activeJob.pickupAddress)}
@@ -717,7 +711,7 @@
 								class="rounded-xl border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-bold cursor-pointer"
 							>
 								<ExternalLink class="w-3.5 h-3.5 mr-1.5" />
-								{i18n.isBangla ? 'পিকআপ ম্যাপ' : 'Pickup Map'}
+								{t('pickup_map')}
 							</Button>
 						{/if}
 						<Button
@@ -726,7 +720,7 @@
 							class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
 						>
 							<ExternalLink class="w-3.5 h-3.5 mr-1.5" />
-							{i18n.isBangla ? 'গুগল ম্যাপস খুলুন' : 'Open Google Maps'}
+							{t('open_google_maps')}
 						</Button>
 					</div>
 				</div>
@@ -735,18 +729,18 @@
 					<div class="pt-3 border-t border-slate-100 flex items-center gap-3">
 						<img
 							src={activeJob.deliveryPhotoUrl}
-							alt={i18n.isBangla ? 'ডেলিভারি প্রুফ' : 'Delivery proof'}
+							alt={t('delivery_proof')}
 							class="w-16 h-16 rounded-xl object-cover border border-slate-200/80"
 						/>
 						<div class="text-xs">
-							<p class="font-bold text-slate-800">{i18n.isBangla ? 'সংরক্ষিত ডেলিভারি প্রুফ ফটো' : 'Saved Delivery Proof Photo'}</p>
+							<p class="font-bold text-slate-800">{t('saved_delivery_proof_photo')}</p>
 							<a
 								href={activeJob.deliveryPhotoUrl}
 								target="_blank"
 								rel="noopener noreferrer"
 								class="text-[11px] font-semibold text-[#5B4DFF] hover:underline"
 							>
-								{i18n.isBangla ? 'পূর্ণ ছবি দেখুন' : 'View full image'}
+								{t('view_full_image')}
 							</a>
 						</div>
 					</div>

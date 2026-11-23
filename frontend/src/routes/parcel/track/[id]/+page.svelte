@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -61,10 +61,10 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		if (!parcel) return [];
 		const list: MapMarker[] = [
 			...(Number(parcel.pickup_lat) && Number(parcel.pickup_lng)
-				? [{ id: 'p', lat: Number(parcel.pickup_lat), lng: Number(parcel.pickup_lng), kind: 'restaurant' as const, label: i18n.isBangla ? 'পিকআপ' : 'Pickup' }]
+				? [{ id: 'p', lat: Number(parcel.pickup_lat), lng: Number(parcel.pickup_lng), kind: 'restaurant' as const, label: t('otype_pickup') }]
 				: []),
 			...(Number(parcel.dropoff_lat) && Number(parcel.dropoff_lng)
-				? [{ id: 'd', lat: Number(parcel.dropoff_lat), lng: Number(parcel.dropoff_lng), kind: 'customer' as const, label: i18n.isBangla ? 'গন্তব্য' : 'Dropoff' }]
+				? [{ id: 'd', lat: Number(parcel.dropoff_lat), lng: Number(parcel.dropoff_lng), kind: 'customer' as const, label: t('dropoff') }]
 				: [])
 		];
 		if (parcel.driver_lat && parcel.driver_lng) {
@@ -73,7 +73,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				lat: Number(parcel.driver_lat),
 				lng: Number(parcel.driver_lng),
 				kind: 'rider',
-				label: parcel.driver_name || (i18n.isBangla ? 'আপনার রাইডার' : 'Your Rider')
+				label: parcel.driver_name || (t('your_rider_159'))
 			});
 		}
 		return list;
@@ -87,20 +87,20 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				parcel = res.data;
 				if (parcel.status && parcel.status !== prevStatus) {
 					const statusTitles: Record<string, string> = {
-						picked_up: i18n.isBangla ? 'পার্সেল সংগ্রহ করা হয়েছে 📦' : 'Parcel picked up 📦',
-						in_transit: i18n.isBangla ? 'পার্সেল রাস্তায় আছে 🚚' : 'Parcel in transit 🚚',
-						out_for_delivery: i18n.isBangla ? 'ডেলিভারির পথে 🛵' : 'Out for delivery 🛵',
-						delivered: i18n.isBangla ? 'পার্সেল ডেলিভার হয়েছে! 🎉' : 'Parcel delivered! 🎉',
-						cancelled: i18n.isBangla ? 'পার্সেল বাতিল হয়েছে' : 'Parcel cancelled',
+						picked_up: t('parcel_picked_up'),
+						in_transit: t('parcel_in_transit'),
+						out_for_delivery: t('out_for_delivery'),
+						delivered: t('parcel_delivered'),
+						cancelled: t('parcel_cancelled'),
 					};
 					showDesktopNotification(
-						statusTitles[parcel.status] ?? (i18n.isBangla ? 'পার্সেল আপডেট' : 'Parcel update'),
+						statusTitles[parcel.status] ?? (t('parcel_update')),
 						{ body: i18n.isBangla ? `স্ট্যাটাস: ${parcel.status}` : `Status: ${parcel.status}`, tag: `parcel-${parcel.id}` }
 					);
 				}
 			}
 		} catch {
-			if (!silent) toast.error(i18n.isBangla ? 'পার্সেল তথ্য লোড করা যায়নি' : 'Failed to load parcel info');
+			if (!silent) toast.error(t('failed_to_load_parcel_info'));
 		} finally {
 			loading = false;
 		}
@@ -111,13 +111,13 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		cancelling = true;
 		try {
 			const res = await api.post(`/verticals/parcels/${parcel.id}/cancel`, {
-				reason: i18n.isBangla ? 'প্রেরক বাতিল করেছেন' : 'Cancelled by sender'
+				reason: t('cancelled_by_sender')
 			});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'পার্সেল বাতিল করা হয়েছে' : 'Parcel cancelled');
+				toast.success(t('parcel_cancelled'));
 				await loadParcel(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'বাতিল করা যায়নি' : 'Could not cancel parcel'));
+				toast.error(res.error || (t('could_not_cancel_parcel')));
 			}
 		} finally {
 			cancelling = false;
@@ -143,26 +143,26 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	});
 </script>
 
-<svelte:head><title>{i18n.isBangla ? 'পার্সেল ট্র্যাকিং' : 'Parcel Tracking'} {id} | KAZI</title></svelte:head>
+<svelte:head><title>{t('parcel_tracking')} {id} | KAZI</title></svelte:head>
 
 <div class="max-w-4xl mx-auto px-4 py-8 space-y-6">
 	<div class="flex items-center justify-between">
 		<a href="/parcel" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] hover:underline">
-			<ArrowLeft class="w-3.5 h-3.5" /> {i18n.isBangla ? 'পার্সেল পেজে ফিরুন' : 'Back to Parcel'}
+			<ArrowLeft class="w-3.5 h-3.5" /> {t('back_to_parcel')}
 		</a>
 		<button
 			type="button"
 			onclick={() => loadParcel(false)}
 			class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] hover:underline cursor-pointer"
 		>
-			<RefreshCw class="w-3.5 h-3.5" /> {i18n.isBangla ? 'লাইভ রিফ্রেশ' : 'Live Refresh'}
+			<RefreshCw class="w-3.5 h-3.5" /> {t('live_refresh')}
 		</button>
 	</div>
 
 	{#if loading}
 		<div class="py-16 text-center text-xs text-slate-400">
 			<Loader2 class="w-7 h-7 animate-spin text-[#00EB79] mx-auto mb-2" />
-			{i18n.isBangla ? 'পার্সেল তথ্য লোড হচ্ছে...' : 'Loading parcel tracking...'}
+			{t('loading_parcel_tracking')}
 		</div>
 	{:else if !parcel}
 		<Card class="rounded-3xl p-10 text-center text-sm text-slate-500">
@@ -175,12 +175,12 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 					<div>
 						<h1 class="text-xl sm:text-2xl font-black flex items-center gap-2">
 							<Package class="w-6 h-6 text-[#00EB79]" />
-							<span>{i18n.isBangla ? 'পার্সেল' : 'Parcel'} #{parcel.tracking_code}</span>
+							<span>{t('parcel')} #{parcel.tracking_code}</span>
 						</h1>
 						<p class="text-xs text-slate-500 mt-0.5">
-							{i18n.isBangla ? 'ডেলিভারি ফি:' : 'Delivery Fee:'} <b class="font-mono text-[#00EB79]">{formatBDT(parcel.delivery_fee)}</b>
+							{t('delivery_fee_label')} <b class="font-mono text-[#00EB79]">{formatBDT(parcel.delivery_fee)}</b>
 							{#if Number(parcel.cod_amount) > 0}
-								· {i18n.isBangla ? 'COD সংগ্রহ:' : 'COD Collection:'} <b class="font-mono text-amber-500">{formatBDT(parcel.cod_amount)}</b>
+								· {t('cod_collection')} <b class="font-mono text-amber-500">{formatBDT(parcel.cod_amount)}</b>
 							{/if}
 						</p>
 					</div>
@@ -216,15 +216,15 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 								<div>
 									<p class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
 										<KeyRound class="w-3.5 h-3.5 text-amber-500" />
-										{i18n.isBangla ? 'পিকআপ পিন (প্রেরকের জন্য)' : 'Pickup PIN (For Sender)'}
+										{t('pickup_pin_for_sender')}
 									</p>
 									<p class="text-[10px] text-slate-500">
-										{i18n.isBangla ? 'পার্সেল দেওয়ার সময় রাইডারকে বলুন' : 'Share with rider during pickup'}
+										{t('share_with_rider_during_pickup')}
 									</p>
 								</div>
 								<button
 									type="button"
-									onclick={() => copyCode(parcel.pickup_pin, i18n.isBangla ? 'পিকআপ পিন' : 'Pickup PIN')}
+									onclick={() => copyCode(parcel.pickup_pin, t('pickup_pin_160'))}
 									class="px-3 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-base tracking-[0.2em] flex items-center gap-1.5 cursor-pointer"
 								>
 									<span>{parcel.pickup_pin}</span>
@@ -238,15 +238,15 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 								<div>
 									<p class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
 										<ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" />
-										{i18n.isBangla ? 'ডেলিভারি OTP (প্রাপকের জন্য)' : 'Delivery OTP (For Receiver)'}
+										{t('delivery_otp_for_receiver')}
 									</p>
 									<p class="text-[10px] text-slate-500">
-										{i18n.isBangla ? 'পার্সেল বুঝে পেয়ে রাইডারকে দিন' : 'Share with rider upon delivery'}
+										{t('share_with_rider_upon_delivery')}
 									</p>
 								</div>
 								<button
 									type="button"
-									onclick={() => copyCode(parcel.delivery_otp, i18n.isBangla ? 'ডেলিভারি OTP' : 'Delivery OTP')}
+									onclick={() => copyCode(parcel.delivery_otp, t('delivery_otp'))}
 									class="px-3 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] font-mono font-black text-base tracking-[0.2em] flex items-center gap-1.5 cursor-pointer"
 								>
 									<span>{parcel.delivery_otp}</span>
@@ -265,7 +265,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 							</div>
 							<div>
 								<p class="text-sm font-black text-slate-900 dark:text-white">
-									{parcel.driver_name || (i18n.isBangla ? 'KAZI ডেলিভারি রাইডার' : 'KAZI Delivery Rider')}
+									{parcel.driver_name || (t('kazi_delivery_rider'))}
 								</p>
 								<p class="text-[11px] text-slate-500 flex items-center gap-1.5">
 									<span class="uppercase font-bold">{parcel.driver_vehicle_type || 'bike'}</span>
@@ -285,7 +285,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 								href="tel:{parcel.driver_phone}"
 								class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black"
 							>
-								<Phone class="w-3.5 h-3.5" /> {i18n.isBangla ? 'রাইডারকে কল' : 'Call Rider'}
+								<Phone class="w-3.5 h-3.5" /> {t('call_rider')}
 							</a>
 						{/if}
 					</div>
@@ -293,9 +293,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 					<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2.5">
 						<Loader2 class="w-4 h-4 animate-spin shrink-0" />
 						<span>
-							{i18n.isBangla
-								? 'নিকটস্থ অনলাইন রাইডারদের কাছে পার্সেল পিকআপ রিকোয়েস্ট পাঠানো হয়েছে। রাইডার গ্রহণ করলেই এখানে দেখাবে।'
-								: 'Pickup request sent to nearby online riders. Rider details will appear once accepted.'}
+							{t('pickup_request_sent_to_nearby_online_riders_rider')}
 						</span>
 					</div>
 				{/if}
@@ -313,13 +311,13 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
 					<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
 						<p class="font-bold text-slate-900 dark:text-white flex items-center gap-1">
-							<MapPin class="w-3.5 h-3.5 text-[#00EB79]" /> {i18n.isBangla ? 'প্রেরক:' : 'Sender:'} {parcel.sender_name}
+							<MapPin class="w-3.5 h-3.5 text-[#00EB79]" /> {t('sender')} {parcel.sender_name}
 						</p>
 						<p class="text-slate-500 mt-1">{parcel.pickup_address} · {parcel.sender_phone}</p>
 					</div>
 					<div class="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40">
 						<p class="font-bold text-slate-900 dark:text-white flex items-center gap-1">
-							<MapPin class="w-3.5 h-3.5 text-emerald-600" /> {i18n.isBangla ? 'প্রাপক:' : 'Receiver:'} {parcel.receiver_name}
+							<MapPin class="w-3.5 h-3.5 text-emerald-600" /> {t('receiver')} {parcel.receiver_name}
 						</p>
 						<p class="text-slate-500 mt-1">{parcel.dropoff_address} · {parcel.receiver_phone}</p>
 					</div>
@@ -334,13 +332,13 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 					>
 						<XCircle class="w-4 h-4 mr-1.5" />
 						{cancelling
-							? (i18n.isBangla ? 'বাতিল হচ্ছে...' : 'Cancelling...')
-							: (i18n.isBangla ? 'পার্সেল বুকিং বাতিল করুন' : 'Cancel Parcel Booking')}
+							? (t('cancelling'))
+							: (t('cancel_parcel_booking'))}
 					</Button>
 				{:else if parcel.status === 'delivered'}
 					<div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 flex items-center gap-2">
 						<CheckCircle2 class="w-4 h-4" />
-						{i18n.isBangla ? 'পার্সেলটি সফলভাবে প্রাপকের হাতে পৌঁছে দেওয়া হয়েছে!' : 'Parcel delivered safely to the recipient!'}
+						{t('parcel_delivered_safely_to_the_recipient')}
 					</div>
 				{/if}
 			</CardContent>

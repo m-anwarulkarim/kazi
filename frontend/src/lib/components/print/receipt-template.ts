@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 interface ReceiptItem {
 	item_name: string;
 	quantity: number;
@@ -74,16 +75,16 @@ function formatDateTime(iso: string, isBn: boolean): string {
 function paymentMethodLabel(method: string, isBn: boolean): string {
 	switch (method?.toUpperCase()) {
 		case 'BKASH':
-			return isBn ? 'বিকাশ' : 'bKash';
+			return t('pm_bkash');
 		case 'COD':
 		case 'CASH':
-			return isBn ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery';
+			return t('cash_on_delivery');
 		case 'CARD':
-			return isBn ? 'কার্ড' : 'Card';
+			return t('pm_card');
 		case 'NAGAD':
-			return isBn ? 'নগদ' : 'Nagad';
+			return t('pm_nagad');
 		case 'WALLET':
-			return isBn ? 'ওয়ালেট' : 'Wallet';
+			return t('wallet');
 		case 'SSLCOMMERZ':
 			return 'SSLCommerz';
 		default:
@@ -117,7 +118,7 @@ export function generateReceipt(
 				html += `<div class="notes">+ ${escapeHtml(addonsText)}</div>`;
 			}
 			if (item.notes) {
-				html += `<div class="notes">${isBn ? 'নোট:' : 'Note:'} ${escapeHtml(item.notes)}</div>`;
+				html += `<div class="notes">${t('note')} ${escapeHtml(item.notes)}</div>`;
 			}
 			return html;
 		})
@@ -139,14 +140,14 @@ export function generateReceipt(
 		<hr class="divider">
 
 		<div class="row">
-			<div class="left bold">${isBn ? 'অর্ডার' : 'Order'} #${escapeHtml(order.order_number)}</div>
+			<div class="left bold">${t('ref_col_order')} #${escapeHtml(order.order_number)}</div>
 		</div>
 		<div class="small">${formatDateTime(order.created_at, isBn)}</div>
 
 		${
 			order.customer_name
 				? `<div class="row" style="margin-top:3px">
-					<div class="left small">${isBn ? 'গ্রাহক:' : 'Customer:'} <span class="bold">${escapeHtml(order.customer_name)}</span></div>
+					<div class="left small">${t('customer')} <span class="bold">${escapeHtml(order.customer_name)}</span></div>
 				</div>`
 				: ''
 		}
@@ -154,21 +155,21 @@ export function generateReceipt(
 
 		<hr class="divider">
 
-		<div style="font-size:10px; font-weight:700; margin-bottom:2px;">${isBn ? 'আইটেম বিবরণ' : 'Order Items'}</div>
+		<div style="font-size:10px; font-weight:700; margin-bottom:2px;">${t('order_items')}</div>
 
 		${itemsHtml}
 
 		<hr class="divider">
 
 		<div class="row">
-			<div class="left">${isBn ? 'আইটেম মোট' : 'Subtotal'}</div>
+			<div class="left">${t('subtotal')}</div>
 			<div class="right mono">${money(order.items_total, isPaisa, isBn)}</div>
 		</div>
 
 		${
 			deliveryFee > 0
 				? `<div class="row">
-					<div class="left">${isBn ? 'ডেলিভারি ফি' : 'Delivery Fee'}</div>
+					<div class="left">${t('delivery_fee')}</div>
 					<div class="right mono">${money(deliveryFee, isPaisa, isBn)}</div>
 				</div>`
 				: ''
@@ -177,7 +178,7 @@ export function generateReceipt(
 		${
 			platformFee > 0
 				? `<div class="row">
-					<div class="left">${isBn ? 'সার্ভিস ফি' : 'Platform Fee'}</div>
+					<div class="left">${t('platform_fee')}</div>
 					<div class="right mono">${money(platformFee, isPaisa, isBn)}</div>
 				</div>`
 				: ''
@@ -186,7 +187,7 @@ export function generateReceipt(
 		${
 			discount > 0
 				? `<div class="row">
-					<div class="left">${isBn ? 'ডিসকাউন্ট' : 'Discount'}</div>
+					<div class="left">${t('discount')}</div>
 					<div class="right mono" style="color:green">- ${money(discount, isPaisa, isBn)}</div>
 				</div>`
 				: ''
@@ -195,7 +196,7 @@ export function generateReceipt(
 		${
 			riderTip > 0
 				? `<div class="row">
-					<div class="left">${isBn ? 'রাইডার টিপ' : 'Rider Tip'}</div>
+					<div class="left">${t('ord_detail_rider_tip')}</div>
 					<div class="right mono">${money(riderTip, isPaisa, isBn)}</div>
 				</div>`
 				: ''
@@ -204,37 +205,37 @@ export function generateReceipt(
 		<hr class="divider">
 
 		<div class="total-row">
-			<span>${isBn ? 'সর্বমোট' : 'Grand Total'}</span>
+			<span>${t('grand_total')}</span>
 			<span class="mono">${money(order.grand_total, isPaisa, isBn)}</span>
 		</div>
 
 		<div class="row small">
-			<div class="left">${isBn ? 'পেমেন্ট:' : 'Payment:'} ${escapeHtml(paymentMethodLabel(order.payment_method, isBn))}</div>
-			<div class="right">${isPaid ? (isBn ? 'পরিশোধিত' : 'PAID') : (isBn ? 'বাকি' : 'PENDING')}</div>
+			<div class="left">${t('payment_13')} ${escapeHtml(paymentMethodLabel(order.payment_method, isBn))}</div>
+			<div class="right">${isPaid ? (t('paid_14')) : (t('pending'))}</div>
 		</div>
 
 		${
 			order.delivery_address
-				? `<hr class="divider"><div class="small"><span class="bold">${isBn ? 'ঠিকানা:' : 'Address:'}</span> ${escapeHtml(order.delivery_address)}</div>`
+				? `<hr class="divider"><div class="small"><span class="bold">${t('address')}</span> ${escapeHtml(order.delivery_address)}</div>`
 				: ''
 		}
 
 		${
 			order.handover_pin
-				? `<hr class="divider"><div class="center"><div class="small">${isBn ? 'হ্যান্ডওভার পিন' : 'Handover PIN'}</div><div class="pin-box">${escapeHtml(order.handover_pin)}</div></div>`
+				? `<hr class="divider"><div class="center"><div class="small">${t('handover_pin')}</div><div class="pin-box">${escapeHtml(order.handover_pin)}</div></div>`
 				: ''
 		}
 
 		<hr class="divider">
 
 		<div class="center" style="margin-top: 6px;">
-			<div class="bold">${isBn ? 'ধন্যবাদ!' : 'Thank you!'}</div>
-			<div class="small">${isBn ? 'আবার অর্ডার করুন — KAZI SuperApp' : 'Order again on KAZI SuperApp'}</div>
+			<div class="bold">${t('thank_you')}</div>
+			<div class="small">${t('order_again_on_kazi_superapp')}</div>
 			<div class="small" style="margin-top:2px">www.kazi.com.bd</div>
 		</div>
 
 		<div class="footer" style="margin-top:8px">
-			${isBn ? '--- রিসিট শেষ ---' : '--- End of Receipt ---'}
+			${t('end_of_receipt')}
 		</div>
 	`;
 }

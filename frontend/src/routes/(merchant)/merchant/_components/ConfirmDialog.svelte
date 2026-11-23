@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	/**
 	 * Accessible modal confirm dialog shared by the merchant portal.
 	 * Focus trap (Tab cycles inside), focus moves in on open and is restored on close, Esc / backdrop cancel
@@ -92,7 +93,7 @@
 		<button
 			type="button"
 			tabindex="-1"
-			aria-label={tr('Close', 'বন্ধ করুন')}
+			aria-label={t('pm_close')}
 			onclick={() => !busy && oncancel()}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
@@ -106,7 +107,7 @@
 					type="button"
 					onclick={() => !busy && oncancel()}
 					class="w-10 h-10 rounded-xl hover:bg-slate-100 flex items-center justify-center cursor-pointer text-slate-500"
-					aria-label={tr('Close dialog', 'ডায়ালগ বন্ধ করুন')}
+					aria-label={t('close_dialog')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -115,10 +116,10 @@
 				{@render children?.()}
 				<div class="flex gap-2 pt-1">
 					<Button variant="outline" onclick={oncancel} disabled={busy} class="flex-1 h-11 rounded-xl text-xs font-bold cursor-pointer">
-						{cancelLabel ?? tr('Go back', 'ফিরে যান')}
+						{cancelLabel ?? t('go_back')}
 					</Button>
 					<Button onclick={onconfirm} disabled={busy || confirmDisabled} class="flex-1 h-11 rounded-xl text-white text-xs font-black cursor-pointer {toneBtn}">
-						{busy ? tr('Please wait…', 'অপেক্ষা করুন…') : confirmLabel}
+						{busy ? t('please_wait_1') : confirmLabel}
 					</Button>
 				</div>
 			</div>

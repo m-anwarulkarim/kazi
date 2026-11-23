@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import {
 		Send,
 		Paperclip,
@@ -61,7 +61,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error(i18n.isBangla ? 'ছবির সাইজ সর্বোচ্চ ৫ মেগাবাইট হতে হবে' : 'File must be under 5MB');
+			toast.error(t('file_must_be_under_5mb'));
 			return;
 		}
 
@@ -73,12 +73,12 @@
 			const res = await api.upload<{ url: string }>('/upload', fd);
 			if (res.success && res.data?.url) {
 				attachmentUrl = res.data.url;
-				toast.success(i18n.isBangla ? 'ছবি সংযুক্ত করা হয়েছে' : 'Image attached');
+				toast.success(t('image_attached'));
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ছবি আপলোড করা যায়নি' : 'Failed to upload image'));
+				toast.error(res.error || (t('failed_to_upload_image')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ছবি আপলোড ব্যর্থ হয়েছে' : 'Upload error occurred');
+			toast.error(t('upload_error_occurred'));
 		} finally {
 			uploadingImage = false;
 			if (target) target.value = '';
@@ -89,9 +89,7 @@
 		if (!replyText.trim() && !attachmentUrl) return;
 		if (isClosed) {
 			toast.error(
-				i18n.isBangla
-					? 'টিকেটটি বন্ধ করা হয়েছে। নতুন সাহায্য পেতে নতুন টিকেট খুলুন।'
-					: 'Ticket is closed. Please open a new ticket for further assistance.'
+				t('ticket_is_closed_please_open_a_new_ticket_for_furt')
 			);
 			return;
 		}
@@ -99,7 +97,7 @@
 		sending = true;
 		try {
 			const payload: { message: string; attachments?: string[] } = {
-				message: replyText.trim() || (i18n.isBangla ? 'সংযুক্ত ছবি' : 'Attached image')
+				message: replyText.trim() || (t('attached_image'))
 			};
 
 			if (attachmentUrl) {
@@ -113,10 +111,10 @@
 				onMessageSent();
 				await scrollToBottom();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'মেসেজ পাঠানো যায়নি' : 'Failed to send message'));
+				toast.error(res.error || (t('failed_to_send_message')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (i18n.isBangla ? 'সার্ভার এরর হয়েছে' : 'Network/Server Error'));
+			toast.error(err?.message || (t('networkserver_error')));
 		} finally {
 			sending = false;
 		}
@@ -142,7 +140,7 @@
 		<div class="flex items-center gap-2">
 			<Headphones class="w-4 h-4 text-[#5B4DFF]" />
 			<span class="text-xs font-bold text-slate-800">
-				{i18n.isBangla ? 'পার্টনার সাপোর্ট কনভারসেশন' : 'Partner Support Conversation'}
+				{t('partner_support_conversation')}
 			</span>
 			<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
 				#{ticketNumber}
@@ -152,7 +150,7 @@
 		{#if isClosed}
 			<div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
 				<Lock class="w-3.5 h-3.5" />
-				<span>{i18n.isBangla ? 'বন্ধ' : 'Closed'}</span>
+				<span>{t('closed')}</span>
 			</div>
 		{:else if isResolved}
 			<button
@@ -161,7 +159,7 @@
 				class="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1 rounded-full transition-colors cursor-pointer"
 			>
 				<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-				<span>{i18n.isBangla ? 'রেটিং দিন (Rate Us)' : 'Rate Support'}</span>
+				<span>{t('rate_support')}</span>
 			</button>
 		{/if}
 	</div>
@@ -177,18 +175,16 @@
 					<Headphones class="w-5 h-5" />
 				</div>
 				<p class="text-xs font-bold text-slate-700">
-					{i18n.isBangla ? 'সাপোর্ট এজেন্টের উত্তরের অপেক্ষায়...' : 'Awaiting support agent response...'}
+					{t('awaiting_support_agent_response')}
 				</p>
 				<p class="text-[11px] text-slate-400 max-w-xs">
-					{i18n.isBangla
-						? 'আমাদের কেয়ার টিম খুব শীঘ্রই আপনার অনুরোধ পর্যালোচনা করে উত্তর দেবে।'
-						: 'Our support team is reviewing your ticket and will update you shortly.'}
+					{t('our_support_team_is_reviewing_your_ticket_and_will')}
 				</p>
 			</div>
 		{:else}
 			{#each messages as msg (msg.id)}
 				{@const isMerchant = msg.sender_role === 'merchant' || msg.sender_role === 'customer' || !msg.is_admin}
-				{@const senderName = msg.sender?.full_name || (isMerchant ? (i18n.isBangla ? 'আপনার মেসেজ' : 'You') : (i18n.isBangla ? 'কেয়ার টিম (সাপোর্ট)' : 'Support Care Team'))}
+				{@const senderName = msg.sender?.full_name || (isMerchant ? (t('you')) : (t('support_care_team')))}
 				
 				<div class="flex flex-col {isMerchant ? 'items-end' : 'items-start'}">
 					<!-- Sender label -->
@@ -219,7 +215,7 @@
 										type="button"
 										onclick={() => onViewImage(att)}
 										class="group relative rounded-xl overflow-hidden border border-white/20 bg-black/10 hover:opacity-90 transition-opacity cursor-pointer"
-										title={i18n.isBangla ? 'বড় করে দেখুন' : 'Click to zoom'}
+										title={t('click_to_zoom')}
 									>
 										<img
 											src={att}
@@ -242,14 +238,10 @@
 		{#if isClosed}
 			<div class="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center space-y-2 my-2 animate-in fade-in duration-200">
 				<p class="text-xs font-bold text-slate-700">
-					{i18n.isBangla
-						? 'এই টিকেটটি সম্পূর্ণ সমাধানপূর্বক বন্ধ করা হয়েছে।'
-						: 'This ticket has been marked as closed and resolved.'}
+					{t('this_ticket_has_been_marked_as_closed_and_resolved')}
 				</p>
 				<p class="text-[11px] text-slate-500">
-					{i18n.isBangla
-						? 'আপনার কি এখনো অন্য কোনো বিষয়ে সহায়তা প্রয়োজন?'
-						: 'If you still need assistance, you can open a new ticket or rate your experience.'}
+					{t('if_you_still_need_assistance_you_can_open_a_new_ti')}
 				</p>
 				<div class="flex items-center justify-center gap-2 pt-1">
 					<button
@@ -258,7 +250,7 @@
 						class="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
 					>
 						<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-						<span>{i18n.isBangla ? 'সেবা মূল্যায়ন করুন' : 'Rate Us'}</span>
+						<span>{t('rate_us')}</span>
 					</button>
 
 					<button
@@ -267,7 +259,7 @@
 						class="px-3.5 py-1.5 rounded-xl bg-[#5B4DFF] hover:bg-indigo-600 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
 					>
 						<Plus class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'নতুন টিকেট' : 'New Ticket'}</span>
+						<span>{t('new_ticket_128')}</span>
 					</button>
 				</div>
 			</div>
@@ -284,14 +276,14 @@
 					class="w-10 h-10 object-cover rounded-lg border border-violet-200"
 				/>
 				<span class="text-xs font-bold text-violet-900">
-					{i18n.isBangla ? 'ছবি পাঠানো হবে' : 'Image ready to send'}
+					{t('image_ready_to_send')}
 				</span>
 			</div>
 			<button
 				type="button"
 				onclick={() => (attachmentUrl = null)}
 				class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 transition-colors cursor-pointer"
-				title={i18n.isBangla ? 'মুছুন' : 'Remove'}
+				title={t('remove_from_cart')}
 			>
 				<Trash2 class="w-4 h-4" />
 			</button>
@@ -315,7 +307,7 @@
 			disabled={isClosed || uploadingImage}
 			onclick={() => fileInputRef?.click()}
 			class="p-2.5 rounded-xl text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-			title={i18n.isBangla ? 'ছবি বা স্ক্রিনশট সংযুক্ত করুন' : 'Attach screenshot'}
+			title={t('attach_screenshot')}
 		>
 			{#if uploadingImage}
 				<div class="w-4 h-4 border-2 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
@@ -331,8 +323,8 @@
 			disabled={isClosed || sending}
 			rows="1"
 			placeholder={isClosed
-				? (i18n.isBangla ? 'এই টিকেটটি বন্ধ করা হয়েছে' : 'This ticket is closed')
-				: (i18n.isBangla ? 'একটি মেসেজ লিখুন... (Enter চাপলে পাঠানো হবে)' : 'Write a message... (Enter to send, Shift+Enter for new line)')}
+				? (t('this_ticket_is_closed'))
+				: (t('write_a_message_enter_to_send_shiftenter_for_new_l'))}
 			class="flex-1 p-2.5 max-h-24 min-h-[40px] rounded-xl border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 resize-none disabled:bg-slate-100 disabled:text-slate-400 leading-relaxed font-medium"
 		></textarea>
 

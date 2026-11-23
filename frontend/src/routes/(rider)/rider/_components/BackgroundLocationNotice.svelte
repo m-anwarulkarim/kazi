@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import * as AlertDialog from "$lib/components/ui/alert-dialog";
 	import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -15,7 +16,7 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{i18n.isBangla ? 'ব্যাকগ্রাউন্ড লোকেশন প্রয়োজন' : 'Background location needed'}
+				{t('background_location_needed')}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				ডিউটিতে থাকাকালীন ব্যাকগ্রাউন্ডে লোকেশন ট্র্যাক করা হবে যাতে নতুন অর্ডার/রাইড রিকোয়েস্ট দ্রুত পাওয়া যায়।
@@ -25,10 +26,10 @@
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel onclick={onDecline}>
-				{i18n.isBangla ? 'বাতিল' : 'Not now'}
+				{t('co_tip_none')}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action onclick={onAccept}>
-				{i18n.isBangla ? 'বুঝেছি, চালিয়ে যান' : 'Got it, continue'}
+				{t('got_it_continue')}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

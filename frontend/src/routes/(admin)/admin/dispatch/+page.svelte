@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Loader2, AlertTriangle, WifiOff, RefreshCw } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import type { DispatchItem, StatusFilter, VerticalTab } from './_lib/types';
@@ -44,7 +44,7 @@
 	let bookMode = $state<'ride' | 'parcel'>('ride');
 
 	const store = new OverviewStore({
-		errorFallback: () => (i18n.isBangla ? 'ডিসপ্যাচ ডাটা লোড করা যায়নি' : 'Failed to load dispatch data'),
+		errorFallback: () => (t('failed_to_load_dispatch_data')),
 		onChange: pruneSelections
 	});
 	const actions = new DispatchActions(() => store.load(false));
@@ -127,11 +127,11 @@
 	});
 
 	let truncatedLists = $derived.by(() => {
-		const t = store.meta.truncated;
+		const truncated = store.meta.truncated;
 		const out: string[] = [];
-		if (t?.orders) out.push(isBn ? 'অর্ডার' : 'orders');
-		if (t?.rides) out.push(isBn ? 'রাইড' : 'rides');
-		if (t?.parcels) out.push(isBn ? 'পার্সেল' : 'parcels');
+		if (truncated?.orders) out.push(t('orders_count_badge'));
+		if (truncated?.rides) out.push(t('rides_31'));
+		if (truncated?.parcels) out.push(t('parcels'));
 		return out;
 	});
 
@@ -237,7 +237,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
-	<title>{isBn ? 'অ্যাডমিন ডিসপ্যাচ কন্ট্রোল সেন্টার | KAZI Admin' : 'Admin Dispatch Control Center | KAZI Admin'}</title>
+	<title>{t('admin_dispatch_control_center_kazi_admin')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6">
@@ -288,14 +288,14 @@
 	{#if store.loading && !store.hasLoadedOnce}
 		<div class="py-16 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800" role="status">
 			<Loader2 class="w-8 h-8 animate-spin text-[#5B4DFF] mx-auto" />
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{isBn ? 'ডিসপ্যাচ বোর্ড লোড হচ্ছে...' : 'Loading dispatch board...'}</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{t('loading_dispatch_board')}</p>
 		</div>
 	{:else if !store.hasLoadedOnce && store.failed}
 		<div class="py-14 px-4 text-center bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900 space-y-3" role="alert">
 			<WifiOff class="w-8 h-8 text-rose-500 mx-auto" />
 			<p class="text-sm font-bold text-slate-800 dark:text-slate-200">{store.errorMessage}</p>
 			<Button onclick={() => store.load(true)} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-				<RefreshCw class="w-3.5 h-3.5 mr-1.5" />{isBn ? 'আবার চেষ্টা করুন' : 'Try again'}
+				<RefreshCw class="w-3.5 h-3.5 mr-1.5" />{t('try_again')}
 			</Button>
 		</div>
 	{:else}
@@ -303,7 +303,7 @@
 		{@const shown = activeTab === 'orders' ? filteredOrders : activeTab === 'rides' ? filteredRides : filteredParcels}
 		<div class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2" aria-live="polite">
 			{isBn ? `${formatDigits(shown.length)}টি দেখানো হচ্ছে` : `Showing ${shown.length}`}
-			{#if statusFilter === 'unassigned' && shown.length > 1}<span> · {isBn ? 'সবচেয়ে বেশি অপেক্ষায় থাকা আগে' : 'longest waiting first'}</span>{/if}
+			{#if statusFilter === 'unassigned' && shown.length > 1}<span> · {t('longest_waiting_first')}</span>{/if}
 		</div>
 		{#if shown.length === 0}
 			<EmptyState kind={activeTab} bind:activeTab bind:statusFilter bind:searchQuery {crossMatches} />

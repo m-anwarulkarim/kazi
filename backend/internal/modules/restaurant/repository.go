@@ -146,7 +146,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	if businessType != nil {
 		bt := strings.ToLower(strings.TrimSpace(*businessType))
 		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
-			query += " AND business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')"
+			query += " AND business_type IN ('grocery', 'dark_store')"
 		} else {
 			query += " AND business_type = ?"
 			args = append(args, *businessType)
@@ -165,33 +165,11 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		return nil, err
 	}
 
-	// FALLBACK FOR USERS OUTSIDE SEEDED ZONES:
-	// Return nearest active/closed platform merchants with their calculated distance, so users always get live data!
-	if len(results) == 0 {
-		fallbackQuery := `
-			SELECT *,
-				COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0, -1.0) AS distance_km
-			FROM merchants
-			WHERE status IN ('active', 'closed') AND deleted_at IS NULL
-		`
-		fallbackArgs := []interface{}{lng, lat}
-		if businessType != nil {
-			bt := strings.ToLower(strings.TrimSpace(*businessType))
-			if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
-				fallbackQuery += " AND business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')"
-			} else {
-				fallbackQuery += " AND business_type = ?"
-				fallbackArgs = append(fallbackArgs, *businessType)
-			}
-		}
-		fallbackQuery += `
-			ORDER BY (status = 'active') DESC, (location IS NULL) ASC, distance_km ASC
-			LIMIT ?
-		`
-		fallbackArgs = append(fallbackArgs, limit)
-		_ = r.db.WithContext(ctx).Raw(fallbackQuery, fallbackArgs...).Scan(&results).Error
+	// No fallback to far-away merchants: a customer outside every service area gets an empty
+	// list, and the app tells them the service is not available there yet.
+	if results == nil {
+		results = []NearbyMerchant{}
 	}
-
 	return results, nil
 }
 

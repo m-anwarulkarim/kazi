@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Car, ExternalLink, Package, RotateCcw } from "lucide-svelte";
@@ -31,10 +32,10 @@
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
 			<div>
 				<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-					{isBn ? 'আমার অর্ডার ও রিঅর্ডার' : 'My Orders & Reorder'}
+					{t('my_orders_reorder')}
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn ? 'আপনার পূর্ববর্তী সকল ফুড ও মার্ট অর্ডার। পছন্দ হলে ১-ক্লিকেই পুনরায় অর্ডার করুন।' : 'All your previous food & mart orders. Reorder your favorites in one click.'}
+					{t('all_your_previous_food_mart_orders_reorder_your_fa')}
 				</p>
 			</div>
 			<div class="flex items-center gap-2 self-start sm:self-center">
@@ -45,11 +46,11 @@
 						class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/15 hover:text-[#00EB79] transition-all cursor-pointer"
 					>
 						<Car class="w-3.5 h-3.5 text-[#00EB79]" />
-						<span>{isBn ? 'রাইড হিস্ট্রি →' : 'Ride History →'}</span>
+						<span>{t('ride_history_163')}</span>
 					</button>
 				{/if}
 				<Badge variant="outline" class="border-[#00EB79]/30 bg-[#00EB79]/10 text-[#00EB79] text-xs font-bold px-2.5 py-1">
-					{toBengaliNum(orders.length, isBn)} {isBn ? 'টি অর্ডার' : 'orders'}
+					{toBengaliNum(orders.length, isBn)} {t('orders_count_badge')}
 				</Badge>
 			</div>
 		</div>
@@ -60,14 +61,14 @@
 					<Package class="w-6 h-6" />
 				</div>
 				<h3 class="text-sm font-bold text-slate-700 dark:text-slate-300">
-					{isBn ? 'কোনো অর্ডার সম্পন্ন করা হয়নি' : 'No orders placed yet'}
+					{t('no_orders_placed_yet')}
 				</h3>
 				<p class="text-xs text-slate-400 max-w-xs mx-auto">
-					{isBn ? 'আপনার পছন্দের খাবার বেছে নিয়ে অর্ডার শুরু করুন এবং ইনস্ট্যান্ট ট্র্যাকিং উপভোগ করুন।' : 'Discover your favorite restaurants and enjoy instant real-time delivery tracking.'}
+					{t('discover_your_favorite_restaurants_and_enjoy_insta')}
 				</p>
 				<a href="/">
 					<Button class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 mt-2 cursor-pointer shadow-xs">
-						{isBn ? 'খাবার ব্রাউজ করুন' : 'Browse Food'}
+						{t('browse_food')}
 					</Button>
 				</a>
 			</div>
@@ -86,11 +87,11 @@
 									<div class="flex items-center gap-2">
 										<span class="font-black text-sm text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
 										<span class="px-2 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
-											{ord.status === 'DELIVERED' ? (isBn ? 'ডেলিভারি সম্পন্ন' : 'Delivered') : ord.status}
+											{ord.status === 'DELIVERED' ? (t('delivered')) : ord.status}
 										</span>
 									</div>
 									<div class="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
-										{formatDate(ord.created_at, isBn)} • {ord.delivery_address || (isBn ? 'ধানমন্ডি, ঢাকা' : 'Dhaka, Bangladesh')}
+										{formatDate(ord.created_at, isBn)} • {ord.delivery_address || (t('dhaka_bangladesh'))}
 									</div>
 								</div>
 							</div>
@@ -111,7 +112,7 @@
 									</div>
 								{/each}
 							{:else}
-								<div class="text-slate-400">{isBn ? 'খাবার ও সুপার-অ্যাপ আইটেম' : 'Food & grocery item'}</div>
+								<div class="text-slate-400">{t('food_grocery_item')}</div>
 							{/if}
 						</div>
 
@@ -119,10 +120,10 @@
 						<div class="pt-3 border-t border-slate-200/60 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
 							<div class="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
 								{#if ord.delivery_otp}
-									<span>{isBn ? 'ডেলিভারি OTP' : 'Delivery OTP'}: <strong class="text-[#00EB79]">{ord.delivery_otp}</strong></span>
+									<span>{t('delivery_otp')}: <strong class="text-[#00EB79]">{ord.delivery_otp}</strong></span>
 								{/if}
 								{#if ord.handover_pin}
-									<span>{isBn ? 'হ্যান্ডওভার PIN' : 'Handover PIN'}: <strong class="text-slate-800 dark:text-slate-200">{ord.handover_pin}</strong></span>
+									<span>{t('handover_pin')}: <strong class="text-slate-800 dark:text-slate-200">{ord.handover_pin}</strong></span>
 								{/if}
 							</div>
 
@@ -130,7 +131,7 @@
 								<a href={`/orders/track/${ord.id}`} class="flex-1 sm:flex-none">
 									<Button variant="outline" size="sm" class="w-full text-xs h-9 px-3 rounded-xl gap-1 border-slate-200 dark:border-slate-700 cursor-pointer">
 										<ExternalLink class="w-3.5 h-3.5" />
-										<span>{isBn ? 'ট্র্যাক করুন' : 'Track Order'}</span>
+										<span>{t('track_order')}</span>
 									</Button>
 								</a>
 
@@ -140,7 +141,7 @@
 									onclick={() => handleReorder(ord)}
 								>
 									<RotateCcw class="w-3.5 h-3.5" />
-									<span>{isBn ? '১-ক্লিকে রিঅর্ডার' : '1-Click Reorder'}</span>
+									<span>{t('1click_reorder')}</span>
 								</Button>
 							</div>
 						</div>

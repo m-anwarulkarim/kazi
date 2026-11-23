@@ -6,7 +6,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
-	import { i18n } from '$lib/i18n';
+	import { i18n, t} from '$lib/i18n';
 	import {
 		BadgeDollarSign,
 		RefreshCw,
@@ -66,7 +66,7 @@
 
 	async function createCampaign() {
 		if (!campForm.name.trim() || !campForm.code.trim()) {
-			toast.error(isBn ? 'ক্যাম্পেইনের নাম এবং কুপন কোড লিখুন' : 'Enter campaign name and coupon code');
+			toast.error(t('enter_campaign_name_and_coupon_code'));
 			return;
 		}
 		savingCampaign = true;
@@ -84,16 +84,16 @@
 				ends_at: nextMonth.toISOString()
 			});
 			if (res.success) {
-				toast.success(isBn ? 'নতুন ক্যাম্পেইন তৈরি হয়েছে!' : 'New campaign created successfully!');
+				toast.success(t('new_campaign_created_successfully'));
 				showCreateModal = false;
 				campForm.name = '';
 				campForm.code = '';
 				await loadCoupons();
 			} else {
-				toast.error(res.error || (isBn ? 'তৈরি করা যায়নি' : 'Failed to create campaign'));
+				toast.error(res.error || (t('failed_to_create_campaign')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('server_error'));
 		} finally {
 			savingCampaign = false;
 		}
@@ -106,16 +106,12 @@
 				camp.is_active = !camp.is_active;
 				toast.success(
 					camp.is_active
-						? isBn
-							? 'ক্যাম্পেইন সক্রিয় করা হয়েছে'
-							: 'Campaign activated'
-						: isBn
-							? 'ক্যাম্পেইন নিষ্ক্রিয় করা হয়েছে'
-							: 'Campaign deactivated'
+						? t('campaign_activated')
+						: t('campaign_deactivated')
 				);
 			}
 		} catch {
-			toast.error(isBn ? 'স্ট্যাটাস আপডেট ব্যর্থ' : 'Status update failed');
+			toast.error(t('status_update_failed'));
 		}
 	}
 
@@ -142,7 +138,7 @@
 				const res = await api.delete(`/admin/campaigns/${p.id}`);
 				if (res.success) {
 					adminCampaigns = adminCampaigns.filter((c) => c.id !== p.id);
-					toast.success(isBn ? 'ক্যাম্পেইন মুছে ফেলা হয়েছে' : 'Campaign deleted successfully');
+					toast.success(t('campaign_deleted_successfully'));
 				}
 			} else {
 				const res = await api.put(`/admin/coupons/${p.id}/active`, { active: false });
@@ -158,12 +154,8 @@
 		} catch {
 			toast.error(
 				p.kind === 'campaign'
-					? isBn
-						? 'মুছতে ব্যর্থ'
-						: 'Failed to delete'
-					: isBn
-						? 'কুপন নিষ্ক্রিয় করা যায়নি'
-						: 'Failed to deactivate coupon'
+					? t('failed_to_delete')
+					: t('failed_to_deactivate_coupon')
 			);
 		} finally {
 			pendingBusy = false;
@@ -198,7 +190,7 @@
 				total = coupons.length + adminCampaigns.length;
 			}
 		} catch {
-			toast.error(isBn ? 'ক্যাম্পেইন লোড করতে সমস্যা হয়েছে' : 'Failed to load campaigns');
+			toast.error(t('failed_to_load_campaigns'));
 		} finally {
 			loading = false;
 		}
@@ -207,19 +199,19 @@
 	function typeLabel(type: string, bn: boolean): { label: string; cls: string; icon: string } {
 		if (type === 'percentage')
 			return {
-				label: bn ? '% ডিসকাউন্ট' : '% Discount',
+				label: t('discount_14'),
 				cls: 'bg-violet-50 text-violet-700 border-violet-200',
 				icon: 'percent'
 			};
 		if (type === 'fixed')
 			return {
-				label: bn ? 'ফ্ল্যাট ডিসকাউন্ট' : 'Flat Discount',
+				label: t('flat_discount'),
 				cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 				icon: 'tag'
 			};
 		if (type === 'free_delivery')
 			return {
-				label: bn ? 'ফ্রি ডেলিভারি' : 'Free Delivery',
+				label: t('free_delivery'),
 				cls: 'bg-blue-50 text-blue-700 border-blue-200',
 				icon: 'truck'
 			};
@@ -228,7 +220,7 @@
 
 	function formatValue(c: Coupon, bn: boolean): string {
 		if (c.type === 'percentage') return `${c.value / 100}%`;
-		if (c.type === 'free_delivery') return bn ? 'ফ্রি' : 'Free';
+		if (c.type === 'free_delivery') return t('co_free');
 		return `৳${(c.value / 100).toFixed(0)}`;
 	}
 
@@ -246,7 +238,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ক্যাম্পেইন ম্যানেজমেন্ট' : 'Campaign Management'} | KAZI Admin</title>
+	<title>{t('campaign_management')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-7 max-w-7xl mx-auto">
@@ -255,12 +247,10 @@
 		<div>
 			<h1 class="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
 				<BadgeDollarSign class="w-6 h-6 text-[#5B4DFF]" />
-				{isBn ? 'ক্যাম্পেইন ও কুপন ম্যানেজমেন্ট' : 'Campaign & Coupon Management'}
+				{t('campaign_coupon_management')}
 			</h1>
 			<p class="text-sm text-slate-500 mt-1">
-				{isBn
-					? 'সকল অফার, ডিসকাউন্ট কুপন ও প্রমোশনাল ক্যাম্পেইন পরিচালনা করুন'
-					: 'Manage all promotional campaigns, discount coupons, and offers'}
+				{t('manage_all_promotional_campaigns_discount_coupons')}
 			</p>
 		</div>
 		<div class="flex items-center gap-3">
@@ -271,14 +261,14 @@
 				disabled={loading}
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				{isBn ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 			<Button
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-4 text-xs gap-2 shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
 				onclick={() => (showCreateModal = !showCreateModal)}
 			>
 				<PlusCircle class="w-3.5 h-3.5" />
-				{isBn ? 'নতুন ক্যাম্পেইন' : 'New Campaign'}
+				{t('new_campaign')}
 			</Button>
 		</div>
 	</div>
@@ -286,40 +276,40 @@
 	{#if showCreateModal}
 		<div class="p-6 rounded-2xl bg-white border border-violet-200 shadow-sm space-y-4">
 			<h2 class="text-sm font-black text-slate-900">
-				{isBn ? 'নতুন প্রমোশনাল ক্যাম্পেইন ও কুপন' : 'New Promotional Campaign & Coupon'}
+				{t('new_promotional_campaign_coupon')}
 			</h2>
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 				<input
 					bind:value={campForm.name}
-					placeholder={isBn ? 'ক্যাম্পেইনের নাম *' : 'Campaign Name *'}
+					placeholder={t('campaign_name')}
 					class="h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 				/>
 				<input
 					bind:value={campForm.code}
-					placeholder={isBn ? 'কুপন কোড (যেমন: EID50) *' : 'Coupon Code (e.g. EID50) *'}
+					placeholder={t('coupon_code_eg_eid50')}
 					class="h-10 px-3 rounded-xl border border-slate-200 text-xs uppercase font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 				/>
 				<select
 					bind:value={campForm.discount_type}
 					class="h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 				>
-					<option value="percentage">{isBn ? 'শতাংশ (%)' : 'Percentage (%)'}</option>
+					<option value="percentage">{t('percentage')}</option>
 					<option value="fixed">{isBn ? 'ফ্ল্যাট (৳)' : 'Flat (৳)'}</option>
-					<option value="free_delivery">{isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery'}</option>
+					<option value="free_delivery">{t('free_delivery')}</option>
 				</select>
 				<input
 					type="number"
 					bind:value={campForm.discount_value}
-					placeholder={isBn ? 'ডিসকাউন্ট মান' : 'Discount Value'}
+					placeholder={t('discount_value')}
 					class="h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 				/>
 			</div>
 			<div class="flex justify-end gap-2">
 				<Button variant="outline" size="sm" onclick={() => (showCreateModal = false)} class="rounded-xl text-xs cursor-pointer">
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 				<Button size="sm" onclick={createCampaign} disabled={savingCampaign} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4d3ee0] text-white text-xs font-bold cursor-pointer">
-					{savingCampaign ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : isBn ? 'ক্যাম্পেইন চালু করুন' : 'Launch Campaign'}
+					{savingCampaign ? (t('saving')) : t('mads_btn_launch')}
 				</Button>
 			</div>
 		</div>
@@ -330,7 +320,7 @@
 		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'মোট ক্যাম্পেইন' : 'Total Campaigns'}
+					{t('total_campaigns')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
 					<BadgeDollarSign class="w-4 h-4" />
@@ -342,7 +332,7 @@
 		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'সক্রিয় কুপন' : 'Active Coupons'}
+					{t('active_coupons')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<CheckCircle2 class="w-4 h-4" />
@@ -354,7 +344,7 @@
 		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired'}
+					{t('expired')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
 					<XCircle class="w-4 h-4" />
@@ -366,7 +356,7 @@
 		<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between mb-3">
 				<span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'মোট ব্যবহার' : 'Total Redemptions'}
+					{t('total_redemptions')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 					<Users class="w-4 h-4" />
@@ -381,7 +371,7 @@
 			<div class="p-5 border-b border-slate-100 flex items-center justify-between">
 				<h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
 					<BadgeDollarSign class="w-4 h-4 text-[#5B4DFF]" />
-					{isBn ? 'অ্যাডমিন প্রমোশনাল ক্যাম্পেইনসমূহ' : 'Admin Promotional Campaigns'}
+					{t('admin_promotional_campaigns')}
 					<Badge variant="outline" class="border-slate-200 text-slate-500 text-[10px]">
 						{adminCampaigns.length}{isBn ? 'টি' : ''}
 					</Badge>
@@ -403,19 +393,19 @@
 									</button>
 								{/if}
 								<Badge class={camp.is_active ? 'bg-emerald-100 text-emerald-700 text-[10px]' : 'bg-slate-100 text-slate-500 text-[10px]'}>
-									{camp.is_active ? (isBn ? 'সক্রিয়' : 'Active') : (isBn ? 'নিষ্ক্রিয়' : 'Inactive')}
+									{camp.is_active ? (t('active')) : (t('inactive'))}
 								</Badge>
 							</div>
 							<p class="text-xs text-slate-500 mt-0.5">
-								{isBn ? 'ধরন' : 'Type'}: {camp.campaign_type} · {isBn ? 'ছাড়' : 'Discount'}: {camp.discount_value}{camp.discount_type === 'percentage' ? '%' : '৳'} · {isBn ? 'বাজেট' : 'Budget'}: ৳{((camp.budget || 0) / 100).toLocaleString()}
+								{t('admin_col_type')}: {camp.campaign_type} · {t('discount')}: {camp.discount_value}{camp.discount_type === 'percentage' ? '%' : '৳'} · {t('budget')}: ৳{((camp.budget || 0) / 100).toLocaleString()}
 							</p>
 						</div>
 						<div class="flex items-center gap-2">
 							<Button variant="outline" size="sm" onclick={() => toggleCampaign(camp)} class="rounded-xl text-xs cursor-pointer">
-								{camp.is_active ? (isBn ? 'বন্ধ করুন' : 'Pause') : (isBn ? 'চালু করুন' : 'Start')}
+								{camp.is_active ? (t('mads_btn_pause')) : (t('start'))}
 							</Button>
 							<Button variant="outline" size="sm" onclick={() => deleteCampaign(camp.id)} class="rounded-xl text-xs text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer">
-								{isBn ? 'মুছুন' : 'Delete'}
+								{t('delete')}
 							</Button>
 						</div>
 					</div>
@@ -429,7 +419,7 @@
 		<div class="p-5 border-b border-slate-100 flex items-center justify-between">
 			<h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
 				<Tag class="w-4 h-4 text-[#5B4DFF]" />
-				{isBn ? 'সকল কুপন ও অফার' : 'All Coupons & Offers'}
+				{t('all_coupons_offers')}
 				<Badge variant="outline" class="border-slate-200 text-slate-500 text-[10px]">
 					{total}{isBn ? 'টি' : ''}
 				</Badge>
@@ -439,26 +429,26 @@
 		{#if loading}
 			<div class="py-20 text-center">
 				<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-				<p class="text-xs text-slate-500">{isBn ? 'ক্যাম্পেইন লোড হচ্ছে...' : 'Loading campaigns...'}</p>
+				<p class="text-xs text-slate-500">{t('loading_campaigns')}</p>
 			</div>
 		{:else if coupons.length === 0}
 			<div class="py-20 text-center space-y-3">
 				<BadgeDollarSign class="w-12 h-12 text-slate-300 mx-auto" />
-				<p class="text-sm font-bold text-slate-600">{isBn ? 'কোনো সক্রিয় ক্যাম্পেইন নেই' : 'No active campaigns found'}</p>
-				<p class="text-xs text-slate-400">{isBn ? 'নতুন ক্যাম্পেইন তৈরি করে গ্রাহকদের আকৃষ্ট করুন' : 'Create new campaigns to attract customers'}</p>
+				<p class="text-sm font-bold text-slate-600">{t('no_active_campaigns_found')}</p>
+				<p class="text-xs text-slate-400">{t('create_new_campaigns_to_attract_customers')}</p>
 			</div>
 		{:else}
 			<div class="overflow-x-auto">
 				<Table.Root>
 					<Table.Header class="bg-slate-50/70 border-b border-slate-100">
 						<Table.Row>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'কুপন কোড' : 'Coupon Code'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'শিরোনাম' : 'Title'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'ধরন' : 'Type'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'মান' : 'Value'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'ব্যবহার' : 'Redemptions'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'মেয়াদ শেষ' : 'Expires At'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('coupon_code')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('title')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_type')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('value')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('redemptions')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('expires_at')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
 							<Table.Head class="text-xs font-bold text-slate-600"><span class="sr-only">Action</span></Table.Head>
 						</Table.Row>
 					</Table.Header>
@@ -476,7 +466,7 @@
 											type="button"
 											onclick={() => copyCode(coupon.code)}
 											class="p-1 rounded-lg text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 transition-colors cursor-pointer"
-											title={isBn ? 'কপি করুন' : 'Copy'}
+											title={t('ord_detail_copy')}
 										>
 											<Copy class="w-3.5 h-3.5" />
 										</button>
@@ -494,10 +484,10 @@
 								<Table.Cell>
 									<div class="font-mono font-black text-sm text-slate-900">{formatValue(coupon, isBn)}</div>
 									{#if coupon.max_discount}
-										<div class="text-[10px] text-slate-400">{isBn ? 'সর্বোচ্চ' : 'Max'} ৳{(coupon.max_discount / 100).toFixed(0)}</div>
+										<div class="text-[10px] text-slate-400">{t('max')} ৳{(coupon.max_discount / 100).toFixed(0)}</div>
 									{/if}
 									{#if coupon.min_order_amount}
-										<div class="text-[10px] text-slate-400">{isBn ? 'মিন অর্ডার' : 'Min order'} ৳{(coupon.min_order_amount / 100).toFixed(0)}</div>
+										<div class="text-[10px] text-slate-400">{t('min_order_30')} ৳{(coupon.min_order_amount / 100).toFixed(0)}</div>
 									{/if}
 								</Table.Cell>
 								<Table.Cell>
@@ -522,22 +512,22 @@
 										<span>{new Date(coupon.expires_at).toLocaleDateString(isBn ? 'bn-BD' : 'en-US')}</span>
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5">
-										{isBn ? 'শুরু:' : 'Starts:'} {new Date(coupon.starts_at).toLocaleDateString(isBn ? 'bn-BD' : 'en-US')}
+										{t('starts')} {new Date(coupon.starts_at).toLocaleDateString(isBn ? 'bn-BD' : 'en-US')}
 									</div>
 								</Table.Cell>
 								<Table.Cell>
 									{#if expired}
 										<Badge class="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
-											{isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired'}
+											{t('expired')}
 										</Badge>
 									{:else if coupon.is_active}
 										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold inline-flex items-center gap-1">
 											<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-											{isBn ? 'সক্রিয়' : 'Active'}
+											{t('active')}
 										</Badge>
 									{:else}
 										<Badge class="bg-slate-50 text-slate-600 border-slate-200 text-[10px] font-bold">
-											{isBn ? 'নিষ্ক্রিয়' : 'Inactive'}
+											{t('inactive')}
 										</Badge>
 									{/if}
 								</Table.Cell>
@@ -549,7 +539,7 @@
 										class="h-8 cursor-pointer rounded-xl border-rose-200 text-xs text-rose-600 hover:bg-rose-50"
 										aria-label={isBn ? `কুপন ${coupon.code} নিষ্ক্রিয় করুন` : `Deactivate coupon ${coupon.code}`}
 									>
-										{isBn ? 'নিষ্ক্রিয় করুন' : 'Deactivate'}
+										{t('deactivate')}
 									</Button>
 								</Table.Cell>
 							</Table.Row>
@@ -574,7 +564,7 @@
 							onclick={() => { page--; loadCoupons(); }}
 							disabled={page === 1}
 						>
-							{isBn ? 'আগের পাতা' : 'Previous'}
+							{t('admin_prev')}
 						</Button>
 						<Button
 							variant="outline"
@@ -583,7 +573,7 @@
 							onclick={() => { page++; loadCoupons(); }}
 							disabled={page * limit >= total}
 						>
-							{isBn ? 'পরের পাতা' : 'Next'}
+							{t('next')}
 						</Button>
 					</div>
 				</div>
@@ -595,12 +585,12 @@
 <ConfirmDialog
 	open={pending !== null}
 	title={pending?.kind === 'campaign'
-		? isBn ? 'ক্যাম্পেইনটি মুছবেন?' : 'Delete Campaign?'
-		: isBn ? 'কুপনটি নিষ্ক্রিয় করবেন?' : 'Deactivate Coupon?'}
+		? t('delete_campaign')
+		: t('deactivate_coupon')}
 	tone="danger"
 	confirmLabel={pending?.kind === 'campaign'
-		? isBn ? 'হ্যাঁ, মুছুন' : 'Yes, Delete'
-		: isBn ? 'হ্যাঁ, নিষ্ক্রিয় করুন' : 'Yes, Deactivate'}
+		? t('yes_delete')
+		: t('yes_deactivate')}
 	busy={pendingBusy}
 	onconfirm={confirmPending}
 	oncancel={() => (pending = null)}

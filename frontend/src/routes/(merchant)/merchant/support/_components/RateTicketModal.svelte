@@ -2,7 +2,7 @@
 	import { Star, X, Send } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let {
 		isOpen = false,
@@ -26,9 +26,7 @@
 		try {
 			onSubmit(rating, comment.trim());
 			toast.success(
-				i18n.isBangla
-					? 'মতামত জানানোর জন্য ধন্যবাদ!'
-					: 'Thank you for your feedback!'
+				t('thank_you_for_your_feedback')
 			);
 			onClose();
 		} finally {
@@ -48,7 +46,7 @@
 			type="button"
 			class="absolute inset-0 w-full h-full cursor-default"
 			onclick={onClose}
-			aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+			aria-label={t('close')}
 		></button>
 
 		<div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl z-10 overflow-hidden border border-slate-200/90 animate-in zoom-in-95 duration-150">
@@ -57,7 +55,7 @@
 				<div>
 					<h3 class="text-base font-black text-slate-900 flex items-center gap-2">
 						<Star class="w-5 h-5 text-amber-500 fill-amber-500" />
-						<span>{i18n.isBangla ? 'সাপোর্ট রেটিং ও মূল্যায়ন' : 'Rate Support Experience'}</span>
+						<span>{t('rate_support_experience')}</span>
 					</h3>
 					<p class="text-xs text-slate-500 mt-0.5">
 						{i18n.isBangla
@@ -69,7 +67,7 @@
 					type="button"
 					onclick={onClose}
 					class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-					aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					aria-label={t('close')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -99,15 +97,15 @@
 					</div>
 					<span class="text-xs font-bold text-amber-700">
 						{#if (hoverRating || rating) === 5}
-							{i18n.isBangla ? 'চমৎকার ও দ্রুত সেবা (Excellent)' : 'Excellent & Fast Support'}
+							{t('excellent_fast_support')}
 						{:else if (hoverRating || rating) === 4}
-							{i18n.isBangla ? 'খুব ভালো (Very Good)' : 'Very Good'}
+							{t('very_good')}
 						{:else if (hoverRating || rating) === 3}
-							{i18n.isBangla ? 'মোটামুটি সন্তোষজনক (Average)' : 'Average'}
+							{t('average')}
 						{:else if (hoverRating || rating) === 2}
-							{i18n.isBangla ? 'আরও উন্নতির প্রয়োজন (Needs Work)' : 'Needs Improvement'}
+							{t('needs_improvement')}
 						{:else}
-							{i18n.isBangla ? 'অসন্তোষজনক (Poor)' : 'Poor Experience'}
+							{t('poor_experience')}
 						{/if}
 					</span>
 				</div>
@@ -115,15 +113,13 @@
 				<!-- Feedback Comment -->
 				<div class="space-y-1.5">
 					<label for="feedback-comment" class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? 'কোনো মন্তব্য বা পরামর্শ (ঐচ্ছিক)' : 'Additional feedback (optional)'}
+						{t('additional_feedback_optional')}
 					</label>
 					<textarea
 						id="feedback-comment"
 						bind:value={comment}
 						rows="3"
-						placeholder={i18n.isBangla
-							? 'আমাদের সাপোর্ট টিমকে আরও উন্নত করতে আপনার মতামত জানান...'
-							: 'Tell us how our team can assist you better...'}
+						placeholder={t('tell_us_how_our_team_can_assist_you_better')}
 						class="w-full p-3 rounded-2xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 resize-none"
 					></textarea>
 				</div>
@@ -137,7 +133,7 @@
 					class="rounded-xl border-slate-200 text-xs font-semibold cursor-pointer"
 					onclick={onClose}
 				>
-					{i18n.isBangla ? 'বাদ দিন' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 				<Button
 					size="sm"
@@ -146,7 +142,7 @@
 					disabled={submitting}
 				>
 					<Send class="w-3.5 h-3.5 mr-1.5" />
-					{i18n.isBangla ? 'রেটিং জমা দিন' : 'Submit Rating'}
+					{t('submit_rating')}
 				</Button>
 			</div>
 		</div>

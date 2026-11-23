@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ArrowLeft, Printer } from 'lucide-svelte';
 
@@ -74,10 +74,10 @@
 			if (res.success && res.data) {
 				invoice = res.data;
 			} else {
-				error = res.error || (isBn ? 'ইনভয়েস লোড করা যায়নি' : 'Could not load invoice');
+				error = res.error || (t('could_not_load_invoice'));
 			}
 		} catch {
-			error = isBn ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error';
+			error = t('server_connection_error');
 		} finally {
 			loading = false;
 		}
@@ -85,7 +85,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ইনভয়েস' : 'Invoice'} {invoice?.invoice_number || ''} | KAZI</title>
+	<title>{t('invoice')} {invoice?.invoice_number || ''} | KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-100 dark:bg-slate-950 py-8 px-4 print:bg-white print:p-0">
@@ -93,13 +93,13 @@
 		<a href="/orders/track/{orderId}">
 			<Button variant="outline" size="sm" class="rounded-xl gap-1.5">
 				<ArrowLeft class="w-4 h-4" />
-				<span class="text-xs">{isBn ? 'ফিরে যান' : 'Back'}</span>
+				<span class="text-xs">{t('back')}</span>
 			</Button>
 		</a>
 		{#if invoice}
 			<Button size="sm" class="rounded-xl gap-1.5 bg-[#00EB79] text-[#04110D] hover:bg-[#00D16B]" onclick={() => window.print()}>
 				<Printer class="w-4 h-4" />
-				<span class="text-xs font-bold">{isBn ? 'প্রিন্ট' : 'Print'}</span>
+				<span class="text-xs font-bold">{t('print')}</span>
 			</Button>
 		{/if}
 	</div>
@@ -110,7 +110,7 @@
 		</div>
 	{:else if error || !invoice}
 		<div class="max-w-md mx-auto bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-sm text-rose-600 print:hidden">
-			{error || (isBn ? 'ইনভয়েস পাওয়া যায়নি' : 'Invoice not found')}
+			{error || (t('invoice_not_found'))}
 		</div>
 	{:else}
 		<div
@@ -127,15 +127,15 @@
 			</div>
 
 			<div class="flex justify-between text-[10px]">
-				<span>{isBn ? 'ইনভয়েস' : 'Inv'}: {invoice.invoice_number}</span>
+				<span>{t('inv')}: {invoice.invoice_number}</span>
 				<span>{new Date(invoice.issued_at).toLocaleDateString('en-GB')}</span>
 			</div>
 
 			<div class="text-[10px] space-y-0.5">
-				<div>{isBn ? 'রেস্তোরাঁ' : 'Merchant'}: {invoice.merchant_name || '—'}</div>
-				{#if invoice.customer_name}<div>{isBn ? 'কাস্টমার' : 'Customer'}: {invoice.customer_name} {invoice.customer_phone}</div>{/if}
-				{#if invoice.delivery_address}<div>{isBn ? 'ঠিকানা' : 'Deliver to'}: {invoice.delivery_address}</div>{/if}
-				<div>{isBn ? 'পেমেন্ট' : 'Payment'}: {invoice.payment_method || '—'} ({invoice.payment_status})</div>
+				<div>{t('comm_type_merchant')}: {invoice.merchant_name || '—'}</div>
+				{#if invoice.customer_name}<div>{t('admin_col_customer')}: {invoice.customer_name} {invoice.customer_phone}</div>{/if}
+				{#if invoice.delivery_address}<div>{t('delivery_to')}: {invoice.delivery_address}</div>{/if}
+				<div>{t('admin_col_payment')}: {invoice.payment_method || '—'} ({invoice.payment_status})</div>
 			</div>
 
 			<div class="border-y border-dashed border-slate-300 py-1.5 space-y-1">
@@ -145,32 +145,32 @@
 						<span class="shrink-0">{money(item.total)}</span>
 					</div>
 				{/each}
-				<div class="flex justify-between text-slate-500"><span>{isBn ? 'সাবটোটাল' : 'Subtotal'}</span><span>{money(invoice.subtotal)}</span></div>
-				<div class="flex justify-between"><span>{isBn ? 'ডেলিভারি ফি' : 'Delivery Fee'}</span><span>{money(invoice.delivery_fee)}</span></div>
+				<div class="flex justify-between text-slate-500"><span>{t('subtotal')}</span><span>{money(invoice.subtotal)}</span></div>
+				<div class="flex justify-between"><span>{t('delivery_fee')}</span><span>{money(invoice.delivery_fee)}</span></div>
 				{#if invoice.service_fee > 0}
-					<div class="flex justify-between"><span>{isBn ? 'সার্ভিস ফি' : 'Service Fee'}</span><span>{money(invoice.service_fee)}</span></div>
+					<div class="flex justify-between"><span>{t('comm_col_fee')}</span><span>{money(invoice.service_fee)}</span></div>
 				{/if}
 				{#if invoice.discount > 0}
-					<div class="flex justify-between text-emerald-700"><span>{isBn ? 'ডিসকাউন্ট' : 'Discount'}</span><span>-{money(invoice.discount)}</span></div>
+					<div class="flex justify-between text-emerald-700"><span>{t('discount')}</span><span>-{money(invoice.discount)}</span></div>
 				{/if}
 				{#if invoice.tip > 0}
-					<div class="flex justify-between"><span>{isBn ? 'টিপস' : 'Tip'}</span><span>{money(invoice.tip)}</span></div>
+					<div class="flex justify-between"><span>{t('tip')}</span><span>{money(invoice.tip)}</span></div>
 				{/if}
 				{#if invoice.settings.show_vat_breakdown && invoice.vat_amount > 0}
 					<div class="flex justify-between text-slate-500">
-						<span>VAT ({invoice.vat_percent}%{invoice.vat_estimated ? (isBn ? ', অন্তর্ভুক্ত' : ', incl.') : ''})</span>
+						<span>VAT ({invoice.vat_percent}%{invoice.vat_estimated ? (t('incl')) : ''})</span>
 						<span>{money(invoice.vat_amount)}</span>
 					</div>
 				{/if}
 			</div>
 
 			<div class="flex justify-between font-black {isA4 ? 'text-base' : 'text-xs'}">
-				<span>{isBn ? 'সর্বমোট' : 'TOTAL'}</span><span>{money(invoice.grand_total)}</span>
+				<span>{t('total_154')}</span><span>{money(invoice.grand_total)}</span>
 			</div>
 
 			{#if invoice.settings.show_qr_code}
 				<div class="text-center pt-1 text-[9px] text-slate-500 break-all">
-					[ ■ {isBn ? 'অর্ডার ট্র্যাক' : 'Track Order'}: #{invoice.order_number} ]<br />
+					[ ■ {t('track_order')}: #{invoice.order_number} ]<br />
 					{invoice.qr_link}
 				</div>
 			{/if}

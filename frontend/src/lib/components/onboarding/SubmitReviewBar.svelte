@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Clock, Loader2, Send, ShieldCheck } from 'lucide-svelte';
 	import ConfirmSubmitModal from '$lib/components/onboarding/ConfirmSubmitModal.svelte';
@@ -38,14 +38,12 @@
 			<Clock class="h-5 w-5" aria-hidden="true" />
 		</span>
 		<div class="min-w-0">
-			<h3 class="text-base font-black text-violet-950">{bn ? 'আপনার আবেদন রিভিউতে আছে' : 'Your application is under review'}</h3>
+			<h3 class="text-base font-black text-violet-950">{t('your_application_is_under_review')}</h3>
 			<p class="mt-1 text-sm leading-relaxed text-violet-900/80">
-				{bn
-					? 'আমাদের টিম আপনার তথ্য ও ডকুমেন্ট যাচাই করছে। ফল জানতে আপনাকে নোটিফিকেশন পাঠানো হবে, তাই এই পেজে বসে থাকতে হবে না।'
-					: 'Our team is checking your details and documents. We will notify you as soon as there is a decision, so you do not need to wait on this page.'}
+				{t('our_team_is_checking_your_details_and_documents_we')}
 			</p>
 			<p class="mt-2 text-xs text-violet-700">
-				{bn ? 'কিছু ভুল থাকলে নিচে গিয়ে ছবি বদলে নিতে পারেন।' : 'If something is wrong you can still replace a photo below.'}
+				{t('if_something_is_wrong_you_can_still_replace_a_phot')}
 			</p>
 		</div>
 	</section>
@@ -57,30 +55,26 @@
 			</span>
 			<div class="min-w-0 flex-1">
 				<h3 class="text-base font-black text-slate-900">
-					{ready ? (bn ? 'সব প্রয়োজনীয় ডকুমেন্ট প্রস্তুত' : 'All required documents are ready') : bn ? 'রিভিউয়ের জন্য জমা দেওয়ার আগে' : 'Before you submit for review'}
+					{ready ? (t('all_required_documents_are_ready')) : t('before_you_submit_for_review')}
 				</h3>
 				<p class="mt-1 text-sm leading-relaxed text-slate-600">
 					{ready
-						? bn
-							? 'ছবিগুলো একবার দেখে নিন। সব ঠিক থাকলে নিচের বোতামে চেপে আবেদনটি রিভিউয়ের জন্য জমা দিন।'
-							: 'Take a last look at your photos. When everything is right, submit the application for review.'
-						: bn
-							? 'আবশ্যক ডকুমেন্টগুলো আপলোড করলে "রিভিউয়ের জন্য জমা দিন" বোতাম চালু হবে।'
-							: 'The "Submit for review" button turns on once every required document is uploaded.'}
+						? t('take_a_last_look_at_your_photos_when_everything_is')
+						: t('the_submit_for_review_button_turns_on_once_every_r')}
 				</p>
 
 				<div class="mt-3">
 					<div class="flex items-center justify-between text-xs font-bold">
-						<span class="text-slate-700">{bn ? 'আবশ্যক ডকুমেন্ট' : 'Required documents'}</span>
+						<span class="text-slate-700">{t('required_documents')}</span>
 						<span class={ready ? 'text-emerald-700' : 'text-slate-500'}>{uploaded}/{total}</span>
 					</div>
-					<div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200/80" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label={bn ? 'ডকুমেন্ট আপলোডের অগ্রগতি' : 'Document upload progress'}>
+					<div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200/80" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label={t('document_upload_progress')}>
 						<div class="h-full rounded-full transition-all duration-500 {ready ? 'bg-emerald-500' : 'bg-[#5B4DFF]'}" style="width: {percent}%"></div>
 					</div>
 				</div>
 
 				{#if !ready && missingLabels.length > 0}
-					<ul class="mt-3 flex flex-wrap gap-2" aria-label={bn ? 'বাকি ডকুমেন্ট' : 'Missing documents'}>
+					<ul class="mt-3 flex flex-wrap gap-2" aria-label={t('missing_documents_13')}>
 						{#each missingLabels as name}
 							<li class="rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">{name}</li>
 						{/each}
@@ -94,10 +88,10 @@
 				>
 					{#if submitting}
 						<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-						{bn ? 'জমা হচ্ছে…' : 'Submitting…'}
+						{t('submitting_9')}
 					{:else}
 						<Send class="mr-2 h-4 w-4" aria-hidden="true" />
-						{bn ? 'রিভিউয়ের জন্য জমা দিন' : 'Submit for review'}
+						{t('submit_for_review')}
 					{/if}
 				</Button>
 			</div>

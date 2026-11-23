@@ -17,7 +17,7 @@ import {
 	Megaphone,
 	Video
 } from 'lucide-svelte';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 
 export interface MerchantSubNavItem {
@@ -49,16 +49,16 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 	return [
 		// Kitchen Operations
 		{
-			title: isBn ? 'লাইভ কিচেন' : 'Live KDS',
+			title: t('live_kds'),
 			href: '/merchant',
 			icon: CookingPot,
 			feature: 'dashboard',
-			badge: badge(merchantOrders) || (isBn ? 'লাইভ' : 'LIVE'),
+			badge: badge(merchantOrders) || (t('pm_live')),
 			badgeType: badge(merchantOrders) ? ('count' as const) : 'live',
 			isLive: !badge(merchantOrders)
 		},
 		{
-			title: isBn ? 'কানবান কিচেন বোর্ড' : 'Kanban KDS',
+			title: t('kanban_kds'),
 			href: '/merchant/kds',
 			icon: CookingPot,
 			feature: 'kds',
@@ -66,7 +66,7 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badgeType: badge(merchantOrders) ? ('count' as const) : 'default'
 		},
 		{
-			title: isBn ? 'অর্ডার হিস্টোরি' : 'Order History',
+			title: t('order_history'),
 			href: '/merchant/orders',
 			icon: ShoppingBag,
 			feature: 'orders',
@@ -74,7 +74,7 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badgeType: badge(merchantOrders) ? ('count' as const) : undefined
 		},
 		{
-			title: isBn ? 'কাজী রাইডার বুকিং' : 'Book KAZI Rider',
+			title: t('book_kazi_rider'),
 			href: '/merchant/rider-booking',
 			icon: Bike,
 			feature: 'book_rider',
@@ -82,26 +82,26 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'মেনু ও লাইভ স্টক' : 'Menu & Stock',
+			title: t('menu_and_stock'),
 			href: '/merchant/menu',
 			icon: UtensilsCrossed,
 			feature: 'menu',
-			badge: isBn ? 'সক্রিয়' : 'ACTIVE',
+			badge: t('active_7'),
 			badgeType: 'default'
 		},
 
 		// Marketing & Growth
 		{
-			title: isBn ? 'স্পন্সরড অ্যাডস' : 'Sponsored Ads',
+			title: t('sponsored_ads'),
 			href: '/merchant/ads',
 			icon: Megaphone,
 			feature: 'ads',
 			badge: 'ROAS',
 			badgeType: 'default',
-			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing'
+			sectionLabel: t('marketing')
 		},
 		{
-			title: isBn ? 'এআই কো-পাইলট' : 'AI Copilot',
+			title: t('ai_copilot'),
 			href: '/merchant/ai-copilot',
 			icon: Sparkles,
 			feature: 'copilot',
@@ -109,7 +109,7 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badgeType: 'ai'
 		},
 		{
-			title: isBn ? 'ডিসকাউন্ট ও প্রমোশন' : 'Promotions & Offers',
+			title: t('promotions_offers'),
 			href: '/merchant/promotions',
 			icon: Tag,
 			feature: 'promotions',
@@ -117,31 +117,31 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badgeType: 'bonus'
 		},
 		{
-			title: isBn ? 'পারফরম্যান্স অ্যানালিটিক্স' : 'Analytics',
+			title: t('analytics'),
 			href: '/merchant/analytics',
 			icon: BarChart3,
 			feature: 'analytics'
 		},
 		{
-			title: isBn ? 'ভিডিও অ্যাকাডেমি' : 'Video Academy',
+			title: t('video_academy'),
 			href: '/merchant/tutorials',
 			icon: Video,
-			badge: isBn ? 'নতুন' : 'NEW',
+			badge: t('new'),
 			badgeType: 'bonus'
 		},
 
 		// Finance & Stock
 		{
-			title: isBn ? 'উপার্জন ও পেআউট' : 'Payouts & Balance',
+			title: t('payouts_balance'),
 			href: '/merchant/payouts',
 			icon: Wallet,
 			feature: 'payouts',
 			badge: badge(merchantWithdrawal),
 			badgeType: badge(merchantWithdrawal) ? ('count' as const) : undefined,
-			sectionLabel: isBn ? 'হিসাব' : 'Finance'
+			sectionLabel: t('finance')
 		},
 		{
-			title: isBn ? 'ইনভেন্টরি স্টক নিয়ন্ত্রণ' : 'Inventory Management',
+			title: t('minv_page_title'),
 			href: '/merchant/inventory',
 			icon: Package,
 			feature: 'inventory'
@@ -149,38 +149,38 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 
 		// Store Operations
 		{
-			title: isBn ? 'গ্রাহক রিভিউ ও রেটিং' : 'Customer Reviews',
+			title: t('customer_reviews'),
 			href: '/merchant/reviews',
 			icon: Star,
 			feature: 'reviews',
-			sectionLabel: isBn ? 'স্টোর' : 'Store'
+			sectionLabel: t('store')
 		},
 		{
-			title: isBn ? 'স্টাফ ও পারমিশন' : 'Staff Management',
+			title: t('staff_management'),
 			href: '/merchant/staff',
 			icon: Users,
 			feature: 'staff'
 		},
 		{
-			title: isBn ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export',
+			title: t('import_export'),
 			href: '/merchant/import-export',
 			icon: ArrowLeftRight,
 			feature: 'import_export'
 		},
 		{
-			title: isBn ? 'স্টোর সেটিংস' : 'Store Settings',
+			title: t('store_settings'),
 			href: '/merchant/settings',
 			icon: Settings,
 			feature: 'settings'
 		},
 		{
-			title: isBn ? 'পার্টনার সাপোর্ট' : 'Partner Support',
+			title: t('partner_support'),
 			href: '/merchant/support',
 			icon: Headphones,
 			feature: 'support'
 		},
 		{
-			title: isBn ? 'অনবোর্ডিং তথ্য' : 'Onboarding Profile',
+			title: t('onboarding_profile'),
 			href: '/merchant/onboarding',
 			icon: ClipboardCheck,
 			feature: 'onboarding'

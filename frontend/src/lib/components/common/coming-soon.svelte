@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		ArrowLeft,
@@ -36,7 +36,7 @@
 
 	function handleNotify() {
 		notified = true;
-		toast.success(i18n.isBangla ? 'ধন্যবাদ! এই মডিউলটি উন্মুক্ত হওয়ার সাথে সাথে আপনাকে নোটিফিকেশন পাঠানো হবে।' : 'Thanks! We will notify you as soon as this module goes live.');
+		toast.success(t('thanks_we_will_notify_you_as_soon_as_this_module_g'));
 	}
 </script>
 
@@ -117,8 +117,8 @@
 						<Clock class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'অগ্রগতি' : 'Progress'}</div>
-						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'নির্মাণাধীন (In Dev)' : 'In Development'}</div>
+						<div class="text-[11px] font-bold text-slate-800">{t('progress')}</div>
+						<div class="text-[10px] text-slate-500">{t('in_development')}</div>
 					</div>
 				</div>
 
@@ -127,8 +127,8 @@
 						<ShieldCheck class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'নিরাপত্তা' : 'Security'}</div>
-						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'এন্টারপ্রাইজ রেডি' : 'Enterprise Ready'}</div>
+						<div class="text-[11px] font-bold text-slate-800">{t('security')}</div>
+						<div class="text-[10px] text-slate-500">{t('enterprise_ready')}</div>
 					</div>
 				</div>
 
@@ -137,8 +137,8 @@
 						<Layers class="w-4 h-4" />
 					</div>
 					<div>
-						<div class="text-[11px] font-bold text-slate-800">{i18n.isBangla ? 'সংস্করণ' : 'Release'}</div>
-						<div class="text-[10px] text-slate-500">{i18n.isBangla ? 'ভার্সন v2.4 শিডিউল' : 'Scheduled for v2.4'}</div>
+						<div class="text-[11px] font-bold text-slate-800">{t('release')}</div>
+						<div class="text-[10px] text-slate-500">{t('scheduled_for_v24')}</div>
 					</div>
 				</div>
 			</div>
@@ -162,10 +162,10 @@
 				>
 					{#if notified}
 						<CheckCircle2 class="w-4 h-4 text-emerald-600" />
-						<span class="text-emerald-600">{i18n.isBangla ? 'নোটিফিকেশন সক্রিয় হয়েছে' : 'Notification Enabled'}</span>
+						<span class="text-emerald-600">{t('notification_enabled')}</span>
 					{:else}
 						<Bell class="w-4 h-4 text-slate-500" />
-						<span>{i18n.isBangla ? 'আপডেট হলে আমাকে জানান' : 'Notify Me on Launch'}</span>
+						<span>{t('notify_me_on_launch')}</span>
 					{/if}
 				</Button>
 			</div>

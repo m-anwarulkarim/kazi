@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
   import LeafletMap from "$lib/components/map/leaflet-map.svelte";
   import { LocateFixed, MapPin, RefreshCw } from "lucide-svelte";
@@ -41,7 +42,7 @@
 				<CardHeader class="pb-2 flex flex-row items-center justify-between flex-wrap gap-2">
 					<CardTitle class="text-sm font-bold flex items-center gap-2">
 						<MapPin class="w-4 h-4 text-[#00EB79]" />
-						<span>{isBn ? 'লাইভ রুট ম্যাপ' : 'Live Route Map'}</span>
+						<span>{t('live_route_map')}</span>
 					</CardTitle>
 					{#if !activeRide}
 						<div class="flex items-center gap-1.5 flex-wrap">
@@ -50,7 +51,7 @@
 								onclick={useMyLocation}
 								class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 flex items-center gap-1 cursor-pointer transition-colors"
 							>
-								<LocateFixed class="w-3 h-3" /> {isBn ? 'আমার GPS' : 'My GPS'}
+								<LocateFixed class="w-3 h-3" /> {t('my_gps')}
 							</button>
 							<button
 								type="button"
@@ -59,7 +60,7 @@
 									? 'bg-[#00EB79] text-[#04110D]'
 									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
 							>
-								{isBn ? 'পিকআপ পিন' : 'Pickup Pin'}
+								{t('pickup_pin')}
 							</button>
 							<button
 								type="button"
@@ -68,7 +69,7 @@
 									? 'bg-emerald-600 dark:bg-[#00EB79] text-white dark:text-[#04110D]'
 									: 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15'}"
 							>
-								{isBn ? 'গন্তব্য পিন' : 'Dropoff Pin'}
+								{t('dropoff_pin_170')}
 							</button>
 						</div>
 					{:else}

@@ -125,13 +125,13 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 
 	// Validate coordinates
 	if req.Latitude == nil || req.Longitude == nil {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required inside Bangladesh | বাংলাদেশের ভেতরের সঠিক অবস্থান নির্বাচন করুন")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required | সঠিক অবস্থান বা স্থানাঙ্ক নির্বাচন করুন")
 	}
 	lat := math.Round(*req.Latitude*1e6) / 1e6
 	lng := math.Round(*req.Longitude*1e6) / 1e6
 	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
-		lat < 20.5 || lat > 26.7 || lng < 88.0 || lng > 92.8 {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Coordinates must be inside Bangladesh (lat 20.5-26.7, lng 88.0-92.8) | স্থানাঙ্ক অবশ্যই বাংলাদেশের অভ্যন্তরে হতে হবে (অক্ষাংশ ২০.৫-২৬.৭, দ্রাঘিমাংশ ৮৮.০-৯২.৮)")
+		lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0 {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Coordinates must be valid Earth coordinates (lat -90 to 90, lng -180 to 180) | স্থানাঙ্ক অবশ্যই সঠিক হতে হবে")
 	}
 
 	if s.db != nil {

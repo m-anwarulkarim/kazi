@@ -1,27 +1,28 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount, onDestroy } from "svelte";
 	import { Search } from "lucide-svelte";
 	import { goto } from "$app/navigation";
 	import { cart } from "$lib/stores/cart.svelte";
 	import { toast } from "svelte-sonner";
 	import { voiceAI } from "$lib/stores/voice-ai.svelte";
+	import { startSpeech, isSpeechSupported, needsAppUpdateForSpeech, speechErrorMessage, type SpeechSession } from "$lib/utils/speech";
 	import { searchModal } from "$lib/stores/search-modal.svelte";
 	import { userLocation } from "$lib/stores/location.svelte";
 	import { trackBehavior } from "$lib/utils/personalization";
 	import { i18n } from "$lib/i18n/index.svelte.js";
-	import type { RestaurantItem, DishItem, ApiProductHit, ApiMerchantHit } from "./search/types";
-	import { featuredBrands } from "./search/featured-brands";
+	import type { RestaurantItem, DishItem, ApiProductHit, ApiMerchantHit, TrendingDish, PopularMerchant } from "./search/types";
 	import SearchHeader from "./search/SearchHeader.svelte";
 	import SearchStatusBanners from "./search/SearchStatusBanners.svelte";
 	import BrandCarousel from "./search/BrandCarousel.svelte";
 	import SearchTopNavButton from "./search/SearchTopNavButton.svelte";
-	import MatchedBrands from "./search/MatchedBrands.svelte";
 	import RestaurantResults from "./search/RestaurantResults.svelte";
 	import DishResults from "./search/DishResults.svelte";
 	import ViewAllBanner from "./search/ViewAllBanner.svelte";
 	import NoResultsFallback from "./search/NoResultsFallback.svelte";
 	import DefaultTrending from "./search/DefaultTrending.svelte";
 	import AiFeaturesHint from "./search/AiFeaturesHint.svelte";
+	import { resizeImageFile } from "$lib/utils/image-resize";
 
 	interface Props {
 		isOpen: boolean;
@@ -47,7 +48,7 @@
 	let voiceSupported = $state(false);
 	let voiceLang = $state<'bn-BD' | 'en-US'>('en-US');
 	let micPermissionBlocked = $state(false);
-	let recognition: any = null;
+	let recognition: SpeechSession | null = null;
 
 	// Image search state
 	let isImageSearching = $state(false);
@@ -60,71 +61,51 @@
 	let isApiSearching = $state(false);
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-	// Featured Brands with direct navigation targets
+	// Real "trending" data: most-ordered dishes and stores near the customer (no hardcoded lists).
+	let trendingDishes = $state<TrendingDish[]>([]);
+	let popularMerchants = $state<PopularMerchant[]>([]);
+	let trendingDays = $state(30);
+	let trendingLoading = $state(false);
+	let trendingError = $state('');
+	let trendingKey = '';
 
-	const trendingSearches = $derived(
-		i18n.isBangla
-			? [
-					{ name: 'কাচ্চি বিরিয়ানি', query: 'Kacchi Biryani', category: 'বিরিয়ানি', icon: '🍛', count: '1.2k+ অর্ডার' },
-					{ name: 'জুসি বিফ বার্গার', query: 'Beef Burger', category: 'বার্গার', icon: '🍔', count: '850+ অর্ডার' },
-					{ name: 'চিকেন চিজ পিজ্জা', query: 'Chicken Pizza', category: 'পিজ্জা', icon: '🍕', count: '640+ অর্ডার' },
-					{ name: 'টার্বো দুধ ও ডিম', query: 'Milk', category: '১০-মি. গ্রোসারি', icon: '⚡', count: '2.1k+ অর্ডার' },
-					{ name: 'ক্রিস্পি ফ্রাইড চিকেন', query: 'Fried Chicken', category: 'চিকেন', icon: '🍗', count: '520+ অর্ডার' },
-					{ name: 'শাহী মোরগ পোলাও', query: 'Morog Polao', category: 'পোলাও', icon: '🍲', count: '410+ অর্ডার' },
-					{ name: 'কোল্ড কফি ও পানীয়', query: 'Coffee', category: 'পানীয়', icon: '🥤', count: '380+ অর্ডার' },
-					{ name: 'টাটকা মিষ্টি ও দই', query: 'Dessert', category: 'বেকারি', icon: '🍰', count: '290+ অর্ডার' }
-				]
-			: [
-					{ name: 'Kacchi Biryani', query: 'Kacchi Biryani', category: 'Biryani', icon: '🍛', count: '1.2k+ orders' },
-					{ name: 'Juicy Beef Burger', query: 'Beef Burger', category: 'Burger', icon: '🍔', count: '850+ orders' },
-					{ name: 'Chicken Cheese Pizza', query: 'Chicken Pizza', category: 'Pizza', icon: '🍕', count: '640+ orders' },
-					{ name: 'Turbo Milk & Eggs', query: 'Milk', category: '10-min Grocery', icon: '⚡', count: '2.1k+ orders' },
-					{ name: 'Crispy Fried Chicken', query: 'Fried Chicken', category: 'Chicken', icon: '🍗', count: '520+ orders' },
-					{ name: 'Shahi Morog Polao', query: 'Morog Polao', category: 'Polao', icon: '🍲', count: '410+ orders' },
-					{ name: 'Cold Coffee & Drinks', query: 'Coffee', category: 'Drinks', icon: '🥤', count: '380+ orders' },
-					{ name: 'Fresh Sweets & Yogurt', query: 'Dessert', category: 'Bakery', icon: '🍰', count: '290+ orders' }
-				]
-	);
+	async function loadTrending(force = false) {
+		const key = `${userLocation.lat.toFixed(3)},${userLocation.lng.toFixed(3)}`;
+		if (!force && key === trendingKey && !trendingError) return;
+		trendingKey = key;
+		trendingLoading = true;
+		trendingError = '';
+		try {
+			const res = await fetch(
+				`/api/v1/restaurants/search/trending?lat=${userLocation.lat}&lng=${userLocation.lng}&limit=8`
+			);
+			const data = await res.json().catch(() => null);
+			if (!res.ok || !data?.success) {
+				throw new Error(data?.message || `HTTP ${res.status}`);
+			}
+			trendingDishes = Array.isArray(data.data?.dishes) ? data.data.dishes : [];
+			popularMerchants = Array.isArray(data.data?.merchants) ? data.data.merchants : [];
+			trendingDays = data.data?.days || 30;
+		} catch (err) {
+			console.warn('Trending load failed', err);
+			trendingDishes = [];
+			popularMerchants = [];
+			trendingError = t('could_not_load_trending_data_check_the_server_or_y');
+		} finally {
+			trendingLoading = false;
+		}
+	}
 
-	// Smart fallback suggestions (shown when nothing found)
+	// Suggestions shown when a search finds nothing: real dish names ordered nearby.
 	const fallbackCategories = $derived(
-		i18n.isBangla
-			? [
-					{ label: 'বিরিয়ানি', query: 'biryani', icon: '🍛' },
-					{ label: 'বার্গার', query: 'burger', icon: '🍔' },
-					{ label: 'পিজ্জা', query: 'pizza', icon: '🍕' },
-					{ label: 'চিকেন', query: 'chicken', icon: '🍗' },
-					{ label: 'ভর্তা-ভাজি', query: 'rice', icon: '🍚' },
-					{ label: 'ডেজার্ট', query: 'dessert', icon: '🍰' }
-				]
-			: [
-					{ label: 'Biryani', query: 'biryani', icon: '🍛' },
-					{ label: 'Burger', query: 'burger', icon: '🍔' },
-					{ label: 'Pizza', query: 'pizza', icon: '🍕' },
-					{ label: 'Chicken', query: 'chicken', icon: '🍗' },
-					{ label: 'Rice & Curry', query: 'rice', icon: '🍚' },
-					{ label: 'Dessert', query: 'dessert', icon: '🍰' }
-				]
+		trendingDishes.slice(0, 6).map((d) => ({
+			label: i18n.isBangla && d.name_bn ? d.name_bn : d.name,
+			query: d.name,
+			icon: '🍽️'
+		}))
 	);
 
 	// Local filter on prop data
-	const filteredBrands = $derived.by(() => {
-		if (!searchQuery.trim()) return [];
-		const q = searchQuery.toLowerCase().trim();
-		const qNoApos = q.replace(/['’]/g, '');
-		return featuredBrands.filter((b) => {
-			const bName = b.name.toLowerCase();
-			const bNameNoApos = bName.replace(/['’]/g, '');
-			const bSlug = b.slug.toLowerCase();
-			return (
-				bName.includes(q) ||
-				bNameNoApos.includes(qNoApos) ||
-				bSlug.includes(q) ||
-				(b.keywords && b.keywords.some((k) => k.toLowerCase().includes(q) || q.includes(k.toLowerCase())))
-			);
-		});
-	});
-
 	const filteredRestaurants = $derived.by(() => {
 		if (!searchQuery.trim()) return [];
 		const q = searchQuery.toLowerCase().trim();
@@ -146,8 +127,7 @@
 	});
 
 	const hasResults = $derived(
-		filteredBrands.length > 0 ||
-			filteredRestaurants.length > 0 ||
+		filteredRestaurants.length > 0 ||
 			filteredDishes.length > 0 ||
 			apiProducts.length > 0 ||
 			apiMerchants.length > 0
@@ -158,15 +138,20 @@
 	);
 
 	onMount(() => {
-		const SpeechRec =
-			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-		voiceSupported = !!SpeechRec;
+		// In the APK the native plugin is used; show the mic there too so an outdated
+		// APK can tell the customer to update instead of hiding the button.
+		voiceSupported = isSpeechSupported() || needsAppUpdateForSpeech();
+		// Listen in the language the app is shown in, so Bangla speech is not forced through English.
+		voiceLang = i18n.isBangla ? 'bn-BD' : 'en-US';
 	});
 
+	/** Speech results often end with "." or "।", which then matches nothing. */
+	function cleanSpoken(text: string): string {
+		return text.trim().replace(/^[\s.,!?;:।"'`]+|[\s.,!?;:।"'`]+$/g, '').replace(/\s+/g, ' ');
+	}
+
 	onDestroy(() => {
-		if (recognition) {
-			recognition.abort();
-		}
+		recognition?.stop();
 		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 	});
 
@@ -197,8 +182,8 @@
 		}
 		try {
 			const [prodRes, restRes] = await Promise.allSettled([
-				fetch(`/api/v1/restaurants/search/products?q=${encodeURIComponent(q)}&limit=10`),
-				fetch(`/api/v1/restaurants/search?q=${encodeURIComponent(q)}&limit=6`)
+				fetch(`/api/v1/restaurants/search/products?q=${encodeURIComponent(q)}&limit=10&lat=${userLocation.lat}&lng=${userLocation.lng}`),
+				fetch(`/api/v1/restaurants/search?q=${encodeURIComponent(q)}&limit=6&lat=${userLocation.lat}&lng=${userLocation.lng}`)
 			]);
 
 			if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
@@ -229,148 +214,51 @@
 	}
 
 	async function startVoice() {
-		const SpeechRec =
-			(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-		if (!SpeechRec) {
-			toast.error(i18n.isBangla ? 'আপনার ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না। Google Chrome বা Edge ব্যবহার করুন।' : 'Voice search is not supported in your browser. Please use Google Chrome or Edge.');
-			return;
-		}
-
 		if (isListening) {
 			stopVoice();
 			return;
 		}
-
 		micPermissionBlocked = false;
 
-		// Stop any background voice AI assistant instances to prevent device conflict
+		// Stop the background voice assistant so both do not fight over the microphone.
 		try {
 			voiceAI.stopWakeWordListening();
 			voiceAI.stopListening();
 		} catch {}
 
-		// Directly request/verify mic permission within user gesture to trigger browser prompt
-		if (typeof window !== 'undefined' && navigator?.mediaDevices?.getUserMedia) {
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				stream.getTracks().forEach((t) => t.stop());
-				micPermissionBlocked = false;
-			} catch (permErr: any) {
-				console.warn('Microphone permission check error:', permErr);
-				micPermissionBlocked = true;
-				toast.error(i18n.isBangla ? 'মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।' : 'Microphone permission denied! Allow it from the address bar lock icon.', { duration: 6000 });
-				return;
-			}
-		}
-
-		try {
-			if (recognition) {
-				try {
-					recognition.abort();
-				} catch {}
-			}
-
-			recognition = new SpeechRec();
-			recognition.lang = voiceLang;
-			recognition.continuous = false;
-			recognition.interimResults = true;
-			recognition.maxAlternatives = 1;
-
-			let capturedVoiceText = '';
-			let hasExecutedSearch = false;
-
-			recognition.onstart = () => {
-				isListening = true;
-				micPermissionBlocked = false;
-			};
-
-			recognition.onresult = (event: any) => {
-				let interimTranscript = '';
-				let finalTranscript = '';
-
-				for (let i = event.resultIndex; i < event.results.length; ++i) {
-					const trans = event.results[i][0]?.transcript || '';
-					if (event.results[i].isFinal) {
-						finalTranscript += trans;
-					} else {
-						interimTranscript += trans;
-					}
-				}
-
-				const resultText = (finalTranscript || interimTranscript).trim();
-				if (resultText) {
-					searchQuery = resultText;
-					capturedVoiceText = resultText;
-				}
-
-				if (finalTranscript.trim() && !hasExecutedSearch) {
-					hasExecutedSearch = true;
-					isListening = false;
-					const spokenText = finalTranscript.trim();
-					searchQuery = spokenText;
-					searchModal.searchQuery = spokenText;
-					if (onSelectKeyword) onSelectKeyword(spokenText);
-					toast.success(i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`);
-					runApiSearch(spokenText);
-				}
-			};
-
-			recognition.onerror = async (event: any) => {
+		recognition?.stop();
+		isListening = true;
+		recognition = await startSpeech({
+			lang: voiceLang,
+			onPartial: (text) => {
+				searchQuery = text;
+			},
+			onFinal: (spokenText) => {
 				isListening = false;
-				const err = event?.error;
-				console.warn('SpeechRecognition error:', err, event);
-
-				// If we already received speech before error or ended, run search!
-				if (capturedVoiceText.trim() && !hasExecutedSearch) {
-					hasExecutedSearch = true;
-					runApiSearch(capturedVoiceText.trim());
-					toast.success(i18n.isBangla ? `"${capturedVoiceText.trim()}" দিয়ে সার্চ করা হচ্ছে...` : `Searching for "${capturedVoiceText.trim()}"...`);
-					return;
-				}
-
-				if (err === 'not-allowed' || err === 'service-not-allowed') {
-					micPermissionBlocked = true;
-					toast.error(i18n.isBangla ? 'মাইক্রোফোন অনুমতি দেওয়া হয়নি! অ্যাড্রেস বারের (i) আইকন থেকে Allow করুন।' : 'Microphone permission denied! Allow it from the address bar.', { duration: 6000 });
-				} else if (err === 'no-speech') {
-					toast.info(i18n.isBangla ? `কোনো কথা শোনা যায়নি। মাইকে আবার চাপুন (${voiceLang === 'bn-BD' ? 'বাংলা' : 'English'})।` : `No speech detected. Tap the mic again (${voiceLang === 'bn-BD' ? 'Bangla' : 'English'}).`);
-				} else if (err === 'audio-capture') {
-					toast.error(i18n.isBangla ? 'কোনো কার্যকর মাইক্রোফোন পাওয়া যায়নি। মাইক্রোফোন অন করুন।' : 'No working microphone found. Please enable your mic.');
-				} else if (err === 'network') {
-					toast.error(i18n.isBangla ? 'স্পিচ সার্ভার সংযোগে সমস্যা। ইন্টারনেট সংযোগ চেক করুন।' : 'Speech server network error. Please check your connection.');
-				} else if (err !== 'aborted') {
-					toast.info(i18n.isBangla ? 'ভয়েস শুনতে পাইনি। আবার মাইকে চাপুন।' : 'Could not hear your voice. Please tap the mic again.');
-				}
-			};
-
-			recognition.onend = () => {
+				searchQuery = spokenText;
+				searchModal.searchQuery = spokenText;
+				if (onSelectKeyword) onSelectKeyword(spokenText);
+				toast.success(
+					i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`
+				);
+				runApiSearch(spokenText);
+			},
+			onError: (code, detail) => {
 				isListening = false;
-				// If user spoke and speech recognition ended before final event was fired:
-				if (capturedVoiceText.trim() && !hasExecutedSearch) {
-					hasExecutedSearch = true;
-					const spokenText = capturedVoiceText.trim();
-					searchQuery = spokenText;
-					searchModal.searchQuery = spokenText;
-					if (onSelectKeyword) onSelectKeyword(spokenText);
-					toast.success(i18n.isBangla ? `"${spokenText}" দিয়ে খুঁজছি...` : `Searching for "${spokenText}"...`);
-					runApiSearch(spokenText);
-				}
-			};
-
-			recognition.start();
-			isListening = true;
-		} catch (err: any) {
-			console.error('Failed to start speech recognition:', err);
-			isListening = false;
-			toast.error(i18n.isBangla ? 'ভয়েস সার্চ চালু করতে সমস্যা হয়েছে।' : 'Failed to start voice search.');
-		}
+				if (code === 'permission-denied') micPermissionBlocked = true;
+				const msg = speechErrorMessage(code, i18n.isBangla, detail);
+				if (code === 'no-speech') toast.info(msg);
+				else toast.error(msg, { duration: 6000 });
+			},
+			onEnd: () => {
+				isListening = false;
+				recognition = null;
+			}
+		});
 	}
 
 	function stopVoice() {
-		if (recognition) {
-			try {
-				recognition.stop();
-			} catch {}
-		}
+		recognition?.stop();
 		isListening = false;
 	}
 
@@ -384,7 +272,7 @@
 		if (!file) return;
 
 		if (!file.type.startsWith('image/')) {
-			toast.error(i18n.isBangla ? 'শুধু ছবির ফাইল দিন (JPG, PNG, WEBP)' : 'Please upload an image file (JPG, PNG, WEBP)');
+			toast.error(t('please_upload_an_image_file_jpg_png_webp'));
 			return;
 		}
 
@@ -393,8 +281,9 @@
 		imageSearchError = '';
 
 		try {
+			const resized = await resizeImageFile(file);
 			const formData = new FormData();
-			formData.append('image', file);
+			formData.append('image', resized);
 
 			const res = await fetch('/api/v1/restaurants/search/image', {
 				method: 'POST',
@@ -411,18 +300,16 @@
 			if (!res.ok || !data) {
 				const raw = data?.message || data?.error || '';
 				if (raw.includes('{') || raw.includes('API error') || res.status >= 500) {
-					imageSearchError = i18n.isBangla
-						? 'AI ইমেজ বিশ্লেষণ সাময়িকভাবে ব্যস্ত। অনুগ্রহ করে আবার চেষ্টা করুন।'
-						: 'AI image analysis is temporarily busy. Please try again.';
+					imageSearchError = t('ai_image_analysis_is_temporarily_busy_please_try_a');
 				} else {
-					imageSearchError = raw || (i18n.isBangla ? 'AI বিশ্লেষণ ব্যর্থ হয়েছে' : 'AI analysis failed');
+					imageSearchError = raw || (t('ai_analysis_failed'));
 				}
 				toast.error(imageSearchError);
 				return;
 			}
 
 			const result = data?.data;
-			detectedFoods = result?.detected_foods ?? [];
+			detectedFoods = result?.is_fallback ? [] : (result?.detected_foods ?? []);
 
 			if (detectedFoods.length > 0) {
 				const queryToUse = result?.query_used || detectedFoods[0];
@@ -446,11 +333,11 @@
 						: `AI detected: ${detectedFoods.slice(0, 3).join(', ')}`
 				);
 			} else {
-				imageSearchError = i18n.isBangla ? 'ছবিতে কোনো খাবার শনাক্ত করা যায়নি' : 'No food items detected in the image';
+				imageSearchError = t('ai_could_not_identify_the_food_try_a_clearer_photo');
 				toast.error(imageSearchError);
 			}
 		} catch {
-			imageSearchError = i18n.isBangla ? 'সংযোগ ব্যর্থ হয়েছে' : 'Connection failed';
+			imageSearchError = t('pm_test_fail');
 			toast.error(imageSearchError);
 		} finally {
 			isImageSearching = false;
@@ -461,18 +348,12 @@
 	// ── Shared helpers & Navigation ──────────────────────────────────────────
 	function handleClose() {
 		isOpen = false;
-		if (recognition) recognition.abort();
+		recognition?.stop();
 	}
 
-	function handleBrandClick(brand: (typeof featuredBrands)[0]) {
+	function handleBrandClick(m: PopularMerchant) {
 		handleClose();
-		if (brand.href) {
-			goto(brand.href);
-		} else if (brand.slug) {
-			goto(`/brand/${brand.slug}`);
-		} else {
-			goto(`/search?q=${encodeURIComponent(brand.name)}`);
-		}
+		goto(`/restaurants/${m.slug || m.id}`);
 	}
 
 	function handleRestaurantClick(r: any) {
@@ -487,29 +368,7 @@
 
 		handleClose();
 
-		// Check if query matches a known brand
-		const qClean = q.toLowerCase().replace(/['’]/g, '');
-		const matchedBrand = featuredBrands.find((b) => {
-			const bNameClean = b.name.toLowerCase().replace(/['’]/g, '');
-			const bSlugClean = b.slug.toLowerCase().replace(/['’]/g, '');
-			return (
-				bNameClean === qClean ||
-				bSlugClean === qClean ||
-				bNameClean.includes(qClean) ||
-				qClean.includes(bNameClean) ||
-				(b.keywords &&
-					b.keywords.some((k) => {
-						const kClean = k.toLowerCase().replace(/['’]/g, '');
-						return kClean === qClean || kClean.includes(qClean) || qClean.includes(kClean);
-					}))
-			);
-		});
-
-		if (matchedBrand) {
-			goto(matchedBrand.href);
-		} else {
-			goto(`/search?q=${encodeURIComponent(q)}`);
-		}
+		goto(`/search?q=${encodeURIComponent(q)}`);
 	}
 
 	function handleProductClick(product: any) {
@@ -559,6 +418,7 @@
 	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
+			loadTrending();
 			setTimeout(() => {
 				if (searchModal.autoStartVoice) {
 					searchModal.autoStartVoice = false;
@@ -606,12 +466,10 @@
 
 		<!-- ── BODY ── -->
 		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
-			<BrandCarousel {handleBrandClick} />
+			<BrandCarousel merchants={popularMerchants} loading={trendingLoading} {handleBrandClick} />
 
 			{#if searchQuery.trim()}
 				<SearchTopNavButton {handleSearchSubmit} {searchQuery} />
-
-				<MatchedBrands {filteredBrands} {handleBrandClick} />
 
 				<RestaurantResults {apiMerchants} {filteredRestaurants} {getRestaurantName} {getRestaurantPrepTime} {getRestaurantRating} {handleRestaurantClick} />
 
@@ -621,7 +479,7 @@
 
 				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} />
 			{:else}
-				<DefaultTrending {handleClose} {trendingSearches} />
+				<DefaultTrending {handleClose} dishes={trendingDishes} loading={trendingLoading} error={trendingError} days={trendingDays} onRetry={() => loadTrending(true)} />
 
 				<AiFeaturesHint {isListening} {recognition} {startVoice} {stopVoice} {triggerImageUpload} />
 			{/if}
@@ -629,9 +487,9 @@
 
 		<!-- ── FOOTER ── -->
 		<div class="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
-			<span>{i18n.isBangla ? '২৫-৩৫ মিনিটে দ্রুততম ডেলিভারি' : 'Fast delivery in 25–35 mins'}</span>
+			<span class="truncate">{t('delivering_to')}: <span class="font-semibold text-slate-700 dark:text-slate-300">{userLocation.areaName}</span></span>
 			<button type="button" onclick={handleClose} class="font-bold text-[#00EB79] hover:underline">
-				{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+				{t('close')}
 			</button>
 		</div>
 	</div>

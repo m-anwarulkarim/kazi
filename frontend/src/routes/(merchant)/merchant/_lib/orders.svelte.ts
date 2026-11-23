@@ -16,7 +16,7 @@
  */
 import { toast } from 'svelte-sonner';
 import { api, ApiError } from '$lib/api';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { Poller } from './poller.svelte';
 import { sound } from './sound.svelte';
 import { errorCode, errorText, toNum, tr } from './format';
@@ -158,12 +158,12 @@ export function statusLabel(s: OrderStatus | string): string {
 	return pair ? tr(pair[0], pair[1]) : String(s);
 }
 
-export function orderTypeLabel(t: OrderType): string {
-	switch (t) {
-		case 'pickup': return tr('Pickup', 'পিকআপ');
-		case 'dine_in': return tr('Dine-in', 'ডাইন-ইন');
-		case 'scheduled': return tr('Scheduled', 'শিডিউলড');
-		default: return tr('Delivery', 'ডেলিভারি');
+export function orderTypeLabel(orderType: OrderType): string {
+	switch (orderType) {
+		case 'pickup': return t('otype_pickup');
+		case 'dine_in': return t('otype_dine_in');
+		case 'scheduled': return t('scheduled');
+		default: return t('co_step_delivery');
 	}
 }
 
@@ -235,7 +235,7 @@ function mapOrder(o: any): MerchantOrder {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		items: (o.items || []).map((it: any) => ({
 			...it,
-			item_name: it.item_name || it.product_name || tr('Item', 'আইটেম'),
+			item_name: it.item_name || it.product_name || t('item'),
 			quantity: toNum(it.quantity, 1),
 			unit_price: toNum(it.unit_price),
 			total_price: toNum(it.total_price),
@@ -286,7 +286,7 @@ export class MerchantOrderStore {
 			intervalMs: opts.intervalMs ?? 8000,
 			fetcher: () => this.fetchAll(),
 			onData: (list) => this.apply(list),
-			toMessage: (e) => errorText(e, tr('Could not refresh orders', 'অর্ডার রিফ্রেশ করা যায়নি'))
+			toMessage: (e) => errorText(e, t('could_not_refresh_orders'))
 		});
 	}
 
@@ -466,7 +466,7 @@ export class OrderActions {
 				void this.store.refresh(false);
 				return { ok: true };
 			} catch (e) {
-				return this.fail(e, tr('Status update failed. Please try again.', 'স্ট্যাটাস পরিবর্তন ব্যর্থ। আবার চেষ্টা করুন।'));
+				return this.fail(e, t('status_update_failed_please_try_again'));
 			}
 		});
 		return res ?? { ok: false, message: 'busy' };
@@ -536,7 +536,7 @@ export class OrderActions {
 			} catch (e) {
 				return this.fail(
 					e,
-					tr('Failed to send deal proposal. Please try again.', 'বিকল্প অফার পাঠানো যায়নি। আবার চেষ্টা করুন।')
+					t('failed_to_send_deal_proposal_please_try_again')
 				);
 			}
 		});
@@ -561,7 +561,7 @@ export class OrderActions {
 			} catch (e) {
 				return this.fail(
 					e,
-					tr('Failed to confirm customer choice.', 'কাস্টমারের পছন্দ নিশ্চিত করা যায়নি।')
+					t('failed_to_confirm_customer_choice')
 				);
 			}
 		});
@@ -639,14 +639,14 @@ export class OrderActions {
 				return { ok: true as const, assigned: true as const, driver };
 			} catch (e) {
 				const code = errorCode(e);
-				const message = errorText(e, tr('Could not dispatch a rider', 'রাইডার ডাকা যায়নি'));
+				const message = errorText(e, t('could_not_dispatch_a_rider'));
 				const known = ['order_not_confirmed', 'rider_not_needed', 'entity_terminal', 'no_driver_available'] as const;
 				type Known = (typeof known)[number];
 				const typed: Known | 'other' = known.includes(code as Known) ? (code as Known) : 'other';
 				if (typed === 'order_not_confirmed') {
-					toast.warning(message || tr('Accept the order first, then call a rider.', 'আগে অর্ডার গ্রহণ করুন, তারপর রাইডার ডাকুন।'));
+					toast.warning(message || t('accept_the_order_first_then_call_a_rider'));
 				} else if (typed === 'no_driver_available') {
-					toast.warning(message || tr('No rider available right now. Try again in a minute.', 'এখন কোনো রাইডার নেই। একটু পরে আবার চেষ্টা করুন।'));
+					toast.warning(message || t('no_rider_available_right_now_try_again_in_a_minute'));
 				} else {
 					toast.error(message);
 				}

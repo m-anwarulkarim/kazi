@@ -1,4 +1,4 @@
-import { formatNumber } from '$lib/i18n/index.svelte.js';
+import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 import { Percent, Tag, Gift, Truck } from 'lucide-svelte';
 
 export type PromoType = 'percentage' | 'flat' | 'bogo' | 'free_delivery';
@@ -121,13 +121,13 @@ export function getPromoTypeConfig(type: string) {
 export function getDiscountBadgeText(type: PromoType, value: number, isBn: boolean): string {
 	switch (type) {
 		case 'percentage':
-			return `${formatNumber(value)}% ${isBn ? 'ছাড়' : 'OFF'}`;
+			return `${formatNumber(value)}% ${t('off')}`;
 		case 'flat':
-			return `৳${formatNumber(value)} ${isBn ? 'ছাড়' : 'OFF'}`;
+			return `৳${formatNumber(value)} ${t('off')}`;
 		case 'bogo':
 			return 'BOGO (1+1 FREE)';
 		case 'free_delivery':
-			return isBn ? 'ফ্রি ডেলিভারি' : 'FREE DELIVERY';
+			return t('free_delivery_122');
 		default:
 			return `${formatNumber(value)}% OFF`;
 	}

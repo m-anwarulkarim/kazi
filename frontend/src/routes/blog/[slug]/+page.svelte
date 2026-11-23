@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { sanitizeHtml } from '$lib/utils/sanitize-html';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { ArrowLeft, Calendar, User, BookOpen } from 'lucide-svelte';
@@ -75,7 +75,7 @@
 </script>
 
 <svelte:head>
-	<title>{post ? (post.meta_title || post.title) + ' | KAZI' : isBn ? 'ব্লগ | KAZI' : 'Blog | KAZI'}</title>
+	<title>{post ? (post.meta_title || post.title) + ' | KAZI' : t('blog_kazi')}</title>
 	{#if post}
 		<meta name="description" content={post.meta_description || post.excerpt} />
 		{#if jsonLd}
@@ -87,7 +87,7 @@
 <div class="max-w-3xl mx-auto px-4 py-8 space-y-6">
 	<a href="/blog" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00B85F] hover:underline">
 		<ArrowLeft class="w-3.5 h-3.5" />
-		{isBn ? 'সব আর্টিকেল' : 'All articles'}
+		{t('all_articles')}
 	</a>
 
 	{#if loading}
@@ -98,8 +98,8 @@
 		<Card class="rounded-3xl">
 			<CardContent class="p-12 text-center space-y-2">
 				<BookOpen class="w-12 h-12 text-slate-300 mx-auto" />
-				<h1 class="font-bold text-slate-800">{isBn ? 'আর্টিকেলটি পাওয়া যায়নি' : 'Article not found'}</h1>
-				<p class="text-xs text-slate-500">{isBn ? 'এটি হয়তো সরিয়ে ফেলা হয়েছে বা এখনো প্রকাশিত হয়নি।' : 'It may have been removed or is not published yet.'}</p>
+				<h1 class="font-bold text-slate-800">{t('article_not_found')}</h1>
+				<p class="text-xs text-slate-500">{t('it_may_have_been_removed_or_is_not_published_yet')}</p>
 			</CardContent>
 		</Card>
 	{:else}

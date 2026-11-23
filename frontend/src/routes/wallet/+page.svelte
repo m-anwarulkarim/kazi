@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { walletStore } from '$lib/stores/wallet.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -31,16 +31,16 @@
 	const methods = $derived([
 		{
 			id: 'bkash',
-			label: isBn ? 'বিকাশ' : 'bKash',
-			badge: isBn ? 'সরাসরি' : 'Direct',
-			desc: isBn ? 'বিকাশের নিজস্ব পেমেন্ট পেজে যাবেন' : 'You are taken to the bKash payment page',
+			label: t('pm_bkash'),
+			badge: t('direct'),
+			desc: t('you_are_taken_to_the_bkash_payment_page'),
 			icon: Smartphone
 		},
 		{
 			id: 'card',
-			label: isBn ? 'কার্ড / মোবাইল ব্যাংকিং' : 'Card / Mobile banking',
+			label: t('card_mobile_banking'),
 			badge: 'SSLCommerz',
-			desc: isBn ? 'ভিসা, মাস্টারকার্ড, নগদ, রকেট ইত্যাদি — SSLCommerz পেজে বেছে নেবেন' : 'Visa, Mastercard, Nagad, Rocket etc. — you choose on the SSLCommerz page',
+			desc: t('visa_mastercard_nagad_rocket_etc_you_choose_on_the'),
 			icon: CreditCard
 		}
 	]);
@@ -54,7 +54,7 @@
 		const result = await walletStore.topUp(Math.round(amount * 100), selectedMethod);
 		if (result.success) {
 			if (result.gateway_url) {
-				const gatewayName = selectedMethod === 'bkash' ? (isBn ? 'বিকাশ' : 'bKash') : 'SSLCommerz';
+				const gatewayName = selectedMethod === 'bkash' ? (t('pm_bkash')) : 'SSLCommerz';
 				toast.info(isBn ? `${gatewayName} পেমেন্ট পেজে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName} payment gateway...`);
 				window.location.href = result.gateway_url;
 				return;
@@ -71,7 +71,7 @@
 			customAmount = '';
 			await walletStore.fetchTransactions();
 		} else {
-			toast.error(result.error || (isBn ? 'টপ-আপ ব্যর্থ হয়েছে' : 'Top-up failed'));
+			toast.error(result.error || (t('topup_failed')));
 		}
 		toppingUp = false;
 	}
@@ -113,7 +113,7 @@
 			cashback: 'ক্যাশব্যাক'
 		};
 		const map = isBn ? mapBn : mapEn;
-		return map[type?.toLowerCase()] || type || (isBn ? 'লেনদেন' : 'Transaction');
+		return map[type?.toLowerCase()] || type || (t('transaction'));
 	}
 
 	onMount(async () => {
@@ -127,7 +127,7 @@
 			const trxID = urlParams.get('trxID');
 			const amount = urlParams.get('amount');
 			const gateway = urlParams.get('gateway') || '';
-			const gatewayTitle = gateway === 'bkash' ? 'bKash' : (gateway === 'sslcommerz' ? (isBn ? 'SSLCommerz (কার্ড / মোবাইল ব্যাংকিং)' : 'SSLCommerz (card / mobile banking)') : '');
+			const gatewayTitle = gateway === 'bkash' ? 'bKash' : (gateway === 'sslcommerz' ? (t('sslcommerz_card_mobile_banking')) : '');
 			const methodLabel = gatewayTitle ? `${gatewayTitle} ` : '';
 
 			if (status === 'success') {
@@ -155,7 +155,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'আমার ওয়ালেট | KAZI SuperApp' : 'My Wallet | KAZI SuperApp'}</title>
+	<title>{t('my_wallet_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#04110D] py-6 px-4 sm:px-6 lg:px-8">
@@ -167,7 +167,7 @@
 				</Button>
 			</a>
 			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-				{isBn ? 'আমার ওয়ালেট' : 'My Wallet'}
+				{t('my_wallet')}
 			</h1>
 		</div>
 
@@ -176,10 +176,10 @@
 				<CardContent class="py-12 text-center">
 					<Wallet class="w-12 h-12 mx-auto text-slate-300 mb-4" />
 					<p class="text-slate-500 dark:text-slate-400">
-						{isBn ? 'ওয়ালেট দেখতে লগইন করুন' : 'Sign in to view your wallet'}
+						{t('sign_in_to_view_your_wallet')}
 					</p>
 					<a href="/auth/login">
-						<Button class="mt-4 rounded-xl bg-[#00EB79] text-[#04110D] font-bold">{isBn ? 'লগইন' : 'Sign In'}</Button>
+						<Button class="mt-4 rounded-xl bg-[#00EB79] text-[#04110D] font-bold">{t('sign_in')}</Button>
 					</a>
 				</CardContent>
 			</Card>
@@ -190,14 +190,14 @@
 					<div class="flex items-center justify-between mb-4">
 						<div class="flex items-center gap-2">
 							<Wallet class="w-5 h-5" />
-							<span class="text-sm font-medium opacity-90">{isBn ? 'কাজী ওয়ালেট' : 'KAZI Wallet'}</span>
+							<span class="text-sm font-medium opacity-90">{t('ref_method_wallet')}</span>
 						</div>
 						<button onclick={() => walletStore.fetch()} class="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 transition cursor-pointer">
 							<RefreshCw class="w-4 h-4" />
 						</button>
 					</div>
 					<div class="text-3xl font-black tracking-tight">{walletStore.balanceFormatted}</div>
-					<p class="text-xs opacity-75 mt-1">{isBn ? 'বর্তমান ব্যালেন্স' : 'Current Balance'}</p>
+					<p class="text-xs opacity-75 mt-1">{t('current_balance')}</p>
 				</CardContent>
 			</Card>
 
@@ -205,7 +205,7 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
 						<Plus class="w-4 h-4" />
-						{isBn ? 'দ্রুত টপ-আপ' : 'Quick Top-Up'}
+						{t('quick_topup')}
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="space-y-4">
@@ -224,7 +224,7 @@
 					<div class="flex gap-2">
 						<Input
 							type="number"
-							placeholder={isBn ? 'অন্য পরিমাণ লিখুন...' : 'Enter custom amount...'}
+							placeholder={t('enter_custom_amount')}
 							bind:value={customAmount}
 							class="rounded-xl"
 						/>
@@ -236,23 +236,23 @@
 							{#if toppingUp}
 								<Loader2 class="w-4 h-4 animate-spin" />
 							{:else}
-								{isBn ? 'টপ-আপ' : 'Top Up'}
+								{t('top_up')}
 							{/if}
 						</Button>
 					</div>
 
 					<div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
 						<a href="/wallet/transfer" class="p-3 rounded-xl bg-emerald-50 dark:bg-[#0B3828] hover:bg-emerald-100 border border-emerald-200 dark:border-[#00EB79]/25 text-center text-xs font-bold text-emerald-700 dark:text-[#00EB79] transition-colors">
-							💸 {isBn ? 'সেন্ড মানি (P2P)' : 'Send Money (P2P)'}
+							💸 {t('send_money_p2p')}
 						</a>
 						<a href="/wallet/bills" class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 border border-amber-200 dark:border-amber-800/40 text-center text-xs font-bold text-amber-800 dark:text-amber-300 transition-colors">
-							🧾 {isBn ? 'বিল পেমেন্ট ও রিচার্জ' : 'Bill Pay & Recharge'}
+							🧾 {t('bill_pay_recharge')}
 						</a>
 					</div>
 
 					<div class="space-y-2">
 						<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-							{isBn ? 'পেমেন্ট মাধ্যম' : 'Payment Method'}
+							{t('payment')}
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each methods as method}
@@ -289,7 +289,7 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
 						<History class="w-4 h-4" />
-						{isBn ? 'লেনদেনের ইতিহাস' : 'Transaction History'}
+						{t('transaction_history')}
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
@@ -297,7 +297,7 @@
 						<div class="py-8 text-center">
 							<Banknote class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
 							<p class="text-sm text-slate-500 dark:text-slate-400">
-								{isBn ? 'এখনো কোনো লেনদেন হয়নি' : 'No transactions yet'}
+								{t('no_transactions_yet')}
 							</p>
 						</div>
 					{:else}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -54,10 +54,10 @@
 				summary = res.data;
 			} else {
 				summary = null;
-				toast.error(res.message || (i18n.isBangla ? 'প্রফিটেবিলিটি ডেটা লোড ব্যর্থ' : 'Failed to load profitability data'));
+				toast.error(res.message || (t('failed_to_load_profitability_data')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			loading = false;
 		}
@@ -78,7 +78,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'প্রফিটেবিলিটি ও ইউনিট ইকোনমিক্স' : 'Profitability & Unit Economics'} | KAZI Admin</title>
+	<title>{t('profitability_unit_economics')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -90,12 +90,10 @@
 			</div>
 			<div>
 				<h1 class="text-xl font-bold text-slate-900 tracking-tight">
-					{i18n.isBangla ? 'প্রফিটেবিলিটি ও ইউনিট ইকোনমিক্স' : 'Profitability & Unit Economics'}
+					{t('profitability_unit_economics')}
 				</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla
-						? 'ডেলিভারড অর্ডারের রিয়েল P&L, কমিশন, ডেলিভারি ফি এবং মার্চেন্ট সেটেলমেন্ট বিশ্লেষণ'
-						: 'Reconciled platform P&L, commission, delivery/service fees, and merchant settlement analytics'}
+					{t('reconciled_platform_pl_commission_deliveryservice')}
 				</p>
 			</div>
 		</div>
@@ -105,10 +103,10 @@
 				onchange={loadSummary}
 				class="h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700"
 			>
-				<option value={7}>{i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days'}</option>
-				<option value={30}>{i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days'}</option>
-				<option value={90}>{i18n.isBangla ? 'গত ৯০ দিন' : 'Last 90 Days'}</option>
-				<option value={365}>{i18n.isBangla ? 'গত ১ বছর' : 'Last 1 Year'}</option>
+				<option value={7}>{t('last_7_days')}</option>
+				<option value={30}>{t('last_30_days')}</option>
+				<option value={90}>{t('last_90_days')}</option>
+				<option value={365}>{t('last_1_year')}</option>
 			</select>
 			<Button variant="outline" size="sm" class="rounded-xl border-slate-200/80 h-9 px-3 text-xs" onclick={loadSummary} disabled={loading}>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
@@ -126,14 +124,14 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-5">
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'মোট GMV (ডেলিভারড)' : 'Delivered GMV'}</span>
+						<span class="text-xs font-semibold text-slate-500">{t('delivered_gmv')}</span>
 						<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 							<ShoppingBag class="w-4 h-4" />
 						</div>
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-3 font-mono">{formatPaisa(summary.total_gmv)}</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						{formatNumber(summary.order_count)} {i18n.isBangla ? 'সম্পন্ন অর্ডার' : 'delivered orders'}
+						{formatNumber(summary.order_count)} {t('delivered_orders')}
 					</div>
 				</CardContent>
 			</Card>
@@ -141,7 +139,7 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-5">
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'নেট প্ল্যাটফর্ম রেভিনিউ' : 'Net Platform Revenue'}</span>
+						<span class="text-xs font-semibold text-slate-500">{t('net_platform_revenue')}</span>
 						<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 							<TrendingUp class="w-4 h-4" />
 						</div>
@@ -156,7 +154,7 @@
 							<ArrowDownRight class="w-3.5 h-3.5 text-rose-500" />
 						{/if}
 						<span>
-							{i18n.isBangla ? 'মার্জিন:' : 'Margin:'} {formatNumber(Number(summary.contribution_margin_pct.toFixed(1)))}%
+							{t('margin')} {formatNumber(Number(summary.contribution_margin_pct.toFixed(1)))}%
 						</span>
 					</div>
 				</CardContent>
@@ -165,7 +163,7 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-5">
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'কমিশন ও সার্ভিস ফি' : 'Commission & Service'}</span>
+						<span class="text-xs font-semibold text-slate-500">{t('commission_service')}</span>
 						<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
 							<DollarSign class="w-4 h-4" />
 						</div>
@@ -174,7 +172,7 @@
 						{formatPaisa(summary.total_commission + (summary.total_service_fees || 0))}
 					</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						{i18n.isBangla ? 'কমিশন' : 'Comm.'} {formatPaisa(summary.total_commission)} + {i18n.isBangla ? 'সার্ভিস' : 'Svc'} {formatPaisa(summary.total_service_fees)}
+						{t('comm')} {formatPaisa(summary.total_commission)} + {t('svc')} {formatPaisa(summary.total_service_fees)}
 					</div>
 				</CardContent>
 			</Card>
@@ -182,14 +180,14 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardContent class="p-5">
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'ডেলিভারি ফি আয়' : 'Delivery Fee Revenue'}</span>
+						<span class="text-xs font-semibold text-slate-500">{t('delivery_fee_revenue')}</span>
 						<div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
 							<Truck class="w-4 h-4" />
 						</div>
 					</div>
 					<div class="text-2xl font-black text-slate-900 mt-3 font-mono">{formatPaisa(summary.total_delivery_fees)}</div>
 					<div class="text-[11px] text-slate-400 mt-1">
-						{i18n.isBangla ? 'মোট সংগৃহীত ডেলিভারি চার্জ' : 'Total collected delivery fees'}
+						{t('total_collected_delivery_fees')}
 					</div>
 				</CardContent>
 			</Card>
@@ -201,15 +199,15 @@
 				<CardHeader class="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
 					<div>
 						<CardTitle class="text-sm font-bold text-slate-900">
-							{i18n.isBangla ? 'দৈনিক GMV ও নেট রেভিনিউ ট্রেন্ড' : 'Daily GMV vs Net Revenue Trend'}
+							{t('daily_gmv_vs_net_revenue_trend')}
 						</CardTitle>
 						<p class="text-[11px] text-slate-400 mt-0.5">
-							{i18n.isBangla ? 'ডেলিভারড অর্ডার থেকে দৈনিক আয় ও প্ল্যাটফর্ম মার্জিন' : 'Daily delivered order volume and platform take rate'}
+							{t('daily_delivered_order_volume_and_platform_take_rat')}
 						</p>
 					</div>
 					<div class="flex items-center gap-3 text-[11px] font-semibold text-slate-500">
 						<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#5B4DFF]"></span>GMV</span>
-						<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>{i18n.isBangla ? 'নেট আয়' : 'Net Rev'}</span>
+						<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>{t('net_rev')}</span>
 					</div>
 				</CardHeader>
 				<CardContent class="pt-5">
@@ -243,34 +241,34 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 				<CardHeader class="pb-3 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? 'প্ল্যাটফর্ম রেভিনিউ স্টেটমেন্ট (P&L)' : 'Platform Revenue Statement (P&L)'}
+						{t('platform_revenue_statement_pl')}
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="pt-5 space-y-3.5 text-xs">
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'মার্চেন্ট কমিশন আয়' : 'Merchant Commission Revenue'}</span>
+						<span class="text-slate-600">{t('merchant_commission_revenue')}</span>
 						<span class="font-bold text-emerald-600 font-mono">+{formatPaisa(summary.total_commission)}</span>
 					</div>
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'প্ল্যাটফর্ম / সার্ভিস ফি' : 'Platform & Service Fees'}</span>
+						<span class="text-slate-600">{t('platform_service_fees')}</span>
 						<span class="font-bold text-emerald-600 font-mono">+{formatPaisa(summary.total_service_fees)}</span>
 					</div>
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'ডেলিভারি ফি আয়' : 'Delivery Fee Revenue'}</span>
+						<span class="text-slate-600">{t('delivery_fee_revenue')}</span>
 						<span class="font-bold text-emerald-600 font-mono">+{formatPaisa(summary.total_delivery_fees)}</span>
 					</div>
 					<div class="border-t border-slate-100 pt-3 space-y-3">
 						<div class="flex items-center justify-between">
-							<span class="text-slate-600">{i18n.isBangla ? 'প্রমো / কুপন ডিসকাউন্ট' : 'Promo & Coupon Discounts'}</span>
+							<span class="text-slate-600">{t('promo_coupon_discounts')}</span>
 							<span class="font-bold text-rose-600 font-mono">-{formatPaisa(summary.total_discounts)}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-slate-600">{i18n.isBangla ? 'অনুমোদিত রিফান্ড খরচ' : 'Approved Refunds'}</span>
+							<span class="text-slate-600">{t('approved_refunds')}</span>
 							<span class="font-bold text-rose-600 font-mono">-{formatPaisa(summary.total_refunds)}</span>
 						</div>
 					</div>
 					<div class="border-t border-slate-200/80 pt-3.5 flex items-center justify-between">
-						<span class="text-sm font-bold text-slate-900">{i18n.isBangla ? 'নেট প্ল্যাটফর্ম রেভিনিউ' : 'Net Platform Revenue'}</span>
+						<span class="text-sm font-bold text-slate-900">{t('net_platform_revenue')}</span>
 						<span class="text-lg font-black font-mono {summary.net_revenue >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
 							{formatPaisa(summary.net_revenue)}
 						</span>
@@ -283,37 +281,37 @@
 				<CardHeader class="pb-3 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Wallet class="w-4 h-4 text-[#5B4DFF]" />
-						<span>{i18n.isBangla ? 'ইউনিট ইকোনমিক্স ও মার্চেন্ট সেটেলমেন্ট' : 'Unit Economics & Merchant Settlements'}</span>
+						<span>{t('unit_economics_merchant_settlements')}</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="pt-5 space-y-3.5 text-xs">
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'গড় অর্ডার ভ্যালু (AOV)' : 'Average Order Value (AOV)'}</span>
+						<span class="text-slate-600">{t('average_order_value_aov')}</span>
 						<span class="font-bold text-slate-900 font-mono">{formatPaisa(summary.avg_order_value)}</span>
 					</div>
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'প্রতি অর্ডারে নেট প্ল্যাটফর্ম আয়' : 'Net Revenue per Order'}</span>
+						<span class="text-slate-600">{t('net_revenue_per_order')}</span>
 						<span class="font-bold font-mono {summary.order_count > 0 && summary.net_revenue >= 0 ? 'text-emerald-600' : 'text-slate-700'}">
 							{summary.order_count > 0 ? formatPaisa(Math.round(summary.net_revenue / summary.order_count)) : formatPrice(0)}
 						</span>
 					</div>
 					<div class="flex items-center justify-between">
-						<span class="text-slate-600">{i18n.isBangla ? 'কন্ট্রিবিউশন মার্জিন' : 'Contribution Margin'}</span>
+						<span class="text-slate-600">{t('contribution_margin')}</span>
 						<Badge class="{summary.contribution_margin_pct >= 10 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : summary.contribution_margin_pct >= 0 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200'} text-[11px] font-mono font-bold">
 							{formatNumber(Number(summary.contribution_margin_pct.toFixed(1)))}%
 						</Badge>
 					</div>
 					<div class="border-t border-slate-100 pt-3 space-y-3">
 						<div class="flex items-center justify-between">
-							<span class="text-slate-600">{i18n.isBangla ? 'মার্চেন্টদের প্রাপ্য (নেট)' : 'Merchant Gross Payable'}</span>
+							<span class="text-slate-600">{t('merchant_gross_payable')}</span>
 							<span class="font-bold text-slate-900 font-mono">{formatPaisa(summary.merchant_gross_payable)}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-slate-600">{i18n.isBangla ? 'সম্পন্ন মার্চেন্ট পে-আউট' : 'Completed Merchant Payouts'}</span>
+							<span class="text-slate-600">{t('completed_merchant_payouts')}</span>
 							<span class="font-bold text-indigo-600 font-mono">{formatPaisa(summary.total_payouts)}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-slate-600">{i18n.isBangla ? 'অপেক্ষমাণ পে-আউট রিকোয়েস্ট' : 'Pending Payout Requests'}</span>
+							<span class="text-slate-600">{t('pending_payout_requests')}</span>
 							<span class="font-bold text-amber-600 font-mono">{formatPaisa(summary.pending_payouts)}</span>
 						</div>
 					</div>

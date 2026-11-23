@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
 	import {
 		X,
@@ -121,7 +121,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error(i18n.isBangla ? 'ছবির সাইজ সর্বোচ্চ ৫ মেগাবাইট হতে হবে' : 'File must be under 5MB');
+			toast.error(t('file_must_be_under_5mb'));
 			return;
 		}
 
@@ -133,12 +133,12 @@
 			const res = await api.upload<{ url: string }>('/upload', fd);
 			if (res.success && res.data?.url) {
 				attachmentUrl = res.data.url;
-				toast.success(i18n.isBangla ? 'ছবি আপলোড হয়েছে' : 'Image attached successfully');
+				toast.success(t('image_attached_successfully'));
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ছবি আপলোড করা যায়নি' : 'Failed to upload image'));
+				toast.error(res.error || (t('failed_to_upload_image')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ছবি আপলোড ব্যর্থ হয়েছে' : 'Upload error occurred');
+			toast.error(t('upload_error_occurred'));
 		} finally {
 			uploadingImage = false;
 			if (target) target.value = '';
@@ -152,18 +152,14 @@
 	async function handleSubmit() {
 		if (subject.trim().length < 5) {
 			toast.error(
-				i18n.isBangla
-					? 'টিকেটের বিষয় কমপক্ষে ৫ অক্ষরের হতে হবে'
-					: 'Subject must be at least 5 characters'
+				t('subject_must_be_at_least_5_characters')
 			);
 			return;
 		}
 
 		if (description.trim().length < 10) {
 			toast.error(
-				i18n.isBangla
-					? 'সমস্যার বিবরণ কমপক্ষে ১০ অক্ষরের হতে হবে'
-					: 'Please provide at least 10 characters description'
+				t('please_provide_at_least_10_characters_description')
 			);
 			return;
 		}
@@ -189,7 +185,7 @@
 				if (attachmentUrl && createdTicket.id) {
 					try {
 						await api.post(`/support/tickets/${createdTicket.id}/messages`, {
-							message: i18n.isBangla ? 'সংযুক্ত প্রমাণপত্র / ছবি' : 'Attached evidence / screenshot',
+							message: t('attached_evidence_screenshot'),
 							attachments: [attachmentUrl]
 						});
 					} catch {
@@ -198,18 +194,16 @@
 				}
 
 				toast.success(
-					i18n.isBangla
-						? 'সাপোর্ট টিকেট সফলভাবে তৈরি হয়েছে!'
-						: 'Support ticket submitted successfully!'
+					t('support_ticket_submitted_successfully')
 				);
 				onCreated(createdTicket);
 				resetForm();
 				onClose();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'টিকেট তৈরি করা যায়নি' : 'Failed to create ticket'));
+				toast.error(res.error || (t('failed_to_create_ticket')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (i18n.isBangla ? 'সার্ভার এরর হয়েছে' : 'Network/Server Error'));
+			toast.error(err?.message || (t('networkserver_error')));
 		} finally {
 			submitting = false;
 		}
@@ -242,7 +236,7 @@
 			type="button"
 			class="fixed inset-0 w-full h-full cursor-default"
 			onclick={onClose}
-			aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+			aria-label={t('close')}
 		></button>
 
 		<div class="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl z-10 overflow-hidden border border-slate-200/90 my-auto animate-in zoom-in-95 duration-150">
@@ -251,19 +245,17 @@
 				<div>
 					<h2 class="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
 						<span class="w-2.5 h-2.5 rounded-full bg-[#5B4DFF]"></span>
-						<span>{i18n.isBangla ? 'নতুন সাপোর্ট টিকেট খুলুন' : 'Open New Support Ticket'}</span>
+						<span>{t('open_new_support_ticket')}</span>
 					</h2>
 					<p class="text-xs text-slate-500 mt-0.5">
-						{i18n.isBangla
-							? 'আপনার সমস্যা অনুযায়ী ক্যাটাগরি ও বিবরণ নির্বাচন করুন'
-							: 'Select category and describe your issue for fast resolution'}
+						{t('select_category_and_describe_your_issue_for_fast_r')}
 					</p>
 				</div>
 				<button
 					type="button"
 					onclick={onClose}
 					class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
-					aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					aria-label={t('close')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -274,9 +266,9 @@
 				<!-- Category Selector Tiles -->
 				<div class="space-y-2">
 					<label class="text-xs font-bold text-slate-700 flex items-center justify-between">
-						<span>{i18n.isBangla ? '১. সমস্যার বিভাগ নির্বাচন করুন *' : '1. What is this issue about? *'}</span>
+						<span>{t('1_what_is_this_issue_about')}</span>
 						<span class="text-[11px] font-normal text-slate-400">
-							{i18n.isBangla ? 'সঠিক বিভাগে দ্রুত সমাধান মেলে' : 'Accurate category ensures faster routing'}
+							{t('accurate_category_ensures_faster_routing')}
 						</span>
 					</label>
 
@@ -320,7 +312,7 @@
 						<div class="flex items-center justify-between">
 							<span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<ShoppingBag class="w-3.5 h-3.5 text-[#5B4DFF]" />
-								{i18n.isBangla ? 'সম্পর্কিত অর্ডার সংযুক্ত করুন (ঐচ্ছিক)' : 'Link Related Order (Optional)'}
+								{t('link_related_order_optional')}
 							</span>
 							{#if selectedOrderId}
 								<button
@@ -328,7 +320,7 @@
 									onclick={() => (selectedOrderId = '')}
 									class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
 								>
-									{i18n.isBangla ? 'মুছে ফেলুন' : 'Clear'}
+									{t('clear')}
 								</button>
 							{/if}
 						</div>
@@ -337,7 +329,7 @@
 							bind:value={selectedOrderId}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 						>
-							<option value="">{i18n.isBangla ? '-- কোনো নির্দিষ্ট অর্ডার নেই --' : '-- No specific order --'}</option>
+							<option value="">{t('no_specific_order')}</option>
 							{#each recentOrders as ord}
 								<option value={ord.id}>
 									#{ord.order_number || ord.id.slice(0, 8)} • ৳{ord.total_amount || ord.total || 0} • {ord.status || ''} ({new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
@@ -350,7 +342,7 @@
 				<!-- Priority Selector -->
 				<div class="space-y-1.5">
 					<label class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? '২. অগ্রাধিকার (Priority)' : '2. Priority Level'}
+						{t('2_priority_level')}
 					</label>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
@@ -381,7 +373,7 @@
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between">
 						<label for="ticket-subject" class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? '৩. সমস্যার বিষয় *' : '3. Subject *'}
+							{t('3_subject')}
 						</label>
 						<span class="text-[10px] text-slate-400 font-mono">{subject.length}/200</span>
 					</div>
@@ -390,10 +382,10 @@
 						bind:value={subject}
 						maxlength="200"
 						placeholder={category === 'order_issue'
-							? i18n.isBangla ? 'যেমন: খাবার রেডি কিন্তু রাইডার আসেনি' : 'e.g. Food is ready but no rider assigned'
+							? t('eg_food_is_ready_but_no_rider_assigned')
 							: category === 'payment'
-								? i18n.isBangla ? 'যেমন: মঙ্গলবারের bKash পে-আউট পেন্ডিং দেখাচ্ছে' : 'e.g. Tuesday bKash payout still pending'
-								: i18n.isBangla ? 'সমস্যার সংক্ষিপ্ত বিষয় লিখুন...' : 'Briefly describe the issue...'}
+								? t('eg_tuesday_bkash_payout_still_pending')
+								: t('briefly_describe_the_issue')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 font-medium"
 					/>
 				</div>
@@ -402,7 +394,7 @@
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between">
 						<label for="ticket-description" class="text-xs font-bold text-slate-700">
-							{i18n.isBangla ? '৪. বিস্তারিত বিবরণ লিখুন *' : '4. Describe the Problem in Detail *'}
+							{t('4_describe_the_problem_in_detail')}
 						</label>
 						<span class="text-[10px] text-slate-400 font-mono">{description.length}/1000</span>
 					</div>
@@ -411,9 +403,7 @@
 						bind:value={description}
 						rows="4"
 						maxlength="1000"
-						placeholder={i18n.isBangla
-							? 'সমস্যার সঠিক প্রেক্ষাপট, অর্ডার বা ট্রানজেকশনের সময় এবং আপনি সাপোর্ট টিমের কাছ থেকে কী পদক্ষেপ আশা করছেন তা লিখুন...'
-							: 'Include relevant details, timestamps, expected outcomes, and any context that will help our team resolve this promptly...'}
+						placeholder={t('include_relevant_details_timestamps_expected_outco')}
 						class="w-full p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 leading-relaxed resize-none"
 					></textarea>
 				</div>
@@ -421,7 +411,7 @@
 				<!-- Attachment Uploader -->
 				<div class="space-y-2">
 					<span class="text-xs font-bold text-slate-700">
-						{i18n.isBangla ? '৫. ছবি বা প্রমাণপত্র সংযুক্ত করুন (ঐচ্ছিক)' : '5. Attach Photo or Proof (Optional)'}
+						{t('5_attach_photo_or_proof_optional')}
 					</span>
 
 					<input
@@ -442,7 +432,7 @@
 								/>
 								<div>
 									<p class="text-xs font-bold text-violet-900">
-										{i18n.isBangla ? 'ছবি সফলভাবে সংযুক্ত হয়েছে' : 'Image attached'}
+										{t('image_attached')}
 									</p>
 									<p class="text-[10px] text-violet-600 truncate max-w-xs">{attachmentUrl}</p>
 								</div>
@@ -451,7 +441,7 @@
 								type="button"
 								onclick={removeAttachment}
 								class="p-2 rounded-xl text-rose-500 hover:bg-rose-100 transition-colors cursor-pointer"
-								title={i18n.isBangla ? 'ছবি মুছুন' : 'Remove photo'}
+								title={t('remove_photo')}
 							>
 								<Trash2 class="w-4 h-4" />
 							</button>
@@ -465,11 +455,11 @@
 						>
 							{#if uploadingImage}
 								<div class="w-5 h-5 border-2 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
-								<span class="text-xs font-bold">{i18n.isBangla ? 'আপলোড হচ্ছে...' : 'Uploading...'}</span>
+								<span class="text-xs font-bold">{t('uploading')}</span>
 							{:else}
 								<UploadCloud class="w-5 h-5" />
 								<span class="text-xs font-bold">
-									{i18n.isBangla ? 'ছবি আপলোড করতে ক্লিক করুন' : 'Click to upload screenshot / receipt'}
+									{t('click_to_upload_screenshot_receipt')}
 								</span>
 								<span class="text-[10px] text-slate-400">JPG, PNG, WebP (Max 5MB)</span>
 							{/if}
@@ -487,7 +477,7 @@
 					onclick={onClose}
 					disabled={submitting}
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 
 				<Button
@@ -498,10 +488,10 @@
 				>
 					{#if submitting}
 						<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin mr-1.5"></div>
-						{i18n.isBangla ? 'জমা হচ্ছে...' : 'Submitting...'}
+						{t('submitting')}
 					{:else}
 						<Send class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'টিকেট জমা দিন' : 'Submit Ticket'}
+						{t('submit_ticket')}
 					{/if}
 				</Button>
 			</div>

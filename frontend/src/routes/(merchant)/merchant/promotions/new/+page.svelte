@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Tag, ArrowLeft } from 'lucide-svelte';
 	import PromoForm from '../_components/PromoForm.svelte';
 	import { defaultPromoForm, type PromoFormState } from '../_lib/promotions';
@@ -15,17 +15,17 @@
 		e.preventDefault();
 		const title = form.title.trim();
 		if (!title) {
-			toast.error(isBn ? 'প্রমোশনের নাম দিন' : 'Please enter a promotion title');
+			toast.error(t('please_enter_a_promotion_title'));
 			return;
 		}
 		if (!form.starts_at || !form.ends_at) {
-			toast.error(isBn ? 'শুরু ও শেষের সময় নির্ধারণ করুন' : 'Please provide start and end dates');
+			toast.error(t('please_provide_start_and_end_dates'));
 			return;
 		}
 		const startMs = new Date(form.starts_at).getTime();
 		const endMs = new Date(form.ends_at).getTime();
 		if (endMs <= startMs) {
-			toast.error(isBn ? 'শেষের সময় অবশ্যই শুরুর সময়ের পরে হতে হবে' : 'End date must be after start date');
+			toast.error(t('end_date_must_be_after_start_date'));
 			return;
 		}
 
@@ -45,13 +45,13 @@
 
 			const res = await api.post<any>('/restaurants/my/promotions', payload);
 			if (res.success) {
-				toast.success(isBn ? 'নতুন প্রমোশন সফলভাবে তৈরি হয়েছে!' : 'Promotion created successfully!');
+				toast.success(t('promotion_created_successfully'));
 				goto('/merchant/promotions');
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save promotion'));
+				toast.error(res.error || res.message || (t('failed_to_save_promotion')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সমস্যা হয়েছে' : 'An error occurred'));
+			toast.error(err?.message || (t('an_error_occurred')));
 		} finally {
 			saving = false;
 		}
@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'নতুন প্রমোশন তৈরি করুন' : 'Create New Promotion'} | KAZI Merchant</title>
+	<title>{t('create_new_promotion')} | KAZI Merchant</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-6xl mx-auto pb-12">
@@ -69,19 +69,17 @@
 			<a
 				href="/merchant/promotions"
 				class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center transition-all shadow-2xs"
-				title={isBn ? 'প্রমোশন তালিকায় ফিরুন' : 'Back to Promotions'}
+				title={t('back_to_promotions')}
 			>
 				<ArrowLeft class="w-5 h-5" />
 			</a>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Tag class="w-6 h-6 text-[#5B4DFF]" />
-					<span>{isBn ? 'নতুন প্রমোশন তৈরি করুন' : 'Create New Promotion'}</span>
+					<span>{t('create_new_promotion')}</span>
 				</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{isBn
-						? 'ডিসকাউন্ট ও স্পেশাল অফার তৈরি করে গ্রাহকদের আকর্ষণ করুন ও বিক্রি বাড়ান'
-						: 'Set up discount campaigns to boost sales and attract customers'}
+					{t('set_up_discount_campaigns_to_boost_sales_and_attra')}
 				</p>
 			</div>
 		</div>

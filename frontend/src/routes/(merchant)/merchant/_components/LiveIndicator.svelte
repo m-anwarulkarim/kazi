@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	/**
 	 * "Live • updated 5s ago" / "Connection problem — retry" / "Tab hidden — paused" pill.
 	 * Feed it the fields of a `Poller` (or `MerchantOrderStore.poller`):
@@ -29,29 +30,29 @@
 	onMount(() => clock.retain());
 
 	const age = $derived(lastUpdated ? formatAge(Math.max(0, Math.floor((clock.now - lastUpdated) / 1000))) : '');
-	const updated = $derived(age ? ` • ${tr('updated', 'আপডেট')} ${age}` : '');
+	const updated = $derived(age ? ` • ${t('updated')} ${age}` : '');
 </script>
 
 <div class="inline-flex items-center gap-2 text-[11px] font-bold" role="status" aria-live="polite">
 	{#if failed}
 		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200" title={errorMessage}>
 			<WifiOff class="w-3.5 h-3.5" />
-			{tr('Connection problem — data may be stale', 'সংযোগ সমস্যা — তথ্য পুরনো হতে পারে')}{updated}
+			{t('connection_problem_data_may_be_stale_29')}{updated}
 			<button type="button" onclick={onretry} class="underline inline-flex items-center gap-0.5 cursor-pointer min-h-6">
-				<RefreshCw class="w-3 h-3" />{tr('Retry', 'আবার চেষ্টা')}
+				<RefreshCw class="w-3 h-3" />{t('pm_retry')}
 			</button>
 		</span>
 	{:else if paused}
 		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600">
-			<PauseCircle class="w-3.5 h-3.5" />{tr('Auto-refresh off', 'অটো-রিফ্রেশ বন্ধ')}{updated}
+			<PauseCircle class="w-3.5 h-3.5" />{t('autorefresh_off')}{updated}
 		</span>
 	{:else if hidden}
 		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 text-slate-600">
-			<PauseCircle class="w-3.5 h-3.5" />{tr('Tab hidden — paused', 'ট্যাব নিষ্ক্রিয় — বিরতি')}
+			<PauseCircle class="w-3.5 h-3.5" />{t('tab_hidden_paused_30')}
 		</span>
 	{:else}
 		<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700">
-			<Radio class="w-3.5 h-3.5 animate-pulse" />{tr('Live', 'লাইভ')}{updated}
+			<Radio class="w-3.5 h-3.5 animate-pulse" />{t('live')}{updated}
 		</span>
 	{/if}
 </div>

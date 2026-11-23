@@ -8,6 +8,8 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 Write-Host "`n[1/3] Syncing Capacitor Android Assets..." -ForegroundColor Yellow
 Set-Location "d:\anwarul karim\Kazi\frontend"
+# Installs native plugins listed in package.json (e.g. voice search) before syncing
+& npm install
 & npx cap sync android
 
 # Clean .gz and .br duplicate files from android assets

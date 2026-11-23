@@ -33,7 +33,7 @@
 
   let isOffline = $derived(Boolean(rider && rider.status !== "online" && rider.status !== "busy"));
   let riderName = $derived(
-    rider?.full_name || rider?.user?.full_name || (i18n.isBangla ? "কাজী রাইডার" : "KAZI Rider")
+    rider?.full_name || rider?.user?.full_name || (t('kazi_rider'))
   );
   let riderPhone = $derived(rider?.phone || rider?.user?.phone || "");
 </script>
@@ -56,7 +56,7 @@
           </div>
           <div>
             <h2 id="rider-modal-title" class="text-sm font-bold text-slate-900">
-              {i18n.isBangla ? "রাইডার অ্যাসাইন নিশ্চিতকরণ" : "Confirm Rider Assignment"}
+              {t('confirm_rider_assignment')}
             </h2>
             <p class="text-[11px] text-slate-400">
               #{order?.order_number || ""}
@@ -122,12 +122,12 @@
             {/if}
 
             <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white border border-slate-200">
-              <span class="text-slate-500">{i18n.isBangla ? "ক্যাপাসিটি:" : "Capacity:"}</span>
+              <span class="text-slate-500">{t('capacity')}</span>
               <span class={(rider.available_capacity ?? (3 - (rider.active_total ?? 0))) <= 0 ? "text-purple-600 font-bold" : "text-emerald-700 font-bold"}>
                 {formatNumber(rider.active_total ?? 0)}/{formatNumber(rider.max_capacity ?? 3)}
                 {(rider.available_capacity ?? (3 - (rider.active_total ?? 0))) > 0
                   ? ` (${formatNumber(rider.available_capacity ?? (3 - (rider.active_total ?? 0)))}টি স্লট বাকি)`
-                  : ` (${i18n.isBangla ? "ফুল" : "Full"})`}
+                  : ` (${t('full')})`}
               </span>
             </span>
           </div>
@@ -139,7 +139,7 @@
             <MapPin class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
             <div class="space-y-0.5">
               <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
-                {i18n.isBangla ? "ডেলিভারি ঠিকানা" : "Delivery Address"}
+                {t('delivery_address')}
               </span>
               <span class="text-slate-800 font-medium line-clamp-2">
                 {order.delivery_address}
@@ -153,10 +153,8 @@
           <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
             <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div class="leading-relaxed">
-              <strong>{i18n.isBangla ? "সতর্কতা:" : "Warning:"}</strong>
-              {i18n.isBangla
-                ? " এই রাইডার বর্তমানে অফলাইনে আছেন। তিনি অ্যাপে তাৎক্ষণিক নোটিফিকেশন নাও পেতে পারেন। তবুও কি অ্যাসাইন করবেন?"
-                : " This rider is currently offline and may not see the instant app notification. Do you want to force-assign anyway?"}
+              <strong>{t('warning')}</strong>
+              {t('this_rider_is_currently_offline_and_may_not_see_th')}
             </div>
           </div>
         {/if}
@@ -178,10 +176,10 @@
           >
             {#if assigningRider}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>{i18n.isBangla ? "অ্যাসাইন হচ্ছে..." : "Assigning..."}</span>
+              <span>{t('ord_detail_assigning')}</span>
             {:else}
               <UserCheck class="w-3.5 h-3.5" />
-              <span>{i18n.isBangla ? "হ্যাঁ, অ্যাসাইন করুন" : "Confirm Assignment"}</span>
+              <span>{t('confirm_assignment')}</span>
             {/if}
           </Button>
         </div>

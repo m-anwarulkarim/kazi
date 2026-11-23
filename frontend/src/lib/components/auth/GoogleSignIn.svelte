@@ -3,7 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
 	import { Loader2 } from 'lucide-svelte';
 
@@ -51,7 +51,7 @@
 				avatar_url: c?.picture || ''
 			});
 			if (result.success) {
-				toast.success(bn ? 'Google দিয়ে লগইন হয়েছে!' : 'Signed in with Google!');
+				toast.success(t('signed_in_with_google'));
 				onSuccess();
 			} else {
 				onFeedback(describeAuthFailure({ status: result.status, code: result.code ?? 'google_auth_failed', message: result.error }, bn));
@@ -114,17 +114,17 @@
 	<div class="relative my-6">
 		<div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200 dark:border-white/10"></div></div>
 		<div class="relative flex justify-center text-xs">
-			<span class="bg-white px-3 font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">{bn ? 'অথবা' : 'or'}</span>
+			<span class="bg-white px-3 font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">{t('or')}</span>
 		</div>
 	</div>
 	<div class="flex min-h-[44px] w-full items-center justify-center" aria-busy={busy}>
 		<div bind:this={wrapper} class="flex w-full justify-center"></div>
 		{#if busy}
 			<span class="ml-2 inline-flex items-center gap-2 text-xs font-semibold text-slate-500" role="status">
-				<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{bn ? 'Google-এর সাথে সংযোগ হচ্ছে…' : 'Connecting to Google…'}
+				<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{t('connecting_to_google')}
 			</span>
 		{:else if !rendered}
-			<span class="text-xs text-slate-400">{bn ? 'Google বোতাম লোড হচ্ছে…' : 'Loading Google button…'}</span>
+			<span class="text-xs text-slate-400">{t('loading_google_button')}</span>
 		{/if}
 	</div>
 {/if}

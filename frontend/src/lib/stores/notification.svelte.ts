@@ -9,6 +9,8 @@ import {
 	registerServiceWorker
 } from '$lib/utils/desktop-notification';
 import { notificationSound } from '$lib/utils/notification-sound';
+import { Capacitor } from '@capacitor/core';
+import { t } from '$lib/i18n/index.svelte.js';
 
 function parseNotificationData(raw: unknown): Record<string, unknown> | undefined {
 	if (raw == null) return undefined;
@@ -52,6 +54,9 @@ class NotificationStore {
 	private maxReconnectDelay = 30000;
 	private intentionalClose = false;
 
+	private nativePushListenerAttached = false;
+	private appStateListenerAttached = false;
+
 	async fetch(): Promise<void> {
 		this.loading = true;
 		try {
@@ -66,6 +71,56 @@ class NotificationStore {
 		}
 
 		this.connectWS();
+		this.listenNativePush();
+		this.listenAppState();
+	}
+
+	/** Listen for native push notifications forwarded from Capacitor plugin */
+	private listenNativePush() {
+		if (typeof window === 'undefined' || this.nativePushListenerAttached) return;
+		if (!Capacitor.isNativePlatform()) return;
+		this.nativePushListenerAttached = true;
+
+		window.addEventListener('kazi:native-push', ((event: CustomEvent) => {
+			const detail = event.detail;
+			const notif = normalizeNotification({
+				id: crypto.randomUUID(),
+				user_id: '',
+				title: detail.title ?? '',
+				message: detail.body || '',
+				type: (detail.type ?? 'info').toLowerCase(),
+				is_read: false,
+				data: detail.data,
+				created_at: new Date().toISOString()
+			});
+			this.push(notif);
+		}) as EventListener);
+	}
+
+	/** On Capacitor, reconnect WebSocket when app comes back to foreground */
+	private async listenAppState() {
+		if (typeof window === 'undefined' || this.appStateListenerAttached) return;
+		if (!Capacitor.isNativePlatform()) return;
+		this.appStateListenerAttached = true;
+
+		try {
+			const { App } = await import('@capacitor/app');
+			App.addListener('appStateChange', (state) => {
+				if (state.isActive) {
+					// App came back to foreground — reconnect WS + refresh
+					console.log('[notif] App resumed — reconnecting WS');
+					this.disconnectWS();
+					this.reconnectDelay = 1000;
+					if (auth.token) {
+						this.connectWS();
+						// Refresh notifications in case we missed any while backgrounded
+						this.fetch();
+					}
+				}
+			});
+		} catch (err) {
+			console.warn('[notif] App state listener not available', err);
+		}
 	}
 
 	connectWS() {

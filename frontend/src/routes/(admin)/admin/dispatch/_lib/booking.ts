@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 // Booking helpers for the admin Dispatch Center manual-booking dialog (Stream F2).
 // Self-contained on purpose: only imports stable helpers + the shared API base URL.
 import { dispatchApi, DispatchHttpError } from './http';
@@ -137,9 +138,9 @@ export function placeHasCoords(p: Place): boolean {
 }
 
 export function formatAge(sec: number | null | undefined, isBn: boolean): string {
-	if (sec === null || sec === undefined || !Number.isFinite(sec)) return isBn ? 'অজানা' : 'unknown';
+	if (sec === null || sec === undefined || !Number.isFinite(sec)) return t('unknown');
 	const toBn = (n: number) => (isBn ? String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(n));
-	if (sec < 60) return isBn ? 'এইমাত্র' : 'just now';
+	if (sec < 60) return t('just_now');
 	const m = Math.floor(sec / 60);
 	if (m < 60) return isBn ? `${toBn(m)} মি. আগে` : `${m} min ago`;
 	const h = Math.floor(m / 60);
@@ -385,7 +386,7 @@ export function dialogTrap(node: HTMLElement, opts: TrapOptions = {}) {
 /** Locale-aware rider status label (kept local so this stream does not depend on helper churn). */
 export function driverStatusText(status: string | undefined | null, isBn: boolean): string {
 	const s = (status || '').toLowerCase();
-	if (s === 'online') return isBn ? 'অনলাইন' : 'Online';
-	if (s === 'busy') return isBn ? 'ব্যস্ত' : 'Busy';
-	return isBn ? 'অফলাইন' : 'Offline';
+	if (s === 'online') return t('online');
+	if (s === 'busy') return t('admin_call_busy');
+	return t('offline');
 }

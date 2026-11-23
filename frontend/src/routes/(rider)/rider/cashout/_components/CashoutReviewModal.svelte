@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Wallet, CheckCircle2, Zap, X, Loader2 } from 'lucide-svelte';
 	import { formatMoney, getMethodLabel } from '../helpers';
@@ -12,7 +12,7 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
 		<button
 			type="button"
-			aria-label={i18n.isBangla ? 'মডাল বন্ধ করুন' : 'Close modal'}
+			aria-label={t('close_modal')}
 			onclick={closeModals}
 			class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
 		></button>
@@ -36,19 +36,17 @@
 							id="cashout-review-title"
 							class="text-base font-black text-slate-900 dark:text-white"
 						>
-							{i18n.isBangla ? 'ক্যাশআউট নিশ্চিত করুন' : 'Confirm Cashout'}
+							{t('confirm_cashout')}
 						</h2>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400">
-							{i18n.isBangla
-								? 'জমা দেওয়ার আগে তথ্যগুলো যাচাই করে নিন'
-								: 'Please verify your payout details before submitting'}
+							{t('please_verify_your_payout_details_before_submittin')}
 						</p>
 					</div>
 				</div>
 				<button
 					type="button"
 					onclick={closeModals}
-					aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					aria-label={t('close')}
 					class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 				>
 					<X class="w-4 h-4" />
@@ -61,7 +59,7 @@
 				>
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-slate-500 dark:text-slate-400 font-semibold">
-							{i18n.isBangla ? 'পেমেন্ট মাধ্যম' : 'Payment Method'}
+							{t('payment')}
 						</span>
 						<span class="font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
 							{getMethodLabel(activeMethodConfig)}
@@ -73,7 +71,7 @@
 
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-slate-500 dark:text-slate-400 font-semibold">
-							{i18n.isBangla ? 'উত্তোলনের পরিমাণ' : 'Cashout Amount'}
+							{t('cashout_amount')}
 						</span>
 						<span class="font-mono font-bold text-slate-900 dark:text-white">
 							{formatMoney(parsedAmountPaisa)}
@@ -82,7 +80,7 @@
 
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-slate-500 dark:text-slate-400 font-semibold">
-							{i18n.isBangla ? 'সার্ভিস ফি' : 'Service Fee'}
+							{t('comm_col_fee')}
 						</span>
 						<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">
 							{i18n.isBangla ? '৳০' : '৳0'}
@@ -93,7 +91,7 @@
 						class="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
 					>
 						<span class="font-bold text-slate-800 dark:text-slate-200">
-							{i18n.isBangla ? 'মোট প্রাপ্য' : 'Net Receivable'}
+							{t('net_receivable_115')}
 						</span>
 						<span class="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
 							{formatMoney(parsedAmountPaisa)}
@@ -108,9 +106,7 @@
 						<Zap class="w-4 h-4 text-[#5B4DFF] dark:text-violet-300 shrink-0 mt-0.5" />
 						<div class="space-y-1">
 							<p class="font-bold">
-								{i18n.isBangla
-									? 'কাজী ওয়ালেট ইনস্ট্যান্ট ক্রেডিট'
-									: 'KAZI Wallet Instant Credit'}
+								{t('kazi_wallet_instant_credit')}
 							</p>
 							<p class="text-[11px] opacity-90">
 								{formatMoney(walletBalancePaisa)} → <strong>{formatMoney(projectedWalletBalancePaisa)}</strong>
@@ -124,14 +120,14 @@
 						{#if selectedMethod === 'bank' && bankName.trim()}
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-slate-500 dark:text-slate-400">
-									{i18n.isBangla ? 'ব্যাংক' : 'Bank'}
+									{t('bank')}
 								</span>
 								<span class="font-bold text-slate-900 dark:text-white">{bankName.trim()}</span>
 							</div>
 						{/if}
 						<div class="flex items-center justify-between gap-2">
 							<span class="text-slate-500 dark:text-slate-400">
-								{i18n.isBangla ? 'অ্যাকাউন্ট নম্বর' : 'Account Number'}
+								{t('paymentMethods.accountNumber')}
 							</span>
 							<span class="font-mono font-bold text-slate-900 dark:text-white">
 								{accountNumber.trim()}
@@ -140,16 +136,14 @@
 						{#if accountName.trim()}
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-slate-500 dark:text-slate-400">
-									{i18n.isBangla ? 'অ্যাকাউন্ট নাম' : 'Account Name'}
+									{t('account_name')}
 								</span>
 								<span class="font-bold text-slate-900 dark:text-white">{accountName.trim()}</span>
 							</div>
 						{/if}
 						{#if saveAccount}
 							<p class="text-[10px] font-semibold text-[#5B4DFF] dark:text-violet-400 pt-1">
-								✓ {i18n.isBangla
-									? 'পরবর্তী বারের জন্য অ্যাকাউন্ট সেভ করা হবে'
-									: 'Will be saved to your payout account'}
+								✓ {t('will_be_saved_to_your_payout_account')}
 							</p>
 						{/if}
 					</div>
@@ -163,7 +157,7 @@
 						disabled={submitting}
 						class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
 					>
-						{i18n.isBangla ? 'ফিরে যান' : 'Back'}
+						{t('back')}
 					</Button>
 					<Button
 						type="button"
@@ -178,12 +172,8 @@
 						{/if}
 						<span>
 							{submitting
-								? i18n.isBangla
-									? 'প্রসেস হচ্ছে...'
-									: 'Submitting...'
-								: i18n.isBangla
-									? 'নিশ্চিত করুন'
-									: 'Confirm Cashout'}
+								? t('submitting')
+								: t('confirm_cashout')}
 						</span>
 					</Button>
 				</div>

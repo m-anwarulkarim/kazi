@@ -1,10 +1,10 @@
 <script lang="ts">
 	import StorefrontVertical from '$lib/components/verticals/storefront-vertical.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'কাজী ফার্মেসি ও হেলথ | KAZI SuperApp' : 'KAZI Pharmacy & Health | KAZI SuperApp'}</title>
+	<title>{t('kazi_pharmacy_health_kazi_superapp')}</title>
 </svelte:head>
 
 <StorefrontVertical

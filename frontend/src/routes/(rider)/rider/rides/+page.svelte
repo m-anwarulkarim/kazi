@@ -29,7 +29,9 @@
 		KeyRound,
 		User,
 		Banknote,
-		ShieldCheck
+		ShieldCheck,
+		ScanLine,
+		X
 	} from 'lucide-svelte';
 
 	interface GeoPoint {
@@ -95,6 +97,133 @@
 	let passengerRating = $state(5);
 	let submittingRating = $state(false);
 
+	// QR Scanner State
+	let showQrScanner = $state(false);
+	let scannerVideo: HTMLVideoElement | null = null;
+	let scannerStream: MediaStream | null = null;
+	let scanInterval: ReturnType<typeof setInterval> | null = null;
+	let scanCanvas: HTMLCanvasElement | null = null;
+
+	function openQrScanner() {
+		showQrScanner = true;
+		startCamera();
+	}
+
+	function closeQrScanner() {
+		showQrScanner = false;
+		stopCamera();
+	}
+
+	async function startCamera() {
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
+			});
+			scannerStream = stream;
+			// Wait for DOM to render
+			await new Promise((r) => setTimeout(r, 100));
+			if (scannerVideo) {
+				scannerVideo.srcObject = stream;
+				await scannerVideo.play();
+				startScanning();
+			}
+		} catch (err) {
+			console.error('Camera access error:', err);
+			toast.error(
+				t('camera_access_denied_grant_camera_permission_or_en')
+			);
+			closeQrScanner();
+		}
+	}
+
+	function stopCamera() {
+		if (scanInterval) {
+			clearInterval(scanInterval);
+			scanInterval = null;
+		}
+		if (scannerStream) {
+			scannerStream.getTracks().forEach((t) => t.stop());
+			scannerStream = null;
+		}
+		if (scannerVideo) {
+			scannerVideo.srcObject = null;
+		}
+	}
+
+	function startScanning() {
+		if (!scannerVideo || !scanCanvas) return;
+		const ctx = scanCanvas.getContext('2d', { willReadFrequently: true });
+		if (!ctx) return;
+
+		// Use BarcodeDetector if available (Chrome, Edge, Android WebView)
+		const hasBarcodeDetector = typeof (window as any).BarcodeDetector !== 'undefined';
+		let detector: any = null;
+		if (hasBarcodeDetector) {
+			try {
+				detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+			} catch {
+				detector = null;
+			}
+		}
+
+		scanInterval = setInterval(async () => {
+			if (!scannerVideo || scannerVideo.readyState < 2 || !scanCanvas) return;
+
+			scanCanvas.width = scannerVideo.videoWidth || 640;
+			scanCanvas.height = scannerVideo.videoHeight || 480;
+			ctx.drawImage(scannerVideo, 0, 0, scanCanvas.width, scanCanvas.height);
+
+			if (detector) {
+				try {
+					const barcodes = await detector.detect(scanCanvas);
+					for (const barcode of barcodes) {
+						const val = (barcode.rawValue || '').trim();
+						let pin = '';
+						if (val.startsWith('KAZI-PIN:')) {
+							pin = val.replace('KAZI-PIN:', '').trim();
+						} else if (val.startsWith('KAZI-OTP:')) {
+							pin = val.replace('KAZI-OTP:', '').trim();
+						} else if (/^\d{4}$/.test(val)) {
+							pin = val;
+						}
+						if (pin.length === 4) {
+							handleScannedPin(pin);
+							return;
+						}
+					}
+				} catch {}
+			} else {
+				// Fallback: try using jsQR if BarcodeDetector is unavailable
+				// Since we can't install new packages (network off), just show a toast
+				// advising manual PIN entry. BarcodeDetector works on Android/Chrome.
+				if (scanInterval) {
+					clearInterval(scanInterval);
+					scanInterval = null;
+				}
+				toast.info(
+					t('qr_scanner_not_supported_in_this_browser_enter_pin')
+				);
+				closeQrScanner();
+			}
+		}, 300);
+	}
+
+	function handleScannedPin(pin: string) {
+		startPinInput = pin;
+		toast.success(
+			i18n.isBangla
+				? `QR কোড স্ক্যান সফল! পিন: ${pin}`
+				: `QR scanned successfully! PIN: ${pin}`
+		);
+		closeQrScanner();
+		// Auto-submit after a short delay
+		setTimeout(() => {
+			if (activeRide) {
+				updateRideStatus('in_progress');
+			}
+		}, 500);
+	}
+
 	let riderPos = $state<[number, number] | null>(null);
 	let geoWatchId: number | null = null;
 
@@ -124,11 +253,11 @@
 	let handleIncomingNotif: ((e: Event) => void) | null = null;
 
 	let vehicleFilters = $derived([
-		{ value: 'all' as const, label: i18n.isBangla ? 'সব' : 'All' },
-		{ value: 'bike' as const, label: i18n.isBangla ? 'বাইক' : 'Bike' },
-		{ value: 'car' as const, label: i18n.isBangla ? 'কার' : 'Car' },
-		{ value: 'premium' as const, label: i18n.isBangla ? 'প্রিমিয়াম' : 'Premium' },
-		{ value: 'shuttle' as const, label: i18n.isBangla ? 'শাটল' : 'Shuttle' }
+		{ value: 'all' as const, label: t('ref_tab_all') },
+		{ value: 'bike' as const, label: t('bike') },
+		{ value: 'car' as const, label: t('car') },
+		{ value: 'premium' as const, label: t('premium') },
+		{ value: 'shuttle' as const, label: t('shuttle') }
 	]);
 
 	function normalizeVehicleType(v?: string): string {
@@ -181,15 +310,15 @@
 		const bn = i18n.isBangla;
 		switch (v) {
 			case 'bike':
-				return bn ? 'বাইক' : 'Bike';
+				return t('bike');
 			case 'car':
-				return bn ? 'কার' : 'Car';
+				return t('car');
 			case 'premium':
-				return bn ? 'প্রিমিয়াম' : 'Premium';
+				return t('premium');
 			case 'shuttle':
-				return bn ? 'শাটল' : 'Shuttle';
+				return t('shuttle');
 			default:
-				return v || (bn ? 'রাইড' : 'Ride');
+				return v || (t('ride'));
 		}
 	}
 
@@ -197,17 +326,17 @@
 		const bn = i18n.isBangla;
 		switch (status) {
 			case 'requested':
-				return { label: bn ? 'নতুন রিকোয়েস্ট' : 'New Request', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+				return { label: t('new_request'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
 			case 'accepted':
-				return { label: bn ? 'পিকআপে যাচ্ছেন' : 'Going to Pickup', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+				return { label: t('going_to_pickup'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
 			case 'driver_arriving':
-				return { label: bn ? 'পিকআপে পৌঁছেছেন' : 'Arrived at Pickup', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+				return { label: t('arrived_at_pickup'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
 			case 'in_progress':
-				return { label: bn ? 'ট্রিপ চলছে' : 'Trip in Progress', cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+				return { label: t('trip_in_progress'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
 			case 'completed':
-				return { label: bn ? 'সম্পন্ন' : 'Completed', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+				return { label: t('mads_status_completed'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
 			case 'cancelled':
-				return { label: bn ? 'বাতিল' : 'Cancelled', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+				return { label: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
 			default:
 				return { label: status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 		}
@@ -222,7 +351,7 @@
 				lat: activeRide.pickup_location.lat,
 				lng: activeRide.pickup_location.lng,
 				kind: 'restaurant',
-				label: i18n.isBangla ? 'প্যাসেঞ্জার পিকআপ' : 'Passenger Pickup'
+				label: t('passenger_pickup')
 			});
 		}
 		if (activeRide.dropoff_location?.lat) {
@@ -231,7 +360,7 @@
 				lat: activeRide.dropoff_location.lat,
 				lng: activeRide.dropoff_location.lng,
 				kind: 'customer',
-				label: i18n.isBangla ? 'গন্তব্য (Drop-off)' : 'Destination (Drop-off)'
+				label: t('destination_dropoff')
 			});
 		}
 		return list;
@@ -274,15 +403,15 @@
 				}
 				toast.success(
 					nextOnline
-						? (i18n.isBangla ? 'আপনি এখন অনলাইন! রাইড রিকোয়েস্ট পাবেন।' : 'You are now online! You will receive ride requests.')
-						: (i18n.isBangla ? 'আপনি অফলাইন হয়েছেন' : 'You are now offline')
+						? (t('you_are_now_online_you_will_receive_ride_requests'))
+						: (t('you_are_now_offline'))
 				);
 				if (nextOnline) {
 					initPushNotifications().catch(() => {});
 					await loadRideData(true);
 				}
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন করা যায়নি' : 'Could not change duty status'));
+				toast.error(res.error || (t('could_not_change_duty_status')));
 			}
 		} finally {
 			togglingDuty = false;
@@ -305,26 +434,26 @@
 			// Notify rider of ride status changes or new available rides
 			if (silent) {
 				const titles: Record<string, string> = {
-					accepted: i18n.isBangla ? 'রাইড নিশ্চিত হয়েছে! 👍' : 'Ride confirmed! 👍',
-					driver_arriving: i18n.isBangla ? 'পাসেঞ্জার আসছে! 🚶' : 'Passenger arriving! 🚶',
-					in_progress: i18n.isBangla ? 'যাত্রা শুরু হয়েছে! 🛣️' : 'Trip started! 🛣️',
-					completed: i18n.isBangla ? 'যাত্রা সম্পন্ন! 🏁' : 'Trip completed! 🏁',
-					cancelled: i18n.isBangla ? 'রাইড বাতিল হয়েছে' : 'Ride cancelled',
+					accepted: t('ride_confirmed'),
+					driver_arriving: t('passenger_arriving'),
+					in_progress: t('trip_started'),
+					completed: t('trip_completed'),
+					cancelled: t('ride_cancelled'),
 				};
 				if (activeRide?.status && activeRide.status !== prevRideStatus) {
 					showDesktopNotification(
-						titles[activeRide.status] ?? (i18n.isBangla ? 'রাইড আপডেট' : 'Ride update'),
+						titles[activeRide.status] ?? (t('ride_update')),
 						{ body: i18n.isBangla ? `স্ট্যাটাস: ${activeRide.status}` : `Status: ${activeRide.status}`, tag: `ride-${activeRide.id}` }
 					);
 				} else if (availableRides.length > prevAvailCount) {
 					showDesktopNotification(
-						i18n.isBangla ? 'নতুন রাইড রিকোয়েস্ট! 🚗' : 'New ride request! 🚗',
+						t('new_ride_request'),
 						{ body: i18n.isBangla ? `${availableRides.length}টি রাইড পাওয়া যাচ্ছে` : `${availableRides.length} ride(s) available`, tag: 'rider-new-ride' }
 					);
 				}
 			}
 		} catch {
-			if (!silent) toast.error(i18n.isBangla ? 'রাইড ডাটা লোড করা যায়নি' : 'Could not load ride data');
+			if (!silent) toast.error(t('could_not_load_ride_data'));
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -333,7 +462,7 @@
 
 	async function acceptRide(rideId: string) {
 		if (!isOnline) {
-			toast.error(i18n.isBangla ? 'রাইড গ্রহণ করতে প্রথমে Online হোন' : 'Please go online first to accept rides');
+			toast.error(t('please_go_online_first_to_accept_rides'));
 			return;
 		}
 		acceptingId = rideId;
@@ -343,13 +472,11 @@
 				activeRide = res.data;
 				startPinInput = '';
 				toast.success(
-					i18n.isBangla
-						? 'রাইড কনফার্ম হয়েছে! প্যাসেঞ্জারের পিকআপ পয়েন্টে যান।'
-						: 'Ride confirmed! Head to the passenger pickup point.'
+					t('ride_confirmed_head_to_the_passenger_pickup_point')
 				);
 				await loadRideData(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'রাইড গ্রহণ করা যায়নি' : 'Failed to accept ride'));
+				toast.error(res.error || (t('failed_to_accept_ride')));
 				await loadRideData(true);
 			}
 		} finally {
@@ -361,9 +488,7 @@
 		if (!activeRide) return;
 		if (nextStatus === 'in_progress' && startPinInput.trim().length < 4) {
 			toast.error(
-				i18n.isBangla
-					? 'যাত্রা শুরু করতে প্যাসেঞ্জারের ৪-ডিজিট সেফটি পিন দিন'
-					: 'Enter passenger 4-digit safety PIN to start trip'
+				t('enter_passenger_4digit_safety_pin_to_start_trip')
 			);
 			return;
 		}
@@ -372,7 +497,7 @@
 			const payload: Record<string, string> = { status: nextStatus };
 			if (nextStatus === 'in_progress') payload.pin = startPinInput.trim();
 			if (nextStatus === 'cancelled') {
-				payload.reason = cancelReason.trim() || (i18n.isBangla ? 'ড্রাইভার বাতিল করেছেন' : 'Cancelled by driver');
+				payload.reason = cancelReason.trim() || (t('cancelled_by_driver'));
 			}
 
 			const res = await api.put<RideTrip>(`/logistics/rides/${activeRide.id}/status`, payload);
@@ -380,14 +505,12 @@
 				if (nextStatus === 'driver_arriving') {
 					activeRide = res.data || { ...activeRide, status: 'driver_arriving' };
 					toast.success(
-						i18n.isBangla
-							? 'প্যাসেঞ্জারকে জানানো হয়েছে যে আপনি পিকআপে পৌঁছেছেন'
-							: "Passenger notified that you've arrived at pickup"
+						t('passenger_notified_that_youve_arrived_at_pickup')
 					);
 				} else if (nextStatus === 'in_progress') {
 					activeRide = res.data || { ...activeRide, status: 'in_progress' };
 					startPinInput = '';
-					toast.success(i18n.isBangla ? 'PIN ভেরিফায়েড! যাত্রা শুরু হয়েছে।' : 'PIN verified! Trip has started.');
+					toast.success(t('pin_verified_trip_has_started'));
 				} else if (nextStatus === 'completed') {
 					completedToRate = res.data || activeRide;
 					activeRide = null;
@@ -401,11 +524,11 @@
 					activeRide = null;
 					showCancelBox = false;
 					cancelReason = '';
-					toast.info(i18n.isBangla ? 'রাইডটি বাতিল করা হয়েছে' : 'Ride has been cancelled');
+					toast.info(t('ride_has_been_cancelled'));
 					await Promise.all([loadProfile(), loadRideData(true)]);
 				}
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Status update failed'));
+				toast.error(res.error || (t('status_update_failed')));
 			}
 		} finally {
 			updatingStatus = false;
@@ -420,11 +543,11 @@
 				rating: passengerRating
 			});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'প্যাসেঞ্জারকে রেটিং দেওয়া হয়েছে!' : 'Rating submitted for passenger!');
+				toast.success(t('rating_submitted_for_passenger'));
 				completedToRate = null;
 				await loadRideData(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
+				toast.error(res.error || (t('could_not_submit_rating')));
 			}
 		} finally {
 			submittingRating = false;
@@ -473,6 +596,7 @@
 
 	onDestroy(() => {
 		if (pollTimer) clearInterval(pollTimer);
+		stopCamera();
 		if (typeof window !== 'undefined') {
 			if (handleExternalDutyChange) {
 				window.removeEventListener('kazi:rider-duty-changed', handleExternalDutyChange);
@@ -486,7 +610,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'ক্যাপ্টেন রাইড কনসোল' : 'Captain Ride Console'} | KAZI Rider</title>
+	<title>{t('captain_ride_console')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
@@ -498,13 +622,11 @@
 			</div>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-					{i18n.isBangla ? 'ক্যাপ্টেন রাইড কনসোল' : 'Captain Ride Console'}
+					{t('captain_ride_console')}
 				</h1>
 				<p class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
 					<span>
-						{i18n.isBangla
-							? 'প্যাসেঞ্জার রাইড রিকোয়েস্ট গ্রহণ, PIN ভেরিফাই ও ট্রিপ সম্পন্ন করুন'
-							: 'Accept passenger ride requests, verify PIN and complete trips'}
+						{t('accept_passenger_ride_requests_verify_pin_and_comp')}
 					</span>
 					{#if driverProfile?.vehicle_number}
 						<Badge variant="outline" class="text-[10px] font-mono">{driverProfile.vehicle_number}</Badge>
@@ -522,7 +644,7 @@
 				class="rounded-xl text-xs font-bold cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 
 			<Button
@@ -534,8 +656,8 @@
 			>
 				<Power class="w-3.5 h-3.5 mr-1.5" />
 				{isOnline
-					? (i18n.isBangla ? 'অনলাইন (ডিউটি চালু)' : 'Online (Duty On)')
-					: (i18n.isBangla ? 'অফলাইন — অনলাইন হোন' : 'Offline — Go Online')}
+					? (t('online_duty_on'))
+					: (t('offline_go_online'))}
 			</Button>
 		</div>
 	</div>
@@ -563,10 +685,10 @@
 					</button>
 				{/each}
 				<Button size="sm" onclick={ratePassenger} disabled={submittingRating} class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-					{i18n.isBangla ? 'সাবমিট' : 'Submit'}
+					{t('submit')}
 				</Button>
 				<button type="button" onclick={() => (completedToRate = null)} class="text-xs text-slate-400 cursor-pointer ml-1">
-					{i18n.isBangla ? 'স্কিপ' : 'Skip'}
+					{t('skip')}
 				</button>
 			</div>
 		</div>
@@ -576,7 +698,7 @@
 		<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-14 text-center">
 			<Loader2 class="w-8 h-8 animate-spin text-emerald-500 mx-auto" />
 			<p class="text-xs text-slate-500 mt-3 font-semibold">
-				{i18n.isBangla ? 'রাইড কনসোল লোড হচ্ছে...' : 'Loading ride console...'}
+				{t('loading_ride_console')}
 			</p>
 		</div>
 	{:else if activeRide}
@@ -587,7 +709,7 @@
 				<div class="flex items-center justify-between">
 					<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
 						<Navigation class="w-4 h-4 text-emerald-600" />
-						{i18n.isBangla ? 'লাইভ ট্রিপ রুট' : 'Live Trip Route'}
+						{t('live_trip_route')}
 					</span>
 					<Badge class="text-[11px] font-bold {statusInfo(activeRide.status).cls}">
 						{statusInfo(activeRide.status).label}
@@ -612,10 +734,10 @@
 						</div>
 						<div class="min-w-0">
 							<p class="text-sm font-black text-slate-900 dark:text-white truncate">
-								{activeRide.rider?.full_name || (i18n.isBangla ? 'KAZI প্যাসেঞ্জার' : 'KAZI Passenger')}
+								{activeRide.rider?.full_name || (t('kazi_passenger'))}
 							</p>
 							<p class="text-xs text-slate-500 font-mono">
-								{activeRide.rider?.phone || (i18n.isBangla ? 'ফোন নম্বর নেই' : 'No phone number')}
+								{activeRide.rider?.phone || (t('no_phone_number'))}
 							</p>
 						</div>
 					</div>
@@ -625,7 +747,7 @@
 							class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
 						>
 							<Phone class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'কল করুন' : 'Call'}
+							{t('call')}
 						</a>
 					{/if}
 				</div>
@@ -633,13 +755,13 @@
 				<!-- Fare & Payment -->
 				<div class="grid grid-cols-2 gap-2.5">
 					<div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800">
-						<p class="text-[10px] font-bold text-slate-500">{i18n.isBangla ? 'ট্রিপ ভাড়া' : 'Trip Fare'}</p>
+						<p class="text-[10px] font-bold text-slate-500">{t('trip_fare')}</p>
 						<p class="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
 							{formatBDT(activeRide.total_fare)}
 						</p>
 					</div>
 					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500">{i18n.isBangla ? 'পেমেন্ট ও যান' : 'Payment & Vehicle'}</p>
+						<p class="text-[10px] font-bold text-slate-500">{t('payment_vehicle')}</p>
 						<p class="text-xs font-black text-slate-900 dark:text-white uppercase mt-1 flex items-center gap-1">
 							<Banknote class="w-3.5 h-3.5 text-emerald-600" />
 							{activeRide.payment_method || 'cash'} · {vehicleLabel(activeRide.vehicle_type)}
@@ -652,18 +774,18 @@
 					<div class="flex items-start gap-2">
 						<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0"></span>
 						<div>
-							<p class="text-[10px] font-bold text-slate-500">{i18n.isBangla ? 'পিকআপ' : 'Pickup'}</p>
+							<p class="text-[10px] font-bold text-slate-500">{t('otype_pickup')}</p>
 							<p class="font-bold text-slate-900 dark:text-white">
-								{activeRide.pickup_address || (i18n.isBangla ? 'পিকআপ পয়েন্ট' : 'Pickup Point')}
+								{activeRide.pickup_address || (t('pickup_point'))}
 							</p>
 						</div>
 					</div>
 					<div class="flex items-start gap-2">
 						<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
 						<div>
-							<p class="text-[10px] font-bold text-slate-500">{i18n.isBangla ? 'গন্তব্য (Drop-off)' : 'Destination (Drop-off)'}</p>
+							<p class="text-[10px] font-bold text-slate-500">{t('destination_dropoff')}</p>
 							<p class="font-bold text-slate-900 dark:text-white">
-								{activeRide.dropoff_address || (i18n.isBangla ? 'গন্তব্য' : 'Destination')}
+								{activeRide.dropoff_address || (t('destination'))}
 							</p>
 						</div>
 					</div>
@@ -686,7 +808,7 @@
 						<div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2.5">
 							<label for="driver-start-pin" class="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
 								<KeyRound class="w-3.5 h-3.5" />
-								<span>{i18n.isBangla ? 'প্যাসেঞ্জারের ৪-ডিজিট স্টার্ট পিন দিন' : 'Enter passenger 4-digit start PIN'}</span>
+								<span>{t('enter_passenger_4digit_start_pin')}</span>
 							</label>
 							<div class="flex gap-2">
 								<input
@@ -694,7 +816,7 @@
 									bind:value={startPinInput}
 									maxlength="4"
 									inputmode="numeric"
-									placeholder={i18n.isBangla ? 'যেমন: 4829' : 'e.g., 4829'}
+									placeholder={t('eg_4829')}
 									class="flex-1 h-10 px-3 rounded-xl border border-amber-300 bg-white dark:bg-slate-900 text-center font-mono font-black tracking-[0.3em] text-sm"
 								/>
 								<Button
@@ -702,9 +824,18 @@
 									disabled={updatingStatus || startPinInput.trim().length < 4}
 									class="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
 								>
-									{i18n.isBangla ? 'যাত্রা শুরু করুন' : 'Start Trip'}
+									{t('start_trip_138')}
 								</Button>
 							</div>
+							<!-- QR Scan Button -->
+							<button
+								type="button"
+								onclick={openQrScanner}
+								class="w-full flex items-center justify-center gap-2 h-10 rounded-xl border-2 border-dashed border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-xs font-bold cursor-pointer transition-colors"
+							>
+								<ScanLine class="w-4 h-4" />
+								{t('scan_qr_code')}
+							</button>
 						</div>
 
 						<!-- Cancel Option before trip starts -->
@@ -715,21 +846,21 @@
 								class="w-full h-9 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer"
 							>
 								<XCircle class="w-3.5 h-3.5 mr-1" />
-								{i18n.isBangla ? 'রাইড বাতিল করুন' : 'Cancel Ride'}
+								{t('cancel_ride')}
 							</Button>
 						{:else}
 							<div class="p-3 rounded-xl border border-rose-200 space-y-2">
 								<input
 									bind:value={cancelReason}
-									placeholder={i18n.isBangla ? 'বাতিলের কারণ লিখুন' : 'Enter cancellation reason'}
+									placeholder={t('enter_cancellation_reason')}
 									class="w-full h-9 px-3 rounded-lg border text-xs"
 								/>
 								<div class="flex gap-2">
 									<Button variant="outline" size="sm" onclick={() => (showCancelBox = false)} class="flex-1 text-xs cursor-pointer">
-										{i18n.isBangla ? 'ফিরুন' : 'Back'}
+										{t('back')}
 									</Button>
 									<Button size="sm" onclick={() => updateRideStatus('cancelled')} disabled={updatingStatus} class="flex-1 bg-rose-600 hover:bg-rose-700 text-white text-xs cursor-pointer">
-										{i18n.isBangla ? 'নিশ্চিত বাতিল' : 'Confirm Cancel'}
+										{t('confirm_cancel')}
 									</Button>
 								</div>
 							</div>
@@ -752,7 +883,7 @@
 						>
 							<CheckCircle2 class="w-5 h-5 mr-2" />
 							{updatingStatus
-								? (i18n.isBangla ? 'সম্পন্ন হচ্ছে...' : 'Completing...')
+								? (t('completing'))
 								: (i18n.isBangla ? `ট্রিপ সম্পন্ন করুন (${formatBDT(activeRide.total_fare)})` : `Complete Trip (${formatBDT(activeRide.total_fare)})`)}
 						</Button>
 					{/if}
@@ -769,7 +900,7 @@
 					? 'bg-emerald-600 text-white shadow-sm'
 					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}"
 			>
-				{i18n.isBangla ? 'আগত রাইড রিকোয়েস্ট' : 'Incoming Ride Requests'} ({formatNumber(availableRides.length)})
+				{t('incoming_ride_requests')} ({formatNumber(availableRides.length)})
 			</button>
 			<button
 				type="button"
@@ -779,7 +910,7 @@
 					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'}"
 			>
 				<History class="w-3.5 h-3.5" />
-				<span>{i18n.isBangla ? 'রাইড হিস্ট্রি' : 'Ride History'} ({formatNumber(rideHistory.length)})</span>
+				<span>{t('ride_history')} ({formatNumber(rideHistory.length)})</span>
 			</button>
 		</div>
 
@@ -788,12 +919,10 @@
 				<div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-3xl p-6 text-center space-y-3">
 					<Power class="w-8 h-8 text-amber-600 mx-auto" />
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{i18n.isBangla ? 'আপনি এখন অফলাইন আছেন' : 'You are currently offline'}
+						{t('you_are_currently_offline')}
 					</h3>
 					<p class="text-xs text-slate-600 dark:text-slate-300">
-						{i18n.isBangla
-							? 'প্যাসেঞ্জারদের রাইড রিকোয়েস্ট গ্রহণ করতে উপরে "অনলাইন হোন" বাটনে ক্লিক করুন।'
-							: 'Click the "Go Online" button above to accept ride requests from passengers.'}
+						{t('click_the_go_online_button_above_to_accept_ride_re')}
 					</p>
 				</div>
 			{/if}
@@ -826,22 +955,20 @@
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-2">
 					<Car class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
 					<h3 class="text-base font-bold text-slate-800 dark:text-white">
-						{i18n.isBangla ? 'এই মুহূর্তে কোনো নতুন রাইড রিকোয়েস্ট নেই' : 'No new ride requests right now'}
+						{t('no_new_ride_requests_right_now')}
 					</h3>
 					<p class="text-xs leading-relaxed text-slate-500">
-						{i18n.isBangla
-							? 'চিন্তা নেই, নতুন রিকোয়েস্ট এলে নিজে থেকেই কয়েক সেকেন্ডে এখানে দেখাবে। রিকোয়েস্ট পেতে ডিউটি "অন" আর ফোনের লোকেশন চালু রাখুন।'
-							: 'No worries, new requests will appear here automatically within seconds. Keep Duty "ON" and device location enabled.'}
+						{t('no_worries_new_requests_will_appear_here_automatic')}
 					</p>
 				</div>
 			{:else if filteredAvailableRides.length === 0}
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
 					<Car class="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
 					<h3 class="text-sm font-bold text-slate-800 dark:text-white">
-						{i18n.isBangla ? 'এই যানের ধরনে কোনো রাইড রিকোয়েস্ট নেই' : 'No ride requests for this vehicle type'}
+						{t('no_ride_requests_for_this_vehicle_type')}
 					</h3>
 					<p class="text-xs text-slate-500">
-						{i18n.isBangla ? 'অন্য ফিল্টার বা "সব" ট্যাব নির্বাচন করে দেখুন।' : 'Try selecting another filter or the "All" tab.'}
+						{t('try_selecting_another_filter_or_the_all_tab')}
 					</p>
 				</div>
 			{:else}
@@ -860,13 +987,13 @@
 										</Badge>
 										{#if vehicleMatches}
 											<Badge class="bg-emerald-600 text-white border-emerald-600 text-[10px] font-bold">
-												{i18n.isBangla ? 'আপনার যানের সাথে মিল' : 'Matches Your Vehicle'}
+												{t('matches_your_vehicle')}
 											</Badge>
 										{/if}
 									</div>
 									<p class="text-xs font-bold text-slate-700 dark:text-slate-200 mt-2 flex items-center gap-1.5">
 										<User class="w-3.5 h-3.5 text-emerald-600" />
-										<span>{ride.rider?.full_name || (i18n.isBangla ? 'KAZI প্যাসেঞ্জার' : 'KAZI Passenger')}</span>
+										<span>{ride.rider?.full_name || (t('kazi_passenger'))}</span>
 									</p>
 								</div>
 								<div class="text-right">
@@ -876,10 +1003,10 @@
 									<p class="text-[10px] text-slate-500 flex items-center justify-end gap-1">
 										<Clock class="w-3 h-3" />
 										{#if ride.distance_meters}
-											{formatNumber((ride.distance_meters / 1000).toFixed(1))} {i18n.isBangla ? 'কিমি' : 'km'}
+											{formatNumber((ride.distance_meters / 1000).toFixed(1))} {t('km')}
 										{/if}
 										{#if ride.duration_seconds}
-											· {formatNumber(Math.max(4, Math.round(ride.duration_seconds / 60)))} {i18n.isBangla ? 'মি.' : 'min'}
+											· {formatNumber(Math.max(4, Math.round(ride.duration_seconds / 60)))} {t('min')}
 										{/if}
 									</p>
 								</div>
@@ -889,20 +1016,20 @@
 								<div class="flex items-start gap-2">
 									<span class="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
 									<span class="font-semibold text-slate-900 dark:text-white">
-										{ride.pickup_address || (i18n.isBangla ? 'পিকআপ লোকেশন' : 'Pickup Location')}
+										{ride.pickup_address || (t('pickup_location'))}
 									</span>
 								</div>
 								{#if pickupInfo(ride)}
 									<div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
 										<Navigation class="w-3 h-3" />
-										{i18n.isBangla ? 'পিকআপ ' : 'Pickup '}
-										{pickupInfo(ride)?.distance} · ~{formatNumber(pickupInfo(ride)?.mins ?? 0)} {i18n.isBangla ? 'মি.' : 'min'}
+										{t('otype_pickup')}
+										{pickupInfo(ride)?.distance} · ~{formatNumber(pickupInfo(ride)?.mins ?? 0)} {t('min')}
 									</div>
 								{/if}
 								<div class="flex items-start gap-2">
 									<span class="w-2 h-2 rounded-full bg-rose-500 mt-1.5 shrink-0"></span>
 									<span class="font-semibold text-slate-700 dark:text-slate-300">
-										{ride.dropoff_address || (i18n.isBangla ? 'গন্তব্য' : 'Destination')}
+										{ride.dropoff_address || (t('destination'))}
 									</span>
 								</div>
 							</div>
@@ -914,10 +1041,10 @@
 							>
 								{#if acceptingId === ride.id}
 									<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
-									{i18n.isBangla ? 'কনফার্ম হচ্ছে...' : 'Confirming...'}
+									{t('confirming')}
 								{:else}
 									<CheckCircle2 class="w-4 h-4 mr-1.5" />
-									{i18n.isBangla ? 'রাইড গ্রহণ করুন (Accept Ride)' : 'Accept Ride'}
+									{t('accept_ride')}
 								{/if}
 							</Button>
 						</div>
@@ -934,7 +1061,7 @@
 						? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs'
 						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
 				>
-					{i18n.isBangla ? 'সব' : 'All'} ({formatNumber(rideHistory.length)})
+					{t('ref_tab_all')} ({formatNumber(rideHistory.length)})
 				</button>
 				<button
 					type="button"
@@ -943,7 +1070,7 @@
 						? 'bg-emerald-600 text-white shadow-2xs'
 						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
 				>
-					{i18n.isBangla ? 'সম্পন্ন' : 'Completed'} ({formatNumber(completedCount)})
+					{t('ref_tab_completed')} ({formatNumber(completedCount)})
 				</button>
 				<button
 					type="button"
@@ -952,17 +1079,17 @@
 						? 'bg-rose-600 text-white shadow-2xs'
 						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'}"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancelled'} ({formatNumber(cancelledCount)})
+					{t('cancelled')} ({formatNumber(cancelledCount)})
 				</button>
 			</div>
 
 			{#if rideHistory.length === 0}
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
-					{i18n.isBangla ? 'এখনো কোনো রাইড হিস্ট্রি নেই।' : 'No ride history yet.'}
+					{t('no_ride_history_yet')}
 				</div>
 			{:else if filteredRideHistory.length === 0}
 				<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
-					{i18n.isBangla ? 'এই স্ট্যাটাসে কোনো রাইড পাওয়া যায়নি।' : 'No rides found for this status.'}
+					{t('no_rides_found_for_this_status')}
 				</div>
 			{:else}
 				<div class="space-y-3">
@@ -974,10 +1101,10 @@
 									<span class="text-[11px] font-bold text-slate-500">{vehicleLabel(trip.vehicle_type)}</span>
 								</div>
 								<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
-									{trip.pickup_address || (i18n.isBangla ? 'পিকআপ' : 'Pickup')} → {trip.dropoff_address || (i18n.isBangla ? 'গন্তব্য' : 'Destination')}
+									{trip.pickup_address || (t('otype_pickup'))} → {trip.dropoff_address || (t('destination'))}
 								</p>
 								<p class="text-[11px] text-slate-500">
-									{i18n.isBangla ? 'প্যাসেঞ্জার' : 'Passenger'}: {trip.rider?.full_name || 'N/A'} · {new Date(trip.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
+									{t('passenger')}: {trip.rider?.full_name || 'N/A'} · {new Date(trip.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
 								</p>
 							</div>
 							<div class="text-right shrink-0 flex flex-col items-end gap-1">
@@ -996,7 +1123,7 @@
 										class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-bold transition-colors cursor-pointer"
 									>
 										<Star class="w-3 h-3 fill-amber-400 text-amber-500" />
-										<span>{i18n.isBangla ? 'রেটিং দিন' : 'Rate'}</span>
+										<span>{t('rate')}</span>
 									</button>
 								{/if}
 							</div>
@@ -1007,3 +1134,73 @@
 		{/if}
 	{/if}
 </div>
+
+<!-- QR Scanner Modal -->
+{#if showQrScanner}
+	<div class="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4">
+		<!-- Header -->
+		<div class="w-full max-w-sm flex items-center justify-between mb-4">
+			<div class="flex items-center gap-2 text-white">
+				<ScanLine class="w-5 h-5 text-emerald-400" />
+				<span class="text-sm font-black">
+					{t('scan_qr_code')}
+				</span>
+			</div>
+			<button
+				type="button"
+				onclick={closeQrScanner}
+				class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+			>
+				<X class="w-5 h-5" />
+			</button>
+		</div>
+
+		<!-- Camera viewfinder -->
+		<div class="relative w-full max-w-sm aspect-square rounded-3xl overflow-hidden border-2 border-emerald-500/50 shadow-2xl">
+			<video
+				bind:this={scannerVideo}
+				class="w-full h-full object-cover"
+				playsinline
+				muted
+				autoplay
+			></video>
+			<!-- Scan overlay frame -->
+			<div class="absolute inset-0 pointer-events-none">
+				<!-- Corner brackets -->
+				<div class="absolute top-6 left-6 w-12 h-12 border-t-3 border-l-3 border-emerald-400 rounded-tl-xl"></div>
+				<div class="absolute top-6 right-6 w-12 h-12 border-t-3 border-r-3 border-emerald-400 rounded-tr-xl"></div>
+				<div class="absolute bottom-6 left-6 w-12 h-12 border-b-3 border-l-3 border-emerald-400 rounded-bl-xl"></div>
+				<div class="absolute bottom-6 right-6 w-12 h-12 border-b-3 border-r-3 border-emerald-400 rounded-br-xl"></div>
+				<!-- Scan line animation -->
+				<div class="absolute left-8 right-8 h-0.5 bg-emerald-400/70 animate-scan-line"></div>
+			</div>
+		</div>
+
+		<!-- Hidden canvas for frame capture -->
+		<canvas bind:this={scanCanvas} class="hidden"></canvas>
+
+		<!-- Instructions -->
+		<p class="text-white/70 text-xs text-center mt-4 max-w-xs leading-relaxed">
+			{t('hold_the_passengers_qr_code_in_front_of_the_camera_it_will_scan_automatically')}
+		</p>
+
+		<!-- Manual PIN fallback -->
+		<button
+			type="button"
+			onclick={closeQrScanner}
+			class="mt-4 text-emerald-400 text-xs font-bold underline underline-offset-2 cursor-pointer"
+		>
+			{t('enter_pin_manually_instead')}
+		</button>
+	</div>
+{/if}
+
+<style>
+	@keyframes scan-line {
+		0%, 100% { top: 10%; }
+		50% { top: 85%; }
+	}
+	:global(.animate-scan-line) {
+		animation: scan-line 2.5s ease-in-out infinite;
+	}
+</style>

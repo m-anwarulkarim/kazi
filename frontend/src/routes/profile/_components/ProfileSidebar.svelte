@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ChevronRight, Gift, Heart, HelpCircle, LogOut, MapPin, Package, Settings, Tag, User, Users, Wallet, Store, Bike, Car } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -41,7 +42,7 @@
 		
 		<!-- Section 1: Orders & Finance -->
 		<div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 pt-2 pb-1">
-			{isBn ? 'অর্ডার ও লেনদেন' : 'Orders & Transactions'}
+			{t('orders_transactions')}
 		</div>
 
 		<button
@@ -53,7 +54,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Package class="w-4 h-4 {activeTab === 'orders' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'আমার অর্ডার ও রিঅর্ডার' : 'My Orders & Reorder'}</span>
+				<span class="text-xs sm:text-sm">{t('my_orders_reorder')}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
@@ -72,7 +73,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Car class="w-4 h-4 {activeTab === 'rides' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'আমার রাইডস ও ট্রিপস' : 'My Rides & Trips'}</span>
+				<span class="text-xs sm:text-sm">{t('my_rides_trips')}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
@@ -91,7 +92,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Wallet class="w-4 h-4 {activeTab === 'wallet' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'পেমেন্ট পদ্ধতি ও ওয়ালেট' : 'Payment & Wallet'}</span>
+				<span class="text-xs sm:text-sm">{t('payment_wallet')}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="text-xs font-black text-emerald-600 dark:text-[#00EB79]">
@@ -103,7 +104,7 @@
 
 		<!-- Section 2: Account & Settings -->
 		<div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
-			{isBn ? 'আমার অ্যাকাউন্ট ও প্রোফাইল' : 'Account & Profile'}
+			{t('account_profile')}
 		</div>
 
 		<button
@@ -115,7 +116,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<User class="w-4 h-4 {activeTab === 'profile' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'ব্যক্তিগত তথ্য ও নিরাপত্তা' : 'Profile & Security'}</span>
+				<span class="text-xs sm:text-sm">{t('profile_security')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</button>
@@ -129,7 +130,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<MapPin class="w-4 h-4 {activeTab === 'addresses' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'সংরক্ষিত ঠিকানাসমূহ' : 'Saved Addresses'}</span>
+				<span class="text-xs sm:text-sm">{t('saved_addresses')}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-400">
@@ -148,14 +149,14 @@
 		>
 			<div class="flex items-center gap-3">
 				<Settings class="w-4 h-4 {activeTab === 'settings' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'সেটিংস ও নোটিফিকেশন' : 'Settings & Notifications'}</span>
+				<span class="text-xs sm:text-sm">{t('settings_notifications')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</button>
 
 		<!-- Section 3: Perks & Offers -->
 		<div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
-			{isBn ? 'অফার, রিওয়ার্ড ও প্রিভিলেজ' : 'Offers & Rewards'}
+			{t('offers_rewards')}
 		</div>
 
 		<button
@@ -167,10 +168,10 @@
 		>
 			<div class="flex items-center gap-3">
 				<Tag class="w-4 h-4 {activeTab === 'vouchers' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'ভাউচার ও প্রমো কোড' : 'Vouchers & Promos'}</span>
+				<span class="text-xs sm:text-sm">{t('vouchers_promos')}</span>
 			</div>
 			<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#00EB79] text-[10px] font-bold">
-				{isBn ? '৩টি সক্রিয়' : '3 Active'}
+				{t('3_active')}
 			</span>
 		</button>
 
@@ -183,11 +184,11 @@
 		>
 			<div class="flex items-center gap-3">
 				<Gift class="w-4 h-4 text-amber-500" />
-				<span class="text-xs sm:text-sm">{isBn ? 'রিওয়ার্ড পয়েন্ট' : 'Reward Points'}</span>
+				<span class="text-xs sm:text-sm">{t('reward_points')}</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-					{isBn ? '৪৫০ pts' : '450 pts'}
+					{t('450_pts')}
 				</span>
 				<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 			</div>
@@ -202,7 +203,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Users class="w-4 h-4 {activeTab === 'referrals' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'বন্ধু ইনভাইট ও রেফারেল' : 'Invite & Earn'}</span>
+				<span class="text-xs sm:text-sm">{t('invite_earn')}</span>
 			</div>
 			<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
 				{isBn ? '৳১০০ বোনাস' : '৳100 Bonus'}
@@ -211,7 +212,7 @@
 
 		<!-- Section 4: Preferences & Help -->
 		<div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 mt-2">
-			{isBn ? 'সহায়তা ও পার্টনারশিপ' : 'Support & Partnerships'}
+			{t('support_partnerships')}
 		</div>
 
 		<a
@@ -220,7 +221,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Heart class="w-4 h-4 text-rose-500" />
-				<span class="text-xs sm:text-sm">{isBn ? 'পছন্দের রেস্তোরাঁ ও মেনু' : 'Favorite Food & Places'}</span>
+				<span class="text-xs sm:text-sm">{t('favorite_food_places')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</a>
@@ -234,7 +235,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<HelpCircle class="w-4 h-4 {activeTab === 'help' ? 'text-[#00EB79]' : 'text-slate-400'}" />
-				<span class="text-xs sm:text-sm">{isBn ? 'সাহায্য ও কাস্টমার কেয়ার' : 'Help & Customer Care'}</span>
+				<span class="text-xs sm:text-sm">{t('help_customer_care')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</button>
@@ -245,7 +246,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
-				<span class="text-xs sm:text-sm">{isBn ? 'মার্চেন্ট হিসেবে যুক্ত হোন' : 'Register as Merchant'}</span>
+				<span class="text-xs sm:text-sm">{t('register_as_merchant')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</a>
@@ -256,7 +257,7 @@
 		>
 			<div class="flex items-center gap-3">
 				<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
-				<span class="text-xs sm:text-sm">{isBn ? 'রাইডার হিসেবে যুক্ত হোন' : 'Join as Rider'}</span>
+				<span class="text-xs sm:text-sm">{t('join_as_rider')}</span>
 			</div>
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</a>
@@ -270,7 +271,7 @@
 			>
 				<div class="flex items-center gap-3">
 					<LogOut class="w-4 h-4 text-rose-600" />
-					<span class="text-xs sm:text-sm">{isBn ? 'লগআউট করুন' : 'Log Out'}</span>
+					<span class="text-xs sm:text-sm">{t('log_out')}</span>
 				</div>
 				<ChevronRight class="w-4 h-4 text-rose-300" />
 			</button>

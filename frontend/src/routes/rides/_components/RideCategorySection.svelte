@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowRight } from "lucide-svelte";
   import type { CategoryTabKey } from "../_lib/types";
 
@@ -83,7 +84,7 @@
 					onclick={() => selectAndBook(currentTab.vehicle, currentTab.title)}
 					class="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] text-xs sm:text-sm font-black transition-all cursor-pointer shadow-md"
 				>
-					<span>{isBn ? 'এখনই বুক করুন' : 'Book now'}</span>
+					<span>{t('book_now')}</span>
 					<ArrowRight class="w-4 h-4" />
 				</button>
 			</div>
@@ -108,7 +109,7 @@
 		{:else}
 			<div class="pt-4 space-y-5">
 				<h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-					{isBn ? 'সকল প্রয়োজনের জন্য রাইড' : 'Rides for every need'}
+					{t('rides_for_every_need')}
 				</h2>
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 					{#each RIDE_NEEDS as card}
@@ -137,7 +138,7 @@
 								<span
 									class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] group-hover:translate-x-1 transition-transform"
 								>
-									<span>{isBn ? 'বুক করুন' : 'Book ride'}</span>
+									<span>{t('book_ride')}</span>
 									<ArrowRight class="w-3.5 h-3.5" />
 								</span>
 							</div>

@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 /**
  * Kitchen Display (KDS) board, built on F1's shared building blocks.
  *
@@ -87,7 +88,7 @@ function mapItems(raw: RawKdsItem[] | undefined): MerchantOrderItem[] {
 		}
 		return {
 			id: `${i}`,
-			item_name: it.item_name || it.name || tr('Item', 'আইটেম'),
+			item_name: it.item_name || it.name || t('item'),
 			quantity: toNum(it.quantity, 1),
 			unit_price: 0,
 			total_price: 0,
@@ -202,7 +203,7 @@ export class KdsBoard {
 				return Array.isArray(res.data) ? res.data : [];
 			},
 			onData: (list) => this.apply(list),
-			toMessage: (e) => errorText(e, tr('Could not refresh kitchen tickets', 'কিচেন টিকিট রিফ্রেশ করা যায়নি'))
+			toMessage: (e) => errorText(e, t('could_not_refresh_kitchen_tickets'))
 		});
 	}
 
@@ -217,7 +218,7 @@ export class KdsBoard {
 			.map((o) => String(o.order_id));
 		if (this.initial && fresh.some((id) => !this.known.has(id))) {
 			sound.chime();
-			toast.info(tr('New kitchen ticket arrived!', 'কিচেনে নতুন অর্ডার এসেছে!'));
+			toast.info(t('new_kitchen_ticket_arrived'));
 		}
 		this.known = new Set(fresh);
 		this.initial = true;
@@ -238,16 +239,16 @@ export class KdsBoard {
 	}
 
 	/** +/- minutes on the promised prep time (kitchen endpoint). */
-	async adjustPrep(t: KdsTicket, delta: number): Promise<void> {
-		const next = Math.max(5, Math.min(120, t.prep_time_min + delta));
-		if (next === t.prep_time_min || this.prepBusy) return;
-		this.prepBusy = t.id;
+	async adjustPrep(ticket: KdsTicket, delta: number): Promise<void> {
+		const next = Math.max(5, Math.min(120, ticket.prep_time_min + delta));
+		if (next === ticket.prep_time_min || this.prepBusy) return;
+		this.prepBusy = ticket.id;
 		try {
-			await api.put(`/restaurants/my/kds/orders/${t.id}/prep-time`, { prep_time_min: next });
-			this.raw = this.raw.map((r) => (String(r.order_id) === t.id ? { ...r, prep_time_min: next } : r));
+			await api.put(`/restaurants/my/kds/orders/${ticket.id}/prep-time`, { prep_time_min: next });
+			this.raw = this.raw.map((r) => (String(r.order_id) === ticket.id ? { ...r, prep_time_min: next } : r));
 			toast.success(tr(`Prep time set to ${next} min`, `প্রস্তুতির সময় ${next} মিনিট করা হয়েছে`));
 		} catch (e) {
-			toast.error(errorText(e, tr('Could not update prep time', 'প্রস্তুতির সময় বদলানো যায়নি')));
+			toast.error(errorText(e, t('could_not_update_prep_time')));
 		} finally {
 			this.prepBusy = null;
 		}

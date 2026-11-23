@@ -31,11 +31,11 @@
 					{t('popular_cuisines_footer')}
 				</h4>
 				<ul class="space-y-2 text-xs text-slate-600 dark:text-white/60">
-					<li><a href="/food?cuisine=biryani" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'বাসমতি কাচ্চি ও বিরিয়ানি' : 'Basmati Kacchi & Biryani'}</a></li>
-					<li><a href="/food?cuisine=burger" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'জুসি গোরমেট বার্গার ও ফ্রাইস' : 'Juicy Gourmet Burgers & Fries'}</a></li>
-					<li><a href="/food?cuisine=pizza" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'ইতালিয়ান চিজ পিজ্জা ও পাস্তা' : 'Italian Cheese Pizza & Pasta'}</a></li>
-					<li><a href="/food?cuisine=traditional" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'পুরান ঢাকার ঐতিহ্যবাহী তেহারি' : 'Old Dhaka Traditional Tehari'}</a></li>
-					<li><a href="/food?cuisine=dessert" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'মিষ্টি, ডেজার্ট ও ফ্রেশ বেকারি' : 'Sweets, Desserts & Fresh Bakery'}</a></li>
+					<li><a href="/food?cuisine=biryani" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('basmati_kacchi_biryani')}</a></li>
+					<li><a href="/food?cuisine=burger" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('juicy_gourmet_burgers_fries')}</a></li>
+					<li><a href="/food?cuisine=pizza" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('italian_cheese_pizza_pasta')}</a></li>
+					<li><a href="/food?cuisine=traditional" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('old_dhaka_traditional_tehari')}</a></li>
+					<li><a href="/food?cuisine=dessert" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('sweets_desserts_fresh_bakery')}</a></li>
 				</ul>
 			</div>
 
@@ -45,8 +45,8 @@
 					{t('customer_service')}
 				</h4>
 				<ul class="space-y-2 text-xs text-slate-600 dark:text-white/60">
-					<li><a href="/food" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'ফুড ডেলিভারি' : 'Food Delivery'}</a></li>
-					<li><a href="/rides" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{i18n.isBangla ? 'রাইড বুকিং' : 'Book a Ride'}</a></li>
+					<li><a href="/food" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('food_delivery')}</a></li>
+					<li><a href="/rides" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('book_a_ride')}</a></li>
 					<li><a href="/orders" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('my_orders')}</a></li>
 					<li><a href="/support" class="hover:text-[#5B4DFF] dark:hover:text-[#00EB79] transition-colors">{t('help')} & {t('support')}</a></li>
 				</ul>
@@ -85,7 +85,7 @@
 			<div class="flex items-center gap-4">
 				<span>{t('halal_highlight')}</span>
 				<span>•</span>
-				<span>{i18n.isBangla ? 'সরাসরি জিপিএস ট্র্যাকিং' : 'Live GPS Tracking'}</span>
+				<span>{t('live_gps_tracking')}</span>
 				<span>•</span>
 				<span>{t('cash_on_delivery')}</span>
 			</div>

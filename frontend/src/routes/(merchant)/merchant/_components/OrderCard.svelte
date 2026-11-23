@@ -6,7 +6,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { Clock, Bike, KeyRound, Printer, MapPin, Timer, Store, ShoppingBag } from 'lucide-svelte';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { printContent } from '$lib/utils/print';
 	import { generateKOT } from '$lib/components/print/kot-template';
@@ -68,7 +68,7 @@
 				onclick={printKot}
 				class="w-10 h-10 shrink-0 rounded-xl border border-slate-200/80 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700 transition-colors cursor-pointer flex items-center justify-center"
 				aria-label={tr(`Print kitchen ticket for order ${order.order_number}`, `অর্ডার ${order.order_number} এর কেওটি প্রিন্ট করুন`)}
-				title={tr('Print KOT', 'কেওটি প্রিন্ট করুন')}
+				title={t('ord_detail_btn_kot')}
 			>
 				<Printer class="w-4 h-4" />
 			</button>
@@ -78,7 +78,7 @@
 			<span class="inline-flex items-center gap-1 font-mono text-slate-500">
 				<Clock class="w-3 h-3" aria-hidden="true" />{formatDhakaTime(order.created_at)}
 			</span>
-			<span class="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border {waitCls}" title={tr('Time since the order was placed', 'অর্ডার দেওয়ার পর কত সময় হয়েছে')}>
+			<span class="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border {waitCls}" title={t('time_since_the_order_was_placed')}>
 				<Timer class="w-3 h-3" aria-hidden="true" />
 				{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
 			</span>
@@ -91,7 +91,7 @@
 				>
 					{cancelIn > 0
 						? tr(`Auto-cancels in ${formatMmSs(cancelIn)}`, `${formatMmSs(cancelIn)} পরে স্বয়ংক্রিয় বাতিল`)
-						: tr('Auto-cancelling…', 'স্বয়ংক্রিয় বাতিল হচ্ছে…')}
+						: t('autocancelling')}
 				</span>
 			{/if}
 		</div>
@@ -104,17 +104,17 @@
 			{#if !order.requires_rider}
 				<span class="text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
 					<Store class="w-3 h-3" aria-hidden="true" />
-					{order.order_type === 'dine_in' ? tr('Served at table', 'টেবিলে পরিবেশন') : tr('Customer collects', 'গ্রাহক নিজে নেবেন')}
+					{order.order_type === 'dine_in' ? t('served_at_table') : t('customer_collects')}
 				</span>
 			{:else if rider}
 				<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
 					<Bike class="w-3 h-3" aria-hidden="true" />
-					{tr('Rider assigned', 'রাইডার নির্ধারিত')}
+					{t('rider_assigned_27')}
 				</span>
 			{:else}
 				<span class="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
 					<Bike class="w-3 h-3" aria-hidden="true" />
-					{tr('No rider yet', 'এখনো রাইডার নেই')}
+					{t('no_rider_yet')}
 				</span>
 			{/if}
 		</div>
@@ -122,8 +122,8 @@
 		{#if eta}
 			<div class="text-[11px] font-semibold text-slate-600 flex items-center gap-1 {eta.stale ? 'opacity-60' : ''}">
 				<MapPin class="w-3 h-3" aria-hidden="true" />
-				{tr('Rider', 'রাইডার')} {eta.distanceText} · ~{eta.minutesText}
-				{#if eta.stale}<span class="text-amber-600">({tr('old location', 'পুরনো লোকেশন')})</span>{/if}
+				{t('ord_rider_assigned_label')} {eta.distanceText} · ~{eta.minutesText}
+				{#if eta.stale}<span class="text-amber-600">({t('old_location')})</span>{/if}
 			</div>
 		{/if}
 
@@ -131,7 +131,7 @@
 			<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<KeyRound class="w-4 h-4 text-amber-600" aria-hidden="true" />
-					<span class="text-xs font-bold text-amber-900">{tr('Handover PIN', 'হ্যান্ডওভার পিন')}:</span>
+					<span class="text-xs font-bold text-amber-900">{t('handover_pin')}:</span>
 				</div>
 				<span class="text-base font-black font-mono tracking-wider text-amber-700 bg-white px-2.5 py-0.5 rounded-lg border border-amber-300">
 					{formatNumber(order.handover_pin)}
@@ -141,7 +141,7 @@
 	</div>
 
 	<div class="p-4 flex-1 space-y-2">
-		<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{tr('Items', 'আইটেম')}</span>
+		<span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t('items')}</span>
 		{#each order.items as itm (itm.id ?? itm.item_name)}
 			<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
 				<div class="flex items-center justify-between gap-2">
@@ -178,7 +178,7 @@
 		{/each}
 		{#if order.delivery_notes}
 			<div class="p-2.5 rounded-xl bg-amber-50/60 border border-amber-100 text-[11px] text-amber-800">
-				<span class="font-bold">{tr('Customer note', 'গ্রাহকের নোট')}:</span> "{order.delivery_notes}"
+				<span class="font-bold">{t('customer_note_28')}:</span> "{order.delivery_notes}"
 			</div>
 		{/if}
 	</div>

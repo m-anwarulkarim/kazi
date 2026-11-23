@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -96,14 +96,14 @@
 	let totalActivities = $state(0);
 
 	const dateRanges = $derived([
-		{ key: 'today', label: i18n.isBangla ? 'আজকে' : 'Today' },
-		{ key: 'yesterday', label: i18n.isBangla ? 'গতকাল' : 'Yesterday' },
-		{ key: '7days', label: i18n.isBangla ? 'গত ৭ দিন' : 'Last 7 Days' },
-		{ key: '30days', label: i18n.isBangla ? 'গত ৩০ দিন' : 'Last 30 Days' },
-		{ key: 'this_month', label: i18n.isBangla ? 'এই মাস' : 'This Month' }
+		{ key: 'today', label: t('today') },
+		{ key: 'yesterday', label: t('yesterday') },
+		{ key: '7days', label: t('last_7_days') },
+		{ key: '30days', label: t('last_30_days') },
+		{ key: 'this_month', label: t('this_month') }
 	]);
 
-	let profileName = $derived(auth.user?.full_name?.trim() || (i18n.isBangla ? 'অ্যাডমিন' : 'Admin'));
+	let profileName = $derived(auth.user?.full_name?.trim() || (t('admin')));
 	let profileContact = $derived(auth.user?.email || auth.user?.phone || '');
 	let profileRole = $derived((auth.user?.role || 'admin').replace(/_/g, ' ').toUpperCase());
 	let profileInitials = $derived.by(() => {
@@ -141,7 +141,7 @@
 				totalActivities = 0;
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'অ্যাক্টিভিটি ডেটা লোড করা যায়নি' : 'Failed to load activity data');
+			toast.error(t('failed_to_load_activity_data'));
 		} finally {
 			loading = false;
 		}
@@ -174,7 +174,7 @@
 		const d = new Date(dateStr);
 		const now = new Date();
 		const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
-		if (diffMins < 1) return i18n.isBangla ? 'এইমাত্র' : 'Just now';
+		if (diffMins < 1) return t('admin_courier_just_now');
 		if (diffMins < 60) return i18n.isBangla ? `${formatNumber(diffMins)} মিনিট আগে` : `${diffMins}m ago`;
 		const diffHrs = Math.floor(diffMins / 60);
 		if (diffHrs < 24) return i18n.isBangla ? `${formatNumber(diffHrs)} ঘণ্টা আগে` : `${diffHrs}h ago`;
@@ -216,7 +216,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'অ্যাক্টিভিটি ও পারফরম্যান্স' : 'Activity & Performance'} | KAZI Admin</title>
+	<title>{t('activity_performance')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -254,7 +254,7 @@
 					: 'text-slate-600 hover:text-slate-900'}"
 			>
 				<User class="w-3.5 h-3.5" />
-				<span>{i18n.isBangla ? 'আমার অ্যাক্টিভিটি' : 'My Activity'}</span>
+				<span>{t('admin_nav_my_activity')}</span>
 			</button>
 			<button
 				type="button"
@@ -264,7 +264,7 @@
 					: 'text-slate-600 hover:text-slate-900'}"
 			>
 				<Globe class="w-3.5 h-3.5" />
-				<span>{i18n.isBangla ? 'সকল অ্যাডমিন অ্যাক্টিভিটি' : 'Storewide Activity'}</span>
+				<span>{t('storewide_activity')}</span>
 			</button>
 		</div>
 	</div>
@@ -289,7 +289,7 @@
 		<div class="flex items-center gap-3 self-end sm:self-center">
 			<div class="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-3.5 py-1.5 rounded-xl border border-emerald-200/80">
 				<TrendingUp class="w-4 h-4" />
-				<span class="text-xs font-semibold">{i18n.isBangla ? 'মোট বিক্রয়:' : 'Total Sales:'}</span>
+				<span class="text-xs font-semibold">{t('total_sales')}</span>
 				<span class="text-sm font-black font-mono">{formatPrice(summary.total_revenue)}</span>
 			</div>
 			<Button
@@ -300,7 +300,7 @@
 				disabled={loading}
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -309,68 +309,68 @@
 	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'নতুন অর্ডার' : 'Created'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('created')}</span>
 				<div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
 					<ShoppingBag class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-slate-900 mt-2 font-mono">{formatNumber(summary.orders_created)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'নির্বাচিত সময়ে' : 'In selected range'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('in_selected_range')}</div>
 		</div>
 
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'কনফার্মড' : 'Confirmed'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('status_confirmed')}</span>
 				<div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
 					<CheckCircle2 class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-indigo-600 mt-2 font-mono">{formatNumber(summary.orders_confirmed)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'সক্রিয় ও সম্পন্ন' : 'Active & completed'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('active_completed')}</div>
 		</div>
 
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'ডেলিভারড' : 'Delivered'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('delivered')}</span>
 				<div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
 					<Truck class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-emerald-600 mt-2 font-mono">{formatNumber(summary.orders_delivered)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'সফল ডেলিভারি' : 'Completed deliveries'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('completed_deliveries')}</div>
 		</div>
 
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'বাতিল' : 'Cancelled'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('cancelled')}</span>
 				<div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
 					<XCircle class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-rose-600 mt-2 font-mono">{formatNumber(summary.orders_cancelled)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'বাতিল অর্ডার' : 'Cancelled orders'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('cancelled_orders')}</div>
 		</div>
 
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'রিফান্ড / রিটার্ন' : 'Refunded'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('status_refunded')}</span>
 				<div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
 					<RotateCcw class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-amber-600 mt-2 font-mono">{formatNumber(summary.orders_returned)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'রিটার্ন ও রিফান্ড' : 'Returned & refunded'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('returned_refunded')}</div>
 		</div>
 
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold text-slate-500">{i18n.isBangla ? 'কল ভেরিফিকেশন' : 'Calls Verified'}</span>
+				<span class="text-[11px] font-semibold text-slate-500">{t('calls_verified')}</span>
 				<div class="w-7 h-7 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
 					<Phone class="w-3.5 h-3.5" />
 				</div>
 			</div>
 			<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">{formatNumber(summary.calls_verified)}</div>
-			<div class="text-[10px] text-slate-400 mt-0.5">{i18n.isBangla ? 'যাচাইকৃত কল' : 'Logged call checks'}</div>
+			<div class="text-[10px] text-slate-400 mt-0.5">{t('logged_call_checks')}</div>
 		</div>
 	</div>
 
@@ -383,22 +383,22 @@
 				</div>
 				<div>
 					<h2 class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? '১৪ দিনের অর্ডার ও রেভিনিউ টাইমলাইন' : '14-Day Order & Revenue Timeline'}
+						{t('14day_order_revenue_timeline')}
 					</h2>
 					<p class="text-[11px] text-slate-400">
-						{i18n.isBangla ? 'সরাসরি ডাটাবেস থেকে দৈনিক অর্ডার ও বিক্রয়ের হিসাব' : 'Live daily order counts and revenue directly from PostgreSQL'}
+						{t('live_daily_order_counts_and_revenue_directly_from')}
 					</p>
 				</div>
 			</div>
 			<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-[11px] font-semibold self-start sm:self-center">
-				{i18n.isBangla ? 'লাইভ ডাটাবেস' : 'Live Database'}
+				{t('admin_live_database')}
 			</Badge>
 		</div>
 
 		<div class="p-6">
 			{#if timelineData.length === 0 && !loading}
 				<div class="h-44 flex items-center justify-center text-xs text-slate-400">
-					{i18n.isBangla ? 'কোনো টাইমলাইন তথ্য পাওয়া যায়নি' : 'No timeline data available'}
+					{t('no_timeline_data_available')}
 				</div>
 			{:else}
 				<div class="h-48 w-full flex items-end gap-2 sm:gap-3 pt-6 pb-2 overflow-x-auto">
@@ -407,7 +407,7 @@
 						{@const pct = maxTimelineOrders > 0 && countVal > 0 ? Math.max(10, Math.round((countVal / maxTimelineOrders) * 100)) : 0}
 						<div class="flex-1 min-w-[36px] flex flex-col items-center gap-1.5 h-full justify-end group">
 							<div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 pointer-events-none whitespace-nowrap shadow-md">
-								{formatNumber(countVal)} {i18n.isBangla ? 'অর্ডার' : 'orders'}
+								{formatNumber(countVal)} {t('orders_count_badge')}
 								{#if point.revenue && point.revenue > 0}
 									• {formatPrice(point.revenue)}
 								{/if}
@@ -438,8 +438,8 @@
 				<div>
 					<h2 class="text-sm font-bold text-slate-900">
 						{activeTab === 'my'
-							? (i18n.isBangla ? 'আমার অ্যাক্টিভিটি লগ' : 'My Activity Feed')
-							: (i18n.isBangla ? 'অ্যাডমিন ও অপারেশন অ্যাক্টিভিটি লগ' : 'Admin & Operations Activity Feed')}
+							? (t('my_activity_feed'))
+							: (t('admin_operations_activity_feed'))}
 					</h2>
 					<p class="text-[11px] text-slate-400">
 						{i18n.isBangla
@@ -455,7 +455,7 @@
 					type="text"
 					value={searchQuery}
 					oninput={(e) => handleSearchInput((e.currentTarget as HTMLInputElement).value)}
-					placeholder={i18n.isBangla ? 'অ্যাকশন, বিবরণ বা ইউজার খুঁজুন...' : 'Search action, details, or user...'}
+					placeholder={t('search_action_details_or_user')}
 					class="pl-8 h-9 text-xs rounded-xl border-slate-200/80 bg-slate-50/70 focus:bg-white"
 				/>
 			</div>
@@ -464,7 +464,7 @@
 		<div class="divide-y divide-slate-100">
 			{#if loading}
 				<div class="py-12 text-center text-xs text-slate-400">
-					{i18n.isBangla ? 'অ্যাক্টিভিটি লোড হচ্ছে...' : 'Loading real activity logs...'}
+					{t('loading_real_activity_logs')}
 				</div>
 			{:else if activities.length === 0}
 				<div class="py-14 px-6 text-center">
@@ -472,12 +472,10 @@
 						<Activity class="w-6 h-6" />
 					</div>
 					<h3 class="text-sm font-bold text-slate-700">
-						{i18n.isBangla ? 'কোনো অ্যাক্টিভিটি রেকর্ড পাওয়া যায়নি' : 'No Activity Logs Recorded'}
+						{t('no_activity_logs_recorded')}
 					</h3>
 					<p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-						{i18n.isBangla
-							? 'নির্বাচিত সময়ে কোনো অ্যাডমিন অ্যাকশন রেকর্ড হয়নি। অর্ডার আপডেট, কুরিয়ার সিঙ্ক বা সিকিউরিটি পরিবর্তন করলে এখানে রিয়েল-টাইম দেখা যাবে।'
-							: 'No admin actions were recorded in the selected date range. Updates to orders, courier syncs, IP blocks, or bot policies will appear here in real time.'}
+						{t('no_admin_actions_were_recorded_in_the_selected_dat')}
 					</p>
 				</div>
 			{:else}
@@ -519,7 +517,7 @@
 							<a href={getEntityHref(item)}>
 								<Button variant="outline" size="sm" class="h-8 rounded-xl border-slate-200/80 text-xs text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF] gap-1.5">
 									<Eye class="w-3.5 h-3.5" />
-									<span>{i18n.isBangla ? 'বিস্তারিত' : 'View'}</span>
+									<span>{t('view')}</span>
 								</Button>
 							</a>
 						</div>
@@ -532,19 +530,19 @@
 		<div class="px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
 			<span class="text-slate-500 font-medium flex items-center gap-1.5">
 				<SlidersHorizontal class="w-3.5 h-3.5 text-slate-400" />
-				{i18n.isBangla ? 'দ্রুত নেভিগেশন:' : 'Quick Shortcuts:'}
+				{t('quick_shortcuts')}
 			</span>
 			<div class="flex items-center gap-3 flex-wrap">
 				<a href="/admin/orders" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
-					<span>{i18n.isBangla ? 'অর্ডার পাইপলাইন' : 'Orders Pipeline'}</span>
+					<span>{t('orders_pipeline')}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
 				<a href="/admin/catalog/products" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
-					<span>{i18n.isBangla ? 'পণ্য ক্যাটালগ' : 'Product Catalog'}</span>
+					<span>{t('admin_title_products')}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
 				<a href="/admin/audit-logs" class="text-[#5B4DFF] hover:underline font-semibold inline-flex items-center gap-1">
-					<span>{i18n.isBangla ? 'সিস্টেম অডিট লগস' : 'System Audit Logs'}</span>
+					<span>{t('system_audit_logs')}</span>
 					<ArrowRight class="w-3 h-3" />
 				</a>
 			</div>

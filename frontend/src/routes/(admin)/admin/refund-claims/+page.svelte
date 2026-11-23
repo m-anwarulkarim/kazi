@@ -145,18 +145,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla
-							? 'রিফান্ড ক্লেইম লোড করতে ব্যর্থ হয়েছে'
-							: 'Failed to load refund claims')
+						(t('failed_to_load_refund_claims'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'রিফান্ড ক্লেইম লোড করতে সমস্যা হয়েছে'
-						: 'Error loading refund claims';
+					: t('error_loading_refund_claims');
 			toast.error(msg);
 			refunds = [];
 		} finally {
@@ -241,9 +237,7 @@
 			}
 		} else if (!reviewNotes.trim()) {
 			toast.error(
-				i18n.isBangla
-					? 'প্রত্যাখ্যানের কারণ উল্লেখ করুন'
-					: 'Please provide a reason for rejection'
+				t('please_provide_a_reason_for_rejection')
 			);
 			return;
 		}
@@ -263,12 +257,8 @@
 			if (res.success) {
 				toast.success(
 					reviewDecision === 'approved'
-						? i18n.isBangla
-							? 'রিফান্ড অনুমোদিত ও ওয়ালেটে ক্রেডিট করা হয়েছে!'
-							: 'Refund approved and credited successfully!'
-						: i18n.isBangla
-							? 'রিফান্ড অনুরোধ প্রত্যাখ্যান করা হয়েছে'
-							: 'Refund request rejected'
+						? t('refund_approved_and_credited_successfully')
+						: t('refund_request_rejected')
 				);
 				reviewModalOpen = false;
 				reviewTarget = null;
@@ -277,16 +267,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'রিফান্ড প্রক্রিয়াকরণ ব্যর্থ হয়েছে' : 'Failed to process refund')
+						(t('failed_to_process_refund'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'সার্ভার ত্রুটি ঘটেছে'
-						: 'Server error occurred';
+					: t('server_error_occurred');
 			toast.error(msg);
 		} finally {
 			submittingReview = false;
@@ -296,7 +284,7 @@
 	function exportCSV() {
 		if (displayedRefunds.length === 0) {
 			toast.error(
-				i18n.isBangla ? 'এক্সপোর্ট করার মতো কোনো ডেটা নেই' : 'No refund claims to export'
+				t('no_refund_claims_to_export')
 			);
 			return;
 		}
@@ -340,7 +328,7 @@
 		a.click();
 		document.body.removeChild(a);
 		URL.revokeObjectURL(url);
-		toast.success(i18n.isBangla ? 'CSV ফাইল ডাউনলোড হয়েছে' : 'CSV exported successfully');
+		toast.success(t('csv_exported_successfully'));
 	}
 
 	function statusInfo(status: string): { label: string; cls: string } {
@@ -854,9 +842,7 @@
 					>
 						<AlertTriangle class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
 						<span>
-							{i18n.isBangla
-								? 'প্রত্যাখ্যানের পর গ্রাহক রিভিউ নোট দেখতে পারবেন। অনুগ্রহ করে স্পষ্ট কারণ লিখুন।'
-								: 'Please provide a clear reason for rejecting this refund request.'}
+							{t('please_provide_a_clear_reason_for_rejecting_this_r')}
 						</span>
 					</div>
 				{/if}

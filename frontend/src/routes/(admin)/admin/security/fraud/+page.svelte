@@ -12,7 +12,7 @@
 	import { api } from '$lib/api';
 	import { Card } from '$lib/components/ui/card/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Search } from 'lucide-svelte';
 
 
@@ -118,14 +118,14 @@
 			const res = await api.get<FraudAlert[]>('/admin/fraud/alerts');
 			if (res.success && Array.isArray(res.data)) {
 				alerts = res.data;
-				if (showToast) toast.success(isBn ? 'ফ্রড অ্যালার্ট তালিকা রিফ্রেশ হয়েছে' : 'Fraud alerts refreshed');
+				if (showToast) toast.success(t('fraud_alerts_refreshed'));
 			} else if (res.success && !res.data) {
 				alerts = [];
 			} else {
-				toast.error(res.error || (isBn ? 'অ্যালার্ট তালিকা লোড করতে ব্যর্থ হয়েছে' : 'Failed to load alerts'));
+				toast.error(res.error || (t('failed_to_load_alerts')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
+			toast.error(t('failed_to_communicate_with_server'));
 		} finally {
 			loading = false;
 			refreshing = false;
@@ -142,10 +142,10 @@
 				toast.success(isBn ? `অ্যালার্ট স্ট্যাটাস "${label}" হিসেবে আপডেট হয়েছে` : `Alert status updated to "${label}"`);
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || (isBn ? 'অ্যালার্ট আপডেট করতে ব্যর্থ হয়েছে' : 'Failed to update alert'));
+				toast.error(res.error || (t('failed_to_update_alert')));
 			}
 		} catch {
-			toast.error(isBn ? 'অ্যালার্ট আপডেট করার সময় সার্ভারে সমস্যা হয়েছে' : 'Server error while updating alert');
+			toast.error(t('server_error_while_updating_alert'));
 		} finally {
 			updatingAlertId = null;
 		}
@@ -167,7 +167,7 @@
 				toast.error(res.error || (isBn ? `IP ${ip} ব্লক করতে ব্যর্থ হয়েছে` : `Failed to block IP ${ip}`));
 			}
 		} catch {
-			toast.error(isBn ? 'IP ব্লক করার সময় সার্ভারে যোগাযোগ করা যায়নি' : 'Failed to reach server while blocking IP');
+			toast.error(t('failed_to_reach_server_while_blocking_ip'));
 		} finally {
 			blockingIPForAlert = null;
 		}
@@ -193,14 +193,14 @@
 			if (res.success && res.data) {
 				scoreResult = res.data;
 				if (saveAlert) {
-					toast.success(isBn ? 'সিমুলেশন ফলাফল ফ্রড অ্যালার্ট হিসেবে সংরক্ষিত হয়েছে' : 'Simulation result saved as fraud alert');
+					toast.success(t('simulation_result_saved_as_fraud_alert'));
 					await loadAlerts(false);
 				}
 			} else {
-				toast.error(res.error || (isBn ? 'রিস্ক স্কোর হিসাব করতে ব্যর্থ হয়েছে' : 'Failed to calculate risk score'));
+				toast.error(res.error || (t('failed_to_calculate_risk_score')));
 			}
 		} catch {
-			toast.error(isBn ? 'স্কোর ইঞ্জিনের সাথে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to connect to risk engine');
+			toast.error(t('failed_to_connect_to_risk_engine'));
 		} finally {
 			scoring = false;
 			savingScoreAlert = false;
@@ -246,14 +246,14 @@
 				details
 			});
 			if (res.success) {
-				toast.success(isBn ? 'নতুন ম্যানুয়াল ফ্রড অ্যালার্ট যুক্ত হয়েছে' : 'New manual fraud alert added');
+				toast.success(t('new_manual_fraud_alert_added'));
 				showManualModal = false;
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || (isBn ? 'ম্যানুয়াল অ্যালার্ট তৈরি করতে ব্যর্থ হয়েছে' : 'Failed to create manual alert'));
+				toast.error(res.error || (t('failed_to_create_manual_alert')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Failed to communicate with server');
+			toast.error(t('failed_to_communicate_with_server'));
 		} finally {
 			creatingManual = false;
 		}
@@ -279,7 +279,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
-	<title>{isBn ? 'ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন | KAZI Admin' : 'Fraud Detection & 5-Rule Risk Engine | KAZI Admin'}</title>
+	<title>{t('fraud_detection_5rule_risk_engine_kazi_admin')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6 pb-10">

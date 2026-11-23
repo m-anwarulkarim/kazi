@@ -27,7 +27,7 @@
 
 	function handleLogout() {
 		auth.logout();
-		toast.success(i18n.isBangla ? 'অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে' : 'Signed out from Admin Panel');
+		toast.success(t('signed_out_from_admin_panel'));
 		goto('/admin/login');
 	}
 </script>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ShieldAlert, ShieldBan, RefreshCw, Plus, SlidersHorizontal } from 'lucide-svelte';
@@ -19,16 +20,16 @@
 			<div>
 				<div class="flex items-center gap-2.5 flex-wrap">
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-						{isBn ? 'ফ্রড ডিটেকশন ও ৫-রুল রিস্ক ইঞ্জিন' : 'Fraud Detection & 5-Rule Risk Engine'}
+						{t('fraud_detection_5rule_risk_engine')}
 					</h1>
 					<Badge
 						class="bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/80 text-[11px] font-bold"
 					>
-						{openCount} {isBn ? 'ওপেন অ্যালার্ট' : 'Open Alerts'}
+						{openCount} {t('open_alerts')}
 					</Badge>
 				</div>
 				<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-					{isBn ? 'হাই-ভ্যালু COD, ভেলোসিটি, নতুন ডিভাইস, জিও-মিসম্যাচ এবং কুপন অপব্যবহার রিয়েলটাইম মনিটরিং ও রিস্ক স্কোরিং' : 'Real-time monitoring and risk scoring for high-value COD, velocity, new devices, geo-mismatches, and coupon abuse'}
+					{t('realtime_monitoring_and_risk_scoring_for_highvalue')}
 				</p>
 			</div>
 		</div>
@@ -39,7 +40,7 @@
 				class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
 			>
 				<SlidersHorizontal class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-				<span>{isBn ? 'ফ্রড রুল সেটিংস' : 'Fraud Rule Settings'}</span>
+				<span>{t('fraud_rule_settings')}</span>
 			</a>
 
 			<a
@@ -47,7 +48,7 @@
 				class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
 			>
 				<ShieldBan class="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
-				<span>{isBn ? 'IP ব্লকলিস্ট' : 'IP Blocklist'}</span>
+				<span>{t('ip_blocklist')}</span>
 			</a>
 
 			<Button
@@ -58,7 +59,7 @@
 				class="h-9 px-3.5 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin text-rose-500' : ''}" />
-				<span>{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span>{t('refresh')}</span>
 			</Button>
 
 			<Button
@@ -67,7 +68,7 @@
 				class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm shadow-rose-600/20 cursor-pointer"
 			>
 				<Plus class="w-4 h-4 mr-1" />
-				<span>{isBn ? 'ম্যানুয়াল অ্যালার্ট' : 'Manual Alert'}</span>
+				<span>{t('manual_alert')}</span>
 			</Button>
 		</div>
 	</div>

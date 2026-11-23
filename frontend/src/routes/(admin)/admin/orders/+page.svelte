@@ -192,7 +192,7 @@
 			} else if (!opts.silent) {
 				toast.error(
 					res.error ||
-						(i18n.isBangla ? 'অর্ডার লিস্ট লোড করা যায়নি' : 'Failed to load orders list')
+						(t('failed_to_load_orders_list'))
 				);
 			}
 		} catch (err: any) {
@@ -200,9 +200,7 @@
 			if (!opts.silent) {
 				toast.error(
 					err?.message ||
-						(i18n.isBangla
-							? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-							: 'Could not connect to server')
+						(t('could_not_connect_to_server'))
 				);
 			}
 		} finally {
@@ -232,9 +230,7 @@
 	function handleFilterChange() {
 		if (dateFrom && dateTo && dateFrom > dateTo) {
 			toast.error(
-				i18n.isBangla
-					? 'শুরুর তারিখ শেষের তারিখের চেয়ে পরের হতে পারবে না'
-					: 'From Date cannot be after To Date'
+				t('from_date_cannot_be_after_to_date')
 			);
 			return;
 		}
@@ -269,13 +265,11 @@
 				}
 			}, 30000);
 			toast.success(
-				i18n.isBangla
-					? 'অটো রিফ্রেশ চালু হয়েছে (প্রতি ৩০ সেকেন্ডে)'
-					: 'Auto-refresh enabled (every 30s)'
+				t('autorefresh_enabled_every_30s')
 			);
 		} else {
 			toast.info(
-				i18n.isBangla ? 'অটো রিফ্রেশ বন্ধ করা হয়েছে' : 'Auto-refresh paused'
+				t('autorefresh_paused')
 			);
 		}
 	}
@@ -309,15 +303,11 @@
 		if (pendingOrders.length === 0) {
 			if (alreadyConfirmed.length > 0) {
 				toast.info(
-					i18n.isBangla
-						? 'নির্বাচিত অর্ডারগুলো ইতিমধ্যে কনফার্ম করা হয়েছে (রাইডার অ্যাসাইনের অপেক্ষায়)'
-						: 'Selected orders are already confirmed (awaiting rider assignment)'
+					t('selected_orders_are_already_confirmed_awaiting_rid')
 				);
 			} else {
 				toast.info(
-					i18n.isBangla
-						? 'কনফার্ম করার মতো কোনো নতুন অর্ডার নির্বাচিত নেই'
-						: 'No new/placed orders among the selected rows'
+					t('no_newplaced_orders_among_the_selected_rows')
 				);
 			}
 			return;
@@ -901,8 +891,8 @@
 										{#if ord.customer_phone}
 											<a
 												href="tel:{String(ord.customer_phone).replace(/[^\d+]/g, '')}"
-												title={i18n.isBangla ? 'কল করুন' : 'Call'}
-												aria-label="{i18n.isBangla ? 'কল করুন: ' : 'Call: '}{ord.customer_name}"
+												title={t('call')}
+												aria-label="{t('call_61')}{ord.customer_name}"
 												class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
 											>
 												<Phone class="h-3 w-3" aria-hidden="true" />

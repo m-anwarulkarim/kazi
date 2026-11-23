@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -70,28 +71,26 @@
       const role = auth.role;
       if (role === "customer") {
         toast.info(
-          i18n.isBangla
-            ? "আপনার অ্যাকাউন্ট সফলভাবে লগইন হয়েছে। রাইডার হতে ভেরিফিকেশন তথ্য দিন।"
-            : "Signed in successfully! Please complete your rider verification."
+          t('signed_in_successfully_please_complete_your_rider')
         );
         goto("/rider/onboarding");
         return;
       }
       auth.logout();
-      if (role !== "customer") {
+      if ((role as string) !== "customer") {
         feedback = wrongPortalFeedback("rider", role, i18n.isBangla);
         return;
       }
       feedback = portalAccessFeedback("rider", i18n.isBangla);
       return;
     }
-    toast.success(i18n.isBangla ? "রাইডার পোর্টালে স্বাগতম!" : "Welcome to the rider portal!");
+    toast.success(t('welcome_to_the_rider_portal'));
     goto(redirectTo);
   }
 </script>
 
 <svelte:head>
-  <title>{isBn ? 'KAZI রাইডার ফ্লিট | ডেলিভারি পার্টনার লগইন' : 'KAZI Rider Fleet | Delivery Partner Login'}</title>
+  <title>{t('kazi_rider_fleet_delivery_partner_login')}</title>
 </svelte:head>
 
 <div
@@ -134,7 +133,7 @@
           >
         </div>
         <div class="text-[11px] text-slate-400">
-          {isBn ? 'ডেলিভারি হিরো ও রাইডার ফ্লিট' : 'Delivery Hero & Rider Fleet'}
+          {t('delivery_hero_rider_fleet')}
         </div>
       </div>
     </a>
@@ -151,7 +150,7 @@
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
         <User class="w-3.5 h-3.5 text-emerald-400" />
-        <span>{isBn ? 'মূল সাইটে ফিরুন' : 'Back to main site'}</span>
+        <span>{t('back_to_main_site_134')}</span>
       </a>
     </div>
   </header>
@@ -172,15 +171,13 @@
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3"
         >
           <Bike class="w-4 h-4 text-emerald-400" />
-          <span>{isBn ? 'রাইডার ফ্লিট পোর্টাল' : 'Rider Fleet Portal'}</span>
+          <span>{t('rider_fleet_portal')}</span>
         </div>
         <h1 class="text-2xl font-black text-white tracking-tight">
-          {isBn ? 'রাইডার লগইন' : 'Rider Login'}
+          {t('rider_login')}
         </h1>
         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-          {isBn
-            ? 'লাইভ অর্ডার পিকআপ, দ্রুত জিপিএস ডেলিভারি ও রিয়েল-টাইম আর্নিং ট্র্যাক করতে লগইন করুন।'
-            : 'Log in to accept live orders, navigate with GPS, and track real-time earnings.'}
+          {t('log_in_to_accept_live_orders_navigate_with_gps_and')}
         </p>
       </div>
 
@@ -197,7 +194,7 @@
             for="rider-login-id"
             class="text-xs font-bold text-slate-300 flex items-center justify-between"
           >
-            <span>{isBn ? 'রাইডার ফোন অথবা ইমেইল' : 'Rider Phone or Email'}</span>
+            <span>{t('rider_phone_or_email')}</span>
             <span class="text-[10px] text-emerald-400 font-normal"
               >Delivery Hero</span
             >
@@ -212,7 +209,7 @@
               oninput={() => (feedback = null)}
               autocomplete="username"
               type="text"
-              placeholder={isBn ? 'rider@kazi.com অথবা 01XXXXXXXXX' : 'rider@kazi.com or 01XXXXXXXXX'}
+              placeholder={t('riderkazicom_or_01xxxxxxxxx')}
               class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:bg-white/[0.08] transition-all"
             />
           </div>
@@ -220,7 +217,7 @@
 
         <div class="space-y-1.5">
           <label for="rider-login-pass" class="text-xs font-bold text-slate-300"
-            >{isBn ? 'পাসওয়ার্ড' : 'Password'}</label
+            >{t('password')}</label
           >
           <div class="relative">
             <Lock
@@ -232,7 +229,7 @@
               oninput={() => (feedback = null)}
               autocomplete="current-password"
               type={showPassword ? "text" : "password"}
-              placeholder={isBn ? 'রাইডার পাসওয়ার্ড দিন' : 'Enter rider password'}
+              placeholder={t('enter_rider_password')}
               class="w-full pl-10 pr-11 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:bg-white/[0.08] transition-all"
             />
             <button
@@ -258,10 +255,10 @@
         >
           {#if auth.loading}
             <Loader2 class="w-4 h-4 animate-spin" />
-            <span>{isBn ? 'যাচাই করা হচ্ছে...' : 'Verifying...'}</span>
+            <span>{t('verifying')}</span>
           {:else}
             <Navigation class="w-4 h-4" />
-            <span>{isBn ? 'রাইডার পোর্টালে প্রবেশ করুন' : 'Sign In to Rider Portal'}</span>
+            <span>{t('sign_in_to_rider_portal')}</span>
           {/if}
         </Button>
 
@@ -270,7 +267,7 @@
             href="/rider/register"
             class="text-xs text-emerald-400 hover:text-emerald-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors text-center"
           >
-            <span>{isBn ? 'নতুন? রাইডার হিসেবে সাইন আপ করুন' : 'New here? Sign up as a rider'}</span>
+            <span>{t('new_here_sign_up_as_a_rider')}</span>
             <ArrowRight class="w-3.5 h-3.5" />
           </a>
         </div>
@@ -289,12 +286,10 @@
             </div>
             <div class="min-w-0">
               <div class="text-sm font-bold text-white tracking-tight">
-                {isBn ? 'নতুন রাইডার হতে চান?' : 'Want to become a Rider?'}
+                {t('want_to_become_a_rider')}
               </div>
               <div class="text-[11px] text-slate-400">
-                {isBn
-                  ? 'বাইক বা সাইকেল চালিয়ে আয় করতে এখনই সাইন আপ করুন'
-                  : 'Drive a bike or bicycle to start earning today'}
+                {t('drive_a_bike_or_bicycle_to_start_earning_today')}
               </div>
             </div>
           </div>
@@ -302,19 +297,19 @@
             href="/rider/register"
             class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all shadow-md shadow-emerald-500/20 shrink-0 flex items-center gap-1.5"
           >
-            <span>{isBn ? 'সাইন আপ করুন' : 'Sign Up'}</span>
+            <span>{t('sign_up')}</span>
             <ArrowRight class="w-3.5 h-3.5" />
           </a>
         </div>
         <div
           class="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between text-[11px] text-slate-400"
         >
-          <span>{isBn ? 'সাধারণ কাস্টমার অ্যাকাউন্ট?' : 'Standard Customer Account?'}</span>
+          <span>{t('standard_customer_account')}</span>
           <a
             href="/auth/login"
             class="text-emerald-400 hover:text-emerald-300 font-semibold hover:underline flex items-center gap-1"
           >
-            <span>{isBn ? 'কাস্টমার লগইন' : 'Customer Login'}</span>
+            <span>{t('customer_login')}</span>
             <ArrowRight class="w-3 h-3" />
           </a>
         </div>
@@ -326,11 +321,11 @@
       >
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <DollarSign class="w-3.5 h-3.5 text-emerald-400 mx-auto mb-1" />
-          <span>{isBn ? 'প্রতি অর্ডারে তাৎক্ষণিক কমিশন' : 'Instant earnings per order'}</span>
+          <span>{t('instant_earnings_per_order')}</span>
         </div>
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <Zap class="w-3.5 h-3.5 text-cyan-400 mx-auto mb-1" />
-          <span>{isBn ? 'ফ্লেক্সিবল শিফট ও লাইভ ম্যাপ' : 'Flexible shifts & live map'}</span>
+          <span>{t('flexible_shifts_live_map')}</span>
         </div>
       </div>
     </div>
@@ -340,7 +335,7 @@
       class="mt-6 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-2"
     >
       <p class="text-xs text-slate-400 font-semibold">
-        {isBn ? 'অন্যান্য পোর্টালে যেতে চান?' : 'Looking for another portal?'}
+        {t('looking_for_another_portal')}
       </p>
       <div class="flex items-center justify-center gap-2 flex-wrap">
         <a
@@ -348,21 +343,21 @@
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <User class="w-3.5 h-3.5 text-cyan-400" />
-          <span>{isBn ? 'কাস্টমার লগইন' : 'Customer Login'}</span>
+          <span>{t('customer_login')}</span>
         </a>
         <a
           href="/merchant/login"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <Store class="w-3.5 h-3.5 text-amber-400" />
-          <span>{isBn ? 'মার্চেন্ট পোর্টাল' : 'Merchant Portal'}</span>
+          <span>{t('merchant_portal')}</span>
         </a>
         <a
           href="/admin/login"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <Shield class="w-3.5 h-3.5 text-violet-400" />
-          <span>{isBn ? 'অ্যাডমিন কনসোল' : 'Admin Console'}</span>
+          <span>{t('admin_console')}</span>
         </a>
       </div>
     </div>
@@ -370,6 +365,6 @@
 
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
-    <p>{isBn ? '© ২০২৬ KAZI SuperApp Rider Fleet. সর্বস্বত্ব সংরক্ষিত।' : '© 2026 KAZI SuperApp Rider Fleet. All rights reserved.'}</p>
+    <p>{t('2026_kazi_superapp_rider_fleet_all_rights_reserved')}</p>
   </footer>
 </div>

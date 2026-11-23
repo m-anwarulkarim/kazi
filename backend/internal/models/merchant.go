@@ -8,43 +8,45 @@ import (
 )
 
 type Merchant struct {
-	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID            uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
-	BusinessName      string     `gorm:"size:200;not null" json:"business_name"`
-	Slug              string     `gorm:"size:200;uniqueIndex;not null" json:"slug"`
-	BusinessType      *string    `gorm:"size:30" json:"business_type,omitempty"`
-	Description       *string    `gorm:"type:text" json:"description,omitempty"`
-	LogoURL           *string    `gorm:"size:500" json:"logo_url,omitempty"`
-	CoverImageURL     *string    `gorm:"size:500" json:"cover_image_url,omitempty"`
-	Phone             *string    `gorm:"size:20" json:"phone,omitempty"`
-	Email             *string    `gorm:"size:255" json:"email,omitempty"`
-	Location          GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
-	FullAddress       *string    `gorm:"type:text" json:"full_address,omitempty"`
-	CityID            *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
-	ZoneID            *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
-	TaxID             *string    `gorm:"size:100" json:"tax_id,omitempty"`
-	BankAccount       JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
-	CommissionRate    float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
-	IsVerified        bool       `gorm:"default:false" json:"is_verified"`
-	IsFeatured        bool       `gorm:"default:false" json:"is_featured"`
-	IsBusy            bool       `gorm:"default:false" json:"is_busy"`
-	Status            string     `gorm:"size:20;default:'pending'" json:"status"`
-	RatingAvg         float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
-	RatingCount       int        `gorm:"default:0" json:"rating_count"`
-	PrepTimeAvg       *int       `json:"prep_time_avg,omitempty"`
-	AutoAcceptOrders  bool       `gorm:"default:false" json:"auto_accept_orders"`
-	AutoPrintOrders   bool       `gorm:"default:false" json:"auto_print_orders"`
-	AutoPrintFormat   string     `gorm:"size:20;default:'kot'" json:"auto_print_format"`
-	AutoPrintCopies   int        `gorm:"default:1" json:"auto_print_copies"`
-	KDSEnabled        bool       `gorm:"default:false" json:"kds_enabled"`
-	LowStockThreshold int        `gorm:"default:5" json:"low_stock_threshold"`
-	PayoutMethod      string     `gorm:"size:20;default:'bank'" json:"payout_method"`
-	PayoutSchedule    string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
-	OperatingHours    JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
-	Config            JSON       `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt         time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt         time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt         *time.Time `gorm:"index" json:"-"`
+	ID                    uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID                uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
+	BusinessName          string     `gorm:"size:200;not null" json:"business_name"`
+	Slug                  string     `gorm:"size:200;uniqueIndex;not null" json:"slug"`
+	BusinessType          *string    `gorm:"size:30" json:"business_type,omitempty"`
+	Description           *string    `gorm:"type:text" json:"description,omitempty"`
+	LogoURL               *string    `gorm:"size:500" json:"logo_url,omitempty"`
+	CoverImageURL         *string    `gorm:"size:500" json:"cover_image_url,omitempty"`
+	Phone                 *string    `gorm:"size:20" json:"phone,omitempty"`
+	Email                 *string    `gorm:"size:255" json:"email,omitempty"`
+	Location              GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
+	FullAddress           *string    `gorm:"type:text" json:"full_address,omitempty"`
+	CityID                *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
+	ZoneID                *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	TaxID                 *string    `gorm:"size:100" json:"tax_id,omitempty"`
+	BankAccount           JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
+	CommissionRate        float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
+	IsVerified            bool       `gorm:"default:false" json:"is_verified"`
+	IsFeatured            bool       `gorm:"default:false" json:"is_featured"`
+	IsBusy                bool       `gorm:"default:false" json:"is_busy"`
+	Status                string     `gorm:"size:20;default:'pending'" json:"status"`
+	RatingAvg             float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
+	RatingCount           int        `gorm:"default:0" json:"rating_count"`
+	PrepTimeAvg           *int       `json:"prep_time_avg,omitempty"`
+	ManualDeliveryTimeMin *int       `gorm:"column:manual_delivery_time_min" json:"manual_delivery_time_min,omitempty"`
+	ManualDeliveryTimeMax *int       `gorm:"column:manual_delivery_time_max" json:"manual_delivery_time_max,omitempty"`
+	AutoAcceptOrders      bool       `gorm:"default:false" json:"auto_accept_orders"`
+	AutoPrintOrders       bool       `gorm:"default:false" json:"auto_print_orders"`
+	AutoPrintFormat       string     `gorm:"size:20;default:'kot'" json:"auto_print_format"`
+	AutoPrintCopies       int        `gorm:"default:1" json:"auto_print_copies"`
+	KDSEnabled            bool       `gorm:"default:false" json:"kds_enabled"`
+	LowStockThreshold     int        `gorm:"default:5" json:"low_stock_threshold"`
+	PayoutMethod          string     `gorm:"size:20;default:'bank'" json:"payout_method"`
+	PayoutSchedule        string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
+	OperatingHours        JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
+	Config                JSON       `gorm:"type:jsonb" json:"config,omitempty"`
+	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt             time.Time  `gorm:"default:now()" json:"updated_at"`
+	DeletedAt             *time.Time `gorm:"index" json:"-"`
 
 	User       *User             `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	City       *City             `gorm:"foreignKey:CityID" json:"city,omitempty"`
@@ -84,33 +86,33 @@ type ProductCategory struct {
 func (ProductCategory) TableName() string { return "product_categories" }
 
 type Product struct {
-	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	CategoryID      *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
-	Name            string     `gorm:"size:200;not null" json:"name"`
-	NameBn          *string    `gorm:"size:200" json:"name_bn,omitempty"`
-	Description     *string    `gorm:"type:text" json:"description,omitempty"`
-	DescriptionBn   *string    `gorm:"type:text" json:"description_bn,omitempty"`
-	SKU             *string    `gorm:"size:100" json:"sku,omitempty"`
-	Price           int64      `gorm:"not null" json:"price"`
-	CompareAtPrice  *int64     `json:"compare_at_price,omitempty"`
-	CostPrice       *int64     `json:"cost_price,omitempty"`
-	Currency        string     `gorm:"size:3;default:'BDT'" json:"currency"`
-	ImageURLs       StringArr  `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
-	Unit            *string    `gorm:"size:20" json:"unit,omitempty"`
-	UnitValue       *float64   `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
-	StockQuantity   *int       `json:"stock_quantity,omitempty"`
-	TrackStock      bool       `gorm:"default:false" json:"track_stock"`
-	IsAvailable     bool       `gorm:"default:true" json:"is_available"`
-	IsFeatured      bool       `gorm:"default:false" json:"is_featured"`
-	DietaryTags     StringArr  `gorm:"type:varchar[]" json:"dietary_tags,omitempty"`
-	NutritionalInfo JSON       `gorm:"type:jsonb" json:"nutritional_info,omitempty"`
-	Allergens       StringArr  `gorm:"type:varchar[]" json:"allergens,omitempty"`
-	PrepTimeMin     *int       `json:"prep_time_min,omitempty"`
-	SortOrder       int        `gorm:"default:0" json:"sort_order"`
-	Status          string     `gorm:"size:20;default:'active'" json:"status"`
-	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
+	ID              uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID      uuid.UUID      `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	CategoryID      *uuid.UUID     `gorm:"type:uuid" json:"category_id,omitempty"`
+	Name            string         `gorm:"size:200;not null" json:"name"`
+	NameBn          *string        `gorm:"size:200" json:"name_bn,omitempty"`
+	Description     *string        `gorm:"type:text" json:"description,omitempty"`
+	DescriptionBn   *string        `gorm:"type:text" json:"description_bn,omitempty"`
+	SKU             *string        `gorm:"size:100" json:"sku,omitempty"`
+	Price           int64          `gorm:"not null" json:"price"`
+	CompareAtPrice  *int64         `json:"compare_at_price,omitempty"`
+	CostPrice       *int64         `json:"cost_price,omitempty"`
+	Currency        string         `gorm:"size:3;default:'BDT'" json:"currency"`
+	ImageURLs       StringArr      `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
+	Unit            *string        `gorm:"size:20" json:"unit,omitempty"`
+	UnitValue       *float64       `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
+	StockQuantity   *int           `json:"stock_quantity,omitempty"`
+	TrackStock      bool           `gorm:"default:false" json:"track_stock"`
+	IsAvailable     bool           `gorm:"default:true" json:"is_available"`
+	IsFeatured      bool           `gorm:"default:false" json:"is_featured"`
+	DietaryTags     StringArr      `gorm:"type:varchar[]" json:"dietary_tags,omitempty"`
+	NutritionalInfo JSON           `gorm:"type:jsonb" json:"nutritional_info,omitempty"`
+	Allergens       StringArr      `gorm:"type:varchar[]" json:"allergens,omitempty"`
+	PrepTimeMin     *int           `json:"prep_time_min,omitempty"`
+	SortOrder       int            `gorm:"default:0" json:"sort_order"`
+	Status          string         `gorm:"size:20;default:'active'" json:"status"`
+	CreatedAt       time.Time      `gorm:"default:now()" json:"created_at"`
+	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
 	Merchant *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`

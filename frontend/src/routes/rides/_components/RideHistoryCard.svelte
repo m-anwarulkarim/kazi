@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
   import { History, Star } from "lucide-svelte";
@@ -31,19 +32,19 @@
 				<CardHeader class="pb-3 flex flex-row items-center justify-between">
 					<CardTitle class="text-base font-black flex items-center gap-2">
 						<History class="w-4 h-4 text-[#00EB79]" />
-						<span>{isBn ? 'সাম্প্রতিক রাইড হিস্ট্রি' : 'Recent Ride History'}</span>
+						<span>{t('recent_ride_history')}</span>
 					</CardTitle>
 					<button
 						type="button"
 						onclick={() => (showHistory = false)}
 						class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
 					>
-						{isBn ? 'বন্ধ করুন ✕' : 'Close ✕'}
+						{t('close_79')}
 					</button>
 				</CardHeader>
 				<CardContent>
 					{#if rideHistory.length === 0}
-						<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">{isBn ? 'এখনো কোনো রাইড হিস্ট্রি নেই।' : 'No ride history found.'}</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400 text-center py-6">{t('no_ride_history_found')}</p>
 					{:else}
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 							{#each rideHistory as trip}
@@ -84,7 +85,7 @@
 												onclick={() => (completedToRate = trip)}
 												class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline cursor-pointer"
 											>
-												{isBn ? 'রেটিং দিন' : 'Rate Ride'}
+												{t('rate_ride')}
 											</button>
 										{/if}
 									</div>

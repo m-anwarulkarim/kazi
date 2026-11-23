@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Check } from 'lucide-svelte';
 	import { METHODS } from '../constants';
 	import { getMethodLabel, getMethodSubtitle } from '../helpers';
@@ -12,7 +12,7 @@
 		id="payout-method-label"
 		class="block text-xs font-bold text-slate-700 dark:text-slate-200"
 	>
-		{i18n.isBangla ? '১. পেমেন্ট মাধ্যম নির্বাচন করুন' : '1. Select Payout Method'}
+		{t('1_select_payout_method')}
 	</span>
 	<div
 		role="radiogroup"

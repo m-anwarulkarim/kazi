@@ -6,7 +6,7 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { ArchiveRestore, Loader2, Trash2, X } from 'lucide-svelte';
 
 	interface Props {
@@ -65,13 +65,13 @@
 			not_found: ['This record no longer exists.', 'রেকর্ডটি আর পাওয়া যাচ্ছে না।']
 		};
 		if (code && msg[code]) return bn ? msg[code][1] : msg[code][0];
-		return bn ? 'কাজটি করা যায়নি। আবার চেষ্টা করুন।' : 'That did not work. Please try again.';
+		return t('that_did_not_work_please_try_again');
 	}
 
 	async function confirm() {
 		if (busy) return;
 		if (!archived && reason.trim().length < 3) {
-			error = bn ? 'একটি সংক্ষিপ্ত কারণ লিখুন (কমপক্ষে ৩ অক্ষর)' : 'Write a short reason (at least 3 characters)';
+			error = t('write_a_short_reason_at_least_3_characters');
 			reasonInput?.focus();
 			return;
 		}
@@ -117,7 +117,7 @@
 				? 'h-7 px-2 text-[11px] gap-1'
 				: 'h-9 px-3 text-xs gap-1.5'
 	);
-	const tip = $derived(archived ? (bn ? 'ফিরিয়ে আনুন' : 'Restore') : bn ? 'মুছুন' : 'Delete');
+	const tip = $derived(archived ? (t('restore')) : t('admin_delete'));
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -127,11 +127,11 @@
 	type="button"
 	onclick={openDialog}
 	disabled={!allowed && !archived}
-	title={!allowed && !archived ? (disabledHint ?? (bn ? 'চলমান রেকর্ড মুছা যায় না' : 'An active record cannot be deleted')) : tip}
+	title={!allowed && !archived ? (disabledHint ?? (t('an_active_record_cannot_be_deleted'))) : tip}
 	class="inline-flex items-center justify-center rounded-xl border font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] disabled:cursor-not-allowed disabled:opacity-45 {btn} {archived
 		? 'cursor-pointer border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
 		: 'cursor-pointer border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}"
-	aria-label={(archived ? (bn ? 'ফিরিয়ে আনুন: ' : 'Restore: ') : bn ? 'মুছুন: ' : 'Delete: ') + label}
+	aria-label={(archived ? (t('restore_1')) : t('delete_2')) + label}
 >
 	{#if archived}<ArchiveRestore class="h-4 w-4" aria-hidden="true" />{:else}<Trash2 class="h-4 w-4" aria-hidden="true" />{/if}
 	{#if !iconOnly}<span>{tip}</span>{/if}
@@ -149,7 +149,7 @@
 		<button
 			type="button"
 			class="fixed inset-0 cursor-default bg-slate-900/60 backdrop-blur-xs transition-opacity"
-			aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+			aria-label={t('pm_close')}
 			onclick={close}
 			tabindex="-1"
 		></button>
@@ -178,8 +178,8 @@
 							class="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight"
 						>
 							{archived
-								? (bn ? 'আর্কাইভ থেকে ফিরিয়ে আনবেন?' : 'Restore from archive?')
-								: (bn ? 'মুছে ফেলবেন?' : 'Delete this record?')}
+								? (t('restore_from_archive'))
+								: (t('delete_this_record'))}
 						</h2>
 						<p class="mt-0.5 text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 truncate">
 							{label}
@@ -190,7 +190,7 @@
 					type="button"
 					onclick={close}
 					class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
-					aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+					aria-label={t('pm_close')}
 				>
 					<X class="h-4 w-4" aria-hidden="true" />
 				</button>
@@ -199,18 +199,14 @@
 			<!-- Description -->
 			<p class="mt-3.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-words whitespace-normal">
 				{archived
-					? bn
-						? 'রেকর্ডটি আবার সাধারণ তালিকায় দেখা যাবে।'
-						: 'The record will show up in the normal list again.'
-					: bn
-						? 'এটি সব তালিকা থেকে সরে যাবে এবং "আর্কাইভ" মেনুতে জমা থাকবে। সেখান থেকে চাইলে ফিরিয়ে আনা বা স্থায়ীভাবে মুছা যাবে। হিসাব ও অডিট লগ অক্ষত থাকে।'
-						: 'It disappears from every list and is kept in the Archive menu. From there you can restore it or delete it for good. Money and audit history stay intact.'}
+					? t('the_record_will_show_up_in_the_normal_list_again')
+					: t('it_disappears_from_every_list_and_is_kept_in_the_a')}
 			</p>
 
 			{#if !archived}
 				<div class="mt-4 space-y-1.5 text-left whitespace-normal">
 					<label for="arch-reason-{id}" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-						{bn ? 'কারণ *' : 'Reason *'}
+						{t('reason_173')}
 					</label>
 					<textarea
 						id="arch-reason-{id}"
@@ -219,7 +215,7 @@
 						oninput={() => (error = '')}
 						rows="2"
 						maxlength="300"
-						placeholder={bn ? 'কেন মুছছেন? কারণ লিখুন...' : 'Why are you deleting it?'}
+						placeholder={t('why_are_you_deleting_it')}
 						class="w-full block rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:bg-white focus:border-[#5B4DFF] focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white transition-all text-left whitespace-normal resize-none"
 					></textarea>
 					<div class="mt-2.5 flex flex-wrap gap-1.5">
@@ -256,7 +252,7 @@
 					disabled={busy}
 					class="w-full sm:w-auto h-10 px-5 cursor-pointer rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 transition-all"
 				>
-					{bn ? 'বাতিল' : 'Cancel'}
+					{t('pm_cancel')}
 				</button>
 				<button
 					type="button"
@@ -267,7 +263,7 @@
 						: 'bg-[#5B4DFF] hover:bg-[#4838F5] shadow-[#5B4DFF]/20'} disabled:opacity-60"
 				>
 					{#if busy}<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{/if}
-					{archived ? (bn ? 'ফিরিয়ে আনুন' : 'Restore') : bn ? 'হ্যাঁ, মুছুন' : 'Yes, delete'}
+					{archived ? (t('restore')) : t('yes_delete_3')}
 				</button>
 			</div>
 		</div>

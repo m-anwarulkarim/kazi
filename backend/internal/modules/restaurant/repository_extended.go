@@ -195,12 +195,30 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 	var existing models.Merchant
 	errFind := tx.Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).First(&existing).Error
 	if errFind != nil {
+		var matchedCityID *uuid.UUID
+		if fullAddress != nil {
+			var c models.City
+			addrLower := strings.ToLower(*fullAddress)
+			if err := tx.Raw(`
+				SELECT id FROM cities
+				WHERE is_active = true
+				  AND (? ILIKE '%' || LOWER(name) || '%'
+				       OR (? ILIKE '%domar%' AND LOWER(name) = 'nilphamari')
+				       OR (? ILIKE '%saidpur%' AND LOWER(name) = 'nilphamari')
+				       OR (? ILIKE '%nilfamari%' AND LOWER(name) = 'nilphamari'))
+				ORDER BY name ASC
+				LIMIT 1`, addrLower, addrLower, addrLower, addrLower).Scan(&c).Error; err == nil && c.ID != uuid.Nil {
+				matchedCityID = &c.ID
+			}
+		}
+
 		merchant := models.Merchant{
 			UserID:       app.UserID,
 			BusinessName: app.BusinessName,
 			Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
 			BusinessType: &app.BusinessType,
 			TaxID:        app.TINNumber,
+			CityID:       matchedCityID,
 			Status:       "active",
 			IsVerified:   true,
 			Phone:        phone,

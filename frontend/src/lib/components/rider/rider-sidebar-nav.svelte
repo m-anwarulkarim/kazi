@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { page } from "$app/state";
   import { ChevronDown, ChevronUp } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -188,7 +189,7 @@
                     <span
                       class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
                     ></span>
-                    {isBn ? "লাইভ" : "LIVE"}
+                    {t('pm_live')}
                   </span>
                 {:else if sub.badge}
                   <span
@@ -251,7 +252,7 @@
                   ? 'bg-white'
                   : 'bg-emerald-500'} animate-pulse"
               ></span>
-              {isBn ? "লাইভ" : "LIVE"}
+              {t('pm_live')}
             </span>
           {:else if item.badge}
             <span
@@ -271,7 +272,7 @@
 
   {#if filteredItems.length === 0}
     <div class="px-3 py-8 text-center text-xs text-slate-400">
-      {isBn ? "কোনো মেনু পাওয়া যায়নি" : "No menu items found"}
+      {t('no_menu_items_found')}
     </div>
   {/if}
 </nav>

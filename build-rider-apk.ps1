@@ -4,6 +4,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 Set-Location "d:\anwarul karim\Kazi\frontend"
 $env:KAZI_APP = "rider"
+& npm install
 & npx cap sync android
 Get-ChildItem -Path "d:\anwarul karim\Kazi\frontend\android\app\src\main\assets\public" -Recurse -Include "*.gz", "*.br" -ErrorAction SilentlyContinue | Remove-Item -Force
 

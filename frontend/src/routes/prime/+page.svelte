@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -75,11 +76,7 @@
 		return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
 	});
 
-	const FALLBACK_PLANS: VIPPlanInfo[] = [
-		{ plan: 'MONTHLY', price_bdt: 149, duration_days: 30, free_deliveries: 30 },
-		{ plan: 'QUARTERLY', price_bdt: 369, duration_days: 90, free_deliveries: 90 },
-		{ plan: 'YEARLY', price_bdt: 1199, duration_days: 365, free_deliveries: 365 }
-	];
+	let plansError = $state('');
 
 	async function loadData() {
 		try {
@@ -90,11 +87,15 @@
 				api.get<VIPSubscription[]>('/payments/subscriptions/history').catch(() => null)
 			]);
 
-			plans = plansRes?.success && plansRes.data ? plansRes.data : FALLBACK_PLANS;
+			plans = plansRes?.success && Array.isArray(plansRes.data) ? plansRes.data : [];
+			plansError = plansRes?.success
+				? ''
+				: t('could_not_load_subscription_plans_please_try_again');
 			if (statusRes?.success && statusRes.data) currentSub = statusRes.data;
 			if (historyRes?.success && historyRes.data) history = historyRes.data;
 		} catch {
-			plans = FALLBACK_PLANS;
+			plans = [];
+			plansError = t('could_not_load_subscription_plans_please_try_again');
 		} finally {
 			loading = false;
 		}
@@ -324,6 +325,10 @@
 					{#each [1, 2, 3] as _}
 						<div class="h-72 rounded-3xl bg-slate-200 animate-pulse"></div>
 					{/each}
+				</div>
+			{:else if plans.length === 0}
+				<div class="rounded-3xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-900 p-8 text-center text-sm font-semibold text-rose-700 dark:text-rose-300">
+					{plansError || (t('no_subscription_plans_are_available_right_now'))}
 				</div>
 			{:else}
 				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -1,5 +1,5 @@
 import { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { DispatchDriver } from './types';
 import { driverWorkload, escapeHtml, formatDigits, isOrderTerminal, isParcelTerminal, isRideTerminal, toValidCoord } from './helpers';
 import { driverStatusText } from './booking';
@@ -33,8 +33,8 @@ export function isLocationStale(ageSec: number | null): boolean {
 
 export function formatLocationAge(ageSec: number | null): string {
 	const bn = i18n.isBangla;
-	if (ageSec === null) return bn ? 'অজানা' : 'unknown';
-	if (ageSec < 60) return bn ? 'এইমাত্র' : 'just now';
+	if (ageSec === null) return t('unknown');
+	if (ageSec < 60) return t('just_now');
 	const m = Math.floor(ageSec / 60);
 	if (m < 60) return bn ? `${formatDigits(m)} মিনিট আগে` : `${m} min ago`;
 	const h = Math.floor(m / 60);
@@ -69,7 +69,7 @@ const AWAITING = '#EF4444';
 
 function awaitingRow(awaiting: boolean): string {
 	return awaiting
-		? `<div style="color:#DC2626;font-weight:800;">${i18n.isBangla ? 'রাইডার আবশ্যক' : 'Awaiting rider'}</div>`
+		? `<div style="color:#DC2626;font-weight:800;">${t('awaiting_rider')}</div>`
 		: '';
 }
 
@@ -96,8 +96,8 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 			: '';
 		const plate = d.vehicle_number ? ` · ${escapeHtml(d.vehicle_number)}` : '';
 		const seen = stale
-			? `<div style="color:#B45309;font-weight:700;">${bn ? 'সর্বশেষ লোকেশন' : 'Last seen'}: ${escapeHtml(formatLocationAge(age))}</div>`
-			: `<div style="color:#059669;">${bn ? 'লোকেশন' : 'Location'}: ${escapeHtml(formatLocationAge(age))}</div>`;
+			? `<div style="color:#B45309;font-weight:700;">${t('last_seen')}: ${escapeHtml(formatLocationAge(age))}</div>`
+			: `<div style="color:#059669;">${t('location')}: ${escapeHtml(formatLocationAge(age))}</div>`;
 		list.push({
 			id: `driver-${offline ? 'off-' : ''}${d.id}`,
 			lat: coord[0],
@@ -107,10 +107,10 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 			label: escapeHtml(d.full_name),
 			popup: `<div style="font-size:12px;line-height:1.45;min-width:160px;">
 				<div style="font-weight:800;color:#0f172a;">${escapeHtml(d.full_name)}</div>
-				<div style="color:#475569;margin-top:2px;">${bn ? 'স্ট্যাটাস' : 'Status'}: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
+				<div style="color:#475569;margin-top:2px;">${t('comm_col_status')}: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
 				${seen}
-				<div style="color:#475569;">${bn ? 'যানবাহন' : 'Vehicle'}: ${escapeHtml(d.vehicle_type)}${plate}</div>
-				<div style="color:#475569;">${bn ? 'অ্যাক্টিভ কাজ' : 'Active Tasks'}: <b>${escapeHtml(formatDigits(load))}</b> (${bn ? 'অর্ডার' : 'Orders'}: ${escapeHtml(formatDigits(d.active_orders ?? 0))}, ${bn ? 'রাইড' : 'Rides'}: ${escapeHtml(formatDigits(d.active_rides ?? 0))}, ${bn ? 'পার্সেল' : 'Parcels'}: ${escapeHtml(formatDigits(d.active_parcels ?? 0))})</div>
+				<div style="color:#475569;">${t('vehicle_49')}: ${escapeHtml(d.vehicle_type)}${plate}</div>
+				<div style="color:#475569;">${t('active_tasks')}: <b>${escapeHtml(formatDigits(load))}</b> (${t('admin_nav_orders')}: ${escapeHtml(formatDigits(d.active_orders ?? 0))}, ${t('rides')}: ${escapeHtml(formatDigits(d.active_rides ?? 0))}, ${t('parcels_38')}: ${escapeHtml(formatDigits(d.active_parcels ?? 0))})</div>
 				${phoneHtml}
 			</div>`
 		});
@@ -130,9 +130,9 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				...(awaiting ? { color: AWAITING } : {}),
 				label: `#${escapeHtml(o.order_number)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#5B4DFF;">${bn ? 'অর্ডার' : 'Order'} #${escapeHtml(o.order_number)} (${bn ? 'পিকআপ' : 'Pickup'})</div>
-					<div>${bn ? 'মার্চেন্ট' : 'Merchant'}: <b>${escapeHtml(o.merchant_name)}</b></div>
-					<div>${bn ? 'স্ট্যাটাস' : 'Status'}: ${statusLabel(o.status)}</div>
+					<div style="font-weight:800;color:#5B4DFF;">${t('ref_col_order')} #${escapeHtml(o.order_number)} (${t('otype_pickup')})</div>
+					<div>${t('comm_type_merchant')}: <b>${escapeHtml(o.merchant_name)}</b></div>
+					<div>${t('comm_col_status')}: ${statusLabel(o.status)}</div>
 					${awaitingRow(awaiting)}
 				</div>`
 			});
@@ -145,8 +145,8 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: dropCoord[1],
 				kind: 'customer',
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#059669;">${bn ? 'অর্ডার' : 'Order'} #${escapeHtml(o.order_number)} (${bn ? 'ডেলিভারি' : 'Delivery'})</div>
-					<div>${bn ? 'কাস্টমার' : 'Customer'}: <b>${escapeHtml(o.customer_name)}</b></div>
+					<div style="font-weight:800;color:#059669;">${t('ref_col_order')} #${escapeHtml(o.order_number)} (${t('co_step_delivery')})</div>
+					<div>${t('ref_col_customer')}: <b>${escapeHtml(o.customer_name)}</b></div>
 					<div>${escapeHtml(o.delivery_address)}</div>
 				</div>`
 			});
@@ -165,11 +165,11 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: pickupCoord[1],
 				kind: 'restaurant',
 				color: awaiting ? AWAITING : '#6366F1',
-				label: `${bn ? 'রাইড' : 'Ride'} · ${escapeHtml(r.passenger_name)}`,
+				label: `${t('ride')} · ${escapeHtml(r.passenger_name)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#4F46E5;">${bn ? 'প্যাসেঞ্জার রাইড পিকআপ' : 'Passenger Ride Pickup'}</div>
-					<div>${bn ? 'প্যাসেঞ্জার' : 'Passenger'}: <b>${escapeHtml(r.passenger_name)}</b></div>
-					<div>${bn ? 'স্ট্যাটাস' : 'Status'}: ${statusLabel(r.status)}</div>
+					<div style="font-weight:800;color:#4F46E5;">${t('passenger_ride_pickup')}</div>
+					<div>${t('passenger')}: <b>${escapeHtml(r.passenger_name)}</b></div>
+					<div>${t('comm_col_status')}: ${statusLabel(r.status)}</div>
 					<div>${escapeHtml(r.pickup_address)}</div>
 					${awaitingRow(awaiting)}
 				</div>`
@@ -183,7 +183,7 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: dropCoord[1],
 				kind: 'customer',
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#059669;">${bn ? 'রাইড গন্তব্য' : 'Ride Destination'}</div>
+					<div style="font-weight:800;color:#059669;">${t('ride_destination')}</div>
 					<div>${escapeHtml(r.dropoff_address)}</div>
 				</div>`
 			});
@@ -204,9 +204,9 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				color: awaiting ? AWAITING : '#EC4899',
 				label: `#${escapeHtml(p.tracking_code)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#DB2777;">${bn ? 'পার্সেল' : 'Parcel'} #${escapeHtml(p.tracking_code)} (${bn ? 'পিকআপ' : 'Pickup'})</div>
-					<div>${bn ? 'প্রেরক' : 'Sender'}: <b>${escapeHtml(p.sender_name)}</b></div>
-					<div>${bn ? 'স্ট্যাটাস' : 'Status'}: ${statusLabel(p.status)}</div>
+					<div style="font-weight:800;color:#DB2777;">${t('parcel')} #${escapeHtml(p.tracking_code)} (${t('otype_pickup')})</div>
+					<div>${t('sender_29')}: <b>${escapeHtml(p.sender_name)}</b></div>
+					<div>${t('comm_col_status')}: ${statusLabel(p.status)}</div>
 					<div>${escapeHtml(p.pickup_address)}</div>
 					${awaitingRow(awaiting)}
 				</div>`
@@ -220,8 +220,8 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: dropCoord[1],
 				kind: 'customer',
 				popup: `<div style="font-size:12px;line-height:1.45;">
-					<div style="font-weight:800;color:#059669;">${bn ? 'পার্সেল' : 'Parcel'} #${escapeHtml(p.tracking_code)} (${bn ? 'ড্রপ-অফ' : 'Drop-off'})</div>
-					<div>${bn ? 'প্রাপক' : 'Receiver'}: <b>${escapeHtml(p.receiver_name)}</b></div>
+					<div style="font-weight:800;color:#059669;">${t('parcel')} #${escapeHtml(p.tracking_code)} (${t('dropoff_155')})</div>
+					<div>${t('receiver_15')}: <b>${escapeHtml(p.receiver_name)}</b></div>
 					<div>${escapeHtml(p.dropoff_address)}</div>
 				</div>`
 			});

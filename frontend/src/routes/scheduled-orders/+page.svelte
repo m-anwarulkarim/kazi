@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
@@ -34,9 +35,9 @@
   let deleting = $state("");
 
   const recurrenceLabels = $derived<Record<string, string>>({
-    once: isBn ? "একবার" : "Once",
-    daily: isBn ? "প্রতিদিন" : "Daily",
-    weekly: isBn ? "প্রতি সপ্তাহে" : "Weekly",
+    once: t('once'),
+    daily: t('mads_daily_label'),
+    weekly: t('weekly'),
   });
 
   async function loadOrders() {
@@ -49,9 +50,7 @@
       }
     } catch {
       toast.error(
-        isBn
-          ? "সিডিউলড অর্ডার লোড করতে সমস্যা"
-          : "Failed to load scheduled orders",
+        t('failed_to_load_scheduled_orders'),
       );
     } finally {
       loading = false;
@@ -65,14 +64,14 @@
       if (res.success) {
         orders = orders.filter((o) => o.id !== id);
         toast.success(
-          isBn ? "সিডিউলড অর্ডার মুছে ফেলা হয়েছে" : "Scheduled order deleted",
+          t('scheduled_order_deleted'),
         );
       } else {
-        toast.error(res.error || (isBn ? "মুছতে ব্যর্থ" : "Failed to delete"));
+        toast.error(res.error || (t('failed_to_delete')));
       }
     } catch {
       toast.error(
-        isBn ? "সার্ভারে যোগাযোগে ত্রুটি" : "Server connection error",
+        t('server_connection_error'),
       );
     } finally {
       deleting = "";
@@ -104,9 +103,7 @@
 
 <svelte:head>
   <title
-    >{isBn
-      ? "সিডিউলড অর্ডার | KAZI SuperApp"
-      : "Scheduled Orders | KAZI SuperApp"}</title
+    >{t('scheduled_orders_kazi_superapp')}</title
   >
 </svelte:head>
 
@@ -129,7 +126,7 @@
           class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
         >
           <CalendarClock class="w-5 h-5 text-[#00EB79]" />
-          {isBn ? "সিডিউলড অর্ডার" : "Scheduled Orders"}
+          {t('scheduled_orders')}
         </h1>
       </div>
     </div>
@@ -143,9 +140,7 @@
         <CardContent class="py-12 text-center">
           <CalendarClock class="w-12 h-12 mx-auto text-slate-300 mb-4" />
           <p class="text-slate-500">
-            {isBn
-              ? "সিডিউলড অর্ডার দেখতে লগইন করুন"
-              : "Sign in to view scheduled orders"}
+            {t('sign_in_to_view_scheduled_orders')}
           </p>
         </CardContent>
       </Card>
@@ -154,12 +149,10 @@
         <CardContent class="py-12 text-center">
           <CalendarClock class="w-12 h-12 mx-auto text-slate-300 mb-4" />
           <p class="text-slate-600 dark:text-slate-400 font-medium">
-            {isBn ? "কোনো সিডিউলড অর্ডার নেই" : "No scheduled orders yet"}
+            {t('no_scheduled_orders_yet')}
           </p>
           <p class="text-sm text-slate-400 mt-1">
-            {isBn
-              ? "রেস্তোরাঁ পেজ থেকে সিডিউলড অর্ডার তৈরি করুন"
-              : "Schedule recurring deliveries directly from any restaurant page"}
+            {t('schedule_recurring_deliveries_directly_from_any_re')}
           </p>
         </CardContent>
       </Card>
@@ -174,7 +167,7 @@
                 <div>
                   <p class="font-bold text-slate-800 dark:text-white">
                     {order.restaurant_name ||
-                      (isBn ? "রেস্তোরাঁ" : "Restaurant")}
+                      (t('restaurant'))}
                   </p>
                   <div class="flex items-center gap-2 mt-1">
                     <Badge
@@ -185,11 +178,11 @@
                     </Badge>
                     {#if order.is_active}
                       <Badge class="bg-emerald-100 text-emerald-700 text-xs"
-                        >{isBn ? "সক্রিয়" : "Active"}</Badge
+                        >{t('active')}</Badge
                       >
                     {:else}
                       <Badge class="bg-slate-100 text-slate-600 text-xs"
-                        >{isBn ? "নিষ্ক্রিয়" : "Inactive"}</Badge
+                        >{t('inactive')}</Badge
                       >
                     {/if}
                   </div>
@@ -211,7 +204,7 @@
                 <div class="flex items-center gap-1.5">
                   <Clock class="w-3 h-3" />
                   <span
-                    >{isBn ? "সময়:" : "Time:"}
+                    >{t('time_171')}
                     {formatTime(order.schedule_time)}</span
                   >
                 </div>
@@ -219,7 +212,7 @@
                   <div class="flex items-center gap-1.5">
                     <CalendarClock class="w-3 h-3" />
                     <span
-                      >{isBn ? "পরবর্তী:" : "Next Run:"}
+                      >{t('next_run')}
                       {formatDate(order.next_run_at)}</span
                     >
                   </div>
@@ -242,7 +235,7 @@
                       >
                         {item.name ||
                           item.menu_item_name ||
-                          (isBn ? "আইটেম" : "Item")} ×{item.quantity || 1}
+                          (t('item'))} ×{item.quantity || 1}
                       </Badge>
                     {/each}
                     {#if order.items.length > 3}

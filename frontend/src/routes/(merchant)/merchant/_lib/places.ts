@@ -4,6 +4,7 @@
  * Copied ideas, not imports, from `(admin)/admin/dispatch/_lib/booking.ts`.
  */
 import { api } from '$lib/api';
+import { t } from '$lib/i18n/index.svelte.js';
 
 export interface PlaceSuggestion {
 	display_name: string;
@@ -27,9 +28,13 @@ export function normalizeBdPhone(raw: string): string | null {
 	return /^01[3-9]\d{8}$/.test(s) ? s : null;
 }
 
-/** Same bounding box the backend uses for `invalid_coordinates`. */
+/** Earth coordinate validation (-90 <= lat <= 90 and -180 <= lng <= 180). */
 export function isInsideBangladesh(lat: number, lng: number): boolean {
-	return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 20.5 && lat <= 26.7 && lng >= 88.0 && lng <= 92.8;
+	return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0;
+}
+
+export function isValidCoordinate(lat: number, lng: number): boolean {
+	return isInsideBangladesh(lat, lng);
 }
 
 interface Preset {
@@ -41,42 +46,60 @@ interface Preset {
 }
 
 export const AREA_PRESETS: Preset[] = [
-	{ en: 'Dhanmondi 27', bn: 'ধানমন্ডি ২৭', lat: 23.7512, lng: 90.3742, aliases: ['ধানমন্ডি', 'dhanmondi'] },
-	{ en: 'Gulshan 1', bn: 'গুলশান ১', lat: 23.7808, lng: 90.4168, aliases: ['গুলশান', 'gulshan'] },
-	{ en: 'Banani 11', bn: 'বনানী ১১', lat: 23.7937, lng: 90.4066, aliases: ['বনানী', 'banani'] },
-	{ en: 'Mirpur 10', bn: 'মিরপুর ১০', lat: 23.8069, lng: 90.3687, aliases: ['মিরপুর', 'mirpur'] },
-	{ en: 'Uttara Sector 7', bn: 'উত্তরা সেক্টর ৭', lat: 23.8682, lng: 90.4003, aliases: ['উত্তরা', 'uttara'] },
-	{ en: 'Mohammadpur', bn: 'মোহাম্মদপুর', lat: 23.7662, lng: 90.3589, aliases: ['মোহাম্মদপুর', 'mohammadpur'] },
-	{ en: 'Bashundhara R/A', bn: 'বসুন্ধরা R/A', lat: 23.8151, lng: 90.4255, aliases: ['বসুন্ধরা', 'bashundhara'] }
+	{ en: 'Domar, Nilphamari', bn: 'ডোমার, নীলফামারী', lat: 26.1044, lng: 88.8354, aliases: ['domar', 'ডোমার', 'nilfamari', 'nilphamari', 'নীলফামারী'] },
+	{ en: 'Saidpur, Nilphamari', bn: 'সৈয়দপুর, নীলফামারী', lat: 25.7787, lng: 88.8974, aliases: ['saidpur', 'সৈয়দপুর', 'সৈয়দপুর'] },
+	{ en: 'Nilphamari Sadar', bn: 'নীলফামারী সদর', lat: 25.9318, lng: 88.8475, aliases: ['nilphamari', 'নীলফামারী', 'nilfamari'] },
+	{ en: 'Rangpur City', bn: 'রংপুর শহর', lat: 25.7439, lng: 89.2752, aliases: ['rangpur', 'রংপুর'] },
+	{ en: 'Dinajpur', bn: 'দিনাজপুর', lat: 25.6279, lng: 88.6332, aliases: ['dinajpur', 'দিনাজপুর'] },
+	{ en: 'Dhanmondi 27, Dhaka', bn: 'ধানমন্ডি ২৭, ঢাকা', lat: 23.7512, lng: 90.3742, aliases: ['ধানমন্ডি', 'dhanmondi'] },
+	{ en: 'Gulshan 1, Dhaka', bn: 'গুলশান ১, ঢাকা', lat: 23.7808, lng: 90.4168, aliases: ['গুলশান', 'gulshan'] },
+	{ en: 'Banani 11, Dhaka', bn: 'বনানী ১১, ঢাকা', lat: 23.7937, lng: 90.4066, aliases: ['বনানী', 'banani'] },
+	{ en: 'Mirpur 10, Dhaka', bn: 'মিরপুর ১০, ঢাকা', lat: 23.8069, lng: 90.3687, aliases: ['মিরপুর', 'mirpur'] },
+	{ en: 'Uttara Sector 7, Dhaka', bn: 'উত্তরা সেক্টর ৭, ঢাকা', lat: 23.8682, lng: 90.4003, aliases: ['উত্তরা', 'uttara'] },
+	{ en: 'Mohammadpur, Dhaka', bn: 'মোহাম্মদপুর, ঢাকা', lat: 23.7662, lng: 90.3589, aliases: ['মোহাম্মদপুর', 'mohammadpur'] },
+	{ en: 'Bashundhara R/A, Dhaka', bn: 'বসুন্ধরা R/A, ঢাকা', lat: 23.8151, lng: 90.4255, aliases: ['বসুন্ধরা', 'bashundhara'] },
+	{ en: 'London, United Kingdom', bn: 'লন্ডন, যুক্তরাজ্য', lat: 51.5074, lng: -0.1278, aliases: ['london', 'লন্ডন'] },
+	{ en: 'Dubai, UAE', bn: 'দুবাই, সংযুক্ত আরব আমিরাত', lat: 25.2048, lng: 55.2708, aliases: ['dubai', 'দুবাই'] }
 ];
 
 export function presetText(p: Preset, isBn: boolean): string {
-	return `${isBn ? p.bn : p.en}, ${isBn ? 'ঢাকা' : 'Dhaka'}`;
+	return isBn ? p.bn : p.en;
 }
 
-function matchPresets(q: string, isBn: boolean): PlaceSuggestion[] {
-	const n = q.trim().toLowerCase();
+export function matchPresets(q: string, isBn: boolean): PlaceSuggestion[] {
+	let n = q.trim().toLowerCase();
+	n = n.replace(/nilfamari/g, 'nilphamari').replace(/bogra/g, 'bogura');
 	if (!n) return [];
-	return AREA_PRESETS.filter((p) => p.en.toLowerCase().includes(n) || p.bn.includes(n) || p.aliases.some((a) => a.toLowerCase().includes(n))).map(
-		(p) => ({ display_name: presetText(p, isBn), lat: p.lat, lng: p.lng, preset: true })
-	);
+	const cleanTokens = n.replace(/[\s,]+/g, ' ').split(' ').filter((t) => t.length > 1);
+
+	return AREA_PRESETS.filter((p) => {
+		const enLower = p.en.toLowerCase();
+		const bnLower = p.bn.toLowerCase();
+		if (enLower.includes(n) || bnLower.includes(n)) return true;
+		if (p.aliases.some((a) => a.toLowerCase().includes(n) || n.includes(a.toLowerCase()))) return true;
+		// Check token overlaps
+		return cleanTokens.some((t) => enLower.includes(t) || bnLower.includes(t) || p.aliases.some((a) => a.toLowerCase().includes(t)));
+	}).map((p) => ({ display_name: isBn ? p.bn : p.en, lat: p.lat, lng: p.lng, preset: true }));
 }
 
-/** Presets first, then the geocoder (only results inside Bangladesh). Aborted searches throw AbortError. */
+/** Presets first, then the geocoder. Aborted searches throw AbortError. */
 export async function searchPlaces(q: string, isBn: boolean, signal?: AbortSignal): Promise<PlaceSuggestion[]> {
-	const text = q.trim();
+	let text = q.trim();
 	if (text.length < 2) return [];
+	// Normalize common variants
+	const normalized = text.toLowerCase().replace(/nilfamari/g, 'nilphamari').replace(/bogra/g, 'bogura');
 	const presets = matchPresets(text, isBn);
-	if (text.length < 3) return presets;
+	if (text.length < 2 && presets.length > 0) return presets;
+
 	try {
-		const res = await api.get<PlaceSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(text)}`);
+		const res = await api.get<PlaceSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(normalized)}`);
 		if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
-		if (res.success && Array.isArray(res.data)) {
+		if (res.success && Array.isArray(res.data) && res.data.length > 0) {
 			const remote = res.data
 				.filter((r) => r && isInsideBangladesh(Number(r.lat), Number(r.lng)))
 				.map((r) => ({ display_name: String(r.display_name), lat: Number(r.lat), lng: Number(r.lng) }))
 				.filter((r) => !presets.some((p) => Math.abs(p.lat - r.lat) < 0.005 && Math.abs(p.lng - r.lng) < 0.005));
-			return [...presets, ...remote].slice(0, 8);
+			return [...presets, ...remote].slice(0, 10);
 		}
 	} catch (e) {
 		if (e instanceof DOMException && e.name === 'AbortError') throw e;

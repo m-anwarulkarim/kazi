@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -110,9 +110,7 @@
 			errorMsg =
 				err instanceof ApiError && err.message
 					? err.message
-					: i18n.isBangla
-						? 'স্টেটমেন্ট লোড করা যায়নি'
-						: 'Could not load the statement';
+					: t('could_not_load_the_statement');
 		} finally {
 			loading = false;
 		}
@@ -122,16 +120,16 @@
 		const bn = i18n.isBangla;
 		switch (s) {
 			case 'pending':
-				return bn ? 'অনুমোদনের অপেক্ষায়' : 'Awaiting approval';
+				return t('awaiting_approval');
 			case 'processing':
-				return bn ? 'প্রসেসিং' : 'Processing';
+				return t('processing_105');
 			case 'completed':
-				return bn ? 'সম্পন্ন' : 'Completed';
+				return t('mads_status_completed');
 			case 'cancelled':
-				return bn ? 'বাতিল' : 'Cancelled';
+				return t('status_cancelled');
 			case 'failed':
 			case 'rejected':
-				return bn ? 'ব্যর্থ/প্রত্যাখ্যাত' : 'Failed / rejected';
+				return t('failed_rejected_8');
 			default:
 				return s;
 		}
@@ -163,7 +161,7 @@
 		a.download = `kazi-statement-${fromDate}_${toDate}.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
-		toast.success(i18n.isBangla ? 'CSV ডাউনলোড হয়েছে' : 'CSV downloaded');
+		toast.success(t('csv_downloaded'));
 	}
 
 	onMount(load);
@@ -188,13 +186,13 @@
 			<span class="text-xs text-slate-400">→</span>
 			<input type="date" bind:value={toDate} min={fromDate} class="h-8 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" aria-label="To" />
 			<Button size="sm" onclick={load} class="h-8 rounded-xl text-xs font-bold cursor-pointer">
-				{i18n.isBangla ? 'দেখুন' : 'Apply'}
+				{t('apply')}
 			</Button>
 		{/if}
 		<div class="ml-auto flex items-center gap-2">
 			<Button variant="outline" size="sm" onclick={load} disabled={loading} class="h-8 rounded-xl text-xs font-bold cursor-pointer">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-				{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 			<Button variant="outline" size="sm" onclick={exportCsv} disabled={!statement || items.length === 0} class="h-8 rounded-xl text-xs font-bold cursor-pointer">
 				<Download class="w-3.5 h-3.5 mr-1.5" />
@@ -210,51 +208,51 @@
 	{:else if statement}
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 			<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{i18n.isBangla ? 'বিক্রি (খাবারের দাম)' : 'Sales (food subtotal)'}</p>
+				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('sales_food_subtotal')}</p>
 				<p class="text-lg font-black font-mono mt-1 text-slate-900 dark:text-white">{formatMoney(statement.total_sales)}</p>
 				<p class="text-[10px] text-slate-500 mt-0.5">{i18n.isBangla ? `${formatNumber(statement.orders)}টি অর্ডার` : `${statement.orders} orders`}</p>
 			</div>
 			<div class="rounded-xl border border-rose-200/70 dark:border-rose-500/25 bg-rose-50/40 dark:bg-rose-500/10 p-3">
-				<p class="text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">{i18n.isBangla ? 'কমিশন' : 'Commission'}</p>
+				<p class="text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">{t('commission')}</p>
 				<p class="text-lg font-black font-mono mt-1 text-rose-700 dark:text-rose-300">−{formatMoney(statement.total_commission)}</p>
 			</div>
 			<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{i18n.isBangla ? 'ভ্যাট (গ্রাহকের কাছ থেকে)' : 'VAT (collected)'}</p>
+				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('vat_collected')}</p>
 				<p class="text-lg font-black font-mono mt-1 text-slate-700 dark:text-slate-200">{formatMoney(statement.total_vat)}</p>
-				<p class="text-[10px] text-slate-500 mt-0.5">{i18n.isBangla ? 'আপনার নেটে ধরা হয় না' : 'not part of your net'}</p>
+				<p class="text-[10px] text-slate-500 mt-0.5">{t('not_part_of_your_net')}</p>
 			</div>
 			<div class="rounded-xl border border-emerald-200/80 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 p-3">
-				<p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{i18n.isBangla ? 'নেট প্রাপ্য' : 'Net earned'}</p>
+				<p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{t('net_earned')}</p>
 				<p class="text-lg font-black font-mono mt-1 text-emerald-700 dark:text-emerald-300">{formatMoney(statement.total_net)}</p>
 			</div>
 		</div>
 
 		<div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-[12px]">
-			<div class="flex justify-between p-2.5"><span class="text-slate-500">{i18n.isBangla ? 'শুরুর ব্যালেন্স' : 'Opening balance'}</span><span class="font-mono font-bold">{formatMoney(statement.opening_balance)}</span></div>
-			<div class="flex justify-between p-2.5"><span class="text-slate-500">{i18n.isBangla ? '+ নেট আয়' : '+ Net earned'}</span><span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatMoney(statement.total_net)}</span></div>
+			<div class="flex justify-between p-2.5"><span class="text-slate-500">{t('opening_balance')}</span><span class="font-mono font-bold">{formatMoney(statement.opening_balance)}</span></div>
+			<div class="flex justify-between p-2.5"><span class="text-slate-500">{t('net_earned_8')}</span><span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatMoney(statement.total_net)}</span></div>
 			{#if statement.adjustments !== 0}
-				<div class="flex justify-between p-2.5"><span class="text-slate-500">{i18n.isBangla ? '± রিফান্ড সমন্বয়' : '± Refund adjustments'}</span><span class="font-mono font-bold text-amber-600 dark:text-amber-400">{formatMoney(statement.adjustments)}</span></div>
+				<div class="flex justify-between p-2.5"><span class="text-slate-500">{t('refund_adjustments')}</span><span class="font-mono font-bold text-amber-600 dark:text-amber-400">{formatMoney(statement.adjustments)}</span></div>
 			{/if}
-			<div class="flex justify-between p-2.5"><span class="text-slate-500">{i18n.isBangla ? '− পেআউট (ফি-সহ)' : '− Payouts (incl. fees)'}</span><span class="font-mono font-bold text-rose-600 dark:text-rose-400">−{formatMoney(statement.payouts_total)}</span></div>
-			<div class="flex justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60"><span class="font-bold">{i18n.isBangla ? 'শেষ ব্যালেন্স' : 'Closing balance'}</span><span class="font-mono font-black">{formatMoney(statement.closing_balance)}</span></div>
+			<div class="flex justify-between p-2.5"><span class="text-slate-500">{t('payouts_incl_fees')}</span><span class="font-mono font-bold text-rose-600 dark:text-rose-400">−{formatMoney(statement.payouts_total)}</span></div>
+			<div class="flex justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60"><span class="font-bold">{t('closing_balance')}</span><span class="font-mono font-black">{formatMoney(statement.closing_balance)}</span></div>
 		</div>
 
 		{#if items.length === 0}
 			<div class="py-10 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
 				<Receipt class="w-6 h-6 text-slate-300" />
-				{i18n.isBangla ? 'এই সময়ে কোনো সেটলড অর্ডার নেই' : 'No settled orders in this period'}
+				{t('no_settled_orders_in_this_period')}
 			</div>
 		{:else}
 			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
 				<table class="w-full text-[12px] min-w-[560px]">
 					<thead class="bg-slate-50 dark:bg-slate-900/60 text-slate-500">
 						<tr>
-							<th class="text-left font-bold p-2.5">{i18n.isBangla ? 'অর্ডার' : 'Order'}</th>
-							<th class="text-left font-bold p-2.5">{i18n.isBangla ? 'তারিখ' : 'Date'}</th>
-							<th class="text-right font-bold p-2.5">{i18n.isBangla ? 'বিক্রি' : 'Sales'}</th>
-							<th class="text-right font-bold p-2.5">{i18n.isBangla ? 'কমিশন' : 'Commission'}</th>
-							<th class="text-right font-bold p-2.5">{i18n.isBangla ? 'ভ্যাট' : 'VAT'}</th>
-							<th class="text-right font-bold p-2.5">{i18n.isBangla ? 'নেট' : 'Net'}</th>
+							<th class="text-left font-bold p-2.5">{t('ref_col_order')}</th>
+							<th class="text-left font-bold p-2.5">{t('ref_col_date')}</th>
+							<th class="text-right font-bold p-2.5">{t('sales')}</th>
+							<th class="text-right font-bold p-2.5">{t('commission')}</th>
+							<th class="text-right font-bold p-2.5">{t('co_tax')}</th>
+							<th class="text-right font-bold p-2.5">{t('net')}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -278,12 +276,12 @@
 
 		{#if payouts.length > 0}
 			<div class="space-y-1.5">
-				<h4 class="text-xs font-black text-slate-700 dark:text-slate-200">{i18n.isBangla ? 'এই সময়ের পেআউট' : 'Payouts in this period'}</h4>
+				<h4 class="text-xs font-black text-slate-700 dark:text-slate-200">{t('payouts_in_this_period')}</h4>
 				<ul class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
 					{#each payouts as p (p.id)}
 						<li class="p-2.5 flex items-center justify-between gap-2 text-[12px]">
 							<span class="font-mono font-bold">{formatMoney(p.amount)}
-								{#if p.fee > 0}<span class="font-sans font-medium text-slate-500"> • {i18n.isBangla ? 'ফি' : 'fee'} {formatMoney(p.fee)}</span>{/if}
+								{#if p.fee > 0}<span class="font-sans font-medium text-slate-500"> • {t('fee')} {formatMoney(p.fee)}</span>{/if}
 							</span>
 							<span class="flex items-center gap-2">
 								<span class="text-slate-500">{fmtDay(p.created_at)}</span>

@@ -76,7 +76,7 @@
 		if (!isValidOrderId) {
 			loading = false;
 			toast.error(
-				i18n.isBangla ? 'অর্ডার পাওয়া যায়নি (ভুল অর্ডার আইডি)' : 'Order not found (invalid order ID)'
+				t('order_not_found_invalid_order_id')
 			);
 			return;
 		}
@@ -106,19 +106,19 @@
 				}
 			} else if (res.error?.toLowerCase().includes('not found')) {
 				order = null;
-				toast.error(i18n.isBangla ? 'অর্ডার পাওয়া যায়নি' : 'Order not found');
+				toast.error(t('order_not_found'));
 			} else {
 				toast.error(
-					i18n.isBangla ? 'অর্ডার তথ্য লোড করা যায়নি' : 'Failed to load order details'
+					t('failed_to_load_order_details')
 				);
 			}
 		} catch (err: any) {
 			if (err?.status === 404) {
 				order = null;
-				toast.error(i18n.isBangla ? 'অর্ডার পাওয়া যায়নি' : 'Order not found');
+				toast.error(t('order_not_found'));
 			} else {
 				toast.error(
-					i18n.isBangla ? 'সার্ভারে যোগাযোগে সমস্যা হয়েছে' : 'Could not connect to server'
+					t('could_not_connect_to_server')
 				);
 			}
 		} finally {
@@ -149,13 +149,13 @@
 			} else {
 				console.warn('Could not load fleet drivers:', res.error);
 				toast.error(
-					i18n.isBangla ? 'রাইডার তালিকা লোড করা যায়নি' : 'Failed to load fleet drivers'
+					t('failed_to_load_fleet_drivers')
 				);
 			}
 		} catch (err) {
 			console.error('Failed to load fleet drivers:', err);
 			toast.error(
-				i18n.isBangla ? 'রাইডার তালিকা লোড করতে সমস্যা হয়েছে' : 'Error loading fleet drivers'
+				t('error_loading_fleet_drivers')
 			);
 		}
 	}
@@ -164,9 +164,7 @@
 		if (isLocked) return;
 		if (!selectedRiderId) {
 			toast.error(
-				i18n.isBangla
-					? 'অনুগ্রহ করে একজন রাইডার নির্বাচন করুন'
-					: 'Please select a rider first'
+				t('please_select_a_rider_first')
 			);
 			return;
 		}
@@ -182,23 +180,19 @@
 			});
 			toast.success(
 				pickLang(res.message) ||
-					(i18n.isBangla ? 'রাইডার অ্যাসাইন হয়েছে!' : 'Rider assigned successfully!')
+					(t('rider_assigned_successfully'))
 			);
 			await loadOrderDetail({ silent: true });
 		} catch (err: any) {
 			const code = err?.code as string | undefined;
 			if (code === 'driver_offline') {
 				const ok = window.confirm(
-					i18n.isBangla
-						? 'এই রাইডার এখন অফলাইনে আছেন, তাই অর্ডারটি দেখতে নাও পারেন। তবুও অ্যাসাইন করবেন?'
-						: 'This rider is offline and may not see the order. Assign anyway?'
+					t('this_rider_is_offline_and_may_not_see_the_order_as')
 				);
 				if (ok) await doAssign(true);
 			} else if (code === 'order_not_confirmed') {
 				const ok = window.confirm(
-					i18n.isBangla
-						? 'অর্ডারটি এখনও কনফার্ম হয়নি। কনফার্ম করে রাইডার অ্যাসাইন করবেন?'
-						: 'This order is not confirmed yet. Confirm it and assign the rider?'
+					t('this_order_is_not_confirmed_yet_confirm_it_and_ass')
 				);
 				if (ok) {
 					try {
@@ -207,7 +201,7 @@
 					} catch (e: any) {
 						toast.error(
 							pickLang(e?.message) ||
-								(i18n.isBangla ? 'অর্ডার কনফার্ম করা যায়নি' : 'Could not confirm the order')
+								(t('could_not_confirm_the_order'))
 						);
 					}
 				}
@@ -222,7 +216,7 @@
 			} else {
 				toast.error(
 					pickLang(err?.message) ||
-						(i18n.isBangla ? 'রাইডার অ্যাসাইন ব্যর্থ হয়েছে' : 'Failed to assign rider')
+						(t('failed_to_assign_rider'))
 				);
 			}
 		} finally {
@@ -234,9 +228,7 @@
 		if (isLocked) return;
 		if (!selectedRiderId) {
 			toast.error(
-				i18n.isBangla
-					? 'অনুগ্রহ করে একজন রাইডার নির্বাচন করুন'
-					: 'Please select a rider first'
+				t('please_select_a_rider_first')
 			);
 			return;
 		}
@@ -289,16 +281,12 @@
 			} else {
 				toast.error(
 					res.error ||
-						(i18n.isBangla
-							? 'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে'
-							: 'Failed to update order status')
+						(t('failed_to_update_order_status'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'স্ট্যাটাস আপডেট করার সময় ত্রুটি হয়েছে'
-					: 'Error updating order status'
+				t('error_updating_order_status')
 			);
 		} finally {
 			updatingStatus = false;
@@ -309,9 +297,7 @@
 		if (!order) return;
 		if (isRefunded) {
 			toast.error(
-				i18n.isBangla
-					? 'রিফান্ড করা অর্ডারের পেমেন্ট স্ট্যাটাস পরিবর্তন করা যাবে না'
-					: 'Cannot change payment status of an already refunded order'
+				t('cannot_change_payment_status_of_an_already_refunde')
 			);
 			return;
 		}
@@ -330,28 +316,20 @@
 			if (res.success) {
 				toast.success(
 					nextStatus === 'paid'
-						? i18n.isBangla
-							? 'পেমেন্ট পরিশোধিত (Paid) হিসেবে চিহ্নিত হয়েছে'
-							: 'Payment marked as Paid'
-						: i18n.isBangla
-							? 'পেমেন্ট অপরিশোধিত (Unpaid) হিসেবে চিহ্নিত হয়েছে'
-							: 'Payment marked as Unpaid'
+						? t('payment_marked_as_paid')
+						: t('payment_marked_as_unpaid')
 				);
 				showPaymentModal = false;
 				await loadOrderDetail({ silent: true });
 			} else {
 				toast.error(
 					res.error ||
-						(i18n.isBangla
-							? 'পেমেন্ট স্ট্যাটাস আপডেট ব্যর্থ হয়েছে'
-							: 'Failed to update payment status')
+						(t('failed_to_update_payment_status'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'পেমেন্ট স্ট্যাটাস আপডেটে সমস্যা হয়েছে'
-					: 'Error updating payment status'
+				t('error_updating_payment_status')
 			);
 		} finally {
 			updatingPayment = false;
@@ -367,20 +345,18 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'কল স্ট্যাটাস ও নোট সংরক্ষিত হয়েছে!'
-						: 'Call status and staff notes saved!'
+					t('call_status_and_staff_notes_saved')
 				);
 				await loadOrderDetail({ silent: true });
 			} else {
 				toast.error(
 					res.error ||
-						(i18n.isBangla ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save call notes')
+						(t('failed_to_save_call_notes'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla ? 'সংরক্ষণের সময় সমস্যা হয়েছে' : 'Error saving call verification'
+				t('error_saving_call_verification')
 			);
 		} finally {
 			savingNotes = false;
@@ -407,12 +383,12 @@
 			} else {
 				toast.error(
 					res.error ||
-						(i18n.isBangla ? 'কুরিয়ার বুকিং ব্যর্থ হয়েছে' : 'Failed to book courier')
+						(t('failed_to_book_courier'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla ? 'কুরিয়ার বুকিং করতে সমস্যা হয়েছে' : 'Error booking courier'
+				t('error_booking_courier')
 			);
 		} finally {
 			bookingCourier = false;
@@ -546,10 +522,10 @@
 			</div>
 			<div>
 				<h2 class="text-base font-bold text-slate-900">
-					{i18n.isBangla ? 'অর্ডারটি খুঁজে পাওয়া যায়নি' : 'Order Not Found'}
+					{t('order_not_found_62')}
 				</h2>
 				<p class="text-xs text-slate-500 mt-1">
-					{i18n.isBangla ? 'অনুরোধকৃত অর্ডার আইডি সিস্টেমে নেই অথবা মুছে ফেলা হয়েছে।' : 'The requested order ID does not exist or has been removed.'}
+					{t('the_requested_order_id_does_not_exist_or_has_been')}
 				</p>
 				<p class="text-[11px] font-mono text-slate-400 mt-2 bg-slate-50 py-1 px-2.5 rounded-lg inline-block">
 					ID: {orderId}
@@ -562,14 +538,14 @@
 					class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
 				>
 					<RefreshCw class="w-3.5 h-3.5" />
-					<span>{i18n.isBangla ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
+					<span>{t('pm_retry')}</span>
 				</button>
 				<a
 					href="/admin/orders"
 					class="px-4 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
 				>
 					<ArrowLeft class="w-3.5 h-3.5" />
-					<span>{i18n.isBangla ? 'সব অর্ডার দেখুন' : 'All Orders'}</span>
+					<span>{t('admin_tab_all')}</span>
 				</a>
 			</div>
 		</div>

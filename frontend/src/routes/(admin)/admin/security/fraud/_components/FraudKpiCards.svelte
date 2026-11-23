@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { ShieldCheck, AlertTriangle, Eye, Flame, Activity } from 'lucide-svelte';
 
 	let { isBn, statusFilter = $bindable(), highRiskOnly = $bindable(), totalCount, openCount, investigatingCount, resolvedCount, highRiskCount, resetFilters } = $props();
@@ -15,7 +16,7 @@
 			: 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}"
 	>
 		<div class="flex items-center justify-between">
-			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "মোট অ্যালার্ট" : "Total Alerts"}</span>
+			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('total_alerts')}</span>
 			<span
 				class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300"
 			>
@@ -26,7 +27,7 @@
 			<span class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
 				{totalCount}
 			</span>
-			<span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "সব ফিল্টার রিসেট" : "Reset all filters"}</span>
+			<span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500">{t('reset_all_filters_72')}</span>
 		</div>
 	</button>
 
@@ -43,7 +44,7 @@
 			: 'border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-800'}"
 	>
 		<div class="flex items-center justify-between">
-			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "ওপেন / জরুরি" : "Open / Urgent"}</span>
+			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('open_urgent')}</span>
 			<span
 				class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center text-rose-600 dark:text-rose-400"
 			>
@@ -54,7 +55,7 @@
 			<span class="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400">
 				{openCount}
 			</span>
-			<span class="text-[11px] font-semibold text-rose-500 dark:text-rose-400">{isBn ? "তাৎক্ষণিক নজর" : "Needs attention"}</span>
+			<span class="text-[11px] font-semibold text-rose-500 dark:text-rose-400">{t('needs_attention')}</span>
 		</div>
 	</button>
 
@@ -71,7 +72,7 @@
 			: 'border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-800'}"
 	>
 		<div class="flex items-center justify-between">
-			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "তদন্তাধীন" : "Investigating"}</span>
+			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('investigating')}</span>
 			<span
 				class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center text-amber-600 dark:text-amber-400"
 			>
@@ -82,7 +83,7 @@
 			<span class="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
 				{investigatingCount}
 			</span>
-			<span class="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80">{isBn ? "যাচাই চলছে" : "In review"}</span>
+			<span class="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80">{t('in_review')}</span>
 		</div>
 	</button>
 
@@ -98,7 +99,7 @@
 			: 'border-slate-200/80 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-800'}"
 	>
 		<div class="flex items-center justify-between">
-			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{isBn ? "হাই-রিস্ক (৭০+)" : "High-Risk (70+)"}</span>
+			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('highrisk_70_73')}</span>
 			<span
 				class="w-8 h-8 rounded-xl bg-orange-50 dark:bg-orange-950/60 flex items-center justify-center text-orange-600 dark:text-orange-400"
 			>

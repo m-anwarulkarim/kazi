@@ -9,7 +9,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import {
 		CookingPot,
 		Clock,
@@ -93,7 +93,7 @@
 				menuCategories = res.data.map((cat) => ({
 					category_id: cat.id || cat.category_id,
 					category_name:
-						(i18n.isBangla ? cat.name_bn || cat.name : cat.name || cat.name_bn) || tr('Category', 'ক্যাটাগরি'),
+						(i18n.isBangla ? cat.name_bn || cat.name : cat.name || cat.name_bn) || t('comm_type_category'),
 					// eslint-disable-next-line @typescript-eslint/no-explicit-any
 					items: (cat.products || cat.items || []).map((p: any) => ({
 						id: p.id,
@@ -120,11 +120,11 @@
 			merchantStore.patch({ is_open: next === 'active', status: next });
 			toast.success(
 				next === 'active'
-					? tr('Store opened — accepting orders', 'রেস্তোরাঁ খোলা হয়েছে — অর্ডার গ্রহণ চালু')
-					: tr('Store closed — customers cannot order', 'রেস্তোরাঁ বন্ধ — গ্রাহক অর্ডার করতে পারবে না')
+					? t('store_opened_accepting_orders')
+					: t('store_closed_customers_cannot_order')
 			);
 		} catch (e) {
-			toast.error(errorText(e, tr('Could not change store status', 'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে')));
+			toast.error(errorText(e, t('could_not_change_store_status')));
 		} finally {
 			togglingOpen = false;
 		}
@@ -144,7 +144,7 @@
 				tr(`"${item.name}" marked ${next ? 'available' : 'unavailable'}`, `"${item.name}" ${next ? 'চালু' : 'বন্ধ'} করা হয়েছে`)
 			);
 		} catch (e) {
-			toast.error(errorText(e, tr('Failed to update item', 'আইটেম আপডেট ব্যর্থ হয়েছে')));
+			toast.error(errorText(e, t('failed_to_update_item')));
 		} finally {
 			togglingItemId = null;
 		}
@@ -199,7 +199,7 @@
 					</div>
 					<div class="pb-1 min-w-0">
 						<h1 class="text-base font-black text-slate-900 leading-tight">
-							{restaurant.name || tr('Merchant Store', 'মার্চেন্ট স্টোর')}
+							{restaurant.name || t('merchant_store')}
 						</h1>
 						<div class="flex items-center gap-2.5 mt-0.5 flex-wrap">
 							{#if restaurant.rating_avg > 0}
@@ -209,16 +209,16 @@
 								</span>
 							{/if}
 							{#if restaurant.total_orders > 0}
-								<span class="text-[11px] text-slate-400">{formatNumber(restaurant.total_orders)}+ {tr('orders', 'অর্ডার')}</span>
+								<span class="text-[11px] text-slate-400">{formatNumber(restaurant.total_orders)}+ {t('orders_count_badge')}</span>
 							{/if}
 							{#if restaurant.is_busy}
 								<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-									<Flame class="w-3 h-3" aria-hidden="true" />{tr('Rush mode: +15 min', 'রাশ মোড: +১৫ মিনিট')}
+									<Flame class="w-3 h-3" aria-hidden="true" />{t('rush_mode_15_min')}
 								</span>
 							{/if}
 							{#if restaurant.auto_accept_orders}
 								<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-									<Zap class="w-3 h-3" aria-hidden="true" />{tr('Auto-accept on', 'অটো-অ্যাকসেপ্ট চালু')}
+									<Zap class="w-3 h-3" aria-hidden="true" />{t('autoaccept_on')}
 								</span>
 							{/if}
 						</div>
@@ -228,10 +228,10 @@
 				<div class="flex items-center gap-3 sm:flex-shrink-0">
 					<div class="text-right hidden sm:block">
 						<div class="text-xs font-bold {restaurant.is_open ? 'text-emerald-700' : 'text-slate-500'}">
-							{restaurant.is_open ? tr('Accepting orders', 'অর্ডার গ্রহণ চালু') : tr('Orders paused', 'অর্ডার বন্ধ')}
+							{restaurant.is_open ? t('accepting_orders') : t('orders_paused')}
 						</div>
 						<div class="text-[11px] text-slate-400">
-							{restaurant.is_open ? tr('Customers can order now', 'গ্রাহকরা এখন অর্ডার করতে পারছেন') : tr('No new orders will come', 'নতুন অর্ডার আসবে না')}
+							{restaurant.is_open ? t('customers_can_order_now') : t('no_new_orders_will_come')}
 						</div>
 					</div>
 					<button
@@ -244,7 +244,7 @@
 							: 'bg-slate-200 hover:bg-slate-300 text-slate-700'}"
 					>
 						<Power class="w-4 h-4" />
-						{togglingOpen ? tr('Please wait…', 'অপেক্ষা করুন…') : restaurant.is_open ? tr('Open', 'খোলা') : tr('Closed', 'বন্ধ')}
+						{togglingOpen ? t('please_wait_1') : restaurant.is_open ? t('open') : t('closed')}
 					</button>
 				</div>
 			</div>
@@ -253,8 +253,8 @@
 				<div class="mx-5 mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2" role="alert">
 					<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
 					{restaurant.status === 'suspended'
-						? tr('Your store is suspended. Contact KAZI support to reopen it.', 'আপনার স্টোর সাময়িকভাবে স্থগিত। চালু করতে KAZI সাপোর্টে যোগাযোগ করুন।')
-						: tr('Your store is awaiting approval. You can open it once it is approved.', 'আপনার স্টোর অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর চালু করতে পারবেন।')}
+						? t('your_store_is_suspended_contact_kazi_support_to_re')
+						: t('your_store_is_awaiting_approval_you_can_open_it_on')}
 				</div>
 			{/if}
 		</div>
@@ -262,8 +262,8 @@
 		<div class="h-32 rounded-2xl bg-white border border-slate-200/80 animate-pulse"></div>
 	{:else}
 		<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-center justify-between gap-3" role="alert">
-			<span class="flex items-center gap-2"><WifiOff class="w-4 h-4" />{tr('Could not load your store profile.', 'স্টোরের তথ্য লোড করা যায়নি।')}</span>
-			<Button variant="outline" class="h-10 rounded-xl cursor-pointer" onclick={() => merchantStore.load(true)}>{tr('Retry', 'আবার চেষ্টা')}</Button>
+			<span class="flex items-center gap-2"><WifiOff class="w-4 h-4" />{t('could_not_load_your_store_profile')}</span>
+			<Button variant="outline" class="h-10 rounded-xl cursor-pointer" onclick={() => merchantStore.load(true)}>{t('pm_retry')}</Button>
 		</div>
 	{/if}
 
@@ -276,14 +276,14 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'PLACED' ? 'border-amber-400 ring-2 ring-amber-100 shadow-md' : 'border-slate-200/80 hover:border-amber-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('New orders', 'নতুন অর্ডার')}</span>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('new_orders_2')}</span>
 				<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Clock class="w-4 h-4" /></div>
 			</div>
 			<div class="text-3xl font-black text-amber-600 font-mono flex items-center gap-2">
 				{formatNumber(store.placed.length)}
 				{#if store.placed.length > 0}<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>{/if}
 			</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{tr('Needs your action', 'আপনার সিদ্ধান্ত দরকার')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">{t('needs_your_action')}</span>
 		</button>
 
 		<button
@@ -293,11 +293,11 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-slate-200/80 hover:border-purple-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('In the kitchen', 'কিচেনে')}</span>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('in_the_kitchen')}</span>
 				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><UtensilsCrossed class="w-4 h-4" /></div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{tr('Accepted and cooking', 'গৃহীত ও রান্না চলছে')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">{t('accepted_and_cooking')}</span>
 		</button>
 
 		<button
@@ -307,23 +307,23 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'READY' ? 'border-emerald-400 ring-2 ring-emerald-100 shadow-md' : 'border-slate-200/80 hover:border-emerald-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Ready', 'প্রস্তুত')}</span>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('ready')}</span>
 				<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 			</div>
 			<div class="text-3xl font-black text-emerald-600 font-mono">{formatNumber(store.ready.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{tr('Waiting for rider or customer', 'রাইডার বা গ্রাহকের অপেক্ষায়')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">{t('waiting_for_rider_or_customer')}</span>
 		</button>
 
 		{#if showMoney}
 			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-left" aria-busy={today.poller.loading}>
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr("Today's earnings", 'আজকের আয়')}</span>
+					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('todays_earnings')}</span>
 					<div class="w-8 h-8 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center"><Wallet class="w-4 h-4" /></div>
 				</div>
 				{#if today.data}
 					<div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatMoney(today.data.net_earnings_bdt)}</div>
 					<span class="text-[11px] text-slate-500 mt-1 block">
-						{tr('Net after commission', 'কমিশন বাদে নিট')} ·
+						{t('net_after_commission')} ·
 						{tr(`Gross ${formatMoney(today.data.gross_sales_bdt)}`, `মোট বিক্রি ${formatMoney(today.data.gross_sales_bdt)}`)}
 					</span>
 					<span class="text-[11px] text-slate-400 block">
@@ -332,12 +332,12 @@
 					</span>
 					{#if today.poller.failed}
 						<button type="button" onclick={() => today.refresh()} class="text-[11px] text-rose-600 font-bold underline mt-1 cursor-pointer">
-							{tr('Outdated — tap to retry', 'পুরনো তথ্য — আবার চেষ্টা করুন')}
+							{t('outdated_tap_to_retry')}
 						</button>
 					{/if}
 				{:else if today.poller.failed}
-					<p class="text-xs text-rose-600 font-semibold">{tr("Could not load today's numbers", 'আজকের হিসাব লোড হয়নি')}</p>
-					<button type="button" onclick={() => today.refresh()} class="text-[11px] font-bold underline text-[#5B4DFF] cursor-pointer min-h-8">{tr('Retry', 'আবার চেষ্টা')}</button>
+					<p class="text-xs text-rose-600 font-semibold">{t('could_not_load_todays_numbers')}</p>
+					<button type="button" onclick={() => today.refresh()} class="text-[11px] font-bold underline text-[#5B4DFF] cursor-pointer min-h-8">{t('pm_retry')}</button>
 				{:else}
 					<div class="h-8 w-28 bg-slate-100 rounded-lg animate-pulse"></div>
 					<div class="h-3 w-36 bg-slate-100 rounded mt-2 animate-pulse"></div>
@@ -346,11 +346,11 @@
 		{:else}
 			<div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-left">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('On the way', 'পথে আছে')}</span>
+					<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('on_the_way_3')}</span>
 					<div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 				<div class="text-3xl font-black text-cyan-700 font-mono">{formatNumber(store.onTheWay.length)}</div>
-				<span class="text-[11px] text-slate-400 mt-1 block">{tr('Rider has the food', 'রাইডার অর্ডার নিয়েছে')}</span>
+				<span class="text-[11px] text-slate-400 mt-1 block">{t('rider_has_the_food')}</span>
 			</div>
 		{/if}
 	</div>
@@ -360,7 +360,7 @@
 		<div class="flex items-center gap-3 flex-wrap">
 			<h2 class="text-base font-black text-slate-900 flex items-center gap-2">
 				<CookingPot class="w-5 h-5 text-[#5B4DFF]" />
-				{tr('Kitchen display', 'কিচেন ডিসপ্লে')}
+				{t('kitchen_display')}
 			</h2>
 			<Badge variant="outline" class="border-slate-200/80 text-slate-500 text-xs font-mono">
 				{tr(`${filtered.length} shown`, `${formatNumber(filtered.length)}টি দেখানো হচ্ছে`)}
@@ -377,7 +377,7 @@
 		<div class="flex items-center gap-2">
 			{#if activeTab !== 'ALL'}
 				<Button variant="outline" class="rounded-xl border-slate-200/80 h-10 gap-1.5 text-xs cursor-pointer" onclick={() => (activeTab = 'ALL')}>
-					<LayoutGrid class="w-3.5 h-3.5" />{tr('Show all active', 'সব সক্রিয় অর্ডার')}
+					<LayoutGrid class="w-3.5 h-3.5" />{t('show_all_active')}
 				</Button>
 			{/if}
 			<Button
@@ -385,10 +385,10 @@
 				class="rounded-xl border-slate-200/80 h-10 gap-1.5 text-xs cursor-pointer"
 				onclick={refreshAll}
 				disabled={poller.refreshing}
-				aria-label={tr('Refresh orders', 'অর্ডার রিফ্রেশ করুন')}
+				aria-label={t('refresh_orders')}
 			>
 				<RotateCw class="w-3.5 h-3.5 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				{tr('Refresh', 'রিফ্রেশ')}
+				{t('common.refresh')}
 			</Button>
 		</div>
 	</div>
@@ -397,20 +397,20 @@
 	{#if poller.loading && !poller.hasLoadedOnce}
 		<div class="py-20 text-center bg-white rounded-2xl border border-slate-200/80" role="status">
 			<div class="w-9 h-9 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{tr('Loading orders…', 'অর্ডার লোড হচ্ছে…')}</p>
+			<p class="text-xs font-semibold text-slate-500">{t('loading_orders_4')}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
 		<div class="p-10 rounded-2xl border border-rose-200 bg-rose-50 text-center space-y-3" role="alert">
 			<WifiOff class="w-9 h-9 text-rose-400 mx-auto" />
-			<p class="text-sm font-bold text-rose-700">{tr('Could not load orders', 'অর্ডার লোড করা যায়নি')}</p>
+			<p class="text-sm font-bold text-rose-700">{t('could_not_load_orders')}</p>
 			<p class="text-xs text-rose-600">{poller.errorMessage}</p>
-			<Button class="h-11 rounded-xl cursor-pointer" onclick={() => store.refresh(true)}>{tr('Try again', 'আবার চেষ্টা করুন')}</Button>
+			<Button class="h-11 rounded-xl cursor-pointer" onclick={() => store.refresh(true)}>{t('try_again')}</Button>
 		</div>
 	{:else if filtered.length === 0}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-2 shadow-xs">
 			<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{tr('No orders here right now', 'এই মুহূর্তে কোনো অর্ডার নেই')}</p>
-			<p class="text-xs text-slate-500">{tr('New orders appear here automatically.', 'নতুন অর্ডার নিজে থেকেই এখানে দেখা যাবে।')}</p>
+			<p class="text-sm font-bold text-slate-800">{t('no_orders_here_right_now')}</p>
+			<p class="text-xs text-slate-500">{t('new_orders_appear_here_automatically')}</p>
 			{#if activeTab !== 'ALL' && store.actionable.length > 0}
 				<Button variant="outline" class="mt-2 rounded-xl border-slate-200/80 text-xs h-10 cursor-pointer" onclick={() => (activeTab = 'ALL')}>
 					{tr(`View all active (${store.actionable.length})`, `সব সক্রিয় অর্ডার দেখুন (${formatNumber(store.actionable.length)})`)}
@@ -427,7 +427,7 @@
 
 	<!-- 4b. ON THE WAY (watch only) -->
 	{#if store.onTheWay.length > 0}
-		<section class="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-2" aria-label={tr('Orders on the way', 'পথে থাকা অর্ডার')}>
+		<section class="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-2" aria-label={t('orders_on_the_way')}>
 			<h3 class="text-xs font-black text-cyan-800 flex items-center gap-2">
 				<Bike class="w-4 h-4" />{tr(`On the way (${store.onTheWay.length})`, `পথে আছে (${formatNumber(store.onTheWay.length)})`)}
 			</h3>
@@ -461,7 +461,7 @@
 				<div class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
 				<div class="text-left">
 					<div class="text-sm font-black text-slate-900 flex items-center gap-2">
-						<span>{tr('Menu item availability', 'মেনু আইটেমের লভ্যতা')}</span>
+						<span>{t('menu_item_availability_5')}</span>
 						{#if unavailableCount > 0}
 							<Badge class="bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">
 								{tr(`${unavailableCount} off`, `${formatNumber(unavailableCount)}টি বন্ধ`)}
@@ -479,9 +479,9 @@
 		{#if showMenuSection}
 			<div class="border-t border-slate-100 p-5 space-y-5">
 				{#if menuLoading}
-					<p class="text-xs text-slate-500 text-center py-4">{tr('Loading…', 'লোড হচ্ছে…')}</p>
+					<p class="text-xs text-slate-500 text-center py-4">{t('loading_1')}</p>
 				{:else if menuCategories.length === 0}
-					<p class="text-xs text-slate-500 text-center py-4">{tr('No menu items added yet', 'এখনো কোনো মেনু আইটেম যোগ করা হয়নি')}</p>
+					<p class="text-xs text-slate-500 text-center py-4">{t('no_menu_items_added_yet')}</p>
 				{:else}
 					{#each menuCategories as cat (cat.category_id)}
 						<div class="space-y-2">

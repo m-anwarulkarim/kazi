@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -20,10 +21,10 @@
 					class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2"
 				>
 					<Zap class="w-4 h-4 text-rose-600 dark:text-rose-400" />
-					<span>{isBn ? '৫-রুল লাইভ ফ্রড স্কোর সিমুলেটর' : '5-Rule Live Fraud Score Simulator'}</span>
+					<span>{t('5rule_live_fraud_score_simulator')}</span>
 				</CardTitle>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn ? 'যেকোনো অর্ডারের ৫টি রিস্ক সিগন্যাল টেস্ট করুন এবং প্রয়োজনে সরাসরি অ্যালার্ট কিউতে সেভ করুন' : 'Test 5 risk signals for any order and directly save to alert queue if needed'}
+					{t('test_5_risk_signals_for_any_order_and_directly_sav')}
 				</p>
 			</div>
 
@@ -32,7 +33,7 @@
 				<span
 					class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 inline-flex items-center gap-1 mr-1"
 				>
-					<Sparkles class="w-3 h-3" /> {isBn ? "কুইক টেস্ট:" : "Quick Test:"}
+					<Sparkles class="w-3 h-3" /> {t('quick_test')}
 				</span>
 				{#each SIM_PRESETS as preset (preset.id)}
 					<button
@@ -59,8 +60,8 @@
 				class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 			>
 				<div class="flex items-center justify-between">
-					<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "১. অর্ডার মূল্য ও পেমেন্ট" : "1. Order Amount & Payment"}</span>
-					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "হাই-ভ্যালু COD" : "High-Value COD"}</span>
+					<span class="font-bold text-slate-700 dark:text-slate-200">{t('1_order_amount_payment')}</span>
+					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{t('highvalue_cod')}</span>
 				</div>
 				<div class="grid grid-cols-2 gap-2">
 					<div>
@@ -79,7 +80,7 @@
 					</div>
 					<div>
 						<label for="sim-payment" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-							{isBn ? 'পেমেন্ট মাধ্যম' : 'Payment Method'}
+							{t('payment')}
 						</label>
 						<select
 							id="sim-payment"
@@ -87,7 +88,7 @@
 							onchange={() => (activePreset = null)}
 							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 						>
-							<option value="cod">{isBn ? "COD (ক্যাশ অন ডেলিভারি)" : "COD (Cash on Delivery)"}</option>
+							<option value="cod">{t('cod_cash_on_delivery')}</option>
 							<option value="bkash">bKash</option>
 							<option value="nagad">Nagad</option>
 							<option value="card">Card</option>
@@ -102,8 +103,8 @@
 				class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 			>
 				<div class="flex items-center justify-between">
-					<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "২ ও ৩. ভেলোসিটি ও জিও" : "2 & 3. Velocity & Geo"}</span>
-					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "গতি ও অবস্থান" : "Speed & Location"}</span>
+					<span class="font-bold text-slate-700 dark:text-slate-200">{t('2_3_velocity_geo')}</span>
+					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{t('speed_location')}</span>
 				</div>
 				<div class="grid grid-cols-2 gap-2">
 					<div>
@@ -111,7 +112,7 @@
 							for="sim-velocity"
 							class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 						>
-							<Clock class="w-3 h-3" /> {isBn ? "১০ মি. অর্ডার" : "10m Orders"}
+							<Clock class="w-3 h-3" /> {t('10m_orders')}
 						</label>
 						<input
 							id="sim-velocity"
@@ -128,7 +129,7 @@
 							for="sim-geo"
 							class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 						>
-							<MapPin class="w-3 h-3" /> {isBn ? "জিও দূরত্ব (km)" : "Geo Distance (km)"}
+							<MapPin class="w-3 h-3" /> {t('geo_distance_km')}
 						</label>
 						<input
 							id="sim-geo"
@@ -148,8 +149,8 @@
 				class="p-3.5 rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5"
 			>
 				<div class="flex items-center justify-between">
-					<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "৪ ও ৫. কুপন ও নতুন ডিভাইস" : "4 & 5. Coupon & New Device"}</span>
-					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{isBn ? "অপব্যবহার ও ফিঙ্গারপ্রিন্ট" : "Abuse & Fingerprint"}</span>
+					<span class="font-bold text-slate-700 dark:text-slate-200">{t('4_5_coupon_new_device')}</span>
+					<span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{t('abuse_fingerprint')}</span>
 				</div>
 				<div class="grid grid-cols-2 gap-2 items-end">
 					<div>
@@ -157,7 +158,7 @@
 							for="sim-coupon"
 							class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1"
 						>
-							<Ticket class="w-3 h-3" /> {isBn ? "২৪ ঘণ্টায় কুপন চেষ্টা" : "24h Coupon Attempts"}
+							<Ticket class="w-3 h-3" /> {t('24h_coupon_attempts')}
 						</label>
 						<input
 							id="sim-coupon"
@@ -178,7 +179,7 @@
 							class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer select-none truncate"
 						>
 							<Smartphone class="w-3.5 h-3.5 shrink-0 {sim.new_device ? 'text-rose-500' : 'text-slate-400'}" />
-							<span>{sim.new_device ? (isBn ? 'নতুন ডিভাইস' : 'New Device') : (isBn ? 'পরিচিত' : 'Known')}</span>
+							<span>{sim.new_device ? (t('new_device')) : (t('known'))}</span>
 						</label>
 						<Switch
 							id="sim-new-device"
@@ -195,7 +196,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
 			<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 				<Info class="w-3.5 h-3.5 text-slate-400 shrink-0" />
-				<span>{isBn ? 'অপরিচিত নতুন ডিভাইস:' : 'Unknown New Device:'} <strong class="text-slate-700 dark:text-slate-200">{sim.new_device ? (isBn ? 'সক্রিয় (হ্যাঁ)' : 'Active (Yes)') : (isBn ? 'নিষ্ক্রিয় (না)' : 'Inactive (No)')}</strong></span>
+				<span>{t('unknown_new_device_74')} <strong class="text-slate-700 dark:text-slate-200">{sim.new_device ? (t('active_yes')) : (t('inactive_no'))}</strong></span>
 			</div>
 			<div class="flex items-center gap-2.5 flex-wrap">
 				<Button
@@ -206,10 +207,10 @@
 				>
 					{#if scoring}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						<span>{isBn ? 'যাচাই হচ্ছে...' : 'Checking...'}</span>
+						<span>{t('checking')}</span>
 					{:else}
 						<Zap class="w-3.5 h-3.5 mr-1.5" />
-						<span>{isBn ? 'স্কোর যাচাই করুন' : 'Check Score'}</span>
+						<span>{t('check_score')}</span>
 					{/if}
 				</Button>
 
@@ -222,10 +223,10 @@
 				>
 					{#if savingScoreAlert}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						<span>{isBn ? 'সেভ হচ্ছে...' : 'Saving...'}</span>
+						<span>{t('saving')}</span>
 					{:else}
 						<BookmarkPlus class="w-3.5 h-3.5 mr-1.5" />
-						<span>{isBn ? 'অ্যালার্ট হিসেবে সেভ করুন' : 'Save as Alert'}</span>
+						<span>{t('save_as_alert')}</span>
 					{/if}
 				</Button>
 			</div>
@@ -240,7 +241,7 @@
 					<div class="flex items-center gap-3 flex-wrap">
 						<div>
 							<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-								{isBn ? 'কম্পিউটেড রিস্ক স্কোর' : 'Computed Risk Score'}
+								{t('computed_risk_score')}
 							</div>
 							<div class="flex items-baseline gap-2 mt-0.5">
 								<span
@@ -261,19 +262,19 @@
 							<Badge
 								class="px-3 py-1 rounded-xl text-xs font-black bg-rose-600 text-white border-rose-600"
 							>
-								{isBn ? 'BLOCK · অটো-ব্লক সুপারিশ' : 'BLOCK · Auto-block Recommended'}
+								{t('block_autoblock_recommended')}
 							</Badge>
 						{:else if scoreResult.verdict === 'review'}
 							<Badge
 								class="px-3 py-1 rounded-xl text-xs font-black bg-amber-500 text-white border-amber-500"
 							>
-								{isBn ? 'REVIEW · ম্যানুয়াল যাচাই' : 'REVIEW · Manual Review'}
+								{t('review_manual_review')}
 							</Badge>
 						{:else}
 							<Badge
 								class="px-3 py-1 rounded-xl text-xs font-black bg-emerald-600 text-white border-emerald-600"
 							>
-								{isBn ? 'ALLOW · নিরাপদ অর্ডার' : 'ALLOW · Safe Order'}
+								{t('allow_safe_order')}
 							</Badge>
 						{/if}
 
@@ -282,13 +283,13 @@
 								variant="outline"
 								class="rounded-xl text-[11px] font-semibold border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50"
 							>
-								<CheckCircle2 class="w-3 h-3 mr-1" /> {isBn ? "অ্যালার্ট কিউতে সেভ হয়েছে" : "Saved to alert queue"}
+								<CheckCircle2 class="w-3 h-3 mr-1" /> {t('saved_to_alert_queue')}
 							</Badge>
 						{/if}
 					</div>
 
 					<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-						{isBn ? 'ব্লক থ্রেশহোল্ড:' : 'Block Threshold:'}
+						{t('block_threshold')}
 						<span class="font-mono font-black text-slate-800 dark:text-slate-200">
 							{blockThreshold}/100
 						</span>
@@ -309,13 +310,13 @@
 						<div
 							class="absolute top-0 bottom-0 w-0.5 bg-slate-900/70 dark:bg-white/80"
 							style="left: {Math.min(100, Math.max(0, blockThreshold))}%"
-							title="{isBn ? 'ব্লক থ্রেশহোল্ড:' : 'Block Threshold:'} {blockThreshold}"
+							title="{t('block_threshold')} {blockThreshold}"
 						></div>
 					</div>
 					<div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 dark:text-slate-500 font-mono">
-						<span>0 ({isBn ? 'নিরাপদ' : 'Safe'})</span>
-						<span>45 ({isBn ? 'রিভিউ' : 'Review'})</span>
-						<span>{blockThreshold} ({isBn ? 'ব্লক থ্রেশহোল্ড' : 'Block Threshold'})</span>
+						<span>0 ({t('safe')})</span>
+						<span>45 ({t('review')})</span>
+						<span>{blockThreshold} ({t('block_threshold_75')})</span>
 						<span>100</span>
 					</div>
 				</div>
@@ -323,7 +324,7 @@
 				<!-- 5-Rule Breakdown Pills -->
 				<div class="space-y-2">
 					<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-						{isBn ? '৫-রুল বিশ্লেষণ (Rule Breakdown):' : '5-Rule Breakdown:'}
+						{t('5rule_breakdown')}
 					</div>
 					<div class="flex flex-wrap gap-2">
 						{#each breakdownItems as item (item.rule)}
@@ -354,7 +355,7 @@
 					<div
 						class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 rounded-xl px-3.5 py-2.5"
 					>
-						<span class="font-bold text-slate-700 dark:text-slate-200">{isBn ? "চিহ্নিত কারণসমূহ:" : "Triggered Reasons:"}</span>
+						<span class="font-bold text-slate-700 dark:text-slate-200">{t('triggered_reasons')}</span>
 						<span class="ml-1.5">{scoreResult.reasons.join(' · ')}</span>
 					</div>
 				{/if}

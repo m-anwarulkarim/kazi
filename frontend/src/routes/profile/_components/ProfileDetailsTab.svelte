@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Button } from "$lib/components/ui/button/index.js";
   import { Check, Edit3, RefreshCw, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -35,10 +36,10 @@
 		<div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
 			<div>
 				<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-					{isBn ? 'ব্যক্তিগত তথ্য ও নিরাপত্তা' : 'Personal Information & Security'}
+					{t('personal_information_security')}
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn ? 'আপনার নাম ও যোগাযোগ বিবরণী সবসময় হালনাগাদ রাখুন।' : 'Keep your name and contact details up-to-date.'}
+					{t('keep_your_name_and_contact_details_uptodate')}
 				</p>
 			</div>
 			<Button
@@ -49,10 +50,10 @@
 			>
 				{#if isEditingProfile}
 					<X class="w-3.5 h-3.5" />
-					<span>{isBn ? 'বাতিল' : 'Cancel'}</span>
+					<span>{t('cancel')}</span>
 				{:else}
 					<Edit3 class="w-3.5 h-3.5" />
-					<span>{isBn ? 'এডিট করুন' : 'Edit Profile'}</span>
+					<span>{t('edit_profile')}</span>
 				{/if}
 			</Button>
 		</div>
@@ -60,38 +61,38 @@
 		<form onsubmit={(e) => { e.preventDefault(); handleSaveProfile(); }} class="space-y-4">
 			<div>
 				<label for="prof-fullname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-					{isBn ? 'পুরো নাম' : 'Full Name'}
+					{t('full_name')}
 				</label>
 				{#if isEditingProfile}
 					<input
 						id="prof-fullname"
 						type="text"
 						bind:value={editFullName}
-						placeholder={isBn ? "আপনার পুরো নাম" : "Your full name"}
+						placeholder={t('your_full_name')}
 						class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 					/>
 				{:else}
 					<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-semibold">
-						{profile?.full_name || (isBn ? 'ইউজার' : 'User')}
+						{profile?.full_name || (t('user'))}
 					</div>
 				{/if}
 			</div>
 
 			<div>
 				<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-					{isBn ? 'ফোন নম্বর (প্রাইমারি লগইন আইডি)' : 'Phone Number (Primary Login ID)'}
+					{t('phone_number_primary_login_id')}
 				</label>
 				<div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
 					<span>{profile?.phone || '—'}</span>
 					<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-						{isBn ? 'ভেরিফায়েড' : 'Verified'}
+						{t('verified')}
 					</span>
 				</div>
 			</div>
 
 			<div>
 				<label for="prof-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-					{isBn ? 'ইমেইল ঠিকানা' : 'Email Address'}
+					{t('email_address')}
 				</label>
 				{#if isEditingProfile}
 					<input
@@ -117,10 +118,10 @@
 					>
 						{#if savingProfile}
 							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-							<span>{isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...'}</span>
+							<span>{t('saving')}</span>
 						{:else}
 							<Check class="w-3.5 h-3.5" />
-							<span>{isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes'}</span>
+							<span>{t('save_changes')}</span>
 						{/if}
 					</Button>
 				</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowRight } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -26,7 +27,7 @@
 							onclick={() => handleSearchSubmit()}
 							class="py-1.5 px-3 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] font-black text-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer shadow-xs"
 						>
-							<span>{i18n.isBangla ? 'সব ফলাফল দেখুন' : 'View All'}</span>
+							<span>{t('view_all')}</span>
 							<ArrowRight class="w-3.5 h-3.5" />
 						</button>
 					</div>

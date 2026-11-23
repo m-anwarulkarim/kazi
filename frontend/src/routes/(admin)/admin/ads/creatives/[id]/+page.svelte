@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -35,7 +35,7 @@
 			const data = res?.data || res;
 			if (data) ad = data;
 		} catch (err: any) {
-			toast.error(isBn ? 'বিজ্ঞাপন লোড করা যায়নি' : 'Failed to load ad creative');
+			toast.error(t('failed_to_load_ad_creative'));
 		} finally {
 			loading = false;
 		}
@@ -71,7 +71,7 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h1 class="text-2xl font-black text-slate-900 tracking-tight">
-						{ad?.name || (isBn ? 'বিজ্ঞাপন ক্রিয়েটিভ প্রিভিউ' : 'Creative Preview & Stats')}
+						{ad?.name || (t('creative_preview_stats'))}
 					</h1>
 					{#if ad}
 						<Badge class="text-[10px] font-black uppercase {ad.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700'}">
@@ -80,7 +80,7 @@
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{isBn ? 'লেভেল ৩ ক্রিয়েটিভ ডিজাইন, টেক্সট, মিডিয়া ও লাইভ ফোন সিমুলেটর প্রিভিউ' : 'Level 3 Creative visual media, live mobile mockup & metrics'}
+					{t('level_3_creative_visual_media_live_mobile_mockup_m')}
 				</p>
 			</div>
 		</div>
@@ -95,10 +95,10 @@
 				>
 					{#if ad.status === 'active'}
 						<Pause class="w-3.5 h-3.5 text-slate-600" />
-						{isBn ? 'পজ করুন' : 'Pause'}
+						{t('mads_btn_pause')}
 					{:else}
 						<Play class="w-3.5 h-3.5 text-emerald-600 fill-emerald-600" />
-						{isBn ? 'চালু করুন' : 'Resume'}
+						{t('mads_btn_resume')}
 					{/if}
 				</Button>
 
@@ -107,7 +107,7 @@
 					class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
 				>
 					<Pencil class="w-3.5 h-3.5" />
-					{isBn ? 'ক্রিয়েটিভ এডিট' : 'Edit Creative'}
+					{t('edit_creative')}
 				</a>
 			</div>
 		{/if}
@@ -115,7 +115,7 @@
 
 	{#if loading}
 		<div class="py-16 text-center text-slate-400 font-medium">
-			{isBn ? 'লোড হচ্ছে...' : 'Loading creative...'}
+			{t('loading_creative')}
 		</div>
 	{:else if ad}
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -125,20 +125,20 @@
 				<div class="grid grid-cols-3 gap-3.5">
 					<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 						<CardContent class="p-4">
-							<div class="text-[11px] font-bold text-slate-500 uppercase">{isBn ? 'ইমপ্রেশন' : 'Impressions'}</div>
+							<div class="text-[11px] font-bold text-slate-500 uppercase">{t('impressions')}</div>
 							<div class="text-2xl font-black text-slate-900 mt-1 font-mono">{formatNumber(ad.impressions || 0)}</div>
 						</CardContent>
 					</Card>
 					<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 						<CardContent class="p-4">
-							<div class="text-[11px] font-bold text-slate-500 uppercase">{isBn ? 'ক্লিক ও CTR' : 'Clicks & CTR'}</div>
+							<div class="text-[11px] font-bold text-slate-500 uppercase">{t('clicks_ctr')}</div>
 							<div class="text-2xl font-black text-amber-600 mt-1 font-mono">{formatNumber(ad.clicks || 0)}</div>
 							<div class="text-[11px] text-amber-600 font-bold mt-0.5">CTR: {(ad.ctr_pct || 0).toFixed(2)}%</div>
 						</CardContent>
 					</Card>
 					<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 						<CardContent class="p-4">
-							<div class="text-[11px] font-bold text-slate-500 uppercase">{isBn ? 'কনভার্সন' : 'Orders'}</div>
+							<div class="text-[11px] font-bold text-slate-500 uppercase">{t('orders')}</div>
 							<div class="text-2xl font-black text-purple-600 mt-1 font-mono">{formatNumber(ad.conversions || 0)}</div>
 						</CardContent>
 					</Card>
@@ -146,30 +146,30 @@
 
 				<!-- Hierarchy Card -->
 				<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white p-6 space-y-4">
-					<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{isBn ? 'হায়ারার্কি ও প্লেসমেন্ট' : 'Ad Hierarchy & Parent Info'}</h3>
+					<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{t('ad_hierarchy_parent_info')}</h3>
 					<div class="space-y-3 text-xs">
 						<div class="flex items-center justify-between pb-2 border-b border-slate-100">
-							<span class="text-slate-500">{isBn ? 'মার্চেন্ট / ব্র্যান্ড' : 'Merchant'}</span>
+							<span class="text-slate-500">{t('comm_type_merchant')}</span>
 							<span class="font-bold text-slate-900">{ad.merchant_name || 'KAZI SuperApp'}</span>
 						</div>
 						<div class="flex items-center justify-between pb-2 border-b border-slate-100">
-							<span class="text-slate-500">{isBn ? 'মূল ক্যাম্পেইন' : 'Parent Campaign'}</span>
+							<span class="text-slate-500">{t('parent_campaign')}</span>
 							<a href="/admin/ads/campaigns/{ad.campaign_id}" class="font-bold text-indigo-600 hover:underline">
 								{ad.campaign_name || 'View Campaign'}
 							</a>
 						</div>
 						<div class="flex items-center justify-between pb-2 border-b border-slate-100">
-							<span class="text-slate-500">{isBn ? 'অ্যাড সেট' : 'Parent Ad Set'}</span>
+							<span class="text-slate-500">{t('parent_ad_set')}</span>
 							<a href="/admin/ads/ad-sets/{ad.ad_set_id}" class="font-bold text-indigo-600 hover:underline">
 								{ad.ad_set_name || 'View Ad Set'}
 							</a>
 						</div>
 						<div class="flex items-center justify-between pb-2 border-b border-slate-100">
-							<span class="text-slate-500">{isBn ? 'ফরম্যাট' : 'Format'}</span>
+							<span class="text-slate-500">{t('format')}</span>
 							<span class="font-mono font-bold uppercase text-slate-700">{ad.format}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-slate-500">{isBn ? 'ডেসটিনেশন লিঙ্ক' : 'CTA Link'}</span>
+							<span class="text-slate-500">{t('cta_link')}</span>
 							<span class="font-mono font-semibold text-slate-800">{ad.cta_link || '/food'}</span>
 						</div>
 					</div>
@@ -202,7 +202,7 @@
 									<img src={ad.media_url} alt="" class="w-full h-40 object-cover" />
 								{:else}
 									<div class="w-full h-36 bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center text-indigo-400 font-bold text-xs">
-										{isBn ? 'কোনো ছবি নেই' : 'No Media Uploaded'}
+										{t('no_media_uploaded')}
 									</div>
 								{/if}
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Wallet, Clock, CheckCircle2, History, AlertTriangle, Copy, Check, Ban, Landmark } from 'lucide-svelte';
@@ -22,7 +22,7 @@
 			</span>
 			<div>
 				<h2 class="text-base font-black text-slate-900 dark:text-white">
-					{i18n.isBangla ? 'ক্যাশআউট ইতিহাস' : 'Cashout History'}
+					{t('cashout_history')}
 				</h2>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
 					{i18n.isBangla
@@ -67,23 +67,17 @@
 				<Landmark class="w-7 h-7" />
 			</div>
 			<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-				{i18n.isBangla
-					? 'এখনো কোনো ক্যাশআউট করা হয়নি'
-					: 'No cashout requests yet'}
+				{t('no_cashout_requests_yet')}
 			</p>
 			<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-				{i18n.isBangla
-					? 'উপরের ফর্ম ব্যবহার করে আপনার প্রথম ইনস্ট্যান্ট ক্যাশআউট রিকোয়েস্ট জমা দিন।'
-					: 'Use the form above to make your first instant cashout request.'}
+				{t('use_the_form_above_to_make_your_first_instant_cash')}
 			</p>
 		</div>
 	{:else if filteredHistory.length === 0}
 		<div class="py-12 px-6 text-center space-y-3">
 			<History class="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
 			<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-				{i18n.isBangla
-					? 'এই স্ট্যাটাসে কোনো ক্যাশআউট পাওয়া যায়নি'
-					: 'No cashouts match this status filter'}
+				{t('no_cashouts_match_this_status_filter')}
 			</p>
 			<Button
 				variant="outline"
@@ -91,7 +85,7 @@
 				onclick={() => (statusFilter = 'all')}
 				class="rounded-xl text-xs font-bold cursor-pointer dark:border-slate-700"
 			>
-				{i18n.isBangla ? 'সব দেখুন' : 'Show All'}
+				{t('show_all')}
 			</Button>
 		</div>
 	{:else}
@@ -128,7 +122,7 @@
 							>
 								{#if req.method.toLowerCase() === 'wallet'}
 									<span class="font-semibold text-[#5B4DFF] dark:text-violet-400">
-										{i18n.isBangla ? 'কাজী ওয়ালেট (তাৎক্ষণিক)' : 'KAZI Wallet (Instant)'}
+										{t('kazi_wallet_instant')}
 									</span>
 								{:else}
 									{#if req.account_number}
@@ -149,13 +143,13 @@
 							>
 								<span class="inline-flex items-center gap-1">
 									<Clock class="w-3 h-3" />
-									{i18n.isBangla ? 'অনুরোধ:' : 'Requested:'}
+									{t('requested_112')}
 									{formatDateTime(req.created_at)}
 								</span>
 								{#if req.processed_at}
 									<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
 										<CheckCircle2 class="w-3 h-3" />
-										{i18n.isBangla ? 'প্রসেসড:' : 'Processed:'}
+										{t('processed')}
 										{formatDateTime(req.processed_at)}
 									</span>
 								{/if}
@@ -170,8 +164,8 @@
 										<button
 											type="button"
 											onclick={() => copyReference(req.reference_id!, req.id)}
-											aria-label={i18n.isBangla ? 'TrxID কপি করুন' : 'Copy TrxID'}
-											title={i18n.isBangla ? 'TrxID কপি করুন' : 'Copy TrxID'}
+											aria-label={t('copy_trxid')}
+											title={t('copy_trxid')}
 											class="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-500/25 transition-colors cursor-pointer"
 										>
 											{#if copiedId === req.id}
@@ -192,12 +186,8 @@
 									<span>
 										<strong>
 											{req.status === 'cancelled'
-												? i18n.isBangla
-													? 'বাতিলের কারণ:'
-													: 'Reason:'
-												: i18n.isBangla
-													? 'ব্যর্থতার কারণ:'
-													: 'Failure Reason:'}
+												? t('reason')
+												: t('failure_reason')}
 										</strong>
 										{req.failure_reason}
 									</span>
@@ -215,7 +205,7 @@
 								class="rounded-xl text-xs font-bold border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
 							>
 								<Ban class="w-3.5 h-3.5 mr-1.5" />
-								<span>{i18n.isBangla ? 'বাতিল করুন' : 'Cancel'}</span>
+								<span>{t('cancel')}</span>
 							</Button>
 						</div>
 					{/if}

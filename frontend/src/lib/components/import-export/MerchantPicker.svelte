@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { searchMerchants, type MerchantOption } from '$lib/import-export/api';
 	import { Search, Store, X, Loader2 } from 'lucide-svelte';
 
@@ -81,7 +81,7 @@
 				type="button"
 				onclick={clear}
 				class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF]"
-				aria-label={bn ? 'স্টোর বদলান' : 'Change store'}
+				aria-label={t('change_store')}
 			>
 				<X class="h-3.5 w-3.5" aria-hidden="true" />
 			</button>
@@ -95,14 +95,14 @@
 				bind:value={q}
 				oninput={onInput}
 				onfocus={openList}
-				placeholder={bn ? 'স্টোরের নাম খুঁজুন…' : 'Search a store by name…'}
+				placeholder={t('search_a_store_by_name')}
 				autocomplete="off"
 				class="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm focus:border-[#5B4DFF] focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 dark:border-slate-700 dark:bg-slate-900"
 			/>
 			{#if loading}<Loader2 class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" aria-hidden="true" />{/if}
 		</div>
 		{#if open}
-			<button type="button" class="fixed inset-0 z-30 cursor-default" tabindex="-1" aria-label={bn ? 'বন্ধ করুন' : 'Close'} onclick={() => (open = false)}></button>
+			<button type="button" class="fixed inset-0 z-30 cursor-default" tabindex="-1" aria-label={t('pm_close')} onclick={() => (open = false)}></button>
 			<ul class="absolute z-40 mt-1.5 max-h-60 w-full overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
 				{#each options as o (o.id)}
 					<li>
@@ -112,7 +112,7 @@
 						</button>
 					</li>
 				{:else}
-					<li class="px-3 py-3 text-xs text-slate-500">{loading ? (bn ? 'খোঁজা হচ্ছে…' : 'Searching…') : bn ? 'কোনো স্টোর পাওয়া যায়নি' : 'No store found'}</li>
+					<li class="px-3 py-3 text-xs text-slate-500">{loading ? (t('searching_7')) : t('no_store_found')}</li>
 				{/each}
 			</ul>
 		{/if}

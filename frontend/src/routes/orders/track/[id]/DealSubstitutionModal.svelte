@@ -22,7 +22,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
-	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 
 	interface SubstitutionData {
 		id: string;
@@ -147,17 +147,15 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'অফারটি সফলভাবে গ্রহণ করা হয়েছে! বিল সমন্বয় করা হয়েছে।'
-						: 'Offer accepted! Your bill has been updated.'
+					t('offer_accepted_your_bill_has_been_updated')
 				);
 				open = false;
 				onActionCompleted();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'অফার গ্রহণ করা যায়নি' : 'Could not accept offer'));
+				toast.error(res.error || (t('could_not_accept_offer')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (i18n.isBangla ? 'অপারেশন ব্যর্থ হয়েছে' : 'Operation failed'));
+			toast.error(e?.message || (t('operation_failed')));
 		} finally {
 			busy = false;
 			actionKind = null;
@@ -167,7 +165,7 @@
 	// 2. Submit Custom Alternative
 	async function handleSendCustomProposal() {
 		if (!selectedCustomProductId) {
-			toast.error(i18n.isBangla ? 'অনুগ্রহ করে একটি বিকল্প পণ্য নির্বাচন করুন' : 'Please select an item');
+			toast.error(t('please_select_an_item'));
 			return;
 		}
 		busy = true;
@@ -180,17 +178,15 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'আপনার পছন্দের বিকল্প পণ্যটি মার্চেন্টকে পাঠানো হয়েছে!'
-						: 'Your preferred alternative sent to merchant!'
+					t('your_preferred_alternative_sent_to_merchant')
 				);
 				open = false;
 				onActionCompleted();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'কাউন্টার অফার ব্যর্থ হয়েছে' : 'Could not send counter offer'));
+				toast.error(res.error || (t('could_not_send_counter_offer')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (i18n.isBangla ? 'অপারেশন ব্যর্থ হয়েছে' : 'Operation failed'));
+			toast.error(e?.message || (t('operation_failed')));
 		} finally {
 			busy = false;
 			actionKind = null;
@@ -199,9 +195,7 @@
 
 	// 3. Remove Item Only (Skip replacement)
 	async function handleRemoveItem() {
-		const confirmMsg = i18n.isBangla
-			? 'আপনি কি নিশ্চিত যে বিকল্প না নিয়ে শুধু এই আইটেমটি বাদ দিয়ে বাকি অর্ডার পেতে চান? টাকা স্বয়ংক্রিয়ভাবে ওয়ালেটে রিফান্ড হবে।'
-			: 'Are you sure you want to skip this item? The amount will be refunded to your wallet.';
+		const confirmMsg = t('are_you_sure_you_want_to_skip_this_item_the_amount');
 		if (!confirm(confirmMsg)) return;
 
 		busy = true;
@@ -212,17 +206,15 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'আইটেমটি বাদ দেওয়া হয়েছে এবং বাকি অর্ডার কনফার্ম করা হয়েছে।'
-						: 'Item skipped and remaining order confirmed.'
+					t('item_skipped_and_remaining_order_confirmed')
 				);
 				open = false;
 				onActionCompleted();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'আইটেম বাদ দেওয়া যায়নি' : 'Could not remove item'));
+				toast.error(res.error || (t('could_not_remove_item')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (i18n.isBangla ? 'অপারেশন ব্যর্থ হয়েছে' : 'Operation failed'));
+			toast.error(e?.message || (t('operation_failed')));
 		} finally {
 			busy = false;
 			actionKind = null;
@@ -262,11 +254,11 @@
 					<div>
 						<div class="flex items-center gap-2">
 							<h3 class="text-base sm:text-lg font-black tracking-tight">
-								{i18n.isBangla ? 'মার্চেন্টের বিশেষ বিকল্প অফার!' : "Merchant's Tempting Deal Offer!"}
+								{t('merchants_tempting_deal_offer')}
 							</h3>
 						</div>
 						<p class="text-xs text-purple-100 mt-0.5">
-							{i18n.isBangla ? 'অনুপস্থিত পণ্যের বদলে আকর্ষণীয় ছাড়ে অফার' : 'Special discount for out of stock item'}
+							{t('special_discount_for_out_of_stock_item')}
 						</p>
 					</div>
 				</div>
@@ -287,15 +279,15 @@
 						<div>
 							<div class="flex items-center justify-between mb-2">
 								<span class="text-[11px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-									❌ {i18n.isBangla ? 'অনুপলব্ধ আইটেম' : 'Unavailable Item'}
+									❌ {t('unavailable_item')}
 								</span>
 							</div>
 							<h4 class="text-sm font-black text-slate-800 dark:text-slate-200 line-through opacity-80">
-								{originalItemName || (i18n.isBangla ? 'অর্ডারকৃত আইটেম' : 'Ordered Item')}
+								{originalItemName || (t('ordered_item'))}
 							</h4>
 						</div>
 						<div class="mt-4 pt-3 border-t border-rose-200/60 dark:border-rose-900/40 text-xs text-rose-700 dark:text-rose-300 font-mono font-bold">
-							{i18n.isBangla ? 'মূল দাম' : 'Price'}: ৳{formatNumber(substitution.original_price)}
+							{t('price')}: ৳{formatNumber(substitution.original_price)}
 						</div>
 					</div>
 
@@ -305,11 +297,11 @@
 							<div class="flex items-center justify-between mb-2">
 								<span class="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
 									<Sparkles class="w-3.5 h-3.5 text-amber-500" />
-									{i18n.isBangla ? 'প্রস্তাবিত বিকল্প' : 'Proposed Deal'}
+									{t('proposed_deal')}
 								</span>
 								{#if savings > 0}
 									<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white animate-pulse">
-										৳{formatNumber(savings)} {i18n.isBangla ? 'ছাড়!' : 'OFF!'}
+										৳{formatNumber(savings)} {t('off_152')}
 									</span>
 								{/if}
 							</div>
@@ -335,7 +327,7 @@
 						<MessageSquareQuote class="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
 						<div>
 							<div class="text-[11px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider mb-1">
-								{i18n.isBangla ? 'মার্চেন্টের বার্তা' : "Merchant's Note"}
+								{t('merchants_note')}
 							</div>
 							<p class="text-xs font-semibold text-slate-700 dark:text-slate-300 italic leading-relaxed">
 								"{substitution.merchant_note}"
@@ -350,27 +342,27 @@
 						<div class="flex items-center justify-between">
 							<span class="text-xs font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-1.5">
 								<SlidersHorizontal class="w-4 h-4 text-indigo-600" />
-								{i18n.isBangla ? 'মেনু থেকে আপনার পছন্দের আইটেম বেছে নিন' : 'Pick an item from the menu'}
+								{t('pick_an_item_from_the_menu')}
 							</span>
 							<button
 								type="button"
 								onclick={() => (showCustomizeView = false)}
 								class="text-xs text-slate-500 hover:text-slate-800 font-bold"
 							>
-								{i18n.isBangla ? 'লুকান' : 'Hide'}
+								{t('pm_hide')}
 							</button>
 						</div>
 
 						<Input
 							type="text"
 							bind:value={menuSearch}
-							placeholder={i18n.isBangla ? 'মেনু আইটেম দিয়ে খুঁজুন…' : 'Search menu items…'}
+							placeholder={t('search_menu_items')}
 							class="h-8 text-xs bg-white rounded-xl"
 						/>
 
 						{#if loadingMenu}
 							<div class="p-6 text-center text-xs text-slate-400">
-								{i18n.isBangla ? 'মেনু লোড হচ্ছে…' : 'Loading menu…'}
+								{t('loading_menu')}
 							</div>
 						{:else}
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto p-1 border rounded-xl bg-white/70 dark:bg-slate-900/70">
@@ -401,7 +393,7 @@
 						<Textarea
 							rows={1}
 							bind:value={customerNote}
-							placeholder={i18n.isBangla ? 'মার্চেন্টের জন্য কোনো বিশেষ নির্দেশনা থাকলে লিখুন…' : 'Special notes for merchant…'}
+							placeholder={t('special_notes_for_merchant')}
 							class="text-xs bg-white rounded-xl"
 						/>
 
@@ -412,8 +404,8 @@
 							onclick={handleSendCustomProposal}
 						>
 							{busy && actionKind === 'customize'
-								? (i18n.isBangla ? 'পাঠানো হচ্ছে…' : 'Sending…')
-								: (i18n.isBangla ? 'এই পণ্যটি দিতে অনুরোধ পাঠান' : 'Propose this alternative')}
+								? (t('sending_153'))
+								: (t('propose_this_alternative'))}
 						</Button>
 					</div>
 				{/if}
@@ -430,7 +422,7 @@
 				>
 					<CheckCircle2 class="w-5 h-5" />
 					{busy && actionKind === 'accept'
-						? (i18n.isBangla ? 'অফার গ্রহণ করা হচ্ছে…' : 'Accepting deal…')
+						? (t('accepting_deal'))
 						: (i18n.isBangla ? `অফারটি গ্রহণ করুন (৳${formatNumber(substitution.offer_price)})` : `Accept Deal (৳${formatNumber(substitution.offer_price)})`)}
 				</Button>
 
@@ -446,8 +438,8 @@
 					>
 						<SlidersHorizontal class="w-4 h-4" />
 						{showCustomizeView
-							? (i18n.isBangla ? 'পছন্দ বন্ধ করুন' : 'Close Picker')
-							: (i18n.isBangla ? 'পছন্দের আইটেম বাছুন' : 'Pick Other Item')}
+							? (t('close_picker'))
+							: (t('pick_other_item'))}
 					</Button>
 
 					<!-- ⚪ Skip Item Only -->
@@ -460,8 +452,8 @@
 					>
 						<Trash2 class="w-4 h-4 text-slate-400" />
 						{busy && actionKind === 'remove'
-							? (i18n.isBangla ? 'বাদ দেওয়া হচ্ছে…' : 'Skipping…')
-							: (i18n.isBangla ? 'আইটেমটি বাদ দিন' : 'Skip Item')}
+							? (t('skipping'))
+							: (t('skip_item'))}
 					</Button>
 				</div>
 
@@ -472,7 +464,7 @@
 						onclick={onCancelWholeOrder}
 						class="text-[11px] text-center text-slate-400 hover:text-rose-500 font-bold underline transition-colors cursor-pointer mt-1"
 					>
-						{i18n.isBangla ? 'সম্পূর্ণ অর্ডার বাতিল করতে চান? (১০০% রিফান্ড)' : 'Cancel entire order instead? (100% Refund)'}
+						{t('cancel_entire_order_instead_100_refund')}
 					</button>
 				{/if}
 			</div>

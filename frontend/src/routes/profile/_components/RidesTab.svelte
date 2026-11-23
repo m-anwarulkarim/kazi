@@ -2,7 +2,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Bike, Car, ChevronRight, History, MapPin, Navigation, RotateCcw, ShieldCheck, Star, User } from "lucide-svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t} from "$lib/i18n/index.svelte.js";
   import { api } from "$lib/api";
   import { toast } from "svelte-sonner";
   import { toBengaliNum } from "../_lib/profile-data";
@@ -38,24 +38,24 @@
 
   function statusLabel(status: string): string {
     switch (status) {
-      case 'completed': return isBn ? 'ট্রিপ সম্পন্ন' : 'Completed';
-      case 'cancelled': return isBn ? 'বাতিল' : 'Cancelled';
-      case 'in_progress': return isBn ? 'চলমান ট্রিপ' : 'In Progress';
-      case 'picked_up': return isBn ? 'যাত্রী নিয়ে রওনা' : 'On Trip';
-      case 'arrived': return isBn ? 'ড্রাইভার উপস্থিত' : 'Driver Arrived';
-      case 'accepted': return isBn ? 'ড্রাইভার পথে' : 'Driver Assigned';
-      case 'pending': return isBn ? 'রাইডার খোঁজা হচ্ছে' : 'Searching';
+      case 'completed': return t('ref_tab_completed');
+      case 'cancelled': return t('cancelled');
+      case 'in_progress': return t('in_progress');
+      case 'picked_up': return t('on_trip');
+      case 'arrived': return t('driver_arrived');
+      case 'accepted': return t('driver_assigned');
+      case 'pending': return t('searching');
       default: return status;
     }
   }
 
   function vehicleLabel(type: string): string {
-    const t = (type || '').toLowerCase();
-    if (t.includes('bike')) return isBn ? 'বাইক এক্সপ্রেস' : 'Bike Express';
-    if (t.includes('comfort')) return isBn ? 'কমফোর্ট এসি কার' : 'Comfort AC';
-    if (t.includes('executive')) return isBn ? 'এক্সিকিউটিভ প্রিমিয়ার' : 'Executive';
-    if (t.includes('max')) return isBn ? 'ম্যাক্স ৭-সিটার' : 'Max 7-Seater';
-    return type?.toUpperCase() || (isBn ? 'রাইড' : 'Ride');
+    const vt = (type || '').toLowerCase();
+    if (vt.includes('bike')) return t('bike_express');
+    if (vt.includes('comfort')) return t('comfort_ac');
+    if (vt.includes('executive')) return t('executive');
+    if (vt.includes('max')) return t('max_7seater');
+    return type?.toUpperCase() || t('ride');
   }
 
   function vehicleIcon(type: string) {
@@ -66,10 +66,10 @@
 
   function paymentLabel(method?: string): string {
     const m = (method || 'cash').toLowerCase();
-    if (m === 'wallet') return isBn ? 'কাজী ওয়ালেট' : 'Kazi Wallet';
-    if (m === 'bkash') return isBn ? 'বিকাশ' : 'bKash';
-    if (m === 'card') return isBn ? 'কার্ড' : 'Card';
-    return isBn ? 'ক্যাশ অন ড্রপঅফ' : 'Cash on Dropoff';
+    if (m === 'wallet') return t('kazi_wallet');
+    if (m === 'bkash') return t('pm_bkash');
+    if (m === 'card') return t('pm_card');
+    return t('cash_on_dropoff');
   }
 
   function formatTripDate(dateStr: string): string {
@@ -92,14 +92,14 @@
         rating: selectedRating
       });
       if (res.success) {
-        toast.success(isBn ? 'রেটিং সফলভাবে জমা দেওয়া হয়েছে!' : 'Rating submitted successfully!');
+        toast.success(t('rating_submitted_successfully'));
         if (onRefreshRides) await onRefreshRides();
         ratingModalTrip = null;
       } else {
-        toast.error(res.message || (isBn ? 'রেটিং জমা দিতে ব্যর্থ' : 'Failed to submit rating'));
+        toast.error(res.message || (t('failed_to_submit_rating')));
       }
     } catch {
-      toast.error(isBn ? 'রেটিং জমা দিতে সমস্যা হয়েছে' : 'Network error submitting rating');
+      toast.error(t('network_error_submitting_rating'));
     } finally {
       isRatingSubmitting = false;
     }
@@ -114,22 +114,20 @@
       <div>
         <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
           <Car class="w-5 h-5 text-[#00EB79]" />
-          <span>{isBn ? 'আমার রাইডস ও ট্রিপ হিস্ট্রি' : 'My Rides & Trip History'}</span>
+          <span>{t('my_rides_trip_history')}</span>
         </h2>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {isBn
-            ? 'আপনার পূর্ববর্তী সকল বাইক, কার ও ট্যাক্সি ট্রিপের বিস্তারিত রেকর্ড। পছন্দের রুটে ১-ক্লিকেই পুনরায় রাইড বুক করুন।'
-            : 'All your past bike, car & taxi trips. Rebook your frequent routes in one click.'}
+          {t('all_your_past_bike_car_taxi_trips_rebook_your_freq')}
         </p>
       </div>
 
       <div class="flex items-center gap-2 self-start sm:self-center">
         <Badge variant="outline" class="border-[#00EB79]/30 bg-[#00EB79]/10 text-[#00EB79] text-xs font-bold px-2.5 py-1">
-          {toBengaliNum(rides.length, isBn)} {isBn ? 'টি ট্রিপ' : 'trips'}
+          {toBengaliNum(rides.length, isBn)} {t('trips_141')}
         </Badge>
         <a href="/rides">
           <Button size="sm" class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-black rounded-xl text-xs h-8 px-3 cursor-pointer shadow-xs">
-            {isBn ? '+ নতুন রাইড' : '+ New Ride'}
+            {t('new_ride')}
           </Button>
         </a>
       </div>
@@ -145,7 +143,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'}"
         >
-          {isBn ? 'সকল ট্রিপ' : 'All Trips'} ({toBengaliNum(rides.length, isBn)})
+          {t('all_trips')} ({toBengaliNum(rides.length, isBn)})
         </button>
         <button
           type="button"
@@ -154,7 +152,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'}"
         >
-          {isBn ? 'সম্পন্ন' : 'Completed'} ({toBengaliNum(rides.filter(r => r.status === 'completed').length, isBn)})
+          {t('ref_tab_completed')} ({toBengaliNum(rides.filter(r => r.status === 'completed').length, isBn)})
         </button>
         <button
           type="button"
@@ -163,7 +161,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'}"
         >
-          {isBn ? 'চলমান' : 'Active'} ({toBengaliNum(rides.filter(r => !['completed', 'cancelled'].includes(r.status)).length, isBn)})
+          {t('active')} ({toBengaliNum(rides.filter(r => !['completed', 'cancelled'].includes(r.status)).length, isBn)})
         </button>
         <button
           type="button"
@@ -172,7 +170,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'}"
         >
-          {isBn ? 'বাতিল' : 'Cancelled'} ({toBengaliNum(rides.filter(r => r.status === 'cancelled').length, isBn)})
+          {t('cancelled')} ({toBengaliNum(rides.filter(r => r.status === 'cancelled').length, isBn)})
         </button>
       </div>
     {/if}
@@ -185,22 +183,20 @@
           <Car class="w-7 h-7" />
         </div>
         <h3 class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200">
-          {isBn ? 'এখনো কোনো রাইড বুক করা হয়নি' : 'No rides booked yet'}
+          {t('no_rides_booked_yet')}
         </h3>
         <p class="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-          {isBn
-            ? 'ঢাকার দ্রুততম ও সবচেয়ে সাশ্রয়ী রাইড সার্ভিস উপভোগ করুন। বাইক এক্সপ্রেস অথবা প্রিমিয়াম এসি কার বুক করতে প্রস্তুত?'
-            : 'Enjoy Dhaka’s fastest and most affordable rides. Ready to book Bike Express or Comfort AC Cars?'}
+          {t('enjoy_dhakas_fastest_and_most_affordable_rides_rea')}
         </p>
         <a href="/rides">
           <Button class="bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-black rounded-xl text-xs h-10 px-6 mt-2 cursor-pointer shadow-sm">
-            {isBn ? 'কাজী রাইডস বুক করুন' : 'Book a Ride Now'}
+            {t('book_a_ride_now')}
           </Button>
         </a>
       </div>
     {:else if filteredRides.length === 0}
       <div class="py-12 text-center text-xs text-slate-400">
-        {isBn ? 'এই ক্যাটাগরিতে কোনো ট্রিপ নেই' : 'No trips found in this category'}
+        {t('no_trips_found_in_this_category')}
       </div>
     {:else}
       <div class="space-y-4">
@@ -262,10 +258,10 @@
                 </span>
                 <div class="min-w-0">
                   <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">
-                    {isBn ? 'পিকআপ' : 'Pickup'}
+                    {t('otype_pickup')}
                   </span>
                   <span class="font-bold text-slate-800 dark:text-slate-200 line-clamp-1">
-                    {trip.pickup_address || (isBn ? 'পিকআপ পয়েন্ট' : 'Pickup point')}
+                    {trip.pickup_address || (t('pickup_point_164'))}
                   </span>
                 </div>
               </div>
@@ -276,10 +272,10 @@
                 </span>
                 <div class="min-w-0">
                   <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">
-                    {isBn ? 'গন্তব্য' : 'Dropoff'}
+                    {t('dropoff')}
                   </span>
                   <span class="font-bold text-slate-800 dark:text-slate-200 line-clamp-1">
-                    {trip.dropoff_address || (isBn ? 'গন্তব্য ঠিকানা' : 'Dropoff point')}
+                    {trip.dropoff_address || (t('dropoff_point'))}
                   </span>
                 </div>
               </div>
@@ -291,14 +287,14 @@
                 {#if trip.driver?.user?.full_name}
                   <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                     <User class="w-3.5 h-3.5 text-slate-400" />
-                    <span>{isBn ? 'ক্যাপ্টেন:' : 'Captain:'} <b class="text-slate-800 dark:text-slate-200">{trip.driver.user.full_name}</b></span>
+                    <span>{t('captain')} <b class="text-slate-800 dark:text-slate-200">{trip.driver.user.full_name}</b></span>
                     {#if trip.driver.vehicle_number}
                       <span class="text-slate-400">• {trip.driver.vehicle_number}</span>
                     {/if}
                   </div>
                 {:else}
                   <span class="text-slate-400 italic text-[11px]">
-                    {isCancelled ? (isBn ? 'ট্রিপটি বাতিল হয়েছিল' : 'Trip was cancelled') : (isBn ? 'স্বয়ংক্রিয় রাইড অ্যাসাইনমেন্ট' : 'Automated ride assignment')}
+                    {isCancelled ? (t('trip_was_cancelled')) : (t('automated_ride_assignment'))}
                   </span>
                 {/if}
               </div>
@@ -309,7 +305,7 @@
                   <a href="/rides">
                     <Button size="sm" class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold h-8 px-3 cursor-pointer shadow-xs gap-1.5">
                       <Navigation class="w-3.5 h-3.5 animate-spin" />
-                      <span>{isBn ? 'লাইভ ট্র্যাক করুন' : 'Track Live'}</span>
+                      <span>{t('track_live')}</span>
                     </Button>
                   </a>
                 {/if}
@@ -326,7 +322,7 @@
                     class="rounded-xl text-xs font-bold border-amber-300 text-amber-700 dark:text-amber-400 hover:bg-amber-50 h-8 px-3 cursor-pointer gap-1"
                   >
                     <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    <span>{isBn ? 'রেটিং দিন' : 'Rate'}</span>
+                    <span>{t('rate')}</span>
                   </Button>
                 {/if}
 
@@ -340,7 +336,7 @@
                     class="rounded-xl text-xs font-bold border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 h-8 px-3 cursor-pointer gap-1.5"
                   >
                     <RotateCcw class="w-3.5 h-3.5 text-[#00EB79]" />
-                    <span>{isBn ? 'আবার বুক করুন' : 'Rebook'}</span>
+                    <span>{t('rebook')}</span>
                   </Button>
                 </a>
               </div>
@@ -360,10 +356,10 @@
     <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
       <div class="text-center space-y-1">
         <h3 class="text-base font-black text-slate-900 dark:text-white">
-          {isBn ? 'ক্যাপ্টেনকে রেটিং দিন' : 'Rate Your Ride'}
+          {t('rate_your_ride')}
         </h3>
         <p class="text-xs text-slate-400">
-          {ratingModalTrip.driver?.user?.full_name ? `${ratingModalTrip.driver.user.full_name}-এর সেবা কেমন ছিল?` : (isBn ? 'আপনার ট্রিপের অভিজ্ঞতা কেমন ছিল?' : 'How was your trip experience?')}
+          {ratingModalTrip.driver?.user?.full_name ? `${ratingModalTrip.driver.user.full_name}-এর সেবা কেমন ছিল?` : (t('how_was_your_trip_experience'))}
         </p>
       </div>
 
@@ -387,14 +383,14 @@
           onclick={() => ratingModalTrip = null}
           disabled={isRatingSubmitting}
         >
-          {isBn ? 'বাতিল' : 'Cancel'}
+          {t('cancel')}
         </Button>
         <Button
           class="flex-1 rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"
           onclick={submitRating}
           disabled={isRatingSubmitting}
         >
-          {isRatingSubmitting ? (isBn ? 'জমা হচ্ছে...' : 'Submitting...') : (isBn ? 'জমা দিন' : 'Submit')}
+          {isRatingSubmitting ? (t('submitting')) : (t('submit'))}
         </Button>
       </div>
     </div>

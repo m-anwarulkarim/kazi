@@ -4,7 +4,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -109,7 +109,7 @@
 			if (err instanceof ApiError) {
 				toast.error(err.message);
 			} else {
-				toast.error(i18n.isBangla ? 'আবেদন লোড ব্যর্থ হয়েছে' : 'Failed to load merchant applications');
+				toast.error(t('failed_to_load_merchant_applications'));
 			}
 		} finally {
 			loading = false;
@@ -123,11 +123,11 @@
 		forceReason = ''
 	) {
 		if (action === 'reject' && !rejectReason.trim()) {
-			toast.error(i18n.isBangla ? 'প্রত্যাখ্যানের কারণ লিখুন' : 'Please enter a rejection reason');
+			toast.error(t('please_enter_a_rejection_reason'));
 			return;
 		}
 		if (action === 'approve' && force && !forceReason.trim()) {
-			toast.error(i18n.isBangla ? 'ফোর্স অনুমোদনের জন্য কারণ আবশ্যক' : 'Reason is required for force approval');
+			toast.error(t('reason_is_required_for_force_approval'));
 			return;
 		}
 
@@ -142,17 +142,13 @@
 				if (action === 'approve') {
 					toast.success(
 						force
-							? (i18n.isBangla
-									? 'মার্চেন্ট ফোর্স অনুমোদিত ও স্টোর তৈরি হয়েছে (অডিট সংরক্ষিত)!'
-									: 'Merchant force-approved and store created (audited)!')
-							: (i18n.isBangla
-									? 'মার্চেন্ট অনুমোদিত ও স্টোর তৈরি হয়েছে!'
-									: 'Merchant approved and store created!')
+							? (t('merchant_forceapproved_and_store_created_audited'))
+							: (t('merchant_approved_and_store_created'))
 					);
 				} else if (action === 'under_review') {
-					toast.success(i18n.isBangla ? 'আবেদনটি রিভিউতে নেওয়া হয়েছে' : 'Application marked as under review');
+					toast.success(t('application_marked_as_under_review'));
 				} else {
-					toast.success(i18n.isBangla ? 'আবেদন প্রত্যাখ্যাত হয়েছে' : 'Application rejected');
+					toast.success(t('application_rejected'));
 				}
 				rejectReason = '';
 				missingDocsModal.open = false;
@@ -160,7 +156,7 @@
 				if (action !== 'under_review') selectedApp = null;
 				await loadApps();
 			} else {
-				toast.error(res.message || (i18n.isBangla ? 'রিভিউ সংরক্ষণ ব্যর্থ' : 'Failed to submit review'));
+				toast.error(res.message || (t('failed_to_submit_review')));
 			}
 		} catch (err: unknown) {
 			if (err instanceof ApiError) {
@@ -173,7 +169,7 @@
 					toast.error(err.message);
 				}
 			} else {
-				toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+				toast.error(t('could_not_connect_to_server'));
 			}
 		} finally {
 			reviewing = false;
@@ -182,7 +178,7 @@
 
 	function openConfirm(type: 'approve' | 'reject' | 'under_review', app: MerchantApp) {
 		if (type === 'reject' && !rejectReason.trim()) {
-			toast.error(i18n.isBangla ? 'প্রত্যাখ্যানের কারণ আগে লিখুন' : 'Enter rejection reason first');
+			toast.error(t('enter_rejection_reason_first'));
 			return;
 		}
 		confirmDialog = { open: true, type, app };
@@ -252,19 +248,19 @@
 	);
 
 	const statusTabs = $derived([
-		{ id: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending', count: allApps.filter((a) => a.status === 'pending').length },
-		{ id: 'documents_uploaded', label: i18n.isBangla ? 'ডকুমেন্ট আপলোড' : 'Docs Uploaded', count: allApps.filter((a) => a.status === 'documents_uploaded').length },
-		{ id: 'under_review', label: i18n.isBangla ? 'রিভিউতে' : 'Under Review', count: allApps.filter((a) => a.status === 'under_review').length },
-		{ id: 'approved', label: i18n.isBangla ? 'অনুমোদিত' : 'Approved', count: approvedCount },
-		{ id: 'rejected', label: i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected', count: rejectedCount },
-		{ id: '', label: i18n.isBangla ? 'সকল' : 'All', count: allApps.length }
+		{ id: 'pending', label: t('ref_tab_pending'), count: allApps.filter((a) => a.status === 'pending').length },
+		{ id: 'documents_uploaded', label: t('docs_uploaded'), count: allApps.filter((a) => a.status === 'documents_uploaded').length },
+		{ id: 'under_review', label: t('under_review'), count: allApps.filter((a) => a.status === 'under_review').length },
+		{ id: 'approved', label: t('ref_tab_approved'), count: approvedCount },
+		{ id: 'rejected', label: t('ref_tab_rejected'), count: rejectedCount },
+		{ id: '', label: t('ref_tab_all'), count: allApps.length }
 	]);
 
 	onMount(loadApps);
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'মার্চেন্ট আবেদন (KYB)' : 'Merchant Applications (KYB)'} | KAZI Admin</title>
+	<title>{t('merchant_applications_kyb')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
@@ -278,18 +274,16 @@
 			<div>
 				<div class="flex items-center gap-2 flex-wrap">
 					<h1 class="text-xl font-bold text-slate-900 tracking-tight">
-						{i18n.isBangla ? 'মার্চেন্ট আবেদন' : 'Merchant Applications'}
+						{t('admin_nav_merchant_apps')}
 					</h1>
 					{#if pendingCount > 0}
 						<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-bold">
-							{formatNumber(pendingCount)} {i18n.isBangla ? 'অপেক্ষমাণ' : 'Pending Review'}
+							{formatNumber(pendingCount)} {t('ref_stat_pending')}
 						</Badge>
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla
-						? 'নতুন মার্চেন্টদের KYB যাচাই, ডকুমেন্ট রিভিউ ও স্টোর অনুমোদন'
-						: 'Review merchant KYB applications, inspect documents, and activate verified stores'}
+					{t('review_merchant_kyb_applications_inspect_documents')}
 				</p>
 			</div>
 		</div>
@@ -301,26 +295,26 @@
 			class="h-9 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold gap-1.5 self-start sm:self-auto cursor-pointer"
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-teal-500' : ''}" />
-			{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
 	<!-- ── Summary Cards ── -->
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
 		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-1">
-			<p class="text-xs font-medium text-slate-500">{i18n.isBangla ? 'মোট আবেদন' : 'Total Applications'}</p>
+			<p class="text-xs font-medium text-slate-500">{t('total_applications')}</p>
 			<p class="text-2xl font-black text-slate-900 font-mono">{formatNumber(allApps.length)}</p>
 		</div>
 		<div class="bg-amber-50/40 rounded-2xl p-4 border border-amber-200 shadow-xs space-y-1">
-			<p class="text-xs font-medium text-amber-700">{i18n.isBangla ? 'রিভিউ অপেক্ষমাণ' : 'Pending Review'}</p>
+			<p class="text-xs font-medium text-amber-700">{t('ref_stat_pending')}</p>
 			<p class="text-2xl font-black text-amber-800 font-mono">{formatNumber(pendingCount)}</p>
 		</div>
 		<div class="bg-emerald-50/40 rounded-2xl p-4 border border-emerald-200 shadow-xs space-y-1">
-			<p class="text-xs font-medium text-emerald-700">{i18n.isBangla ? 'অনুমোদিত' : 'Approved'}</p>
+			<p class="text-xs font-medium text-emerald-700">{t('ref_tab_approved')}</p>
 			<p class="text-2xl font-black text-emerald-800 font-mono">{formatNumber(approvedCount)}</p>
 		</div>
 		<div class="bg-rose-50/40 rounded-2xl p-4 border border-rose-200 shadow-xs space-y-1">
-			<p class="text-xs font-medium text-rose-700">{i18n.isBangla ? 'প্রত্যাখ্যাত' : 'Rejected'}</p>
+			<p class="text-xs font-medium text-rose-700">{t('ref_tab_rejected')}</p>
 			<p class="text-2xl font-black text-rose-800 font-mono">{formatNumber(rejectedCount)}</p>
 		</div>
 	</div>
@@ -332,7 +326,7 @@
 			<Input
 				type="text"
 				bind:value={searchQuery}
-				placeholder={i18n.isBangla ? 'ব্যবসা, আবেদনকারী বা লাইসেন্স...' : 'Search business, applicant, license...'}
+				placeholder={t('search_business_applicant_license')}
 				class="pl-9 h-9 text-xs rounded-xl border-slate-200 focus-visible:ring-1 focus-visible:ring-teal-500"
 			/>
 		</div>
@@ -363,18 +357,18 @@
 		{#if loading}
 			<div class="p-16 text-center text-slate-400 text-xs">
 				<RefreshCw class="w-6 h-6 animate-spin mx-auto mb-2 text-teal-500" />
-				{i18n.isBangla ? 'তথ্য লোড হচ্ছে...' : 'Loading applications...'}
+				{t('loading_applications')}
 			</div>
 		{:else if filteredApps.length === 0}
 			<div class="p-16 text-center space-y-2">
 				<Building2 class="w-10 h-10 text-slate-300 mx-auto" />
 				<p class="text-sm font-semibold text-slate-700">
-					{i18n.isBangla ? 'কোনো মার্চেন্ট আবেদন পাওয়া যায়নি' : 'No merchant applications found'}
+					{t('no_merchant_applications_found')}
 				</p>
 				<p class="text-xs text-slate-400">
 					{searchQuery || statusFilter
-						? (i18n.isBangla ? 'ফিল্টার বা সার্চ পরিবর্তন করে দেখুন।' : 'Try clearing search or filters.')
-						: (i18n.isBangla ? 'নতুন মার্চেন্ট আবেদন করলে এখানে দেখাবে।' : 'New merchant applications will appear here.')}
+						? (t('try_clearing_search_or_filters'))
+						: (t('new_merchant_applications_will_appear_here'))}
 				</p>
 			</div>
 		{:else}
@@ -382,12 +376,12 @@
 				<Table.Root>
 					<Table.Header class="bg-slate-50/70">
 						<Table.Row class="hover:bg-transparent">
-							<Table.Head class="text-xs font-bold text-slate-600 py-3">{i18n.isBangla ? 'ব্যবসা ও আবেদনকারী' : 'Business & Applicant'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'ধরন' : 'Type'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'লাইসেন্স / ডকুমেন্ট' : 'License / Docs'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">{i18n.isBangla ? 'তারিখ' : 'Submitted'}</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600 text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600 py-3">{t('business_applicant')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_type')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('license_docs')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('admin_col_status')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">{t('submitted')}</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600 text-right">{t('admin_col_action')}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -417,7 +411,7 @@
 									<div class="font-mono text-slate-700 text-[11px]">{app.trade_license || '—'}</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
 										<FileText class="w-3 h-3" />
-										{formatNumber(docCount)} {i18n.isBangla ? 'ডকুমেন্ট' : 'doc(s)'}
+										{formatNumber(docCount)} {t('docs')}
 									</div>
 								</Table.Cell>
 								<Table.Cell>
@@ -434,8 +428,8 @@
 											variant="ghost"
 											size="sm"
 											onclick={() => { selectedApp = app; rejectReason = ''; activeTab = 'info'; lightboxIndex = null; }}
-											title={i18n.isBangla ? 'পর্যালোচনা করুন' : 'Review'}
-											aria-label={(i18n.isBangla ? 'পর্যালোচনা: ' : 'Review: ') + app.business_name}
+											title={t('review')}
+											aria-label={(t('review_59')) + app.business_name}
 											class="h-8 w-8 p-0 rounded-lg text-teal-600 hover:bg-teal-50 hover:text-teal-700 cursor-pointer"
 										>
 											<Eye class="h-4 w-4" aria-hidden="true" />
@@ -468,7 +462,7 @@
 		class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
 		role="dialog"
 		aria-modal="true"
-		aria-label={i18n.isBangla ? 'মার্চেন্ট আবেদন পর্যালোচনা' : 'Merchant Application Review'}
+		aria-label={t('merchant_application_review')}
 	>
 		<div class="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
 
@@ -519,8 +513,8 @@
 			<!-- Tab Bar -->
 			<div class="flex items-center gap-0 px-5 pt-3 shrink-0 border-b border-slate-100">
 				{#each [
-					{ id: 'info' as const, label: i18n.isBangla ? 'ব্যবসার তথ্য' : 'Business Info', icon: Building2 },
-					{ id: 'docs' as const, label: i18n.isBangla ? 'KYB ডকুমেন্টস' : 'KYB Documents', icon: FileText }
+					{ id: 'info' as const, label: t('business_info'), icon: Building2 },
+					{ id: 'docs' as const, label: t('kyb_documents'), icon: FileText }
 				] as tab}
 					{@const TabIcon = tab.icon}
 					<button
@@ -551,15 +545,15 @@
 						<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-3">
 							<div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 								<Building2 class="w-3.5 h-3.5 text-teal-500" />
-								{i18n.isBangla ? 'ব্যবসা ও কর তথ্য' : 'Business & Tax Info'}
+								{t('business_tax_info')}
 							</div>
 							<div class="space-y-2.5 text-xs">
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'ধরন' : 'Type'}</span>
+									<span class="text-slate-500 shrink-0">{t('admin_col_type')}</span>
 									<span class="font-semibold text-slate-900 capitalize text-right">{app.business_type}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'ট্রেড লাইসেন্স' : 'Trade License'}</span>
+									<span class="text-slate-500 shrink-0">{t('trade_license')}</span>
 									<span class="font-mono font-semibold text-slate-900 text-right">{app.trade_license || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
@@ -576,19 +570,19 @@
 						<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-3">
 							<div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 								<Landmark class="w-3.5 h-3.5 text-teal-500" />
-								{i18n.isBangla ? 'ব্যাংক ও MFS পেআউট' : 'Bank & MFS Payout'}
+								{t('bank_mfs_payout')}
 							</div>
 							<div class="space-y-2.5 text-xs">
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'ব্যাংক' : 'Bank'}</span>
+									<span class="text-slate-500 shrink-0">{t('bank')}</span>
 									<span class="font-semibold text-slate-900 text-right">{app.bank_name || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'অ্যাকাউন্ট' : 'Account'}</span>
+									<span class="text-slate-500 shrink-0">{t('account')}</span>
 									<span class="font-mono font-semibold text-slate-900 text-right">{app.bank_account || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'রাউটিং' : 'Routing'}</span>
+									<span class="text-slate-500 shrink-0">{t('routing')}</span>
 									<span class="font-mono font-semibold text-slate-900 text-right">{app.bank_routing || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
@@ -603,23 +597,23 @@
 						<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-3">
 							<div class="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 								<User class="w-3.5 h-3.5 text-teal-500" />
-								{i18n.isBangla ? 'আবেদনকারী ও সময়' : 'Applicant & Timeline'}
+								{t('applicant_timeline')}
 							</div>
 							<div class="space-y-2.5 text-xs">
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'নাম' : 'Name'}</span>
+									<span class="text-slate-500 shrink-0">{t('name_47')}</span>
 									<span class="font-semibold text-slate-900 text-right">{app.applicant_name || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'মোবাইল' : 'Phone'}</span>
+									<span class="text-slate-500 shrink-0">{t('phone_51')}</span>
 									<span class="font-mono text-slate-900 text-right">{app.applicant_phone || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'ইমেইল' : 'Email'}</span>
+									<span class="text-slate-500 shrink-0">{t('admin_col_email')}</span>
 									<span class="font-mono text-slate-700 text-[10px] text-right break-all">{app.applicant_email || '—'}</span>
 								</div>
 								<div class="flex justify-between gap-2">
-									<span class="text-slate-500 shrink-0">{i18n.isBangla ? 'আবেদনের তারিখ' : 'Applied'}</span>
+									<span class="text-slate-500 shrink-0">{t('applied')}</span>
 									<span class="text-slate-700 text-right">{new Date(app.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}</span>
 								</div>
 							</div>
@@ -630,7 +624,7 @@
 						<div class="p-3.5 bg-rose-50 border border-rose-200/70 rounded-xl text-xs flex items-start gap-2">
 							<XCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
 							<div>
-								<span class="font-bold text-rose-800">{i18n.isBangla ? 'প্রত্যাখ্যানের কারণ: ' : 'Rejection Reason: '}</span>
+								<span class="font-bold text-rose-800">{t('rejection_reason')}</span>
 								<span class="text-rose-700">{app.rejection_reason}</span>
 							</div>
 						</div>
@@ -640,9 +634,7 @@
 						<div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs flex items-center gap-2">
 							<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
 							<span class="text-emerald-800 font-semibold">
-								{i18n.isBangla
-									? 'এই মার্চেন্ট অনুমোদিত ও স্টোর সক্রিয় করা হয়েছে।'
-									: 'This merchant is approved and their store is live.'}
+								{t('this_merchant_is_approved_and_their_store_is_live')}
 							</span>
 						</div>
 					{/if}
@@ -652,8 +644,8 @@
 					{#if selectedDocs.length === 0}
 						<div class="p-12 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">
 							<FileText class="w-10 h-10 text-slate-300 mx-auto mb-2" />
-							<p class="text-sm font-semibold text-slate-600">{i18n.isBangla ? 'কোনো ডকুমেন্ট আপলোড করা হয়নি' : 'No documents uploaded yet'}</p>
-							<p class="text-xs text-slate-400 mt-1">{i18n.isBangla ? 'মার্চেন্ট এখনো কাগজপত্র জমা দেননি।' : 'The merchant has not submitted any documents yet.'}</p>
+							<p class="text-sm font-semibold text-slate-600">{t('no_documents_uploaded_yet')}</p>
+							<p class="text-xs text-slate-400 mt-1">{t('the_merchant_has_not_submitted_any_documents_yet')}</p>
 						</div>
 					{:else}
 						<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -663,7 +655,7 @@
 										type="button"
 										onclick={() => (lightboxIndex = idx)}
 										class="relative w-full h-32 bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer focus:outline-none"
-										title={i18n.isBangla ? 'ক্লিক করে বড় করে দেখুন' : 'Click to inspect'}
+										title={t('click_to_inspect')}
 									>
 										<img
 											src={mediaUrl(doc.url)}
@@ -676,7 +668,7 @@
 											<div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
 												<Eye class="w-4 h-4" />
 											</div>
-											<span class="text-[11px] font-bold">{i18n.isBangla ? 'বড় করে দেখুন' : 'Inspect'}</span>
+											<span class="text-[11px] font-bold">{t('aigov_btn_inspect')}</span>
 										</div>
 									</button>
 									<div class="p-2.5 flex items-center justify-between gap-1 border-t border-slate-100">
@@ -686,7 +678,7 @@
 											target="_blank"
 											rel="noopener noreferrer"
 											class="text-slate-400 hover:text-teal-600 p-1 rounded-md hover:bg-slate-50 shrink-0 transition-colors"
-											title={i18n.isBangla ? 'নতুন ট্যাবে খুলুন' : 'Open in new tab'}
+											title={t('open_in_new_tab_60')}
 										>
 											<ExternalLink class="w-3.5 h-3.5" />
 										</a>
@@ -704,7 +696,7 @@
 				<div class="shrink-0 border-t border-slate-100 bg-slate-50/50 p-4 space-y-3">
 					<Input
 						bind:value={rejectReason}
-						placeholder={i18n.isBangla ? 'প্রত্যাখ্যানের কারণ লিখুন (প্রত্যাখ্যান করতে আবশ্যক)...' : 'Enter rejection reason (required to reject)...'}
+						placeholder={t('enter_rejection_reason_required_to_reject')}
 						class="w-full h-9 text-xs rounded-xl border-slate-200/80"
 					/>
 					<div class="flex flex-wrap items-center gap-2">
@@ -717,7 +709,7 @@
 								class="rounded-xl border-violet-200 text-[#5B4DFF] hover:bg-violet-50 text-xs font-semibold h-9 gap-1.5 cursor-pointer"
 							>
 								<Clock class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'রিভিউতে নিন' : 'Mark Under Review'}
+								{t('mark_under_review')}
 							</Button>
 						{/if}
 						<Button
@@ -727,7 +719,7 @@
 							class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold h-9 gap-1.5 cursor-pointer shadow-xs"
 						>
 							<CheckCircle2 class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'অনুমোদন ও স্টোর তৈরি' : 'Approve & Create Store'}
+							{t('approve_create_store')}
 						</Button>
 						<Button
 							size="sm"
@@ -737,7 +729,7 @@
 							class="rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 text-xs font-bold h-9 gap-1.5 cursor-pointer"
 						>
 							<XCircle class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'প্রত্যাখ্যান' : 'Reject'}
+							{t('ref_btn_reject')}
 						</Button>
 						<Button
 							variant="outline"
@@ -745,7 +737,7 @@
 							onclick={() => (selectedApp = null)}
 							class="ml-auto rounded-xl border-slate-200 text-xs text-slate-600 font-medium h-9 cursor-pointer"
 						>
-							{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+							{t('close')}
 						</Button>
 					</div>
 				</div>
@@ -757,7 +749,7 @@
 						onclick={() => (selectedApp = null)}
 						class="rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
 					>
-						{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+						{t('close')}
 					</Button>
 				</div>
 			{/if}
@@ -791,11 +783,11 @@
 				<div>
 					<h3 class="text-sm font-bold text-slate-900">
 						{#if cType === 'approve'}
-							{i18n.isBangla ? 'অনুমোদন ও স্টোর তৈরি নিশ্চিত করুন?' : 'Confirm Approval & Store Creation?'}
+							{t('confirm_approval_store_creation')}
 						{:else if cType === 'reject'}
-							{i18n.isBangla ? 'আবেদন প্রত্যাখ্যান নিশ্চিত করুন?' : 'Confirm Rejection?'}
+							{t('confirm_rejection')}
 						{:else}
-							{i18n.isBangla ? 'রিভিউতে নেবেন?' : 'Mark as Under Review?'}
+							{t('mark_as_under_review')}
 						{/if}
 					</h3>
 					<p class="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -804,7 +796,7 @@
 								? `"${cApp.business_name}"-এর জন্য একটি নতুন স্টোর তৈরি হবে এবং মার্চেন্ট সক্রিয় হবে।`
 								: `A new store will be created for "${cApp.business_name}" and the merchant will be activated.`}
 						{:else if cType === 'reject'}
-							<span class="text-slate-700 font-medium">{i18n.isBangla ? 'কারণ:' : 'Reason:'}</span>
+							<span class="text-slate-700 font-medium">{t('reason')}</span>
 							{' '}{rejectReason}
 						{:else}
 							{i18n.isBangla
@@ -828,11 +820,11 @@
 						<RefreshCw class="w-3.5 h-3.5 animate-spin" />
 					{/if}
 					{#if cType === 'approve'}
-						{i18n.isBangla ? 'হ্যাঁ, অনুমোদন দিন' : 'Yes, Approve'}
+						{t('yes_approve')}
 					{:else if cType === 'reject'}
-						{i18n.isBangla ? 'হ্যাঁ, প্রত্যাখ্যান করুন' : 'Yes, Reject'}
+						{t('yes_reject')}
 					{:else}
-						{i18n.isBangla ? 'হ্যাঁ, রিভিউতে নিন' : 'Yes, Mark Under Review'}
+						{t('yes_mark_under_review')}
 					{/if}
 				</Button>
 				<Button
@@ -842,7 +834,7 @@
 					onclick={() => (confirmDialog.open = false)}
 					class="flex-1 h-9 rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</Button>
 			</div>
 		</div>
@@ -861,7 +853,7 @@
 				</div>
 				<div>
 					<h3 class="text-sm font-bold text-slate-900">
-						{i18n.isBangla ? 'প্রয়োজনীয় কাগজপত্র অনুপস্থিত' : 'Mandatory Documents Missing'}
+						{t('mandatory_documents_missing')}
 					</h3>
 					<p class="text-xs text-slate-500 mt-1 leading-relaxed">{missingDocsModal.message}</p>
 				</div>
@@ -869,7 +861,7 @@
 
 			<div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2">
 				<div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-					{i18n.isBangla ? 'অনুপস্থিত নথিপত্র:' : 'Missing Documents:'}
+					{t('missing_documents')}
 				</div>
 				<div class="flex flex-wrap gap-1.5">
 					{#each missingDocsModal.missing as docKey}
@@ -882,17 +874,15 @@
 				<div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
 					<div class="flex items-center gap-2 text-xs font-bold text-slate-900">
 						<ShieldAlert class="w-4 h-4 text-violet-600" />
-						<span>{i18n.isBangla ? 'ফোর্স অনুমোদন (শুধুমাত্র সুপার অ্যাডমিন)' : 'Force Approve (Super Admin Only)'}</span>
+						<span>{t('force_approve_super_admin_only')}</span>
 					</div>
 					<p class="text-[11px] text-slate-500 leading-normal">
-						{i18n.isBangla
-							? 'অনুপস্থিত কাগজপত্র সত্ত্বেও অনুমোদন করতে পারেন। এই কার্যক্রমটি অডিট ট্রেইলে সংরক্ষিত হবে।'
-							: 'You may override missing documents. This action will be recorded in the security audit trail.'}
+						{t('you_may_override_missing_documents_this_action_wil')}
 					</p>
 					<Input
 						type="text"
 						bind:value={missingDocsModal.forceReason}
-						placeholder={i18n.isBangla ? 'ফোর্স অনুমোদনের কারণ লিখুন (আবশ্যক)...' : 'Enter justification / reason (required)...'}
+						placeholder={t('enter_justification_reason_required')}
 						class="h-9 text-xs rounded-xl bg-white"
 					/>
 					<Button
@@ -902,14 +892,12 @@
 						class="w-full h-9 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-xs shadow-xs cursor-pointer"
 					>
 						<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-						{i18n.isBangla ? 'ফোর্স অনুমোদন নিশ্চিত করুন' : 'Confirm Force Approval'}
+						{t('confirm_force_approval')}
 					</Button>
 				</div>
 			{:else}
 				<div class="p-3 bg-slate-100 rounded-xl text-[11px] text-slate-600 text-center">
-					{i18n.isBangla
-						? 'শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন।'
-						: 'Only a super admin can force approve applications with missing documents.'}
+					{t('only_a_super_admin_can_force_approve_applications')}
 				</div>
 			{/if}
 
@@ -920,7 +908,7 @@
 					onclick={() => (missingDocsModal.open = false)}
 					class="rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
 				>
-					{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					{t('close')}
 				</Button>
 			</div>
 		</div>

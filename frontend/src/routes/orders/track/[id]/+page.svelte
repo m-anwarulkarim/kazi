@@ -4,7 +4,7 @@
 	import { api } from '$lib/api';
 	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { calculateDistanceKm, formatEtaLabel, formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
@@ -16,6 +16,7 @@
 	import { toast } from 'svelte-sonner';
 	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import DealSubstitutionModal from './DealSubstitutionModal.svelte';
+	import QRCode from 'qrcode';
 	import {
 		CheckCircle2,
 		Clock,
@@ -29,7 +30,12 @@
 		ArrowLeft,
 		Sparkles,
 		AlertCircle,
-		UtensilsCrossed
+		UtensilsCrossed,
+		QrCode,
+		Copy,
+		Check,
+		Maximize2,
+		X
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -90,6 +96,10 @@
 		prep_time_minutes: number;
 		/** 15 while the merchant is in busy ("rush") mode, else 0 */
 		eta_extra_minutes?: number;
+		/** Rider/admin extended time in minutes */
+		eta_extended_minutes?: number;
+		/** Reason for the ETA extension */
+		eta_extension_reason?: string;
 		is_priority_delivery: boolean;
 		created_at: string;
 		items?: OrderItem[];
@@ -175,17 +185,19 @@
 		}
 		// busy merchant: +eta_extra_minutes, only while the food is not yet with the rider
 		const busyExtra = st === 'PICKED_UP' || st === 'ARRIVED' || st === 'ON_THE_WAY' ? 0 : Math.max(0, Number(order.eta_extra_minutes) || 0);
-		const minutes = Math.max(2, prepLeft + busyExtra + Math.round(remainingKm * minPerKm));
+		// rider/admin extended time — always applies
+		const extendedExtra = Math.max(0, Number(order.eta_extended_minutes) || 0);
+		const minutes = Math.max(2, prepLeft + busyExtra + extendedExtra + Math.round(remainingKm * minPerKm));
 		return { min: minutes, max: minutes + 5, distanceKm: remainingKm };
 	});
 
 	let liveRiderCoord = $derived<[number, number] | null>(
 		riderLocation && (riderLocation.lat !== 0 || riderLocation.lng !== 0)
 			? [riderLocation.lat, riderLocation.lng]
-			: order && restCoord && destCoord && ['RIDER_ASSIGNED', 'PICKED_UP'].includes(order.status)
+			: order && restCoord && destCoord && ['RIDER_ASSIGNED', 'PICKED_UP', 'ON_THE_WAY', 'ARRIVED'].includes(order.status)
 				? [
-						restCoord[0] + (destCoord[0] - restCoord[0]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15),
-						restCoord[1] + (destCoord[1] - restCoord[1]) * (order.status === 'PICKED_UP' ? 0.6 : 0.15)
+						restCoord[0] + (destCoord[0] - restCoord[0]) * (order.status === 'RIDER_ASSIGNED' ? 0.15 : 0.6),
+						restCoord[1] + (destCoord[1] - restCoord[1]) * (order.status === 'RIDER_ASSIGNED' ? 0.15 : 0.6)
 					]
 				: null
 	);
@@ -199,8 +211,8 @@
 						lat: restCoord[0],
 						lng: restCoord[1],
 						kind: 'restaurant' as const,
-						label: restaurant?.name || order.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant'),
-						popup: `<b>${restaurant?.name || order.merchant_name || (i18n.isBangla ? 'পিকআপ পয়েন্ট' : 'Pickup Point')}</b>`
+						label: restaurant?.name || order.merchant_name || (t('restaurant')),
+						popup: `<b>${restaurant?.name || order.merchant_name || (t('pickup_point'))}</b>`
 					}
 						] : []),
 						...(destCoord ? [
@@ -209,8 +221,8 @@
 						lat: destCoord[0],
 						lng: destCoord[1],
 						kind: 'customer' as const,
-						label: i18n.isBangla ? 'আপনার ঠিকানা' : 'Your Address',
-						popup: `<b>${i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}</b><br/>${order.delivery_address}`
+						label: t('your_address'),
+						popup: `<b>${t('delivery_address')}</b><br/>${order.delivery_address}`
 					}
 						] : []),
 					...(liveRiderCoord
@@ -220,10 +232,8 @@
 									lat: liveRiderCoord[0],
 									lng: liveRiderCoord[1],
 									kind: 'rider' as const,
-									label: i18n.isBangla ? 'রাইডার লাইভ' : 'Rider Live',
-									popup: i18n.isBangla
-										? '<b>কাজী এক্সপ্রেস রাইডার</b><br/>লাইভ GPS অবস্থান'
-										: '<b>KAZI Express Rider</b><br/>Live GPS location'
+									label: t('rider_live'),
+									popup: t('bkazi_express_riderbbrlive_gps_location')
 								}
 							]
 						: [])
@@ -243,23 +253,70 @@
 		order ? ['PLACED', 'ACCEPTED_BY_RESTAURANT'].includes(order.status) : false
 	);
 
+	// Delivery Security QR & OTP
+	let qrCanvas = $state<HTMLCanvasElement | null>(null);
+	let qrModalCanvas = $state<HTMLCanvasElement | null>(null);
+	let showQrModal = $state(false);
+	let otpCopied = $state(false);
+
+	function copyOtp() {
+		if (!order?.delivery_otp) return;
+		navigator.clipboard.writeText(order.delivery_otp).then(() => {
+			otpCopied = true;
+			toast.success(i18n.isBangla ? 'OTP কোড কপি করা হয়েছে!' : 'OTP copied to clipboard!');
+			setTimeout(() => {
+				otpCopied = false;
+			}, 2000);
+		}).catch(() => {
+			toast.error('Failed to copy');
+		});
+	}
+
+	$effect(() => {
+		const otp = order?.delivery_otp;
+		if (otp && qrCanvas) {
+			QRCode.toCanvas(qrCanvas, `KAZI-PIN:${otp}`, {
+				width: 140,
+				margin: 1,
+				color: { dark: '#04110D', light: '#ffffff' },
+				errorCorrectionLevel: 'H'
+			}).catch((err) => {
+				console.error('Failed to generate order QR code:', err);
+			});
+		}
+	});
+
+	$effect(() => {
+		const otp = order?.delivery_otp;
+		if (showQrModal && otp && qrModalCanvas) {
+			QRCode.toCanvas(qrModalCanvas, `KAZI-PIN:${otp}`, {
+				width: 260,
+				margin: 2,
+				color: { dark: '#04110D', light: '#ffffff' },
+				errorCorrectionLevel: 'H'
+			}).catch((err) => {
+				console.error('Failed to generate modal QR code:', err);
+			});
+		}
+	});
+
 	async function handleCancelOrder() {
 		if (!order || !canCancel) return;
-		const msg = i18n.isBangla ? 'আপনি কি নিশ্চিতভাবে এই অর্ডারটি বাতিল করতে চান?' : 'Are you sure you want to cancel this order?';
+		const msg = t('are_you_sure_you_want_to_cancel_this_order');
 		if (!confirm(msg)) return;
 		cancelling = true;
 		try {
 			const res = await api.put(`/orders/${order.id}/cancel`, {
-				reason: i18n.isBangla ? 'কাস্টমার অর্ডার বাতিল করেছেন' : 'Cancelled by customer'
+				reason: t('cancelled_by_customer')
 			});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'অর্ডার সফলভাবে বাতিল করা হয়েছে' : 'Order cancelled successfully');
+				toast.success(t('order_cancelled_successfully'));
 				fetchOrderDetails(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'অর্ডার বাতিল করা সম্ভব হয়নি' : 'Could not cancel order'));
+				toast.error(res.error || (t('could_not_cancel_order')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (i18n.isBangla ? 'অর্ডার বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel order'));
+			toast.error(e?.message || (t('failed_to_cancel_order')));
 		} finally {
 			cancelling = false;
 		}
@@ -278,10 +335,10 @@
 				);
 				fetchOrderDetails(true);
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'টিপস যুক্ত করা যায়নি' : 'Could not add tip'));
+				toast.error(res.error || (t('could_not_add_tip')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (i18n.isBangla ? 'টিপস যুক্ত করতে সমস্যা হয়েছে' : 'Failed to add tip'));
+			toast.error(e?.message || (t('failed_to_add_tip')));
 		} finally {
 			tipping = false;
 		}
@@ -311,6 +368,7 @@
 		const orderFlow = ['PLACED', 'ACCEPTED_BY_RESTAURANT', 'PREPARING', 'RIDER_ASSIGNED', 'PICKED_UP', 'DELIVERED'];
 		let currentIndex = orderFlow.indexOf(currentStatus);
 		if (currentStatus === 'READY_FOR_PICKUP') currentIndex = 3;
+		if (currentStatus === 'ON_THE_WAY' || currentStatus === 'ARRIVED') currentIndex = 4;
 		const stepIndex = orderFlow.indexOf(stepKey);
 
 		if (currentStatus === 'CANCELLED') return 'cancelled';
@@ -323,21 +381,23 @@
 		const bn = i18n.isBangla;
 		switch (status) {
 			case 'PLACED':
-				return { label: bn ? 'অর্ডার প্রাপ্ত' : 'Order Placed', class: 'bg-amber-100 text-amber-800 border-amber-200' };
+				return { label: t('order_placed'), class: 'bg-amber-100 text-amber-800 border-amber-200' };
 			case 'ACCEPTED_BY_RESTAURANT':
-				return { label: bn ? 'কিচেনে গৃহীত' : 'Accepted', class: 'bg-blue-100 text-blue-800 border-blue-200' };
+				return { label: t('accepted'), class: 'bg-blue-100 text-blue-800 border-blue-200' };
 			case 'PREPARING':
-				return { label: bn ? 'রান্না চলছে' : 'Preparing', class: 'bg-purple-100 text-purple-800 border-purple-200 animate-pulse' };
+				return { label: t('status_preparing'), class: 'bg-purple-100 text-purple-800 border-purple-200 animate-pulse' };
 			case 'READY_FOR_PICKUP':
-				return { label: bn ? 'পিকআপের জন্য তৈরি' : 'Ready for Pickup', class: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
+				return { label: t('status_ready'), class: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
 			case 'RIDER_ASSIGNED':
-				return { label: bn ? 'রাইডার অ্যাসাইনড' : 'Rider Assigned', class: 'bg-cyan-100 text-cyan-800 border-cyan-200' };
+				return { label: t('status_rider_assigned'), class: 'bg-cyan-100 text-cyan-800 border-cyan-200' };
 			case 'PICKED_UP':
-				return { label: bn ? 'রাইডার রওনা দিয়েছে' : 'On the Way', class: 'bg-emerald-100 text-emerald-800 border-emerald-200 animate-bounce' };
+			case 'ON_THE_WAY':
+			case 'ARRIVED':
+				return { label: t('on_the_way_26'), class: 'bg-emerald-100 text-emerald-800 border-emerald-200 animate-bounce' };
 			case 'DELIVERED':
-				return { label: bn ? 'ডেলিভারি সম্পন্ন' : 'Delivered', class: 'bg-green-100 text-green-800 border-green-200' };
+				return { label: t('status_delivered'), class: 'bg-green-100 text-green-800 border-green-200' };
 			case 'CANCELLED':
-				return { label: bn ? 'বাতিলকৃত' : 'Cancelled', class: 'bg-rose-100 text-rose-800 border-rose-200' };
+				return { label: t('status_cancelled'), class: 'bg-rose-100 text-rose-800 border-rose-200' };
 			default:
 				return { label: status, class: 'bg-slate-100 dark:bg-slate-800 text-slate-800 border-slate-200 dark:border-slate-700' };
 		}
@@ -358,10 +418,10 @@
 					dealModalOpen = true;
 				}
 			} else {
-				error = res.error || (i18n.isBangla ? 'অর্ডারের বিবরণ লোড করা যায়নি' : 'Could not load order details');
+				error = res.error || (t('could_not_load_order_details'));
 			}
 		} catch {
-			error = i18n.isBangla ? 'সার্ভার যোগাযোগে সমস্যা হয়েছে' : 'Server connection error';
+			error = t('server_connection_error');
 		} finally {
 			if (!silent) loading = false;
 			refreshing = false;
@@ -389,7 +449,7 @@
 				toast.info(i18n.isBangla ? `অর্ডার স্ট্যাটাস আপডেট: ${newStatus}` : `Order status updated: ${newStatus}`);
 		showDesktopNotification(
 			i18n.isBangla ? `অর্ডার আপডেট: ${newStatus}` : `Order update: ${newStatus}`,
-			{ body: i18n.isBangla ? `আপনার অর্ডার আপডেট হয়েছে` : 'Your order status has been updated', tag: `order-status-${order?.id ?? 'unknown'}` }
+			{ body: t('your_order_status_has_been_updated'), tag: `order-status-${order?.id ?? 'unknown'}` }
 		);
 			}
 		});
@@ -402,8 +462,8 @@
 			fetchOrderDetails(true);
 			dealModalOpen = true;
 			showDesktopNotification(
-				i18n.isBangla ? 'মার্চেন্ট একটি দারুণ অফার দিয়েছেন! 🎁' : 'Merchant offered a special deal! 🎁',
-				{ body: i18n.isBangla ? 'অনুপস্থিত পণ্যের বদলে আকর্ষণীয় ছাড়ে বিকল্প পণ্য দেওয়া হয়েছে। ৫ মিনিটের মধ্যে গ্রহণ করুন!' : 'A tempting substitute deal was offered! Check your order.', tag: `deal-${orderId}` }
+				t('merchant_offered_a_special_deal'),
+				{ body: t('a_tempting_substitute_deal_was_offered_check_your'), tag: `deal-${orderId}` }
 			);
 		});
 	}
@@ -428,7 +488,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'লাইভ অর্ডার ট্র্যাকিং' : 'Live Order Tracking'} | #{order?.order_number || orderId} | KAZI</title>
+	<title>{t('live_order_tracking')} | #{order?.order_number || orderId} | KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
@@ -442,16 +502,16 @@
 				</a>
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-						<span>{i18n.isBangla ? 'অর্ডার লাইভ ট্র্যাকিং' : 'Live Order Tracking'}</span>
+						<span>{t('live_order_tracking')}</span>
 						{#if order?.is_priority_delivery}
 							<Badge class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
 								<Sparkles class="w-3 h-3" />
-								<span>{i18n.isBangla ? 'টার্বো ডেলিভারি' : 'Turbo Delivery'}</span>
+								<span>{t('turbo_delivery')}</span>
 							</Badge>
 						{/if}
 					</h1>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla ? 'রিয়েল-টাইম কিচেন আপডেট ও জিপিএস ট্র্যাকিং' : 'Real-time kitchen updates & live GPS tracking'}
+						{t('realtime_kitchen_updates_live_gps_tracking')}
 					</p>
 				</div>
 			</div>
@@ -460,7 +520,7 @@
 			{#if order}
 				<a href="/orders/{orderId}/invoice">
 					<Button variant="outline" size="sm" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5">
-						<span class="text-xs">{i18n.isBangla ? 'ইনভয়েস দেখুন' : 'View Invoice'}</span>
+						<span class="text-xs">{t('view_invoice')}</span>
 					</Button>
 				</a>
 			{/if}
@@ -475,7 +535,7 @@
 				disabled={refreshing}
 			>
 				<RotateCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin text-[#00EB79]' : ''}" />
-				<span class="text-xs">{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span class="text-xs">{t('refresh')}</span>
 			</Button>
 			</div>
 		</div>
@@ -485,10 +545,10 @@
 				<div class="flex flex-col items-center justify-center space-y-3">
 					<div class="w-10 h-10 border-4 border-[#00EB79] border-t-transparent rounded-full animate-spin"></div>
 					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300">
-						{i18n.isBangla ? 'অর্ডারের লাইভ তথ্য সংগ্রহ করা হচ্ছে...' : 'Loading live order tracking...'}
+						{t('loading_live_order_tracking')}
 					</p>
 					<p class="text-xs text-slate-400">
-						{i18n.isBangla ? 'অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন' : 'Please wait a moment'}
+						{t('please_wait_a_moment')}
 					</p>
 				</div>
 			</Card>
@@ -498,19 +558,17 @@
 					<AlertCircle class="w-10 h-10 text-rose-500" />
 					<p class="text-base font-bold text-rose-800">{error}</p>
 					<p class="text-xs text-slate-600 max-w-md">
-						{i18n.isBangla
-							? 'অর্ডারের তথ্য পাওয়া যায়নি অথবা আপনি লগইন করেননি। কার্ট থেকে পুনরায় চেষ্টা করুন।'
-							: 'Order details could not be found or you are not signed in. Please try again.'}
+						{t('order_details_could_not_be_found_or_you_are_not_si')}
 					</p>
 					<div class="flex items-center gap-3 pt-2">
 						<a href="/cart">
 							<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs h-9">
-								{i18n.isBangla ? 'কার্টে ফিরে যান' : 'Back to Cart'}
+								{t('back_to_cart')}
 							</Button>
 						</a>
 						<a href="/">
 							<Button variant="outline" class="rounded-xl text-xs h-9">
-								{i18n.isBangla ? 'হোম পেজ' : 'Home'}
+								{t('home')}
 							</Button>
 						</a>
 					</div>
@@ -526,10 +584,10 @@
 						<div>
 							<div class="flex items-center gap-2">
 								<h3 class="text-base font-black tracking-tight">
-									{i18n.isBangla ? 'মার্চেন্ট একটি দারুণ বিকল্প অফার দিয়েছেন! 🎁' : 'Merchant Offered a Special Deal! 🎁'}
+									{t('merchant_offered_a_special_deal_148')}
 								</h3>
 								<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase tracking-wider">
-									{i18n.isBangla ? '৫ মিনিট অফার' : '5m Offer'}
+									{t('5m_offer')}
 								</span>
 							</div>
 							<p class="text-xs text-purple-100 mt-0.5">
@@ -544,7 +602,7 @@
 						onclick={() => (dealModalOpen = true)}
 					>
 						<Sparkles class="w-4 h-4 mr-1 text-purple-600" />
-						{i18n.isBangla ? 'অফার দেখুন ও বেছে নিন' : 'View & Pick Deal'}
+						{t('view_pick_deal')}
 					</Button>
 				</div>
 			{/if}
@@ -555,14 +613,14 @@
 						<div>
 							<div class="flex items-center gap-2">
 								<span class="text-xs font-semibold text-violet-200 uppercase tracking-wider">
-									{i18n.isBangla ? 'অর্ডার নাম্বার' : 'Order Number'}
+									{t('order_number')}
 								</span>
 								<Badge class="bg-white/20 hover:bg-white/30 text-white font-mono text-xs border-0">
 									#{order.order_number}
 								</Badge>
 							</div>
 							<h2 class="text-xl sm:text-2xl font-black mt-1">
-								{restaurant?.name || order.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ খাবার প্রস্তুত করছে' : 'Restaurant is preparing your order')}
+								{restaurant?.name || order.merchant_name || (t('restaurant_is_preparing_your_order'))}
 							</h2>
 							<p class="text-xs text-violet-100 flex items-center gap-1.5 mt-1">
 								<MapPin class="w-3.5 h-3.5" />
@@ -581,13 +639,25 @@
 								</p>
 								<p class="text-[11px] text-violet-200">
 									{formatDistanceLabel(liveEta.distanceKm)}
-									{i18n.isBangla ? 'বাকি' : 'left'}
+									{t('minv_badge_low')}
 								</p>
 							{/if}
 							{#if Number(order.eta_extra_minutes) > 0}
 								<p class="text-[11px] font-bold text-amber-300 mt-1">
 									{i18n.isBangla ? `দোকান ব্যস্ত — প্রায় +${order.eta_extra_minutes} মিনিট বেশি` : `Store is busy — about +${order.eta_extra_minutes} min`}
 								</p>
+							{/if}
+							{#if Number(order.eta_extended_minutes) > 0}
+								<p class="text-[11px] font-bold text-sky-300 mt-1">
+									⏱️ {i18n.isBangla
+										? `ডেলিভারি সময় +${order.eta_extended_minutes} মিনিট বর্ধিত করা হয়েছে`
+										: `Delivery time extended by +${order.eta_extended_minutes} min`}
+								</p>
+								{#if order.eta_extension_reason}
+									<p class="text-[10px] text-sky-200/70 mt-0.5">
+										{t('reason')} {order.eta_extension_reason}
+									</p>
+								{/if}
 							{/if}
 							<p class="text-xs text-violet-200 mt-2">
 								{i18n.isBangla
@@ -606,7 +676,7 @@
 							</span>
 							<div class="min-w-0">
 								<p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-									{i18n.isBangla ? 'আপনার রাইডার' : 'Your rider'}
+									{t('your_rider')}
 								</p>
 								<p class="truncate text-base font-black text-slate-900">{order.rider.name}</p>
 								<p class="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
@@ -625,10 +695,10 @@
 							<a
 								href="tel:{order.rider.phone}"
 								class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-								aria-label={(i18n.isBangla ? 'রাইডারকে কল করুন: ' : 'Call your rider: ') + order.rider.name}
+								aria-label={(t('call_your_rider')) + order.rider.name}
 							>
 								<Phone class="h-4 w-4" aria-hidden="true" />
-								{i18n.isBangla ? 'কল করুন' : 'Call'}
+								{t('call')}
 							</a>
 						{/if}
 					</div>
@@ -638,51 +708,104 @@
 							<Bike class="h-5 w-5 animate-pulse" aria-hidden="true" />
 						</span>
 						<div>
-							<p class="text-sm font-bold text-sky-950">{i18n.isBangla ? 'আপনার জন্য রাইডার ঠিক করা হচ্ছে' : 'We are finding a rider for you'}</p>
+							<p class="text-sm font-bold text-sky-950">{t('we_are_finding_a_rider_for_you')}</p>
 							<p class="mt-0.5 text-xs leading-relaxed text-sky-800">
-								{i18n.isBangla
-									? 'রাইডার ঠিক হলেই এখানে তাঁর নাম ও ফোন নম্বর দেখতে পাবেন, আর আপনাকে নোটিফিকেশন যাবে। খাবার তৈরি হওয়ার সময়টাতেই রাইডার ঠিক হয়ে যায়।'
-									: 'As soon as a rider is confirmed you will see their name and phone here and get a notification. This usually happens while your food is being prepared.'}
+								{t('as_soon_as_a_rider_is_confirmed_you_will_see_their')}
 							</p>
 						</div>
 					</div>
 				{/if}
 
-				<div class="p-6 bg-amber-50/70 border-b border-amber-200/80">
-					<div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+				<div class="p-5 sm:p-6 bg-gradient-to-br from-amber-50/90 via-amber-100/40 to-orange-50/70 border-b border-amber-200/90 dark:from-amber-950/30 dark:via-amber-900/10 dark:to-orange-950/20 dark:border-amber-900/40">
+					<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5">
 						<div class="flex items-start gap-3.5">
-							<div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+							<div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 mt-0.5">
 								<KeyRound class="w-6 h-6" />
 							</div>
-							<div>
-								<div class="flex items-center gap-2">
-									<h3 class="text-sm font-bold text-amber-950 uppercase tracking-wide">
-										{i18n.isBangla ? 'কাস্টমার ডেলিভারি সিকিউরিটি ওটিপি (OTP)' : 'Customer Delivery Security OTP'}
+							<div class="space-y-1.5">
+								<div class="flex items-center gap-2 flex-wrap">
+									<h3 class="text-sm font-black text-amber-950 dark:text-amber-100 uppercase tracking-wide">
+										{t('customer_delivery_security_otp')}
 									</h3>
-									<span class="px-2 py-0.5 text-[10px] font-bold bg-amber-200 text-amber-900 rounded-full">
-										{i18n.isBangla ? 'জরুরি' : 'Required'}
+									<span class="px-2 py-0.5 text-[10px] font-black bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 rounded-full uppercase tracking-wider">
+										{t('required')}
+									</span>
+									<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-full border border-emerald-300/60">
+										<QrCode class="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+										<span>{i18n.isBangla ? 'QR কোড স্ক্যান' : 'QR Scan Ready'}</span>
 									</span>
 								</div>
-								<p class="text-xs text-amber-800 mt-1 max-w-lg">
+								<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-lg">
 									{i18n.isBangla
-										? 'রাইডার ডেলিভারি দিতে আপনার কাছে এলে এই ৪ ডিজিটের কোডটি জানাবেন। এটি যাচাই ছাড়া ডেলিভারি নিশ্চিত হবে না।'
-										: 'Share this 4-digit code with your rider upon delivery to verify and complete the handover.'}
+										? 'রাইডার পৌঁছালে এই QR কোডটি স্ক্যান করান অথবা ৪-সংখ্যার ওটিপি কোডটি বলুন। এটি যাচাই ছাড়া খাবার হস্তান্তর নিশ্চিত হবে না।'
+										: 'Share this 4-digit OTP or let your rider scan the QR code upon delivery to verify and complete the handover.'}
 								</p>
+								<div class="flex items-center gap-2 pt-1 flex-wrap">
+									<button
+										type="button"
+										onclick={copyOtp}
+										class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-200/80 hover:bg-amber-300/90 text-amber-950 transition-colors border border-amber-300 cursor-pointer shadow-xs active:scale-95"
+										title="Copy OTP"
+									>
+										{#if otpCopied}
+											<Check class="w-3.5 h-3.5 text-emerald-700" />
+											<span class="text-emerald-800">{i18n.isBangla ? 'কপি হয়েছে!' : 'Copied!'}</span>
+										{:else}
+											<Copy class="w-3.5 h-3.5 text-amber-800" />
+											<span>{i18n.isBangla ? 'OTP কপি করুন' : 'Copy OTP'}</span>
+										{/if}
+									</button>
+									<button
+										type="button"
+										onclick={() => (showQrModal = true)}
+										class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors border border-amber-300/80 dark:border-slate-700 cursor-pointer shadow-xs active:scale-95"
+									>
+										<Maximize2 class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+										<span>{i18n.isBangla ? 'QR বড় করে দেখান' : 'Full Screen QR'}</span>
+									</button>
+								</div>
 							</div>
 						</div>
 
-						<div class="flex items-center gap-2 bg-white dark:bg-slate-900 px-5 py-3 rounded-2xl border-2 border-amber-400 shadow-sm">
-							<span class="text-xs font-semibold text-slate-500 uppercase">OTP:</span>
-							<span class="text-2xl sm:text-3xl font-black font-mono tracking-widest text-amber-600" data-testid="delivery-otp-display">
-								{order.delivery_otp || '----'}
-							</span>
+						<!-- QR Code + OTP Interactive Display Card -->
+						<div class="flex items-center gap-3.5 bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border-2 border-amber-400/90 shadow-md shadow-amber-500/10 shrink-0 self-start lg:self-auto">
+							<!-- Scannable QR Code Canvas -->
+							<button
+								type="button"
+								onclick={() => (showQrModal = true)}
+								class="group relative bg-white p-1.5 rounded-xl border border-slate-200/90 hover:border-amber-500 transition-all cursor-pointer shadow-xs shrink-0"
+								title={i18n.isBangla ? 'QR বড় করে দেখতে ক্লিক করুন' : 'Click to enlarge QR'}
+							>
+								<canvas bind:this={qrCanvas} class="w-[84px] h-[84px] rounded-lg block"></canvas>
+								<div class="absolute inset-0 bg-slate-950/60 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-black gap-1">
+									<Maximize2 class="w-4 h-4 text-amber-300" />
+									<span>{i18n.isBangla ? 'বড় করুন' : 'Zoom'}</span>
+								</div>
+							</button>
+
+							<!-- OTP Numeric Display -->
+							<div class="flex flex-col justify-center pr-1 sm:pr-3 min-w-[120px]">
+								<div class="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+									<QrCode class="w-3.5 h-3.5 text-amber-500" />
+									<span>OTP Code</span>
+								</div>
+								<span
+									class="text-3xl sm:text-4xl font-black font-mono tracking-widest text-amber-600 dark:text-amber-400 mt-0.5"
+									data-testid="delivery-otp-display"
+								>
+									{order.delivery_otp || '----'}
+								</span>
+								<span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">
+									{i18n.isBangla ? 'স্ক্যান বা ওটিপি প্রদান করুন' : 'Scan QR or tell OTP'}
+								</span>
+							</div>
 						</div>
 					</div>
 				</div>
 
 				<div class="p-6">
 					<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
-						{i18n.isBangla ? 'ডেলিভারির লাইভ অগ্রগতি' : 'Live Delivery Progress'}
+						{t('live_delivery_progress')}
 					</h3>
 
 					<div class="relative">
@@ -735,11 +858,11 @@
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
 						<div class="flex items-center gap-2">
 							<MapPin class="w-4 h-4 text-[#00EB79]" />
-							<span>{i18n.isBangla ? 'ডেলিভারি রুট ও লাইভ ট্র্যাকিং' : 'Delivery Route & Live Tracking'}</span>
+							<span>{t('delivery_route_live_tracking')}</span>
 						</div>
 						<Badge variant="outline" class="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">
 							<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-ping"></span>
-							{i18n.isBangla ? 'জিপিএস কানেক্টেড' : 'GPS Connected'}
+							{t('gps_connected')}
 						</Badge>
 					</CardTitle>
 				</CardHeader>
@@ -760,12 +883,12 @@
 							</div>
 							<div>
 								<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-									{i18n.isBangla ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+									{t('delivery_address')}
 								</p>
 								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{order.delivery_address}</p>
 								{#if order.delivery_notes}
 									<p class="text-[11px] text-amber-700 dark:text-amber-400 italic mt-0.5">
-										{i18n.isBangla ? 'নির্দেশনা:' : 'Note:'} "{order.delivery_notes}"
+										{t('note')} "{order.delivery_notes}"
 									</p>
 								{/if}
 							</div>
@@ -777,16 +900,16 @@
 							</div>
 							<div class="flex-1">
 								<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-									{i18n.isBangla ? 'ডেলিভারি পার্টনার' : 'Delivery Partner'}
+									{t('delivery_partner')}
 								</p>
 								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
 									{order.rider_id
 										? (i18n.isBangla ? `কাজী এক্সপ্রেস রাইডার (#${order.rider_id.slice(0, 6)})` : `KAZI Express Rider (#${order.rider_id.slice(0, 6)})`)
-										: (i18n.isBangla ? 'নিকটস্থ রাইডার খোঁজা হচ্ছে...' : 'Searching for nearby rider...')}
+										: (t('searching_for_nearby_rider'))}
 								</p>
 								{#if riderLocation}
 									<p class="text-[10px] font-mono text-emerald-600 mt-0.5">
-										{i18n.isBangla ? 'লাইভ GPS:' : 'Live GPS:'} {riderLocation.lat.toFixed(4)}, {riderLocation.lng.toFixed(4)}
+										{t('live_gps_149')} {riderLocation.lat.toFixed(4)}, {riderLocation.lng.toFixed(4)}
 									</p>
 								{/if}
 							</div>
@@ -797,7 +920,7 @@
 						{#if order.status !== 'CANCELLED'}
 							<div class="flex items-center gap-2 flex-wrap">
 								<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
-									{i18n.isBangla ? 'রাইডার টিপস দিন:' : 'Tip Rider:'}
+									{t('tip_rider')}
 								</span>
 								{#each [20, 50, 100] as amt}
 									<button
@@ -811,7 +934,7 @@
 								{/each}
 								{#if order.tip_amount && order.tip_amount > 0}
 									<span class="text-xs font-semibold text-emerald-600">
-										({i18n.isBangla ? 'মোট টিপস:' : 'Total Tip:'} ৳{order.tip_amount})
+										({t('total_tip')} ৳{order.tip_amount})
 									</span>
 								{/if}
 							</div>
@@ -826,8 +949,8 @@
 								class="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer"
 							>
 								{cancelling
-									? (i18n.isBangla ? 'বাতিল হচ্ছে...' : 'Cancelling...')
-									: (i18n.isBangla ? 'অর্ডার বাতিল করুন' : 'Cancel Order')}
+									? (t('cancelling'))
+									: (t('ord_detail_btn_cancel'))}
 							</Button>
 						{/if}
 					</div>
@@ -835,7 +958,7 @@
 					{#if order.delivery_photo_url}
 						<div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
 							<p class="text-xs font-bold text-emerald-700 mb-2">
-								{i18n.isBangla ? 'ডেলিভারি প্রুফ ফটো' : 'Delivery Proof Photo'}
+								{t('delivery_proof_photo')}
 							</p>
 							<img src={order.delivery_photo_url} alt="Delivery proof" class="w-48 h-32 object-cover rounded-xl border border-slate-200" />
 						</div>
@@ -846,9 +969,9 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
-						<span>{i18n.isBangla ? 'অর্ডার আইটেম ও বিল বিবরণ' : 'Order Items & Invoice Summary'}</span>
+						<span>{t('order_items_invoice_summary')}</span>
 						<Badge variant="outline" class="text-xs font-mono">
-							{i18n.isBangla ? 'পেমেন্ট:' : 'Payment:'} {order.payment_method} ({order.payment_status})
+							{t('payment_13')} {order.payment_method} ({order.payment_status})
 						</Badge>
 					</CardTitle>
 				</CardHeader>
@@ -856,10 +979,10 @@
 					<Table.Root>
 						<Table.TableHeader>
 							<Table.TableRow class="bg-slate-50/70 hover:bg-slate-50/70">
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300">{i18n.isBangla ? 'আইটেম' : 'Item'}</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">{i18n.isBangla ? 'পরিমাণ' : 'Qty'}</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{i18n.isBangla ? 'মূল্য' : 'Price'}</Table.TableHead>
-								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{i18n.isBangla ? 'মোট' : 'Total'}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300">{t('item')}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">{t('ord_detail_col_qty')}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{t('price')}</Table.TableHead>
+								<Table.TableHead class="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">{t('total')}</Table.TableHead>
 							</Table.TableRow>
 						</Table.TableHeader>
 						<Table.TableBody>
@@ -895,7 +1018,7 @@
 							{:else}
 								<Table.TableRow>
 									<Table.TableCell colspan={4} class="text-center py-6 text-xs text-slate-400">
-										{i18n.isBangla ? 'কোনো আইটেমের তথ্য পাওয়া যায়নি' : 'No item details available'}
+										{t('no_item_details_available')}
 									</Table.TableCell>
 								</Table.TableRow>
 							{/if}
@@ -904,15 +1027,15 @@
 
 					<div class="p-6 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-2">
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
-							<span>{i18n.isBangla ? 'আইটেম সাবটোটাল:' : 'Items Subtotal:'}</span>
+							<span>{t('items_subtotal')}</span>
 							<span class="font-mono">৳{order.items_total}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
-							<span>{i18n.isBangla ? 'ডেলিভারি ফি:' : 'Delivery Fee:'}</span>
-							<span class="font-mono">{order.delivery_fee === 0 ? (i18n.isBangla ? 'ফ্রি' : 'Free') : `৳${order.delivery_fee}`}</span>
+							<span>{t('delivery_fee_label')}</span>
+							<span class="font-mono">{order.delivery_fee === 0 ? (t('co_free')) : `৳${order.delivery_fee}`}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
-							<span>{i18n.isBangla ? 'প্ল্যাটফর্ম ফি:' : 'Platform Fee:'}</span>
+							<span>{t('platform_fee_150')}</span>
 							<span class="font-mono">৳{order.platform_fee}</span>
 						</div>
 						{#if order.discount_amount > 0}
@@ -923,7 +1046,7 @@
 						{/if}
 						<Separator class="my-2 bg-slate-200 dark:bg-slate-700" />
 						<div class="flex justify-between text-sm font-black text-slate-900 dark:text-white">
-							<span>{i18n.isBangla ? 'সর্বমোট বিল:' : 'Grand Total:'}</span>
+							<span>{t('grand_total_151')}</span>
 							<span class="font-mono text-base text-[#00EB79]">৳{order.grand_total}</span>
 						</div>
 					</div>
@@ -935,7 +1058,7 @@
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
 							<Clock class="w-4 h-4 text-slate-500" />
-							<span>{i18n.isBangla ? 'অর্ডার অ্যাক্টিভিটি টাইমলাইন' : 'Order Activity Timeline'}</span>
+							<span>{t('order_activity_timeline')}</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6">
@@ -969,6 +1092,76 @@
 					onActionCompleted={() => fetchOrderDetails(true)}
 					onCancelWholeOrder={canCancel ? handleCancelOrder : undefined}
 				/>
+			{/if}
+
+			<!-- Enlarged QR Code Modal -->
+			{#if showQrModal}
+				<div
+					class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+					onclick={(e) => { if (e.target === e.currentTarget) showQrModal = false; }}
+					onkeydown={(e) => { if (e.key === 'Escape') showQrModal = false; }}
+					role="dialog"
+					aria-modal="true"
+					tabindex="-1"
+				>
+					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+						<div class="flex items-center justify-between">
+							<div class="flex items-center gap-2">
+								<QrCode class="w-5 h-5 text-amber-500" />
+								<h3 class="font-black text-slate-900 dark:text-white text-base">
+									{i18n.isBangla ? 'ডেলিভারি ভেরিফিকেশন QR' : 'Delivery Security QR'}
+								</h3>
+							</div>
+							<button
+								type="button"
+								onclick={() => (showQrModal = false)}
+								class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 cursor-pointer"
+							>
+								<X class="w-4 h-4" />
+							</button>
+						</div>
+
+						<p class="text-xs text-slate-600 dark:text-slate-400">
+							{i18n.isBangla
+								? 'রাইডারকে এই QR কোডটি সরাসরি স্ক্যান করতে বলুন অথবা নিচে দেওয়া ৪-সংখ্যার ওটিপি কোডটি বলুন।'
+								: 'Hold this QR code up for your rider to scan, or share the 4-digit OTP below.'}
+						</p>
+
+						<div class="p-3 bg-white rounded-2xl shadow-sm border border-slate-200 inline-block mx-auto">
+							<canvas bind:this={qrModalCanvas} class="w-[200px] h-[200px] mx-auto rounded-lg block"></canvas>
+						</div>
+
+						<div class="bg-amber-50 dark:bg-amber-950/30 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/50 flex items-center justify-between">
+							<div class="text-left">
+								<p class="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Delivery Security OTP</p>
+								<p class="text-2xl font-black font-mono tracking-widest text-amber-600 dark:text-amber-400">
+									{order.delivery_otp || '----'}
+								</p>
+							</div>
+							<button
+								type="button"
+								onclick={copyOtp}
+								class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
+							>
+								{#if otpCopied}
+									<Check class="w-3.5 h-3.5" />
+									<span>{i18n.isBangla ? 'কপি হয়েছে' : 'Copied'}</span>
+								{:else}
+									<Copy class="w-3.5 h-3.5" />
+									<span>{i18n.isBangla ? 'কপি' : 'Copy'}</span>
+								{/if}
+							</button>
+						</div>
+
+						<Button
+							variant="outline"
+							class="w-full rounded-xl text-xs font-bold"
+							onclick={() => (showQrModal = false)}
+						>
+							{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+						</Button>
+					</div>
+				</div>
 			{/if}
 		{/if}
 	</div>

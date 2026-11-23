@@ -212,6 +212,33 @@ type UpdateRefundClaimRequest struct {
 	ApprovedAmount float64 `json:"approved_amount,omitempty"`
 }
 
+// --- Delivery Time Control DTOs ---
+
+type UpdateDeliveryTimeRequest struct {
+	ExtraMinutes int    `json:"extra_minutes" validate:"required,min=5,max=120"`
+	Reason       string `json:"reason" validate:"required,min=2"`
+	AdminNotes   string `json:"admin_notes,omitempty"`
+}
+
+type DeliveryTimeLogResponse struct {
+	ID                 string  `json:"id"`
+	OrderID            string  `json:"order_id"`
+	DriverID           *string `json:"driver_id,omitempty"`
+	ExtraMinutes       int     `json:"extra_minutes"`
+	Reason             string  `json:"reason"`
+	Status             string  `json:"status"`
+	PreviousETAMinutes *int    `json:"previous_eta_minutes,omitempty"`
+	NewETAMinutes      *int    `json:"new_eta_minutes,omitempty"`
+	AdminID            *string `json:"admin_id,omitempty"`
+	AdminNotes         *string `json:"admin_notes,omitempty"`
+	CreatedAt          string  `json:"created_at"`
+}
+
+type MerchantDeliveryTimeRequest struct {
+	ManualDeliveryTimeMin *int `json:"manual_delivery_time_min" validate:"omitempty,min=5,max=180"`
+	ManualDeliveryTimeMax *int `json:"manual_delivery_time_max" validate:"omitempty,min=10,max=240"`
+}
+
 type OrderResponse struct {
 	ID           string  `json:"id"`
 	OrderNumber  string  `json:"order_number"`
@@ -251,17 +278,23 @@ type OrderResponse struct {
 	// RequiresRider is false for pickup / dine_in orders (merchant completes them from "ready").
 	RequiresRider bool `json:"requires_rider"`
 	// AutoCancelAt is when a still-pending order will be auto-cancelled; null when disabled or not pending.
-	AutoCancelAt       *string                     `json:"auto_cancel_at"`
-	IsPriorityDelivery bool                        `json:"is_priority_delivery"`
-	CouponCode         string                      `json:"coupon_code,omitempty"`
-	TransactionID      string                      `json:"transaction_id,omitempty"`
-	CreatedAt          string                      `json:"created_at"`
-	AccessToken        string                      `json:"access_token,omitempty"`
-	RefreshToken       string                      `json:"refresh_token,omitempty"`
-	User               interface{}                 `json:"user,omitempty"`
-	Items              []OrderItemResponse         `json:"items"`
-	Substitutions      []OrderSubstitutionResponse `json:"substitutions,omitempty"`
-	StatusLogs         []StatusLogResponse         `json:"status_logs,omitempty"`
+	AutoCancelAt           *string                     `json:"auto_cancel_at"`
+	IsPriorityDelivery     bool                        `json:"is_priority_delivery"`
+	EstimatedDeliveryMin   *int                        `json:"estimated_delivery_min,omitempty"`
+	EstimatedDeliveryMax   *int                        `json:"estimated_delivery_max,omitempty"`
+	ETAExtendedMinutes     int                         `json:"eta_extended_minutes"`
+	ETAExtensionReason     string                      `json:"eta_extension_reason,omitempty"`
+	AdminETAOverride       *string                     `json:"admin_eta_override,omitempty"`
+	DeliveryTimeExtensions []DeliveryTimeLogResponse   `json:"delivery_time_extensions,omitempty"`
+	CouponCode             string                      `json:"coupon_code,omitempty"`
+	TransactionID          string                      `json:"transaction_id,omitempty"`
+	CreatedAt              string                      `json:"created_at"`
+	AccessToken            string                      `json:"access_token,omitempty"`
+	RefreshToken           string                      `json:"refresh_token,omitempty"`
+	User                   interface{}                 `json:"user,omitempty"`
+	Items                  []OrderItemResponse         `json:"items"`
+	Substitutions          []OrderSubstitutionResponse `json:"substitutions,omitempty"`
+	StatusLogs             []StatusLogResponse         `json:"status_logs,omitempty"`
 }
 
 type OrderSubstitutionResponse struct {

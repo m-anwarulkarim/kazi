@@ -1,4 +1,4 @@
-import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 
 export interface DeliveryEstimate {
 	distanceKm: number;
@@ -38,7 +38,7 @@ export function calculateDistanceKm(
 export function formatDistanceLabel(distanceKm: number): string {
 	const isBn = i18n.isBangla;
 	if (!Number.isFinite(distanceKm) || distanceKm < 0) {
-		return isBn ? 'দূরত্ব অনুপলব্ধ' : 'Distance N/A';
+		return t('distance_na');
 	}
 	if (distanceKm < 1) {
 		const meters = Math.max(100, Math.round((distanceKm * 1000) / 50) * 50);
@@ -117,7 +117,7 @@ export function getDeliveryEstimate(params: {
 		travelTimeMin,
 		minMinutes,
 		maxMinutes,
-		distanceText: hasExactDistance ? formatDistanceLabel(dist) : (i18n.isBangla ? 'দূরত্ব অনুপলব্ধ' : 'Distance N/A'),
+		distanceText: hasExactDistance ? formatDistanceLabel(dist) : (t('distance_na')),
 		etaText: formatEtaLabel(minMinutes, maxMinutes, false),
 		etaShortText: formatEtaLabel(minMinutes, maxMinutes, true),
 		isFar: hasExactDistance && dist > 25

@@ -10,7 +10,7 @@
 	import CancelCashoutModal from './_components/CancelCashoutModal.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import CashInHand from '$lib/components/rider/cash-in-hand.svelte';
@@ -103,7 +103,7 @@
 		if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa <= 0) {
 			return {
 				tone: 'error',
-				text: i18n.isBangla ? 'সঠিক সংখ্যা লিখুন' : 'Please enter a valid amount'
+				text: t('please_enter_a_valid_amount')
 			};
 		}
 		if (parsedAmountPaisa < minCashoutPaisa) {
@@ -193,9 +193,7 @@
 			}
 			if (notify) {
 				toast.success(
-					i18n.isBangla
-						? 'সেভড অ্যাকাউন্টের তথ্য পূরণ করা হয়েছে'
-						: 'Filled from your saved payout account'
+					t('filled_from_your_saved_payout_account')
 				);
 			}
 		} else if (!notify) {
@@ -238,12 +236,12 @@
 	});
 
 	const filterTabs = $derived<{ key: HistoryFilter; label: string }[]>([
-		{ key: 'all', label: i18n.isBangla ? 'সব' : 'All' },
-		{ key: 'pending', label: i18n.isBangla ? 'পেন্ডিং' : 'Pending' },
-		{ key: 'processing', label: i18n.isBangla ? 'প্রসেসিং' : 'Processing' },
-		{ key: 'completed', label: i18n.isBangla ? 'সম্পন্ন' : 'Completed' },
-		{ key: 'failed', label: i18n.isBangla ? 'ব্যর্থ' : 'Failed' },
-		{ key: 'cancelled', label: i18n.isBangla ? 'বাতিল' : 'Cancelled' }
+		{ key: 'all', label: t('ref_tab_all') },
+		{ key: 'pending', label: t('ref_tab_pending') },
+		{ key: 'processing', label: t('processing_105') },
+		{ key: 'completed', label: t('ref_tab_completed') },
+		{ key: 'failed', label: t('failed') },
+		{ key: 'cancelled', label: t('cancelled') }
 	]);
 
 	const filteredHistory = $derived(
@@ -278,9 +276,7 @@
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'ক্যাশআউট তথ্য লোড করতে সমস্যা হয়েছে'
-					: 'Failed to load cashout data'
+				t('failed_to_load_cashout_data')
 			);
 		} finally {
 			loading = false;
@@ -324,9 +320,7 @@
 			const cleanNum = normalizeDigits(accountNumber).replace(/[\s-]/g, '');
 			if (!/^01[3-9]\d{8}$/.test(cleanNum)) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)'
-						: 'Enter a valid 11-digit BD mobile number (e.g. 017XXXXXXXX)'
+					t('enter_a_valid_11digit_bd_mobile_number_eg_017xxxxx')
 				);
 				return;
 			}
@@ -335,9 +329,7 @@
 			const cleanNum = normalizeDigits(accountNumber).replace(/[\s-]/g, '');
 			if (!/^01[3-9]\d{8,9}$/.test(cleanNum)) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন (যেমন: 017XXXXXXXXX)'
-						: 'Enter a valid 11 or 12-digit Rocket number'
+					t('enter_a_valid_11_or_12digit_rocket_number')
 				);
 				return;
 			}
@@ -345,25 +337,21 @@
 		} else if (selectedMethod === 'bank') {
 			if (!bankName.trim()) {
 				toast.error(
-					i18n.isBangla ? 'ব্যাংকের নাম লিখুন' : 'Please enter your bank name'
+					t('please_enter_your_bank_name')
 				);
 				return;
 			}
 			const cleanAcc = normalizeDigits(accountNumber).trim();
 			if (cleanAcc.length < 6) {
 				toast.error(
-					i18n.isBangla
-						? 'সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)'
-						: 'Please enter a valid bank account number (min 6 characters)'
+					t('please_enter_a_valid_bank_account_number_min_6_cha')
 				);
 				return;
 			}
 			accountNumber = cleanAcc;
 			if (!accountName.trim()) {
 				toast.error(
-					i18n.isBangla
-						? 'অ্যাকাউন্ট হোল্ডারের নাম লিখুন'
-						: 'Please enter the account holder name'
+					t('please_enter_the_account_holder_name')
 				);
 				return;
 			}
@@ -415,16 +403,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'ক্যাশআউট ব্যর্থ হয়েছে' : 'Cashout request failed')
+						(t('cashout_request_failed'))
 				);
 			}
 		} catch (err) {
 			toast.error(
 				err instanceof ApiError && err.status > 0
 					? err.message
-					: i18n.isBangla
-						? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-						: 'Server connection error'
+					: t('server_connection_error')
 			);
 		} finally {
 			submitting = false;
@@ -449,14 +435,12 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel request')
+						(t('failed_to_cancel_request'))
 				);
 			}
 		} catch {
 			toast.error(
-				i18n.isBangla
-					? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে'
-					: 'Server connection error'
+				t('server_connection_error')
 			);
 		} finally {
 			cancelling = false;
@@ -474,7 +458,7 @@
 				if (copiedId === reqId) copiedId = null;
 			}, 1800);
 		} catch {
-			toast.error(i18n.isBangla ? 'কপি করা যায়নি' : 'Failed to copy');
+			toast.error(t('failed_to_copy'));
 		}
 	}
 
@@ -496,7 +480,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'ইনস্ট্যান্ট ক্যাশআউট' : 'Instant Cashout'} | KAZI Rider</title>
+	<title>{t('instant_cashout')} | KAZI Rider</title>
 </svelte:head>
 <svelte:window onkeydown={handleKeydown} />
 
@@ -544,12 +528,10 @@
 				<div>
 					<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<Sparkles class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
-						<span>{i18n.isBangla ? 'নতুন ক্যাশআউট রিকোয়েস্ট' : 'New Cashout Request'}</span>
+						<span>{t('new_cashout_request')}</span>
 					</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla
-							? 'কোনো সার্ভিস চার্জ নেই (০% ফি) — পছন্দের মাধ্যম নির্বাচন করুন'
-							: 'Zero service fee (0% fee) — pick your preferred payout method'}
+						{t('zero_service_fee_0_fee_pick_your_preferred_payout')}
 					</p>
 				</div>
 				<Badge
@@ -557,7 +539,7 @@
 					class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30"
 				>
 					<ShieldCheck class="w-3.5 h-3.5 mr-1" />
-					{i18n.isBangla ? '০% ক্যাশআউট ফি' : '0% Cashout Fee'}
+					{t('0_cashout_fee')}
 				</Badge>
 			</div>
 
@@ -590,7 +572,7 @@
 					<svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
 					<div>
 						<p class="text-sm font-black text-amber-700 dark:text-amber-300">
-							{i18n.isBangla ? 'আগে ক্যাশ ডিপোজিট করুন' : 'Cash deposit required first'}
+							{t('cash_deposit_required_first')}
 						</p>
 						<p class="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
 							{i18n.isBangla
@@ -615,9 +597,7 @@
 				<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
 					<ShieldCheck class="w-4 h-4 text-emerald-500 shrink-0" />
 					<span>
-						{i18n.isBangla
-							? 'পরবর্তী ধাপে আপনি সম্পূর্ণ বিস্তারিত রিভিউ করে নিশ্চিত করতে পারবেন'
-							: 'You will review all payout details before final confirmation'}
+						{t('you_will_review_all_payout_details_before_final_co')}
 					</span>
 				</p>
 				<Button
@@ -627,9 +607,7 @@
 				>
 					<ArrowDownToLine class="w-4 h-4 mr-2" />
 					<span>
-						{i18n.isBangla
-							? 'ক্যাশআউট রিভিউ ও নিশ্চিত করুন'
-							: 'Review & Confirm Cashout'}
+						{t('review_confirm_cashout')}
 					</span>
 				</Button>
 			</div>

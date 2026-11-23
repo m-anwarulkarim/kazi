@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { CheckCircle2, Clock, Copy, KeyRound, Loader2, MessageCircle, MessageSquare, ShieldCheck, XCircle } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { formatPaisa, toNum, tr } from '../../_lib/format';
 	import {
 		STEPS,
@@ -34,16 +34,16 @@
 			{#if toNum(req.cod_amount) > 0}
 				<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">COD {formatPaisa(req.cod_amount)}</span>
 			{:else}
-				<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{tr('Prepaid', 'প্রিপেইড')}</span>
+				<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{t('prepaid')}</span>
 			{/if}
 		</div>
-		<span class="font-mono text-sm font-black text-slate-900">{tr('Fee', 'ফি')}: {formatPaisa(req.delivery_fee)}</span>
+		<span class="font-mono text-sm font-black text-slate-900">{t('fee_32')}: {formatPaisa(req.delivery_fee)}</span>
 	</div>
 
 	<p class="text-xs text-slate-700"><b>{req.receiver_name}</b> ({req.receiver_phone}) · {req.dropoff_address}</p>
 
 	{#if active && current >= 0}
-		<ol class="flex items-start" aria-label={tr('Delivery progress', 'ডেলিভারির অগ্রগতি')}>
+		<ol class="flex items-start" aria-label={t('delivery_progress')}>
 			{#each STEPS as s, i (s.key)}
 				<li class="flex-1 flex flex-col items-center relative" aria-current={i === current ? 'step' : undefined}>
 					{#if i > 0}
@@ -68,12 +68,12 @@
 				<div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
 					<div class="flex items-center justify-between gap-2">
 						<div class="min-w-0">
-							<div class="text-[10px] font-bold text-amber-800 uppercase flex items-center gap-1"><KeyRound class="w-3 h-3" aria-hidden="true" />{tr('Pickup PIN — tell the rider', 'পিকআপ পিন — রাইডারকে বলুন')}</div>
+							<div class="text-[10px] font-bold text-amber-800 uppercase flex items-center gap-1"><KeyRound class="w-3 h-3" aria-hidden="true" />{t('pickup_pin_tell_the_rider')}</div>
 							<div class="font-mono font-black text-2xl tracking-widest text-amber-950">{req.pickup_pin}</div>
 						</div>
 						<button
 							type="button"
-							onclick={() => copy(req.pickup_pin as string, tr('Pickup PIN', 'পিকআপ পিন'))}
+							onclick={() => copy(req.pickup_pin as string, t('pickup_pin_160'))}
 							class="w-11 h-11 shrink-0 rounded-xl border border-amber-200 bg-white hover:bg-amber-100 flex items-center justify-center cursor-pointer"
 							aria-label={tr(`Copy pickup PIN ${req.pickup_pin}`, `পিকআপ পিন ${req.pickup_pin} কপি করুন`)}
 						>
@@ -86,12 +86,12 @@
 				<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
 					<div class="flex items-center justify-between gap-2">
 						<div class="min-w-0">
-							<div class="text-[10px] font-bold text-emerald-800 uppercase flex items-center gap-1"><ShieldCheck class="w-3 h-3" aria-hidden="true" />{tr('Customer OTP', 'কাস্টমার ওটিপি')}</div>
+							<div class="text-[10px] font-bold text-emerald-800 uppercase flex items-center gap-1"><ShieldCheck class="w-3 h-3" aria-hidden="true" />{t('customer_otp')}</div>
 							<div class="font-mono font-black text-2xl tracking-widest text-emerald-950">{req.delivery_otp}</div>
 						</div>
 						<button
 							type="button"
-							onclick={() => copy(req.delivery_otp as string, tr('Delivery OTP', 'ডেলিভারি ওটিপি'))}
+							onclick={() => copy(req.delivery_otp as string, t('delivery_otp'))}
 							class="w-11 h-11 shrink-0 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-100 flex items-center justify-center cursor-pointer"
 							aria-label={tr(`Copy delivery OTP ${req.delivery_otp}`, `ডেলিভারি ওটিপি ${req.delivery_otp} কপি করুন`)}
 						>
@@ -123,11 +123,11 @@
 		{#if req.driver_id}
 			<div class="flex items-center gap-2 text-xs">
 				<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-				<span class="font-bold text-slate-900">{req.driver_name || tr('KAZI rider', 'KAZI রাইডার')}</span>
+				<span class="font-bold text-slate-900">{req.driver_name || t('kazi_rider_16')}</span>
 				{#if req.driver_vehicle_number}<span class="text-slate-500">({req.driver_vehicle_number})</span>{/if}
 			</div>
 		{:else if req.status === 'placed'}
-			<span class="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5"><Loader2 class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />{tr('Looking for an online rider…', 'অনলাইন রাইডার খোঁজা হচ্ছে…')}</span>
+			<span class="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5"><Loader2 class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />{t('looking_for_an_online_rider')}</span>
 		{:else}
 			<span class="text-[11px] text-slate-400 inline-flex items-center gap-1"><Clock class="w-3 h-3" aria-hidden="true" />{new Date(req.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', { timeZone: 'Asia/Dhaka' })}</span>
 		{/if}
@@ -139,7 +139,7 @@
 				class="inline-flex items-center gap-1 px-3 min-h-10 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
 				aria-label={tr(`Cancel rider request ${req.tracking_code}`, `রাইডার রিকোয়েস্ট ${req.tracking_code} বাতিল করুন`)}
 			>
-				<XCircle class="w-4 h-4" aria-hidden="true" />{tr('Cancel', 'বাতিল করুন')}
+				<XCircle class="w-4 h-4" aria-hidden="true" />{t('pm_cancel')}
 			</button>
 		{/if}
 	</div>

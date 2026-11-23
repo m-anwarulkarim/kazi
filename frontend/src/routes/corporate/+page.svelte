@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api, ApiError } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -40,9 +41,7 @@
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 401) {
         toast.error(
-          isBn
-            ? "অ্যাকাউন্ট তথ্য লোড করতে সমস্যা হয়েছে"
-            : "Failed to load account details",
+          t('failed_to_load_account_details'),
         );
       }
     }
@@ -51,17 +50,13 @@
   async function saveCorp() {
     if (!form.company_name.trim() || !form.company_email.trim()) {
       toast.error(
-        isBn
-          ? "কোম্পানির নাম ও অফিসিয়াল ইমেইল দিন"
-          : "Enter company name and official email",
+        t('enter_company_name_and_official_email'),
       );
       return;
     }
     if (!(form.monthly_budget_bdt > 0) || !(form.per_employee_bdt > 0)) {
       toast.error(
-        isBn
-          ? "মাসিক বাজেট ও কর্মী-প্রতি লিমিট শূন্যের বেশি হতে হবে"
-          : "Monthly budget and per-employee limit must be greater than zero",
+        t('monthly_budget_and_peremployee_limit_must_be_great'),
       );
       return;
     }
@@ -70,13 +65,11 @@
       const res = await api.post("/verticals/corporate", form);
       if (res.success) {
         toast.success(
-          isBn
-            ? "কর্পোরেট B2B অ্যাকাউন্ট সংরক্ষিত হয়েছে!"
-            : "Corporate B2B account saved!",
+          t('corporate_b2b_account_saved'),
         );
         await loadCorp();
       } else
-        toast.error(res.error || (isBn ? "সংরক্ষণ ব্যর্থ" : "Save failed"));
+        toast.error(res.error || (t('save_failed')));
     } finally {
       saving = false;
     }
@@ -87,9 +80,7 @@
 
 <svelte:head
   ><title
-    >{isBn
-      ? "কাজী কর্পোরেট (B2B) | KAZI SuperApp"
-      : "KAZI Corporate (B2B) | KAZI SuperApp"}</title
+    >{t('kazi_corporate_b2b_kazi_superapp')}</title
   ></svelte:head
 >
 
@@ -101,14 +92,10 @@
       >KAZI FOR BUSINESS</Badge
     >
     <h1 class="text-3xl font-black">
-      {isBn
-        ? "কর্পোরেট মিল অ্যালাউন্স ও বাল্ক ক্যাটারিং পোর্টাল"
-        : "Corporate Meal Allowance & Bulk Catering Portal"}
+      {t('corporate_meal_allowance_bulk_catering_portal')}
     </h1>
     <p class="text-sm text-slate-300 mt-1">
-      {isBn
-        ? "কর্মীদের দৈনিক লাঞ্চ অ্যালাউন্স, কস্ট-সেন্টার বিলিং এবং একক মাসিক ভ্যাট ইনভয়েস"
-        : "Daily employee lunch allowance, cost-center billing and a single monthly VAT invoice"}
+      {t('daily_employee_lunch_allowance_costcenter_billing')}
     </p>
   </div>
 
@@ -118,7 +105,7 @@
         ><CardContent class="p-4 flex justify-between items-center"
           ><div>
             <p class="text-xs text-slate-500">
-              {isBn ? "মাসিক বাজেট" : "Monthly budget"}
+              {t('monthly_budget')}
             </p>
             <p class="text-2xl font-black text-[#00EB79]">
               ৳{((account.monthly_budget || 0) / 100).toLocaleString()}
@@ -131,7 +118,7 @@
         ><CardContent class="p-4 flex justify-between items-center"
           ><div>
             <p class="text-xs text-slate-500">
-              {isBn ? "কর্মী সংখ্যা" : "Employees"}
+              {t('employees')}
             </p>
             <p class="text-2xl font-black">{account.employee_count}</p>
           </div>
@@ -142,7 +129,7 @@
         ><CardContent class="p-4 flex justify-between items-center"
           ><div>
             <p class="text-xs text-slate-500">
-              {isBn ? "অ্যাকাউন্ট স্ট্যাটাস" : "Account status"}
+              {t('account_status')}
             </p>
             <p class="text-lg font-black text-emerald-600 uppercase">
               {account.status}
@@ -161,17 +148,13 @@
       >
         <Building2 class="w-5 h-5 text-[#00EB79]" />
         {account
-          ? isBn
-            ? "কর্পোরেট প্রোফাইল আপডেট করুন"
-            : "Update corporate profile"
-          : isBn
-            ? "কর্পোরেট অ্যাকাউন্ট রেজিস্ট্রেশন"
-            : "Corporate account registration"}
+          ? t('update_corporate_profile')
+          : t('corporate_account_registration')}
       </h2>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="c-name" class="font-bold block mb-1"
-            >{isBn ? "কোম্পানির নাম *" : "Company Name *"}</label
+            >{t('company_name')}</label
           ><input
             id="c-name"
             bind:value={form.company_name}
@@ -181,7 +164,7 @@
         </div>
         <div>
           <label for="c-email" class="font-bold block mb-1"
-            >{isBn ? "অফিসিয়াল ইমেইল *" : "Official Email *"}</label
+            >{t('official_email')}</label
           ><input
             id="c-email"
             type="email"
@@ -192,7 +175,7 @@
         </div>
         <div>
           <label for="c-tl" class="font-bold block mb-1"
-            >{isBn ? "ট্রেড লাইসেন্স নম্বর" : "Trade License No."}</label
+            >{t('trade_license_no')}</label
           ><input
             id="c-tl"
             bind:value={form.trade_license}
@@ -201,7 +184,7 @@
         </div>
         <div>
           <label for="c-cc" class="font-bold block mb-1"
-            >{isBn ? "কস্ট সেন্টার কোড" : "Cost Center Code"}</label
+            >{t('cost_center_code')}</label
           ><input
             id="c-cc"
             bind:value={form.cost_center_code}
@@ -210,7 +193,7 @@
         </div>
         <div>
           <label for="c-bud" class="font-bold block mb-1"
-            >{isBn ? "মাসিক বাজেট (৳)" : "Monthly Budget (BDT)"}</label
+            >{t('monthly_budget_bdt')}</label
           ><input
             id="c-bud"
             type="number"
@@ -220,9 +203,7 @@
         </div>
         <div>
           <label for="c-emp" class="font-bold block mb-1"
-            >{isBn
-              ? "কর্মী সংখ্যা ও দৈনিক লিমিট (৳)"
-              : "Employee Count & Per-Employee Limit (BDT)"}</label
+            >{t('employee_count_peremployee_limit_bdt')}</label
           >
           <div class="grid grid-cols-2 gap-2">
             <input
@@ -244,16 +225,10 @@
         class="h-11 px-6 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-sm cursor-pointer"
       >
         {saving
-          ? isBn
-            ? "সংরক্ষণ হচ্ছে..."
-            : "Saving..."
+          ? t('saving')
           : account
-            ? isBn
-              ? "আপডেট সংরক্ষণ করুন"
-              : "Save Update"
-            : isBn
-              ? "কর্পোরেট অ্যাকাউন্ট চালু করুন"
-              : "Activate Corporate Account"}
+            ? t('save_update')
+            : t('activate_corporate_account')}
       </Button>
     </CardContent>
   </Card>

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -65,6 +66,10 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		protected.Post("/{id}/substitutions/confirm-counter", h.ConfirmCounterSubstitution)
 		protected.Post("/{id}/substitutions/remove-item", h.RemoveItemSubstitution)
 		protected.Get("/{id}/substitutions", h.GetOrderSubstitutions)
+
+		// Delivery Time Control
+		protected.Patch("/{id}/delivery-time", h.UpdateDeliveryTime)
+		protected.Get("/{id}/delivery-time-logs", h.GetDeliveryTimeLogs)
 
 		protected.Post("/support-tickets", h.CreateSupportTicket)
 		protected.Get("/support-tickets", h.GetCustomerTickets)
@@ -920,4 +925,110 @@ func (h *OrderHandler) GetOrderSubstitutions(w http.ResponseWriter, r *http.Requ
 	}
 
 	response.Success(w, http.StatusOK, "Order substitutions retrieved", subs)
+}
+
+// ─── Delivery Time Control Handlers ───────────────────────────────
+
+func (h *OrderHandler) UpdateDeliveryTime(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid order ID")
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	if actorID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	actorRole := middleware.GetUserRole(r)
+
+	// Only rider, admin, super_admin can change delivery time
+	if actorRole != "rider" && actorRole != "admin" && actorRole != "super_admin" {
+		response.Error(w, http.StatusForbidden, "only riders and admins can update delivery time")
+		return
+	}
+
+	var req UpdateDeliveryTimeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if req.ExtraMinutes < 5 || req.ExtraMinutes > 120 {
+		response.Error(w, http.StatusBadRequest, "extra_minutes must be between 5 and 120")
+		return
+	}
+	if strings.TrimSpace(req.Reason) == "" {
+		response.Error(w, http.StatusBadRequest, "reason is required")
+		return
+	}
+
+	ext, err := h.service.UpdateDeliveryTime(r.Context(), orderID, actorID, actorRole, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	resp := DeliveryTimeLogResponse{
+		ID:                 ext.ID.String(),
+		OrderID:            ext.OrderID.String(),
+		ExtraMinutes:       ext.ExtraMinutes,
+		Reason:             ext.Reason,
+		Status:             ext.Status,
+		PreviousETAMinutes: ext.PreviousETAMinutes,
+		NewETAMinutes:      ext.NewETAMinutes,
+		CreatedAt:          ext.CreatedAt.Format(time.RFC3339),
+	}
+	if ext.DriverID != nil {
+		d := ext.DriverID.String()
+		resp.DriverID = &d
+	}
+	if ext.AdminID != nil {
+		a := ext.AdminID.String()
+		resp.AdminID = &a
+	}
+	resp.AdminNotes = ext.AdminNotes
+
+	response.Success(w, http.StatusOK, "Delivery time updated", resp)
+}
+
+func (h *OrderHandler) GetDeliveryTimeLogs(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid order ID")
+		return
+	}
+
+	logs, err := h.service.GetDeliveryTimeLogs(r.Context(), orderID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	var result []DeliveryTimeLogResponse
+	for _, l := range logs {
+		item := DeliveryTimeLogResponse{
+			ID:                 l.ID.String(),
+			OrderID:            l.OrderID.String(),
+			ExtraMinutes:       l.ExtraMinutes,
+			Reason:             l.Reason,
+			Status:             l.Status,
+			PreviousETAMinutes: l.PreviousETAMinutes,
+			NewETAMinutes:      l.NewETAMinutes,
+			CreatedAt:          l.CreatedAt.Format(time.RFC3339),
+		}
+		if l.DriverID != nil {
+			d := l.DriverID.String()
+			item.DriverID = &d
+		}
+		if l.AdminID != nil {
+			a := l.AdminID.String()
+			item.AdminID = &a
+		}
+		item.AdminNotes = l.AdminNotes
+		result = append(result, item)
+	}
+
+	response.Success(w, http.StatusOK, "Delivery time logs", result)
 }

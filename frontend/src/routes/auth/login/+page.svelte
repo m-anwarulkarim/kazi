@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import AuthAlert from '$lib/components/auth/AuthAlert.svelte';
 	import AuthInput from '$lib/components/auth/AuthInput.svelte';
@@ -37,15 +37,15 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		clear();
-		if (!identifier.trim()) errors.identifier = bn ? 'ফোন নম্বর বা ইমেইল দিন' : 'Enter your phone number or email';
-		else if (!resolveIdentifier()) errors.identifier = bn ? 'সঠিক ফোন নম্বর (01XXXXXXXXX) বা ইমেইল দিন' : 'Enter a valid phone number (01XXXXXXXXX) or email';
-		if (!password) errors.password = bn ? 'পাসওয়ার্ড দিন' : 'Enter your password';
+		if (!identifier.trim()) errors.identifier = t('enter_your_phone_number_or_email_19');
+		else if (!resolveIdentifier()) errors.identifier = t('enter_a_valid_phone_number_01xxxxxxxxx_or_email');
+		if (!password) errors.password = t('enter_your_password_20');
 		if (errors.identifier || errors.password) return;
 
 		// The password is sent exactly as typed: a space can be part of it.
 		const result = await auth.login(resolveIdentifier()!, password);
 		if (result.success) {
-			toast.success(bn ? 'স্বাগতম! লগইন সফল হয়েছে' : 'Welcome back! You are signed in');
+			toast.success(t('welcome_back_you_are_signed_in'));
 			afterLogin(redirect);
 		} else {
 			feedback = describeAuthFailure({ status: result.status, code: result.code, message: result.error }, bn);
@@ -58,16 +58,16 @@
 </script>
 
 <svelte:head>
-	<title>{bn ? 'লগইন' : 'Sign in'} | KAZI SuperApp</title>
+	<title>{t('co_sign_in')} | KAZI SuperApp</title>
 </svelte:head>
 
-<AuthShell active="login" title={bn ? 'আবার স্বাগতম!' : 'Welcome back!'} subtitle={bn ? 'ফোন নম্বর বা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন' : 'Sign in with your phone or email and password'}>
+<AuthShell active="login" title={t('welcome_back')} subtitle={t('sign_in_with_your_phone_or_email_and_password')}>
 	<form onsubmit={submit} class="space-y-4" novalidate>
 		<AuthAlert {feedback} variant="light" onDismiss={() => (feedback = null)} />
 
 		<AuthInput
 			id="login-identifier"
-			label={bn ? 'ফোন নম্বর অথবা ইমেইল' : 'Phone number or email'}
+			label={t('phone_number_or_email')}
 			bind:value={identifier}
 			icon={Phone}
 			autocomplete="username"
@@ -79,22 +79,22 @@
 		/>
 		<AuthInput
 			id="login-password"
-			label={bn ? 'পাসওয়ার্ড' : 'Password'}
+			label={t('password')}
 			bind:value={password}
 			type="password"
 			icon={Lock}
 			autocomplete="current-password"
-			placeholder={bn ? 'পাসওয়ার্ড দিন' : 'Enter your password'}
+			placeholder={t('enter_your_password_20')}
 			error={errors.password}
-			labelAside={{ href: '/forgot-password', text: bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?' }}
+			labelAside={{ href: '/forgot-password', text: t('forgot_password_21') }}
 			oninput={clear}
 		/>
 
 		<Button type="submit" disabled={auth.loading} class="h-11 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#072B1F] via-[#0B3D2C] to-[#062218] text-sm font-bold text-white shadow-md hover:brightness-125">
 			{#if auth.loading}
-				<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{bn ? 'লগইন হচ্ছে…' : 'Signing in…'}
+				<Loader2 class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{t('signing_in_22')}
 			{:else}
-				<ArrowRight class="mr-2 h-4 w-4" aria-hidden="true" />{bn ? 'লগইন করুন' : 'Sign in'}
+				<ArrowRight class="mr-2 h-4 w-4" aria-hidden="true" />{t('co_sign_in')}
 			{/if}
 		</Button>
 	</form>
@@ -102,7 +102,7 @@
 	<GoogleSignIn onSuccess={() => afterLogin(redirect)} onFeedback={(f) => (feedback = f)} />
 
 	<p class="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
-		{bn ? 'পাসওয়ার্ড মনে নেই?' : 'No password handy?'}
-		<a href="/auth/otp{redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}" class="font-bold text-violet-600 hover:underline dark:text-violet-400">{bn ? 'OTP দিয়ে লগইন করুন' : 'Sign in with an OTP code'}</a>
+		{t('no_password_handy')}
+		<a href="/auth/otp{redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}" class="font-bold text-violet-600 hover:underline dark:text-violet-400">{t('sign_in_with_an_otp_code')}</a>
 	</p>
 </AuthShell>

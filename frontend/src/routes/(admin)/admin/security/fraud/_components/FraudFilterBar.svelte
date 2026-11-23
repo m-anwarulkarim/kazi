@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Search, X, Flame } from 'lucide-svelte';
 
 	let { isBn, alerts, statusFilter = $bindable(), highRiskOnly = $bindable(), searchQuery = $bindable(), totalCount, openCount, investigatingCount, resolvedCount, dismissedCount } = $props();
@@ -72,7 +73,7 @@
 				: 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-900/70 hover:bg-orange-50 dark:hover:bg-orange-950/40'}"
 		>
 			<Flame class="w-3.5 h-3.5" />
-			<span>{isBn ? 'হাই-রিস্ক ৭০+' : 'High-Risk 70+'}</span>
+			<span>{t('highrisk_70')}</span>
 		</button>
 	</div>
 
@@ -82,15 +83,15 @@
 		<input
 			type="text"
 			bind:value={searchQuery}
-			placeholder={isBn ? "IP, কাস্টমার, ফোন, অর্ডার বা রুল খুঁজুন..." : "Search by IP, customer, phone, order or rule..."}
-			aria-label={isBn ? "অ্যালার্ট খুঁজুন" : "Search alerts"}
+			placeholder={t('search_by_ip_customer_phone_order_or_rule')}
+			aria-label={t('search_alerts')}
 			class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
 		/>
 		{#if searchQuery}
 			<button
 				type="button"
 				onclick={() => (searchQuery = '')}
-				aria-label={isBn ? "সার্চ মুছুন" : "Clear search"}
+				aria-label={t('clear_search')}
 				class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
 			>
 				<X class="w-3.5 h-3.5" />

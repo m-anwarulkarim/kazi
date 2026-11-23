@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -67,7 +67,7 @@
 				if (res.ends_at) form.ends_at = new Date(res.ends_at).toISOString().slice(0, 10);
 			}
 		} catch (err: any) {
-			toast.error(isBn ? 'অ্যাড সেট লোড করা যায়নি' : 'Failed to load ad set');
+			toast.error(t('failed_to_load_ad_set'));
 		} finally {
 			loading = false;
 		}
@@ -78,7 +78,7 @@
 			if (form.placements.length > 1) {
 				form.placements = form.placements.filter((p) => p !== id);
 			} else {
-				toast.error(isBn ? 'কমপক্ষে একটি প্লেসমেন্ট আবশ্যক' : 'At least one placement required');
+				toast.error(t('at_least_one_placement_required'));
 			}
 		} else {
 			form.placements = [...form.placements, id];
@@ -88,7 +88,7 @@
 	async function handleUpdate(e: SubmitEvent) {
 		e.preventDefault();
 		if (!form.name.trim()) {
-			toast.error(isBn ? 'অ্যাড সেটের নাম দিন' : 'Please enter ad set name');
+			toast.error(t('please_enter_ad_set_name'));
 			return;
 		}
 
@@ -106,7 +106,7 @@
 				starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : undefined,
 				ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : undefined
 			});
-			toast.success(isBn ? 'অ্যাড সেট সফলভাবে আপডেট হয়েছে!' : 'Ad Set updated successfully!');
+			toast.success(t('ad_set_updated_successfully'));
 			goto('/admin/ads');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to update ad set');
@@ -117,7 +117,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'অ্যাড সেট এডিট' : 'Edit Ad Set'} — KAZI Admin</title>
+	<title>{t('edit_ad_set')} — KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-4xl mx-auto space-y-6 pb-20">
@@ -133,7 +133,7 @@
 			<div>
 				<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Pencil class="w-6 h-6 text-indigo-600" />
-					{isBn ? 'অ্যাড সেট এডিট করুন' : 'Edit Ad Set'}
+					{t('edit_ad_set')}
 				</h1>
 				<p class="text-xs text-slate-500 mt-0.5">Campaign: {form.campaign_name} • {form.merchant_name}</p>
 			</div>
@@ -144,13 +144,13 @@
 			class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition-colors cursor-pointer"
 		>
 			<Plus class="w-4 h-4" />
-			{isBn ? '+ এই সেটে ক্রিয়েটিভ যোগ করুন' : '+ Add Creative'}
+			{t('add_creative')}
 		</a>
 	</div>
 
 	{#if loading}
 		<div class="p-12 text-center text-slate-400 font-medium">
-			{isBn ? 'লোড হচ্ছে...' : 'Loading...'}
+			{t('loading')}
 		</div>
 	{:else}
 		<form onsubmit={handleUpdate} class="space-y-6">
@@ -158,7 +158,7 @@
 				<!-- Ad Set Name -->
 				<div class="space-y-1.5">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'অ্যাড সেটের নাম' : 'Ad Set Name'}
+						{t('ad_set_name')}
 					</label>
 					<input
 						type="text"
@@ -170,7 +170,7 @@
 				<!-- Placements -->
 				<div class="space-y-3 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'প্লেসমেন্ট নির্বাচন' : 'Placements'}
+						{t('placements_24')}
 					</label>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 						{#each PLACEMENT_OPTIONS as p}
@@ -196,7 +196,7 @@
 				<!-- Bidding & Budget -->
 				<div class="space-y-4 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-						{isBn ? 'বিডিং ও বাজেট' : 'Bidding & Budget'}
+						{t('bidding_budget')}
 					</label>
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
 						{#each ['cpc', 'cpm', 'cpa'] as b}
@@ -227,7 +227,7 @@
 						</div>
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{isBn ? 'বাজেট (BDT)' : 'Budget (BDT)'}
+								{t('budget_bdt')}
 							</label>
 							<input
 								type="number"
@@ -243,7 +243,7 @@
 				<!-- Status & Dates -->
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_starts')}</label>
 						<input
 							type="date"
 							bind:value={form.starts_at}
@@ -251,7 +251,7 @@
 						/>
 					</div>
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'শেষের তারিখ' : 'End Date'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_ends')}</label>
 						<input
 							type="date"
 							bind:value={form.ends_at}
@@ -259,15 +259,15 @@
 						/>
 					</div>
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'স্ট্যাটাস' : 'Status'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('admin_col_status')}</label>
 						<select
 							bind:value={form.status}
 							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
 						>
-							<option value="active">{isBn ? 'সক্রিয় (Active)' : 'Active'}</option>
-							<option value="paused">{isBn ? 'পজ (Paused)' : 'Paused'}</option>
-							<option value="completed">{isBn ? 'সম্পন্ন (Completed)' : 'Completed'}</option>
-							<option value="archived">{isBn ? 'আর্কাইভ (Archived)' : 'Archived'}</option>
+							<option value="active">{t('active')}</option>
+							<option value="paused">{t('mads_status_paused')}</option>
+							<option value="completed">{t('ref_tab_completed')}</option>
+							<option value="archived">{t('archived')}</option>
 						</select>
 					</div>
 				</div>
@@ -279,14 +279,14 @@
 					href="/admin/ads"
 					class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
 				>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('cancel')}
 				</a>
 				<Button
 					type="submit"
 					disabled={saving}
 					class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
 				>
-					{saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')}
+					{saving ? (t('saving')) : (t('save_changes'))}
 				</Button>
 			</div>
 		</form>

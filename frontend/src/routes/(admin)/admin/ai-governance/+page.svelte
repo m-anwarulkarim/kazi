@@ -242,16 +242,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'AI পরিসংখ্যান লোড ব্যর্থ' : 'Failed to load AI stats')
+						(t('failed_to_load_ai_stats'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'AI পরিসংখ্যান লোড ব্যর্থ'
-						: 'Failed to load AI stats';
+					: t('failed_to_load_ai_stats');
 			toast.error(msg);
 		} finally {
 			loadingStats = false;
@@ -289,16 +287,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'AI অডিট লগ লোড ব্যর্থ' : 'Failed to load AI audit logs')
+						(t('failed_to_load_ai_audit_logs'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'AI অডিট লগ লোড ব্যর্থ'
-						: 'Failed to load AI audit logs';
+					: t('failed_to_load_ai_audit_logs');
 			toast.error(msg);
 		} finally {
 			loadingLogs = false;
@@ -353,7 +349,7 @@
 		if (!flagTarget) return;
 		if (nextFlagged && !flagReason.trim()) {
 			toast.error(
-				i18n.isBangla ? 'ফ্ল্যাগ করার কারণ লিখুন' : 'Please enter a reason for flagging'
+				t('please_enter_a_reason_for_flagging')
 			);
 			return;
 		}
@@ -366,12 +362,8 @@
 			if (res.success) {
 				toast.success(
 					nextFlagged
-						? i18n.isBangla
-							? 'অডিট লগ ফ্ল্যাগ করা হয়েছে'
-							: 'AI log flagged for safety review'
-						: i18n.isBangla
-							? 'ফ্ল্যাগ সরানো হয়েছে'
-							: 'Flag removed from AI log'
+						? t('ai_log_flagged_for_safety_review')
+						: t('flag_removed_from_ai_log')
 				);
 				flagModalOpen = false;
 				flagTarget = null;
@@ -380,16 +372,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'ফ্ল্যাগ আপডেট ব্যর্থ হয়েছে' : 'Failed to update flag')
+						(t('failed_to_update_flag'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'ফ্ল্যাগ আপডেট ব্যর্থ হয়েছে'
-						: 'Failed to update flag';
+					: t('failed_to_update_flag');
 			toast.error(msg);
 		} finally {
 			submittingFlag = false;
@@ -400,9 +390,7 @@
 		const budget = Number(policyForm.daily_budget);
 		if (!Number.isFinite(budget) || budget < 1) {
 			toast.error(
-				i18n.isBangla
-					? 'দৈনিক সর্বোচ্চ কল লিমিট অবশ্যই ১ বা তার বেশি হতে হবে'
-					: 'Daily AI call budget must be at least 1'
+				t('daily_ai_call_budget_must_be_at_least_1')
 			);
 			return;
 		}
@@ -423,16 +411,14 @@
 				toast.error(
 					res.error ||
 						res.message ||
-						(i18n.isBangla ? 'পলিসি সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save policy')
+						(t('failed_to_save_policy'))
 				);
 			}
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: i18n.isBangla
-						? 'পলিসি সংরক্ষণ ব্যর্থ হয়েছে'
-						: 'Failed to save policy';
+					: t('failed_to_save_policy');
 			toast.error(msg);
 		} finally {
 			savingPolicy = false;
@@ -1056,9 +1042,7 @@
 									{t('aigov_policy_human_alert')}
 								</label>
 								<p class="text-[11px] text-slate-500 mt-0.5">
-									{i18n.isBangla
-										? 'সন্দেহজনক বা ফ্ল্যাগড AI রেসপন্স শনাক্ত হলে অ্যাডমিনদের সতর্ক করুন'
-										: 'Notify admins when high-risk or flagged AI outputs require human review'}
+									{t('notify_admins_when_highrisk_or_flagged_ai_outputs')}
 								</p>
 							</div>
 							<button

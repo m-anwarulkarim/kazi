@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -46,8 +46,8 @@
 	});
 
 	let markers = $derived<MapMarker[]>([
-		{ id: 'pickup', lat: form.pickup_lat, lng: form.pickup_lng, kind: 'restaurant', label: isBn ? 'পিকআপ' : 'Pickup' },
-		{ id: 'drop', lat: form.dropoff_lat, lng: form.dropoff_lng, kind: 'customer', label: isBn ? 'ড্রপ-অফ' : 'Drop-off' }
+		{ id: 'pickup', lat: form.pickup_lat, lng: form.pickup_lng, kind: 'restaurant', label: t('otype_pickup') },
+		{ id: 'drop', lat: form.dropoff_lat, lng: form.dropoff_lng, kind: 'customer', label: t('dropoff_155') }
 	]);
 
 	function handleMapClick(lat: number, lng: number) {
@@ -74,11 +74,11 @@
 
 	async function bookParcel() {
 		if (!form.sender_phone.trim()) {
-			toast.error(isBn ? 'প্রেরকের মোবাইল নম্বর দিন' : 'Please enter sender phone number');
+			toast.error(t('please_enter_sender_phone_number'));
 			return;
 		}
 		if (!form.receiver_name.trim() || !form.receiver_phone.trim()) {
-			toast.error(isBn ? 'প্রাপকের নাম ও ফোন নম্বর দিন' : 'Please enter receiver name and phone number');
+			toast.error(t('please_enter_receiver_name_and_phone_number'));
 			return;
 		}
 		submitting = true;
@@ -88,7 +88,7 @@
 				toast.success(isBn ? `পার্সেল বুকিং সফল! ট্র্যাকিং কোড: ${res.data.tracking_code}` : `Parcel booked! Tracking code: ${res.data.tracking_code}`);
 				goto(`/parcel/track/${res.data.tracking_code}`);
 			} else {
-				toast.error(res.error || (isBn ? 'বুকিং ব্যর্থ হয়েছে' : 'Booking failed'));
+				toast.error(res.error || (t('booking_failed')));
 			}
 		} finally {
 			submitting = false;
@@ -99,21 +99,19 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'কাজী পার্সেল ও কুরিয়ার | KAZI SuperApp' : 'KAZI Parcel & Courier | KAZI SuperApp'}</title>
+	<title>{t('kazi_parcel_courier_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
 	<div class="rounded-3xl bg-gradient-to-r from-[#072B1F] via-[#0B3F2D] to-[#062218] border border-[#00EB79]/25 text-white p-6 sm:p-8 shadow-lg">
 		<Badge class="bg-white/20 text-white border-white/30 mb-2">
-			<Truck class="w-3.5 h-3.5 mr-1" /> {isBn ? 'সেম-ডে এক্সপ্রেস পার্সেল' : 'Same-Day Express Parcel'}
+			<Truck class="w-3.5 h-3.5 mr-1" /> {t('sameday_express_parcel')}
 		</Badge>
 		<h1 class="text-2xl sm:text-3xl font-black">
-			{isBn ? 'কাজী পার্সেল — নিরাপদ পিকআপ ও ডেলিভারি' : 'KAZI Parcel — Safe Pickup & Delivery'}
+			{t('kazi_parcel_safe_pickup_delivery')}
 		</h1>
 		<p class="text-xs sm:text-sm text-white/90 mt-1">
-			{isBn
-				? 'ডকুমেন্ট, গ্যাজেট, গিফট বা জরুরি পণ্য ম্যাপ পিন করে ৬০ মিনিটে পাঠান'
-				: 'Send documents, gadgets, gifts, or urgent packages in 60 minutes with live map pinning'}
+			{t('send_documents_gadgets_gifts_or_urgent_packages_in')}
 		</p>
 	</div>
 
@@ -123,14 +121,14 @@
 				<CardHeader class="border-b border-slate-100 dark:border-white/10 pb-3 flex flex-row items-center justify-between">
 					<CardTitle class="text-sm font-bold flex items-center gap-2">
 						<MapPin class="w-4 h-4 text-[#00EB79]" />
-						{isBn ? 'ম্যাপে পিকআপ ও ড্রপ-অফ পিন করুন' : 'Pin Pickup & Drop-off on Map'}
+						{t('pin_pickup_dropoff_on_map')}
 					</CardTitle>
 					<div class="flex gap-1.5">
 						<button type="button" onclick={() => (pinMode = 'pickup')} class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'pickup' ? 'bg-[#00EB79] text-[#04110D]' : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'}">
-							{isBn ? 'পিকআপ পিন' : 'Pickup Pin'}
+							{t('pickup_pin')}
 						</button>
 						<button type="button" onclick={() => (pinMode = 'dropoff')} class="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer {pinMode === 'dropoff' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'}">
-							{isBn ? 'ড্রপ-অফ পিন' : 'Drop-off Pin'}
+							{t('dropoff_pin')}
 						</button>
 					</div>
 				</CardHeader>
@@ -142,7 +140,7 @@
 			{#if parcels.length > 0}
 				<Card class="rounded-3xl border-slate-200/80 dark:border-white/10">
 					<CardHeader class="pb-2">
-						<CardTitle class="text-sm font-bold">{isBn ? 'আপনার সাম্প্রতিক পার্সেলসমূহ' : 'Your Recent Parcels'}</CardTitle>
+						<CardTitle class="text-sm font-bold">{t('your_recent_parcels')}</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-2">
 						{#each parcels.slice(0, 5) as p}
@@ -163,34 +161,34 @@
 			<CardHeader class="border-b border-slate-100 dark:border-white/10 pb-3">
 				<CardTitle class="text-sm font-bold flex items-center gap-2">
 					<Package class="w-4 h-4 text-[#00EB79]" />
-					{isBn ? 'পার্সেল বুকিং তথ্য' : 'Parcel Booking Details'}
+					{t('parcel_booking_details')}
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="p-5 space-y-3 text-xs">
 				<div class="grid grid-cols-2 gap-2">
-					<input bind:value={form.sender_name} placeholder={isBn ? 'প্রেরকের নাম *' : 'Sender Name *'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
-					<input bind:value={form.sender_phone} placeholder={isBn ? 'প্রেরকের ফোন *' : 'Sender Phone *'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.sender_name} placeholder={t('sender_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.sender_phone} placeholder={t('sender_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
-				<input bind:value={form.pickup_address} placeholder={isBn ? 'পিকআপ ঠিকানা *' : 'Pickup Address *'} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+				<input bind:value={form.pickup_address} placeholder={t('pickup_address_156')} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				<div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
-					<input bind:value={form.receiver_name} placeholder={isBn ? 'প্রাপকের নাম *' : 'Receiver Name *'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
-					<input bind:value={form.receiver_phone} placeholder={isBn ? 'প্রাপকের ফোন *' : 'Receiver Phone *'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.receiver_name} placeholder={t('receiver_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.receiver_phone} placeholder={t('receiver_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
-				<input bind:value={form.dropoff_address} placeholder={isBn ? 'ড্রপ-অফ ঠিকানা *' : 'Drop-off Address *'} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+				<input bind:value={form.dropoff_address} placeholder={t('dropoff_address_157')} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				<div class="grid grid-cols-2 gap-2">
 					<select bind:value={form.parcel_category} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">
-						<option value="document">{isBn ? 'ডকুমেন্ট' : 'Document'}</option>
-						<option value="electronics">{isBn ? 'ইলেকট্রনিক্স' : 'Electronics'}</option>
-						<option value="clothing">{isBn ? 'পোশাক' : 'Clothing'}</option>
-						<option value="food">{isBn ? 'ঘরের খাবার' : 'Home Food'}</option>
-						<option value="medicine">{isBn ? 'ওষুধ' : 'Medicine'}</option>
-						<option value="fragile">{isBn ? 'ভঙ্গুর পণ্য' : 'Fragile Item'}</option>
+						<option value="document">{t('document')}</option>
+						<option value="electronics">{t('electronics')}</option>
+						<option value="clothing">{t('clothing')}</option>
+						<option value="food">{t('home_food')}</option>
+						<option value="medicine">{t('medicine')}</option>
+						<option value="fragile">{t('fragile_item')}</option>
 					</select>
-					<input type="number" step="0.5" min="0.5" max="20" bind:value={form.weight_kg} placeholder={isBn ? 'ওজন (কেজি)' : 'Weight (kg)'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input type="number" step="0.5" min="0.5" max="20" bind:value={form.weight_kg} placeholder={t('weight_kg')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<div class="grid grid-cols-2 gap-2">
 					<input type="number" min="0" step="10" bind:value={form.cod_amount_bdt} placeholder={isBn ? 'ক্যাশ কালেকশন / COD (৳)' : 'COD Collection (৳)'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
-					<input bind:value={form.notes} placeholder={isBn ? 'বিশেষ নির্দেশনা (ঐচ্ছিক)' : 'Special Notes (optional)'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input bind:value={form.notes} placeholder={t('special_notes_optional')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 cursor-pointer">
 					<input type="checkbox" bind:checked={form.is_fragile} />
@@ -201,14 +199,14 @@
 				</label>
 				<div class="p-4 rounded-2xl bg-emerald-50 dark:bg-[#0B3828]/60 border border-emerald-200 dark:border-[#00EB79]/25 flex items-center justify-between">
 					<div>
-						<span class="font-bold text-slate-700 dark:text-white block">{isBn ? 'আনুমানিক ডেলিভারি চার্জ' : 'Estimated Delivery Fee'}</span>
-						<span class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? 'পিকআপ PIN ও ডেলিভারি OTP সুরক্ষাসহ' : 'Includes Pickup PIN & Delivery OTP protection'}</span>
+						<span class="font-bold text-slate-700 dark:text-white block">{t('estimated_delivery_fee')}</span>
+						<span class="text-[10px] text-slate-500 dark:text-slate-400">{t('includes_pickup_pin_delivery_otp_protection')}</span>
 					</div>
 					<span class="text-xl font-black text-emerald-700 dark:text-[#00EB79] font-mono">{formatPrice(estimatedFee)}</span>
 				</div>
 				<Button onclick={bookParcel} disabled={submitting} class="w-full h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-sm cursor-pointer">
 					<Send class="w-4 h-4 mr-1.5" />
-					{submitting ? (isBn ? 'বুকিং হচ্ছে...' : 'Booking...') : (isBn ? 'পার্সেল বুক করুন' : 'Book Parcel Now')}
+					{submitting ? (t('booking_158')) : (t('book_parcel_now'))}
 				</Button>
 			</CardContent>
 		</Card>

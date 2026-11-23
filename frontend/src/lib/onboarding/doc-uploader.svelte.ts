@@ -1,5 +1,5 @@
 import { api, ApiError, formatApiError } from '$lib/api';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 /** Files larger than this are refused before they are sent (the server enforces the same limit). */
 export const MAX_DOC_BYTES = 5 * 1024 * 1024;
@@ -66,15 +66,15 @@ export class DocUploader {
 		const code = err instanceof ApiError ? err.code : undefined;
 		switch (code) {
 			case 'invalid_file_url':
-				return this.tr('This file was not uploaded through the app. Please choose it again.', 'ফাইলটি অ্যাপের মাধ্যমে আপলোড হয়নি। আবার ফাইল বেছে নিন।');
+				return t('this_file_was_not_uploaded_through_the_app_please');
 			case 'doc_type_invalid':
-				return this.tr('This document type is not supported.', 'এই ডকুমেন্ট টাইপ সমর্থিত নয়।');
+				return t('this_document_type_is_not_supported');
 			case 'no_application':
-				return this.tr('Submit your application first, then upload documents.', 'আগে আবেদন জমা দিন, তারপর ডকুমেন্ট আপলোড করুন।');
+				return t('submit_your_application_first_then_upload_document');
 			case 'already_approved':
-				return this.tr('Your application is already approved.', 'আপনার আবেদন আগেই অনুমোদিত হয়েছে।');
+				return t('your_application_is_already_approved');
 			case 'application_rejected':
-				return this.tr('A rejected application cannot take documents. Please apply again.', 'প্রত্যাখ্যাত আবেদনে ডকুমেন্ট দেওয়া যায় না। আবার আবেদন করুন।');
+				return t('a_rejected_application_cannot_take_documents_pleas');
 			default:
 				return formatApiError(err, fallback);
 		}
@@ -84,11 +84,11 @@ export class DocUploader {
 	async upload(key: string, file: File): Promise<void> {
 		if (this.uploading) return;
 		if (!ALLOWED_TYPES.includes(file.type)) {
-			this.setError(key, this.tr('Only JPG, PNG or WebP images are allowed.', 'শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।'));
+			this.setError(key, t('only_jpg_png_or_webp_images_are_allowed'));
 			return;
 		}
 		if (file.size > MAX_DOC_BYTES) {
-			this.setError(key, this.tr('The image must be 5 MB or smaller.', 'ছবির সাইজ ৫ MB এর বেশি হতে পারবে না।'));
+			this.setError(key, t('the_image_must_be_5_mb_or_smaller'));
 			return;
 		}
 
@@ -101,19 +101,19 @@ export class DocUploader {
 			form.append('file', file);
 			const up = await api.upload<{ url: string }>(`/upload?folder=${encodeURIComponent(this.opts.folder)}`, form);
 			if (!up.success || !up.data?.url) {
-				this.setError(key, formatApiError(up.error || up.message, this.tr('Upload failed', 'আপলোড ব্যর্থ হয়েছে')), file);
+				this.setError(key, formatApiError(up.error || up.message, t('upload_failed')), file);
 				return;
 			}
 			const fileUrl = up.data.url.startsWith('http') ? up.data.url : `${window.location.origin}${up.data.url}`;
 			const saved = await api.post<unknown>(this.opts.saveEndpoint, { doc_type: key, file_url: fileUrl });
 			if (!saved.success) {
-				this.setError(key, formatApiError(saved.error || saved.message, this.tr('Could not save the document', 'ডকুমেন্ট সংরক্ষণ করা যায়নি')), file);
+				this.setError(key, formatApiError(saved.error || saved.message, t('could_not_save_the_document')), file);
 				return;
 			}
 			await this.opts.onSaved(saved.data);
 			this.clear(key);
 		} catch (err) {
-			this.setError(key, this.describe(err, this.tr('Upload failed. Check your connection.', 'আপলোড ব্যর্থ। সংযোগ দেখে আবার চেষ্টা করুন।')), file);
+			this.setError(key, this.describe(err, t('upload_failed_check_your_connection')), file);
 		} finally {
 			this.uploading = null;
 		}

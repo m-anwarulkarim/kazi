@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowRight, Sparkles } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -18,7 +19,7 @@
 					<div class="p-4 space-y-3 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-slate-100 dark:border-slate-800">
 						<div class="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-[#00EB79]" />
-							<span>{i18n.isBangla ? 'ব্র্যান্ড কালেকশন' : 'Brand Match'} ({filteredBrands.length})</span>
+							<span>{t('brand_match')} ({filteredBrands.length})</span>
 						</div>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 							{#each filteredBrands as brand (brand.id)}
@@ -36,7 +37,7 @@
 												{brand.name}
 											</h4>
 											<p class="text-[10px] text-slate-500 dark:text-slate-400">
-												{i18n.isBangla ? 'অফিশিয়াল ব্র্যান্ড পেজে যান' : 'Go to brand page'}
+												{t('go_to_brand_page')}
 											</p>
 										</div>
 									</div>

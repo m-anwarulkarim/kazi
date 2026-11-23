@@ -71,10 +71,10 @@
 			if (res.success && res.data) {
 				data = res.data;
 			} else {
-				toast.error(i18n.isBangla ? 'ওভারভিউ ডাটা লোড করতে সমস্যা হয়েছে' : 'Failed to load overview data');
+				toast.error(t('failed_to_load_overview_data'));
 			}
 		} catch (err) {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('could_not_connect_to_server'));
 		} finally {
 			loading = false;
 		}
@@ -85,13 +85,13 @@
 			syncingCourier = true;
 			const res = await api.post('/admin/courier/sync', {});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'কুরিয়ার স্ট্যাটাস সফলভাবে সিঙ্ক হয়েছে!' : 'Courier status synced successfully!');
+				toast.success(t('courier_status_synced_successfully'));
 				await loadOverview();
 			} else {
-				toast.error(i18n.isBangla ? 'সিঙ্ক ব্যর্থ হয়েছে' : 'Sync failed');
+				toast.error(t('sync_failed'));
 			}
 		} catch (err) {
-			toast.error(i18n.isBangla ? 'সিঙ্ক করার সময় ত্রুটি ঘটেছে' : 'Error occurred during sync');
+			toast.error(t('error_occurred_during_sync'));
 		} finally {
 			syncingCourier = false;
 		}
@@ -373,13 +373,13 @@
 								<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
 									<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
 									{data?.courier_banner?.mode === 'not_configured'
-										? (i18n.isBangla ? 'API সেট করা নেই' : 'API Not Set')
-										: (i18n.isBangla ? 'Sandbox মোড' : 'Sandbox Mode')}
+										? (t('api_not_set'))
+										: (t('sandbox_mode'))}
 								</span>
 							{/if}
 						</div>
 						<p class="text-xs text-slate-400 mt-0.5">
-							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || (i18n.isBangla ? 'এখনও সিঙ্ক হয়নি' : 'Not synced yet')}
+							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || (t('not_synced_yet'))}
 						</p>
 					</div>
 				</div>
@@ -519,7 +519,7 @@
 						{/each}
 					{:else if !loading}
 						<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">
-							{i18n.isBangla ? 'গত ৭ দিনে কোনো বিক্রয়ের তথ্য পাওয়া যায়নি' : 'No sales recorded in the last 7 days'}
+							{t('no_sales_recorded_in_the_last_7_days')}
 						</div>
 					{/if}
 				</div>

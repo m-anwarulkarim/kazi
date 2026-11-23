@@ -3,6 +3,8 @@ import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/mess
 import { api } from '$lib/api';
 import { toast } from 'svelte-sonner';
 import { showDesktopNotification } from './desktop-notification';
+import { Capacitor } from '@capacitor/core';
+import { t } from '$lib/i18n/index.svelte.js';
 
 function readPublicEnv(key: string): string {
 	return (typeof import.meta !== 'undefined' && (import.meta.env?.[key] as string)) || '';
@@ -59,80 +61,224 @@ export interface PushInitStatus {
 	token?: string;
 }
 
+// ─── Capacitor Native Push (Android/iOS APK) ───────────────────────────
+
+let nativePushListenerAttached = false;
+
+async function initNativePush(): Promise<PushInitStatus> {
+	try {
+		const { PushNotifications } = await import('@capacitor/push-notifications');
+
+		const permResult = await PushNotifications.requestPermissions();
+		if (permResult.receive !== 'granted') {
+			return {
+				ok: false,
+				permission: 'denied',
+				error: 'Native push permission denied'
+			};
+		}
+
+		// Register for push — triggers 'registration' event with FCM token
+		await PushNotifications.register();
+
+		return new Promise<PushInitStatus>((resolve) => {
+			// Timeout fallback — if registration event doesn't fire in 10s
+			const timeout = setTimeout(() => {
+				resolve({
+					ok: false,
+					permission: 'granted',
+					error: 'FCM registration timeout'
+				});
+			}, 10000);
+
+			PushNotifications.addListener('registration', async (token) => {
+				clearTimeout(timeout);
+				console.log('[push] Native FCM token:', token.value);
+
+				try {
+					await api.post('/notifications/push-token', {
+						token: token.value,
+						platform: 'android'
+					});
+				} catch (apiErr: any) {
+					console.warn('[push] save native push token failed', apiErr);
+					resolve({
+						ok: false,
+						permission: 'granted',
+						error: `Server token save: ${apiErr?.message || apiErr}`
+					});
+					return;
+				}
+
+				activeToken = token.value;
+
+				// Attach notification listeners (once)
+				if (!nativePushListenerAttached) {
+					nativePushListenerAttached = true;
+
+					// Foreground notification — show toast
+					PushNotifications.addListener(
+						'pushNotificationReceived',
+						(notification) => {
+							const title = notification.title || 'KAZI';
+							const body = notification.body || '';
+							const linkUrl =
+								(notification.data?.link_url as string) || '/';
+
+							toast.success(title, {
+								description: body || undefined
+							});
+
+							// Dispatch custom event so notification store picks it up
+							if (typeof window !== 'undefined') {
+								window.dispatchEvent(
+									new CustomEvent('kazi:native-push', {
+										detail: {
+											title,
+											body,
+											type:
+												(notification.data
+													?.notif_type as string) ||
+												'info',
+											data: notification.data,
+											link_url: linkUrl
+										}
+									})
+								);
+							}
+						}
+					);
+
+					// Notification tapped — navigate
+					PushNotifications.addListener(
+						'pushNotificationActionPerformed',
+						(action) => {
+							const linkUrl =
+								(action.notification.data?.link_url as string) ||
+								'/';
+							if (
+								linkUrl &&
+								linkUrl !== '/' &&
+								typeof window !== 'undefined'
+							) {
+								window.location.href = linkUrl;
+							}
+						}
+					);
+
+					PushNotifications.addListener('registrationError', (err) => {
+						console.error('[push] Native registration error:', err);
+					});
+				}
+
+				resolve({
+					ok: true,
+					permission: 'granted',
+					token: token.value
+				});
+			});
+		});
+	} catch (err: any) {
+		console.warn('[push] Native push init failed', err);
+		return {
+			ok: false,
+			permission: 'unsupported',
+			error: `Native push: ${err?.message || err}`
+		};
+	}
+}
+
+// ─── Web Push (Browser) ────────────────────────────────────────────────
+
+async function initWebPush(): Promise<PushInitStatus> {
+	if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+		return {
+			ok: false,
+			permission: 'unsupported',
+			error: 'Notifications or ServiceWorker not supported by this browser'
+		};
+	}
+
+	let permission = Notification.permission;
+	if (permission !== 'granted') {
+		permission = await Notification.requestPermission();
+	}
+
+	if (permission !== 'granted') {
+		return {
+			ok: false,
+			permission,
+			error: permission === 'denied' ? 'permission_denied' : 'permission_default'
+		};
+	}
+
+	const msg = ensureFirebaseApp();
+	if (!msg) {
+		console.warn('[push] Firebase web push config missing — skipping push registration');
+		return { ok: false, permission, error: 'Firebase config missing' };
+	}
+
+	let registration: ServiceWorkerRegistration;
+	try {
+		const swParams = new URLSearchParams({
+			apiKey: firebaseConfig.apiKey,
+			authDomain: firebaseConfig.authDomain,
+			projectId: firebaseConfig.projectId,
+			storageBucket: firebaseConfig.storageBucket,
+			messagingSenderId: firebaseConfig.messagingSenderId,
+			appId: firebaseConfig.appId
+		});
+		registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams.toString()}`);
+		await navigator.serviceWorker.ready;
+	} catch (swErr: any) {
+		console.warn('[push] Service worker registration failed', swErr);
+		return { ok: false, permission, error: `Service worker: ${swErr?.message || swErr}` };
+	}
+
+	let token = '';
+	try {
+		token = await getToken(msg, {
+			vapidKey,
+			serviceWorkerRegistration: registration
+		});
+	} catch (tokErr: any) {
+		console.warn('[push] getToken failed', tokErr);
+		return { ok: false, permission, error: `FCM Token: ${tokErr?.message || tokErr}` };
+	}
+
+	if (!token) {
+		return { ok: false, permission, error: 'Failed to retrieve FCM token' };
+	}
+
+	try {
+		await api.post('/notifications/push-token', { token, platform: 'web' });
+	} catch (apiErr: any) {
+		console.warn('[push] save push token API failed', apiErr);
+		return { ok: false, permission, error: `Server token save: ${apiErr?.message || apiErr}` };
+	}
+
+	activeToken = token;
+	attachForegroundListener(msg);
+	return { ok: true, permission, token };
+}
+
+// ─── Main entry point ──────────────────────────────────────────────────
+
 export async function initPushNotifications(): Promise<PushInitStatus> {
 	try {
 		if (typeof window === 'undefined') {
 			return { ok: false, permission: 'unsupported', error: 'window undefined' };
 		}
-		if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-			return {
-				ok: false,
-				permission: 'unsupported',
-				error: 'Notifications or ServiceWorker not supported by this browser'
-			};
+
+		// Use native push on Capacitor (Android/iOS APK)
+		if (Capacitor.isNativePlatform()) {
+			console.log('[push] Capacitor native platform detected — using native push');
+			return initNativePush();
 		}
 
-		let permission = Notification.permission;
-		if (permission !== 'granted') {
-			permission = await Notification.requestPermission();
-		}
-
-		if (permission !== 'granted') {
-			return {
-				ok: false,
-				permission,
-				error: permission === 'denied' ? 'permission_denied' : 'permission_default'
-			};
-		}
-
-		const msg = ensureFirebaseApp();
-		if (!msg) {
-			console.warn('[push] Firebase web push config missing — skipping push registration');
-			return { ok: false, permission, error: 'Firebase config missing' };
-		}
-
-		let registration: ServiceWorkerRegistration;
-		try {
-			const swParams = new URLSearchParams({
-				apiKey: firebaseConfig.apiKey,
-				authDomain: firebaseConfig.authDomain,
-				projectId: firebaseConfig.projectId,
-				storageBucket: firebaseConfig.storageBucket,
-				messagingSenderId: firebaseConfig.messagingSenderId,
-				appId: firebaseConfig.appId
-			});
-			registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams.toString()}`);
-			await navigator.serviceWorker.ready;
-		} catch (swErr: any) {
-			console.warn('[push] Service worker registration failed', swErr);
-			return { ok: false, permission, error: `Service worker: ${swErr?.message || swErr}` };
-		}
-
-		let token = '';
-		try {
-			token = await getToken(msg, {
-				vapidKey,
-				serviceWorkerRegistration: registration
-			});
-		} catch (tokErr: any) {
-			console.warn('[push] getToken failed', tokErr);
-			return { ok: false, permission, error: `FCM Token: ${tokErr?.message || tokErr}` };
-		}
-
-		if (!token) {
-			return { ok: false, permission, error: 'Failed to retrieve FCM token' };
-		}
-
-		try {
-			await api.post('/notifications/push-token', { token, platform: 'web' });
-		} catch (apiErr: any) {
-			console.warn('[push] save push token API failed', apiErr);
-			return { ok: false, permission, error: `Server token save: ${apiErr?.message || apiErr}` };
-		}
-
-		activeToken = token;
-		attachForegroundListener(msg);
-		return { ok: true, permission, token };
+		// Fall back to web push (browser)
+		console.log('[push] Web platform detected — using Firebase web push');
+		return initWebPush();
 	} catch (err: any) {
 		console.warn('[push] initPushNotifications failed', err);
 		return {

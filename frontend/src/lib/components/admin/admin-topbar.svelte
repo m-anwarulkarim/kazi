@@ -48,7 +48,7 @@
       type="button"
       onclick={() => onOpenMobileMenu?.()}
       class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-      aria-label={i18n.isBangla ? "মেনু খুলুন" : "Open menu"}
+      aria-label={t('open_menu')}
     >
       <MenuIcon class="w-4 h-4" />
     </button>
@@ -69,9 +69,7 @@
       type="button"
       onclick={() =>
         toast.info(
-          i18n.isBangla
-            ? "২৪/৭ লাইভ সাপোর্ট হেল্পলাইন: ১৬২১৬"
-            : "24/7 Live Support Helpline: 16216",
+          t('247_live_support_helpline_16216'),
         )}
       class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
       title={t("admin_support")}
@@ -83,9 +81,7 @@
       type="button"
       onclick={() =>
         toast.info(
-          i18n.isBangla
-            ? "রিজিয়ন: বাংলাদেশ (ap-southeast-1)"
-            : "Region: Bangladesh (ap-southeast-1)",
+          t('region_bangladesh_apsoutheast1'),
         )}
       class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all"
       title="Region"
@@ -124,12 +120,8 @@
       onclick={() => onToggleSidebar?.()}
       class="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
       title={sidebarOpen
-        ? i18n.isBangla
-          ? "সাইডবার বন্ধ করুন"
-          : "Hide sidebar"
-        : i18n.isBangla
-          ? "সাইডবার খুলুন"
-          : "Open sidebar"}
+        ? t('hide_sidebar')
+        : t('open_sidebar')}
       aria-label={sidebarOpen ? "Hide sidebar" : "Open sidebar"}
     >
       {#if sidebarOpen}
@@ -195,7 +187,7 @@
         {userInitials}
       </div>
       <span class="text-xs font-semibold text-slate-700 max-w-[120px] truncate">
-        {auth.user?.full_name || (i18n.isBangla ? "অ্যাডমিন" : "Admin")}
+        {auth.user?.full_name || (t('admin'))}
       </span>
     </a>
   </div>

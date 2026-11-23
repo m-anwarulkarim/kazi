@@ -597,7 +597,7 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 	var rows []result
 
 	query := `
-		SELECT m.id, m.business_name as name, COALESCE(m.rating_avg, 4.5) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
+		SELECT m.id, m.business_name as name, COALESCE(m.rating_avg, 0) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
 			CASE WHEN m.location IS NOT NULL THEN
 				ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
 			ELSE 5.0 END as distance,
@@ -632,7 +632,7 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			reason = "আপনার পছন্দের রেস্তোরাঁ"
 		} else if r.Distance < 1.5 {
 			reason = "আপনার কাছে"
-		} else if r.AvgRating >= 4.5 {
+		} else if r.AvgRating >= 4.5 && r.OrderCount > 0 {
 			reason = "সর্বোচ্চ রেটিং"
 		}
 
@@ -725,33 +725,19 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...f
 		FROM order_items oi
 		JOIN orders o ON o.id = oi.order_id
 		JOIN merchants m ON m.id = o.merchant_id
-		WHERE o.status NOT IN ('cancelled')
+		WHERE o.status NOT IN ('cancelled', 'refunded')
+			AND o.created_at >= now() - interval '30 days'
+			AND m.status = 'active' AND m.deleted_at IS NULL
+			AND (m.location IS NULL OR ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 15000))
 		GROUP BY oi.product_id, m.id, oi.product_name, m.business_name, m.full_address, m.prep_time_avg, m.location
 		ORDER BY order_count DESC
 		LIMIT ?
 	`
 
-	if err := s.db.WithContext(ctx).Raw(query, lng, lat, limit).Scan(&results).Error; err != nil || len(results) == 0 {
-		fallbackQuery := `
-			SELECT p.id as menu_item_id, m.id as merchant_id, p.name as item_name,
-				m.business_name as rest_name, COALESCE(m.full_address, '') as merchant_address,
-				COALESCE(m.prep_time_avg, 25) as prep_time_avg,
-				CASE WHEN m.location IS NOT NULL THEN
-					ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
-				ELSE 2.5 END as distance_km,
-				10 as order_count
-			FROM products p
-			JOIN merchants m ON m.id = p.merchant_id
-			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
-			ORDER BY distance_km ASC
-			LIMIT ?
-		`
-		var fallbackResults []trendingRow
-		if fErr := s.db.WithContext(ctx).Raw(fallbackQuery, lng, lat, limit).Scan(&fallbackResults).Error; fErr == nil {
-			results = fallbackResults
-		} else {
-			return []map[string]interface{}{}, nil
-		}
+	// Only real orders count as "trending". With no recent orders nearby the list is empty;
+	// it is never padded with made-up order counts.
+	if err := s.db.WithContext(ctx).Raw(query, lng, lat, lng, lat, limit).Scan(&results).Error; err != nil {
+		return nil, fmt.Errorf("trending query: %w", err)
 	}
 
 	items := make([]map[string]interface{}, 0, len(results))

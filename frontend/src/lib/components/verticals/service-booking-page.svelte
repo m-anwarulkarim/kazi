@@ -3,7 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import type { VerticalConfig, ServiceOffer } from '$lib/config/verticals-catalog';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -14,7 +15,7 @@
 	let { config }: { config: VerticalConfig } = $props();
 
 	let selected = $state<ServiceOffer | null>(null);
-	let address = $state('Dhanmondi, Dhaka');
+	let address = $state(userLocation.address || '');
 	let scheduledAt = $state('');
 	let booking = $state(false);
 	let myBookings = $state<any[]>([]);
@@ -50,7 +51,7 @@
 	async function confirmBooking() {
 		if (!selected) return;
 		if (!auth.isLoggedIn) {
-			toast.error(i18n.isBangla ? 'বুকিং করতে অনুগ্রহ করে লগইন করুন' : 'Please sign in to complete your booking');
+			toast.error(t('please_sign_in_to_complete_your_booking'));
 			goto(`/auth/login?redirect=/services/${config.slug}`);
 			return;
 		}
@@ -73,7 +74,7 @@
 				selected = null;
 				await loadBookings();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'বুকিং ব্যর্থ' : 'Booking failed'));
+				toast.error(res.error || (t('booking_failed')));
 			}
 		} finally {
 			booking = false;
@@ -88,7 +89,7 @@
 <div class="max-w-6xl mx-auto px-4 py-8 space-y-6">
 	<a href="/services" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] hover:underline">
 		<ArrowLeft class="w-3.5 h-3.5" />
-		{i18n.isBangla ? 'সকল সার্ভিস হাবে ফিরুন' : 'Back to All Services'}
+		{t('back_to_all_services')}
 	</a>
 
 	<div class="rounded-3xl bg-gradient-to-r {config.accent} text-white p-6 sm:p-10 shadow-lg">
@@ -98,6 +99,16 @@
 	</div>
 
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+		{#if config.offers.length === 0}
+			<div class="md:col-span-2 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
+				<p class="text-sm font-bold text-slate-800 dark:text-white">
+					{t('no_providers_have_joined_this_service_yet')}
+				</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					{t('verified_providers_and_their_prices_will_appear_he')}
+				</p>
+			</div>
+		{/if}
 		{#each config.offers as offer}
 			<Card class="rounded-2xl border-slate-200/80 hover:border-violet-300 transition-all">
 				<CardContent class="p-5 flex flex-col justify-between h-full space-y-4">
@@ -131,21 +142,21 @@
 						{i18n.isBangla ? `বুকিং নিশ্চিত করুন — ${offerTitle(selected)} (৳${selected.priceBdt})` : `Confirm Booking — ${offerTitle(selected)} (৳${selected.priceBdt})`}
 					</h2>
 					<button type="button" onclick={() => (selected = null)} class="text-xs font-bold text-slate-500 cursor-pointer">
-						{i18n.isBangla ? 'বাতিল ✕' : 'Cancel ✕'}
+						{t('cancel_16')}
 					</button>
 				</div>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
 					<div>
 						<label for="sb-addr" class="font-bold flex items-center gap-1 mb-1">
 							<MapPin class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'ঠিকানা / লোকেশন' : 'Address / Location'}
+							{t('address_location')}
 						</label>
 						<input id="sb-addr" bind:value={address} class="w-full h-10 px-3 rounded-xl border bg-white dark:bg-slate-900 text-sm" />
 					</div>
 					<div>
 						<label for="sb-time" class="font-bold flex items-center gap-1 mb-1">
 							<Calendar class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'পছন্দের সময়' : 'Preferred Time'}
+							{t('preferred_time')}
 						</label>
 						<input id="sb-time" type="datetime-local" bind:value={scheduledAt} class="w-full h-10 px-3 rounded-xl border bg-white dark:bg-slate-900 text-sm" />
 					</div>
@@ -153,7 +164,7 @@
 				<Button onclick={confirmBooking} disabled={booking} class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
 					<CheckCircle2 class="w-4 h-4 mr-1.5" />
 					{booking
-						? (i18n.isBangla ? 'কনফার্ম হচ্ছে...' : 'Confirming...')
+						? (t('confirming'))
 						: (i18n.isBangla ? `৳${selected.priceBdt} — বুকিং কনফার্ম করুন` : `৳${selected.priceBdt} — Confirm Booking`)}
 				</Button>
 			</CardContent>

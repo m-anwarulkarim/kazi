@@ -40,5 +40,33 @@ export interface ApiMerchantHit {
 	business_name?: string;
 	slug?: string;
 	rating_avg?: number;
-	banner_url?: string;
+	rating_count?: number;
+	logo_url?: string;
+	cover_image_url?: string;
+	distance_km?: number;
+}
+
+// Shape returned by GET /restaurants/search/trending
+export interface TrendingDish {
+	product_id: string;
+	name: string;
+	name_bn?: string;
+	merchant_id: string;
+	merchant_name: string;
+	merchant_slug: string;
+	image_url?: string;
+	price: number;
+	order_count: number;
+}
+
+export interface PopularMerchant {
+	id: string;
+	business_name: string;
+	slug: string;
+	logo_url?: string;
+	cover_image_url?: string;
+	rating_avg: number;
+	rating_count: number;
+	distance_km: number;
+	order_count: number;
 }

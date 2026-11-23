@@ -29,8 +29,8 @@ func TestSubmitMerchantOnboardingValidation(t *testing.T) {
 
 	validLat := 23.7512
 	validLng := 90.3742
-	outOfBoundsLat := 10.5
-	outOfBoundsLng := 50.2
+	outOfBoundsLat := 195.5
+	outOfBoundsLng := 250.2
 
 	tests := []struct {
 		name         string

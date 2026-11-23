@@ -61,12 +61,8 @@
 		const next = publicTheme.toggle();
 		toast.success(
 			next === 'dark'
-				? isBn
-					? 'ডার্ক মোড চালু করা হয়েছে'
-					: 'Switched to Dark Mode'
-				: isBn
-					? 'লাইট মোড চালু করা হয়েছে'
-					: 'Switched to Light Mode',
+				? t('switched_to_dark_mode')
+				: t('switched_to_light_mode'),
 			{ duration: 1500 }
 		);
 	}
@@ -138,7 +134,7 @@
 						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
 						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
 				>
-					{isBn ? 'রাইডস' : 'Rides'}
+					{t('rides')}
 				</a>
 
 				<a
@@ -148,7 +144,7 @@
 						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
 						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
 				>
-					{isBn ? 'ফুড' : 'Food'}
+					{t('food')}
 				</a>
 
 				<a
@@ -158,7 +154,7 @@
 						? 'text-[#5B4DFF] bg-[#5B4DFF]/10 dark:bg-transparent dark:text-[#00EB79]'
 						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-transparent'}"
 				>
-					{isBn ? 'টার্বো মার্ট' : 'Turbo Mart'}
+					{t('turbo_mart')}
 				</a>
 
 				<!-- All Services Mega-Menu Trigger -->
@@ -171,7 +167,7 @@
 						: 'text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100/80 dark:text-white/95 dark:hover:text-[#00EB79] dark:hover:bg-white/5'}"
 				>
 					<Layers class="w-4 h-4 {isServicesOpen ? 'text-[#5B4DFF] dark:text-[#00EB79]' : 'text-slate-500 dark:text-white/80'}" />
-					<span>{isBn ? 'সব সার্ভিস' : 'All Services'}</span>
+					<span>{t('all_services')}</span>
 					{#if isServicesOpen}
 						<ChevronUp class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-white/90" />
 					{:else}
@@ -256,7 +252,7 @@
 					onclick={() => (isServicesOpen = false)}
 					class="hidden sm:inline-flex items-center justify-center px-5 py-2 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white dark:bg-white dark:hover:bg-slate-100 dark:text-[#071913] text-[13px] font-bold transition-colors shadow-xs whitespace-nowrap"
 				>
-					{isBn ? 'সাইন ইন' : 'Sign In'}
+					{t('sign_in')}
 				</a>
 			{/if}
 
@@ -267,14 +263,14 @@
 					isServicesOpen = false;
 					showLocationModal = true;
 				}}
-				title={userLocation.areaName || (isBn ? 'ডেলিভারি এলাকা নির্বাচন করুন' : 'Select delivery location')}
+				title={userLocation.areaName || (t('select_delivery_location'))}
 				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
 				<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
 					<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
 				</span>
 				<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[85px] truncate">
-					{userLocation.areaName || (isBn ? 'ঢাকা' : 'Dhaka')}
+					{userLocation.areaName || (t('dhaka'))}
 				</span>
 				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
 			</button>
@@ -284,8 +280,8 @@
 				type="button"
 				onclick={handleThemeToggle}
 				title={publicTheme.isDark
-					? isBn ? 'লাইট মোডে যান' : 'Switch to Light Mode'
-					: isBn ? 'ডার্ক মোডে যান' : 'Switch to Dark Mode'}
+					? t('switch_to_light')
+					: t('switch_to_dark')}
 				aria-label={publicTheme.isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
 				class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-[#5B4DFF] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-[#00EB79] transition-all cursor-pointer shrink-0"
 			>
@@ -300,11 +296,11 @@
 			<button
 				type="button"
 				onclick={handleLanguageToggle}
-				title={isBn ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+				title={t('switch_to_english')}
 				class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-[13px] font-bold transition-colors cursor-pointer shrink-0"
 			>
 				<Globe class="w-4 h-4 text-slate-500 dark:text-white/85" />
-				<span>{isBn ? 'EN' : 'বাং'}</span>
+				<span>{t('en')}</span>
 			</button>
 
 			<!-- Mobile Hamburger Trigger (< lg) -->
@@ -355,10 +351,10 @@
 				>
 					{#if publicTheme.isDark}
 						<Sun class="w-3.5 h-3.5" />
-						<span>{isBn ? 'লাইট' : 'Light'}</span>
+						<span>{t('light')}</span>
 					{:else}
 						<Moon class="w-3.5 h-3.5" />
-						<span>{isBn ? 'ডার্ক' : 'Dark'}</span>
+						<span>{t('dark')}</span>
 					{/if}
 				</button>
 				<button
@@ -396,7 +392,7 @@
 						<p class="text-[11px] text-slate-500 dark:text-white/60 mt-0.5">{t('login_to_order')}</p>
 					</div>
 					<a href="/auth/login" onclick={closeAll} class="px-4 py-2 rounded-xl bg-[#5B4DFF] dark:bg-white text-white dark:text-[#071913] text-xs font-bold shrink-0">
-						{isBn ? 'সাইন ইন' : 'Sign In'}
+						{t('sign_in')}
 					</a>
 				</div>
 			{/if}
@@ -417,7 +413,7 @@
 					<MapPin class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
 					<div class="min-w-0">
 						<p class="text-[10px] text-slate-500 dark:text-white/50">{t('delivery_address')}</p>
-						<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{userLocation.areaName || (isBn ? 'ধানমন্ডি, ঢাকা' : 'Dhanmondi, Dhaka')}</p>
+						<p class="text-xs font-bold text-slate-900 dark:text-white truncate">{userLocation.areaName || (t('dhanmondi_dhaka'))}</p>
 					</div>
 				</div>
 				<span class="text-[11px] font-bold text-[#5B4DFF] dark:text-[#00EB79] shrink-0">{t('change')}</span>
@@ -426,32 +422,32 @@
 			<!-- Core Services -->
 			<div class="space-y-2.5">
 				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79]">
-					{isBn ? 'মূল সার্ভিসসমূহ' : 'Services'}
+					{t('services')}
 				</h4>
 				<div class="grid grid-cols-2 gap-2">
 					<a href="/rides" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<Car class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'রাইডস' : 'Rides'}</span>
+						<span>{t('rides')}</span>
 					</a>
 					<a href="/food" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'ফুড' : 'Food'}</span>
+						<span>{t('food')}</span>
 					</a>
 					<a href="/turbo-mart" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<Zap class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'টার্বো মার্ট' : 'Turbo Mart'}</span>
+						<span>{t('turbo_mart')}</span>
 					</a>
 					<a href="/parcel" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<Package class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'পার্সেল' : 'Parcel'}</span>
+						<span>{t('parcel')}</span>
 					</a>
 					<a href="/pharmacy" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<HeartPulse class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'ফার্মেসি' : 'Pharmacy'}</span>
+						<span>{t('pharmacy')}</span>
 					</a>
 					<a href="/services" onclick={closeAll} class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 text-slate-800 dark:bg-white/5 dark:hover:bg-[#0B3828] dark:text-white text-xs font-semibold">
 						<Sparkles class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-						<span>{isBn ? 'হোম সার্ভিস' : 'Services'}</span>
+						<span>{t('services')}</span>
 					</a>
 				</div>
 			</div>
@@ -459,38 +455,38 @@
 			<!-- Account & More -->
 			<div class="space-y-1.5">
 				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79] pb-1">
-					{isBn ? 'অ্যাকাউন্ট ও রিওয়ার্ডস' : 'Account & Rewards'}
+					{t('account_rewards')}
 				</h4>
 				<a href="/wallet" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Wallet class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'কাজী ওয়ালেট' : 'KAZI Pay'}</span>
+					<Wallet class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('kazi_pay')}</span>
 				</a>
 				<a href="/orders" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
 					<Receipt class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('my_orders')}</span>
 				</a>
 				<a href="/rewards/games" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Trophy class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রিওয়ার্ডস' : 'Rewards'}</span>
+					<Trophy class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('rewards')}</span>
 				</a>
 				<a href="/referrals" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Gift class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রেফারেল' : 'Refer & Earn'}</span>
+					<Gift class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('refer_earn')}</span>
 				</a>
 				<a href="/support" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Headphones class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? '২৪/৭ সাপোর্ট' : '24/7 Support'}</span>
+					<Headphones class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('247_support')}</span>
 				</a>
 			</div>
 
 			<!-- Partners -->
 			<div class="space-y-1.5 pt-2 border-t border-slate-200 dark:border-white/10">
 				<h4 class="text-[11px] font-bold uppercase tracking-wider text-[#5B4DFF] dark:text-[#00EB79] pb-1">
-					{isBn ? 'পার্টনার পোর্টাল' : 'For Partners'}
+					{t('for_partners_5')}
 				</h4>
 				<a href="/corporate" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
 					<Briefcase class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>KAZI for Business</span>
 				</a>
 				<a href="/merchant/login" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'মার্চেন্ট পোর্টাল' : 'Merchant Portal'}</span>
+					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('merchant_portal')}</span>
 				</a>
 				<a href="/rider/login" onclick={closeAll} class="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 text-sm font-semibold text-slate-800 dark:text-white/90">
-					<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{isBn ? 'রাইডার পোর্টাল' : 'Rider Portal'}</span>
+					<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79]" /> <span>{t('rider_portal')}</span>
 				</a>
 			</div>
 		</div>
@@ -521,7 +517,7 @@
 			: 'text-slate-500 hover:text-slate-900 dark:text-white/65 dark:hover:text-white'}"
 	>
 		<Store class="w-5 h-5 {isFoodActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}" />
-		<span class="text-[10px] font-bold mt-1 tracking-tight">{isBn ? 'ফুড' : 'Food'}</span>
+		<span class="text-[10px] font-bold mt-1 tracking-tight">{t('food')}</span>
 	</a>
 
 	<a

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -8,7 +9,7 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
-  import { normalizeBdPhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
+  import { normalizePhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
   import {
     Bike,
@@ -34,7 +35,7 @@
   let phone = $state("");
   let email = $state("");
   let vehicleType = $state("motorcycle");
-  let city = $state("Dhaka");
+  let city = $state("");
   let password = $state("");
   let confirmPassword = $state("");
   let showPassword = $state(false);
@@ -46,6 +47,7 @@
     fullName?: string;
     phone?: string;
     email?: string;
+    city?: string;
     password?: string;
     confirmPassword?: string;
     terms?: string;
@@ -55,11 +57,11 @@
   const strength = $derived(passwordStrength(password));
   const strengthLabel = $derived(
     [
-      isBn ? "অন্তত ৬ অক্ষর" : "At least 6 characters",
-      isBn ? "দুর্বল" : "Weak",
-      isBn ? "মোটামুটি" : "Fair",
-      isBn ? "ভালো" : "Good",
-      isBn ? "শক্তিশালী" : "Strong"
+      t('at_least_6_characters'),
+      t('weak'),
+      t('fair'),
+      t('good'),
+      t('strong')
     ][strength]
   );
   const strengthColor = ["bg-slate-300", "bg-rose-500", "bg-amber-500", "bg-teal-500", "bg-emerald-400"];
@@ -72,13 +74,24 @@
   ];
 
   const CITIES = [
-    { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
     { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
+    { id: "Domar", nameBn: "ডোমার", nameEn: "Domar" },
+    { id: "Saidpur", nameBn: "সৈয়দপুর", nameEn: "Saidpur" },
     { id: "Rangpur", nameBn: "রংপুর", nameEn: "Rangpur" },
+    { id: "Dinajpur", nameBn: "দিনাজপুর", nameEn: "Dinajpur" },
+    { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
     { id: "Chattogram", nameBn: "চট্টগ্রাম", nameEn: "Chattogram" },
     { id: "Sylhet", nameBn: "সিলেট", nameEn: "Sylhet" },
     { id: "Rajshahi", nameBn: "রাজশাহী", nameEn: "Rajshahi" },
-    { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" }
+    { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" },
+    { id: "Barishal", nameBn: "বরিশাল", nameEn: "Barishal" },
+    { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "Mymensingh" },
+    { id: "Bogura", nameBn: "বগুড়া", nameEn: "Bogura" },
+    { id: "Cumilla", nameBn: "কুমিল্লা", nameEn: "Cumilla" },
+    { id: "Cox's Bazar", nameBn: "কক্সবাজার", nameEn: "Cox's Bazar" },
+    { id: "London", nameBn: "লন্ডন", nameEn: "London" },
+    { id: "Dubai", nameBn: "দুবাই", nameEn: "Dubai" },
+    { id: "New York", nameBn: "নিউ ইয়র্ক", nameEn: "New York" }
   ];
 
   const DEFAULT_CITY_ID = "c1000000-0000-0000-0000-000000000001"; // Dhaka
@@ -113,26 +126,29 @@
     e.preventDefault();
     clearErrors();
 
-    const normalizedPhone = normalizeBdPhone(phone);
+    const normalizedPhone = normalizePhone(phone);
     if (!fullName.trim() || fullName.trim().length < 2) {
-      errors.fullName = isBn ? "আপনার পুরো নাম লিখুন (কমপক্ষে ২ অক্ষর)" : "Enter your full name (at least 2 characters)";
+      errors.fullName = t('enter_your_full_name_at_least_2_characters');
     }
     if (!normalizedPhone) {
-      errors.phone = isBn ? "সঠিক ১১ ডিজিট বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)" : "Enter a valid 11-digit mobile number";
+      errors.phone = t('enter_a_valid_mobile_phone_number');
     }
     if (email.trim() && !looksLikeEmail(email)) {
-      errors.email = isBn ? "সঠিক ইমেইল ঠিকানা দিন" : "Enter a valid email address";
+      errors.email = t('enter_a_valid_email_address');
+    }
+    if (!city.trim()) {
+      errors.city = t('enter_operating_city_or_area');
     }
     if (!auth.isLoggedIn) {
       if (!password || password.length < 6) {
-        errors.password = isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" : "Password must be at least 6 characters";
+        errors.password = t('password_must_be_at_least_6_characters');
       }
       if (password !== confirmPassword) {
-        errors.confirmPassword = isBn ? "পাসওয়ার্ড দুটি মিলছে না" : "Passwords do not match";
+        errors.confirmPassword = t('passwords_do_not_match');
       }
     }
     if (!agreeTerms) {
-      errors.terms = isBn ? "শর্তাবলীতে সম্মতি দেওয়া আবশ্যক" : "You must agree to the terms";
+      errors.terms = t('you_must_agree_to_the_terms');
     }
 
     if (Object.keys(errors).length > 0) return;
@@ -162,9 +178,7 @@
       if (auth.isLoggedIn) {
         await createRiderDraft();
         toast.success(
-          isBn
-            ? "রাইডার আবেদন শুরু হয়েছে! পরবর্তী ধাপে ভেরিফিকেশন তথ্য দিন।"
-            : "Rider application started! Please provide your verification documents."
+          t('rider_application_started_please_provide_your_veri')
         );
         goto("/rider/onboarding");
         return;
@@ -186,9 +200,7 @@
           if (loginRes.success) {
             await createRiderDraft();
             toast.success(
-              isBn
-                ? "আপনার অ্যাকাউন্টে লগইন সম্পন্ন হয়েছে! পরবর্তী ধাপে ভেরিফিকেশন সম্পন্ন করুন।"
-                : "Signed in successfully! Please complete your rider verification."
+              t('signed_in_successfully_please_complete_your_rider')
             );
             goto("/rider/onboarding");
             return;
@@ -207,9 +219,7 @@
       await createRiderDraft();
 
       toast.success(
-        isBn
-          ? "রাইডার রেজিস্ট্রেশন সফল! পরবর্তী ধাপে ডকুমেন্টস ভেরিফাই করুন।"
-          : "Registration successful! Please upload your verification documents."
+        t('registration_successful_please_upload_your_verific')
       );
       goto("/rider/onboarding");
     } catch (err: any) {
@@ -221,7 +231,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "KAZI রাইডার রেজিস্ট্রেশন | ডেলিভারি পার্টনার সাইন আপ" : "KAZI Rider Registration | Delivery Partner Sign Up"}</title>
+  <title>{t('kazi_rider_registration_delivery_partner_sign_up')}</title>
 </svelte:head>
 
 <div
@@ -262,7 +272,7 @@
           >
         </div>
         <div class="text-[11px] text-slate-400">
-          {isBn ? "ডেলিভারি হিরো ও রাইডার ফ্লিট" : "Delivery Hero & Rider Fleet"}
+          {t('delivery_hero_rider_fleet')}
         </div>
       </div>
     </a>
@@ -276,7 +286,7 @@
         href="/rider/login"
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
-        <span>{isBn ? "ইতিমধ্যে একাউন্ট আছে? লগইন" : "Already have an account? Sign in"}</span>
+        <span>{t('already_have_an_account_sign_in')}</span>
         <ArrowRight class="w-3.5 h-3.5 text-emerald-400" />
       </a>
     </div>
@@ -298,15 +308,13 @@
           class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3"
         >
           <Bike class="w-4 h-4 text-emerald-400" />
-          <span>{isBn ? "নতুন রাইডার সাইন আপ" : "New Rider Sign Up"}</span>
+          <span>{t('new_rider_sign_up')}</span>
         </div>
         <h1 class="text-2xl font-black text-white tracking-tight">
-          {isBn ? "কাজী রাইডার ফ্লিটে যোগ দিন" : "Join KAZI Rider Fleet"}
+          {t('join_kazi_rider_fleet')}
         </h1>
         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-          {isBn
-            ? "বাইক, সাইকেল বা ই-বাইক চালিয়ে স্বাধীনভাবে আয় করুন। রেজিস্ট্রেশন সম্পন্ন করে ভেরিফিকেশন শুরু করুন।"
-            : "Deliver food, groceries, and parcels. Earn on your own flexible schedule."}
+          {t('deliver_food_groceries_and_parcels_earn_on_your_ow')}
         </p>
       </div>
 
@@ -322,16 +330,14 @@
                 <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
               </div>
               <p class="text-slate-300 text-[11px] leading-relaxed">
-                {isBn
-                  ? 'আপনার বর্তমান অ্যাকাউন্ট দিয়ে সরাসরি রাইডার অনবোর্ডিং শুরু করতে পারেন, অথবা নিচে বাহনের তথ্য দিয়ে আবেদন করুন।'
-                  : 'You can proceed directly to onboarding, or fill in your vehicle details below.'}
+                {t('you_can_proceed_directly_to_onboarding_or_fill_in_137')}
               </p>
             </div>
             <a
               href="/rider/onboarding"
               class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
             >
-              {isBn ? 'সরাসরি আবেদন' : 'Go to Onboarding'}
+              {t('go_to_onboarding')}
             </a>
           </div>
         {/if}
@@ -339,7 +345,7 @@
         <!-- Full Name -->
         <div class="space-y-1.5">
           <label for="reg-name" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "পূর্ণ নাম (NID অনুযায়ী)" : "Full Name (as on NID)"}</span>
+            <span>{t('full_name_as_on_nid')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
@@ -349,7 +355,7 @@
               bind:value={fullName}
               oninput={clearErrors}
               type="text"
-              placeholder={isBn ? "আপনার পুরো নাম লিখুন" : "e.g. Md. Karim Rahman"}
+              placeholder={t('eg_md_karim_rahman')}
               class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.fullName ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
             />
           </div>
@@ -363,7 +369,7 @@
           <!-- Mobile Phone -->
           <div class="space-y-1.5">
             <label for="reg-phone" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "মোবাইল নম্বর" : "Mobile Phone"}</span>
+              <span>{t('mobile_phone')}</span>
               <span class="text-rose-400 text-xs">*</span>
             </label>
             <div class="relative">
@@ -385,8 +391,8 @@
           <!-- Email (Optional) -->
           <div class="space-y-1.5">
             <label for="reg-email" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{isBn ? "ইমেইল (ঐচ্ছিক)" : "Email (optional)"}</span>
-              <span class="text-[10px] text-slate-400">{isBn ? "ঐচ্ছিক" : "Optional"}</span>
+              <span>{t('email_optional')}</span>
+              <span class="text-[10px] text-slate-400">{t('optional')}</span>
             </label>
             <div class="relative">
               <Mail class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -408,7 +414,7 @@
         <!-- Vehicle Type Selector -->
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "আপনার বাহন নির্বাচন করুন" : "Select Your Vehicle Type"}</span>
+            <span>{t('select_your_vehicle_type')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -438,23 +444,29 @@
         <!-- Operating City -->
         <div class="space-y-1.5">
           <label for="reg-city" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-            <span>{isBn ? "কাজের শহর / এলাকা" : "Operating City / Hub"}</span>
+            <span>{t('operating_city_hub')}</span>
             <span class="text-rose-400 text-xs">*</span>
           </label>
           <div class="relative">
             <MapPin class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+            <input
               id="reg-city"
               bind:value={city}
-              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#0e1f18] border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all appearance-none cursor-pointer"
-            >
+              oninput={clearErrors}
+              list="rider-city-options"
+              type="text"
+              placeholder={t('eg_nilphamari_domar_rangpur_london')}
+              class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.city ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+            />
+            <datalist id="rider-city-options">
               {#each CITIES as c}
-                <option value={c.id} class="bg-[#0e1f18] text-white">
-                  {isBn ? c.nameBn : c.nameEn}
-                </option>
+                <option value={c.id}>{isBn ? c.nameBn : c.nameEn}</option>
               {/each}
-            </select>
+            </datalist>
           </div>
+          {#if errors.city}
+            <p class="text-[11px] text-rose-400 font-medium pl-1">{errors.city}</p>
+          {/if}
         </div>
 
         {#if !auth.isLoggedIn}
@@ -463,7 +475,7 @@
             <!-- Password -->
             <div class="space-y-1.5">
               <label for="reg-pass" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-                <span>{isBn ? "পাসওয়ার্ড" : "Password"}</span>
+                <span>{t('password')}</span>
                 <span class="text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
@@ -473,7 +485,7 @@
                   bind:value={password}
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
-                  placeholder={isBn ? "কমপক্ষে ৬ অক্ষর" : "Min 6 characters"}
+                  placeholder={t('min_6_characters')}
                   class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white/[0.05] border {errors.password ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                 />
                 <button
@@ -496,7 +508,7 @@
             <!-- Confirm Password -->
             <div class="space-y-1.5">
               <label for="reg-pass-conf" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-                <span>{isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm Password"}</span>
+                <span>{t('confirm_password')}</span>
                 <span class="text-rose-400 text-xs">*</span>
               </label>
               <div class="relative">
@@ -506,7 +518,7 @@
                   bind:value={confirmPassword}
                   oninput={clearErrors}
                   type={showPassword ? "text" : "password"}
-                  placeholder={isBn ? "একই পাসওয়ার্ড দিন" : "Re-enter password"}
+                  placeholder={t('reenter_password')}
                   class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.confirmPassword ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                 />
               </div>
@@ -530,7 +542,7 @@
         {:else}
           <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
             <Lock class="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{isBn ? "আপনার বর্তমান লগইন অ্যাকাউন্টের ক্রেডেনশিয়াল ব্যবহৃত হবে।" : "Your current logged in account credentials will be used."}</span>
+            <span>{t('your_current_logged_in_account_credentials_will_be')}</span>
           </div>
         {/if}
 
@@ -543,9 +555,7 @@
               class="mt-1 rounded border-white/20 bg-white/10 text-emerald-500 focus:ring-emerald-500"
             />
             <span class="text-xs text-slate-300 leading-relaxed">
-              {isBn
-                ? "আমি KAZI রাইডার পার্টনার পলিসি, সার্ভিস টার্মস এবং ডেলিভারি সুরক্ষা নীতি মেনে কাজ করতে সম্মত।"
-                : "I agree to the KAZI Rider Partner terms, code of conduct, and privacy policy."}
+              {t('i_agree_to_the_kazi_rider_partner_terms_code_of_co')}
             </span>
           </label>
           {#if errors.terms}
@@ -561,9 +571,9 @@
         >
           {#if submitting}
             <Loader2 class="w-4 h-4 animate-spin" />
-            <span>{isBn ? "অ্যাকাউন্ট তৈরি হচ্ছে..." : "Creating Account..."}</span>
+            <span>{t('creating_account')}</span>
           {:else}
-            <span>{isBn ? "অ্যাকাউন্ট তৈরি করুন ও ডকুমেন্টস জমা দিন" : "Create Account & Upload KYC"}</span>
+            <span>{t('create_account_upload_kyc')}</span>
             <ArrowRight class="w-4 h-4" />
           {/if}
         </Button>
@@ -571,13 +581,13 @@
         <!-- Login Switcher -->
         <div class="text-center pt-2">
           <span class="text-xs text-slate-400">
-            {isBn ? "ইতিমধ্যে রাইডার অ্যাকাউন্ট আছে?" : "Already have a rider account?"}
+            {t('already_have_a_rider_account')}
           </span>
           <a
             href="/rider/login"
             class="text-xs text-emerald-400 hover:text-emerald-300 font-bold hover:underline ml-1.5 transition-colors"
           >
-            {isBn ? "লগইন করুন" : "Sign in here"}
+            {t('sign_in_here')}
           </a>
         </div>
       </form>
@@ -586,36 +596,36 @@
       <div class="mt-6 pt-5 border-t border-white/[0.08] grid grid-cols-3 gap-2 text-center text-[10px] text-slate-400">
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <DollarSign class="w-3.5 h-3.5 text-emerald-400 mx-auto mb-1" />
-          <span>{isBn ? "দৈনিক কমিশন ও বোনাস" : "Daily earnings & bonus"}</span>
+          <span>{t('daily_earnings_bonus')}</span>
         </div>
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <Zap class="w-3.5 h-3.5 text-cyan-400 mx-auto mb-1" />
-          <span>{isBn ? "ফ্লেক্সিবল ওয়ার্কিং আওয়ার" : "Flexible shift hours"}</span>
+          <span>{t('flexible_shift_hours')}</span>
         </div>
         <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
           <Shield class="w-3.5 h-3.5 text-teal-400 mx-auto mb-1" />
-          <span>{isBn ? "অন-রোড নিরাপত্তা বীমা" : "On-road insurance"}</span>
+          <span>{t('onroad_insurance')}</span>
         </div>
       </div>
     </div>
 
     <!-- Portal Switchers -->
     <div class="mt-6 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-2">
-      <p class="text-xs text-slate-400 font-semibold">{isBn ? "অন্যান্য অ্যাকাউন্ট?" : "Other Portals"}</p>
+      <p class="text-xs text-slate-400 font-semibold">{t('other_portals')}</p>
       <div class="flex items-center justify-center gap-2 flex-wrap">
         <a
           href="/auth/login"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <User class="w-3.5 h-3.5 text-cyan-400" />
-          <span>{isBn ? "কাস্টমার লগইন" : "Customer Login"}</span>
+          <span>{t('customer_login')}</span>
         </a>
         <a
           href="/merchant/register"
           class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
         >
           <Store class="w-3.5 h-3.5 text-amber-400" />
-          <span>{isBn ? "মার্চেন্ট রেজিস্ট্রেশন" : "Merchant Sign Up"}</span>
+          <span>{t('merchant_sign_up')}</span>
         </a>
       </div>
     </div>
@@ -623,6 +633,6 @@
 
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
-    <p>© 2026 KAZI SuperApp Rider Fleet. {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}</p>
+    <p>© 2026 KAZI SuperApp Rider Fleet. {t('all_rights_reserved')}</p>
   </footer>
 </div>

@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 interface KOTItem {
 	item_name: string;
 	quantity: number;
@@ -72,38 +73,38 @@ export function generateKOT(order: KOTOrder, locale: 'en' | 'bn' = 'en'): string
 
 	return `
 		<div class="center">
-			<div class="big">${isBn ? 'কিচেন অর্ডার টিকেট' : 'KITCHEN ORDER TICKET'}</div>
-			<div class="small">${isBn ? 'রান্নাঘর কপি (KOT)' : 'KOT — Kitchen Copy'}</div>
+			<div class="big">${t('kitchen_order_ticket')}</div>
+			<div class="small">${t('kot_kitchen_copy')}</div>
 		</div>
 
 		<hr class="divider">
 
 		<div class="row">
-			<div class="left bold">${isBn ? 'অর্ডার' : 'Order'} #${escapeHtml(order.order_number)}</div>
+			<div class="left bold">${t('ref_col_order')} #${escapeHtml(order.order_number)}</div>
 			<div class="right mono">${formatTime(order.created_at, isBn)}</div>
 		</div>
 		<div class="small">${formatDate(order.created_at, isBn)}</div>
 
 		<hr class="divider">
 
-		<div class="bold" style="margin-bottom: 4px; font-size: 13px;">${isBn ? 'তৈরি করুন:' : 'Prepare Items:'}</div>
+		<div class="bold" style="margin-bottom: 4px; font-size: 13px;">${t('prepare_items')}</div>
 
 		${itemsHtml}
 
 		${
 			order.delivery_notes
-				? `<hr class="divider"><div class="small"><span class="bold">${isBn ? 'নোট:' : 'Note:'}</span> ${escapeHtml(order.delivery_notes)}</div>`
+				? `<hr class="divider"><div class="small"><span class="bold">${t('note')}</span> ${escapeHtml(order.delivery_notes)}</div>`
 				: ''
 		}
 
 		${
 			order.handover_pin
-				? `<hr class="divider"><div class="center"><div class="small bold">${isBn ? 'হ্যান্ডওভার পিন' : 'Handover PIN'}</div><div class="pin-box">${escapeHtml(order.handover_pin)}</div></div>`
+				? `<hr class="divider"><div class="center"><div class="small bold">${t('handover_pin')}</div><div class="pin-box">${escapeHtml(order.handover_pin)}</div></div>`
 				: ''
 		}
 
 		<hr class="divider">
 		<div class="center small">${isBn ? `মোট ${items.length} আইটেম · ${totalPieces} পিস` : `Total ${items.length} items · ${totalPieces} pcs`}</div>
-		<div class="footer">${isBn ? 'KAZI SuperApp — রান্নাঘর কপি' : 'KAZI SuperApp — Kitchen Copy'}</div>
+		<div class="footer">${t('kazi_superapp_kitchen_copy')}</div>
 	`;
 }

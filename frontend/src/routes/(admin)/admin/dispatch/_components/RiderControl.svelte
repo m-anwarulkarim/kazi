@@ -5,7 +5,7 @@
 	import { entityRef, isTerminal, requiresRider } from '../_lib/helpers';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 	import type { DispatchDriver, DispatchItem, EntityType } from '../_lib/types';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -53,7 +53,7 @@
 			fallbackDrivers={drivers}
 			disabled={busy}
 			{compact}
-			placeholder={item.driver_id ? (isBn ? 'অন্য রাইডার...' : 'Change rider...') : undefined}
+			placeholder={item.driver_id ? (t('change_rider')) : undefined}
 		/>
 		<Button
 			size="sm"
@@ -61,10 +61,10 @@
 			disabled={busy || !selectedDriverId || sameAsCurrent}
 			class="{btn} bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold cursor-pointer"
 			aria-label={isBn ? `${ref} — রাইডার অ্যাসাইন করুন` : `${ref} — assign rider`}
-			title={!selectedDriverId ? (isBn ? 'আগে রাইডার নির্বাচন করুন' : 'Choose a rider first') : undefined}
+			title={!selectedDriverId ? (t('choose_a_rider_first')) : undefined}
 		>
 			{#if busyKind === 'assign'}<Loader2 class="{icon} animate-spin" />{:else}<UserCheck class={icon} />{/if}
-			<span class="ml-1">{item.driver_id ? (isBn ? 'পরিবর্তন' : 'Change') : isBn ? 'অ্যাসাইন' : 'Assign'}</span>
+			<span class="ml-1">{item.driver_id ? (t('change')) : t('assign')}</span>
 		</Button>
 		{#if !item.driver_id && requiresRider(kind, item)}
 			<Button
@@ -74,10 +74,10 @@
 				disabled={busy}
 				class="{btn} border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-black cursor-pointer"
 				aria-label={isBn ? `${ref} — স্বয়ংক্রিয় অ্যাসাইন` : `${ref} — auto assign`}
-				title={isBn ? 'সবচেয়ে কাছের রাইডার স্বয়ংক্রিয়ভাবে অ্যাসাইন' : 'Auto-assign the nearest available rider'}
+				title={t('autoassign_the_nearest_available_rider')}
 			>
 				{#if busyKind === 'auto'}<Loader2 class="{icon} animate-spin" />{:else}<Zap class={icon} />{/if}
-				<span class="ml-1">{isBn ? 'অটো' : 'Auto'}</span>
+				<span class="ml-1">{t('auto')}</span>
 			</Button>
 		{/if}
 		{#if item.driver_id}
@@ -90,7 +90,7 @@
 				aria-label={isBn ? `${ref} — রাইডার আন-অ্যাসাইন` : `${ref} — unassign rider`}
 			>
 				{#if busyKind === 'unassign'}<Loader2 class="{icon} animate-spin" />{:else}<UserMinus class={icon} />{/if}
-				<span class="ml-1">{isBn ? 'আন-অ্যাসাইন' : 'Unassign'}</span>
+				<span class="ml-1">{t('unassign')}</span>
 			</Button>
 		{/if}
 	</div>

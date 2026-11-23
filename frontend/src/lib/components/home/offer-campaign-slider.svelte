@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { ArrowRight, ArrowLeft, Star, Clock, Heart, Flame, MapPin } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	interface DealRestaurant {
 		id: number | string;
@@ -17,100 +17,40 @@
 	}
 
 	interface Props {
-		title?: string;
+		title: string;
 		subtitle?: string;
 		discountPercent?: number;
+		/** Real restaurants where the campaign applies. Nothing is shown without them. */
 		restaurants?: DealRestaurant[];
+		/** Campaign end time (ISO). The countdown is shown only when it ends within 24 hours. */
+		expiresAt?: string;
 	}
 
-	let {
-		title = 'Get 25% off',
-		subtitle = 'Max. discount Tk 190, Min. order Tk 250',
-		discountPercent = 25,
-		restaurants
-	}: Props = $props();
+	let { title, subtitle = '', discountPercent = 0, restaurants, expiresAt }: Props = $props();
 
-	// Default Food Items Matching User's Image (media_1794741956689_45825604.jpg)
-	const defaultDeals: DealRestaurant[] = [
-		{
-			id: 'b0000000-0000-0000-0000-000000000003',
-			name: 'Pizza Palace - Dhanmondi',
-			rating: 4.9,
-			totalReviews: '500+',
-			deliveryTime: 'From 10 min',
-			priceLevel: '৳৳',
-			cuisine: 'Pizza',
-			imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		},
-		{
-			id: 'b0000000-0000-0000-0000-000000000004',
-			name: 'Dragon Wok Asian Bistro',
-			rating: 4.7,
-			totalReviews: '500+',
-			deliveryTime: 'From 20 min',
-			priceLevel: '৳৳',
-			cuisine: 'Chinese',
-			imageUrl: 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		},
-		{
-			id: 'b0000000-0000-0000-0000-000000000005',
-			name: 'Burger Lab - Dhanmondi',
-			rating: 4.9,
-			totalReviews: '1000+',
-			deliveryTime: 'From 10 min',
-			priceLevel: '৳৳৳',
-			cuisine: 'Burgers',
-			imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		},
-		{
-			id: 'b0000000-0000-0000-0000-000000000001',
-			name: 'Kacchi Bhai - Dhanmondi',
-			rating: 4.8,
-			totalReviews: '1000+',
-			deliveryTime: 'From 15 min',
-			priceLevel: '৳৳',
-			cuisine: 'Biryani',
-			imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		},
-		{
-			id: 'b0000000-0000-0000-0000-000000000006',
-			name: 'Chai & Bites Cafe',
-			rating: 4.8,
-			totalReviews: '850+',
-			deliveryTime: 'From 15 min',
-			priceLevel: '৳৳',
-			cuisine: 'Tea & Snacks',
-			imageUrl: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		},
-		{
-			id: 'b0000000-0000-0000-0000-000000000007',
-			name: 'Kolkata Kitchen Special',
-			rating: 4.7,
-			totalReviews: '700+',
-			deliveryTime: 'From 12 min',
-			priceLevel: '৳৳',
-			cuisine: 'Bengali Cuisine',
-			imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
-			discountText: '25% OFF'
-		}
-	];
+	let dealList = $derived(restaurants ?? []);
 
-	let dealList = $derived(restaurants && restaurants.length > 0 ? restaurants : defaultDeals);
-
-	// Countdown Timer (Initial: 44m 54s matching Image)
-	let remainingSeconds = $state(44 * 60 + 54);
+	// Real countdown to the campaign's end (only when it ends within a day).
+	let nowMs = $state(Date.now());
 	let timerInterval: any = null;
-
+	const endMs = $derived(expiresAt ? new Date(expiresAt).getTime() : NaN);
+	const remainingSeconds = $derived(
+		Number.isFinite(endMs) ? Math.max(0, Math.floor((endMs - nowMs) / 1000)) : -1
+	);
+	const showCountdown = $derived(remainingSeconds > 0 && remainingSeconds <= 24 * 3600);
 	const formattedTime = $derived.by(() => {
-		const m = Math.floor(remainingSeconds / 60);
+		const h = Math.floor(remainingSeconds / 3600);
+		const m = Math.floor((remainingSeconds % 3600) / 60);
 		const s = remainingSeconds % 60;
-		return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+		const mm = m.toString().padStart(2, '0');
+		const ss = s.toString().padStart(2, '0');
+		return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 	});
+	const validTill = $derived(
+		Number.isFinite(endMs)
+			? new Date(endMs).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short' })
+			: ''
+	);
 
 	// Slider Scrolling State
 	let sliderRef = $state<HTMLDivElement | null>(null);
@@ -160,11 +100,7 @@
 	onMount(() => {
 		checkScroll();
 		timerInterval = setInterval(() => {
-			if (remainingSeconds > 0) {
-				remainingSeconds--;
-			} else {
-				remainingSeconds = 59 * 60 + 59;
-			}
+			nowMs = Date.now();
 		}, 1000);
 	});
 
@@ -176,6 +112,7 @@
 <!-- ===================================================================== -->
 <!-- PROMOTIONAL OFFER CAMPAIGN SLIDER (Matching media_1794741956689_45825604) -->
 <!-- ===================================================================== -->
+{#if dealList.length > 0}
 <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#ffe1ea] via-[#fff0f4] to-[#ffdfe8] border border-pink-200/90 dark:from-[#071F17] dark:via-[#0A2B20] dark:to-[#061B14] dark:border-[#00EB79]/20 shadow-2xs dark:shadow-lg p-3.5 sm:p-5 md:p-6 transition-all">
 	<!-- Subtle Decorative Background Glow -->
 	<div class="absolute -top-12 -left-12 w-48 h-48 bg-pink-300/20 dark:bg-[#00EB79]/10 rounded-full blur-2xl pointer-events-none"></div>
@@ -218,7 +155,7 @@
 		<!-- Right: Countdown Timer Badge -->
 		<div class="shrink-0 flex items-center">
 			<div class="bg-[#96124C] hover:bg-[#850f42] text-white dark:bg-[#00EB79] dark:hover:bg-[#00D16B] dark:text-[#04110D] transition-colors font-mono font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg shadow-sm flex items-center gap-1 tracking-wider select-none">
-				<span>{formattedTime}</span>
+				<span>{showCountdown ? formattedTime : validTill ? (i18n.isBangla ? `${validTill} পর্যন্ত` : `Till ${validTill}`) : ''}</span>
 			</div>
 		</div>
 	</div>
@@ -295,7 +232,7 @@
 						<div class="absolute bottom-2 left-2 right-2 z-10 flex items-center justify-between gap-1 pointer-events-none">
 							<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-950/75 dark:bg-[#04110D]/80 text-cyan-300 dark:text-teal-300 text-[9px] font-bold backdrop-blur-xs">
 								<MapPin class="w-2.5 h-2.5" />
-								{item.distanceText || (i18n.isBangla ? '১.৫ কিমি' : '1.5 km')}
+								{item.distanceText || (t('15_km'))}
 							</span>
 							<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-950/75 dark:bg-[#04110D]/80 text-emerald-300 dark:text-[#00EB79] text-[9px] font-bold backdrop-blur-xs">
 								<Clock class="w-2.5 h-2.5" />
@@ -310,14 +247,18 @@
 								{item.name}
 							</h3>
 							<div class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-white/80 shrink-0">
-								<Star class="w-3 h-3 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400" />
-								<span>{item.rating}</span>
-								<span class="text-slate-400 dark:text-white/45 font-normal">({item.totalReviews})</span>
+								{#if item.rating > 0}
+									<Star class="w-3 h-3 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400" />
+									<span>{item.rating.toFixed(1)}</span>
+									<span class="text-slate-400 dark:text-white/45 font-normal">({item.totalReviews})</span>
+								{:else}
+									<span class="text-[10px] text-emerald-600 dark:text-emerald-400">{t('new_3')}</span>
+								{/if}
 							</div>
 						</div>
 
 						<div class="mt-1 text-[11px] sm:text-xs text-slate-500 dark:text-white/55 font-medium truncate flex items-center gap-1.5">
-							<span>{item.distanceText || (i18n.isBangla ? '১.৫ কিমি' : '1.5 km')}</span>
+							<span>{item.distanceText || ''}</span>
 							<span class="text-slate-300 dark:text-white/25">•</span>
 							<span>{item.deliveryTime}</span>
 							<span class="text-slate-300 dark:text-white/25">•</span>
@@ -329,3 +270,4 @@
 		</div>
 	</div>
 </section>
+{/if}

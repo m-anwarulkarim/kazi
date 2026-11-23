@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Bike, Power, Star, Trophy, WifiOff, MapPin, AlertTriangle } from "lucide-svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { formatNumber, formatPrice, i18n } from "$lib/i18n/index.svelte.js";
@@ -17,7 +18,7 @@
 
   let { driverProfile, isOnline, loading, toggleDuty, togglingDuty, earnings, locationSource = 'unknown' }: Props = $props();
 
-  const name = $derived(auth.user?.full_name || driverProfile?.name || (i18n.isBangla ? 'রাইডার' : 'Rider'));
+  const name = $derived(auth.user?.full_name || driverProfile?.name || (t('ord_rider_assigned_label')));
   const todayEarnings = $derived(earnings ? Math.round(earnings.today_earnings / 100) : 0);
   const todayDeliveries = $derived(earnings?.today_deliveries ?? 0);
   const bn = $derived(i18n.isBangla);
@@ -34,7 +35,7 @@
           <span class="text-sm font-black text-slate-900 truncate">{name}</span>
           {#if (driverProfile?.rating_avg ?? 0) >= 4.8}
             <span class="text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5">
-              <Trophy class="w-2.5 h-2.5" /> {bn ? 'টপ রাইডার' : 'Top Rider'}
+              <Trophy class="w-2.5 h-2.5" /> {t('top_rider')}
             </span>
           {/if}
         </div>
@@ -51,7 +52,7 @@
             <span class="text-slate-300">·</span>
           {/if}
           <span class="text-[11px] text-slate-500">
-            {formatNumber(driverProfile?.total_deliveries ?? 0)} {bn ? 'ডেলিভারি' : 'trips'}
+            {formatNumber(driverProfile?.total_deliveries ?? 0)} {t('trips_141')}
           </span>
         </div>
       </div>
@@ -60,9 +61,9 @@
       <div>
         <div class="flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-          <span class="text-xs font-bold text-slate-600">{bn ? 'অফলাইন — অর্ডার আসছে না' : 'Offline — not receiving orders'}</span>
+          <span class="text-xs font-bold text-slate-600">{t('offline_not_receiving_orders')}</span>
         </div>
-        <p class="text-[11px] text-slate-400 mt-0.5">{bn ? 'অনলাইন হলে কাছের অর্ডার পাবেন' : 'Go online to receive nearby orders'}</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">{t('go_online_to_receive_nearby_orders')}</p>
       </div>
       <button
         type="button"
@@ -71,7 +72,7 @@
         class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-sm bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-sm shadow-emerald-500/20 cursor-pointer disabled:opacity-60 shrink-0"
       >
         <Power class="w-4 h-4" />
-        {togglingDuty ? (bn ? 'অপেক্ষা...' : 'Please wait...') : (bn ? 'অনলাইন হন' : 'Go Online')}
+        {togglingDuty ? (t('please_wait')) : (t('go_online'))}
       </button>
     </div>
   </div>
@@ -91,22 +92,22 @@
             {#if locationSource === 'gps_live'}
               <span class="text-emerald-700 font-semibold inline-flex items-center gap-1">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                {bn ? 'GPS সক্রিয়' : 'GPS Live'}
+                {t('gps_live')}
               </span>
             {:else if locationSource === 'gps_stale_zone'}
               <a href="/rider/working-zone" class="text-amber-600 font-semibold inline-flex items-center gap-1 hover:underline">
                 <MapPin class="w-3 h-3" />
-                {bn ? 'Working Zone সক্রিয়' : 'Working Zone'}
+                {t('working_zone')}
               </a>
             {:else if locationSource === 'gps_stale_no_zone'}
               <a href="/rider/working-zone" class="text-rose-600 font-semibold inline-flex items-center gap-1 hover:underline">
                 <AlertTriangle class="w-3 h-3" />
-                {bn ? 'GPS দুর্বল — Zone সেট করুন' : 'GPS weak — Set Zone'}
+                {t('gps_weak_set_zone')}
               </a>
             {:else}
               <span class="text-emerald-700 font-semibold inline-flex items-center gap-1">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                {bn ? 'GPS সক্রিয়' : 'GPS Active'}
+                {t('gps_active')}
               </span>
             {/if}
             {#if driverProfile?.rating_avg}
@@ -123,7 +124,7 @@
       <div class="flex items-center gap-3 shrink-0">
         <div class="text-right hidden sm:block">
           <div class="text-sm font-black text-slate-900 font-mono">{formatPrice(todayEarnings)}</div>
-          <div class="text-[10px] text-slate-400">{formatNumber(todayDeliveries)} {bn ? 'ট্রিপ আজ' : 'trips today'}</div>
+          <div class="text-[10px] text-slate-400">{formatNumber(todayDeliveries)} {t('trips_today')}</div>
         </div>
         <button
           type="button"
@@ -132,7 +133,7 @@
           class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all shadow-xs cursor-pointer disabled:opacity-60"
         >
           <WifiOff class="w-3.5 h-3.5" />
-          {bn ? 'Offline হন' : 'Go Offline'}
+          {t('go_offline')}
         </button>
       </div>
     </div>

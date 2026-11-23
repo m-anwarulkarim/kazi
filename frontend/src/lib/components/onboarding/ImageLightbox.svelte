@@ -10,7 +10,7 @@
 		RotateCw,
 		Maximize2
 	} from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	export interface LightboxItem {
 		key: string;
@@ -118,8 +118,8 @@
 						onclick={zoomOut}
 						disabled={zoom <= 0.5}
 						class="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-transparent transition-colors text-white"
-						title={i18n.isBangla ? 'ছোট করুন (-)' : 'Zoom out (-)'}
-						aria-label={i18n.isBangla ? 'ছোট করুন' : 'Zoom out'}
+						title={t('zoom_out')}
+						aria-label={t('zoom_out_9')}
 					>
 						<ZoomOut class="h-4 w-4" />
 					</button>
@@ -128,7 +128,7 @@
 						type="button"
 						onclick={resetView}
 						class="px-2 text-xs font-mono font-bold hover:bg-white/20 rounded-md h-8 inline-flex items-center text-white"
-						title={i18n.isBangla ? 'রিসেট (0)' : 'Reset (0)'}
+						title={t('reset_0')}
 					>
 						{Math.round(zoom * 100)}%
 					</button>
@@ -138,8 +138,8 @@
 						onclick={zoomIn}
 						disabled={zoom >= 3}
 						class="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-transparent transition-colors text-white"
-						title={i18n.isBangla ? 'বড় করুন (+)' : 'Zoom in (+)'}
-						aria-label={i18n.isBangla ? 'বড় করুন' : 'Zoom in'}
+						title={t('zoom_in')}
+						aria-label={t('zoom_in_10')}
 					>
 						<ZoomIn class="h-4 w-4" />
 					</button>
@@ -150,8 +150,8 @@
 					type="button"
 					onclick={rotateRight}
 					class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 transition-colors text-white"
-					title={i18n.isBangla ? 'ঘোরান ৯০° (R)' : 'Rotate 90° (R)'}
-					aria-label={i18n.isBangla ? 'ঘোরান' : 'Rotate'}
+					title={t('rotate_90_r')}
+					aria-label={t('rotate')}
 				>
 					<RotateCw class="h-4 w-4" />
 				</button>
@@ -162,10 +162,10 @@
 					target="_blank"
 					rel="noopener noreferrer"
 					class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3 text-xs font-semibold border border-white/10 transition-colors text-white"
-					title={i18n.isBangla ? 'আসল ফাইল নতুন ট্যাবে খুলুন' : 'Open original file in new tab'}
+					title={t('open_original_file_in_new_tab')}
 				>
 					<ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />
-					<span class="hidden sm:inline">{i18n.isBangla ? 'আসল ফাইল' : 'Original'}</span>
+					<span class="hidden sm:inline">{t('original')}</span>
 				</a>
 
 				<!-- Close -->
@@ -174,8 +174,8 @@
 					type="button"
 					onclick={onClose}
 					class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/30 transition-colors"
-					title={i18n.isBangla ? 'বন্ধ করুন (Esc)' : 'Close (Esc)'}
-					aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+					title={t('close_esc')}
+					aria-label={t('close')}
 				>
 					<X class="h-4 w-4" aria-hidden="true" />
 				</button>
@@ -188,16 +188,16 @@
 			<button
 				type="button"
 				class="absolute inset-0 cursor-zoom-out bg-transparent border-0"
-				aria-label={i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
+				aria-label={t('close')}
 				onclick={onClose}
 				tabindex="-1"
 			></button>
 
 			{#if broken}
 				<div class="relative z-10 rounded-2xl bg-white/10 p-8 text-center text-white max-w-sm border border-white/15">
-					<p class="text-sm font-bold">{i18n.isBangla ? 'ছবিটি লোড করা সম্ভব হয়নি' : 'This image cannot be loaded'}</p>
+					<p class="text-sm font-bold">{t('this_image_cannot_be_loaded')}</p>
 					<p class="mt-2 text-xs text-white/70 leading-relaxed">
-						{i18n.isBangla ? 'নিচের বাটনে ক্লিক করে মূল ফাইলটি সরাসরি নতুন ট্যাবে খুলুন।' : 'Click the button below to view the file directly in a new tab.'}
+						{t('click_the_button_below_to_view_the_file_directly_i')}
 					</p>
 					<a
 						href={mediaUrl(current.url)}
@@ -206,7 +206,7 @@
 						class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B4DFF] text-white text-xs font-bold hover:bg-[#4b3de6]"
 					>
 						<ExternalLink class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'সরাসরি ব্রাউজারে খুলুন' : 'Open in Browser'}
+						{t('open_in_browser')}
 					</a>
 				</div>
 			{:else}
@@ -224,7 +224,7 @@
 
 		<!-- Bottom Thumbnail Indicator / Helper text -->
 		<footer class="relative z-20 py-2.5 px-4 bg-slate-900/60 border-t border-white/5 text-center text-[11px] text-white/50">
-			<span>{i18n.isBangla ? 'নেভিগেশন: ← / → তীরচিহ্ন • জুম: + / - • ঘোরান: R • রিসেট: 0' : 'Navigation: ← / → keys • Zoom: + / - • Rotate: R • Reset: 0'}</span>
+			<span>{t('navigation_keys_zoom_rotate_r_reset_0')}</span>
 		</footer>
 
 		<!-- Next / Prev Chevrons -->
@@ -233,8 +233,8 @@
 				type="button"
 				onclick={() => step(-1)}
 				class="absolute left-4 top-1/2 z-30 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-2xl bg-slate-900/80 text-white hover:bg-[#5B4DFF] border border-white/15 transition-all shadow-xl hover:scale-105"
-				aria-label={i18n.isBangla ? 'আগের ছবি' : 'Previous image'}
-				title={i18n.isBangla ? 'আগের ছবি (←)' : 'Previous image (←)'}
+				aria-label={t('previous_image')}
+				title={t('previous_image_11')}
 			>
 				<ChevronLeft class="h-6 w-6" aria-hidden="true" />
 			</button>
@@ -242,8 +242,8 @@
 				type="button"
 				onclick={() => step(1)}
 				class="absolute right-4 top-1/2 z-30 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-2xl bg-slate-900/80 text-white hover:bg-[#5B4DFF] border border-white/15 transition-all shadow-xl hover:scale-105"
-				aria-label={i18n.isBangla ? 'পরের ছবি' : 'Next image'}
-				title={i18n.isBangla ? 'পরের ছবি (→)' : 'Next image (→)'}
+				aria-label={t('next_image')}
+				title={t('next_image_12')}
 			>
 				<ChevronRight class="h-6 w-6" aria-hidden="true" />
 			</button>

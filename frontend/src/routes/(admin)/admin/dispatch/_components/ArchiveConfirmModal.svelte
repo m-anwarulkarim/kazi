@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import type { ArchiveRequest } from '../_lib/actions.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -22,10 +22,10 @@
 
 <ConfirmDialog
 	open={request !== null}
-	title={isBn ? 'আর্কাইভ নিশ্চিত করুন' : 'Confirm archive'}
+	title={t('confirm_archive')}
 	tone="warn"
-	confirmLabel={isBn ? 'আর্কাইভ করুন' : 'Archive'}
-	cancelLabel={isBn ? 'বাতিল' : 'Cancel'}
+	confirmLabel={t('archive')}
+	cancelLabel={t('cancel')}
 	busy={submitting}
 	{onconfirm}
 	oncancel={onclose}
@@ -40,17 +40,17 @@
 		</p>
 		<div>
 			<label for="archive-reason-input" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-				{isBn ? 'আর্কাইভের কারণ' : 'Reason for archiving'}
+				{t('reason_for_archiving')}
 			</label>
 			<input
 				id="archive-reason-input"
 				data-autofocus
 				bind:value={request.reason}
 				maxlength="200"
-				placeholder={isBn ? 'যেমন: টেস্ট অর্ডার, ডুপ্লিকেট...' : 'E.g., Test order, duplicate entry...'}
+				placeholder={t('eg_test_order_duplicate_entry')}
 				class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
 			/>
-			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={isBn ? 'দ্রুত কারণ' : 'Quick reasons'}>
+			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={t('quick_reasons')}>
 				{#each REASONS as r (r.en)}
 					<button
 						type="button"

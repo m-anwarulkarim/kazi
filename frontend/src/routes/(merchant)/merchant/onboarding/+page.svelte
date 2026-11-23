@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError, formatApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -31,13 +31,17 @@
 		Search,
 		Phone,
 		Loader2,
-		ChevronRight
+		ChevronRight,
+		Crosshair
 	} from 'lucide-svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import {
 		AREA_PRESETS,
 		isInsideBangladesh,
+		isValidCoordinate,
 		normalizeBdPhone,
 		presetText,
+		matchPresets,
 		searchPlaces,
 		type PlaceSuggestion
 	} from '../_lib/places';
@@ -85,26 +89,26 @@
 		{
 			n: 1,
 			icon: Building2,
-			label: i18n.isBangla ? 'ব্যবসার তথ্য' : 'Business Info',
-			sublabel: i18n.isBangla ? 'নাম, ধরন ও ফোন' : 'Name, type & phone'
+			label: t('business_info'),
+			sublabel: t('name_type_phone')
 		},
 		{
 			n: 2,
 			icon: MapPin,
-			label: i18n.isBangla ? 'অবস্থান' : 'Location',
-			sublabel: i18n.isBangla ? 'ঠিকানা ও ম্যাপ' : 'Address & map'
+			label: t('location'),
+			sublabel: t('address_map')
 		},
 		{
 			n: 3,
 			icon: FileText,
-			label: i18n.isBangla ? 'কাগজপত্র' : 'Documents',
-			sublabel: i18n.isBangla ? 'লাইসেন্স, NID, TIN' : 'License, NID, TIN'
+			label: t('documents'),
+			sublabel: t('license_nid_tin')
 		},
 		{
 			n: 4,
 			icon: CreditCard,
-			label: i18n.isBangla ? 'পেআউট তথ্য' : 'Payout Info',
-			sublabel: i18n.isBangla ? 'ব্যাংক ও MFS' : 'Bank & MFS'
+			label: t('payout_info'),
+			sublabel: t('bank_mfs')
 		}
 	]);
 
@@ -160,19 +164,13 @@
 
 				if (res.success && res.data) {
 					if (res.data.nid_taken) {
-						fieldErrors.nid_number = i18n.isBangla
-							? 'এই এনআইডি নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন।'
-							: 'This NID is already registered to another approved partner.';
+						fieldErrors.nid_number = t('this_nid_is_already_registered_to_another_approved');
 					}
 					if (res.data.phone_taken) {
-						fieldErrors.store_phone = i18n.isBangla
-							? 'এই ফোন নম্বরটি ইতিমধ্যে একটি রেস্তোরাঁয় ব্যবহৃত হচ্ছে।'
-							: 'This phone number is already registered to another merchant.';
+						fieldErrors.store_phone = t('this_phone_number_is_already_registered_to_another');
 					}
 					if (res.data.trade_license_taken) {
-						fieldErrors.trade_license = i18n.isBangla
-							? 'এই ট্রেড লাইসেন্স নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে।'
-							: 'This trade license is already registered to another business.';
+						fieldErrors.trade_license = t('this_trade_license_is_already_registered_to_anothe');
 					}
 				}
 			} catch {
@@ -184,11 +182,11 @@
 	}
 
 	const DOC_TYPES = $derived([
-		{ key: 'trade_license', label: i18n.isBangla ? 'ট্রেড লাইসেন্স কপি' : 'Trade License Copy', mandatory: true },
-		{ key: 'nid_front', label: i18n.isBangla ? 'NID সামনের দিক' : 'NID Front', mandatory: true },
-		{ key: 'nid_back', label: i18n.isBangla ? 'NID পেছনের দিক' : 'NID Back', mandatory: true },
-		{ key: 'tin_cert', label: i18n.isBangla ? 'TIN সার্টিফিকেট' : 'TIN Certificate', mandatory: false },
-		{ key: 'store_photo', label: i18n.isBangla ? 'দোকান / কিচেনের ছবি' : 'Store / Kitchen Photo', mandatory: false }
+		{ key: 'trade_license', label: t('trade_license_copy'), mandatory: true },
+		{ key: 'nid_front', label: t('nid_front'), mandatory: true },
+		{ key: 'nid_back', label: t('nid_back'), mandatory: true },
+		{ key: 'tin_cert', label: t('tin_certificate'), mandatory: false },
+		{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
 	]);
 
 	const docUrl = (key: string): string | undefined => application?.documents?.[key] || undefined;
@@ -207,14 +205,14 @@
 		const rejected = status === 'rejected';
 		const bn = i18n.isBangla;
 		return [
-			{ id: 'applied', label: bn ? 'আবেদন জমা' : 'Applied', state: 'done' },
-			{ id: 'documents', label: bn ? 'ডকুমেন্ট' : 'Documents', state: docsDone ? 'done' : 'current' },
+			{ id: 'applied', label: t('applied'), state: 'done' },
+			{ id: 'documents', label: t('documents'), state: docsDone ? 'done' : 'current' },
 			{
 				id: 'review',
-				label: rejected ? (bn ? 'প্রত্যাখ্যাত' : 'Rejected') : bn ? 'রিভিউ' : 'Review',
+				label: rejected ? (t('ref_tab_rejected')) : t('review'),
 				state: rejected ? 'failed' : approved ? 'done' : reviewing || docsDone ? 'current' : 'todo'
 			},
-			{ id: 'approved', label: bn ? 'অনুমোদন' : 'Approved', state: approved ? 'done' : 'todo' }
+			{ id: 'approved', label: t('ref_tab_approved'), state: approved ? 'done' : 'todo' }
 		];
 	});
 
@@ -243,34 +241,43 @@
 
 		if (step === 1) {
 			if (!form.business_name.trim()) {
-				errors.business_name = i18n.isBangla ? 'ব্যবসার নাম দিন' : 'Enter business name';
+				errors.business_name = t('enter_business_name');
 			}
 			const cleanPhone = normalizeBdPhone(form.store_phone);
 			if (!cleanPhone) {
-				errors.store_phone = i18n.isBangla
-					? 'সঠিক বাংলাদেশী মোবাইল নম্বর দিন (০১XXXXXXXXX)'
-					: 'Enter a valid Bangladeshi mobile number (01XXXXXXXXX)';
+				errors.store_phone = t('enter_a_valid_bangladeshi_mobile_number_01xxxxxxxx');
 			}
 		}
 
 		if (step === 2) {
 			if (!form.full_address.trim()) {
-				errors.full_address = i18n.isBangla ? 'স্টোরের পূর্ণ ঠিকানা দিন' : 'Enter store full address';
+				errors.full_address = t('enter_store_full_address');
+			}
+			// Auto-resolve coordinates if missing but address typed!
+			if (form.latitude === null || form.longitude === null) {
+				if (suggestions.length > 0) {
+					form.latitude = suggestions[0].lat;
+					form.longitude = suggestions[0].lng;
+				} else {
+					const matched = matchPresets(form.full_address, i18n.isBangla);
+					if (matched.length > 0) {
+						form.latitude = matched[0].lat;
+						form.longitude = matched[0].lng;
+					}
+				}
 			}
 			if (
 				form.latitude === null ||
 				form.longitude === null ||
 				!isInsideBangladesh(form.latitude, form.longitude)
 			) {
-				errors.location = i18n.isBangla
-					? 'বাংলাদেশের অভ্যন্তরে স্টোরের সঠিক অবস্থান নির্বাচন করুন'
-					: 'Select a valid store location inside Bangladesh';
+				errors.location = t('select_a_valid_store_location');
 			}
 		}
 
 		if (Object.keys(errors).length > 0) {
 			fieldErrors = errors;
-			toast.error(i18n.isBangla ? 'অনুগ্রহ করে সকল আবশ্যকীয় তথ্য পূরণ করুন' : 'Please fill in all required fields');
+			toast.error(t('please_fill_in_all_required_fields'));
 			return false;
 		}
 
@@ -288,6 +295,46 @@
 		currentStep = Math.max(currentStep - 1, 1);
 	}
 
+	let detectingLocation = $state(false);
+
+	async function detectGpsLocation() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			toast.error(t('geolocation_is_not_supported'));
+			return;
+		}
+		detectingLocation = true;
+		navigator.geolocation.getCurrentPosition(
+			async (pos) => {
+				const lat = pos.coords.latitude;
+				const lng = pos.coords.longitude;
+				form.latitude = lat;
+				form.longitude = lng;
+				try {
+					const rev = await userLocation.reverseGeocode(lat, lng);
+					if (rev.address && !rev.address.includes(`${lat.toFixed(2)}`)) {
+						form.full_address = rev.address;
+					} else if (rev.area && !rev.area.includes(`${lat.toFixed(2)}`)) {
+						form.full_address = rev.area;
+					}
+				} catch (e) {
+					console.warn('Reverse geocode notice:', e);
+				}
+				fieldErrors = { ...fieldErrors, full_address: undefined, location: undefined };
+				detectingLocation = false;
+				toast.success(
+					i18n.isBangla
+						? `জিপিএস স্থানাঙ্ক লক করা হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+						: `GPS locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+				);
+			},
+			(err) => {
+				detectingLocation = false;
+				toast.error(t('please_allow_location_permission'));
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
+
 	function onAddressInput() {
 		form.latitude = null;
 		form.longitude = null;
@@ -301,6 +348,13 @@
 			suggestions = [];
 			suggOpen = false;
 			return;
+		}
+
+		// Instant local preset & dictionary match so user sees suggestions immediately!
+		const instant = matchPresets(q, i18n.isBangla);
+		if (instant.length > 0) {
+			suggestions = instant;
+			suggOpen = true;
 		}
 
 		searchTimer = setTimeout(async () => {
@@ -317,7 +371,7 @@
 			} finally {
 				if (searchAbort === ac) searchingPlaces = false;
 			}
-		}, 300);
+		}, 200);
 	}
 
 	function pickPreset(preset: typeof AREA_PRESETS[0]) {
@@ -337,28 +391,28 @@
 	}
 
 	const businessTypes = $derived([
-		{ value: 'restaurant', label: i18n.isBangla ? 'রেস্তোরাঁ' : 'Restaurant' },
-		{ value: 'grocery', label: i18n.isBangla ? 'গ্রোসারি' : 'Grocery' },
-		{ value: 'pharmacy', label: i18n.isBangla ? 'ফার্মেসি' : 'Pharmacy' },
-		{ value: 'fashion', label: i18n.isBangla ? 'ফ্যাশন' : 'Fashion' },
-		{ value: 'electronics', label: i18n.isBangla ? 'ইলেকট্রনিক্স' : 'Electronics' },
-		{ value: 'retail', label: i18n.isBangla ? 'রিটেইল' : 'Retail' },
-		{ value: 'cloud_kitchen', label: i18n.isBangla ? 'ক্লাউড কিচেন' : 'Cloud Kitchen' }
+		{ value: 'restaurant', label: t('restaurant') },
+		{ value: 'grocery', label: t('grocery') },
+		{ value: 'pharmacy', label: t('pharmacy') },
+		{ value: 'fashion', label: t('fashion') },
+		{ value: 'electronics', label: t('electronics') },
+		{ value: 'retail', label: t('retail') },
+		{ value: 'cloud_kitchen', label: t('cloud_kitchen') }
 	]);
 
 	function getStatusConfig(status: string) {
 		const bn = i18n.isBangla;
 		switch (status) {
 			case 'documents_uploaded':
-				return { label: bn ? 'ডকুমেন্ট আপলোড সম্পন্ন' : 'Documents Uploaded', color: 'bg-blue-100 text-blue-700 border-blue-200', icon: FileText };
+				return { label: t('documents_uploaded'), color: 'bg-blue-100 text-blue-700 border-blue-200', icon: FileText };
 			case 'under_review':
-				return { label: bn ? 'পর্যালোচনাধীন' : 'Under Review', color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Clock };
+				return { label: t('under_review'), color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Clock };
 			case 'approved':
-				return { label: bn ? 'অনুমোদিত' : 'Approved', color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 };
+				return { label: t('ref_tab_approved'), color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 };
 			case 'rejected':
-				return { label: bn ? 'প্রত্যাখ্যাত' : 'Rejected', color: 'bg-rose-100 text-rose-700 border-rose-200', icon: XCircle };
+				return { label: t('ref_tab_rejected'), color: 'bg-rose-100 text-rose-700 border-rose-200', icon: XCircle };
 			default:
-				return { label: bn ? 'অপেক্ষমান' : 'Pending', color: 'bg-amber-100 text-amber-700 border-amber-200', icon: Clock };
+				return { label: t('ref_tab_pending'), color: 'bg-amber-100 text-amber-700 border-amber-200', icon: Clock };
 		}
 	}
 
@@ -427,9 +481,7 @@
 	async function submitApplication() {
 		if (isDriver) {
 			toast.error(
-				i18n.isBangla
-					? 'রাইডার অ্যাকাউন্ট দিয়ে মার্চেন্ট আবেদন করা যাবে না।'
-					: 'Rider accounts cannot register as merchants.'
+				t('rider_accounts_cannot_register_as_merchants')
 			);
 			return;
 		}
@@ -437,12 +489,12 @@
 		fieldErrors = {};
 		const allErrors: typeof fieldErrors = {};
 
-		if (!form.business_name.trim()) allErrors.business_name = i18n.isBangla ? 'ব্যবসার নাম দিন' : 'Enter business name';
+		if (!form.business_name.trim()) allErrors.business_name = t('enter_business_name');
 		const cleanPhone = normalizeBdPhone(form.store_phone);
-		if (!cleanPhone) allErrors.store_phone = i18n.isBangla ? 'সঠিক মোবাইল নম্বর দিন' : 'Enter a valid mobile number';
-		if (!form.full_address.trim()) allErrors.full_address = i18n.isBangla ? 'ঠিকানা দিন' : 'Enter store address';
+		if (!cleanPhone) allErrors.store_phone = t('enter_a_valid_mobile_number');
+		if (!form.full_address.trim()) allErrors.full_address = t('enter_store_address');
 		if (form.latitude === null || form.longitude === null || !isInsideBangladesh(form.latitude, form.longitude)) {
-			allErrors.location = i18n.isBangla ? 'বৈধ লোকেশন নির্বাচন করুন' : 'Select a valid location';
+			allErrors.location = t('select_a_valid_location');
 		}
 
 		if (cleanPhone || form.trade_license.trim() || form.nid_number.trim()) {
@@ -457,9 +509,9 @@
 					nid_taken?: boolean;
 				}>(`/restaurants/onboarding/check-availability?${params.toString()}`);
 				if (checkRes.success && checkRes.data) {
-					if (checkRes.data.nid_taken) allErrors.nid_number = i18n.isBangla ? 'এই এনআইডি নম্বরটি ইতিমধ্যে নিবন্ধিত।' : 'This NID is already registered.';
-					if (checkRes.data.phone_taken) allErrors.store_phone = i18n.isBangla ? 'এই ফোন নম্বরটি ইতিমধ্যে নিবন্ধিত।' : 'This phone is already registered.';
-					if (checkRes.data.trade_license_taken) allErrors.trade_license = i18n.isBangla ? 'এই ট্রেড লাইসেন্সটি ইতিমধ্যে নিবন্ধিত।' : 'This trade license is already registered.';
+					if (checkRes.data.nid_taken) allErrors.nid_number = t('this_nid_is_already_registered');
+					if (checkRes.data.phone_taken) allErrors.store_phone = t('this_phone_is_already_registered');
+					if (checkRes.data.trade_license_taken) allErrors.trade_license = t('this_trade_license_is_already_registered');
 				}
 			} catch {
 				/* ignore and let backend validate */
@@ -476,7 +528,7 @@
 			} else if (allErrors.nid_number || allErrors.trade_license) {
 				currentStep = 3;
 			}
-			toast.error(i18n.isBangla ? 'কিছু তথ্যে সমস্যা আছে, সংশোধন করুন' : 'Please correct the highlighted errors');
+			toast.error(t('please_correct_the_highlighted_errors'));
 			return;
 		}
 
@@ -489,15 +541,15 @@
 			};
 			const res = await api.post<MerchantApp>('/restaurants/onboarding', payload);
 			if (res.success && res.data) {
-				toast.success(i18n.isBangla ? 'আবেদন জমা দেওয়া হয়েছে!' : 'Application submitted!');
+				toast.success(t('application_submitted'));
 				application = res.data;
 				showReapplyForm = false;
 				currentStep = 1;
 			} else {
-				toast.error(formatApiError(res.error || res.message, i18n.isBangla ? 'সমস্যা হয়েছে' : 'Failed to submit application'));
+				toast.error(formatApiError(res.error || res.message, t('failed_to_submit_application')));
 			}
 		} catch (err) {
-			toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সমস্যা হয়েছে' : 'Server error'));
+			toast.error(formatApiError(err, t('server_error')));
 		} finally {
 			submitting = false;
 		}
@@ -510,16 +562,16 @@
 			const res = await api.post<MerchantApp>('/restaurants/onboarding/submit', {});
 			if (res.success && res.data) {
 				application = res.data;
-				toast.success(i18n.isBangla ? 'আবেদন রিভিউয়ের জন্য জমা হয়েছে!' : 'Application submitted for review!');
+				toast.success(t('application_submitted_for_review'));
 			} else {
-				toast.error(formatApiError(res.error || res.message, i18n.isBangla ? 'জমা দেওয়া যায়নি' : 'Could not submit'));
+				toast.error(formatApiError(res.error || res.message, t('could_not_submit')));
 			}
 		} catch (err) {
 			if (err instanceof ApiError && err.code === 'documents_missing') {
-				toast.error(i18n.isBangla ? 'আগে সব আবশ্যক ডকুমেন্ট আপলোড করুন' : 'Upload every required document first');
+				toast.error(t('upload_every_required_document_first'));
 				await loadStatus(true);
 			} else {
-				toast.error(formatApiError(err, i18n.isBangla ? 'সার্ভারে সমস্যা হয়েছে' : 'Server error'));
+				toast.error(formatApiError(err, t('server_error')));
 			}
 		} finally {
 			submittingReview = false;
@@ -561,7 +613,7 @@
 </script>
 
 <svelte:head>
-	<title>{i18n.isBangla ? 'মার্চেন্ট অনবোর্ডিং' : 'Merchant Onboarding'} | KAZI Merchant</title>
+	<title>{t('merchant_onboarding')} | KAZI Merchant</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto">
@@ -569,12 +621,10 @@
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 tracking-tight">
-				{i18n.isBangla ? 'মার্চেন্ট অনবোর্ডিং ও ভেরিফিকেশন' : 'Merchant Onboarding & Verification'}
+				{t('merchant_onboarding_verification')}
 			</h1>
 			<p class="text-xs text-slate-500 mt-1">
-				{i18n.isBangla
-					? 'KYB ভেরিফিকেশন ও ব্যবসা নিবন্ধনের মাধ্যমে আপনার স্টোর চালু করুন'
-					: 'Complete business registration and KYB verification to start selling'}
+				{t('complete_business_registration_and_kyb_verificatio')}
 			</p>
 		</div>
 		<Button
@@ -585,7 +635,7 @@
 			class="rounded-xl text-xs font-bold border-slate-200 cursor-pointer self-start sm:self-auto"
 		>
 			<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-			{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
@@ -594,10 +644,10 @@
 		<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3" role="status" aria-live="polite">
 			<div class="flex items-center gap-2 text-xs text-amber-800">
 				<ShieldAlert class="w-4 h-4 text-amber-600 shrink-0" />
-				<span>{i18n.isBangla ? 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন। পূর্ববর্তী তথ্য প্রদর্শিত হচ্ছে।' : 'Connection lost. Showing last known status.'}</span>
+				<span>{t('connection_lost_showing_last_known_status')}</span>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => loadStatus(true)} class="h-7 px-2.5 text-[11px] rounded-lg border-amber-300 text-amber-900 hover:bg-amber-100 cursor-pointer">
-				{i18n.isBangla ? 'পুনরায় চেষ্টা' : 'Retry'}
+				{t('pm_retry')}
 			</Button>
 		</div>
 	{/if}
@@ -610,20 +660,18 @@
 					<AlertTriangle class="w-6 h-6" />
 				</div>
 				<div class="space-y-1">
-					<h3 class="text-base font-bold text-slate-900">{i18n.isBangla ? 'রাইডার একাউন্ট দিয়ে মার্চেন্ট আবেদন সম্ভব নয়' : 'Rider Accounts Cannot Register as Merchants'}</h3>
+					<h3 class="text-base font-bold text-slate-900">{t('rider_accounts_cannot_register_as_merchants_100')}</h3>
 					<p class="text-xs text-slate-600 leading-relaxed">
-						{i18n.isBangla
-							? 'আপনার অ্যাকাউন্টটি বর্তমানে রাইডার হিসেবে প্ল্যাটফর্মে সক্রিয়। মার্চেন্ট বা রেস্তোরাঁ পরিচালনার জন্য পৃথক কাস্টমার অ্যাকাউন্ট আবশ্যক।'
-							: 'This account is registered as a delivery rider. To manage a merchant store, sign in with a customer account.'}
+						{t('this_account_is_registered_as_a_delivery_rider_to')}
 					</p>
 				</div>
 			</div>
 			<div class="flex items-center gap-3">
 				<Button onclick={() => auth.logout()} class="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold h-9">
-					{i18n.isBangla ? 'লগআউট করে কাস্টমার একাউন্ট খুলুন' : 'Logout & Switch Account'}
+					{t('logout_switch_account')}
 				</Button>
 				<Button variant="outline" onclick={() => goto('/')} class="rounded-xl border-slate-200 text-xs font-semibold h-9">
-					{i18n.isBangla ? 'হোমপেজে ফিরে যান' : 'Back to Home'}
+					{t('back_to_home')}
 				</Button>
 			</div>
 		</div>
@@ -647,7 +695,7 @@
 							<Building2 class="h-6 w-6" />
 						</span>
 						<div class="min-w-0">
-							<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{i18n.isBangla ? 'আপনার আবেদন' : 'Your application'}</p>
+							<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('your_application')}</p>
 							<h2 class="truncate text-xl font-black text-slate-900">{application.business_name}</h2>
 							<p class="text-xs capitalize text-slate-500">
 								{application.business_type} · {new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}
@@ -660,7 +708,7 @@
 					</Badge>
 				</div>
 				<div class="relative mt-7">
-					<OnboardingStepper {steps} ariaLabel={i18n.isBangla ? 'অনবোর্ডিং ধাপ' : 'Onboarding progress'} />
+					<OnboardingStepper {steps} ariaLabel={t('onboarding_progress')} />
 				</div>
 			</section>
 
@@ -669,14 +717,14 @@
 					<div class="space-y-1">
 						<div class="flex items-center gap-2 text-emerald-800 font-black text-base">
 							<CheckCircle2 class="w-5 h-5 text-emerald-600 shrink-0" />
-							<span>{i18n.isBangla ? 'অভিনন্দন! আপনার মার্চেন্ট আবেদন অনুমোদিত হয়েছে' : 'Congratulations! Your Merchant Application is Approved'}</span>
+							<span>{t('congratulations_your_merchant_application_is_appro')}</span>
 						</div>
 						<p class="text-xs text-emerald-700 leading-relaxed">
-							{i18n.isBangla ? 'আপনার অ্যাকাউন্টটি এখন মার্চেন্ট হিসেবে প্রস্তুত।' : 'Your business is ready. Open your merchant portal to manage orders and settings.'}
+							{t('your_business_is_ready_open_your_merchant_portal_t')}
 						</p>
 					</div>
 					<Button onclick={goToMerchantDashboard} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-emerald-500/20 shrink-0 gap-2 cursor-pointer">
-						<span>{i18n.isBangla ? 'মার্চেন্ট পোর্টালে যান' : 'Go to Merchant Portal'}</span>
+						<span>{t('go_to_merchant_portal')}</span>
 						<ArrowRight class="w-4 h-4" />
 					</Button>
 				</div>
@@ -687,18 +735,18 @@
 					<div class="flex items-start gap-3">
 						<AlertTriangle class="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
 						<div>
-							<h3 class="text-sm font-black text-rose-900">{i18n.isBangla ? 'আবেদনটি প্রত্যাখ্যান করা হয়েছে' : 'Application Rejected'}</h3>
+							<h3 class="text-sm font-black text-rose-900">{t('application_rejected_101')}</h3>
 							{#if application.rejection_reason}
 								<p class="text-xs font-semibold text-rose-700 mt-1 bg-white/70 p-2.5 rounded-lg border border-rose-200">
-									<span class="font-bold text-rose-900">{i18n.isBangla ? 'কারণ: ' : 'Reason: '}</span>
+									<span class="font-bold text-rose-900">{t('reason')}</span>
 									{application.rejection_reason}
 								</p>
 							{/if}
-							<p class="text-xs text-rose-600 mt-2">{i18n.isBangla ? 'সঠিক তথ্য ও কাগজপত্র আপডেট করে আবার আবেদন করুন।' : 'Update your details and re-submit.'}</p>
+							<p class="text-xs text-rose-600 mt-2">{t('update_your_details_and_resubmit')}</p>
 						</div>
 					</div>
 					<Button onclick={startReapply} class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-10 px-4 rounded-xl shadow-md shadow-rose-500/20 shrink-0 cursor-pointer">
-						{i18n.isBangla ? 'আবার আবেদন করুন' : 'Re-apply'}
+						{t('reapply')}
 					</Button>
 				</div>
 			{/if}
@@ -717,10 +765,10 @@
 				<div class="mb-4">
 					<h3 class="flex items-center gap-2 text-base font-black text-slate-900">
 						<Upload class="h-4 w-4 text-[#5B4DFF]" />
-						{i18n.isBangla ? 'KYB ভেরিফিকেশন ডকুমেন্ট' : 'KYB verification documents'}
+						{t('kyb_verification_documents')}
 					</h3>
 					<p class="mt-0.5 text-xs text-slate-500">
-						{i18n.isBangla ? 'পরিষ্কার ছবি দিন। * চিহ্নিতগুলো আবশ্যক।' : 'Use clear photos. Items marked * are required.'}
+						{t('use_clear_photos_items_marked_are_required')}
 					</p>
 				</div>
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -745,22 +793,22 @@
 
 			<!-- Business details summary -->
 			<section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-				<h3 class="mb-3 text-base font-black text-slate-900">{i18n.isBangla ? 'ব্যবসার তথ্য' : 'Business details'}</h3>
+				<h3 class="mb-3 text-base font-black text-slate-900">{t('business_details')}</h3>
 				<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
 					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business Name'}</p>
+						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('business_name')}</p>
 						<p class="text-sm font-bold text-slate-900 mt-0.5 truncate">{application.business_name}</p>
 					</div>
 					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{i18n.isBangla ? 'ব্যবসার ধরন' : 'Business Type'}</p>
+						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('business_type')}</p>
 						<p class="text-sm font-bold text-slate-900 mt-0.5 capitalize">{application.business_type}</p>
 					</div>
 					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{i18n.isBangla ? 'স্টোর ফোন' : 'Store Phone'}</p>
+						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('store_phone')}</p>
 						<p class="text-sm font-bold text-slate-900 mt-0.5 font-mono truncate">{application.store_phone || '—'}</p>
 					</div>
 					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 md:col-span-2">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{i18n.isBangla ? 'স্টোরের ঠিকানা' : 'Store Address'}</p>
+						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('store_address')}</p>
 						<p class="text-sm font-bold text-slate-900 mt-0.5 truncate">
 							{application.full_address || '—'}
 							{#if application.latitude && application.longitude}
@@ -769,7 +817,7 @@
 						</p>
 					</div>
 					<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-						<p class="text-[10px] text-slate-500 font-bold uppercase">{i18n.isBangla ? 'জমা দেওয়ার তারিখ' : 'Submitted'}</p>
+						<p class="text-[10px] text-slate-500 font-bold uppercase">{t('submitted')}</p>
 						<p class="text-sm font-bold text-slate-900 mt-0.5">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')}</p>
 					</div>
 				</div>
@@ -794,18 +842,16 @@
 				<div>
 					<h2 class="text-base font-bold text-slate-900">
 						{showReapplyForm
-							? (i18n.isBangla ? 'পুনরায় আবেদন জমা দিন' : 'Submit New Application')
-							: (i18n.isBangla ? 'নতুন মার্চেন্ট আবেদন' : 'New Merchant Application')}
+							? (t('submit_new_application'))
+							: (t('new_merchant_application'))}
 					</h2>
 					<p class="text-xs text-slate-400 mt-0.5">
-						{i18n.isBangla
-							? 'ধাপে ধাপে তথ্য পূরণ করুন — যেকোনো সময় পেছনে ফিরে সংশোধন করা যাবে'
-							: 'Fill in steps — go back any time without losing your data'}
+						{t('fill_in_steps_go_back_any_time_without_losing_your')}
 					</p>
 				</div>
 				{#if showReapplyForm}
 					<Button type="button" variant="ghost" size="sm" onclick={cancelReapply} class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer shrink-0">
-						{i18n.isBangla ? 'পূর্বের স্ট্যাটাসে ফিরুন' : 'Back to status'}
+						{t('back_to_status')}
 					</Button>
 				{/if}
 			</div>
@@ -822,7 +868,7 @@
 								type="button"
 								onclick={() => { if (isDone) currentStep = step.n; }}
 								disabled={!isDone}
-								title={isDone ? (i18n.isBangla ? 'এই ধাপে ফিরে যান' : 'Go back to this step') : undefined}
+								title={isDone ? (t('go_back_to_this_step')) : undefined}
 								class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap
 									{isActive ? 'bg-[#5B4DFF] text-white shadow-sm' : ''}
 									{isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer hover:bg-emerald-100' : ''}
@@ -846,7 +892,7 @@
 					{/each}
 				</div>
 				<p class="text-[11px] text-slate-500 mt-2.5 font-medium">
-					{i18n.isBangla ? 'ধাপ' : 'Step'} {currentStep} / {TOTAL_STEPS} —
+					{t('step')} {currentStep} / {TOTAL_STEPS} —
 					<span class="text-[#5B4DFF] font-bold">{stepMeta[currentStep - 1].label}</span>
 					<span class="text-slate-400"> · {stepMeta[currentStep - 1].sublabel}</span>
 				</p>
@@ -857,8 +903,8 @@
 				<div class="mx-6 mt-4 p-3.5 rounded-xl bg-violet-50/80 border border-violet-200 flex items-center gap-3 text-xs text-[#5B4DFF]">
 					<Building2 class="w-4 h-4 shrink-0" />
 					<span>
-						<span class="font-bold">{i18n.isBangla ? '👑 প্ল্যাটফর্ম অ্যাডমিন মোড:' : '👑 Platform Admin Mode:'}</span>
-						<span class="ml-1 text-slate-600">{i18n.isBangla ? 'আপনি অ্যাডমিন হিসেবে মার্চেন্ট স্টোরের আবেদন করছেন।' : 'Applying as administrator — full admin privileges retained after approval.'}</span>
+						<span class="font-bold">{t('platform_admin_mode')}</span>
+						<span class="ml-1 text-slate-600">{t('applying_as_administrator_full_admin_privileges_re')}</span>
 					</span>
 				</div>
 			{/if}
@@ -871,14 +917,14 @@
 					<div class="space-y-5">
 						<div>
 							<label for="merchant-biz-name" class="block text-xs font-bold text-slate-700 mb-1.5">
-								{i18n.isBangla ? 'ব্যবসার নাম *' : 'Business Name *'}
+								{t('business_name_102')}
 							</label>
 							<input
 								id="merchant-biz-name"
 								type="text"
 								bind:value={form.business_name}
 								oninput={() => (fieldErrors = { ...fieldErrors, business_name: undefined })}
-								placeholder={i18n.isBangla ? 'যেমন: কাচ্চি ভাই - ধানমন্ডি' : 'e.g. Kacchi Bhai - Dhanmondi'}
+								placeholder={t('eg_kacchi_bhai_dhanmondi')}
 								class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none {fieldErrors.business_name ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
 							/>
 							{#if fieldErrors.business_name}
@@ -888,7 +934,7 @@
 
 						<div>
 							<label for="merchant-biz-type" class="block text-xs font-bold text-slate-700 mb-1.5">
-								{i18n.isBangla ? 'ব্যবসার ধরন *' : 'Business Type *'}
+								{t('business_type_103')}
 							</label>
 							<select
 								id="merchant-biz-type"
@@ -903,7 +949,7 @@
 
 						<div>
 							<label for="merchant-store-phone" class="block text-xs font-bold text-slate-700 mb-1.5">
-								{i18n.isBangla ? 'স্টোর মোবাইল নম্বর (অর্ডার ও রাইডার যোগাযোগের জন্য) *' : 'Store Mobile Number (for orders & riders) *'}
+								{t('store_mobile_number_for_orders_riders')}
 							</label>
 							<div class="relative">
 								<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -919,7 +965,7 @@
 							{#if fieldErrors.store_phone}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.store_phone}</p>
 							{:else}
-								<p class="text-[10px] text-slate-500 mt-1">{i18n.isBangla ? '১১ ডিজিটের বাংলাদেশী মোবাইল নম্বর (যেমন: 017XXXXXXXX)' : '11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)'}</p>
+								<p class="text-[10px] text-slate-500 mt-1">{t('11digit_bangladeshi_mobile_number_eg_017xxxxxxxx')}</p>
 							{/if}
 						</div>
 					</div>
@@ -928,9 +974,20 @@
 					<!-- ── Step 2: Location ── -->
 					<div class="space-y-4">
 						<div class="relative">
-							<label for="merchant-full-address" class="block text-xs font-bold text-slate-700 mb-1.5">
-								{i18n.isBangla ? 'স্টোরের পূর্ণ ঠিকানা ও ম্যাপ লোকেশন *' : 'Store Full Address & Map Location *'}
-							</label>
+							<div class="flex items-center justify-between mb-1.5">
+								<label for="merchant-full-address" class="block text-xs font-bold text-slate-700">
+									{t('store_full_address_map_location')}
+								</label>
+								<button
+									type="button"
+									onclick={detectGpsLocation}
+									disabled={detectingLocation}
+									class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF]/20 text-xs font-bold transition-all cursor-pointer"
+								>
+									<Crosshair class="w-3.5 h-3.5 {detectingLocation ? 'animate-spin' : ''}" />
+									<span>{detectingLocation ? (t('detecting')) : (t('autodetect_gps'))}</span>
+								</button>
+							</div>
 							<div class="relative">
 								<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
 									{#if searchingPlaces}
@@ -945,7 +1002,7 @@
 									bind:value={form.full_address}
 									oninput={onAddressInput}
 									onfocus={() => { if (suggestions.length > 0) suggOpen = true; }}
-									placeholder={i18n.isBangla ? 'ঠিকানা লিখুন বা এলাকা সার্চ করুন...' : 'Type address or search area...'}
+									placeholder={t('type_address_eg_domar_nilphamari_or_london')}
 									class="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] {fieldErrors.full_address ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
 								/>
 							</div>
@@ -954,12 +1011,16 @@
 							{/if}
 
 							{#if suggOpen && suggestions.length > 0}
-								<div class="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100">
+								<div class="absolute z-30 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-64 overflow-y-auto divide-y divide-slate-100 ring-1 ring-black/5">
+									<div class="px-3 py-1.5 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+										<span>{t('suggested_locations_click_to_select')}</span>
+										<span class="text-[#5B4DFF]">{suggestions.length} {t('found')}</span>
+									</div>
 									{#each suggestions as sugg}
-										<button type="button" onclick={() => pickSuggestion(sugg)} class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-start gap-2.5 transition-colors cursor-pointer">
-											<MapPin class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
+										<button type="button" onclick={() => pickSuggestion(sugg)} class="w-full text-left px-3.5 py-2.5 hover:bg-violet-50/80 flex items-start gap-2.5 transition-colors cursor-pointer group">
+											<MapPin class="w-4 h-4 text-[#5B4DFF] group-hover:scale-110 shrink-0 mt-0.5 transition-transform" />
 											<div class="min-w-0">
-												<p class="text-xs font-semibold text-slate-800 leading-snug">{sugg.display_name}</p>
+												<p class="text-xs font-semibold text-slate-800 leading-snug group-hover:text-[#5B4DFF]">{sugg.display_name}</p>
 												<p class="text-[10px] text-slate-400 font-mono mt-0.5">Lat: {sugg.lat.toFixed(4)}, Lng: {sugg.lng.toFixed(4)}</p>
 											</div>
 										</button>
@@ -969,7 +1030,7 @@
 						</div>
 
 						<div class="space-y-2">
-							<span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{i18n.isBangla ? 'জনপ্রিয় এলাকা থেকে দ্রুত বাছুন:' : 'Quick Select Popular Area:'}</span>
+							<span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{t('quick_select_popular_area')}</span>
 							<div class="flex flex-wrap gap-1.5">
 								{#each AREA_PRESETS as preset}
 									<button
@@ -989,15 +1050,15 @@
 							<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs text-emerald-800">
 								<div class="flex items-center gap-2">
 									<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
-									<span class="font-bold">{i18n.isBangla ? 'অবস্থান নিশ্চিত হয়েছে' : 'Location verified'}:</span>
+									<span class="font-bold">{t('location_verified')}:</span>
 									<span class="font-mono text-[11px]">Lat: {form.latitude.toFixed(6)}, Lng: {form.longitude.toFixed(6)}</span>
 								</div>
-								<Badge variant="outline" class="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold">{i18n.isBangla ? 'বাংলাদেশ' : 'Bangladesh'}</Badge>
+								<Badge variant="outline" class="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold">{t('verified_location')}</Badge>
 							</div>
 						{:else}
 							<div class="p-3 rounded-xl border {fieldErrors.location ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-amber-50/60 border-amber-200 text-amber-800'} text-xs flex items-center gap-2">
 								<AlertTriangle class="w-4 h-4 {fieldErrors.location ? 'text-rose-600' : 'text-amber-600'} shrink-0" />
-								<span>{fieldErrors.location || (i18n.isBangla ? 'উপরের তালিকা বা সার্চ থেকে সঠিক লোকেশন নির্বাচন করুন' : 'Select a location from suggestions or presets above')}</span>
+								<span>{fieldErrors.location || (t('type_address_to_pick_from_suggestions_or_use_gps_b'))}</span>
 							</div>
 						{/if}
 					</div>
@@ -1006,14 +1067,12 @@
 					<!-- ── Step 3: Business Documents ── -->
 					<div class="space-y-5">
 						<p class="text-xs text-slate-500 leading-relaxed p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-							{i18n.isBangla
-								? 'এই তথ্যগুলো ঐচ্ছিক হলেও প্রদান করলে আবেদন দ্রুত অনুমোদিত হয়। ডকুমেন্টের ছবি আবেদন জমার পরে আলাদাভাবে আপলোড করা যাবে।'
-								: 'These fields are optional but speed up approval. Document photos can be uploaded separately after submission.'}
+							{t('these_fields_are_optional_but_speed_up_approval_do')}
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
 								<label for="form-trade-license" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{i18n.isBangla ? 'ট্রেড লাইসেন্স নম্বর' : 'Trade License Number'}
+									{t('trade_license_number')}
 								</label>
 								<input
 									id="form-trade-license"
@@ -1029,7 +1088,7 @@
 							</div>
 							<div>
 								<label for="form-tin-number" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{i18n.isBangla ? 'TIN নম্বর' : 'TIN Number'}
+									{t('tin_number')}
 								</label>
 								<input
 									id="form-tin-number"
@@ -1041,14 +1100,14 @@
 							</div>
 							<div class="sm:col-span-2">
 								<label for="form-nid-number" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{i18n.isBangla ? 'মালিকের NID নম্বর' : 'Owner NID Number'}
+									{t('owner_nid_number')}
 								</label>
 								<input
 									id="form-nid-number"
 									type="text"
 									bind:value={form.nid_number}
 									oninput={() => { fieldErrors = { ...fieldErrors, nid_number: undefined }; checkAvailabilityLive(); }}
-									placeholder={i18n.isBangla ? '১০ বা ১৭ ডিজিট NID নম্বর' : '10 or 17 digit NID number'}
+									placeholder={t('10_or_17_digit_nid_number')}
 									class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white {fieldErrors.nid_number ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'}"
 								/>
 								{#if fieldErrors.nid_number}
@@ -1064,21 +1123,21 @@
 						<div class="space-y-3">
 							<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
 								<CreditCard class="w-4 h-4 text-[#5B4DFF]" />
-								<span>{i18n.isBangla ? 'ব্যাংক অ্যাকাউন্ট তথ্য' : 'Bank Account Information'}</span>
+								<span>{t('bank_account_information')}</span>
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								<div>
-									<label for="form-bank-name" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{i18n.isBangla ? 'ব্যাংকের নাম' : 'Bank Name'}</label>
+									<label for="form-bank-name" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('bank_name')}</label>
 									<input id="form-bank-name" type="text" bind:value={form.bank_name} placeholder="City Bank, BRAC Bank"
 										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white" />
 								</div>
 								<div>
-									<label for="form-bank-account" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{i18n.isBangla ? 'অ্যাকাউন্ট নম্বর' : 'Account Number'}</label>
+									<label for="form-bank-account" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('paymentMethods.accountNumber')}</label>
 									<input id="form-bank-account" type="text" bind:value={form.bank_account} placeholder="1234567890"
 										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
 								</div>
 								<div class="sm:col-span-2">
-									<label for="form-bank-routing" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{i18n.isBangla ? 'রাউটিং নম্বর' : 'Routing Number'}</label>
+									<label for="form-bank-routing" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('routing_number')}</label>
 									<input id="form-bank-routing" type="text" bind:value={form.bank_routing} placeholder="225272635"
 										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
 								</div>
@@ -1088,21 +1147,21 @@
 						<div class="space-y-3">
 							<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
 								<Smartphone class="w-4 h-4 text-[#5B4DFF]" />
-								<span>{i18n.isBangla ? 'মোবাইল ফিন্যান্সিয়াল সার্ভিস (MFS)' : 'Mobile Financial Services (MFS)'}</span>
+								<span>{t('mobile_financial_services_mfs')}</span>
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								<div>
-									<label for="form-mfs-provider" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{i18n.isBangla ? 'MFS প্রোভাইডার' : 'MFS Provider'}</label>
+									<label for="form-mfs-provider" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('mfs_provider')}</label>
 									<select id="form-mfs-provider" bind:value={form.mfs_provider}
 										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white">
-										<option value="">{i18n.isBangla ? 'MFS প্রোভাইডার বেছে নিন' : 'Select Provider'}</option>
+										<option value="">{t('common.selectProvider')}</option>
 										<option value="bkash">বিকাশ (bKash)</option>
 										<option value="nagad">নগদ (Nagad)</option>
 										<option value="rocket">রকেট (Rocket)</option>
 									</select>
 								</div>
 								<div>
-									<label for="form-mfs-number" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{i18n.isBangla ? 'MFS মার্চেন্ট/পার্সোনাল নম্বর' : 'MFS Mobile Number'}</label>
+									<label for="form-mfs-number" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('mfs_mobile_number')}</label>
 									<input id="form-mfs-number" type="text" bind:value={form.mfs_number} placeholder="01XXXXXXXXX"
 										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
 								</div>
@@ -1111,15 +1170,15 @@
 
 						<!-- Pre-submit summary -->
 						<div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-							<p class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">{i18n.isBangla ? 'জমার আগে সংক্ষিপ্ত পর্যালোচনা' : 'Summary before submission'}</p>
+							<p class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">{t('summary_before_submission')}</p>
 							<div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-								<div class="text-slate-500">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business'}</div>
+								<div class="text-slate-500">{t('business')}</div>
 								<div class="font-semibold text-slate-900 truncate">{form.business_name || '—'}</div>
-								<div class="text-slate-500">{i18n.isBangla ? 'ধরন' : 'Type'}</div>
+								<div class="text-slate-500">{t('admin_col_type')}</div>
 								<div class="font-semibold text-slate-900 capitalize">{form.business_type}</div>
-								<div class="text-slate-500">{i18n.isBangla ? 'ফোন' : 'Phone'}</div>
+								<div class="text-slate-500">{t('phone_51')}</div>
 								<div class="font-mono text-slate-900">{form.store_phone || '—'}</div>
-								<div class="text-slate-500">{i18n.isBangla ? 'ঠিকানা' : 'Address'}</div>
+								<div class="text-slate-500">{t('address_104')}</div>
 								<div class="text-slate-900 truncate">{form.full_address || '—'}</div>
 							</div>
 						</div>
@@ -1138,7 +1197,7 @@
 						class="h-10 px-4 rounded-xl border-slate-200 text-slate-700 text-xs font-semibold gap-1.5 cursor-pointer hover:bg-slate-100"
 					>
 						<ArrowLeft class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'পেছনে' : 'Back'}
+						{t('back')}
 					</Button>
 				{:else}
 					<div></div>
@@ -1150,7 +1209,7 @@
 						onclick={goNextStep}
 						class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
 					>
-						{i18n.isBangla ? 'পরবর্তী ধাপ' : 'Next Step'}
+						{t('next_step')}
 						<ChevronRight class="w-3.5 h-3.5" />
 					</Button>
 				{:else}
@@ -1163,7 +1222,7 @@
 						{#if submitting}
 							<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
 						{/if}
-						{i18n.isBangla ? 'আবেদন জমা দিন' : 'Submit Application'}
+						{t('submit_application')}
 					</Button>
 				{/if}
 			</div>
@@ -1174,8 +1233,8 @@
 
 <ConfirmSubmitModal
 	open={showApplyConfirm}
-	title={i18n.isBangla ? 'আবেদনটি এখন জমা দেবেন?' : 'Submit your application?'}
-	description={i18n.isBangla ? 'আবেদন জমা হলে আপনার রেস্টুরেন্টের তথ্য রিভিউতে যাবে।' : "Your restaurant details will go to the admin team for review."}
+	title={t('submit_your_application')}
+	description={t('your_restaurant_details_will_go_to_the_admin_team')}
 	loading={submitting}
 	onConfirm={() => { showApplyConfirm = false; submitApplication(); }}
 	onCancel={() => (showApplyConfirm = false)}

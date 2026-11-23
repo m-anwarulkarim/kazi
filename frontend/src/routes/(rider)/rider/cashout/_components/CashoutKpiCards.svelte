@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Wallet, Clock, CheckCircle2, Zap } from 'lucide-svelte';
 	import { formatMoney } from '../helpers';
@@ -15,7 +15,7 @@
 		<div>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">
-					{i18n.isBangla ? 'উপলব্ধ ব্যালেন্স' : 'Available Balance'}
+					{t('admin_courier_avail_bal')}
 				</span>
 				<span
 					class="w-7 h-7 rounded-lg bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"
@@ -69,7 +69,7 @@
 		<div>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wide">
-					{i18n.isBangla ? 'পেন্ডিং' : 'Pending'}
+					{t('ref_tab_pending')}
 				</span>
 				<span
 					class="w-7 h-7 rounded-lg bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center"
@@ -101,7 +101,7 @@
 		<div>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">
-					{i18n.isBangla ? 'মোট ক্যাশআউট' : 'Total Cashed Out'}
+					{t('total_cashed_out')}
 				</span>
 				<span
 					class="w-7 h-7 rounded-lg bg-indigo-500/15 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"
@@ -120,7 +120,7 @@
 					? `মোট আয়: ${formatMoney(summary.total_earnings)}`
 					: `Total earnings: ${formatMoney(summary.total_earnings)}`}
 			{:else}
-				{i18n.isBangla ? 'সফলভাবে পরিশোধিত মোট অর্থ' : 'Lifetime completed payouts'}
+				{t('lifetime_completed_payouts')}
 			{/if}
 		</p>
 	</div>
@@ -132,7 +132,7 @@
 		<div>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-violet-800 dark:text-violet-300 uppercase tracking-wide">
-					{i18n.isBangla ? 'কাজী ওয়ালেট' : 'KAZI Wallet'}
+					{t('ref_method_wallet')}
 				</span>
 				<span
 					class="w-7 h-7 rounded-lg bg-[#5B4DFF]/15 dark:bg-violet-500/20 text-[#5B4DFF] dark:text-violet-300 flex items-center justify-center"
@@ -151,7 +151,7 @@
 				class="text-[10px] font-bold bg-violet-100/90 text-[#5B4DFF] border-violet-300/80 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-500/30 gap-1"
 			>
 				<Zap class="w-3 h-3" />
-				<span>{i18n.isBangla ? 'ইনস্ট্যান্ট ট্রান্সফার' : 'Instant Transfer'}</span>
+				<span>{t('instant_transfer')}</span>
 			</Badge>
 		</div>
 	</div>

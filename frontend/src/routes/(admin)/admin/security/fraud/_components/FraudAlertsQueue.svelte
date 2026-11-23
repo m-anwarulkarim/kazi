@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import type { AlertStatus } from '../types';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -12,9 +13,9 @@
 <div class="space-y-3">
 	<div class="flex items-center justify-between px-1">
 		<h2 class="text-sm font-black text-slate-800 dark:text-slate-200">
-			{isBn ? 'ফ্রড অ্যালার্ট কিউ' : 'Fraud Alert Queue'}
+			{t('fraud_alert_queue')}
 			<span class="text-xs font-semibold text-slate-400 dark:text-slate-500 ml-1">
-				({filteredAlerts.length} {isBn ? 'টি দেখানো হচ্ছে' : 'shown'})
+				({filteredAlerts.length} {t('shown')})
 			</span>
 		</h2>
 		{#if hasActiveFilters}
@@ -23,7 +24,7 @@
 				onclick={resetFilters}
 				class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
 			>
-				{isBn ? 'সব ফিল্টার মুছুন' : 'Clear all filters'}
+				{t('clear_all_filters')}
 			</button>
 		{/if}
 	</div>
@@ -32,7 +33,7 @@
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
 			<CardContent class="py-16 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 gap-3">
 				<Loader2 class="w-7 h-7 animate-spin text-rose-500" />
-				<p class="text-xs font-semibold">{isBn ? "ফ্রড অ্যালার্ট তালিকা লোড হচ্ছে..." : "Loading fraud alerts..."}</p>
+				<p class="text-xs font-semibold">{t('loading_fraud_alerts')}</p>
 			</CardContent>
 		</Card>
 	{:else if filteredAlerts.length === 0}
@@ -46,13 +47,13 @@
 				<div>
 					<p class="text-sm font-bold text-slate-800 dark:text-slate-100">
 						{hasActiveFilters
-							? (isBn ? 'আপনার সার্চ বা ফিল্টারের সাথে কোনো অ্যালার্ট মেলেনি' : 'No alerts matched your search or filters')
-							: (isBn ? 'কোনো ফ্রড অ্যালার্ট পাওয়া যায়নি' : 'No fraud alerts found')}
+							? (t('no_alerts_matched_your_search_or_filters'))
+							: (t('no_fraud_alerts_found'))}
 					</p>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 						{hasActiveFilters
-							? (isBn ? 'অন্য স্ট্যাটাস নির্বাচন করুন অথবা ফিল্টার রিসেট করুন।' : 'Try selecting another status or reset filters.')
-							: (isBn ? 'বর্তমানে আপনার সিস্টেমে কোনো সন্দেহজনক অ্যালার্ট নেই।' : 'No suspicious alerts currently detected.')}
+							? (t('try_selecting_another_status_or_reset_filters'))
+							: (t('no_suspicious_alerts_currently_detected'))}
 					</p>
 				</div>
 				{#if hasActiveFilters}
@@ -92,7 +93,7 @@
 										al.risk_score
 									)}"
 								>
-									{isBn ? 'রিস্ক' : 'Risk'} {al.risk_score}/100
+									{t('risk')} {al.risk_score}/100
 								</span>
 
 								<span
@@ -139,7 +140,7 @@
 								</div>
 							{:else}
 								<p class="text-xs text-slate-400 dark:text-slate-500 italic">
-									{isBn ? 'অতিরিক্ত বিবরণ সংযুক্ত নেই' : 'No additional details attached'}
+									{t('no_additional_details_attached')}
 								</p>
 							{/if}
 
@@ -182,7 +183,7 @@
 									{#if al.resolved_by_name}
 										<span class="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
 											<ShieldCheck class="w-3.5 h-3.5" />
-											<span>{isBn ? 'পর্যালোচনা' : 'Reviewed by'}: {al.resolved_by_name}</span>
+											<span>{t('ref_reviewed_by')}: {al.resolved_by_name}</span>
 										</span>
 									{/if}
 								</div>
@@ -198,20 +199,20 @@
 									variant="outline"
 									disabled={isBlocking || isIPBlocked}
 									onclick={() => blockAlertIP(al, alertIP)}
-									title={isBn ? "এই IP স্থায়ীভাবে WAF ব্লকলিস্টে যুক্ত করুন" : "Add this IP permanently to WAF blocklist"}
+									title={t('add_this_ip_permanently_to_waf_blocklist')}
 									class="h-8 rounded-xl text-xs font-bold cursor-pointer {isIPBlocked
 										? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
 										: 'border-rose-300 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950'}"
 								>
 									{#if isBlocking}
 										<Loader2 class="w-3.5 h-3.5 mr-1 animate-spin" />
-										<span>{isBn ? 'ব্লক হচ্ছে...' : 'Blocking...'}</span>
+										<span>{t('blocking')}</span>
 									{:else if isIPBlocked}
 										<ShieldCheck class="w-3.5 h-3.5 mr-1" />
-										<span>{isBn ? 'ব্লকড' : 'Blocked'} ({alertIP})</span>
+										<span>{t('blocked_71')} ({alertIP})</span>
 									{:else}
 										<ShieldBan class="w-3.5 h-3.5 mr-1" />
-										<span>{isBn ? 'IP ব্লক করুন' : 'Block IP'} ({alertIP})</span>
+										<span>{t('block_ip')} ({alertIP})</span>
 									{/if}
 								</Button>
 							{/if}
@@ -226,7 +227,7 @@
 									class="h-8 rounded-xl text-xs font-bold border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 cursor-pointer"
 								>
 									<Eye class="w-3.5 h-3.5 mr-1" />
-									<span>{isBn ? 'তদন্ত শুরু' : 'Investigate'}</span>
+									<span>{t('investigate')}</span>
 								</Button>
 							{/if}
 
@@ -240,7 +241,7 @@
 									class="h-8 rounded-xl text-xs font-bold border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer"
 								>
 									<CheckCircle2 class="w-3.5 h-3.5 mr-1" />
-									<span>{isBn ? 'সমাধান' : 'Resolve'}</span>
+									<span>{t('resolve')}</span>
 								</Button>
 
 								<Button
@@ -252,7 +253,7 @@
 									class="h-8 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 								>
 									<XCircle class="w-3.5 h-3.5 mr-1" />
-									<span>{isBn ? 'বাতিল' : 'Dismiss'}</span>
+									<span>{t('dismiss')}</span>
 								</Button>
 							{/if}
 
@@ -266,7 +267,7 @@
 									class="h-8 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
 								>
 									<RotateCcw class="w-3.5 h-3.5 mr-1" />
-									<span>{isBn ? 'পুনরায় খুলুন' : 'Reopen'}</span>
+									<span>{t('reopen')}</span>
 								</Button>
 							{/if}
 						</div>

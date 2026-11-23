@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 
   interface Props {
     FLEET_ITEMS: any;
@@ -23,7 +24,7 @@
 	<!-- ================================================================= -->
 	<section class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
 		<h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-			{isBn ? 'আমাদের গাড়ি ও রাইড ফ্লিট' : 'Our car fleet'}
+			{t('our_car_fleet')}
 		</h2>
 
 		<!-- Horizontal Fleet Pill Strip -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Button } from "$lib/components/ui/button/index.js";
   import { Clock, MapPin, Phone, User } from "lucide-svelte";
   import { toast } from "svelte-sonner";
@@ -64,7 +65,7 @@
         for="ride-pickup"
         class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider"
       >
-        {isBn ? "পিকআপ ঠিকানা" : "Pickup location"}
+        {t('pickup_location_166')}
       </label>
       <input
         id="ride-pickup"
@@ -79,9 +80,7 @@
             }
           }
         }}
-        placeholder={isBn
-          ? "পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)"
-          : "Enter pickup location (e.g. Dhanmondi 27)"}
+        placeholder={t('enter_pickup_location_eg_dhanmondi_27')}
         class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
       />
       {#if pickupSuggestions.length > 0}
@@ -106,7 +105,7 @@
         for="ride-dropoff"
         class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider"
       >
-        {isBn ? "গন্তব্যের ঠিকানা" : "Dropoff destination"}
+        {t('dropoff_destination')}
       </label>
       <input
         id="ride-dropoff"
@@ -121,9 +120,7 @@
             }
           }
         }}
-        placeholder={isBn
-          ? "গন্তব্যের ঠিকানা লিখুন (যেমন: গুলশান ১, বনানী ১১)"
-          : "Enter destination (e.g. Gulshan 1, Banani 11)"}
+        placeholder={t('enter_destination_eg_gulshan_1_banani_11')}
         class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
       />
       {#if dropoffSuggestions.length > 0}
@@ -151,7 +148,7 @@
       <p
         class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
       >
-        {isBn ? "যানবাহন নির্বাচন করুন" : "Select ride class"}
+        {t('select_ride_class')}
       </p>
       <span
         class="text-[10px] font-semibold text-emerald-600 dark:text-[#00EB79]"
@@ -213,7 +210,7 @@
     <p
       class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2"
     >
-      {isBn ? "পেমেন্ট মেথড" : "Payment method"}
+      {t('payment_method_167')}
     </p>
     <div class="grid grid-cols-3 gap-2">
       {#each PAYMENT_METHODS as pm}
@@ -223,9 +220,7 @@
           onclick={() => {
             if (!isLoggedIn && pm.id === "wallet") {
               toast.info(
-                isBn
-                  ? "ওয়ালেটে টাকা দিয়ে বুক করতে লগইন প্রয়োজন, ক্যাশ বা বিকাশ নির্বাচন করুন"
-                  : "Login required to pay with Wallet. Please choose Cash or bKash",
+                t('login_required_to_pay_with_wallet_please_choose_ca'),
               );
               return;
             }
@@ -258,15 +253,13 @@
         >
           <User class="w-3.5 h-3.5 text-[#00EB79]" />
           <span
-            >{isBn
-              ? "রাইডারের তথ্য (গেস্ট বুকিং)"
-              : "Rider Contact (Guest Booking)"}</span
+            >{t('rider_contact_guest_booking')}</span
           >
         </p>
         <span
           class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full"
         >
-          {isBn ? "লগইন ছাড়াই বুকিং" : "Instant Guest Booking"}
+          {t('instant_guest_booking')}
         </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -275,7 +268,7 @@
             for="guest-phone"
             class="text-[10px] font-bold text-slate-600 dark:text-slate-400 block mb-1"
           >
-            {isBn ? "মোবাইল নম্বর *" : "Mobile Number *"}
+            {t('mobile_number')}
           </label>
           <div class="relative">
             <Phone
@@ -295,21 +288,19 @@
             for="guest-name"
             class="text-[10px] font-bold text-slate-600 dark:text-slate-400 block mb-1"
           >
-            {isBn ? "আপনার নাম (ঐচ্ছিক)" : "Your Name (Optional)"}
+            {t('your_name_optional')}
           </label>
           <input
             id="guest-name"
             type="text"
             bind:value={guestName}
-            placeholder={isBn ? "যেমন: রহিম" : "e.g. Rahim"}
+            placeholder={t('eg_rahim')}
             class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-[#00EB79]"
           />
         </div>
       </div>
       <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-        {isBn
-          ? "ড্রাইভারের কল ও ট্রিপ শুরুর ৪-সংখ্যার পিন (PIN) পাওয়ার জন্য মোবাইল নম্বরটি আবশ্যক।"
-          : "Required for driver coordination and your 4-digit trip start PIN."}
+        {t('required_for_driver_coordination_and_your_4digit_t')}
       </p>
     </div>
   {/if}
@@ -321,7 +312,7 @@
     >
       <div class="min-w-0">
         <p class="text-xs font-bold text-slate-800 dark:text-white">
-          {isBn ? "আনুমানিক ভাড়া" : "Upfront Fare"}
+          {t('upfront_fare')}
         </p>
         <p
           class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap"
@@ -355,15 +346,11 @@
         >
           <MapPin class="w-3.5 h-3.5 text-emerald-500" />
           <span
-            >{isBn
-              ? "পিকআপ ও গন্তব্য নির্ধারণ করুন"
-              : "Select Pickup & Destination"}</span
+            >{t('select_pickup_destination')}</span
           >
         </p>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">
-          {isBn
-            ? "পিকআপ ও গন্তব্য উভয়টি নির্বাচন করার পর স্বচ্ছ অগ্রিম ভাড়া দেখতে পাবেন।"
-            : "Upfront fare will appear once both locations are chosen."}
+          {t('upfront_fare_will_appear_once_both_locations_are_c')}
         </p>
       </div>
     {:else if pickup && !dropoff}
@@ -372,9 +359,7 @@
       >
         <MapPin class="w-4 h-4 text-amber-500 shrink-0" />
         <span
-          >{isBn
-            ? "পিকআপ নির্ধারিত হয়েছে। এবার কোথায় যাবেন (গন্তব্য) লিখুন।"
-            : "Pickup set. Now enter your dropoff destination."}</span
+          >{t('pickup_set_now_enter_your_dropoff_destination')}</span
         >
       </div>
     {:else if !pickup && dropoff}
@@ -383,9 +368,7 @@
       >
         <MapPin class="w-4 h-4 text-emerald-500 shrink-0" />
         <span
-          >{isBn
-            ? "গন্তব্য নির্ধারিত হয়েছে। কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন।"
-            : "Destination set. Now set your pickup location."}</span
+          >{t('destination_set_now_set_your_pickup_location')}</span
         >
       </div>
     {/if}
@@ -400,12 +383,8 @@
         class="flex-1 h-11 rounded-2xl text-xs font-bold border-slate-200 dark:border-white/10 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
       >
         {estimating
-          ? isBn
-            ? "হিসাব হচ্ছে..."
-            : "Calculating..."
-          : isBn
-            ? "ভাড়া রিফ্রেশ"
-            : "Refresh Fare"}
+          ? t('calculating')
+          : t('refresh_fare')}
       </Button>
     {/if}
     <Button
@@ -414,13 +393,13 @@
       class="flex-1 h-11 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black cursor-pointer shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {#if booking}
-        {isBn ? "বুকিং হচ্ছে..." : "Booking..."}
+        {t('booking_158')}
       {:else if !pickup || !dropoff}
-        {isBn ? "পিকআপ ও গন্তব্য নির্ধারণ করুন" : "Set Pickup & Destination"}
+        {t('set_pickup_destination')}
       {:else if estimating}
-        {isBn ? "ভাড়া হিসাব হচ্ছে..." : "Calculating Fare..."}
+        {t('calculating_fare')}
       {:else}
-        {isBn ? "রাইড কনফার্ম করুন" : "Confirm Ride"}
+        {t('confirm_ride')}
       {/if}
     </Button>
   </div>

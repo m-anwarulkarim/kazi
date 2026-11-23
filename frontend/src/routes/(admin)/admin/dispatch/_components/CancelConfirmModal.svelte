@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import type { CancelRequest } from '../_lib/actions.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -18,10 +18,10 @@
 
 <ConfirmDialog
 	open={request !== null}
-	title={isBn ? 'বাতিল নিশ্চিত করুন' : 'Confirm cancellation'}
+	title={t('confirm_cancellation')}
 	tone="danger"
-	confirmLabel={isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, cancel'}
-	cancelLabel={isBn ? 'ফিরে যান' : 'Go back'}
+	confirmLabel={t('yes_cancel')}
+	cancelLabel={t('go_back')}
 	busy={submitting}
 	{onconfirm}
 	oncancel={onclose}
@@ -36,17 +36,17 @@
 		</p>
 		<div>
 			<label for="cancel-reason-input" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-				{isBn ? 'বাতিলের কারণ (ঐচ্ছিক)' : 'Cancellation reason (optional)'}
+				{t('cancellation_reason_optional')}
 			</label>
 			<input
 				id="cancel-reason-input"
 				data-autofocus
 				bind:value={request.reason}
 				maxlength="200"
-				placeholder={isBn ? 'যেমন: কাস্টমার অনুরোধ, রাইডার পাওয়া যায়নি...' : 'E.g., Customer request, rider unavailable...'}
+				placeholder={t('eg_customer_request_rider_unavailable')}
 				class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 			/>
-			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={isBn ? 'দ্রুত কারণ' : 'Quick reasons'}>
+			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={t('quick_reasons')}>
 				{#each REASONS as r (r.en)}
 					<button
 						type="button"

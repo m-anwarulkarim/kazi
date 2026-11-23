@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Camera, Flame, Loader, Mic, MicOff, Search, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import type { RestaurantItem } from "./types";
@@ -52,13 +53,16 @@
 					bind:this={inputEl}
 					type="text"
 					bind:value={searchQuery}
+					oninput={() => {
+						if (detectedFoods.length > 0) detectedFoods = [];
+					}}
 					onkeydown={(e) => {
 						if (e.key === 'Enter') {
 							e.preventDefault();
 							handleSearchSubmit();
 						}
 					}}
-					placeholder={i18n.isBangla ? 'খাবার, রেস্তোরাঁ বা গ্রোসারি খুঁজুন...' : 'Search food, restaurants, or groceries...'}
+					placeholder={t('search_food_restaurants_or_groceries')}
 					class="w-full bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
 				/>
 
@@ -82,7 +86,7 @@
 						type="button"
 						onclick={() => handleSearchSubmit()}
 						aria-label="Search"
-						title={i18n.isBangla ? 'খুঁজুন (Enter)' : 'Search (Enter)'}
+						title={t('search_enter')}
 						class="w-7 h-7 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] flex items-center justify-center text-xs shrink-0 transition-all ml-1 cursor-pointer shadow-xs"
 					>
 						<Search class="w-3.5 h-3.5" />
@@ -95,7 +99,7 @@
 				<button
 					type="button"
 					onclick={isListening ? stopVoice : startVoice}
-					title={isListening ? (i18n.isBangla ? 'থামান' : 'Stop') : (i18n.isBangla ? 'ভয়েসে বলুন (যেমন: কাচ্চি)' : 'Voice search (e.g. Biryani)')}
+					title={isListening ? (t('stop')) : (t('voice_search_eg_biryani'))}
 					aria-label="Voice search"
 					class={[
 						'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',
@@ -117,7 +121,7 @@
 				type="button"
 				onclick={triggerImageUpload}
 				disabled={isImageSearching}
-				title={i18n.isBangla ? 'ছবি দিয়ে খাবার খুঁজুন' : 'Search food by photo'}
+				title={t('search_food_by_photo')}
 				aria-label="Image search"
 				class={[
 					'w-9 h-9 rounded-2xl flex items-center justify-center transition-all shrink-0 cursor-pointer',

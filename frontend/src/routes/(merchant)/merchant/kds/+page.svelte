@@ -23,7 +23,7 @@
 		VolumeX,
 		X
 	} from 'lucide-svelte';
-	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { clock } from '../_lib/clock.svelte';
@@ -74,13 +74,13 @@
 	const overdueCount = $derived(board.tickets.filter(isOverdue).length);
 
 	const tabs = $derived([
-		{ key: 'new' as Tab, label: tr('New', 'নতুন'), count: newT.length, icon: CookingPot },
-		{ key: 'cooking' as Tab, label: tr('Cooking', 'রান্না চলছে'), count: cookingT.length, icon: Flame },
-		{ key: 'ready' as Tab, label: tr('Ready', 'প্রস্তুত'), count: readyT.length, icon: CheckCircle2 },
-		{ key: 'transit' as Tab, label: tr('On the way', 'পথে'), count: transitT.length, icon: Bike },
-		{ key: 'scheduled' as Tab, label: tr('Scheduled', 'সময়সূচী অনুযায়ী'), count: scheduledT.length, icon: CalendarClock },
-		{ key: 'history' as Tab, label: tr('History (24h)', 'ইতিহাস (২৪ ঘণ্টা)'), count: historyT.length, icon: PackageCheck },
-		{ key: 'all' as Tab, label: tr('All active', 'সকল সক্রিয়'), count: activeT.length, icon: LayoutGrid }
+		{ key: 'new' as Tab, label: t('new_3'), count: newT.length, icon: CookingPot },
+		{ key: 'cooking' as Tab, label: t('cooking'), count: cookingT.length, icon: Flame },
+		{ key: 'ready' as Tab, label: t('ready'), count: readyT.length, icon: CheckCircle2 },
+		{ key: 'transit' as Tab, label: t('on_the_way_3'), count: transitT.length, icon: Bike },
+		{ key: 'scheduled' as Tab, label: t('scheduled'), count: scheduledT.length, icon: CalendarClock },
+		{ key: 'history' as Tab, label: t('history_24h'), count: historyT.length, icon: PackageCheck },
+		{ key: 'all' as Tab, label: t('all_active'), count: activeT.length, icon: LayoutGrid }
 	]);
 
 	function refine(list: KdsTicket[]): KdsTicket[] {
@@ -107,10 +107,10 @@
 	);
 
 	const columns = $derived([
-		{ key: 'new', title: tr('New orders', 'নতুন অর্ডার'), tone: 'border-amber-300/80 bg-amber-50/50', list: refine(newT) },
-		{ key: 'cooking', title: tr('Cooking', 'রান্না চলছে'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
-		{ key: 'ready', title: tr('Ready', 'প্রস্তুত'), tone: 'border-emerald-300/80 bg-emerald-50/50', list: refine(readyT) },
-		{ key: 'transit', title: tr('On the way', 'রাইডারের হাতে'), tone: 'border-cyan-300/80 bg-cyan-50/50', list: refine(transitT) }
+		{ key: 'new', title: t('new_orders_2'), tone: 'border-amber-300/80 bg-amber-50/50', list: refine(newT) },
+		{ key: 'cooking', title: t('cooking'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
+		{ key: 'ready', title: t('ready'), tone: 'border-emerald-300/80 bg-emerald-50/50', list: refine(readyT) },
+		{ key: 'transit', title: t('on_the_way_3'), tone: 'border-cyan-300/80 bg-cyan-50/50', list: refine(transitT) }
 	]);
 
 	function setView(v: View) {
@@ -208,7 +208,7 @@
 		const count = newT.length;
 		if (count > prevNewTCount) {
 			showDesktopNotification(
-				i18n.isBangla ? 'নতুন অর্ডার এসেছে! 🔔' : 'New order arrived! 🔔',
+				t('new_order_arrived'),
 				{ body: i18n.isBangla ? `${count}টি অর্ডার অপেক্ষা করছে` : `${count} order(s) waiting`, tag: 'kds-new-order' }
 			);
 		}
@@ -253,7 +253,7 @@
 </script>
 
 <svelte:head>
-	<title>{tr('Kitchen Display (KDS) | KAZI Merchant', 'কিচেন ডিসপ্লে (KDS) | KAZI Merchant')}</title>
+	<title>{t('kitchen_display_kds_kazi_merchant')}</title>
 </svelte:head>
 
 <OrderDialogs actions={board.actions} />
@@ -265,9 +265,9 @@
 				<CookingPot class="w-6 h-6" />
 			</div>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{tr('Kitchen Display', 'কিচেন ডিসপ্লে')}</h1>
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{t('kitchen_display_19')}</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{tr('Live tickets, prep timers and rider handover', 'লাইভ টিকিট, প্রস্তুতির টাইমার ও রাইডার হ্যান্ডওভার')}
+					{t('live_tickets_prep_timers_and_rider_handover')}
 				</p>
 			</div>
 		</div>
@@ -286,30 +286,30 @@
 				onclick={() => sound.toggle()}
 				aria-pressed={sound.enabled}
 				class="{pill} {sound.enabled ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-slate-100 border-slate-300 text-slate-500'}"
-				aria-label={sound.enabled ? tr('Mute new-ticket sound', 'নতুন টিকিটের সাউন্ড বন্ধ করুন') : tr('Turn on new-ticket sound', 'নতুন টিকিটের সাউন্ড চালু করুন')}
+				aria-label={sound.enabled ? t('mute_newticket_sound') : t('turn_on_newticket_sound')}
 			>
 				{#if sound.enabled}<Volume2 class="w-4 h-4" />{:else}<VolumeX class="w-4 h-4" />{/if}
-				<span class="hidden sm:inline">{sound.enabled ? tr('Sound on', 'সাউন্ড চালু') : tr('Muted', 'নিঃশব্দ')}</span>
+				<span class="hidden sm:inline">{sound.enabled ? t('sound_on_20') : t('muted')}</span>
 			</button>
 			<button
 				type="button"
 				onclick={toggleWakeLock}
 				aria-pressed={wakeLockEnabled}
 				class="{pill} {wakeLockEnabled ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-slate-100 border-slate-300 text-slate-500'}"
-				aria-label={wakeLockEnabled ? tr('Screen kept awake', 'স্ক্রিন চালু রাখা আছে') : tr('Keep screen awake', 'স্ক্রিন চালু রাখুন')}
-				title={tr('Keep screen on', 'স্ক্রিন চালু রাখুন')}
+				aria-label={wakeLockEnabled ? t('screen_kept_awake') : t('keep_screen_awake')}
+				title={t('keep_screen_on')}
 			>
 				<Sun class="w-4 h-4 {wakeLockEnabled ? 'text-amber-600' : 'text-slate-400'}" />
-				<span class="hidden sm:inline">{tr('Keep screen on', 'স্ক্রিন চালু রাখুন')}</span>
+				<span class="hidden sm:inline">{t('keep_screen_on')}</span>
 			</button>
-			<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label={tr('Layout', 'লেআউট')}>
+			<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label={t('layout')}>
 				<button
 					type="button"
 					onclick={() => setView('grid')}
 					aria-pressed={view === 'grid'}
 					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'grid' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
 				>
-					<LayoutGrid class="w-4 h-4" />{tr('Tabs', 'ট্যাব')}
+					<LayoutGrid class="w-4 h-4" />{t('tabs_21')}
 				</button>
 				<button
 					type="button"
@@ -317,7 +317,7 @@
 					aria-pressed={view === 'kanban'}
 					class="inline-flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-xs font-bold cursor-pointer {view === 'kanban' ? 'bg-white text-[#5B4DFF] shadow-xs' : 'text-slate-600'}"
 				>
-					<Kanban class="w-4 h-4" />{tr('Board', 'বোর্ড')}
+					<Kanban class="w-4 h-4" />{t('board')}
 				</button>
 			</div>
 			<Button
@@ -325,10 +325,10 @@
 				onclick={() => board.refresh()}
 				disabled={poller.refreshing}
 				class="rounded-xl min-h-11 px-4 text-xs font-bold cursor-pointer gap-1.5"
-				aria-label={tr('Refresh tickets', 'টিকিট রিফ্রেশ করুন')}
+				aria-label={t('refresh_tickets')}
 			>
 				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span class="hidden sm:inline">{tr('Refresh', 'রিফ্রেশ')}</span>
+				<span class="hidden sm:inline">{t('common.refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -339,25 +339,25 @@
 			onclick={() => sound.unlock()}
 			class="w-full min-h-12 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-sm font-black cursor-pointer flex items-center justify-center gap-2"
 		>
-			<Volume2 class="w-5 h-5" />{tr('Tap here to enable the new-order sound', 'নতুন অর্ডারের সাউন্ড চালু করতে এখানে ট্যাপ করুন')}
+			<Volume2 class="w-5 h-5" />{t('tap_here_to_enable_the_neworder_sound')}
 		</button>
 	{/if}
 
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
 		<div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
-			<div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">{tr('New tickets', 'নতুন টিকিট')}</div>
+			<div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">{t('new_tickets')}</div>
 			<div class="text-3xl font-black text-amber-950 mt-0.5">{formatNumber(newT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-violet-50/70 border border-violet-200">
-			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{tr('Cooking', 'রান্না চলছে')}</div>
+			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{t('cooking')}</div>
 			<div class="text-3xl font-black text-violet-950 mt-0.5">{formatNumber(cookingT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-			<div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{tr('Ready', 'প্রস্তুত')}</div>
+			<div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{t('ready')}</div>
 			<div class="text-3xl font-black text-emerald-950 mt-0.5">{formatNumber(readyT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl border {overdueCount > 0 ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-200/50' : 'bg-slate-50 border-slate-200'}">
-			<div class="text-[11px] font-bold uppercase tracking-wider {overdueCount > 0 ? 'text-rose-800' : 'text-slate-500'}">{tr('Overdue', 'বিলম্বিত')}</div>
+			<div class="text-[11px] font-bold uppercase tracking-wider {overdueCount > 0 ? 'text-rose-800' : 'text-slate-500'}">{t('overdue')}</div>
 			<div class="text-3xl font-black mt-0.5 {overdueCount > 0 ? 'text-rose-600' : 'text-slate-700'}">{formatNumber(overdueCount)}</div>
 		</div>
 	</div>
@@ -368,8 +368,8 @@
 			<input
 				type="search"
 				bind:value={query}
-				aria-label={tr('Search tickets', 'টিকিট খুঁজুন')}
-				placeholder={tr('Search order #, item or note…', 'অর্ডার #, খাবার বা নোট দিয়ে খুঁজুন…')}
+				aria-label={t('search_tickets_22')}
+				placeholder={t('search_order_item_or_note')}
 				class="w-full pl-9 pr-10 min-h-11 rounded-xl text-sm bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
 			/>
 			{#if query}
@@ -377,7 +377,7 @@
 					type="button"
 					onclick={() => (query = '')}
 					class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
-					aria-label={tr('Clear search', 'সার্চ মুছুন')}
+					aria-label={t('clear_search')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -390,7 +390,7 @@
 				onclick={() => (filter = filter === 'overdue' ? 'all' : 'overdue')}
 				class="{pill} {filter === 'overdue' ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-slate-200 text-slate-600'}"
 			>
-				<AlertTriangle class="w-4 h-4 text-rose-500" />{tr('Overdue only', 'শুধু বিলম্বিত')}
+				<AlertTriangle class="w-4 h-4 text-rose-500" />{t('overdue_only')}
 			</button>
 			<button
 				type="button"
@@ -398,15 +398,15 @@
 				onclick={() => (filter = filter === 'no_rider' ? 'all' : 'no_rider')}
 				class="{pill} {filter === 'no_rider' ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-white border-slate-200 text-slate-600'}"
 			>
-				<Bike class="w-4 h-4 text-amber-600" />{tr('Needs rider', 'রাইডার লাগবে')}
+				<Bike class="w-4 h-4 text-amber-600" />{t('needs_rider')}
 			</button>
 			<button
 				type="button"
 				onclick={() => (fifo = !fifo)}
 				class="{pill} bg-white border-slate-200 text-slate-600"
-				title={fifo ? tr('Oldest tickets first', 'পুরনো টিকিট আগে') : tr('Newest tickets first', 'নতুন টিকিট আগে')}
+				title={fifo ? t('oldest_tickets_first') : t('newest_tickets_first')}
 			>
-				<ArrowUpDown class="w-4 h-4 text-[#5B4DFF]" />{fifo ? tr('Oldest first', 'পুরনো আগে') : tr('Newest first', 'নতুন আগে')}
+				<ArrowUpDown class="w-4 h-4 text-[#5B4DFF]" />{fifo ? t('oldest_first') : t('newest_first')}
 			</button>
 		</div>
 	</div>
@@ -414,18 +414,18 @@
 	{#if poller.loading}
 		<div class="py-24 text-center bg-white rounded-3xl border border-slate-200" role="status">
 			<div class="w-12 h-12 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-bold text-slate-500">{tr('Syncing kitchen tickets…', 'কিচেন টিকিট সিঙ্ক হচ্ছে…')}</p>
+			<p class="text-xs font-bold text-slate-500">{t('syncing_kitchen_tickets')}</p>
 		</div>
 	{:else if !poller.hasLoadedOnce && poller.failed}
 		<div class="py-20 text-center bg-white rounded-3xl border border-rose-200 space-y-3" role="alert">
 			<AlertTriangle class="w-8 h-8 text-rose-500 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{poller.errorMessage || tr('Could not load tickets', 'টিকিট লোড করা যায়নি')}</p>
+			<p class="text-sm font-bold text-slate-800">{poller.errorMessage || t('could_not_load_tickets')}</p>
 			<Button onclick={() => board.refresh()} class="min-h-11 rounded-xl bg-[#5B4DFF] text-white font-bold cursor-pointer">
-				{tr('Try again', 'আবার চেষ্টা করুন')}
+				{t('try_again')}
 			</Button>
 		</div>
 	{:else if view === 'grid'}
-		<div class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200" role="tablist" aria-label={tr('Ticket status', 'টিকিটের অবস্থা')}>
+		<div class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200" role="tablist" aria-label={t('ticket_status')}>
 			{#each tabs as t (t.key)}
 				{@const Icon = t.icon}
 				<button
@@ -453,11 +453,11 @@
 				class="py-20 text-center bg-white rounded-3xl border border-slate-200 space-y-2"
 			>
 				<CookingPot class="w-10 h-10 text-slate-300 mx-auto" />
-				<h3 class="font-bold text-slate-800 text-sm">{tr('No kitchen tickets here', 'এখানে কোনো কিচেন টিকিট নেই')}</h3>
+				<h3 class="font-bold text-slate-800 text-sm">{t('no_kitchen_tickets_here')}</h3>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
 					{query
 						? tr(`No tickets match "${query}"`, `"${query}" এর সাথে মিলে এমন কোনো টিকিট নেই`)
-						: tr('New orders appear here automatically.', 'নতুন অর্ডার এলে এখানে নিজে থেকেই দেখা যাবে।')}
+						: t('new_orders_appear_here_automatically')}
 				</p>
 			</div>
 		{:else}
@@ -484,7 +484,7 @@
 						{#each col.list as t (t.id)}
 							<KdsTicketCard ticket={t} actions={board.actions} prepBusy={board.prepBusy === t.id} onprep={(d) => board.adjustPrep(t, d)} />
 						{:else}
-							<p class="py-12 text-center text-xs text-slate-400">{tr('No tickets in this stage', 'এই ধাপে কোনো টিকিট নেই')}</p>
+							<p class="py-12 text-center text-xs text-slate-400">{t('no_tickets_in_this_stage')}</p>
 						{/each}
 					</div>
 				</section>

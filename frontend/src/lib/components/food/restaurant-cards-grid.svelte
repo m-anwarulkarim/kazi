@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { api } from "$lib/api";
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { t, formatNumber, i18n } from "$lib/i18n/index.svelte.js";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
@@ -12,7 +14,27 @@
     Star,
     ArrowRight,
     Heart,
+    Megaphone,
   } from "lucide-svelte";
+
+  interface SponsoredAd {
+    id: string;
+    merchant_id: string;
+    merchant_name: string;
+    merchant_slug: string;
+    logo_url: string;
+    banner_url: string;
+    rating_avg: number;
+    rating_count: number;
+    name: string;
+    type: string;
+    bid_amount: number;
+    headline?: string;
+    body?: string;
+    media_url?: string;
+    cta_text?: string;
+    cta_link?: string;
+  }
 
   let {
     restaurants,
@@ -22,6 +44,8 @@
     favoriteStoreIds,
     onToggleFavorite,
     onResetFilters,
+    loadError = "",
+    sponsoredListings = [],
   }: {
     restaurants: any[];
     loading: boolean;
@@ -30,7 +54,49 @@
     favoriteStoreIds: Record<string, boolean>;
     onToggleFavorite: (id: string) => void;
     onResetFilters: () => void;
+    /** Set when the restaurant list could not be loaded (server/network error). */
+    loadError?: string;
+    /** Sponsored search ads to inject into the grid */
+    sponsoredListings?: SponsoredAd[];
   } = $props();
+
+  // Positions (0-indexed) where sponsored cards are injected
+  const SPONSORED_POSITIONS = [2, 6];
+
+  // Track which sponsored ads have been impression-tracked
+  let trackedImpressions = new Set<string>();
+
+  function trackSponsoredImpression(ad: SponsoredAd) {
+    if (trackedImpressions.has(ad.id)) return;
+    trackedImpressions.add(ad.id);
+    api.post(`/ads/${ad.id}/event`, { type: 'impression', placement: 'sponsored_search' }).catch(() => {});
+  }
+
+  function trackSponsoredClick(ad: SponsoredAd) {
+    api.post(`/ads/${ad.id}/event`, { type: 'click', placement: 'sponsored_search' }).catch(() => {});
+  }
+
+  // Build merged grid items: restaurants + sponsored ads at specific positions
+  let mergedItems = $derived.by(() => {
+    if (!sponsoredListings || sponsoredListings.length === 0) {
+      return restaurants.map(r => ({ type: 'restaurant' as const, data: r }));
+    }
+    const items: Array<{ type: 'restaurant'; data: any } | { type: 'sponsored'; data: SponsoredAd }> = [];
+    let sponsoredIdx = 0;
+    let restaurantIdx = 0;
+    let pos = 0;
+    while (restaurantIdx < restaurants.length) {
+      if (SPONSORED_POSITIONS.includes(pos) && sponsoredIdx < sponsoredListings.length) {
+        items.push({ type: 'sponsored', data: sponsoredListings[sponsoredIdx] });
+        sponsoredIdx++;
+      } else {
+        items.push({ type: 'restaurant', data: restaurants[restaurantIdx] });
+        restaurantIdx++;
+      }
+      pos++;
+    }
+    return items;
+  });
 </script>
 
 <!-- ========================================== -->
@@ -74,6 +140,10 @@
         ></div>
       {/each}
     </div>
+  {:else if loadError}
+    <div class="bg-rose-50 dark:bg-rose-950/40 rounded-3xl border border-rose-200 dark:border-rose-900 p-8 text-center space-y-2">
+      <h3 class="font-bold text-rose-700 dark:text-rose-300">{loadError}</h3>
+    </div>
   {:else if restaurants.length === 0}
     <div
       class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-12 text-center space-y-3 shadow-xs dark:shadow-none"
@@ -82,6 +152,11 @@
       <h3 class="font-bold text-slate-700 dark:text-slate-300">
         {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
       </h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        {i18n.isBangla
+          ? `${currentLocationName || "এই এলাকা"}-এ এখনো কোনো ${isMartMode ? "স্টোর" : "রেস্তোরাঁ"} ডেলিভারি দিচ্ছে না, অথবা আপনার সার্চ/ফিল্টারের সাথে মেলেনি।`
+          : `No ${isMartMode ? "stores" : "restaurants"} deliver to ${currentLocationName || "this area"} yet, or none match your search/filter.`}
+      </p>
       <Button
         onclick={onResetFilters}
         variant="outline"
@@ -114,7 +189,90 @@
       </div>
     {/if}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {#each restaurants as r}
+      {#each mergedItems as item}
+        {#if item.type === 'sponsored'}
+          {@const ad = item.data}
+          <!-- Sponsored Search Ad Card -->
+          <Card
+            class="rounded-3xl border border-amber-300/40 dark:border-amber-500/20 shadow-xs hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_0_30px_rgba(245,158,11,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-amber-50/30 dark:bg-amber-950/10 dark:backdrop-blur-xl hover:border-amber-400/60"
+          >
+            <div>
+              <a
+                href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
+                onclick={() => trackSponsoredClick(ad)}
+              >
+                <img
+                  src={ad.banner_url || ad.media_url || PLACEHOLDER_IMG}
+                  alt={ad.merchant_name}
+                  class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
+                  onload={() => trackSponsoredImpression(ad)}
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"></div>
+
+                <!-- Sponsored Badge -->
+                <div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+                  <Badge class="bg-amber-500/90 backdrop-blur-md text-white border-0 text-[10px] font-bold">
+                    <Megaphone class="w-3 h-3 mr-1" />
+                    {t('sponsored')}
+                  </Badge>
+                </div>
+              </a>
+
+              <CardContent class="p-5 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    {#if ad.logo_url}
+                      <img
+                        src={ad.logo_url}
+                        alt={ad.merchant_name}
+                        class="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                      />
+                    {/if}
+                    <div>
+                      <a
+                        href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                        class="hover:underline block"
+                        onclick={() => trackSponsoredClick(ad)}
+                      >
+                        <h3 class="font-black text-slate-900 dark:text-white text-base leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                          {ad.merchant_name}
+                        </h3>
+                      </a>
+                      {#if ad.headline}
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">{ad.headline}</p>
+                      {/if}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20 text-xs font-bold shrink-0">
+                    <Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400" />
+                    <span>{ad.rating_avg ? formatNumber(Number(ad.rating_avg).toFixed(1)) : (t('new_3'))}</span>
+                  </div>
+                </div>
+
+                {#if ad.body}
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{ad.body}</p>
+                {/if}
+              </CardContent>
+            </div>
+
+            <div class="px-5 pb-5 pt-0 flex items-center justify-between border-t border-amber-200/40 dark:border-amber-500/10 pt-3">
+              <Badge variant="outline" class="border-amber-500/20 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px] font-bold">
+                <Megaphone class="w-3 h-3 mr-1" />
+                {t('ad')}
+              </Badge>
+              <a
+                href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                onclick={() => trackSponsoredClick(ad)}
+                class="inline-flex items-center gap-1.5 text-xs font-black text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+              >
+                <span>{ad.cta_text || (t('view_menu'))}</span>
+                <ArrowRight class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+              </a>
+            </div>
+          </Card>
+        {:else}
+        {@const r = item.data}
         {@const restEta = getDeliveryEstimate({
           distanceKm: r.distance_km,
           merchantLat: r.location?.lat,
@@ -138,9 +296,7 @@
               <img
                 src={r.cover_image_url ||
                   r.banner_url ||
-                  (isMartMode
-                    ? "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800"
-                    : "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800")}
+                  PLACEHOLDER_IMG}
                 alt={r.business_name}
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
               />
@@ -161,9 +317,7 @@
                 {#if r.is_busy}
                   <Badge
                     class="bg-amber-500/90 backdrop-blur-md text-slate-950 border-0 text-[10px] font-black"
-                    title={i18n.isBangla
-                      ? "দোকান এখন ব্যস্ত — ডেলিভারিতে একটু বেশি সময় লাগতে পারে"
-                      : "This store is busy — delivery may take a little longer"}
+                    title={t('this_store_is_busy_delivery_may_take_a_little_long')}
                   >
                     {i18n.isBangla
                       ? `ব্যস্ত — প্রায় +${formatNumber(r.eta_extra_minutes || 15)} মিনিট`
@@ -188,9 +342,7 @@
                   onToggleFavorite(r.id);
                 }}
                 class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
-                title={i18n.isBangla
-                  ? "পছন্দের তালিকায় রাখুন"
-                  : "Add to favorites"}
+                title={t('add_to_favorites')}
               >
                 <Heart
                   class="w-4 h-4 {favoriteStoreIds[r.id]
@@ -207,7 +359,7 @@
                 >
                   <MapPin class="w-3 h-3 text-cyan-400" />
                   {restEta.distanceText}
-                  {i18n.isBangla ? "দূরে" : "away"}
+                  {t('away')}
                 </span>
               </div>
               {/if}
@@ -239,7 +391,7 @@
                   <Star
                     class="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400"
                   />
-                  <span>{formatNumber(r.rating_avg || "4.8")}</span>
+                  <span>{r.rating_avg ? formatNumber(Number(r.rating_avg).toFixed(1)) : (t('new_3'))}</span>
                 </div>
               </div>
 
@@ -251,7 +403,7 @@
                 >
                   <MapPin class="w-3 h-3 shrink-0" />
                   {restEta.distanceText}
-                  {i18n.isBangla ? "দূরে" : "away"}
+                  {t('away')}
                 </span>
                 {/if}
                 <span
@@ -294,6 +446,7 @@
             </a>
           </div>
         </Card>
+        {/if}
       {/each}
     </div>
   {/if}

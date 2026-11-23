@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 import { Bike, Car } from "lucide-svelte";
 import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
 import { i18n } from "$lib/i18n/index.svelte.js";
@@ -12,19 +13,19 @@ export function vehicleLabel(v?: string): string {
 	const bn = i18n.isBangla;
 	switch ((v || '').toLowerCase()) {
 		case 'bicycle':
-			return bn ? 'সাইকেল' : 'Bicycle';
+			return t('bicycle');
 		case 'scooter':
-			return bn ? 'স্কুটার' : 'Scooter';
+			return t('scooter');
 		case 'ev_bike':
-			return bn ? 'ইভি বাইক' : 'EV Bike';
+			return t('ev_bike');
 		case 'car':
 		case 'ev_car':
-			return bn ? 'কার' : 'Car';
+			return t('car');
 		case 'van':
-			return bn ? 'ভ্যান' : 'Van';
+			return t('van');
 		case 'truck':
-			return bn ? 'ট্রাক' : 'Truck';
+			return t('truck');
 		default:
-			return bn ? 'মোটরসাইকেল' : 'Motorcycle';
+			return t('motorcycle');
 	}
 }

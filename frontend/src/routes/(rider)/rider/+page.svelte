@@ -185,7 +185,7 @@
 				);
 				if (newAssigned.length > 0 && silent) {
 					showDesktopNotification(
-						i18n.isBangla ? 'নতুন ডেলিভারি অর্ডার! 📦' : 'New delivery order! 📦',
+						t('new_delivery_order'),
 						{ body: i18n.isBangla ? `${newAssigned.length}টি নতুন অর্ডার এসেছে` : `${newAssigned.length} new order(s) assigned`, tag: 'rider-new-order' }
 					);
 				}
@@ -221,7 +221,7 @@
 				// Notify rider when new nearby orders appear
 				if (availableOrders.length > prevAvailCount) {
 					showDesktopNotification(
-						i18n.isBangla ? 'কাছাকাছি নতুন অর্ডার! 🛵' : 'New nearby order! 🛵',
+						t('new_nearby_order'),
 						{ body: i18n.isBangla ? `${availableOrders.length}টি অর্ডার কাছাকাছি আছে` : `${availableOrders.length} order(s) nearby`, tag: 'rider-nearby-order' }
 					);
 				}
@@ -290,15 +290,15 @@
 	async function toggleDuty() {
 		const nextState = await riderDuty.toggle();
 		if (nextState === true) {
-					toast.success(i18n.isBangla ? 'আপনি এখন অনলাইন — নতুন অর্ডার পাবেন' : 'You are now online — receiving new orders');
+					toast.success(t('you_are_now_online_receiving_new_orders'));
 					startLocationTracking();
 					fetchAvailableOrders();
 		} else if (nextState === false) {
-					toast.info(i18n.isBangla ? 'আপনি এখন অফলাইন' : 'You are now offline');
+					toast.info(t('you_are_now_offline'));
 					stopLocationTracking();
 					availableOrders = [];
 		} else {
-			toast.error(i18n.isBangla ? 'ডিউটি স্ট্যাটাস পরিবর্তন ব্যর্থ' : 'Failed to change duty status');
+			toast.error(t('failed_to_change_duty_status'));
 		}
 	}
 
@@ -352,10 +352,8 @@
 		try {
 			bgWatcherId = await BackgroundGeolocation.addWatcher(
 				{
-					backgroundTitle: i18n.isBangla ? 'কাজী রাইডার' : 'KAZI Rider',
-					backgroundMessage: i18n.isBangla
-						? 'ডিউটিতে থাকাকালীন লোকেশন ট্র্যাক করা হচ্ছে'
-						: 'Tracking your location while on duty',
+					backgroundTitle: t('kazi_rider'),
+					backgroundMessage: t('tracking_your_location_while_on_duty'),
 					requestPermissions: true,
 					stale: false,
 					distanceFilter: 25
@@ -420,15 +418,15 @@
 		try {
 			const res = await api.post(`/logistics/drivers/orders/${orderId}/accept`, {});
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'ডেলিভারি টাস্ক সফলভাবে গ্রহণ করা হয়েছে!' : 'Delivery task accepted!');
+				toast.success(t('delivery_task_accepted'));
 				selectedActiveOrderId = orderId;
 				await Promise.all([fetchRiderOrders(true), fetchAvailableOrders(), loadDriverProfile()]);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'অর্ডার গ্রহণ ব্যর্থ হয়েছে' : 'Failed to accept order'));
+				toast.error(res.message || res.error || (t('failed_to_accept_order')));
 				await fetchAvailableOrders();
 			}
 		} catch (err: any) {
-			const msg = formatApiError(err, i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error');
+			const msg = formatApiError(err, t('server_connection_error'));
 			toast.error(msg);
 			await fetchAvailableOrders();
 		} finally {
@@ -439,21 +437,21 @@
 	async function submitHandoverVerification(orderId: string) {
 		const pin = currentPin.trim();
 		if (!pin || pin.length < 4) {
-			toast.error(i18n.isBangla ? 'সঠিক ৪-ডিজিট হ্যান্ডওভার পিন লিখুন' : 'Please enter a valid 4-digit handover PIN');
+			toast.error(t('please_enter_a_valid_4digit_handover_pin'));
 			return;
 		}
 		try {
 			verifyingHandover = true;
 			const res = await api.post('/logistics/orders/verify-handover', { order_id: orderId, pin });
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'কিচেন হ্যান্ডওভার সম্পন্ন! গ্রাহকের ঠিকানায় রওনা দিন' : 'Kitchen handover verified! Head to customer address');
+				toast.success(t('kitchen_handover_verified_head_to_customer_address'));
 				currentPin = '';
 				await fetchRiderOrders(true);
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল হ্যান্ডওভার পিন! কিচেন কর্মীদের পিন চেক করুন' : 'Invalid handover PIN! Check with kitchen staff'));
+				toast.error(res.message || res.error || (t('invalid_handover_pin_check_with_kitchen_staff')));
 			}
 		} catch (err: any) {
-			const msg = formatApiError(err, i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করা সম্ভব হয়নি' : 'Verification failed');
+			const msg = formatApiError(err, t('verification_failed'));
 			toast.error(msg);
 		} finally {
 			verifyingHandover = false;
@@ -463,24 +461,24 @@
 	async function submitDeliveryVerification(orderId: string) {
 		const otp = currentOtp.trim();
 		if (!otp || otp.length < 4) {
-			toast.error(i18n.isBangla ? 'গ্রাহকের দেওয়া ৪-ডিজিট ওটিপি কোড লিখুন' : 'Please enter the customer 4-digit OTP');
+			toast.error(t('please_enter_the_customer_4digit_otp'));
 			return;
 		}
 		try {
 			verifyingDelivery = true;
 			const res = await api.post('/logistics/orders/verify-delivery', { order_id: orderId, otp });
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'অভিনন্দন! অর্ডার ডেলিভারি সফলভাবে সম্পন্ন হয়েছে' : 'Order delivered successfully!');
+				toast.success(t('order_delivered_successfully'));
 				currentOtp = '';
 				selectedActiveOrderId = null;
 				await Promise.all([fetchRiderOrders(true), loadEarnings(), loadDriverProfile()]);
 				historyLoaded = false; // force history refresh after new delivery
 				if (showHistory) await loadDeliveryHistory();
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'ভুল ওটিপি কোড! গ্রাহকের স্ক্রিন থেকে ওটিপি চেক করুন' : 'Invalid OTP! Check with customer'));
+				toast.error(res.message || res.error || (t('invalid_otp_check_with_customer')));
 			}
 		} catch (err: any) {
-			const msg = formatApiError(err, i18n.isBangla ? 'ডেলিভারি কনফার্মেশন ব্যর্থ হয়েছে' : 'Delivery confirmation failed');
+			const msg = formatApiError(err, t('delivery_confirmation_failed'));
 			toast.error(msg);
 		} finally {
 			verifyingDelivery = false;
@@ -494,22 +492,20 @@
 			const res = await api.put(`/orders/${orderId}/status`, { status: 'on_the_way' });
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? 'গ্রাহককে জানানো হয়েছে, আপনি রওনা দিয়েছেন'
-						: "Customer notified you're on the way"
+					t('customer_notified_youre_on_the_way')
 				);
 				await fetchRiderOrders(true);
 			} else {
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Failed to update status')
+						(t('failed_to_update_status'))
 				);
 			}
 		} catch (err: any) {
 			const msg = formatApiError(
 				err,
-				i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Server connection error'
+				t('server_connection_error')
 			);
 			toast.error(msg);
 		} finally {
@@ -577,10 +573,10 @@
 				<span class="w-3 h-3 rounded-full bg-indigo-500 animate-ping shrink-0"></span>
 				<div>
 					<p class="text-xs font-black text-indigo-950">
-						{i18n.isBangla ? 'আপনার একটি যাত্রী রাইড চলমান রয়েছে' : 'Active passenger ride in progress'}
+						{t('active_passenger_ride_in_progress')}
 					</p>
 					<p class="text-[11px] text-indigo-700">
-						{activeRide.pickup_address || (i18n.isBangla ? 'পিকআপ স্থান' : 'Pickup')} → {activeRide.dropoff_address || (i18n.isBangla ? 'গন্তব্য' : 'Destination')}
+						{activeRide.pickup_address || (t('otype_pickup'))} → {activeRide.dropoff_address || (t('destination'))}
 					</p>
 				</div>
 			</div>
@@ -588,7 +584,7 @@
 				href="/rider/rides"
 				class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shrink-0 transition-colors"
 			>
-				{i18n.isBangla ? 'যাত্রায় যান' : 'Manage Ride'} &rarr;
+				{t('manage_ride')} &rarr;
 			</a>
 		</div>
 	{/if}
@@ -606,19 +602,19 @@
 			<div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'আয়ের বিবরণ' : 'Earnings'}</span>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{t('earnings')}</span>
 		</a>
 		<a href="/rider/history" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
 			<div class="w-9 h-9 rounded-xl bg-violet-50 text-[#5B4DFF] group-hover:bg-violet-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'ডেলিভারি ইতিহাস' : 'History'}</span>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{t('history')}</span>
 		</a>
 		<a href="/rider/shifts" class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all group">
 			<div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-100 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'শিফট বুকিং' : 'Shifts'}</span>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{t('shifts')}</span>
 		</a>
 		<a href="/rider/working-zone"
 			class="flex flex-col items-center gap-2 p-4 rounded-2xl border shadow-xs transition-all group
@@ -638,7 +634,7 @@
 			<div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-slate-200 flex items-center justify-center transition-colors">
 				<svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
 			</div>
-			<span class="text-[11px] font-bold text-slate-700 text-center">{i18n.isBangla ? 'প্রোফাইল' : 'Profile'}</span>
+			<span class="text-[11px] font-bold text-slate-700 text-center">{t('profile')}</span>
 		</a>
 	</div>
 </div>

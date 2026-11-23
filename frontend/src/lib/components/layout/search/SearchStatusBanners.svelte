@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { Loader, Mic, Sparkles } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import type { DishItem } from "./types";
@@ -33,7 +34,7 @@
 			<div class="px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 flex items-center gap-2 shrink-0">
 				<Loader class="w-4 h-4 text-[#00EB79] dark:text-violet-400 animate-spin shrink-0" />
 				<span class="text-xs text-[#00EB79] dark:text-violet-300 font-bold">
-					{i18n.isBangla ? 'AI ছবি বিশ্লেষণ করছে... খাবার শনাক্ত করা হচ্ছে...' : 'AI is analyzing the image... detecting dishes...'}
+					{t('ai_is_analyzing_the_image_detecting_dishes')}
 				</span>
 			</div>
 		{/if}
@@ -42,7 +43,7 @@
 		{#if detectedFoods.length > 0}
 			<div class="px-4 py-2 bg-violet-50 border-b border-violet-100 flex items-center gap-2 shrink-0">
 				<Sparkles class="w-3.5 h-3.5 text-[#00EB79] shrink-0" />
-				<span class="text-xs text-[#00EB79] font-semibold">{i18n.isBangla ? 'AI ধরেছে:' : 'AI detected:'}</span>
+				<span class="text-xs text-[#00EB79] font-semibold">{t('ai_detected')}</span>
 				<div class="flex flex-wrap gap-1">
 					{#each detectedFoods as food}
 						<span class="text-[11px] bg-[#00EB79]/10 text-[#00EB79] font-bold px-2 py-0.5 rounded-full">
@@ -67,7 +68,7 @@
 						type="button"
 						onclick={toggleVoiceLang}
 						class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
-						title={i18n.isBangla ? 'ভাষা পরিবর্তন করতে ক্লিক করুন' : 'Click to switch language'}
+						title={t('click_to_switch_language')}
 					>
 						{voiceLang === 'bn-BD' ? '🗣️ বাংলা' : '🗣️ English'}
 					</button>
@@ -76,7 +77,7 @@
 						onclick={stopVoice}
 						class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
 					>
-						{i18n.isBangla ? 'থামান' : 'Stop'}
+						{t('stop')}
 					</button>
 				</div>
 			</div>
@@ -89,7 +90,7 @@
 					<span class="text-base leading-none shrink-0 mt-0.5">🔒</span>
 					<div class="space-y-1.5">
 						<p class="font-bold text-amber-900 dark:text-amber-100">
-							{i18n.isBangla ? 'মাইক্রোফোন অনুমতি প্রয়োজন:' : 'Microphone permission required:'}
+							{t('microphone_permission_required')}
 						</p>
 						<ol class="list-decimal list-inside text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
 							{#if i18n.isBangla}
@@ -106,7 +107,7 @@
 							class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
 						>
 							<Mic class="w-3.5 h-3.5" />
-							<span>{i18n.isBangla ? 'মাইক্রোফোন চালু করুন (Allow)' : 'Allow Microphone'}</span>
+							<span>{t('allow_microphone')}</span>
 						</button>
 					</div>
 				</div>

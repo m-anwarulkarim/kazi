@@ -11,7 +11,7 @@
 	import { type MerchantOrder, type OrderActions } from '../_lib/orders.svelte';
 	import { fetchMenu, type MenuItem } from '../_lib/menu';
 	import { formatMoney, tr } from '../_lib/format';
-	import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 
 	let {
 		actions
@@ -135,10 +135,10 @@
 					</div>
 					<div>
 						<h3 class="text-base font-extrabold tracking-tight">
-							{tr('Propose Tempting Substitute Deal', 'লোভনীয় বিকল্প অফার পাঠান')}
+							{t('propose_tempting_substitute_deal')}
 						</h3>
 						<p class="text-xs text-slate-500 font-medium">
-							{tr(`Order #${order.order_number}`, `অর্ডার #${order.order_number}`)} • {tr('Live device alert will be sent to customer', 'কাস্টমারের ডিভাইসে ৫ মিনিটের লাইভ অ্যালার্ট যাবে')}
+							{tr(`Order #${order.order_number}`, `অর্ডার #${order.order_number}`)} • {t('live_device_alert_will_be_sent_to_customer')}
 						</p>
 					</div>
 				</div>
@@ -146,7 +146,7 @@
 					type="button"
 					onclick={() => actions.cancelSubstitute()}
 					class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-					aria-label={tr('Close', 'বন্ধ করুন')}
+					aria-label={t('pm_close')}
 				>
 					<X class="w-4 h-4" />
 				</button>
@@ -157,7 +157,7 @@
 				<!-- Step 1: Select Missing Item -->
 				<div>
 					<label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-						১. {tr('Which ordered item is out of stock?', 'কোন আইটেমটি স্টকে নেই?')}
+						১. {t('which_ordered_item_is_out_of_stock')}
 					</label>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 						{#each order.items as it}
@@ -176,7 +176,7 @@
 								</div>
 								{#if selectedOriginalItemId === it.id}
 									<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white shrink-0">
-										{tr('Missing', 'অনুপস্থিত')}
+										{t('missing')}
 									</span>
 								{/if}
 							</button>
@@ -188,13 +188,13 @@
 				<div>
 					<div class="flex items-center justify-between mb-1.5">
 						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-							২. {tr('Select substitute product from menu', 'বিকল্প পণ্য বেছে নিন')}
+							২. {t('select_substitute_product_from_menu')}
 						</label>
 						{#if menuItems.length > 5}
 							<input
 								type="text"
 								bind:value={productSearch}
-								placeholder={tr('Search menu…', 'মেনু খুঁজুন…')}
+								placeholder={t('search_menu')}
 								class="h-7 text-xs px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
 							/>
 						{/if}
@@ -202,11 +202,11 @@
 
 					{#if loadingMenu}
 						<div class="p-8 text-center text-xs text-slate-400">
-							{tr('Loading menu products…', 'মেনু আইটেম লোড হচ্ছে…')}
+							{t('loading_menu_products')}
 						</div>
 					{:else if filteredProducts.length === 0}
 						<div class="p-4 text-center text-xs text-slate-400 rounded-xl bg-slate-50 border border-slate-200">
-							{tr('No available products found in menu.', 'মেনুতে কোনো সক্রিয় আইটেম পাওয়া যায়নি।')}
+							{t('no_available_products_found_in_menu')}
 						</div>
 					{:else}
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-1 border border-slate-100 rounded-2xl bg-slate-50/30">
@@ -221,7 +221,7 @@
 									<div class="min-w-0">
 										<div class="text-xs font-bold truncate">✨ {i18n.isBangla && p.name_bn ? p.name_bn : p.name}</div>
 										<div class="text-[11px] text-slate-500 font-mono mt-0.5">
-											{tr('Regular', 'রেগুলার')}: {formatMoney(p.base_price)}
+											{t('regular')}: {formatMoney(p.base_price)}
 										</div>
 									</div>
 									{#if selectedProposedProductId === p.id}
@@ -241,7 +241,7 @@
 						<div class="flex items-center justify-between">
 							<span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
 								<Tag class="w-4 h-4 text-purple-600" />
-								৩. {tr('Set Tempting Deal Price (BDT)', 'লোভনীয় অফার মূল্য দিন (টাকা)')}
+								৩. {t('set_tempting_deal_price_bdt')}
 							</span>
 							{#if savingsAmount > 0}
 								<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500 text-white animate-pulse">
@@ -253,7 +253,7 @@
 						<div class="flex items-center gap-3">
 							<div class="flex-1">
 								<div class="text-[11px] text-slate-500 font-medium mb-1">
-									{tr('Offer Price (what customer pays):', 'কাস্টমার যা পরিশোধ করবেন:')}
+									{t('offer_price_what_customer_pays')}
 								</div>
 								<div class="relative">
 									<span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 font-mono">৳</span>
@@ -278,13 +278,13 @@
 				<!-- Step 4: Sweet Merchant Note -->
 				<div>
 					<label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-						৪. {tr('Friendly message for the customer', 'কাস্টমারের জন্য বার্তা')}
+						৪. {t('friendly_message_for_the_customer')}
 					</label>
 					<Textarea
 						rows={2}
 						bind:value={merchantNote}
 						class="text-xs rounded-xl border-slate-200 dark:border-slate-800 focus-visible:ring-purple-500"
-						placeholder={tr('Write an attractive note to convince the customer…', 'কাস্টমারকে উৎসাহিত করতে মিষ্টি মেসেজ লিখুন…')}
+						placeholder={t('write_an_attractive_note_to_convince_the_customer')}
 					/>
 					<div class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1">
 						{#each QUICK_NOTES as qn}
@@ -303,10 +303,7 @@
 				<div class="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/40 flex items-center gap-2.5 text-xs text-indigo-700 dark:text-indigo-300">
 					<Clock class="w-4 h-4 shrink-0 text-indigo-600" />
 					<p class="leading-relaxed">
-						{tr(
-							'Customer will have 5 minutes to accept the offer or customize. If accepted, the bill updates automatically!',
-							'কাস্টমার ৫ মিনিট সময় পাবেন অফার গ্রহণ বা কাস্টমাইজ করতে। গ্রহণ করলে স্বয়ংক্রিয়ভাবে বিল আপডেট হবে!'
-						)}
+						{t('customer_will_have_5_minutes_to_accept_the_offer_o')}
 					</p>
 				</div>
 			</div>
@@ -320,7 +317,7 @@
 					onclick={() => actions.cancelSubstitute()}
 					disabled={busy}
 				>
-					{tr('Cancel', 'বাতিল')}
+					{t('pm_cancel')}
 				</Button>
 
 				<Button
@@ -330,7 +327,7 @@
 					disabled={busy || !selectedOriginalItemId || !selectedProposedProductId || offerPrice <= 0}
 				>
 					<Sparkles class="w-4 h-4" />
-					{busy ? tr('Sending offer…', 'অফার পাঠানো হচ্ছে…') : tr('Send Deal to Customer', 'কাস্টমারকে অফার পাঠান')}
+					{busy ? t('sending_offer') : t('send_deal_to_customer')}
 				</Button>
 			</div>
 		</div>

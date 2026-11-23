@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { getPersonalizationSessionKey, trackBehavior } from '$lib/utils/personalization';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -106,12 +107,8 @@
 		if (res.success) {
 			toast.success(
 				next
-					? isBn
-						? 'আবহাওয়া ও সময় অনুযায়ী স্মার্ট নোটিফিকেশন চালু হয়েছে!'
-						: 'Smart weather & meal alerts enabled!'
-					: isBn
-						? 'স্মার্ট নোটিফিকেশন বন্ধ করা হয়েছে'
-						: 'Smart weather & meal alerts paused'
+					? t('smart_weather_meal_alerts_enabled')
+					: t('smart_weather_meal_alerts_paused')
 			);
 		}
 	}
@@ -188,7 +185,7 @@
 				});
 				if (res.success) {
 					toast.success(
-						isBn ? 'আপনার খাবারের পছন্দ আপডেট হয়েছে!' : 'Your food tastes have been updated!'
+						t('your_food_tastes_have_been_updated')
 					);
 				}
 			} finally {
@@ -274,7 +271,7 @@
 						>
 							<Search class="w-3 h-3 text-[#00EB79]" />
 							<span>
-								{isBn ? 'সাম্প্রতিক সার্চ:' : 'Based on:'}
+								{t('based_on')}
 								{topSearchTerms.slice(0, 2).join(', ')}
 							</span>
 						</span>
@@ -282,12 +279,8 @@
 				</div>
 				<h2 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
 					{isPersonalized
-						? isBn
-							? 'আপনার পছন্দ ও সার্চ অনুযায়ী বাছাইকৃত'
-							: 'Picked for your taste & searches'
-						: isBn
-							? 'আপনার জন্য বাছাইকৃত খাবার'
-							: 'Recommended for you'}
+						? t('picked_for_your_taste_searches')
+						: t('recommended_for_you_2')}
 				</h2>
 			</div>
 
@@ -300,7 +293,7 @@
 						: 'bg-white dark:bg-[#091d16] border-slate-200 dark:border-white/15 text-slate-700 dark:text-white hover:border-[#00EB79]'}"
 				>
 					<SlidersHorizontal class="w-3.5 h-3.5" />
-					<span>{isBn ? 'পছন্দের খাবার সেট করুন' : 'Tune my tastes'}</span>
+					<span>{t('tune_my_tastes')}</span>
 					{#if preferredCuisines.length > 0}
 						<span class="px-1.5 py-0.2 rounded-full bg-black/15 text-[10px] font-black">
 							{preferredCuisines.length}
@@ -334,9 +327,7 @@
 			>
 				<div class="flex items-center justify-between gap-2">
 					<p class="text-xs font-bold text-slate-700 dark:text-[#c8e3d9]">
-						{isBn
-							? 'আপনি কোন ধরনের খাবার বেশি ভালোবাসেন? (বেছে নিলেই আপনার ফিড ও নোটিফিকেশন সেভাবে সাজবে)'
-							: 'Pick your favourite food styles to personalize your feed & alerts:'}
+						{t('pick_your_favourite_food_styles_to_personalize_you')}
 					</p>
 					{#if savingPrefs}
 						<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79]">
@@ -365,9 +356,7 @@
 				{#if auth.isLoggedIn}
 					<div class="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap">
 						<span class="text-[11px] font-semibold text-slate-500 dark:text-[#8fb8a8]">
-							🔔 {isBn
-								? 'বৃষ্টি, গরম ও খাবারের সময় অনুযায়ী আপনার পছন্দের খাবারের স্মার্ট নোটিফিকেশন'
-								: 'Smart weather & meal-time notifications for your favourite foods'}
+							🔔 {t('smart_weather_mealtime_notifications_for_your_favo')}
 						</span>
 						<button
 							type="button"
@@ -376,7 +365,7 @@
 								? 'bg-emerald-50 dark:bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] border-[#00EB79]/50'
 								: 'bg-slate-100 dark:bg-white/10 text-slate-500 border-slate-200 dark:border-white/10'}"
 						>
-							{smartNotifOptIn ? (isBn ? 'চালু আছে ✓' : 'Enabled ✓') : isBn ? 'বন্ধ আছে' : 'Paused'}
+							{smartNotifOptIn ? (t('enabled')) : t('mads_status_paused')}
 						</button>
 					</div>
 				{/if}
@@ -416,7 +405,7 @@
 						>
 							<img
 								src={dish.image_url ||
-									'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80'}
+									PLACEHOLDER_IMG}
 								alt={dish.name}
 								loading="lazy"
 								class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -465,7 +454,7 @@
 									class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] text-xs font-black transition-colors cursor-pointer"
 								>
 									<Plus class="w-3.5 h-3.5 stroke-[2.6]" />
-									<span>{isBn ? 'যোগ করুন' : 'Add'}</span>
+									<span>{t('add')}</span>
 								</button>
 							</div>
 						</div>

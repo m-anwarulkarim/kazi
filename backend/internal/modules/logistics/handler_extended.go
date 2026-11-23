@@ -22,6 +22,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 	// Public endpoints for both logged-in and guest users
 	r.Post("/rides/estimate", h.GetRideEstimate)
 	r.Get("/geocode", h.GeocodeSearch)
+	r.Get("/cities", h.ListActiveCities)
 
 	// Ride request (supports both authenticated and seamless guest booking)
 	r.Group(func(pubOrAuth chi.Router) {
@@ -31,9 +32,6 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
-
-		// Active cities (for onboarding & profile)
-		protected.Get("/cities", h.ListActiveCities)
 
 		// Onboarding (Applicant)
 		protected.Post("/onboarding/apply", h.SubmitOnboarding)

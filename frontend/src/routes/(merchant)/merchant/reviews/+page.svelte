@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { api } from "$lib/api";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -29,23 +30,17 @@
       if (res.success && res.data?.reply) {
         replyText = res.data.reply;
         toast.success(
-          i18n.isBangla
-            ? "AI অটো-রিপ্লাই ড্রাফট তৈরি হয়েছে! চাইলে এডিট করে পাঠান"
-            : "AI auto-reply draft generated! You can edit before sending",
+          t('ai_autoreply_draft_generated_you_can_edit_before_s'),
         );
       } else {
         toast.error(
           res.error ||
-            (i18n.isBangla
-              ? "AI রিপ্লাই তৈরি করা যায়নি"
-              : "Failed to generate AI reply"),
+            (t('failed_to_generate_ai_reply')),
         );
       }
     } catch {
       toast.error(
-        i18n.isBangla
-          ? "AI সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে"
-          : "Could not connect to AI service",
+        t('could_not_connect_to_ai_service'),
       );
     } finally {
       generatingReplyFor = null;
@@ -59,7 +54,7 @@
       if (res.success) reviews = res.data || [];
     } catch {
       toast.error(
-        i18n.isBangla ? "রিভিউ লোড করতে সমস্যা" : "Failed to load reviews",
+        t('failed_to_load_reviews'),
       );
     } finally {
       loading = false;
@@ -69,7 +64,7 @@
   async function respond(reviewId: string) {
     if (!replyText.trim()) {
       toast.error(
-        i18n.isBangla ? "রিপ্লাই লিখুন" : "Please enter a response",
+        t('please_enter_a_response'),
       );
       return;
     }
@@ -81,7 +76,7 @@
       );
       if (res.success) {
         toast.success(
-          i18n.isBangla ? "রিপ্লাই সেভ হয়েছে!" : "Reply saved successfully!",
+          t('reply_saved_successfully'),
         );
         replyingTo = null;
         replyText = "";
@@ -90,11 +85,11 @@
         toast.error(
           res.error ||
             res.message ||
-            (i18n.isBangla ? "সমস্যা হয়েছে" : "An error occurred"),
+            (t('an_error_occurred')),
         );
       }
     } catch {
-      toast.error(i18n.isBangla ? "সমস্যা হয়েছে" : "An error occurred");
+      toast.error(t('an_error_occurred'));
     } finally {
       submitting = false;
     }
@@ -114,12 +109,10 @@
   <div class="flex items-center justify-between">
     <div>
       <h1 class="text-xl font-black text-slate-900">
-        {i18n.isBangla ? "কাস্টমার রিভিউ" : "Customer Reviews"}
+        {t('customer_reviews')}
       </h1>
       <p class="text-sm text-slate-500 mt-1">
-        {i18n.isBangla
-          ? "রিভিউ দেখুন ও রিপ্লাই দিন"
-          : "View customer feedback and send replies"}
+        {t('view_customer_feedback_and_send_replies')}
       </p>
     </div>
     <Star class="w-8 h-8 text-[#5B4DFF]" />
@@ -169,7 +162,7 @@
           {#if review.response_text}
             <div class="bg-violet-50 border border-violet-100 rounded-xl p-3">
               <p class="text-[10px] font-bold text-[#5B4DFF] mb-1">
-                {i18n.isBangla ? "আপনার রিপ্লাই:" : "Your reply:"}
+                {t('your_reply')}
               </p>
               <p class="text-sm text-slate-700">{review.response_text}</p>
             </div>
@@ -179,7 +172,7 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold text-slate-500">
-                  {i18n.isBangla ? "গ্রাহকের জন্য রিপ্লাই" : "Reply to Customer"}
+                  {t('reply_to_customer')}
                 </span>
                 <button
                   type="button"
@@ -189,10 +182,10 @@
                 >
                   {#if generatingReplyFor === review.review_id}
                     <Loader2 class="w-3 h-3 animate-spin" />
-                    <span>{i18n.isBangla ? "AI ড্রাফট তৈরি হচ্ছে..." : "Generating AI draft..."}</span>
+                    <span>{t('generating_ai_draft')}</span>
                   {:else}
                     <Sparkles class="w-3 h-3" />
-                    <span>{i18n.isBangla ? "AI অটো-রিপ্লাই" : "AI Auto-Reply"}</span>
+                    <span>{t('ai_autoreply')}</span>
                   {/if}
                 </button>
               </div>
@@ -200,9 +193,7 @@
                 <textarea
                   rows="2"
                   bind:value={replyText}
-                  placeholder={i18n.isBangla
-                    ? "আপনার রিপ্লাই লিখুন অথবা উপরের AI অটো-রিপ্লাই বাটনে ক্লিক করুন..."
-                    : "Write your reply or click AI Auto-Reply above..."}
+                  placeholder={t('write_your_reply_or_click_ai_autoreply_above')}
                   class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF] resize-none"
                 ></textarea>
                 <div class="flex flex-col gap-1.5">
@@ -221,7 +212,7 @@
                       replyText = "";
                     }}
                   >
-                    {i18n.isBangla ? "বাতিল" : "Cancel"}
+                    {t('cancel')}
                   </Button>
                 </div>
               </div>
@@ -237,8 +228,8 @@
               >
                 <MessageSquare class="w-3.5 h-3.5" />
                 {review.response_text
-                  ? (i18n.isBangla ? "রিপ্লাই এডিট" : "Edit Reply")
-                  : (i18n.isBangla ? "রিপ্লাই দিন" : "Reply")}
+                  ? (t('edit_reply'))
+                  : (t('reply'))}
               </button>
               <button
                 type="button"
@@ -247,7 +238,7 @@
                 class="inline-flex items-center gap-1 text-xs font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
               >
                 <Sparkles class="w-3 h-3" />
-                <span>{i18n.isBangla ? "AI অটো-রিপ্লাই" : "AI Auto-Reply"}</span>
+                <span>{t('ai_autoreply')}</span>
               </button>
             </div>
           {/if}
@@ -258,7 +249,7 @@
         >
           <Star class="w-10 h-10 mx-auto mb-3 text-slate-300" />
           <p class="text-sm text-slate-500">
-            {i18n.isBangla ? "এখনো কোনো রিভিউ আসেনি" : "No reviews received yet"}
+            {t('no_reviews_received_yet')}
           </p>
         </div>
       {/each}

@@ -71,15 +71,15 @@
 	function getCategoryLabel(cat: string): string {
 		switch (cat.toLowerCase()) {
 			case 'operations':
-				return isBn ? 'স্টোর ও কিচেন পরিচালনা' : 'Store & Kitchen Operations';
+				return t('store_kitchen_operations');
 			case 'finance':
-				return isBn ? 'পেআউট ও ফিন্যান্স' : 'Payouts & Finance';
+				return t('payouts_finance');
 			case 'safety':
-				return isBn ? 'নিরাপত্তা ও খাদ্য স্বাস্থ্যবিধি' : 'Safety & Hygiene';
+				return t('safety_hygiene');
 			case 'features':
-				return isBn ? 'নতুন ফিচার ও টুলস' : 'Features & Tools';
+				return t('features_tools');
 			case 'onboarding':
-				return isBn ? 'শুরু করার সহজ গাইড' : 'Getting Started';
+				return t('getting_started');
 			default:
 				return cat.charAt(0).toUpperCase() + cat.slice(1);
 		}
@@ -180,16 +180,14 @@
 					<Video class="w-6 h-6" />
 				</div>
 				<h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">
-					{isBn ? 'মার্চেন্ট একাডেমি ও টিউটোরিয়াল' : 'Merchant Academy & Video Guides'}
+					{t('merchant_academy_video_guides')}
 				</h1>
 				<Badge variant="outline" class="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border-blue-200 text-xs">
-					{isBn ? 'সহায়তা কেন্দ্র' : 'Help Center'}
+					{t('help_center')}
 				</Badge>
 			</div>
 			<p class="text-sm text-muted-foreground max-w-2xl">
-				{isBn
-					? 'লাইভ কিচেন KDS পরিচালনা, অর্ডার প্যাকেজিং, সাপ্তাহিক পেআউট এবং স্টোর সেলস বৃদ্ধির বাস্তব গাইডলাইন'
-					: 'Master kitchen operations, manage live orders, configure bank payouts and scale your restaurant sales with video guides'}
+				{t('master_kitchen_operations_manage_live_orders_confi')}
 			</p>
 		</div>
 
@@ -198,7 +196,7 @@
 			<Search class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
 			<Input
 				bind:value={searchQuery}
-				placeholder={isBn ? 'ভিডিও বা বিষয় সার্চ করুন...' : 'Search tutorials or keywords...'}
+				placeholder={t('search_tutorials_or_keywords')}
 				class="pl-10 text-xs h-10 rounded-2xl bg-card border-border/60 shadow-xs"
 			/>
 		</div>
@@ -210,7 +208,7 @@
 			class="px-4 py-2 text-xs font-semibold rounded-2xl transition-all whitespace-nowrap {selectedCategory === 'all' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-card border border-border/60 text-muted-foreground hover:text-foreground'}"
 			onclick={() => (selectedCategory = 'all')}
 		>
-			{isBn ? 'সকল ভিডিও' : 'All Tutorials'}
+			{t('all_tutorials')}
 		</button>
 		{#each categories as cat}
 			<button
@@ -250,7 +248,7 @@
 					<!-- Featured Tag -->
 					<div class="absolute top-3 left-3 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-md">
 						<Sparkles class="w-3.5 h-3.5 fill-white" />
-						<span>{isBn ? 'বিশেষ নির্দেশিকা' : 'FEATURED GUIDE'}</span>
+						<span>{t('featured_guide')}</span>
 					</div>
 				</div>
 
@@ -273,7 +271,7 @@
 						<div class="p-4 bg-muted/40 rounded-2xl border border-border/50 space-y-2">
 							<span class="text-xs font-bold text-foreground flex items-center gap-1.5">
 								<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-								{isBn ? 'ভিডিওর মূল শিক্ষণীয় বিষয়:' : 'Key Takeaways:'}
+								{t('key_takeaways_129')}
 							</span>
 							<ul class="space-y-1.5 text-xs text-muted-foreground">
 								{#each isBn ? featuredVideo.key_takeaways_bn || featuredVideo.key_takeaways || [] : featuredVideo.key_takeaways || [] as point}
@@ -290,7 +288,7 @@
 					<div class="flex flex-wrap items-center gap-3 pt-2">
 						<Button onclick={() => playVideo(featuredVideo)} class="gap-2 rounded-2xl bg-primary text-primary-foreground shadow-sm">
 							<Play class="w-4 h-4 fill-current" />
-							<span>{isBn ? 'ভিডিও দেখুন' : 'Watch Tutorial'}</span>
+							<span>{t('watch_tutorial')}</span>
 						</Button>
 
 						{#if featuredVideo.action_url}
@@ -312,23 +310,21 @@
 	{#if loading}
 		<div class="py-16 text-center text-muted-foreground space-y-2">
 			<RefreshCw class="w-8 h-8 animate-spin mx-auto text-primary opacity-60" />
-			<p class="text-sm">{isBn ? 'টিউটোরিয়াল লোড হচ্ছে...' : 'Loading tutorials...'}</p>
+			<p class="text-sm">{t('loading_tutorials')}</p>
 		</div>
 	{:else if filteredTutorials.length === 0}
 		<div class="py-16 text-center border border-dashed border-border/60 rounded-3xl bg-muted/20 space-y-3">
 			<Video class="w-12 h-12 text-muted-foreground mx-auto opacity-40" />
 			<div class="space-y-1">
 				<h3 class="font-medium text-foreground">
-					{isBn ? 'কোনো ভিডিও টিউটোরিয়াল পাওয়া যায়নি' : 'No video tutorials found'}
+					{t('no_video_tutorials_found')}
 				</h3>
 				<p class="text-xs text-muted-foreground max-w-sm mx-auto">
-					{isBn
-						? 'আপনার সার্চ বা ক্যাটাগরির সাথে মিলে এমন কোনো টিউটোরিয়াল নেই। অন্য কোনো বিষয় লিখে খুঁজুন।'
-						: 'No tutorials match your search query. Try searching for different keywords.'}
+					{t('no_tutorials_match_your_search_query_try_searching')}
 				</p>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => { selectedCategory = 'all'; searchQuery = ''; }}>
-				{isBn ? 'সব টিউটোরিয়াল দেখুন' : 'View All Tutorials'}
+				{t('view_all_tutorials')}
 			</Button>
 		</div>
 	{:else}
@@ -446,7 +442,7 @@
 							</span>
 							<span class="text-xs text-muted-foreground flex items-center gap-1">
 								<Eye class="w-3.5 h-3.5" />
-								{formatNumber(activeVideo.views_count)} {isBn ? 'বার দেখা হয়েছে' : 'views'}
+								{formatNumber(activeVideo.views_count)} {t('views')}
 							</span>
 						</div>
 						<h2 class="text-lg md:text-xl font-bold text-foreground">
@@ -470,7 +466,7 @@
 					<div class="p-4 bg-muted/40 rounded-2xl border border-border/50 space-y-2">
 						<span class="text-xs font-bold text-foreground flex items-center gap-1.5">
 							<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-							{isBn ? 'মূল শিক্ষণীয় বিষয় (Key Takeaways):' : 'Key Takeaways Cheat Sheet:'}
+							{t('key_takeaways_cheat_sheet')}
 						</span>
 						<ul class="space-y-1.5 text-xs text-muted-foreground">
 							{#each isBn ? activeVideo.key_takeaways_bn || activeVideo.key_takeaways || [] : activeVideo.key_takeaways || [] as point}
@@ -486,7 +482,7 @@
 				<!-- Modal Footer with CTA Button -->
 				<div class="flex items-center justify-between pt-2 border-t border-border/40">
 					<Button variant="outline" size="sm" onclick={() => (activeVideo = null)}>
-						{isBn ? 'বন্ধ করুন' : 'Close'}
+						{t('close')}
 					</Button>
 
 					{#if activeVideo.action_url}

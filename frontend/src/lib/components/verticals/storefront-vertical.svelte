@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -155,13 +155,11 @@
 			if (res.success && res.data?.url) {
 				rxUrl = res.data.url;
 				toast.success(
-					isBn
-						? 'প্রেসক্রিপশন আপলোড সফল! আমাদের ফার্মাসিস্ট শীঘ্রই কল করবেন।'
-						: 'Prescription uploaded! Our licensed pharmacist will call you shortly.'
+					t('prescription_uploaded_our_licensed_pharmacist_will')
 				);
 			}
 		} catch {
-			toast.error(isBn ? 'প্রেসক্রিপশন আপলোড ব্যর্থ' : 'Prescription upload failed');
+			toast.error(t('prescription_upload_failed'));
 		} finally {
 			uploadingRx = false;
 		}
@@ -186,10 +184,10 @@
 				<Upload class="w-4 h-4 text-emerald-600" />
 				<span>
 					{uploadingRx
-						? isBn ? 'আপলোড হচ্ছে...' : 'Uploading...'
+						? t('uploading')
 						: rxUrl
-							? isBn ? 'প্রেসক্রিপশন আপলোডেড ✓' : 'Prescription Uploaded ✓'
-							: isBn ? 'প্রেসক্রিপশন আপলোড করুন' : 'Upload Prescription'}
+							? t('prescription_uploaded')
+							: t('upload_prescription')}
 				</span>
 			</label>
 		{/if}
@@ -199,9 +197,7 @@
 		<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold">
 			<CheckCircle2 class="w-4 h-4 text-emerald-600" />
 			<span>
-				{isBn
-					? 'আপনার প্রেসক্রিপশন নিরাপদে সংরক্ষিত হয়েছে — ভেরিফায়েড ফার্মাসিস্ট ওষুধ যাচাই করে ডেলিভারি নিশ্চিত করবেন।'
-					: 'Your prescription has been safely received — a verified pharmacist will review and confirm delivery.'}
+				{t('your_prescription_has_been_safely_received_a_verif')}
 			</span>
 		</div>
 	{/if}
@@ -212,7 +208,7 @@
 			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 			<input
 				bind:value={query}
-				placeholder={isBn ? 'পণ্য খুঁজুন...' : 'Search products...'}
+				placeholder={t('search_products')}
 				class="w-full h-11 pl-10 pr-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
 			/>
 		</div>
@@ -224,7 +220,7 @@
 					? 'bg-[#00EB79] text-[#04110D]'
 					: 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
 			>
-				{isBn ? 'সব' : 'All'}
+				{t('ref_tab_all')}
 			</button>
 			{#each normalizedCats as cat}
 				<button
@@ -253,7 +249,7 @@
 					<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
 						<span class="font-black text-sm text-[#00EB79] font-mono">{formatPrice(item.price)}</span>
 						<Button size="sm" onclick={() => quickAdd(item)} class="h-8 px-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-[11px] font-bold cursor-pointer">
-							<ShoppingBag class="w-3 h-3 mr-1" /> {isBn ? 'যোগ' : 'Add'}
+							<ShoppingBag class="w-3 h-3 mr-1" /> {t('add')}
 						</Button>
 					</div>
 				</CardContent>
@@ -266,7 +262,7 @@
 		<div class="space-y-4">
 			<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Store class="w-5 h-5 text-[#00EB79]" />
-				{isBn ? 'নিকটস্থ ভেরিফায়েড স্টোরসমূহ' : 'Verified Stores Nearby'}
+				{t('verified_stores_nearby')}
 			</h2>
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 				{#each stores.slice(0, 4) as st}
@@ -276,7 +272,7 @@
 								<div class="flex items-center justify-between gap-2">
 									<h3 class="font-bold text-sm text-slate-900 dark:text-white truncate">{st.business_name || st.name}</h3>
 									<span class="text-xs font-bold text-amber-500 inline-flex items-center gap-0.5 shrink-0">
-										<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {(st.rating_avg || 4.8).toFixed(1)}
+										<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {st.rating_avg ? st.rating_avg.toFixed(1) : (t('new_3'))}
 									</span>
 								</div>
 								<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{st.full_address || 'Dhaka, Bangladesh'}</p>

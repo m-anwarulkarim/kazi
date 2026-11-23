@@ -14,7 +14,7 @@
 		X,
 		Package
 	} from 'lucide-svelte';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { tr } from '../_lib/format';
 	import { Poller } from '../_lib/poller.svelte';
 	import LiveIndicator from '../_components/LiveIndicator.svelte';
@@ -70,7 +70,7 @@
 			if (!thresholdDirty) thresholdInput = d.low_stock_threshold;
 		},
 		intervalMs: 30000,
-		toMessage: (e) => errMsg(e, tr('Failed to load inventory', 'স্টক তথ্য লোড ব্যর্থ'))
+		toMessage: (e) => errMsg(e, t('failed_to_load_inventory'))
 	});
 
 	onMount(() => {
@@ -132,10 +132,10 @@
 	const selectedTracked = $derived(visible.filter((i) => selected[i.id] && i.track_stock).length);
 
 	const chips = $derived<{ key: StockFilter; label: string; n: number; tone: string }[]>([
-		{ key: 'all', label: tr('All', 'সব'), n: tabCounts.all, tone: '' },
-		{ key: 'low', label: tr('Low stock', 'লো-স্টক'), n: tabCounts.low, tone: 'text-amber-700' },
-		{ key: 'oos', label: tr('Out of stock', 'স্টক আউট'), n: tabCounts.oos, tone: 'text-rose-700' },
-		{ key: 'untracked', label: tr('Untracked', 'আনট্র্যাকড'), n: tabCounts.untracked, tone: '' }
+		{ key: 'all', label: t('minv_filter_all'), n: tabCounts.all, tone: '' },
+		{ key: 'low', label: t('low_stock'), n: tabCounts.low, tone: 'text-amber-700' },
+		{ key: 'oos', label: t('out_of_stock'), n: tabCounts.oos, tone: 'text-rose-700' },
+		{ key: 'untracked', label: t('minv_filter_untracked'), n: tabCounts.untracked, tone: '' }
 	]);
 
 	// ---- mutations: update locally from the response, no page reload ----
@@ -164,7 +164,7 @@
 			toast.success(`${itemName(item)}: ${okText}`);
 			return true;
 		} catch (err) {
-			toast.error(errMsg(err, tr('Stock update failed', 'স্টক আপডেট ব্যর্থ')));
+			toast.error(errMsg(err, t('stock_update_failed')));
 			return false;
 		} finally {
 			busy[item.id] = false;
@@ -207,7 +207,7 @@
 		confirmOosOpen = false;
 		void runBulk(
 			(it) => ({ product_id: it.id, set_qty: 0, track_stock: true, reason: 'manual', notes: 'Bulk marked out of stock' }),
-			tr('Marked out of stock', 'স্টক আউট করা হয়েছে')
+			t('marked_out_of_stock')
 		);
 	}
 
@@ -219,7 +219,7 @@
 		e.preventDefault();
 		const val = Math.round(Number(thresholdInput));
 		if (!Number.isFinite(val) || val < 1 || val > 1000) {
-			toast.error(tr('Threshold must be between 1 and 1000', 'থ্রেশহোল্ড ১ থেকে ১০০০ এর মধ্যে হতে হবে'));
+			toast.error(t('threshold_must_be_between_1_and_1000'));
 			return;
 		}
 		savingThreshold = true;
@@ -228,9 +228,9 @@
 			threshold = val;
 			thresholdInput = val;
 			thresholdDirty = false;
-			toast.success(tr('Low-stock threshold updated', 'লো-স্টক থ্রেশহোল্ড সংরক্ষিত হয়েছে'));
+			toast.success(t('lowstock_threshold_updated'));
 		} catch (err) {
-			toast.error(errMsg(err, tr('Failed to save threshold', 'থ্রেশহোল্ড সেভ ব্যর্থ')));
+			toast.error(errMsg(err, t('failed_to_save_threshold')));
 		} finally {
 			savingThreshold = false;
 		}
@@ -246,7 +246,7 @@
 			const l = await fetchLogs(item.id);
 			if (seq === logsSeq) logs = l;
 		} catch (err) {
-			if (seq === logsSeq) toast.error(errMsg(err, tr('Failed to load stock history', 'লগ লোড করতে সমস্যা')));
+			if (seq === logsSeq) toast.error(errMsg(err, t('failed_to_load_stock_history')));
 		} finally {
 			if (seq === logsSeq) logsLoading = false;
 		}
@@ -258,7 +258,7 @@
 </script>
 
 <svelte:head>
-	<title>{tr('Inventory', 'ইনভেন্টরি ম্যানেজমেন্ট')} | KAZI Merchant</title>
+	<title>{t('inventory')} | KAZI Merchant</title>
 </svelte:head>
 
 <div class="space-y-5 max-w-6xl mx-auto">
@@ -267,13 +267,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<Package class="w-6 h-6 text-[#5B4DFF]" />
-				{tr('Inventory & Stock', 'ইনভেন্টরি ও স্টক ম্যানেজমেন্ট')}
+				{t('inventory_stock')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
-				{tr(
-					'Edit stock right in the table. Orders deduct stock automatically.',
-					'টেবিলেই সরাসরি স্টক বদলান। অর্ডার হলে স্টক নিজে থেকে কমে যায়।'
-				)}
+				{t('edit_stock_right_in_the_table_orders_deduct_stock')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -287,7 +284,7 @@
 			/>
 			<Button variant="outline" size="sm" onclick={() => poller.refresh(true)} disabled={poller.refreshing}>
 				<RefreshCw class="w-4 h-4 {poller.refreshing ? 'animate-spin' : ''}" />
-				{tr('Refresh', 'রিফ্রেশ')}
+				{t('common.refresh')}
 			</Button>
 		</div>
 	</div>
@@ -295,16 +292,16 @@
 	{#if poller.loading && !poller.hasLoadedOnce}
 		<div class="py-20 flex items-center justify-center gap-2 text-sm text-slate-500">
 			<Loader2 class="w-5 h-5 animate-spin text-[#5B4DFF]" />
-			{tr('Loading...', 'লোড হচ্ছে...')}
+			{t('loading')}
 		</div>
 	{:else}
 		<!-- KPI -->
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 			{#each [
-				{ label: tr('Total products', 'মোট প্রোডাক্ট'), v: summary.total, icon: Boxes, cls: 'text-slate-700 bg-slate-100', filter: 'all' },
-				{ label: tr('Tracked', 'ট্র্যাকড'), v: summary.tracked, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-100', filter: null },
-				{ label: tr('Low stock', 'লো-স্টক'), v: summary.low, icon: AlertTriangle, cls: 'text-amber-700 bg-amber-100', filter: 'low' },
-				{ label: tr('Out of stock', 'স্টক আউট'), v: summary.oos, icon: Ban, cls: 'text-rose-700 bg-rose-100', filter: 'oos' }
+				{ label: t('total_products'), v: summary.total, icon: Boxes, cls: 'text-slate-700 bg-slate-100', filter: 'all' },
+				{ label: t('tracked'), v: summary.tracked, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-100', filter: null },
+				{ label: t('low_stock'), v: summary.low, icon: AlertTriangle, cls: 'text-amber-700 bg-amber-100', filter: 'low' },
+				{ label: t('out_of_stock'), v: summary.oos, icon: Ban, cls: 'text-rose-700 bg-rose-100', filter: 'oos' }
 			] as k (k.label)}
 				<button
 					type="button"
@@ -330,23 +327,23 @@
 					<input
 						type="search"
 						bind:value={searchQuery}
-						placeholder={tr('Search product or category...', 'প্রোডাক্ট বা ক্যাটাগরি খুঁজুন...')}
+						placeholder={t('minv_search_ph')}
 						class="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]"
 					/>
 				</div>
-				<select bind:value={categoryFilter} class={selectCls} aria-label={tr('Category', 'ক্যাটাগরি')}>
-					<option value="">{tr('All categories', 'সব ক্যাটাগরি')}</option>
+				<select bind:value={categoryFilter} class={selectCls} aria-label={t('comm_type_category')}>
+					<option value="">{t('all_categories_17')}</option>
 					{#each categories as c (c)}<option value={c}>{c}</option>{/each}
 				</select>
-				<select bind:value={sortKey} class={selectCls} aria-label={tr('Sort', 'সর্ট')}>
-					<option value="name">{tr('Name A–Z', 'নাম (A–Z)')}</option>
-					<option value="stock_asc">{tr('Stock: low → high', 'স্টক: কম → বেশি')}</option>
-					<option value="stock_desc">{tr('Stock: high → low', 'স্টক: বেশি → কম')}</option>
-					<option value="recent">{tr('Recently updated', 'সদ্য আপডেট')}</option>
+				<select bind:value={sortKey} class={selectCls} aria-label={t('sort')}>
+					<option value="name">{t('name_az')}</option>
+					<option value="stock_asc">{t('stock_low_high')}</option>
+					<option value="stock_desc">{t('stock_high_low')}</option>
+					<option value="recent">{t('recently_updated')}</option>
 				</select>
 				<form class="inline-flex items-center gap-1.5" onsubmit={saveThreshold}>
 					<label for="inv-threshold" class="text-[11px] font-bold text-slate-500 whitespace-nowrap">
-						{tr('Low-stock at ≤', 'লো-স্টক ≤')}
+						{t('lowstock_at')}
 					</label>
 					<input
 						id="inv-threshold"
@@ -360,13 +357,13 @@
 					{#if thresholdDirty && Number(thresholdInput) !== threshold}
 						<Button type="submit" size="sm" disabled={savingThreshold}>
 							{#if savingThreshold}<Loader2 class="w-4 h-4 animate-spin" />{/if}
-							{tr('Save', 'সেভ')}
+							{t('minv_threshold_save')}
 						</Button>
 					{/if}
 				</form>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={tr('Stock filter', 'স্টক ফিল্টার')}>
+			<div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={t('stock_filter')}>
 				{#each chips as c (c.key)}
 					<button
 						type="button"
@@ -388,7 +385,7 @@
 			{#if selectedIds.length > 0}
 				<div class="flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 border border-violet-100 px-3 py-2">
 					<span class="text-xs font-black text-[#5B4DFF]">
-						{formatNumber(selectedIds.length)} {tr('selected', 'নির্বাচিত')}
+						{formatNumber(selectedIds.length)} {t('selected')}
 					</span>
 					{#if selectedTracked > 0}
 						<Button size="sm" variant="outline" disabled={bulkBusy} onclick={() => bulkRestock(10)}>
@@ -398,11 +395,11 @@
 							<PackagePlus class="w-4 h-4" /> +50
 						</Button>
 						<Button size="sm" variant="outline" disabled={bulkBusy} onclick={() => (confirmOosOpen = true)}>
-							<Ban class="w-4 h-4" /> {tr('Mark out of stock', 'স্টক আউট')}
+							<Ban class="w-4 h-4" /> {t('mark_out_of_stock')}
 						</Button>
 					{:else}
 						<span class="text-[11px] text-slate-500">
-							{tr('Bulk actions apply to tracked items only', 'বাল্ক অ্যাকশন শুধু ট্র্যাকড আইটেমে কাজ করে')}
+							{t('bulk_actions_apply_to_tracked_items_only')}
 						</span>
 					{/if}
 					<button
@@ -410,7 +407,7 @@
 						class="ml-auto inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
 						onclick={() => toggleAll(false)}
 					>
-						<X class="w-3.5 h-3.5" />{tr('Clear', 'বাতিল')}
+						<X class="w-3.5 h-3.5" />{t('clear')}
 					</button>
 				</div>
 			{/if}
@@ -421,11 +418,11 @@
 			{#if visible.length === 0}
 				<div class="p-12 text-center text-sm text-slate-400">
 					{#if items.length === 0}
-						{tr('No products yet. Add products from the menu first.', 'এখনো কোনো প্রোডাক্ট নেই। আগে মেনুতে প্রোডাক্ট যোগ করুন।')}
+						{t('no_products_yet_add_products_from_the_menu_first')}
 					{:else if filterTab === 'all' && !searchQuery && !categoryFilter}
-						{tr('Nothing to show', 'দেখানোর কিছু নেই')}
+						{t('nothing_to_show_18')}
 					{:else}
-						{tr('No products match these filters', 'এই ফিল্টারে কোনো প্রোডাক্ট নেই')}
+						{t('no_products_match_these_filters')}
 					{/if}
 				</div>
 			{:else}
@@ -439,13 +436,13 @@
 										class="w-4 h-4 accent-[#5B4DFF] cursor-pointer"
 										checked={allVisibleSelected}
 										onchange={(e) => toggleAll(e.currentTarget.checked)}
-										aria-label={tr('Select all', 'সব নির্বাচন')}
+										aria-label={t('select_all')}
 									/>
 								</th>
-								<th class={th}>{tr('Product', 'প্রোডাক্ট')}</th>
-								<th class={th}>{tr('Status', 'অবস্থা')}</th>
-								<th class={th}>{tr('In stock', 'স্টক')}</th>
-								<th class={th}>{tr('Adjust', 'পরিবর্তন')}</th>
+								<th class={th}>{t('product')}</th>
+								<th class={th}>{t('comm_col_status')}</th>
+								<th class={th}>{t('in_stock')}</th>
+								<th class={th}>{t('adjust')}</th>
 								<th class="{th} w-12"></th>
 							</tr>
 						</thead>
@@ -485,10 +482,10 @@
 
 <ConfirmDialog
 	open={confirmOosOpen}
-	title={tr('Mark selected items out of stock?', 'নির্বাচিত আইটেম স্টক আউট করবেন?')}
+	title={t('mark_selected_items_out_of_stock')}
 	tone="warn"
-	confirmLabel={tr('Mark out of stock', 'স্টক আউট করুন')}
-	cancelLabel={tr('Cancel', 'বাতিল')}
+	confirmLabel={t('mark_out_of_stock')}
+	cancelLabel={t('pm_cancel')}
 	busy={bulkBusy}
 	onconfirm={bulkOos}
 	oncancel={() => (confirmOosOpen = false)}

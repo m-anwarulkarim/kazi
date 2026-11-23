@@ -18,9 +18,8 @@
   import { toast } from "svelte-sonner";
   import { UtensilsCrossed } from "lucide-svelte";
   import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiBanner, ApiCuisineTag, ApiCampaign } from "./_lib/types";
-  import { locationHubs, foodpandaCuisines, martCategories } from "./_lib/cuisine-data";
-  import type { TopBrandItem } from "./_lib/brand-data";
-  import { fallbackCuisines } from "./_lib/fallback-cuisines";
+  import { martCategories } from "./_lib/cuisine-data";
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import FoodHero from "./_components/FoodHero.svelte";
   import StickyCategoryDock from "./_components/StickyCategoryDock.svelte";
   import TurboMartHero from "./_components/TurboMartHero.svelte";
@@ -31,9 +30,12 @@
   import AiTrending from "./_components/AiTrending.svelte";
   import HowItWorks from "./_components/HowItWorks.svelte";
   import AppQrWidget from "./_components/AppQrWidget.svelte";
+  import SponsoredBannerAds from "$lib/components/ads/sponsored-banner-ads.svelte";
+  import SponsoredFeaturedRow from "$lib/components/ads/sponsored-featured-row.svelte";
 
   // State
   let loading = $state(true);
+  let loadError = $state("");
   let loadingDishes = $state(true);
   let restaurants = $state<RestaurantNearby[]>([]);
   let trendingDishes = $state<TrendingDish[]>([]);
@@ -47,6 +49,28 @@
   let showAppQrModal = $state(false);
   let aiRecommendations = $state<AIRecommendation[]>([]);
   let aiTrending = $state<AITrendingItem[]>([]);
+
+  // Sponsored ads from ad platform
+  interface SponsoredAd {
+    id: string;
+    merchant_id: string;
+    merchant_name: string;
+    merchant_slug: string;
+    logo_url: string;
+    banner_url: string;
+    rating_avg: number;
+    rating_count: number;
+    name: string;
+    type: string;
+    bid_amount: number;
+    headline?: string;
+    body?: string;
+    media_url?: string;
+    cta_text?: string;
+    cta_link?: string;
+  }
+  let sponsoredAds = $state<SponsoredAd[]>([]);
+  let sponsoredSearchAds = $derived(sponsoredAds.filter(a => a.type === 'sponsored_search'));
 
   // Sync global searchModal store with home page data and search query
   $effect(() => {
@@ -80,42 +104,13 @@
   function handleFoodSearchSubmit() {
     const q = searchQuery.trim();
     if (!q) return;
-    const qLower = q.toLowerCase();
-    if (qLower.includes('sultan') || qLower.includes('সুলতান')) {
-      goto('/brand/sultans-dine');
-      return;
-    }
-    if (qLower.includes('kacchi bhai') || qLower.includes('কাচ্চি ভাই')) {
-      goto('/brand/kacchi-bhai');
-      return;
-    }
-    if (qLower.includes('chillox') || qLower.includes('চিলক্স')) {
-      goto('/brand/chillox');
-      return;
-    }
-    if (qLower.includes('pizza hut') || qLower.includes('পিজ্জা হাট')) {
-      goto('/brand/pizza-hut');
-      return;
-    }
-    if (qLower.includes('turbo mart') || qLower.includes('টার্বো মার্ট') || qLower.includes('grocery') || qLower.includes('গ্রোসারি')) {
-      goto('/turbo-mart');
-      return;
-    }
-    if (qLower.includes('star kabab') || qLower.includes('স্টার কাবাব')) {
-      goto('/brand/star-kabab');
-      return;
-    }
-    if (qLower.includes('madchef') || qLower.includes('ম্যাডশেফ')) {
-      goto('/brand/madchef');
-      return;
-    }
     goto(`/search?q=${encodeURIComponent(q)}`);
   }
 
   // GPS Location State linked to userLocation store
   let currentLat = $derived(userLocation.lat);
   let currentLng = $derived(userLocation.lng);
-  let currentLocationName = $derived(userLocation.areaName || "ধানমন্ডি");
+  let currentLocationName = $derived(userLocation.areaName);
 
   // Turbo Mart mode — activated by /?type=GROCERY_MART
   let isMartMode = $derived(
@@ -123,8 +118,21 @@
   );
 
 
+  // Food-mode categories come from the real /restaurants/cuisines API
+  // (merchant_categories table) instead of a hardcoded frontend list, so
+  // they stay admin-editable and in sync with what merchants actually offer.
+  let apiSliderCuisines = $derived(
+    apiCuisines
+      .filter((c) => c.icon_url)
+      .map((c) => ({
+        id: c.slug,
+        title: i18n.locale === "en" ? c.name || c.name_bn : c.name_bn || c.name,
+        subtitle: c.name_bn || c.name,
+        imageUrl: c.icon_url,
+      })),
+  );
   let activeSliderItems = $derived(
-    isMartMode ? martCategories : foodpandaCuisines,
+    isMartMode ? martCategories : apiSliderCuisines,
   );
 
   // Cuisine Auto & Manual Drag Slider State
@@ -268,18 +276,36 @@
     isBrandSliderHovered = false;
   }
 
-  function handleBrandClick(brand: TopBrandItem) {
+  function handleBrandClick(brand: RestaurantNearby) {
     if (hasBrandDragged) {
       hasBrandDragged = false;
       return;
     }
-    goto(`/brand/${brand.id}`);
+    goto(`/restaurants/${brand.slug || brand.id}`);
   }
 
+  // Real top merchants near the customer: most reviewed first, then best rated.
+  let topBrandMerchants = $derived(
+    [...restaurants]
+      .filter((r) => r.status !== "closed")
+      .sort((a, b) => (b.rating_count || 0) - (a.rating_count || 0) || (b.rating_avg || 0) - (a.rating_avg || 0))
+      .slice(0, 16),
+  );
 
+
+  // Restaurants shown under an active campaign. Only real values; the discount text comes from
+  // the campaign itself, and the slider is hidden when there is no active campaign.
+  let activeCampaign = $derived(apiCampaigns.length > 0 ? apiCampaigns[0] : null);
+  let campaignBadge = $derived.by(() => {
+    const c = activeCampaign;
+    if (!c) return "";
+    if (c.type === "percentage") return i18n.isBangla ? `${c.value / 100}% ছাড়` : `${c.value / 100}% OFF`;
+    if (c.type === "free_delivery") return t("free_delivery");
+    return i18n.isBangla ? `৳${c.value / 100} ছাড়` : `৳${c.value / 100} OFF`;
+  });
   let campaignDealRestaurants = $derived(
-    restaurants.length > 0
-      ? restaurants.slice(0, 6).map((r, idx) => {
+    activeCampaign && (!activeCampaign.applicable_to || activeCampaign.applicable_to === "all")
+      ? restaurants.slice(0, 8).map((r) => {
           const est = getDeliveryEstimate({
             distanceKm: r.distance_km,
             merchantLat: r.location?.lat,
@@ -289,30 +315,22 @@
             prepTimeMin: r.prep_time_avg || 20,
           });
           return {
-            id: r.id,
+            id: r.slug || r.id,
             name: r.business_name,
-            rating: r.rating_avg || 4.8,
-            totalReviews: `${r.rating_count || 500}+`,
+            rating: r.rating_avg || 0,
+            totalReviews: String(r.rating_count || 0),
             deliveryTime: est.etaShortText,
             distanceText: est.distanceText,
-            priceLevel: "৳৳",
+            priceLevel: "",
             cuisine:
               r.business_type === "restaurant"
                 ? t("restaurants")
                 : t("turbo_mart"),
-            imageUrl:
-              r.cover_image_url ||
-              r.banner_url ||
-              "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80",
-            discountText:
-              idx === 0 && est.distanceKm >= 0 && est.distanceKm < 1
-                ? t("free_delivery")
-                : i18n.isBangla
-                  ? "২৫% ছাড়"
-                  : "25% OFF",
+            imageUrl: r.cover_image_url || r.logo_url || PLACEHOLDER_IMG,
+            discountText: campaignBadge,
           };
         })
-      : undefined,
+      : [],
   );
 
 
@@ -337,12 +355,7 @@
       });
       return items;
     }
-    return fallbackCuisines.map((c) => ({
-      id: c.id,
-      name: isEn ? c.name_en : c.name_bn,
-      filter: c.filter,
-      icon: c.icon,
-    }));
+    return [];
   });
 
   async function loadPlatformData() {
@@ -353,19 +366,19 @@
       const lng = userLocation.lng;
       const martParam = isMartMode ? "&business_type=GROCERY_MART" : "";
 
-      const [restRes, bannerRes, cuisineRes, campaignRes] = await Promise.all([
+      const [restRes, bannerRes, cuisineRes, campaignRes, sponsoredRes] = await Promise.all([
         api
           .get<
             RestaurantNearby[]
           >(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=15${martParam}`)
-          .catch(() => ({
-            success: true,
-            message: "",
-            data: [] as RestaurantNearby[],
-          })),
+          .catch((e) => {
+            console.warn("nearby restaurants failed", e);
+            return null;
+          }),
         api.get<ApiBanner[]>("/orders/banners").catch(() => null),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
+        api.get<SponsoredAd[]>("/ads/active?limit=15").catch(() => null),
       ]);
 
       if (
@@ -389,9 +402,20 @@
       ) {
         apiCampaigns = campaignRes.data;
       }
+      if (
+        sponsoredRes?.success &&
+        Array.isArray(sponsoredRes.data) &&
+        sponsoredRes.data.length > 0
+      ) {
+        sponsoredAds = sponsoredRes.data;
+      }
 
       if (restRes?.success && Array.isArray(restRes.data)) {
         restaurants = restRes.data;
+        loadError = "";
+      } else {
+        restaurants = [];
+        loadError = t('could_not_load_restaurants_check_the_server_or_you');
       }
       // Restaurants ready immediately without waiting for dish menus
       loading = false;
@@ -407,7 +431,7 @@
               ...d,
               imageUrl:
                 d.imageUrl ||
-                "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80",
+                PLACEHOLDER_IMG,
             }));
           }
         })
@@ -446,21 +470,8 @@
     api.post(`/orders/banners/${bannerId}/click`, {}).catch(() => {});
   }
 
-  function setLocation(hub: (typeof locationHubs)[0]) {
-    const fullAddress =
-      hub.name.includes("ঢাকা") ||
-      hub.name.includes("নীলফামারী") ||
-      hub.name.includes("রংপুর")
-        ? hub.name
-        : `${hub.name}, বাংলাদেশ`;
-    userLocation.setLocation(fullAddress, hub.lat, hub.lng, hub.name);
-    showLocationModal = false;
-    toast.success(`ডেলিভারি লোকেশন নির্ধারিত হয়েছে: ${hub.name}`);
-  }
-
-  function handleLocationChanged(address: string, lat: number, lng: number) {
-    const area = userLocation.extractAreaFromAddress(address);
-    userLocation.setLocation(address, lat, lng, area);
+  function handleLocationChanged(_address: string, _lat: number, _lng: number) {
+    // The location modal already saved the chosen place; the $effect below reloads the data.
   }
 
   function toggleFavorite(id: string) {
@@ -653,6 +664,11 @@
 
   function handleFoodHeroSearch(e?: Event) {
     e?.preventDefault();
+    // A typed query searches every dish and store on the server; empty just scrolls down.
+    if (searchQuery.trim()) {
+      handleFoodSearchSubmit();
+      return;
+    }
     scrollToFoodDiscovery("food-discovery");
   }
 
@@ -703,6 +719,14 @@
     class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 space-y-8 sm:space-y-10 scroll-mt-36"
   >
     <TurboMartHero {isMartMode} />
+
+    <!-- ========================================== -->
+    <!-- SPONSORED BANNER ADS (home_banner type)   -->
+    <!-- ========================================== -->
+    {#if !isMartMode && sponsoredAds.length > 0}
+      <SponsoredBannerAds ads={sponsoredAds} />
+    {/if}
+
     <!-- ========================================== -->
     <!-- 3.0 PERSONALIZED "FOR YOU" FEED (Phase 1) -->
     <!-- ========================================== -->
@@ -729,39 +753,44 @@
       <TrendingRestaurantsRow restaurants={topTrendingRestaurants} {isBn} />
     {/if}
 
+    <!-- ========================================== -->
+    <!-- SPONSORED FEATURED ROW (featured type)    -->
+    <!-- ========================================== -->
+    {#if !isMartMode && sponsoredAds.length > 0}
+      <SponsoredFeaturedRow ads={sponsoredAds} />
+    {/if}
+
     <div id="food-offers-section" class="scroll-mt-40"></div>
 
     <!-- ========================================== -->
     <!-- 2.3 PROMOTIONAL OFFER CAMPAIGN SLIDER     -->
     <!-- ========================================== -->
-    {#if apiCampaigns.length > 0}
-      {@const camp = apiCampaigns[0]}
+    {#if activeCampaign && campaignDealRestaurants.length > 0}
+      {@const camp = activeCampaign}
       <OfferCampaignSlider
-        title={camp.type === "percentage"
-          ? `Get ${camp.value / 100}% off`
-          : camp.type === "free_delivery"
-            ? "Free Delivery!"
-            : `৳${camp.value / 100} off`}
-        subtitle="Use code {camp.code}{camp.max_discount
-          ? `, Max Tk ${camp.max_discount / 100}`
+        title={i18n.isBangla && camp.title_bn ? camp.title_bn : camp.title || campaignBadge}
+        subtitle="{t('use_code')} {camp.code}{camp.max_discount
+          ? `, ${t('max')} ৳${camp.max_discount / 100}`
           : ''}{camp.min_order_amount
-          ? `, Min order Tk ${camp.min_order_amount / 100}`
+          ? `, ${t('min_order_30')} ৳${camp.min_order_amount / 100}`
           : ''}"
         discountPercent={camp.type === "percentage" ? camp.value / 100 : 0}
+        expiresAt={camp.expires_at}
         restaurants={campaignDealRestaurants}
       />
-    {:else}
-      <OfferCampaignSlider restaurants={campaignDealRestaurants} />
     {/if}
 
-    <TopBrandsSlider bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
-    <CuisineRail {cuisines} {filterByCuisine} {selectedCuisine} />
+    <TopBrandsSlider brands={topBrandMerchants} bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
+    {#if cuisines.length > 1}
+      <CuisineRail {cuisines} {filterByCuisine} {selectedCuisine} />
+    {/if}
     <!-- ========================================== -->
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
     <!-- ========================================== -->
     <RestaurantCardsGrid
       restaurants={filteredRestaurants}
       {loading}
+      {loadError}
       {isMartMode}
       {currentLocationName}
       {favoriteStoreIds}
@@ -771,6 +800,7 @@
         searchQuery = "";
         searchModal.searchQuery = "";
       }}
+      sponsoredListings={sponsoredSearchAds}
     />
 
     <TrendingDishes {filteredDishes} {handleAddToCart} {loadingDishes} {restaurants} />

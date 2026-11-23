@@ -65,12 +65,8 @@
           <div>
             <h2 id="payment-modal-title" class="text-sm font-bold text-slate-900">
               {isMakingPaid
-                ? i18n.isBangla
-                  ? "পেমেন্ট পরিশোধিত (Paid) নিশ্চিতকরণ"
-                  : "Confirm Payment Received"
-                : i18n.isBangla
-                  ? "পেমেন্ট অপরিশোধিত (Unpaid) নিশ্চিতকরণ"
-                  : "Mark Payment as Unpaid"}
+                ? t('confirm_payment_received')
+                : t('mark_payment_as_unpaid')}
             </h2>
             <p class="text-[11px] text-slate-400">
               #{order.order_number || ""}
@@ -94,13 +90,13 @@
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
           <div>
             <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              {i18n.isBangla ? "মোট অর্থ / Grand Total" : "Grand Total"}
+              {t('grand_total')}
             </div>
             <div class="text-2xl font-black text-[#5B4DFF] mt-0.5">
               {formatPrice(order.grand_total)}
             </div>
             <div class="text-[11px] text-slate-500 mt-0.5">
-              {i18n.isBangla ? "পেমেন্ট মাধ্যম: " : "Method: "}
+              {t('method')}
               <span class="font-semibold text-slate-700">
                 {getPaymentMethodLabel(order.payment_method)}
               </span>
@@ -114,12 +110,8 @@
                 : 'bg-amber-50 text-amber-700 border-amber-200'}"
             >
               {isMakingPaid
-                ? i18n.isBangla
-                  ? "পরিশোধিত (PAID)"
-                  : "PAID"
-                : i18n.isBangla
-                  ? "অপরিশোধিত (UNPAID)"
-                  : "UNPAID"}
+                ? t('paid_14')
+                : t('unpaid')}
             </span>
           </div>
         </div>
@@ -129,18 +121,14 @@
           <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-start gap-2.5 leading-relaxed">
             <CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              {i18n.isBangla
-                ? "অনুগ্রহ করে নিশ্চিত করুন যে গ্রাহক বা রাইডারের কাছ থেকে মোট বিলের সম্পূর্ণ অর্থ নগদ অথবা ডিজিটাল মাধ্যমে গৃহীত হয়েছে। এটি ক্যাশ রিকনসিলিয়েশন ও রিপোর্টে প্রভাব ফেলবে।"
-                : "Please confirm that the full order amount has been collected from the customer or rider. This will update accounting and settlement records."}
+              {t('please_confirm_that_the_full_order_amount_has_been')}
             </div>
           </div>
         {:else}
           <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 leading-relaxed">
             <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              {i18n.isBangla
-                ? "সতর্কতা: এটি পেমেন্ট রেকর্ডকে পুনরায় অপরিশোধিত (Unpaid) অবস্থায় ফেরত নেবে।"
-                : "Warning: This will revert the payment record back to unpaid/pending status."}
+              {t('warning_this_will_revert_the_payment_record_back_t')}
             </div>
           </div>
         {/if}
@@ -148,12 +136,12 @@
         <!-- Optional Staff/Payment Note -->
         <div>
           <label for="payment-note-input" class="text-xs font-semibold text-slate-700 block mb-1.5">
-            {i18n.isBangla ? "পেমেন্ট নোট (ঐচ্ছিক)" : "Payment Note (Optional)"}
+            {t('payment_note_optional')}
           </label>
           <Input
             id="payment-note-input"
             bind:value={paymentNote}
-            placeholder={i18n.isBangla ? "যেমন: ক্যাশ রিসিভ ভেরিফাইড বাই অ্যাডমিন..." : "e.g. Cash received in person..."}
+            placeholder={t('eg_cash_received_in_person')}
             class="text-xs rounded-xl border-slate-200 bg-slate-50 focus-visible:ring-[#5B4DFF]"
           />
         </div>
@@ -177,17 +165,13 @@
           >
             {#if updatingPayment}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>{i18n.isBangla ? "আপডেট হচ্ছে..." : "Updating..."}</span>
+              <span>{t('minv_btn_updating')}</span>
             {:else}
               <CreditCard class="w-3.5 h-3.5" />
               <span>
                 {isMakingPaid
-                  ? i18n.isBangla
-                    ? "হ্যাঁ, পরিশোধিত নিশ্চিত করুন"
-                    : "Confirm Paid"
-                  : i18n.isBangla
-                    ? "হ্যাঁ, অপরিশোধিত করুন"
-                    : "Mark Unpaid"}
+                  ? t('confirm_paid')
+                  : t('ord_detail_mark_unpaid')}
               </span>
             {/if}
           </Button>

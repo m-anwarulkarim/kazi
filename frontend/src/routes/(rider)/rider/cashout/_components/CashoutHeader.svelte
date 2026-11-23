@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Wallet, ArrowDownToLine, RefreshCw, TrendingUp, UserCheck } from 'lucide-svelte';
 
@@ -18,12 +18,10 @@
 			>
 				<ArrowDownToLine class="w-5 h-5" />
 			</span>
-			<span>{i18n.isBangla ? 'ইনস্ট্যান্ট ক্যাশআউট' : 'Instant Cashout'}</span>
+			<span>{t('instant_cashout')}</span>
 		</h1>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-			{i18n.isBangla
-				? 'আপনার আয় তাৎক্ষণিকভাবে বিকাশ, নগদ, রকেট, ব্যাংক বা কাজী ওয়ালেটে উত্তোলন করুন'
-				: 'Withdraw your delivery earnings to bKash, Nagad, Rocket, Bank or KAZI Wallet'}
+			{t('withdraw_your_delivery_earnings_to_bkash_nagad_roc')}
 		</p>
 	</div>
 
@@ -33,14 +31,14 @@
 			class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
 		>
 			<TrendingUp class="w-3.5 h-3.5 text-emerald-500" />
-			<span>{i18n.isBangla ? 'আয়ের হিসাব' : 'Earnings'}</span>
+			<span>{t('earnings')}</span>
 		</a>
 		<a
 			href="/rider/profile"
 			class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
 		>
 			<UserCheck class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-violet-400" />
-			<span>{i18n.isBangla ? 'পেআউট অ্যাকাউন্ট' : 'Payout Account'}</span>
+			<span>{t('payout_account')}</span>
 		</a>
 		<Button
 			variant="outline"
@@ -50,7 +48,7 @@
 			class="rounded-xl text-xs font-bold h-9 px-3 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
 		>
 			<RefreshCw class="w-3.5 h-3.5 mr-1.5 {refreshing ? 'animate-spin' : ''}" />
-			<span>{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+			<span>{t('refresh')}</span>
 		</Button>
 	</div>
 </div>

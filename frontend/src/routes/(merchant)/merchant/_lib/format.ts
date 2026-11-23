@@ -7,11 +7,11 @@
  *   that the backend uses for every merchant-facing string.
  */
 import { ApiError } from '$lib/api';
-import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 
 export const DHAKA_TZ = 'Asia/Dhaka';
 
-/** Inline bilingual picker: `tr('Accept', 'গ্রহণ')`. Reactive because it reads `i18n.isBangla`. */
+/** Inline bilingual picker: `t('accept_job')`. Reactive because it reads `i18n.isBangla`. */
 export function tr(en: string, bn: string): string {
 	return i18n.isBangla ? bn : en;
 }
@@ -36,7 +36,7 @@ export function splitBilingual(message: string | undefined | null, bn = i18n.isB
 export function errorText(err: unknown, fallback: string): string {
 	if (err instanceof ApiError) {
 		if (err.status === 0) {
-			return tr('Could not reach the server. Check your internet.', 'সার্ভারে যোগাযোগ করা যাচ্ছে না। ইন্টারনেট দেখুন।');
+			return t('could_not_reach_the_server_check_your_internet');
 		}
 		const msg = splitBilingual(err.message);
 		if (msg && !msg.includes('[object') && !/^Request failed \(\d+\)$/.test(msg)) return msg;
