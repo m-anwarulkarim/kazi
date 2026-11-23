@@ -391,17 +391,17 @@
   </div>
 {:else if isOnboardingPage && !auth.isRider}
   <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
-    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-      <a href="/" class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
+    <header class="h-16 bg-white border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
+      <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs shrink-0">
           <Bike class="w-5 h-5" />
         </div>
-        <div>
-          <span class="font-black text-slate-900 tracking-tight text-sm">KAZI RIDER ONBOARDING</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{t('rider_application_verification')}</span>
+        <div class="min-w-0">
+          <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI RIDER ONBOARDING</span>
+          <span class="block text-[10px] text-slate-500 font-medium truncate">{t('rider_application_verification')}</span>
         </div>
       </a>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
@@ -415,17 +415,17 @@
   </div>
 {:else if !auth.isRider}
   <div class="min-h-screen bg-[#F8F9FD] text-slate-800 flex flex-col font-sans">
-    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-      <a href="/" class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs">
+    <header class="h-16 bg-white border-b border-slate-200/80 px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs gap-2">
+      <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xs shrink-0">
           <Bike class="w-5 h-5" />
         </div>
-        <div>
-          <span class="font-black text-slate-900 tracking-tight text-sm">KAZI RIDER PORTAL</span>
-          <span class="block text-[10px] text-slate-500 font-medium">{t('rider_fleet_platform')}</span>
+        <div class="min-w-0">
+          <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI RIDER PORTAL</span>
+          <span class="block text-[10px] text-slate-500 font-medium truncate">{t('rider_fleet_platform')}</span>
         </div>
       </a>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <LanguageSwitcher />
         <Button variant="ghost" size="sm" onclick={handleLogout} class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer">
           <LogOut class="w-3.5 h-3.5 mr-1.5" />
@@ -489,7 +489,7 @@
         onkeydown={(e) => e.key === "Escape" && (mobileMenuOpen = false)}
       ></div>
       <div
-        class="fixed inset-y-0 left-0 w-72 bg-white z-50 lg:hidden flex flex-col shadow-2xl animate-in slide-in-from-left duration-200"
+        class="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white z-50 lg:hidden flex flex-col shadow-2xl animate-in slide-in-from-left duration-200"
       >
         <div
           class="h-18 flex items-center justify-between px-5 border-b border-slate-100 shrink-0"
@@ -574,6 +574,28 @@
                 disabled={isTogglingDuty}
               />
             </div>
+
+            <!-- Quick Helpline Call in Drawer -->
+            <button
+              type="button"
+              onclick={() =>
+                toast.info(
+                  t('rider_helpline_support_16216'),
+                )}
+              class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF]/40 transition-colors"
+            >
+              <div class="flex items-center gap-2">
+                <Headphones class="w-4 h-4 text-[#5B4DFF]" />
+                <span>{t('admin_support')} (16216)</span>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">24/7</span>
+            </button>
+
+            <!-- Language Switcher in Drawer -->
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
+              <LanguageSwitcher variant="compact" />
+            </div>
           </div>
         </div>
 
@@ -636,46 +658,46 @@
     >
       <!-- Mobile Top Header -->
       <header
-        class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 shadow-2xs select-none"
+        class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-3 sm:px-4 shadow-2xs select-none gap-2"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0 min-w-0">
           <button
             type="button"
             onclick={() => (mobileMenuOpen = true)}
-            class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+            class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0"
             aria-label={t('open_menu')}
           >
             <MenuIcon class="w-4 h-4" />
           </button>
-          <a href="/rider" class="flex items-center gap-2 shrink-0 group">
+          <a href="/rider" class="flex items-center gap-1.5 shrink-0 group">
             <div
-              class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25"
+              class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
             >
               <Bike class="w-4 h-4" />
             </div>
             <span
-              class="text-xs font-black tracking-tight text-slate-900 uppercase"
+              class="text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
             >
               KAZI RIDER
             </span>
           </a>
         </div>
 
-        <div class="flex items-center gap-2">
-          <LanguageSwitcher variant="compact" />
-
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Support Helpline (in drawer on mobile, icon button on sm+) -->
           <button
             type="button"
             onclick={() =>
               toast.info(
                 t('rider_helpline_support_16216'),
               )}
-            class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
+            class="hidden sm:inline-flex w-8 h-8 rounded-full bg-[#5B4DFF] text-white items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all shrink-0 cursor-pointer"
             title={t("admin_support")}
           >
             <Headphones class="w-4 h-4" />
           </button>
 
+          <!-- Audio Alert Mute/Unmute Toggle -->
           <button
             type="button"
             onclick={async () => {
@@ -687,7 +709,7 @@
                   : (t('sound_alerts_muted'))
               );
             }}
-            class="w-8 h-8 rounded-full {soundEnabled
+            class="w-8 h-8 rounded-full shrink-0 {soundEnabled
               ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-2xs'
               : 'bg-slate-100/90 text-slate-400'} flex items-center justify-center active:scale-95 transition-all cursor-pointer"
             title={soundEnabled
@@ -702,32 +724,40 @@
             {/if}
           </button>
 
+          <!-- Shift Duty Toggle -->
           <button
             type="button"
             onclick={toggleDutyShift}
-            class="w-8 h-8 rounded-full {isOnline
+            class="w-8 h-8 rounded-full shrink-0 {isOnline
               ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
-              : 'bg-slate-100/90 text-slate-500'} flex items-center justify-center active:scale-95 transition-all"
+              : 'bg-slate-100/90 text-slate-500'} flex items-center justify-center active:scale-95 transition-all cursor-pointer"
             title={t("shift_duty_mode")}
           >
             <Power class="w-4 h-4 {isOnline ? 'animate-pulse' : ''}" />
           </button>
 
+          <!-- GPS Radar (in drawer on mobile, icon button on sm+) -->
           <button
             type="button"
             onclick={() =>
               toast.info(
                 t('gps_radar_signal_active_high_precision_3m'),
               )}
-            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center active:scale-95 transition-all"
+            class="hidden sm:inline-flex w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 items-center justify-center active:scale-95 transition-all shrink-0 cursor-pointer"
             title="GPS"
           >
             <Compass class="w-4 h-4 text-[#5B4DFF]" />
           </button>
 
+          <!-- Language Switcher (compact on xs+) -->
+          <div class="hidden xs:inline-flex shrink-0">
+            <LanguageSwitcher variant="compact" />
+          </div>
+
+          <!-- Rider Profile Avatar -->
           <a
             href="/rider/profile"
-            class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all"
+            class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
             title={t("profile")}
           >
             {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
@@ -886,12 +916,12 @@
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav
-        class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-2 pt-1.5 pb-0.5 flex flex-col select-none"
+        class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 sm:px-3 pt-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex flex-col select-none"
       >
-        <div class="flex items-center justify-around">
+        <div class="flex items-center justify-around w-full">
           <a
             href="/rider"
-            class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive(
+            class="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/rider',
             )
               ? 'text-[#5B4DFF]'
@@ -902,14 +932,14 @@
                 ? 'stroke-[2.5]'
                 : 'stroke-[1.75]'}"
             />
-            <span class="text-[10px] font-bold mt-1 tracking-tight"
+            <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
               >{t("active_runs")}</span
             >
           </a>
 
           <a
             href="/rider/earnings"
-            class="relative flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive(
+            class="relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/rider/earnings',
             )
               ? 'text-[#5B4DFF]'
@@ -920,14 +950,14 @@
                 ? 'stroke-[2.5]'
                 : 'stroke-[1.75]'}"
             />
-            <span class="text-[10px] font-bold mt-1 tracking-tight"
-              >{t("earnings_and_accounts")}</span
+            <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
+              >{i18n.isBangla ? 'উপার্জন' : t('earnings')}</span
             >
           </a>
 
           <a
             href="/rider/profile"
-            class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {isActive(
+            class="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {isActive(
               '/rider/profile',
             )
               ? 'text-[#5B4DFF]'
@@ -938,7 +968,7 @@
                 ? 'stroke-[2.5]'
                 : 'stroke-[1.75]'}"
             />
-            <span class="text-[10px] font-bold mt-1 tracking-tight"
+            <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
               >{t("profile")}</span
             >
           </a>
@@ -946,12 +976,12 @@
           <button
             type="button"
             onclick={() => (mobileMenuOpen = true)}
-            class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {mobileMenuOpen
+            class="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all {mobileMenuOpen
               ? 'text-[#5B4DFF]'
-              : 'text-slate-500 hover:text-slate-800'}"
+              : 'text-slate-500 hover:text-slate-800'} cursor-pointer"
           >
             <MenuIcon class="w-5 h-5 stroke-[1.75]" />
-            <span class="text-[10px] font-bold mt-1 tracking-tight"
+            <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
               >{t('more')}</span
             >
           </button>

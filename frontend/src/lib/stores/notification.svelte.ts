@@ -130,7 +130,8 @@ class NotificationStore {
 
 		this.intentionalClose = false;
 		const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-		const url = `${proto}://${window.location.host}/api/v1/notifications/ws?token=${auth.token}`;
+		const host = window.location.port === '3000' ? `${window.location.hostname}:8000` : window.location.host;
+		const url = `${proto}://${host}/api/v1/notifications/ws?token=${auth.token}`;
 
 		try {
 			this.ws = new WebSocket(url);

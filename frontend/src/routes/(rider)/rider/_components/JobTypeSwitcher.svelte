@@ -26,11 +26,11 @@
 	<!-- ═══════════════════════════════════════════════════════════════ -->
 	<!-- 2.5 JOB TYPE SWITCHER (Food Delivery vs Parcel / Express Pickup) -->
 	<!-- ═══════════════════════════════════════════════════════════════ -->
-	<div class="flex items-center gap-2 flex-wrap">
+	<div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none sm:flex-wrap">
 		<button
 			type="button"
 			onclick={() => (jobTab = 'food')}
-			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'food'
+			class="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'food'
 				? 'bg-[#5B4DFF] text-white shadow-sm'
 				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
 		>
@@ -40,7 +40,7 @@
 		<button
 			type="button"
 			onclick={() => (jobTab = 'parcel')}
-			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'parcel'
+			class="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {jobTab === 'parcel'
 				? 'bg-emerald-600 text-white shadow-sm'
 				: 'bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-50'}"
 		>
@@ -49,7 +49,7 @@
 		</button>
 		<a
 			href="/rider/rides"
-			class="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {activeRide
+			class="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer {activeRide
 				? 'bg-indigo-50 border border-indigo-400 text-indigo-700 shadow-xs'
 				: availableRidesCount > 0
 				? 'bg-amber-50 border border-amber-300 text-amber-800 shadow-xs'

@@ -337,6 +337,8 @@ services:
       VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: x-forwarded-host
+      BACKEND_INTERNAL_URL: http://backend:8000
+      SEAWEEDFS_INTERNAL_URL: http://seaweedfs:8333
     ports:
       - "3000:3000"
     healthcheck:

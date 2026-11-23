@@ -1,6 +1,76 @@
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 
+const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || (process.env.NODE_ENV === 'production' ? 'http://backend:8000' : 'http://localhost:8000');
+const SEAWEEDFS_URL = process.env.SEAWEEDFS_INTERNAL_URL || (process.env.NODE_ENV === 'production' ? 'http://seaweedfs:8333' : 'http://localhost:9000');
+
 export const handle: Handle = async ({ event, resolve }) => {
+	const pathname = event.url.pathname;
+
+	// Proxy /api/* to the backend server (for direct access on port 3000 or SSR calls)
+	if (pathname.startsWith('/api/')) {
+		// WebSocket upgrade requests cannot be handled by standard fetch proxy
+		if (pathname.includes('/ws') || event.request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
+			return new Response('WebSocket upgrade required - connect to backend directly', { status: 426 });
+		}
+
+		const targetUrl = `${BACKEND_URL}${pathname}${event.url.search}`;
+		const reqHeaders = new Headers(event.request.headers);
+		reqHeaders.delete('host');
+		reqHeaders.delete('upgrade');
+		reqHeaders.delete('connection');
+
+		try {
+			const hasBody = event.request.method !== 'GET' && event.request.method !== 'HEAD';
+			const body = hasBody ? await event.request.arrayBuffer() : undefined;
+
+			const backendRes = await fetch(targetUrl, {
+				method: event.request.method,
+				headers: reqHeaders,
+				body,
+				// @ts-ignore
+				duplex: 'half'
+			});
+
+			const resHeaders = new Headers(backendRes.headers);
+			resHeaders.delete('content-encoding');
+			resHeaders.delete('content-length');
+
+			return new Response(backendRes.body, {
+				status: backendRes.status,
+				statusText: backendRes.statusText,
+				headers: resHeaders
+			});
+		} catch (err) {
+			console.error('Proxy to backend failed:', err);
+			return new Response(JSON.stringify({ success: false, message: 'Backend proxy error' }), {
+				status: 502,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
+	}
+
+	// Proxy /media/* to SeaweedFS (for images/media on port 3000)
+	if (pathname.startsWith('/media/')) {
+		const mediaPath = pathname.replace(/^\/media\//, '/kazi-media/');
+		const seaweedUrl = `${SEAWEEDFS_URL}${mediaPath}${event.url.search}`;
+		try {
+			const seaweedRes = await fetch(seaweedUrl, {
+				method: event.request.method,
+				headers: event.request.headers
+			});
+			const resHeaders = new Headers(seaweedRes.headers);
+			resHeaders.delete('content-encoding');
+			resHeaders.delete('content-length');
+			return new Response(seaweedRes.body, {
+				status: seaweedRes.status,
+				statusText: seaweedRes.statusText,
+				headers: resHeaders
+			});
+		} catch (err) {
+			return new Response('Not found', { status: 404 });
+		}
+	}
+
 	const hasSessionCookie = event.cookies.get('kazi_auth') === '1';
 	const role = event.cookies.get('kazi_role') || null;
 

@@ -19,7 +19,7 @@ class WebSocketStore {
 		this.disconnect();
 
 		const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-		const host = window.location.host;
+		const host = window.location.port === '3000' ? `${window.location.hostname}:8000` : window.location.host;
 		let path = `/api/v1/ws`;
 		if (orderId) path += `?order_id=${orderId}`;
 		if (auth.token) path += `${orderId ? '&' : '?'}token=${auth.token}`;
