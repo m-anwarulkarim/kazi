@@ -215,13 +215,6 @@
       badge: "ROAS",
     },
     {
-      title: t('ai_copilot'),
-      href: "/merchant/ai-copilot",
-      feature: "copilot" as Feature,
-      icon: Sparkles,
-      badge: "AI",
-    },
-    {
       title: t('payouts'),
       href: "/merchant/payouts",
       feature: "payouts" as Feature,

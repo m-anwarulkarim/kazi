@@ -34,8 +34,7 @@
 		QrCode,
 		Copy,
 		Check,
-		Maximize2,
-		X
+		ScanLine
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -253,10 +252,9 @@
 		order ? ['PLACED', 'ACCEPTED_BY_RESTAURANT'].includes(order.status) : false
 	);
 
-	// Delivery Security QR & OTP
+	// Delivery Security QR & OTP (Tap to reveal code like Ride)
 	let qrCanvas = $state<HTMLCanvasElement | null>(null);
-	let qrModalCanvas = $state<HTMLCanvasElement | null>(null);
-	let showQrModal = $state(false);
+	let showOtpCode = $state(false);
 	let otpCopied = $state(false);
 
 	function copyOtp() {
@@ -276,26 +274,12 @@
 		const otp = order?.delivery_otp;
 		if (otp && qrCanvas) {
 			QRCode.toCanvas(qrCanvas, `KAZI-PIN:${otp}`, {
-				width: 140,
+				width: 150,
 				margin: 1,
 				color: { dark: '#04110D', light: '#ffffff' },
 				errorCorrectionLevel: 'H'
 			}).catch((err) => {
 				console.error('Failed to generate order QR code:', err);
-			});
-		}
-	});
-
-	$effect(() => {
-		const otp = order?.delivery_otp;
-		if (showQrModal && otp && qrModalCanvas) {
-			QRCode.toCanvas(qrModalCanvas, `KAZI-PIN:${otp}`, {
-				width: 260,
-				margin: 2,
-				color: { dark: '#04110D', light: '#ffffff' },
-				errorCorrectionLevel: 'H'
-			}).catch((err) => {
-				console.error('Failed to generate modal QR code:', err);
 			});
 		}
 	});
@@ -716,89 +700,81 @@
 					</div>
 				{/if}
 
-				<div class="p-5 sm:p-6 bg-gradient-to-br from-amber-50/90 via-amber-100/40 to-orange-50/70 border-b border-amber-200/90 dark:from-amber-950/30 dark:via-amber-900/10 dark:to-orange-950/20 dark:border-amber-900/40">
-					<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5">
-						<div class="flex items-start gap-3.5">
+				<!-- Safety Delivery Security QR — Tap to reveal OTP code (Matches Ride style) -->
+				<div class="p-6 bg-amber-50/80 dark:bg-amber-950/20 border-b border-amber-200/80 dark:border-amber-900/40">
+					<div class="flex flex-col sm:flex-row items-center justify-between gap-6">
+						<div class="flex items-start gap-4">
 							<div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 mt-0.5">
-								<KeyRound class="w-6 h-6" />
+								<ScanLine class="w-6 h-6" />
 							</div>
-							<div class="space-y-1.5">
+							<div class="space-y-1">
 								<div class="flex items-center gap-2 flex-wrap">
-									<h3 class="text-sm font-black text-amber-950 dark:text-amber-100 uppercase tracking-wide">
+									<h3 class="text-sm font-bold text-amber-950 dark:text-amber-100 uppercase tracking-wide">
 										{t('customer_delivery_security_otp')}
 									</h3>
-									<span class="px-2 py-0.5 text-[10px] font-black bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 rounded-full uppercase tracking-wider">
+									<span class="px-2 py-0.5 text-[10px] font-bold bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 rounded-full">
 										{t('required')}
 									</span>
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-full border border-emerald-300/60">
-										<QrCode class="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-										<span>{i18n.isBangla ? 'QR কোড স্ক্যান' : 'QR Scan Ready'}</span>
-									</span>
 								</div>
-								<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-lg">
+								<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-md">
 									{i18n.isBangla
-										? 'রাইডার পৌঁছালে এই QR কোডটি স্ক্যান করান অথবা ৪-সংখ্যার ওটিপি কোডটি বলুন। এটি যাচাই ছাড়া খাবার হস্তান্তর নিশ্চিত হবে না।'
-										: 'Share this 4-digit OTP or let your rider scan the QR code upon delivery to verify and complete the handover.'}
+										? 'রাইডারকে QR কোডটি স্ক্যান করান অথবা কিউআর কোডে ট্যাপ করে ওটিপি কোড দেখে বলুন।'
+										: 'Let the rider scan the QR code, or tap the QR to reveal and share the OTP code.'}
 								</p>
-								<div class="flex items-center gap-2 pt-1 flex-wrap">
-									<button
-										type="button"
-										onclick={copyOtp}
-										class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-200/80 hover:bg-amber-300/90 text-amber-950 transition-colors border border-amber-300 cursor-pointer shadow-xs active:scale-95"
-										title="Copy OTP"
-									>
-										{#if otpCopied}
-											<Check class="w-3.5 h-3.5 text-emerald-700" />
-											<span class="text-emerald-800">{i18n.isBangla ? 'কপি হয়েছে!' : 'Copied!'}</span>
-										{:else}
-											<Copy class="w-3.5 h-3.5 text-amber-800" />
-											<span>{i18n.isBangla ? 'OTP কপি করুন' : 'Copy OTP'}</span>
-										{/if}
-									</button>
-									<button
-										type="button"
-										onclick={() => (showQrModal = true)}
-										class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors border border-amber-300/80 dark:border-slate-700 cursor-pointer shadow-xs active:scale-95"
-									>
-										<Maximize2 class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-										<span>{i18n.isBangla ? 'QR বড় করে দেখান' : 'Full Screen QR'}</span>
-									</button>
-								</div>
+								<p class="text-[11px] text-amber-700/80 dark:text-amber-300/70 font-medium">
+									{showOtpCode
+										? (i18n.isBangla ? '✓ ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : '✓ OTP code revealed (tap QR to hide)')
+										: (i18n.isBangla ? '👉 ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : '👉 Tap QR code to reveal OTP')}
+								</p>
 							</div>
 						</div>
 
-						<!-- QR Code + OTP Interactive Display Card -->
-						<div class="flex items-center gap-3.5 bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border-2 border-amber-400/90 shadow-md shadow-amber-500/10 shrink-0 self-start lg:self-auto">
-							<!-- Scannable QR Code Canvas -->
+						<!-- QR Canvas — tap to reveal OTP code -->
+						<div class="flex flex-col items-center shrink-0">
 							<button
 								type="button"
-								onclick={() => (showQrModal = true)}
-								class="group relative bg-white p-1.5 rounded-xl border border-slate-200/90 hover:border-amber-500 transition-all cursor-pointer shadow-xs shrink-0"
-								title={i18n.isBangla ? 'QR বড় করে দেখতে ক্লিক করুন' : 'Click to enlarge QR'}
+								class="rounded-2xl overflow-hidden shadow-md border-2 border-amber-300 dark:border-amber-800/60 bg-white cursor-pointer transition-transform active:scale-95 relative group"
+								onclick={() => (showOtpCode = !showOtpCode)}
+								title={showOtpCode ? (i18n.isBangla ? 'কোড লুকাতে ট্যাপ করুন' : 'Tap to hide code') : (i18n.isBangla ? 'কোড দেখতে ট্যাপ করুন' : 'Tap to reveal code')}
+								aria-label="Toggle OTP reveal"
 							>
-								<canvas bind:this={qrCanvas} class="w-[84px] h-[84px] rounded-lg block"></canvas>
-								<div class="absolute inset-0 bg-slate-950/60 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-black gap-1">
-									<Maximize2 class="w-4 h-4 text-amber-300" />
-									<span>{i18n.isBangla ? 'বড় করুন' : 'Zoom'}</span>
-								</div>
+								<canvas
+									bind:this={qrCanvas}
+									class="block"
+									style="width:150px;height:150px;"
+								></canvas>
+								{#if !showOtpCode}
+									<div class="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors flex items-end justify-center pb-2 pointer-events-none">
+										<span class="bg-amber-950/85 text-amber-100 text-[10px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-xs flex items-center gap-1 shadow-sm">
+											<KeyRound class="w-3 h-3 text-amber-300" />
+											{t('tap_to_reveal_code')}
+										</span>
+									</div>
+								{/if}
 							</button>
 
-							<!-- OTP Numeric Display -->
-							<div class="flex flex-col justify-center pr-1 sm:pr-3 min-w-[120px]">
-								<div class="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-									<QrCode class="w-3.5 h-3.5 text-amber-500" />
-									<span>OTP Code</span>
+							<!-- Revealed OTP Code -->
+							{#if showOtpCode && order.delivery_otp}
+								<div class="flex items-center gap-2 mt-2 bg-white dark:bg-slate-900 px-4 py-2 rounded-xl border-2 border-amber-400 shadow-sm animate-in fade-in zoom-in-95 duration-150">
+									<span class="text-xs font-semibold text-slate-500 uppercase">OTP:</span>
+									<span class="font-mono font-black text-2xl tracking-[0.25em] text-amber-600 dark:text-amber-400" data-testid="delivery-otp-display">
+										{order.delivery_otp}
+									</span>
+									<button
+										type="button"
+										onclick={copyOtp}
+										class="w-8 h-8 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 flex items-center justify-center cursor-pointer transition-colors shrink-0 ml-1"
+										title="Copy OTP"
+										aria-label="Copy OTP"
+									>
+										{#if otpCopied}
+											<Check class="w-4 h-4 text-emerald-600" />
+										{:else}
+											<Copy class="w-4 h-4" />
+										{/if}
+									</button>
 								</div>
-								<span
-									class="text-3xl sm:text-4xl font-black font-mono tracking-widest text-amber-600 dark:text-amber-400 mt-0.5"
-									data-testid="delivery-otp-display"
-								>
-									{order.delivery_otp || '----'}
-								</span>
-								<span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">
-									{i18n.isBangla ? 'স্ক্যান বা ওটিপি প্রদান করুন' : 'Scan QR or tell OTP'}
-								</span>
-							</div>
+							{/if}
 						</div>
 					</div>
 				</div>
@@ -1092,76 +1068,6 @@
 					onActionCompleted={() => fetchOrderDetails(true)}
 					onCancelWholeOrder={canCancel ? handleCancelOrder : undefined}
 				/>
-			{/if}
-
-			<!-- Enlarged QR Code Modal -->
-			{#if showQrModal}
-				<div
-					class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
-					onclick={(e) => { if (e.target === e.currentTarget) showQrModal = false; }}
-					onkeydown={(e) => { if (e.key === 'Escape') showQrModal = false; }}
-					role="dialog"
-					aria-modal="true"
-					tabindex="-1"
-				>
-					<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-						<div class="flex items-center justify-between">
-							<div class="flex items-center gap-2">
-								<QrCode class="w-5 h-5 text-amber-500" />
-								<h3 class="font-black text-slate-900 dark:text-white text-base">
-									{i18n.isBangla ? 'ডেলিভারি ভেরিফিকেশন QR' : 'Delivery Security QR'}
-								</h3>
-							</div>
-							<button
-								type="button"
-								onclick={() => (showQrModal = false)}
-								class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 cursor-pointer"
-							>
-								<X class="w-4 h-4" />
-							</button>
-						</div>
-
-						<p class="text-xs text-slate-600 dark:text-slate-400">
-							{i18n.isBangla
-								? 'রাইডারকে এই QR কোডটি সরাসরি স্ক্যান করতে বলুন অথবা নিচে দেওয়া ৪-সংখ্যার ওটিপি কোডটি বলুন।'
-								: 'Hold this QR code up for your rider to scan, or share the 4-digit OTP below.'}
-						</p>
-
-						<div class="p-3 bg-white rounded-2xl shadow-sm border border-slate-200 inline-block mx-auto">
-							<canvas bind:this={qrModalCanvas} class="w-[200px] h-[200px] mx-auto rounded-lg block"></canvas>
-						</div>
-
-						<div class="bg-amber-50 dark:bg-amber-950/30 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/50 flex items-center justify-between">
-							<div class="text-left">
-								<p class="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Delivery Security OTP</p>
-								<p class="text-2xl font-black font-mono tracking-widest text-amber-600 dark:text-amber-400">
-									{order.delivery_otp || '----'}
-								</p>
-							</div>
-							<button
-								type="button"
-								onclick={copyOtp}
-								class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
-							>
-								{#if otpCopied}
-									<Check class="w-3.5 h-3.5" />
-									<span>{i18n.isBangla ? 'কপি হয়েছে' : 'Copied'}</span>
-								{:else}
-									<Copy class="w-3.5 h-3.5" />
-									<span>{i18n.isBangla ? 'কপি' : 'Copy'}</span>
-								{/if}
-							</button>
-						</div>
-
-						<Button
-							variant="outline"
-							class="w-full rounded-xl text-xs font-bold"
-							onclick={() => (showQrModal = false)}
-						>
-							{i18n.isBangla ? 'বন্ধ করুন' : 'Close'}
-						</Button>
-					</div>
-				</div>
 			{/if}
 		{/if}
 	</div>

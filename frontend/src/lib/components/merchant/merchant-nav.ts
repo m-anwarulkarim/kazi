@@ -101,14 +101,6 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			sectionLabel: t('marketing')
 		},
 		{
-			title: t('ai_copilot'),
-			href: '/merchant/ai-copilot',
-			icon: Sparkles,
-			feature: 'copilot',
-			badge: 'AI',
-			badgeType: 'ai'
-		},
-		{
 			title: t('promotions_offers'),
 			href: '/merchant/promotions',
 			icon: Tag,
