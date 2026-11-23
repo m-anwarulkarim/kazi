@@ -73,9 +73,10 @@ export const CANCEL_REASONS = [
 	'অন্য যানবাহন পেয়েছি'
 ];
 
-/** @deprecated kept for existing callers; delegates to the shared, country-agnostic validator. */
+/** Checks whether coordinates fall within Bangladesh's geographic boundary (~20.5°N - 26.65°N, 88.0°E - 92.7°E). */
 export function isInsideBangladesh(lat?: number | null, lng?: number | null): boolean {
-	return isValidCoordinate(lat, lng);
+	if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+	return lat >= 20.5 && lat <= 26.65 && lng >= 88.0 && lng <= 92.7;
 }
 
 

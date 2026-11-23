@@ -344,13 +344,13 @@ class LocationStore {
 		// where they are — otherwise omit it entirely so results aren't biased toward anywhere.
 		const biasBbox = this.locationDetected
 			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
-			: '';
+			: '&bbox=88.0,20.5,92.7,26.65';
 		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8${biasBbox}${near}`;
 		const nominatimViewbox = this.locationDetected
 			? `&viewbox=${this.lng - 5},${this.lat + 5},${this.lng + 5},${this.lat - 5}&bounded=0`
-			: '';
+			: '&viewbox=88.0,26.65,92.7,20.5&bounded=0';
 		const nominatimUrl =
-			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&dedupe=1` +
+			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=bd&limit=8&dedupe=1` +
 			`&q=${encodeURIComponent(q)}${nominatimViewbox}`;
 
 		const [photon, nominatim] = await Promise.allSettled([
@@ -378,9 +378,10 @@ class LocationStore {
 			throw new Error('place search unavailable');
 		}
 
-		// Drop near-duplicates (same name within ~300 m).
+		// Drop near-duplicates (same name within ~300 m) and restrict strictly to Bangladesh bounds.
 		const unique: PlaceSuggestion[] = [];
 		for (const r of results) {
+			if (r.lat < 20.5 || r.lat > 26.65 || r.lng < 88.0 || r.lng > 92.7) continue;
 			const dup = unique.some(
 				(u) =>
 					u.title.toLowerCase() === r.title.toLowerCase() &&

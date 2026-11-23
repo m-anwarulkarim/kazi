@@ -179,7 +179,7 @@
 
 		<!-- Right: Utility Icons + Get App / AI Pill + Sign In Button + Location + Theme + Language -->
 		<div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-			<!-- Search Trigger (Ctrl K) -->
+			<!-- Search Trigger (Ctrl K - Desktop/Tablet) -->
 			<button
 				type="button"
 				onclick={() => {
@@ -188,7 +188,7 @@
 				}}
 				title="{t('search')} (Ctrl+K)"
 				aria-label={t('search')}
-				class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+				class="hidden sm:inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
 				<Search class="w-4 h-4" />
 			</button>
@@ -418,6 +418,19 @@
 					</div>
 				</div>
 				<span class="text-[11px] font-bold text-[#5B4DFF] dark:text-[#00EB79] shrink-0">{t('change')}</span>
+			</button>
+
+			<!-- Search Trigger in Mobile Drawer -->
+			<button
+				type="button"
+				onclick={() => {
+					closeAll();
+					searchModal.open();
+				}}
+				class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10 flex items-center gap-2.5 text-left text-xs font-semibold text-slate-700 dark:text-white/80 cursor-pointer transition-colors"
+			>
+				<Search class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+				<span>{t('search')}...</span>
 			</button>
 
 			<!-- Core Services -->

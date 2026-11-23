@@ -24,8 +24,12 @@
     X,
     Sparkles,
     Loader2,
+    Mic,
+    MicOff,
   } from "lucide-svelte";
   import type { Merchant, Product } from "$lib/types";
+  import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
+  import { voiceAI } from "$lib/stores/voice-ai.svelte";
 
   interface NLPIntent {
     cuisine?: string;
@@ -204,6 +208,44 @@
     }
   }
 
+  let isListening = $state(false);
+  let speechSession: SpeechSession | null = null;
+
+  async function toggleVoice() {
+    if (isListening) {
+      speechSession?.stop();
+      isListening = false;
+      return;
+    }
+    try {
+      voiceAI.stopWakeWordListening();
+      voiceAI.stopListening();
+    } catch {}
+
+    isListening = true;
+    toast.info(i18n.isBangla ? 'খাবার বা রেস্তোরাঁর নাম বলুন...' : 'Speak food or restaurant name...');
+    speechSession = await startSpeech({
+      lang: i18n.isBangla ? 'bn-BD' : 'en-US',
+      onPartial: (text) => {
+        query = text;
+      },
+      onFinal: (text) => {
+        isListening = false;
+        query = text;
+        toast.success(i18n.isBangla ? `"${text}" খোঁজা হচ্ছে!` : `Searching "${text}"!`);
+        performSearch();
+      },
+      onError: (code, detail) => {
+        isListening = false;
+        toast.error(speechErrorMessage(code, i18n.isBangla, detail));
+      },
+      onEnd: () => {
+        isListening = false;
+        speechSession = null;
+      }
+    });
+  }
+
   onMount(initFromUrl);
 
   $effect(() => {
@@ -262,28 +304,45 @@
           placeholder={i18n.isBangla
             ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
             : "Biryani, burger, pizza, or healthy food..."}
-          class="w-full pl-10 pr-10 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
+          class="w-full pl-10 pr-20 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
         />
-        {#if query}
-          <button
-            type="button"
-            onclick={() => {
-              query = "";
-              merchants = [];
-              products = [];
-              searched = false;
-              aiExplanation = "";
-              aiIntent = null;
-            }}
-            class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-          >
-            <X class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-          </button>
-        {/if}
+        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+          {#if query}
+            <button
+              type="button"
+              onclick={() => {
+                query = "";
+                merchants = [];
+                products = [];
+                searched = false;
+                aiExplanation = "";
+                aiIntent = null;
+              }}
+              class="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+            >
+              <X class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+            </button>
+          {/if}
+          {#if isSpeechSupported()}
+            <button
+              type="button"
+              onclick={toggleVoice}
+              title={isListening ? (i18n.isBangla ? 'শোনা বন্ধ করুন' : 'Stop voice') : (i18n.isBangla ? 'ভয়েস সার্চ (যেমন: কাচ্চি)' : 'Voice search')}
+              aria-label="Voice search"
+              class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
+            >
+              {#if isListening}
+                <MicOff class="w-4 h-4" />
+              {:else}
+                <Mic class="w-4 h-4" />
+              {/if}
+            </button>
+          {/if}
+        </div>
       </div>
       <Button
         type="submit"
-        class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs cursor-pointer"
+        class="bg-[#00EB79] hover:bg-emerald-600 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs cursor-pointer"
       >
         {i18n.isBangla ? "সার্চ করুন" : "Search"}
       </Button>

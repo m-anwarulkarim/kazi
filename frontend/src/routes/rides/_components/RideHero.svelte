@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { ArrowUpRight, Car, Loader2, MapPin, Search } from "lucide-svelte";
+  import { ArrowUpRight, Car, Loader2, MapPin, Mic, MicOff, Search } from "lucide-svelte";
   import { DHAKA_PRESETS, statusBadgeText } from "../_lib/ride-data";
   import type { RideTrip, LocationSuggestion } from "../_lib/types";
+  import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
+  import { toast } from "svelte-sonner";
 
   interface Props {
     activeRide: RideTrip | null;
@@ -33,6 +35,42 @@
     selectHeroSuggestion,
     showHeroSuggestions = $bindable(),
   }: Props = $props();
+
+  let isListeningHero = $state(false);
+  let heroVoiceSession: SpeechSession | null = null;
+
+  async function toggleHeroVoice() {
+    if (isListeningHero) {
+      heroVoiceSession?.stop();
+      isListeningHero = false;
+      return;
+    }
+    isListeningHero = true;
+    toast.info(isBn ? 'গন্তব্যের নাম বলুন...' : 'Speak your destination...');
+    heroVoiceSession = await startSpeech({
+      lang: isBn ? 'bn-BD' : 'en-US',
+      onPartial: (text) => {
+        heroSearchQuery = text;
+        showHeroSuggestions = true;
+        handleHeroSearchInput(text);
+      },
+      onFinal: (text) => {
+        isListeningHero = false;
+        heroSearchQuery = text;
+        showHeroSuggestions = true;
+        handleHeroSearchInput(text);
+        toast.success(isBn ? `"${text}" পেয়েছি!` : `Heard "${text}"!`);
+      },
+      onError: (code, detail) => {
+        isListeningHero = false;
+        toast.error(speechErrorMessage(code, isBn, detail));
+      },
+      onEnd: () => {
+        isListeningHero = false;
+        heroVoiceSession = null;
+      }
+    });
+  }
 
   function parseAddress(displayName: string): { title: string; subtitle: string } {
     if (!displayName) return { title: '', subtitle: '' };
@@ -103,13 +141,30 @@
 						data-keep-light
 						class="hero-search-input flex-1 bg-transparent border-0 outline-none text-base sm:text-lg font-semibold text-slate-900 placeholder:text-slate-400"
 					/>
-					<button
-						type="submit"
-						aria-label="Search destination"
-						class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-md"
-					>
-						<Search class="w-5 h-5 sm:w-5 sm:h-5" />
-					</button>
+					<div class="flex items-center gap-1.5 shrink-0">
+						{#if isSpeechSupported()}
+							<button
+								type="button"
+								onclick={toggleHeroVoice}
+								title={isListeningHero ? (isBn ? 'শোনা বন্ধ করুন' : 'Stop voice') : (isBn ? 'ভয়েস দিয়ে গন্তব্য খুঁজুন' : 'Search by voice')}
+								aria-label="Voice search destination"
+								class="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all shrink-0 cursor-pointer {isListeningHero ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700'}"
+							>
+								{#if isListeningHero}
+									<MicOff class="w-4.5 h-4.5" />
+								{:else}
+									<Mic class="w-4.5 h-4.5" />
+								{/if}
+							</button>
+						{/if}
+						<button
+							type="submit"
+							aria-label="Search destination"
+							class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#064E3B] hover:bg-[#00EB79] text-white hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-md"
+						>
+							<Search class="w-5 h-5 sm:w-5 sm:h-5" />
+						</button>
+					</div>
 				</form>
 
 				<!-- Instant Destination Suggestions Dropdown -->
@@ -217,16 +272,23 @@
 		background-color: #ffffff !important;
 		color: #0f172a !important;
 	}
+	:global(.hero-suggestion-dropdown button) {
+		background-color: #ffffff !important;
+		color: #0f172a !important;
+	}
+	:global(.hero-suggestion-dropdown button:hover) {
+		background-color: #ecfdf5 !important;
+	}
 	:global(.suggestion-main-text) {
 		color: #0f172a !important;
 		font-weight: 700 !important;
 	}
 	:global(.suggestion-sub-text) {
-		color: #475569 !important;
+		color: #334155 !important;
 		font-weight: 500 !important;
 	}
 	:global(.suggestion-header-text) {
-		color: #334155 !important;
+		color: #1e293b !important;
 		font-weight: 800 !important;
 	}
 	:global(.suggestion-badge-text) {
