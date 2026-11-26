@@ -175,6 +175,7 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 		CTAText        *string `json:"cta_text"`
 		CTALink        *string `json:"cta_link"`
 		Format         *string `json:"format"`
+		StylePreset    *string `json:"style_preset"`
 		StartsAt       *string `json:"starts_at"`
 		EndsAt         *string `json:"ends_at"`
 	}
@@ -289,9 +290,9 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 
 		// 3. ads
 		if err := tx.Exec(`
-			INSERT INTO ads (id, campaign_id, ad_set_id, merchant_id, name, status, format, headline, body, media_url, cta_text, cta_link, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, now(), now())`,
-			adID, id, adSetID, mid, name+" - Creative", format, headline, bodyText, req.MediaURL, ctaText, req.CTALink,
+			INSERT INTO ads (id, campaign_id, ad_set_id, merchant_id, name, status, format, headline, body, media_url, cta_text, cta_link, style_preset, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, now(), now())`,
+			adID, id, adSetID, mid, name+" - Creative", format, headline, bodyText, req.MediaURL, ctaText, req.CTALink, req.StylePreset,
 		).Error; err != nil {
 			return err
 		}

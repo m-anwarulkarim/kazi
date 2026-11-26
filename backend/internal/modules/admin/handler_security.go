@@ -67,6 +67,11 @@ func (h *AdminHandler) AddBlockedIP(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
+	// An admin must never be able to lock themselves out by blocking their own address.
+	if own := middleware.ExtractClientIP(r); own != "" && own == strings.TrimSpace(req.IPAddress) {
+		response.Error(w, http.StatusConflict, "You cannot block your own IP address")
+		return
+	}
 	if err := h.service.AddBlockedIP(r.Context(), &req, adminID); err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to block IP", err.Error())
 		return

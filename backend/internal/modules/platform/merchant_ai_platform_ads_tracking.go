@@ -118,7 +118,9 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 
 	type servedAd struct {
 		ID           uuid.UUID       `json:"id" gorm:"column:id"`
-		MerchantID   uuid.UUID       `json:"merchant_id" gorm:"column:merchant_id"`
+		AdSetID      *uuid.UUID      `json:"ad_set_id,omitempty" gorm:"column:ad_set_id"`
+		AdID         *uuid.UUID      `json:"ad_id,omitempty" gorm:"column:ad_id"`
+		MerchantID   *uuid.UUID      `json:"merchant_id,omitempty" gorm:"column:merchant_id"`
 		MerchantName string          `json:"merchant_name" gorm:"column:merchant_name"`
 		MerchantSlug string          `json:"merchant_slug" gorm:"column:merchant_slug"`
 		LogoURL      string          `json:"logo_url" gorm:"column:logo_url"`
@@ -127,8 +129,12 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		RatingCount  int64           `json:"rating_count" gorm:"column:rating_count"`
 		Name         string          `json:"name" gorm:"column:name"`
 		Type         string          `json:"type" gorm:"column:type"`
-		BidAmount    int64           `json:"bid_amount" gorm:"column:bid_amount"`
-		Headline     *string         `json:"headline,omitempty" gorm:"column:headline"`
+		BidAmount     int64           `json:"bid_amount" gorm:"column:bid_amount"`
+		Format        *string         `json:"format,omitempty" gorm:"column:format"`
+		StylePreset   *string         `json:"style_preset,omitempty" gorm:"column:style_preset"`
+		Placements    json.RawMessage `json:"placements,omitempty" gorm:"column:placements"`
+		CarouselCards json.RawMessage `json:"carousel_cards,omitempty" gorm:"column:carousel_cards"`
+		Headline      *string         `json:"headline,omitempty" gorm:"column:headline"`
 		Body         *string         `json:"body,omitempty" gorm:"column:body"`
 		MediaURL     *string         `json:"media_url,omitempty" gorm:"column:media_url"`
 		CTAText      *string         `json:"cta_text,omitempty" gorm:"column:cta_text"`
@@ -138,23 +144,24 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 
 	ads := []servedAd{}
 	q := h.db.WithContext(r.Context()).Table("ad_campaigns c").
-		Select(`c.id, c.merchant_id,
-			COALESCE(m.business_name, '') AS merchant_name,
+		Select(`c.id, ad.ad_set_id, ad.ad_id, c.merchant_id,
+			COALESCE(m.business_name, 'KAZI SuperApp') AS merchant_name,
 			COALESCE(m.slug, '') AS merchant_slug,
 			COALESCE(m.logo_url, '') AS logo_url,
-			COALESCE(m.banner_url, m.cover_image_url, '') AS banner_url,
+			COALESCE(m.cover_image_url, '') AS banner_url,
 			COALESCE(m.rating_avg, 0) AS rating_avg,
 			COALESCE(m.rating_count, 0) AS rating_count,
 			COALESCE(c.name, '') AS name,
 			COALESCE(c.type, 'sponsored_search') AS type,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
-			ad.headline, ad.body, ad.media_url, ad.cta_text, ad.cta_link,
+			ad.format, ad.style_preset, ad.placements, ad.carousel_cards, ad.headline, ad.body, ad.media_url, ad.cta_text, ad.cta_link,
 			c.targeting`).
-		Joins("JOIN merchants m ON m.id = c.merchant_id").
+		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id").
 		Joins(`LEFT JOIN LATERAL (
-			SELECT a.headline, a.body, a.media_url, a.cta_text, a.cta_link
+			SELECT a.id AS ad_id, a.ad_set_id, s.placements, a.format, a.style_preset, a.carousel_cards, a.headline, a.body, a.media_url, a.cta_text, a.cta_link
 			FROM ads a
-			WHERE a.campaign_id = c.id AND a.status = 'active'
+			LEFT JOIN ad_sets s ON s.id = a.ad_set_id
+			WHERE a.campaign_id = c.id AND a.status = 'active' AND (s.id IS NULL OR s.status = 'active')
 			ORDER BY a.created_at DESC LIMIT 1
 		) ad ON true`).
 		Where("c.status = 'active' AND (c.budget_total IS NULL OR c.budget_total = 0 OR c.spent_total < c.budget_total)").
@@ -205,22 +212,28 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	weekday := int(now.Weekday()) // 0=Sun..6=Sat
 
 	type outputAd struct {
-		ID           uuid.UUID `json:"id"`
-		MerchantID   uuid.UUID `json:"merchant_id"`
-		MerchantName string    `json:"merchant_name"`
-		MerchantSlug string    `json:"merchant_slug"`
-		LogoURL      string    `json:"logo_url"`
-		BannerURL    string    `json:"banner_url"`
-		RatingAvg    float64   `json:"rating_avg"`
-		RatingCount  int64     `json:"rating_count"`
-		Name         string    `json:"name"`
-		Type         string    `json:"type"`
-		BidAmount    int64     `json:"bid_amount"`
-		Headline     *string   `json:"headline,omitempty"`
-		Body         *string   `json:"body,omitempty"`
-		MediaURL     *string   `json:"media_url,omitempty"`
-		CTAText      *string   `json:"cta_text,omitempty"`
-		CTALink      *string   `json:"cta_link,omitempty"`
+		ID            uuid.UUID  `json:"id"`
+		AdSetID       *uuid.UUID `json:"ad_set_id,omitempty"`
+		AdID          *uuid.UUID `json:"ad_id,omitempty"`
+		MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
+		MerchantName  string     `json:"merchant_name"`
+		MerchantSlug  string     `json:"merchant_slug"`
+		LogoURL       string     `json:"logo_url"`
+		BannerURL     string     `json:"banner_url"`
+		RatingAvg     float64    `json:"rating_avg"`
+		RatingCount   int64      `json:"rating_count"`
+		Name          string     `json:"name"`
+		Type          string     `json:"type"`
+		BidAmount     int64      `json:"bid_amount"`
+		Format        *string    `json:"format,omitempty"`
+		StylePreset   *string    `json:"style_preset,omitempty"`
+		Placements    []string   `json:"placements,omitempty"`
+		CarouselCards json.RawMessage `json:"carousel_cards,omitempty"`
+		Headline      *string    `json:"headline,omitempty"`
+		Body          *string    `json:"body,omitempty"`
+		MediaURL      *string    `json:"media_url,omitempty"`
+		CTAText       *string    `json:"cta_text,omitempty"`
+		CTALink       *string    `json:"cta_link,omitempty"`
 	}
 
 	result := make([]outputAd, 0, limit)
@@ -259,23 +272,34 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		var placements []string
+		if len(a.Placements) > 0 && string(a.Placements) != "null" {
+			_ = json.Unmarshal(a.Placements, &placements)
+		}
+
 		result = append(result, outputAd{
-			ID:           a.ID,
-			MerchantID:   a.MerchantID,
-			MerchantName: a.MerchantName,
-			MerchantSlug: a.MerchantSlug,
-			LogoURL:      a.LogoURL,
-			BannerURL:    a.BannerURL,
-			RatingAvg:    a.RatingAvg,
-			RatingCount:  a.RatingCount,
-			Name:         a.Name,
-			Type:         a.Type,
-			BidAmount:    a.BidAmount,
-			Headline:     a.Headline,
-			Body:         a.Body,
-			MediaURL:     a.MediaURL,
-			CTAText:      a.CTAText,
-			CTALink:      a.CTALink,
+			ID:            a.ID,
+			AdSetID:       a.AdSetID,
+			AdID:          a.AdID,
+			MerchantID:    a.MerchantID,
+			MerchantName:  a.MerchantName,
+			MerchantSlug:  a.MerchantSlug,
+			LogoURL:       a.LogoURL,
+			BannerURL:     a.BannerURL,
+			RatingAvg:     a.RatingAvg,
+			RatingCount:   a.RatingCount,
+			Name:          a.Name,
+			Type:          a.Type,
+			BidAmount:     a.BidAmount,
+			Format:        a.Format,
+			StylePreset:   a.StylePreset,
+			Placements:    placements,
+			CarouselCards: a.CarouselCards,
+			Headline:      a.Headline,
+			Body:          a.Body,
+			MediaURL:      a.MediaURL,
+			CTAText:       a.CTAText,
+			CTALink:       a.CTALink,
 		})
 	}
 	response.Success(w, http.StatusOK, "Active ad campaigns", result)
@@ -304,11 +328,13 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 	}
 
 	var req struct {
-		EventType string `json:"event_type"`
-		Event     string `json:"event"`
-		Type      string `json:"type"`
-		Placement string `json:"placement"`
-		Count     int    `json:"count"`
+		EventType string     `json:"event_type"`
+		Event     string     `json:"event"`
+		Type      string     `json:"type"`
+		Placement string     `json:"placement"`
+		AdSetID   *uuid.UUID `json:"ad_set_id"`
+		AdID      *uuid.UUID `json:"ad_id"`
+		Count     int        `json:"count"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -394,11 +420,28 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 			perEventCost = camp.BidAmount
 		}
 
+		// Resolve ad_set_id & ad_id when not explicitly provided so Level-2 & Level-3 metrics stay accurate
+		adSetPtr := req.AdSetID
+		adPtr := req.AdID
+		if adPtr == nil || adSetPtr == nil {
+			var linked struct {
+				AdID    *uuid.UUID `gorm:"column:id"`
+				AdSetID *uuid.UUID `gorm:"column:ad_set_id"`
+			}
+			_ = tx.Table("ads").Select("id, ad_set_id").Where("campaign_id = ?", camp.ID).Order("created_at DESC").Limit(1).Scan(&linked).Error
+			if adPtr == nil && linked.AdID != nil {
+				adPtr = linked.AdID
+			}
+			if adSetPtr == nil && linked.AdSetID != nil {
+				adSetPtr = linked.AdSetID
+			}
+		}
+
 		for i := 0; i < count; i++ {
 			if err := tx.Exec(`
-				INSERT INTO ad_impressions (id, campaign_id, user_id, placement, clicked, converted, cost, created_at)
-				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, now())`,
-				camp.ID, userPtr, placement, clicked, converted, perEventCost,
+				INSERT INTO ad_impressions (id, campaign_id, ad_set_id, ad_id, user_id, placement, clicked, converted, cost, created_at)
+				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, now())`,
+				camp.ID, adSetPtr, adPtr, userPtr, placement, clicked, converted, perEventCost,
 			).Error; err != nil {
 				return err
 			}

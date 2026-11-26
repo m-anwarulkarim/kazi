@@ -131,7 +131,7 @@ func (s *AIService) HandleAdminNLBI(ctx context.Context, req AdminNLBIRequest) (
 		days = 7
 		if strings.Contains(q, "৩০") || strings.Contains(strings.ToLower(q), "30") || strings.Contains(q, "মাস") {
 			days = 30
-		} else if strings.Contains(q, "আজ") || strings.Contains(strings.ToLower(q), "today") {
+		} else if strings.Contains(q, "Today") || strings.Contains(strings.ToLower(q), "today") {
 			days = 1
 		}
 	}
@@ -150,9 +150,9 @@ func (s *AIService) HandleAdminNLBI(ctx context.Context, req AdminNLBIRequest) (
 Answer the admin's BI question in concise, executive Bengali (3-4 sentences max) strictly grounded ONLY in the verified live PostgreSQL database metrics below. Never invent numbers.
 
 Verified Live Platform Metrics (Last %d days):
-- Today's Orders: %d (Revenue: ৳%.0f)
+- Today's Orders: %d (Revenue: %.0f)
 - %d-Day Total Orders: %d | Completed: %d | Cancelled: %d (Cancel Rate: %.1f%%)
-- %d-Day Revenue: ৳%.0f | Avg Order Value: ৳%.0f
+- %d-Day Revenue: %.0f | Avg Order Value: %.0f
 - Users: %d total (+%d new)
 - Merchants: %d total (%d active)
 - Drivers: %d total (%d online right now)
@@ -209,10 +209,10 @@ Provide a clear answer + 1 concrete operational recommendation.`,
 		Columns:    cols,
 		Rows:       rows,
 		FollowUps: []string{
-			"গত ৭ দিনে কয়টি অর্ডার ক্যানসেল হয়েছে?",
-			"টপ ৫ মার্চেন্টের বিক্রি ও রেটিং দেখাও",
-			"রাইডার ফ্লিট ও অনলাইন স্ট্যাটাস কেমন?",
-			"গত ৩০ দিনের মোট রেভিনিউ ও গ্রোথ রিপোর্ট",
+			"How many orders were cancelled in the last 7 days?",
+			"Show top 5 merchants by sales and rating",
+			"How is the rider fleet and online status?",
+			"Last 30 days total revenue and growth report",
 		},
 		ModelUsed: modelUsed,
 		LatencyMs: latency,
@@ -308,20 +308,20 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 	lower := strings.ToLower(q)
 
 	switch {
-	case strings.Contains(lower, "মার্চেন্ট") || strings.Contains(lower, "রেস্তোরাঁ") || strings.Contains(lower, "merchant") || strings.Contains(lower, "টপ"):
+	case strings.Contains(lower, "মার্চেন্ট") || strings.Contains(lower, "restaurant") || strings.Contains(lower, "merchant") || strings.Contains(lower, "টপ"):
 		intent = "top_merchants"
 		sqlPreview = fmt.Sprintf("SELECT m.business_name, COUNT(o.id) AS orders, SUM(o.total_amount)/100.0 AS revenue_bdt, m.rating_avg\nFROM orders o JOIN merchants m ON m.id = o.merchant_id\nWHERE o.created_at >= NOW() - INTERVAL '%d days' AND o.status != 'cancelled'\nGROUP BY m.id ORDER BY revenue_bdt DESC LIMIT 5;", s.WindowDays)
-		cols = []string{"মার্চেন্ট নাম", "অর্ডার সংখ্যা", "মোট বিক্রি (BDT)", "রেটিং"}
+		cols = []string{"মার্চেন্ট নাম", "অর্ডার সংখ্যা", "Total বিক্রি (BDT)", "রেটিং"}
 		for _, m := range s.TopMerchants {
-			rows = append(rows, []string{m.Name, fmt.Sprintf("%d", m.Orders), fmt.Sprintf("৳%.0f", float64(m.RevenueRaw)/100.0), fmt.Sprintf("%.1f★", m.Rating)})
+			rows = append(rows, []string{m.Name, fmt.Sprintf("%d", m.Orders), fmt.Sprintf("%.0f", float64(m.RevenueRaw)/100.0), fmt.Sprintf("%.1f★", m.Rating)})
 		}
 		kpis = []BIKPICard{
-			{Label: "মোট মার্চেন্ট", Value: fmt.Sprintf("%d", s.TotalMerchants), Hint: fmt.Sprintf("%d সক্রিয়", s.ActiveMerchants)},
-			{Label: fmt.Sprintf("%d দিনের বিক্রি", s.WindowDays), Value: fmt.Sprintf("৳%.0f", s.RevenueWindowBDT)},
-			{Label: "গড় অর্ডার ভ্যালু", Value: fmt.Sprintf("৳%.0f", s.AvgOrderValBDT)},
+			{Label: "Total merchants", Value: fmt.Sprintf("%d", s.TotalMerchants), Hint: fmt.Sprintf("%d active", s.ActiveMerchants)},
+			{Label: fmt.Sprintf("%d day sales", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT)},
+			{Label: "Average order value", Value: fmt.Sprintf("%.0f", s.AvgOrderValBDT)},
 		}
 
-	case strings.Contains(lower, "রাইডার") || strings.Contains(lower, "ড্রাইভার") || strings.Contains(lower, "rider") || strings.Contains(lower, "fleet"):
+	case strings.Contains(lower, "rider") || strings.Contains(lower, "ড্রাইভার") || strings.Contains(lower, "rider") || strings.Contains(lower, "fleet"):
 		intent = "rider_fleet"
 		sqlPreview = "SELECT status, COUNT(*) AS driver_count FROM drivers GROUP BY status;"
 		cols = []string{"মেট্রিক", "মান", "অবস্থা"}
@@ -330,17 +330,17 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 			offline = 0
 		}
 		rows = [][]string{
-			{"অনলাইন রাইডার", fmt.Sprintf("%d", s.OnlineDrivers), "সক্রিয় ডিউটিতে"},
-			{"অফলাইন রাইডার", fmt.Sprintf("%d", offline), "ডিউটির বাইরে"},
-			{"মোট নিবন্ধিত রাইডার", fmt.Sprintf("%d", s.TotalDrivers), "প্ল্যাটফর্ম ফ্লিট"},
+			{"Online riders", fmt.Sprintf("%d", s.OnlineDrivers), "on active duty"},
+			{"Offline riders", fmt.Sprintf("%d", offline), "off duty"},
+			{"Total registered riders", fmt.Sprintf("%d", s.TotalDrivers), "Platform fleet"},
 		}
 		kpis = []BIKPICard{
-			{Label: "অনলাইন রাইডার", Value: fmt.Sprintf("%d", s.OnlineDrivers), Hint: "এই মুহূর্তে সক্রিয়"},
-			{Label: "মোট ফ্লিট", Value: fmt.Sprintf("%d", s.TotalDrivers)},
-			{Label: "আজকের অর্ডার", Value: fmt.Sprintf("%d", s.OrdersToday)},
+			{Label: "Online riders", Value: fmt.Sprintf("%d", s.OnlineDrivers), Hint: "Active right now"},
+			{Label: "Total fleet", Value: fmt.Sprintf("%d", s.TotalDrivers)},
+			{Label: "Today's orders", Value: fmt.Sprintf("%d", s.OrdersToday)},
 		}
 
-	case strings.Contains(lower, "ক্যানসেল") || strings.Contains(lower, "cancel") || strings.Contains(lower, "অর্ডার") || strings.Contains(lower, "order"):
+	case strings.Contains(lower, "ক্যানসেল") || strings.Contains(lower, "cancel") || strings.Contains(lower, "order") || strings.Contains(lower, "order"):
 		intent = "orders_cancellations"
 		sqlPreview = fmt.Sprintf("SELECT status, COUNT(*) AS order_count\nFROM orders\nWHERE created_at >= NOW() - INTERVAL '%d days'\nGROUP BY status ORDER BY order_count DESC;", s.WindowDays)
 		cols = []string{"অর্ডার স্ট্যাটাস", "অর্ডার সংখ্যা"}
@@ -349,15 +349,15 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 		}
 		if len(rows) == 0 {
 			rows = [][]string{
-				{"মোট অর্ডার", fmt.Sprintf("%d", s.OrdersWindow)},
-				{"সম্পন্ন (Completed)", fmt.Sprintf("%d", s.CompletedWindow)},
-				{"ক্যানসেল (Cancelled)", fmt.Sprintf("%d", s.CancelledWindow)},
+				{"Total order", fmt.Sprintf("%d", s.OrdersWindow)},
+				{"Completed", fmt.Sprintf("%d", s.CompletedWindow)},
+				{"Cancelled", fmt.Sprintf("%d", s.CancelledWindow)},
 			}
 		}
 		kpis = []BIKPICard{
-			{Label: fmt.Sprintf("%d দিনের অর্ডার", s.WindowDays), Value: fmt.Sprintf("%d", s.OrdersWindow)},
-			{Label: "ক্যানসেল অর্ডার", Value: fmt.Sprintf("%d", s.CancelledWindow), Hint: fmt.Sprintf("%.1f%% ক্যানসেল রেট", s.CancelRatePct)},
-			{Label: "মোট রেভিনিউ", Value: fmt.Sprintf("৳%.0f", s.RevenueWindowBDT)},
+			{Label: fmt.Sprintf("%d day orders", s.WindowDays), Value: fmt.Sprintf("%d", s.OrdersWindow)},
+			{Label: "Cancelled orders", Value: fmt.Sprintf("%d", s.CancelledWindow), Hint: fmt.Sprintf("%.1f%% cancel rate", s.CancelRatePct)},
+			{Label: "Total revenue", Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT)},
 		}
 
 	default:
@@ -365,17 +365,17 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 		sqlPreview = fmt.Sprintf("-- Read-Only Executive Snapshot (%d Days)\nSELECT COUNT(*) AS orders, SUM(total_amount)/100.0 AS revenue_bdt FROM orders WHERE created_at >= NOW() - INTERVAL '%d days';", s.WindowDays, s.WindowDays)
 		cols = []string{"প্ল্যাটফর্ম মেট্রিক", "বর্তমান মান"}
 		rows = [][]string{
-			{fmt.Sprintf("গত %d দিনের মোট অর্ডার", s.WindowDays), fmt.Sprintf("%dটি (ক্যানসেল: %d)", s.OrdersWindow, s.CancelledWindow)},
-			{fmt.Sprintf("গত %d দিনের মোট রেভিনিউ", s.WindowDays), fmt.Sprintf("৳%.0f", s.RevenueWindowBDT)},
-			{"মোট ইউজার / নতুন ইউজার", fmt.Sprintf("%d (+%d নতুন)", s.TotalUsers, s.NewUsersWindow)},
-			{"সক্রিয় মার্চেন্ট / রাইডার অনলাইন", fmt.Sprintf("%d মার্চেন্ট · %d রাইডার", s.ActiveMerchants, s.OnlineDrivers)},
-			{"ওপেন সাপোর্ট টিকেট / গড় রেটিং", fmt.Sprintf("%d টিকেট · %.2f★", s.OpenSupportTickets, s.AvgReviewRating)},
+			{fmt.Sprintf("Last %d day total orders", s.WindowDays), fmt.Sprintf("%d (cancelled: %d)", s.OrdersWindow, s.CancelledWindow)},
+			{fmt.Sprintf("Last %d day total revenue", s.WindowDays), fmt.Sprintf("%.0f", s.RevenueWindowBDT)},
+			{"Total users / new users", fmt.Sprintf("%d (+%d new)", s.TotalUsers, s.NewUsersWindow)},
+			{"Active merchants / online riders", fmt.Sprintf("%d merchant · %d rider", s.ActiveMerchants, s.OnlineDrivers)},
+			{"Open support tickets / avg rating", fmt.Sprintf("%d tickets · %.2f★", s.OpenSupportTickets, s.AvgReviewRating)},
 		}
 		kpis = []BIKPICard{
-			{Label: fmt.Sprintf("%d দিনের রেভিনিউ", s.WindowDays), Value: fmt.Sprintf("৳%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("আজ ৳%.0f", s.RevenueTodayBDT)},
-			{Label: "মোট অর্ডার", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% ক্যানসেল", s.CancelRatePct)},
-			{Label: "অনলাইন রাইডার", Value: fmt.Sprintf("%d / %d", s.OnlineDrivers, s.TotalDrivers)},
-			{Label: "ওপেন টিকেট", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f★ গড় রেটিং", s.AvgReviewRating)},
+			{Label: fmt.Sprintf("%d dayের revenue", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today %.0f", s.RevenueTodayBDT)},
+			{Label: "Total order", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% cancelled", s.CancelRatePct)},
+			{Label: "Online riders", Value: fmt.Sprintf("%d / %d", s.OnlineDrivers, s.TotalDrivers)},
+			{Label: "ওপেন tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f★ average Rating", s.AvgReviewRating)},
 		}
 	}
 
@@ -388,7 +388,7 @@ func formatTopMerchantsSummary(list []biMerchantRow) string {
 	}
 	parts := make([]string, 0, len(list))
 	for _, m := range list {
-		parts = append(parts, fmt.Sprintf("%s (%d orders, ৳%.0f)", m.Name, m.Orders, float64(m.RevenueRaw)/100.0))
+		parts = append(parts, fmt.Sprintf("%s (%d orders, %.0f)", m.Name, m.Orders, float64(m.RevenueRaw)/100.0))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -397,19 +397,19 @@ func buildFallbackBIAnswer(intent string, s platformBISnapshot) string {
 	switch intent {
 	case "top_merchants":
 		if len(s.TopMerchants) == 0 {
-			return fmt.Sprintf("গত %d দিনে কোনো মার্চেন্ট অর্ডার রেকর্ড পাওয়া যায়নি। বর্তমানে প্ল্যাটফর্মে মোট %dটি মার্চেন্ট (%dটি সক্রিয়) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
+			return fmt.Sprintf("Last %d dayে কোনো merchant order রেকর্ড not found। বর্তValueে platformে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
 		}
 		top := s.TopMerchants[0]
-		return fmt.Sprintf("গত %d দিনে শীর্ষ মার্চেন্ট হলো **%s** (%dটি অর্ডার, ৳%.0f বিক্রি)। মোট %dটি সক্রিয় মার্চেন্ট থেকে প্ল্যাটফর্মের মোট রেভিনিউ ৳%.0f। পরামর্শ: টপ মার্চেন্টদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
+		return fmt.Sprintf("Last %d dayে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে platformের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও orড়বে।",
 			s.WindowDays, top.Name, top.Orders, float64(top.RevenueRaw)/100.0, s.ActiveMerchants, s.RevenueWindowBDT)
 	case "rider_fleet":
-		return fmt.Sprintf("বর্তমানে মোট %d জন নিবন্ধিত রাইডারের মধ্যে **%d জন অনলাইন** আছেন এবং আজ %dটি অর্ডার এসেছে। পিক আওয়ারে সার্জ ইনসেন্টিভ চালু রাখলে অফলাইন রাইডারদের দ্রুত অনলাইনে আনা সম্ভব।",
+		return fmt.Sprintf("বর্তValueে Total %d জন নিবন্ধিত riderের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline ridersদের দ্রুত onlineে আনা সম্ভব।",
 			s.TotalDrivers, s.OnlineDrivers, s.OrdersToday)
 	case "orders_cancellations":
-		return fmt.Sprintf("গত %d দিনে মোট **%dটি অর্ডার** এসেছে, যার মধ্যে **%dটি সম্পন্ন** এবং **%dটি ক্যানসেল** হয়েছে (ক্যানসেল রেট: **%.1f%%**)। মোট রেভিনিউ ৳%.0f। ক্যানসেল কমাতে কিচেন প্রস্তুতির সময় ও রাইডার অ্যাসাইনমেন্ট মনিটর করুন।",
+		return fmt.Sprintf("Last %d dayে Total **%d order** এসেছে, যার মধ্যে **%d সম্পন্ন** and **%d cancelled** হয়েছে (cancel rate: **%.1f%%**)। Total revenue %.0f। cancelled কমাতে whatচেন Readyির সময় ও rider অ্যাসাইনমেন্ট মনিটর please।",
 			s.WindowDays, s.OrdersWindow, s.CompletedWindow, s.CancelledWindow, s.CancelRatePct, s.RevenueWindowBDT)
 	default:
-		return fmt.Sprintf("গত %d দিনের এক্সিকিউটিভ সারাংশ: মোট **%dটি অর্ডার** থেকে **৳%.0f রেভিনিউ** (গড় অর্ডার ৳%.0f, ক্যানসেল রেট %.1f%%)। প্ল্যাটফর্মে %d জন ইউজার, %dটি সক্রিয় মার্চেন্ট, %d জন অনলাইন রাইডার এবং %dটি ওপেন সাপোর্ট টিকেট রয়েছে।",
+		return fmt.Sprintf("Last %d dayের এক্সিwhatউভ সারাংশ: Total **%d order** থেকে **%.0f revenue** (average order %.0f, cancel rate %.1f%%)। platformে %d জন ইউজার, %d active merchant, %d জন Online riders and %d ওপেন সাপোর্ট tickets রয়েছে।",
 			s.WindowDays, s.OrdersWindow, s.RevenueWindowBDT, s.AvgOrderValBDT, s.CancelRatePct, s.TotalUsers, s.ActiveMerchants, s.OnlineDrivers, s.OpenSupportTickets)
 	}
 }
@@ -464,7 +464,7 @@ func (s *AIService) GenerateMarketingContent(ctx context.Context, req MarketingG
 	}
 	offer := strings.TrimSpace(req.OfferDetails)
 	if offer == "" {
-		offer = "৩০% ছাড় + ফ্রি ডেলিভারি"
+		offer = "30% discount + ফ্রি Delivery"
 	}
 
 	userPrompt := fmt.Sprintf("Channel: %s\nGoal: %s\nTarget Audience: %s\nTone: %s\nOffer Details: %s",
@@ -611,25 +611,25 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 		Variants: []MarketingCopyVariant{
 			{
 				VariantLabel: "ভ্যারিয়েন্ট A — ফ্ল্যাশ আর্জেন্সি",
-				Title:        "⚡ ঝড়ো অফার! প্রিয় খাবারে দারুণ ছাড়!",
-				Body:         fmt.Sprintf("ক্ষুধা লেগেছে? এখনই KAZI-তে অর্ডার করে উপভোগ করুন %s — অফারটি সীমিত সময়ের জন্য!", offer),
-				CTA:          "এখনই অর্ডার করুন",
+				Title:        "⚡ ঝড়ো offer! প্রিয় foodে দারুণ discount!",
+				Body:         fmt.Sprintf("ক্ষুধা লেগেছে? এখনই KAZI-তে order করে উপভোগ please %s — offer সীমিত সময়ের for!", offer),
+				CTA:          "এখনই order please",
 				PromoCode:    "KAZI30",
 				BestSendTime: "সন্ধ্যা ৭:১৫ টা (ডিনার পিক)",
 			},
 			{
 				VariantLabel: "ভ্যারিয়েন্ট B — আবেগী ও বন্ধুত্বপূর্ণ",
-				Title:        "🍲 আজ রান্না থাক, গরম খাবার আসছে দরজায়!",
-				Body:         fmt.Sprintf("পরিবার বা বন্ধুদের সাথে আড্ডা জমুক পছন্দের খাবারে। সাথে পাচ্ছেন %s!", offer),
+				Title:        "🍲 Today রান্না থাক, গরম food আসছে দরজায়!",
+				Body:         fmt.Sprintf("পরিorর or বন্ধুদের সাথে আড্ডা জমুক pickের foodে। সাথে পাচ্ছেন %s!", offer),
 				CTA:          "মেনু দেখুন",
 				PromoCode:    "ADDA25",
 				BestSendTime: "দুপুর ১২:১৫ টা (লাঞ্চ পিক)",
 			},
 			{
-				VariantLabel: "ভ্যারিয়েন্ট C — প্রিমিয়াম / VIP অফার",
-				Title:        "👑 আপনার জন্য স্পেশাল KAZI রিওয়ার্ড!",
-				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে আপনার পরবর্তী অর্ডারে আনলক হয়েছে %s। এখনই ক্লেইম করুন।", offer),
-				CTA:          "অফার নিন",
+				VariantLabel: "ভ্যারিয়েন্ট C — প্রিমিয়াম / VIP offer",
+				Title:        "👑 for you স্পেশাল KAZI রিওয়ার্ড!",
+				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে your পরবর্তী orderে আনলক হয়েছে %s। এখনই ক্লেইম please।", offer),
+				CTA:          "offer নিন",
 				PromoCode:    "KAZIVIP",
 				BestSendTime: "বিকাল ৫:০০ টা (ইভিনিং স্ন্যাকস)",
 			},

@@ -142,7 +142,7 @@
                 id="store-phone"
                 type="tel"
                 bind:value={formPhone}
-                placeholder="+8801XXXXXXXXX"
+                placeholder="+880... / +44... / +1..."
                 class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
               />
             </div>

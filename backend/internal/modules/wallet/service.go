@@ -72,11 +72,12 @@ func (s *walletService) GetOrCreateWallet(ctx context.Context, userID uuid.UUID)
 		return nil, err
 	}
 
+	currency := walletCurrencyForUser(ctx, s.db, userID)
 	w = &models.Wallet{
 		ID:         uuid.New(),
 		UserID:     userID,
 		Balance:    0,
-		Currency:   "BDT",
+		Currency:   currency,
 		IsActive:   true,
 		DailyLimit: 50000000,
 		CreatedAt:  time.Now(),
@@ -89,6 +90,31 @@ func (s *walletService) GetOrCreateWallet(ctx context.Context, userID uuid.UUID)
 		return nil, err
 	}
 	return w, nil
+}
+
+func walletCurrencyForUser(ctx context.Context, db *gorm.DB, userID uuid.UUID) string {
+	if db == nil {
+		return "BDT"
+	}
+	var row struct {
+		CountryCode string `gorm:"column:country_code"`
+		Currency    string `gorm:"column:currency"`
+	}
+	if err := db.WithContext(ctx).Raw(`SELECT COALESCE(country_code, 'BD') AS country_code, COALESCE(currency, '') AS currency FROM users WHERE id = ? LIMIT 1`, userID).Scan(&row).Error; err != nil {
+		return "BDT"
+	}
+	switch row.CountryCode {
+	case "GB", "UK":
+		return "GBP"
+	case "US":
+		return "USD"
+	case "BD":
+		return "BDT"
+	}
+	if row.Currency == "GBP" || row.Currency == "USD" || row.Currency == "BDT" {
+		return row.Currency
+	}
+	return "BDT"
 }
 
 func (s *walletService) GetBalance(ctx context.Context, userID uuid.UUID) (*WalletResponse, error) {

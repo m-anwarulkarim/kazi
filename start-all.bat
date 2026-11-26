@@ -25,4 +25,4 @@ echo   Backend health        : http://localhost:8000/api/v1/health
 echo.
 echo  Stop everything with stop-all.bat
 echo ========================================================
-timeout /t 8 >nul
+ping 127.0.0.1 -n 9 >nul

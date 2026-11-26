@@ -64,7 +64,7 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 			Intent:      NLPSearchIntent{CleanQuery: ""},
 			Merchants:   []NLPMerchantHit{},
 			Products:    []NLPProductHit{},
-			Explanation: "অনুগ্রহ করে কোনো খাবার বা রেস্তোরাঁর নাম লিখুন।",
+			Explanation: "please কোনো food or restaurantর name লিখুন।",
 		}, nil
 	}
 
@@ -98,7 +98,7 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 	// 2. Extract semantic intent via AI
 	intent := NLPSearchIntent{
 		CleanQuery:  cleanQuery,
-		Explanation: fmt.Sprintf("'%s' এর জন্য সেরা ফলাফলসমূহ", cleanQuery),
+		Explanation: fmt.Sprintf("'%s' এর for top ফলাফলসমূহ", cleanQuery),
 	}
 
 	modelName := "fallback"
@@ -248,17 +248,17 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 	}
 	cleanMsg := strings.TrimSpace(message)
 	if cleanMsg == "" {
-		reply := "আসসালামু আলাইকুম! KAZI কাস্টমার কেয়ারে আপনাকে স্বাগতম। আপনার অর্ডার বা কোনো সমস্যা সম্পর্কে বলুন — আমি সাহায্য করছি।"
+		reply := "আসসালামু আলাইকুম! KAZI কাস্টমার কেয়ারে আপনাকে স্orLastম। your order or কোনো problem সম্পর্কে বলুন — আমি Help করছি।"
 		if lang == "en" {
 			reply = "Welcome to KAZI Customer Care! Please describe your order issue or query — I'm here to assist 24/7."
 		}
 		return &SupportChatResponse{
 			Reply: reply,
 			Suggestions: []string{
-				"আমার অর্ডার কোথায়?",
-				"দেরি হচ্ছে কেন?",
-				"রিফান্ড পলিসি কী?",
-				"সাপোর্ট টিকিট খুলুন",
+				"my order where?",
+				"দেরি হচ্ছে why?",
+				"refund পলিসি কী?",
+				"সাপোর্ট whatট খুলুন",
 			},
 		}, nil
 	}
@@ -283,7 +283,7 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 		if len(recentOrders) > 0 {
 			var sb strings.Builder
 			for _, o := range recentOrders {
-				sb.WriteString(fmt.Sprintf("অর্ডার #%s (স্ট্যাটাস: %s, পরিমাণ: ৳%d); ", o.OrderNumber, o.Status, o.TotalAmount/100))
+				sb.WriteString(fmt.Sprintf("order #%s (status: %s, পরিমাণ: ৳%d); ", o.OrderNumber, o.Status, o.TotalAmount/100))
 			}
 			orderContextStr = sb.String()
 		}
@@ -313,7 +313,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		}(),
 	)
 
-	reply := "আপনার বার্তার জন্য ধন্যবাদ। আমাদের টিম সার্বক্ষণিক আপনার সেবায় নিয়োজিত। বিস্তারিত কোনো সমস্যা হলে অনুগ্রহ করে আমাদের সাপোর্ট টিকিট তৈরি করুন।"
+	reply := "your orর্তার for ধন্যorদ। আমাদের ম সার্বক্ষণিক your সেorয় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট whatট তৈরি please।"
 	if lang == "en" {
 		reply = "Thank you for reaching out. If you are experiencing an order issue, please open a support ticket and our team will resolve it swiftly."
 	}
@@ -358,10 +358,10 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		Reply:        reply,
 		OrderContext: orderContextStr,
 		Suggestions: []string{
-			"অর্ডার ট্র্যাক করুন",
-			"রিফান্ড পলিসি",
-			"সাপোর্ট টিকিট ফর্ম",
-			"অন্য সমস্যা",
+			"order ট্র্যাক please",
+			"refund পলিসি",
+			"সাপোর্ট whatট ফর্ম",
+			"অন্য problem",
 		},
 	}
 

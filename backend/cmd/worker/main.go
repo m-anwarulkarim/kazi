@@ -14,12 +14,14 @@ import (
 	"github.com/kazi/delivery-platform/internal/events"
 	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/llm"
+	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
 	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
+	"github.com/kazi/delivery-platform/internal/modules/subscriptions"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/settingscrypt"
 	"go.uber.org/zap"
@@ -173,6 +175,21 @@ func main() {
 			}
 		}
 	}()
+	// Autonomous subscription boxes + replenishment rules (claims due rows with SKIP LOCKED, retries with backoff).
+	subRunner := subscriptions.NewRunner(db, sweepOrderSvc, notifier, zapLog)
+	go func() {
+		subRunner.Run(ctx)
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				subRunner.Run(ctx)
+			}
+		}
+	}()
 	// Daily money reconciliation (journal balance, legacy mirrors, settlement gaps, payouts clearing).
 	financeReconciler := handlers.NewFinanceReconciler(db, rdb, notifier, zapLog)
 	go func() {
@@ -200,6 +217,67 @@ func main() {
 					zapLog.Warn("auto-cancel sweep failed", zap.Error(err))
 				} else if n > 0 {
 					zapLog.Info("auto-cancel sweep cancelled stale pending orders", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+
+	// Auto-offline sweep: a rider's app can crash, lose network, or have its battery die
+	// without ever calling the "go offline" duty toggle, which otherwise leaves them stuck
+	// showing "Online" on the admin dispatch map forever. If a rider still marked online
+	// hasn't sent a GPS update in 10 minutes, flip them offline (closes their open shift and
+	// clears their cached live location, same as a manual toggle would).
+	logisticsSvc := logistics.NewLogisticsService(logistics.NewLogisticsRepository(db), db, rdb, producer)
+	logisticsSvc.SetNotifier(notifier)
+	go func() {
+		ticker := time.NewTicker(2 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if n, err := logisticsSvc.AutoOfflineStaleDrivers(ctx, 10*time.Minute); err != nil {
+					zapLog.Warn("auto-offline stale drivers sweep failed", zap.Error(err))
+				} else if n > 0 {
+					zapLog.Info("auto-offline sweep marked stale drivers offline", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+
+	// Rider zone-violation sweep: flags (and logs) riders found outside every zone they're
+	// assigned to, with no active override and no active zone surge-assist covering them.
+	go func() {
+		ticker := time.NewTicker(3 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if n, err := logisticsSvc.SweepDriverZoneViolations(ctx); err != nil {
+					zapLog.Warn("driver zone violation sweep failed", zap.Error(err))
+				} else if n > 0 {
+					zapLog.Info("driver zone violation sweep found violations", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+
+	// Zone surge detection: when a zone's unassigned order/ride/parcel backlog outstrips its
+	// online riders, either auto-activates surge-assist (if dispatch.zone_surge_automation_enabled
+	// is true) or notifies admins so they can declare it manually.
+	go func() {
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := logisticsSvc.RunSurgeDetection(ctx); err != nil {
+					zapLog.Warn("zone surge detection failed", zap.Error(err))
 				}
 			}
 		}

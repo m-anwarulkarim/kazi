@@ -76,6 +76,7 @@ type RestaurantService interface {
 	ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error
 	SetNotificationService(notifSvc notification.NotificationService)
 	SetStorageBaseURL(base string)
+	SetReferralService(r ReferralQualifier)
 
 	// Analytics
 	GetMerchantAnalytics(ctx context.Context, merchantID uuid.UUID, days int) (*AnalyticsSummary, error)
@@ -140,10 +141,24 @@ type restaurantService struct {
 	notifSvc     notification.NotificationService
 	// storageBase is STORAGE_PUBLIC_URL: onboarding documents must live under it.
 	storageBase string
+	// referral resolves pending referrals once a merchant onboarding application is approved.
+	// Optional: nil in contexts that don't wire it.
+	referral ReferralQualifier
+}
+
+// ReferralQualifier is the minimal surface restaurantService needs from the referral module
+// (resolve a pending referral once a merchant application is approved) — kept narrow so restaurant
+// doesn't depend on the full referral.ReferralService.
+type ReferralQualifier interface {
+	QualifyReferral(ctx context.Context, refereeUserID uuid.UUID, resolvedRole string) error
 }
 
 func (s *restaurantService) SetStorageBaseURL(base string) {
 	s.storageBase = base
+}
+
+func (s *restaurantService) SetReferralService(r ReferralQualifier) {
+	s.referral = r
 }
 
 func (s *restaurantService) SetNotificationService(notifSvc notification.NotificationService) {
@@ -318,7 +333,7 @@ func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.U
 	if req.MinOrderAmount > 0 {
 		if !restoFixValidBDT(req.MinOrderAmount) {
 			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_min_order",
-				"Minimum order amount is not valid | ন্যূনতম অর্ডারের পরিমাণ সঠিক নয়")
+				"Minimum order amount is not valid")
 		}
 		cfg, _ := json.Marshal(restoFixMinOrderConfig(req.MinOrderAmount))
 		merchant.Config = models.JSON(cfg)
@@ -370,13 +385,13 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 
 	if name := restoFixTrimmed(req.Name); name != nil {
 		if len(*name) < 2 || len(*name) > 200 {
-			return nil, restoFixBadField("invalid_name", "Store name must be 2-200 characters | স্টোরের নাম ২-২০০ অক্ষরের হতে হবে")
+			return nil, restoFixBadField("invalid_name", "Store name must be 2-200 characters")
 		}
 		u["business_name"] = *name
 	}
 	if d := restoFixTrimmed(req.Description); d != nil {
 		if len(*d) > 5000 {
-			return nil, restoFixBadField("invalid_description", "Description is too long | বিবরণ অনেক বড়")
+			return nil, restoFixBadField("invalid_description", "Description is too long")
 		}
 		u["description"] = restoFixNullable(*d)
 	}
@@ -386,13 +401,13 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	}
 	if cover != nil {
 		if len(*cover) > 500 {
-			return nil, restoFixBadField("invalid_image_url", "Image URL is too long | ছবির লিংক অনেক বড়")
+			return nil, restoFixBadField("invalid_image_url", "Image URL is too long")
 		}
 		u["cover_image_url"] = restoFixNullable(*cover)
 	}
 	if logo := restoFixTrimmed(req.LogoURL); logo != nil {
 		if len(*logo) > 500 {
-			return nil, restoFixBadField("invalid_image_url", "Image URL is too long | ছবির লিংক অনেক বড়")
+			return nil, restoFixBadField("invalid_image_url", "Image URL is too long")
 		}
 		u["logo_url"] = restoFixNullable(*logo)
 	}
@@ -406,13 +421,13 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 			} else if intl, ok := normalizeInternationalPhone(*phone); ok {
 				u["phone"] = intl
 			} else {
-				return nil, restoFixBadField("invalid_phone", "Enter a valid mobile number | সঠিক মোবাইল নম্বর দিন")
+				return nil, restoFixBadField("invalid_phone", "Enter a valid mobile number")
 			}
 		}
 	}
 	if addr := restoFixTrimmed(req.FullAddress); addr != nil {
 		if len(*addr) > 1000 {
-			return nil, restoFixBadField("invalid_address", "Address is too long | ঠিকানা অনেক বড়")
+			return nil, restoFixBadField("invalid_address", "Address is too long")
 		}
 		u["full_address"] = restoFixNullable(*addr)
 	}
@@ -421,7 +436,7 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		lng := math.Round(*req.Longitude*1e6) / 1e6
 		if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
 			lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0 {
-			return nil, restoFixBadField("invalid_coordinates", "Coordinates must be valid geographical coordinates (lat -90 to 90, lng -180 to 180) | সঠিক ভৌগোলিক অবস্থান নির্বাচন করুন")
+			return nil, restoFixBadField("invalid_coordinates", "Coordinates must be valid geographical coordinates (lat -90 to 90, lng -180 to 180)")
 		}
 		u["location"] = gorm.Expr(`ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography`, lng, lat)
 		u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb`)
@@ -431,7 +446,7 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		case *req.AvgPrepTime == 0:
 			u["prep_time_avg"] = nil
 		case *req.AvgPrepTime < 0 || *req.AvgPrepTime > 600:
-			return nil, restoFixBadField("invalid_prep_time", "Prep time must be between 1 and 600 minutes | প্রস্তুতির সময় ১-৬০০ মিনিটের মধ্যে হতে হবে")
+			return nil, restoFixBadField("invalid_prep_time", "Prep time must be between 1 and 600 minutes")
 		default:
 			u["prep_time_avg"] = *req.AvgPrepTime
 		}
@@ -465,7 +480,7 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.MinOrderAmount != nil {
 		v := *req.MinOrderAmount
 		if !restoFixValidBDT(v) {
-			return nil, restoFixBadField("invalid_min_order", "Minimum order amount is not valid | ন্যূনতম অর্ডারের পরিমাণ সঠিক নয়")
+			return nil, restoFixBadField("invalid_min_order", "Minimum order amount is not valid")
 		}
 		if v == 0 {
 			// Reset: drop both keys atomically in SQL.
@@ -498,7 +513,7 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 			return nil, fmt.Errorf("update restaurant columns: %w", uErr)
 		}
 		if rows == 0 {
-			return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+			return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found")
 		}
 	}
 	merchant, err := s.repo.FindByID(ctx, id)
@@ -506,7 +521,7 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 		return nil, fmt.Errorf("reload restaurant: %w", err)
 	}
 	if merchant == nil {
-		return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+		return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found")
 	}
 
 	s.invalidateMenuCache(ctx, id)
@@ -520,7 +535,7 @@ func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, stat
 		return fmt.Errorf("update status: %w", err)
 	}
 	if rows == 0 {
-		return restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+		return restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found")
 	}
 	s.afterStatusChange(ctx, id)
 	return nil
@@ -560,7 +575,7 @@ func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy
 func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
 	for _, v := range []float64{req.Price, req.CompareAt, req.CostPrice} {
 		if !restoFixValidBDT(v) {
-			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_price", "Price is not valid | মূল্য সঠিক নয়")
+			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_price", "Price is not valid")
 		}
 	}
 	pricePaisa := restoFixToPaisa(req.Price)
@@ -614,7 +629,7 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error) {
 	var product models.Product
 	if err := s.db.WithContext(ctx).First(&product, "id = ? AND merchant_id = ?", productID, merchantID).Error; err != nil {
-		return nil, restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
+		return nil, restoFixUserErr("Product not found for this restaurant")
 	}
 
 	if req.CategoryID != nil {
@@ -682,7 +697,7 @@ func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, produ
 		return fmt.Errorf("failed to delete product: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
+		return restoFixUserErr("Product not found for this restaurant")
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	return nil
@@ -699,7 +714,7 @@ func (s *restaurantService) UpdateItemAvailability(ctx context.Context, merchant
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return restoFixUserErr("Product not found for this restaurant | এই রেস্তোরাঁয় পণ্যটি পাওয়া যায়নি")
+		return restoFixUserErr("Product not found for this restaurant")
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	go func() {
@@ -885,14 +900,81 @@ func searchFallbackTerms(q string) []string {
 	return terms
 }
 
-// SearchMerchants searches active stores by the whole query, then word by word.
+// dishSynonyms maps a normalized (lowercase, trimmed) Bangla/English dish-name alias to the
+// other known spellings/scripts for the same dish. Bangla voice search transcribes dish names
+// with spelling variants (e.g. "বিরানি" vs "বিরিয়ানি") that Meilisearch's typo tolerance doesn't
+// reliably catch. This is a small, hand-picked starting set for common Bangladeshi food-delivery
+// dishes, not an exhaustive dictionary - extend it as real-world misses are reported.
+var dishSynonyms = map[string][]string{
+	"biryani": {"biriyani", "বিরিয়ানি", "বিরানি"}, "biriyani": {"biryani", "বিরিয়ানি", "বিরানি"},
+	"বিরিয়ানি": {"biryani", "biriyani", "বিরানি"}, "বিরানি": {"biryani", "biriyani", "বিরিয়ানি"},
+	"kacchi": {"কাচ্চি", "কাচ্ছি"}, "কাচ্চি": {"kacchi", "কাচ্ছি"}, "কাচ্ছি": {"kacchi", "কাচ্চি"},
+	"porota": {"parata", "পরোটা", "পরাটা"}, "parata": {"porota", "পরোটা", "পরাটা"},
+	"পরোটা": {"porota", "parata", "পরাটা"}, "পরাটা": {"porota", "parata", "পরোটা"},
+	"chicken": {"murgi", "মুরগি"}, "murgi": {"chicken", "মুরগি"}, "মুরগি": {"chicken", "murgi"},
+	"egg": {"dim", "ডিম", "আন্ডা"}, "dim": {"egg", "ডিম", "আন্ডা"},
+	"ডিম": {"egg", "dim", "আন্ডা"}, "আন্ডা": {"egg", "dim", "ডিম"},
+	"mutton": {"khasi", "খাসি"}, "khasi": {"mutton", "খাসি"}, "খাসি": {"mutton", "khasi"},
+	"fish": {"mach", "মাছ"}, "mach": {"fish", "মাছ"}, "মাছ": {"fish", "mach"},
+	"rice": {"bhat", "ভাত"}, "bhat": {"rice", "ভাত"}, "ভাত": {"rice", "bhat"},
+	"tea": {"cha", "চা"}, "cha": {"tea", "চা"}, "চা": {"tea", "cha"},
+	"roll": {"রোল"}, "রোল": {"roll"},
+	"burger": {"বার্গার"}, "বার্গার": {"burger"},
+	"pizza": {"pija", "পিজা", "পিৎজা"}, "পিজা": {"pizza", "পিৎজা"}, "পিৎজা": {"pizza", "পিজা"},
+	"shawarma": {"শর্মা"}, "শর্মা": {"shawarma"},
+	"juice": {"জুস"}, "জুস": {"juice"},
+}
+
+// synonymFallbackTerms checks every word of the cleaned query against dishSynonyms and returns
+// the other known spellings/scripts for any dish it recognizes, deduplicated and excluding the
+// original word itself. Used as an early search fallback before the generic word-splitting one.
+func synonymFallbackTerms(q string) []string {
+	var terms []string
+	seen := map[string]bool{}
+	for _, w := range strings.Fields(q) {
+		w = strings.Trim(w, " .,!?;:।\"'`")
+		lw := strings.ToLower(w)
+		for _, syn := range dishSynonyms[lw] {
+			lsyn := strings.ToLower(syn)
+			if lsyn == lw || seen[lsyn] {
+				continue
+			}
+			seen[lsyn] = true
+			terms = append(terms, syn)
+		}
+	}
+	return terms
+}
+
+// dedupTerms concatenates one or more term lists, preserving order and dropping
+// case-insensitive duplicates, so the synonym and generic fallback candidates can be
+// tried together as a single ordered list (synonyms first, since they are more likely
+// to match a real dish name than a single generic word from the query).
+func dedupTerms(lists ...[]string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, list := range lists {
+		for _, t := range list {
+			lt := strings.ToLower(t)
+			if seen[lt] {
+				continue
+			}
+			seen[lt] = true
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// SearchMerchants searches active stores by the whole query, then by known dish-name
+// synonyms (so Bangla voice-search spelling variants still match), then word by word.
 func (s *restaurantService) SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	clean := cleanSearchQuery(query)
 	res, err := s.searchMerchantsTerm(ctx, clean, limit, offset, coords...)
 	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 {
 		return res, err
 	}
-	for _, term := range searchFallbackTerms(clean) {
+	for _, term := range dedupTerms(synonymFallbackTerms(clean), searchFallbackTerms(clean)) {
 		if r, e := s.searchMerchantsTerm(ctx, term, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
 			r.Query = query
 			return r, nil
@@ -901,14 +983,15 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 	return res, nil
 }
 
-// SearchProducts searches products by the whole query, then word by word.
+// SearchProducts searches products by the whole query, then by known dish-name synonyms
+// (so Bangla voice-search spelling variants still match), then word by word.
 func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	clean := cleanSearchQuery(query)
 	res, err := s.searchProductsTerm(ctx, clean, merchantID, limit, offset, coords...)
 	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 || clean == "" {
 		return res, err
 	}
-	for _, term := range searchFallbackTerms(clean) {
+	for _, term := range dedupTerms(synonymFallbackTerms(clean), searchFallbackTerms(clean)) {
 		if r, e := s.searchProductsTerm(ctx, term, merchantID, limit, offset, coords...); e == nil && r != nil && r.TotalHits > 0 {
 			r.Query = query
 			return r, nil
@@ -1092,10 +1175,13 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 	}
 
 	isFallback := false
-	if geminiKey == "" {
-		log.Printf("SearchByImage: GEMINI_API_KEY is not set, image search cannot identify food")
-	} else if err != nil {
-		log.Printf("SearchByImage: Gemini food detection failed: %v", err)
+	switch {
+	case geminiKey == "":
+		log.Printf("SearchByImage: CONFIG_ERROR GEMINI_API_KEY is not set — image search will always return 'could not identify'")
+	case err != nil:
+		log.Printf("SearchByImage: GEMINI_API_ERROR food detection call failed: %v", err)
+	case len(detectedFoods) == 0:
+		log.Printf("SearchByImage: Gemini detected no food items in the uploaded image")
 	}
 	if err != nil || len(detectedFoods) == 0 {
 		// Never invent foods: return an empty, flagged result so the app can say

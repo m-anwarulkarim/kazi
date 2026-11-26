@@ -7,6 +7,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -176,56 +177,18 @@
 				</Card>
 			</div>
 
-			<!-- Right Area: Mobile Mockup Simulator (5 cols) -->
-			<div class="lg:col-span-5 flex justify-center">
-				<div class="w-[320px] rounded-[44px] bg-slate-900 p-3.5 shadow-2xl ring-1 ring-slate-800">
-					<!-- Speaker notch -->
-					<div class="w-24 h-4 bg-slate-800 rounded-full mx-auto mb-3"></div>
-
-					<!-- Screen Area -->
-					<div class="bg-white rounded-[32px] overflow-hidden min-h-[500px] flex flex-col justify-between p-4 border border-slate-100">
-						<!-- App header mockup -->
-						<div class="space-y-3">
-							<div class="flex items-center justify-between border-b border-slate-100 pb-2">
-								<div class="flex items-center gap-1.5">
-									<div class="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center font-black text-[9px]">K</div>
-									<span class="text-[11px] font-black text-slate-900 tracking-tight">KAZI</span>
-								</div>
-								<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-									SPONSORED
-								</span>
-							</div>
-
-							<!-- Ad Card Preview -->
-							<div class="rounded-2xl border border-indigo-100 bg-white overflow-hidden shadow-xs">
-								{#if ad.media_url}
-									<img src={ad.media_url} alt="" class="w-full h-40 object-cover" />
-								{:else}
-									<div class="w-full h-36 bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center text-indigo-400 font-bold text-xs">
-										{t('no_media_uploaded')}
-									</div>
-								{/if}
-
-								<div class="p-3.5 space-y-1.5">
-									<div class="text-xs font-bold text-slate-900 leading-snug">{ad.headline || 'Headline'}</div>
-									<div class="text-[11px] text-slate-500 leading-relaxed">{ad.body || 'Body copy'}</div>
-									<div class="pt-2">
-										<button
-											type="button"
-											class="w-full py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-bold shadow-xs text-center block"
-										>
-											{ad.cta_text || 'Order Now'}
-										</button>
-									</div>
-								</div>
-							</div>
-						</div>
-
-						<div class="text-center pt-4">
-							<span class="text-[10px] text-slate-400 font-mono">Mobile App In-Feed Simulation</span>
-						</div>
-					</div>
-				</div>
+			<!-- Right Area: Real Multi-Device Preview (5 cols) -->
+			<div class="lg:col-span-5">
+				<AdLivePreview
+					merchantName={ad.merchant_name || ''}
+					headline={ad.headline || ''}
+					body={ad.body || ''}
+					mediaUrl={ad.media_url || ''}
+					ctaText={ad.cta_text || ''}
+					format={ad.format || 'single_image'}
+					stylePreset={ad.style_preset || 'flash_urgency'}
+					carouselCards={Array.isArray(ad.carousel_cards) ? ad.carousel_cards : []}
+				/>
 			</div>
 		</div>
 	{/if}

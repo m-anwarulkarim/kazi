@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -20,7 +21,7 @@
 		if (data) {
 			category = data.find((c) => c.id === categoryId) ?? null;
 		} else {
-			toast.error('ক্যাটাগরি লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_27f44e33'));
 		}
 		loading = false;
 	});
@@ -30,13 +31,13 @@
 		try {
 			const res = await api.put(`/restaurants/my/categories/${categoryId}`, payload);
 			if (res.success) {
-				toast.success('ক্যাটাগরি আপডেট হয়েছে!');
+				toast.success(t('p4_toast_a08e3f73'));
 				await goto('/merchant/menu/categories');
 			} else {
 				toast.error(res.error || 'ক্যাটাগরি আপডেট করা যায়নি');
 			}
 		} catch {
-			toast.error('সার্ভার ত্রুটি');
+			toast.error(t('p4_toast_9f10adc3'));
 		} finally {
 			saving = false;
 		}

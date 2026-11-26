@@ -202,7 +202,7 @@ func (s *logisticsService) CalculateETA(ctx context.Context, fromLat, fromLng, t
 		trafficLabel = "Midday Moderate Traffic"
 		trafficLabelBn = "দুপুরের মাঝারি ট্রাফিক"
 		routeHint = "Lunch rush active — depart promptly after kitchen handover"
-		routeHintBn = "লাঞ্চ আওয়ার চলছে — পিকআপের পর দ্রুত রওনা দিন"
+		routeHintBn = "লাঞ্চ আওয়ার চলছে — Pickupের পর দ্রুত রওনা দিন"
 	case hour >= 17 && hour <= 20:
 		trafficFactor = 1.8
 		trafficLevel = "heavy"

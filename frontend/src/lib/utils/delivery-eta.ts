@@ -1,4 +1,5 @@
 import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 
 export interface DeliveryEstimate {
 	distanceKm: number;
@@ -39,6 +40,15 @@ export function formatDistanceLabel(distanceKm: number): string {
 	const isBn = i18n.isBangla;
 	if (!Number.isFinite(distanceKm) || distanceKm < 0) {
 		return t('distance_na');
+	}
+	if (country.distanceUnit === 'mi') {
+		const miles = distanceKm * 0.621371;
+		if (miles < 0.1) {
+			const yards = Math.max(50, Math.round((miles * 1760) / 10) * 10);
+			return isBn ? `${formatNumber(yards)} গজ` : `${yards} yd`;
+		}
+		const roundedMi = miles >= 10 ? Math.round(miles) : Math.round(miles * 10) / 10;
+		return isBn ? `${formatNumber(roundedMi)} মাইল` : `${roundedMi} mi`;
 	}
 	if (distanceKm < 1) {
 		const meters = Math.max(100, Math.round((distanceKm * 1000) / 50) * 50);

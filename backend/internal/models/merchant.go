@@ -22,6 +22,7 @@ type Merchant struct {
 	FullAddress           *string    `gorm:"type:text" json:"full_address,omitempty"`
 	CityID                *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID                *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	CountryID             *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
 	TaxID                 *string    `gorm:"size:100" json:"tax_id,omitempty"`
 	BankAccount           JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
 	CommissionRate        float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
@@ -51,11 +52,26 @@ type Merchant struct {
 	User       *User             `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	City       *City             `gorm:"foreignKey:CityID" json:"city,omitempty"`
 	Zone       *Zone             `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	Country    *Country          `gorm:"foreignKey:CountryID" json:"country,omitempty"`
 	Products   []Product         `gorm:"foreignKey:MerchantID" json:"products,omitempty"`
 	Categories []ProductCategory `gorm:"foreignKey:MerchantID" json:"categories,omitempty"`
 }
 
 func (Merchant) TableName() string { return "merchants" }
+
+// ResolveCurrency returns the merchant's currency via its linked Country,
+// falling back to "BDT" when CountryID is unset — preserving behavior for
+// every pre-existing (Bangladesh) merchant created before multi-country support.
+func (m *Merchant) ResolveCurrency(db *gorm.DB) string {
+	if m.CountryID == nil {
+		return "BDT"
+	}
+	var country Country
+	if err := db.Select("currency").First(&country, "id = ?", *m.CountryID).Error; err != nil {
+		return "BDT"
+	}
+	return country.Currency
+}
 
 type MerchantCategory struct {
 	ID        uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

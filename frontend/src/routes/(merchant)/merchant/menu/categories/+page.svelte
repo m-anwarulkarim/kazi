@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -28,7 +29,7 @@
 		if (data) {
 			categories = data;
 		} else {
-			toast.error('ক্যাটাগরি লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_27f44e33'));
 		}
 		loading = false;
 	}
@@ -50,7 +51,7 @@
 				toast.error(res.error || 'ক্যাটাগরি মুছে ফেলা যায়নি');
 			}
 		} catch {
-			toast.error('সার্ভার ত্রুটি');
+			toast.error(t('p4_toast_9f10adc3'));
 		} finally {
 			deletingId = null;
 		}

@@ -9,8 +9,11 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
-  import { normalizePhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
+  import CountrySwitcher from "$lib/components/shared/country-switcher.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { normalizePhone, normalizePhoneForCountry, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
+  import { getPendingReferral, clearPendingReferral } from "$lib/utils/referral";
   import {
     Bike,
     Car,
@@ -90,12 +93,25 @@
     { id: "Cumilla", nameBn: "কুমিল্লা", nameEn: "Cumilla" },
     { id: "Cox's Bazar", nameBn: "কক্সবাজার", nameEn: "Cox's Bazar" },
     { id: "London", nameBn: "লন্ডন", nameEn: "London" },
+    { id: "Manchester", nameBn: "ম্যানচেস্টার", nameEn: "Manchester" },
+    { id: "Birmingham", nameBn: "বার্মিংহাম", nameEn: "Birmingham" },
+    { id: "Leeds", nameBn: "লিডস", nameEn: "Leeds" },
+    { id: "Edinburgh", nameBn: "এডিনবরা", nameEn: "Edinburgh" },
     { id: "Dubai", nameBn: "দুবাই", nameEn: "Dubai" },
     { id: "New York", nameBn: "নিউ ইয়র্ক", nameEn: "New York" }
   ];
 
-  const DEFAULT_CITY_ID = "c1000000-0000-0000-0000-000000000001"; // Dhaka
+  const DEFAULT_CITY_ID = "c1000000-0000-0000-0000-000000000001"; // Fallback if API unreachable
   let backendCities = $state<Array<{ id: string; name: string }>>([]);
+
+  // Prefer live active cities from `/logistics/cities` so newly onboarded global cities appear immediately.
+  const availableCities = $derived.by(() => {
+    if (backendCities.length === 0) return CITIES;
+    return backendCities.map((bc) => {
+      const match = CITIES.find((c) => c.id.toLowerCase() === bc.name.toLowerCase() || c.nameEn.toLowerCase() === bc.name.toLowerCase());
+      return match ?? { id: bc.name, nameBn: bc.name, nameEn: bc.name };
+    });
+  });
 
   onMount(async () => {
     if (auth.isLoggedIn) {
@@ -126,7 +142,7 @@
     e.preventDefault();
     clearErrors();
 
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone);
     if (!fullName.trim() || fullName.trim().length < 2) {
       errors.fullName = t('enter_your_full_name_at_least_2_characters');
     }
@@ -185,14 +201,18 @@
       }
 
       // Case 2: Visitor not logged in -> Register new user
-      const regPayload: { full_name: string; phone: string; password: string; email?: string } = {
+      const regPayload: { full_name: string; phone: string; password: string; country_code?: string; email?: string; referral_code?: string } = {
         full_name: fullName.trim(),
         phone: normalizedPhone!,
+        country_code: country.code,
         password
       };
       if (email.trim()) regPayload.email = email.trim();
+      const pendingRef = getPendingReferral();
+      if (pendingRef) regPayload.referral_code = pendingRef.code;
 
       const regResult = await auth.register(regPayload);
+      if (regResult.success && pendingRef) clearPendingReferral();
       if (!regResult.success) {
         // If phone already registered, try signing in with the entered password
         if (regResult.code === "phone_taken" || (regResult.error && regResult.error.includes("নিবন্ধিত"))) {
@@ -368,10 +388,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <!-- Mobile Phone -->
           <div class="space-y-1.5">
-            <label for="reg-phone" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{t('mobile_phone')}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="reg-phone" class="text-xs font-bold text-slate-300 flex items-center gap-1">
+                <span>{t('mobile_phone')}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <CountrySwitcher class="scale-90" />
+            </div>
             <div class="relative">
               <Phone class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -379,7 +402,7 @@
                 bind:value={phone}
                 oninput={clearErrors}
                 type="tel"
-                placeholder="01XXXXXXXXX"
+                placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
                 class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>
@@ -459,7 +482,7 @@
               class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.city ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
             />
             <datalist id="rider-city-options">
-              {#each CITIES as c}
+              {#each availableCities as c}
                 <option value={c.id}>{isBn ? c.nameBn : c.nameEn}</option>
               {/each}
             </datalist>

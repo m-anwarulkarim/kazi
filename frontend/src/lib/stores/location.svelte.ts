@@ -26,9 +26,25 @@ export interface PlaceSuggestion {
 	lng: number;
 }
 
-// Map centre used only until the customer picks a place or allows GPS. It is labelled
-// "Dhaka" honestly instead of pretending the customer is in a specific neighbourhood.
+// Map centre used only until the customer picks a place or allows GPS.
 const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka' };
+const COUNTRY_CENTERS: Record<string, { lat: number; lng: number; name: string }> = {
+	BD: DEFAULT_CENTER,
+	GB: { lat: 51.5074, lng: -0.1278, name: 'London' },
+	US: { lat: 40.7128, lng: -74.006, name: 'New York' }
+};
+function initialCenter(): { lat: number; lng: number; name: string } {
+	try {
+		if (typeof localStorage !== 'undefined') {
+			const c = localStorage.getItem('kazi_country');
+			if (c && COUNTRY_CENTERS[c]) return COUNTRY_CENTERS[c];
+		}
+		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (tz === 'Europe/London') return COUNTRY_CENTERS.GB;
+		if (tz?.startsWith('America/')) return COUNTRY_CENTERS.US;
+	} catch {}
+	return DEFAULT_CENTER;
+}
 
 const STORAGE_KEY = 'kazi_user_location';
 // Ids of the demo addresses older builds put in every browser; removed on load.
@@ -82,7 +98,8 @@ function formatPhoton(f: any): PlaceSuggestion | null {
 	if (!Array.isArray(c) || c.length < 2) return null;
 	const [lng, lat] = c;
 	const p = f.properties || {};
-	if (p.countrycode && String(p.countrycode).toUpperCase() !== 'BD') return null;
+	const cc = p.countrycode ? String(p.countrycode).toUpperCase() : '';
+	if (cc && cc !== 'BD' && cc !== 'GB' && cc !== 'US') return null;
 	const streetLine = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
 	const parts = uniqueParts([p.name || streetLine, p.locality, p.district, p.city, p.county, p.state]);
 	if (parts.length === 0) return null;
@@ -93,10 +110,10 @@ function formatPhoton(f: any): PlaceSuggestion | null {
 }
 
 class LocationStore {
-	lat = $state<number>(DEFAULT_CENTER.lat);
-	lng = $state<number>(DEFAULT_CENTER.lng);
-	address = $state<string>(DEFAULT_CENTER.name);
-	areaName = $state<string>(DEFAULT_CENTER.name);
+	lat = $state<number>(initialCenter().lat);
+	lng = $state<number>(initialCenter().lng);
+	address = $state<string>(initialCenter().name);
+	areaName = $state<string>(initialCenter().name);
 	isLocating = $state<boolean>(false);
 	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
@@ -342,15 +359,17 @@ class LocationStore {
 		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
 		// Wide (~5 degree) soft bounding box centered on the user, only when we actually know
 		// where they are — otherwise omit it entirely so results aren't biased toward anywhere.
+		// Use a soft bounding box when we know the user's location; otherwise search globally
 		const biasBbox = this.locationDetected
 			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
-			: '&bbox=88.0,20.5,92.7,26.65';
+			: '';
 		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8${biasBbox}${near}`;
 		const nominatimViewbox = this.locationDetected
 			? `&viewbox=${this.lng - 5},${this.lat + 5},${this.lng + 5},${this.lat - 5}&bounded=0`
-			: '&viewbox=88.0,26.65,92.7,20.5&bounded=0';
+			: '';
+		// No countrycodes restriction — global search for UK/US/BD support
 		const nominatimUrl =
-			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=bd&limit=8&dedupe=1` +
+			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&dedupe=1` +
 			`&q=${encodeURIComponent(q)}${nominatimViewbox}`;
 
 		const [photon, nominatim] = await Promise.allSettled([
@@ -378,10 +397,10 @@ class LocationStore {
 			throw new Error('place search unavailable');
 		}
 
-		// Drop near-duplicates (same name within ~300 m) and restrict strictly to Bangladesh bounds.
+		// Drop near-duplicates (same name within ~300 m) while allowing global (BD/UK/US) places.
 		const unique: PlaceSuggestion[] = [];
 		for (const r of results) {
-			if (r.lat < 20.5 || r.lat > 26.65 || r.lng < 88.0 || r.lng > 92.7) continue;
+			if (!Number.isFinite(r.lat) || !Number.isFinite(r.lng) || (r.lat === 0 && r.lng === 0)) continue;
 			const dup = unique.some(
 				(u) =>
 					u.title.toLowerCase() === r.title.toLowerCase() &&

@@ -158,6 +158,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 	resp := &OrderResponse{
 		ID:                 o.ID.String(),
 		OrderNumber:        o.OrderNumber,
+		InvoiceNumber:      "INV-KZ-" + o.OrderNumber,
 		CustomerID:         o.UserID.String(),
 		RestaurantID:       o.MerchantID.String(),
 		Status:             o.Status,
@@ -177,6 +178,8 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		DeliveryNotes:      DerefStr(o.DeliveryNote),
 		DeliveryPhotoURL:   DerefStr(o.DeliveryPhotoURL),
 		CancelReason:       DerefStr(o.CancelReason),
+		TableNumber:        DerefStr(o.TableNumber),
+		CurbsideVehicle:    DerefStr(o.CurbsideVehicle),
 		IsPriorityDelivery: meta.IsPriority,
 		CreatedAt:          o.CreatedAt.Format(time.RFC3339),
 	}

@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 import { toast } from 'svelte-sonner';
 import { escapeCsvCell, getSettlementNet } from './helpers';
 import type { TabKey, MerchantSettlement, DriverCashout, CommissionLedgerRow } from './types';
@@ -9,7 +10,7 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 
 	if (activeTab === 'settlements') {
 		if (filteredSettlements.length === 0) {
-			toast.error('এক্সপোর্ট করার মতো কোনো সেটেলমেন্ট ডেটা নেই');
+			toast.error(t('p4_toast_ac5b2663'));
 			return;
 		}
 		headers = [
@@ -44,7 +45,7 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 		]);
 	} else if (activeTab === 'cashouts') {
 		if (filteredCashouts.length === 0) {
-			toast.error('এক্সপোর্ট করার মতো কোনো রাইডার ক্যাশআউট ডেটা নেই');
+			toast.error(t('p4_toast_803e5835'));
 			return;
 		}
 		headers = [
@@ -77,7 +78,7 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 		]);
 	} else {
 		if (filteredLedger.length === 0) {
-			toast.error('এক্সপোর্ট করার মতো কোনো কমিশন লেজার ডেটা নেই');
+			toast.error(t('p4_toast_b8ae5b89'));
 			return;
 		}
 		headers = [

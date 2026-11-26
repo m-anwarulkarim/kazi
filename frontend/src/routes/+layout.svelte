@@ -1,10 +1,11 @@
 <script lang="ts">
   import "./layout.css";
+  import "./portal-aurora.css";
   import favicon from "$lib/assets/favicon.svg";
   import Navbar from "$lib/components/layout/navbar.svelte";
   import Footer from "$lib/components/layout/footer.svelte";
   import TopLoader from "$lib/components/layout/top-loader.svelte";
-  import { ModeWatcher, setMode } from "mode-watcher";
+  import { ModeWatcher } from "mode-watcher";
   import { page } from "$app/state";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import { onMount, untrack } from "svelte";
@@ -13,13 +14,52 @@
   import { notifications } from "$lib/stores/notification.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { publicTheme } from "$lib/stores/public-theme.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { portalTheme } from "$lib/stores/portal-theme.svelte";
+  import PortalThemeScene from "$lib/components/shared/portal-theme-scene.svelte";
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import { installToastI18n } from "$lib/utils/toast-i18n";
   import { notificationSound } from "$lib/utils/notification-sound";
   import VoiceAssistant from "$lib/components/ai/voice-assistant.svelte";
+  import { voiceAI } from "$lib/stores/voice-ai.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
+  import { toast } from "svelte-sonner";
+  import { api } from "$lib/api";
+  import { i18n, setCurrency } from "$lib/i18n/index.svelte.js";
+  import { a11y } from "$lib/stores/accessibility.svelte";
+  import { getPublicSettings } from "$lib/utils/public-settings";
+  import { savePendingReferral } from "$lib/utils/referral";
   import type { LayoutProps } from "./$types";
+
+  // Deep-link referral capture: a visitor arriving via `?ref=CODE` gets the code validated and
+  // stashed (see $lib/utils/referral.ts) so any signup form on the site can auto-fill it — no
+  // typing an 8-character code by hand. Runs once per page load that carries the param.
+  async function captureReferralFromUrl() {
+    const code = page.url.searchParams.get("ref")?.trim();
+    if (!code) return;
+    try {
+      const res = await api.get<{ valid: boolean; referrer_name?: string }>(
+        `/referrals/resolve/${encodeURIComponent(code)}`,
+      );
+      if (res.success && res.data?.valid) {
+        const referrerName = res.data.referrer_name || "";
+        savePendingReferral(code, referrerName);
+        toast.success(
+          i18n.isBangla
+            ? `আপনাকে ইনভাইট করেছেন ${referrerName || "একজন বন্ধু"}! সাইনআপ করলে বোনাস পাবেন।`
+            : `Invited by ${referrerName || "a friend"}! Sign up to get a bonus.`,
+        );
+      }
+    } catch {
+      // best-effort — an unreachable/invalid code just means no deep-link capture, not an error
+    } finally {
+      // Clean the param out of the address bar either way, so it isn't re-processed on refresh.
+      const url = new URL(page.url.href);
+      url.searchParams.delete("ref");
+      goto(`${url.pathname}${url.search}`, { replaceState: true });
+    }
+  }
 
   let pushInitDone = false;
 
@@ -90,19 +130,10 @@
       path.startsWith("/rider");
 
     untrack(() => {
-      const root = document.documentElement;
       if (isPortal) {
-        if (root.classList.contains("dark")) root.classList.remove("dark");
-        if (root.getAttribute("data-portal") !== "true") root.setAttribute("data-portal", "true");
-        if (root.getAttribute("data-theme") !== "light") root.setAttribute("data-theme", "light");
-        if (root.hasAttribute("data-public-theme")) root.removeAttribute("data-public-theme");
-        try {
-          if (localStorage.getItem("mode-watcher-mode") !== "light") {
-            localStorage.setItem("mode-watcher-mode", "light");
-          }
-        } catch {}
+        portalTheme.apply();
       } else {
-        if (root.hasAttribute("data-portal")) root.removeAttribute("data-portal");
+        portalTheme.release();
         if (publicTheme.initialized) {
           publicTheme.applyToDocument(false);
         }
@@ -120,23 +151,19 @@
     if (!isPortal && to?.url?.pathname) {
       pixel.trackPageView(`${to.url.pathname}${to.url.search}`);
     } else if (isPortal) {
-      if (typeof document !== "undefined") {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-portal", "true");
-        document.documentElement.setAttribute("data-theme", "light");
-        document.documentElement.removeAttribute("data-public-theme");
-      }
-      try {
-        setMode("light");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch {}
+      voiceAI.stopListening();
+      voiceAI.stopWakeWordListening();
+      portalTheme.apply();
     }
   });
 
   onMount(() => {
     installToastI18n();
     customization.init();
+    a11y.init();
+    void country.init();
     publicTheme.init();
+    portalTheme.init();
     publicTheme.applyToDocument(isStandalonePortal);
     notificationSound.init();
 
@@ -145,19 +172,23 @@
       pixel.init();
     }
 
-    if (isStandalonePortal) {
-      setMode("light");
-      document.documentElement.classList.remove("dark");
-      document.documentElement.setAttribute("data-portal", "true");
-      document.documentElement.setAttribute("data-theme", "light");
-      document.documentElement.removeAttribute("data-public-theme");
-      try {
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch {}
-    }
-
     if (auth.isLoggedIn) {
       notifications.fetch();
+    }
+
+    if (page.url.searchParams.get("ref")) {
+      captureReferralFromUrl();
+    }
+
+    // Apply the admin's configured default currency (Settings → Currency, Country
+    // & VAT) unless the user already has an explicit local preference saved.
+    if (!localStorage.getItem("kazi_currency")) {
+      getPublicSettings().then((settings) => {
+        const code = (settings?.currency as Record<string, unknown> | undefined)?.currency_code;
+        if (typeof code === "string" && code) {
+          setCurrency(code);
+        }
+      });
     }
   });
 </script>
@@ -165,19 +196,29 @@
 <svelte:head>
   <link rel="icon" href={favicon} />
   <script>
+    // Anti-flash: set the portal theme on <html> before first paint. Mirrors
+    // portalTheme.apply() (lib/stores/portal-theme.svelte.ts); keep the key in sync.
     (function () {
       try {
-        var p = window.location.pathname;
-        if (
-          p.startsWith("/admin") ||
-          p.startsWith("/merchant") ||
-          p.startsWith("/rider")
-        ) {
-          document.documentElement.classList.remove("dark");
-          document.documentElement.setAttribute("data-portal", "true");
-          document.documentElement.setAttribute("data-theme", "light");
-          document.documentElement.removeAttribute("data-public-theme");
-          localStorage.setItem("mode-watcher-mode", "light");
+        if (/^\/(admin|merchant|rider)(\/|$)/.test(window.location.pathname)) {
+          var r = document.documentElement;
+          var t = localStorage.getItem("kazi-portal-theme-v1");
+          if (t !== "glass" && t !== "aurora") t = "light";
+          r.classList.remove("dark");
+          r.removeAttribute("data-public-theme");
+          r.setAttribute("data-portal", "true");
+          r.setAttribute("data-portal-theme", t);
+          r.setAttribute("data-theme", t === "glass" ? "dark" : "light"); // aurora is a light-scheme theme
+        } else {
+          // Public site: mirrors publicTheme.applyToDocument (lib/stores/public-theme.svelte.ts).
+          var m = localStorage.getItem("kazi-public-theme-v1");
+          var map = { dark: ["obsidian", "dark"], light: ["light", "light"], glass: ["glass", "dark"], aurora: ["aurora", "light"] };
+          var d = map[m] || map.dark;
+          var h = document.documentElement;
+          h.setAttribute("data-public-theme", d[0]);
+          h.setAttribute("data-theme", d[1]);
+          if (d[1] === "dark") h.classList.add("dark");
+          else h.classList.remove("dark");
         }
       } catch (e) {}
     })();
@@ -189,19 +230,43 @@
 <Toaster position="bottom-right" richColors />
 
 {#if isStandalonePortal}
+  <PortalThemeScene />
   {@render children()}
 {:else}
   <div
-    class="min-h-screen flex flex-col transition-colors duration-200 {publicTheme.isDark
-      ? 'public-obsidian dark bg-[#04110D] text-[#F0FDF7] selection:bg-[#00EB79] selection:text-[#04110D]'
-      : 'public-light bg-[#F8F9FD] text-slate-900 selection:bg-[#5B4DFF]/20 selection:text-[#5B4DFF]'}"
+    class="min-h-screen flex flex-col transition-colors duration-200 print:min-h-0 print:block print:bg-white {publicTheme.isGlass
+      ? 'public-glass dark text-white selection:bg-white/20 selection:text-white'
+      : publicTheme.isDark
+        ? 'public-obsidian dark bg-[#04110D] text-[#F0FDF7] selection:bg-[#00EB79] selection:text-[#04110D]'
+        : publicTheme.isAurora
+          ? 'public-light public-aurora bg-[#F8F9FD] text-slate-900 selection:bg-[#5B4DFF]/20 selection:text-[#5B4DFF]'
+          : 'public-light bg-[#F8F9FD] text-slate-900 selection:bg-[#5B4DFF]/20 selection:text-[#5B4DFF]'}"
   >
+    {#if publicTheme.hasScene}
+      <!-- Backdrop scene: gives backdrop-filter something real to refract.
+           Only mounted in glass mode, so other themes cost nothing. -->
+      <div class="glass-scene print:hidden" aria-hidden="true"></div>
+    {/if}
+    <!-- Rendered as a direct flex child (not wrapped in an extra div) so its
+         own `sticky top-0` has the full-page flex container as its
+         containing block. A wrapping div here would shrink-wrap to the
+         navbar's own height, giving position:sticky zero room to work and
+         making the header scroll away instead of sticking. The header
+         already carries `print:hidden` itself, so nothing is lost. -->
     <Navbar />
-    <main class="public-main flex-1">
+    {#if !a11y.isOnline}
+      <div class="bg-amber-500 px-4 py-1.5 text-center text-xs font-bold text-slate-950" role="status">
+        Offline Mode Active — Cached browsing & sync queue ({a11y.offlineQueue.length} pending) enabled
+      </div>
+    {/if}
+    <main class="public-main flex-1 print:p-0 print:m-0 print:bg-white">
       {@render children()}
     </main>
+    <!-- Footer already carries `print:hidden` itself; no wrapper needed. -->
     <Footer />
   </div>
-  <VoiceAssistant />
-  <ChatWidget />
+  <div class="print:hidden">
+    <VoiceAssistant />
+    <ChatWidget />
+  </div>
 {/if}

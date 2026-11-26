@@ -64,9 +64,9 @@ func logisticsFail(w http.ResponseWriter, op string, err error, userStatus int) 
 
 	log.Printf("[logistics] %s: %v", op, err)
 	if isUniqueViolation(err) {
-		response.Error(w, http.StatusConflict, "This record already exists | এই তথ্য আগে থেকেই আছে", map[string]interface{}{"code": "duplicate"})
+		response.Error(w, http.StatusConflict, "This record already exists", map[string]interface{}{"code": "duplicate"})
 		return
 	}
 
-	response.Error(w, userStatus, "Something went wrong. Please try again. | কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।", map[string]interface{}{"code": "internal_error"})
+	response.Error(w, userStatus, "Something went wrong. Please try again.", map[string]interface{}{"code": "internal_error"})
 }

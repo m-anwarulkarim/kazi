@@ -46,10 +46,10 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		var fe *validator.FieldErrors
 		if errors.As(err, &fe) {
-			response.Error(w, http.StatusUnprocessableEntity, "Validation failed | যাচাই ব্যর্থ", fe.Fields)
+			response.Error(w, http.StatusUnprocessableEntity, "Validation failed", fe.Fields)
 			return
 		}
-		response.Error(w, http.StatusBadRequest, "Invalid request body | অবৈধ অনুরোধ")
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 

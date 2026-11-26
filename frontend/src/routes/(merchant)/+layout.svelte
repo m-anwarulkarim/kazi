@@ -43,10 +43,12 @@
   } from "lucide-svelte";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
+  import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
+  import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
-  import { setMode } from "mode-watcher";
+  import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
@@ -63,18 +65,6 @@
   );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/merchant/onboarding"));
 
-  function enforceMerchantLightTheme() {
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.removeAttribute("data-public-theme");
-      document.documentElement.setAttribute("data-portal", "true");
-      document.documentElement.setAttribute("data-theme", "light");
-      try {
-        setMode("light");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch {}
-    }
-  }
 
   function checkMerchantAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
@@ -125,7 +115,7 @@
   }
 
   afterNavigate(({ to }) => {
-    enforceMerchantLightTheme();
+    portalTheme.apply();
     if (to?.url?.pathname) {
       checkMerchantAuth(to.url.pathname);
     }
@@ -369,7 +359,7 @@
   }
 
   onMount(() => {
-    enforceMerchantLightTheme();
+    portalTheme.apply();
     checkMerchantAuth();
     if (typeof localStorage !== "undefined") {
       try {
@@ -388,17 +378,6 @@
 <svelte:head>
   <title>{t("merchant_kds")} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <script>
-    (function () {
-      try {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-portal", "true");
-        document.documentElement.setAttribute("data-theme", "light");
-        document.documentElement.removeAttribute("data-public-theme");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch (e) {}
-    })();
-  </script>
 </svelte:head>
 
 {#if isLoginPage}
@@ -694,8 +673,15 @@
             <Flame class="w-4 h-4 {isBusy ? 'animate-pulse' : ''}" />
           </button>
 
+          <!-- Notifications Bell -->
+          <NotificationBell
+            size="compact"
+            buttonClass="bg-slate-100/90 text-slate-600 hover:bg-slate-200"
+          />
+
           <!-- Language Switcher (compact on xs+) -->
           <div class="hidden xs:inline-flex shrink-0">
+            <PortalThemeSwitcher variant="compact" />
             <LanguageSwitcher variant="compact" />
           </div>
 
@@ -796,6 +782,9 @@
 
           <Separator orientation="vertical" class="h-6 mx-0.5 bg-slate-200" />
 
+          <NotificationBell />
+
+          <PortalThemeSwitcher variant="segmented" />
           <LanguageSwitcher variant="pill" />
 
           <div class="flex items-center gap-2.5 pl-1">

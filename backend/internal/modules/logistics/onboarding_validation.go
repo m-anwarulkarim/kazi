@@ -59,9 +59,30 @@ func validateVehicleType(raw string) (string, error) {
 	v := strings.ToLower(strings.TrimSpace(raw))
 	if !allowedVehicleTypes[v] {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_vehicle_type",
-			"Vehicle type is not supported | যানবাহনের ধরন সমর্থিত নয়")
+			"Vehicle type is not supported")
 	}
 	return v, nil
+}
+
+// normalizeIDForCountry validates BD NIDs (10/13/17 digits) strictly for BD and accepts
+// alphanumeric UK/US government IDs, driving licences or NI/passport numbers (6..30 chars).
+func normalizeIDForCountry(raw, countryCode string) (string, error) {
+	c := strings.ToUpper(strings.TrimSpace(countryCode))
+	if c == "" || c == "BD" {
+		return normalizeNID(raw)
+	}
+	s := strings.ToUpper(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(raw)))
+	if len(s) < 6 || len(s) > 30 {
+		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_nid",
+			"Government ID / Driving Licence number must be 6–30 characters")
+	}
+	for _, r := range s {
+		if !((r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+			return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_nid",
+				"Government ID / Driving Licence number may only contain letters and numbers")
+		}
+	}
+	return s, nil
 }
 
 // normalizeNID strips spaces/dashes, converts Bengali digits and requires 10, 13 or 17 digits.
@@ -70,7 +91,7 @@ func normalizeNID(raw string) (string, error) {
 	s = strings.NewReplacer(" ", "", "-", "").Replace(s)
 	if !allASCIIDigits(s) || (len(s) != 10 && len(s) != 13 && len(s) != 17) {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_nid",
-			"NID number must be 10, 13 or 17 digits | এনআইডি নম্বর ১০, ১৩ বা ১৭ সংখ্যার হতে হবে")
+			"NID number must be 10, 13 or 17 digits")
 	}
 	return s, nil
 }
@@ -84,13 +105,13 @@ func normalizeVehicleNumber(raw, vehicleType string) (string, error) {
 	}
 	if s == "" || len(s) > 30 {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_vehicle_number",
-			"A valid vehicle registration number is required | সঠিক যানবাহন নিবন্ধন নম্বর আবশ্যক")
+			"A valid vehicle registration number is required")
 	}
 	return s, nil
 }
 
-// parseLicenseExpiry parses YYYY-MM-DD and requires today (Asia/Dhaka) or later.
-func parseLicenseExpiry(raw string, now time.Time) (*time.Time, error) {
+// parseLicenseExpiry parses YYYY-MM-DD and requires today (in local market timezone, defaulting to Asia/Dhaka) or later.
+func parseLicenseExpiry(raw string, now time.Time, countryCode ...string) (*time.Time, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return nil, nil
@@ -98,13 +119,22 @@ func parseLicenseExpiry(raw string, now time.Time) (*time.Time, error) {
 	d, err := time.Parse("2006-01-02", s)
 	if err != nil {
 		return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_license_expiry",
-			"License expiry must be a date in YYYY-MM-DD format | লাইসেন্স মেয়াদ YYYY-MM-DD ফরম্যাটে দিন")
+			"License expiry must be a date in YYYY-MM-DD format")
 	}
-	n := now.In(dhakaZone)
+	loc := dhakaZone
+	if len(countryCode) > 0 {
+		switch strings.ToUpper(strings.TrimSpace(countryCode[0])) {
+		case "GB":
+			loc = time.UTC
+		case "US":
+			loc = time.FixedZone("America/New_York", -5*3600)
+		}
+	}
+	n := now.In(loc)
 	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)
 	if d.Before(today) {
 		return nil, newLogisticsUserErr(http.StatusBadRequest, "license_expired",
-			"Your driving licence has expired | আপনার ড্রাইভিং লাইসেন্সের মেয়াদ শেষ হয়ে গেছে")
+			"Your driving licence has expired")
 	}
 	return &d, nil
 }
@@ -125,9 +155,54 @@ func normalizeBDMobile(raw string) (string, error) {
 	}
 	if len(s) != 11 || !strings.HasPrefix(s, "01") || s[2] < '3' || s[2] > '9' || !allASCIIDigits(s) {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
-			"A valid Bangladeshi mobile number is required on your account (01XXXXXXXXX) | আপনার অ্যাকাউন্টে সঠিক বাংলাদেশী মোবাইল নম্বর আবশ্যক (০১XXXXXXXXX)")
+			"A valid Bangladeshi mobile number is required on your account (01XXXXXXXXX)")
 	}
 	return s, nil
+}
+
+// normalizeUKMobile returns the 11-digit local form (07XXXXXXXXX) or invalid_phone.
+func normalizeUKMobile(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	s = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(s)
+	s = strings.TrimPrefix(s, "+")
+	if strings.HasPrefix(s, "44") {
+		s = "0" + s[2:]
+	}
+	if len(s) != 11 || !strings.HasPrefix(s, "07") || !allASCIIDigits(s) {
+		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
+			"A valid UK mobile number is required on your account (07XXXXXXXXX)")
+	}
+	return s, nil
+}
+
+
+// normalizeUSMobile returns the 10-digit local NANP form (NPANXXXXXX) or invalid_phone.
+// Area code & exchange both start 2-9 (NANP), which rules out 0 and 1 leaders.
+func normalizeUSMobile(raw string) (string, error) {
+	s := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(strings.TrimSpace(raw))
+	s = strings.TrimPrefix(s, "+")
+	if len(s) == 11 && strings.HasPrefix(s, "1") {
+		s = s[1:]
+	}
+	if len(s) != 10 || !allASCIIDigits(s) || s[0] < '2' || s[0] > '9' || s[3] < '2' || s[3] > '9' {
+		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
+			"A valid US phone number is required on your account (10-digit NANP)")
+	}
+	return s, nil
+}
+
+// NormalizePhoneForCountry dispatches to the right country-specific validator.
+// Existing BD call sites are unaffected (they call normalizeBDMobile directly);
+// this entry point is for new country-aware onboarding paths.
+func NormalizePhoneForCountry(raw, countryCode string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(countryCode)) {
+	case "GB":
+		return normalizeUKMobile(raw)
+	case "US":
+		return normalizeUSMobile(raw)
+	default:
+		return normalizeBDMobile(raw)
+	}
 }
 
 // validateDocType requires one of the known document slots.
@@ -135,7 +210,7 @@ func validateDocType(raw string) (string, error) {
 	t := strings.ToLower(strings.TrimSpace(raw))
 	if !allowedDocTypes[t] {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "doc_type_invalid",
-			"Unsupported document type | সমর্থিত নয় এমন ডকুমেন্ট টাইপ")
+			"Unsupported document type")
 	}
 	return t, nil
 }
@@ -146,10 +221,10 @@ func validateFileURL(raw, storageBase string) (string, error) {
 	u, err := storageurl.Validate(raw, storageBase)
 	switch {
 	case errors.Is(err, storageurl.ErrRequired):
-		return "", newLogisticsUserErr(http.StatusBadRequest, "file_url_required", "File is required | ফাইল আবশ্যক")
+		return "", newLogisticsUserErr(http.StatusBadRequest, "file_url_required", "File is required")
 	case err != nil:
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_file_url",
-			"The file must be uploaded through the app | ফাইলটি অ্যাপের মাধ্যমেই আপলোড করতে হবে")
+			"The file must be uploaded through the app")
 	}
 	return u, nil
 }

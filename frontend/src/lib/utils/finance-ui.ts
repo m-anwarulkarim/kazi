@@ -1,8 +1,12 @@
 import { PUBLIC_API_URL } from '$lib/api';
+import { i18n } from '$lib/i18n/index.svelte';
 
+// Delegates to the currency-aware i18n.formatPrice instead of hardcoding ৳,
+// so admin/finance pages render the right symbol once currency is GBP etc.
 export function bdt(paisa: number | null | undefined): string {
 	const v = (paisa ?? 0) / 100;
-	return (v < 0 ? '-' : '') + '৳' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	const abs = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return (v < 0 ? '-' : '') + i18n.formatPrice(abs);
 }
 
 export function pct(basisPoints: number | null | undefined): string {

@@ -25,6 +25,7 @@
 	import ArchiveConfirmModal from './_components/ArchiveConfirmModal.svelte';
 	import ConfirmDialog from './_components/ConfirmDialog.svelte';
 	import BookModal from './_components/BookModal.svelte';
+	import RiderZoneModal from './_components/RiderZoneModal.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -42,6 +43,15 @@
 
 	let showBookModal = $state(false);
 	let bookMode = $state<'ride' | 'parcel'>('ride');
+
+	let showZoneModal = $state(false);
+	let zoneModalDriverId = $state('');
+	let zoneModalDriverName = $state('');
+	function openZoneAccess(driverId: string, driverName: string) {
+		zoneModalDriverId = driverId;
+		zoneModalDriverName = driverName;
+		showZoneModal = true;
+	}
 
 	const store = new OverviewStore({
 		errorFallback: () => (t('failed_to_load_dispatch_data')),
@@ -268,7 +278,7 @@
 	/>
 
 	{#if showMapPanel}
-		<FleetMapPanel bind:fleetStatusFilter {actions} drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} />
+		<FleetMapPanel bind:fleetStatusFilter {actions} drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} onopenzoneaccess={openZoneAccess} />
 	{/if}
 
 	<ToolbarTabs bind:activeTab bind:statusFilter bind:searchQuery bind:viewMode {crossMatches} {activeTabStatusCounts} />
@@ -336,3 +346,6 @@
 
 <!-- Manual phone booking (self-contained: forms, estimate, submit, success dialog) -->
 <BookModal bind:open={showBookModal} bind:mode={bookMode} drivers={store.drivers} onbooked={onBooked} />
+
+<!-- Rider zone assignment + override management (opened from the Rider Fleet Status list) -->
+<RiderZoneModal bind:open={showZoneModal} driverId={zoneModalDriverId} driverName={zoneModalDriverName} onclose={() => (showZoneModal = false)} />

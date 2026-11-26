@@ -3,6 +3,7 @@ package order
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -104,13 +105,13 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.MerchantID == uuid.Nil {
-		response.Error(w, http.StatusBadRequest, "সঠিক রেস্তোরাঁ নির্বাচন করুন | Valid merchant is required")
+		response.Error(w, http.StatusBadRequest, "Valid merchant is required")
 		return
 	}
 
 	if orderFixRequiresRider(req.OrderType) {
 		if strings.TrimSpace(req.DeliveryAddress) == "" {
-			response.Error(w, http.StatusBadRequest, "ডেলিভারি ঠিকানা আবশ্যক | Delivery address is required for delivery orders")
+			response.Error(w, http.StatusBadRequest, "Delivery address is required for delivery orders")
 			return
 		}
 	}
@@ -125,7 +126,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		cleanPhone := strings.TrimSpace(req.CustomerPhone)
 		cleanName := strings.TrimSpace(req.CustomerName)
 		if cleanPhone == "" {
-			response.Error(w, http.StatusBadRequest, "মোবাইল নম্বর আবশ্যক | Phone number is required for guest checkout")
+			response.Error(w, http.StatusBadRequest, "Phone number is required for guest checkout")
 			return
 		}
 		if cleanName == "" {
@@ -158,6 +159,57 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Phase 4 Allergen AI Guard enforcement when hard_block_allergens = true
+	if h.db != nil && userID != uuid.Nil && len(req.Items) > 0 {
+		var pref struct {
+			AllergensJSON      string `gorm:"column:allergens_json"`
+			HardBlockAllergens bool   `gorm:"column:hard_block_allergens"`
+		}
+		_ = h.db.WithContext(r.Context()).Raw(`
+			SELECT COALESCE(allergen_tags, '[]'::jsonb)::text AS allergens_json,
+			       COALESCE(hard_block_allergens, true) AS hard_block_allergens
+			FROM user_food_preferences WHERE user_id = ? LIMIT 1`, userID,
+		).Scan(&pref)
+		var uTags []string
+		_ = json.Unmarshal([]byte(pref.AllergensJSON), &uTags)
+		if pref.HardBlockAllergens && len(uTags) > 0 {
+			pids := make([]uuid.UUID, 0, len(req.Items))
+			for _, it := range req.Items {
+				if it.ProductID != uuid.Nil {
+					pids = append(pids, it.ProductID)
+				}
+			}
+			if len(pids) > 0 {
+				var pRows []struct {
+					Name          string `gorm:"column:name"`
+					AllergensJSON string `gorm:"column:allergens_json"`
+				}
+				_ = h.db.WithContext(r.Context()).Raw(`
+					SELECT name, COALESCE(array_to_json(allergens), '[]')::text AS allergens_json
+					FROM products WHERE id IN ?`, pids,
+				).Scan(&pRows)
+				var blocked []string
+				for _, p := range pRows {
+					var pTags []string
+					_ = json.Unmarshal([]byte(p.AllergensJSON), &pTags)
+					for _, ut := range uTags {
+						utLow := strings.ToLower(strings.TrimSpace(ut))
+						for _, pt := range pTags {
+							if strings.ToLower(strings.TrimSpace(pt)) == utLow {
+								blocked = append(blocked, fmt.Sprintf("%s (%s)", p.Name, utLow))
+								break
+							}
+						}
+					}
+				}
+				if len(blocked) > 0 {
+					response.Error(w, http.StatusConflict, "অ্যালার্জেন সতর্কতা! অ্যালার্জেন গার্ড দ্বারা ব্লক করা হয়েছে: "+strings.Join(blocked, "; "))
+					return
+				}
+			}
+		}
+	}
+
 	visitorIP := r.Header.Get("X-Forwarded-For")
 	if visitorIP == "" {
 		visitorIP = r.RemoteAddr
@@ -180,6 +232,22 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		status, msg := OrderErrorStatus(err)
 		response.Error(w, status, msg)
 		return
+	}
+
+	if h.db != nil && (strings.TrimSpace(req.TableNumber) != "" || strings.TrimSpace(req.CurbsideVehicle) != "") {
+		_ = h.db.WithContext(r.Context()).Exec(`
+			UPDATE orders
+			SET table_number = COALESCE(NULLIF(?, ''), table_number),
+			    curbside_vehicle = COALESCE(NULLIF(?, ''), curbside_vehicle)
+			WHERE id = ?`,
+			strings.TrimSpace(req.TableNumber), strings.TrimSpace(req.CurbsideVehicle), orderRecord.ID,
+		).Error
+		if tn := strings.TrimSpace(req.TableNumber); tn != "" {
+			orderRecord.TableNumber = &tn
+		}
+		if cv := strings.TrimSpace(req.CurbsideVehicle); cv != "" {
+			orderRecord.CurbsideVehicle = &cv
+		}
 	}
 
 	resp := ToOrderResponse(orderRecord)
@@ -427,7 +495,7 @@ func (h *OrderHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if fieldErrs := validateReviewRequest(&req); len(fieldErrs) > 0 {
-		response.Error(w, http.StatusUnprocessableEntity, "Validation failed | যাচাই ব্যর্থ", fieldErrs)
+		response.Error(w, http.StatusUnprocessableEntity, "Validation failed", fieldErrs)
 		return
 	}
 
@@ -730,7 +798,7 @@ func (h *OrderHandler) Quote(w http.ResponseWriter, r *http.Request) {
 	var req CreateOrderRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "অনুরোধের তথ্য সঠিক নয় | Invalid request body")
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 	if req.MerchantID == uuid.Nil && req.MerchantSlug != "" && h.db != nil {
@@ -740,11 +808,11 @@ func (h *OrderHandler) Quote(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.MerchantID == uuid.Nil {
-		response.Error(w, http.StatusBadRequest, "সঠিক রেস্তোরাঁ নির্বাচন করুন | Valid merchant is required")
+		response.Error(w, http.StatusBadRequest, "Valid merchant is required")
 		return
 	}
 	if len(req.Items) == 0 || len(req.Items) > maxQuoteItems {
-		response.Error(w, http.StatusBadRequest, "কার্টে ১ থেকে ১০০টি আইটেম থাকতে হবে | The cart must contain between 1 and 100 items")
+		response.Error(w, http.StatusBadRequest, "The cart must contain between 1 and 100 items")
 		return
 	}
 	h.resolveItemRefs(&req)

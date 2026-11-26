@@ -1,0 +1,362 @@
+/*
+ * Aurora portal theme — bright, airy frosted glass in the Haq Plus IT reference image style.
+ * Technique mirrors the Glass theme (routes/layout.css): a CSS variable + token remap scoped by
+ * html:is([data-portal-theme='aurora'], [data-public-theme='aurora']), so existing bg-white / text-slate-* classes become frosted
+ * panels and brighter rims without any component edit. Light and Glass stay untouched.
+ *
+ * Wrapped in @media screen so printing stays on the Light fallback. backdrop-filter is applied
+ * only on the chrome (aside, header, dialog) because it establishes a containing block and
+ * would break fixed descendants everywhere else.
+ */
+
+@media screen {
+	/* ---- tokens ---------------------------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) {
+		color-scheme: light;
+		/* Palette */
+		--aurora-violet: 139, 125, 255;          /* primary accent (rgba uses commas) */
+		--aurora-cyan:   34, 211, 238;
+		--aurora-warm:   251, 146, 60;
+		--aurora-rose:   244, 114, 182;
+
+		--aurora-rim:   rgba(255, 255, 255, 0.92); /* bright inner top-rim seen in reference */
+		--aurora-rim-2: rgba(255, 255, 255, 0.35);
+		--aurora-edge:  rgba(123, 108, 255, 0.22); /* outer violet aura */
+		--aurora-shade: rgba(16, 24, 64, 0.10);    /* floor shadow under floating cards */
+		--aurora-glow:  rgba(124, 108, 255, 0.35);
+		--aurora-panel: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.52) 48%, rgba(255, 255, 255, 0.68) 100%);
+		--aurora-blur: 18px;
+
+		/* Keep slate text dark but soften 50-300 so backdrops don't look muddy. */
+		--color-slate-50:  rgba(246, 247, 255, 0.72);
+		--color-slate-100: rgba(238, 240, 253, 0.74);
+		--color-slate-200: rgba(221, 226, 245, 0.72);
+		--color-slate-300: rgba(196, 204, 230, 0.76);
+
+		--color-gray-50:  rgba(246, 247, 255, 0.72);
+		--color-gray-100: rgba(238, 240, 253, 0.74);
+		--color-gray-200: rgba(221, 226, 245, 0.72);
+
+		--color-zinc-50:  rgba(246, 247, 255, 0.72);
+		--color-zinc-100: rgba(238, 240, 253, 0.74);
+		--color-zinc-200: rgba(221, 226, 245, 0.72);
+
+		/* a touch darker secondary text: headings/subtitles sit directly on the photo */
+		--color-slate-400: #6b778c;
+		--color-slate-500: #4f5d75;
+		--color-slate-600: #3f4c63;
+
+		/* Brand violet stays */
+		--color-primary: #6d5dfc;
+		--color-primary-hover: #5b4dff;
+	}
+
+	/* ---- page canvas ------------------------------------------------------------------------ */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) body {
+		background: transparent !important;
+		color: var(--color-slate-900, #0f172a);
+	}
+	html[data-portal-theme='aurora'] [data-portal-root],
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-\[\#F8F9FD\]:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-slate-50:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-gray-50:not([data-keep-light] *) {
+		background-color: transparent;
+	}
+
+	/* ---- surfaces: every .bg-white becomes a frosted floating panel ----------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.bg-white, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95, .bg-white\/98):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *) {
+		background-color: rgba(255, 255, 255, 0.52);
+		background-image: var(--aurora-panel);
+		box-shadow:
+			inset 0 1px 0 var(--aurora-rim),
+			inset 0 0 0 1px var(--aurora-rim-2),
+			0 0 0 1px var(--aurora-edge),
+			0 24px 48px -22px var(--aurora-shade),
+			0 10px 28px -14px var(--aurora-glow);
+		border-color: transparent !important;
+	}
+	/* Pill elements (rounded-full tags) keep solid fills */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-white.rounded-full {
+		background-color: rgba(255, 255, 255, 0.78) !important;
+	}
+
+	/* chrome gets backdrop-filter; other panels do not (fixed descendants would be clipped) */
+	html[data-portal-theme='aurora'] aside.bg-white,
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) header.bg-white,
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is([role='dialog'], [role='menu']).bg-white {
+		backdrop-filter: blur(var(--aurora-blur)) saturate(140%);
+		-webkit-backdrop-filter: blur(var(--aurora-blur)) saturate(140%);
+	}
+
+	/* Sidebar: light, see-through glass. Low tint + strong blur lets the photo glow through while
+	   the blur keeps menu text legible; the bright rim/edge glow separates it from the scene. */
+	html[data-portal-theme='aurora'] aside.bg-white {
+		background-color: rgba(255, 255, 255, 0.2) !important;
+		background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 55%, rgba(220, 230, 255, 0.22));
+		backdrop-filter: blur(26px) saturate(165%);
+		-webkit-backdrop-filter: blur(26px) saturate(165%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.95),
+			inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+			0 0 0 1px rgba(139, 125, 255, 0.2),
+			0 30px 60px -28px rgba(16, 24, 64, 0.35),
+			0 0 40px -12px rgba(124, 108, 255, 0.4);
+		border-color: transparent !important;
+	}
+	/* legibility on bright photo areas */
+	html[data-portal-theme='aurora'] aside.bg-white :is(a, button, span, p, h1, h2, h3) {
+		text-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+	}
+	html[data-portal-theme='aurora'] aside.bg-white .bg-\[\#5B4DFF\],
+	html[data-portal-theme='aurora'] aside.bg-white .bg-\[\#5B4DFF\] * { text-shadow: none; }
+
+	/* ---- KPI tiles: coloured aurora wash under the frosted glass -------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-violet)   { background-image: linear-gradient(140deg, rgba(139, 125, 255, 0.34), rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-cyan)     { background-image: linear-gradient(140deg, rgba(34, 211, 238, 0.32),  rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-emerald)  { background-image: linear-gradient(140deg, rgba(16, 185, 129, 0.30),  rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-amber)    { background-image: linear-gradient(140deg, rgba(251, 146, 60, 0.30),  rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-fuchsia)  { background-image: linear-gradient(140deg, rgba(217, 70, 239, 0.28),  rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-rose)     { background-image: linear-gradient(140deg, rgba(244, 63, 94, 0.26),   rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.kz-panel.bg-white):not(section):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *):has(.kz-tile-icon.kz-tone-blue)     { background-image: linear-gradient(140deg, rgba(59, 130, 246, 0.28),  rgba(255, 255, 255, 0.28) 70%), var(--aurora-panel); }
+
+	/* ---- brand + accent remap --------------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-\[\#5B4DFF\]:not([data-keep-light] *) {
+		background: linear-gradient(135deg, #7c6aff 0%, #5b4dff 60%, #4338ca 100%) !important;
+		box-shadow: 0 10px 28px -10px rgba(91, 77, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .text-\[\#5B4DFF\]:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .text-indigo-600:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .text-violet-600:not([data-keep-light] *) {
+		color: #5b4dff;
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .border-\[\#5B4DFF\]:not([data-keep-light] *) {
+		border-color: #6d5dfc;
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-indigo-50:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-violet-50:not([data-keep-light] *) {
+		background-color: rgba(167, 139, 250, 0.16);
+	}
+
+	/* ---- overlays stay solid readable -------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is([role='dialog'], [role='menu'], .shadow-xl, .shadow-2xl):is(.bg-white, .bg-white\/90, .bg-white\/95):not([data-keep-light] *) {
+		background-color: rgba(255, 255, 255, 0.92);
+		background-image: none;
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) [data-popover-surface] {
+		background-color: rgba(255, 255, 255, 0.96) !important;
+	}
+
+	/* ---- text / inputs ---------------------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) ::placeholder { color: rgba(71, 85, 105, 0.6); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) ::selection {
+		background: rgba(139, 125, 255, 0.35);
+		color: #1f1033;
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) input:not([type='checkbox']):not([type='radio']),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) textarea,
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) select {
+		background-color: rgba(255, 255, 255, 0.55) !important;
+		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 0 1px rgba(139, 125, 255, 0.12);
+	}
+
+	/* ---- status badge treatment: vibrant filled pills like the reference ------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.bg-amber-100, .bg-yellow-100):not([data-keep-light] *) { background-color: #fde68a !important; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) :is(.bg-emerald-100, .bg-green-100):not([data-keep-light] *) { background-color: #a7f3d0 !important; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-cyan-100:not([data-keep-light] *) { background-color: #a5f3fc !important; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-sky-100:not([data-keep-light] *)  { background-color: #bae6fd !important; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-rose-100:not([data-keep-light] *) { background-color: #fecdd3 !important; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-violet-100:not([data-keep-light] *),
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .bg-indigo-100:not([data-keep-light] *) { background-color: #ddd6fe !important; }
+
+	/* ---- scrollbars ------------------------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) ::-webkit-scrollbar { width: 10px; height: 10px; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) ::-webkit-scrollbar-thumb {
+		background: linear-gradient(180deg, rgba(139, 125, 255, 0.55), rgba(34, 211, 238, 0.55));
+		border-radius: 999px;
+		border: 2px solid transparent;
+		background-clip: padding-box;
+	}
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) ::-webkit-scrollbar-track { background: transparent; }
+
+	/* ---- keep-light opt-out ----------------------------------------------------------------- */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) [data-keep-light] {
+		background-color: #ffffff;
+		color: #0f172a;
+	}
+
+	/* ---- backdrop: bright "glass office" scene (portal-theme-scene mounts .glass-scene) ---- */
+	/* The user-supplied bright office photo at /aurora/bg.jpg is the main backdrop.
+	   On top of it we only paint a soft white veil for readability and a film-grain SVG for
+	   texture; the fake "window light bars" and floor reflection from the pre-photo version
+	   are dropped since the real photo already has them. */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .glass-scene {
+		background-color: #d9e5f5; /* fallback tint if bg.jpg is missing */
+		background-image:
+			linear-gradient(180deg, rgba(240, 244, 255, 0.4) 0%, rgba(240, 244, 255, 0.28) 55%, rgba(240, 244, 255, 0.42) 100%),
+			url('/aurora/bg.jpg'),
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+		background-size: cover, cover, auto;
+		background-position: center, center, center;
+		background-repeat: no-repeat, no-repeat, repeat;
+	}
+	/* Coloured blobs overlay (slow drift) */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .glass-scene::before {
+		background:
+			radial-gradient(42% 36% at 14% 22%, rgba(139, 125, 255, 0.34), transparent 62%),
+			radial-gradient(38% 32% at 86% 20%, rgba(34, 211, 238, 0.3), transparent 62%),
+			radial-gradient(44% 40% at 76% 84%, rgba(167, 139, 250, 0.26), transparent 62%),
+			radial-gradient(32% 30% at 20% 86%, rgba(244, 114, 182, 0.22), transparent 60%),
+			radial-gradient(60% 24% at 40% 6%, rgba(255, 255, 255, 0.45), transparent 72%);
+		mix-blend-mode: screen;
+		filter: blur(60px);
+	}
+	/* Warm & cool bokeh sparks */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .glass-scene::after {
+		background-image:
+			radial-gradient(130% 90% at 50% 40%, transparent 60%, rgba(120, 110, 220, 0.1) 100%);
+		background-size: 100% 100%;
+		mix-blend-mode: screen;
+		opacity: 0.6;
+	}
+}
+
+/* ---- viz-kit overrides (outside @media so the kit works offline too) ---------------------- */
+
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-dash {
+	--kz-accent:   #6d5dfc;
+	--kz-accent-2: #06b6d4;
+	--kz-track:    rgba(99, 102, 241, 0.14);
+	--kz-grid:     rgba(79, 70, 229, 0.10);
+}
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-dots      { display: inline-flex; }
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-dots i    { background: rgba(99, 102, 241, 0.32); }
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-panel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background: linear-gradient(115deg, rgba(255, 255, 255, 0.6) 0%, transparent 42%);
+}
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-tile-icon {
+	box-shadow: 0 10px 22px -8px var(--aurora-glow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-ring-arc,
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-area-line { filter: drop-shadow(0 4px 10px rgba(109, 93, 252, 0.3)); }
+
+/* Glass-pill button, matches the reference Add User / Reports / Settings row */
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-glass-btn {
+	background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.4)) !important;
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.95),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+		0 10px 24px -14px rgba(16, 24, 64, 0.35),
+		0 0 0 1px rgba(139, 125, 255, 0.18);
+	backdrop-filter: blur(14px) saturate(140%);
+	-webkit-backdrop-filter: blur(14px) saturate(140%);
+	border-color: transparent !important;
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-glass-btn:hover {
+	transform: translateY(-1px);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.95),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+		0 14px 30px -14px rgba(16, 24, 64, 0.4),
+		0 0 0 1px rgba(139, 125, 255, 0.28);
+}
+@media (prefers-reduced-motion: reduce) {
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-glass-btn { transition: none; }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) .kz-glass-btn:hover { transform: none; }
+}
+
+
+/* ---- Aurora desktop shell: floating glass panels with an air gap on all four sides ----------- */
+@media screen and (min-width: 1024px) {
+	/* sidebar floats 14px inside the viewport with large rounded corners */
+	html[data-portal-theme='aurora'] aside.fixed {
+		top: 14px;
+		bottom: 14px;
+		left: 14px;
+		height: auto;
+		border-radius: 28px;
+		overflow: hidden;
+	}
+	/* content column: sidebar width (288 / 80) + left gap + gap between sidebar and content */
+	html[data-portal-theme='aurora'] [data-portal-root] > .lg\:pl-72 { padding-left: 316px; }
+	html[data-portal-theme='aurora'] [data-portal-root] > .lg\:pl-20 { padding-left: 108px; }
+	html[data-portal-theme='aurora'] [data-portal-root] > div.flex-1 { padding-right: 14px; }
+
+	/* top bar becomes a floating rounded bar */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) header.hidden.lg\:flex {
+		top: 14px;
+		margin-top: 14px;
+		border-radius: 22px;
+		border-bottom-color: transparent !important;
+		background-color: rgba(255, 255, 255, 0.34) !important;
+		backdrop-filter: blur(22px) saturate(160%);
+		-webkit-backdrop-filter: blur(22px) saturate(160%);
+	}
+	/* keep page content clear of the floating bar */
+	html[data-portal-theme='aurora'] [data-portal-root] main { padding-top: 22px; padding-bottom: 14px; }
+
+	/* ---- menu rhythm: breathing room between items and between sections --------------------- */
+	html[data-portal-theme='aurora'] aside nav > * + * { margin-top: 7px; }
+	html[data-portal-theme='aurora'] aside nav > div.border-t {
+		margin-top: 22px !important;
+		padding-top: 16px;
+		border-top-color: rgba(255, 255, 255, 0.55);
+		box-shadow: 0 -1px 0 rgba(139, 125, 255, 0.12);
+	}
+	html[data-portal-theme='aurora'] aside nav > div:not(.border-t):not(.mx-auto) { margin-top: 14px; }
+	html[data-portal-theme='aurora'] aside nav a,
+	html[data-portal-theme='aurora'] aside nav button { border-radius: 16px; transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+	html[data-portal-theme='aurora'] aside nav a:not(.bg-\[\#5B4DFF\]):hover,
+	html[data-portal-theme='aurora'] aside nav button:not(.bg-\[\#5B4DFF\]):hover {
+		background-color: rgba(255, 255, 255, 0.5);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -10px rgba(99, 102, 241, 0.45);
+	}
+	html[data-portal-theme='aurora'] aside .border-b,
+	html[data-portal-theme='aurora'] aside .border-t { border-color: rgba(255, 255, 255, 0.5); }
+}
+
+/* text that sits straight on the photo (page titles / subtitles) gets a soft light halo */
+@media screen {
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) main :is(h1, h2, h3, p, span, label)::selection { background: rgba(139, 125, 255, 0.35); }
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) main :is(h1, .text-slate-400, .text-slate-500, .text-slate-600) { text-shadow: 0 0 12px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.85); }
+}
+
+/* ---- Aurora on the customer site: floating glass navbar + rounded footer ------------------- */
+@media screen {
+	html[data-public-theme='aurora'] header.sticky.top-0 {
+		top: 10px;
+		width: auto;
+		margin: 10px 10px 0;
+		border-radius: 22px;
+		border-bottom-color: transparent !important;
+		background-color: rgba(255, 255, 255, 0.5) !important;
+		background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.3));
+		backdrop-filter: blur(22px) saturate(160%);
+		-webkit-backdrop-filter: blur(22px) saturate(160%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.95),
+			0 0 0 1px rgba(139, 125, 255, 0.18),
+			0 18px 40px -22px rgba(16, 24, 64, 0.4);
+	}
+	html[data-public-theme='aurora'] footer.bg-white {
+		width: auto;
+		margin: 0 10px 10px;
+		border-radius: 28px;
+		border-top-color: transparent !important;
+	}
+	/* theme popover: always opaque enough to read over photos / hero video */
+	html:is([data-portal-theme='aurora'], [data-public-theme='aurora']) [data-popover-surface] {
+		background-color: rgba(255, 255, 255, 0.97) !important;
+		backdrop-filter: blur(20px);
+		-webkit-backdrop-filter: blur(20px);
+	}
+}
+@media screen and (min-width: 1024px) {
+	html[data-public-theme='aurora'] header.sticky.top-0 { margin: 14px 14px 0; top: 14px; }
+}

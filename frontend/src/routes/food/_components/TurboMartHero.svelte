@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Store, Zap } from "lucide-svelte";
+  import { Store, Zap, ShoppingCart } from "lucide-svelte";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { userLocation } from "$lib/stores/location.svelte";
 
@@ -33,7 +33,7 @@
           <h2
             class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight"
           >
-            ⚡ {t("turbo_mart")}
+            <Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {t("turbo_mart")}
           </h2>
           <span
             class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#00EB79]/10 text-[#00EB79] border border-[#00EB79]/20"
@@ -54,7 +54,7 @@
         </p>
       </div>
       <div class="flex flex-col items-start sm:items-end gap-3 shrink-0">
-        <div class="text-5xl font-black select-none">🛒</div>
+        <div class="select-none"><ShoppingCart class="h-12 w-12" strokeWidth={1.6} aria-hidden="true" /></div>
         <a
           href="/food"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-white font-bold text-xs transition-all border border-slate-200 dark:border-white/[0.1]"

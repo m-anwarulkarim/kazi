@@ -92,7 +92,7 @@
 			toast.success(t('push_notifications_enabled'));
 			if ('Notification' in window && Notification.permission === 'granted') {
 				try {
-					new Notification('🎉 KAZI SuperApp', {
+					new Notification('KAZI SuperApp', {
 						body: t('device_push_notifications_are_now_active'),
 						icon: '/favicon.svg'
 					});
@@ -127,7 +127,7 @@
 				);
 				if ('Notification' in window && Notification.permission === 'granted') {
 					try {
-						new Notification('🎉 KAZI Test Push Notification', {
+						new Notification('KAZI Test Push Notification', {
 							body: 'Firebase Cloud Messaging (FCM v1) is working perfectly!',
 							icon: '/favicon.svg'
 						});

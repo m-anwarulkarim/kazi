@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { t } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
   import {
     Card,
     CardHeader,
@@ -64,7 +65,7 @@
         desc:
           walletBalance !== null
             ? t("co_wallet_balance", {
-                amount: money(Math.round(walletBalance * 100)),
+                amount: money(Math.round(walletBalance * 100), quote?.currency ?? country.current.currency),
               })
             : t("co_wallet_desc"),
         icon: Wallet,
@@ -99,6 +100,36 @@
         desc: t("co_card_desc"),
         icon: CreditCard,
       },
+      {
+        id: "STRIPE",
+        flag: "stripe_enabled",
+        online: true,
+        rule: ["stripe"],
+        live: ["stripe"],
+        title: "Credit / Debit Card (Stripe)",
+        desc: "Visa, Mastercard, Amex (International)",
+        icon: CreditCard,
+      },
+      {
+        id: "APPLE_PAY",
+        flag: "apple_pay_enabled",
+        online: true,
+        rule: ["apple_pay"],
+        live: ["apple_pay"],
+        title: "Apple Pay",
+        desc: "Fast checkout with Apple Pay",
+        icon: Smartphone,
+      },
+      {
+        id: "GOOGLE_PAY",
+        flag: "google_pay_enabled",
+        online: true,
+        rule: ["google_pay"],
+        live: ["google_pay"],
+        title: "Google Pay",
+        desc: "Fast checkout with Google Pay",
+        icon: Smartphone,
+      },
     ].map((m, index) => {
       const rule = m.rule.map((k) => config.rules[k]).find(Boolean);
       return {
@@ -111,7 +142,8 @@
       };
     });
     const total = quote?.total;
-    const allowed = quote?.payment_options_allowed?.map((m) => m.toLowerCase());
+    const countryMethods = country.current.config.payment_methods?.map((m) => m.toLowerCase());
+    const allowed = quote?.payment_options_allowed?.map((m) => m.toLowerCase()) ?? countryMethods;
     return (
       all
         .filter((m) => flags[m.flag] !== false)

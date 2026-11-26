@@ -2,9 +2,11 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { pixel } from '$lib/utils/pixel';
 	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { calculateDistanceKm, formatEtaLabel, formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
@@ -16,6 +18,7 @@
 	import { toast } from 'svelte-sonner';
 	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import DealSubstitutionModal from './DealSubstitutionModal.svelte';
+	import Phase3PostOrderControls from './Phase3PostOrderControls.svelte';
 	import QRCode from 'qrcode';
 	import {
 		CheckCircle2,
@@ -34,7 +37,8 @@
 		QrCode,
 		Copy,
 		Check,
-		ScanLine
+		ScanLine,
+		Receipt
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -79,6 +83,8 @@
 		grand_total: number;
 		payment_method: string;
 		payment_status: string;
+		currency?: string;
+		country_code?: string;
 		transaction_id?: string;
 		delivery_otp: string;
 		handover_pin?: string;
@@ -312,10 +318,11 @@
 		try {
 			const res = await api.post<OrderData>(`/orders/${order.id}/tip`, { tip: amount });
 			if (res.success) {
+				const tipFmt = formatPrice(amount, order.currency || 'BDT');
 				toast.success(
 					i18n.isBangla
-						? `রাইডারকে ৳${amount} টিপস যুক্ত করা হয়েছে! ধন্যবাদ`
-						: `Added ৳${amount} tip for your rider! Thank you`
+						? `রাইডারকে ${tipFmt} টিপস যুক্ত করা হয়েছে! ধন্যবাদ`
+						: `Added ${tipFmt} tip for your rider! Thank you`
 				);
 				fetchOrderDetails(true);
 			} else {
@@ -400,6 +407,32 @@
 				}
 				if (pendingSubstitution && !dealModalOpen) {
 					dealModalOpen = true;
+				}
+
+				// If customer was redirected back from an online payment gateway (bKash, SSLCommerz)
+				if (typeof window !== 'undefined') {
+					const params = page.url.searchParams;
+					const isSuccessPayment =
+						params.get('payment') === 'success' ||
+						params.get('status') === 'success' ||
+						params.get('paid') === 'true';
+					const storageKey = `kazi_tracked_purchase_${order.id}`;
+					if (isSuccessPayment && !sessionStorage.getItem(storageKey)) {
+						sessionStorage.setItem(storageKey, '1');
+						pixel.trackPurchase({
+							orderId: order.id,
+							orderNumber: order.order_number,
+							total: (order.grand_total || 0) / 100,
+							items: (order.items || []).map((i) => ({
+								id: i.id,
+								name: i.item_name,
+								price: (i.unit_price || 0) / 100,
+								quantity: i.quantity || 1
+							})),
+							email: auth.user?.email || undefined,
+							phone: auth.user?.phone || undefined
+						});
+					}
 				}
 			} else {
 				error = res.error || (t('could_not_load_order_details'));
@@ -502,9 +535,10 @@
 
 			<div class="flex items-center gap-2">
 			{#if order}
-				<a href="/orders/{orderId}/invoice">
-					<Button variant="outline" size="sm" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5">
-						<span class="text-xs">{t('view_invoice')}</span>
+				<a href="/orders/{orderId}/invoice" target="_blank" rel="noopener noreferrer">
+					<Button variant="outline" size="sm" class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:bg-slate-800 h-9 gap-1.5 hover:border-emerald-500 hover:text-emerald-600">
+						<Receipt class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+						<span class="text-xs font-semibold">{t('view_invoice')}</span>
 					</Button>
 				</a>
 			{/if}
@@ -723,8 +757,8 @@
 								</p>
 								<p class="text-[11px] text-amber-700/80 dark:text-amber-300/70 font-medium">
 									{showOtpCode
-										? (i18n.isBangla ? '✓ ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : '✓ OTP code revealed (tap QR to hide)')
-										: (i18n.isBangla ? '👉 ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : '👉 Tap QR code to reveal OTP')}
+										? (i18n.isBangla ? 'ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : 'OTP code revealed (tap QR to hide)')
+										: (i18n.isBangla ? 'ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : 'Tap QR code to reveal OTP')}
 								</p>
 							</div>
 						</div>
@@ -829,6 +863,13 @@
 				</div>
 			</Card>
 
+			<Phase3PostOrderControls
+				orderId={order.id}
+				orderStatus={order.status}
+				deliveryAddress={order.delivery_address}
+				onUpdated={() => fetchOrderDetails(true)}
+			/>
+
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
@@ -898,19 +939,19 @@
 								<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
 									{t('tip_rider')}
 								</span>
-								{#each [20, 50, 100] as amt}
+								{#each ((order.currency || 'BDT') === 'BDT' ? [20, 50, 100] : [1, 2, 5]) as amt}
 									<button
 										type="button"
 										disabled={tipping}
 										onclick={() => handleAddTip(amt)}
 										class="px-2.5 py-1 rounded-lg text-xs font-bold border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#00EB79] transition-colors cursor-pointer"
 									>
-										+৳{amt}
+										+{formatPrice(amt, order.currency || 'BDT')}
 									</button>
 								{/each}
 								{#if order.tip_amount && order.tip_amount > 0}
 									<span class="text-xs font-semibold text-emerald-600">
-										({t('total_tip')} ৳{order.tip_amount})
+										({t('total_tip')} {formatPrice(order.tip_amount, order.currency || 'BDT')})
 									</span>
 								{/if}
 							</div>
@@ -944,11 +985,24 @@
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
-					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
-						<span>{t('order_items_invoice_summary')}</span>
-						<Badge variant="outline" class="text-xs font-mono">
-							{t('payment_13')} {order.payment_method} ({order.payment_status})
-						</Badge>
+					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between flex-wrap gap-2">
+						<div class="flex items-center gap-2">
+							<span>{t('order_items_invoice_summary')}</span>
+							<span class="text-xs font-mono font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+								{(order as any).invoice_number || `INV-KZ-${order.order_number}`}
+							</span>
+						</div>
+						<div class="flex items-center gap-2">
+							<a href="/orders/{orderId}/invoice" target="_blank" rel="noopener noreferrer">
+								<Button size="sm" variant="outline" class="h-7 px-2 text-xs gap-1 border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+									<Receipt class="w-3.5 h-3.5" />
+									<span>{i18n.isBangla ? 'ইনভয়েস PDF' : 'Invoice PDF'}</span>
+								</Button>
+							</a>
+							<Badge variant="outline" class="text-xs font-mono">
+								{t('payment_13')} {order.payment_method} ({order.payment_status})
+							</Badge>
+						</div>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-0">
@@ -974,7 +1028,7 @@
 												<div class="flex flex-wrap gap-1 mt-1">
 													{#each item.addons as addon}
 														<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded">
-															+ {addon.addon_name} (৳{addon.price})
+															+ {addon.addon_name} ({formatPrice(addon.price, order.currency || 'BDT')})
 														</span>
 													{/each}
 												</div>
@@ -984,10 +1038,10 @@
 											{item.quantity}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-right font-mono py-3.5">
-											৳{item.unit_price}
+											{formatPrice(item.unit_price, order.currency || 'BDT')}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-right font-bold font-mono py-3.5 text-slate-900 dark:text-white">
-											৳{item.total_price}
+											{formatPrice(item.total_price, order.currency || 'BDT')}
 										</Table.TableCell>
 									</Table.TableRow>
 								{/each}
@@ -1004,27 +1058,34 @@
 					<div class="p-6 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-2">
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('items_subtotal')}</span>
-							<span class="font-mono">৳{order.items_total}</span>
+							<span class="font-mono">{formatPrice(order.items_total, order.currency || 'BDT')}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('delivery_fee_label')}</span>
-							<span class="font-mono">{order.delivery_fee === 0 ? (t('co_free')) : `৳${order.delivery_fee}`}</span>
+							<span class="font-mono">{order.delivery_fee === 0 ? (t('co_free')) : formatPrice(order.delivery_fee, order.currency || 'BDT')}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('platform_fee_150')}</span>
-							<span class="font-mono">৳{order.platform_fee}</span>
+							<span class="font-mono">{formatPrice(order.platform_fee, order.currency || 'BDT')}</span>
 						</div>
 						{#if order.discount_amount > 0}
 							<div class="flex justify-between text-xs text-emerald-600 font-bold">
 								<span>{i18n.isBangla ? `কুপন ডিসকাউন্ট (${order.coupon_code}):` : `Coupon Discount (${order.coupon_code}):`}</span>
-								<span class="font-mono">-৳{order.discount_amount}</span>
+								<span class="font-mono">-{formatPrice(order.discount_amount, order.currency || 'BDT')}</span>
 							</div>
 						{/if}
 						<Separator class="my-2 bg-slate-200 dark:bg-slate-700" />
 						<div class="flex justify-between text-sm font-black text-slate-900 dark:text-white">
 							<span>{t('grand_total_151')}</span>
-							<span class="font-mono text-base text-[#00EB79]">৳{order.grand_total}</span>
+							<span class="font-mono text-base text-[#00EB79]">{formatPrice(order.grand_total, order.currency || 'BDT')}</span>
 						</div>
+						{#if (order.currency || 'BDT') !== 'BDT' && order.payment_status !== 'paid' && order.status !== 'CANCELLED'}
+							<div class="pt-3">
+								<a href="/pay/{order.id}" class="inline-flex w-full items-center justify-center py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold hover:opacity-90">
+									Complete Card / Apple Pay / Google Pay Payment →
+								</a>
+							</div>
+						{/if}
 					</div>
 				</CardContent>
 			</Card>

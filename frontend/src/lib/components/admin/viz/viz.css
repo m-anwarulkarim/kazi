@@ -1,0 +1,150 @@
+/* KAZI admin dashboard: data palette + shared primitives.
+   Light keeps the brand palette; Glass switches to the neon palette of the design reference.
+   Components read these variables WITH fallbacks, so they still render outside .kz-dash. */
+
+.kz-dash {
+	--kz-accent: #5b4dff;
+	--kz-accent-2: #06b6d4;
+	--kz-good: #10b981;
+	--kz-warn: #f59e0b;
+	--kz-bad: #ef4444;
+	--kz-track: #e2e8f0;
+	--kz-grid: rgba(15, 23, 42, 0.07);
+}
+html[data-portal-theme='glass'] .kz-dash {
+	--kz-accent: #22d3ee;
+	--kz-accent-2: #fb923c;
+	--kz-good: #34d399;
+	--kz-warn: #fbbf24;
+	--kz-bad: #fb7185;
+	--kz-track: rgba(255, 255, 255, 0.12);
+	--kz-grid: rgba(255, 255, 255, 0.08);
+}
+
+/* icon-tile gradients (same in both themes; glass adds a glow below) */
+.kz-tone-violet { background: linear-gradient(135deg, #7c6cff, #5b4dff); --kz-glow: rgba(124, 108, 255, 0.55); }
+.kz-tone-cyan { background: linear-gradient(135deg, #22d3ee, #0891b2); --kz-glow: rgba(34, 211, 238, 0.55); }
+.kz-tone-amber { background: linear-gradient(135deg, #fbbf24, #f97316); --kz-glow: rgba(251, 146, 60, 0.55); }
+.kz-tone-emerald { background: linear-gradient(135deg, #34d399, #059669); --kz-glow: rgba(52, 211, 153, 0.5); }
+.kz-tone-rose { background: linear-gradient(135deg, #fb7185, #e11d48); --kz-glow: rgba(251, 113, 133, 0.55); }
+.kz-tone-blue { background: linear-gradient(135deg, #60a5fa, #2563eb); --kz-glow: rgba(96, 165, 250, 0.55); }
+.kz-tone-fuchsia { background: linear-gradient(135deg, #e879f9, #c026d3); --kz-glow: rgba(232, 121, 249, 0.55); }
+
+.kz-tile-icon {
+	box-shadow: 0 6px 14px -6px var(--kz-glow, rgba(91, 77, 255, 0.5));
+}
+html[data-portal-theme='glass'] .kz-tile-icon {
+	box-shadow: 0 0 18px -2px var(--kz-glow, rgba(139, 125, 255, 0.55)), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* window dots in panel headers: part of the glass look only */
+.kz-dots { display: none; gap: 5px; align-items: center; }
+html[data-portal-theme='glass'] .kz-dots { display: inline-flex; }
+.kz-dots i { width: 7px; height: 7px; border-radius: 9999px; background: rgba(255, 255, 255, 0.32); }
+
+/* neon glow on gauge arcs, glass only */
+html[data-portal-theme='glass'] .kz-ring-arc {
+	filter: drop-shadow(0 0 6px color-mix(in srgb, var(--kz-accent, #22d3ee) 70%, transparent));
+}
+html[data-portal-theme='glass'] .kz-area-line {
+	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--kz-accent, #22d3ee) 60%, transparent));
+}
+
+/* dark map tiles in glass so the live map matches the scene */
+html[data-portal-theme='glass'] .kz-map .leaflet-tile-pane {
+	filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.55);
+}
+html[data-portal-theme='glass'] .kz-map .leaflet-container { background: #0e0e1c; }
+
+@keyframes kz-pulse {
+	0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--kz-good, #10b981) 55%, transparent); }
+	100% { box-shadow: 0 0 0 9px transparent; }
+}
+.kz-live-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--kz-good, #10b981); animation: kz-pulse 1.8s ease-out infinite; }
+
+.kz-ring-arc, .kz-seg { transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke-dasharray 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.kz-tick { transition: stroke 0.5s ease, opacity 0.5s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+	.kz-live-dot { animation: none; }
+	.kz-ring-arc, .kz-seg, .kz-tick { transition: none; }
+}
+
+/* Reference look: thin bright rim + a soft diagonal sheen on glass panels, particles in the scene */
+html[data-portal-theme='glass'] .kz-panel {
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+}
+html[data-portal-theme='glass'] .kz-panel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background: linear-gradient(115deg, rgba(255, 255, 255, 0.09) 0%, transparent 38%);
+}
+
+/* active / selected item: glowing outline (reference image: highlighted avatar tile) */
+.kz-active {
+	outline: 1.5px solid var(--kz-accent, #5b4dff);
+	outline-offset: 1px;
+}
+html[data-portal-theme='glass'] .kz-active {
+	outline-color: color-mix(in srgb, var(--kz-accent, #22d3ee) 85%, white);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--kz-accent, #22d3ee) 18%, transparent), 0 0 22px -2px color-mix(in srgb, var(--kz-accent, #22d3ee) 60%, transparent);
+}
+
+/* shimmer skeleton shared by dashboard + activity */
+@keyframes kz-shimmer { to { background-position: -200% 0; } }
+.kz-skel {
+	border-radius: 0.5rem;
+	background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.32) 50%, rgba(148, 163, 184, 0.16) 75%);
+	background-size: 200% 100%;
+	animation: kz-shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .kz-skel { animation: none; } }
+
+/* ---- Aurora (bright frosted glass): data palette, rim, window dots, glass button ---------- */
+html[data-portal-theme='aurora'] .kz-dash {
+	--kz-accent: #6d5dfc;
+	--kz-accent-2: #06b6d4;
+	--kz-track: rgba(99, 102, 241, 0.14);
+	--kz-grid: rgba(79, 70, 229, 0.1);
+}
+html[data-portal-theme='aurora'] .kz-dots { display: inline-flex; }
+html[data-portal-theme='aurora'] .kz-dots i { background: rgba(99, 102, 241, 0.3); }
+html[data-portal-theme='aurora'] .kz-panel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background: linear-gradient(115deg, rgba(255, 255, 255, 0.55) 0%, transparent 42%);
+}
+html[data-portal-theme='aurora'] .kz-tile-icon {
+	box-shadow: 0 10px 22px -8px var(--kz-glow, rgba(124, 108, 255, 0.55)), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+html[data-portal-theme='aurora'] .kz-ring-arc,
+html[data-portal-theme='aurora'] .kz-area-line {
+	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--kz-accent, #6d5dfc) 45%, transparent));
+}
+
+/* Glass button (reference "Problem/Solution" tiles): translucent, bright rim, soft inner light.
+   Only styled in Aurora; elsewhere it is an ordinary neutral button. */
+html[data-portal-theme='aurora'] .kz-glass-btn {
+	border: 1px solid rgba(255, 255, 255, 0.9);
+	border-radius: 1rem;
+	background: linear-gradient(135deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.3));
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 4px rgba(255, 255, 255, 0.16), 0 10px 26px -12px rgba(99, 102, 241, 0.55);
+	-webkit-backdrop-filter: blur(10px);
+	backdrop-filter: blur(10px);
+	color: #1b1840;
+	transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+html[data-portal-theme='aurora'] .kz-glass-btn:hover {
+	transform: translateY(-1px);
+	box-shadow: inset 0 1px 0 #fff, 0 0 0 4px rgba(255, 255, 255, 0.28), 0 14px 30px -12px rgba(99, 102, 241, 0.7);
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-portal-theme='aurora'] .kz-glass-btn { transition: none; }
+	html[data-portal-theme='aurora'] .kz-glass-btn:hover { transform: none; }
+}

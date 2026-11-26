@@ -79,6 +79,7 @@ type AdminAdCreativeItem struct {
 	CarouselCards models.JSON `json:"carousel_cards" gorm:"column:carousel_cards"`
 	CTAText       *string     `json:"cta_text" gorm:"column:cta_text"`
 	CTALink       *string     `json:"cta_link" gorm:"column:cta_link"`
+	StylePreset   *string     `json:"style_preset" gorm:"column:style_preset"`
 	Impressions   int64       `json:"impressions" gorm:"column:impressions"`
 	Clicks        int64       `json:"clicks" gorm:"column:clicks"`
 	Conversions   int64       `json:"conversions" gorm:"column:conversions"`
@@ -372,7 +373,7 @@ func (r *adminRepo) ListAds(ctx context.Context, campaignID, adSetID, merchantID
 			COALESCE(s.name, 'Untitled Ad Set') AS ad_set_name,
 			a.merchant_id,
 			COALESCE(m.business_name, 'KAZI SuperApp') AS merchant_name,
-			a.name, a.status, a.format, a.headline, a.body, a.media_url, a.carousel_cards, a.cta_text, a.cta_link,
+			a.name, a.status, a.format, a.headline, a.body, a.media_url, a.carousel_cards, a.cta_text, a.cta_link, a.style_preset,
 			COALESCE(imp.impressions, 0) AS impressions,
 			COALESCE(imp.clicks, 0) AS clicks,
 			COALESCE(imp.conversions, 0) AS conversions,
@@ -450,7 +451,7 @@ func (r *adminRepo) GetAdByID(ctx context.Context, id uuid.UUID) (*AdminAdCreati
 			COALESCE(s.name, 'Untitled Ad Set') AS ad_set_name,
 			a.merchant_id,
 			COALESCE(m.business_name, 'KAZI SuperApp') AS merchant_name,
-			a.name, a.status, a.format, a.headline, a.body, a.media_url, a.carousel_cards, a.cta_text, a.cta_link,
+			a.name, a.status, a.format, a.headline, a.body, a.media_url, a.carousel_cards, a.cta_text, a.cta_link, a.style_preset,
 			COALESCE(imp.impressions, 0) AS impressions,
 			COALESCE(imp.clicks, 0) AS clicks,
 			COALESCE(imp.conversions, 0) AS conversions,

@@ -10,7 +10,9 @@
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import GoogleSignIn from '$lib/components/auth/GoogleSignIn.svelte';
 	import { afterLogin } from '$lib/auth/after-login';
-	import { normalizeBdPhone, toAsciiDigits } from '$lib/auth/phone';
+	import { normalizeBdPhone, normalizePhone, normalizePhoneForCountry, toAsciiDigits } from '$lib/auth/phone';
+	import { country } from '$lib/stores/country.svelte';
+	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
 	import { Phone, MessageSquare, Shield, Loader2, RefreshCw } from 'lucide-svelte';
 
@@ -34,9 +36,9 @@
 	async function sendCode(e?: SubmitEvent) {
 		e?.preventDefault();
 		clear();
-		const normalized = normalizeBdPhone(phone);
+		const normalized = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone) ?? normalizeBdPhone(phone);
 		if (!normalized) {
-			phoneError = t('enter_a_valid_mobile_number_01xxxxxxxxx');
+			phoneError = t('enter_a_valid_mobile_number_for_your_country');
 			return;
 		}
 		const result = await auth.sendOtp(normalized);
@@ -93,6 +95,10 @@
 
 	{#if !sentTo}
 		<form onsubmit={sendCode} class="mt-4 space-y-4" novalidate>
+			<div class="flex items-center justify-between gap-2">
+				<span class="text-xs font-bold text-slate-500">{t('mobile_number_23')}</span>
+				<CountrySwitcher class="scale-90" />
+			</div>
 			<AuthInput
 				id="otp-phone"
 				label={t('mobile_number_23')}
@@ -101,9 +107,9 @@
 				icon={Phone}
 				autocomplete="tel"
 				inputmode="tel"
-				placeholder="01XXXXXXXXX"
+				placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
 				error={phoneError}
-				valid={normalizeBdPhone(phone) !== null}
+				valid={(normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone) ?? normalizeBdPhone(phone)) !== null}
 				oninput={clear}
 				autofocus
 			/>

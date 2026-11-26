@@ -332,6 +332,7 @@ type ActivityLog struct {
 func (ActivityLog) TableName() string { return "activity_logs" }
 
 type ActivityTimelinePoint struct {
+	ISO         string  `json:"iso"` // YYYY-MM-DD, locale-neutral; clients format it themselves
 	Date        string  `json:"date"`
 	Count       int64   `json:"count"`
 	Orders      int64   `json:"orders"`
@@ -357,6 +358,44 @@ type ActivityResponse struct {
 	Timeline   []ActivityTimelinePoint `json:"timeline"`
 	Summary    ActivitySummary         `json:"summary"`
 	Total      int64                   `json:"total"`
+
+	// Additive fields (older clients ignore them).
+	Previous *ActivitySummary    `json:"previous,omitempty"` // same-length period immediately before the range
+	ByType   []ActivityTypeCount `json:"by_type"`
+	Heatmap  [7][24]int          `json:"heatmap"` // [weekday Mon=0][hour] activity counts
+	Actors   []ActivityActor     `json:"actors"`  // storewide scope only; feeds the actor filter
+	Page     int                 `json:"page"`
+	Limit    int                 `json:"limit"`
+	HasMore  bool                `json:"has_more"`
+	From     string              `json:"from"` // resolved range, RFC3339
+	To       string              `json:"to"`
+	Scope    string              `json:"scope"`
+}
+
+type ActivityTypeCount struct {
+	Type  string `json:"type"`
+	Count int64  `json:"count"`
+}
+
+type ActivityActor struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Role  string `json:"role"`
+	Count int64  `json:"count"`
+}
+
+// ActivityQuery carries every filter of GET /admin/activities. Handlers validate it; the
+// repository additionally treats every field as untrusted.
+type ActivityQuery struct {
+	Range      string // today | yesterday | 7days | 30days | this_month | custom
+	From, To   string // YYYY-MM-DD, used when Range == "custom"
+	Scope      string // "my" | "storewide"
+	UserID     uuid.UUID
+	Actor      string // optional user id filter (storewide only)
+	EntityType string // optional, e.g. ORDER
+	Search     string
+	Page       int
+	Limit      int
 }
 
 type VisitorLog struct {
@@ -438,10 +477,23 @@ type VisitorStatsResponse struct {
 	Pageviews           string              `json:"pageviews"`
 	ConversionRate      string              `json:"conversion_rate"`
 	DeviceBreakdown     DeviceBreakdownStat `json:"device_breakdown"`
-	Funnel              FunnelStats         `json:"funnel"`
+	Funnel              FunnelStats         `json:"funnel"` // Deprecated: use session_funnel
 	TrafficSources      []TrafficSourceStat `json:"traffic_sources"`
 	PopularPages        []PopularPageStat   `json:"popular_pages"`
 	GeoLocations        []GeoLocationStat   `json:"geo_locations"`
+
+	// Additive fields (older clients ignore them).
+	SessionFunnel SessionFunnel      `json:"session_funnel"`
+	OrdersPlaced  int64              `json:"orders_placed"`
+	Previous      *VisitorPrevious   `json:"previous,omitempty"`
+	Trend         []VisitorTrendPoint `json:"trend"`
+	Engagement    VisitorEngagement  `json:"engagement"`
+	Browsers      []NameShare        `json:"browsers"`
+	OSList        []NameShare        `json:"os_list"`
+	EntryPages    []EntryPageStat    `json:"entry_pages"`
+	LiveNow       []LiveVisitor      `json:"live_now"`
+	RangeFrom     string             `json:"range_from"`
+	RangeTo       string             `json:"range_to"`
 }
 
 type BotActivityLog struct {

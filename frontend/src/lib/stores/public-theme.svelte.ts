@@ -1,13 +1,45 @@
 import { setMode, mode as watchedMode } from 'mode-watcher';
 import { untrack } from 'svelte';
+import { portalTheme } from './portal-theme.svelte';
 
-export type PublicThemeMode = 'dark' | 'light';
+/**
+ * Customer-site theming. One registry drives the switcher UI, the saved-value validation and the
+ * attributes written to <html> - to add a theme add one entry here and its CSS block, nothing else.
+ *
+ * `attr` is the value of html[data-public-theme]; `scheme` drives color-scheme / data-theme and the
+ * `dark` class (Tailwind `dark:` variants + shadcn tokens). Aurora is a light-scheme theme: it
+ * reuses the Light theme's brand remap and layers frosted glass on top (see portal-aurora.css).
+ */
+export const PUBLIC_THEMES = [
+	{ id: 'dark', label: 'Dark', attr: 'obsidian', scheme: 'dark' },
+	{ id: 'light', label: 'Light', attr: 'light', scheme: 'light' },
+	{ id: 'glass', label: 'Glass', attr: 'glass', scheme: 'dark' },
+	{ id: 'aurora', label: 'Aurora', attr: 'aurora', scheme: 'light' }
+] as const;
+
+export type PublicThemeMode = (typeof PUBLIC_THEMES)[number]['id'];
+export type PublicThemeDef = (typeof PUBLIC_THEMES)[number];
 
 const PUBLIC_THEME_KEY = 'kazi-public-theme-v1';
+const DEFAULT_PUBLIC_THEME: PublicThemeMode = 'dark';
+
+export function isPublicThemeId(value: unknown): value is PublicThemeMode {
+	return PUBLIC_THEMES.some((t) => t.id === value);
+}
+
+const def = (id: PublicThemeMode): PublicThemeDef => PUBLIC_THEMES.find((t) => t.id === id) ?? PUBLIC_THEMES[0];
+
+function setAttr(el: HTMLElement, name: string, value: string) {
+	if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
 
 class PublicThemeStore {
-	mode = $state<PublicThemeMode>('dark');
+	mode = $state<PublicThemeMode>(DEFAULT_PUBLIC_THEME);
 	initialized = $state(false);
+
+	get def(): PublicThemeDef {
+		return def(this.mode);
+	}
 
 	get isDark(): boolean {
 		return this.mode === 'dark';
@@ -17,18 +49,31 @@ class PublicThemeStore {
 		return this.mode === 'light';
 	}
 
+	get isGlass(): boolean {
+		return this.mode === 'glass';
+	}
+
+	get isAurora(): boolean {
+		return this.mode === 'aurora';
+	}
+
+	/** Themes that mount the backdrop scene (Dark and Light are flat and pay nothing). */
+	get hasScene(): boolean {
+		return this.mode === 'glass' || this.mode === 'aurora';
+	}
+
 	init() {
 		if (typeof window === 'undefined') return;
 		try {
 			const saved = localStorage.getItem(PUBLIC_THEME_KEY);
-			if (saved === 'light' || saved === 'dark') {
+			if (isPublicThemeId(saved)) {
 				this.mode = saved;
 			} else {
-				this.mode = 'dark';
-				localStorage.setItem(PUBLIC_THEME_KEY, 'dark');
+				this.mode = DEFAULT_PUBLIC_THEME;
+				localStorage.setItem(PUBLIC_THEME_KEY, DEFAULT_PUBLIC_THEME);
 			}
 		} catch {
-			this.mode = 'dark';
+			this.mode = DEFAULT_PUBLIC_THEME;
 		}
 		this.initialized = true;
 	}
@@ -46,7 +91,8 @@ class PublicThemeStore {
 	}
 
 	toggle(): PublicThemeMode {
-		const next: PublicThemeMode = this.mode === 'dark' ? 'light' : 'dark';
+		const ids = PUBLIC_THEMES.map((t) => t.id);
+		const next = ids[(ids.indexOf(this.mode) + 1) % ids.length];
 		this.set(next);
 		return next;
 	}
@@ -57,38 +103,23 @@ class PublicThemeStore {
 
 		untrack(() => {
 			if (isStandalonePortal) {
-				if (root.hasAttribute('data-public-theme')) root.removeAttribute('data-public-theme');
-				if (root.getAttribute('data-portal') !== 'true') root.setAttribute('data-portal', 'true');
-				if (root.getAttribute('data-theme') !== 'light') root.setAttribute('data-theme', 'light');
-				if (root.classList.contains('dark')) root.classList.remove('dark');
-				try {
-					if (watchedMode.current !== 'light') setMode('light');
-					if (localStorage.getItem('mode-watcher-mode') !== 'light') {
-						localStorage.setItem('mode-watcher-mode', 'light');
-					}
-				} catch {}
+				// Portals have their own theme; never force the public one onto them.
+				portalTheme.apply();
 				return;
 			}
 
-			if (root.hasAttribute('data-portal')) root.removeAttribute('data-portal');
-			if (this.mode === 'dark') {
-				if (root.getAttribute('data-public-theme') !== 'obsidian') root.setAttribute('data-public-theme', 'obsidian');
-				if (root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
-				if (!root.classList.contains('dark')) root.classList.add('dark');
-				try {
-					if (watchedMode.current !== 'dark') setMode('dark');
-				} catch {}
-			} else {
-				if (root.getAttribute('data-public-theme') !== 'light') root.setAttribute('data-public-theme', 'light');
-				if (root.getAttribute('data-theme') !== 'light') root.setAttribute('data-theme', 'light');
-				if (root.classList.contains('dark')) root.classList.remove('dark');
-				try {
-					if (watchedMode.current !== 'light') setMode('light');
-				} catch {}
-			}
+			portalTheme.release();
+			const d = this.def;
+			const isDark = d.scheme === 'dark';
+			setAttr(root, 'data-public-theme', d.attr);
+			setAttr(root, 'data-theme', d.scheme);
+			root.classList.toggle('dark', isDark);
+			try {
+				const want = isDark ? 'dark' : 'light';
+				if (watchedMode.current !== want) setMode(want);
+			} catch {}
 		});
 	}
 }
 
 export const publicTheme = new PublicThemeStore();
-

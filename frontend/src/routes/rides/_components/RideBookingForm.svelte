@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+  import { country } from '$lib/stores/country.svelte';
   import { Button } from "$lib/components/ui/button/index.js";
   import { Clock, MapPin, Phone, User } from "lucide-svelte";
   import { toast } from "svelte-sonner";
@@ -20,7 +21,7 @@
     handlePickupInput: (...args: any[]) => any;
     isBn: any;
     isLoggedIn?: boolean;
-    paymentMethod: "cash" | "wallet" | "bkash";
+    paymentMethod: "cash" | "wallet" | "bkash" | "card";
     pickup: [number, number] | null;
     pickupAddress: string;
     pickupSuggestions: LocationSuggestion[];
@@ -120,7 +121,7 @@
             }
           }
         }}
-        placeholder={t('enter_destination_eg_gulshan_1_banani_11')}
+        placeholder={country.isUk ? "Enter destination (e.g. Oxford Circus, King's Cross)" : country.isUs ? 'Enter destination (e.g. Times Square, JFK)' : t('enter_destination_eg_gulshan_1_banani_11')}
         class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79] transition-all"
       />
       {#if dropoffSuggestions.length > 0}
@@ -154,7 +155,7 @@
         class="text-[10px] font-semibold text-emerald-600 dark:text-[#00EB79]"
       >
         {VEHICLES.find((v) => v.id === vehicleType)?.[
-          isBn ? "label" : "labelEn"
+          isBn ? "labelBn" : "label"
         ] || ""}
       </span>
     </div>
@@ -190,14 +191,14 @@
                 ? 'text-emerald-900 dark:text-[#00EB79]'
                 : 'text-slate-800 dark:text-slate-100 group-hover:text-slate-950 dark:group-hover:text-white'}"
             >
-              {isBn ? v.label : v.labelEn}
+              {isBn ? v.labelBn : v.label}
             </div>
             <div
               class="text-[10px] sm:text-[11px] mt-0.5 leading-tight truncate {isSelected
                 ? 'text-emerald-700 dark:text-[#8fb8a8] font-medium'
                 : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'}"
             >
-              {isBn ? v.desc : v.descEn}
+              {isBn ? v.descBn : v.desc}
             </div>
           </div>
         </button>
@@ -212,7 +213,7 @@
     >
       {t('payment_method_167')}
     </p>
-    <div class="grid grid-cols-3 gap-2">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
       {#each PAYMENT_METHODS as pm}
         {@const isSelected = paymentMethod === pm.id}
         <button
@@ -236,7 +237,7 @@
               ? 'text-emerald-600 dark:text-[#00EB79]'
               : 'text-slate-500 dark:text-slate-400'}"
           />
-          <span class="truncate">{isBn ? pm.label : pm.labelEn}</span>
+          <span class="truncate">{isBn ? pm.labelBn : pm.label}</span>
         </button>
       {/each}
     </div>
@@ -278,7 +279,7 @@
               id="guest-phone"
               type="tel"
               bind:value={guestPhone}
-              placeholder="01XXXXXXXXX"
+              placeholder={country.current.config.phone_example || '01XXXXXXXXX'}
               class="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#00EB79]"
             />
           </div>

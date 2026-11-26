@@ -35,6 +35,22 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 		p.Post("/my/book-rider", h.MerchantBookRider)
 		p.Post("/my/book-rider/estimate", h.MerchantEstimateRider)
 		p.Post("/my/orders/{id}/dispatch-rider", h.MerchantDispatchOrderRider)
+
+		// Phase 3: Merchant Dine-In Reservations, Table QRs & Return Inspections
+		h.RegisterPhase3MerchantRoutes(p)
+
+		// Phase 4: Merchant Subscription Boxes & Product Allergen Tagging
+		h.RegisterPhase4MerchantSubscriptionRoutes(p)
+		h.RegisterPhase4MerchantAllergenRoutes(p)
+
+		// Phase 5: Shoppable Reels & Live Shopping Streams
+		h.RegisterPhase5MerchantReelsRoutes(p)
+
+		// Phase 6: AI Dynamic Pricing, Competitor Intelligence & Waste/Expiry Rescue
+		h.RegisterPhase6MerchantPricingRoutes(p)
+
+		// Phase 8: Dark Store Telemetry & 3D/AR Product Models
+		h.RegisterPhase8MerchantRoutes(p)
 	})
 }
 
@@ -46,6 +62,9 @@ func (h *Handler) RegisterAIRoutes(r chi.Router, authMw func(http.Handler) http.
 		p.Use(authMw)
 		p.Post("/meal-plan", h.MealPlan)
 		p.Post("/chat/stream", h.StreamChat)
+
+		// Phase 4: Allergen AI Guard, Multimodal Photo-to-Order, AI Spending Coach & Bundles
+		h.RegisterPhase4AIRoutes(p)
 
 		p.Group(func(adm chi.Router) {
 			adm.Use(middleware.RequireRole("admin", "super_admin"))
@@ -115,7 +134,7 @@ func (h *Handler) MerchantCreateProduct(w http.ResponseWriter, r *http.Request) 
 		merchantFixInternal(w, "product write", err)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Product created | পণ্য তৈরি হয়েছে", map[string]interface{}{
+	response.Success(w, http.StatusCreated, "Product created", map[string]interface{}{
 		"id": newID, "name": req.Name, "price": req.PriceBDT, "is_available": avail,
 	})
 }
@@ -141,6 +160,7 @@ func (h *Handler) MerchantUpdateProduct(w http.ResponseWriter, r *http.Request) 
 		PrepTimeMin   *int     `json:"prep_time_min"`
 		StockQuantity *int     `json:"stock_quantity"`
 		IsAvailable   *bool    `json:"is_available"`
+		Allergens     []string `json:"allergens"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অবৈধ রিকোয়েস্ট")
@@ -177,11 +197,15 @@ func (h *Handler) MerchantUpdateProduct(w http.ResponseWriter, r *http.Request) 
 		b, _ := json.Marshal([]string{strings.TrimSpace(*req.ImageURL)})
 		updates["image_urls"] = gorm.Expr("?::jsonb", string(b))
 	}
+	if req.Allergens != nil {
+		joined := strings.Join(sanitizeStringTags(req.Allergens), ",")
+		updates["allergens"] = gorm.Expr("COALESCE(string_to_array(NULLIF(?, ''), ','), '{}'::varchar[])", joined)
+	}
 	if err := h.db.WithContext(r.Context()).Table("products").Where("id = ? AND merchant_id = ?", pid, mid).Updates(updates).Error; err != nil {
 		merchantFixInternal(w, "product write", err)
 		return
 	}
-	response.Success(w, http.StatusOK, "Product updated | পণ্য আপডেট হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Product updated", nil)
 }
 
 func (h *Handler) MerchantDeleteProduct(w http.ResponseWriter, r *http.Request) {
@@ -202,5 +226,5 @@ func (h *Handler) MerchantDeleteProduct(w http.ResponseWriter, r *http.Request) 
 		merchantFixInternal(w, "product write", err)
 		return
 	}
-	response.Success(w, http.StatusOK, "Product deleted | পণ্য মুছে ফেলা হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Product deleted", nil)
 }

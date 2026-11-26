@@ -1,84 +1,31 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api, type ApiResponse } from '$lib/api';
+	import { api } from '$lib/api';
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
-	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
+	import { Card, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
-	import {
-		TrendingUp,
-		Wallet,
-		Store,
-		Bike,
-		Truck,
-		RefreshCw,
-		ArrowUpRight,
-		Eye,
-		Clock,
-		CheckCircle2,
-		AlertCircle,
-		ShieldCheck
-	} from 'lucide-svelte';
+	import { TrendingUp, Wallet, Store, Bike, Truck, RefreshCw, ArrowUpRight, Eye, Clock, CircleCheck, TriangleAlert, ShoppingBag, Receipt } from 'lucide-svelte';
+	import '$lib/components/admin/viz/viz.css';
+	import { DashboardData } from '$lib/components/admin/dashboard/dashboard-data.svelte';
+	import { todayStats } from '$lib/components/admin/dashboard/dashboard-metrics';
+	import GlassPanel from '$lib/components/admin/viz/glass-panel.svelte';
+	import StatTile from '$lib/components/admin/viz/stat-tile.svelte';
+	import AreaChart from '$lib/components/admin/viz/area-chart.svelte';
+	import ActionCenter from '$lib/components/admin/dashboard/action-center.svelte';
+	import LiveMap from '$lib/components/admin/dashboard/live-map.svelte';
+	import OrdersPipeline from '$lib/components/admin/dashboard/orders-pipeline.svelte';
+	import InsightsPanel from '$lib/components/admin/dashboard/insights-panel.svelte';
+	import SystemHealth from '$lib/components/admin/dashboard/system-health.svelte';
+	import QuickActions from '$lib/components/admin/dashboard/quick-actions.svelte';
 
-	interface OverviewData {
-		total_revenue?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		platform_commission?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		active_stores?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		online_riders?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		online_drivers?: { value: string; label: string; change_text: string; is_positive: boolean; raw_number: number };
-		courier_banner?: {
-			provider: string;
-			available_bal: number;
-			today_bookings: number;
-			in_transit: number;
-			delivered_today: number;
-			net_cod_amount: number;
-			last_synced_at: string;
-			api_connected?: boolean;
-			mode?: string;
-			active_providers?: string[];
-		};
-		sales_trend?: Array<{ date: string; day: string; sales: number; orders: number }>;
-		status_breakdown?: Array<{ status: string; count: number; color: string }>;
-		recent_orders?: Array<{
-			id: number | string;
-			order_number: string;
-			customer_name: string;
-			customer_phone: string;
-			restaurant_name?: string;
-			merchant_name?: string;
-			grand_total?: number;
-			total_amount?: number;
-			payment_method: string;
-			payment_status: string;
-			status: string;
-			call_status?: string;
-			order_type: string;
-			created_at: string;
-		}>;
-	}
-
-	let loading = $state(true);
+	const dash = new DashboardData();
+	const data = $derived(dash.overview);
 	let syncingCourier = $state(false);
-	let data = $state<OverviewData | null>(null);
 
-	async function loadOverview() {
-		try {
-			loading = true;
-			const res = await api.get<OverviewData>('/admin/overview');
-			if (res.success && res.data) {
-				data = res.data;
-			} else {
-				toast.error(t('failed_to_load_overview_data'));
-			}
-		} catch (err) {
-			toast.error(t('could_not_connect_to_server'));
-		} finally {
-			loading = false;
-		}
-	}
+	onMount(() => dash.start());
 
 	async function syncCourier() {
 		try {
@@ -86,20 +33,37 @@
 			const res = await api.post('/admin/courier/sync', {});
 			if (res.success) {
 				toast.success(t('courier_status_synced_successfully'));
-				await loadOverview();
+				await dash.refresh();
 			} else {
 				toast.error(t('sync_failed'));
 			}
-		} catch (err) {
+		} catch {
 			toast.error(t('error_occurred_during_sync'));
 		} finally {
 			syncingCourier = false;
 		}
 	}
 
-	onMount(() => {
-		loadOverview();
+	const today = $derived(todayStats(data?.sales_trend));
+	const bnDigit = (c: string) => String(c.charCodeAt(0) - 0x09e6);
+	/** Pulls the signed percentage out of the server's change text; language-independent. */
+	function parseDelta(text: string | undefined, positive: boolean | undefined) {
+		const m = (text ?? '').replace(/[\u09E6-\u09EF]/g, bnDigit).match(/[+-]?\d+(?:\.\d+)?\s*%/);
+		if (!m) return null;
+		const raw = m[0].replace(/\s/g, '');
+		const signed = /^[+-]/.test(raw) ? raw : `${positive === false ? '-' : '+'}${raw}`;
+		return { text: signed, positive: !signed.startsWith('-') };
+	}
+	const salesSeries = $derived(today.salesSeries);
+	const greetKey = $derived.by(() => {
+		const h = new Date().getHours();
+		return h < 12 ? 'dash_greet_morning' : h < 18 ? 'dash_greet_afternoon' : 'dash_greet_evening';
 	});
+	const updatedText = $derived(
+		dash.lastUpdated ? dash.lastUpdated.toLocaleTimeString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''
+	);
+	const chartPoints = $derived((data?.sales_trend ?? []).map((p) => ({ label: p.day, sub: p.date, value: p.sales || 0, secondary: p.orders || 0 })));
+	const kpiLoading = $derived(dash.loading && !data);
 
 	function getStatusBadgeClass(status?: string): string {
 		switch ((status || '').toUpperCase()) {
@@ -125,17 +89,6 @@
 			default:
 				return 'bg-slate-50 text-slate-700 border-slate-200';
 		}
-	}
-
-	function localizeChangeText(text?: string, fallback?: string): string {
-		const raw = text || fallback || '';
-		if (i18n.locale === 'bn') return formatNumber(raw);
-		return raw
-			.replace(/গত সপ্তাহ/g, 'last week')
-			.replace(/প্রবৃদ্ধি/g, 'growth')
-			.replace(/অনবোর্ডেড/g, 'Onboarded')
-			.replace(/সক্রিয়/g, 'Active')
-			.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 	}
 
 	function getStatusLabel(status?: string): string {
@@ -200,371 +153,116 @@
 		}
 	}
 
-	// Calculate max sales for chart scaling
-	let maxSales = $derived.by(() => {
-		if (!data?.sales_trend || !Array.isArray(data.sales_trend) || data.sales_trend.length === 0) return 0;
-		const max = Math.max(...data.sales_trend.map((p) => p.sales || 0));
-		return max > 0 ? max * 1.15 : 0;
-	});
-
-	let totalStatusOrders = $derived.by(() => {
-		if (!data?.status_breakdown || !Array.isArray(data.status_breakdown)) return 0;
-		return data.status_breakdown.reduce((acc, curr) => acc + (curr.count || 0), 0);
-	});
 </script>
 
 <svelte:head>
 	<title>{t('admin_dashboard_title')} | KAZI SuperApp</title>
 </svelte:head>
 
-<div class="space-y-8 max-w-7xl mx-auto">
-	<!-- Top Bar Greeting & Refresh -->
-	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-		<div>
-			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-				{t('admin_title_overview')}
-			</h1>
-			<p class="text-sm text-slate-500 mt-1">
-				{t('admin_overview_subtitle')}
+<div class="kz-dash space-y-5 lg:space-y-6 pb-8">
+	<!-- Header -->
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+		<div class="min-w-0">
+			<p class="text-xs font-semibold uppercase tracking-wider text-slate-500">{t(greetKey)}</p>
+			<h1 class="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">{t('admin_title_overview')}</h1>
+			<p class="mt-1 flex items-center gap-2 text-sm text-slate-500">
+				<span class="kz-live-dot" aria-hidden="true"></span>
+				<span>{t('admin_overview_subtitle')}</span>
+				{#if updatedText}<span class="text-xs text-slate-400">· {t('dash_updated')} {updatedText}</span>{/if}
 			</p>
 		</div>
-		<div class="flex items-center gap-3">
-			<Button
-				variant="outline"
-				class="rounded-xl border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 shadow-xs h-10 px-4 flex items-center gap-2 text-xs font-medium"
-				onclick={loadOverview}
-				disabled={loading}
-			>
-				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+		<div class="flex items-center gap-2">
+			<Button variant="outline" onclick={() => dash.refresh()} disabled={dash.refreshing || dash.loading} class="h-10 rounded-xl border-slate-200 text-slate-700 gap-2 text-sm font-medium">
+				<RefreshCw class="w-4 h-4 {dash.refreshing || dash.loading ? 'animate-spin' : ''}" />
 				<span>{t('admin_refresh_data')}</span>
 			</Button>
 			<a href="/admin/orders">
-				<Button class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white shadow-md shadow-[#5B4DFF]/25 h-10 px-4 flex items-center gap-2 text-xs font-medium">
-					<span>{t('admin_view_all_orders')}</span>
-					<ArrowUpRight class="w-3.5 h-3.5" />
+				<Button class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white gap-2 text-sm font-semibold shadow-sm">
+					<ShoppingBag class="w-4 h-4" /><span>{t('admin_view_all_orders')}</span>
 				</Button>
 			</a>
 		</div>
 	</div>
 
-	<!-- 4 Metric Top Cards -->
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-		<!-- Card 1: Total Revenue -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white hover:shadow-md transition-shadow">
-			<CardContent class="p-6">
-				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{t('admin_kpi_total_gmv')}
-					</span>
-					<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-						<TrendingUp class="w-5 h-5" />
-					</div>
-				</div>
-				<div class="mt-4 flex items-baseline justify-between">
-					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.total_revenue?.raw_number != null ? formatPrice(data.total_revenue.raw_number) : formatPrice(0)}
-					</div>
-					<Badge class="{data?.total_revenue?.is_positive === false ? 'bg-rose-50 text-rose-600 border-rose-200/60' : 'bg-violet-50 text-[#5B4DFF] border-violet-200/60'} font-semibold text-[11px] px-2 py-0.5">
-						{localizeChangeText(data?.total_revenue?.change_text, '0%')}
-					</Badge>
-				</div>
-				<div class="mt-3 text-xs text-slate-400">
-					{t('admin_kpi_total_gmv_desc')}
-				</div>
-			</CardContent>
-		</Card>
-
-		<!-- Card 2: Platform Commission -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white hover:shadow-md transition-shadow">
-			<CardContent class="p-6">
-				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{t('admin_kpi_commission')}
-					</span>
-					<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-						<Wallet class="w-5 h-5" />
-					</div>
-				</div>
-				<div class="mt-4 flex items-baseline justify-between">
-					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.platform_commission?.raw_number != null ? formatPrice(data.platform_commission.raw_number) : formatPrice(0)}
-					</div>
-					<Badge class="{data?.platform_commission?.is_positive === false ? 'bg-rose-50 text-rose-600 border-rose-200/60' : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'} font-semibold text-[11px] px-2 py-0.5">
-						{localizeChangeText(data?.platform_commission?.change_text, '0%')}
-					</Badge>
-				</div>
-				<div class="mt-3 text-xs text-slate-400">
-					{t('admin_kpi_commission_desc')}
-				</div>
-			</CardContent>
-		</Card>
-
-		<!-- Card 3: Active Stores -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white hover:shadow-md transition-shadow">
-			<CardContent class="p-6">
-				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{t('admin_kpi_active_stores')}
-					</span>
-					<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-						<Store class="w-5 h-5" />
-					</div>
-				</div>
-				<div class="mt-4 flex items-baseline justify-between">
-					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{data?.active_stores?.raw_number != null ? formatNumber(data.active_stores.raw_number) : formatNumber(0)}
-					</div>
-					<Badge class="bg-blue-50 text-blue-700 border-blue-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{t('admin_kpi_onboarded')}
-					</Badge>
-				</div>
-				<div class="mt-3 text-xs text-slate-400">
-					{t('admin_kpi_active_stores_desc')}
-				</div>
-			</CardContent>
-		</Card>
-
-		<!-- Card 4: Online Riders -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white hover:shadow-md transition-shadow">
-			<CardContent class="p-6">
-				<div class="flex items-center justify-between">
-					<span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-						{t('admin_kpi_online_riders')}
-					</span>
-					<div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-						<Bike class="w-5 h-5" />
-					</div>
-				</div>
-				<div class="mt-4 flex items-baseline justify-between">
-					<div class="text-2xl lg:text-3xl font-extrabold text-slate-900">
-						{(data?.online_riders || data?.online_drivers)?.raw_number != null ? formatNumber((data?.online_riders || data?.online_drivers)?.raw_number ?? 0) : formatNumber(0)}
-					</div>
-					<Badge class="bg-amber-50 text-amber-700 border-amber-200/60 font-semibold text-[11px] px-2 py-0.5">
-						{t('admin_kpi_active')}
-					</Badge>
-				</div>
-				<div class="mt-3 text-xs text-slate-400">
-					{t('admin_kpi_online_riders_desc')}
-				</div>
-			</CardContent>
-		</Card>
-	</div>
-
-	<!-- Modern Light 3PL Logistics Hub Banner -->
-	<div class="bg-white text-slate-900 rounded-2xl p-6 lg:p-8 shadow-xs relative overflow-hidden border border-slate-200/80">
-		<div class="relative z-10">
-			<!-- Header of Courier Banner -->
-			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-100">
-				<div class="flex items-center gap-3">
-					<div class="w-11 h-11 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 flex items-center justify-center text-[#5B4DFF]">
-						<Truck class="w-6 h-6" />
-					</div>
-					<div>
-						<div class="flex items-center gap-2">
-							<span class="text-lg font-bold text-slate-900 tracking-wide">
-								{data?.courier_banner?.provider || 'Steadfast 3PL Logistics'}
-							</span>
-							{#if data?.courier_banner?.api_connected}
-								<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-									<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-									{t('admin_courier_api_active')}
-								</span>
-							{:else}
-								<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-									<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-									{data?.courier_banner?.mode === 'not_configured'
-										? (t('api_not_set'))
-										: (t('sandbox_mode'))}
-								</span>
-							{/if}
-						</div>
-						<p class="text-xs text-slate-400 mt-0.5">
-							{t('admin_courier_last_sync')}: {data?.courier_banner?.last_synced_at || (t('not_synced_yet'))}
-						</p>
-					</div>
-				</div>
-
-				<div class="flex items-center gap-3">
-					<Button
-						variant="outline"
-						class="bg-white hover:bg-slate-50 text-slate-700 border-slate-200 rounded-xl h-10 px-4 text-xs font-medium flex items-center gap-2"
-						onclick={syncCourier}
-						disabled={syncingCourier}
-					>
-						<RefreshCw class="w-3.5 h-3.5 {syncingCourier ? 'animate-spin' : ''}" />
-						<span>{t('admin_courier_sync_btn')}</span>
-					</Button>
-					<a href="/admin/courier-hub">
-						<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-medium shadow-md shadow-[#5B4DFF]/25">
-							<span>{t('admin_courier_hub_btn')}</span>
-						</Button>
-					</a>
-				</div>
-			</div>
-
-			<!-- Metrics Grid Inside Courier Banner -->
-			<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mt-6">
-				<!-- Available Balance -->
-				<div class="col-span-2 lg:col-span-1 bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
-					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{t('admin_courier_avail_bal')}
-					</div>
-					<div class="text-2xl font-black text-slate-900 mt-2 font-mono">
-						{formatPrice(data?.courier_banner?.available_bal != null ? Number(data.courier_banner.available_bal) : 0)}
-					</div>
-					<div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
-						<CheckCircle2 class="w-3 h-3" />
-						<span>{t('admin_courier_next_settlement')}</span>
-					</div>
-				</div>
-
-				<!-- Today Bookings -->
-				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
-					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{t('admin_courier_today_bookings')}
-					</div>
-					<div class="text-2xl font-black text-blue-600 mt-2 font-mono">
-						{formatNumber(data?.courier_banner?.today_bookings ?? 0)}
-					</div>
-					<div class="text-[11px] text-slate-400 mt-1">
-						{t('admin_courier_new_consignments')}
-					</div>
-				</div>
-
-				<!-- In-Transit -->
-				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
-					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{t('admin_courier_in_transit')}
-					</div>
-					<div class="text-2xl font-black text-amber-600 mt-2 font-mono">
-						{formatNumber(data?.courier_banner?.in_transit ?? 0)}
-					</div>
-					<div class="text-[11px] text-slate-400 mt-1">
-						{t('admin_courier_on_the_way')}
-					</div>
-				</div>
-
-				<!-- Delivered Today -->
-				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
-					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{t('admin_courier_delivered_today')}
-					</div>
-					<div class="text-2xl font-black text-emerald-600 mt-2 font-mono">
-						{formatNumber(data?.courier_banner?.delivered_today ?? 0)}
-					</div>
-					<div class="text-[11px] text-slate-400 mt-1">
-						{t('admin_courier_today_closed')}
-					</div>
-				</div>
-
-				<!-- Net COD Amount -->
-				<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
-					<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-						{t('admin_courier_net_cod')}
-					</div>
-					<div class="text-2xl font-black text-[#5B4DFF] mt-2 font-mono">
-						{formatPrice(data?.courier_banner?.net_cod_amount != null ? Number(data.courier_banner.net_cod_amount) : 0)}
-					</div>
-					<div class="text-[11px] text-slate-400 mt-1">
-						{t('pm_cod')}
-					</div>
-				</div>
-			</div>
+	{#if dash.overviewFailed && !data}
+		<div class="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+			<span class="flex items-center gap-2"><TriangleAlert class="w-4 h-4" />{t('failed_to_load_overview_data')}</span>
+			<Button variant="outline" size="sm" onclick={() => dash.refresh()} class="rounded-lg">{t('dash_retry')}</Button>
 		</div>
+	{:else if dash.partialFailure}
+		<div class="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
+			<TriangleAlert class="w-3.5 h-3.5" />{t('dash_partial')}
+		</div>
+	{/if}
+
+	<!-- KPIs -->
+	<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+		<StatTile label={t('admin_kpi_total_gmv')} value={data?.total_revenue?.value ?? '—'} icon={Wallet} tone="violet" loading={kpiLoading}
+			delta={parseDelta(data?.total_revenue?.change_text, data?.total_revenue?.is_positive)} hint={t('admin_kpi_total_gmv_desc')} series={salesSeries} />
+		<StatTile label={t('admin_kpi_commission')} value={data?.platform_commission?.value ?? '—'} icon={TrendingUp} tone="emerald" loading={kpiLoading}
+			delta={parseDelta(data?.platform_commission?.change_text, data?.platform_commission?.is_positive)} hint={t('admin_kpi_commission_desc')} />
+		<StatTile label={t('admin_kpi_active_stores')} value={data?.active_stores ? formatNumber(data.active_stores.raw_number ?? 0) : '—'} icon={Store} tone="amber" loading={kpiLoading}
+			hint={t('admin_kpi_active_stores_desc')} href="/admin/stores" />
+		<StatTile label={t('admin_kpi_online_riders')} value={(data?.online_riders ?? data?.online_drivers) ? formatNumber((data?.online_riders ?? data?.online_drivers)!.raw_number ?? 0) : '—'} icon={Bike} tone="cyan" loading={kpiLoading}
+			hint={t('admin_kpi_online_riders_desc')} href="/admin/fleet" />
 	</div>
 
-	<!-- Analytics Grid (Sales Trend Spline + Status Breakdown) -->
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-		<!-- 7-Day Sales Trend (2 Columns) -->
-		<Card class="lg:col-span-2 rounded-2xl border-slate-200/80 shadow-xs bg-white">
-			<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
-				<div>
-					<CardTitle class="text-base font-bold text-slate-900">
-						{t('admin_sales_trend_title')}
-					</CardTitle>
-					<p class="text-xs text-slate-400 mt-0.5">
-						{t('admin_sales_trend_sub')}
-					</p>
-				</div>
-				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold">
-					{t('admin_live_database')}
-				</Badge>
-			</CardHeader>
-			<CardContent class="p-6">
-				<!-- SVG Responsive Bar & Trend Chart -->
-				<div class="h-64 w-full flex items-end gap-3 pt-6 pb-2">
-					{#if data?.sales_trend && data.sales_trend.length > 0}
-						{#each data.sales_trend as point}
-							{@const heightPercent = maxSales > 0 && point.sales > 0 ? Math.max(6, Math.min(100, (point.sales / maxSales) * 100)) : 0}
-							<div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-								<!-- Tooltip on Hover -->
-								<div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 pointer-events-none whitespace-nowrap shadow-md mb-1">
-									{formatPrice(point.sales)} ({formatNumber(point.orders)} {t('orders_count_badge')})
-								</div>
-								<!-- Animated Bar -->
-								{#if heightPercent > 0}
-									<div
-										style="height: {heightPercent}%;"
-										class="w-full max-w-[42px] bg-gradient-to-t from-[#5B4DFF] to-indigo-400 rounded-t-xl transition-all duration-500 group-hover:from-indigo-600 group-hover:to-[#5B4DFF] shadow-xs"
-									></div>
-								{:else}
-									<div class="w-full max-w-[42px] h-1 bg-slate-200 rounded-full"></div>
-								{/if}
-								<!-- Day Label -->
-								<div class="text-center">
-									<div class="text-[11px] font-semibold text-slate-700">{point.day}</div>
-									<div class="text-[9px] text-slate-400">{point.date}</div>
-								</div>
-							</div>
-						{/each}
-					{:else if !loading}
-						<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">
-							{t('no_sales_recorded_in_the_last_7_days')}
-						</div>
-					{/if}
-				</div>
-			</CardContent>
-		</Card>
+	<!-- Trend + Action Center -->
+	<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
+		<GlassPanel class="xl:col-span-2" title={t('admin_sales_trend_title')} subtitle={t('admin_sales_trend_sub')}>
+			{#snippet actions()}
+				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold">{t('admin_live_database')}</Badge>
+			{/snippet}
+			<div class="mb-4 grid grid-cols-3 gap-3">
+				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_today_sales')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatPrice(today.sales)}</div></div>
+				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_today_orders')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatNumber(today.orders)}</div></div>
+				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_aov')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatPrice(today.aov)}</div></div>
+			</div>
+			<AreaChart points={chartPoints} formatValue={(n) => formatPrice(n)} formatSecondary={(n) => `${formatNumber(n)} ${t('orders_count_badge')}`} emptyText={t('no_sales_recorded_in_the_last_7_days')} />
+		</GlassPanel>
+		<ActionCenter counts={dash.actions} loading={dash.loading} />
+	</div>
 
-		<!-- Order Status Breakdown (1 Column) -->
-		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
-			<CardHeader class="p-6 border-b border-slate-100">
-				<CardTitle class="text-base font-bold text-slate-900">
-					{t('admin_status_breakdown_title')}
-				</CardTitle>
-				<p class="text-xs text-slate-400 mt-0.5">
-					{t('admin_status_breakdown_sub')}
-				</p>
-			</CardHeader>
-			<CardContent class="p-6 space-y-4">
-				{#if data?.status_breakdown && data.status_breakdown.length > 0}
-					{#each data.status_breakdown as sb}
-						{@const pct = totalStatusOrders > 0 ? Math.round((sb.count / totalStatusOrders) * 100) : 0}
-						<div>
-							<div class="flex items-center justify-between text-xs mb-1.5">
-								<div class="flex items-center gap-2 font-medium text-slate-700">
-									<span class="w-2.5 h-2.5 rounded-full" style="background-color: {sb.color}"></span>
-									<span>{getStatusLabel(sb.status)}</span>
-								</div>
-								<div class="font-bold text-slate-900">
-									{formatNumber(sb.count)} ({formatNumber(pct)}%)
-								</div>
-							</div>
-							<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-								<div
-									class="h-full rounded-full transition-all duration-500"
-									style="width: {pct}%; background-color: {sb.color}"
-								></div>
-							</div>
-						</div>
-					{/each}
-				{/if}
-			</CardContent>
-		</Card>
+	<SystemHealth courier={data?.courier_banner} security={dash.security} visitors={dash.visitorsNow} />
+
+	<!-- Pipeline + Map -->
+	<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 lg:gap-6">
+		<OrdersPipeline breakdown={data?.status_breakdown} />
+		<LiveMap drivers={dash.fleet} loaded={dash.fleetLoaded} />
+	</div>
+
+	<!-- Courier -->
+	<GlassPanel title={data?.courier_banner?.provider || t('admin_courier_hub_btn')} subtitle={`${t('admin_courier_last_sync')}: ${data?.courier_banner?.last_synced_at || t('not_synced_yet')}`}>
+		{#snippet actions()}
+			<Button variant="outline" size="sm" onclick={syncCourier} disabled={syncingCourier} class="h-8 rounded-lg text-xs gap-1.5">
+				<RefreshCw class="w-3.5 h-3.5 {syncingCourier ? 'animate-spin' : ''}" />{t('admin_courier_sync_btn')}
+			</Button>
+			<a href="/admin/courier-hub"><Button size="sm" class="h-8 rounded-lg text-xs bg-[#5B4DFF] hover:bg-[#4838F5] text-white">{t('admin_courier_hub_btn')}</Button></a>
+		{/snippet}
+		<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+			{#each [
+				{ k: 'admin_courier_avail_bal', v: formatPrice(Number(data?.courier_banner?.available_bal ?? 0)), s: 'admin_courier_next_settlement', c: 'text-slate-900', i: Wallet },
+				{ k: 'admin_courier_today_bookings', v: formatNumber(data?.courier_banner?.today_bookings ?? 0), s: 'admin_courier_new_consignments', c: 'text-blue-600', i: Receipt },
+				{ k: 'admin_courier_in_transit', v: formatNumber(data?.courier_banner?.in_transit ?? 0), s: 'admin_courier_on_the_way', c: 'text-amber-600', i: Truck },
+				{ k: 'admin_courier_delivered_today', v: formatNumber(data?.courier_banner?.delivered_today ?? 0), s: 'admin_courier_today_closed', c: 'text-emerald-600', i: CircleCheck },
+				{ k: 'admin_courier_net_cod', v: formatPrice(Number(data?.courier_banner?.net_cod_amount ?? 0)), s: 'pm_cod', c: 'text-[#5B4DFF]', i: Clock }
+			] as m (m.k)}
+				<div class="rounded-2xl border border-slate-200/60 bg-slate-50 p-4">
+					<div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t(m.k)}</div>
+					<div class="mt-2 text-xl font-black tabular-nums {m.c}">{m.v}</div>
+					<div class="mt-1 text-[11px] text-slate-500">{t(m.s)}</div>
+				</div>
+			{/each}
+		</div>
+	</GlassPanel>
+
+	<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 lg:gap-6">
+		<div class="xl:col-span-2"><QuickActions /></div>
+		<InsightsPanel orders={data?.recent_orders} />
 	</div>
 
 	<!-- Recent Orders Live Table -->
-	<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
+	<Card class="kz-panel rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
 		<CardHeader class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div>
 				<CardTitle class="text-base font-bold text-slate-900">

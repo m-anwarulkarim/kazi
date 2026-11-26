@@ -38,6 +38,8 @@
     X,
   } from "lucide-svelte";
   import { errorCode, errorText, formatMoney, toNum, tr } from "../_lib/format";
+  import { country } from "$lib/stores/country.svelte";
+  import { normalizePhone, normalizePhoneForCountry } from "$lib/auth/phone";
   import { merchantStore } from "../_lib/merchant.svelte";
   import { Poller } from "../_lib/poller.svelte";
   import { clock } from "../_lib/clock.svelte";
@@ -96,7 +98,7 @@
           toast.success(
             tr(
               `Rider confirmed for #${r.tracking_code}`,
-              `#${r.tracking_code} এর জন্য রাইডার নিশ্চিত হয়েছে`,
+              `#${r.tracking_code} Rider confirmed for`,
             ),
           );
           sound.chime();
@@ -185,18 +187,18 @@
   const dropSet = $derived(dropLat !== null && dropLng !== null);
 
   const CATEGORIES: Array<[string, string, string]> = [
-    ["food", "Food", "খাবার"],
-    ["grocery", "Grocery", "গ্রোসারি"],
-    ["medicine", "Medicine", "ওষুধ"],
-    ["electronics", "Electronics", "ইলেকট্রনিক্স"],
-    ["document", "Document", "ডকুমেন্ট"],
-    ["clothing", "Clothing", "পোশাক"],
+    ["food", "Food", "Food"],
+    ["grocery", "Grocery", "Grocery"],
+    ["medicine", "Medicine", "Medicine"],
+    ["electronics", "Electronics", "Electronics"],
+    ["document", "Document", "Document"],
+    ["clothing", "Clothing", "Clothing"],
   ];
 
   const NOTE_CHIPS: Array<[string, string]> = [
-    ["Hot food", "গরম খাবার"],
-    ["Handle with care", "সাবধানে নেবেন"],
-    ["Call before arriving", "আসার আগে ফোন দিন"],
+    ["Hot food", "Hot food"],
+    ["Handle with care", "Handle with care"],
+    ["Call before arriving", "Call before arriving"],
     ["Wait at the gate", "গেটে অপেক্ষা করুন"],
   ];
 
@@ -353,8 +355,8 @@
     if (!isInsideBangladesh(lat, lng)) {
       toast.error(
         tr(
-          "Please pick a point inside Bangladesh",
-          "বাংলাদেশের ভেতরের একটি স্থান বাছাই করুন",
+          "Please pick a valid drop-off point on the map",
+          "ম্যাপে একটি সঠিক ড্রপ-অফ পয়েন্ট বাছাই করুন",
         ),
       );
       return;
@@ -450,10 +452,10 @@
     const e: Partial<Record<FieldKey, string>> = {};
     if (!receiverName.trim())
       e.name = t('enter_the_customer_name');
-    if (!normalizeBdPhone(receiverPhone))
+    if (!(normalizePhoneForCountry(receiverPhone, country.code) ?? normalizePhone(receiverPhone) ?? normalizeBdPhone(receiverPhone)))
       e.phone = tr(
-        "Enter a valid mobile number (e.g. 017XXXXXXXX)",
-        "সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)",
+        `Enter a valid mobile number (e.g. ${country.current.config.phone_example ?? '017XXXXXXXX'})`,
+        `সঠিক মোবাইল নম্বর দিন (যেমন: ${country.current.config.phone_example ?? '017XXXXXXXX'})`,
       );
     if (!addressText.trim())
       e.dropoff = t('enter_the_delivery_address');
@@ -464,7 +466,7 @@
     )
       e.dropoff = tr(
         "Choose a suggestion or tap the map to set the exact drop-off point",
-        "একটি সাজেশন বাছুন অথবা ম্যাপে ট্যাপ করে সঠিক ড্রপ-অফ পয়েন্ট দিন",
+        "এক সাজেশন বাছুন অথবা ম্যাপে ট্যাপ করে সঠিক ড্রপ-অফ পয়েন্ট দিন",
       );
     const cod = toNum(codAmount, 0);
     if (paymentMethod === "cod") {
@@ -505,8 +507,8 @@
         errors = {
           ...errors,
           dropoff: by(
-            "Pick the customer location on the map inside Bangladesh",
-            "বাংলাদেশের ভেতরে ম্যাপে কাস্টমারের লোকেশন বাছাই করুন",
+            "Pick the customer location on the map",
+            "ম্যাপে কাস্টমারের লোকেশন বাছাই করুন",
           ),
         };
         focusField("br-dropoff");
@@ -552,7 +554,7 @@
       case "address_required":
         formError = by(
           "Your store has no saved address. Add it in Settings or contact support.",
-          "আপনার স্টোরের ঠিকানা সেভ করা নেই। সেটিংসে ঠিকানা দিন অথবা সাপোর্টে যোগাযোগ করুন।",
+          "আপনার স্টোরের ঠিকানা সেভ করা নেই। সেংসে ঠিকানা দিন অথবা সাপোর্টে যোগাযোগ করুন।",
         );
         break;
       case "invalid_payment_method":
@@ -604,7 +606,7 @@
     }
     submitting = true;
     try {
-      const phone = normalizeBdPhone(receiverPhone) as string;
+      const phone = (normalizePhoneForCountry(receiverPhone, country.code) ?? normalizePhone(receiverPhone) ?? normalizeBdPhone(receiverPhone)) as string;
       const res = await api.post<
         Omit<BookingResult, "receiver" | "receiver_phone" | "dropoff">
       >("/restaurants/my/book-rider", {
@@ -719,7 +721,7 @@
       <p class="text-xs text-slate-500 mt-1">
         {tr(
           "For phone, WhatsApp or walk-in orders: call a KAZI rider straight from your store.",
-          "ফোন, হোয়াটসঅ্যাপ বা অফলাইন অর্ডারের জন্য সরাসরি আপনার স্টোর থেকে KAZI রাইডার ডাকুন।",
+          "ফোন, হোয়াটসঅ্যাপ বা Offline অর্ডারের জন্য সরাসরি আপনার স্টোর থেকে KAZI রাইডার ডাকুন।",
         )}
       </p>
     </div>
@@ -779,7 +781,7 @@
         <span class="inline-flex items-center gap-2"
           ><Package class="w-4 h-4" aria-hidden="true" />{tr(
             `${counts.active} active rider requests`,
-            `${formatNumber(counts.active)}টি চলমান রাইডার রিকোয়েস্ট`,
+            `${formatNumber(counts.active)} চলমান রাইডার রিকোয়েস্ট`,
           )}</span
         >
         <ChevronDown class="w-4 h-4" aria-hidden="true" />
@@ -800,7 +802,7 @@
           <h2 class="text-sm font-black flex items-center gap-2">
             <Send class="w-4 h-4 text-[#5B4DFF]" aria-hidden="true" />{tr(
               "New rider request",
-              "নতুন রাইডার রিকোয়েস্ট",
+              "new রাইডার রিকোয়েস্ট",
             )}
           </h2>
           <div
@@ -1043,7 +1045,7 @@
               />
               {tr(
                 "You changed the address, but the pin is still at the old spot. Pick a new suggestion or move the pin if needed.",
-                "ঠিকানা বদলেছে, কিন্তু পিন আগের জায়গাতেই আছে। দরকার হলে নতুন সাজেশন বাছুন বা ম্যাপে পিন সরান।",
+                "ঠিকানা বদলেছে, কিন্তু পিন আগের জায়গাতেই আছে। দরকার হলে new সাজেশন বাছুন বা ম্যাপে পিন সরান।",
               )}
             </p>
           {/if}
@@ -1224,7 +1226,7 @@
                 <span class="font-bold text-amber-900"
                   >{tr(
                     "Fragile / liquid — extra care",
-                    "ভঙ্গুর / লিকুইড — বিশেষ সুরক্ষা",
+                    "Fragile / লিকুইড — বিশেষ সুরক্ষা",
                   )}</span
                 >
               </label>
@@ -1243,7 +1245,7 @@
                   class="{inputCls} border-slate-200"
                   placeholder={tr(
                     "e.g. hot food, handle carefully",
-                    "যেমন: গরম খাবার, সাবধানে নেবেন",
+                    "যেমন: Hot food, Handle with care",
                   )}
                 />
                 <div class="flex flex-wrap gap-1.5 mt-2">
@@ -1473,7 +1475,7 @@
             class="block text-[11px] font-semibold text-amber-700"
             >{tr(
               "Check that the pin matches this address.",
-              "পিনটি এই ঠিকানার সঙ্গে মিলছে কি না দেখে নিন।",
+              "পিন এই ঠিকানার সঙ্গে মিলছে কি না দেখে নিন।",
             )}</span
           >{/if}
       </dd>
@@ -1525,7 +1527,7 @@
           <span class="text-[#5B4DFF] font-bold"
             >{tr(
               "Nearest online rider (Auto)",
-              "নিকটস্থ অনলাইন রাইডার (স্বয়ংক্রিয়)",
+              "নিকটস্থ Online Riders (স্বয়ংক্রিয়)",
             )}</span
           >
         {/if}
@@ -1555,7 +1557,7 @@
   <p class="text-[11px] text-slate-500">
     {tr(
       "The nearest online rider is assigned right away after you confirm.",
-      "কনফার্ম করলেই কাছের অনলাইন রাইডারকে সঙ্গে সঙ্গে নির্ধারণ করা হবে।",
+      "কনফার্ম করলেই কাছের Online Ridersকে সঙ্গে সঙ্গে নির্ধারণ করা হবে।",
     )}
   </p>
 </ConfirmDialog>
@@ -1641,7 +1643,7 @@
               <div class="text-[10px] font-bold text-emerald-800 uppercase">
                 {tr(
                   "Customer OTP — give to the customer",
-                  "কাস্টমার ওটিপি — কাস্টমারকে দিন",
+                  "কাস্টমার ওপি — কাস্টমারকে দিন",
                 )}
               </div>
               <div
@@ -1707,7 +1709,7 @@
     <p class="text-[11px] text-slate-500">
       {tr(
         "Share the OTP only with the customer. The rider asks for it at delivery.",
-        "ওটিপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় রাইডার এটি চাইবেন।",
+        "ওপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় রাইডার এ চাইবেন।",
       )}
     </p>
   {/if}

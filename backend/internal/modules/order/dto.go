@@ -19,6 +19,8 @@ type CreateOrderRequest struct {
 	DeliveryLat         float64            `json:"delivery_lat,omitempty"`
 	DeliveryLng         float64            `json:"delivery_lng,omitempty"`
 	SpecialInstructions string             `json:"special_instructions,omitempty"`
+	TableNumber         string             `json:"table_number,omitempty"`
+	CurbsideVehicle     string             `json:"curbside_vehicle,omitempty"`
 	ScheduledAt         *time.Time         `json:"scheduled_at,omitempty"`
 	IsPriority          bool               `json:"is_priority,omitempty"`
 	CustomerName        string             `json:"customer_name,omitempty"`
@@ -240,10 +242,11 @@ type MerchantDeliveryTimeRequest struct {
 }
 
 type OrderResponse struct {
-	ID           string  `json:"id"`
-	OrderNumber  string  `json:"order_number"`
-	CustomerID   string  `json:"customer_id"`
-	RestaurantID string  `json:"restaurant_id"`
+	ID            string  `json:"id"`
+	OrderNumber   string  `json:"order_number"`
+	InvoiceNumber string  `json:"invoice_number,omitempty"`
+	CustomerID    string  `json:"customer_id"`
+	RestaurantID  string  `json:"restaurant_id"`
 	RiderID      *string `json:"rider_id,omitempty"`
 	// Rider is who is delivering this order (filled for single-order views by EnrichOrderRider).
 	Rider            *OrderRider `json:"rider,omitempty"`
@@ -287,6 +290,8 @@ type OrderResponse struct {
 	AdminETAOverride       *string                     `json:"admin_eta_override,omitempty"`
 	DeliveryTimeExtensions []DeliveryTimeLogResponse   `json:"delivery_time_extensions,omitempty"`
 	CouponCode             string                      `json:"coupon_code,omitempty"`
+	TableNumber            string                      `json:"table_number,omitempty"`
+	CurbsideVehicle        string                      `json:"curbside_vehicle,omitempty"`
 	TransactionID          string                      `json:"transaction_id,omitempty"`
 	CreatedAt              string                      `json:"created_at"`
 	AccessToken            string                      `json:"access_token,omitempty"`

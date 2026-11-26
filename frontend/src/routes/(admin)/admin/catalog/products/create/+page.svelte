@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -75,7 +76,7 @@
 				if (categories.length > 0) categoryId = categories[0].id;
 			}
 		} catch (err) {
-			toast.error('স্টোর ও ক্যাটাগরি ডাটা লোড ব্যর্থ হয়েছে');
+			toast.error(t('p4_toast_ae409ecc'));
 		} finally {
 			loading = false;
 		}
@@ -89,15 +90,15 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
-			toast.error('অনুগ্রহ করে প্রোডাক্টের নাম লিখুন');
+			toast.error(t('p4_toast_d064b413'));
 			return;
 		}
 		if (!merchantId) {
-			toast.error('রেস্তোরাঁ / স্টোর নির্বাচন করুন');
+			toast.error(t('p4_toast_66609f64'));
 			return;
 		}
 		if (basePrice <= 0) {
-			toast.error('সঠিক বিক্রয়মূল্য দিন (টাকায়)');
+			toast.error(t('p4_toast_6f23542c'));
 			return;
 		}
 
@@ -124,13 +125,13 @@
 
 			const res = await api.post('/admin/catalog/products', payload);
 			if (res.success) {
-				toast.success('নতুন প্রোডাক্ট সফলভাবে যুক্ত করা হয়েছে!');
+				toast.success(t('p4_toast_895c49b5'));
 				goto('/admin/catalog/products');
 			} else {
 				toast.error(res.error || 'প্রোডাক্ট সংরক্ষণ ব্যর্থ হয়েছে');
 			}
 		} catch (err) {
-			toast.error('সার্ভারে যোগাযোগ করতে ত্রুটি হয়েছে');
+			toast.error(t('p4_toast_76fee99d'));
 		} finally {
 			saving = false;
 		}

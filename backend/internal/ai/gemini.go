@@ -176,3 +176,40 @@ func (g *GeminiProvider) GenerateContent(ctx context.Context, prompt string, sys
 	}
 	return resp.Content, nil
 }
+
+// AnalyzeImage inspects an image using Gemini multimodal vision and returns the model's response text.
+func (g *GeminiProvider) AnalyzeImage(ctx context.Context, imageBytes []byte, mimeType, prompt, systemInstruction string) (string, error) {
+	if !g.IsAvailable() {
+		return "", errors.New("gemini provider is not available")
+	}
+	if len(imageBytes) == 0 {
+		return "", errors.New("image bytes are required")
+	}
+	if mimeType == "" {
+		mimeType = "image/jpeg"
+	}
+
+	parts := []*genai.Part{
+		genai.NewPartFromBytes(imageBytes, mimeType),
+		genai.NewPartFromText(prompt),
+	}
+	contents := []*genai.Content{
+		genai.NewContentFromParts(parts, genai.RoleUser),
+	}
+	config := &genai.GenerateContentConfig{
+		MaxOutputTokens: 1024,
+		Temperature:     genai.Ptr(float32(0.2)),
+	}
+	if systemInstruction != "" {
+		config.SystemInstruction = genai.NewContentFromText(systemInstruction, "")
+	}
+
+	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, config)
+	if err != nil && g.model != DefaultGeminiModel {
+		resp, err = g.client.Models.GenerateContent(ctx, DefaultGeminiModel, contents, config)
+	}
+	if err != nil {
+		return "", fmt.Errorf("gemini vision failed: %w", err)
+	}
+	return resp.Text(), nil
+}

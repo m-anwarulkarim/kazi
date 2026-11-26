@@ -117,7 +117,7 @@ func (h *Handler) dispatchBookSurge(ctx context.Context) float64 {
 func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBookEstimateInput) (*dispatchBookEstimate, *dispatchBookError) {
 	if !dispatchBookValidCoords(in.PickupLat, in.PickupLng) || !dispatchBookValidCoords(in.DropoffLat, in.DropoffLng) {
 		return nil, dispatchBookErr(http.StatusBadRequest, "invalid_coordinates",
-			"Pickup and drop-off must be valid locations inside Bangladesh | পিকআপ ও গন্তব্য বাংলাদেশের ভেতরের সঠিক লোকেশন হতে হবে")
+			"Pickup and drop-off must be valid locations inside Bangladesh")
 	}
 	distKm := math.Round(parcelHaversineKm(in.PickupLat, in.PickupLng, in.DropoffLat, in.DropoffLng)*100) / 100
 	est := &dispatchBookEstimate{DistanceKm: distKm}
@@ -131,7 +131,7 @@ func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBo
 		}
 		if !dispatchBookRideVehicles[vehicle] {
 			return nil, dispatchBookErr(http.StatusBadRequest, "invalid_vehicle_type",
-				"Vehicle type must be bike, car, premium or shuttle | গাড়ির ধরন bike, car, premium বা shuttle হতে হবে")
+				"Vehicle type must be bike, car, premium or shuttle")
 		}
 		est.VehicleType = vehicle
 		base, perKm, minFare := h.dispatchBookRidePricing(ctx, vehicle)
@@ -153,7 +153,7 @@ func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBo
 		}
 		if w > 200 {
 			return nil, dispatchBookErr(http.StatusBadRequest, "invalid_weight",
-				"Weight must be between 0.1 and 200 kg | ওজন ০.১ থেকে ২০০ কেজির মধ্যে হতে হবে")
+				"Weight must be between 0.1 and 200 kg")
 		}
 		baseBDT, perKmBDT, minBDT := h.getParcelPricing(ctx)
 		basePaisa := int64(math.Round(baseBDT * 100))
@@ -174,7 +174,7 @@ func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBo
 
 	default:
 		return nil, dispatchBookErr(http.StatusBadRequest, "invalid_type",
-			"type must be ride or parcel | type অবশ্যই ride বা parcel হতে হবে")
+			"type must be ride or parcel")
 	}
 	est.FareBDT = float64(est.FarePaisa) / 100.0
 	return est, nil
@@ -184,7 +184,7 @@ func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBo
 func (h *Handler) EstimateDispatchBooking(w http.ResponseWriter, r *http.Request) {
 	var in dispatchBookEstimateInput
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request | অবৈধ রিকোয়েস্ট", map[string]interface{}{"code": "invalid_request"})
+		response.Error(w, http.StatusBadRequest, "Invalid request", map[string]interface{}{"code": "invalid_request"})
 		return
 	}
 	est, be := h.dispatchBookComputeEstimate(r.Context(), in)

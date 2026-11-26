@@ -267,7 +267,7 @@ var patchStringFields = map[string]bool{
 // normalizeGatewayInput validates a PATCH body and maps it to stored flat keys.
 func normalizeGatewayInput(gw string, in map[string]interface{}) (map[string]interface{}, error) {
 	if !isPaymentGateway(gw) {
-		return nil, fmt.Errorf("অজানা গেটওয়ে | Unknown gateway %q", gw)
+		return nil, fmt.Errorf("Unknown gateway %q", gw)
 	}
 	out := map[string]interface{}{}
 	hasSandboxFlag := gw == "bkash" || gw == "sslcommerz"
@@ -281,7 +281,7 @@ func normalizeGatewayInput(gw string, in map[string]interface{}) (map[string]int
 		case "enabled":
 			b, ok := v.(bool)
 			if !ok {
-				return nil, fmt.Errorf("enabled অবশ্যই true/false হতে হবে | enabled must be a boolean")
+				return nil, fmt.Errorf("enabled must be a boolean")
 			}
 			if gw == "card" {
 				out["sslcommerz_enabled"] = b
@@ -291,7 +291,7 @@ func normalizeGatewayInput(gw string, in map[string]interface{}) (map[string]int
 		case "mode":
 			s, _ := v.(string)
 			if s != "sandbox" && s != "live" {
-				return nil, fmt.Errorf("mode হবে sandbox বা live | mode must be 'sandbox' or 'live'")
+				return nil, fmt.Errorf("mode must be 'sandbox' or 'live'")
 			}
 			out[gw+"_mode"] = s
 			if hasSandboxFlag {
@@ -300,7 +300,7 @@ func normalizeGatewayInput(gw string, in map[string]interface{}) (map[string]int
 		case "sandbox":
 			b, ok := v.(bool)
 			if !ok {
-				return nil, fmt.Errorf("sandbox অবশ্যই true/false হতে হবে | sandbox must be a boolean")
+				return nil, fmt.Errorf("sandbox must be a boolean")
 			}
 			if hasSandboxFlag {
 				out[gw+"_sandbox"] = b
@@ -317,36 +317,36 @@ func normalizeGatewayInput(gw string, in map[string]interface{}) (map[string]int
 				limit = 1000
 			}
 			if !ok || n < 0 || n > limit {
-				return nil, fmt.Errorf("%s একটি অঋণাত্মক পূর্ণসংখ্যা হতে হবে | %s must be a non-negative integer", f, f)
+				return nil, fmt.Errorf("%s must be a non-negative integer", f)
 			}
 			out[gw+"_"+f] = n
 		case "fee_pct":
 			n, ok := v.(float64)
 			if !ok || n < 0 || n > 100 || math.IsNaN(n) {
-				return nil, fmt.Errorf("fee_pct ০–১০০ এর মধ্যে হতে হবে | fee_pct must be between 0 and 100")
+				return nil, fmt.Errorf("fee_pct must be between 0 and 100")
 			}
 			out[gw+"_fee_pct"] = n
 		default:
 			if !patchStringFields[f] {
-				return nil, fmt.Errorf("অনুমোদিত নয় এমন ফিল্ড %q | field %q is not allowed", f, f)
+				return nil, fmt.Errorf("field %q is not allowed", f)
 			}
 			s, ok := v.(string)
 			if !ok {
-				return nil, fmt.Errorf("%s অবশ্যই টেক্সট হতে হবে | %s must be a string", f, f)
+				return nil, fmt.Errorf("%s must be a string", f)
 			}
 			s = strings.TrimSpace(s)
 			if f == "base_url" && !validBaseURLForGateway(gw, s) {
-				return nil, fmt.Errorf("base_url অবৈধ বা অনুমোদিত ডোমেইনের বাইরে | base_url is invalid or not an allowed gateway domain")
+				return nil, fmt.Errorf("base_url is invalid or not an allowed gateway domain")
 			}
 			if len(s) > 500 {
-				return nil, fmt.Errorf("%s অনেক দীর্ঘ | %s is too long", f, f)
+				return nil, fmt.Errorf("%s is too long", f)
 			}
 			out[gw+"_"+f] = s
 		}
 	}
 	if mn, ok1 := toInt64(out[gw+"_min_amount"]); ok1 {
 		if mx, ok2 := toInt64(out[gw+"_max_amount"]); ok2 && mx > 0 && mn > mx {
-			return nil, fmt.Errorf("সর্বনিম্ন অঙ্ক সর্বোচ্চের বেশি হতে পারে না | min_amount cannot exceed max_amount")
+			return nil, fmt.Errorf("min_amount cannot exceed max_amount")
 		}
 	}
 	return out, nil

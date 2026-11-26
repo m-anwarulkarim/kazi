@@ -162,14 +162,17 @@ func (h *OrderHandler) GetOrderInvoice(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid order ID")
-		return
+	rawID := chi.URLParam(r, "id")
+	var o *models.Order
+	if id, err := uuid.Parse(rawID); err == nil {
+		o, _ = h.service.GetOrderByID(r.Context(), id)
+	} else if h.db != nil {
+		var found models.Order
+		if err := h.db.WithContext(r.Context()).Where("order_number = ?", rawID).First(&found).Error; err == nil {
+			o, _ = h.service.GetOrderByID(r.Context(), found.ID)
+		}
 	}
-
-	o, err := h.service.GetOrderByID(r.Context(), id)
-	if err != nil || o == nil {
+	if o == nil {
 		response.Error(w, http.StatusNotFound, "Order not found")
 		return
 	}

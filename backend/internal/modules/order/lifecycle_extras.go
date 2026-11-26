@@ -166,7 +166,7 @@ func (s *orderService) autoAcceptNewOrder(ctx context.Context, o *models.Order) 
 // orderFixListError logs the real cause and returns a bilingual generic message (no DB text to clients).
 func orderFixListError(w http.ResponseWriter, err error) {
 	log.Printf("[order] list orders failed: %v", err)
-	response.Error(w, http.StatusInternalServerError, "অর্ডার লোড করা যায়নি | Could not load orders")
+	response.Error(w, http.StatusInternalServerError, "Could not load orders")
 }
 
 // AutoAcceptIfEligible applies the merchant's auto-accept setting to an existing order, e.g. right after an
@@ -185,7 +185,7 @@ func (s *orderService) AutoAcceptIfEligible(ctx context.Context, orderID uuid.UU
 }
 
 // ErrAwaitingPayment is returned when merchant/staff attempts to confirm/cook/ready an unpaid online order.
-var ErrAwaitingPayment = errors.New("Waiting for the customer's online payment — you can start cooking once it is paid | গ্রাহকের অনলাইন পেমেন্টের অপেক্ষায় — পেমেন্ট হলে রান্না শুরু করুন")
+var ErrAwaitingPayment = errors.New("Waiting for the customer's online payment — you can start cooking once it is paid")
 
 // orderFixIsUnpaidOnline reports whether an order is an online order awaiting payment in an active status.
 func orderFixIsUnpaidOnline(paymentStatus string, paymentMethod *string, status string) bool {

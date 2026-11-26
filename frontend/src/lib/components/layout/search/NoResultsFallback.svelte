@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { ArrowRight, Search, Sparkles } from "lucide-svelte";
+  import { ArrowRight, Search, Sparkles, UtensilsCrossed } from "lucide-svelte";
   import { goto } from "$app/navigation";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -28,7 +28,7 @@
 					<div class="p-6 space-y-4">
 						<div class="text-center space-y-2">
 							<div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto text-2xl">
-								🔍
+								<Search class="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
 							</div>
 							<h3 class="text-sm font-bold text-slate-800 dark:text-white">
 								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
@@ -66,7 +66,7 @@
 										}}
 										class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/10 hover:text-[#00EB79] text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
 									>
-										<span>{cat.icon}</span>
+										<UtensilsCrossed class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
 										<span>{cat.label}</span>
 									</button>
 								{/each}

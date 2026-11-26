@@ -15,6 +15,7 @@ var (
 	ErrInvalidTransition = errors.New("invalid order status transition")
 	ErrTooManyOpenOrders = errors.New("too many open orders")
 	ErrNoWallet          = errors.New("no active wallet")
+	ErrWalletCurrency    = errors.New("wallet currency does not match the order currency")
 	ErrOutOfDeliveryZone = errors.New("delivery address is out of range")
 	ErrReviewExists      = errors.New("review already exists")
 )
@@ -51,18 +52,18 @@ type DeliveryRangeError struct {
 }
 
 func (e *DeliveryRangeError) Error() string {
-	return fmt.Sprintf("ডেলিভারি ঠিকানা এই রেস্টুরেন্টের ডেলিভারি সীমার বাইরে (%.1f কিমি, সর্বোচ্চ %.0f কিমি) | Delivery address is outside this restaurant's delivery range (%.1f km, max %.0f km)",
-		e.DistanceKm, e.MaxKm, e.DistanceKm, e.MaxKm)
+	return fmt.Sprintf("Delivery address is outside this restaurant's delivery range (%.1f km, max %.0f km)",
+		e.DistanceKm, e.MaxKm)
 }
 func (e *DeliveryRangeError) Unwrap() error { return ErrOutOfDeliveryZone }
 
 const (
-	msgTooManyOpenOrders = "আপনার একসাথে অনেকগুলো অর্ডার চলছে, আগের অর্ডার শেষ হওয়া পর্যন্ত অপেক্ষা করুন | You have too many active orders, please wait for earlier ones to finish"
-	msgNoWallet          = "আপনার সক্রিয় ওয়ালেট নেই, ওয়ালেট টপ-আপ করুন বা অন্য পেমেন্ট বেছে নিন | No active wallet found, top up your wallet or choose another payment method"
-	msgReviewExists      = "এই অর্ডারের রিভিউ আগেই দেওয়া হয়েছে | You have already reviewed this order"
-	msgDBConflict        = "এই অনুরোধটি আগেই সম্পন্ন হয়েছে বা সংঘর্ষ হয়েছে | This request was already processed or conflicts with existing data"
-	msgDBReference       = "অনুরোধে দেওয়া তথ্য সঠিক নয় (আইটেম, রেস্টুরেন্ট বা অর্ডার খুঁজে পাওয়া যায়নি) | Some referenced data (item, restaurant or order) does not exist"
-	msgDBInvalid         = "অনুরোধের তথ্য বৈধ নয় | The request contains invalid data"
+	msgTooManyOpenOrders = "You have too many active orders, please wait for earlier ones to finish"
+	msgNoWallet          = "No active wallet found, top up your wallet or choose another payment method"
+	msgReviewExists      = "You have already reviewed this order"
+	msgDBConflict        = "This request was already processed or conflicts with existing data"
+	msgDBReference       = "Some referenced data (item, restaurant or order) does not exist"
+	msgDBInvalid         = "The request contains invalid data"
 )
 
 // MapDBError converts a raw PostgreSQL error into a clean client status and message.
@@ -114,6 +115,8 @@ func OrderErrorStatus(err error) (int, string) {
 		return http.StatusPaymentRequired, walletErr.Error()
 	case errors.Is(err, ErrNoWallet):
 		return http.StatusPaymentRequired, msgNoWallet
+	case errors.Is(err, ErrWalletCurrency):
+		return http.StatusPaymentRequired, "Your wallet currency does not match this order's currency"
 	case errors.Is(err, ErrTooManyOpenOrders):
 		return http.StatusConflict, msgTooManyOpenOrders
 	case errors.Is(err, ErrReviewExists):
@@ -128,7 +131,7 @@ func OrderErrorStatus(err error) (int, string) {
 	}
 	if strings.HasPrefix(err.Error(), "failed to ") {
 		log.Printf("[order] internal error: %v", err)
-		return http.StatusInternalServerError, "কিছু সমস্যা হয়েছে, আবার চেষ্টা করুন | Something went wrong, please try again"
+		return http.StatusInternalServerError, "Something went wrong, please try again"
 	}
 	return http.StatusBadRequest, err.Error()
 }

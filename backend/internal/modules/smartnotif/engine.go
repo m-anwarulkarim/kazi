@@ -128,15 +128,15 @@ func (e *Engine) CurrentMealContext(now time.Time) MealContext {
 
 	switch {
 	case mins >= 7*60+30 && mins < 10*60+30:
-		return MealContext{Slot: "breakfast", LabelBn: "সকালের নাস্তা", LabelEn: "Breakfast Time", Emoji: "🥐", ActiveMeal: true, DefaultFood: "পরোটা ও নাস্তা", FoodTags: []string{"breakfast", "coffee", "deshi"}}
+		return MealContext{Slot: "breakfast", LabelBn: "Breakfast", LabelEn: "Breakfast Time", Emoji: "🥐", ActiveMeal: true, DefaultFood: "Parota & breakfast", FoodTags: []string{"breakfast", "coffee", "deshi"}}
 	case mins >= 12*60 && mins < 14*60+30:
-		return MealContext{Slot: "lunch", LabelBn: "দুপুরের লাঞ্চ", LabelEn: "Lunch Time", Emoji: "🍛", ActiveMeal: true, DefaultFood: "কাচ্চি ও বিরিয়ানি", FoodTags: []string{"biryani", "deshi", "chicken", "asian"}}
+		return MealContext{Slot: "lunch", LabelBn: "Lunch", LabelEn: "Lunch Time", Emoji: "🍛", ActiveMeal: true, DefaultFood: "কাচ্চি ও বিরিয়ানি", FoodTags: []string{"biryani", "deshi", "chicken", "asian"}}
 	case mins >= 16*60+30 && mins < 18*60+30:
-		return MealContext{Slot: "snacks", LabelBn: "বিকেলের নাস্তা ও চা", LabelEn: "Afternoon Cravings", Emoji: "🍔", ActiveMeal: true, DefaultFood: "বার্গার ও কফি", FoodTags: []string{"burger", "coffee", "chicken", "sweets", "pizza"}}
+		return MealContext{Slot: "snacks", LabelBn: "Afternoon snacks & tea", LabelEn: "Afternoon Cravings", Emoji: "🍔", ActiveMeal: true, DefaultFood: "Burger & coffee", FoodTags: []string{"burger", "coffee", "chicken", "sweets", "pizza"}}
 	case mins >= 19*60+30 && mins < 22*60:
-		return MealContext{Slot: "dinner", LabelBn: "রাতের ডিনার", LabelEn: "Dinner Time", Emoji: "🍽️", ActiveMeal: true, DefaultFood: "কাবাব ও বিরিয়ানি", FoodTags: []string{"biryani", "kebab", "pizza", "deshi", "asian"}}
+		return MealContext{Slot: "dinner", LabelBn: "Dinner", LabelEn: "Dinner Time", Emoji: "🍽️", ActiveMeal: true, DefaultFood: "কাবাব ও বিরিয়ানি", FoodTags: []string{"biryani", "kebab", "pizza", "deshi", "asian"}}
 	case mins >= 22*60 && mins < 23*60:
-		return MealContext{Slot: "late_night", LabelBn: "লেট-নাইট ক্রেভিং", LabelEn: "Late-Night Bites", Emoji: "🌙", ActiveMeal: true, DefaultFood: "পিৎজা ও বার্গার", FoodTags: []string{"burger", "pizza", "kebab", "biryani"}}
+		return MealContext{Slot: "late_night", LabelBn: "Late-night bites", LabelEn: "Late-Night Bites", Emoji: "🌙", ActiveMeal: true, DefaultFood: "Pizza & burger", FoodTags: []string{"burger", "pizza", "kebab", "biryani"}}
 	default:
 		return MealContext{Slot: "between_meals", LabelBn: "যেকোনো সময়ের খাবার", LabelEn: "Anytime Cravings", Emoji: "✨", ActiveMeal: false, DefaultFood: "পছন্দের খাবার", FoodTags: []string{"biryani", "burger", "pizza"}}
 	}
@@ -505,7 +505,7 @@ func (e *Engine) pickMatchedFood(topSearches, prefCuisines []string, scoresJSON 
 	case "dinner":
 		return "কাবাব, পিৎজা ও বিরিয়ানি", "কাবাব"
 	case "late_night":
-		return "পিৎজা ও বার্গার", "পিৎজা"
+		return "Pizza & burger", "পিৎজা"
 	default:
 		return meal.DefaultFood, "কাচ্চি"
 	}
@@ -524,7 +524,7 @@ func cuisineBnLabel(key string) string {
 		"sweets":    "মিষ্টি ও ডেজার্ট",
 		"coffee":    "কফি, চা ও জুস",
 		"spicy":     "ঝাল ও নাগা স্পেশাল",
-		"breakfast": "সকালের নাস্তা",
+		"breakfast": "Breakfast",
 	}
 	if v, ok := labels[strings.ToLower(key)]; ok {
 		return v
@@ -572,16 +572,16 @@ func (e *Engine) SendForUser(
 		title = fmt.Sprintf("❄️ শীতের আবহাওয়ায় গরম %s খাবেন?", matchedFood)
 		body = fmt.Sprintf("%s, %s-এ এখন %s! গরম গরম %s অর্ডার করে আরামে উপভোগ করুন।", firstName, areaName, tempStr, matchedFood)
 	case "breakfast":
-		title = fmt.Sprintf("🥐 শুভ সকাল %s! সকালের নাস্তায় %s?", firstName, matchedFood)
+		title = fmt.Sprintf("🥐 শুভ সকাল %s! Breakfastয় %s?", firstName, matchedFood)
 		body = fmt.Sprintf("দিন শুরু করুন গরম ও টাটকা %s দিয়ে — আপনার আশেপাশের সেরা রেস্তোরাঁ এখন ওপেন!", matchedFood)
 	case "lunch":
-		title = fmt.Sprintf("🍛 দুপুরের লাঞ্চ টাইম! %s অর্ডার করবেন?", matchedFood)
+		title = fmt.Sprintf("🍛 Lunch টাইম! %s অর্ডার করবেন?", matchedFood)
 		body = fmt.Sprintf("%s, আপনার পছন্দের %s এখন গরম গরম প্রস্তুত — দ্রুত ডেলিভারিতে অর্ডার করুন।", firstName, matchedFood)
 	case "snacks":
 		title = fmt.Sprintf("☕ বিকেলের নাস্তায় %s কেমন হয়?", matchedFood)
 		body = fmt.Sprintf("%s, বিকেলের আড্ডা বা কাজের ফাঁকে আপনার পছন্দের %s অর্ডার করুন মাত্র এক ট্যাপে!", firstName, matchedFood)
 	case "dinner":
-		title = fmt.Sprintf("🍽️ রাতের ডিনারে আপনার পছন্দের %s!", matchedFood)
+		title = fmt.Sprintf("🍽️ Dinnerে আপনার পছন্দের %s!", matchedFood)
 		body = fmt.Sprintf("%s, সারাদিনের ক্লান্তি শেষে রান্না ছাড়াই উপভোগ করুন গরম %s — এখনই অর্ডার করুন!", firstName, matchedFood)
 	default:
 		title = fmt.Sprintf("✨ %s, আপনার পছন্দের %s এখন অফারে!", firstName, matchedFood)

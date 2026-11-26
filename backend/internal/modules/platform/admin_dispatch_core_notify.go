@@ -34,7 +34,7 @@ func dispatchCoreNotifData(e *dispatchCoreEntity, extra map[string]interface{}) 
 }
 
 // dispatchCoreNotifyAssigned tells the new rider, the previous rider (if replaced) and the customer.
-// Every text is "<English> | <বাংলা>"; raw status codes are never shown.
+// Every text is "<English>"; raw status codes are never shown.
 func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchCoreAssignResult) {
 	if res.Unchanged {
 		return
@@ -48,7 +48,7 @@ func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchC
 		dispatchCoreBi("New job for you", "আপনার জন্য নতুন কাজ"),
 		dispatchCoreBi(
 			fmt.Sprintf("Dispatch gave you the %s %s. Open it to see the pickup and drop-off details, then head out.", en, ref),
-			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s দিয়েছে। পিকআপ ও ডেলিভারির ঠিকানা দেখতে খুলুন, তারপর রওনা দিন।", bn, ref)),
+			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s দিয়েছে। Pickup ও ডেলিভারির ঠিকানা দেখতে খুলুন, তারপর রওনা দিন।", bn, ref)),
 		dispatchCoreNotifData(e, nil))
 
 	if res.PrevDriver != nil {

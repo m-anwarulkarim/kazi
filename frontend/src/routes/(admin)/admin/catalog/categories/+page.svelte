@@ -85,7 +85,7 @@
         failedIconIds = {};
       }
     } catch {
-      toast.error("ক্যাটাগরি ডাটা লোড ব্যর্থ হয়েছে");
+      toast.error(t('p4_toast_f026df53'));
     } finally {
       loading = false;
     }
@@ -235,7 +235,7 @@
       }
     } catch {
       cat.is_active = oldState;
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       togglingId = null;
     }
@@ -272,7 +272,7 @@
     } catch {
       cat.sort_order = oldOrder;
       categories = sortByOrderAndName(categories);
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       sortingId = null;
     }
@@ -299,7 +299,7 @@
       }
     } catch {
       item.is_active = oldState;
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       togglingId = null;
     }
@@ -337,7 +337,7 @@
     } catch {
       item.sort_order = oldOrder;
       globalCategories = sortByOrderAndName(globalCategories);
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       sortingId = null;
     }
@@ -394,7 +394,7 @@
         }
       }
     } catch {
-      toast.error("ডিলিট করার সময় ত্রুটি হয়েছে");
+      toast.error(t('p4_toast_e8c0b774'));
     } finally {
       deletingId = null;
     }
@@ -451,7 +451,7 @@
   async function handleSaveGlobalCategory(e: Event) {
     e.preventDefault();
     if (!gName.trim()) {
-      toast.error("অনুগ্রহ করে গ্লোবাল ক্যাটাগরির ইংরেজি নাম লিখুন");
+      toast.error(t('p4_toast_2040d896'));
       return;
     }
 
@@ -481,7 +481,7 @@
               store_count: res.data.store_count ?? 0,
             },
           ]);
-          toast.success("নতুন গ্লোবাল ক্যাটাগরি সফলভাবে তৈরি হয়েছে!");
+          toast.success(t('p4_toast_791bb4b8'));
           globalModalOpen = false;
         } else {
           toast.error(res.error || "গ্লোবাল ক্যাটাগরি তৈরি ব্যর্থ হয়েছে");
@@ -509,14 +509,14 @@
             delete next[editingGlobalId];
             failedIconIds = next;
           }
-          toast.success("গ্লোবাল ক্যাটাগরি সফলভাবে আপডেট হয়েছে!");
+          toast.success(t('p4_toast_0e02c446'));
           globalModalOpen = false;
         } else {
           toast.error(res.error || "গ্লোবাল ক্যাটাগরি আপডেট ব্যর্থ হয়েছে");
         }
       }
     } catch {
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       globalSaving = false;
     }

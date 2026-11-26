@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api, formatApiError, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -130,9 +131,14 @@
 		}
 		if (wizardStep === 2) {
 			const errs: Partial<Record<FormField, string>> = {};
-			const nid = toAsciiDigits(nidNumber).replace(/[\s-]/g, '');
-			if (nid !== '' && !/^(\d{10}|\d{13}|\d{17})$/.test(nid)) {
-				errs.nid = serverFieldError('invalid_nid')!.message;
+			const nidRaw = toAsciiDigits(nidNumber).replace(/[\s-]/g, '').trim();
+			const isBdMarket = country.isBd && !(auth.user?.phone?.startsWith('+44') || auth.user?.phone?.startsWith('+1'));
+			if (nidRaw !== '') {
+				if (isBdMarket && !/^(\d{10}|\d{13}|\d{17})$/.test(nidRaw)) {
+					errs.nid = serverFieldError('invalid_nid')!.message;
+				} else if (!isBdMarket && !/^[A-Za-z0-9]{6,30}$/.test(nidRaw)) {
+					errs.nid = 'Driving Licence / Passport / ID number must be 6–30 letters/digits';
+				}
 			}
 			const expiry = licenseExpiry.trim();
 			if (expiry !== '') {
@@ -231,7 +237,9 @@
 				return { field: 'city', message: t('choose_an_active_city') };
 			case 'invalid_phone':
 				return {
-					message: t('your_account_needs_a_valid_bangladeshi_mobile_numb')
+					message: country.isBd
+						? t('your_account_needs_a_valid_bangladeshi_mobile_numb')
+						: 'Please ensure your account has a valid mobile number for your country'
 				};
 			case 'nid_in_use':
 				return {
@@ -279,8 +287,13 @@
 			errs.vehicleNumber = serverFieldError('invalid_vehicle_number')!.message;
 		}
 		const nid = toAsciiDigits(nidNumber).replace(/[\s-]/g, '');
-		if (nid !== '' && !/^(\d{10}|\d{13}|\d{17})$/.test(nid)) {
-			errs.nid = serverFieldError('invalid_nid')!.message;
+		const isBdMarket = country.isBd && !(auth.user?.phone?.startsWith('+44') || auth.user?.phone?.startsWith('+1'));
+		if (nid !== '') {
+			if (isBdMarket && !/^(\d{10}|\d{13}|\d{17})$/.test(nid)) {
+				errs.nid = serverFieldError('invalid_nid')!.message;
+			} else if (!isBdMarket && !/^[A-Za-z0-9]{6,30}$/.test(nid)) {
+				errs.nid = 'Driving Licence / Passport / ID number must be 6–30 letters/digits';
+			}
 		}
 		const expiry = licenseExpiry.trim();
 		if (expiry !== '') {
@@ -884,7 +897,7 @@
 							id="vehicle_number"
 							bind:value={vehicleNumber}
 							aria-invalid={fieldErrors.vehicleNumber ? 'true' : undefined}
-							placeholder={t('eg_dhaka_metrola123456')}
+							placeholder={country.isUk ? 'e.g. AB12 CDE' : country.isUs ? 'e.g. ABC-1234' : t('eg_dhaka_metrola123456')}
 							class="h-11 rounded-xl text-sm {fieldErrors.vehicleNumber ? 'border-rose-400' : 'border-slate-200'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, vehicleNumber: undefined }; }}
 						/>
@@ -920,7 +933,7 @@
 					<div class="space-y-1.5">
 						<label for="nid_number" class="text-xs font-bold text-slate-700 flex items-center gap-2">
 							<CreditCard class="w-3.5 h-3.5 text-slate-400" />
-							{t('national_id_nid_number')}
+							{country.isBd ? t('national_id_nid_number') : 'Passport / Driving Licence / National ID'}
 							{#if checkingNid}
 								<span class="inline-flex items-center gap-1 text-[10px] text-[#5B4DFF] font-semibold">
 									<span class="w-3 h-3 border-2 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></span>
@@ -931,9 +944,9 @@
 						<Input
 							id="nid_number"
 							bind:value={nidNumber}
-							inputmode="numeric"
+							inputmode={country.isBd ? 'numeric' : 'text'}
 							aria-invalid={fieldErrors.nid ? 'true' : undefined}
-							placeholder={t('10_13_or_17_digit_nid_number')}
+							placeholder={country.isUk ? 'e.g. UK-DL-998877 / Passport No.' : country.isUs ? 'e.g. DL-12345678 / SSN Last 4' : t('10_13_or_17_digit_nid_number')}
 							class="h-11 rounded-xl text-sm font-mono {fieldErrors.nid ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200'}"
 							oninput={() => { fieldErrors = { ...fieldErrors, nid: undefined }; checkNidLive(); }}
 						/>

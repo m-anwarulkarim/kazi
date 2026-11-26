@@ -4,7 +4,7 @@
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
   import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
-  import { ChevronRight, ChevronLeft } from "lucide-svelte";
+  import { ChevronRight, ChevronLeft, Star } from "lucide-svelte";
 
   let { restaurants, isBn }: { restaurants: any[]; isBn: boolean } = $props();
 
@@ -104,7 +104,7 @@
               <span
                 class="inline-flex items-center gap-0.5 text-emerald-700 dark:text-[#00EB79] font-extrabold"
               >
-                ★ {rest.rating_avg ? rest.rating_avg.toFixed(1) : (t('new_3'))}
+                <Star class="h-3 w-3 shrink-0 fill-current" strokeWidth={0} aria-hidden="true" /> {rest.rating_avg ? rest.rating_avg.toFixed(1) : (t('new_3'))}
               </span>
               {#if rest.rating_count}<span class="text-slate-400">({rest.rating_count})</span>{/if}
               <span>·</span>

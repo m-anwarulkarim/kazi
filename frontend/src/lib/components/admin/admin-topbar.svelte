@@ -7,12 +7,13 @@
     Globe,
     Search,
     PlayCircle,
-    Bell,
     Menu as MenuIcon,
     PanelLeftOpen,
     PanelLeftClose,
   } from "lucide-svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
+  import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
+  import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
 
@@ -89,6 +90,7 @@
       <Globe class="w-4 h-4" />
     </button>
 
+    <PortalThemeSwitcher variant="compact" />
     <LanguageSwitcher variant="compact" />
 
     <button
@@ -153,6 +155,7 @@
   </div>
 
   <div class="flex items-center gap-2.5">
+    <PortalThemeSwitcher variant="segmented" />
     <LanguageSwitcher variant="pill" />
 
     <button
@@ -164,17 +167,7 @@
       <Search class="w-4 h-4" />
     </button>
 
-    <button
-      type="button"
-      onclick={() => goto("/admin/anomaly-alerts")}
-      class="relative w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-      title={t("admin_notifications")}
-    >
-      <Bell class="w-4 h-4" />
-      <span
-        class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"
-      ></span>
-    </button>
+    <NotificationBell />
 
     <a
       href="/admin/my-activity"

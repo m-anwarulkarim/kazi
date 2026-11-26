@@ -2,12 +2,13 @@ package ai
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math"
 	"regexp"
+	"sort"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
@@ -29,11 +30,14 @@ When you need to perform an action or fetch information, output one or more tool
 
 AVAILABLE TOOLS:
 1. Food Discovery & Ordering:
-- search_restaurants: {"query": "biryani or merchant name", "lat": 23.75, "lng": 90.38, "limit": 5} -> Search restaurants and dishes near the user.
+- search_products: {"query": "biryani or food name or all", "limit": 6} -> Search dishes, food items, and products to show interactive product cards with prices. ALWAYS call this when user asks for food suggestions, recommendations, or wants to see dishes to choose from!
+- search_restaurants: {"query": "biryani or merchant name", "lat": 23.75, "lng": 90.38, "limit": 5} -> Search restaurants near the user.
 - get_menu: {"merchant_id": "uuid"} -> View restaurant menu items with IDs, Bengali names, and prices.
+- find_food_for: {"scope": "self|family", "query": "optional food/cuisine or all", "budget": 500, "people": 4, "limit": 6} -> BEST tool for "find food I like" / "find food for my family". Matches saved preferences, diet (halal/vegetarian) and allergens of the user or the whole household, and never returns allergen-unsafe dishes. Prefer this over search_products for personal requests.
+- set_replenish_rule: {"product_id": "uuid", "interval_days": 7, "quantity": 1, "auto_order": false} -> "remind/reorder this every N days". auto_order=true ONLY if the user explicitly says to order automatically without asking; default false (reminder only).
 - get_user_preferences: {} -> Check user food history, dietary preferences.
 - build_cart: {"merchant_id": "uuid", "items": [{"product_id": "uuid", "quantity": 1}]} -> Create cart preview. ALWAYS call this before placing order so user sees the total!
-- place_order: {} -> Trigger final order placement. ONLY call this when user explicitly confirms ("হ্যাঁ", "yes", "অর্ডার দাও", "confirm").
+- place_order: {} -> Trigger final order placement. ONLY call this when user explicitly confirms ("হ্যাঁ", "yes", "order দাও", "confirm").
 - get_user_address: {} -> Fetch user's saved addresses.
 
 2. Problem Solving & Customer Support:
@@ -48,7 +52,7 @@ AVAILABLE TOOLS:
 - apply_coupon: {"code": "PROMOCODE", "order_amount": 500} -> Verify and apply discount coupon.
 
 RULES & BEHAVIOR:
-1. Autonomous & Intelligent: Understand natural Bengali (বাংলা), Banglish, and English without requiring exact keywords.
+1. Autonomous & Intelligent: Understand natural Bengali (orংলা), Banglish, and English without requiring exact keywords.
 2. Empathy & Problem Solving:
    - If user reports an issue (e.g., bad food, cold delivery, missing items, spilled food, bad rider behavior), be empathetic and apologetic.
    - Use 'get_order_status' or 'list_my_orders' to look up their order immediately.
@@ -60,6 +64,9 @@ RULES & BEHAVIOR:
    - Build cart with 'build_cart' to calculate prices and generate cart preview for the user.
    - ALWAYS show cart preview and ask for user confirmation before calling 'place_order'.
    - Maximum spending limit per AI order: 5000 BDT.
+   - For "my favorite food" or "food for my family" call find_food_for first, then build_cart (pass scope "family" when the meal is for the household).
+   - build_cart refuses items that conflict with anyone's allergens. NEVER try to work around that: explain it and offer safe alternatives from find_food_for.
+   - NEVER place an order the user has not explicitly confirmed in this conversation.
 4. Cancellation:
    - When user wants to cancel an order, check their active order first with 'get_order_status'.
    - If in pending/confirmed status, cancel it with 'cancel_order'.
@@ -74,6 +81,7 @@ type AgentState struct {
 	UserID          uuid.UUID
 	PendingCart     *aicore.CartPreview
 	AwaitingConfirm bool
+	AllergenScope   string // "self" or "family"; who eats the pending cart
 	TotalSpent      float64
 	Iterations      int
 	Lang            string
@@ -90,7 +98,7 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if isRejection(userMessage) {
 			state.PendingCart = nil
 			state.AwaitingConfirm = false
-			reply := "ঠিক আছে, অর্ডারটি বাতিল করা হয়েছে। আপনি চাইলে অন্য কিছু অর্ডার করতে পারেন অথবা অন্য কোনো বিষয়ে সাহায্য করতে পারি!"
+			reply := "ঠিক আছে, order Cancelled করা হয়েছে। you চাইলে অন্য something order করতে পারেন অথor অন্য কোনো বিষয়ে Help করতে পারি!"
 			if state.Lang == "en" {
 				reply = "Understood, order cancelled. Let me know if you would like to order something else or need help!"
 			}
@@ -98,7 +106,7 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 				ConversationID: state.ConversationID.String(),
 				Reply:          reply,
 				Intent:         "order_cancelled",
-				Suggestions:    []string{"অন্য কিছু দেখাও", "সাজেস্ট করো"},
+				Suggestions:    []string{"Show me something else", "Suggest something"},
 			}, nil
 		}
 	}
@@ -183,8 +191,15 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 	}
 
 	cleanReply := cleanAgentReply(finalContent)
-	if strings.TrimSpace(cleanReply) == "" && len(allResults) > 0 {
-		return s.buildFallbackResponse(state, allResults, lastAction), nil
+	if strings.TrimSpace(cleanReply) == "" {
+		if len(allResults) > 0 {
+			return s.buildFallbackResponse(state, allResults, lastAction), nil
+		}
+		if state.Lang == "en" {
+			cleanReply = "I'm here to help! You can ask me to suggest delicious food, find nearby restaurants, or order for you."
+		} else {
+			cleanReply = "আমি আপনাকে Help করতে Ready! you আমাকে pickের food খুঁজতে, restaurant সাজেস্ট করতে or order করতে বলতে পারেন।"
+		}
 	}
 
 	chatResp := &ChatResponse{
@@ -200,6 +215,12 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		} else {
 			chatResp.Suggestions = []string{"হ্যাঁ, কনফার্ম করো", "না, বাতিল", "অন্য কিছু চাই"}
 		}
+	} else if lastAction != nil && lastAction.Type == "show_products" {
+		if state.Lang == "en" {
+			chatResp.Suggestions = []string{"Biryani", "Show more", "Help"}
+		} else {
+			chatResp.Suggestions = []string{"কাচ্চি বিরিয়ানি", "চিকেন বিরিয়ানি", "Help"}
+		}
 	} else if lastAction != nil && lastAction.Type == "show_restaurants" {
 		if state.Lang == "en" {
 			chatResp.Suggestions = []string{"Show menu", "View trending", "Filter by rating"}
@@ -214,10 +235,16 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 // executeAgentTool runs a single tool and returns the result.
 func (s *AIService) executeAgentTool(ctx context.Context, state *AgentState, tc aicore.ToolCall) (aicore.ToolResult, *ChatAction) {
 	switch tc.Name {
+	case "search_products":
+		return s.toolSearchProducts(ctx, state, tc.Args)
 	case "search_restaurants":
 		return s.toolSearchRestaurants(ctx, state, tc.Args)
 	case "get_menu":
 		return s.toolGetMenu(ctx, tc.Args)
+	case "find_food_for":
+		return s.toolFindFoodFor(ctx, state, tc.Args)
+	case "set_replenish_rule":
+		return s.toolSetReplenishRule(ctx, state, tc.Args)
 	case "get_user_preferences":
 		return s.toolGetPreferences(ctx, state)
 	case "build_cart":
@@ -255,6 +282,76 @@ func (s *AIService) executeAgentTool(ctx context.Context, state *AgentState, tc 
 }
 
 // ── Tool Implementations ────────────────────────────────────────────
+
+func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, args map[string]any) (aicore.ToolResult, *ChatAction) {
+	query, _ := args["query"].(string)
+	limit := intArg(args, "limit", 6)
+
+	type prodRow struct {
+		ID           uuid.UUID `gorm:"column:id"`
+		Name         string    `gorm:"column:name"`
+		NameBn       string    `gorm:"column:name_bn"`
+		Price        int64     `gorm:"column:price"`
+		Description  string    `gorm:"column:description"`
+		MerchantID   uuid.UUID `gorm:"column:merchant_id"`
+		MerchantName string    `gorm:"column:merchant_name"`
+	}
+
+	var rows []prodRow
+	q := s.db.WithContext(ctx)
+	cleanQ := strings.TrimSpace(strings.ToLower(query))
+	if cleanQ == "" || cleanQ == "all" || cleanQ == "food" || cleanQ == "suggest" || cleanQ == "food" || cleanQ == "মেনু" {
+		q = q.Raw(`
+			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
+			       COALESCE(p.description, '') AS description,
+			       m.id AS merchant_id, m.business_name AS merchant_name
+			FROM products p
+			JOIN merchants m ON m.id = p.merchant_id
+			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
+			ORDER BY p.is_featured DESC, p.created_at DESC
+			LIMIT ?
+		`, limit)
+	} else {
+		like := "%" + cleanQ + "%"
+		q = q.Raw(`
+			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
+			       COALESCE(p.description, '') AS description,
+			       m.id AS merchant_id, m.business_name AS merchant_name
+			FROM products p
+			JOIN merchants m ON m.id = p.merchant_id
+			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
+			  AND (p.name ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ? OR m.business_name ILIKE ?)
+			ORDER BY p.is_featured DESC, p.created_at DESC
+			LIMIT ?
+		`, like, like, like, limit)
+	}
+
+	if err := q.Scan(&rows).Error; err != nil || len(rows) == 0 {
+		return aicore.ToolResult{Name: "search_products", Content: "[]"}, nil
+	}
+
+	items := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		name := r.Name
+		if state.Lang == "bn" && r.NameBn != "" {
+			name = r.NameBn
+		}
+		items = append(items, map[string]any{
+			"id":            r.ID.String(),
+			"name":          name,
+			"name_en":       r.Name,
+			"name_bn":       r.NameBn,
+			"price":         float64(r.Price) / 100.0,
+			"description":   r.Description,
+			"merchant_id":   r.MerchantID.String(),
+			"merchant_name": r.MerchantName,
+		})
+	}
+
+	b, _ := json.Marshal(items)
+	return aicore.ToolResult{Name: "search_products", Content: string(b)},
+		&ChatAction{Type: "show_products", Payload: map[string]any{"products": items}}
+}
 
 func (s *AIService) toolSearchRestaurants(ctx context.Context, state *AgentState, args map[string]any) (aicore.ToolResult, *ChatAction) {
 	query, _ := args["query"].(string)
@@ -407,23 +504,54 @@ func (s *AIService) toolBuildCart(ctx context.Context, state *AgentState, args m
 		if err != nil {
 			continue
 		}
-		productIDs = append(productIDs, pid)
 		qty := item.Quantity
 		if qty <= 0 {
 			qty = 1
 		}
-		qtyMap[pid] = qty
+		if qty > 20 {
+			qty = 20
+		}
+		if _, dup := qtyMap[pid]; !dup {
+			productIDs = append(productIDs, pid)
+		}
+		qtyMap[pid] += qty
+		if qtyMap[pid] > 20 {
+			qtyMap[pid] = 20
+		}
+	}
+
+	if len(productIDs) == 0 {
+		return aicore.ToolResult{Name: "build_cart", Error: "no valid product ids"}, nil
+	}
+
+	scope, _ := args["scope"].(string)
+	if scope != "family" {
+		scope = "self"
+	}
+	conflicts, aerr := s.CheckAgentAllergens(ctx, state.UserID, scope, productIDs)
+	if aerr != nil {
+		return aicore.ToolResult{Name: "build_cart", Error: "allergen safety check failed, cannot build cart safely"}, nil
+	}
+	if len(conflicts) > 0 {
+		state.PendingCart = nil
+		state.AwaitingConfirm = false
+		cb, _ := json.Marshal(conflicts)
+		return aicore.ToolResult{
+			Name:  "build_cart",
+			Error: "ALLERGEN_CONFLICT: these items contain allergens of the people eating. Do not order them; suggest safe alternatives via find_food_for. " + string(cb),
+		}, &ChatAction{Type: "allergen_conflict", Payload: map[string]any{"conflicts": conflicts}}
 	}
 
 	type productRow struct {
-		ID    uuid.UUID `gorm:"column:id"`
-		Name  string    `gorm:"column:name"`
-		Price int64     `gorm:"column:price"`
+		ID         uuid.UUID `gorm:"column:id"`
+		Name       string    `gorm:"column:name"`
+		Price      int64     `gorm:"column:price"`
+		MerchantID uuid.UUID `gorm:"column:merchant_id"`
 	}
 	var products []productRow
 	if err := s.db.WithContext(ctx).Raw(
-		"SELECT id, name, price FROM products WHERE id IN ? AND is_available = true AND deleted_at IS NULL",
-		productIDs,
+		"SELECT id, name, price, merchant_id FROM products WHERE id IN ? AND merchant_id = ? AND is_available = true AND deleted_at IS NULL",
+		productIDs, merchantID,
 	).Scan(&products).Error; err != nil {
 		return aicore.ToolResult{Name: "build_cart", Error: "product lookup failed"}, nil
 	}
@@ -453,14 +581,35 @@ func (s *AIService) toolBuildCart(ctx context.Context, state *AgentState, args m
 	deliveryBDT := float64(defaultDeliveryFee) / 100.0
 	totalBDT := subtotalBDT + deliveryBDT
 
+	addr, addrLat, addrLng := s.defaultAddressGeo(ctx, state.UserID)
+
+	// Prefer the platform's real pricing (delivery/service fee, tax, coupons, open hours, radius).
+	if s.orderQuoter != nil && len(cartItems) > 0 {
+		qItems := make([]AgentOrderItem, 0, len(cartItems))
+		for _, ci := range cartItems {
+			pid, _ := uuid.Parse(ci.ProductID)
+			qItems = append(qItems, AgentOrderItem{ProductID: pid, Name: ci.ProductName, Quantity: ci.Quantity})
+		}
+		q, qerr := s.orderQuoter(ctx, AgentOrderInput{UserID: state.UserID, MerchantID: merchantID, Items: qItems, Address: addr, Lat: addrLat, Lng: addrLng})
+		if qerr != nil {
+			return aicore.ToolResult{Name: "build_cart", Error: "cannot price this order: " + qerr.Error()}, nil
+		}
+		if !q.Deliverable {
+			reason := q.Reason
+			if reason == "" {
+				reason = "merchant cannot deliver this order right now"
+			}
+			return aicore.ToolResult{Name: "build_cart", Error: reason}, nil
+		}
+		subtotalBDT, deliveryBDT, totalBDT = q.SubtotalBDT, q.DeliveryBDT, q.TotalBDT
+	}
+
 	if totalBDT > maxOrderAmountBDT {
 		return aicore.ToolResult{
 			Name:  "build_cart",
-			Error: fmt.Sprintf("Order total ৳%.0f exceeds the AI ordering limit of ৳%d. Please reduce items.", totalBDT, maxOrderAmountBDT),
+			Error: fmt.Sprintf("Order total %.0f exceeds the AI ordering limit of ৳%d. Please reduce items.", totalBDT, maxOrderAmountBDT),
 		}, nil
 	}
-
-	addr := s.getDefaultAddress(ctx, state.UserID)
 
 	cart := &aicore.CartPreview{
 		MerchantID:   merchantIDStr,
@@ -471,7 +620,11 @@ func (s *AIService) toolBuildCart(ctx context.Context, state *AgentState, args m
 		Total:        totalBDT,
 		Address:      addr,
 	}
+	if len(cartItems) == 0 {
+		return aicore.ToolResult{Name: "build_cart", Error: "none of the requested items are available at this merchant"}, nil
+	}
 	state.PendingCart = cart
+	state.AllergenScope = scope
 	state.AwaitingConfirm = true
 
 	b, _ := json.Marshal(cart)
@@ -520,11 +673,25 @@ func (s *AIService) toolGetAddress(ctx context.Context, state *AgentState) (aico
 // ── Order Placement ─────────────────────────────────────────────────
 
 func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*ChatResponse, error) {
+	if state.UserID == uuid.Nil {
+		reply := "Please log in to your account first to place an order."
+		if state.Lang == "en" {
+			reply = "Please log in to your account first to place an order."
+		}
+		return &ChatResponse{
+			ConversationID: state.ConversationID.String(),
+			Reply:          reply,
+			Intent:         "auth_required",
+			Action:         &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/login"}},
+			Suggestions:    []string{"Log in", "Help"},
+		}, nil
+	}
+
 	cart := state.PendingCart
 	if cart == nil {
 		return &ChatResponse{
 			ConversationID: state.ConversationID.String(),
-			Reply:          "কোনো কার্ট পাওয়া যায়নি। আবার শুরু করুন।",
+			Reply:          "No cart found. Please start again.",
 			Intent:         "order_error",
 		}, nil
 	}
@@ -532,9 +699,9 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	if cart.Total > maxOrderAmountBDT {
 		state.PendingCart = nil
 		state.AwaitingConfirm = false
-		reply := fmt.Sprintf("অর্ডারের মোট ৳%.0f সর্বোচ্চ সীমা ৳%d এর বেশি। অনুগ্রহ করে ম্যানুয়ালি অর্ডার করুন।", cart.Total, maxOrderAmountBDT)
+		reply := fmt.Sprintf("orderের Total %.0f সর্বোচ্চ সীমা ৳%d এর বেশি। please manually order please।", cart.Total, maxOrderAmountBDT)
 		if state.Lang == "en" {
-			reply = fmt.Sprintf("Order total ৳%.0f exceeds the AI limit of ৳%d. Please order manually.", cart.Total, maxOrderAmountBDT)
+			reply = fmt.Sprintf("Order total %.0f exceeds the AI limit of ৳%d. Please order manually.", cart.Total, maxOrderAmountBDT)
 		}
 		return &ChatResponse{
 			ConversationID: state.ConversationID.String(),
@@ -549,53 +716,78 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 		return nil, fmt.Errorf("invalid merchant id in cart: %w", err)
 	}
 
-	orderID := uuid.New()
-	orderNumber := fmt.Sprintf("KZ%d%04d", time.Now().Unix()%100000, time.Now().Nanosecond()%10000)
-	subtotalPaisa := int64(math.Round(cart.Subtotal * 100))
-	deliveryPaisa := int64(math.Round(cart.DeliveryFee * 100))
-	totalPaisa := subtotalPaisa + deliveryPaisa
-	now := time.Now().UTC()
+	deliveryAddress, placeLat, placeLng := s.defaultAddressGeo(ctx, state.UserID)
+	if deliveryAddress == "" {
+		deliveryAddress = cart.Address
+	}
+	if deliveryAddress == "" {
+		reply := "Please save a delivery address before ordering."
+		if state.Lang == "en" {
+			reply = "Please save a delivery address before ordering."
+		}
+		return &ChatResponse{ConversationID: state.ConversationID.String(), Reply: reply, Intent: "address_required",
+			Action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/profile"}}}, nil
+	}
 
-	err = s.db.WithContext(ctx).Exec(`
-		INSERT INTO orders (
-			id, created_at, order_number, user_id, merchant_id,
-			status, order_type, payment_status, payment_method,
-			delivery_address,
-			subtotal, delivery_fee, service_fee, tax_amount, discount_amount, tip_amount, total_amount,
-			metadata, updated_at
-		) VALUES (
-			?, ?, ?, ?, ?,
-			'pending', 'delivery', 'pending', 'cod',
-			?,
-			?, ?, 0, 0, 0, 0, ?,
-			?::jsonb, ?
-		)`,
-		orderID, now, orderNumber, state.UserID, merchantID,
-		cart.Address,
-		subtotalPaisa, deliveryPaisa, totalPaisa,
-		`{"source":"ai_agent","conversation_id":"`+state.ConversationID.String()+`"}`,
-		now,
-	).Error
+	if s.orderPlacer == nil {
+		return nil, ErrOrderingUnavailable
+	}
+
+	// Last line of defence: re-check allergens right before money moves (fail closed).
+	scope := state.AllergenScope
+	if scope == "" {
+		scope = "self"
+	}
+	if conflicts, aerr := s.CheckAgentAllergens(ctx, state.UserID, scope, cartProductIDs(cart)); aerr != nil || len(conflicts) > 0 {
+		state.PendingCart = nil
+		state.AwaitingConfirm = false
+		reply := "The order was not placed for safety: an item in the cart contains an allergen or could not be verified. Please pick different dishes."
+		if state.Lang == "en" {
+			reply = "For safety the order was not placed: an item in the cart contains an allergen or could not be verified. Please pick different dishes."
+		}
+		return &ChatResponse{
+			ConversationID: state.ConversationID.String(),
+			Reply:          reply,
+			Intent:         "allergen_blocked",
+			Action:         &ChatAction{Type: "allergen_conflict", Payload: map[string]any{"conflicts": conflicts}},
+		}, nil
+	}
+
+	items := make([]AgentOrderItem, 0, len(cart.Items))
+	for _, it := range cart.Items {
+		pid, perr := uuid.Parse(it.ProductID)
+		if perr != nil {
+			return nil, fmt.Errorf("invalid product id in cart: %w", perr)
+		}
+		items = append(items, AgentOrderItem{ProductID: pid, Name: it.ProductName, Quantity: it.Quantity})
+	}
+
+	// Same cart + same conversation => same key, so a double "yes" can never create two orders.
+	idem := fmt.Sprintf("ai-%s-%s", state.ConversationID, cartFingerprint(cart))
+	placed, err := s.orderPlacer(ctx, AgentOrderInput{
+		UserID:         state.UserID,
+		MerchantID:     merchantID,
+		Items:          items,
+		Address:        deliveryAddress,
+		Lat:            placeLat,
+		Lng:            placeLng,
+		Note:           "Placed by KAZI AI agent",
+		IdempotencyKey: idem,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("create order: %w", err)
+		reply := "Sorry, the order could not be placed: " + err.Error()
+		if state.Lang == "en" {
+			reply = "Sorry, the order could not be placed: " + err.Error()
+		}
+		return &ChatResponse{
+			ConversationID: state.ConversationID.String(),
+			Reply:          reply,
+			Intent:         "order_error",
+		}, nil
 	}
-
-	for _, item := range cart.Items {
-		productID, _ := uuid.Parse(item.ProductID)
-		unitPaisa := int64(math.Round(item.UnitPrice * 100))
-		totalItemPaisa := unitPaisa * int64(item.Quantity)
-		_ = s.db.WithContext(ctx).Exec(`
-			INSERT INTO order_items (id, order_id, product_id, product_name, quantity, unit_price, total_price, status, created_at)
-			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-			orderID, productID, item.ProductName, item.Quantity, unitPaisa, totalItemPaisa, now,
-		).Error
-	}
-
-	_ = s.db.WithContext(ctx).Exec(`
-		INSERT INTO order_status_history (id, order_id, status, note, created_at)
-		VALUES (gen_random_uuid(), ?, 'pending', 'Order placed by AI Agent', ?)`,
-		orderID, now,
-	).Error
+	orderID := placed.OrderID
+	orderNumber := placed.OrderNumber
+	cart.Total = placed.TotalBDT
 
 	s.recordOrderAudit(ctx, state, orderID, orderNumber, cart)
 
@@ -604,12 +796,12 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	state.TotalSpent += cart.Total
 
 	reply := fmt.Sprintf(
-		"আপনার অর্ডার সফলভাবে দেওয়া হয়েছে! 🎉\n\nঅর্ডার নম্বর: **%s**\nমোট: **৳%.0f**\nপেমেন্ট: ক্যাশ অন ডেলিভারি\n\nঅর্ডার ট্র্যাক করতে পারবেন।",
+		"your order Successভাবে দেওয়া হয়েছে! 🎉\n\norder নম্বর: **%s**\nTotal: **%.0f**\nপেমেন্ট: ক্যাশ অন Delivery\n\norder ট্র্যাক করতে পারবেন।",
 		orderNumber, cart.Total,
 	)
 	if state.Lang == "en" {
 		reply = fmt.Sprintf(
-			"Your order has been placed successfully! 🎉\n\nOrder #: **%s**\nTotal: **৳%.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
+			"Your order has been placed successfully! 🎉\n\nOrder #: **%s**\nTotal: **%.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
 			orderNumber, cart.Total,
 		)
 	}
@@ -619,7 +811,7 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 		Reply:          reply,
 		Intent:         "order_placed",
 		Action:         &ChatAction{Type: "order_confirmed", Payload: map[string]any{"order_id": orderID.String(), "order_number": orderNumber, "total": cart.Total}},
-		Suggestions:    []string{"অর্ডার ট্র্যাক করো", "আরেকটা অর্ডার দিতে চাই"},
+		Suggestions:    []string{"Track order", "Place another order"},
 	}, nil
 }
 
@@ -634,82 +826,147 @@ func (s *AIService) getDefaultAddress(ctx context.Context, userID uuid.UUID) str
 	return addr
 }
 
+// isConfirmation is deliberately strict: a short, affirmative message with no negation.
+// Substring matching ("ok" in "book", "হা" in any Bangla word) must never place an order.
 func isConfirmation(msg string) bool {
-	lower := strings.ToLower(msg)
-	keywords := []string{
-		"হ্যাঁ", "হা", "yes", "confirm", "কনফার্ম", "অর্ডার দাও", "দাও", "করো",
-		"ঠিক আছে", "ok", "okay", "sure", "yeah", "yep", "place order", "place it",
-		"অর্ডার করো", "দে", "go ahead",
+	lower := strings.ToLower(strings.TrimSpace(msg))
+	if lower == "" || len([]rune(lower)) > 60 {
+		return false
 	}
-	for _, kw := range keywords {
-		if strings.Contains(lower, kw) {
-			return true
+	norm := strings.Map(func(r rune) rune {
+		if r == '.' || r == '!' || r == ',' || r == '?' || r == '।' {
+			return ' '
+		}
+		return r
+	}, lower)
+	words := strings.Fields(norm)
+	if len(words) == 0 || len(words) > 6 {
+		return false
+	}
+	for _, w := range words {
+		switch w {
+		case "না", "no", "not", "dont", "don't", "cancel", "Cancelled", "নাহ", "stop":
+			return false
 		}
 	}
-	return false
+	// Every word must come from the affirmative vocabulary; any other word means the user is saying
+	// something else ("ok but remove the drink", "book a table") and the LLM must handle it instead.
+	vocab := map[string]bool{
+		"yes": true, "yeah": true, "yep": true, "y": true, "ok": true, "okay": true, "sure": true, "confirm": true,
+		"confirmed": true, "order": true, "place": true, "it": true, "please": true, "go": true, "ahead": true,
+		"do": true, "the": true, "my": true, "now": true,
+		"হ্যাঁ": true, "হ্যা": true, "হা": true, "কনফার্ম": true, "অর্ডার": true, "দাও": true, "করো": true,
+		"করে": true, "ঠিক": true, "আছে": true,
+	}
+	strong := map[string]bool{
+		"yes": true, "yeah": true, "yep": true, "y": true, "ok": true, "okay": true, "sure": true, "confirm": true,
+		"confirmed": true, "go": true, "do": true, "place": true,
+		"হ্যাঁ": true, "হ্যা": true, "হা": true, "কনফার্ম": true, "ঠিক": true, "দাও": true, "করো": true, "করে": true,
+	}
+	hasStrong := false
+	for _, w := range words {
+		if !vocab[w] {
+			return false
+		}
+		if strong[w] {
+			hasStrong = true
+		}
+	}
+	return hasStrong
+}
+
+// cartFingerprint is a stable short hash of merchant + items + quantities.
+func cartFingerprint(c *aicore.CartPreview) string {
+	parts := make([]string, 0, len(c.Items))
+	for _, it := range c.Items {
+		parts = append(parts, fmt.Sprintf("%s:%d", it.ProductID, it.Quantity))
+	}
+	sort.Strings(parts)
+	sum := sha256.Sum256([]byte(c.MerchantID + "|" + strings.Join(parts, ",")))
+	return hex.EncodeToString(sum[:8])
 }
 
 func isRejection(msg string) bool {
-	lower := strings.ToLower(msg)
-	keywords := []string{
-		"না", "no", "cancel", "বাতিল", "থাক", "দরকার নাই", "নাহ", "nah", "nope",
-		"don't", "stop", "বাদ দাও", "চাই না", "রদ",
+	lower := strings.ToLower(strings.TrimSpace(msg))
+	norm := strings.Map(func(r rune) rune {
+		if r == '.' || r == '!' || r == ',' || r == '?' || r == '।' {
+			return ' '
+		}
+		return r
+	}, lower)
+	words := strings.Fields(norm)
+	if len(words) == 0 || len(words) > 8 {
+		return false
 	}
-	for _, kw := range keywords {
-		if strings.Contains(lower, kw) {
+	for _, w := range words {
+		switch w {
+		case "না", "no", "cancel", "Cancelled", "থাক", "নাহ", "nah", "nope", "don't", "dont", "stop", "রদ", "orদ":
 			return true
 		}
 	}
-	return false
+	phrase := strings.Join(words, " ")
+	return strings.Contains(phrase, "দরকার নাই") || strings.Contains(phrase, "চাই না") || strings.Contains(phrase, "orদ দাও")
 }
-
-var (
-	toolBlockRe = regexp.MustCompile("(?s)```(?:tool|json)?\\s*\\n?(\\{[^{}]*\"name\"\\s*:[^{}]*\\})\\s*\\n?```")
-	rawToolRe   = regexp.MustCompile("(?s)(\\{\\s*\"name\"\\s*:\\s*\"[^\"]+\"\\s*,\\s*\"args\"\\s*:\\s*\\{.*?\\}\\s*\\})")
-)
 
 func extractToolCalls(text string) []aicore.ToolCall {
 	var calls []aicore.ToolCall
 	seen := make(map[string]bool)
 
-	// 1. Check for markdown tool / json code blocks
-	matches := toolBlockRe.FindAllStringSubmatch(text, maxAgentIterations)
+	addCall := func(tc aicore.ToolCall) {
+		if tc.Name == "" {
+			return
+		}
+		key := tc.Name + fmt.Sprint(tc.Args)
+		if !seen[key] {
+			seen[key] = true
+			calls = append(calls, tc)
+		}
+	}
+
+	// 1. Check for markdown code blocks (```tool ... ```, ```json ... ```, ``` ... ```)
+	codeBlockRe := regexp.MustCompile("(?s)`{3,}(?:tool|json)?\\s*\\n?([\\s\\S]*?)\\n?`{3,}")
+	matches := codeBlockRe.FindAllStringSubmatch(text, maxAgentIterations)
 	for _, m := range matches {
 		if len(m) < 2 {
 			continue
 		}
+		raw := strings.TrimSpace(m[1])
+		if raw == "" {
+			continue
+		}
 		var tc aicore.ToolCall
-		if err := json.Unmarshal([]byte(m[1]), &tc); err == nil && tc.Name != "" {
-			key := tc.Name + fmt.Sprint(tc.Args)
-			if !seen[key] {
-				seen[key] = true
-				calls = append(calls, tc)
+		if err := json.Unmarshal([]byte(raw), &tc); err == nil && tc.Name != "" {
+			addCall(tc)
+			continue
+		}
+		var tcs []aicore.ToolCall
+		if err := json.Unmarshal([]byte(raw), &tcs); err == nil {
+			for _, item := range tcs {
+				addCall(item)
 			}
+			continue
 		}
 	}
 
-	// 2. Check for raw JSON tool structures in text
+	// 2. Check for raw JSON objects with "name" in text
 	if len(calls) == 0 {
-		rawMatches := rawToolRe.FindAllString(text, maxAgentIterations)
+		findToolRe := regexp.MustCompile("(?s)\\{\\s*\"name\"\\s*:\\s*\"[^\"]+\"[\\s\\S]*?\\}")
+		rawMatches := findToolRe.FindAllString(text, maxAgentIterations)
 		for _, m := range rawMatches {
 			var tc aicore.ToolCall
 			if err := json.Unmarshal([]byte(m), &tc); err == nil && tc.Name != "" {
-				key := tc.Name + fmt.Sprint(tc.Args)
-				if !seen[key] {
-					seen[key] = true
-					calls = append(calls, tc)
-				}
+				addCall(tc)
 			}
 		}
 	}
 
 	// 3. Fallback: whole trimmed text is a JSON object
 	if len(calls) == 0 {
-		var tc aicore.ToolCall
 		trimmed := strings.TrimSpace(text)
+		var tc aicore.ToolCall
 		if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
 			if err := json.Unmarshal([]byte(trimmed), &tc); err == nil && tc.Name != "" {
-				calls = append(calls, tc)
+				addCall(tc)
 			}
 		}
 	}
@@ -718,8 +975,10 @@ func extractToolCalls(text string) []aicore.ToolCall {
 }
 
 func cleanAgentReply(text string) string {
-	cleaned := toolBlockRe.ReplaceAllString(text, "")
-	cleaned = rawToolRe.ReplaceAllString(cleaned, "")
+	cleaned := regexp.MustCompile("(?s)`{2,}(?:tool|json)?[\\s\\S]*?`{2,}").ReplaceAllString(text, "")
+	cleaned = regexp.MustCompile("(?s)`{2,}(?:tool|json)[\\s\\S]*$").ReplaceAllString(cleaned, "")
+	cleaned = regexp.MustCompile("(?s)\\{\\s*\"name\"\\s*:\\s*\"[^\"]+\"[\\s\\S]*?\\}").ReplaceAllString(cleaned, "")
+	cleaned = regexp.MustCompile("(?m)^\\s*`{1,}\\s*$").ReplaceAllString(cleaned, "")
 	return strings.TrimSpace(cleaned)
 }
 
@@ -729,11 +988,17 @@ func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.To
 		if r.Error != "" {
 			continue
 		}
-		if r.Name == "search_restaurants" {
+		if r.Name == "search_products" {
+			if state.Lang == "en" {
+				sb.WriteString("Here are top recommended dishes for you. Pick any to order:\n")
+			} else {
+				sb.WriteString("for you top foodগুলোর তালিকা নিচে দেওয়া হলো। যে pick হয় বেছে নিন:\n")
+			}
+		} else if r.Name == "search_restaurants" {
 			if state.Lang == "en" {
 				sb.WriteString("Here are the restaurants I found:\n")
 			} else {
-				sb.WriteString("এই রেস্তোরাঁগুলো পেয়েছি:\n")
+				sb.WriteString("এই restaurantগুলো পেয়েছি:\n")
 			}
 			sb.WriteString(r.Content)
 			sb.WriteString("\n")
@@ -749,7 +1014,7 @@ func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.To
 			if state.Lang == "en" {
 				sb.WriteString("Cart preview:\n")
 			} else {
-				sb.WriteString("কার্ট প্রিভিউ:\n")
+				sb.WriteString("cart প্রিভিউ:\n")
 			}
 			sb.WriteString(r.Content)
 			sb.WriteString("\n")
@@ -760,7 +1025,7 @@ func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.To
 		if state.Lang == "en" {
 			sb.WriteString("I found some results. How would you like to proceed?")
 		} else {
-			sb.WriteString("কিছু ফলাফল পেয়েছি। কীভাবে এগোতে চান?")
+			sb.WriteString("something ফলাফল পেয়েছি। কীভাবে এগোতে চান?")
 		}
 	}
 

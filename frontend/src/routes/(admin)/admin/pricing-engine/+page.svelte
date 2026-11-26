@@ -41,6 +41,33 @@
 	let showForm = $state(false);
 	let editingId = $state<string | null>(null);
 
+	const isBn = $derived(i18n.isBangla);
+
+	function getConfigDisplayName(c: PricingConfig): string {
+		if (c.config_type === 'ride_bike' || c.id === 'bb000000-0000-0000-0000-000000000001') {
+			return isBn ? 'বাইক এক্সপ্রেস রেগুলার' : 'Bike Express Regular';
+		}
+		if (c.config_type === 'ride_car' || c.id === 'bb000000-0000-0000-0000-000000000002') {
+			return isBn ? 'কমফোর্ট এসি কার' : 'Comfort AC Car';
+		}
+		if (c.config_type === 'ride_premium' || c.id === 'bb000000-0000-0000-0000-000000000003') {
+			return isBn ? 'এক্সিকিউটিভ প্রিমিয়াম সেডান' : 'Executive Premium Sedan';
+		}
+		if (c.config_type === 'ride_shuttle' || c.id === 'bb000000-0000-0000-0000-000000000004') {
+			return isBn ? 'ম্যাক্স শাটল (৬ সিট)' : 'Max Shuttle (6-Seater)';
+		}
+		if (c.config_type === 'delivery') {
+			return isBn ? 'স্ট্যান্ডার্ড ফুড ডেলিভারি' : 'Standard Food Delivery';
+		}
+		if (c.config_type === 'parcel') {
+			return isBn ? 'অন-ডিমান্ড পার্সেল কুরিয়ার' : 'On-Demand Parcel Courier';
+		}
+		if (c.name && (c.name.includes('à¦') || c.name.includes('Ã'))) {
+			return getTypeLabel(c.config_type);
+		}
+		return c.name;
+	}
+
 	// Admin edits in BDT (৳) for clarity; converted to paisa (x100) for API
 	let form = $state({
 		name: '',
@@ -465,7 +492,7 @@
 							{#each configs as c}
 								<Table.Row class="hover:bg-slate-50/50">
 									<Table.Cell>
-										<div class="font-bold text-xs text-slate-900">{c.name}</div>
+										<div class="font-bold text-xs text-slate-900">{getConfigDisplayName(c)}</div>
 										<div class="text-[11px] text-slate-400 mt-0.5 inline-flex items-center gap-1">
 											<MapPin class="w-3 h-3" />
 											<span>{c.zone_name || (t('comm_type_global'))}</span>

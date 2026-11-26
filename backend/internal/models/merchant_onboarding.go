@@ -23,6 +23,9 @@ type MerchantOnboardingApplication struct {
 	FullAddress     *string    `gorm:"type:text;column:full_address" json:"full_address,omitempty"`
 	Latitude        *float64   `gorm:"type:double precision;column:latitude" json:"latitude,omitempty"`
 	Longitude       *float64   `gorm:"type:double precision;column:longitude" json:"longitude,omitempty"`
+	CountryCode     string     `gorm:"size:3;not null;default:'BD';column:country_code" json:"country_code"`
+	PostalCode      *string    `gorm:"size:30;column:postal_code" json:"postal_code,omitempty"`
+	StateCode       *string    `gorm:"size:50;column:state_code" json:"state_code,omitempty"`
 	LogoURL         *string    `gorm:"type:text;column:logo_url" json:"logo_url,omitempty"`
 	StorePhotoURL   *string    `gorm:"type:text;column:store_photo_url" json:"store_photo_url,omitempty"`
 	Documents       JSON       `gorm:"type:jsonb;default:'{}'" json:"documents"`

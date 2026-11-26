@@ -23,9 +23,9 @@ func (e *FieldErrors) Error() string { return e.msg }
 func fieldMessage(tag, param string) string {
 	switch tag {
 	case "required":
-		return "আবশ্যক | Required"
+		return "Required"
 	case "uuid":
-		return "সঠিক আইডি দিন | Must be a valid ID"
+		return "Must be a valid ID"
 	case "oneof":
 		return "অনুমোদিত মান: " + param + " | Allowed values: " + param
 	case "min":
@@ -33,9 +33,9 @@ func fieldMessage(tag, param string) string {
 	case "max":
 		return "সর্বোচ্চ মান " + param + " | Maximum is " + param
 	case "email":
-		return "সঠিক ইমেইল দিন | Must be a valid email"
+		return "Must be a valid email"
 	}
-	return "অবৈধ মান | Invalid value"
+	return "Invalid value"
 }
 
 func snake(s string) string {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import StorefrontVertical from '$lib/components/verticals/storefront-vertical.svelte';
+	import WetMarketShopper from '$lib/components/grocery/WetMarketShopper.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 </script>
 
@@ -23,3 +24,5 @@
 		{ key: 'oil_spices', en: 'Oil & Spices', bn: 'তেল ও মসলা' }
 	]}
 />
+
+<WetMarketShopper />

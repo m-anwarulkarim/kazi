@@ -57,12 +57,13 @@
 </script>
 
 <!-- ========================================================= -->
-<!-- 2. STICKY CATEGORY & MINI-SEARCH DOCK (Screenshot 2)      -->
-<!--    Scrolls up after Hero and stays permanently sticky!    -->
+<!-- 2. CATEGORY & MINI-SEARCH DOCK (Screenshot 2)              -->
+<!--    Intentionally NOT sticky: scrolls away with the page    -->
+<!--    like a normal section (per explicit request).           -->
 <!-- ========================================================= -->
 <section
   id="food-sticky-categories"
-  class="sticky top-16 z-20 w-full bg-white/95 dark:bg-[#071913]/95 backdrop-blur-xl border-b border-slate-200/85 dark:border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-colors"
+  class="relative w-full bg-white/95 dark:bg-[#071913]/95 backdrop-blur-xl border-b border-slate-200/85 dark:border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition-colors"
 >
   <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
     <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
@@ -102,7 +103,7 @@
         </div>
 
         <div
-          class="flex items-center gap-1.5 h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0b221a] border border-slate-200/90 dark:border-white/12 focus-within:border-[#00EB79] focus-within:ring-2 focus-within:ring-[#00EB79]/20 transition-all"
+          class="food-category-search-field flex items-center gap-1.5 h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0b221a] border border-slate-200/90 dark:border-white/12 focus-within:border-[#00EB79] focus-within:ring-2 focus-within:ring-[#00EB79]/20 transition-all"
         >
           <input
             type="text"
@@ -153,7 +154,7 @@
             type="button"
             onclick={() => slideCuisines("left")}
             aria-label="Previous categories"
-            class="hidden sm:flex absolute -left-2 top-8 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white dark:bg-[#0f2a21] border border-slate-200 dark:border-white/15 items-center justify-center text-slate-700 dark:text-white hover:border-[#00EB79] hover:text-[#00EB79] shadow-md cursor-pointer transition-all"
+            class="cuisine-nav-btn hidden sm:flex absolute -left-2 top-8 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white dark:bg-[#0f2a21] border border-slate-200 dark:border-white/15 items-center justify-center text-slate-700 dark:text-white hover:border-[#00EB79] hover:text-[#00EB79] shadow-md cursor-pointer transition-all"
           >
             <ChevronLeft class="w-4 h-4" />
           </button>
@@ -164,7 +165,7 @@
             type="button"
             onclick={() => slideCuisines("right")}
             aria-label="Next categories"
-            class="hidden sm:flex absolute -right-2 top-8 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white dark:bg-[#0f2a21] border border-slate-200 dark:border-white/15 items-center justify-center text-slate-700 dark:text-white hover:border-[#00EB79] hover:text-[#00EB79] shadow-md cursor-pointer transition-all"
+            class="cuisine-nav-btn hidden sm:flex absolute -right-2 top-8 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white dark:bg-[#0f2a21] border border-slate-200 dark:border-white/15 items-center justify-center text-slate-700 dark:text-white hover:border-[#00EB79] hover:text-[#00EB79] shadow-md cursor-pointer transition-all"
           >
             <ChevronRight class="w-4 h-4" />
           </button>

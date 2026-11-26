@@ -8,6 +8,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
+	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
 	import {
 		Settings,
 		Store,
@@ -572,6 +573,8 @@
 			<span>{saving ? t('pm_saving') : dirty ? t('save_settings_24') : t('no_changes')}</span>
 		</Button>
 	</div>
+
+	<InviteWidget role="merchant" compact />
 
 	{#if storeStatus === 'pending'}
 		<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2" role="status">

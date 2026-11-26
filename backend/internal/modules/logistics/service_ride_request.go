@@ -89,11 +89,11 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 			`, offlineClause), offlineArgs...).Scan(&nearbyDrivers)
 		}
 
-		pAddress := "পিকআপ পয়েন্ট"
+		pAddress := "Pickup পয়েন্ট"
 		if ride.PickupAddress != nil && *ride.PickupAddress != "" {
 			pAddress = *ride.PickupAddress
 		}
-		dAddress := "গন্তব্য পয়েন্ট"
+		dAddress := "Destination পয়েন্ট"
 		if ride.DropoffAddress != nil && *ride.DropoffAddress != "" {
 			dAddress = *ride.DropoffAddress
 		}
@@ -103,12 +103,12 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 				continue
 			}
 			notifType := "ride_requested"
-			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
-			bodyText := fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
+			title := "New Ride Request!"
+			bodyText := fmt.Sprintf("Pickup: %s → Destination: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
 			if isFallback {
 				notifType = "ride_opportunity"
-				title = "কাছেই নতুন প্যাসেঞ্জার রাইড! | Passenger Ride Nearby!"
-				bodyText = fmt.Sprintf("পিকআপ: %s (ভাড়া: ৳%d)। এখনই অনলাইনে গিয়ে রিকোয়েস্টটি দেখুন! | Pickup: %s (Fare: ৳%d). Go online now to view request!", pAddress, fareBDT, pAddress, fareBDT)
+				title = "Passenger Ride Nearby!"
+				bodyText = fmt.Sprintf("Pickup: %s (ভাড়া: ৳%d)। এখনই অনলাইনে গিয়ে রিকোয়েস্টটি দেখুন! | Pickup: %s (Fare: ৳%d). Go online now to view request!", pAddress, fareBDT, pAddress, fareBDT)
 			}
 
 			dataMap := map[string]interface{}{
@@ -173,15 +173,15 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("Pickup অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("Destination অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.20 {
-		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+		return nil, errors.New("Pickup ও Destination অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
 	}
 	if distKm > 250.0 {
 		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
@@ -211,7 +211,7 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		payMethod = "cash"
 	}
 	switch payMethod {
-	case "cash", "wallet", "bkash", "nagad", "card":
+	case "cash", "wallet", "bkash", "nagad", "card", "stripe", "apple_pay", "google_pay":
 		// valid
 	default:
 		return nil, errors.New("অবৈধ পেমেন্ট মেথড (ক্যাশ, কাজী ওয়ালেট বা বিকাশ নির্বাচন করুন)")
@@ -224,6 +224,21 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		}
 		if w.Balance < fare.TotalFare {
 			return nil, fmt.Errorf("আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ওয়ালেট টপ-আপ করুন অথবা ক্যাশ বেছে নিন।", fare.TotalFare/100, w.Balance/100)
+		}
+	}
+
+	rideCountry := "BD"
+	rideCurrency := "BDT"
+	var uLoc struct {
+		CountryCode string `gorm:"column:country_code"`
+		Currency    string `gorm:"column:currency"`
+		Phone       string `gorm:"column:phone"`
+	}
+	if err := s.db.WithContext(ctx).Table("users").Select("COALESCE(country_code,'BD') AS country_code, COALESCE(currency,'BDT') AS currency, phone").Where("id = ?", riderID).Scan(&uLoc).Error; err == nil {
+		if uLoc.CountryCode == "GB" || strings.HasPrefix(strings.TrimSpace(uLoc.Phone), "+44") {
+			rideCountry, rideCurrency = "GB", "GBP"
+		} else if uLoc.CountryCode == "US" || strings.HasPrefix(strings.TrimSpace(uLoc.Phone), "+1") {
+			rideCountry, rideCurrency = "US", "USD"
 		}
 	}
 
@@ -248,6 +263,8 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		SurgeMultiplier: fare.SurgeMultiplier,
 		TotalFare:       fare.TotalFare,
 		PaymentMethod:   strPtrIfNotEmpty(payMethod),
+		CountryCode:     rideCountry,
+		Currency:        rideCurrency,
 		Status:          models.RideStatusRequested,
 		Metadata:        meta,
 	}
@@ -275,15 +292,15 @@ func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRide
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		return nil, errors.New("পিকআপ অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("Pickup অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		return nil, errors.New("গন্তব্য অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("Destination অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.20 {
-		return nil, errors.New("পিকআপ ও গন্তব্য অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+		return nil, errors.New("Pickup ও Destination অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
 	}
 	if distKm > 250.0 {
 		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
@@ -456,7 +473,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 		go func(passengerID uuid.UUID, dName string) {
 			_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
 				UserID:  passengerID.String(),
-				Title:   "রাইড কনফার্ম! | Ride Confirmed!",
+				Title:   "Ride Confirmed!",
 				Message: dName + " আপনার রাইডটি গ্রহণ করেছেন। | " + dName + " has accepted your ride and is on the way.",
 				Type:    "RIDE_ACCEPTED",
 				Channel: "push",

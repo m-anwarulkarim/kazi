@@ -117,7 +117,7 @@
         categories = catRes.data;
       }
     } catch (err) {
-      toast.error("ক্যাটালগ ডাটা লোড করতে সমস্যা হয়েছে");
+      toast.error(t('p4_toast_6a51fa7c'));
     } finally {
       loading = false;
     }
@@ -188,11 +188,11 @@
         );
       } else {
         prod.is_available = oldState; // Rollback
-        toast.error("স্ট্যাটাস আপডেট ব্যর্থ হয়েছে");
+        toast.error(t('p4_toast_2f5c657f'));
       }
     } catch (err) {
       prod.is_available = oldState; // Rollback
-      toast.error("সার্ভারে যোগাযোগ করা যায়নি");
+      toast.error(t('p4_toast_d910c26b'));
     } finally {
       togglingId = null;
     }
@@ -214,7 +214,7 @@
         toast.error(res.error || "ডিলিট করা সম্ভব হয়নি");
       }
     } catch (err) {
-      toast.error("ডিলিট করার সময় ত্রুটি হয়েছে");
+      toast.error(t('p4_toast_e8c0b774'));
     } finally {
       deletingId = null;
     }

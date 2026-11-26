@@ -21,6 +21,10 @@ type LogisticsRepository interface {
 	FindDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
 	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
 	UpdateDriverOnlineStatus(ctx context.Context, driverID uuid.UUID, isOnline bool) error
+	// AutoOfflineStaleDrivers flips every driver still marked "online" whose GPS hasn't
+	// updated in staleAfter (or who never sent one) back to "offline", and returns their
+	// IDs so the caller can also close their open shift / clear cached live locations.
+	AutoOfflineStaleDrivers(ctx context.Context, staleAfter time.Duration) ([]uuid.UUID, error)
 	UpdateDriverAvailability(ctx context.Context, driverID uuid.UUID, isAvailable bool) error
 	FindAvailableDriversNear(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
 	StartDriverShift(ctx context.Context, driverID uuid.UUID) (*models.DriverShift, error)
@@ -56,6 +60,15 @@ type LogisticsRepository interface {
 	GetDriverSOSHistory(ctx context.Context, driverID uuid.UUID, limit int) ([]models.DriverSOSEvent, error)
 	UpdateSOSStatus(ctx context.Context, sosID uuid.UUID, status string, acknowledgedBy *uuid.UUID) error
 	ListActiveSOSEvents(ctx context.Context, limit int) ([]models.DriverSOSEvent, error)
+
+	// Emergency Handover & Relay
+	CreateEmergencyHandover(ctx context.Context, handover *models.EmergencyOrderHandover) error
+	GetEmergencyHandoverByID(ctx context.Context, id uuid.UUID) (*models.EmergencyOrderHandover, error)
+	GetActiveHandoverByOrderID(ctx context.Context, orderID uuid.UUID) (*models.EmergencyOrderHandover, error)
+	GetActiveHandoverByPIN(ctx context.Context, pin string) (*models.EmergencyOrderHandover, error)
+	ListAvailableEmergencyRescues(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]EmergencyRescueDTO, error)
+	ExecuteEmergencyHandover(ctx context.Context, handoverID, newDriverID uuid.UUID) (*models.Order, error)
+	CancelEmergencyHandover(ctx context.Context, handoverID, driverID uuid.UUID) error
 
 	// Incentives
 	GetActiveIncentiveRules(ctx context.Context) ([]models.DriverIncentiveRule, error)
@@ -132,6 +145,24 @@ func (r *logisticsRepository) UpdateDriverLocation(ctx context.Context, driverID
 		    last_location_update = now(),
 		    updated_at = now()
 		WHERE id = ?`, lng, lat, driverID).Error
+}
+
+func (r *logisticsRepository) AutoOfflineStaleDrivers(ctx context.Context, staleAfter time.Duration) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	cutoff := time.Now().UTC().Add(-staleAfter)
+	err := r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("status = ? AND (last_location_update IS NULL OR last_location_update < ?)", models.DriverStatusOnline, cutoff).
+		Pluck("id", &ids).Error
+	if err != nil || len(ids) == 0 {
+		return ids, err
+	}
+	err = r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("id IN ?", ids).
+		Updates(map[string]interface{}{
+			"status":     models.DriverStatusOffline,
+			"updated_at": time.Now().UTC(),
+		}).Error
+	return ids, err
 }
 
 func (r *logisticsRepository) UpdateDriverOnlineStatus(ctx context.Context, driverID uuid.UUID, isOnline bool) error {

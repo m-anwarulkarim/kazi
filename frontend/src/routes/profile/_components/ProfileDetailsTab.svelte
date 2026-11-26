@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Check, Edit3, RefreshCw, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import AllergenGuardCard from "$lib/components/profile/AllergenGuardCard.svelte";
   import type { FoodpandaTab, UserProfile } from "../_lib/types";
 
   interface Props {
@@ -127,5 +128,44 @@
 				</div>
 			{/if}
 		</form>
+
+		<div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+			<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+				{i18n.isBangla ? 'নিরাপত্তা, ফ্যামিলি ও ভেরিফিকেশন হাব' : 'Security, Family & Verification Hub'}
+			</p>
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+				<a
+					href="/account?tab=passkeys"
+					class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-[#00EB79] transition-colors"
+				>
+					<span class="text-xs font-bold text-slate-800 dark:text-slate-100">
+						{i18n.isBangla ? 'Passkey ও ডিভাইস সেশন' : 'Passkeys & Devices'}
+					</span>
+					<span class="text-[11px] font-extrabold text-[#00c766]">→</span>
+				</a>
+				<a
+					href="/account?tab=family"
+					class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-indigo-400 transition-colors"
+				>
+					<span class="text-xs font-bold text-slate-800 dark:text-slate-100">
+						{i18n.isBangla ? 'ফ্যামিলি ও প্যারেন্টাল কন্ট্রোল' : 'Family & Controls'}
+					</span>
+					<span class="text-[11px] font-extrabold text-indigo-500">→</span>
+				</a>
+				<a
+					href="/account?tab=kyc"
+					class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-emerald-400 transition-colors"
+				>
+					<span class="text-xs font-bold text-slate-800 dark:text-slate-100">
+						{i18n.isBangla ? 'KYC পরিচয় ভল্ট' : 'KYC Identity Vault'}
+					</span>
+					<span class="text-[11px] font-extrabold text-emerald-500">→</span>
+				</a>
+			</div>
+		</div>
+	</div>
+
+	<div class="mt-5">
+		<AllergenGuardCard />
 	</div>
 {/if}

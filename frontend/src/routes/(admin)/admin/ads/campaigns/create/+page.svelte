@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import AdminAdStepper from '$lib/components/ads/AdminAdStepper.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -95,9 +96,18 @@
 				payload.budget_daily = Math.round(form.budget_daily_bdt * 100);
 			}
 
-			await api.post('/admin/ads/campaigns', payload);
-			toast.success(t('campaign_created_successfully'));
-			goto('/admin/ads');
+			const res = (await api.post<any>('/admin/ads/campaigns', payload)) as any;
+			const createdId = res?.data?.id || res?.id || '';
+			toast.success(
+				isBn
+					? 'ধাপ ১ (Campaign) সম্পন্ন! এখন ধাপ ২ (Ad Set) সেটআপ করুন।'
+					: 'Step 1 (Campaign) saved! Moving to Step 2 (Ad Set)...'
+			);
+			goto(
+				createdId
+					? `/admin/ads/ad-sets/create?campaign_id=${encodeURIComponent(createdId)}&wizard=1`
+					: '/admin/ads/ad-sets/create?wizard=1'
+			);
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to create campaign');
 		} finally {
@@ -129,6 +139,8 @@
 			</p>
 		</div>
 	</div>
+
+	<AdminAdStepper currentStep={1} />
 
 	<!-- Form Card -->
 	<form onsubmit={handleSubmit} class="space-y-6">

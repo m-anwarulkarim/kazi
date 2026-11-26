@@ -135,7 +135,7 @@ func (h *RestaurantHandler) GetTodaySummary(w http.ResponseWriter, r *http.Reque
 	case restoFixRoleOwner, restoFixRoleManager, restoFixRoleCashier:
 	default:
 		restoFixCoded(w, http.StatusForbidden, "role_forbidden",
-			"Your staff role cannot view earnings | আপনার স্টাফ ভূমিকায় আয়ের তথ্য দেখা যাবে না", nil)
+			"Your staff role cannot view earnings", nil)
 		return
 	}
 	sum, err := h.service.GetTodaySummary(r.Context(), access.MerchantID)
@@ -143,5 +143,5 @@ func (h *RestaurantHandler) GetTodaySummary(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "today-summary", err, http.StatusInternalServerError)
 		return
 	}
-	response.Success(w, http.StatusOK, "Today's summary | আজকের সারসংক্ষেপ", sum)
+	response.Success(w, http.StatusOK, "Today's summary", sum)
 }

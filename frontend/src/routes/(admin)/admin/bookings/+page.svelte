@@ -189,14 +189,12 @@
     return formatPrice(Number.isInteger(v) ? v : v.toFixed(2));
   };
 
-  const DHAKA = "Asia/Dhaka";
-
   function formatBookingDate(iso?: string): string {
     if (!iso) return "—";
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "—";
-    return d.toLocaleString(isBn ? "bn-BD" : "en-GB", {
-      timeZone: DHAKA,
+    return d.toLocaleString(i18n.intlLocale, {
+      timeZone: i18n.timezone,
       day: "2-digit",
       month: "short",
       year: "numeric",

@@ -444,7 +444,7 @@
 
 					{#if selectedZone.recommended_action}
 						<p class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">
-							🔥 {selectedZone.recommended_action}
+							<Flame class="h-3.5 w-3.5 inline-block shrink-0" strokeWidth={2.2} aria-hidden="true" /> {selectedZone.recommended_action}
 						</p>
 					{/if}
 

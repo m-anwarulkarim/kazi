@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -16,7 +17,7 @@
 			}
 		} finally {
 			auth.logout();
-			toast.success('সফলভাবে লগআউট সম্পন্ন হয়েছে');
+			toast.success(t('p4_toast_0c1510eb'));
 			goto('/auth/login', { replaceState: true });
 		}
 	});

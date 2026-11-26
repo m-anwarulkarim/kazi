@@ -57,6 +57,12 @@ class AuthStore {
 			}
 
 			window.addEventListener('auth:expired', () => this.logout());
+			window.addEventListener('auth:refreshed', ((e: CustomEvent<{ accessToken?: string }>) => {
+				if (e.detail?.accessToken) {
+					this.token = e.detail.accessToken;
+					this.isLoggedIn = true;
+				}
+			}) as EventListener);
 		}
 	}
 
@@ -154,6 +160,8 @@ class AuthStore {
 		phone: string;
 		password: string;
 		email?: string;
+		country_code?: string;
+		referral_code?: string;
 	}): Promise<AuthResult> {
 		this.loading = true;
 		try {

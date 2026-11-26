@@ -69,11 +69,11 @@ func TestQuoteAndCreateShareTheSameBreakdown(t *testing.T) {
 func TestPaymentMethodPolicy(t *testing.T) {
 	s := &orderService{}
 	ctx := context.Background()
-	if err := s.checkPaymentMethod(ctx, "monopoly", 1000); err == nil || !strings.Contains(err.Error(), " | ") {
-		t.Fatalf("unknown method must be rejected with a bilingual message: %v", err)
+	if err := s.checkPaymentMethod(ctx, "monopoly", 1000); err == nil || !strings.Contains(err.Error(), "Invalid payment method") {
+		t.Fatalf("unknown method must be rejected with an appropriate message: %v", err)
 	}
-	if err := s.checkPaymentMethod(ctx, PaymentMethodCOD, 10000*100+1); err == nil || !strings.Contains(err.Error(), " | ") {
-		t.Fatalf("COD above the cap must be rejected with a bilingual message: %v", err)
+	if err := s.checkPaymentMethod(ctx, PaymentMethodCOD, 10000*100+1); err == nil {
+		t.Fatalf("COD above the cap must be rejected: %v", err)
 	}
 	opts := s.allowedPaymentMethods(ctx, 50000)
 	if len(opts) != len(allPaymentMethods) {
@@ -86,15 +86,15 @@ func TestPaymentMethodPolicy(t *testing.T) {
 	}
 }
 
-func TestCouponMessagesAreBilingual(t *testing.T) {
+func TestCouponMessages(t *testing.T) {
 	for _, e := range []error{ErrCouponNotFound, ErrCouponExpired, ErrCouponLimit, ErrCouponMinSpend, errors.New("x")} {
-		if m := couponMessage(e); !strings.Contains(m, " | ") {
-			t.Fatalf("coupon message not bilingual: %q", m)
+		if m := couponMessage(e); m == "" {
+			t.Fatalf("coupon message empty: %q", m)
 		}
 	}
 }
 
-func TestCheckoutErrorsAreCleanAndBilingual(t *testing.T) {
+func TestCheckoutErrorsAreClean(t *testing.T) {
 	for name, err := range map[string]error{
 		"open orders": ErrTooManyOpenOrders,
 		"radius":      &DeliveryRangeError{DistanceKm: 300, MaxKm: 15},
@@ -105,8 +105,8 @@ func TestCheckoutErrorsAreCleanAndBilingual(t *testing.T) {
 		if status < 400 || status >= 500 {
 			t.Fatalf("%s: expected 4xx, got %d", name, status)
 		}
-		if !strings.Contains(msg, " | ") {
-			t.Fatalf("%s: message must be bilingual: %q", name, msg)
+		if msg == "" {
+			t.Fatalf("%s: message must not be empty", name)
 		}
 		if strings.Contains(strings.ToLower(msg), "sqlstate") || strings.Contains(strings.ToLower(msg), "constraint") {
 			t.Fatalf("%s: raw database text leaked: %q", name, msg)

@@ -20,6 +20,9 @@ func NewReferralHandler(service ReferralService) *ReferralHandler {
 }
 
 func (h *ReferralHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	// Public: a prospective signup following a deep link isn't logged in yet.
+	r.Get("/resolve/{code}", h.ResolveCode)
+
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 		protected.Post("/generate", h.GenerateCode)
@@ -27,6 +30,23 @@ func (h *ReferralHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.
 		protected.Get("/my", h.GetMyReferrals)
 		protected.Get("/stats", h.GetStats)
 	})
+}
+
+// ResolveCode implements GET /referrals/resolve/{code} — used by the signup page to show
+// "You were invited by <name>" before the account even exists. Never returns the referrer's
+// phone/email, only their public display name.
+func (h *ReferralHandler) ResolveCode(w http.ResponseWriter, r *http.Request) {
+	code := chi.URLParam(r, "code")
+	valid, referrerName, err := h.service.ResolveCode(r.Context(), code)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	resp := map[string]interface{}{"valid": valid}
+	if valid && referrerName != "" {
+		resp["referrer_name"] = referrerName
+	}
+	response.Success(w, http.StatusOK, "Referral code resolved", resp)
 }
 
 func (h *ReferralHandler) GenerateCode(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +77,7 @@ func (h *ReferralHandler) ApplyCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.ApplyCode(r.Context(), userID, req.Code); err != nil {
+	if err := h.service.ApplyCode(r.Context(), userID, req.Code, ""); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

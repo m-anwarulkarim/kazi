@@ -68,11 +68,11 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 
 	var peakWindow string
 	if isBn {
-		peakWindow = "রাত ৭:৩০ – ১০:৩০ (ডিনার পিক)"
+		peakWindow = "রাত ৭:30 – ১০:30 (ডিনার পিক)"
 		if hour >= 11 && hour < 15 {
 			peakWindow = "দুপুর ১২:০০ – ৩:০০ (লাঞ্চ পিক)"
 		} else if hour >= 15 && hour < 19 {
-			peakWindow = "বিকাল ৪:৩০ – ৭:৩০ (ইভিনিং স্ন্যাকস পিক)"
+			peakWindow = "বিকাল ৪:30 – ৭:30 (ইভিনিং স্ন্যাকস পিক)"
 		}
 	} else {
 		peakWindow = "7:30 PM – 10:30 PM (Dinner Peak)"
@@ -97,7 +97,7 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 	}
 	if bestZone == "" {
 		if isBn {
-			bestZone = "বর্তমান এলাকা"
+			bestZone = "বর্তValue এলাকা"
 		} else {
 			bestZone = "Current Area"
 		}
@@ -113,20 +113,20 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 			estGain = fmt.Sprintf("৳৩৫০–৳৫৫০ / ঘণ্টা (%.2fx সার্জ)", topZone.SurgeMultiplier)
 		}
 		if dest != "" {
-			headline = fmt.Sprintf("%s গন্তব্যে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
+			headline = fmt.Sprintf("%s Destinationে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
 			tips = []string{
-				"পিকআপের আগে কিচেন হ্যান্ডওভার পিন প্রস্তুত রাখুন যাতে অপেক্ষার সময় কমে।",
-				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে ডেলিভারি ওটিপি নিশ্চিত করুন।",
+				"Pickupের আগে whatচেন হ্যান্ডওভার পিন Ready রাখুন যাতে অপেক্ষার সময় কমে।",
+				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে Delivery ওপি Confirmed please।",
 			}
 			if req.TrafficLevel == "heavy" {
 				tips = append([]string{"বর্তমানে ট্রাফিক বেশি — প্রধান মোড় এড়িয়ে সংযোগ সড়ক ও বাই-লেন ব্যবহার করুন।"}, tips...)
 			}
 		} else {
-			headline = fmt.Sprintf("এখন %s জোনে অর্ডারের চাহিদা সবচেয়ে বেশি — দ্রুত অবস্থান নিন!", bestZone)
+			headline = fmt.Sprintf("এখন %s জোনে orderের চাহিদা সবচেয়ে বেশি — দ্রুত Statusন নিন!", bestZone)
 			tips = []string{
-				fmt.Sprintf("%s এলাকায় রাইডার কম থাকায় দ্রুত অর্ডার অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
-				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার করুন।",
-				"পিক আওয়ারে শিফট বুক করে রাখলে অগ্রাধিকার অর্ডার ও বোনাস পাবেন।",
+				fmt.Sprintf("%s এলাকায় rider কম থাকায় দ্রুত order অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
+				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও orই-লেন ব্যবহার please।",
+				"পিক আওয়ারে শিফট বুক করে রাখলে অগ্রাধিকার order ও বোনাস পাবেন।",
 			}
 		}
 	} else {

@@ -23,6 +23,11 @@ type AIProvider interface {
 	IsAvailable() bool
 }
 
+// VisionAnalyzer is optionally implemented by multimodal AI providers (e.g. GeminiProvider).
+type VisionAnalyzer interface {
+	AnalyzeImage(ctx context.Context, imageBytes []byte, mimeType, prompt, systemInstruction string) (string, error)
+}
+
 // Message represents a single message in a conversation.
 type Message struct {
 	Role    string `json:"role"`    // "user", "model", "assistant", "system"

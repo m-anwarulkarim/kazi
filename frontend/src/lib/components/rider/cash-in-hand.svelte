@@ -65,7 +65,9 @@
 	const amountError = $derived.by(() => {
 		if (!amountInput.trim()) return '';
 		if (parsedPaisa < 100)
-			return i18n.isBangla ? 'সর্বনিম্ন ৳১ জমা দিন' : 'Minimum deposit is ৳1';
+			return i18n.isBangla
+			? `সর্বনিম্ন ${i18n.formatPrice(1)} জমা দিন`
+			: `Minimum deposit is ${i18n.formatPrice(1)}`;
 		if (parsedPaisa > held)
 			return t('cannot_deposit_more_than_your_cash_in_hand');
 		return '';
@@ -98,13 +100,11 @@
 
 	function formatMoney(paisa: number | null | undefined): string {
 		const taka = (Number(paisa) || 0) / 100;
-		return (
-			'৳' +
-			taka.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-				minimumFractionDigits: Math.abs(taka % 1) > 0.001 ? 2 : 0,
-				maximumFractionDigits: 2
-			})
-		);
+		const formatted = taka.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+			minimumFractionDigits: Math.abs(taka % 1) > 0.001 ? 2 : 0,
+			maximumFractionDigits: 2
+		});
+		return i18n.formatPrice(formatted);
 	}
 
 	function formatDate(s: string): string {
@@ -380,7 +380,7 @@
 
 				<div class="space-y-1.5">
 					<label class="text-[11px] font-bold text-slate-700 dark:text-slate-300" for="dep-amount">
-						{i18n.isBangla ? 'পরিমাণ (টাকা)' : 'Amount (৳)'}
+						{i18n.isBangla ? 'পরিমাণ (টাকা)' : `Amount (${i18n.currency})`}
 					</label>
 					<input
 						id="dep-amount"

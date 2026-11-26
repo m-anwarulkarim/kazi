@@ -56,6 +56,7 @@ class NotificationStore {
 
 	private nativePushListenerAttached = false;
 	private appStateListenerAttached = false;
+	private authRefreshListenerAttached = false;
 
 	async fetch(): Promise<void> {
 		this.loading = true;
@@ -125,13 +126,29 @@ class NotificationStore {
 
 	connectWS() {
 		if (typeof window === 'undefined') return;
+		if (!this.authRefreshListenerAttached) {
+			this.authRefreshListenerAttached = true;
+			window.addEventListener('auth:refreshed', () => {
+				if (this.intentionalClose) return;
+				if (this.ws && this.ws.readyState !== WebSocket.OPEN) {
+					this.ws.onclose = null;
+					this.ws.close();
+					this.ws = null;
+				}
+				if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+					this.reconnectDelay = 1000;
+					this.connectWS();
+				}
+			});
+		}
 		if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
-		if (!auth.token) return;
+		const token = (typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) || auth.token;
+		if (!token) return;
 
 		this.intentionalClose = false;
 		const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
 		const host = window.location.port === '3000' ? `${window.location.hostname}:8000` : window.location.host;
-		const url = `${proto}://${host}/api/v1/notifications/ws?token=${auth.token}`;
+		const url = `${proto}://${host}/api/v1/notifications/ws?token=${token}`;
 
 		try {
 			this.ws = new WebSocket(url);

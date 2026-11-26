@@ -8,7 +8,9 @@ import (
 	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	aimod "github.com/kazi/delivery-platform/internal/modules/ai"
+	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/modules/referral"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/sms"
@@ -30,6 +32,27 @@ type Handler struct {
 	notifHub    *notification.NotificationHub
 	notifier    *handlers.Notifier
 	pusher      push.Sender
+	referral    ReferralAdminService
+	authService auth.AuthService
+}
+
+// ReferralAdminService is the minimal surface the admin referral-review endpoints
+// (admin_referrals.go) need from the referral module — kept narrow so platform doesn't depend on
+// the full referral.ReferralService.
+type ReferralAdminService interface {
+	ListAdmin(ctx context.Context, filter referral.AdminListFilter) ([]referral.AdminReferralRow, int64, error)
+	GetAdminAnalytics(ctx context.Context) (*referral.ReferralAnalytics, error)
+	ListRewardRules(ctx context.Context) ([]referral.ReferralRewardRule, error)
+	UpdateRewardRule(ctx context.Context, id uuid.UUID, rewardAmount *int64, isActive *bool) error
+	MarkPayoutPaid(ctx context.Context, id uuid.UUID, paidBy *uuid.UUID, reference, notes string) error
+}
+
+func (h *Handler) SetReferralService(svc ReferralAdminService) {
+	h.referral = svc
+}
+
+func (h *Handler) SetAuthService(svc auth.AuthService) {
+	h.authService = svc
 }
 
 func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler {
@@ -65,6 +88,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 
 		// System settings (all 24 /admin/settings/* pages)
 		p.Get("/system-settings", h.GetAllSystemSettings)
+		// Payment methods settings
 		p.Get("/system-settings/payment-methods", h.GetPaymentMethodsSettings)
 		p.Put("/system-settings/payment-methods", h.SavePaymentMethodsSettings)
 		p.Get("/system-settings/payment-methods/health", h.PaymentMethodsHealth)
@@ -72,6 +96,15 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Patch("/system-settings/payment-methods/{gateway}", h.PatchPaymentMethod)
 		p.Post("/system-settings/payment-methods/{gateway}/test", h.TestPaymentMethod)
 		p.Get("/system-settings/payment-methods/{gateway}/webhook-info", h.PaymentWebhookInfo)
+
+		// Courier settings (Multi-provider 3PL + Fleet)
+		p.Get("/system-settings/courier", h.GetCourierSettings)
+		p.Put("/system-settings/courier", h.SaveCourierSettings)
+		p.Get("/system-settings/courier/health", h.CourierHealth)
+		p.Get("/system-settings/courier/history", h.CourierHistory)
+		p.Patch("/system-settings/courier/{provider}", h.PatchCourierProvider)
+		p.Post("/system-settings/courier/{provider}/test", h.TestCourierProvider)
+		p.Get("/system-settings/courier/{provider}/webhook-info", h.CourierWebhookInfo)
 		p.Get("/system-settings/{group}", h.GetSystemSettingsByGroup)
 		p.Put("/system-settings/{group}", h.SaveSystemSettingsByGroup)
 		p.Post("/system-settings/{group}/test", h.TestSystemSettingsByGroup)
@@ -98,7 +131,11 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Get("/fraud/alerts", h.ListFraudAlerts)
 		p.Post("/fraud/alerts", h.CreateFraudAlert)
 		p.Put("/fraud/alerts/{id}", h.UpdateFraudAlert)
+		p.Post("/fraud/alerts/bulk", h.BulkUpdateFraudAlerts)
 		p.Post("/fraud/score", h.ScoreFraudRisk)
+		p.Post("/fraud/suspend-user/{id}", h.SuspendUserForFraud)
+		p.Post("/fraud/cancel-order/{id}", h.CancelOrderForFraud)
+		p.Get("/fraud/user-profile/{id}", h.GetUserFraudProfile)
 
 		// Experiments (A/B Testing)
 		p.Get("/experiments", h.ListExperiments)
@@ -132,6 +169,26 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Post("/dispatch/book-parcel", h.AdminManualBookParcel)
 		p.Put("/dispatch/riders/{id}/location-mode", h.AdminSetRiderLocationMode)
 
+		// Rider zone restriction + surge-assist
+		p.Get("/dispatch/zones", h.GetAdminDispatchZones)
+		p.Get("/dispatch/zones/surge-status", h.GetZoneSurgeStatus)
+		p.Post("/dispatch/zones/{zoneId}/surge", h.SetZoneSurge)
+		p.Get("/dispatch/zone-violations", h.GetAllZoneViolations)
+		p.Get("/drivers/{driverId}/zones", h.GetDriverZones)
+		p.Post("/drivers/{driverId}/zones", h.SetDriverZones)
+		p.Get("/drivers/{driverId}/zone-overrides", h.GetDriverZoneOverrides)
+		p.Post("/drivers/{driverId}/zone-override", h.CreateDriverZoneOverride)
+		p.Delete("/drivers/{driverId}/zone-override/{overrideId}", h.RevokeDriverZoneOverride)
+		p.Get("/drivers/{driverId}/zone-violations", h.GetDriverZoneViolations)
+
+		// Referral program admin review + reward-rule config
+		p.Get("/referrals", h.GetAdminReferrals)
+		p.Get("/referrals/analytics", h.GetAdminReferralAnalytics)
+		p.Get("/referrals/export", h.ExportAdminReferralsCSV)
+		p.Get("/referrals/rules", h.GetAdminReferralRules)
+		p.Put("/referrals/rules/{id}", h.UpdateAdminReferralRule)
+		p.Post("/referrals/{id}/mark-paid", h.MarkAdminReferralPaid)
+
 		// Phase 3: Admin Smart Personalization & Weather/Time Trigger Control Panel
 		p.Get("/smart-triggers/overview", h.GetAdminSmartTriggersOverview)
 		p.Put("/smart-triggers/toggle", h.ToggleAdminSmartTriggers)
@@ -151,6 +208,39 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/tutorials/{id}", h.AdminUpdateTutorial)
 		p.Patch("/tutorials/{id}/toggle", h.AdminToggleTutorial)
 		p.Delete("/tutorials/{id}", h.AdminDeleteTutorial)
+
+		// SuperApp Service Verticals Offers & Bookings
+		p.Get("/verticals/offers", h.AdminListVerticalOffers)
+		p.Post("/verticals/offers", h.AdminCreateVerticalOffer)
+		p.Put("/verticals/offers/{id}", h.AdminUpdateVerticalOffer)
+		p.Patch("/verticals/offers/{id}/status", h.AdminToggleVerticalOfferStatus)
+		p.Delete("/verticals/offers/{id}", h.AdminDeleteVerticalOffer)
+		p.Get("/verticals/bookings", h.AdminListVerticalBookings)
+		p.Put("/verticals/bookings/{id}/status", h.AdminUpdateVerticalBookingStatus)
+		p.Put("/verticals/bookings/{id}/prescription", h.AdminSaveTelehealthPrescription)
+
+		// KYC Verification Vault Review
+		p.Get("/kyc", h.AdminListKYC)
+		p.Put("/kyc/{id}/review", h.AdminReviewKYC)
+
+		// Phase 3: Admin Loyalty Tiers & Gamification Challenges
+		h.RegisterPhase3AdminLoyaltyRoutes(p)
+
+		// Phase 4: Admin Subscription Box MRR & Churn Analytics
+		h.RegisterPhase4AdminSubscriptionRoutes(p)
+
+		// Phase 5: UGC Moderation, Creators & Wet-Market Oversight
+		h.RegisterPhase5AdminReelsRoutes(p)
+		h.RegisterPhase5AdminCreatorsAndWetMarketRoutes(p)
+
+		// Phase 6: Real A/B Experiment Metrics & Live Demo Overview
+		h.RegisterPhase6AdminRoutes(p)
+
+		// Phase 7: Multi-Currency FX & Feature-Phone SMS Logs
+		h.RegisterPhase7AdminRoutes(p)
+
+		// Phase 8: Mini-App Store Governance
+		h.RegisterPhase8AdminDeveloperRoutes(p)
 	})
 }
 

@@ -40,7 +40,7 @@
 				favorites = res.data;
 			}
 		} catch {
-			toast.error('ফেভারিট লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_c74c2cb4'));
 		} finally {
 			loading = false;
 		}
@@ -51,9 +51,9 @@
 		try {
 			await api.delete(`/restaurants/${id}/favorite`);
 			favorites = favorites.filter((f) => f.id !== id);
-			toast.success('ফেভারিট থেকে সরানো হয়েছে');
+			toast.success(t('p4_toast_b73aee79'));
 		} catch {
-			toast.error('সরাতে ব্যর্থ');
+			toast.error(t('p4_toast_6220d0c1'));
 		} finally {
 			removing = null;
 		}

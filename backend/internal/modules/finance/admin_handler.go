@@ -37,8 +37,10 @@ func (h *AdminHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handle
 		p.Get("/finance/reconciliation", h.ListRecon)
 		p.Post("/finance/reconciliation/run", h.RunRecon)
 		p.Get("/finance/reconciliation/{id}", h.GetRecon)
+		p.Post("/finance/reconciliation/settle/{kind}/{id}", h.SettleEntity)
 
 		p.Get("/finance/backfill/dry-run", h.BackfillPreview)
+		p.Post("/finance/backfill/apply", h.BackfillApply)
 	})
 }
 
@@ -225,6 +227,52 @@ func (h *AdminHandler) RunRecon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "OK", run)
+}
+
+// SettleEntity provides on-demand single-click settlement for an unsettled order or ride from reconciliation.
+func (h *AdminHandler) SettleEntity(w http.ResponseWriter, r *http.Request) {
+	kind := strings.ToLower(chi.URLParam(r, "kind"))
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid entity id")
+		return
+	}
+
+	switch kind {
+	case "order":
+		res, err := SettleDeliveredOrder(r.Context(), h.db, id)
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to settle order: "+err.Error())
+			return
+		}
+		response.Success(w, http.StatusOK, "Order settled successfully", res)
+	case "ride":
+		res, err := SettleCompletedRide(r.Context(), h.db, id)
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to settle ride: "+err.Error())
+			return
+		}
+		response.Success(w, http.StatusOK, "Ride settled successfully", res)
+	case "parcel":
+		res, err := SettleCompletedParcel(r.Context(), h.db, id)
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to settle parcel: "+err.Error())
+			return
+		}
+		response.Success(w, http.StatusOK, "Parcel settled successfully", res)
+	default:
+		response.Error(w, http.StatusBadRequest, "Unsupported settlement entity kind: "+kind)
+	}
+}
+
+// BackfillApply applies historical settlements into the double-entry journal and aligns rider cash counters.
+func (h *AdminHandler) BackfillApply(w http.ResponseWriter, r *http.Request) {
+	res, err := BackfillApply(r.Context(), h.db)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to apply backfill: "+err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Backfill applied successfully", res)
 }
 
 // BackfillPreview is strictly read-only: it shows what settling old, unsettled work would book.

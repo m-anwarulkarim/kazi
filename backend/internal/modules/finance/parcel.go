@@ -136,7 +136,14 @@ func SettleCompletedParcel(ctx context.Context, tx *gorm.DB, parcelID uuid.UUID)
 		res.Commission = sp.Commission
 
 		if p.DriverID != nil {
-			earned, err := creditDriverEarning(t, *p.DriverID, parcelID, "delivery", sp.RiderPay,
+			parcelCurrency := "BDT"
+			if p.MerchantID != nil {
+				var cur string
+				if err := t.Raw(`SELECT COALESCE(c.currency, 'BDT') FROM merchants m LEFT JOIN countries c ON c.id = m.country_id WHERE m.id = ? LIMIT 1`, *p.MerchantID).Scan(&cur).Error; err == nil && strings.TrimSpace(cur) != "" {
+					parcelCurrency = strings.ToUpper(strings.TrimSpace(cur))
+				}
+			}
+			earned, err := creditDriverEarning(t, *p.DriverID, parcelID, "delivery", sp.RiderPay, parcelCurrency,
 				fmt.Sprintf("KAZI Parcel Delivery (%s)", p.TrackingCode), bstPeriodDate(eventTime(ctx)))
 			if err != nil {
 				return err

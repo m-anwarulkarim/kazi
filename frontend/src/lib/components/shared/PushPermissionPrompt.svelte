@@ -92,7 +92,7 @@
 				</div>
 				<div class="text-white min-w-0">
 					{#if result === 'granted'}
-						<div class="font-bold text-sm leading-tight">সব সেট! ✓</div>
+						<div class="font-bold text-sm leading-tight">সব সেট!</div>
 						<div class="text-white/80 text-[11px] mt-0.5">নোটিফিকেশন চালু হয়েছে।</div>
 					{:else if result === 'denied'}
 						<div class="font-bold text-sm leading-tight">ঠিক আছে</div>

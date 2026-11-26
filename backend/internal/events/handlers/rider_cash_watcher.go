@@ -69,7 +69,7 @@ func (w *DispatchWatcher) RunCashCheck(ctx context.Context) {
 			continue
 		}
 		w.notifier.NotifyMany(ctx, admins, "ADMIN_CASH_ALERT",
-			"💰 রাইডারের কাছে নগদ টাকা জমে আছে | Rider holding cash",
+			"Rider holding cash",
 			fmt.Sprintf("%s — ৳%.2f প্রায় %d ঘণ্টা ধরে জমা দেননি। | has held ৳%.2f for about %d hours without depositing.",
 				r.Name, float64(r.Cash)/100, r.Hours, float64(r.Cash)/100, r.Hours),
 			map[string]interface{}{

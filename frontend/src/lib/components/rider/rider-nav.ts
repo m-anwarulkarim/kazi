@@ -11,7 +11,9 @@ import {
 	ClipboardCheck,
 	ShieldAlert,
 	MapPin,
-	Video
+	Video,
+	RotateCcw,
+	ShoppingBasket
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 
@@ -104,6 +106,18 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 			href: '/rider/rides',
 			icon: Car,
 			sectionLabel: t('account')
+		},
+		{
+			title: isBn ? 'রিভার্স রিটার্ন পিকআপ' : 'Return Pickups',
+			href: '/rider/returns',
+			icon: RotateCcw
+		},
+		{
+			title: isBn ? 'কাঁচাবাজার শপার' : 'Wet-Market Shopper',
+			href: '/rider/fresh-market',
+			icon: ShoppingBasket,
+			badge: 'NEW',
+			badgeType: 'bonus'
 		},
 		{
 			title: t('rider_profile'),

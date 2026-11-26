@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown } from 'lucide-svelte';
+	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown, ShieldAlert } from 'lucide-svelte';
+	import { goto } from '$app/navigation';
 	import LiveIndicator from './LiveIndicator.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
@@ -54,6 +55,16 @@
 			title={t('book_a_parcel_by_phone_p')}
 		>
 			<Package class="w-4 h-4 mr-1.5" /> {t('book_parcel')}
+		</Button>
+		<Button
+			variant="outline"
+			size="sm"
+			onclick={() => goto('/admin/dispatch/zones')}
+			class="rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+			title={isBn ? 'রাইডার জোন ও সার্জ-অ্যাসিস্ট কন্ট্রোল' : 'Rider zones & surge-assist controls'}
+		>
+			<ShieldAlert class="w-3.5 h-3.5 mr-1.5" />
+			{isBn ? 'জোন' : 'Zones'}
 		</Button>
 		<Button
 			variant="outline"

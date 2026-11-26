@@ -10,9 +10,13 @@
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import GoogleSignIn from '$lib/components/auth/GoogleSignIn.svelte';
 	import { afterLogin } from '$lib/auth/after-login';
-	import { looksLikeEmail, normalizeBdPhone } from '$lib/auth/phone';
+	import { getBrowserPasskeyAssertion, isPasskeySupported } from '$lib/auth/passkey';
+	import { api } from '$lib/api';
+	import { looksLikeEmail, normalizeBdPhone, normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
+	import { country } from '$lib/stores/country.svelte';
+	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
-	import { Phone, Lock, ArrowRight, Loader2 } from 'lucide-svelte';
+	import { Phone, Lock, ArrowRight, Loader2, Fingerprint } from 'lucide-svelte';
 
 	const bn = $derived(i18n.isBangla);
 	const redirect = $derived(page.url.searchParams.get('redirect'));
@@ -21,17 +25,49 @@
 	let password = $state('');
 	let feedback = $state<AuthFeedback | null>(null);
 	let errors = $state<{ identifier?: string; password?: string }>({});
+	let passkeyLoading = $state(false);
+	let passkeySupported = $state(false);
+
+	async function loginWithPasskey() {
+		clear();
+		passkeyLoading = true;
+		try {
+			const optRes = await api.post<{ challenge_id: string; options: any }>('/auth/passkeys/login/options', {
+				identifier: identifier.trim()
+			});
+			if (!optRes.success || !optRes.data) {
+				toast.error(optRes.error || 'Could not initialize passkey');
+				return;
+			}
+			const assertion = await getBrowserPasskeyAssertion(optRes.data.options);
+			const verRes = await api.post<any>('/auth/passkeys/login/verify', {
+				challenge_id: optRes.data.challenge_id,
+				...assertion
+			});
+			if (verRes.success && verRes.data) {
+				auth.setSession(verRes.data);
+				toast.success(bn ? 'Passkey দিয়ে সফলভাবে লগইন হয়েছে!' : 'Signed in securely with Passkey!');
+				afterLogin(redirect);
+			} else {
+				toast.error(verRes.error || 'Passkey verification failed');
+			}
+		} catch (e: any) {
+			toast.error(e?.message || (bn ? 'Passkey লগইন বাতিল বা ব্যর্থ হয়েছে' : 'Passkey sign-in failed'));
+		} finally {
+			passkeyLoading = false;
+		}
+	}
 
 	function clear() {
 		feedback = null;
 		errors = {};
 	}
 
-	/** Email stays as typed; a phone is normalised to 01XXXXXXXXX. */
+	/** Email stays as typed; phones use country-aware E.164 normalization (+44/+1 for GB/US, 01XXXXXXXXX for BD). */
 	function resolveIdentifier(): string | null {
 		const v = identifier.trim();
 		if (v.includes('@')) return looksLikeEmail(v) ? v : null;
-		return normalizeBdPhone(v);
+		return normalizePhoneForCountry(v, country.code) ?? normalizePhone(v) ?? normalizeBdPhone(v);
 	}
 
 	async function submit(e: SubmitEvent) {
@@ -53,6 +89,7 @@
 	}
 
 	onMount(() => {
+		passkeySupported = isPasskeySupported();
 		if (auth.isLoggedIn) afterLogin(redirect);
 	});
 </script>
@@ -65,6 +102,10 @@
 	<form onsubmit={submit} class="space-y-4" novalidate>
 		<AuthAlert {feedback} variant="light" onDismiss={() => (feedback = null)} />
 
+		<div class="flex items-center justify-between gap-2">
+			<span class="text-xs font-bold text-slate-500">{t('phone_number_or_email')}</span>
+			<CountrySwitcher class="scale-90" />
+		</div>
 		<AuthInput
 			id="login-identifier"
 			label={t('phone_number_or_email')}
@@ -72,7 +113,7 @@
 			icon={Phone}
 			autocomplete="username"
 			inputmode="text"
-			placeholder="01XXXXXXXXX / you@example.com"
+			placeholder={country.isBd ? '01XXXXXXXXX / you@example.com' : `${country.current.config.phone_example ?? '+447123456789'} / you@example.com`}
 			error={errors.identifier}
 			oninput={clear}
 			autofocus
@@ -100,6 +141,25 @@
 	</form>
 
 	<GoogleSignIn onSuccess={() => afterLogin(redirect)} onFeedback={(f) => (feedback = f)} />
+
+	{#if passkeySupported}
+		<div class="mt-3">
+			<Button
+				type="button"
+				variant="outline"
+				disabled={passkeyLoading}
+				onclick={loginWithPasskey}
+				class="h-11 w-full rounded-2xl border-slate-200 dark:border-slate-700 text-xs font-bold gap-2 cursor-pointer"
+			>
+				{#if passkeyLoading}
+					<Loader2 class="w-4 h-4 animate-spin" />
+				{:else}
+					<Fingerprint class="w-4 h-4 text-[#00EB79]" />
+				{/if}
+				<span>{bn ? 'Passkey / বায়োমেট্রিক দিয়ে লগইন করুন' : 'Sign in with Passkey / Biometrics'}</span>
+			</Button>
+		</div>
+	{/if}
 
 	<p class="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
 		{t('no_password_handy')}

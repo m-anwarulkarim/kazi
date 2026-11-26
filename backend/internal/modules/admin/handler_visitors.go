@@ -17,23 +17,26 @@ import (
 )
 
 func (h *AdminHandler) GetActivities(w http.ResponseWriter, r *http.Request) {
-	rangeFilter := r.URL.Query().Get("range")
+	qp := r.URL.Query()
+	rangeFilter := qp.Get("range")
 	if rangeFilter == "" {
 		rangeFilter = "today"
 	}
-	scope := r.URL.Query().Get("scope")
-	search := r.URL.Query().Get("search")
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	if limit < 1 || limit > 100 {
-		limit = 20
-	}
-	userID := middleware.GetUserID(r)
+	page, _ := strconv.Atoi(qp.Get("page"))
+	limit, _ := strconv.Atoi(qp.Get("limit"))
 
-	data, err := h.service.GetActivities(r.Context(), rangeFilter, scope, userID, search, page, limit)
+	data, err := h.service.GetActivities(r.Context(), ActivityQuery{
+		Range:      rangeFilter,
+		From:       qp.Get("from"),
+		To:         qp.Get("to"),
+		Scope:      qp.Get("scope"),
+		UserID:     middleware.GetUserID(r),
+		Actor:      qp.Get("actor"),
+		EntityType: qp.Get("type"),
+		Search:     qp.Get("search"),
+		Page:       page,
+		Limit:      limit,
+	})
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch activities", err.Error())
 		return
@@ -52,6 +55,30 @@ func (h *AdminHandler) GetVisitorStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Visitor stats loaded", stats)
+}
+
+func (h *AdminHandler) GetVisitorEvents(w http.ResponseWriter, r *http.Request) {
+	qp := r.URL.Query()
+	page, _ := strconv.Atoi(qp.Get("page"))
+	limit, _ := strconv.Atoi(qp.Get("limit"))
+	rangeFilter := qp.Get("range")
+	if rangeFilter == "" {
+		rangeFilter = "today"
+	}
+	data, err := h.service.GetVisitorEvents(r.Context(), VisitorLogQuery{
+		Range:   rangeFilter,
+		Search:  qp.Get("search"),
+		Device:  qp.Get("device"),
+		Source:  qp.Get("source"),
+		Blocked: qp.Get("blocked"),
+		Page:    page,
+		Limit:   limit,
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch visitor events", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Visitor events loaded", data)
 }
 
 func (h *AdminHandler) GetVisitorLogs(w http.ResponseWriter, r *http.Request) {

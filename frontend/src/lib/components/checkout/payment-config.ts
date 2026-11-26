@@ -13,7 +13,7 @@ export interface PaymentConfig {
 	rules: Record<string, PaymentRule>;
 }
 
-const GATEWAYS = ['cod', 'wallet', 'bkash', 'nagad', 'rocket', 'sslcommerz', 'card'];
+const GATEWAYS = ['cod', 'wallet', 'bkash', 'nagad', 'rocket', 'sslcommerz', 'card', 'stripe', 'apple_pay', 'google_pay', 'paypal'];
 
 const num = (v: unknown): number | undefined => {
 	const n = Number(v);

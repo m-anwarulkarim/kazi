@@ -57,7 +57,7 @@
 	}
 
 	function when(iso: string): string {
-		return new Date(iso).toLocaleString(bn ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
+		return new Date(iso).toLocaleString(i18n.intlLocale, { timeZone: i18n.timezone, dateStyle: 'medium', timeStyle: 'short' });
 	}
 
 	onMount(load);

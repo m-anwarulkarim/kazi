@@ -82,7 +82,7 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if access == nil {
-		response.Error(w, http.StatusNotFound, "No restaurant linked to this account | এই অ্যাকাউন্টে কোনো রেস্তোরাঁ যুক্ত নেই")
+		response.Error(w, http.StatusNotFound, "No restaurant linked to this account")
 		return
 	}
 	merchant, err := h.service.GetRestaurantByID(r.Context(), access.MerchantID)
@@ -91,7 +91,7 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if merchant == nil {
-		response.Error(w, http.StatusNotFound, "No restaurant linked to this account | এই অ্যাকাউন্টে কোনো রেস্তোরাঁ যুক্ত নেই")
+		response.Error(w, http.StatusNotFound, "No restaurant linked to this account")
 		return
 	}
 	if !access.IsOwner() {
@@ -132,7 +132,7 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required | সঠিক অক্ষাংশ (lat) ও দ্রাঘিমাংশ (lng) আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required")
 		return
 	}
 
@@ -165,7 +165,7 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 	if id, err := uuid.Parse(param); err == nil {
 		rest, err := h.service.GetRestaurantByID(r.Context(), id)
 		if err != nil || rest == nil {
-			response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+			response.Error(w, http.StatusNotFound, "Restaurant not found")
 			return
 		}
 		response.Success(w, http.StatusOK, "Restaurant details", restoFixPublic(*rest))
@@ -208,7 +208,7 @@ func (h *RestaurantHandler) GetRestaurant(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+	response.Error(w, http.StatusNotFound, "Restaurant not found")
 }
 
 func (h *RestaurantHandler) GetMenu(w http.ResponseWriter, r *http.Request) {
@@ -328,7 +328,7 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 	isAdmin := isAdminRole(middleware.GetUserRole(r))
 	if req.IsFeatured != nil && !isAdmin {
 		restoFixCoded(w, http.StatusForbidden, "admin_only_field",
-			"Only the platform admin can feature a store. Please contact support. | শুধু অ্যাডমিন স্টোর ফিচার্ড করতে পারেন। অনুগ্রহ করে সাপোর্টে যোগাযোগ করুন।",
+			"Only the platform admin can feature a store. Please contact support.",
 			map[string]interface{}{"field": "is_featured"})
 		return
 	}
@@ -348,10 +348,10 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 }
 
 const (
-	restoFixMsgStatusInvalid = "Status must be 'active' or 'closed' | স্ট্যাটাস অবশ্যই 'active' বা 'closed' হতে হবে"
-	restoFixMsgStatusPending = "Your store is awaiting approval. You can open or close it once an admin approves it. | আপনার স্টোর অনুমোদনের অপেক্ষায় আছে। অ্যাডমিন অনুমোদন দিলে আপনি স্টোর খুলতে বা বন্ধ করতে পারবেন।"
-	restoFixMsgStatusSuspend = "Your store is suspended. Please contact support to reactivate it. | আপনার স্টোর স্থগিত করা হয়েছে। পুনরায় চালু করতে সাপোর্টে যোগাযোগ করুন।"
-	restoFixMsgStatusLocked  = "The store status cannot be changed right now | স্টোরের স্ট্যাটাস এখন পরিবর্তন করা যাবে না"
+	restoFixMsgStatusInvalid = "Status must be 'active' or 'closed'"
+	restoFixMsgStatusPending = "Your store is awaiting approval. You can open or close it once an admin approves it."
+	restoFixMsgStatusSuspend = "Your store is suspended. Please contact support to reactivate it."
+	restoFixMsgStatusLocked  = "The store status cannot be changed right now"
 )
 
 // restoFixStatusLocked answers 403 status_locked with a message matching the store's state.
@@ -397,7 +397,7 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 		case StoreStatusPending, StoreStatusActive, StoreStatusSuspended, StoreStatusClosed:
 		default:
 			restoFixCoded(w, http.StatusBadRequest, "invalid_status",
-				"Status must be one of pending, active, suspended, closed | স্ট্যাটাস pending, active, suspended বা closed হতে হবে", nil)
+				"Status must be one of pending, active, suspended, closed", nil)
 			return
 		}
 		if err := h.service.UpdateStatus(r.Context(), id, target); err != nil {
@@ -418,7 +418,7 @@ func (h *RestaurantHandler) UpdateStatus(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if existing == nil {
-		response.Error(w, http.StatusNotFound, "Restaurant not found | রেস্তোরাঁ পাওয়া যায়নি")
+		response.Error(w, http.StatusNotFound, "Restaurant not found")
 		return
 	}
 	if cur := strings.ToLower(existing.Status); cur != StoreStatusActive && cur != StoreStatusClosed {
@@ -504,7 +504,7 @@ func (h *RestaurantHandler) UpdateItemAvailability(w http.ResponseWriter, r *htt
 	productID, err2 := uuid.Parse(chi.URLParam(r, "productId"))
 
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID | রেস্তোরাঁ বা পণ্যের আইডি সঠিক নয়")
+		response.Error(w, http.StatusBadRequest, "Invalid restaurant or product ID")
 		return
 	}
 	if !h.canManageMerchant(r.Context(), r, merchantID) {
@@ -604,10 +604,17 @@ func (h *RestaurantHandler) AddFavorite(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	rawID := chi.URLParam(r, "id")
+	id, err := uuid.Parse(rawID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
-		return
+		// Attempt resolving by slug
+		rest, sErr := h.service.GetRestaurantBySlug(r.Context(), rawID)
+		if sErr == nil && rest != nil && rest.ID != uuid.Nil {
+			id = rest.ID
+		} else {
+			response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
+			return
+		}
 	}
 
 	if err := h.service.ToggleFavorite(r.Context(), userID, id, true); err != nil {
@@ -625,10 +632,17 @@ func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	rawID := chi.URLParam(r, "id")
+	id, err := uuid.Parse(rawID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
-		return
+		// Attempt resolving by slug
+		rest, sErr := h.service.GetRestaurantBySlug(r.Context(), rawID)
+		if sErr == nil && rest != nil && rest.ID != uuid.Nil {
+			id = rest.ID
+		} else {
+			response.Error(w, http.StatusBadRequest, restoFixMsgInvalidStoreID)
+			return
+		}
 	}
 
 	if err := h.service.ToggleFavorite(r.Context(), userID, id, false); err != nil {
@@ -652,7 +666,7 @@ func (h *RestaurantHandler) GetMerchantCategories(w http.ResponseWriter, r *http
 func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid category ID | ক্যাটাগরির আইডি সঠিক নয়")
+		response.Error(w, http.StatusBadRequest, "Invalid category ID")
 		return
 	}
 
@@ -671,7 +685,7 @@ func (h *RestaurantHandler) GetMerchantsByCategory(w http.ResponseWriter, r *htt
 func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	if q == "" {
-		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required | অনুসন্ধানের শব্দ (q) আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -693,7 +707,7 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	if q == "" {
-		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required | অনুসন্ধানের শব্দ (q) আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Query parameter 'q' is required")
 		return
 	}
 	var merchantID *uuid.UUID
@@ -724,7 +738,7 @@ func (h *RestaurantHandler) GetTrending(w http.ResponseWriter, r *http.Request) 
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 	if err1 != nil || err2 != nil {
-		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required | সঠিক অক্ষাংশ (lat) ও দ্রাঘিমাংশ (lng) আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Valid latitude (lat) and longitude (lng) are required")
 		return
 	}
 	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
@@ -735,7 +749,7 @@ func (h *RestaurantHandler) GetTrending(w http.ResponseWriter, r *http.Request) 
 		Trending(ctx context.Context, lat, lng, radiusKm float64, days, limit int) (*TrendingResult, error)
 	})
 	if !ok {
-		response.Error(w, http.StatusNotImplemented, "Trending is not available | ট্রেন্ডিং তথ্য পাওয়া যাচ্ছে না")
+		response.Error(w, http.StatusNotImplemented, "Trending is not available")
 		return
 	}
 	result, err := svc.Trending(r.Context(), lat, lng, radiusKm, days, limit)
@@ -751,20 +765,20 @@ func (h *RestaurantHandler) GetTrending(w http.ResponseWriter, r *http.Request) 
 // then searches Meilisearch with the detected food names.
 func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
-		response.Error(w, http.StatusBadRequest, "Failed to parse form (max 10MB) | ফর্ম পড়া যায়নি (সর্বোচ্চ ১০ এমবি)")
+		response.Error(w, http.StatusBadRequest, "Failed to parse form (max 10MB)")
 		return
 	}
 
 	file, header, err := r.FormFile("image")
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Field 'image' is required | ছবি (image) আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Field 'image' is required")
 		return
 	}
 	defer file.Close()
 
 	imgBytes, err := io.ReadAll(file)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to read image | ছবি পড়া যায়নি")
+		response.Error(w, http.StatusInternalServerError, "Failed to read image")
 		return
 	}
 

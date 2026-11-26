@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	minCashoutAmount      int64 = 5000    // ৳50 in paisa
-	maxDailyCashoutAmount int64 = 2500000 // ৳25,000 daily limit in paisa
+	minCashoutAmount      int64 = 5000    // 50 BDT equivalent in minor units
+	maxDailyCashoutAmount int64 = 2500000 // 25000 BDT equivalent daily limit in minor units
 	maxPendingCashouts    int64 = 5
 )
 

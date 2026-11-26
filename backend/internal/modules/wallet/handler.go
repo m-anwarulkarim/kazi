@@ -106,7 +106,7 @@ func (h *WalletHandler) Topup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusAccepted,
-		"টপ-আপ অনুরোধ তৈরি হয়েছে — পেমেন্ট নিশ্চিত হলে ব্যালেন্সে যোগ হবে | Top-up request created — your balance updates once the payment is confirmed",
+		"Top-up request created — your balance updates once the payment is confirmed",
 		intent)
 }
 
@@ -121,7 +121,7 @@ func writeTopupError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrTopupAmountMismatch), errors.Is(err, ErrTopupNotPending), errors.Is(err, ErrDuplicateGatewayTxn):
 		response.Error(w, http.StatusConflict, err.Error())
 	default:
-		response.Error(w, http.StatusInternalServerError, "টপ-আপ সম্পন্ন করা যায়নি, আবার চেষ্টা করুন | Could not process the top-up, please try again")
+		response.Error(w, http.StatusInternalServerError, "Could not process the top-up, please try again")
 	}
 }
 

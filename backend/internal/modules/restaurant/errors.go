@@ -9,16 +9,16 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
-// Bilingual ("English | বাংলা") generic messages shown to merchant UIs.
+// Bilingual ("English") generic messages shown to merchant UIs.
 const (
-	restoFixMsgMerchantNotFound = "Merchant not found | মার্চেন্ট পাওয়া যায়নি"
-	restoFixMsgInvalidBody      = "Invalid request body | অনুরোধের তথ্য সঠিক নয়"
-	restoFixMsgInvalidStoreID   = "Invalid restaurant ID | রেস্তোরাঁর আইডি সঠিক নয়"
-	restoFixMsgInvalidProductID = "Invalid product ID | পণ্যের আইডি সঠিক নয়"
-	restoFixMsgAccessDenied     = "Access denied: not authorized to manage this store | অনুমতি নেই: এই স্টোর পরিচালনা করা যাবে না"
-	restoFixMsgUnauthorized     = "Unauthorized | অনুমোদন নেই"
-	restoFixMsgInternal         = "Something went wrong. Please try again. | কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
-	restoFixMsgConflict         = "This record already exists | এই তথ্য আগে থেকেই আছে"
+	restoFixMsgMerchantNotFound = "Merchant not found"
+	restoFixMsgInvalidBody      = "Invalid request body"
+	restoFixMsgInvalidStoreID   = "Invalid restaurant ID"
+	restoFixMsgInvalidProductID = "Invalid product ID"
+	restoFixMsgAccessDenied     = "Access denied: not authorized to manage this store"
+	restoFixMsgUnauthorized     = "Unauthorized"
+	restoFixMsgInternal         = "Something went wrong. Please try again."
+	restoFixMsgConflict         = "This record already exists"
 )
 
 // restoFixUserError is a service error whose message is safe (and intended) to show to the
@@ -33,7 +33,7 @@ type restoFixUserError struct {
 
 func (e *restoFixUserError) Error() string { return e.Msg }
 
-// restoFixUserErr builds a client-safe error ("English | বাংলা").
+// restoFixUserErr builds a client-safe error ("English").
 func restoFixUserErr(msg string) error { return &restoFixUserError{Msg: msg} }
 
 // restoFixUserErrCode is restoFixUserErr with an HTTP status and a machine code.
@@ -78,7 +78,7 @@ func restoFixFail(w http.ResponseWriter, op string, err error, userStatus int) {
 	}
 	if errors.Is(err, ErrInvalidStockRequest) {
 		restoFixCoded(w, http.StatusBadRequest, "invalid_stock",
-			"Invalid stock update request | স্টক আপডেটের অনুরোধ সঠিক নয়", map[string]interface{}{"detail": err.Error()})
+			"Invalid stock update request", map[string]interface{}{"detail": err.Error()})
 		return
 	}
 	log.Printf("[merchant] %s: %v", op, err)

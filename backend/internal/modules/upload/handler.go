@@ -38,6 +38,7 @@ var allowedFolders = map[string]bool{
 	"prescriptions": true,
 	"reviews":       true,
 	"support":       true,
+	"verticals":     true,
 }
 
 type UploadHandler struct {

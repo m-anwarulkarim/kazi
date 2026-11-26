@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { cart } from '$lib/stores/cart.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { notifications } from '$lib/stores/notification.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import SearchModal from '$lib/components/layout/search-modal.svelte';
 	import NavbarMegaMenu from '$lib/components/layout/navbar-mega-menu.svelte';
+	import NotificationBell from '$lib/components/shared/notification-bell.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
-	import { publicTheme } from '$lib/stores/public-theme.svelte';
+	import PublicThemeSwitcher from '$lib/components/shared/public-theme-switcher.svelte';
+	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -26,7 +27,6 @@
 		Receipt,
 		Menu,
 		X,
-		Bell,
 		Globe,
 		Layers,
 		Car,
@@ -36,8 +36,6 @@
 		HeartPulse,
 		Briefcase,
 		Bike,
-		Sun,
-		Moon
 	} from 'lucide-svelte';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -52,19 +50,10 @@
 
 	function handleLanguageToggle() {
 		const next = i18n.toggleLocale();
-		toast.success(next === 'en' ? 'Language switched to English' : 'ভাষা পরিবর্তন করা হয়েছে: বাংলা', {
+		const msg = next === 'en' ? 'Language switched to English' : next === 'bn' ? 'ভাষা পরিবর্তন করা হয়েছে: বাংলা' : 'تم التبديل إلى العربية (RTL)';
+		toast.success(msg, {
 			duration: 1500
 		});
-	}
-
-	function handleThemeToggle() {
-		const next = publicTheme.toggle();
-		toast.success(
-			next === 'dark'
-				? t('switched_to_dark_mode')
-				: t('switched_to_light_mode'),
-			{ duration: 1500 }
-		);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -111,7 +100,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <!-- 1. Top Navbar Header (Dual Mode: Crisp Classic Light | Obsidian-Emerald Dark) -->
-<header class="sticky top-0 z-30 w-full bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white transition-colors">
+<header class="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white transition-colors print:hidden">
 	<div class="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
 		<!-- Left: KAZI Brand Logo + Horizontal Primary Nav Links -->
 		<div class="flex items-center gap-4 lg:gap-8 shrink-0">
@@ -211,17 +200,11 @@
 
 			<!-- Notifications Bell (Desktop, when logged in) -->
 			{#if auth.isLoggedIn}
-				<a
-					href="/notifications"
-					onclick={() => (isServicesOpen = false)}
-					title={t('admin_notifications')}
-					class="hidden md:inline-flex relative items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10 transition-colors shrink-0"
-				>
-					<Bell class="w-4 h-4" />
-					{#if notifications.unreadCount > 0}
-						<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#5B4DFF] dark:bg-[#00EB79] ring-2 ring-white dark:ring-[#071913]"></span>
-					{/if}
-				</a>
+				<div class="hidden md:inline-flex">
+					<NotificationBell
+						buttonClass="text-slate-600 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white/80 dark:hover:text-[#00EB79] dark:hover:bg-white/10"
+					/>
+				</div>
 			{/if}
 
 			<!-- Accent Pill CTA -->
@@ -275,32 +258,34 @@
 				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
 			</button>
 
-			<!-- Light / Dark Mode Toggle (Desktop only; kept in mobile drawer for mobile) -->
-			<button
-				type="button"
-				onclick={handleThemeToggle}
-				title={publicTheme.isDark
-					? t('switch_to_light')
-					: t('switch_to_dark')}
-				aria-label={publicTheme.isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-				class="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-[#5B4DFF] dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-[#00EB79] transition-all cursor-pointer shrink-0"
-			>
-				{#if publicTheme.isDark}
-					<Sun class="w-4 h-4" />
-				{:else}
-					<Moon class="w-4 h-4" />
-				{/if}
-			</button>
+			<!-- Theme switcher: one button, all themes in a hover/click popover -->
+			<PublicThemeSwitcher class="hidden lg:block" />
 
-			<!-- Language Toggle -->
+			<!-- Active Market / Country Switcher (BD / GB / US) -->
+			<div class="hidden md:inline-flex items-center">
+				<CountrySwitcher />
+			</div>
+
+			<!-- Global Currency & Accessibility Center -->
+			<a
+				href="/global"
+				title="Currency, RTL, Offline PWA & Accessibility"
+				aria-label="Global Currency & Accessibility Settings"
+				class="hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/15 text-[11px] font-extrabold text-slate-700 dark:text-white/90 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0"
+			>
+				<span>{i18n.currency}</span>
+			</a>
+
+			<!-- Language Toggle (EN / বাং / عربي RTL) -->
 			<button
 				type="button"
 				onclick={handleLanguageToggle}
-				title={t('switch_to_english')}
+				title="Switch Language (EN / বাংলা / العربية)"
+				aria-label="Switch Language (EN / বাংলা / العربية)"
 				class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer shrink-0"
 			>
 				<Globe class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-white/85" />
-				<span>{t('en')}</span>
+				<span class="font-bold tracking-wide">{i18n.isBangla ? 'বাং' : i18n.isArabic ? 'عربي' : 'EN'}</span>
 			</button>
 
 			<!-- Mobile Hamburger Trigger (< lg) -->
@@ -344,20 +329,18 @@
 				<span class="text-lg font-black tracking-tight text-[#5B4DFF] dark:text-[#00EB79]">KAZI</span>
 			</a>
 			<div class="flex items-center gap-2">
-				<!-- Theme Toggle inside Drawer -->
+				<!-- Language Toggle inside Drawer -->
 				<button
 					type="button"
-					onclick={handleThemeToggle}
-					class="px-3 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+					onclick={handleLanguageToggle}
+					class="px-2.5 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+					title={i18n.isBangla ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
 				>
-					{#if publicTheme.isDark}
-						<Sun class="w-3.5 h-3.5 text-amber-400" />
-						<span>{t('light')}</span>
-					{:else}
-						<Moon class="w-3.5 h-3.5 text-slate-700" />
-						<span>{t('dark')}</span>
-					{/if}
+					<Globe class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+					<span>{i18n.isBangla ? 'EN' : 'বাং'}</span>
 				</button>
+				<!-- Theme row inside drawer: all themes fit, no popover needed -->
+				<PublicThemeSwitcher variant="row" />
 				<button
 					type="button"
 					onclick={closeAll}
@@ -401,6 +384,15 @@
 
 		<!-- Scrollable Mobile Links -->
 		<div class="flex-1 overflow-y-auto p-4 space-y-5">
+			<!-- Active Market / Country Switcher in Mobile Drawer -->
+			<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+				<span class="text-xs font-bold text-slate-700 dark:text-white/80 flex items-center gap-1.5">
+					<Globe class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
+					{i18n.isBangla ? 'দেশ ও মুদ্রা' : 'Country & Currency'}
+				</span>
+				<CountrySwitcher />
+			</div>
+
 			<!-- Delivery Location Card -->
 			<button
 				type="button"
@@ -509,7 +501,7 @@
 
 <!-- 3. Mobile Sticky Bottom Navigation Bar (< lg) -->
 <nav
-	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-t border-slate-200 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.25)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex items-center justify-around select-none"
+	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#071913]/98 backdrop-blur-md border-t border-slate-200 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.25)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex items-center justify-around select-none print:hidden"
 	aria-label="Mobile Navigation"
 >
 	<a

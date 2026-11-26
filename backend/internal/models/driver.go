@@ -18,6 +18,8 @@ type Driver struct {
 	Documents          JSON       `gorm:"type:jsonb" json:"documents,omitempty"`
 	CityID             *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID             *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	CountryID          *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	CountryCode        string     `gorm:"size:2;default:'BD'" json:"country_code"`
 	Status             string     `gorm:"size:20;default:'offline'" json:"status"`
 	IsVerified         bool       `gorm:"default:false" json:"is_verified"`
 	RatingAvg          float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
@@ -99,3 +101,66 @@ type DriverShift struct {
 }
 
 func (DriverShift) TableName() string { return "driver_shifts" }
+
+// DriverZone is a many-to-many assignment of a rider to a zone they're allowed
+// to work in. A rider with no rows here is unrestricted (opt-in feature).
+type DriverZone struct {
+	DriverID  uuid.UUID `gorm:"type:uuid;primaryKey" json:"driver_id"`
+	ZoneID    uuid.UUID `gorm:"type:uuid;primaryKey" json:"zone_id"`
+	CreatedAt time.Time `gorm:"default:now()" json:"created_at"`
+
+	Zone *Zone `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+}
+
+func (DriverZone) TableName() string { return "driver_zones" }
+
+// DriverZoneOverride is a per-rider exception to zone restriction. ZoneID nil
+// means no restriction at all while the override is active. ValidUntil nil
+// means permanent until RevokedAt is set.
+type DriverZoneOverride struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	DriverID   uuid.UUID  `gorm:"type:uuid;not null;index" json:"driver_id"`
+	ZoneID     *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	Reason     *string    `gorm:"type:text" json:"reason,omitempty"`
+	GrantedBy  *uuid.UUID `gorm:"type:uuid" json:"granted_by,omitempty"`
+	ValidUntil *time.Time `json:"valid_until,omitempty"`
+	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt  time.Time  `gorm:"default:now()" json:"created_at"`
+
+	Zone *Zone `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+}
+
+func (DriverZoneOverride) TableName() string { return "driver_zone_overrides" }
+
+// ZoneSurgeState tracks whether a zone's rider-zone restriction is currently
+// relaxed because the zone is overloaded. ActivatedBy is "system" for an
+// automatic activation, or the acting admin's user ID (as text) for a manual
+// declare. ExpiresAt nil means no auto-expiry.
+type ZoneSurgeState struct {
+	ZoneID      uuid.UUID  `gorm:"type:uuid;primaryKey" json:"zone_id"`
+	IsActive    bool       `gorm:"default:false" json:"is_active"`
+	ActivatedBy *string    `json:"activated_by,omitempty"`
+	Reason      *string    `gorm:"type:text" json:"reason,omitempty"`
+	ActivatedAt *time.Time `json:"activated_at,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	UpdatedAt   time.Time  `gorm:"default:now()" json:"updated_at"`
+}
+
+func (ZoneSurgeState) TableName() string { return "zone_surge_state" }
+
+// DriverZoneViolation logs a rider found outside every assigned zone with no
+// active override and no active surge-assist covering their position.
+type DriverZoneViolation struct {
+	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	DriverID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"driver_id"`
+	Lat               float64    `gorm:"not null" json:"lat"`
+	Lng               float64    `gorm:"not null" json:"lng"`
+	NearestZoneID     *uuid.UUID `gorm:"type:uuid" json:"nearest_zone_id,omitempty"`
+	DistanceKmOutside *float64   `gorm:"type:numeric(6,2)" json:"distance_km_outside,omitempty"`
+	DetectedAt        time.Time  `gorm:"default:now()" json:"detected_at"`
+	Reviewed          bool       `gorm:"default:false" json:"reviewed"`
+	ReviewedBy        *uuid.UUID `gorm:"type:uuid" json:"reviewed_by,omitempty"`
+	ReviewNote        *string    `gorm:"type:text" json:"review_note,omitempty"`
+}
+
+func (DriverZoneViolation) TableName() string { return "driver_zone_violations" }

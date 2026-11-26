@@ -8,6 +8,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "svelte-sonner";
   import { Building2, Users, CreditCard, CheckCircle2 } from "lucide-svelte";
+  import CorporateEmployeesPanel from "$lib/components/corporate/CorporateEmployeesPanel.svelte";
 
   let isBn = $derived(i18n.isBangla);
   let account = $state<any>(null);
@@ -232,4 +233,6 @@
       </Button>
     </CardContent>
   </Card>
+
+  <CorporateEmployeesPanel />
 </div>

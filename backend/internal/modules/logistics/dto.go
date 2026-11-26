@@ -101,3 +101,41 @@ type UpdateDriverProfileRequest struct {
 	EmergencyPhone *string `json:"emergency_phone,omitempty"`
 	AvatarURL      *string `json:"avatar_url,omitempty"`
 }
+
+// ── Emergency Order Handover & Relay DTOs ────────────────────────────────────
+
+type InitiateEmergencyHandoverRequest struct {
+	OrderID      uuid.UUID `json:"order_id" validate:"required"`
+	Reason       string    `json:"reason" validate:"required,oneof=accident sudden_illness vehicle_breakdown physical_injury other"`
+	Notes        string    `json:"notes,omitempty"`
+	HandoverType string    `json:"handover_type" validate:"required,oneof=spot broadcast"`
+	Latitude     float64   `json:"latitude"`
+	Longitude    float64   `json:"longitude"`
+	GoOffline    bool      `json:"go_offline"`
+}
+
+type AcceptEmergencyHandoverRequest struct {
+	TransferPIN string `json:"transfer_pin" validate:"required,len=4"`
+	HandoverID  string `json:"handover_id,omitempty"`
+}
+
+type EmergencyRescueDTO struct {
+	HandoverID       uuid.UUID `json:"handover_id"`
+	OrderID          uuid.UUID `json:"order_id"`
+	OrderNumber      string    `json:"order_number"`
+	OrderStatus      string    `json:"order_status"`
+	FromDriverName   string    `json:"from_driver_name"`
+	FromDriverPhone  string    `json:"from_driver_phone"`
+	Reason           string    `json:"reason"`
+	Notes            string    `json:"notes,omitempty"`
+	RescueBonusPaisa int64     `json:"rescue_bonus_paisa"`
+	DeliveryFeePaisa int64     `json:"delivery_fee_paisa"`
+	CustomerAddress  string    `json:"customer_address"`
+	MerchantName     string    `json:"merchant_name"`
+	MerchantAddress  string    `json:"merchant_address"`
+	HandoverLat      float64   `json:"handover_lat"`
+	HandoverLng      float64   `json:"handover_lng"`
+	DistanceKm       float64   `json:"distance_km"`
+	CreatedAt        time.Time `json:"created_at"`
+	ExpiresAt        time.Time `json:"expires_at"`
+}

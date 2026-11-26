@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
   import { History, Star } from "lucide-svelte";
@@ -70,7 +70,7 @@
 										</p>
 										<p class="text-[11px] text-slate-500 dark:text-slate-400">
 											{trip.driver?.user?.full_name ? `ড্রাইভার: ${trip.driver.user.full_name} · ` : ''}
-											{new Date(trip.created_at).toLocaleString('bn-BD')}
+											{new Date(trip.created_at).toLocaleString(i18n.intlLocale)}
 										</p>
 									</div>
 									<div class="text-right shrink-0 space-y-1">

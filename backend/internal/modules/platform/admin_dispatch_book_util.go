@@ -92,7 +92,7 @@ func dispatchBookErr(status int, code, msg string, extra ...map[string]interface
 func dispatchBookInternal(op string, err error) *dispatchBookError {
 	log.Printf("[dispatch] %s: %v", op, err)
 	return dispatchBookErr(http.StatusInternalServerError, "internal_error",
-		"Something went wrong, please try again | কিছু সমস্যা হয়েছে, আবার চেষ্টা করুন")
+		"Something went wrong, please try again")
 }
 
 func writeDispatchBookErr(w http.ResponseWriter, e *dispatchBookError) {
@@ -187,7 +187,7 @@ func dispatchBookResolveCustomer(tx *gorm.DB, rawPhone, name string) (*dispatchB
 	canonical, variants, ok := dispatchBookNormalizePhone(rawPhone)
 	if !ok {
 		return nil, dispatchBookErr(http.StatusBadRequest, "invalid_phone",
-			"Enter a valid Bangladeshi mobile number (e.g. 01712345678) | সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন 01712345678)")
+			"Enter a valid Bangladeshi mobile number (e.g. 01712345678)")
 	}
 	name = strings.TrimSpace(name)
 
@@ -243,7 +243,7 @@ func dispatchBookResolveCustomer(tx *gorm.DB, rawPhone, name string) (*dispatchB
 	}
 	if u.IsDeleted || u.Status == "deleted" || u.Status == "banned" || u.Status == "suspended" {
 		return nil, dispatchBookErr(http.StatusBadRequest, "customer_unavailable",
-			"This phone number belongs to a suspended or deleted account | এই ফোন নম্বরটি একটি স্থগিত বা মুছে ফেলা অ্যাকাউন্টের")
+			"This phone number belongs to a suspended or deleted account")
 	}
 	// A passwordless, unverified, email-less row is a guest created by an earlier walk-in booking.
 	display := u.FullName
@@ -269,7 +269,7 @@ type dispatchBookDriver struct {
 // exist, be verified, not suspended/deleted; an offline driver needs forceOffline.
 func dispatchBookLoadDriver(tx *gorm.DB, rawID string, forceOffline bool) (*dispatchBookDriver, error) {
 	unavailable := dispatchBookErr(http.StatusBadRequest, "driver_unavailable",
-		"This rider is not available for assignment | এই রাইডারকে অ্যাসাইন করা যাবে না")
+		"This rider is not available for assignment")
 	id, err := uuid.Parse(strings.TrimSpace(rawID))
 	if err != nil {
 		return nil, unavailable
@@ -290,7 +290,7 @@ func dispatchBookLoadDriver(tx *gorm.DB, rawID string, forceOffline bool) (*disp
 	}
 	if d.Status == "offline" && !forceOffline {
 		return nil, dispatchBookErr(http.StatusConflict, "driver_offline",
-			fmt.Sprintf("%s is offline. Assign anyway? | %s অফলাইনে আছেন। তবুও অ্যাসাইন করবেন?", d.FullName, d.FullName),
+			fmt.Sprintf("%s is offline. Assign anyway?", d.FullName),
 			map[string]interface{}{"driver_id": d.ID.String(), "driver_name": d.FullName})
 	}
 	return &d, nil
@@ -305,7 +305,7 @@ var dispatchBookStatusLabels = map[string]map[string]dispatchBookLabel{
 		"pending":    {"অপেক্ষমাণ", "Pending"},
 		"confirmed":  {"নিশ্চিত", "Confirmed"},
 		"preparing":  {"প্রস্তুত হচ্ছে", "Being prepared"},
-		"ready":      {"পিকআপের জন্য প্রস্তুত", "Ready for pickup"},
+		"ready":      {"Pickupের জন্য প্রস্তুত", "Ready for pickup"},
 		"picked_up":  {"রাইডার সংগ্রহ করেছেন", "Picked up by the rider"},
 		"on_the_way": {"পথে আছে", "On the way"},
 		"delivered":  {"ডেলিভারি সম্পন্ন", "Delivered"},
@@ -323,7 +323,7 @@ var dispatchBookStatusLabels = map[string]map[string]dispatchBookLabel{
 	"parcel": {
 		"placed":         {"বুকিং হয়েছে", "Booked"},
 		"rider_assigned": {"রাইডার নিযুক্ত", "Rider assigned"},
-		"picked_up":      {"পিকআপ সম্পন্ন", "Picked up"},
+		"picked_up":      {"Pickup সম্পন্ন", "Picked up"},
 		"in_transit":     {"পথে আছে", "In transit"},
 		"delivered":      {"ডেলিভারি সম্পন্ন", "Delivered"},
 		"cancelled":      {"বাতিল", "Cancelled"},

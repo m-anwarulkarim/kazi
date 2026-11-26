@@ -5,6 +5,8 @@
 	import { goto } from "$app/navigation";
 	import { api } from "$lib/api";
 	import { auth } from "$lib/stores/auth.svelte";
+	import { country } from "$lib/stores/country.svelte";
+	import { normalizePhoneForCountry, normalizePhone } from "$lib/auth/phone";
 	import { i18n } from "$lib/i18n/index.svelte.js";
 	import type { MapMarker } from "$lib/components/map/leaflet-map.svelte";
 	import { Card, CardContent } from "$lib/components/ui/card/index.js";
@@ -12,7 +14,7 @@
 	import { toast } from "svelte-sonner";
 	import { Car, Bike, ShieldCheck, History, Wallet, Crown, Bus, Baby, Users } from "lucide-svelte";
 	import type { RideTrip, FareEstimate, CategoryTabKey, LocationSuggestion } from "./_lib/types";
-	import { DHAKA_PRESETS, isInsideBangladesh, statusBadgeText } from "./_lib/ride-data";
+	import { ALL_RIDE_PRESETS, DHAKA_PRESETS, getLocationPresets, isInsideBangladesh, presetDisplayAddress, statusBadgeText, type RidePreset } from "./_lib/ride-data";
 	import RideHero from "./_components/RideHero.svelte";
 	import RideCategorySection from "./_components/RideCategorySection.svelte";
 	import RideRatingCard from "./_components/RideRatingCard.svelte";
@@ -221,7 +223,7 @@
 	let dropoff = $state<[number, number] | null>(null);
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
 	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('bike');
-	let paymentMethod = $state<'cash' | 'wallet' | 'bkash'>('cash');
+	let paymentMethod = $state<'cash' | 'wallet' | 'bkash' | 'card'>('cash');
 	let guestName = $state('');
 	let guestPhone = $state('');
 
@@ -259,13 +261,15 @@
 		const trimmed = q.trim();
 		if (!trimmed || trimmed.length < 2) return [];
 
-		// Match local high-speed presets first (zero latency & compliant)
-		const presetMatches: LocationSuggestion[] = DHAKA_PRESETS.filter(
+		// Match local high-speed presets first (location-aware + global BD/UK/US)
+		const presetPool = [...locationPresets, ...ALL_RIDE_PRESETS.filter((p) => !locationPresets.includes(p))];
+		const presetMatches: LocationSuggestion[] = presetPool.filter(
 			(p) =>
 				p.label.toLowerCase().includes(trimmed.toLowerCase()) ||
-				p.labelEn.toLowerCase().includes(trimmed.toLowerCase())
+				p.labelBn.toLowerCase().includes(trimmed.toLowerCase()) ||
+				p.city.toLowerCase().includes(trimmed.toLowerCase())
 		).map((p) => ({
-			display_name: isBn ? `${p.label}, ঢাকা` : `${p.labelEn}, Dhaka`,
+			display_name: presetDisplayAddress(p, isBn),
 			lat: p.lat,
 			lng: p.lng
 		}));
@@ -313,7 +317,7 @@
 
 	function selectHeroSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(t('selected_location_is_outside_bangladesh'));
+			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -345,7 +349,7 @@
 
 	function selectDropoffSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(t('selected_location_is_outside_bangladesh'));
+			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -374,7 +378,7 @@
 
 	function selectPickupSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(t('selected_location_is_outside_bangladesh'));
+			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
 			return;
 		}
 		pickup = [item.lat, item.lng];
@@ -404,16 +408,36 @@
 		switch (method) {
 			case 'wallet': return t('wallet');
 			case 'bkash': return t('pm_bkash');
+			case 'card':
+			case 'stripe':
+			case 'apple_pay':
+			case 'google_pay':
+				return isBn ? 'কার্ড / স্ট্রাইপ' : 'Card / Stripe';
 			default: return t('cod_tag');
 		}
 	}
+
+	const locationPresets = $derived(
+		getLocationPresets(
+			country.code,
+			pickup?.[0] ?? (userLocation.locationDetected ? userLocation.lat : null),
+			pickup?.[1] ?? (userLocation.locationDetected ? userLocation.lng : null),
+			10
+		)
+	);
 
 	let mapCenter = $derived<[number, number]>(
 		activeRide?.pickup_location?.lat
 			? [activeRide.pickup_location.lat, activeRide.pickup_location.lng]
 			: pickup
 				? pickup
-				: [23.7808, 90.4168]
+				: country.isUk
+					? [51.5074, -0.1278]
+					: country.isUs
+						? [40.7128, -74.006]
+						: userLocation.locationDetected
+							? [userLocation.lat, userLocation.lng]
+							: [23.7808, 90.4168]
 	);
 
 	let markers = $derived.by<MapMarker[]>(() => {
@@ -485,12 +509,12 @@
 	function selectAndBook(
 		vType: 'bike' | 'car' | 'premium' | 'shuttle',
 		label: string,
-		presetDrop?: (typeof DHAKA_PRESETS)[number] | null
+		presetDrop?: RidePreset | null
 	) {
 		vehicleType = vType;
 		if (presetDrop && !activeRide) {
 			dropoff = [presetDrop.lat, presetDrop.lng];
-			dropoffAddress = isBn ? `${presetDrop.label}, ঢাকা` : `${presetDrop.labelEn}, Dhaka`;
+			dropoffAddress = presetDisplayAddress(presetDrop, isBn);
 		}
 		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
 			getEstimate();
@@ -509,12 +533,12 @@
 		if (!q || activeRide) return;
 
 		// 1. Check presets
-		const matched = DHAKA_PRESETS.find(
-			(p) => p.label.toLowerCase().includes(q.toLowerCase()) || p.labelEn.toLowerCase().includes(q.toLowerCase())
+		const matched = ALL_RIDE_PRESETS.find(
+			(p) => p.label.toLowerCase().includes(q.toLowerCase()) || p.labelBn.toLowerCase().includes(q.toLowerCase())
 		);
 		if (matched) {
 			dropoff = [matched.lat, matched.lng];
-			dropoffAddress = isBn ? `${matched.label}, ঢাকা` : `${matched.labelEn}, Dhaka`;
+			dropoffAddress = presetDisplayAddress(matched, isBn);
 			showHeroSuggestions = false;
 			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 				getEstimate();
@@ -536,11 +560,11 @@
 		showHeroSuggestions = true;
 	}
 
-	function pickHeroPreset(preset: (typeof DHAKA_PRESETS)[number]) {
-		heroSearchQuery = isBn ? preset.label : preset.labelEn;
+	function pickHeroPreset(preset: RidePreset) {
+		heroSearchQuery = isBn ? preset.labelBn : preset.label;
 		if (!activeRide) {
 			dropoff = [preset.lat, preset.lng];
-			dropoffAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
+			dropoffAddress = presetDisplayAddress(preset, isBn);
 			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
 				getEstimate();
 			} else {
@@ -554,7 +578,7 @@
 	function handleMapClick(lat: number, lng: number) {
 		if (activeRide) return;
 		if (!isInsideBangladesh(lat, lng)) {
-			toast.warning(t('selected_point_is_outside_bangladesh'));
+			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক ম্যাপ পয়েন্ট নির্বাচন করুন' : 'Please select a valid map location');
 			return;
 		}
 		if (pinMode === 'pickup') {
@@ -569,14 +593,14 @@
 		}
 	}
 
-	function applyPreset(preset: (typeof DHAKA_PRESETS)[number]) {
+	function applyPreset(preset: RidePreset) {
 		if (activeRide) return;
 		if (pinMode === 'pickup') {
 			pickup = [preset.lat, preset.lng];
-			pickupAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
+			pickupAddress = presetDisplayAddress(preset, isBn);
 		} else {
 			dropoff = [preset.lat, preset.lng];
-			dropoffAddress = isBn ? `${preset.label}, ঢাকা` : `${preset.labelEn}, Dhaka`;
+			dropoffAddress = presetDisplayAddress(preset, isBn);
 		}
 		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
 			getEstimate();
@@ -593,7 +617,7 @@
 				const { latitude, longitude } = pos.coords;
 				if (!isInsideBangladesh(latitude, longitude)) {
 					toast.warning(
-						t('current_device_position_is_outside_bangladesh_serv')
+						isBn ? 'সঠিক GPS লোকেশন পাওয়া যায়নি' : 'Could not determine valid GPS coordinates'
 					);
 					return;
 				}
@@ -622,7 +646,7 @@
 			estimate = null;
 			estimating = false;
 			if (!isSilent) {
-				toast.error(t('location_outside_bangladesh_service_zone'));
+				toast.error(isBn ? 'সঠিক পিকআপ ও গন্তব্য নির্বাচন করুন' : 'Please select valid pickup and drop-off locations');
 			}
 			return;
 		}
@@ -660,10 +684,10 @@
 						toast.info(label);
 						// Device push notification
 						const notifTitles: Record<string, string> = {
-							accepted:        'ড্রাইভার নিশ্চিত হয়েছে! 👍',
-							driver_arriving: 'ড্রাইভার আসছে! 🚗',
-							in_progress:     'যাত্রা শুরু হয়েছে! 🛣️',
-							completed:       'যাত্রা সম্পন্ন! 🎉',
+							accepted:        'ড্রাইভার নিশ্চিত হয়েছে!',
+							driver_arriving: 'ড্রাইভার আসছে!',
+							in_progress:     'যাত্রা শুরু হয়েছে!',
+							completed:       'যাত্রা সম্পন্ন!',
 							cancelled:       'রাইড বাতিল হয়েছে',
 						};
 						const title = notifTitles[res.data.status] ?? label;
@@ -680,12 +704,12 @@
 						const finished = rideHistory.find((t) => t.id === prevRide.id);
 						if (finished && finished.status === 'completed' && !finished.rating_by_rider) {
 							completedToRate = finished;
-							toast.success('🎉 আপনার যাত্রা সফলভাবে সম্পন্ন হয়েছে! অনুগ্রহ করে ড্রাইভারকে রেটিং দিন।');
+							toast.success(t('p4_toast_787b1713'));
 						} else if (finished && finished.status === 'cancelled') {
 							if (finished.cancel_reason === 'no_driver_found') {
-								toast.warning('কাছাকাছি কোনো সক্রিয় ক্যাপ্টেন পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+								toast.warning(t('p4_toast_4d36b5a5'));
 							} else {
-								toast.warning('রাইডটি বাতিল করা হয়েছে');
+								toast.warning(t('p4_toast_54d61245'));
 							}
 						}
 					} else {
@@ -694,7 +718,7 @@
 				}
 			}
 		} catch {
-			if (!silent) toast.error('লাইভ স্ট্যাটাস চেক করা যায়নি');
+			if (!silent) toast.error(t('p4_toast_157cf57d'));
 		}
 	}
 
@@ -716,7 +740,7 @@
 			return;
 		}
 		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
-			toast.error(t('location_is_outside_bangladesh_service_zone'));
+			toast.error(isBn ? 'সঠিক পিকআপ ও গন্তব্য নির্বাচন করুন' : 'Please select valid pickup and drop-off locations');
 			return;
 		}
 		if (!estimate) {
@@ -725,15 +749,24 @@
 		}
 
 		const cleanPhone = guestPhone.trim().replace(/[\s-]/g, '');
+		let normalizedGuestPhone = cleanPhone;
 		if (!auth.isLoggedIn) {
 			if (!cleanPhone) {
 				toast.error(t('please_enter_your_phone_number_to_book'));
 				return;
 			}
-			if (!/^(\+?8801|01)[3-9]\d{8}$/.test(cleanPhone)) {
-				toast.error(t('please_enter_a_valid_11digit_bangladeshi_mobile_nu'));
+			const parsed = normalizePhoneForCountry(guestPhone, country.code) || normalizePhone(guestPhone);
+			if (!parsed) {
+				toast.error(
+					country.isBd
+						? t('please_enter_a_valid_11digit_bangladeshi_mobile_nu')
+						: isBn
+							? 'সঠিক মোবাইল নম্বর দিন (যেমন +44... বা +1...)'
+							: 'Please enter a valid mobile number for your selected country'
+				);
 				return;
 			}
+			normalizedGuestPhone = parsed;
 			if (paymentMethod === 'wallet') {
 				toast.error(t('wallet_requires_login_please_select_cash_or_bkash'));
 				paymentMethod = 'cash';
@@ -756,7 +789,7 @@
 			};
 			if (!auth.isLoggedIn) {
 				payload.customer_name = guestName.trim() || (t('guest_rider'));
-				payload.customer_phone = cleanPhone;
+				payload.customer_phone = normalizedGuestPhone;
 			}
 
 			const res = await api.post<{
@@ -803,7 +836,7 @@
 				reason: cancelReason.trim() || 'প্যাসেঞ্জার বাতিল করেছেন'
 			});
 			if (res.success) {
-				toast.success('রাইড বাতিল করা হয়েছে');
+				toast.success(t('p4_toast_35304e7a'));
 				activeRide = null;
 				showCancelBox = false;
 				cancelReason = 'পরিকল্পনা পরিবর্তন হয়েছে';
@@ -823,7 +856,7 @@
 		try {
 			const res = await api.post(`/logistics/rides/${rideId}/rate`, { rating: selectedRating });
 			if (res.success) {
-				toast.success(`ধন্যবাদ! আপনি ${selectedRating}★ রেটিং দিয়েছেন।`);
+				toast.success(`ধন্যবাদ! আপনি ${selectedRating} রেটিং দিয়েছেন।`);
 				completedToRate = null;
 				await loadHistory();
 			} else {
@@ -880,7 +913,7 @@
 </svelte:head>
 
 <div class="w-full overflow-x-clip">
-	<RideHero {activeRide} {booking} {handleHeroSearchInput} {handleHeroSearchSubmit} bind:heroSearchQuery {heroSuggestions} {isBn} {isSearchingHero} {pickHeroPreset} {scrollToElement} {selectHeroSuggestion} bind:showHeroSuggestions />
+	<RideHero {activeRide} {booking} {handleHeroSearchInput} {handleHeroSearchSubmit} bind:heroSearchQuery {heroSuggestions} {isBn} {isSearchingHero} {pickHeroPreset} presets={locationPresets.slice(0, 8)} {scrollToElement} {selectHeroSuggestion} bind:showHeroSuggestions />
 	<RideCategorySection {CATEGORY_TABS} {RIDE_NEEDS} {SCHOOL_HIGHLIGHTS} bind:activeCategory {currentTab} {isBn} {selectAndBook} />
 	<!-- ================================================================= -->
 	<!-- 3. LIVE INTERACTIVE RIDE BOOKING STUDIO & ACTIVE RIDE TRACKER     -->
@@ -918,7 +951,7 @@
 
 		<!-- Map + Booking Form / Live Tracker Grid -->
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-			<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} {syncActiveRide} {useMyLocation} />
+			<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} presets={locationPresets} {syncActiveRide} {useMyLocation} />
 
 			<!-- Right: Active Ride Tracker OR Booking Form -->
 			<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">

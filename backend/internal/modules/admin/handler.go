@@ -86,6 +86,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 
 		r.Get("/visitors/stats", h.GetVisitorStats)
 		r.Get("/visitors/logs", h.GetVisitorLogs)
+		r.Get("/visitors/events", h.GetVisitorEvents)
 
 		r.Get("/bots/stats", h.GetBotMetrics)
 		r.Get("/bots/logs", h.GetBotLogs)

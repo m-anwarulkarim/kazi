@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, t, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -39,7 +39,7 @@
 
 	const planMeta: Record<string, { label: string; icon: typeof Crown; accent: string; badgeClass: string; ring: string; popular: boolean }> = {
 		MONTHLY: {
-			label: 'মাসিক',
+			label: 'Monthly',
 			icon: Star,
 			accent: 'from-[#072B1F] via-[#0B3D2C] to-[#062218]',
 			badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
@@ -47,7 +47,7 @@
 			popular: false
 		},
 		QUARTERLY: {
-			label: 'ত্রৈমাসিক',
+			label: 'Quarterly',
 			icon: Crown,
 			accent: 'from-amber-500 to-orange-600',
 			badgeClass: 'bg-amber-100 text-amber-700 border-amber-200',
@@ -55,7 +55,7 @@
 			popular: true
 		},
 		YEARLY: {
-			label: 'বার্ষিক',
+			label: 'Yearly',
 			icon: Sparkles,
 			accent: 'from-emerald-500 to-teal-600',
 			badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -107,13 +107,13 @@
 			const res = await api.post<VIPSubscription>('/payments/subscriptions/subscribe', { plan });
 			if (res.success && res.data) {
 				currentSub = res.data;
-				toast.success('কাজী প্রাইম সাবস্ক্রিপশন সফলভাবে সক্রিয় হয়েছে! 🎉');
+				toast.success(t('p4_toast_2e1f4ffc'));
 				await loadData();
 			} else {
-				toast.error(res.message || 'সাবস্ক্রিপশন ব্যর্থ হয়েছে');
+				toast.error(res.message || 'Subscription failed');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(t('p4_toast_d910c26b'));
 		} finally {
 			subscribing = null;
 		}
@@ -125,20 +125,20 @@
 			const res = await api.post('/payments/subscriptions/cancel', {});
 			if (res.success) {
 				currentSub = null;
-				toast.success('সাবস্ক্রিপশন সফলভাবে বাতিল হয়েছে');
+				toast.success(t('p4_toast_ad96e9e5'));
 				await loadData();
 			} else {
-				toast.error(res.message || 'বাতিল করা সম্ভব হয়নি');
+				toast.error(res.message || 'Could not cancel');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(t('p4_toast_d910c26b'));
 		} finally {
 			cancelling = false;
 		}
 	}
 
 	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString('bn-BD', {
+		return new Date(dateStr).toLocaleDateString(i18n.intlLocale, {
 			year: 'numeric',
 			month: 'long',
 			day: 'numeric'
@@ -147,9 +147,9 @@
 
 	function statusLabel(status: string): string {
 		switch (status) {
-			case 'ACTIVE': return 'সক্রিয়';
-			case 'CANCELLED': return 'বাতিল';
-			case 'EXPIRED': return 'মেয়াদোত্তীর্ণ';
+			case 'ACTIVE': return 'Active';
+			case 'CANCELLED': return 'Cancelled';
+			case 'EXPIRED': return 'Expired';
 			default: return status;
 		}
 	}
@@ -169,7 +169,7 @@
 </script>
 
 <svelte:head>
-	<title>কাজী প্রাইম | ফ্রি ডেলিভারি ও এক্সক্লুসিভ অফার</title>
+	<title>KAZI Prime | Free delivery & exclusive offers</title>
 </svelte:head>
 
 <div class="min-h-screen pb-20 space-y-8 bg-slate-50 dark:bg-[#0a0a1a] text-slate-900 dark:text-white transition-colors duration-200 relative overflow-hidden">
@@ -189,16 +189,16 @@
 			<div class="relative z-10 max-w-4xl mx-auto text-center space-y-6">
 				<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold backdrop-blur-md">
 					<Crown class="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-400" />
-					<span>কাজী প্রাইম মেম্বারশিপ</span>
+					<span>KAZI Prime Membership</span>
 				</div>
 
 				<h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
-					আনলিমিটেড <span class="text-[#00EB79] dark:text-amber-400">ফ্রি ডেলিভারি</span> ও<br />
-					এক্সক্লুসিভ সুবিধা উপভোগ করুন
+					Unlimited <span class="text-[#00EB79] dark:text-amber-400">free deliveries</span><br />
+					and enjoy exclusive perks
 				</h1>
 
 				<p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-					কাজী প্রাইম সাবস্ক্রাইব করে প্রতিটি ফুড ও টার্বো মার্ট অর্ডারে ডেলিভারি ফি বাঁচান, প্রায়োরিটি সাপোর্ট পান, এবং মেম্বার-অনলি ডিলসে এক্সক্লুসিভ অ্যাক্সেস নিন।
+					Subscribe to KAZI Prime to save delivery fees on every food & Turbo Mart order, get priority support, and unlock member-only deals.
 				</p>
 
 				<!-- Benefit Highlights -->
@@ -208,8 +208,8 @@
 							<Bike class="w-5 h-5" />
 						</div>
 						<div>
-							<h3 class="text-xs font-black text-slate-900 dark:text-white">ফ্রি ডেলিভারি</h3>
-							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">সব ফুড ও মার্ট অর্ডারে</p>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">free deliveries</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">On every food & mart order</p>
 						</div>
 					</div>
 
@@ -218,8 +218,8 @@
 							<Shield class="w-5 h-5" />
 						</div>
 						<div>
-							<h3 class="text-xs font-black text-slate-900 dark:text-white">প্রায়োরিটি সাপোর্ট</h3>
-							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">দ্রুত সমস্যা সমাধান</p>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">Priority Support</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Fast issue resolution</p>
 						</div>
 					</div>
 
@@ -228,8 +228,8 @@
 							<Gift class="w-5 h-5" />
 						</div>
 						<div>
-							<h3 class="text-xs font-black text-slate-900 dark:text-white">এক্সক্লুসিভ অফার</h3>
-							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">মেম্বার-অনলি ডিলস</p>
+							<h3 class="text-xs font-black text-slate-900 dark:text-white">Exclusive Offers</h3>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Member-only deals</p>
 						</div>
 					</div>
 				</div>
@@ -245,7 +245,7 @@
 			<section class="space-y-3">
 				<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<CheckCircle2 class="w-5 h-5 text-emerald-500" />
-					<span>আপনার বর্তমান সাবস্ক্রিপশন</span>
+					<span>Your Current Subscription</span>
 				</h2>
 
 				<Card class="rounded-3xl border border-emerald-200/80 dark:border-emerald-800/40 shadow-xs dark:shadow-none bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl overflow-hidden">
@@ -258,7 +258,7 @@
 									</div>
 									<div>
 										<h3 class="font-black text-lg text-slate-900 dark:text-white">
-											কাজী প্রাইম — {planMeta[currentSub.plan]?.label || currentSub.plan}
+											KAZI Prime — {planMeta[currentSub.plan]?.label || currentSub.plan}
 										</h3>
 										<Badge class="mt-1 {statusColor(currentSub.status)} text-[10px] font-bold border">
 											{statusLabel(currentSub.status)}
@@ -268,20 +268,20 @@
 
 								<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">মেয়াদ বাকি</p>
-										<p class="text-sm font-black text-slate-900 dark:text-white">{daysLeft} দিন</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Days Left</p>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{daysLeft} days</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">মেয়াদ শেষ</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Expires</p>
 										<p class="text-sm font-black text-slate-900 dark:text-white">{formatDate(currentSub.expires_at)}</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">ফ্রি ডেলিভারি বাকি</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Free Deliveries Left</p>
 										<p class="text-sm font-black text-emerald-600">{remainingDeliveries} / {currentSub.free_deliveries}</p>
 									</div>
 									<div class="space-y-0.5">
-										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">পরিশোধিত</p>
-										<p class="text-sm font-black text-slate-900 dark:text-white">৳{currentSub.price_paid}</p>
+										<p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Paid</p>
+										<p class="text-sm font-black text-slate-900 dark:text-white">{formatPrice(currentSub?.price_paid ?? 0)}</p>
 									</div>
 								</div>
 							</div>
@@ -295,10 +295,10 @@
 								>
 									{#if cancelling}
 										<Clock class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-										বাতিল হচ্ছে...
+										Cancelling...
 									{:else}
 										<XCircle class="w-3.5 h-3.5 mr-1.5" />
-										সাবস্ক্রিপশন বাতিল করুন
+										Cancel Subscription
 									{/if}
 								</Button>
 							</div>
@@ -315,9 +315,9 @@
 			<div class="text-center space-y-2">
 				<h2 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-2">
 					<Sparkles class="w-5 h-5 text-[#00EB79]" />
-					<span>প্ল্যান বেছে নিন</span>
+					<span>Choose a Plan</span>
 				</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার প্রয়োজন অনুযায়ী সবচেয়ে উপযুক্ত প্ল্যান সিলেক্ট করুন</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">Pick the plan that best fits your needs</p>
 			</div>
 
 			{#if loading}
@@ -339,7 +339,7 @@
 						<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs hover:shadow-lg dark:shadow-none transition-all overflow-hidden relative {meta.popular ? 'ring-2 ring-[#00EB79]/40 dark:ring-violet-400/50' : ''} {isCurrentPlan ? 'opacity-60 pointer-events-none' : ''}">
 							{#if meta.popular}
 								<div class="absolute top-0 left-0 right-0 bg-gradient-to-r {meta.accent} text-white text-center py-1.5 text-[10px] font-black uppercase tracking-wider">
-									সবচেয়ে জনপ্রিয়
+									Most Popular
 								</div>
 							{/if}
 
@@ -351,19 +351,19 @@
 										</div>
 										<div>
 											<h3 class="font-black text-lg text-slate-900 dark:text-white">{meta.label}</h3>
-											<p class="text-[10px] text-slate-500 dark:text-slate-400">{plan.duration_days} দিন মেয়াদ</p>
+											<p class="text-[10px] text-slate-500 dark:text-slate-400">{plan.duration_days} day validity</p>
 										</div>
 									</div>
 
 									<div class="space-y-1">
 										<div class="flex items-baseline gap-1">
-											<span class="text-3xl font-black text-slate-900 dark:text-white">৳{plan.price_bdt}</span>
+											<span class="text-3xl font-black text-slate-900 dark:text-white">{formatPrice(plan?.price_bdt ?? 0)}</span>
 											<span class="text-xs text-slate-400 dark:text-slate-500 font-semibold">/ {meta.label}</span>
 										</div>
 										{#if plan.plan === 'QUARTERLY'}
-											<p class="text-[10px] text-emerald-600 font-bold">মাসিক থেকে ১৭% সাশ্রয়!</p>
+											<p class="text-[10px] text-emerald-600 font-bold">17% savings vs monthly!</p>
 										{:else if plan.plan === 'YEARLY'}
-											<p class="text-[10px] text-emerald-600 font-bold">মাসিক থেকে ৩৭% সাশ্রয়!</p>
+											<p class="text-[10px] text-emerald-600 font-bold">37% savings vs monthly!</p>
 										{/if}
 									</div>
 
@@ -371,19 +371,19 @@
 									<ul class="space-y-2.5">
 										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span><strong class="font-bold">{plan.free_deliveries}</strong> ফ্রি ডেলিভারি</span>
+											<span><strong class="font-bold">{plan.free_deliveries}</strong> free deliveries</span>
 										</li>
 										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>প্রায়োরিটি কাস্টমার সাপোর্ট</span>
+											<span>Priority customer support</span>
 										</li>
 										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>এক্সক্লুসিভ মেম্বার-অনলি ডিলস</span>
+											<span>Exclusive member-only deals</span>
 										</li>
 										<li class="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
-											<span>ফ্ল্যাশ সেলে আর্লি অ্যাক্সেস</span>
+											<span>Early access to flash sales</span>
 										</li>
 									</ul>
 								</div>
@@ -392,7 +392,7 @@
 									{#if isCurrentPlan}
 										<Button disabled class="w-full rounded-xl text-xs font-bold h-11">
 											<CheckCircle2 class="w-4 h-4 mr-1.5" />
-											বর্তমান প্ল্যান
+											Current Plan
 										</Button>
 									{:else}
 										<Button
@@ -402,10 +402,10 @@
 										>
 											{#if subscribing === plan.plan}
 												<Clock class="w-4 h-4 mr-1.5 animate-spin" />
-												প্রক্রিয়াধীন...
+												Processing...
 											{:else}
 												<ArrowRight class="w-4 h-4 mr-1.5" />
-												সাবস্ক্রাইব করুন
+												Subscribe
 											{/if}
 										</Button>
 									{/if}
@@ -424,7 +424,7 @@
 			<section class="space-y-4">
 				<h2 class="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<History class="w-5 h-5 text-[#00EB79]" />
-					<span>সাবস্ক্রিপশন ইতিহাস</span>
+					<span>Subscription History</span>
 				</h2>
 
 				<Card class="rounded-3xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl shadow-xs dark:shadow-none overflow-hidden">
@@ -432,12 +432,12 @@
 						<table class="w-full text-left">
 							<thead>
 								<tr class="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.02]">
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">প্ল্যান</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">স্ট্যাটাস</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মূল্য</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">শুরু</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">মেয়াদ শেষ</th>
-									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">ডেলিভারি ব্যবহৃত</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Plan</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Price</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Start</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Expires</th>
+									<th class="px-5 py-3.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Deliveries Used</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -454,7 +454,7 @@
 												{statusLabel(sub.status)}
 											</Badge>
 										</td>
-										<td class="px-5 py-3.5 text-xs font-bold text-slate-900 dark:text-white">৳{sub.price_paid}</td>
+										<td class="px-5 py-3.5 text-xs font-bold text-slate-900 dark:text-white">{formatPrice(sub?.price_paid ?? 0)}</td>
 										<td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.starts_at)}</td>
 										<td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.expires_at)}</td>
 										<td class="px-5 py-3.5 text-xs font-bold text-slate-700 dark:text-slate-300">{sub.used_deliveries} / {sub.free_deliveries}</td>
@@ -473,25 +473,25 @@
 		<section class="rounded-3xl bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] p-8 sm:p-10 space-y-6 shadow-xs dark:shadow-none">
 			<h2 class="text-lg font-black text-slate-900 dark:text-white tracking-tight text-center flex items-center justify-center gap-2">
 				<Shield class="w-5 h-5 text-[#00EB79]" />
-				<span>প্রায়শই জিজ্ঞাসিত প্রশ্নাবলী</span>
+				<span>Frequently Asked Questions</span>
 			</h2>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
 				<div class="p-5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/[0.06] space-y-2">
-					<h3 class="text-xs font-black text-slate-900 dark:text-white">প্রাইম কখন থেকে সক্রিয় হবে?</h3>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">সাবস্ক্রাইব করার সাথে সাথেই প্রাইম সুবিধা সক্রিয় হয়ে যাবে এবং আপনি তৎক্ষণাৎ ফ্রি ডেলিভারি সুবিধা পাবেন।</p>
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">When does Prime become active?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Prime benefits activate as soon as you subscribe, and you can use free delivery immediately.</p>
 				</div>
 				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900 dark:text-white">বাতিল করলে টাকা ফেরত পাব?</h3>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">বাতিল করলে বাকি মেয়াদের জন্য প্রো-রেটেড রিফান্ড আপনার ওয়ালেটে জমা হবে।</p>
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">Will I get a refund if I cancel?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">If you cancel, a pro-rated refund for the remaining period is credited to your wallet.</p>
 				</div>
 				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900 dark:text-white">ফ্রি ডেলিভারি কি সব রেস্তোরাঁয় প্রযোজ্য?</h3>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">হ্যাঁ! প্ল্যাটফর্মের সকল রেস্তোরাঁ, টার্বো মার্ট ও গ্রোসারি স্টোরের অর্ডারে ফ্রি ডেলিভারি প্রযোজ্য।</p>
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">Is free delivery available at every restaurant?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Yes! Free delivery applies to orders from all platform restaurants, Turbo Mart and grocery stores.</p>
 				</div>
 				<div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800 border border-slate-200/60 space-y-2">
-					<h3 class="text-xs font-black text-slate-900 dark:text-white">অটো-রিনিউ কিভাবে কাজ করে?</h3>
-					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">মেয়াদ শেষ হলে স্বয়ংক্রিয়ভাবে নবায়ন হবে। যেকোনো সময় বাতিল করতে পারবেন।</p>
+					<h3 class="text-xs font-black text-slate-900 dark:text-white">How does auto-renewal work?</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Your plan renews automatically on expiry. You can cancel any time.</p>
 				</div>
 			</div>
 		</section>

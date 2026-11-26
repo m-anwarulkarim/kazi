@@ -35,6 +35,8 @@
 		Crosshair
 	} from 'lucide-svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import {
 		AREA_PRESETS,
 		isInsideBangladesh,
@@ -51,8 +53,11 @@
 		status: string;
 		business_name: string;
 		business_type: string;
+		country_code?: string;
 		store_phone?: string;
 		full_address?: string;
+		postal_code?: string;
+		state_code?: string;
 		latitude?: number;
 		longitude?: number;
 		logo_url?: string;
@@ -181,13 +186,34 @@
 		}, 400);
 	}
 
-	const DOC_TYPES = $derived([
-		{ key: 'trade_license', label: t('trade_license_copy'), mandatory: true },
-		{ key: 'nid_front', label: t('nid_front'), mandatory: true },
-		{ key: 'nid_back', label: t('nid_back'), mandatory: true },
-		{ key: 'tin_cert', label: t('tin_certificate'), mandatory: false },
-		{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
-	]);
+	const DOC_TYPES = $derived.by(() => {
+		const c = form.country_code || country.code || 'BD';
+		if (c === 'GB') {
+			return [
+				{ key: 'trade_license', label: 'Company / Food Business Registration (UK)', mandatory: true },
+				{ key: 'nid_front', label: 'Director ID / Passport (Front)', mandatory: true },
+				{ key: 'nid_back', label: 'Director ID / Driving Licence (Back)', mandatory: true },
+				{ key: 'tin_cert', label: 'UTR / HMRC VAT Certificate', mandatory: false },
+				{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
+			];
+		}
+		if (c === 'US') {
+			return [
+				{ key: 'trade_license', label: 'Business License / Health Permit (US)', mandatory: true },
+				{ key: 'nid_front', label: "Owner Driver's License / State ID (Front)", mandatory: true },
+				{ key: 'nid_back', label: "Owner Driver's License / State ID (Back)", mandatory: true },
+				{ key: 'tin_cert', label: 'IRS EIN Confirmation Letter (CP 575)', mandatory: false },
+				{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
+			];
+		}
+		return [
+			{ key: 'trade_license', label: t('trade_license_copy'), mandatory: true },
+			{ key: 'nid_front', label: t('nid_front'), mandatory: true },
+			{ key: 'nid_back', label: t('nid_back'), mandatory: true },
+			{ key: 'tin_cert', label: t('tin_certificate'), mandatory: false },
+			{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
+		];
+	});
 
 	const docUrl = (key: string): string | undefined => application?.documents?.[key] || undefined;
 	const requiredDocs = $derived(DOC_TYPES.filter((d) => d.mandatory));
@@ -219,8 +245,11 @@
 	let form = $state({
 		business_name: '',
 		business_type: 'restaurant',
+		country_code: country.code || 'BD',
 		store_phone: '',
 		full_address: '',
+		postal_code: '',
+		state_code: '',
 		latitude: null as number | null,
 		longitude: null as number | null,
 		logo_url: '',
@@ -235,6 +264,16 @@
 		mfs_number: ''
 	});
 
+	function formatStorePhone(raw: string, cCode: string): string | null {
+		const byCountry = normalizePhoneForCountry(raw, cCode);
+		if (byCountry) {
+			return byCountry.startsWith('+') ? byCountry : `+88${byCountry}`;
+		}
+		const fallback = normalizePhone(raw);
+		if (!fallback) return null;
+		return fallback.startsWith('+') ? fallback : `+88${fallback}`;
+	}
+
 	// ── Step validation — only validates the CURRENT step before advancing ──
 	function validateStep(step: number): boolean {
 		const errors: typeof fieldErrors = {};
@@ -243,9 +282,9 @@
 			if (!form.business_name.trim()) {
 				errors.business_name = t('enter_business_name');
 			}
-			const cleanPhone = normalizeBdPhone(form.store_phone);
+			const cleanPhone = formatStorePhone(form.store_phone, form.country_code);
 			if (!cleanPhone) {
-				errors.store_phone = t('enter_a_valid_bangladeshi_mobile_number_01xxxxxxxx');
+				errors.store_phone = t('enter_a_valid_mobile_number_for_your_country');
 			}
 		}
 
@@ -443,8 +482,11 @@
 		if (application) {
 			form.business_name = application.business_name || '';
 			form.business_type = application.business_type || 'restaurant';
+			form.country_code = application.country_code || country.code || 'BD';
 			form.store_phone = application.store_phone || '';
 			form.full_address = application.full_address || '';
+			form.postal_code = application.postal_code || '';
+			form.state_code = application.state_code || '';
 			form.latitude = application.latitude ?? null;
 			form.longitude = application.longitude ?? null;
 			form.logo_url = application.logo_url || '';
@@ -490,7 +532,7 @@
 		const allErrors: typeof fieldErrors = {};
 
 		if (!form.business_name.trim()) allErrors.business_name = t('enter_business_name');
-		const cleanPhone = normalizeBdPhone(form.store_phone);
+		const cleanPhone = formatStorePhone(form.store_phone, form.country_code);
 		if (!cleanPhone) allErrors.store_phone = t('enter_a_valid_mobile_number');
 		if (!form.full_address.trim()) allErrors.full_address = t('enter_store_address');
 		if (form.latitude === null || form.longitude === null || !isInsideBangladesh(form.latitude, form.longitude)) {
@@ -536,8 +578,10 @@
 		try {
 			const payload = {
 				...form,
-				store_phone: cleanPhone ? `+88${cleanPhone}` : form.store_phone.trim(),
-				full_address: form.full_address.trim()
+				store_phone: cleanPhone || form.store_phone.trim(),
+				full_address: form.full_address.trim(),
+				postal_code: form.postal_code.trim(),
+				state_code: form.state_code.trim()
 			};
 			const res = await api.post<MerchantApp>('/restaurants/onboarding', payload);
 			if (res.success && res.data) {
@@ -916,6 +960,22 @@
 					<!-- ── Step 1: Business Info ── -->
 					<div class="space-y-5">
 						<div>
+							<label for="merchant-country" class="block text-xs font-bold text-slate-700 mb-1.5">
+								{i18n.isBangla ? 'ব্যবসার দেশ ও মুদ্রা' : 'Operating Country & Market'}
+							</label>
+							<select
+								id="merchant-country"
+								bind:value={form.country_code}
+								onchange={() => country.select(form.country_code)}
+								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none bg-white"
+							>
+								<option value="BD">BD · Bangladesh (BDT · ৳)</option>
+								<option value="GB">UK · United Kingdom (GBP · £)</option>
+								<option value="US">US · United States (USD · $)</option>
+							</select>
+						</div>
+
+						<div>
 							<label for="merchant-biz-name" class="block text-xs font-bold text-slate-700 mb-1.5">
 								{t('business_name_102')}
 							</label>
@@ -924,7 +984,7 @@
 								type="text"
 								bind:value={form.business_name}
 								oninput={() => (fieldErrors = { ...fieldErrors, business_name: undefined })}
-								placeholder={t('eg_kacchi_bhai_dhanmondi')}
+								placeholder={form.country_code === 'GB' ? 'e.g. Soho Burger Kitchen London' : form.country_code === 'US' ? 'e.g. Brooklyn Tacos NYC' : t('eg_kacchi_bhai_dhanmondi')}
 								class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none {fieldErrors.business_name ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
 							/>
 							{#if fieldErrors.business_name}
@@ -958,14 +1018,20 @@
 									type="tel"
 									bind:value={form.store_phone}
 									oninput={() => { fieldErrors = { ...fieldErrors, store_phone: undefined }; checkAvailabilityLive(); }}
-									placeholder="01XXXXXXXXX"
+									placeholder={form.country_code === 'GB' ? '+44 7123 456789' : form.country_code === 'US' ? '+1 (202) 555-0123' : '01XXXXXXXXX'}
 									class="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-mono {fieldErrors.store_phone ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
 								/>
 							</div>
 							{#if fieldErrors.store_phone}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.store_phone}</p>
 							{:else}
-								<p class="text-[10px] text-slate-500 mt-1">{t('11digit_bangladeshi_mobile_number_eg_017xxxxxxxx')}</p>
+								<p class="text-[10px] text-slate-500 mt-1">
+									{form.country_code === 'GB'
+										? 'UK mobile or business number (e.g. 07123456789 or +447123456789)'
+										: form.country_code === 'US'
+											? 'US phone number (e.g. (202) 555-0123 or +12025550123)'
+											: t('11digit_bangladeshi_mobile_number_eg_017xxxxxxxx')}
+								</p>
 							{/if}
 						</div>
 					</div>
@@ -1029,6 +1095,37 @@
 							{/if}
 						</div>
 
+						{#if form.country_code === 'GB' || form.country_code === 'US'}
+							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+								<div>
+									<label for="merchant-postal-code" class="block text-xs font-bold text-slate-700 mb-1.5">
+										{form.country_code === 'GB' ? 'Postcode' : 'ZIP Code'}
+									</label>
+									<input
+										id="merchant-postal-code"
+										type="text"
+										bind:value={form.postal_code}
+										placeholder={form.country_code === 'GB' ? 'SW1A 1AA' : '10001'}
+										class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono"
+									/>
+								</div>
+								{#if form.country_code === 'US'}
+									<div>
+										<label for="merchant-state-code" class="block text-xs font-bold text-slate-700 mb-1.5">
+											State
+										</label>
+										<input
+											id="merchant-state-code"
+											type="text"
+											bind:value={form.state_code}
+											placeholder="NY"
+											class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white uppercase"
+										/>
+									</div>
+								{/if}
+							</div>
+						{/if}
+
 						<div class="space-y-2">
 							<span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{t('quick_select_popular_area')}</span>
 							<div class="flex flex-wrap gap-1.5">
@@ -1072,14 +1169,14 @@
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
 								<label for="form-trade-license" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{t('trade_license_number')}
+									{form.country_code === 'GB' ? 'Company / Food Registration No.' : form.country_code === 'US' ? 'Business License / Health Permit No.' : t('trade_license_number')}
 								</label>
 								<input
 									id="form-trade-license"
 									type="text"
 									bind:value={form.trade_license}
 									oninput={() => { fieldErrors = { ...fieldErrors, trade_license: undefined }; checkAvailabilityLive(); }}
-									placeholder="TRAD/DNCC/12345/2026"
+									placeholder={form.country_code === 'GB' ? 'UK-CO-12345678' : form.country_code === 'US' ? 'NYC-FD-987654' : 'TRAD/DNCC/12345/2026'}
 									class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white {fieldErrors.trade_license ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'}"
 								/>
 								{#if fieldErrors.trade_license}
@@ -1088,26 +1185,26 @@
 							</div>
 							<div>
 								<label for="form-tin-number" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{t('tin_number')}
+									{form.country_code === 'GB' ? 'UTR / VAT Number' : form.country_code === 'US' ? 'EIN (Federal Tax ID)' : t('tin_number')}
 								</label>
 								<input
 									id="form-tin-number"
 									type="text"
 									bind:value={form.tin_number}
-									placeholder="123456789012"
+									placeholder={form.country_code === 'GB' ? 'GB123456789' : form.country_code === 'US' ? '12-3456789' : '123456789012'}
 									class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white"
 								/>
 							</div>
 							<div class="sm:col-span-2">
 								<label for="form-nid-number" class="block text-xs font-bold text-slate-700 mb-1.5">
-									{t('owner_nid_number')}
+									{form.country_code === 'GB' ? 'Owner Passport / Driving Licence No.' : form.country_code === 'US' ? "Owner Driver's License / State ID No." : t('owner_nid_number')}
 								</label>
 								<input
 									id="form-nid-number"
 									type="text"
 									bind:value={form.nid_number}
 									oninput={() => { fieldErrors = { ...fieldErrors, nid_number: undefined }; checkAvailabilityLive(); }}
-									placeholder={t('10_or_17_digit_nid_number')}
+									placeholder={form.country_code === 'GB' ? 'Passport / Licence ID' : form.country_code === 'US' ? 'State ID / DL Number' : t('10_or_17_digit_nid_number')}
 									class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white {fieldErrors.nid_number ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'}"
 								/>
 								{#if fieldErrors.nid_number}

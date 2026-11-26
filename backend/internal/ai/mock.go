@@ -32,7 +32,7 @@ func (m *MockProvider) Chat(ctx context.Context, req ChatRequest) (*ChatResponse
 		}
 	}
 
-	reply := fmt.Sprintf("কাজী AI (Mock Mode): আপনার বার্তা পেয়েছি — \"%s\"। আমি সাহায্য করার জন্য প্রস্তুত।", userMsg)
+	reply := fmt.Sprintf("কাজী AI (Mock Mode): আপনার বার্তা পেয়েছি — \"%s\"। আমি Help করার জন্য প্রস্তুত।", userMsg)
 	if strings.Contains(strings.ToLower(userMsg), "hello") || strings.Contains(strings.ToLower(userMsg), "hi") {
 		reply = "Hello! I am KAZI AI Assistant. How can I help you today?"
 	}

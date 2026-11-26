@@ -490,7 +490,7 @@ func (s *AIService) toolApplyCoupon(ctx context.Context, state *AgentState, args
 	orderAmountPaisa := int64(orderAmount * 100)
 	if coupon.MinOrderAmount != nil && orderAmountPaisa < *coupon.MinOrderAmount {
 		minBDT := float64(*coupon.MinOrderAmount) / 100
-		return aicore.ToolResult{Name: "apply_coupon", Error: fmt.Sprintf("Minimum order amount is ৳%.0f", minBDT)}, nil
+		return aicore.ToolResult{Name: "apply_coupon", Error: fmt.Sprintf("Minimum order amount is %.0f", minBDT)}, nil
 	}
 
 	var discountPaisa int64
@@ -524,7 +524,7 @@ func (s *AIService) toolApplyCoupon(ctx context.Context, state *AgentState, args
 
 func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
 	if s.hasPendingCartPreview(ctx, userID) {
-		reply := "ঠিক আছে, অর্ডার বাতিল করলাম। অন্য কিছু অর্ডার করতে চাইলে বলুন!"
+		reply := "ঠিক আছে, order Cancelled করলাম। অন্য something order করতে চাইলে বলুন!"
 		if lang == "en" {
 			reply = "OK, cancelled the order. Tell me if you want to order something else!"
 		}
@@ -538,14 +538,14 @@ func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, ms
 		WHERE user_id = ? AND status IN ('pending', 'confirmed')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderID, &orderNumber, &status); err != nil {
-		reply := "আপনার কোনো বাতিলযোগ্য অর্ডার নেই।"
+		reply := "your কোনো Cancelledযোগ্য order নেই।"
 		if lang == "en" {
 			reply = "You don't have any orders that can be cancelled."
 		}
 		return intentResult{intent: "cancel", reply: reply}
 	}
 
-	reply := fmt.Sprintf("আপনার সর্বশেষ অর্ডার %s (স্ট্যাটাস: %s) বাতিল করবো?\n\n\"হ্যাঁ বাতিল করো\" বলুন কনফার্ম করতে।", orderNumber, status)
+	reply := fmt.Sprintf("your সর্বশেষ order %s (status: %s) Cancelled করবো?\n\n\"হ্যাঁ Cancelled করো\" বলুন confirm করতে।", orderNumber, status)
 	if lang == "en" {
 		reply = fmt.Sprintf("Cancel your latest order %s (status: %s)?\n\nSay \"yes cancel it\" to confirm.", orderNumber, status)
 	}
@@ -560,7 +560,7 @@ func (s *AIService) handleRefundIntent(ctx context.Context, userID uuid.UUID, la
 		WHERE user_id = ? AND status IN ('delivered', 'cancelled')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderNumber, &totalAmount); err != nil {
-		reply := "রিফান্ডযোগ্য কোনো অর্ডার পাওয়া যায়নি।"
+		reply := "refundযোগ্য কোনো Order not found।"
 		if lang == "en" {
 			reply = "No refund-eligible orders found."
 		}
@@ -568,9 +568,9 @@ func (s *AIService) handleRefundIntent(ctx context.Context, userID uuid.UUID, la
 	}
 
 	totalBDT := float64(totalAmount) / 100
-	reply := fmt.Sprintf("আপনার অর্ডার %s (৳%.0f) এর জন্য রিফান্ড রিকোয়েস্ট করবেন?\n\nরিফান্ডের কারণ বলুন, যেমন: \"খাবার পাইনি\" বা \"ভুল আইটেম এসেছে\"।", orderNumber, totalBDT)
+	reply := fmt.Sprintf("your order %s (%.0f) এর for refund রিকোয়েস্ট করবেন?\n\nrefundের কারণ বলুন, যেমন: \"food পাইনি\" or \"ভুল আইটেম এসেছে\"।", orderNumber, totalBDT)
 	if lang == "en" {
-		reply = fmt.Sprintf("Request a refund for order %s (৳%.0f)?\n\nPlease tell me the reason, e.g. \"food not received\" or \"wrong items delivered\".", orderNumber, totalBDT)
+		reply = fmt.Sprintf("Request a refund for order %s (%.0f)?\n\nPlease tell me the reason, e.g. \"food not received\" or \"wrong items delivered\".", orderNumber, totalBDT)
 	}
 	return intentResult{intent: "refund", reply: reply}
 }
@@ -589,7 +589,7 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&addrs)
 
 	if len(addrs) == 0 {
-		reply := "আপনার কোনো সেভ করা ঠিকানা নেই। নতুন ঠিকানা যোগ করতে চাইলে বলুন — যেমন: \"ঠিকানা যোগ করো: বাসা ১২, রোড ৫, ধানমন্ডি\"।"
+		reply := "your কোনো সেভ করা address নেই। new address যোগ করতে চাইলে বলুন — যেমন: \"address যোগ করো: orসা ১২, রোড ৫, ধানমন্ডি\"।"
 		if lang == "en" {
 			reply = "You don't have any saved addresses. To add one, say something like: \"Add address: House 12, Road 5, Dhanmondi\"."
 		}
@@ -600,7 +600,7 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	if lang == "en" {
 		sb.WriteString("Your saved addresses:\n\n")
 	} else {
-		sb.WriteString("আপনার সেভ করা ঠিকানাগুলো:\n\n")
+		sb.WriteString("your সেভ করা addressগুলো:\n\n")
 	}
 	for i, a := range addrs {
 		lbl := a.Label
@@ -612,14 +612,14 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	if lang == "en" {
 		sb.WriteString("\nSay \"change address\" or \"add new address\" to update.")
 	} else {
-		sb.WriteString("\n\"ঠিকানা চেঞ্জ করো\" বা \"নতুন ঠিকানা যোগ করো\" বলুন পরিবর্তন করতে।")
+		sb.WriteString("\n\"address চেঞ্জ করো\" or \"new address যোগ করো\" বলুন পরিবর্তন করতে।")
 	}
 	return intentResult{intent: "address", reply: sb.String()}
 }
 
 func (s *AIService) handleSupportIntent(ctx context.Context, userID uuid.UUID, lang string) intentResult {
-	reply := "আপনার সমস্যাটি সংক্ষেপে বলুন — আমি সাপোর্ট টিকেট তৈরি করে দেবো।\n\n" +
-		"যেমন: \"পেমেন্টে সমস্যা হচ্ছে\" বা \"রাইডার আসেনি\"।"
+	reply := "your problem সংক্ষেপে বলুন — আমি সাপোর্ট tickets তৈরি করে দেবো।\n\n" +
+		"যেমন: \"পেমেন্টে problem হচ্ছে\" or \"rider আসেনি\"।"
 	if lang == "en" {
 		reply = "Please briefly describe your issue — I'll create a support ticket for you.\n\n" +
 			"For example: \"Payment issue\" or \"Driver didn't arrive\"."
@@ -643,7 +643,7 @@ func (s *AIService) handleReorderIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&orders)
 
 	if len(orders) == 0 {
-		reply := "আগের কোনো ডেলিভার হওয়া অর্ডার পাওয়া যায়নি।"
+		reply := "আগের কোনো ডেলিভার হওয়া Order not found।"
 		if lang == "en" {
 			reply = "No previous delivered orders found to reorder."
 		}
@@ -654,16 +654,16 @@ func (s *AIService) handleReorderIntent(ctx context.Context, userID uuid.UUID, l
 	if lang == "en" {
 		sb.WriteString("Your recent delivered orders:\n\n")
 	} else {
-		sb.WriteString("আপনার সাম্প্রতিক ডেলিভার হওয়া অর্ডার:\n\n")
+		sb.WriteString("your recent ডেলিভার হওয়া order:\n\n")
 	}
 	for i, o := range orders {
 		totalBDT := float64(o.TotalAmount) / 100
-		sb.WriteString(fmt.Sprintf("%d. **%s** — %s (৳%.0f)\n", i+1, o.OrderNumber, o.MerchantName, totalBDT))
+		sb.WriteString(fmt.Sprintf("%d. **%s** — %s (%.0f)\n", i+1, o.OrderNumber, o.MerchantName, totalBDT))
 	}
 	if lang == "en" {
 		sb.WriteString("\nTell me which one to reorder!")
 	} else {
-		sb.WriteString("\nকোনটা আবার অর্ডার করবেন বলুন!")
+		sb.WriteString("\nকোনটা আorর order করবেন বলুন!")
 	}
 	return intentResult{intent: "reorder", reply: sb.String()}
 }
@@ -673,7 +673,7 @@ func (s *AIService) handleProfileIntent(ctx context.Context, userID uuid.UUID, l
 	if err := s.db.WithContext(ctx).Raw(
 		"SELECT full_name, COALESCE(email, '') as email, COALESCE(locale, 'bn') as locale FROM users WHERE id = ?", userID,
 	).Row().Scan(&fullName, &email, &locale); err != nil {
-		reply := "প্রোফাইল তথ্য পাওয়া যায়নি।"
+		reply := "profile data not found।"
 		if lang == "en" {
 			reply = "Could not fetch profile information."
 		}
@@ -689,7 +689,7 @@ func (s *AIService) handleProfileIntent(ctx context.Context, userID uuid.UUID, l
 		}
 	}
 
-	reply := fmt.Sprintf("আপনার প্রোফাইল:\n\n👤 নাম: %s\n📧 ইমেইল: %s\n🌐 ভাষা: %s\n\nকী পরিবর্তন করতে চান বলুন — যেমন: \"নাম চেঞ্জ করো\" বা \"ইমেইল আপডেট করো\"।", fullName, emailDisplay, locale)
+	reply := fmt.Sprintf("your profile:\n\n👤 name: %s\n📧 ইমেইল: %s\n🌐 ভাষা: %s\n\nকী পরিবর্তন করতে চান বলুন — যেমন: \"name চেঞ্জ করো\" or \"ইমেইল update করো\"।", fullName, emailDisplay, locale)
 	if lang == "en" {
 		reply = fmt.Sprintf("Your profile:\n\n👤 Name: %s\n📧 Email: %s\n🌐 Language: %s\n\nTell me what to change — e.g. \"Change name\" or \"Update email\".", fullName, emailDisplay, locale)
 	}

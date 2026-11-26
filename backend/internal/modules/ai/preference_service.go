@@ -157,7 +157,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			return "No preference data available yet."
 		}
-		return "এখনো পছন্দের তথ্য পাওয়া যায়নি।"
+		return "এখনো pickের data not found।"
 	}
 
 	var items []string
@@ -180,7 +180,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			parts = append(parts, "Favorite items: "+strings.Join(top, ", "))
 		} else {
-			parts = append(parts, "পছন্দের খাবার: "+strings.Join(top, ", "))
+			parts = append(parts, "pickের food: "+strings.Join(top, ", "))
 		}
 	}
 
@@ -195,7 +195,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			parts = append(parts, "Favorite restaurants: "+strings.Join(names, ", "))
 		} else {
-			parts = append(parts, "পছন্দের রেস্তোরাঁ: "+strings.Join(names, ", "))
+			parts = append(parts, "pickের restaurant: "+strings.Join(names, ", "))
 		}
 	}
 
@@ -205,7 +205,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			parts = append(parts, fmt.Sprintf("Typical order range: ৳%d–৳%d", minBDT, maxBDT))
 		} else {
-			parts = append(parts, fmt.Sprintf("সাধারণ অর্ডার রেঞ্জ: ৳%d–৳%d", minBDT, maxBDT))
+			parts = append(parts, fmt.Sprintf("সাধারণ order রেঞ্জ: ৳%d–৳%d", minBDT, maxBDT))
 		}
 	}
 
@@ -213,7 +213,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			return "New user — no order history to analyze yet."
 		}
-		return "নতুন ইউজার — এখনো অর্ডার হিস্টোরি নেই।"
+		return "new ইউজার — এখনো order হিস্টোরি নেই।"
 	}
 
 	return strings.Join(parts, ". ") + "."

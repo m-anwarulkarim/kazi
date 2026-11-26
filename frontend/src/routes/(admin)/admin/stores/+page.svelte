@@ -415,19 +415,19 @@
 
     const trimmedName = formBusinessName.trim();
     if (!trimmedName) {
-      toast.error("স্টোরের নাম আবশ্যক");
+      toast.error(t('p4_toast_03745256'));
       return;
     }
 
     const commission = Number(formCommissionRate);
     if (!Number.isFinite(commission) || commission < 0 || commission > 100) {
-      toast.error("কমিশন হার ০% থেকে ১০০% এর মধ্যে হতে হবে");
+      toast.error(t('p4_toast_85d03a29'));
       return;
     }
 
     const prepTime = Math.round(Number(formPrepTimeAvg));
     if (!Number.isFinite(prepTime) || prepTime < 1 || prepTime > 360) {
-      toast.error("প্রস্তুতির সময় ১ থেকে ৩৬০ মিনিটের মধ্যে দিন");
+      toast.error(t('p4_toast_c6f10f5a'));
       return;
     }
 

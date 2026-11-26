@@ -2,9 +2,31 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { ShieldAlert, ShieldBan, RefreshCw, Plus, SlidersHorizontal } from 'lucide-svelte';
+	import { ShieldAlert, ShieldBan, RefreshCw, Plus, SlidersHorizontal, Volume2, VolumeX, TrendingUp } from 'lucide-svelte';
 
-	let { isBn, loading, refreshing, scoring, openCount, loadAlerts, openManualModal } = $props();
+	let {
+		isBn,
+		loading,
+		refreshing,
+		scoring,
+		openCount,
+		audioEnabled = false,
+		lossPrevented = 0,
+		loadAlerts,
+		openManualModal,
+		toggleAudio = () => {}
+	}: {
+		isBn: boolean;
+		loading: boolean;
+		refreshing: boolean;
+		scoring: boolean;
+		openCount: number;
+		audioEnabled?: boolean;
+		lossPrevented?: number;
+		loadAlerts: (showToast?: boolean) => Promise<void>;
+		openManualModal: () => void;
+		toggleAudio?: () => void;
+	} = $props();
 </script>
 
 <div
@@ -27,6 +49,14 @@
 					>
 						{openCount} {t('open_alerts')}
 					</Badge>
+					{#if lossPrevented > 0}
+						<Badge
+							class="bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/80 text-[11px] font-bold inline-flex items-center gap-1"
+						>
+							<TrendingUp class="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+							<span>{isBn ? `৳${lossPrevented.toLocaleString()} ক্ষতি প্রতিরোধ` : `৳${lossPrevented.toLocaleString()} Saved`}</span>
+						</Badge>
+					{/if}
 				</div>
 				<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
 					{t('realtime_monitoring_and_risk_scoring_for_highvalue')}
@@ -50,6 +80,22 @@
 				<ShieldBan class="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
 				<span>{t('ip_blocklist')}</span>
 			</a>
+
+			<!-- Audible Notification Toggle Button -->
+			<Button
+				type="button"
+				variant="outline"
+				onclick={toggleAudio}
+				title={audioEnabled ? (isBn ? 'অডিও অ্যালার্ট বন্ধ করুন' : 'Mute audio alerts') : (isBn ? 'উচ্চ ঝুঁকিপূর্ণ অ্যালার্টে শব্দ বাজান' : 'Enable audio alerts for high risk')}
+				class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer {audioEnabled ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300' : ''}"
+			>
+				{#if audioEnabled}
+					<Volume2 class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+				{:else}
+					<VolumeX class="w-3.5 h-3.5 text-slate-400" />
+				{/if}
+				<span class="ml-1.5 hidden sm:inline">{isBn ? (audioEnabled ? 'শব্দ সক্রিয়' : 'শব্দ নিঃশব্দ') : (audioEnabled ? 'Audio On' : 'Muted')}</span>
+			</Button>
 
 			<Button
 				type="button"

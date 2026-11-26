@@ -37,7 +37,7 @@
 				customers = res.data;
 			}
 		} catch (err) {
-			toast.error('কাস্টমার ডাটা লোড ব্যর্থ হয়েছে');
+			toast.error(t('p4_toast_d1e85df8'));
 		} finally {
 			loading = false;
 		}

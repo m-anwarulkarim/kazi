@@ -1,21 +1,22 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
+	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
 	import {
 		ArrowLeft,
 		Users,
-		Copy,
 		Gift,
 		Loader2,
 		CheckCircle,
 		Clock,
-		Share2,
 		Sparkles
 	} from 'lucide-svelte';
 
@@ -36,10 +37,8 @@
 
 	let referrals = $state<Referral[]>([]);
 	let stats = $state<ReferralStats | null>(null);
-	let myCode = $state('');
 	let applyCode = $state('');
 	let loading = $state(true);
-	let generating = $state(false);
 	let applying = $state(false);
 
 	async function loadData() {
@@ -52,7 +51,6 @@
 			if (refRes?.success && refRes.data) {
 				const data = refRes.data as any;
 				referrals = data.referrals ?? data ?? [];
-				if (referrals.length > 0) myCode = referrals[0].code;
 			}
 			if (statsRes?.success && statsRes.data) stats = statsRes.data;
 		} catch {
@@ -62,50 +60,29 @@
 		}
 	}
 
-	async function generateCode() {
-		generating = true;
-		try {
-			const res = await api.post<Referral>('/referrals/generate', {});
-			if (res.success && res.data) {
-				myCode = res.data.code;
-				toast.success('রেফারেল কোড তৈরি হয়েছে!');
-				await loadData();
-			}
-		} catch {
-			toast.error('কোড তৈরি করতে সমস্যা');
-		} finally {
-			generating = false;
-		}
-	}
-
 	async function handleApply() {
 		if (!applyCode.trim()) {
-			toast.error('রেফারেল কোড লিখুন');
+			toast.error(t('p4_toast_58acd10e'));
 			return;
 		}
 		applying = true;
 		try {
 			const res = await api.post('/referrals/apply', { code: applyCode.trim() });
 			if (res.success) {
-				toast.success('রেফারেল কোড সফলভাবে ব্যবহার হয়েছে!');
+				toast.success(t('p4_toast_68323af2'));
 				applyCode = '';
 			} else {
 				toast.error(res.error || 'কোড ব্যবহার করা যায়নি');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগে ত্রুটি');
+			toast.error(t('p4_toast_e2b56036'));
 		} finally {
 			applying = false;
 		}
 	}
 
-	function copyCode() {
-		navigator.clipboard.writeText(myCode);
-		toast.success('কোড কপি হয়েছে!');
-	}
-
 	function formatDate(iso: string): string {
-		return new Date(iso).toLocaleDateString('bn-BD', { month: 'short', day: 'numeric', year: 'numeric' });
+		return new Date(iso).toLocaleDateString(i18n.intlLocale, { month: 'short', day: 'numeric', year: 'numeric' });
 	}
 
 	onMount(() => {
@@ -143,29 +120,7 @@
 			</Card>
 		{:else}
 			<!-- My Code -->
-			<Card class="rounded-2xl border-0 shadow-lg bg-gradient-to-br from-indigo-500 to-purple-600 text-white overflow-hidden relative">
-				<div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-8 translate-x-8"></div>
-				<CardContent class="p-6 space-y-4">
-					<div class="flex items-center gap-2">
-						<Share2 class="w-5 h-5" />
-						<span class="text-sm font-medium opacity-90">আপনার রেফারেল কোড</span>
-					</div>
-					{#if myCode}
-						<div class="flex items-center gap-2">
-							<span class="text-2xl font-black tracking-widest">{myCode}</span>
-							<button onclick={copyCode} class="p-2 rounded-lg bg-white/20 hover:bg-white/30 transition">
-								<Copy class="w-4 h-4" />
-							</button>
-						</div>
-						<p class="text-xs opacity-75">বন্ধুদের সাথে শেয়ার করুন — প্রতি রেফারেলে ১০০ পয়েন্ট!</p>
-					{:else}
-						<Button onclick={generateCode} disabled={generating} class="bg-white/20 hover:bg-white/30 text-white rounded-xl">
-							{#if generating}<Loader2 class="w-4 h-4 animate-spin mr-1" />{/if}
-							কোড তৈরি করুন
-						</Button>
-					{/if}
-				</CardContent>
-			</Card>
+			<InviteWidget role="customer" />
 
 			<!-- Stats -->
 			{#if stats}

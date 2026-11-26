@@ -20,6 +20,7 @@
 		ShoppingBag,
 		Printer,
 		Receipt,
+		FileText,
 		Search,
 		X,
 		WifiOff,
@@ -322,6 +323,9 @@
 										<button type="button" onclick={() => printReceipt(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)} title={t('print_receipt')}>
 											<Receipt class="w-3.5 h-3.5" />
 										</button>
+										<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 cursor-pointer" aria-label={tr(`View invoice ${ord.order_number}`, `ইনভয়েস দেখুন ${ord.order_number}`)} title={t('view_invoice')}>
+											<FileText class="w-3.5 h-3.5" />
+										</a>
 										<OrderActionButtons order={ord} actions={actions} size="sm" />
 									</div>
 								</td>
@@ -363,6 +367,7 @@
 							<div class="flex items-center gap-1.5">
 								<button type="button" onclick={() => printKot(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)}><Printer class="w-4 h-4" /></button>
 								<button type="button" onclick={() => printReceipt(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)}><Receipt class="w-4 h-4" /></button>
+								<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-emerald-600 cursor-pointer" aria-label={tr(`View invoice ${ord.order_number}`, `ইনভয়েস দেখুন ${ord.order_number}`)} title={t('view_invoice')}><FileText class="w-4 h-4" /></a>
 								<button type="button" onclick={() => toggleExpand(ord.id)} aria-expanded={isExpanded} class="px-3 min-h-10 text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
 									{isExpanded ? t('less') : t('details')}
 								</button>

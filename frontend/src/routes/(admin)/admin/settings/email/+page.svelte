@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import {
@@ -103,7 +104,7 @@
 				isConfigured = d.is_configured;
 			}
 		} catch {
-			toast.error('SMTP ইমেইল সেটিংস লোড করা যায়নি');
+			toast.error(t('p4_toast_e25e7dbf'));
 		} finally {
 			loading = false;
 		}
@@ -112,7 +113,7 @@
 	async function saveSettings(e?: Event) {
 		if (e) e.preventDefault();
 		if (enabled && !host.trim()) {
-			toast.error('SMTP Host অবশ্যই দিতে হবে');
+			toast.error(t('p4_toast_3561c5a9'));
 			return;
 		}
 		try {
@@ -131,17 +132,17 @@
 				send_status_updates: sendStatusUpdates
 			});
 			if (res.success) {
-				toast.success('SMTP ইমেইল কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে!');
+				toast.success(t('p4_toast_5db291a9'));
 				if (password.trim()) {
 					hasSavedPassword = true;
 					password = '';
 				}
 				isConfigured = enabled && host.trim().length > 0;
 			} else {
-				toast.error(res.message || 'সেটিংস সেভ করতে সমস্যা হয়েছে');
+				toast.error(res.message || 'Problem saving settings');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || 'সার্ভার ত্রুটি');
+			toast.error(err?.message || 'Server error');
 		} finally {
 			saving = false;
 		}
@@ -149,7 +150,7 @@
 
 	async function sendTestEmail() {
 		if (!testEmailTo.trim() || !testEmailTo.includes('@')) {
-			toast.error('সঠিক ইমেইল ঠিকানা লিখুন');
+			toast.error(t('p4_toast_8ea6f01a'));
 			return;
 		}
 		try {
@@ -158,7 +159,7 @@
 			const res = await api.post('/admin/email/test', { to: testEmailTo.trim() });
 			if (res.success) {
 				lastTestResult = { ok: true, msg: `${testEmailTo.trim()} ঠিকানায় টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে!` };
-				toast.success('টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে!');
+				toast.success(t('p4_toast_7dbebf0c'));
 			} else {
 				lastTestResult = { ok: false, msg: res.message || 'টেস্ট ইমেইল পাঠানো যায়নি' };
 				toast.error(res.message || 'টেস্ট ইমেইল ব্যর্থ');
@@ -468,7 +469,7 @@
 							<div class="p-3 rounded-xl text-xs leading-relaxed border {lastTestResult.ok
 								? 'bg-emerald-50 text-emerald-800 border-emerald-200'
 								: 'bg-rose-50 text-rose-800 border-rose-200'}">
-								<p class="font-bold mb-0.5">{lastTestResult.ok ? 'সফল হয়েছে' : 'ব্যর্থ হয়েছে'}</p>
+								<p class="font-bold mb-0.5">{lastTestResult.ok ? 'Succeeded' : 'Failed'}</p>
 								<p class="break-words">{lastTestResult.msg}</p>
 							</div>
 						{/if}

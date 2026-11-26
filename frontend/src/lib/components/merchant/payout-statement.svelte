@@ -47,11 +47,11 @@
 	}
 
 	const DAY = 24 * 60 * 60 * 1000;
-	const dhakaDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+	const localDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: i18n.timezone });
 
 	let preset = $state<'7' | '30' | 'month' | 'custom'>('7');
-	let fromDate = $state(dhakaDate(new Date(Date.now() - 6 * DAY)));
-	let toDate = $state(dhakaDate(new Date()));
+	let fromDate = $state(localDate(new Date(Date.now() - 6 * DAY)));
+	let toDate = $state(localDate(new Date()));
 	let statement = $state<Statement | null>(null);
 	let loading = $state(true);
 	let errorMsg = $state<string | null>(null);
@@ -74,10 +74,10 @@
 	function fmtDay(iso: string): string {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return '—';
-		return d.toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+		return d.toLocaleDateString(i18n.intlLocale, {
 			day: '2-digit',
 			month: 'short',
-			timeZone: 'Asia/Dhaka'
+			timeZone: i18n.timezone
 		});
 	}
 
@@ -85,8 +85,8 @@
 		preset = p;
 		const now = new Date();
 		if (p === '7') {
-			fromDate = dhakaDate(new Date(now.getTime() - 6 * DAY));
-			toDate = dhakaDate(now);
+			fromDate = localDate(new Date(now.getTime() - 6 * DAY));
+			toDate = localDate(now);
 		} else if (p === '30') {
 			fromDate = dhakaDate(new Date(now.getTime() - 29 * DAY));
 			toDate = dhakaDate(now);

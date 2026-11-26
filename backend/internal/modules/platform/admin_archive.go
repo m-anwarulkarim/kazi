@@ -97,7 +97,7 @@ func (h *Handler) ArchiveRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.archiveAudit(r, actor, "ARCHIVE_"+strings.ToUpper(req.EntityType), id, reason)
-	response.Success(w, http.StatusOK, "Archived | আর্কাইভ করা হয়েছে", map[string]interface{}{"id": id, "archived": true})
+	response.Success(w, http.StatusOK, "Archived", map[string]interface{}{"id": id, "archived": true})
 }
 
 // UnarchiveRecord brings an archived record back into the default lists.
@@ -120,7 +120,7 @@ func (h *Handler) UnarchiveRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.archiveAudit(r, actor, "UNARCHIVE_"+strings.ToUpper(req.EntityType), id, "restored")
-	response.Success(w, http.StatusOK, "Restored | ফিরিয়ে আনা হয়েছে", map[string]interface{}{"id": id, "archived": false})
+	response.Success(w, http.StatusOK, "Restored", map[string]interface{}{"id": id, "archived": false})
 }
 
 // archiveExplain tells the admin why nothing changed (missing, still active, already in that state).
@@ -188,7 +188,7 @@ func (h *Handler) SetCouponActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.archiveAudit(r, middleware.GetUserID(r), map[bool]string{true: "ACTIVATE_COUPON", false: "DEACTIVATE_COUPON"}[*body.Active], id, "coupon")
-	response.Success(w, http.StatusOK, "Updated | বদলানো হয়েছে", map[string]interface{}{"id": id, "active": *body.Active})
+	response.Success(w, http.StatusOK, "Updated", map[string]interface{}{"id": id, "active": *body.Active})
 }
 
 // archiveListSQL describes, per record type, how to show an archived row in the Archive page.
@@ -292,7 +292,7 @@ func (h *Handler) ListArchived(w http.ResponseWriter, r *http.Request) {
 	var total int64
 	_ = h.db.WithContext(r.Context()).Raw(fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s`, spec.from, where), args...).Scan(&total).Error
 
-	response.Success(w, http.StatusOK, "Archive | আর্কাইভ", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Archive", map[string]interface{}{
 		"type": typ, "items": rows, "total": total, "counts": counts,
 	})
 }
@@ -367,5 +367,5 @@ func (h *Handler) DeleteArchived(w http.ResponseWriter, r *http.Request) {
 		archiveFail(w, http.StatusConflict, "delete_blocked", "This record could not be deleted because other data still depends on it. It stays in the archive.", "অন্য তথ্য এর ওপর নির্ভর করায় মুছা যায়নি। এটি আর্কাইভেই থাকবে।")
 		return
 	}
-	response.Success(w, http.StatusOK, "Deleted permanently | স্থায়ীভাবে মুছে ফেলা হয়েছে", map[string]interface{}{"id": id, "deleted": true})
+	response.Success(w, http.StatusOK, "Deleted permanently", map[string]interface{}{"id": id, "deleted": true})
 }

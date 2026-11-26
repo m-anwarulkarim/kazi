@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+  import { country } from '$lib/stores/country.svelte';
   import { Briefcase, Check, Home, MapPin, Plus, RefreshCw, Trash2, X } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -16,6 +17,8 @@
     newLabel: 'Home' | 'Work' | 'Other';
     savingAddress: boolean;
     showAddAddress: boolean;
+    newPostcode?: string;
+    newState?: string;
   }
 
   let {
@@ -29,6 +32,8 @@
     newLabel = $bindable(),
     savingAddress,
     showAddAddress = $bindable(),
+    newPostcode = $bindable(''),
+    newState = $bindable(''),
   }: Props = $props();
 
   const isBn = $derived(i18n.isBangla);
@@ -105,6 +110,28 @@
 							class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 						/>
 					</div>
+
+					<!-- Postcode / ZIP + State (UK + US) -->
+					{#if country.current.config.postcode_required}
+						<div class="grid grid-cols-2 gap-3">
+							<div>
+								<label for="addr-postcode" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{country.current.config.postcode_label ?? (country.isUs ? 'ZIP code' : 'Postcode')}
+								</label>
+								<input id="addr-postcode" type="text" bind:value={newPostcode} placeholder={country.isUs ? '94103' : 'SW1A 1AA'}
+									class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]" />
+							</div>
+							{#if country.current.config.state_required}
+								<div>
+									<label for="addr-state" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+										{country.current.config.state_label ?? 'State'}
+									</label>
+									<input id="addr-state" type="text" bind:value={newState} placeholder="CA" maxlength="10"
+										class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]" />
+								</div>
+							{/if}
+						</div>
+					{/if}
 
 					<!-- Delivery Notes -->
 					<div>

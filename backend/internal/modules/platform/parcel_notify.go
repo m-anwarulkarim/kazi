@@ -15,15 +15,15 @@ func (h *Handler) SetNotifier(n *handlers.Notifier) { h.notifier = n }
 func parcelStatusText(status string) (string, string) {
 	switch status {
 	case "rider_assigned":
-		return "রাইডার নিযুক্ত | Rider Assigned", "আপনার পার্সেল পিকআপের জন্য রাইডার নিযুক্ত। | A rider has been assigned to pick up your parcel."
+		return "Rider Assigned", "A rider has been assigned to pick up your parcel."
 	case "picked_up":
-		return "পার্সেল পিকআপ | Parcel Picked Up", "রাইডার আপনার পার্সেল সংগ্রহ করেছে। | The rider has picked up your parcel."
+		return "Parcel Picked Up", "The rider has picked up your parcel."
 	case "in_transit":
-		return "পার্সেল পথে | In Transit", "আপনার পার্সেল গন্তব্যের দিকে যাচ্ছে। | Your parcel is on its way to the destination."
+		return "In Transit", "Your parcel is on its way to the destination."
 	case "delivered":
-		return "পার্সেল ডেলিভারি! | Delivered!", "আপনার পার্সেল সফলভাবে পৌঁছে গেছে। | Your parcel has been delivered successfully."
+		return "Delivered!", "Your parcel has been delivered successfully."
 	case "cancelled":
-		return "পার্সেল বাতিল | Parcel Cancelled", "আপনার পার্সেল বুকিং বাতিল হয়েছে। | Your parcel booking has been cancelled."
+		return "Parcel Cancelled", "Your parcel booking has been cancelled."
 	}
 	return "", ""
 }
@@ -39,8 +39,8 @@ func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress str
 		defer cancel()
 		riders := h.notifier.NearbyDriverUsers(ctx, lat, lng, 8, owner)
 		if len(riders) > 0 {
-			h.notifier.NotifyMany(ctx, riders, "parcel_requested", "নতুন পার্সেল পিকআপ! | New Parcel Pickup!",
-				fmt.Sprintf("পার্সেল %s — পিকআপ: %s | Parcel %s — Pickup: %s", code, pickupAddress, code, pickupAddress),
+			h.notifier.NotifyMany(ctx, riders, "parcel_requested", "New Parcel Pickup!",
+				fmt.Sprintf("Parcel %s — Pickup: %s", code, pickupAddress),
 				map[string]interface{}{"entity_type": "parcel", "entity_id": parcelID.String(), "link_url": "/rider"})
 			return
 		}
@@ -48,8 +48,8 @@ func (h *Handler) notifyParcelRiders(parcelID uuid.UUID, code, pickupAddress str
 		// Offline rider fallback when no online riders are found
 		offlineRiders := h.notifier.NearbyOfflineDriverUsers(ctx, lat, lng, 5, owner)
 		if len(offlineRiders) > 0 {
-			h.notifier.NotifyMany(ctx, offlineRiders, "job_opportunity", "কাছেই পার্সেল ডেলিভারি সুযোগ! | New Parcel Opportunity Nearby!",
-				fmt.Sprintf("পার্সেল %s পিকআপের জন্য প্রস্তুত (পিকআপ: %s)। এখনই অনলাইনে গিয়ে অর্ডারটি গ্রহণ করুন! | Parcel %s awaits pickup (%s). Go online now to accept!", code, pickupAddress, code, pickupAddress),
+			h.notifier.NotifyMany(ctx, offlineRiders, "job_opportunity", "New Parcel Opportunity Nearby!",
+				fmt.Sprintf("Parcel %s awaits pickup (%s). Go online now to accept!", code, pickupAddress),
 				map[string]interface{}{
 					"entity_type": "parcel",
 					"entity_id":   parcelID.String(),

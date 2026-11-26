@@ -14,10 +14,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/events"
+	"github.com/kazi/delivery-platform/internal/events/handlers"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
@@ -29,6 +32,10 @@ type LogisticsService interface {
 	GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
 	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
 	ToggleDuty(ctx context.Context, driverID uuid.UUID, isOnline bool) error
+	// AutoOfflineStaleDrivers offlines every driver whose GPS has gone silent for staleAfter,
+	// closing their open shift and clearing their cached live location, same as a manual
+	// "go offline" would. Meant to be called on a periodic worker ticker.
+	AutoOfflineStaleDrivers(ctx context.Context, staleAfter time.Duration) (int, error)
 	FindNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
 	VerifyHandover(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, pin string) error
 	VerifyDelivery(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, otp string) error
@@ -66,6 +73,13 @@ type LogisticsService interface {
 	GetActiveSOSEvents(ctx context.Context) ([]models.DriverSOSEvent, error)
 	GetActiveSOSByDriver(ctx context.Context, driverID uuid.UUID) (*models.DriverSOSEvent, error)
 	GetDriverSOSHistory(ctx context.Context, driverID uuid.UUID) ([]models.DriverSOSEvent, error)
+
+	// Emergency Handover & Relay
+	InitiateEmergencyHandover(ctx context.Context, driverID uuid.UUID, req *InitiateEmergencyHandoverRequest) (*models.EmergencyOrderHandover, error)
+	GetActiveEmergencyHandover(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) (*models.EmergencyOrderHandover, error)
+	AcceptEmergencyHandover(ctx context.Context, claimingDriverID uuid.UUID, req *AcceptEmergencyHandoverRequest) (*models.Order, error)
+	ListAvailableEmergencyRescues(ctx context.Context, driverID uuid.UUID, lat, lng float64) ([]EmergencyRescueDTO, error)
+	CancelEmergencyHandover(ctx context.Context, driverID uuid.UUID, handoverID uuid.UUID) error
 
 	// Incentives
 	GetDriverIncentives(ctx context.Context, driverID uuid.UUID) ([]IncentiveWithProgress, error)
@@ -119,7 +133,16 @@ type LogisticsService interface {
 	// Push Notifications
 	SetPusher(p push.Sender)
 	SetStorageBaseURL(base string)
+	SetNotifier(n *handlers.Notifier)
+	SetReferralService(r ReferralQualifier)
+
+	// Rider zone restriction + surge-assist
+	CheckDriverZone(ctx context.Context, driverID uuid.UUID, lat, lng float64) (*ZoneCheckResult, error)
+	SweepDriverZoneViolations(ctx context.Context) (int, error)
+	RunSurgeDetection(ctx context.Context) error
 	SetNATS(nc *nats.Conn)
+	SetBKashClient(cli bkash.Client)
+	SetSSLClient(cli sslcommerz.Client)
 
 	// Delivery Time Extension & Customer Arrival Proximity Alert
 	ExtendOrderTime(ctx context.Context, orderID, driverUserID uuid.UUID, req *ExtendOrderTimeRequest) (*models.Order, error)
@@ -145,10 +168,32 @@ type logisticsService struct {
 	nc *nats.Conn
 	// storageBase is STORAGE_PUBLIC_URL: onboarding documents must live under it.
 	storageBase string
+	// notifier sends admin alerts for zone-surge detection when automation is off.
+	// Optional: nil in contexts that don't wire it (e.g. unit tests).
+	notifier *handlers.Notifier
+	// referral resolves pending referrals once a rider application is approved. Optional: nil in
+	// contexts that don't wire it.
+	referral ReferralQualifier
+	// bkashClient/sslClient back instant rider cash-deposit payments (CreateCashDepositPaymentIntent).
+	// Optional: nil in contexts that don't wire them (deposit-by-gateway is then unavailable, the
+	// existing manual deposit-request flow is unaffected).
+	bkashClient bkash.Client
+	sslClient   sslcommerz.Client
+}
+
+// ReferralQualifier is the minimal surface logisticsService needs from the referral module
+// (resolve a pending referral once a rider application is approved) — kept narrow so logistics
+// doesn't depend on the full referral.ReferralService.
+type ReferralQualifier interface {
+	QualifyReferral(ctx context.Context, refereeUserID uuid.UUID, resolvedRole string) error
 }
 
 func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client, producer *events.Producer) LogisticsService {
 	return &logisticsService{repo: repo, db: db, rdb: rdb, producer: producer}
+}
+
+func (s *logisticsService) SetReferralService(r ReferralQualifier) {
+	s.referral = r
 }
 
 func (s *logisticsService) SetStorageBaseURL(base string) {
@@ -163,10 +208,24 @@ func (s *logisticsService) SetNotificationService(notifSvc notification.Notifica
 	s.notifSvc = notifSvc
 }
 
+func (s *logisticsService) SetNotifier(n *handlers.Notifier) {
+	s.notifier = n
+}
+
 // SetNATS wires a NATS connection so driver location updates are forwarded
 // directly to the tracking hub's real-time WebSocket room.
 func (s *logisticsService) SetNATS(nc *nats.Conn) {
 	s.nc = nc
+}
+
+// SetBKashClient/SetSSLClient wire the same gateway clients payment.paymentService uses, so a
+// rider can pay their COD cash-in-hand debt directly (see rider_cash.go's InitiateCashDepositPayment).
+func (s *logisticsService) SetBKashClient(cli bkash.Client) {
+	s.bkashClient = cli
+}
+
+func (s *logisticsService) SetSSLClient(cli sslcommerz.Client) {
+	s.sslClient = cli
 }
 
 func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error) {
@@ -259,6 +318,20 @@ func (s *logisticsService) ToggleDuty(ctx context.Context, driverID uuid.UUID, i
 	}
 
 	return nil
+}
+
+func (s *logisticsService) AutoOfflineStaleDrivers(ctx context.Context, staleAfter time.Duration) (int, error) {
+	ids, err := s.repo.AutoOfflineStaleDrivers(ctx, staleAfter)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		_ = s.repo.CloseOpenDriverShifts(ctx, id)
+		if s.rdb != nil {
+			_ = s.rdb.ZRem(ctx, "drivers:live_locations", id.String()).Err()
+		}
+	}
+	return len(ids), nil
 }
 
 func (s *logisticsService) FindNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error) {

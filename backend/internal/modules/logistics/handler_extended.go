@@ -68,6 +68,13 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Post("/drivers/sos/{id}/resolve", h.ResolveSOS)
 		protected.Put("/drivers/sos/{id}/resolve", h.ResolveSOS)
 
+		// Emergency Order Handover & Relay
+		protected.Post("/drivers/emergency/handover/initiate", h.InitiateEmergencyHandover)
+		protected.Get("/drivers/emergency/handover/active", h.GetActiveEmergencyHandover)
+		protected.Post("/drivers/emergency/handover/accept", h.AcceptEmergencyHandover)
+		protected.Get("/drivers/emergency/rescues/available", h.ListAvailableEmergencyRescues)
+		protected.Post("/drivers/emergency/handover/{id}/cancel", h.CancelEmergencyHandover)
+
 		// Incentives
 		protected.Get("/drivers/incentives", h.GetDriverIncentives)
 		protected.Post("/drivers/incentives/{id}/claim", h.ClaimIncentiveBonus)
@@ -86,9 +93,13 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Get("/drivers/cash/deposits", h.ListMyCashDeposits)
 		protected.Post("/drivers/cash/deposits", h.CreateCashDepositRequest)
 		protected.Post("/drivers/cash/deposits/{id}/cancel", h.CancelCashDepositRequest)
+		protected.Post("/drivers/cash/deposits/pay", h.PayCashDeposit)
 		protected.Group(func(adminOnly chi.Router) {
 			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
 			adminOnly.Get("/admin/cash-deposits", h.AdminListCashDeposits)
+			adminOnly.Get("/admin/cash-deposits/summary", h.AdminGetCashDepositSummary)
+			adminOnly.Get("/admin/cash-deposits/riders", h.AdminSearchDriversForCash)
+			adminOnly.Post("/admin/cash-deposits/manual", h.AdminCreateManualCashDeposit)
 			adminOnly.Post("/admin/cash-deposits/{id}/confirm", h.AdminConfirmCashDeposit)
 			adminOnly.Post("/admin/cash-deposits/{id}/reject", h.AdminRejectCashDeposit)
 
@@ -150,7 +161,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 func (h *LogisticsHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	var req SubmitOnboardingRequest
@@ -163,23 +174,23 @@ func (h *LogisticsHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Reque
 		logisticsFail(w, "SubmitOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusCreated, "Onboarding application submitted | অনবোর্ডিং আবেদন জমা হয়েছে", app)
+	response.Success(w, http.StatusCreated, "Onboarding application submitted", app)
 }
 
 func (h *LogisticsHandler) ListActiveCities(w http.ResponseWriter, r *http.Request) {
 	cities, err := h.service.ListActiveCities(r.Context())
 	if err != nil {
 		log.Printf("[logistics] ListActiveCities: %v", err)
-		response.Error(w, http.StatusInternalServerError, "Failed to load active cities | সক্রিয় শহর লোড ব্যর্থ হয়েছে")
+		response.Error(w, http.StatusInternalServerError, "Failed to load active cities")
 		return
 	}
-	response.Success(w, http.StatusOK, "Active cities retrieved | সক্রিয় শহর প্রাপ্ত হয়েছে", cities)
+	response.Success(w, http.StatusOK, "Active cities retrieved", cities)
 }
 
 func (h *LogisticsHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	var req UploadOnboardingDocRequest
@@ -192,14 +203,14 @@ func (h *LogisticsHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Re
 		logisticsFail(w, "UploadOnboardingDoc", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Document uploaded successfully | ডকুমেন্ট সফলভাবে আপলোড হয়েছে", app)
+	response.Success(w, http.StatusOK, "Document uploaded successfully", app)
 }
 
 // SubmitOnboardingForReview is the applicant's explicit "Submit for review" action.
 func (h *LogisticsHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	app, err := h.service.SubmitOnboardingForReview(r.Context(), userID)
@@ -207,7 +218,7 @@ func (h *LogisticsHandler) SubmitOnboardingForReview(w http.ResponseWriter, r *h
 		logisticsFail(w, "SubmitOnboardingForReview", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Application submitted for review | আবেদন রিভিউয়ের জন্য জমা হয়েছে", DriverOnboardingStatusResponse{
+	response.Success(w, http.StatusOK, "Application submitted for review", DriverOnboardingStatusResponse{
 		DriverOnboardingApplication: *app,
 		MissingDocuments:            computeRiderMissingDocs(app),
 	})
@@ -239,17 +250,17 @@ func computeRiderMissingDocs(app *models.DriverOnboardingApplication) []string {
 func (h *LogisticsHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	app, err := h.service.GetOnboardingStatus(r.Context(), userID)
 	if err != nil {
 		log.Printf("[logistics] GetOnboardingStatus: %v", err)
-		response.Error(w, http.StatusInternalServerError, "Failed to get onboarding status | অনবোর্ডিং স্ট্যাটাস আনতে ব্যর্থ হয়েছে")
+		response.Error(w, http.StatusInternalServerError, "Failed to get onboarding status")
 		return
 	}
 	if app == nil {
-		response.Success(w, http.StatusOK, "No onboarding application found | কোনো অনবোর্ডিং আবেদন পাওয়া যায়নি", nil)
+		response.Success(w, http.StatusOK, "No onboarding application found", nil)
 		return
 	}
 	missing := computeRiderMissingDocs(app)
@@ -257,13 +268,13 @@ func (h *LogisticsHandler) GetOnboardingStatus(w http.ResponseWriter, r *http.Re
 		DriverOnboardingApplication: *app,
 		MissingDocuments:            missing,
 	}
-	response.Success(w, http.StatusOK, "Onboarding status retrieved | অনবোর্ডিং স্ট্যাটাস প্রাপ্ত হয়েছে", resp)
+	response.Success(w, http.StatusOK, "Onboarding status retrieved", resp)
 }
 
 func (h *LogisticsHandler) CheckNIDAvailability(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	nid := strings.TrimSpace(r.URL.Query().Get("nid"))
@@ -278,7 +289,7 @@ func (h *LogisticsHandler) CheckNIDAvailability(w http.ResponseWriter, r *http.R
 	}
 	msg := ""
 	if taken {
-		msg = "NID number is already registered to another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন"
+		msg = "NID number is already registered to another approved partner"
 	}
 	response.JSON(w, http.StatusOK, map[string]interface{}{"nid_taken": taken, "nid_message": msg})
 }
@@ -301,7 +312,7 @@ func (h *LogisticsHandler) ListOnboardingApplications(w http.ResponseWriter, r *
 func (h *LogisticsHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Request) {
 	reviewerID := middleware.GetUserID(r)
 	if reviewerID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 	var req ReviewOnboardingRequest
@@ -313,7 +324,7 @@ func (h *LogisticsHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Reque
 		logisticsFail(w, "ReviewOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Onboarding application reviewed | অনবোর্ডিং আবেদন পর্যালোচনা সম্পন্ন হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Onboarding application reviewed", nil)
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────
@@ -1004,7 +1015,7 @@ func (h *LogisticsHandler) RequestRide(w http.ResponseWriter, r *http.Request) {
 		cleanPhone := strings.TrimSpace(req.CustomerPhone)
 		cleanName := strings.TrimSpace(req.CustomerName)
 		if cleanPhone == "" {
-			response.Error(w, http.StatusBadRequest, "মোবাইল নম্বর আবশ্যক | Phone number is required for guest booking")
+			response.Error(w, http.StatusBadRequest, "Phone number is required for guest booking")
 			return
 		}
 		if cleanName == "" {
@@ -1300,18 +1311,18 @@ func (h *LogisticsHandler) ExtendOrderTime(w http.ResponseWriter, r *http.Reques
 	orderIDStr := chi.URLParam(r, "id")
 	orderID, err := uuid.Parse(orderIDStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 
 	var req ExtendOrderTimeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
@@ -1321,25 +1332,25 @@ func (h *LogisticsHandler) ExtendOrderTime(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Delivery time extended successfully | ডেলিভারি সময় সফলভাবে বর্ধিত করা হয়েছে", updatedOrder)
+	response.Success(w, http.StatusOK, "Delivery time extended successfully", updatedOrder)
 }
 
 func (h *LogisticsHandler) SetArrivalAlertSetting(w http.ResponseWriter, r *http.Request) {
 	orderIDStr := chi.URLParam(r, "id")
 	orderID, err := uuid.Parse(orderIDStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 
 	var req SetArrivalAlertRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
@@ -1348,7 +1359,7 @@ func (h *LogisticsHandler) SetArrivalAlertSetting(w http.ResponseWriter, r *http
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Arrival alert setting updated | সতর্কবার্তা সময় আপডেট হয়েছে", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Arrival alert setting updated", map[string]interface{}{
 		"arrival_alert_minutes": req.Minutes,
 	})
 }
@@ -1357,12 +1368,12 @@ func (h *LogisticsHandler) TriggerArrivalAlert(w http.ResponseWriter, r *http.Re
 	orderIDStr := chi.URLParam(r, "id")
 	orderID, err := uuid.Parse(orderIDStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 
@@ -1371,7 +1382,7 @@ func (h *LogisticsHandler) TriggerArrivalAlert(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Customer arrival notification sent | কাস্টমারকে সতর্কবার্তা পাঠানো হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Customer arrival notification sent", nil)
 }
 
 func (h *LogisticsHandler) AdminListTimeExtensions(w http.ResponseWriter, r *http.Request) {
@@ -1394,18 +1405,18 @@ func (h *LogisticsHandler) AdminOverrideOrderETA(w http.ResponseWriter, r *http.
 	orderIDStr := chi.URLParam(r, "id")
 	orderID, err := uuid.Parse(orderIDStr)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid order ID | অকার্যকর অর্ডার আইডি")
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
 	adminUserID := middleware.GetUserID(r)
 	if adminUserID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Authentication required | লগইন আবশ্যক")
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
 
 	var req AdminOverrideOrderETARequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body | অকার্যকর তথ্য ফরম্যাট")
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 
@@ -1415,6 +1426,6 @@ func (h *LogisticsHandler) AdminOverrideOrderETA(w http.ResponseWriter, r *http.
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Delivery ETA overridden by admin | অ্যাডমিন কর্তৃক ডেলিভারি সময় সমন্বয় করা হয়েছে", updatedOrder)
+	response.Success(w, http.StatusOK, "Delivery ETA overridden by admin", updatedOrder)
 }
 

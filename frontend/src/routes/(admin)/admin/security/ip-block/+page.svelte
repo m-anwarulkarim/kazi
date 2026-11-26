@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -100,11 +101,11 @@
 	let checkResult = $state<IPCheckResult | null>(null);
 
 	const quickReasons = [
-		'ভুয়া অর্ডার বা অতিরিক্ত ট্রাফিক স্প্যাম',
-		'বট স্ক্র্যাপিং ও ডেটা চুরি',
+		'Fake orders or excessive traffic spam',
+		'Bot scraping and data theft',
 		'DDoS / High Request Rate',
-		'ব্রুট ফোর্স ও ক্রেডেনশিয়াল অ্যাবিউজ',
-		'পেমেন্ট ফ্রড ও ফেক কাস্টমার ফোন'
+		'Brute force and credential abuse',
+		'Payment fraud & fake customer calls'
 	];
 
 	function isValidIP(ip: string): boolean {
@@ -121,7 +122,7 @@
 				blockedList = res.data;
 			}
 		} catch {
-			toast.error('ব্লকলিস্ট লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_bcbec214'));
 		} finally {
 			loading = false;
 		}
@@ -143,7 +144,7 @@
 
 	async function refreshAll() {
 		await Promise.all([loadBlockedIPs(), loadSecurityStats()]);
-		toast.success('ব্লকলিস্ট ও সিকিউরিটি ডাটা রিফ্রেশ সম্পন্ন');
+		toast.success(t('p4_toast_fcac89f3'));
 	}
 
 	async function handleBlockIP(e: Event) {
@@ -153,12 +154,12 @@
 		const cleanPhone = phoneNumber.trim();
 
 		if (!cleanIP || !cleanReason) {
-			toast.error('আইপি এড্রেস এবং কারণ উভয়ই আবশ্যক');
+			toast.error(t('p4_toast_5312aa7d'));
 			return;
 		}
 
 		if (!isValidIP(cleanIP)) {
-			toast.error('অনুগ্রহ করে সঠিক IPv4 বা IPv6 অ্যাড্রেস প্রদান করুন');
+			toast.error(t('p4_toast_4d4f3562'));
 			return;
 		}
 
@@ -171,17 +172,17 @@
 				reason: cleanReason
 			});
 			if (res.success) {
-				toast.success(`আইপি ${cleanIP} সফলভাবে ব্লকলিস্টে যুক্ত হয়েছে!`);
+				toast.success(`IP ${cleanIP} added to blocklist!`);
 				ipAddress = '';
 				phoneNumber = '';
 				reason = '';
 				showAddDrawer = false;
 				await Promise.all([loadBlockedIPs(), loadSecurityStats()]);
 			} else {
-				toast.error(res.error || 'আইপি ব্লক করতে সমস্যা হয়েছে');
+				toast.error(res.error || 'Could not block IP');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_7146d794'));
 		} finally {
 			submitting = false;
 		}
@@ -191,25 +192,25 @@
 		try {
 			const res = await api.delete(`/admin/security/blocked-ips/${id}`);
 			if (res.success) {
-				toast.success(`আইপি ${ip} আনব্লক করা হয়েছে!`);
+				toast.success(`IP ${ip} আনব্লক করা হয়েছে!`);
 				blockedList = blockedList.filter((item) => item.id !== id);
 				await loadSecurityStats();
 			} else {
 				toast.error(res.error || 'আনব্লক করতে সমস্যা হয়েছে');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_27456b22'));
 		}
 	}
 
 	async function runCheckIP() {
 		const cleanIP = checkInputIP.trim();
 		if (!cleanIP) {
-			toast.error('যাচাই করার জন্য আইপি দিন');
+			toast.error(t('p4_toast_64f99672'));
 			return;
 		}
 		if (!isValidIP(cleanIP)) {
-			toast.error('সঠিক IPv4 বা IPv6 ফরম্যাট প্রদান করুন');
+			toast.error(t('p4_toast_2f86aa7c'));
 			return;
 		}
 		try {
@@ -221,10 +222,10 @@
 			if (res.success && res.data) {
 				checkResult = res.data;
 			} else {
-				toast.error(res.error || 'আইপি স্ট্যাটাস যাচাই ব্যর্থ হয়েছে');
+				toast.error(res.error || 'IP স্ট্যাটাস যাচাই ব্যর্থ হয়েছে');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_7146d794'));
 		} finally {
 			checkingIP = false;
 		}
@@ -233,7 +234,7 @@
 	function copyIP(ip: string) {
 		navigator.clipboard.writeText(ip);
 		copiedIP = ip;
-		toast.success(`আইপি ${ip} ক্লিপবোর্ডে কপি হয়েছে`);
+		toast.success(`IP ${ip} ক্লিপবোর্ডে কপি হয়েছে`);
 		setTimeout(() => {
 			if (copiedIP === ip) copiedIP = null;
 		}, 2000);
@@ -241,7 +242,7 @@
 
 	function exportToCSV() {
 		if (blockedList.length === 0) {
-			toast.error('ডাউনলোড করার জন্য কোনো আইপি ডাটা নেই');
+			toast.error(t('p4_toast_de32faa5'));
 			return;
 		}
 		const headers = ['SL,IP Address,Phone Number,Block Type,Reason,Blocked By,Date Added'];
@@ -260,7 +261,7 @@
 		document.body.appendChild(link);
 		link.click();
 		document.body.removeChild(link);
-		toast.success('ব্লকলিস্ট CSV সফলভাবে ডাউনলোড হয়েছে');
+		toast.success(t('p4_toast_5168c0db'));
 	}
 
 	// Filter and Tab matching
@@ -452,7 +453,7 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Lock class="w-4 h-4 text-[#5B4DFF]" />
-						<span>নতুন আইপি বা ফোন নম্বর ব্লকলিস্টে যুক্ত করুন</span>
+						<span>নতুন IP বা ফোন নম্বর ব্লকলিস্টে যুক্ত করুন</span>
 					</CardTitle>
 					<p class="text-xs text-slate-400 mt-0.5">
 						যুক্ত করা মাত্রই Redis ইন-মেমোরি WAF ও PostgreSQL ডাটাবেজে সক্রিয় হবে
@@ -473,7 +474,7 @@
 						<!-- IP Address -->
 						<div>
 							<label for="block-ip" class="text-xs font-bold text-slate-700 block mb-1.5">
-								আইপি এড্রেস (IP Address) *
+								IP এড্রেস (IP Address) *
 							</label>
 							<Input
 								id="block-ip"
@@ -522,7 +523,7 @@
 						<Input
 							id="block-reason"
 							bind:value={reason}
-							placeholder="e.g. ভুয়া অর্ডার বা অতিরিক্ত ট্রাফিক স্প্যাম"
+							placeholder="e.g. ভুয়া অর্ডার বা অতিরিক্ত ট্রাফিক স্প্যাম"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							required
 						/>
@@ -559,7 +560,7 @@
 							disabled={submitting}
 						>
 							<Lock class="w-4 h-4" />
-							<span>{submitting ? 'সংরক্ষণ করা হচ্ছে...' : 'আইপি ব্লকলিস্টে যুক্ত করুন'}</span>
+							<span>{submitting ? 'সংরক্ষণ করা হচ্ছে...' : 'IP ব্লকলিস্টে যুক্ত করুন'}</span>
 						</Button>
 					</div>
 				</form>
@@ -574,9 +575,9 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Terminal class="w-4 h-4 text-indigo-600" />
-						<span>লাইভ আইপি সিকিউরিটি ও রিস্ক ডায়াগনস্টিকস (WAF Realtime Checker)</span>
+						<span>লাইভ IP সিকিউরিটি ও রিস্ক ডায়াগনস্টিকস (WAF Realtime Checker)</span>
 					</CardTitle>
-					<p class="text-xs text-slate-400 mt-0.5">যেকোনো আইপির ব্লকিং স্ট্যাটাস, Redis ক্যাশ ও রিস্ক স্কোর তাৎক্ষণিক যাচাই</p>
+					<p class="text-xs text-slate-400 mt-0.5">যেকোনো IPর ব্লকিং স্ট্যাটাস, Redis ক্যাশ ও রিস্ক স্কোর তাৎক্ষণিক যাচাই</p>
 				</div>
 				<Button
 					variant="ghost"
@@ -593,7 +594,7 @@
 						<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 						<Input
 							bind:value={checkInputIP}
-							placeholder="যাচাই করতে আইপি লিখুন (যেমন: 103.145.11.23, 198.51.100.99, 1.1.1.1)..."
+							placeholder="যাচাই করতে IP লিখুন (যেমন: 103.145.11.23, 198.51.100.99, 1.1.1.1)..."
 							class="pl-10 h-10 bg-slate-50 border-slate-200/80 rounded-xl font-mono text-xs focus-visible:ring-[#5B4DFF]"
 							onkeydown={(e) => e.key === 'Enter' && runCheckIP()}
 						/>
@@ -604,7 +605,7 @@
 						disabled={checkingIP}
 					>
 						<ShieldCheck class="w-4 h-4 {checkingIP ? 'animate-spin' : ''}" />
-						<span>{checkingIP ? 'যাচাই হচ্ছে...' : 'আইপি যাচাই করুন'}</span>
+						<span>{checkingIP ? 'যাচাই হচ্ছে...' : 'IP যাচাই করুন'}</span>
 					</Button>
 				</div>
 
@@ -875,7 +876,7 @@
 										size="sm"
 										class="rounded-xl border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-600 text-xs h-8 px-2.5 transition-colors"
 										onclick={() => handleUnblock(item.id, item.ip_address)}
-										title="আইপি আনব্লক করুন"
+										title="IP আনব্লক করুন"
 									>
 										<Unlock class="w-3.5 h-3.5 mr-1" />
 										<span>আনব্লক</span>
@@ -892,7 +893,7 @@
 										<ShieldCheck class="w-6 h-6" />
 									</div>
 									<div>
-										<h4 class="text-sm font-bold text-slate-800">কোনো ব্লক করা আইপি বা ফোন নম্বর নেই</h4>
+										<h4 class="text-sm font-bold text-slate-800">কোনো ব্লক করা IP বা ফোন নম্বর নেই</h4>
 										<p class="text-xs text-slate-400 mt-1">
 											আপনার স্টোরগুলো সুরক্ষিত। কোনো ফ্রড বা ক্ষতিকর ট্রাফিক শনাক্ত হলে তা এখানে যুক্ত হবে।
 										</p>
@@ -902,7 +903,7 @@
 										onclick={() => (showAddDrawer = true)}
 									>
 										<Plus class="w-3.5 h-3.5 mr-1" />
-										<span>+ নতুন আইপি/ফোন ব্লক করুন</span>
+										<span>+ নতুন IP/ফোন ব্লক করুন</span>
 									</Button>
 								</div>
 							</Table.Cell>

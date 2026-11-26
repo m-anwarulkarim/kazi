@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
@@ -325,11 +326,11 @@
 					<span>
 						<span class="block text-xs font-bold">{t('co_priority')}</span>
 						<span class="block text-[10px] text-slate-500 dark:text-slate-400">
-							{t('co_priority_desc')}{#if quote && quote.priority_fee > 0} (+{money(quote.priority_fee)}){/if}
+							{t('co_priority_desc')}{#if quote && quote.priority_fee > 0} (+{money(quote.priority_fee, quote.currency)}){/if}
 						</span>
 					</span>
 				</span>
-				<span class="text-xs font-black">{co.isPriority ? `✓ ${t('co_on')}` : t('co_add')}</span>
+				<span class="text-xs font-black">{co.isPriority ? t('co_on') : t('co_add')}</span>
 			</button>
 
 			<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
@@ -337,7 +338,7 @@
 					<Heart class="w-3.5 h-3.5 text-rose-500" />{t('co_tip')}
 				</span>
 				<div class="flex flex-wrap gap-2">
-					{#each [0, 20, 30, 50, 100] as amt}
+					{#each ((quote?.currency ?? country.current.currency) === 'BDT' ? [0, 20, 30, 50, 100] : [0, 1, 2, 5, 10]) as amt}
 						<button
 							type="button"
 							onclick={() => (co.tip = amt)}
@@ -345,7 +346,7 @@
 								? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]'
 								: 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
 						>
-							{amt === 0 ? t('co_tip_none') : money(amt * 100)}
+							{amt === 0 ? t('co_tip_none') : money(amt * 100, quote?.currency ?? country.current.currency)}
 						</button>
 					{/each}
 				</div>

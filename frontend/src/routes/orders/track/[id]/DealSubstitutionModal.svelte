@@ -15,8 +15,7 @@
 		ShoppingBag,
 		AlertTriangle,
 		Tag,
-		MessageSquareQuote
-	} from 'lucide-svelte';
+		MessageSquareQuote, CircleAlert } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
@@ -274,12 +273,12 @@
 			<div class="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
 				<!-- Missing vs Offer Comparison Cards -->
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-					<!-- ❌ Missing Item -->
+					<!-- Missing Item -->
 					<div class="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/60 dark:bg-rose-950/20 flex flex-col justify-between">
 						<div>
 							<div class="flex items-center justify-between mb-2">
 								<span class="text-[11px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-									❌ {t('unavailable_item')}
+									<CircleAlert class="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" /> {t('unavailable_item')}
 								</span>
 							</div>
 							<h4 class="text-sm font-black text-slate-800 dark:text-slate-200 line-through opacity-80">
@@ -291,7 +290,7 @@
 						</div>
 					</div>
 
-					<!-- ✨ Tempting Replacement Offer -->
+					<!-- Tempting Replacement Offer -->
 					<div class="p-4 rounded-2xl border-2 border-emerald-400 dark:border-emerald-600 bg-gradient-to-br from-emerald-50/80 to-teal-50/80 dark:from-emerald-950/30 dark:to-teal-950/20 flex flex-col justify-between shadow-xs ring-2 ring-emerald-400/20">
 						<div>
 							<div class="flex items-center justify-between mb-2">
@@ -413,7 +412,7 @@
 
 			<!-- Footer Action Buttons -->
 			<div class="p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex flex-col gap-2.5 shrink-0">
-				<!-- Primary Button: 🟢 Accept Offer -->
+				<!-- Primary Button: Accept Offer -->
 				<Button
 					size="lg"
 					class="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-black gap-2 shadow-md shadow-emerald-600/25 cursor-pointer"
@@ -428,7 +427,7 @@
 
 				<!-- Secondary Action Row -->
 				<div class="grid grid-cols-2 gap-2.5">
-					<!-- 🟡 Customize Alternative -->
+					<!-- Customize Alternative -->
 					<Button
 						variant="outline"
 						size="sm"
@@ -442,7 +441,7 @@
 							: (t('pick_other_item'))}
 					</Button>
 
-					<!-- ⚪ Skip Item Only -->
+					<!-- Skip Item Only -->
 					<Button
 						variant="outline"
 						size="sm"

@@ -195,7 +195,7 @@ func (r *orderRepository) UpdateStatus(ctx context.Context, orderID uuid.UUID, n
 		}
 		if isTerminalTransitionBlocked(o.Status, newStatus) {
 			return &TransitionError{From: o.Status, To: newStatus,
-				Msg: fmt.Sprintf("অর্ডার %s থেকে %s এ পরিবর্তন করা যায় না | Order cannot change from %s to %s", o.Status, newStatus, o.Status, newStatus)}
+				Msg: fmt.Sprintf("Order cannot change from %s to %s", o.Status, newStatus)}
 		}
 
 		now := time.Now().UTC()

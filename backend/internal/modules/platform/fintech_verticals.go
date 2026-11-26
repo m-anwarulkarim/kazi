@@ -27,6 +27,7 @@ func (h *Handler) RegisterWalletRoutes(r chi.Router, authMw func(http.Handler) h
 		p.Get("/balance", h.GetWalletBalanceAlias)
 		p.Post("/transfer", h.TransferP2P)
 		p.Post("/bills", h.PayUtilityBill)
+		h.RegisterPhase2WalletRoutes(p)
 	})
 }
 
@@ -38,8 +39,11 @@ func (h *Handler) RegisterAuthRoutes(r chi.Router, authMw func(http.Handler) htt
 }
 
 func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw, optMw func(http.Handler) http.Handler) {
-	// Public read for surplus food rescue offers
+	// Public read for surplus food rescue offers & super-app service offers
 	r.Get("/sustainability/offers", h.ListSurplusOffers)
+	r.Get("/summary", h.GetVerticalsSummary)
+	r.Get("/offers", h.ListPublicVerticalOffers)
+	r.Get("/offers/{id}", h.GetPublicVerticalOfferDetail)
 
 	// Public / Guest parcel tracking & booking
 	r.With(optMw).Get("/parcels/{codeOrId}", h.GetParcel)
@@ -61,6 +65,9 @@ func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw, optMw func(http.
 		// Super-App Service Verticals Bookings
 		p.Get("/bookings", h.ListMyBookings)
 		p.Post("/bookings", h.CreateBooking)
+		p.Post("/bookings/{id}/cancel", h.CancelMyBooking)
+		p.Post("/bookings/{id}/rate", h.RateMyBooking)
+		h.RegisterPhase2DriverRoutes(p)
 
 		// Sustainability
 		p.Get("/sustainability", h.GetMySustainability)
@@ -99,11 +106,11 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 		Note      string  `json:"note"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Recipient) == "" || req.AmountBDT < 10 {
-		response.Error(w, http.StatusBadRequest, "Valid recipient and minimum ৳10 amount required")
+		response.Error(w, http.StatusBadRequest, "Valid recipient and minimum amount required")
 		return
 	}
 	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
-		response.Error(w, http.StatusBadRequest, "Amount must be between ৳10 and ৳5,00,000")
+		response.Error(w, http.StatusBadRequest, "Amount must be between the minimum and maximum limit")
 		return
 	}
 	amountPaisa := int64(math.Round(req.AmountBDT * 100))
@@ -137,7 +144,7 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("sender wallet not found")
 		}
 		if senderWallet.Balance < amountPaisa {
-			return fmt.Errorf("insufficient wallet balance (available ৳%.2f)", float64(senderWallet.Balance)/100.0)
+			return fmt.Errorf("insufficient wallet balance (available %.2f)", float64(senderWallet.Balance)/100.0)
 		}
 
 		var recvWallet struct {
@@ -193,7 +200,7 @@ func (h *Handler) PayUtilityBill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
-		response.Error(w, http.StatusBadRequest, "Amount must be between ৳10 and ৳5,00,000")
+		response.Error(w, http.StatusBadRequest, "Amount must be between the minimum and maximum limit")
 		return
 	}
 	amountPaisa := int64(math.Round(req.AmountBDT * 100))
@@ -208,7 +215,7 @@ func (h *Handler) PayUtilityBill(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("wallet not found — please top up first")
 		}
 		if wal.Balance < amountPaisa {
-			return fmt.Errorf("insufficient wallet balance (available ৳%.2f)", float64(wal.Balance)/100.0)
+			return fmt.Errorf("insufficient wallet balance (available %.2f)", float64(wal.Balance)/100.0)
 		}
 		newBal := wal.Balance - amountPaisa
 		if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, wal.ID).Error; err != nil {
@@ -369,7 +376,7 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 		Notes          string  `json:"notes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.PickupAddress) == "" || strings.TrimSpace(req.DropoffAddress) == "" {
-		response.Error(w, http.StatusBadRequest, "পিকআপ এবং ড্রপ-অফ ঠিকানা আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Pickup এবং ড্রপ-অফ ঠিকানা আবশ্যক")
 		return
 	}
 	if strings.TrimSpace(req.ReceiverName) == "" || strings.TrimSpace(req.ReceiverPhone) == "" {
@@ -475,7 +482,7 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 
 	h.notifyParcelRiders(id, code, req.PickupAddress, req.PickupLat, req.PickupLng, uid)
 
-	response.Success(w, http.StatusCreated, "পার্সেল বুকিং সফল হয়েছে! নিকটস্থ রাইডারদের কাছে পিকআপ রিকোয়েস্ট পাঠানো হয়েছে।", map[string]interface{}{
+	response.Success(w, http.StatusCreated, "পার্সেল বুকিং সফল হয়েছে! নিকটস্থ রাইডারদের কাছে Pickup রিকোয়েস্ট পাঠানো হয়েছে।", map[string]interface{}{
 		"id":            id,
 		"tracking_code": code,
 		"delivery_fee":  feeBDT,
@@ -546,7 +553,7 @@ func (h *Handler) CancelParcel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.Status != "placed" && p.Status != "rider_assigned" {
-		response.Error(w, http.StatusBadRequest, "পিকআপ হওয়ার পর পার্সেল বাতিল করা যাবে না")
+		response.Error(w, http.StatusBadRequest, "Pickup হওয়ার পর পার্সেল বাতিল করা যাবে না")
 		return
 	}
 	reason := strings.TrimSpace(body.Reason)
@@ -649,7 +656,7 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 	var row map[string]interface{}
 	_ = h.db.WithContext(r.Context()).Raw(parcelSelectWithDriverSQL+` WHERE p.id = ? LIMIT 1`, id).Scan(&row)
 	stripParcelSecrets(row)
-	response.Success(w, http.StatusOK, "পার্সেল পিকআপ সফলভাবে গ্রহণ করেছেন!", row)
+	response.Success(w, http.StatusOK, "পার্সেল Pickup সফলভাবে গ্রহণ করেছেন!", row)
 }
 
 func (h *Handler) ListDriverParcelHistory(w http.ResponseWriter, r *http.Request) {
@@ -723,12 +730,12 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 	switch target {
 	case "picked_up":
 		if p.Status != "rider_assigned" {
-			response.Error(w, http.StatusBadRequest, "শুধুমাত্র রাইডার অ্যাসাইনড পার্সেলই পিকআপ করা যাবে")
+			response.Error(w, http.StatusBadRequest, "শুধুমাত্র রাইডার অ্যাসাইনড পার্সেলই Pickup করা যাবে")
 			return
 		}
 		if (isAssignedDriver || !isAdmin) && p.PickupPIN != "" {
 			if strings.TrimSpace(req.PIN) != p.PickupPIN {
-				response.Error(w, http.StatusBadRequest, "পিকআপ পিন সঠিক নয়! প্রেরকের কাছ থেকে সঠিক ৪-ডিজিট পিন জেনে নিন")
+				response.Error(w, http.StatusBadRequest, "Pickup পিন সঠিক নয়! প্রেরকের কাছ থেকে সঠিক ৪-ডিজিট পিন জেনে নিন")
 				return
 			}
 		}
@@ -738,7 +745,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "in_transit":
 		if p.Status != "picked_up" {
-			response.Error(w, http.StatusBadRequest, "পিকআপ সম্পন্ন হওয়ার পর ইন-ট্রানজিট দেওয়া যাবে")
+			response.Error(w, http.StatusBadRequest, "Pickup সম্পন্ন হওয়ার পর ইন-ট্রানজিট দেওয়া যাবে")
 			return
 		}
 		_ = h.db.WithContext(r.Context()).Exec(
@@ -747,7 +754,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "delivered":
 		if p.Status != "picked_up" && p.Status != "in_transit" {
-			response.Error(w, http.StatusBadRequest, "পিকআপ হওয়ার আগে ডেলিভারি সম্পন্ন করা যাবে না")
+			response.Error(w, http.StatusBadRequest, "Pickup হওয়ার আগে ডেলিভারি সম্পন্ন করা যাবে না")
 			return
 		}
 		if (isAssignedDriver || !isAdmin) && p.DeliveryOTP != "" {
@@ -847,7 +854,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "cancelled":
 		if p.Status != "placed" && p.Status != "rider_assigned" && !isAdmin {
-			response.Error(w, http.StatusBadRequest, "পিকআপের পর বাতিল করা যাবে না")
+			response.Error(w, http.StatusBadRequest, "Pickupের পর বাতিল করা যাবে না")
 			return
 		}
 		if txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
@@ -881,65 +888,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "পার্সেল স্ট্যাটাস আপডেট হয়েছে", updated)
 }
 
-// ── Super-App Verticals Bookings ────────────────────────────────────
-
-func (h *Handler) ListMyBookings(w http.ResponseWriter, r *http.Request) {
-	uid := middleware.GetUserID(r)
-	vertical := r.URL.Query().Get("vertical")
-	var rows []map[string]interface{}
-	q := h.db.WithContext(r.Context()).Table("service_bookings").Where("user_id = ?", uid)
-	if vertical != "" {
-		q = q.Where("vertical = ?", vertical)
-	}
-	_ = q.Order("created_at DESC").Find(&rows)
-	response.Success(w, http.StatusOK, "Bookings list", rows)
-}
-
-func (h *Handler) CreateBooking(w http.ResponseWriter, r *http.Request) {
-	uid := middleware.GetUserID(r)
-	var req struct {
-		Vertical      string                 `json:"vertical"`
-		ServiceTitle  string                 `json:"service_title"`
-		ProviderName  string                 `json:"provider_name"`
-		ScheduledAt   string                 `json:"scheduled_at"`
-		Address       string                 `json:"address"`
-		AmountBDT     float64                `json:"amount_bdt"`
-		PaymentMethod string                 `json:"payment_method"`
-		Metadata      map[string]interface{} `json:"metadata"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Vertical == "" || req.ServiceTitle == "" {
-		response.Error(w, http.StatusBadRequest, "Vertical and service title are required")
-		return
-	}
-	var schedPtr *time.Time
-	if req.ScheduledAt != "" {
-		if parsed, err := time.Parse(time.RFC3339, req.ScheduledAt); err == nil {
-			schedPtr = &parsed
-		}
-	}
-	metaBytes, _ := json.Marshal(req.Metadata)
-	if len(metaBytes) == 0 || string(metaBytes) == "null" {
-		metaBytes = []byte(`{}`)
-	}
-	id := uuid.New()
-	bnum := fmt.Sprintf("SRV-%s-%04d", strings.ToUpper(req.Vertical[:minInt(3, len(req.Vertical))]), rand.Intn(9999))
-	if req.PaymentMethod == "" {
-		req.PaymentMethod = "cod"
-	}
-	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO service_bookings (id, booking_number, user_id, vertical, service_title, provider_name, scheduled_at, address, amount_paisa, payment_method, status, metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?::jsonb, now(), now())`,
-		id, bnum, uid, req.Vertical, req.ServiceTitle, req.ProviderName, schedPtr, req.Address, int64(req.AmountBDT*100), req.PaymentMethod, string(metaBytes),
-	).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Success(w, http.StatusCreated, "Booking confirmed", map[string]interface{}{
-		"id":             id,
-		"booking_number": bnum,
-		"status":         "confirmed",
-	})
-}
+// ── Super-App Verticals Bookings (moved to verticals_offers.go) ──────
 
 // ── Sustainability & Surplus Food Rescue ────────────────────────────
 

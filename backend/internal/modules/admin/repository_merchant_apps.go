@@ -86,6 +86,12 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 	return apps, err
 }
 
+func (r *adminRepo) GetMerchantApplicationUserID(ctx context.Context, appID uuid.UUID) (uuid.UUID, error) {
+	var userID uuid.UUID
+	err := r.db.WithContext(ctx).Raw(`SELECT user_id FROM merchant_onboarding_applications WHERE id = ?`, appID).Scan(&userID).Error
+	return userID, err
+}
+
 func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error {
 	tx := r.db.WithContext(ctx).Begin()
 	defer func() {
@@ -99,7 +105,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&app, "id = ?", appID).Error; err != nil {
 		tx.Rollback()
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return newAdminUserErr(404, "application_not_found", "Merchant onboarding application not found | মার্চেন্ট অনবোর্ডিং আবেদন পাওয়া যায়নি")
+			return newAdminUserErr(404, "application_not_found", "Merchant onboarding application not found")
 		}
 		return err
 	}
@@ -109,7 +115,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 	case "under_review":
 		if app.Status == models.MerchantOnboardingApproved {
 			tx.Rollback()
-			return newAdminUserErr(409, "application_approved", "Approved application cannot be moved back to under_review | ইতিমধ্যে অনুমোদিত আবেদন রিভিউতে নেওয়া যাবে না")
+			return newAdminUserErr(409, "application_approved", "Approved application cannot be moved back to under_review")
 		}
 		if err := tx.Model(&app).Updates(map[string]interface{}{
 			"status":      models.MerchantOnboardingUnderReview,
@@ -129,11 +135,11 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 		cleanReason := strings.TrimSpace(reason)
 		if cleanReason == "" {
 			tx.Rollback()
-			return newAdminUserErr(400, "reason_required", "Rejection reason is required | প্রত্যাখ্যানের কারণ আবশ্যক")
+			return newAdminUserErr(400, "reason_required", "Rejection reason is required")
 		}
 		if app.Status == models.MerchantOnboardingApproved {
 			tx.Rollback()
-			return newAdminUserErr(409, "application_approved", "Already approved application cannot be rejected | ইতিমধ্যে অনুমোদিত আবেদন প্রত্যাখ্যান করা যাবে না")
+			return newAdminUserErr(409, "application_approved", "Already approved application cannot be rejected")
 		}
 		if err := tx.Model(&app).Updates(map[string]interface{}{
 			"status":           models.MerchantOnboardingRejected,
@@ -179,25 +185,25 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			var reviewer models.User
 			if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
 				tx.Rollback()
-				return newAdminUserErr(401, "unauthorized", "Reviewer user not found | পর্যালোচক পাওয়া যায়নি")
+				return newAdminUserErr(401, "unauthorized", "Reviewer user not found")
 			}
 
 			if !force {
 				tx.Rollback()
-				return newAdminUserErrData(409, "documents_missing", "Mandatory documents are missing | প্রয়োজনীয় কাগজপত্র আপলোড করা হয়নি", map[string]interface{}{
+				return newAdminUserErrData(409, "documents_missing", "Mandatory documents are missing", map[string]interface{}{
 					"missing": missing,
 				})
 			}
 
 			if reviewer.Role != "super_admin" {
 				tx.Rollback()
-				return newAdminUserErr(403, "super_admin_required", "Only super admin can force approve missing documents | শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন")
+				return newAdminUserErr(403, "super_admin_required", "Only super admin can force approve missing documents")
 			}
 
 			cleanReason := strings.TrimSpace(reason)
 			if cleanReason == "" {
 				tx.Rollback()
-				return newAdminUserErr(400, "reason_required", "A reason is required to force approve with missing documents | অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে কারণ উল্লেখ করা আবশ্যক")
+				return newAdminUserErr(400, "reason_required", "A reason is required to force approve with missing documents")
 			}
 
 			isForceAudit = true
@@ -224,7 +230,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 
 			if dupMerchantCount > 0 || dupDriverCount > 0 || dupDriverAppCount > 0 {
 				tx.Rollback()
-				return newAdminUserErr(409, "nid_in_use", "NID number is already in use by another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন")
+				return newAdminUserErr(409, "nid_in_use", "NID number is already in use by another approved partner")
 			}
 		}
 
@@ -258,6 +264,35 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			logoURL = &l
 		}
 
+		countryCode := strings.ToUpper(strings.TrimSpace(app.CountryCode))
+		switch countryCode {
+		case "UK", "GBR":
+			countryCode = "GB"
+		case "USA":
+			countryCode = "US"
+		}
+		if (countryCode == "" || countryCode == "BD") && phone != nil {
+			switch {
+			case strings.HasPrefix(*phone, "+44"):
+				countryCode = "GB"
+			case strings.HasPrefix(*phone, "+1"):
+				countryCode = "US"
+			}
+		}
+		if countryCode == "" {
+			countryCode = "BD"
+		}
+
+		var countryIDPtr *uuid.UUID
+		var countryRow struct {
+			ID string `gorm:"column:id"`
+		}
+		if err := tx.Raw(`SELECT id::text AS id FROM countries WHERE UPPER(code) = ? LIMIT 1`, countryCode).Scan(&countryRow).Error; err == nil {
+			if parsed, parseErr := uuid.Parse(strings.TrimSpace(countryRow.ID)); parseErr == nil && parsed != uuid.Nil {
+				countryIDPtr = &parsed
+			}
+		}
+
 		configMap := make(map[string]interface{})
 		var merchantLocation models.GeoPoint
 		hasLocation := false
@@ -268,7 +303,14 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			configMap["needs_location"] = false
 			hasLocation = true
 		} else {
-			merchantLocation = models.GeoPoint{Lat: 23.8103, Lng: 90.4125}
+			switch countryCode {
+			case "GB":
+				merchantLocation = models.GeoPoint{Lat: 51.5074, Lng: -0.1278}
+			case "US":
+				merchantLocation = models.GeoPoint{Lat: 40.7128, Lng: -74.0060}
+			default:
+				merchantLocation = models.GeoPoint{Lat: 23.8103, Lng: 90.4125}
+			}
 			configMap["needs_location"] = true
 			log.Printf("[admin] merchant application %s approved without location; marked needs_location=true", app.ID)
 		}
@@ -283,6 +325,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 				BusinessName: app.BusinessName,
 				Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
 				BusinessType: &app.BusinessType,
+				CountryID:    countryIDPtr,
 				TaxID:        app.TINNumber,
 				Status:       "active",
 				IsVerified:   true,
@@ -320,6 +363,9 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 				"status":      "active",
 				"is_verified": true,
 			}
+			if countryIDPtr != nil {
+				updates["country_id"] = *countryIDPtr
+			}
 			if phone != nil {
 				updates["phone"] = phone
 			}
@@ -350,7 +396,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 		if roleNow != "merchant" && roleNow != "super_admin" && roleNow != "admin" {
 			// Another role (e.g. driver) already owns this account: approving would create a store nobody can open.
 			tx.Rollback()
-			return newAdminUserErr(409, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account | আবেদনকারীর অ্যাকাউন্টে আগে থেকেই অন্য রোল আছে, তাই অনুমোদন দিলেও প্রবেশাধিকার পাবেন না। তাঁকে আলাদা অ্যাকাউন্টে আবেদন করতে বলুন")
+			return newAdminUserErr(409, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account")
 		}
 
 		// Audit trail logging for force approval
@@ -373,7 +419,7 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 
 	default:
 		tx.Rollback()
-		return newAdminUserErr(400, "invalid_action", fmt.Sprintf("Invalid review action: %s | পর্যালোচনার ধরন সঠিক নয়", action))
+		return newAdminUserErr(400, "invalid_action", fmt.Sprintf("Invalid review action: %s", action))
 	}
 }
 
@@ -385,14 +431,14 @@ func (r *adminRepo) notifyApplicant(ctx context.Context, userID, appID uuid.UUID
 	var title, body string
 	switch status {
 	case "approved":
-		title = "Application Approved | আবেদন অনুমোদিত হয়েছে"
-		body = "Your merchant application is approved — open the portal | আপনার আবেদন অনুমোদিত হয়েছে"
+		title = "Application Approved"
+		body = "Your merchant application is approved — open the portal"
 	case "rejected":
-		title = "Application Update | আবেদনের তথ্য"
-		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply | আপনার আবেদনটি প্রত্যাখ্যাত হয়েছে: %s। আপনি আবার আবেদন করতে পারেন।", rejectionReason, rejectionReason)
+		title = "Application Update"
+		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply", rejectionReason)
 	case "under_review":
-		title = "Documents Under Review | নথিপত্র পর্যালোচনাধীন"
-		body = "We are reviewing your documents | আমরা আপনার নথিপত্র পর্যালোচনা করছি"
+		title = "Documents Under Review"
+		body = "We are reviewing your documents"
 	default:
 		return
 	}

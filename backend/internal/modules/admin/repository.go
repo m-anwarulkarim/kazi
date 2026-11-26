@@ -71,10 +71,11 @@ type AdminRepository interface {
 	DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error
 	GetCustomers(ctx context.Context) ([]models.User, error)
 
-	GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error)
+	GetActivities(ctx context.Context, q ActivityQuery) (*ActivityResponse, error)
 	CreateActivity(ctx context.Context, act *ActivityLog) error
 	GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error)
 	GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error)
+	GetVisitorEvents(ctx context.Context, q VisitorLogQuery) (*VisitorLogsPage, error)
 	RecordVisitorEvent(ctx context.Context, log *VisitorLog) error
 	GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error)
 	GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error)
@@ -145,6 +146,9 @@ type AdminRepository interface {
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error
+	// GetMerchantApplicationUserID is a cheap lookup for the service layer's post-approval referral
+	// qualification hook (the review function above doesn't return the application's UserID).
+	GetMerchantApplicationUserID(ctx context.Context, appID uuid.UUID) (uuid.UUID, error)
 	GenerateTicketNumber(ctx context.Context) string
 
 	// Real-world Meta Ads Manager

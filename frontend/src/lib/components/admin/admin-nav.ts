@@ -25,7 +25,10 @@ import {
 	Video,
 	LayoutDashboard,
 	Calendar,
-	Megaphone
+	Megaphone,
+	Gift,
+	FileCheck2,
+	MapPin
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -115,6 +118,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: ShoppingBag
 		},
 		{
+			title: isBn ? 'সার্ভিস ভার্টিক্যালস' : 'Service Verticals',
+			href: '/admin/verticals',
+			icon: Sparkles
+		},
+		{
 			title: t('dispatch_center'),
 			href: '/admin/dispatch',
 			icon: Bike,
@@ -169,6 +177,32 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: BadgeDollarSign
 		},
 		{
+			title: isBn ? 'লয়ালটি ও মিশন' : 'Loyalty & Missions',
+			href: '/admin/loyalty',
+			icon: Trophy
+		},
+		{
+			title: isBn ? 'সাবস্ক্রিপশন বক্স MRR' : 'Subscription Boxes',
+			href: '/admin/subscriptions',
+			icon: Package,
+			badge: 'MRR',
+			badgeType: 'hub'
+		},
+		{
+			title: isBn ? 'রিলস, ক্রিয়েটর ও কাঁচাবাজার' : 'Reels & Creators',
+			href: '/admin/reels',
+			icon: Video,
+			badge: 'LIVE',
+			badgeType: 'hub'
+		},
+		{
+			title: isBn ? 'মিনি-অ্যাপ ও IoT ইকোসিস্টেম' : 'Ecosystem & Mini-Apps',
+			href: '/admin/ecosystem',
+			icon: Sparkles,
+			badge: 'API',
+			badgeType: 'hub'
+		},
+		{
 			title: t('admin_nav_gallery'),
 			href: '/admin/gallery',
 			icon: ImageIcon
@@ -205,15 +239,28 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/approvals',
 			icon: ShieldAlert
 		},
+		{
+			title: isBn ? 'KYC যাচাইকরণ' : 'KYC Verification',
+			href: '/admin/kyc',
+			icon: FileCheck2
+		},
 
 		// Riders
+		{
+			title: isBn ? 'ফ্লিট লাইভ ম্যাপ' : 'Fleet & Live Map',
+			href: '/admin/fleet/live-map',
+			icon: MapPin,
+			badge: t('live'),
+			badgeType: 'hub',
+			isLive: true,
+			sectionLabel: t('riders')
+		},
 		{
 			title: t('rider_incentives'),
 			href: '/admin/rider-incentives',
 			icon: Trophy,
 			badge: t('bonus'),
-			badgeType: 'hub',
-			sectionLabel: t('riders')
+			badgeType: 'hub'
 		},
 		{
 			title: t('shifts_cancellations'),
@@ -238,6 +285,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('geo_zones'),
 			href: '/admin/zones',
 			icon: Radio
+		},
+		{
+			title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',
+			href: '/admin/referrals',
+			icon: Gift
 		},
 
 		// Finance
@@ -434,12 +486,17 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
 	if (pathname.includes('/admin/ads')) return i18n.locale === 'bn' ? 'অ্যাড ম্যানেজার' : 'Ads Manager';
+	if (pathname.includes('/admin/verticals')) return i18n.locale === 'bn' ? 'সুপারঅ্যাপ সার্ভিস ভার্টিক্যালস' : 'SuperApp Service Verticals';
 	if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
+	if (pathname.includes('/admin/loyalty')) return i18n.locale === 'bn' ? 'লয়ালটি ও মিশন' : 'Loyalty Tiers & Missions';
+	if (pathname.includes('/admin/subscriptions')) return i18n.locale === 'bn' ? 'সাবস্ক্রিপশন বক্স MRR' : 'Subscription Boxes MRR';
+	if (pathname.includes('/admin/reels')) return i18n.locale === 'bn' ? 'রিলস, ক্রিয়েটর ও কাঁচাবাজার' : 'Reels, Creators & Wet-Market';
 	if (pathname.includes('/support-tickets')) return t('admin_nav_support_tickets');
 	if (pathname.includes('/refund-claims')) return t('admin_nav_refund_claims');
 	if (pathname.includes('/commission-rules')) return t('admin_nav_commission_rules');
 	if (pathname.includes('/roles')) return t('admin_nav_roles');
 	if (pathname.includes('/approvals')) return t('admin_nav_approvals');
+	if (pathname.includes('/admin/kyc')) return i18n.locale === 'bn' ? 'KYC ভেরিফিকেশন কিউ' : 'KYC Verification Queue';
 	if (pathname.includes('/anomaly-alerts')) return t('admin_nav_anomaly_alerts');
 	if (pathname.includes('/ai-governance')) return i18n.locale === 'bn' ? 'AI গভর্ন্যান্স ও BI' : 'AI Governance & BI';
 	if (pathname.includes('/surge-pricing')) return t('admin_nav_surge_pricing');
@@ -448,6 +505,7 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/admin/import-export')) return i18n.locale === 'bn' ? 'ইমপোর্ট / এক্সপোর্ট' : 'Import / Export';
 	if (pathname.includes('/admin/archive')) return i18n.locale === 'bn' ? 'আর্কাইভ' : 'Archive';
 	if (pathname.includes('/merchant-applications')) return t('admin_nav_merchant_apps');
+	if (pathname.includes('/fleet')) return i18n.locale === 'bn' ? 'ফ্লিট লাইভ ট্র্যাকিং' : 'Fleet Live Map';
 	if (pathname.includes('/rider-applications')) return t('admin_nav_rider_apps');
 	if (pathname.includes('/rider-incentives')) return i18n.locale === 'bn' ? 'রাইডার ইনসেন্টিভ ও বোনাস' : 'Rider Incentives & Quests';
 	if (pathname.includes('/settings')) return t('admin_title_settings');

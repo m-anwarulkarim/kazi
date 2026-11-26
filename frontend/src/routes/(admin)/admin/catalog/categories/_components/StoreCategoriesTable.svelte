@@ -118,7 +118,7 @@
               <!-- 2. Store / Merchant (Clickable Link to /admin/stores) -->
               <Table.Cell class="text-xs">
                 <a
-                  href="/admin/stores/{cat.merchant_id}"
+                  href="/admin/stores"
                   class="group inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 hover:text-[#5B4DFF] dark:hover:text-indigo-400 transition-colors max-w-[220px]"
                 >
                   <Store

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ClipboardList, ShoppingCart } from 'lucide-svelte';
   import { createEventDispatcher } from "svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -66,7 +67,7 @@
 
 <div class="menu-container">
   <div class="menu-header">
-    <h3>📋 {merchantName} {i18n.isBangla ? 'মেনু' : 'Menu'}</h3>
+    <h3><ClipboardList class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {merchantName} {i18n.isBangla ? 'মেনু' : 'Menu'}</h3>
   </div>
 
   <div class="menu-items">
@@ -97,7 +98,7 @@
 
   {#if totalSelected > 0}
     <button class="add-btn" on:click={addToCart}>
-      🛒 {i18n.isBangla ? `${totalSelected}টি আইটেম কার্টে যোগ করো` : `Add ${totalSelected} item(s) to Cart`}
+      <ShoppingCart class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {i18n.isBangla ? `${totalSelected}টি আইটেম কার্টে যোগ করো` : `Add ${totalSelected} item(s) to Cart`}
     </button>
   {/if}
 </div>

@@ -3,7 +3,7 @@
   import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
   import LeafletMap from "$lib/components/map/leaflet-map.svelte";
   import { LocateFixed, MapPin, RefreshCw } from "lucide-svelte";
-  import { DHAKA_PRESETS } from "../_lib/ride-data";
+  import { DHAKA_PRESETS, type RidePreset } from "../_lib/ride-data";
   import type { RideTrip } from "../_lib/types";
 
   interface Props {
@@ -17,6 +17,7 @@
     pickup: [number, number] | null;
     pinMode: 'pickup' | 'dropoff';
     polyline: any;
+    presets?: RidePreset[];
     syncActiveRide: (...args: any[]) => any;
     useMyLocation: (...args: any[]) => any;
   }
@@ -32,6 +33,7 @@
     pickup,
     pinMode = $bindable(),
     polyline,
+    presets = DHAKA_PRESETS.slice(0, 10),
     syncActiveRide,
     useMyLocation,
   }: Props = $props();
@@ -99,13 +101,13 @@
 									: `Quick pick (${pinMode}):`}
 							</p>
 							<div class="flex flex-wrap gap-1.5">
-								{#each DHAKA_PRESETS as preset}
+								{#each presets as preset}
 									<button
 										type="button"
 										onclick={() => applyPreset(preset)}
-										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/5 hover:bg-[#00EB79]/20 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-[#00EB79] border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+										class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/10 hover:bg-[#00EB79]/20 text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-[#00EB79] border border-slate-200 dark:border-white/15 transition-colors cursor-pointer"
 									>
-										{isBn ? preset.label : preset.labelEn}
+										{isBn ? preset.labelBn : preset.label}
 									</button>
 								{/each}
 							</div>

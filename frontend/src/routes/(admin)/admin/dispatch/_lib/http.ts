@@ -111,5 +111,6 @@ async function send<T>(method: string, path: string, body: unknown, signal: Abor
 export const dispatchApi = {
 	get: <T>(path: string, signal?: AbortSignal) => send<T>('GET', path, undefined, signal, true),
 	post: <T>(path: string, body?: unknown, signal?: AbortSignal) => send<T>('POST', path, body ?? {}, signal, true),
-	put: <T>(path: string, body?: unknown, signal?: AbortSignal) => send<T>('PUT', path, body ?? {}, signal, true)
+	put: <T>(path: string, body?: unknown, signal?: AbortSignal) => send<T>('PUT', path, body ?? {}, signal, true),
+	delete: <T>(path: string, body?: unknown, signal?: AbortSignal) => send<T>('DELETE', path, body, signal, true)
 };

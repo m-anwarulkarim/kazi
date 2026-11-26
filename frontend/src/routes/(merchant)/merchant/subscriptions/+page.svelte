@@ -1,0 +1,244 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { toast } from 'svelte-sonner';
+	import { Package, ShieldAlert, TrendingUp, Loader2, Check, RefreshCw } from 'lucide-svelte';
+
+	interface MerchantBox {
+		id: string;
+		name: string;
+		frequency: string;
+		customer_name: string;
+		customer_phone: string;
+		price_per_delivery_bdt: number;
+		is_active: boolean;
+		total_deliveries: number;
+		next_delivery_at?: string;
+		paused_reason?: string;
+	}
+
+	interface AllergenProduct {
+		id: string;
+		name: string;
+		name_bn?: string;
+		price_bdt: number;
+		is_available: boolean;
+		allergens: string[];
+	}
+
+	const ALLERGENS = ['peanuts', 'tree_nuts', 'dairy', 'shellfish', 'gluten', 'egg', 'soy', 'fish', 'sesame'];
+
+	let activeTab = $state<'boxes' | 'allergens'>('boxes');
+	let loading = $state(true);
+	let activeCount = $state(0);
+	let estimatedMrr = $state(0);
+	let boxes = $state<MerchantBox[]>([]);
+	let products = $state<AllergenProduct[]>([]);
+	let savingId = $state<string | null>(null);
+
+	async function loadAll() {
+		loading = true;
+		try {
+			const [bRes, pRes] = await Promise.all([
+				api.get<{ active_count: number; estimated_mrr_bdt: number; boxes: MerchantBox[] }>('/restaurants/my/subscription-boxes'),
+				api.get<AllergenProduct[]>('/restaurants/my/allergens/products')
+			]);
+			if (bRes.success && bRes.data) {
+				activeCount = bRes.data.active_count || 0;
+				estimatedMrr = bRes.data.estimated_mrr_bdt || 0;
+				boxes = bRes.data.boxes || [];
+			}
+			if (pRes.success && Array.isArray(pRes.data)) {
+				products = pRes.data;
+			}
+		} catch {
+			// quiet
+		} finally {
+			loading = false;
+		}
+	}
+
+	function toggleTag(prod: AllergenProduct, tag: string) {
+		const has = prod.allergens.includes(tag);
+		const updated = has ? prod.allergens.filter((t) => t !== tag) : [...prod.allergens, tag];
+		products = products.map((p) => (p.id === prod.id ? { ...p, allergens: updated } : p));
+	}
+
+	async function saveAllergens(prod: AllergenProduct) {
+		savingId = prod.id;
+		try {
+			const res = await api.put(`/restaurants/my/products/${prod.id}/allergens`, { allergens: prod.allergens });
+			if (res.success) {
+				toast.success(t('p4_saved_allergen_tags_for_p0', { p0: prod.name }));
+			} else {
+				toast.error(res.error || 'Failed to save allergen tags');
+			}
+		} finally {
+			savingId = null;
+		}
+	}
+
+	onMount(loadAll);
+</script>
+
+<svelte:head>
+	<title>{t('p4_subscription_boxes_allergens_merchant')}</title>
+</svelte:head>
+
+<div class="space-y-6 p-4 sm:p-6">
+	<div class="flex items-center justify-between flex-wrap gap-3">
+		<div>
+			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+				<Package class="w-6 h-6 text-[#00EB79]" />
+				<span>{t('p4_subscription_boxes_mrr_allergen_tags')}</span>
+			</h1>
+			<p class="text-xs text-slate-500 mt-0.5">
+				{t('p4_track_recurring_customer_boxes_and_tag')}
+			</p>
+		</div>
+
+		<div class="flex items-center gap-2">
+			<button
+				type="button"
+				onclick={() => (activeTab = 'boxes')}
+				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'boxes' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+			>
+				{t('p4_subscriber_boxes')}
+			</button>
+			<button
+				type="button"
+				onclick={() => (activeTab = 'allergens')}
+				class={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${activeTab === 'allergens' ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79]' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+			>
+				{t('p4_product_allergen_tagging')}
+			</button>
+		</div>
+	</div>
+
+	{#if loading}
+		<div class="py-16 flex items-center justify-center gap-2 text-slate-400">
+			<Loader2 class="w-5 h-5 animate-spin text-[#00EB79]" />
+			<span class="text-xs">{t('p4_loading_merchant_subscription_data')}</span>
+		</div>
+	{:else if activeTab === 'boxes'}
+		<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+				<CardContent class="p-4 flex items-center gap-3">
+					<div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-[#00c766]">
+						<TrendingUp class="w-5 h-5" />
+					</div>
+					<div>
+						<p class="text-[11px] font-bold text-slate-500">{t('p4_estimated_mrr')}</p>
+						<p class="text-xl font-black text-slate-900 dark:text-white">{formatPrice(estimatedMrr)}</p>
+					</div>
+				</CardContent>
+			</Card>
+			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+				<CardContent class="p-4 flex items-center gap-3">
+					<div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 flex items-center justify-center text-blue-600">
+						<RefreshCw class="w-5 h-5" />
+					</div>
+					<div>
+						<p class="text-[11px] font-bold text-slate-500">{t('p4_active_subscribers')}</p>
+						<p class="text-xl font-black text-slate-900 dark:text-white">{activeCount}</p>
+					</div>
+				</CardContent>
+			</Card>
+			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
+				<CardContent class="p-4 flex items-center gap-3">
+					<div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+						<Package class="w-5 h-5" />
+					</div>
+					<div>
+						<p class="text-[11px] font-bold text-slate-500">{t('p4_total_boxes')}</p>
+						<p class="text-xl font-black text-slate-900 dark:text-white">{boxes.length}</p>
+					</div>
+				</CardContent>
+			</Card>
+		</div>
+
+		<Card class="rounded-3xl border-slate-200 dark:border-slate-800">
+			<CardHeader class="pb-2">
+				<CardTitle class="text-base font-black">{t('p4_subscriber_boxes_list')}</CardTitle>
+			</CardHeader>
+			<CardContent>
+				{#if boxes.length === 0}
+					<p class="py-10 text-center text-xs text-slate-400">
+						{t('p4_no_active_customer_subscription_boxes_for')}
+					</p>
+				{:else}
+					<div class="overflow-x-auto">
+						<table class="w-full text-xs text-left">
+							<thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+								<tr>
+									<th class="py-2.5 pr-3">Box</th>
+									<th class="py-2.5 pr-3">Customer</th>
+									<th class="py-2.5 pr-3">Frequency</th>
+									<th class="py-2.5 pr-3">Price</th>
+									<th class="py-2.5 pr-3">Deliveries</th>
+									<th class="py-2.5">Status</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+								{#each boxes as b}
+									<tr>
+										<td class="py-3 pr-3 font-bold text-slate-900 dark:text-white">{b.name}</td>
+										<td class="py-3 pr-3">{b.customer_name} ({b.customer_phone || '—'})</td>
+										<td class="py-3 pr-3 uppercase font-semibold">{b.frequency}</td>
+										<td class="py-3 pr-3 font-bold">{formatPrice(b.price_per_delivery_bdt)}</td>
+										<td class="py-3 pr-3">{b.total_deliveries}</td>
+										<td class="py-3">
+											<span class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${b.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+												{b.is_active ? 'ACTIVE' : 'PAUSED'}
+											</span>
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
+	{:else}
+		<div class="space-y-3">
+			{#each products as prod}
+				<div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+					<div>
+						<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+							<ShieldAlert class="w-4 h-4 text-rose-500" />
+							{prod.name}
+						</h3>
+						<p class="text-xs text-slate-500">{formatPrice(prod.price_bdt)} · {prod.allergens.length} tag(s)</p>
+					</div>
+					<div class="flex flex-wrap items-center gap-1.5">
+						{#each ALLERGENS as tag}
+							{@const active = prod.allergens.includes(tag)}
+							<button
+								type="button"
+								onclick={() => toggleTag(prod, tag)}
+								class={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}
+							>
+								{#if active}<Check class="w-3 h-3" />{/if}
+								{tag}
+							</button>
+						{/each}
+					</div>
+					<Button
+						type="button"
+						size="sm"
+						disabled={savingId === prod.id}
+						onclick={() => saveAllergens(prod)}
+						class="bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] font-bold text-xs rounded-xl h-9 px-4 shrink-0 cursor-pointer"
+					>
+						{#if savingId === prod.id}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
+						{t('p4_save_tags')}
+					</Button>
+				</div>
+			{/each}
+		</div>
+	{/if}
+</div>

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { ArrowUpRight, Car, Loader2, MapPin, Mic, MicOff, Search } from "lucide-svelte";
-  import { DHAKA_PRESETS, statusBadgeText } from "../_lib/ride-data";
+  import { DHAKA_PRESETS, statusBadgeText, type RidePreset } from "../_lib/ride-data";
+  import { country } from "$lib/stores/country.svelte";
   import type { RideTrip, LocationSuggestion } from "../_lib/types";
   import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
   import { toast } from "svelte-sonner";
@@ -16,6 +17,7 @@
     isBn: any;
     isSearchingHero: boolean;
     pickHeroPreset: (...args: any[]) => any;
+    presets?: RidePreset[];
     scrollToElement: (...args: any[]) => any;
     selectHeroSuggestion: (...args: any[]) => any;
     showHeroSuggestions: boolean;
@@ -31,6 +33,7 @@
     isBn,
     isSearchingHero,
     pickHeroPreset,
+    presets = DHAKA_PRESETS.slice(0, 8),
     scrollToElement,
     selectHeroSuggestion,
     showHeroSuggestions = $bindable(),
@@ -216,11 +219,11 @@
 						{:else}
 							<div class="px-3 py-2 border-b border-slate-100 mb-2.5">
 								<span class="suggestion-header-text text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-									{t('popular_destinations_in_dhaka')}
+									{isBn ? `${country.current.name}-এর জনপ্রিয় গন্তব্য` : `Popular destinations in ${country.current.name}`}
 								</span>
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-								{#each DHAKA_PRESETS as preset}
+								{#each presets as preset}
 									<button
 										type="button"
 										onmousedown={() => pickHeroPreset(preset)}
@@ -232,7 +235,7 @@
 										</div>
 										<div class="flex-1 min-w-0">
 											<div class="suggestion-main-text text-xs sm:text-sm font-bold text-slate-900 truncate">
-												{isBn ? preset.label : preset.labelEn}
+												{isBn ? preset.labelBn : preset.label}
 											</div>
 										</div>
 										<ArrowUpRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0" />

@@ -119,6 +119,7 @@ func (h *Handler) loadGroupConfig(ctx context.Context, group string) map[string]
 			cfg[shortKey] = row.Value
 		}
 	}
+
 	return cfg
 }
 
@@ -166,6 +167,15 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 			cfg[shortKey] = parsed
 		} else {
 			cfg[shortKey] = row.Value
+		}
+	}
+
+	// Merge optional test payload from request body (e.g. test_event_name, test_event_code)
+	var reqBody map[string]interface{}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&reqBody)
+		for k, v := range reqBody {
+			cfg[k] = v
 		}
 	}
 
@@ -262,18 +272,40 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 				return
 			}
 			testCode := cfgString(cfg, "test_event_code")
-			capiResp, err := sendMetaCAPIEvent(r.Context(), pid, tok, testCode, ServerTrackingEventRequest{
-				EventName:      "PageView",
-				EventID:        fmt.Sprintf("test_%d", time.Now().UnixMilli()),
-				EventSourceURL: "https://" + r.Host + "/",
+			eventName := cfgString(cfg, "test_event_name")
+			if eventName == "" {
+				eventName = "PageView"
+			}
+			testReq := ServerTrackingEventRequest{
+				EventName:      eventName,
+				EventID:        fmt.Sprintf("test_%s_%d", strings.ToLower(eventName), time.Now().UnixMilli()),
+				EventSourceURL: "https://" + r.Host + "/admin/settings/facebook-pixel",
 				Currency:       "BDT",
-			}, extractClientIP(r), r.UserAgent())
+			}
+			if eventName == "AddToCart" {
+				testReq.ContentIDs = []string{"prod_demo_101"}
+				testReq.ContentName = "Demo Test Product"
+				testReq.Value = 350
+				testReq.NumItems = 1
+			} else if eventName == "Purchase" {
+				testReq.ContentIDs = []string{"prod_demo_101"}
+				testReq.ContentName = "KZ-ORD-DEMO"
+				testReq.Value = 550
+				testReq.NumItems = 1
+			}
+			capiResp, err := sendMetaCAPIEvent(r.Context(), pid, tok, testCode, testReq, extractClientIP(r), r.UserAgent())
 			if err != nil {
 				response.Error(w, http.StatusBadGateway, "Meta CAPI টেস্ট ব্যর্থ: "+err.Error())
 				return
 			}
 			details["capi_response"] = capiResp
-			response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) এবং Server-Side CAPI লাইভ ভেরিফায়েড!", pid), details)
+			details["event_name"] = eventName
+			details["event_id"] = testReq.EventID
+			if testCode != "" {
+				details["test_code"] = testCode
+				details["meta_events_url"] = fmt.Sprintf("https://business.facebook.com/events_manager2/list/pixel/%s/test_events", pid)
+			}
+			response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) ও CAPI (%s) সফলভাবে Meta সার্ভারে পাঠানো হয়েছে!", pid, eventName), details)
 			return
 		}
 		response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) সক্রিয় ও স্টোরফ্রন্টে ইনজেকশনের জন্য প্রস্তুত!", pid), details)

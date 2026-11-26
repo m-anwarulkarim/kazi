@@ -125,8 +125,8 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 				go func(passengerID uuid.UUID) {
 					_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
 						UserID:  passengerID.String(),
-						Title:   "নতুন ড্রাইভার খোঁজা হচ্ছে | Finding New Driver",
-						Message: "আপনার পূর্বের ড্রাইভার রাইডটি বাতিল করেছেন। নতুন ড্রাইভার খোঁজা হচ্ছে। | Your previous driver cancelled. Finding you a new driver.",
+						Title:   "Finding New Driver",
+						Message: "Your previous driver cancelled. Finding you a new driver.",
 						Type:    "RIDE_REDISPATCH",
 						Channel: "push",
 					})
@@ -277,7 +277,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 			go func(pID uuid.UUID, fare int64, method string) {
 				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
 					UserID:  pID.String(),
-					Title:   "পেমেন্ট সম্পন্ন | Payment Successful",
+					Title:   "Payment Successful",
 					Message: fmt.Sprintf("রাইডের ভাড়া ৳%d (%s) পরিশোধ হয়েছে। ধন্যবাদ! | Ride fare ৳%d (%s) paid successfully. Thank you!", fare/100, strings.ToUpper(method), fare/100, strings.ToUpper(method)),
 					Type:    "PAYMENT_SUCCESS",
 					Channel: "push",
@@ -328,8 +328,8 @@ func (s *logisticsService) GetActiveRide(ctx context.Context, riderID uuid.UUID)
 			go func(pID uuid.UUID) {
 				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
 					UserID:  pID.String(),
-					Title:   "ড্রাইভার পাওয়া যা৚নি | No Driver Found",
-					Message: "দুঃখিত, কাছাকাছি কোনো চালক পাওয়া যা৚নি। কিছুক্ষণ পর আবার চেষ্টা করুন। | Sorry, no driver available nearby. Please try again shortly.",
+					Title:   "No Driver Found",
+					Message: "Sorry, no driver available nearby. Please try again shortly.",
 					Type:    "RIDE_EXPIRED",
 					Channel: "push",
 				})
@@ -417,18 +417,18 @@ func (s *logisticsService) notifyRideTransition(ctx context.Context, ride *model
 	toPassenger := !byPassenger
 	switch target {
 	case models.RideStatusDriverArriving:
-		title = "ড্রাইভার পৌঁছেছেন | Driver Arrived"
-		body = "আপনার ড্রাইভার পিকআপ পয়েন্টে পৌঁছেছেন। নিচে আসুন। | Your driver has arrived at the pickup point. Please come down."
+		title = "Driver Arrived"
+		body = "Your driver has arrived at the pickup point. Please come down."
 	case models.RideStatusInProgress:
-		title = "যাত্রা শুরু হয়েছে | Trip Started"
-		body = "আপনার যাত্রা শুরু হয়েছে। নিরাপদ যাত্রা কামনা করছি! | Your trip has started. Have a safe journey!"
+		title = "Trip Started"
+		body = "Your trip has started. Have a safe journey!"
 	case models.RideStatusCompleted:
-		title = "রাইড সম্পন্ন! | Ride Completed!"
+		title = "Ride Completed!"
 		body = fmt.Sprintf("রাইড শেষ হয়েছে। মোট ভাড়া ৳%d। ড্রাইভারকে রেটিং দিন। | Ride complete. Total fare: ৳%d. Please rate your driver.", ride.TotalFare/100, ride.TotalFare/100)
 		toPassenger = true
 	case models.RideStatusCancelled:
-		title = "রাইড বাতিল হয়েছে | Ride Cancelled"
-		body = "রাইডটি বাতিল করা হয়েছে। | The ride has been cancelled."
+		title = "Ride Cancelled"
+		body = "The ride has been cancelled."
 	default:
 		return
 	}

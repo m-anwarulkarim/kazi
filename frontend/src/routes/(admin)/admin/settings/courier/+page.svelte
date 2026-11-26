@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import {
@@ -117,7 +118,7 @@
         redxSandbox = partnerRes.data.redx_sandbox ?? true;
       }
     } catch (err) {
-      toast.error("কুরিয়ার সেটিংস লোড করা যায়নি");
+      toast.error(t('p4_toast_20e38f54'));
     } finally {
       loading = false;
     }
@@ -150,13 +151,13 @@
         }),
       ]);
       if (res.success && partnerRes.success) {
-        toast.success("Steadfast, Pathao ও RedX কুরিয়ার কনফিগারেশন সংরক্ষিত হয়েছে!");
+        toast.success(t('p4_toast_6f5e51ad'));
         await loadSettings();
       } else {
-        toast.error(res.error || partnerRes.error || "সংরক্ষণ ব্যর্থ হয়েছে");
+        toast.error(res.error || partnerRes.error || "Save failed");
       }
     } catch (err) {
-      toast.error("সেটিংস সংরক্ষণের সময় সমস্যা হয়েছে");
+      toast.error(t('p4_toast_b2b90f72'));
     } finally {
       saving = false;
     }
@@ -176,10 +177,10 @@
           toast.info(res.data.message);
         }
       } else {
-        toast.error(res.error || "সার্ভারে রেসপন্স পাওয়া যায়নি");
+        toast.error(res.error || "No response from server");
       }
     } catch (err) {
-      toast.error("কানেকশন টেস্টে সমস্যা হয়েছে");
+      toast.error(t('p4_toast_9d822617'));
     } finally {
       testing = false;
     }
@@ -188,7 +189,7 @@
   function copyWebhookUrl() {
     const full = `${window.location.origin}${webhookPath}`;
     navigator.clipboard.writeText(full);
-    toast.success("ওয়েবহুক URL কপি করা হয়েছে!");
+    toast.success(t('p4_toast_c2bebb55'));
   }
 
   onMount(() => {
@@ -197,7 +198,7 @@
 </script>
 
 <svelte:head>
-  <title>কুরিয়ার API কনফিগারেশন | KAZI Admin</title>
+  <title>Courier API Configuration | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto">
@@ -289,7 +290,7 @@
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           {apiConnected
             ? "আসল API ক্রেডেনশিয়াল ভেরিফাইড — বুকিং সরাসরি 3PL সার্ভারে যাবে।"
-            : "টেস্ট/স্যান্ডবক্স কী ব্যবহৃত হচ্ছে — প্রোডাকশন বুকিংয়ের জন্য আসল API Key দিন।"}
+            : "টেস্ট/স্যান্ডবক্স কী ব্যবহৃত হচ্ছে — প্রোডাকশন বুকিংয়ের জন্য আসল API Key দিন।"}
         </p>
       </div>
     </div>
@@ -540,7 +541,7 @@
               </div>
               <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
                 <input type="checkbox" bind:checked={pathaoEnabled} class="rounded accent-[#5B4DFF]" />
-                <span class={pathaoEnabled ? "text-emerald-600" : "text-slate-400"}>{pathaoEnabled ? "সক্রিয়" : "বন্ধ"}</span>
+                <span class={pathaoEnabled ? "text-emerald-600" : "text-slate-400"}>{pathaoEnabled ? "সক্রিয়" : "বন্ধ"}</span>
               </label>
             </div>
             <Input bind:value={pathaoClientId} placeholder="Pathao Client ID" class="h-10 bg-white rounded-xl text-xs font-mono" />
@@ -559,7 +560,7 @@
               </div>
               <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
                 <input type="checkbox" bind:checked={redxEnabled} class="rounded accent-[#5B4DFF]" />
-                <span class={redxEnabled ? "text-emerald-600" : "text-slate-400"}>{redxEnabled ? "সক্রিয়" : "বন্ধ"}</span>
+                <span class={redxEnabled ? "text-emerald-600" : "text-slate-400"}>{redxEnabled ? "সক্রিয়" : "বন্ধ"}</span>
               </label>
             </div>
             <Input type="password" bind:value={redxApiToken} placeholder="RedX API Access Token (Bearer)" class="h-10 bg-white rounded-xl text-xs font-mono" />

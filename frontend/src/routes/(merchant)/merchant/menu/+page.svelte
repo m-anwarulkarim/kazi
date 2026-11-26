@@ -3,7 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -122,7 +123,7 @@
 			categories = data;
 			items = data.flatMap((c) => c.items);
 		} else {
-			toast.error(i18n.isBangla ? 'মেনু আইটেম লোড করতে সমস্যা হয়েছে' : 'Failed to load menu items');
+			toast.error(t('p4_failed_to_load_menu_items'));
 		}
 		loading = false;
 	}
@@ -145,7 +146,7 @@
 	async function toggleAvailability(item: MenuItem) {
 		const targetMerchantId = merchantId || item.restaurant_id;
 		if (!targetMerchantId) {
-			toast.error(i18n.isBangla ? 'মার্চেন্ট আইডি পাওয়া যায়নি' : 'Merchant ID not found');
+			toast.error(t('p4_merchant_id_not_found'));
 			return;
 		}
 		try {
@@ -157,32 +158,32 @@
 			if (res.success) {
 				item.is_available = nextState;
 				if (nextState) {
-					toast.success(i18n.isBangla ? `"${item.name}" এখন ইন-স্টক (গ্রাহকরা অর্ডার করতে পারবেন)` : `"${item.name}" is now In Stock (available for customers)`);
+					toast.success(t('p4_p0_is_now_in_stock_available', { p0: item.name }));
 				} else {
-					toast.warning(i18n.isBangla ? `"${item.name}" স্টক-আউট করা হয়েছে (গ্রাহকরা দেখতে পাবেন স্টক শেষ)` : `"${item.name}" marked Out of Stock (hidden from customers)`);
+					toast.warning(t('p4_p0_marked_out_of_stock_hidden', { p0: item.name }));
 				}
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'স্টক আপডেট ব্যর্থ হয়েছে' : 'Failed to update stock status'));
+				toast.error(res.error || (t('p4_failed_to_update_stock_status')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Could not connect to server');
+			toast.error(t('p4_could_not_connect_to_server_2'));
 		} finally {
 			updatingItemId = null;
 		}
 	}
 
 	async function deleteProduct(item: MenuItem) {
-		if (!confirm(i18n.isBangla ? `"${item.name}" মেনু থেকে মুছে ফেলতে চান?` : `Are you sure you want to delete "${item.name}"?`)) return;
+		if (!confirm(t('p4_are_you_sure_you_want_to', { p0: item.name }))) return;
 		try {
 			const res = await api.delete(`/restaurants/my/products/${item.id}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? `"${item.name}" মুছে ফেলা হয়েছে` : `"${item.name}" deleted successfully`);
+				toast.success(t('p4_p0_deleted_successfully', { p0: item.name }));
 				await loadMenu();
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'মুছে ফেলা যায়নি' : 'Could not delete item'));
+				toast.error(res.error || (t('p4_could_not_delete_item')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('p4_server_error'));
 		}
 	}
 
@@ -204,15 +205,15 @@
 				const saveRes = await api.put(`/restaurants/my/products/${item.id}`, { description: newDesc });
 				item.description = newDesc;
 				if (saveRes.success) {
-					toast.success(i18n.isBangla ? `"${item.name}"-এর জন্য AI বিবরণ তৈরি ও সেভ হয়েছে!` : `AI description generated & saved for "${item.name}"!`);
+					toast.success(t('p4_ai_description_generated_saved_for_p0', { p0: item.name }));
 				} else {
-					toast.info(i18n.isBangla ? 'AI বিবরণ তৈরি হয়েছে (লোকাল প্রিভিউ)' : 'AI description generated (preview)');
+					toast.info(t('p4_ai_description_generated_preview'));
 				}
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'AI বিবরণ তৈরি করা যায়নি' : 'Could not generate AI description'));
+				toast.error(res.error || (t('p4_could_not_generate_ai_description')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'AI সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে' : 'Could not connect to AI service');
+			toast.error(t('p4_could_not_connect_to_ai_service'));
 		} finally {
 			generatingItemId = null;
 		}
@@ -224,7 +225,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error(i18n.isBangla ? 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না' : 'Image size cannot exceed 5MB');
+			toast.error(t('p4_image_size_cannot_exceed_5mb'));
 			input.value = '';
 			return;
 		}
@@ -235,7 +236,7 @@
 			formData.append('file', file);
 			const uploadRes = await api.upload<{ url: string }>('/upload?folder=menu', formData);
 			if (!uploadRes.success || !uploadRes.data?.url) {
-				toast.error(i18n.isBangla ? 'ছবি আপলোড ব্যর্থ' : 'Image upload failed');
+				toast.error(t('p4_image_upload_failed'));
 				return;
 			}
 			const updateRes = await api.put(`/restaurants/my/products/${item.id}`, {
@@ -243,12 +244,12 @@
 			});
 			if (updateRes.success) {
 				item.image_url = uploadRes.data.url;
-				toast.success(i18n.isBangla ? `"${item.name}" এর ছবি আপডেট হয়েছে!` : `Photo updated for "${item.name}"!`);
+				toast.success(t('p4_photo_updated_for_p0', { p0: item.name }));
 			} else {
-				toast.error(i18n.isBangla ? 'আইটেম আপডেট ব্যর্থ' : 'Failed to update item');
+				toast.error(t('p4_failed_to_update_item'));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভার এরর' : 'Server error');
+			toast.error(t('p4_server_error_2'));
 		} finally {
 			uploadingItemId = null;
 			input.value = '';
@@ -290,10 +291,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<UtensilsCrossed class="w-6 h-6 text-[#5B4DFF]" />
-				<span>{i18n.isBangla ? 'মেনু ও লাইভ স্টক ম্যানেজমেন্ট' : 'Menu & Live Stock Management'}</span>
+				<span>{t('p4_menu_live_stock_management')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{i18n.isBangla ? 'কিচেনে কোনো আইটেম শেষ হয়ে গেলে এক ক্লিকে ইনস্ট্যান্ট স্টক-আউট করুন এবং সহজেই পুনরায় চালু করুন' : 'Instant 1-click stock-out when kitchen items run out, and easily reactivate when ready'}
+				{t('p4_instant_1_click_stock_out_when')}
 			</p>
 		</div>
 
@@ -303,7 +304,7 @@
 				onclick={() => goto('/merchant/menu/new')}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
-				<Plus class="w-4 h-4" /> {i18n.isBangla ? 'নতুন ডিশ যোগ করুন' : 'Add New Dish'}
+				<Plus class="w-4 h-4" /> {t('p4_add_new_dish')}
 			</Button>
 			<Button
 				variant="outline"
@@ -313,7 +314,7 @@
 				disabled={loading}
 			>
 				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span class="text-xs">{i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span class="text-xs">{t('p4_refresh')}</span>
 			</Button>
 		</div>
 	</div>
@@ -324,7 +325,7 @@
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{i18n.isBangla ? 'মোট ডিশ' : 'Total Dishes'}</p>
+				<p class="text-[11px] font-bold text-slate-500">{t('p4_total_dishes')}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{totalDishes}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
@@ -333,7 +334,7 @@
 		</div>
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{i18n.isBangla ? 'ইন-স্টক' : 'In Stock'}</p>
+				<p class="text-[11px] font-bold text-slate-500">{t('p4_in_stock')}</p>
 				<p class="text-2xl font-black text-emerald-600 font-mono mt-0.5">{inStockCount}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -342,7 +343,7 @@
 		</div>
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{i18n.isBangla ? 'স্টক-আউট' : 'Out of Stock'}</p>
+				<p class="text-[11px] font-bold text-slate-500">{t('p4_out_of_stock')}</p>
 				<p class="text-2xl font-black text-rose-600 font-mono mt-0.5">{outOfStockCount}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -351,7 +352,7 @@
 		</div>
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{i18n.isBangla ? 'ক্যাটাগরি' : 'Categories'}</p>
+				<p class="text-[11px] font-bold text-slate-500">{t('p4_categories')}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{realCategories.length}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -368,7 +369,7 @@
 				<input
 					type="text"
 					bind:value={searchQuery}
-					placeholder={i18n.isBangla ? 'ডিশের নাম, বিবরণ বা ক্যাটাগরি খুঁজুন...' : 'Search dish name, description, or category...'}
+					placeholder={t('p4_search_dish_name_description_or_category')}
 					class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#5B4DFF] focus:outline-none text-xs"
 				/>
 				{#if searchQuery}
@@ -376,7 +377,7 @@
 						type="button"
 						onclick={() => (searchQuery = '')}
 						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-						title={i18n.isBangla ? 'ক্লিয়ার' : 'Clear'}
+						title={t('p4_clear')}
 					>
 						<X class="w-3.5 h-3.5" />
 					</button>
@@ -387,7 +388,7 @@
 				bind:value={categoryFilter}
 				class="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:border-[#5B4DFF] focus:outline-none"
 			>
-				<option value="">{i18n.isBangla ? 'সব ক্যাটাগরি' : 'All Categories'}</option>
+				<option value="">{t('p4_all_categories')}</option>
 				{#each categories as c (c.id)}
 					<option value={c.id}>{i18n.isBangla ? (c.name_bn || c.name) : c.name}</option>
 				{/each}
@@ -402,7 +403,7 @@
 					? 'bg-[#5B4DFF] text-white shadow-xs'
 					: 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'}"
 			>
-				{i18n.isBangla ? 'সব' : 'All'} ({totalDishes})
+				{t('p4_all')} ({totalDishes})
 			</button>
 			<button
 				type="button"
@@ -411,7 +412,7 @@
 					? 'bg-emerald-600 text-white shadow-xs'
 					: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}"
 			>
-				{i18n.isBangla ? 'ইন-স্টক' : 'In Stock'} ({inStockCount})
+				{t('p4_in_stock')} ({inStockCount})
 			</button>
 			<button
 				type="button"
@@ -420,7 +421,7 @@
 					? 'bg-rose-600 text-white shadow-xs'
 					: 'bg-rose-50 text-rose-700 hover:bg-rose-100'}"
 			>
-				{i18n.isBangla ? 'স্টক-আউট' : 'Out of Stock'} ({outOfStockCount})
+				{t('p4_out_of_stock')} ({outOfStockCount})
 			</button>
 		</div>
 	</div>
@@ -429,13 +430,13 @@
 	{#if loading}
 		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
 			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'মেনু লোড হচ্ছে...' : 'Loading menu...'}</p>
+			<p class="text-xs font-semibold text-slate-500">{t('p4_loading_menu')}</p>
 		</div>
 	{:else if items.length === 0}
 		<div class="p-16 rounded-2xl border border-slate-200/80 bg-white text-center space-y-4 shadow-xs">
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 mx-auto" />
-			<p class="text-base font-bold text-slate-800">{i18n.isBangla ? 'কোনো ডিশ পাওয়া যায়নি' : 'No dishes found'}</p>
-			<p class="text-xs text-slate-500">{i18n.isBangla ? 'প্রথমে একটি ক্যাটাগরি বানান, তারপর ডিশ যোগ করুন' : 'Create a category first, then add dishes to your menu'}</p>
+			<p class="text-base font-bold text-slate-800">{t('p4_no_dishes_found')}</p>
+			<p class="text-xs text-slate-500">{t('p4_create_a_category_first_then_add')}</p>
 			<div class="flex justify-center gap-2">
 				<Button
 					variant="outline"
@@ -443,23 +444,23 @@
 					onclick={() => goto('/merchant/menu/categories/new')}
 					class="rounded-xl text-xs cursor-pointer"
 				>
-					{i18n.isBangla ? 'নতুন ক্যাটাগরি' : 'New Category'}
+					{t('p4_new_category')}
 				</Button>
 				<Button
 					size="sm"
 					onclick={() => goto('/merchant/menu/new')}
 					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 				>
-					{i18n.isBangla ? 'নতুন ডিশ' : 'New Dish'}
+					{t('p4_new_dish')}
 				</Button>
 			</div>
 		</div>
 	{:else if rows.length === 0}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
 			<Search class="w-10 h-10 text-slate-300 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{i18n.isBangla ? 'আপনার সার্চ বা ফিল্টার অনুযায়ী কোনো ডিশ পাওয়া যায়নি' : 'No dishes match your search or filter'}</p>
+			<p class="text-sm font-bold text-slate-800">{t('p4_no_dishes_match_your_search_or')}</p>
 			<Button variant="outline" size="sm" onclick={resetFilters} class="rounded-xl text-xs cursor-pointer">
-				{i18n.isBangla ? 'ফিল্টার রিসেট করুন' : 'Reset Filters'}
+				{t('p4_reset_filters')}
 			</Button>
 		</div>
 	{:else}
@@ -467,14 +468,14 @@
 			<table class="w-full min-w-[960px] border-separate border-spacing-y-2 text-sm">
 				<thead>
 					<tr>
-						<th class={th}>{i18n.isBangla ? 'ছবি' : 'Photo'}</th>
-						<th class={th}>{@render sortBtn('name', i18n.isBangla ? 'ডিশের নাম' : 'Dish Name')}</th>
-						<th class={th}>{i18n.isBangla ? 'ক্যাটাগরি' : 'Category'}</th>
-						<th class={th}>{@render sortBtn('price', i18n.isBangla ? 'মূল্য' : 'Price')}</th>
-						<th class={th}>{@render sortBtn('stock', i18n.isBangla ? 'স্টক' : 'Stock')}</th>
-						<th class={th}>{i18n.isBangla ? 'প্রস্তুতি' : 'Prep Time'}</th>
-						<th class="{th} text-center min-w-[140px]">{i18n.isBangla ? 'লাইভ স্টক' : 'Live Status'}</th>
-						<th class="{th} text-right">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</th>
+						<th class={th}>{t('p4_photo')}</th>
+						<th class={th}>{@render sortBtn('name', t('p4_dish_name'))}</th>
+						<th class={th}>{t('p4_category')}</th>
+						<th class={th}>{@render sortBtn('price', t('p4_price'))}</th>
+						<th class={th}>{@render sortBtn('stock', t('p4_stock'))}</th>
+						<th class={th}>{t('p4_prep_time')}</th>
+						<th class="{th} text-center min-w-[140px]">{t('p4_live_status')}</th>
+						<th class="{th} text-right">{t('p4_action')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -484,7 +485,7 @@
 							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} w-[88px]">
 								<label
 									class="relative block w-14 h-14 rounded-xl overflow-hidden border border-slate-200 hover:border-[#5B4DFF] cursor-pointer"
-									title={i18n.isBangla ? 'ছবি বদলান' : 'Change photo'}
+									title={t('p4_change_photo_2')}
 								>
 									<input
 										type="file"
@@ -534,9 +535,9 @@
 
 							<!-- Price -->
 							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} whitespace-nowrap">
-								<span class="font-black font-mono text-[#5B4DFF]">৳{item.base_price}</span>
+								<span class="font-black font-mono text-[#5B4DFF]">{formatPrice(item.base_price, country.current.currency)}</span>
 								{#if item.compare_at_price && item.compare_at_price > item.base_price}
-									<span class="block text-[11px] font-mono text-slate-400 line-through">৳{item.compare_at_price}</span>
+									<span class="block text-[11px] font-mono text-slate-400 line-through">{formatPrice(item.compare_at_price, country.current.currency)}</span>
 								{/if}
 							</td>
 
@@ -544,11 +545,11 @@
 							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'}">
 								{#if item.is_available}
 									<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold whitespace-nowrap">
-										{i18n.isBangla ? 'ইন-স্টক' : 'In Stock'}{#if item.stock_quantity !== null}<span class="font-mono"> · {item.stock_quantity}</span>{/if}
+										{t('p4_in_stock')}{#if item.stock_quantity !== null}<span class="font-mono"> · {item.stock_quantity}</span>{/if}
 									</span>
 								{:else}
 									<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold whitespace-nowrap">
-										{i18n.isBangla ? 'স্টক-আউট' : 'Out of Stock'}
+										{t('p4_out_of_stock')}
 									</span>
 								{/if}
 							</td>
@@ -558,7 +559,7 @@
 								{#if item.prep_time_min !== null}
 									<span class="inline-flex items-center gap-1 text-xs text-slate-600">
 										<Clock class="w-3 h-3" />
-										{item.prep_time_min} {i18n.isBangla ? 'মি.' : 'min'}
+										{item.prep_time_min} {t('p4_min')}
 									</span>
 								{:else}
 									<span class="text-xs text-slate-400">—</span>
@@ -571,7 +572,7 @@
 									type="button"
 									onclick={() => openStockConfirm(item)}
 									disabled={updatingItemId === item.id}
-									title={item.is_available ? (i18n.isBangla ? 'ক্লিক করলে স্টক-আউট কনফার্মেশন আসবে' : 'Click to mark Out of Stock') : (i18n.isBangla ? 'ক্লিক করলে লাইভ চালু কনফার্মেশন আসবে' : 'Click to reactivate In Stock')}
+									title={item.is_available ? (t('p4_click_to_mark_out_of_stock')) : (t('p4_click_to_reactivate_in_stock'))}
 									class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer select-none active:scale-95 disabled:opacity-50 {item.is_available
 										? 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-400/40 text-emerald-700 shadow-xs'
 										: 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400/40 text-rose-700 shadow-xs'}"
@@ -594,10 +595,10 @@
 												<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
 												<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
 											</span>
-											<span class="text-xs font-bold text-emerald-800">{i18n.isBangla ? 'চালু' : 'Active'}</span>
+											<span class="text-xs font-bold text-emerald-800">{t('p4_active_2')}</span>
 										{:else}
 											<span class="inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-											<span class="text-xs font-bold text-rose-800">{i18n.isBangla ? 'বন্ধ' : 'Inactive'}</span>
+											<span class="text-xs font-bold text-rose-800">{t('p4_inactive')}</span>
 										{/if}
 									</div>
 								</button>
@@ -608,7 +609,7 @@
 								<DropdownMenu.Root>
 									<DropdownMenu.Trigger
 										class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-										aria-label={i18n.isBangla ? 'অ্যাকশন' : 'Action'}
+										aria-label={t('p4_action')}
 									>
 										{#if generatingItemId === item.id}
 											<RefreshCw class="w-4 h-4 animate-spin text-[#5B4DFF]" />
@@ -618,17 +619,17 @@
 									</DropdownMenu.Trigger>
 									<DropdownMenu.Content align="end" class="w-48">
 										<DropdownMenu.Item onSelect={() => goto(`/merchant/menu/${item.id}/edit`)}>
-											<Pencil class="w-3.5 h-3.5" /> {i18n.isBangla ? 'এডিট করুন' : 'Edit Dish'}
+											<Pencil class="w-3.5 h-3.5" /> {t('p4_edit_dish')}
 										</DropdownMenu.Item>
 										<DropdownMenu.Item
 											onSelect={() => generateAIDescription(item)}
 											disabled={generatingItemId === item.id}
 										>
-											<Sparkles class="w-3.5 h-3.5" /> {i18n.isBangla ? 'AI বিবরণ তৈরি' : 'Generate AI Description'}
+											<Sparkles class="w-3.5 h-3.5" /> {t('p4_generate_ai_description')}
 										</DropdownMenu.Item>
 										<DropdownMenu.Separator />
 										<DropdownMenu.Item variant="destructive" onSelect={() => deleteProduct(item)}>
-											<Trash2 class="w-3.5 h-3.5" /> {i18n.isBangla ? 'মুছে ফেলুন' : 'Delete Dish'}
+											<Trash2 class="w-3.5 h-3.5" /> {t('p4_delete_dish')}
 										</DropdownMenu.Item>
 									</DropdownMenu.Content>
 								</DropdownMenu.Root>
@@ -640,9 +641,7 @@
 		</div>
 
 		<p class="text-[11px] text-slate-500">
-			{i18n.isBangla
-				? `${rows.length} টি ডিশ দেখানো হচ্ছে${hasActiveFilter ? ` (মোট ${totalDishes} টির মধ্যে)` : ''}`
-				: `Showing ${rows.length} ${rows.length === 1 ? 'dish' : 'dishes'}${hasActiveFilter ? ` (out of ${totalDishes})` : ''}`}
+			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (মোট ${totalDishes} টির মধ্যে)` : '', p2: rows.length === 1 ? 'dish' : 'dishes', p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
 		</p>
 	{/if}
 </div>
@@ -663,12 +662,12 @@
 						<span class="w-10 h-10 rounded-2xl bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
 							<AlertCircle class="w-5 h-5" />
 						</span>
-						<span>{i18n.isBangla ? 'ডিশটি স্টক-আউট করতে চান?' : 'Mark dish as Out of Stock?'}</span>
+						<span>{t('p4_mark_dish_as_out_of_stock')}</span>
 					{:else}
 						<span class="w-10 h-10 rounded-2xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center shrink-0">
 							<CheckCircle2 class="w-5 h-5" />
 						</span>
-						<span>{i18n.isBangla ? 'ডিশটি লাইভ চালু করতে চান?' : 'Reactivate dish to In Stock?'}</span>
+						<span>{t('p4_reactivate_dish_to_in_stock')}</span>
 					{/if}
 				</Dialog.Title>
 				<Dialog.Description class="text-xs text-slate-600 pt-3 leading-relaxed">
@@ -686,16 +685,16 @@
 							{#if confirmTargetItem.name_bn && confirmTargetItem.name_bn !== confirmTargetItem.name}
 								<p class="text-[11px] text-slate-500 truncate">{confirmTargetItem.name_bn}</p>
 							{/if}
-							<p class="text-xs font-mono font-bold text-[#5B4DFF] mt-0.5">৳{confirmTargetItem.base_price}</p>
+							<p class="text-xs font-mono font-bold text-[#5B4DFF] mt-0.5">{formatPrice(confirmTargetItem.base_price, country.current.currency)}</p>
 						</div>
 						<div class="text-right shrink-0">
 							{#if isTurningOff}
 								<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
-									{i18n.isBangla ? 'স্টক-আউট হবে' : 'Will be Out of Stock'}
+									{t('p4_will_be_out_of_stock')}
 								</span>
 							{:else}
 								<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
-									{i18n.isBangla ? 'ইন-স্টক হবে' : 'Will be In Stock'}
+									{t('p4_will_be_in_stock')}
 								</span>
 							{/if}
 						</div>
@@ -703,13 +702,9 @@
 
 					<p class="text-slate-600 mt-2 text-xs">
 						{#if isTurningOff}
-							{i18n.isBangla
-								? 'স্টক-আউট নিশ্চিত করলে ডিশটি তাৎক্ষণিকভাবে অ্যাপে "স্টক শেষ" হিসেবে দেখাবে এবং গ্রাহকরা এটি নতুন করে অর্ডার করতে পারবেন না।'
-								: 'Marking this dish out of stock will immediately hide it from customer orders on the live app.'}
+							{t('p4_marking_this_dish_out_of_stock')}
 						{:else}
-							{i18n.isBangla
-								? 'লাইভ চালু করলে ডিশটি তাৎক্ষণিকভাবে অ্যাপে "ইন-স্টক" হিসেবে সবার সামনে চলে আসবে এবং গ্রাহকরা সরাসরি অর্ডার করতে পারবেন।'
-								: 'Reactivating this dish will make it immediately available for customers to order on the live app.'}
+							{t('p4_reactivating_this_dish_will_make_it')}
 						{/if}
 					</p>
 				</Dialog.Description>
@@ -724,7 +719,7 @@
 					onclick={() => (confirmTargetItem = null)}
 					class="rounded-xl text-xs font-semibold cursor-pointer px-4"
 				>
-					{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 				<Button
 					type="button"
@@ -737,11 +732,11 @@
 				>
 					{#if confirmingState}
 						<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-						<span>{i18n.isBangla ? 'আপডেট হচ্ছে...' : 'Updating...'}</span>
+						<span>{t('p4_updating')}</span>
 					{:else if isTurningOff}
-						<span>{i18n.isBangla ? 'হ্যাঁ, স্টক-আউট করুন' : 'Yes, Mark Out of Stock'}</span>
+						<span>{t('p4_yes_mark_out_of_stock')}</span>
 					{:else}
-						<span>{i18n.isBangla ? 'হ্যাঁ, লাইভ চালু করুন' : 'Yes, Make In Stock'}</span>
+						<span>{t('p4_yes_make_in_stock')}</span>
 					{/if}
 				</Button>
 			</Dialog.Footer>

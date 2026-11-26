@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Check, MapPin, ShoppingCart, X } from 'lucide-svelte';
   import { createEventDispatcher } from "svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
 
@@ -40,7 +41,7 @@
 
 <div class="cart-preview">
   <div class="cart-header">
-    <span class="cart-icon">🛒</span>
+    <span class="cart-icon"><ShoppingCart class="h-4 w-4" strokeWidth={2} aria-hidden="true" /></span>
     <h3>{cart.merchant_name}</h3>
   </div>
 
@@ -73,17 +74,17 @@
     </div>
     {#if cart.address}
       <div class="delivery-address">
-        📍 {cart.address}
+        <MapPin class="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" /> {cart.address}
       </div>
     {/if}
   </div>
 
   <div class="cart-actions">
     <button class="btn-confirm" on:click={confirm}>
-      {i18n.isBangla ? "✅ কনফার্ম অর্ডার" : "✅ Confirm Order"}
+      <Check class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {i18n.isBangla ? "কনফার্ম অর্ডার" : "Confirm Order"}
     </button>
     <button class="btn-reject" on:click={reject}>
-      {i18n.isBangla ? "❌ বাতিল" : "❌ Cancel"}
+      <X class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {i18n.isBangla ? "বাতিল" : "Cancel"}
     </button>
   </div>
 </div>

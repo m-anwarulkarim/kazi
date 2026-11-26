@@ -30,8 +30,15 @@ func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userI
 	phone = strings.TrimSpace(phone)
 	if phone != "" {
 		cleanPhone := normalizeBDPhone(phone)
+		var normPhone, altPhone string
 		if isValidBDMobile(cleanPhone) {
-			normPhone := "+88" + cleanPhone
+			normPhone = "+88" + cleanPhone
+			altPhone = cleanPhone
+		} else if intl, ok := normalizeInternationalPhone(phone); ok {
+			normPhone = intl
+			altPhone = intl
+		}
+		if normPhone != "" {
 			var count int64
 			_ = s.db.WithContext(ctx).Raw(`
 				SELECT count(1) FROM (
@@ -40,10 +47,10 @@ func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userI
 					SELECT 1 FROM merchant_onboarding_applications 
 					WHERE (store_phone = ? OR store_phone = ?) AND user_id != ? AND status NOT IN ('rejected')
 				) t
-			`, normPhone, cleanPhone, userID, normPhone, cleanPhone, userID).Scan(&count).Error
+			`, normPhone, altPhone, userID, normPhone, altPhone, userID).Scan(&count).Error
 			if count > 0 {
 				resp.PhoneTaken = true
-				resp.PhoneMessage = "This phone number is already registered to another store | এই নম্বরটি ইতিমধ্যে অন্য একটি স্টোরে ব্যবহৃত হচ্ছে"
+				resp.PhoneMessage = "This phone number is already registered to another store"
 			}
 		}
 	}
@@ -61,7 +68,7 @@ func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userI
 		`, tradeLicense, userID, tradeLicense, userID).Scan(&count).Error
 		if count > 0 {
 			resp.TradeLicenseTaken = true
-			resp.TradeLicenseMsg = "This trade license is already registered | এই ট্রেড লাইসেন্স নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে"
+			resp.TradeLicenseMsg = "This trade license is already registered"
 		}
 	}
 
@@ -79,7 +86,7 @@ func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userI
 		`, nid, userID, nid, userID, nid, userID).Scan(&count).Error
 		if count > 0 {
 			resp.NIDTaken = true
-			resp.NIDMessage = "This NID is already registered to another approved partner | এই এনআইডি নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন"
+			resp.NIDMessage = "This NID is already registered to another approved partner"
 		}
 	}
 
@@ -91,10 +98,10 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		if existing.Status == models.MerchantOnboardingPending ||
 			existing.Status == models.MerchantOnboardingDocsUploaded ||
 			existing.Status == models.MerchantOnboardingUnderReview {
-			return nil, restoFixUserErrCode(http.StatusConflict, "application_exists", "You already have an active merchant application | আপনার একটি আবেদন ইতিমধ্যে চলমান আছে")
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_exists", "You already have an active merchant application")
 		}
 		if existing.Status == models.MerchantOnboardingApproved {
-			return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Your merchant application has already been approved | আপনার আবেদন ইতিমধ্যে অনুমোদিত হয়েছে")
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Your merchant application has already been approved")
 		}
 	}
 
@@ -102,10 +109,10 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		var user models.User
 		if err := s.db.WithContext(ctx).First(&user, "id = ?", userID).Error; err == nil {
 			if user.Role == "driver" {
-				return nil, restoFixUserErrCode(http.StatusConflict, "role_conflict", "This account is already a rider account. A merchant needs a separate account — please sign up with a different phone number | এই অ্যাকাউন্টটি আগে থেকেই রাইডার। মার্চেন্ট হতে হলে আলাদা ফোন নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলুন")
+				return nil, restoFixUserErrCode(http.StatusConflict, "role_conflict", "This account is already a rider account. A merchant needs a separate account — please sign up with a different phone number")
 			}
 			if user.Role == "merchant" {
-				return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "You are already a registered merchant | আপনি ইতিমধ্যেই নিবন্ধিত মার্চেন্ট")
+				return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "You are already a registered merchant")
 			}
 		}
 	}
@@ -118,24 +125,24 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 	} else if intl, ok := normalizeInternationalPhone(req.StorePhone); ok {
 		normPhone = intl
 	} else {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Enter a valid mobile number | সঠিক মোবাইল নম্বর দিন")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Enter a valid mobile number")
 	}
 
 	// Validate address
 	trimmedAddress := strings.TrimSpace(req.FullAddress)
 	if trimmedAddress == "" {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "address_required", "Store address is required | স্টোরের ঠিকানা আবশ্যক")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "address_required", "Store address is required")
 	}
 
 	// Validate coordinates
 	if req.Latitude == nil || req.Longitude == nil {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required | সঠিক অবস্থান বা স্থানাঙ্ক নির্বাচন করুন")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required")
 	}
 	lat := math.Round(*req.Latitude*1e6) / 1e6
 	lng := math.Round(*req.Longitude*1e6) / 1e6
 	if math.IsNaN(lat) || math.IsInf(lat, 0) || math.IsNaN(lng) || math.IsInf(lng, 0) ||
 		lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0 {
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Coordinates must be valid Earth coordinates (lat -90 to 90, lng -180 to 180) | স্থানাঙ্ক অবশ্যই সঠিক হতে হবে")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Coordinates must be valid Earth coordinates (lat -90 to 90, lng -180 to 180)")
 	}
 
 	if s.db != nil {
@@ -149,7 +156,7 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 			) t
 		`, normPhone, cleanPhone, userID, normPhone, cleanPhone, userID).Scan(&phoneCount).Error
 		if phoneCount > 0 {
-			return nil, restoFixUserErrCode(http.StatusConflict, "phone_exists", "This store phone number is already registered to another merchant | এই ফোন নম্বরটি দিয়ে ইতিমধ্যে অন্য একটি রেস্তোরাঁ নিবন্ধিত আছে")
+			return nil, restoFixUserErrCode(http.StatusConflict, "phone_exists", "This store phone number is already registered to another merchant")
 		}
 
 		if trade := strings.TrimSpace(req.TradeLicense); trade != "" {
@@ -163,17 +170,22 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 				) t
 			`, trade, userID, trade, userID).Scan(&licenseCount).Error
 			if licenseCount > 0 {
-				return nil, restoFixUserErrCode(http.StatusConflict, "trade_license_exists", "This trade license is already registered to another business | এই ট্রেড লাইসেন্স নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে")
+				return nil, restoFixUserErrCode(http.StatusConflict, "trade_license_exists", "This trade license is already registered to another business")
 			}
 		}
 	}
+
+	countryCode := resolveMerchantCountryCode(req.CountryCode, normPhone)
 
 	app := &models.MerchantOnboardingApplication{
 		UserID:       userID,
 		BusinessName: req.BusinessName,
 		BusinessType: req.BusinessType,
+		CountryCode:  countryCode,
 		StorePhone:   &normPhone,
 		FullAddress:  &trimmedAddress,
+		PostalCode:   strPtrIfNotEmpty(req.PostalCode),
+		StateCode:    strPtrIfNotEmpty(req.StateCode),
 		Latitude:     &lat,
 		Longitude:    &lng,
 		Status:       models.MerchantOnboardingPending,
@@ -218,21 +230,21 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error {
 	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
 	if err != nil || app == nil {
-		return restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found | কোনো অপেক্ষমাণ আবেদন পাওয়া যায়নি")
+		return restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found")
 	}
 	if app.Status == models.MerchantOnboardingApproved {
-		return restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত")
+		return restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved")
 	}
 	if app.Status == models.MerchantOnboardingRejected {
-		return restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application | প্রত্যাখ্যাত আবেদনে ডকুমেন্ট আপলোড করা যাবে না — অনুগ্রহ করে নতুন আবেদন জমা দিন")
+		return restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application")
 	}
 
 	fileURL, err := storageurl.Validate(req.FileURL, s.storageBase)
 	if err != nil {
 		if errors.Is(err, storageurl.ErrRequired) {
-			return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File is required | ফাইল আবশ্যক")
+			return restoFixUserErrCode(http.StatusBadRequest, "file_url_required", "File is required")
 		}
-		return restoFixUserErrCode(http.StatusBadRequest, "invalid_file_url", "The file must be uploaded through the app | ফাইলটি অ্যাপের মাধ্যমেই আপলোড করতে হবে")
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_file_url", "The file must be uploaded through the app")
 	}
 
 	docs := make(map[string]string)
@@ -256,19 +268,19 @@ func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.U
 func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error) {
 	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
 	if err != nil || app == nil {
-		return nil, restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found | কোনো অপেক্ষমাণ আবেদন পাওয়া যায়নি")
+		return nil, restoFixUserErrCode(http.StatusNotFound, "no_application", "No pending application found")
 	}
 	switch app.Status {
 	case models.MerchantOnboardingApproved:
-		return nil, restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত")
+		return nil, restoFixUserErrCode(http.StatusConflict, "already_approved", "Application already approved")
 	case models.MerchantOnboardingRejected:
-		return nil, restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot be submitted — please submit a new application | প্রত্যাখ্যাত আবেদন জমা দেওয়া যাবে না — নতুন আবেদন করুন")
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "application_rejected", "Rejected application cannot be submitted — please submit a new application")
 	case models.MerchantOnboardingUnderReview:
 		return app, nil
 	}
 	if missing := computeMerchantMissingDocs(app.Status, app.Documents); len(missing) > 0 {
 		return nil, restoFixUserErrData(http.StatusConflict, "documents_missing",
-			"Upload all required documents before submitting | জমা দেওয়ার আগে সব প্রয়োজনীয় ডকুমেন্ট আপলোড করুন",
+			"Upload all required documents before submitting",
 			map[string]interface{}{"missing": missing})
 	}
 	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, map[string]interface{}{
@@ -276,7 +288,7 @@ func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Contex
 		"updated_at": time.Now().UTC(),
 	}); err != nil {
 		log.Printf("[restaurant] SubmitMerchantOnboardingForReview %s: %v", app.ID, err)
-		return nil, restoFixUserErrCode(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again | আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন")
+		return nil, restoFixUserErrCode(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again")
 	}
 	return s.repo.GetMerchantOnboardingByUserID(ctx, userID)
 }
@@ -288,12 +300,12 @@ func (s *restaurantService) GetMyOnboardingStatus(ctx context.Context, userID uu
 func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error {
 	appID, err := uuid.Parse(req.ApplicationID)
 	if err != nil {
-		return restoFixUserErrCode(http.StatusBadRequest, "invalid_application", "Invalid application ID | আবেদনের আইডি সঠিক নয়")
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_application", "Invalid application ID")
 	}
 
 	app, err := s.repo.GetMerchantOnboardingByID(ctx, appID)
 	if err != nil || app == nil {
-		return restoFixUserErrCode(http.StatusNotFound, "application_not_found", "Application not found | আবেদনটি পাওয়া যায়নি")
+		return restoFixUserErrCode(http.StatusNotFound, "application_not_found", "Application not found")
 	}
 
 	switch req.Action {
@@ -305,11 +317,16 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 			return err
 		}
 		s.notifyMerchantApplicant(ctx, app.UserID, appID, "approved", "")
+		if s.referral != nil {
+			if err := s.referral.QualifyReferral(ctx, app.UserID, "merchant"); err != nil {
+				log.Printf("[restaurant] referral qualification failed for merchant %s: %v", app.UserID, err)
+			}
+		}
 		return nil
 
 	case "under_review":
 		if app.Status == models.MerchantOnboardingApproved {
-			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Approved application cannot be moved back to under_review | ইতিমধ্যে অনুমোদিত আবেদন রিভিউতে নেওয়া যাবে না")
+			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Approved application cannot be moved back to under_review")
 		}
 		now := time.Now().UTC()
 		if err := s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
@@ -325,10 +342,10 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 	case "reject":
 		cleanReason := strings.TrimSpace(req.Reason)
 		if cleanReason == "" {
-			return restoFixUserErrCode(http.StatusBadRequest, "reason_required", "Rejection reason is required | প্রত্যাখ্যানের কারণ আবশ্যক")
+			return restoFixUserErrCode(http.StatusBadRequest, "reason_required", "Rejection reason is required")
 		}
 		if app.Status == models.MerchantOnboardingApproved {
-			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Already approved application cannot be rejected | ইতিমধ্যে অনুমোদিত আবেদন প্রত্যাখ্যান করা যাবে না")
+			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Already approved application cannot be rejected")
 		}
 		now := time.Now().UTC()
 		if err := s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
@@ -344,7 +361,7 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 		return nil
 
 	default:
-		return restoFixUserErrCode(http.StatusBadRequest, "invalid_action", "Invalid action | অনুরোধের ধরন সঠিক নয়")
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_action", "Invalid action")
 	}
 }
 
@@ -356,14 +373,14 @@ func (s *restaurantService) notifyMerchantApplicant(ctx context.Context, userID,
 	var title, body string
 	switch status {
 	case "approved":
-		title = "Application Approved | আবেদন অনুমোদিত হয়েছে"
-		body = "Your merchant application is approved — open the portal | আপনার আবেদন অনুমোদিত হয়েছে"
+		title = "Application Approved"
+		body = "Your merchant application is approved — open the portal"
 	case "rejected":
-		title = "Application Update | আবেদনের তথ্য"
-		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply | আপনার আবেদনটি প্রত্যাখ্যাত হয়েছে: %s। আপনি আবার আবেদন করতে পারেন।", rejectionReason, rejectionReason)
+		title = "Application Update"
+		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply", rejectionReason)
 	case "under_review":
-		title = "Documents Under Review | নথিপত্র পর্যালোচনাধীন"
-		body = "We are reviewing your documents | আমরা আপনার নথিপত্র পর্যালোচনা করছি"
+		title = "Documents Under Review"
+		body = "We are reviewing your documents"
 	default:
 		return
 	}
@@ -434,7 +451,7 @@ func (s *restaurantService) GetMerchantPeakHours(ctx context.Context, merchantID
 // ── Payouts ─────────────────────────────────────────────────────────
 
 const (
-	minMerchantPayoutAmount      int64   = 5000     // ৳50 in paisa
+	minMerchantPayoutAmount      int64   = 5000     // 50 BDT equivalent in minor units
 	maxDailyMerchantPayoutAmount int64   = 10000000 // ৳1,00,000 daily limit in paisa
 	maxPendingMerchantPayouts    int64   = 5
 	merchantMFSFeePercent        float64 = 1.5
@@ -513,6 +530,28 @@ func normalizeInternationalPhone(raw string) (string, bool) {
 	return "+" + digits, true
 }
 
+func resolveMerchantCountryCode(reqCountry, normPhone string) string {
+	c := strings.ToUpper(strings.TrimSpace(reqCountry))
+	switch c {
+	case "UK", "GBR":
+		return "GB"
+	case "USA":
+		return "US"
+	case "BGD":
+		return "BD"
+	case "BD", "GB", "US":
+		return c
+	}
+	switch {
+	case strings.HasPrefix(normPhone, "+44"):
+		return "GB"
+	case strings.HasPrefix(normPhone, "+1"):
+		return "US"
+	default:
+		return "BD"
+	}
+}
+
 func isValidRocket(s string) bool {
 	return (len(s) == 11 || len(s) == 12) && strings.HasPrefix(s, "01") && s[2] >= '3' && s[2] <= '9' && isAllDigits(s)
 }
@@ -583,7 +622,7 @@ func parseSavedMerchantPayoutAccount(raw models.JSON) *MerchantPayoutAccount {
 
 func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.UUID, req *RequestPayoutRequest) (*models.MerchantPayout, error) {
 	if req == nil {
-		return nil, restoFixUserErr("Invalid payout request | অবৈধ পেআউট অনুরোধ")
+		return nil, restoFixUserErr("Invalid payout request")
 	}
 
 	var payout *models.MerchantPayout
@@ -614,7 +653,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			return err
 		}
 		if merchant.ID == uuid.Nil {
-			return restoFixUserErr("Merchant profile not found | মার্চেন্ট প্রোফাইল পাওয়া যায়নি")
+			return restoFixUserErr("Merchant profile not found")
 		}
 		merchantUserID = merchant.UserID
 
@@ -633,7 +672,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 
 		// 2. Reject suspended or closed stores
 		if merchant.Status == StoreStatusSuspended || merchant.Status == StoreStatusClosed {
-			return restoFixUserErr("Payouts cannot be requested while your store is suspended or closed | আপনার স্টোর সাময়িকভাবে স্থগিত বা বন্ধ থাকায় পেআউট অনুরোধ করা যাবে না")
+			return restoFixUserErr("Payouts cannot be requested while your store is suspended or closed")
 		}
 
 		// 3. Minimum payout check
@@ -652,24 +691,24 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		case models.PayoutMethodBkash, models.PayoutMethodNagad:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidBDMobile(acctNum) {
-				return restoFixUserErr("Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
+				return restoFixUserErr("Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)")
 			}
 			acctName = rawAcctName
 
 		case models.PayoutMethodRocket:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidRocket(acctNum) {
-				return restoFixUserErr("Enter a valid 11 or 12 digit Rocket number | সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+				return restoFixUserErr("Enter a valid 11 or 12 digit Rocket number")
 			}
 			acctName = rawAcctName
 
 		case models.PayoutMethodBank:
 			acctNum = strings.TrimSpace(req.AccountNumber)
 			if len(acctNum) < 6 {
-				return restoFixUserErr("Enter a valid bank account number (at least 6 characters) | সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+				return restoFixUserErr("Enter a valid bank account number (at least 6 characters)")
 			}
 			if rawAcctName == "" {
-				return restoFixUserErr("Account holder name is required for bank payouts | ব্যাংক পেআউটের জন্য অ্যাকাউন্ট হোল্ডারের নাম আবশ্যক")
+				return restoFixUserErr("Account holder name is required for bank payouts")
 			}
 			acctName = rawAcctName
 			if rawBankName != "" && !strings.Contains(strings.ToLower(acctName), strings.ToLower(rawBankName)) {
@@ -698,7 +737,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			}
 
 		default:
-			return restoFixUserErr("Invalid payout method | অবৈধ পেআউট মেথড")
+			return restoFixUserErr("Invalid payout method")
 		}
 
 		cfg := finance.LoadConfig(ctx, s.db)
@@ -739,7 +778,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			return block
 		}
 		if method != models.PayoutMethodWallet && pendingStats.Count >= maxPendingMerchantPayouts {
-			return restoFixUserErr("You can have at most 5 pending payout requests at a time | একসাথে সর্বোচ্চ ৫টি পেন্ডিং পেআউট অনুরোধ থাকতে পারবে")
+			return restoFixUserErr("You can have at most 5 pending payout requests at a time")
 		}
 		if todayAmount+req.Amount > maxDailyMerchantPayoutAmount {
 			return restoFixUserErr("The daily payout limit of ৳1,00,000 would be exceeded | দৈনিক সর্বোচ্চ ৳১,০০,০০০ পেআউট সীমা অতিক্রম করেছে")
@@ -938,10 +977,10 @@ func (s *restaurantService) CancelPayout(ctx context.Context, merchantID, payout
 			return err
 		}
 		if row.ID == uuid.Nil {
-			return restoFixUserErr("Payout request not found | পেআউট অনুরোধ পাওয়া যায়নি")
+			return restoFixUserErr("Payout request not found")
 		}
 		if row.Status != models.PayoutStatusPending {
-			return restoFixUserErr("Only pending payout requests can be cancelled | শুধুমাত্র পেন্ডিং পেআউট অনুরোধ বাতিল করা যাবে")
+			return restoFixUserErr("Only pending payout requests can be cancelled")
 		}
 		now := time.Now().UTC()
 		if err := tx.Exec(`
@@ -988,7 +1027,7 @@ func (s *restaurantService) GetPayoutAccounts(ctx context.Context, merchantID uu
 
 func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID uuid.UUID, req *MerchantPayoutAccount) (*MerchantPayoutAccount, error) {
 	if req == nil {
-		return nil, restoFixUserErr("Invalid payout account details | অবৈধ পেআউট অ্যাকাউন্ট তথ্য")
+		return nil, restoFixUserErr("Invalid payout account details")
 	}
 
 	cleaned := MerchantPayoutAccount{
@@ -1004,14 +1043,14 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 		switch cleaned.DefaultMethod {
 		case models.PayoutMethodBkash, models.PayoutMethodNagad, models.PayoutMethodRocket, models.PayoutMethodBank, models.PayoutMethodWallet:
 		default:
-			return nil, restoFixUserErr("Invalid default payout method | অবৈধ ডিফল্ট পেআউট মেথড")
+			return nil, restoFixUserErr("Invalid default payout method")
 		}
 	}
 
 	if strings.TrimSpace(req.BkashNumber) != "" {
 		n := normalizeBDPhone(req.BkashNumber)
 		if !isValidBDMobile(n) {
-			return nil, restoFixUserErr("Enter a valid 11-digit bKash number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, restoFixUserErr("Enter a valid 11-digit bKash number (e.g. 017XXXXXXXX)")
 		}
 		cleaned.BkashNumber = n
 	}
@@ -1019,7 +1058,7 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 	if strings.TrimSpace(req.NagadNumber) != "" {
 		n := normalizeBDPhone(req.NagadNumber)
 		if !isValidBDMobile(n) {
-			return nil, restoFixUserErr("Enter a valid 11-digit Nagad number (e.g. 017XXXXXXXX) | সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, restoFixUserErr("Enter a valid 11-digit Nagad number (e.g. 017XXXXXXXX)")
 		}
 		cleaned.NagadNumber = n
 	}
@@ -1027,13 +1066,13 @@ func (s *restaurantService) UpdatePayoutAccounts(ctx context.Context, merchantID
 	if strings.TrimSpace(req.RocketNumber) != "" {
 		n := normalizeBDPhone(req.RocketNumber)
 		if !isValidRocket(n) {
-			return nil, restoFixUserErr("Enter a valid 11 or 12 digit Rocket number | সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+			return nil, restoFixUserErr("Enter a valid 11 or 12 digit Rocket number")
 		}
 		cleaned.RocketNumber = n
 	}
 
 	if cleaned.BankAccountNumber != "" && len(cleaned.BankAccountNumber) < 6 {
-		return nil, restoFixUserErr("Enter a valid bank account number (at least 6 characters) | সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+		return nil, restoFixUserErr("Enter a valid bank account number (at least 6 characters)")
 	}
 
 	b, err := json.Marshal(cleaned)
@@ -1087,7 +1126,7 @@ func (s *restaurantService) GetKDSOrders(ctx context.Context, merchantID uuid.UU
 
 func (s *restaurantService) UpdateOrderPrepTime(ctx context.Context, merchantID, orderID uuid.UUID, prepMin int) error {
 	if prepMin < 1 || prepMin > 240 {
-		return restoFixUserErrCode(http.StatusBadRequest, "invalid_prep_time", "Prep time must be between 1 and 240 minutes | প্রস্তুতির সময় ১-২৪০ মিনিটের মধ্যে হতে হবে")
+		return restoFixUserErrCode(http.StatusBadRequest, "invalid_prep_time", "Prep time must be between 1 and 240 minutes")
 	}
 	res := s.db.WithContext(ctx).Exec(
 		`UPDATE orders SET estimated_prep_time = ?, updated_at = now()
@@ -1098,7 +1137,7 @@ func (s *restaurantService) UpdateOrderPrepTime(ctx context.Context, merchantID,
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return restoFixUserErr("Order not found for this restaurant, or it is already finished | এই রেস্তোরাঁয় অর্ডারটি পাওয়া যায়নি অথবা শেষ হয়ে গেছে")
+		return restoFixUserErr("Order not found for this restaurant, or it is already finished")
 	}
 	return nil
 }
@@ -1112,7 +1151,7 @@ func (s *restaurantService) AddStaff(ctx context.Context, merchantID uuid.UUID, 
 	if parsed, err := uuid.Parse(identifier); err == nil {
 		var u models.User
 		if err := s.db.WithContext(ctx).Select("id").First(&u, "id = ?", parsed).Error; err != nil {
-			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "User not found | ব্যবহারকারী পাওয়া যায়নি")
+			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "User not found")
 		}
 		uid = u.ID
 	} else {
@@ -1122,7 +1161,7 @@ func (s *restaurantService) AddStaff(ctx context.Context, merchantID uuid.UUID, 
 		if err := s.db.WithContext(ctx).Select("id").
 			Where("LOWER(email) = LOWER(?) OR phone = ? OR phone = ? OR phone = ?", identifier, identifier, cleanPhone, "+88"+cleanPhone).
 			First(&u).Error; err != nil {
-			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "No user found. Use a registered phone, email or user ID | কোনো ব্যবহারকারী পাওয়া যায়নি। নিবন্ধিত ফোন, ইমেইল বা আইডি দিন")
+			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "No user found. Use a registered phone, email or user ID")
 		}
 		uid = u.ID
 	}

@@ -224,8 +224,8 @@ export async function searchMerchants(q: string): Promise<MerchantOption[]> {
 	return res.data ?? [];
 }
 
-/** Today in Dhaka as YYYY-MM-DD, shifted by `offsetDays`. */
+/** Today in active timezone as YYYY-MM-DD, shifted by `offsetDays`. */
 export function dhakaDay(offsetDays = 0): string {
 	const d = new Date(Date.now() + offsetDays * 86_400_000);
-	return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+	return d.toLocaleDateString('en-CA', { timeZone: i18n.timezone });
 }

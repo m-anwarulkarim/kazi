@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import AdminAdStepper from '$lib/components/ads/AdminAdStepper.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -72,7 +73,7 @@
 	onMount(async () => {
 		try {
 			const [campRes, zoneRes] = await Promise.all([
-				api.get<any>('/admin/ads/campaigns?status=active&limit=50').catch(() => null),
+				api.get<any>('/admin/ads/campaigns?limit=50').catch(() => null),
 				api.get<any>('/admin/zones').catch(() => null)
 			]);
 
@@ -145,9 +146,19 @@
 				ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : undefined
 			};
 
-			await api.post('/admin/ads/ad-sets', payload);
-			toast.success(t('ad_set_created_successfully'));
-			goto('/admin/ads');
+			const res = (await api.post<any>('/admin/ads/ad-sets', payload)) as any;
+			const createdSetId = res?.data?.id || res?.id || '';
+			toast.success(
+				isBn
+					? 'ধাপ ২ (Ad Set) সম্পন্ন! এখন ধাপ ৩ (Ad Creative) তৈরি করুন।'
+					: 'Step 2 (Ad Set) saved! Moving to Step 3 (Ad Creative)...'
+			);
+			const nextParams = new URLSearchParams({
+				campaign_id: form.campaign_id,
+				wizard: '1'
+			});
+			if (createdSetId) nextParams.set('ad_set_id', createdSetId);
+			goto(`/admin/ads/creatives/create?${nextParams.toString()}`);
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to create ad set');
 		} finally {
@@ -179,6 +190,8 @@
 			</p>
 		</div>
 	</div>
+
+	<AdminAdStepper currentStep={2} />
 
 	<!-- Form Layout with Right Sidebar Meter -->
 	<form onsubmit={handleSubmit} class="grid grid-cols-1 lg:grid-cols-3 gap-6">

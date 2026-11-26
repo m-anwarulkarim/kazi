@@ -332,9 +332,11 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 
 		if search := strings.TrimSpace(q.Search); search != "" {
 			searchPattern := "%" + search + "%"
+			cleanSearch := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(search, "INV-KZ-"), "INV-"), "inv-")
+			cleanPattern := "%" + cleanSearch + "%"
 			tx = tx.Where(
-				"(orders.order_number ILIKE ? OR users.phone ILIKE ? OR users.full_name ILIKE ? OR COALESCE(merchants.business_name, '') ILIKE ?)",
-				searchPattern, searchPattern, searchPattern, searchPattern,
+				"(orders.order_number ILIKE ? OR orders.order_number ILIKE ? OR users.phone ILIKE ? OR users.full_name ILIKE ? OR COALESCE(merchants.business_name, '') ILIKE ?)",
+				searchPattern, cleanPattern, searchPattern, searchPattern, searchPattern,
 			)
 		}
 

@@ -3,7 +3,7 @@
   import { api } from '$lib/api';
   import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
   import { toast } from 'svelte-sonner';
-  import { ArrowLeft, CheckCircle2, Clock, Star, TrendingUp, Wallet } from 'lucide-svelte';
+  import { ArrowLeft, CheckCircle2, Clock, Star, TrendingUp, Wallet, Zap, Loader2 } from 'lucide-svelte';
 
   interface EarningsSummary {
     today_earnings: number;
@@ -21,19 +21,43 @@
   let earnings = $state<EarningsSummary | null>(null);
   let profile = $state<DriverProfile | null>(null);
   let loading = $state(true);
+  let ewa = $state<any>(null);
+  let ewaAmount = $state(200);
+  let requestingEwa = $state(false);
 
   async function load() {
     try {
-      const [eRes, pRes] = await Promise.all([
+      const [eRes, pRes, ewaRes] = await Promise.all([
         api.get<EarningsSummary>('/logistics/drivers/earnings'),
-        api.get<DriverProfile>('/logistics/drivers/profile')
+        api.get<DriverProfile>('/logistics/drivers/profile'),
+        api.get<any>('/verticals/drivers/ewa').catch(() => null)
       ]);
       if (eRes.success && eRes.data) earnings = eRes.data;
       if (pRes.success && pRes.data) profile = pRes.data;
+      if (ewaRes?.success && ewaRes.data) ewa = ewaRes.data;
     } catch {
       toast.error(t('failed_to_load_earnings'));
     } finally {
       loading = false;
+    }
+  }
+
+  async function requestEwaAdvance(e: SubmitEvent) {
+    e.preventDefault();
+    if (!ewaAmount || ewaAmount < 50) return;
+    requestingEwa = true;
+    try {
+      const res = await api.post('/verticals/drivers/ewa/advance', { amount_bdt: Number(ewaAmount) });
+      if (res.success) {
+        toast.success(res.message || (bn ? 'EWA অ্যাডভান্স আপনার ওয়ালেটে যোগ হয়েছে!' : 'EWA credited to wallet!'));
+        await load();
+      } else {
+        toast.error(res.error || 'EWA failed');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'EWA request failed');
+    } finally {
+      requestingEwa = false;
     }
   }
 
@@ -122,5 +146,66 @@
         </div>
       </div>
     </div>
+
+    {#if ewa?.has_rider_profile}
+      <div class="rounded-3xl bg-white border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+              <Zap class="w-4 h-4 text-emerald-600" />
+              {bn ? 'আর্নড ওয়েজ অ্যাক্সেস (Instant EWA Advance)' : 'Earned Wage Access (EWA)'}
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              {bn
+                ? 'পেআউট চক্রের আগেই আপনার অর্জিত আয়ের ৭০% পর্যন্ত সরাসরি ওয়ালেটে তুলে নিন (সার্ভিস ফি ১.৫%)।'
+                : 'Access up to 70% of your recent unlocked earnings instantly into your KAZI Wallet (1.5% fee).'}
+            </p>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
+            <p class="text-[10px] font-bold uppercase text-emerald-700">{bn ? 'উত্তোলনযোগ্য EWA সীমা' : 'Eligible Now'}</p>
+            <p class="text-xl font-black font-mono text-emerald-700">৳{Number(ewa.eligible_bdt || 0).toLocaleString()}</p>
+          </div>
+        </div>
+
+        <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
+          <div class="w-full sm:w-56">
+            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{bn ? 'অ্যাডভান্স পরিমাণ (৳)' : 'Advance Amount (৳)'}</label>
+            <input
+              id="ewa-amt"
+              type="number"
+              min="50"
+              max={ewa.eligible_bdt || 50}
+              bind:value={ewaAmount}
+              class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={requestingEwa || Number(ewa.eligible_bdt || 0) < 50}
+            class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {#if requestingEwa}<Loader2 class="w-3.5 h-3.5 animate-spin" />{:else}<Zap class="w-3.5 h-3.5" />{/if}
+            {bn ? 'ওয়ালেটে অ্যাডভান্স নিন' : 'Instant EWA to Wallet'}
+          </button>
+        </form>
+
+        {#if ewa.advances?.length > 0}
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <p class="text-[11px] font-bold text-slate-500">{bn ? 'সাম্প্রতিক EWA ইতিহাস' : 'Recent EWA History'}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {#each ewa.advances.slice(0, 4) as adv}
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
+                  <div>
+                    <p class="font-bold text-slate-800">৳{adv.amount_bdt} <span class="text-[10px] text-slate-400">(net ৳{adv.net_bdt})</span></p>
+                    <p class="text-[10px] text-slate-400">{new Date(adv.disbursed_at).toLocaleDateString(bn ? 'bn-BD' : 'en-US')}</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">{adv.status}</span>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/if}
   {/if}
 </div>

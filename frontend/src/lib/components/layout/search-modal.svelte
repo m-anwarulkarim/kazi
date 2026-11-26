@@ -101,7 +101,6 @@
 		trendingDishes.slice(0, 6).map((d) => ({
 			label: i18n.isBangla && d.name_bn ? d.name_bn : d.name,
 			query: d.name,
-			icon: '🍽️'
 		}))
 	);
 
@@ -239,13 +238,15 @@
 			},
 			onFinal: (spokenText) => {
 				isListening = false;
+				// Assigning searchQuery re-runs the debounced $effect above (line ~159), which
+				// schedules runApiSearch itself — calling it again here would fire a duplicate,
+				// identical search request for every finalized voice query.
 				searchQuery = spokenText;
 				searchModal.searchQuery = spokenText;
 				if (onSelectKeyword) onSelectKeyword(spokenText);
 				toast.success(
 					i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`
 				);
-				runApiSearch(spokenText);
 			},
 			onError: (code, detail) => {
 				isListening = false;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Sparkles, Send, Bot, User, Loader2, UtensilsCrossed } from 'lucide-svelte';
@@ -31,6 +31,12 @@
 	let messages = $state<ChatMsg[]>([
 		{ role: 'assistant', content: getInitialGreeting() }
 	]);
+
+	$effect(() => {
+		if (messages.length === 1 && messages[0].role === 'assistant') {
+			messages[0].content = getInitialGreeting();
+		}
+	});
 	let input = $state('');
 	let streaming = $state(false);
 	let activeController: AbortController | null = null;
@@ -184,10 +190,18 @@
 				{i18n.isBangla ? 'AI দিয়ে খাবার খুঁজুন, অর্ডার করুন — সব অটোমেটিক!' : 'Find food & order with AI — completely automated!'}
 			</p>
 		</div>
-		<a href="/ai/meal-planner" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-[#00EB79] text-xs font-bold border border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/40">
-			<UtensilsCrossed class="w-3.5 h-3.5" />
-			<span>{i18n.isBangla ? 'AI মিল প্ল্যানার' : 'AI Meal Planner'}</span>
-		</a>
+		<div class="flex items-center gap-2 flex-wrap">
+			<a href="/ai/photo-order" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-[#00EB79] text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+				<span>📷 {i18n.isBangla ? 'ছবি দিয়ে অর্ডার' : 'Photo-to-Order'}</span>
+			</a>
+			<a href="/subscriptions" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-bold border border-amber-200 dark:border-amber-800">
+				<span>📦 {i18n.isBangla ? 'সাবস্ক্রিপশন বক্স' : 'Boxes'}</span>
+			</a>
+			<a href="/ai/meal-planner" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-[#00EB79] text-xs font-bold border border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/40">
+				<UtensilsCrossed class="w-3.5 h-3.5" />
+				<span>{i18n.isBangla ? 'AI মিল প্ল্যানার' : 'AI Meal Planner'}</span>
+			</a>
+		</div>
 	</div>
 
 	<div class="flex flex-wrap gap-2">
@@ -227,6 +241,19 @@
 								merchantName={msg.action.payload.merchant_name || ''}
 								estimatedTime={30}
 							/>
+						{/if}
+
+						{#if msg.action?.type === 'allergen_conflict'}
+							<div class="p-3.5 rounded-2xl border border-red-300/60 bg-red-50 dark:bg-red-950/30 text-sm space-y-2">
+								<p class="font-bold text-red-700 dark:text-red-300">{t('p4_allergen_blocked_title')}</p>
+								<ul class="text-xs text-red-800 dark:text-red-200 space-y-0.5">
+									{#each msg.action.payload?.conflicts ?? [] as c}
+										<li>{c.product_name}{c.allergens?.length ? ` — ${c.allergens.join(', ')}` : ''}{c.person && c.person !== 'self' ? ` (${c.person})` : ''}</li>
+									{/each}
+								</ul>
+								<p class="text-xs text-red-700/80 dark:text-red-300/80">{t('p4_allergen_blocked_hint')}</p>
+								<button type="button" onclick={() => sendMessage(t('p4_show_safe_alternatives'))} class="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer">{t('p4_show_safe_alternatives')}</button>
+							</div>
 						{/if}
 
 						{#if msg.action?.type === 'show_restaurants'}

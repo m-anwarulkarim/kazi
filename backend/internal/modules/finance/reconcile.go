@@ -18,11 +18,13 @@ const (
 )
 
 type ReconIssue struct {
-	Check    string `json:"check"`
-	Severity string `json:"severity"`
-	Ref      string `json:"ref"`
-	Detail   string `json:"detail"`
-	Amount   int64  `json:"amount,omitempty"` // paisa difference where relevant
+	Check      string `json:"check"`
+	Severity   string `json:"severity"`
+	Ref        string `json:"ref"`
+	EntityKind string `json:"entity_kind,omitempty"` // "order", "ride", "parcel", "rider", "journal", "payout"
+	EntityRef  string `json:"entity_ref,omitempty"`  // human-readable reference e.g. "ORD-1234", "PKG-5678", name
+	Detail     string `json:"detail"`
+	Amount     int64  `json:"amount,omitempty"` // paisa difference where relevant
 }
 
 type ReconCheck struct {
@@ -131,8 +133,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 		var found []ReconIssue
 		for _, r := range rows {
 			diff := r.D - r.C
-			found = append(found, ReconIssue{Check: "journal_balanced", Severity: SevError, Ref: r.ID.String(),
-				Detail: fmt.Sprintf("%s entry: debits %d, credits %d, stated total %d", r.Type, r.D, r.C, r.Total), Amount: diff})
+			found = append(found, ReconIssue{
+				Check:      "journal_balanced",
+				Severity:   SevError,
+				Ref:        r.ID.String(),
+				EntityKind: "journal",
+				EntityRef:  r.Type,
+				Detail:     fmt.Sprintf("%s entry: debits %d, credits %d, stated total %d", r.Type, r.D, r.C, r.Total),
+				Amount:     diff,
+			})
 		}
 		c.finish("journal_balanced", "Every journal entry balances", "", found)
 	}
@@ -145,13 +154,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 		// 2a. merchant_commission_ledger vs journal merchant_payable, per order.
 		{
 			var rows []struct {
-				OrderID uuid.UUID `gorm:"column:order_id"`
-				JNet    int64     `gorm:"column:jnet"`
-				LNet    *int64    `gorm:"column:lnet"`
-				BF      bool      `gorm:"column:bf"`
+				OrderID     uuid.UUID `gorm:"column:order_id"`
+				OrderNumber string    `gorm:"column:order_number"`
+				JNet        int64     `gorm:"column:jnet"`
+				LNet        *int64    `gorm:"column:lnet"`
+				BF          bool      `gorm:"column:bf"`
 			}
 			if err := db.WithContext(ctx).Raw(`
 				SELECT j.order_id, j.net::bigint AS jnet, l.net_to_merchant AS lnet,
+				       COALESCE(o.order_number, '') AS order_number,
 				       EXISTS (SELECT 1 FROM fin_journal_entries be WHERE be.order_id = j.order_id AND be.metadata->>'backfill' = 'true') AS bf
 				FROM (SELECT order_id,
 				             SUM(CASE WHEN account = 'merchant_payable' THEN (CASE direction WHEN 'C' THEN amount ELSE -amount END) ELSE 0 END) AS net
@@ -159,23 +170,42 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 				      WHERE order_id IS NOT NULL AND period_date >= ?
 				      GROUP BY order_id HAVING bool_or(account = 'merchant_payable')) j
 				LEFT JOIN merchant_commission_ledger l ON l.order_id = j.order_id
+				LEFT JOIN orders o ON o.id = j.order_id
 				WHERE l.order_id IS NULL OR l.net_to_merchant <> j.net
 				LIMIT 200`, since).Scan(&rows).Error; err != nil {
 				return nil, err
 			}
 			var found []ReconIssue
 			for _, r := range rows {
+				label := r.OrderNumber
+				if label == "" {
+					label = "Order " + r.OrderID.String()[:8]
+				}
 				if r.LNet == nil {
-					found = append(found, ReconIssue{Check: "merchant_mirror", Severity: SevError, Ref: r.OrderID.String(),
-						Detail: fmt.Sprintf("journal says merchant is owed %d but there is no merchant_commission_ledger row", r.JNet), Amount: r.JNet})
+					found = append(found, ReconIssue{
+						Check:      "merchant_mirror",
+						Severity:   SevError,
+						Ref:        r.OrderID.String(),
+						EntityKind: "order",
+						EntityRef:  label,
+						Detail:     fmt.Sprintf("journal says merchant is owed %d but there is no merchant_commission_ledger row", r.JNet),
+						Amount:     r.JNet,
+					})
 					continue
 				}
 				sev := SevError
 				if r.BF {
 					sev = SevInfo // pre-engine order: legacy ledger kept as paid, journal shows today's rules
 				}
-				found = append(found, ReconIssue{Check: "merchant_mirror", Severity: sev, Ref: r.OrderID.String(),
-					Detail: fmt.Sprintf("journal merchant net %d vs ledger net_to_merchant %d", r.JNet, *r.LNet), Amount: r.JNet - *r.LNet})
+				found = append(found, ReconIssue{
+					Check:      "merchant_mirror",
+					Severity:   sev,
+					Ref:        r.OrderID.String(),
+					EntityKind: "order",
+					EntityRef:  label,
+					Detail:     fmt.Sprintf("journal merchant net %d vs ledger net_to_merchant %d", r.JNet, *r.LNet),
+					Amount:     r.JNet - *r.LNet,
+				})
 			}
 			c.finish("merchant_mirror", "Merchant ledger matches journal", "", found)
 		}
@@ -184,6 +214,8 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 		{
 			var rows []struct {
 				Ref  uuid.UUID `gorm:"column:ref"`
+				Kind string    `gorm:"column:kind"`
+				Code string    `gorm:"column:code"`
 				JNet int64     `gorm:"column:jnet"`
 				ENet int64     `gorm:"column:enet"`
 				BF   bool      `gorm:"column:bf"`
@@ -191,13 +223,22 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 			if err := db.WithContext(ctx).Raw(`
 				WITH j AS (
 					SELECT COALESCE(order_id, ride_id, parcel_id) AS ref,
+					       CASE
+					           WHEN order_id IS NOT NULL THEN 'order'
+					           WHEN ride_id IS NOT NULL THEN 'ride'
+					           WHEN parcel_id IS NOT NULL THEN 'parcel'
+					           ELSE 'other'
+					       END AS kind,
 					       SUM(CASE WHEN account = 'rider_payable' THEN (CASE direction WHEN 'C' THEN amount ELSE -amount END) ELSE 0 END)::bigint AS net
 					FROM fin_journal_lines
 					WHERE period_date >= ? AND COALESCE(order_id, ride_id, parcel_id) IS NOT NULL
-					GROUP BY 1 HAVING bool_or(account = 'rider_payable'))
-				SELECT j.ref, j.net AS jnet, e.amt AS enet,
+					GROUP BY 1, 2 HAVING bool_or(account = 'rider_payable'))
+				SELECT j.ref, j.kind, j.net AS jnet, e.amt AS enet,
+				       COALESCE(o.order_number, p.tracking_code, '') AS code,
 				       EXISTS (SELECT 1 FROM fin_journal_entries be WHERE COALESCE(be.order_id, be.ride_id, be.parcel_id) = j.ref AND be.metadata->>'backfill' = 'true') AS bf
 				FROM j
+				LEFT JOIN orders o ON o.id = j.ref AND j.kind = 'order'
+				LEFT JOIN parcel_orders p ON p.id = j.ref AND j.kind = 'parcel'
 				CROSS JOIN LATERAL (SELECT COALESCE(SUM(amount),0)::bigint AS amt FROM driver_earnings
 				                    WHERE order_id = j.ref AND type IN ('delivery','tip','adjustment')) e
 				WHERE j.net <> e.amt
@@ -210,8 +251,19 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 				if r.BF {
 					sev = SevInfo
 				}
-				found = append(found, ReconIssue{Check: "rider_mirror", Severity: sev, Ref: r.Ref.String(),
-					Detail: fmt.Sprintf("journal rider pay %d vs driver_earnings %d", r.JNet, r.ENet), Amount: r.JNet - r.ENet})
+				label := r.Code
+				if label == "" {
+					label = fmt.Sprintf("%s %s", r.Kind, r.Ref.String()[:8])
+				}
+				found = append(found, ReconIssue{
+					Check:      "rider_mirror",
+					Severity:   sev,
+					Ref:        r.Ref.String(),
+					EntityKind: r.Kind,
+					EntityRef:  label,
+					Detail:     fmt.Sprintf("journal rider pay %d vs driver_earnings %d", r.JNet, r.ENet),
+					Amount:     r.JNet - r.ENet,
+				})
 			}
 			c.finish("rider_mirror", "Rider earnings match journal", "", found)
 		}
@@ -219,25 +271,43 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 		// 2c. rider cash: the journal must never say a rider holds more than the legacy row does.
 		{
 			var rows []struct {
-				DriverID uuid.UUID `gorm:"column:driver_id"`
-				Journal  int64     `gorm:"column:jbal"`
-				Legacy   int64     `gorm:"column:lbal"`
+				DriverID    uuid.UUID `gorm:"column:driver_id"`
+				DriverName  string    `gorm:"column:driver_name"`
+				DriverPhone string    `gorm:"column:driver_phone"`
+				Journal     int64     `gorm:"column:jbal"`
+				Legacy      int64     `gorm:"column:lbal"`
 			}
 			if err := db.WithContext(ctx).Raw(`
-				SELECT j.driver_id, j.bal AS jbal, COALESCE(r.collected_cash, 0)::bigint AS lbal
+				SELECT j.driver_id, j.bal AS jbal, COALESCE(r.collected_cash, 0)::bigint AS lbal,
+				       COALESCE(u.full_name, '') AS driver_name, COALESCE(u.phone, '') AS driver_phone
 				FROM (SELECT owner_id AS driver_id,
 				             SUM(CASE direction WHEN 'D' THEN amount ELSE -amount END)::bigint AS bal
 				      FROM fin_journal_lines WHERE account = 'rider_cash_liability' AND owner_id IS NOT NULL
 				      GROUP BY owner_id) j
 				LEFT JOIN rider_cash_limits r ON r.rider_id = j.driver_id
+				LEFT JOIN users u ON u.id = j.driver_id
 				WHERE j.bal > COALESCE(r.collected_cash, 0)
 				LIMIT 200`).Scan(&rows).Error; err != nil {
 				return nil, err
 			}
 			var found []ReconIssue
 			for _, r := range rows {
-				found = append(found, ReconIssue{Check: "rider_cash", Severity: SevWarning, Ref: r.DriverID.String(),
-					Detail: fmt.Sprintf("journal says rider holds %d but rider_cash_limits shows %d", r.Journal, r.Legacy), Amount: r.Journal - r.Legacy})
+				label := r.DriverName
+				if label == "" {
+					label = r.DriverPhone
+				}
+				if label == "" {
+					label = "Rider " + r.DriverID.String()[:8]
+				}
+				found = append(found, ReconIssue{
+					Check:      "rider_cash",
+					Severity:   SevWarning,
+					Ref:        r.DriverID.String(),
+					EntityKind: "rider",
+					EntityRef:  label,
+					Detail:     fmt.Sprintf("journal says rider holds %d but rider_cash_limits shows %d", r.Journal, r.Legacy),
+					Amount:     r.Journal - r.Legacy,
+				})
 			}
 			c.finish("rider_cash", "Rider cash held matches journal", "", found)
 		}
@@ -263,8 +333,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 				return nil, err
 			}
 			for _, o := range orders {
-				found = append(found, ReconIssue{Check: "settlement_gaps", Severity: SevError, Ref: o.ID.String(),
-					Detail: fmt.Sprintf("order %s delivered (total %d) but not settled in the journal", o.Num, o.Total), Amount: o.Total})
+				found = append(found, ReconIssue{
+					Check:      "settlement_gaps",
+					Severity:   SevError,
+					Ref:        o.ID.String(),
+					EntityKind: "order",
+					EntityRef:  o.Num,
+					Detail:     fmt.Sprintf("order %s delivered (total %d) but not settled in the journal", o.Num, o.Total),
+					Amount:     o.Total,
+				})
 			}
 			var rides []struct {
 				ID   uuid.UUID `gorm:"column:id"`
@@ -279,8 +356,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 				return nil, err
 			}
 			for _, r := range rides {
-				found = append(found, ReconIssue{Check: "settlement_gaps", Severity: SevError, Ref: r.ID.String(),
-					Detail: fmt.Sprintf("ride completed (fare %d) but not settled in the journal", r.Fare), Amount: r.Fare})
+				found = append(found, ReconIssue{
+					Check:      "settlement_gaps",
+					Severity:   SevError,
+					Ref:        r.ID.String(),
+					EntityKind: "ride",
+					EntityRef:  "Ride #" + r.ID.String()[:8],
+					Detail:     fmt.Sprintf("ride completed (fare %d) but not settled in the journal", r.Fare),
+					Amount:     r.Fare,
+				})
 			}
 			var parcels []struct {
 				ID   uuid.UUID `gorm:"column:id"`
@@ -295,8 +379,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 				return nil, err
 			}
 			for _, p := range parcels {
-				found = append(found, ReconIssue{Check: "settlement_gaps", Severity: SevError, Ref: p.ID.String(),
-					Detail: fmt.Sprintf("parcel %s delivered (fee %d) but not settled in the journal", p.Code, p.Fee), Amount: p.Fee})
+				found = append(found, ReconIssue{
+					Check:      "settlement_gaps",
+					Severity:   SevError,
+					Ref:        p.ID.String(),
+					EntityKind: "parcel",
+					EntityRef:  p.Code,
+					Detail:     fmt.Sprintf("parcel %s delivered (fee %d) but not settled in the journal", p.Code, p.Fee),
+					Amount:     p.Fee,
+				})
 			}
 			c.finish("settlement_gaps", "Delivered work is settled", "", found)
 		}
@@ -330,9 +421,15 @@ func Reconcile(ctx context.Context, db *gorm.DB, windowDays int) (*ReconReport, 
 			}
 			var found []ReconIssue
 			if jBal != held {
-				found = append(found, ReconIssue{Check: "payouts_clearing", Severity: SevWarning, Ref: "payouts_clearing",
-					Detail: fmt.Sprintf("journal payouts_clearing %d vs payouts still on hold %d", jBal, held),
-					Amount: jBal - held})
+				found = append(found, ReconIssue{
+					Check:      "payouts_clearing",
+					Severity:   SevWarning,
+					Ref:        "payouts_clearing",
+					EntityKind: "payout",
+					EntityRef:  "Clearing Account",
+					Detail:     fmt.Sprintf("journal payouts_clearing %d vs payouts still on hold %d", jBal, held),
+					Amount:     jBal - held,
+				})
 			}
 			c.finish("payouts_clearing", "Payouts clearing matches completed payouts", "", found)
 		}

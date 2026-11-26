@@ -7,7 +7,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
-  import { setMode } from "mode-watcher";
+  import { portalTheme } from "$lib/stores/portal-theme.svelte";
 
   import AdminSidebar from "$lib/components/admin/admin-sidebar.svelte";
   import AdminTopbar from "$lib/components/admin/admin-topbar.svelte";
@@ -47,23 +47,9 @@
   const mainNavItems = $derived(getAdminMainNavItems(badgeCounts.counts));
   const currentTitle = $derived(getAdminPageTitle(page.url.pathname));
 
-  function enforceAdminLightTheme() {
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.removeAttribute("data-public-theme");
-      document.documentElement.setAttribute("data-portal", "true");
-      document.documentElement.setAttribute("data-theme", "light");
-      try {
-        setMode("light");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch {
-        // ignore storage access errors
-      }
-    }
-  }
 
   onMount(() => {
-    enforceAdminLightTheme();
+    portalTheme.apply();
     customization.init();
     if (typeof localStorage !== "undefined") {
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
@@ -156,7 +142,7 @@
   }
 
   afterNavigate(({ to }) => {
-    enforceAdminLightTheme();
+    portalTheme.apply();
     if (to?.url?.pathname) {
       checkAdminAuth(to.url.pathname);
     }
@@ -175,17 +161,6 @@
     href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <script>
-    (function () {
-      try {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-portal", "true");
-        document.documentElement.setAttribute("data-theme", "light");
-        document.documentElement.removeAttribute("data-public-theme");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch (e) {}
-    })();
-  </script>
 </svelte:head>
 
 {#if isLoginPage}

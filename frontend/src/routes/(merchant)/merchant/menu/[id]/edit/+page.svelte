@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -28,7 +29,7 @@
 			categories = data.filter((c) => c.id !== UNCATEGORIZED_ID);
 			item = data.flatMap((c) => c.items).find((i) => i.id === productId) ?? null;
 		} else {
-			toast.error('ডিশের তথ্য লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_78aca134'));
 		}
 		loading = false;
 	});
@@ -38,13 +39,13 @@
 		try {
 			const res = await api.put(`/restaurants/my/products/${productId}`, payload);
 			if (res.success) {
-				toast.success('আইটেম আপডেট হয়েছে!');
+				toast.success(t('p4_toast_1c5310a6'));
 				await goto('/merchant/menu');
 			} else {
 				toast.error(res.error || 'আইটেম সংরক্ষণ করা যায়নি');
 			}
 		} catch {
-			toast.error('সার্ভার ত্রুটি');
+			toast.error(t('p4_toast_9f10adc3'));
 		} finally {
 			saving = false;
 		}

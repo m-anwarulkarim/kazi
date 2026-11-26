@@ -91,7 +91,7 @@
 		draftLat !== null && draftLng !== null
 			? [{ id: 'draft', lat: draftLat, lng: draftLng, kind: 'pin', label: bn ? 'Working Zone' : 'Working Zone' }]
 			: savedZone?.has_zone && savedZone.lat
-				? [{ id: 'saved', lat: savedZone.lat, lng: savedZone.lng!, kind: 'pin', label: savedZone.zone_name || (bn ? 'সেভ করা জোন' : 'Saved Zone') }]
+				? [{ id: 'saved', lat: savedZone.lat, lng: savedZone.lng!, kind: 'pin', label: savedZone.zone_name || ('Saved Zone') }]
 				: []
 	);
 
@@ -140,7 +140,7 @@ function formatDate(iso?: string): string {
 	// ── Use GPS ────────────────────────────────────────────────────────
 	function useGPS() {
 		if (!navigator.geolocation) {
-			toast.error(bn ? 'এই ডিভাইসে GPS সাপোর্ট নেই' : 'GPS not available on this device');
+			toast.error('GPS not available on this device');
 			return;
 		}
 		gpsLoading = true;
@@ -149,7 +149,7 @@ function formatDate(iso?: string): string {
 				const lat = pos.coords.latitude;
 				const lng = pos.coords.longitude;
 				if (!isValidCoordinate(lat, lng)) {
-					toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
+					toast.error('Please select valid map coordinates');
 					gpsLoading = false;
 					return;
 				}
@@ -158,14 +158,14 @@ function formatDate(iso?: string): string {
 				pickMode = false;
 				reverseGeocode(lat, lng);
 				gpsLoading = false;
-				toast.success(bn ? 'বর্তমান GPS লোকেশন সেট হয়েছে' : 'Current GPS location set');
+				toast.success('Current GPS location set');
 			},
 			(err) => {
 				gpsLoading = false;
 				toast.error(
 					err.code === 1
-						? (bn ? 'লোকেশন পারমিশন দেওয়া হয়নি' : 'Location permission denied')
-						: (bn ? 'GPS লোকেশন পাওয়া যায়নি' : 'Could not get GPS location')
+						? ('Location permission denied')
+						: ('Could not get GPS location')
 				);
 			},
 			{ enableHighAccuracy: true, timeout: 10000 }
@@ -196,7 +196,7 @@ function formatDate(iso?: string): string {
 	function handleMapClick(lat: number, lng: number) {
 		if (!pickMode) return;
 		if (!isValidCoordinate(lat, lng)) {
-			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		draftLat = lat;
@@ -208,7 +208,7 @@ function formatDate(iso?: string): string {
 	async function saveZone() {
 		if (!hasDraft) return;
 		if (!isValidCoordinate(draftLat!, draftLng!)) {
-			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location outside Bangladesh');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		saving = true;
@@ -220,14 +220,14 @@ function formatDate(iso?: string): string {
 				zone_name: draftName.trim() || undefined
 			});
 			if (res.success) {
-				toast.success(bn ? 'Working Zone সংরক্ষিত হয়েছে ✓' : 'Working Zone saved ✓');
+				toast.success('Working Zone saved ✓');
 				await loadZone();
 				pickMode = false;
 			} else {
-				toast.error(res.error || res.message || (bn ? 'সংরক্ষণ ব্যর্থ' : 'Save failed'));
+				toast.error(res.error || res.message || ('Save failed'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			saving = false;
 		}
@@ -251,18 +251,16 @@ function formatDate(iso?: string): string {
 					// automatically rather than leaving the rider matched against nothing.
 					await setLocationMode(
 						'live_gps',
-						bn
-							? 'Working Zone মুছে ফেলায় লাইভ GPS-এ ফিরিয়ে আনা হয়েছে'
-							: 'Working Zone deleted — switched back to Live GPS'
+						'Working Zone deleted — switched back to Live GPS'
 					);
 				} else {
-					toast.success(bn ? 'Working Zone মুছে ফেলা হয়েছে' : 'Working Zone cleared');
+					toast.success('Working Zone cleared');
 				}
 			} else {
-				toast.error(res.error || (bn ? 'মোছা ব্যর্থ' : 'Delete failed'));
+				toast.error(res.error || ('Delete failed'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			deleting = false;
 		}
@@ -272,7 +270,7 @@ function formatDate(iso?: string): string {
 	async function setLocationMode(mode: 'live_gps' | 'working_zone', customSuccessMsg?: string) {
 		if (mode === locationMode) return;
 		if (mode === 'working_zone' && !savedZone?.has_zone) {
-			toast.error(bn ? 'আগে একটা Working Zone সেভ করুন' : 'Save a Working Zone first');
+			toast.error('Save a Working Zone first');
 			return;
 		}
 		modeSwitching = true;
@@ -291,14 +289,14 @@ function formatDate(iso?: string): string {
 				toast.success(
 					customSuccessMsg ||
 						(mode === 'working_zone'
-							? (bn ? 'সেভ করা লোকেশন থেকে অর্ডার আসবে ✓' : 'Orders will now match your saved location ✓')
-							: (bn ? 'লাইভ GPS চালু হয়েছে ✓' : 'Live GPS enabled ✓'))
+							? ('Orders will now match your saved location ✓')
+							: ('Live GPS enabled ✓'))
 				);
 			} else {
-				toast.error(res.error || res.message || (bn ? 'মোড পরিবর্তন ব্যর্থ' : 'Failed to switch mode'));
+				toast.error(res.error || res.message || ('Failed to switch mode'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			modeSwitching = false;
 		}
@@ -316,7 +314,7 @@ function formatDate(iso?: string): string {
 		searchLoading = true;
 		showDropdown = false;
 		try {
-			const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&countrycodes=bd&limit=5&accept-language=${bn ? 'bn' : 'en'}`;
+			const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=${bn ? 'bn' : 'en'}`;
 			const r = await fetch(url, { headers: { 'Accept-Language': bn ? 'bn' : 'en' } });
 			const data = await r.json();
 			searchResults = Array.isArray(data) ? data : [];
@@ -332,7 +330,7 @@ function formatDate(iso?: string): string {
 		const lat = parseFloat(result.lat);
 		const lng = parseFloat(result.lon);
 		if (!isValidCoordinate(lat, lng)) {
-			toast.error(bn ? 'লোকেশন বাংলাদেশের বাইরে' : 'Location is outside Bangladesh');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		draftLat = lat;
@@ -377,23 +375,21 @@ function formatDate(iso?: string): string {
 	<div class="flex items-start justify-between">
 		<div>
 			<h1 class="text-xl font-extrabold text-slate-900 tracking-tight">
-				{bn ? 'Working Zone সেট করুন' : 'Set Working Zone'}
+				{'Set Working Zone'}
 			</h1>
 			<p class="text-sm text-slate-500 mt-0.5">
-				{bn
-					? 'GPS দুর্বল হলে এই zone থেকে dispatch হবে'
-					: 'Dispatch uses this zone when GPS is unavailable'}
+				{'Dispatch uses this zone when GPS is unavailable'}
 			</p>
 		</div>
 		{#if !loading}
 			{#if savedZone?.has_zone}
 				<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-xs px-2.5 py-1">
 					<CheckCircle2 class="w-3 h-3 mr-1" />
-					{bn ? 'Zone সেট আছে' : 'Zone Active'}
+					{'Zone Active'}
 				</Badge>
 			{:else}
 				<Badge class="bg-slate-100 text-slate-500 border-slate-200 font-bold text-xs px-2.5 py-1">
-					{bn ? 'Zone নেই' : 'No Zone'}
+					{'No Zone'}
 				</Badge>
 			{/if}
 		{/if}
@@ -415,7 +411,7 @@ function formatDate(iso?: string): string {
 						: `${pendingCancellationCount} shift cancellation request${pendingCancellationCount > 1 ? 's' : ''} pending`}
 				</p>
 				<p class="text-xs text-amber-700 mt-0.5">
-					{bn ? 'অ্যাডমিন পর্যালোচনা করছেন — Shifts পেজে দেখুন' : 'Admin is reviewing — tap to view in Shifts'}
+					{'Admin is reviewing — tap to view in Shifts'}
 				</p>
 			</div>
 			<span class="text-amber-500 text-xs font-bold shrink-0">→</span>
@@ -432,7 +428,7 @@ function formatDate(iso?: string): string {
 		<!-- Location Mode Switch -->
 		<div class="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-3">
 			<p class="text-xs font-bold text-slate-600 uppercase tracking-wide">
-				{bn ? 'অর্ডার কীভাবে ম্যাচ হবে' : 'How your orders are matched'}
+				{'How your orders are matched'}
 			</p>
 			<div class="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
 				<button
@@ -445,9 +441,9 @@ function formatDate(iso?: string): string {
 						: 'text-slate-500 hover:text-slate-700'}"
 				>
 					<Crosshair class="w-5 h-5" />
-					<span class="text-sm font-bold">{bn ? '📍 লাইভ GPS' : 'Live GPS'}</span>
+					<span class="text-sm font-bold">{'Live GPS'}</span>
 					<span class="text-[11px] font-medium opacity-70 text-center leading-tight">
-						{bn ? 'ফোনের বর্তমান লোকেশন' : "Your phone's current location"}
+						{"Your phone's current location"}
 					</span>
 				</button>
 				<button
@@ -462,9 +458,9 @@ function formatDate(iso?: string): string {
 							: 'text-slate-500 hover:text-slate-700'}"
 				>
 					<MapPin class="w-5 h-5" />
-					<span class="text-sm font-bold">{bn ? '🗺️ সেভ করা লোকেশন' : 'Saved Location'}</span>
+					<span class="text-sm font-bold">{'Saved Location'}</span>
 					<span class="text-[11px] font-medium opacity-70 text-center leading-tight">
-						{bn ? 'Working Zone থেকে' : 'From your Working Zone'}
+						{'From your Working Zone'}
 					</span>
 				</button>
 			</div>
@@ -472,14 +468,14 @@ function formatDate(iso?: string): string {
 			{#if !savedZone?.has_zone}
 				<p class="text-[11px] text-amber-600 font-semibold flex items-center gap-1.5">
 					<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
-					{bn ? 'আগে নিচে থেকে একটা Working Zone সেভ করুন' : 'Save a Working Zone below first'}
+					{'Save a Working Zone below first'}
 				</p>
 			{/if}
 
 			{#if modeSwitching}
 				<div class="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
 					<Loader2 class="w-3.5 h-3.5 animate-spin" />
-					{bn ? 'পরিবর্তন হচ্ছে...' : 'Switching...'}
+					{'Switching...'}
 				</div>
 			{/if}
 		</div>
@@ -498,9 +494,7 @@ function formatDate(iso?: string): string {
 			<div class="bg-blue-50 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
 				<CheckCircle2 class="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
 				<p class="text-blue-800 text-xs font-semibold leading-relaxed">
-					{bn
-						? '✅ আপনি এখন লাইভ GPS থেকে অর্ডার পাচ্ছেন — আপনার ফোনের বর্তমান অবস্থান অনুযায়ী।'
-						: "✅ You're currently matched by Live GPS — based on your phone's current location."}
+					{"✅ You're currently matched by Live GPS — based on your phone's current location."}
 				</p>
 			</div>
 		{/if}
@@ -513,14 +507,14 @@ function formatDate(iso?: string): string {
 				</div>
 				<div class="flex-1 min-w-0">
 					<p class="font-bold text-emerald-900 text-sm">
-						{savedZone.zone_name || (bn ? 'সেভ করা Working Zone' : 'Saved Working Zone')}
+						{savedZone.zone_name || ('Saved Working Zone')}
 					</p>
 					<p class="text-emerald-700 text-xs mt-0.5">
-						{radiusLabel(savedZone.radius_m || 2000)} {bn ? 'ব্যাসার্ধ' : 'radius'}
+						{radiusLabel(savedZone.radius_m || 2000)} {'radius'}
 						· {savedZone.lat.toFixed(4)}, {savedZone.lng?.toFixed(4)}
 					</p>
 					{#if savedZone.set_at}
-						<p class="text-emerald-600 text-[11px] mt-0.5">{bn ? 'সেট করা হয়েছে' : 'Set on'}: {formatDate(savedZone.set_at)}</p>
+						<p class="text-emerald-600 text-[11px] mt-0.5">{'Set on'}: {formatDate(savedZone.set_at)}</p>
 					{/if}
 				</div>
 			</div>
@@ -528,9 +522,7 @@ function formatDate(iso?: string): string {
 			<div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3">
 				<AlertTriangle class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
 				<p class="text-amber-800 text-sm">
-					{bn
-						? 'কোনো Working Zone সেট নেই। GPS দুর্বল হলে আপনাকে dispatch থেকে miss হতে পারে।'
-						: 'No Working Zone set. You may miss dispatch opportunities when GPS is unavailable.'}
+					{'No Working Zone set. You may miss dispatch opportunities when GPS is unavailable.'}
 				</p>
 			</div>
 		{/if}
@@ -539,10 +531,10 @@ function formatDate(iso?: string): string {
 		<div class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
 			<div class="px-4 pt-4 pb-2 flex items-center justify-between">
 				<p class="text-xs font-bold text-slate-600 uppercase tracking-wider">
-					{bn ? 'লোকেশন' : 'Location'}
+					{'Location'}
 					{#if pickMode}
 						<span class="ml-2 text-[#5B4DFF] font-semibold normal-case">
-							— {bn ? 'ম্যাপে ট্যাপ করুন' : 'Tap on map to pick'}
+							— {'Tap on map to pick'}
 						</span>
 					{/if}
 				</p>
@@ -552,7 +544,7 @@ function formatDate(iso?: string): string {
 					class="text-xs font-bold px-3 py-1.5 rounded-lg transition-colors {pickMode ? 'bg-[#5B4DFF] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}"
 				>
 					<MapPin class="w-3.5 h-3.5 inline mr-1" />
-					{bn ? 'ম্যাপ থেকে বেছে নিন' : 'Pick from map'}
+					{'Pick from map'}
 				</button>
 			</div>
 			<LeafletMap
@@ -572,7 +564,7 @@ function formatDate(iso?: string): string {
 			<!-- Location search box -->
 			<div class="relative">
 				<label class="text-xs font-bold text-slate-600 uppercase tracking-wide block mb-2">
-					{bn ? 'এলাকা খুঁজুন' : 'Search Location'}
+					{'Search Location'}
 				</label>
 				<div class="relative">
 					<input
@@ -580,7 +572,7 @@ function formatDate(iso?: string): string {
 						bind:value={searchQuery}
 						oninput={onSearchInput}
 						onblur={() => setTimeout(() => { showDropdown = false; }, 200)}
-						placeholder={bn ? 'যেমন: ডোমার, নীলফামারী...' : 'e.g. Domar, Nilphamari...'}
+						placeholder={'e.g. Domar, Nilphamari...'}
 						class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 					/>
 					<MapPin class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -608,7 +600,7 @@ function formatDate(iso?: string): string {
 
 			<div class="flex items-center gap-2 text-xs text-slate-400">
 				<div class="flex-1 h-px bg-slate-100"></div>
-				<span>{bn ? 'অথবা' : 'or'}</span>
+				<span>{'or'}</span>
 				<div class="flex-1 h-px bg-slate-100"></div>
 			</div>
 
@@ -624,13 +616,13 @@ function formatDate(iso?: string): string {
 				{:else}
 					<Crosshair class="w-4 h-4 text-[#5B4DFF]" />
 				{/if}
-				{bn ? 'বর্তমান GPS লোকেশন ব্যবহার করুন' : 'Use my current GPS location'}
+				{'Use my current GPS location'}
 			</Button>
 
 			<!-- Radius picker -->
 			<div>
 				<label class="text-xs font-bold text-slate-600 uppercase tracking-wide block mb-2">
-					{bn ? 'কাজের ব্যাসার্ধ (Radius)' : 'Working Radius'}
+					{'Working Radius'}
 				</label>
 				<div class="grid grid-cols-4 gap-2">
 					{#each RADIUS_OPTIONS as opt}
@@ -650,13 +642,13 @@ function formatDate(iso?: string): string {
 			<!-- Zone name -->
 			<div>
 				<label class="text-xs font-bold text-slate-600 uppercase tracking-wide block mb-2" for="zone-name">
-					{bn ? 'এলাকার নাম (সার্চ থেকে auto-fill হবে)' : 'Zone Name (auto-filled from search)'}
+					{'Zone Name (auto-filled from search)'}
 				</label>
 				<input
 					id="zone-name"
 					type="text"
 					bind:value={draftName}
-					placeholder={bn ? 'সার্চ করলে নাম চলে আসবে...' : 'Auto-filled when you search or tap the map...'}
+					placeholder={'Auto-filled when you search or tap the map...'}
 					maxlength="80"
 					class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 				/>
@@ -686,7 +678,7 @@ function formatDate(iso?: string): string {
 				{:else}
 					<Save class="w-4 h-4 mr-2" />
 				{/if}
-				{bn ? 'Working Zone সংরক্ষণ করুন' : 'Save Working Zone'}
+				{'Save Working Zone'}
 			</Button>
 
 			{#if savedZone?.has_zone}
@@ -708,20 +700,20 @@ function formatDate(iso?: string): string {
 		<!-- Explainer card -->
 		<div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
 			<p class="text-xs font-bold text-slate-700">
-				{bn ? 'এটা কীভাবে কাজ করে?' : 'How does this work?'}
+				{'How does this work?'}
 			</p>
 			<ul class="space-y-1.5 text-xs text-slate-600">
 				<li class="flex items-start gap-2">
 					<span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">1</span>
-					{bn ? 'GPS সিগন্যাল ভালো থাকলে আপনার real GPS location ব্যবহার হবে।' : 'When GPS is strong, your real-time GPS location is used for dispatch.'}
+					{'When GPS is strong, your real-time GPS location is used for dispatch.'}
 				</li>
 				<li class="flex items-start gap-2">
 					<span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">2</span>
-					{bn ? 'GPS দুর্বল বা 5 মিনিটের বেশি আপডেট না হলে আপনার সেট করা zone ব্যবহার হবে।' : 'If GPS is stale (>5 min), the system falls back to your saved Working Zone.'}
+					{'If GPS is stale (>5 min), the system falls back to your saved Working Zone.'}
 				</li>
 				<li class="flex items-start gap-2">
 					<span class="w-5 h-5 rounded-full bg-[#ECEAFE] text-[#5B4DFF] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">3</span>
-					{bn ? 'Zone set না থাকলে শুধু real-time GPS কাজ করবে।' : 'Without a Zone, only real-time GPS is used — no fallback.'}
+					{'Without a Zone, only real-time GPS is used — no fallback.'}
 				</li>
 			</ul>
 		</div>
@@ -734,23 +726,19 @@ function formatDate(iso?: string): string {
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{bn ? 'Working Zone সংরক্ষণ করবেন?' : 'Save Working Zone?'}
+				{'Save Working Zone?'}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if savedZone?.has_zone}
-					{bn
-						? 'আপনার আগের Working Zone পরিবর্তন হয়ে যাবে এবং নতুন লোকেশন থেকে অর্ডার dispatch হবে।'
-						: 'Your previous Working Zone will be replaced. Orders will dispatch from the new location.'}
+					{'Your previous Working Zone will be replaced. Orders will dispatch from the new location.'}
 				{:else}
-					{bn
-						? 'এই লোকেশনটি আপনার Working Zone হিসেবে সংরক্ষিত হবে।'
-						: 'This location will be saved as your Working Zone.'}
+					{'This location will be saved as your Working Zone.'}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel onclick={() => (showSaveConfirm = false)}>
-				{bn ? 'বাতিল' : 'Cancel'}
+				{'Cancel'}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action
 				onclick={() => {
@@ -758,7 +746,7 @@ function formatDate(iso?: string): string {
 					saveZone();
 				}}
 			>
-				{bn ? 'হ্যাঁ, সংরক্ষণ করুন' : 'Yes, save'}
+				{'Yes, save'}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
@@ -770,9 +758,9 @@ function formatDate(iso?: string): string {
 		<AlertDialog.Header>
 			<AlertDialog.Title>
 				{#if pendingModeTarget === 'working_zone'}
-					{bn ? 'সেভ করা লোকেশনে যাবেন?' : 'Switch to Saved Location?'}
+					{'Switch to Saved Location?'}
 				{:else}
-					{bn ? 'লাইভ GPS-এ ফিরবেন?' : 'Switch to Live GPS?'}
+					{'Switch to Live GPS?'}
 				{/if}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
@@ -781,15 +769,13 @@ function formatDate(iso?: string): string {
 						? `আপনার লাইভ GPS উপেক্ষা করা হবে এবং সেভ করা '${activeZoneName}' থেকে অর্ডার আসবে।`
 						: `Your live GPS will be ignored. Orders will match from your saved '${activeZoneName}'.`}
 				{:else}
-					{bn
-						? 'আপনার ফোনের বর্তমান অবস্থান অনুযায়ী অর্ডার dispatch হবে।'
-						: "Orders will dispatch based on your phone's current GPS location."}
+					{"Orders will dispatch based on your phone's current GPS location."}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel onclick={() => (showModeConfirm = false)}>
-				{bn ? 'বাতিল' : 'Cancel'}
+				{'Cancel'}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action
 				onclick={() => {
@@ -798,7 +784,7 @@ function formatDate(iso?: string): string {
 					pendingModeTarget = null;
 				}}
 			>
-				{bn ? 'হ্যাঁ, পরিবর্তন করুন' : 'Yes, switch'}
+				{'Yes, switch'}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

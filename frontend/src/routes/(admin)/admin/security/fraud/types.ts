@@ -50,3 +50,15 @@ export interface SimulatorPreset {
 	badgeEn: string;
 	values: SimulatorInput;
 }
+
+export interface UserFraudProfile {
+	user_id: string;
+	total_orders: number;
+	completed_orders: number;
+	cancelled_orders: number;
+	cancellation_pct: number;
+	user_status: string;
+	member_since: string;
+	total_spent_bdt: number;
+	fraud_alerts: number;
+}

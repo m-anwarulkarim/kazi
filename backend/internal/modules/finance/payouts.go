@@ -188,7 +188,7 @@ func RecordApproval(ctx context.Context, tx *gorm.DB, kind PayoutKind, payoutID,
 	if res.RowsAffected == 0 {
 		return nil, &PayoutError{
 			Code: "already_approved_by_you", HTTP: http.StatusConflict,
-			Message: "আপনি ইতিমধ্যে এটি অনুমোদন করেছেন, দ্বিতীয় অনুমোদন অন্য অ্যাডমিনকে দিতে হবে | You already approved this payout; a different admin must give the second approval",
+			Message: "You already approved this payout; a different admin must give the second approval",
 		}
 	}
 	var n int64
@@ -264,7 +264,7 @@ func CheckPayoutAccount(ctx context.Context, db *gorm.DB, kind PayoutKind, owner
 	if now.Before(releaseAt) {
 		return &PayoutError{
 			Code: "payout_account_on_hold", HTTP: http.StatusLocked,
-			Message: fmt.Sprintf("নতুন পেআউট অ্যাকাউন্ট নিরাপত্তার জন্য %d ঘণ্টা অপেক্ষমাণ থাকে | New payout accounts are on a %d-hour safety hold", cfg.PayoutAccountHoldHours, cfg.PayoutAccountHoldHours),
+			Message: fmt.Sprintf("New payout accounts are on a %d-hour safety hold", cfg.PayoutAccountHoldHours),
 			Extra:   map[string]any{"available_at": releaseAt.UTC().Format(time.RFC3339), "hold_hours": cfg.PayoutAccountHoldHours},
 		}
 	}
@@ -433,7 +433,7 @@ func RiderWithdrawalBlock(b RiderBalances, requested int64) *PayoutError {
 	}
 	return &PayoutError{
 		Code: "insufficient_balance", HTTP: http.StatusBadRequest,
-		Message: "পর্যাপ্ত ব্যালেন্স নেই | Insufficient balance",
+		Message: "Insufficient balance",
 		Extra:   map[string]any{"available_balance": b.Available, "cash_held": b.CashHeld, "cash_netted": b.CashNetted},
 	}
 }
@@ -468,11 +468,11 @@ func MerchantWithdrawalBlock(b *MerchantBalances, requested int64, instant bool)
 	if !instant && b.Available > avail && requested <= b.Available {
 		return &PayoutError{
 			Code: "settlement_cycle_open", HTTP: http.StatusConflict, Extra: extra,
-			Message: "এই আয় এখনো সেটেলমেন্ট চক্রে আসেনি, ব্যাংক/এমএফএস পেআউট চক্র শেষে পাবেন; এখনই চাইলে কাজী ওয়ালেট বেছে নিন | This income is still in the current settlement cycle; bank/MFS payouts open after it closes, or choose KAZI Wallet for an instant transfer",
+			Message: "This income is still in the current settlement cycle; bank/MFS payouts open after it closes, or choose KAZI Wallet for an instant transfer",
 		}
 	}
 	return &PayoutError{
 		Code: "insufficient_balance", HTTP: http.StatusBadRequest, Extra: extra,
-		Message: "পর্যাপ্ত ব্যালেন্স নেই | Insufficient balance",
+		Message: "Insufficient balance",
 	}
 }

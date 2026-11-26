@@ -31,6 +31,7 @@ const (
 	merchantFixRoleManager = "manager"
 	merchantFixRoleCashier = "cashier"
 	merchantFixRoleKitchen = "kitchen"
+	merchantFixRoleStaff   = "staff"
 )
 
 type merchantFixAccess struct {

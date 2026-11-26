@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { Loader, Mic, Sparkles } from "lucide-svelte";
+  import { Loader, Mic, Sparkles, Languages, Lock, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import type { DishItem } from "./types";
 
@@ -70,7 +70,7 @@
 						class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
 						title={t('click_to_switch_language')}
 					>
-						{voiceLang === 'bn-BD' ? '🗣️ বাংলা' : '🗣️ English'}
+						<Languages class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />{voiceLang === 'bn-BD' ? 'বাংলা' : 'English'}
 					</button>
 					<button
 						type="button"
@@ -87,7 +87,7 @@
 		{#if micPermissionBlocked}
 			<div class="px-4 py-3 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-2.5 shrink-0">
 				<div class="flex items-start gap-2.5">
-					<span class="text-base leading-none shrink-0 mt-0.5">🔒</span>
+					<Lock class="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
 					<div class="space-y-1.5">
 						<p class="font-bold text-amber-900 dark:text-amber-100">
 							{t('microphone_permission_required')}
@@ -117,7 +117,7 @@
 					class="text-amber-600 hover:text-amber-900 font-bold text-xs p-1 cursor-pointer"
 					aria-label="Close message"
 				>
-					✕
+					<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
 				</button>
 			</div>
 		{/if}

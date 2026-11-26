@@ -9,6 +9,9 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
+  import CountrySwitcher from "$lib/components/shared/country-switcher.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { looksLikeEmail, normalizePhone, normalizePhoneForCountry } from "$lib/auth/phone";
   import {
     describeAuthFailure,
     missingCredentialsFeedback,
@@ -58,7 +61,11 @@
       return;
     }
 
-    const result = await auth.login(loginInput.trim(), loginPassword.trim());
+    const rawId = loginInput.trim();
+    const normalizedId = rawId.includes("@") && looksLikeEmail(rawId)
+      ? rawId
+      : normalizePhoneForCountry(rawId, country.code) ?? normalizePhone(rawId) ?? rawId;
+    const result = await auth.login(normalizedId, loginPassword.trim());
     if (!result.success) {
       feedback = describeAuthFailure(
         { status: result.status, code: result.code, message: result.error },
@@ -190,15 +197,15 @@
         class="space-y-4"
       >
         <div class="space-y-1.5">
-          <label
-            for="rider-login-id"
-            class="text-xs font-bold text-slate-300 flex items-center justify-between"
-          >
-            <span>{t('rider_phone_or_email')}</span>
-            <span class="text-[10px] text-emerald-400 font-normal"
-              >Delivery Hero</span
+          <div class="flex items-center justify-between gap-2">
+            <label
+              for="rider-login-id"
+              class="text-xs font-bold text-slate-300"
             >
-          </label>
+              <span>{t('rider_phone_or_email')}</span>
+            </label>
+            <CountrySwitcher class="scale-90" />
+          </div>
           <div class="relative">
             <Bike
               class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -209,7 +216,7 @@
               oninput={() => (feedback = null)}
               autocomplete="username"
               type="text"
-              placeholder={t('riderkazicom_or_01xxxxxxxxx')}
+              placeholder={country.isBd ? t('riderkazicom_or_01xxxxxxxxx') : `rider@kazi.com / ${country.current.config.phone_example ?? '+447123456789'}`}
               class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:bg-white/[0.08] transition-all"
             />
           </div>

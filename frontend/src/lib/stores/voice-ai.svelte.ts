@@ -80,10 +80,13 @@ class VoiceAIStore {
 	}
 
 	private checkAndAutoStart() {
+		// Only check permissions; DO NOT auto-start the microphone in the background.
+		// Background listening holds the OS microphone open, causes Chrome to display a permanent
+		// recording icon (mic pill) in the address bar and a red dot on the tab, alarming users.
+		// Listening should only occur when the user explicitly opens Voice AI or clicks the mic button.
 		try {
 			if (localStorage.getItem(MIC_GRANTED_KEY) === 'true') {
 				this.micPermission = 'granted';
-				this.startWakeWordListening();
 			}
 		} catch {}
 
@@ -98,9 +101,6 @@ class VoiceAIStore {
 
 			if (result.state === 'granted') {
 				localStorage.setItem(MIC_GRANTED_KEY, 'true');
-				if (!this.isWakeListening && !this.sessionActive) {
-					this.startWakeWordListening();
-				}
 			} else if (result.state === 'denied') {
 				localStorage.removeItem(MIC_GRANTED_KEY);
 				this.stopWakeWordListening();
@@ -110,9 +110,6 @@ class VoiceAIStore {
 				this.micPermission = result.state as 'granted' | 'denied' | 'prompt';
 				if (result.state === 'granted') {
 					localStorage.setItem(MIC_GRANTED_KEY, 'true');
-					if (!this.isWakeListening && !this.sessionActive) {
-						this.startWakeWordListening();
-					}
 				} else {
 					localStorage.removeItem(MIC_GRANTED_KEY);
 					this.stopWakeWordListening();
@@ -157,9 +154,7 @@ class VoiceAIStore {
 		this.orbActive = false;
 		this.stopListening();
 		this.stopSpeaking();
-		if (this.micPermission === 'granted') {
-			setTimeout(() => this.startWakeWordListening(), 300);
-		}
+		this.stopWakeWordListening();
 	}
 
 	toggle() {
@@ -183,7 +178,6 @@ class VoiceAIStore {
 		this.language = this.language === 'bn' ? 'en' : 'bn';
 		if (this.isWakeListening) {
 			this.stopWakeWordListening();
-			this.startWakeWordListening();
 		}
 	}
 
@@ -200,6 +194,14 @@ class VoiceAIStore {
 	}
 
 	startWakeWordListening() {
+		if (typeof window !== 'undefined') {
+			const p = window.location.pathname;
+			// Never run wake word listening on admin, merchant, or rider portals
+			if (p.startsWith('/admin') || p.startsWith('/merchant') || p.startsWith('/rider')) {
+				this.stopWakeWordListening();
+				return;
+			}
+		}
 		if (!this.wakeWordSupported || this.isWakeListening) return;
 		if (this.micPermission !== 'granted') return;
 
@@ -268,6 +270,9 @@ class VoiceAIStore {
 	}
 
 	startListening() {
+		// Stop any ongoing speech playback immediately (Barge-in / interruption)
+		this.stopSpeaking();
+
 		if (this.isListening || this.isProcessing) return;
 
 		const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -326,7 +331,12 @@ class VoiceAIStore {
 					interim += event.results[i][0].transcript;
 				}
 			}
-			this.transcript = final || interim;
+			const detected = final || interim;
+			if (detected.trim()) {
+				// Voice activity detected from user -> immediately silence the AI
+				this.stopSpeaking();
+			}
+			this.transcript = detected;
 		};
 
 		this.recognition.onend = () => {
@@ -335,9 +345,9 @@ class VoiceAIStore {
 			if (this.transcript.trim()) {
 				this.sendMessage(this.transcript.trim(), true);
 			}
-			if (this.micPermission === 'granted' && !this.sessionActive) {
-				this.startWakeWordListening();
-			}
+			// Do NOT automatically start background wake-word listening.
+			// Background listening holds the OS microphone open and causes Chrome to display
+			// a permanent recording icon in the address bar across all tabs/routes.
 		};
 
 		this.recognition.onerror = (event: any) => {
@@ -417,6 +427,9 @@ class VoiceAIStore {
 	}
 
 	async sendMessage(text: string, viaVoice = false) {
+		// Stop any speaking audio immediately when a new message is submitted
+		this.stopSpeaking();
+
 		if (!text.trim() || this.isProcessing) return;
 
 		this.lastInputWasVoice = viaVoice;
@@ -459,13 +472,17 @@ class VoiceAIStore {
 			} else {
 				throw new Error('API error');
 			}
-		} catch {
-			this.addAssistantMessage(
-				this.language === 'bn'
-					? 'দুঃখিত, সমস্যা হয়েছে। আবার চেষ্টা করুন।'
-					: 'Sorry, something went wrong. Please try again.',
-				'error'
-			);
+		} catch (err: any) {
+			const errorMsg = err?.data?.message || err?.message || '';
+			let userFriendly = this.language === 'bn'
+				? 'দুঃখিত, সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+				: 'Sorry, something went wrong. Please try again.';
+			if (typeof errorMsg === 'string' && (errorMsg.includes('quota') || errorMsg.includes('limit'))) {
+				userFriendly = this.language === 'bn'
+					? 'আজকের AI রিকোয়েস্ট লিমিট শেষ হয়েছে।'
+					: 'Daily AI request limit reached. Please try again tomorrow.';
+			}
+			this.addAssistantMessage(userFriendly, 'error');
 		} finally {
 			this.isProcessing = false;
 		}

@@ -28,6 +28,9 @@ type SubmitMerchantOnboardingRequest struct {
 	BusinessType  string   `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen"`
 	StorePhone    string   `json:"store_phone"`
 	FullAddress   string   `json:"full_address"`
+	CountryCode   string   `json:"country_code,omitempty"`
+	PostalCode    string   `json:"postal_code,omitempty"`
+	StateCode     string   `json:"state_code,omitempty"`
 	Latitude      *float64 `json:"latitude"`
 	Longitude     *float64 `json:"longitude"`
 	TradeLicense  string   `json:"trade_license,omitempty"`

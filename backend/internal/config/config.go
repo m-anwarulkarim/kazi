@@ -87,6 +87,9 @@ type Config struct {
 
 	// Payment confirmation security
 	PaymentWebhookSecret      string `mapstructure:"PAYMENT_WEBHOOK_SECRET"`
+	StripeSecretKey           string `mapstructure:"STRIPE_SECRET_KEY"`
+	StripeWebhookSecret       string `mapstructure:"STRIPE_WEBHOOK_SECRET"`
+	StripePublishableKey      string `mapstructure:"STRIPE_PUBLISHABLE_KEY"`
 	SettingsEncKey            string `mapstructure:"SETTINGS_ENC_KEY"`
 	WalletTopupDevAutoConfirm bool   `mapstructure:"WALLET_TOPUP_DEV_AUTOCONFIRM"`
 
@@ -150,6 +153,7 @@ func LoadConfig() (*Config, error) {
 		"FIREBASE_PROJECT_ID", "FIREBASE_SERVICE_ACCOUNT_JSON",
 		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX", "SSL_BASE_URL", "SSL_SUCCESS_URL", "SSL_FAIL_URL", "SSL_CANCEL_URL", "SSL_IPN_URL",
 		"BKASH_APP_KEY", "BKASH_APP_SECRET", "BKASH_USERNAME", "BKASH_PASSWORD", "BKASH_BASE_URL", "BKASH_CALLBACK_URL",
+		"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY",
 		"PAYMENT_WEBHOOK_SECRET", "WALLET_TOPUP_DEV_AUTOCONFIRM", "SETTINGS_ENC_KEY",
 		"AI_PROVIDER", "GEMINI_API_KEY", "AI_MAX_TOKENS", "AI_TEMPERATURE", "AI_CACHE_TTL", "AI_RATE_LIMIT_PER_USER",
 		"ANTHROPIC_API_KEY", "ANTHROPIC_MODEL",

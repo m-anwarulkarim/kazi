@@ -87,6 +87,9 @@ type QuoteResponse struct {
 	Tip         int64 `json:"tip"`
 	Total       int64 `json:"total"`
 
+	CountryCode string `json:"country_code"`
+	Currency    string `json:"currency"`
+
 	DistanceKm            *float64 `json:"distance_km"`
 	DeliveryRadiusKm      *float64 `json:"delivery_radius_km"`
 	Deliverable           bool     `json:"deliverable"`
@@ -109,6 +112,7 @@ type orderPricing struct {
 	Breakdown  priceBreakdown
 	CouponID   *uuid.UUID
 	PayMethod  string
+	Market     market
 	DistanceKm *float64
 	RadiusKm   float64
 
@@ -124,18 +128,18 @@ type orderPricing struct {
 func couponMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrCouponNotFound):
-		return "কুপনটি পাওয়া যায়নি বা সক্রিয় নয় | Coupon not found or inactive"
+		return "Coupon not found or inactive"
 	case errors.Is(err, ErrCouponExpired):
-		return "কুপনের মেয়াদ শেষ | This coupon has expired"
+		return "This coupon has expired"
 	case errors.Is(err, ErrCouponLimit):
-		return "কুপনের ব্যবহারের সীমা শেষ | This coupon's usage limit has been reached"
+		return "This coupon's usage limit has been reached"
 	case errors.Is(err, ErrCouponMinSpend):
-		return "কুপনের জন্য ন্যূনতম অর্ডারের পরিমাণ পূরণ হয়নি | Order does not meet the minimum amount for this coupon"
+		return "Order does not meet the minimum amount for this coupon"
 	}
-	return "কুপনটি প্রযোজ্য নয় | This coupon cannot be applied"
+	return "This coupon cannot be applied"
 }
 
-var allPaymentMethods = []string{PaymentMethodCOD, PaymentMethodBKash, PaymentMethodNagad, PaymentMethodCard, PaymentMethodWallet, "bnpl"}
+var allPaymentMethods = []string{PaymentMethodCOD, PaymentMethodBKash, PaymentMethodNagad, PaymentMethodCard, PaymentMethodWallet, "stripe", "bnpl", "apple_pay", "google_pay"}
 
 func normalizePayMethod(m string) string {
 	m = strings.ToLower(strings.TrimSpace(m))
@@ -146,39 +150,45 @@ func normalizePayMethod(m string) string {
 }
 
 // checkPaymentMethod validates a method against the allow-list, the admin switches and the COD cap.
-func (s *orderService) checkPaymentMethod(ctx context.Context, payMethod string, totalPaisa int64) error {
+func (s *orderService) checkPaymentMethod(ctx context.Context, payMethod string, totalPaisa int64, mkt ...market) error {
+	m := defaultMarket
+	if len(mkt) > 0 && mkt[0].Code != "" {
+		m = mkt[0]
+	}
 	known := false
-	for _, m := range allPaymentMethods {
-		if m == payMethod {
+	for _, x := range allPaymentMethods {
+		if x == payMethod {
 			known = true
 		}
 	}
 	if !known {
-		return fmt.Errorf("অবৈধ পেমেন্ট মেথড | Invalid payment method %q", payMethod)
+		return fmt.Errorf("Invalid payment method %q", payMethod)
 	}
 	if flag := paymentMethodSettingKey(payMethod); flag != "" && !s.getSettingBool(ctx, "payment-methods", flag, true) {
-		return fmt.Errorf("এই পেমেন্ট মেথড বর্তমানে বন্ধ আছে, অন্য মেথড বেছে নিন | Payment method %q is currently unavailable, please choose another", payMethod)
+		return fmt.Errorf("Payment method %q is currently unavailable, please choose another", payMethod)
 	}
-	if prefix := paymentMethodLimitPrefix(payMethod); prefix != "" {
-		minAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_min_amount", 0)
-		maxAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_max_amount", 0)
-		if err := paymentLimitError(payMethod, totalPaisa, minAmt, maxAmt); err != nil {
-			return err
+	if m.isBD() {
+		if prefix := paymentMethodLimitPrefix(payMethod); prefix != "" {
+			minAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_min_amount", 0)
+			maxAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_max_amount", 0)
+			if err := paymentLimitError(payMethod, totalPaisa, minAmt, maxAmt, m.Currency); err != nil {
+				return err
+			}
 		}
-	}
-	if payMethod == PaymentMethodCOD {
-		if maxCodBdt := s.getSettingInt64(ctx, "order-settings", "max_cod_limit_bdt", 10000); maxCodBdt > 0 && totalPaisa > maxCodBdt*100 {
-			return fmt.Errorf("ক্যাশ অন ডেলিভারি প্রতি অর্ডারে সর্বোচ্চ ৳%d, অন্য পেমেন্ট মেথড বেছে নিন | Cash on delivery is limited to ৳%d per order, please choose another payment method", maxCodBdt, maxCodBdt)
+		if payMethod == PaymentMethodCOD {
+			if maxCodBdt := s.getSettingInt64(ctx, "order-settings", "max_cod_limit_bdt", 10000); maxCodBdt > 0 && totalPaisa > maxCodBdt*100 {
+				return fmt.Errorf("ক্যাশ অন ডেলিভারি প্রতি অর্ডারে সর্বোচ্চ ৳%d, অন্য পেমেন্ট মেথড বেছে নিন | Cash on delivery is limited to ৳%d per order, please choose another payment method", maxCodBdt, maxCodBdt)
+			}
 		}
 	}
 	return nil
 }
 
-func (s *orderService) allowedPaymentMethods(ctx context.Context, totalPaisa int64) []string {
+func (s *orderService) allowedPaymentMethods(ctx context.Context, totalPaisa int64, mkt ...market) []string {
 	out := make([]string, 0, len(allPaymentMethods))
-	for _, m := range allPaymentMethods {
-		if s.checkPaymentMethod(ctx, m, totalPaisa) == nil {
-			out = append(out, m)
+	for _, pm := range allPaymentMethods {
+		if s.checkPaymentMethod(ctx, pm, totalPaisa, mkt...) == nil {
+			out = append(out, pm)
 		}
 	}
 	return out
@@ -226,6 +236,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		return nil, pricingErr("কার্ট খালি", "Cannot create an order with zero items")
 	}
 	out := &orderPricing{PayMethod: normalizePayMethod(req.PaymentMethod)}
+	out.Market = s.merchantMarket(ctx, req.MerchantID)
 
 	fail := func(err error, reason *string) error {
 		if !soft {
@@ -285,20 +296,33 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		subtotal += lineTotal
 	}
 
-	if minOrderBdt := s.getSettingInt64(ctx, "order-settings", "min_order_bdt", 100); minOrderBdt > 0 && subtotal < minOrderBdt*100 && len(out.ItemErrors) == 0 {
-		err := pricingErr(fmt.Sprintf("ন্যূনতম অর্ডার ৳%d", minOrderBdt), fmt.Sprintf("Minimum order amount is ৳%d", minOrderBdt))
+	minOrderMinor := out.Market.defaultMinOrderMinor()
+	if out.Market.isBD() {
+		if minOrderBdt := s.getSettingInt64(ctx, "order-settings", "min_order_bdt", 100); minOrderBdt > 0 {
+			minOrderMinor = minOrderBdt * 100
+		} else {
+			minOrderMinor = 0
+		}
+	}
+	if minOrderMinor > 0 && subtotal < minOrderMinor && len(out.ItemErrors) == 0 {
+		disp := out.Market.formatDisplayMinor(minOrderMinor)
+		err := pricingErr(fmt.Sprintf("ন্যূনতম অর্ডার %s", disp), fmt.Sprintf("Minimum order amount is %s", disp))
 		if e := fail(err, &out.Reason); e != nil {
 			return nil, e
 		}
 	}
 
-	deliveryFee, serviceFee := s.resolveDynamicFees(ctx, &req.MerchantID)
+	deliveryFee, serviceFee := s.resolveDynamicFees(ctx, &req.MerchantID, out.Market)
 	var priorityFee int64
 	if !orderFixRequiresRider(req.OrderType) {
 		// pickup / dine_in: no rider, so no delivery fee, rider surge or priority-delivery surcharge.
 		deliveryFee = 0
 	} else if req.IsPriority {
-		priorityFee = s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100
+		if out.Market.isBD() {
+			priorityFee = s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100
+		} else {
+			_, _, priorityFee = out.Market.defaultFeesMinor()
+		}
 	}
 
 	var discount int64
@@ -319,7 +343,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 				}
 			}
 			if limitHit {
-				msg := "আপনি এই কুপনের সর্বোচ্চ ব্যবহার সীমায় পৌঁছে গেছেন | You have already reached the maximum usage limit for this coupon"
+				msg := "You have already reached the maximum usage limit for this coupon"
 				if !soft {
 					return nil, &PricingError{Msg: msg}
 				}
@@ -339,11 +363,15 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		PriorityFee:  priorityFee,
 		Tip:          ToPaisa(req.Tip),
 		Discount:     discount,
-		VATPercent:   s.getSettingFloat64(ctx, "currency", "vat_percent", 5),
-		TaxInclusive: s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true),
+		VATPercent:   vatPercentFor(out.Market, s.getSettingFloat64(ctx, "currency", "vat_percent", 5)),
+		TaxInclusive: out.Market.taxInclusive(s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true)),
 	})
 
-	if err := s.checkPaymentMethod(ctx, out.PayMethod, out.Breakdown.Total); err != nil {
+	payErr := s.checkPaymentMethod(ctx, out.PayMethod, out.Breakdown.Total, out.Market)
+	if payErr == nil && !out.Market.methodAllowed(out.PayMethod) {
+		payErr = out.Market.methodError(out.PayMethod)
+	}
+	if err := payErr; err != nil {
 		if !soft {
 			return nil, err
 		}
@@ -366,12 +394,14 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 	resp := &QuoteResponse{
 		Subtotal: b.Subtotal, DeliveryFee: b.DeliveryFee, ServiceFee: b.ServiceFee, PriorityFee: b.PriorityFee,
 		Tax: b.Tax, TaxAdded: b.TaxAdded, Discount: b.Discount, Tip: b.Tip, Total: b.Total,
+		CountryCode:           p.Market.Code,
+		Currency:              p.Market.Currency,
 		DistanceKm:            p.DistanceKm,
 		Reason:                p.Reason,
 		ItemErrors:            p.ItemErrors,
 		CouponError:           p.CouponError,
 		PaymentError:          p.PaymentError,
-		PaymentOptionsAllowed: s.allowedPaymentMethods(ctx, b.Total),
+		PaymentOptionsAllowed: filterByMarket(s.allowedPaymentMethods(ctx, b.Total, p.Market), p.Market),
 		Lines:                 make([]QuoteLine, 0, len(p.Items)),
 	}
 	if p.RadiusKm > 0 {
@@ -390,4 +420,20 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 		resp.Lines = append(resp.Lines, QuoteLine{ProductID: it.ProductID, Name: it.ProductName, UnitPrice: it.UnitPrice, Quantity: it.Quantity, LineTotal: it.TotalPrice})
 	}
 	return resp, nil
+}
+
+// vatPercentFor prefers the country's own VAT/tax rate; BD keeps using the admin setting.
+func vatPercentFor(m market, global float64) float64 {
+	return m.vatPercent(global)
+}
+
+// filterByMarket drops payment methods the order's country does not offer (no bKash in the UK, no Apple Pay in BD).
+func filterByMarket(methods []string, m market) []string {
+	out := make([]string, 0, len(methods))
+	for _, x := range methods {
+		if m.methodAllowed(x) {
+			out = append(out, x)
+		}
+	}
+	return out
 }

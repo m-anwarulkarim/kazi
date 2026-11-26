@@ -4,11 +4,12 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { pixel } from '$lib/utils/pixel';
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from 'lucide-svelte';
+	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-svelte';
 	import StepBar from '$lib/components/checkout/StepBar.svelte';
 	import CartItems from '$lib/components/checkout/CartItems.svelte';
 	import DeliveryStep from '$lib/components/checkout/DeliveryStep.svelte';
@@ -31,6 +32,9 @@
 		BKASH: 'bkash',
 		NAGAD: 'nagad',
 		CARD: 'card',
+		STRIPE: 'stripe',
+		APPLE_PAY: 'apple_pay',
+		GOOGLE_PAY: 'google_pay',
 		WALLET: 'wallet'
 	};
 
@@ -39,17 +43,22 @@
 	let merchant = $state<MerchantInfo | null>(null);
 	let savedAddresses = $state<UserAddress[]>([]);
 	let walletBalance = $state<number | null>(null);
+	let corpAllowance = $state<any>(null);
+	let useCorporateAllowance = $state(false);
 	let flags = $state<Record<string, boolean>>({});
 	let paymentConfig = $state(emptyPaymentConfig());
+	let allergenConflicts = $state<Array<{ product_id: string; product_name: string; matched_allergens: string[]; source: string }>>([]);
+	let allergenHardBlock = $state(false);
 
 	const merchantId = $derived(
 		merchant?.id || (cart.restaurantId && UUID_RE.test(cart.restaurantId) ? cart.restaurantId : null)
 	);
 
 	const quoteBody = $derived.by(() => {
-		if (cart.items.length === 0 || !merchantId) return null;
+		if (cart.isMultiMerchant || cart.items.length === 0 || !merchantId) return null;
 		return {
 			merchant_id: merchantId,
+			order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
 			items: cart.items.map((i) => ({
 				product_id: i.menuItemId,
 				quantity: i.quantity,
@@ -64,9 +73,55 @@
 		};
 	});
 
+	const effectiveQuote = $derived.by(() => {
+		if (!cart.isMultiMerchant) return co.quote;
+		const sub = Math.round(cart.itemsTotal * 100);
+		const del = cart.orderMode === 'delivery' ? Math.round(cart.deliveryFee * cart.basketsList.length * 100) : 0;
+		const disc = Math.round(cart.discountAmount * 100);
+		const tip = Math.round((co.tip || 0) * 100);
+		return {
+			subtotal: sub,
+			delivery_fee: del,
+			service_fee: 0,
+			priority_fee: 0,
+			tax: 0,
+			discount: disc,
+			tip,
+			total: Math.max(0, sub + del + tip - disc),
+			deliverable: true
+		};
+	});
+
+	const effectiveQuoteStatus = $derived(cart.isMultiMerchant ? 'ok' as const : co.quoteStatus);
+
 	$effect(() => {
 		const body = quoteBody;
 		untrack(() => co.requestQuote(body));
+	});
+
+	$effect(() => {
+		const productIds = cart.items.map((i) => i.menuItemId).filter(Boolean);
+		const loggedIn = auth.isLoggedIn;
+		if (!loggedIn || productIds.length === 0) {
+			allergenConflicts = [];
+			allergenHardBlock = false;
+			return;
+		}
+		untrack(async () => {
+			try {
+				const res = await api.post<{
+					has_conflicts: boolean;
+					hard_block: boolean;
+					conflicts: Array<{ product_id: string; product_name: string; matched_allergens: string[]; source: string }>;
+				}>('/ai/allergens/check', { product_ids: productIds });
+				if (res.success && res.data) {
+					allergenConflicts = res.data.conflicts || [];
+					allergenHardBlock = Boolean(res.data.hard_block && allergenConflicts.length > 0);
+				}
+			} catch {
+				// fail open on transient network blip; backend multi-checkout enforces hard-block
+			}
+		});
 	});
 
 	$effect(() => {
@@ -98,20 +153,28 @@
 	});
 
 	const quoteBlocking = $derived(
-		co.quoteStatus === 'loading' ||
-			co.quoteStatus === 'error' ||
-			co.quote?.deliverable === false ||
-			(co.quote?.item_errors?.length ?? 0) > 0
+		cart.isMultiMerchant
+			? false
+			: co.quoteStatus === 'loading' ||
+					co.quoteStatus === 'error' ||
+					co.quote?.deliverable === false ||
+					(co.quote?.item_errors?.length ?? 0) > 0
 	);
 
 	async function loadContext() {
-		const [flagRes, addrRes, walRes] = await Promise.all([
+		const [flagRes, addrRes, walRes, corpRes] = await Promise.all([
 			api.get<Record<string, Record<string, any>>>('/settings/public').catch(() => null),
 			auth.isLoggedIn ? api.get<UserAddress[]>('/auth/addresses').catch(() => null) : null,
 			auth.isLoggedIn
 				? api.get<{ balance?: number; balance_bdt?: number }>('/wallet/balance').catch(() => null)
+				: null,
+			auth.isLoggedIn
+				? api.get<any>('/verticals/corporate/my-allowance').catch(() => null)
 				: null
 		]);
+		if (corpRes?.success && corpRes.data?.eligible) {
+			corpAllowance = corpRes.data;
+		}
 		const g = flagRes?.success ? flagRes.data?.['payment-methods'] : null;
 		if (g) {
 			paymentConfig = parsePaymentConfig(g);
@@ -184,6 +247,58 @@
 		placingOrder = true;
 		placing = true;
 		try {
+			if (cart.isMultiMerchant) {
+				const multiPayload: Record<string, unknown> = {
+					merchants: cart.basketsList.map((b) => ({
+						merchant_id: b.restaurantId,
+						order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
+						delivery_fee_bdt: cart.orderMode === 'delivery' ? cart.deliveryFee : 0,
+						tip_bdt: co.tip > 0 ? Number((co.tip / cart.basketsList.length).toFixed(2)) : 0,
+						delivery_note: co.deliveryNotes.trim(),
+						table_number: cart.tableNumber,
+						curbside_vehicle: cart.curbsideVehicle,
+						items: b.items.map((i) => ({ product_id: i.menuItemId, quantity: i.quantity }))
+					})),
+					delivery_address: co.address.trim(),
+					delivery_lat: co.lat,
+					delivery_lng: co.lng,
+					payment_method: METHOD_CODE[co.paymentMethod] || 'cod',
+					coupon_code: cart.couponCode || ''
+				};
+				if (!auth.isLoggedIn) {
+					multiPayload.customer_name = co.guestName.trim();
+					multiPayload.customer_phone = co.guestPhone.trim();
+					if (co.guestEmail.trim()) multiPayload.customer_email = co.guestEmail.trim();
+				}
+				const multiRes = await api.post<{
+					checkout_group_id: string;
+					grand_total_bdt: number;
+					orders: Array<{ id: string; order_number: string; merchant_name: string }>;
+					access_token?: string;
+					refresh_token?: string;
+					user?: any;
+				}>('/orders/multi-checkout', multiPayload);
+				if (multiRes.success && multiRes.data) {
+					if (multiRes.data.access_token && multiRes.data.user) {
+						auth.setSession({
+							access_token: multiRes.data.access_token,
+							refresh_token: multiRes.data.refresh_token,
+							user: multiRes.data.user
+						});
+						pixel.trackCompleteRegistration('guest_checkout');
+					}
+					toast.success(
+						`${multiRes.data.orders?.length || cart.basketsList.length}টি দোকানে অর্ডার সফলভাবে পাঠানো হয়েছে!`
+					);
+					co.resetIdempotency();
+					cart.clear();
+					goto('/orders');
+				} else {
+					toast.error(multiRes.error ? pickLocale(multiRes.error) : t('co_err_generic'));
+				}
+				return;
+			}
+
 			let targetMerchant = merchantId;
 			if (!targetMerchant) {
 				const r = await api.get<{ id: string }>(`/restaurants/${encodeURIComponent(cart.restaurantId || '')}`);
@@ -201,6 +316,9 @@
 
 			const payload: Record<string, unknown> = {
 				merchant_id: targetMerchant,
+				order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
+				table_number: cart.tableNumber || undefined,
+				curbside_vehicle: cart.curbsideVehicle || undefined,
 				items: cart.items.map((i) => ({
 					product_id: i.menuItemId,
 					item_name: i.name,
@@ -239,21 +357,41 @@
 						refresh_token: res.data.refresh_token,
 						user: res.data.user
 					});
+					pixel.trackCompleteRegistration('guest_checkout');
 				}
-				pixel.trackPurchase({
-					orderId: res.data.id,
-					orderNumber: res.data.order_number,
-					total: co.quote ? co.quote.total / 100 : cart.itemsTotal,
-					items: cart.items.map((i) => ({ id: i.menuItemId, name: i.name, price: i.price, quantity: i.quantity })),
-					email: auth.user?.email || co.guestEmail.trim() || undefined,
-					phone: auth.user?.phone || co.guestPhone.trim() || undefined
-				});
-				toast.success(t('co_placed', { number: res.data.order_number }));
+
 				const paidOnline = METHOD_CODE[co.paymentMethod];
+				const isOnlineGateway =
+					paidOnline === 'bkash' ||
+					paidOnline === 'nagad' ||
+					paidOnline === 'card' ||
+					paidOnline === 'stripe' ||
+					paidOnline === 'apple_pay' ||
+					paidOnline === 'google_pay';
 				const amountBdt = co.quote ? co.quote.total / 100 : cart.itemsTotal;
+
+				// Offline / Direct capture (Cash on Delivery, Wallet): Fire Meta Purchase immediately.
+				// Online gateways (bKash, SSLCommerz): Meta Purchase fires on the tracking page after payment confirmation.
+				if (!isOnlineGateway) {
+					pixel.trackPurchase({
+						orderId: res.data.id,
+						orderNumber: res.data.order_number,
+						total: amountBdt,
+						items: cart.items.map((i) => ({ id: i.menuItemId, name: i.name, price: i.price, quantity: i.quantity })),
+						email: auth.user?.email || co.guestEmail.trim() || undefined,
+						phone: auth.user?.phone || co.guestPhone.trim() || undefined
+					});
+				}
+
+				toast.success(t('co_placed', { number: res.data.order_number }));
 				co.resetIdempotency();
 				cart.clear();
 				// Online methods: the order waits for payment, so send the customer to the gateway now.
+				// UK (non-BDT) card / Apple Pay / Google Pay: pay on our Stripe page; the order is already created.
+				if (((res.data as { currency?: string }).currency ?? (country.isNonBdt ? country.current.currency : 'BDT')) !== 'BDT' && (paidOnline === 'card' || paidOnline === 'stripe' || paidOnline === 'apple_pay' || paidOnline === 'google_pay')) {
+					goto(`/pay/${res.data.id}`);
+					return;
+				}
 				if (paidOnline === 'bkash' || paidOnline === 'nagad' || paidOnline === 'card') {
 					try {
 						const endpoint = paidOnline === 'bkash' ? '/payments/bkash/checkout' : '/payments/ssl/checkout';
@@ -286,7 +424,7 @@
 	}
 
 	const primaryDisabled = $derived(
-		placing || (co.step >= 2 && quoteBlocking) || (co.step === 3 && co.quoteStatus === 'idle')
+		placing || allergenHardBlock || (co.step >= 2 && quoteBlocking) || (!cart.isMultiMerchant && co.step === 3 && co.quoteStatus === 'idle')
 	);
 
 	onMount(() => {
@@ -343,19 +481,76 @@
 	{:else}
 		<StepBar step={co.step} onGo={goStep} />
 
+		{#if allergenConflicts.length > 0}
+			<div class="rounded-2xl p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex items-start justify-between gap-3 flex-wrap">
+				<div class="flex items-start gap-3">
+					<ShieldAlert class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+					<div class="space-y-1 text-xs">
+						<p class="font-black text-rose-800 dark:text-rose-200">
+							{allergenHardBlock
+								? 'অ্যালার্জেন AI গার্ড চেকআউট ব্লক করেছে | Allergen AI Guard Blocked Checkout'
+								: 'অ্যালার্জেন সতর্কতা | Allergen Warning'}
+						</p>
+						<ul class="text-rose-700 dark:text-rose-300 space-y-0.5">
+							{#each allergenConflicts as c}
+								<li>• <span class="font-bold">{c.product_name}</span> — {c.matched_allergens.join(', ')}</li>
+							{/each}
+						</ul>
+					</div>
+				</div>
+				<a href="/profile" class="text-xs font-bold text-rose-700 dark:text-rose-300 underline shrink-0">
+					Update Allergen Guard →
+				</a>
+			</div>
+		{/if}
+
 		<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 			<div class="lg:col-span-2">
 				{#if co.step === 1}
-					<CartItems {co} quote={co.quote} />
+					<CartItems {co} quote={effectiveQuote} />
 				{:else if co.step === 2}
-					<DeliveryStep {co} {merchant} quote={co.quote} {savedAddresses} />
+					<DeliveryStep {co} {merchant} quote={effectiveQuote} {savedAddresses} />
 				{:else}
-					<PaymentStep {co} quote={co.quote} {walletBalance} {flags} config={paymentConfig} />
+					{#if corpAllowance?.eligible}
+						<div class="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-900 dark:bg-indigo-950/30">
+							<label class="flex cursor-pointer items-center justify-between gap-3">
+								<div>
+									<p class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">
+										Pay with Corporate Allowance ({corpAllowance.allowance?.company_name})
+									</p>
+									<p class="text-xs text-indigo-700 dark:text-indigo-300">
+										Remaining Today: ৳{Math.round((corpAllowance.remaining_daily || 0) / 100)} • Month: ৳{Math.round((corpAllowance.remaining_monthly || 0) / 100)}
+									</p>
+								</div>
+								<input
+									type="checkbox"
+									bind:checked={useCorporateAllowance}
+									onchange={() => {
+										if (useCorporateAllowance) {
+											co.paymentMethod = 'WALLET';
+											void api.post('/verticals/corporate/spend', {
+												amount: Math.round((effectiveQuote?.grand_total || cart.grandTotal) * 100),
+												note: 'Checkout corporate allowance authorization'
+											}).then((r: any) => {
+												if (r.success) toast.success('Corporate allowance authorized!');
+												else {
+													useCorporateAllowance = false;
+													toast.error(r.message || 'Allowance limit exceeded');
+												}
+											});
+										}
+									}}
+									class="h-5 w-5 accent-indigo-600"
+								/>
+							</label>
+						</div>
+					{/if}
+					<PaymentStep {co} quote={effectiveQuote} {walletBalance} {flags} config={paymentConfig} />
 				{/if}
 			</div>
 
 			<div class="lg:sticky lg:top-24 space-y-4">
-				<OrderSummary quote={co.quote} status={co.quoteStatus} message={co.quoteMessage} isPriority={co.isPriority}>
+				<OrderSummary quote={effectiveQuote} status={effectiveQuoteStatus} message={co.quoteMessage} isPriority={co.isPriority}>
 					<div class="hidden lg:flex flex-col gap-2">
 						<Button
 							class="w-full bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl h-12 text-sm font-bold shadow-lg shadow-[#00EB79]/30 flex items-center justify-center gap-2 cursor-pointer"
@@ -368,7 +563,7 @@
 								<span>{t('co_continue')}</span><ArrowRight class="w-4 h-4" />
 							{:else}
 								<CheckCircle2 class="w-4 h-4" />
-								<span>{co.quote ? t('co_confirm_order', { amount: money(co.quote.total) }) : t('place_order')}</span>
+								<span>{effectiveQuote ? t('co_confirm_order', { amount: money(effectiveQuote.total, effectiveQuote.currency) }) : t('place_order')}</span>
 							{/if}
 						</Button>
 						{#if co.step > 1}
@@ -390,7 +585,7 @@
 			<div class="min-w-0">
 				<div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">{t('total')}</div>
 				<div class="text-lg font-black text-slate-900 dark:text-white leading-tight">
-					{co.quote ? money(co.quote.total) : co.quoteStatus === 'loading' ? '…' : '—'}
+					{effectiveQuote ? money(effectiveQuote.total, effectiveQuote.currency) : effectiveQuoteStatus === 'loading' ? '…' : '—'}
 				</div>
 			</div>
 			<Button

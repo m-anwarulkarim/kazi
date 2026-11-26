@@ -17,7 +17,7 @@
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { UtensilsCrossed } from "lucide-svelte";
-  import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiBanner, ApiCuisineTag, ApiCampaign } from "./_lib/types";
+  import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiCuisineTag, ApiCampaign } from "./_lib/types";
   import { martCategories } from "./_lib/cuisine-data";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import FoodHero from "./_components/FoodHero.svelte";
@@ -39,7 +39,6 @@
   let loadingDishes = $state(true);
   let restaurants = $state<RestaurantNearby[]>([]);
   let trendingDishes = $state<TrendingDish[]>([]);
-  let apiBanners = $state<ApiBanner[]>([]);
   let apiCuisines = $state<ApiCuisineTag[]>([]);
   let apiCampaigns = $state<ApiCampaign[]>([]);
   let searchQuery = $state("");
@@ -68,9 +67,13 @@
     media_url?: string;
     cta_text?: string;
     cta_link?: string;
+    placements?: string[];
+    style_preset?: string;
   }
   let sponsoredAds = $state<SponsoredAd[]>([]);
-  let sponsoredSearchAds = $derived(sponsoredAds.filter(a => a.type === 'sponsored_search'));
+  let sponsoredSearchAds = $derived(
+    sponsoredAds.filter((a) => a.type === 'sponsored_search' || (Array.isArray(a.placements) && a.placements.includes('sponsored_search')))
+  );
 
   // Sync global searchModal store with home page data and search query
   $effect(() => {
@@ -301,7 +304,7 @@
     if (!c) return "";
     if (c.type === "percentage") return i18n.isBangla ? `${c.value / 100}% ছাড়` : `${c.value / 100}% OFF`;
     if (c.type === "free_delivery") return t("free_delivery");
-    return i18n.isBangla ? `৳${c.value / 100} ছাড়` : `৳${c.value / 100} OFF`;
+    return i18n.isBangla ? `${i18n.formatPrice(c.value / 100)} ছাড়` : `${i18n.formatPrice(c.value / 100)} OFF`;
   });
   let campaignDealRestaurants = $derived(
     activeCampaign && (!activeCampaign.applicable_to || activeCampaign.applicable_to === "all")
@@ -366,7 +369,7 @@
       const lng = userLocation.lng;
       const martParam = isMartMode ? "&business_type=GROCERY_MART" : "";
 
-      const [restRes, bannerRes, cuisineRes, campaignRes, sponsoredRes] = await Promise.all([
+      const [restRes, cuisineRes, campaignRes, sponsoredRes] = await Promise.all([
         api
           .get<
             RestaurantNearby[]
@@ -375,19 +378,11 @@
             console.warn("nearby restaurants failed", e);
             return null;
           }),
-        api.get<ApiBanner[]>("/orders/banners").catch(() => null),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
-        api.get<SponsoredAd[]>("/ads/active?limit=15").catch(() => null),
+        api.get<SponsoredAd[]>("/restaurants/ads/active?limit=15").catch(() => null),
       ]);
 
-      if (
-        bannerRes?.success &&
-        Array.isArray(bannerRes.data) &&
-        bannerRes.data.length > 0
-      ) {
-        apiBanners = bannerRes.data;
-      }
       if (
         cuisineRes?.success &&
         Array.isArray(cuisineRes.data) &&
@@ -459,15 +454,11 @@
     } catch (err) {
       console.warn("loadPlatformData error:", err);
       if (restaurants.length === 0) {
-        toast.error("রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে");
+        toast.error(t('p4_toast_47bd2d90'));
       }
     } finally {
       loading = false;
     }
-  }
-
-  function trackBannerClick(bannerId: string) {
-    api.post(`/orders/banners/${bannerId}/click`, {}).catch(() => {});
   }
 
   function handleLocationChanged(_address: string, _lat: number, _lng: number) {
@@ -477,7 +468,7 @@
   function toggleFavorite(id: string) {
     favoriteStoreIds[id] = !favoriteStoreIds[id];
     if (favoriteStoreIds[id]) {
-      toast.success("পছন্দের রেস্তোরাঁ তালিকায় যুক্ত হয়েছে!");
+      toast.success(t('p4_toast_feecb6d9'));
     }
   }
 
@@ -520,7 +511,7 @@
   function filterByCuisine(cuisineId: string) {
     if (selectedCuisine === cuisineId) {
       selectedCuisine = "ALL";
-      toast.info("সব খাবার প্রদর্শিত হচ্ছে");
+      toast.info(t('p4_toast_acd3ec61'));
     } else {
       selectedCuisine = cuisineId;
       const target = cuisines.find((c) => c.id === cuisineId);
@@ -780,9 +771,9 @@
       <OfferCampaignSlider
         title={i18n.isBangla && camp.title_bn ? camp.title_bn : camp.title || campaignBadge}
         subtitle="{t('use_code')} {camp.code}{camp.max_discount
-          ? `, ${t('max')} ৳${camp.max_discount / 100}`
+          ? `, ${t('max')} ${i18n.formatPrice(camp.max_discount / 100)}`
           : ''}{camp.min_order_amount
-          ? `, ${t('min_order_30')} ৳${camp.min_order_amount / 100}`
+          ? `, ${t('min_order_30')} ${i18n.formatPrice(camp.min_order_amount / 100)}`
           : ''}"
         discountPercent={camp.type === "percentage" ? camp.value / 100 : 0}
         expiresAt={camp.expires_at}
@@ -790,7 +781,9 @@
       />
     {/if}
 
-    <TopBrandsSlider brands={topBrandMerchants} bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
+    {#if topBrandMerchants.length > 0}
+      <TopBrandsSlider brands={topBrandMerchants} bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
+    {/if}
     {#if cuisines.length > 1}
       <CuisineRail {cuisines} {filterByCuisine} {selectedCuisine} />
     {/if}

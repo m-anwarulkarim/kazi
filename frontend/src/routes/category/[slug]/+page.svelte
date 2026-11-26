@@ -42,98 +42,86 @@
 
 	const categoryDirectory: Record<string, CategoryMeta> = {
 		biryani: {
-			title: 'কাচ্চি ও বিরিয়ানি',
-			titleEn: 'Biryani & Polao Collection',
-			subtitle: 'শহরের সেরা বাসমতি ও চিনিগুড়া কাচ্চি, শাহী মোরগ পোলাও ও ঢাকাইয়া তেহারি',
-			keywords: ['biryani', 'কাচ্চি', 'বিরিয়ানি', 'পোলাও', 'তেহারি', 'kacchi', 'polao'],
+			title: 'Biryani & Polao Collection', titleBn: 'কাচ্চি ও বিরিয়ানি',
+			subtitle: 'Best Basmati & Chinigura kacchi, Shahi chicken polao and Dhaka tehari in the city',
+			keywords: ['biryani', 'কাচ্চি', 'বিরিয়ানি', 'পোলাও', 'তেহারি', 'kacchi', 'polao'],
 			bannerImage: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-amber-950 via-orange-950 to-slate-900'
 		},
 		pizza: {
-			title: 'পিজ্জা ও পাস্তা',
-			titleEn: 'Oven Fresh Pizzas & Pastas',
-			subtitle: 'চিজি ক্রাস্ট, ইতালিয়ান সস ও সুস্বাদু টপিংয়ে ভরপুর ওভেন-ফ্রেশ হট পিজ্জা',
+			title: 'Oven Fresh Pizzas & Pastas', titleBn: 'Pizza & Pasta',
+			subtitle: 'চিজি ক্রাস্ট, ইতালিয়ান সস ও সুস্বাদু টপিংয়ে ভরপুর ওভেন-ফ্রেশ হট পিজ্জা',
 			keywords: ['pizza', 'পিজ্জা', 'পাস্তা', 'ক্রাস্ট', 'cheese', 'চিজ'],
 			bannerImage: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-rose-950 via-red-950 to-slate-900'
 		},
 		burger: {
-			title: 'জুসি বার্গার ও ফ্রাইস',
-			titleEn: 'Gourmet Burgers & Sides',
-			subtitle: 'স্মোকি গ্রিলড বিফ প্যাটি, চিজ ব্লাস্ট ও ক্রিস্পি চিকেন বার্গারের সেরা কালেকশন',
-			keywords: ['burger', 'বার্গার', 'প্যাটি', 'চিলক্স', 'chillox', 'beef', 'বিফ'],
+			title: 'Gourmet Burgers & Sides', titleBn: 'Juicy Burgers & Fries',
+			subtitle: 'A top collection of smoky grilled beef patty, cheese-blast and crispy chicken burgers',
+			keywords: ['burger', 'বার্গার', 'প্যা', 'চিলক্স', 'chillox', 'beef', 'বিফ'],
 			bannerImage: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-amber-950 via-slate-950 to-indigo-950'
 		},
 		chicken: {
-			title: 'ফ্রাইড চিকেন ও উইংস',
-			titleEn: 'Crispy Fried Chicken & Wings',
+			title: 'Crispy Fried Chicken & Wings', titleBn: 'ফ্রাইড চিকেন ও উইংস',
 			subtitle: 'ক্রাঞ্চি ক্রিস্পি ফ্রাইড চিকেন, নাগা উইংস, চিকেন স্ট্রিপস ও পপকর্ন চিকেন',
 			keywords: ['chicken', 'চিকেন', 'উইংস', 'ফ্রাই', 'kfc', 'bfc', 'cp', 'নাগা'],
 			bannerImage: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-red-950 via-amber-950 to-slate-900'
 		},
 		dessert: {
-			title: 'কেক ও ডেজার্ট',
-			titleEn: 'Cakes, Pastries & Desserts',
+			title: 'Cakes, Pastries & Desserts', titleBn: 'কেক ও ডেজার্ট',
 			subtitle: 'তাজা বেকারি কেক, রেড ভেলভেট পেস্ট্রি, চকোলেট মাডপাই ও সুস্বাদু পুডিং',
-			keywords: ['dessert', 'cake', 'কেক', 'মিষ্টি', 'ডেজার্ট', 'পেস্ট্রি', 'sweet'],
+			keywords: ['dessert', 'cake', 'কেক', 'মিষ্', 'ডেজার্ট', 'পেস্ট্রি', 'sweet'],
 			bannerImage: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-pink-950 via-rose-950 to-slate-900'
 		},
 		rice: {
-			title: 'রাইস ডিশেস ও কম্বো',
-			titleEn: 'Fried Rice & Rice Bowls',
+			title: 'Fried Rice & Rice Bowls', titleBn: 'রাইস ডিশেস ও কম্বো',
 			subtitle: 'চাইনিজ এগ ফ্রাইড রাইস, বাসমতি চালের স্পেশাল ডিশ ও কম্বো প্ল্যাটস',
 			keywords: ['rice', 'রাইস', 'পোলাও', 'ভাত', 'চাল'],
 			bannerImage: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-amber-950 via-yellow-950 to-slate-900'
 		},
 		rezala: {
-			title: 'শাহী রেজালা ও কারি',
-			titleEn: 'Shahi Rezala & Rich Curries',
-			subtitle: 'খাঁটি গাওয়া ঘি ও শাহী বাটা মসলায় রান্না সুস্বাদু খাসির রেজালা ও বিফ ভুনা',
+			title: 'Shahi Rezala & Rich Curries', titleBn: 'শাহী রেজালা ও কারি',
+			subtitle: 'খাঁ গাওয়া ঘি ও শাহী বাটা মসলায় রান্না সুস্বাদু খাসির রেজালা ও বিফ ভুনা',
 			keywords: ['rezala', 'রেজালা', 'কারি', 'মাংস', 'খাসি', 'মাটন', 'বিফ'],
 			bannerImage: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-amber-950 via-red-950 to-slate-900'
 		},
 		chinese: {
-			title: 'চাইনিজ ও থাই স্যুপ',
-			titleEn: 'Chinese, Thai & Soups',
-			subtitle: 'হট অ্যান্ড সাওয়ার থাই স্যুপ, সিচুয়ান চিকেন ও প্রন সিজলিং',
-			keywords: ['chinese', 'চাইনিজ', 'স্যুপ', 'থাই', 'চাওমিন', 'সিচুয়ান'],
+			title: 'Chinese, Thai & Soups', titleBn: 'চাইনিজ ও থাই স্যুপ',
+			subtitle: 'হট অ্যান্ড সাওয়ার থাই স্যুপ, সিচুয়ান চিকেন ও প্রন সিজলিং',
+			keywords: ['chinese', 'চাইনিজ', 'স্যুপ', 'থাই', 'চাওমিন', 'সিচুয়ান'],
 			bannerImage: 'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-indigo-950 via-slate-950 to-violet-950'
 		},
 		shawarma: {
-			title: 'শর্মা ও রোলস',
-			titleEn: 'Shawarma, Rolls & Momos',
-			subtitle: 'অ্যারাবিক চিকেন শর্মা, স্পাইসি কাঠি রোল ও স্টিমড মোমো প্ল্যাটস',
+			title: 'Shawarma, Rolls & Momos', titleBn: 'শর্মা ও রোলস',
+			subtitle: 'অ্যারাবিক চিকেন শর্মা, স্পাইসি কাঠি রোল ও স্মড মোমো প্ল্যাটস',
 			keywords: ['shawarma', 'শর্মা', 'রোল', 'মোমো', 'মম'],
 			bannerImage: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-orange-950 via-amber-950 to-slate-900'
 		},
 		beverage: {
-			title: 'কফি, শেক ও জুস',
-			titleEn: 'Coffee, Shakes & Drinks',
+			title: 'Coffee, Shakes & Drinks', titleBn: 'কফি, শেক ও জুস',
 			subtitle: 'কোল্ড ব্রু কফি, ওরিও মিল্কশেক ও তাজা রিফ্রেশিং ফ্রুট জুস',
 			keywords: ['beverage', 'drinks', 'coffee', 'কফি', 'জুস', 'শেক', 'পানীয়', 'চা'],
 			bannerImage: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-cyan-950 via-blue-950 to-slate-900'
 		},
 		khichuri: {
-			title: 'খিচুড়ি ও ভুনা মাংস',
-			titleEn: 'Khichuri & Bhuna Meat',
-			subtitle: 'বৃষ্টির দিনের স্পেশাল ভুনা খিচুড়ি, মুগ ডালের খিচুড়ি ও ইলিশ ফ্রাই',
-			keywords: ['khichuri', 'খিচুড়ি', 'ভুনা', 'মাংস'],
+			title: 'Khichuri & Bhuna Meat', titleBn: 'খিচুড়ি ও ভুনা মাংস',
+			subtitle: 'বৃষ্র দিনের স্পেশাল ভুনা খিচুড়ি, মুগ ডালের খিচুড়ি ও ইলিশ ফ্রাই',
+			keywords: ['khichuri', 'খিচুড়ি', 'ভুনা', 'মাংস'],
 			bannerImage: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-yellow-950 via-amber-950 to-slate-900'
 		},
 		sweets: {
-			title: 'টাটকা মিষ্টি ও দই',
-			titleEn: 'Fresh Sweets & Doi',
-			subtitle: 'বগুড়ার স্পেশাল দই, রসমালাই, চমচম ও খাঁটি ছানার মিষ্টি',
-			keywords: ['sweets', 'মিষ্টি', 'দই', 'রসমালাই', 'সন্দেশ'],
+			title: 'Fresh Sweets & Doi', titleBn: 'টাটকা মিষ্ ও দই',
+			subtitle: 'বগুড়ার স্পেশাল দই, রসমালাই, চমচম ও খাঁ ছানার মিষ্',
+			keywords: ['sweets', 'মিষ্', 'দই', 'রসমালাই', 'সন্দেশ'],
 			bannerImage: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-rose-950 via-amber-950 to-slate-900'
 		}
@@ -169,7 +157,7 @@
 		categoryDirectory[slug] || {
 			title: slug.charAt(0).toUpperCase() + slug.slice(1),
 			titleEn: `${slug} Collection`,
-			subtitle: 'এই ক্যাটাগরির সেরা খাবার ও রেস্তোরাঁসমূহ',
+			subtitle: 'এই ক্যাটাগরির সেরা Food ও রেস্তোরাঁসমূহ',
 			keywords: [slug.toLowerCase()],
 			bannerImage: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200&auto=format&fit=crop&q=80',
 			gradient: 'from-violet-950 via-indigo-950 to-slate-900'
@@ -243,7 +231,7 @@
 
 			allDishes = dishes;
 		} catch {
-			toast.error('ক্যাটাগরি ডাটা লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_d294fbe8'));
 		} finally {
 			loading = false;
 		}
@@ -306,7 +294,7 @@
 		);
 
 		if (added) {
-			toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`);
+			toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`);
 		}
 	}
 
@@ -328,7 +316,7 @@
 </script>
 
 <svelte:head>
-	<title>{meta.title} | সিরিয়াল প্রোডাক্ট তালিকা | KAZI SuperApp</title>
+	<title>{meta.title} | সিরিয়াল প্রোডাক্ট তালিকা | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="space-y-6 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
@@ -355,7 +343,7 @@
 				</div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
 					<MapPin class="w-3.5 h-3.5 text-rose-500" />
-					<span>ডেলিভারি এরিয়া: ধানমন্ডি ও আশেপাশের জোন</span>
+					<span>ডেলিভারি এরিয়া: ধানমন্ডি ও আশেপাশের জোন</span>
 				</p>
 			</div>
 		</div>
@@ -380,7 +368,7 @@
 			<div class="space-y-3 max-w-2xl">
 				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-slate-900/10 backdrop-blur-md text-amber-300 text-xs font-bold border border-white/15">
 					<Sparkles class="w-3.5 h-3.5 text-amber-400" />
-					<span>সিরিয়াল অনুযায়ী সাজানো সকল প্রোডাক্ট তালিকা</span>
+					<span>সিরিয়াল অনুযায়ী সাজানো সকল প্রোডাক্ট তালিকা</span>
 				</div>
 
 				<h2 class="text-2xl sm:text-3xl font-black leading-tight text-white">
@@ -394,11 +382,11 @@
 				<div class="flex flex-wrap items-center gap-3 pt-1 text-xs">
 					<div class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 						<UtensilsCrossed class="w-3.5 h-3.5 text-amber-400" />
-						<span>মোট {toBengaliNum(processedDishes.length)} টি প্রোডাক্ট</span>
+						<span>মোট {toBengaliNum(processedDishes.length)}  প্রোডাক্ট</span>
 					</div>
 					<div class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/10 backdrop-blur-md font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 						<ShieldCheck class="w-3.5 h-3.5 text-emerald-400" />
-						<span>{toBengaliNum(uniqueRestaurantsCount)} টি বিশ্বস্ত রেস্তোরাঁ</span>
+						<span>{toBengaliNum(uniqueRestaurantsCount)}  বিশ্বস্ত রেস্তোরাঁ</span>
 					</div>
 				</div>
 			</div>
@@ -426,7 +414,7 @@
 				<input
 					type="text"
 					bind:value={searchQuery}
-					placeholder="{meta.title}-এর মধ্যে খুঁজুন (খাবার বা রেস্তোরাঁ)..."
+					placeholder="{meta.title}-এর মধ্যে খুঁজুন (Food বা রেস্তোরাঁ)..."
 					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 transition-all text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800"
 				/>
 			</div>
@@ -435,7 +423,7 @@
 			<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
 				<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 shrink-0 mr-1 flex items-center gap-1">
 					<SlidersHorizontal class="w-3 h-3" />
-					<span>সর্টিং:</span>
+					<span>সর্ং:</span>
 				</span>
 
 				<button
@@ -444,7 +432,7 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					সিরিয়াল অনুযায়ী
+					সিরিয়াল অনুযায়ী
 				</button>
 
 				<button
@@ -471,7 +459,7 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					সেরা রেটিং
+					সেরা রেং
 				</button>
 			</div>
 		</div>
@@ -604,7 +592,7 @@
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, 1)}
 										class="w-6 h-6 rounded-lg bg-[#00EB79] flex items-center justify-center text-[#04110D] hover:bg-indigo-600 transition-colors shadow-2xs font-bold cursor-pointer"
-										title="বাড়ান"
+										title="বাড়ান"
 									>
 										<Plus class="w-3 h-3" />
 									</button>
@@ -627,8 +615,8 @@
 		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 p-8 space-y-4">
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 mx-auto" />
 			<div class="space-y-1">
-				<h3 class="text-base font-bold text-slate-800">কোনো খাবার পাওয়া যায়নি</h3>
-				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</p>
+				<h3 class="text-base font-bold text-slate-800">কোনো Food পাওয়া যায়নি</h3>
+				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</p>
 			</div>
 			<Button
 				variant="outline"
@@ -639,7 +627,7 @@
 				}}
 				class="text-xs rounded-xl"
 			>
-				সকল ফিল্টার ক্লিয়ার করুন
+				সকল ফিল্টার ক্লিয়ার করুন
 			</Button>
 		</div>
 	{/if}
@@ -654,7 +642,7 @@
 					</div>
 					<div>
 						<div class="text-xs text-slate-400 dark:text-slate-500">
-							{toBengaliNum(cart.totalCount)} টি আইটেম ({cart.restaurantName || 'রেস্তোরাঁ'})
+							{toBengaliNum(cart.totalCount)}  আইটেম ({cart.restaurantName || 'রেস্তোরাঁ'})
 						</div>
 						<div class="text-base font-black text-white">
 							৳{toBengaliNum(cart.itemsTotal)}

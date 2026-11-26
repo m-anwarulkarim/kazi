@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -26,13 +27,13 @@
 		try {
 			const res = await api.post('/restaurants/my/categories', payload);
 			if (res.success) {
-				toast.success('নতুন ক্যাটাগরি তৈরি হয়েছে!');
+				toast.success(t('p4_toast_74790f66'));
 				await goto('/merchant/menu/categories');
 			} else {
 				toast.error(res.error || 'ক্যাটাগরি তৈরি করা যায়নি');
 			}
 		} catch {
-			toast.error('সার্ভার ত্রুটি');
+			toast.error(t('p4_toast_9f10adc3'));
 		} finally {
 			saving = false;
 		}

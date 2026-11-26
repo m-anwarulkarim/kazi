@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { api } from '$lib/api';
+	import { formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import HolographicBg from '$lib/components/ui/holographic-bg.svelte';
 	import {
@@ -71,182 +73,182 @@
 
 	// App list representing the full Admin Panel with the exact homepage brand colors:
 	// #5B4DFF (KAZI Indigo), #E21A70 (Food Pink), emerald-500 (Turbo Mart), amber-500 (Prime)
-	const appItems: AppItem[] = [
+	const appItems: AppItem[] = $derived([
 		{
 			id: 'dashboard',
-			name: 'ড্যাশবোর্ড',
+			name: 'Dashboard',
 			enName: 'Dashboard Home',
-			desc: 'কোর সেলস ওভারভিউ, রিয়েল-টাইম গ্রোথ এবং সার্বিক অপারেশনাল ইনসাইট',
+			desc: 'Core sales overview, real-time growth and overall operational insight',
 			icon: Home,
-			badge: 'লাইভ',
+			badge: 'Live',
 			badgeColor: 'bg-[#5B4DFF] text-white',
 			gradient: 'from-[#5B4DFF] via-indigo-600 to-violet-700',
 			iconColor: 'text-white',
 			href: '/admin',
 			stats: [
-				{ label: 'মোট বিক্রয় (GMV)', value: '৳৩৯,৯৮৫' },
-				{ label: 'প্ল্যাটফর্ম কমিশন', value: '৳৬৩৮.৫' },
-				{ label: 'সফল ডেলিভারি', value: '৯৮.২%' }
+				{ label: 'Total Sales (GMV)', value: liveGmvText },
+				{ label: 'Platform Commission', value: '$638.5' },
+				{ label: 'Successful Deliveries', value: '98.2%' }
 			]
 		},
 		{
 			id: 'orders',
-			name: 'অর্ডার ও পার্সেল',
+			name: 'Orders & Parcels',
 			enName: 'Orders & Delivery',
-			desc: 'লাইভ কাস্টমার অর্ডার, ডেলিভারি ট্র্যাকিং ও কিচেন প্রিপারেশন',
+			desc: 'Live customer orders, delivery tracking & kitchen preparation',
 			icon: ShoppingBag,
-			badge: '২৪ নতুন',
+			badge: '24 new',
 			badgeColor: 'bg-[#E21A70] text-white',
 			gradient: 'from-[#E21A70] via-rose-500 to-pink-600',
 			iconColor: 'text-white',
 			href: '/admin/orders',
 			stats: [
-				{ label: 'পেন্ডিং অর্ডার', value: '১৪ টি' },
-				{ label: 'প্রসেসিং হচ্ছে', value: '১০ টি' },
-				{ label: 'গড় ডেলিভারি টাইম', value: '২৮ মিনিট' }
+				{ label: 'Pending Orders', value: '14 ' },
+				{ label: 'Processing', value: '10 ' },
+				{ label: 'Average delivery time', value: '28 minutes' }
 			]
 		},
 		{
 			id: 'mart',
-			name: 'টার্বো মার্ট (১০ মি.)',
+			name: 'Turbo Mart (10-min)',
 			enName: 'Turbo Grocery Mart',
-			desc: '১০-মিনিটের গ্রোসারি হাব, ফার্মেসি স্টক ও দ্রুততম ডেলিভারি',
+			desc: '10-minute grocery hub, pharmacy stock and fastest delivery',
 			icon: Zap,
-			badge: '১০ মিনিট',
+			badge: '10 minutes',
 			badgeColor: 'bg-emerald-600 text-white',
 			gradient: 'from-emerald-500 via-teal-500 to-cyan-600',
 			iconColor: 'text-white',
 			href: '/admin/stores',
 			stats: [
-				{ label: 'অ্যাক্টিভ ডার্ক স্টোর', value: '৪ টি' },
-				{ label: 'টার্বো ডেলিভারি রেট', value: '৯৯.১%' },
-				{ label: 'ইন-স্টক পণ্য', value: '২,৮৫০ টি' }
+				{ label: 'Active dark stores', value: '4 ' },
+				{ label: 'Turbo delivery rate', value: '99.1%' },
+				{ label: 'In-stock items', value: '2,850 ' }
 			]
 		},
 		{
 			id: 'stores',
-			name: 'রেস্তোরাঁ ও মার্চেন্ট',
+			name: 'Restaurants & Merchants',
 			enName: 'Stores & Merchants',
-			desc: 'রেস্টোরেন্ট অনবোর্ডিং, কমিশন রেট ও মার্চেন্ট প্রোফাইল',
+			desc: 'Restaurant onboarding, commission rates and merchant profile',
 			icon: Store,
-			badge: '১০ সক্রিয়',
+			badge: '10 active',
 			badgeColor: 'bg-indigo-600 text-white',
 			gradient: 'from-indigo-600 via-[#5B4DFF] to-blue-600',
 			iconColor: 'text-white',
 			href: '/admin/stores',
 			stats: [
-				{ label: 'অনলাইন শপ', value: '১০ টি' },
-				{ label: 'অনবোর্ডিং পেন্ডিং', value: '৩ টি' },
-				{ label: 'টপ রেটেড ভেন্ডর', value: 'কাচ্চি ভাই' }
+				{ label: 'Online shops', value: '10 ' },
+				{ label: 'Onboarding pending', value: '3 ' },
+				{ label: 'Top rated vendor', value: 'Kacchi Bhai' }
 			]
 		},
 		{
 			id: 'catalog',
-			name: 'ফুড ও মেনু ক্যাটালগ',
+			name: 'Food & Menu Catalog',
 			enName: 'Food & Menu Catalog',
-			desc: 'খাবারের ক্যাটাগরি, আইটেম ছবি, ভ্যারিয়েন্ট ও মূল্য নির্ধারণ',
+			desc: 'Food categories, item images, variants and pricing',
 			icon: UtensilsCrossed,
-			badge: '১২৮ পদ',
+			badge: '128 dishes',
 			badgeColor: 'bg-amber-600 text-white',
 			gradient: 'from-amber-500 via-orange-500 to-rose-500',
 			iconColor: 'text-white',
 			href: '/admin/catalog',
 			stats: [
-				{ label: 'মোট ফুড আইটেম', value: '১২৮ টি' },
-				{ label: '১০০% হালাল ভেরিফাইড', value: 'হ্যাঁ' },
-				{ label: 'টপ সেলার', value: 'হায়দ্রাবাদি বিরিয়ানি' }
+				{ label: 'Total food items', value: '128 ' },
+				{ label: '100% Halal verified', value: 'Yes' },
+				{ label: 'Top seller', value: 'Hyderabadi Biryani' }
 			]
 		},
 		{
 			id: 'riders',
-			name: 'রাইডার ও ফ্লিট',
+			name: 'Riders & Fleet',
 			enName: 'Riders & Dispatch',
-			desc: 'লাইভ জিপিএস লোকেশন ট্র্যাকিং, ব্যাচিং ও রাইডার অ্যাসাইনমেন্ট',
+			desc: 'Live GPS location tracking, batching and rider assignment',
 			icon: Bike,
-			badge: '২ অন-ডিউটি',
+			badge: '2 on-duty',
 			badgeColor: 'bg-cyan-600 text-white',
 			gradient: 'from-cyan-500 via-sky-600 to-blue-600',
 			iconColor: 'text-white',
-			href: '/admin/riders',
+			href: '/admin/fleet/live-map',
 			stats: [
-				{ label: 'লাইভ অন-ডিউটি', value: '২ জন' },
-				{ label: 'গড় পিকআপ টাইম', value: '৬.৫ মিনিট' },
-				{ label: '৩PL পার্টনার', value: 'Steadfast' }
+				{ label: 'Live on-duty', value: '2 people' },
+				{ label: 'Average pickup time', value: '6.5 minutes' },
+				{ label: '3PL partner', value: 'Steadfast' }
 			]
 		},
 		{
 			id: 'finance',
-			name: 'ফিনটেক ও লেজার',
+			name: 'Fintech & Ledger',
 			enName: 'Finance & Payouts',
-			desc: 'সিওডি ট্র্যাকিং, মার্চেন্ট পে-আউট এবং ব্যাংক ট্রান্সফার',
+			desc: 'COD tracking, merchant payout and bank transfer',
 			icon: Wallet,
-			badge: '৳৩৯,৯৮৫',
+			badge: liveGmvText,
 			badgeColor: 'bg-emerald-600 text-white',
 			gradient: 'from-teal-600 via-emerald-600 to-emerald-700',
 			iconColor: 'text-white',
 			href: '/admin/finance',
 			stats: [
-				{ label: 'উত্তোলনযোগ্য তহবিল', value: '৳২৯,৪৫০' },
-				{ label: 'সংগৃহীত সিওডি', value: '৳১০,৫৩৫' },
-				{ label: 'অটো সেটেলমেন্ট', value: 'সক্রিয়' }
+				{ label: 'Withdrawable balance', value: '$29,450' },
+				{ label: 'COD collected', value: '$10,535' },
+				{ label: 'Auto settlement', value: 'Active' }
 			]
 		},
 		{
 			id: 'customers',
-			name: 'কাস্টমার ও লয়্যালটি',
+			name: 'Customers & Loyalty',
 			enName: 'Customers & CRM',
-			desc: 'নিবন্ধিত গ্রাহক প্রোফাইল, লয়্যালটি কয়েন ও ইউজার হিস্টোরি',
+			desc: 'Registered customer profiles, loyalty coins and user history',
 			icon: Users,
-			badge: '১,৪২০ জন',
+			badge: '1,420 people',
 			badgeColor: 'bg-sky-600 text-white',
 			gradient: 'from-sky-500 via-blue-600 to-indigo-600',
 			iconColor: 'text-white',
 			href: '/admin/customers',
 			stats: [
-				{ label: 'মোট নিবন্ধিত গ্রাহক', value: '১,৪২০ জন' },
-				{ label: 'রিপিট পারচেজ রেট', value: '৬৮.৪%' },
-				{ label: 'গড় কাস্টমার রেটিং', value: '৪.৯ ★' }
+				{ label: 'Total registered customers', value: '1,420 people' },
+				{ label: 'Repeat purchase rate', value: '68.4%' },
+				{ label: 'Average customer rating', value: '4.9 ★' }
 			]
 		},
 		{
 			id: 'coupons',
-			name: 'অফার ও কুপন',
+			name: 'Offers & Coupons',
 			enName: 'Campaigns & Deals',
-			desc: 'কাজী প্রাইম ডিসকাউন্ট, ফ্ল্যাশ ডিল এবং প্রোমোকোড তৈরি',
+			desc: 'KAZI Prime discounts, flash deals and promo code creation',
 			icon: Tag,
-			badge: '৩টি ডিল',
+			badge: '3 deals',
 			badgeColor: 'bg-[#E21A70] text-white',
 			gradient: 'from-[#E21A70] via-rose-600 to-red-600',
 			iconColor: 'text-white',
 			href: '/admin/coupons',
 			stats: [
-				{ label: 'অ্যাক্টিভ কুপন', value: 'FREE50, PRIME20' },
-				{ label: 'মোট কুপন সেভ', value: '৳১৫,২০০' },
-				{ label: 'রিডিম কাউন্ট', value: '৩১২ বার' }
+				{ label: 'Active coupons', value: 'FREE50, PRIME20' },
+				{ label: 'Total coupon savings', value: '$15,200' },
+				{ label: 'Redeem count', value: '312 times' }
 			]
 		},
 		{
 			id: 'analytics',
-			name: 'বিজনেস ইন্টেলিজেন্স',
+			name: 'Business Intelligence',
 			enName: 'BI Analytics & KPIs',
-			desc: 'লাইভ সেলস চার্ট, ডিমান্ড হিটম্যাপ এবং পারফরম্যান্স গ্রাফ',
+			desc: 'Live sales charts, demand heatmap and performance graphs',
 			icon: BarChart3,
-			badge: '+১৪.৮%',
+			badge: '+14.8%',
 			badgeColor: 'bg-violet-600 text-white',
 			gradient: 'from-violet-600 via-[#5B4DFF] to-indigo-700',
 			iconColor: 'text-white',
 			href: '/admin/analytics',
 			stats: [
-				{ label: 'সাপ্তাহিক গ্রোথ', value: '+১৪.৮%' },
-				{ label: 'কনভার্শন রেট', value: '৪.২%' },
-				{ label: 'পিক ডিমান্ড আওয়ার', value: 'রাত ৮:৩০' }
+				{ label: 'Weekly growth', value: '+14.8%' },
+				{ label: 'Conversion rate', value: '4.2%' },
+				{ label: 'Peak demand hour', value: '8:30 PM' }
 			]
 		},
 		{
 			id: 'ai_core',
 			name: 'KAZI AI Co-pilot',
 			enName: 'Autonomous Intelligence',
-			desc: 'স্মার্ট অর্ডার প্রেডিকশন, স্পিড অপটিমাইজেশন ও অটোমেটেড সাপোর্ট',
+			desc: 'Smart order prediction, speed optimisation and automated support',
 			icon: Bot,
 			badge: 'ONLINE',
 			badgeColor: 'bg-[#5B4DFF] text-white animate-pulse',
@@ -254,12 +256,12 @@
 			iconColor: 'text-white',
 			href: '/admin/ai',
 			stats: [
-				{ label: 'কোর ইঞ্জিন', value: 'Gemini Flash 2.0' },
-				{ label: 'অটো ডিসপ্যাচ একুরেসি', value: '৯৯.৪%' },
-				{ label: 'লেটেন্সি', value: '১২০ms' }
+				{ label: 'Core engine', value: 'Gemini Flash 2.0' },
+				{ label: 'Auto dispatch accuracy', value: '99.4%' },
+				{ label: 'Latency', value: '120ms' }
 			]
 		}
-	];
+	]);
 
 	// Filtered apps based on search
 	let filteredApps = $derived(
@@ -305,10 +307,15 @@
 	}
 
 	let timerInterval: ReturnType<typeof setInterval>;
+	let liveOverview = $state<any>(null);
+	let liveGmvText = $derived(liveOverview ? formatPrice(Math.round((liveOverview.total_gmv || 0) / 100)) : '$0');
 
 	onMount(() => {
 		updateClock();
 		timerInterval = setInterval(updateClock, 1000);
+		void api.get<any>('/admin/demo/live-overview').then((res) => {
+			if (res.success && res.data) liveOverview = res.data;
+		});
 		return () => clearInterval(timerInterval);
 	});
 
@@ -331,13 +338,13 @@
 	}
 
 	function launchAppRoute(href: string) {
-		toast.success(`ন্যাভিগেট করা হচ্ছে: ${href}`);
+		toast.success(`Navigating to: ${href}`);
 		goto(href);
 	}
 </script>
 
 <svelte:head>
-	<title>KAZI SuperApp | গ্লাস ওএস ডেমো</title>
+	<title>KAZI SuperApp | Glass OS Demo</title>
 </svelte:head>
 
 <!-- Public Homepage Exact Aesthetic Container: bg-slate-50/50 with Homepage Floating Holographic BG -->
@@ -375,7 +382,7 @@
 						KAZI <span class="text-[#5B4DFF]">SUPERAPP</span>
 					</span>
 					<span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider hidden sm:block">
-						গ্লাস ওএস ডেমো স্পেস
+						Glass OS Demo Space
 					</span>
 				</div>
 			</a>
@@ -388,16 +395,16 @@
 				class="group flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/90 text-slate-800 text-xs font-bold transition-all border border-slate-200 shadow-2xs hover:border-[#5B4DFF]/40 active:scale-95"
 			>
 				<ArrowLeft class="w-3.5 h-3.5 text-slate-500 group-hover:-translate-x-0.5 group-hover:text-[#5B4DFF] transition-all" />
-				<span>সাধারণ প্যানেলে ফিরুন</span>
+				<span>Return to standard panel</span>
 			</button>
 		</div>
 
 		<!-- Center: Location Selector Pill (Identical to Public Homepage) -->
 		<div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200 shadow-2xs">
 			<MapPin class="w-3.5 h-3.5 text-[#E21A70] shrink-0" />
-			<span class="text-slate-700">ধানমন্ডি, ঢাকা</span>
+			<span class="text-slate-700">Dhanmondi, Dhaka</span>
 			<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-			<span class="text-[11px] text-emerald-700 font-semibold">১০ মি. মার্ট সক্রিয়</span>
+			<span class="text-[11px] text-emerald-700 font-semibold">10 min Mart active</span>
 		</div>
 
 		<!-- Right: View Switcher (Phone vs Spatial) & Fullscreen -->
@@ -412,7 +419,7 @@
 						: 'text-slate-500 hover:text-slate-900'}"
 				>
 					<Smartphone class="w-3.5 h-3.5" />
-					<span>মোবাইল ভিউ</span>
+					<span>Mobile view</span>
 				</button>
 				<button
 					onclick={() => (viewMode = 'spatial')}
@@ -422,7 +429,7 @@
 						: 'text-slate-500 hover:text-slate-900'}"
 				>
 					<Monitor class="w-3.5 h-3.5" />
-					<span>স্পেশিয়াল ওএস</span>
+					<span>Special OS</span>
 				</button>
 			</div>
 
@@ -477,9 +484,9 @@
 							</div>
 							<div>
 								<p class="text-[10px] uppercase font-bold tracking-wider text-slate-500 flex items-center gap-1">
-									<MapPin class="w-3 h-3 text-[#E21A70]" /> ধানমন্ডি, ঢাকা
+									<MapPin class="w-3 h-3 text-[#E21A70]" /> Dhanmondi, Dhaka
 								</p>
-								<p class="text-xs font-black text-slate-800">২৬°C স্নিগ্ধ রোদ</p>
+								<p class="text-xs font-black text-slate-800">26°C mild sunshine</p>
 							</div>
 						</div>
 
@@ -528,15 +535,15 @@
 								<span class="absolute text-[8px] font-black text-slate-700">88%</span>
 							</div>
 							<div class="text-left">
-								<p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">ডেলিভারি SLA</p>
-								<p class="text-[11px] font-bold text-slate-800">৯৮.২% সাকসেস</p>
+								<p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Delivery SLA</p>
+								<p class="text-[11px] font-bold text-slate-800">98.2% success</p>
 							</div>
 						</div>
 
 						<!-- Mini Sparkline GMV -->
 						<div class="text-right">
-							<p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">আজকের GMV</p>
-							<p class="text-[11px] font-black text-emerald-600 font-mono">৳৩৯,৯৮৫</p>
+							<p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Today's GMV</p>
+							<p class="text-[11px] font-black text-emerald-600 font-mono">{liveGmvText}</p>
 						</div>
 					</div>
 				</div>
@@ -550,7 +557,7 @@
 						<input
 							type="text"
 							bind:value={searchQuery}
-							placeholder="অ্যাডমিন মেনু বা অ্যাপ খুঁজুন..."
+							placeholder="Search admin menu or app…"
 							class="w-full bg-transparent text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none"
 						/>
 					</div>
@@ -574,9 +581,9 @@
 					<div class="flex items-center justify-between mb-2.5 px-1">
 						<span class="text-[11px] font-bold tracking-wider text-slate-700 uppercase flex items-center gap-1.5">
 							<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
-							কোর সিস্টেম মেনুসমূহ ({filteredApps.length})
+							Core system menus ({filteredApps.length})
 						</span>
-						<span class="text-[10px] text-slate-400 font-medium">ক্লিক করে খুলুন</span>
+						<span class="text-[10px] text-slate-400 font-medium">Click to open</span>
 					</div>
 
 					<div class="grid grid-cols-4 gap-2.5 sm:gap-3">
@@ -672,7 +679,7 @@
 								if (filteredApps.length > 0) {
 									openApp(filteredApps[0]);
 								} else {
-									toast.error('কোনো অ্যাপ খুঁজে পাওয়া যায়নি');
+									toast.error(t('p4_toast_75f3dada'));
 								}
 							}}
 							class="flex-1 py-1 px-2 rounded-xl bg-[#5B4DFF] hover:bg-indigo-600 text-[10px] font-bold text-white transition-all active:scale-95 text-center flex items-center justify-center gap-1 shadow-xs cursor-pointer"
@@ -705,10 +712,10 @@
 						<Wallet class="w-6 h-6" />
 					</div>
 					<div>
-						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">মোট বিক্রয় (GMV)</p>
-						<p class="text-xl font-black text-slate-900">৳৩৯,৯৮৫</p>
+						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">Total sales (GMV)</p>
+						<p class="text-xl font-black text-slate-900">{liveGmvText}</p>
 						<p class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-							<TrendingUp class="w-3 h-3" /> +১৪.৮% গত সপ্তাহ
+							<TrendingUp class="w-3 h-3" /> +14.8% last week
 						</p>
 					</div>
 				</div>
@@ -723,9 +730,9 @@
 						<ShoppingBag class="w-6 h-6" />
 					</div>
 					<div>
-						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">চলমান অর্ডার</p>
-						<p class="text-xl font-black text-slate-900">২৪ টি</p>
-						<p class="text-[10px] font-bold text-[#E21A70]">১০টি কিচেনে প্রস্তুত হচ্ছে</p>
+						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">Active orders</p>
+						<p class="text-xl font-black text-slate-900">24 </p>
+						<p class="text-[10px] font-bold text-[#E21A70]">10 kitchens preparing</p>
 					</div>
 				</div>
 
@@ -739,9 +746,9 @@
 						<Zap class="w-6 h-6" />
 					</div>
 					<div>
-						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">টার্বো এক্সপ্রেস হাব</p>
-						<p class="text-xl font-black text-slate-900">১০ মিনিট</p>
-						<p class="text-[10px] font-bold text-emerald-600">৪টি হাব সম্পূর্ণ সক্রিয়</p>
+						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">Turbo Express Hub</p>
+						<p class="text-xl font-black text-slate-900">10 minutes</p>
+						<p class="text-[10px] font-bold text-emerald-600">4 hubs fully active</p>
 					</div>
 				</div>
 
@@ -755,9 +762,9 @@
 						<Bot class="w-6 h-6" />
 					</div>
 					<div>
-						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">AI ডিসপ্যাচ কোর</p>
-						<p class="text-xl font-black text-slate-900">সক্রিয়</p>
-						<p class="text-[10px] font-bold text-cyan-600">১২০ms আল্ট্রা ফাস্ট রেসপন্স</p>
+						<p class="text-[11px] uppercase font-bold tracking-wider text-slate-500">AI dispatch core</p>
+						<p class="text-xl font-black text-slate-900">Active</p>
+						<p class="text-[10px] font-bold text-cyan-600">120ms ultra-fast response</p>
 					</div>
 				</div>
 			</div>
@@ -767,9 +774,9 @@
 				<div>
 					<h2 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 						<Store class="w-5 h-5 text-[#5B4DFF]" />
-						অ্যাডমিন সিস্টেম মডিউলসমূহ
+						Admin system modules
 					</h2>
-					<p class="text-xs text-slate-500 font-medium">যেকোনো মডিউলে ক্লিক করে সরাসরি তার মূল ড্যাশবোর্ডে প্রবেশ করুন</p>
+					<p class="text-xs text-slate-500 font-medium">Click any module to go straight to its main dashboard</p>
 				</div>
 
 				<!-- Search bar in Spatial view -->
@@ -778,7 +785,7 @@
 					<input
 						type="text"
 						bind:value={searchQuery}
-						placeholder="মডিউল খুঁজুন..."
+						placeholder="Search modules…"
 						class="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 shadow-2xs"
 					/>
 				</div>
@@ -833,7 +840,7 @@
 								onclick={() => launchAppRoute(app.href)}
 								class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-[#5B4DFF] text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer"
 							>
-								<span>মডিউলে প্রবেশ করুন</span>
+								<span>Open module</span>
 								<ExternalLink class="w-3.5 h-3.5" />
 							</button>
 						</div>
@@ -890,7 +897,7 @@
 
 				<!-- Live Telemetry Stats -->
 				<div class="space-y-2 mb-6">
-					<h4 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">রিয়েল-টাইম মেট্রিক্স</h4>
+					<h4 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Real-time metrics</h4>
 					<div class="grid grid-cols-1 gap-2">
 						{#each selectedApp.stats as stat}
 							<div
@@ -909,13 +916,13 @@
 						onclick={() => (selectedApp = null)}
 						class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-all text-center cursor-pointer"
 					>
-						বন্ধ করুন
+						Close
 					</button>
 					<button
 						onclick={() => launchAppRoute(selectedApp!.href)}
 						class="flex-1 py-2.5 rounded-xl bg-[#5B4DFF] hover:bg-indigo-600 text-xs font-bold text-white transition-all text-center shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
 					>
-						<span>সরাসরি প্রবেশ করুন</span>
+						<span>Enter directly</span>
 						<ExternalLink class="w-3.5 h-3.5" />
 					</button>
 				</div>

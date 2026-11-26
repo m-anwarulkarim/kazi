@@ -39,12 +39,14 @@
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
+  import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
+  import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { riderDuty } from "$lib/stores/rider-duty.svelte";
   import { api } from "$lib/api";
-  import { setMode } from "mode-watcher";
+  import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
@@ -59,18 +61,6 @@
   );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/rider/onboarding"));
 
-  function enforceRiderLightTheme() {
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.removeAttribute("data-public-theme");
-      document.documentElement.setAttribute("data-portal", "true");
-      document.documentElement.setAttribute("data-theme", "light");
-      try {
-        setMode("light");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch {}
-    }
-  }
 
   function checkRiderAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
@@ -121,7 +111,7 @@
   }
 
   afterNavigate(({ to }) => {
-    enforceRiderLightTheme();
+    portalTheme.apply();
     if (to?.url?.pathname) {
       checkRiderAuth(to.url.pathname);
     }
@@ -331,7 +321,7 @@
   }
 
   onMount(() => {
-    enforceRiderLightTheme();
+    portalTheme.apply();
     checkRiderAuth();
     if (typeof localStorage !== "undefined") {
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
@@ -368,17 +358,6 @@
 <svelte:head>
   <title>{t("rider_express")} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <script>
-    (function () {
-      try {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-portal", "true");
-        document.documentElement.setAttribute("data-theme", "light");
-        document.documentElement.removeAttribute("data-public-theme");
-        localStorage.setItem("mode-watcher-mode", "light");
-      } catch (e) {}
-    })();
-  </script>
 </svelte:head>
 
 {#if isLoginPage}
@@ -749,8 +728,15 @@
             <Compass class="w-4 h-4 text-[#5B4DFF]" />
           </button>
 
+          <!-- Notifications Bell -->
+          <NotificationBell
+            size="compact"
+            buttonClass="bg-slate-100/90 text-slate-600 hover:bg-slate-200"
+          />
+
           <!-- Language Switcher (compact on xs+) -->
           <div class="hidden xs:inline-flex shrink-0">
+            <PortalThemeSwitcher variant="compact" />
             <LanguageSwitcher variant="compact" />
           </div>
 
@@ -866,6 +852,9 @@
             {/if}
           </button>
 
+          <NotificationBell />
+
+          <PortalThemeSwitcher variant="segmented" />
           <LanguageSwitcher variant="pill" />
 
           <Button

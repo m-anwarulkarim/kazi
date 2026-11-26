@@ -22,6 +22,8 @@ type RideTrip struct {
 	TotalFare       int64      `gorm:"default:0" json:"total_fare"`
 	PaymentMethod   *string    `gorm:"size:30" json:"payment_method,omitempty"`
 	PaymentID       *uuid.UUID `gorm:"type:uuid" json:"payment_id,omitempty"`
+	CountryCode     string     `gorm:"size:2;default:'BD'" json:"country_code"`
+	Currency        string     `gorm:"size:3;default:'BDT'" json:"currency"`
 	Status          string     `gorm:"size:20;default:'requested'" json:"status"`
 	RequestedAt     time.Time  `gorm:"default:now()" json:"requested_at"`
 	AcceptedAt      *time.Time `json:"accepted_at,omitempty"`

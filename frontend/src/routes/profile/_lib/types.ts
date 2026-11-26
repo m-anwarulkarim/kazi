@@ -32,6 +32,7 @@ export interface OrderItemDetail {
 export interface CustomerOrder {
 	id: string;
 	order_number: string;
+	invoice_number?: string;
 	status: string;
 	grand_total: number;
 	payment_method: string;

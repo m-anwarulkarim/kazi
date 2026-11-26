@@ -7,7 +7,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "svelte-sonner";
-  import { Gift, Flame, Sparkles, Trophy } from "lucide-svelte";
+  import { Gift, Flame, Sparkles, Trophy, Disc3, PartyPopper } from "lucide-svelte";
 
   let isBn = $derived(i18n.isBangla);
   let status = $state<any>({
@@ -90,7 +90,7 @@
       class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1"
     >
       <p class="text-lg font-black text-emerald-700">
-        🎉 {lastReward.reward_label}
+        <PartyPopper class="h-5 w-5 inline-block shrink-0" strokeWidth={2} aria-hidden="true" /> {lastReward.reward_label}
       </p>
       {#if lastReward.coupon_code}
         <p class="text-xs font-mono font-bold text-[#00EB79]">
@@ -101,11 +101,12 @@
   {/if}
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-    {#each [{ id: "spin_wheel", title: t('lucky_spin_wheel'), desc: t('spin_the_wheel_to_win_150_points_or_free_delivery'), emoji: "🎡", btn: t('spin_now') }, { id: "mystery_box", title: t('mystery_gift_box'), desc: t('open_the_secret_box_for_a_surprise_voucher'), emoji: "🎁", btn: t('open_box') }, { id: "daily_streak", title: t('daily_checkin_bonus'), desc: t('claim_a_guaranteed_reward_for_consecutive_logins'), emoji: "🔥", btn: t('claim_now') }] as g}
+    {#each [{ id: "spin_wheel", title: t('lucky_spin_wheel'), desc: t('spin_the_wheel_to_win_150_points_or_free_delivery'), icon: Disc3, btn: t('spin_now') }, { id: "mystery_box", title: t('mystery_gift_box'), desc: t('open_the_secret_box_for_a_surprise_voucher'), icon: Gift, btn: t('open_box') }, { id: "daily_streak", title: t('daily_checkin_bonus'), desc: t('claim_a_guaranteed_reward_for_consecutive_logins'), icon: Flame, btn: t('claim_now') }] as g}
+      {@const GameIcon = g.icon}
       <Card class="rounded-3xl border-slate-200/80 text-center">
         <CardContent class="p-6 space-y-3">
-          <div class="text-5xl {spinning ? 'animate-bounce' : ''}">
-            {g.emoji}
+          <div class="flex justify-center text-[#5B4DFF] dark:text-[#00EB79] {spinning ? 'animate-bounce' : ''}">
+            <GameIcon class="h-12 w-12" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <h2 class="text-base font-black text-slate-900 dark:text-white">
             {g.title}

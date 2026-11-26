@@ -89,16 +89,50 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			badge: t('active_7'),
 			badgeType: 'default'
 		},
+		{
+			title: isBn ? 'ডাইন-ইন ও টেবিল QR' : 'Dine-In & Table QR',
+			href: '/merchant/reservations',
+			icon: UtensilsCrossed,
+			badge: 'QR',
+			badgeType: 'ai'
+		},
+		{
+			title: isBn ? 'রিটার্ন ও ইন্সপেকশন' : 'Returns & Refunds',
+			href: '/merchant/returns',
+			icon: ArrowLeftRight
+		},
+		{
+			title: isBn ? 'সাবস্ক্রিপশন ও অ্যালার্জেন' : 'Boxes & Allergens',
+			href: '/merchant/subscriptions',
+			icon: Package,
+			badge: 'NEW',
+			badgeType: 'bonus'
+		},
 
 		// Marketing & Growth
+		{
+			title: isBn ? 'রিলস ও লাইভ শপিং' : 'Reels & Live',
+			href: '/merchant/reels',
+			icon: Video,
+			badge: 'LIVE',
+			badgeType: 'live',
+			isLive: true,
+			sectionLabel: t('marketing')
+		},
 		{
 			title: t('sponsored_ads'),
 			href: '/merchant/ads',
 			icon: Megaphone,
 			feature: 'ads',
 			badge: 'ROAS',
-			badgeType: 'default',
-			sectionLabel: t('marketing')
+			badgeType: 'default'
+		},
+		{
+			title: isBn ? 'AI প্রাইসিং ও ওয়েস্ট রেসকিউ' : 'AI Pricing & Waste',
+			href: '/merchant/pricing-ai',
+			icon: Sparkles,
+			badge: 'AI',
+			badgeType: 'ai'
 		},
 		{
 			title: t('ai_copilot'),

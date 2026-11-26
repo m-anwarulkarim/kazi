@@ -20,8 +20,11 @@
 		Compass,
 		History,
 		XCircle,
-		UserCheck
+		UserCheck,
+		Package,
+		Handshake
 	} from 'lucide-svelte';
+	import EmergencyHandoverModal from '../_components/EmergencyHandoverModal.svelte';
 
 	interface SOSEvent {
 		id: string;
@@ -80,6 +83,7 @@
 	let sosHistory = $state<SOSEvent[]>([]);
 	let safetyProfile = $state<RiderSafetyProfile | null>(null);
 	let activeOrderId = $state<string>('');
+	let showSosHandoverModal = $state(false);
 	let loading = $state(true);
 	let triggering = $state(false);
 	let confirmingTrigger = $state(false);
@@ -323,6 +327,37 @@
 			</Badge>
 		{/if}
 	</div>
+
+	<!-- Active Order Alert in SOS -->
+	{#if activeOrderId}
+		<div class="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border-2 border-amber-400 dark:border-amber-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-150">
+			<div class="flex items-center gap-3">
+				<div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
+					<Package class="w-5 h-5" />
+				</div>
+				<div>
+					<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<span>{i18n.isBangla ? 'আপনার কাছে একটি ডেলিভারি অর্ডার রয়েছে' : 'You have an active delivery order'}</span>
+						<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+							Action Needed
+						</span>
+					</h3>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+						{i18n.isBangla
+							? 'অসুস্থতা বা দুর্ঘটনার কারণে আপনি ডেলিভারি সম্পন্ন করতে না পারলে সরাসরি নিকটবর্তী সহকর্মীকে হ্যান্ডওভার করুন।'
+							: 'If unable to complete delivery due to incident, instantly hand it over to a nearby colleague.'}
+					</p>
+				</div>
+			</div>
+			<Button
+				class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shrink-0 shadow-xs cursor-pointer"
+				onclick={() => (showSosHandoverModal = true)}
+			>
+				<Handshake class="w-4 h-4" />
+				<span>{i18n.isBangla ? 'সহকর্মীকে হ্যান্ডওভার দিন' : 'Handover to Colleague'}</span>
+			</Button>
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="flex items-center justify-center py-20">
@@ -610,3 +645,15 @@
 		{/if}
 	</div>
 </div>
+
+<!-- Emergency Handover Modal -->
+<EmergencyHandoverModal
+	activeOrder={{ id: activeOrderId }}
+	isOpen={showSosHandoverModal}
+	onClose={() => (showSosHandoverModal = false)}
+	onHandoverComplete={() => {
+		activeOrderId = '';
+		showSosHandoverModal = false;
+		loadAll(true);
+	}}
+/>

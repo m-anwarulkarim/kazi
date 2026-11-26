@@ -8,9 +8,12 @@ export interface Quote {
 	service_fee: number;
 	priority_fee: number;
 	tax: number;
+	tax_added?: number;
 	discount: number;
 	tip: number;
 	total: number;
+	country_code?: string;
+	currency?: string;
 	distance_km?: number | null;
 	delivery_radius_km?: number | null;
 	deliverable?: boolean;
@@ -39,8 +42,8 @@ export interface MerchantInfo {
 	prepTimeMin: number;
 }
 
-export function money(paisa: number): string {
-	return formatPrice(Number((paisa / 100).toFixed(2)));
+export function money(paisa: number, currency?: string): string {
+	return formatPrice(Number((paisa / 100).toFixed(2)), currency);
 }
 
 // Server messages are formatted "বাংলা | English"; show the half for the active language.

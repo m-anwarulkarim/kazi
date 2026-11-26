@@ -24,6 +24,7 @@ type PaymentHandler struct {
 	wallet        wallet.WalletService
 	webhookSecret string
 	clientURL     string
+	stripe        StripeService
 }
 
 func NewPaymentHandler(service PaymentService) *PaymentHandler {
@@ -50,6 +51,7 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 	r.Post("/ssl/cancel", h.SSLCallback)
 	r.Post("/ssl/ipn", h.SSLCallback)
 	r.Post("/wallet/topup/callback", h.WalletTopupCallback)
+	r.Post("/stripe/webhook", h.StripeWebhook)
 	r.Get("/subscriptions/plans", h.GetSubscriptionPlans)
 
 	r.Group(func(protected chi.Router) {
@@ -61,6 +63,7 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 
 		protected.Post("/bkash/checkout", h.InitiateBKashCheckout)
 		protected.Post("/ssl/checkout", h.InitiateSSLCheckout)
+		protected.Post("/stripe/checkout", h.InitiateStripeCheckout)
 
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.With(middleware.RequireRole("admin", "super_admin")).Post("/riders/{riderId}/deposit", h.RecordDeposit)

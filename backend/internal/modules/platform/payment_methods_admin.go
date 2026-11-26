@@ -37,7 +37,7 @@ func (h *Handler) requirePaymentWriter(w http.ResponseWriter, r *http.Request) b
 			return true
 		}
 	}
-	response.Error(w, http.StatusForbidden, "শুধু সুপার অ্যাডমিন বা ফাইন্যান্স ভূমিকা পেমেন্ট সেটিংস বদলাতে পারে | Only super admins or the finance role can change payment settings")
+	response.Error(w, http.StatusForbidden, "Only super admins or the finance role can change payment settings")
 	return false
 }
 
@@ -68,7 +68,7 @@ func (h *Handler) savePaymentSettings(w http.ResponseWriter, r *http.Request, ga
 	existing := h.loadGroupConfig(r.Context(), paymentSettingsGroup)
 	prepared := prepareSecretsForSave(payload, existing)
 	if leavesNoActiveMethod(existing, prepared) {
-		response.Error(w, http.StatusConflict, "অন্তত একটি পেমেন্ট মেথড চালু থাকতে হবে | At least one payment method must stay enabled")
+		response.Error(w, http.StatusConflict, "At least one payment method must stay enabled")
 		return
 	}
 	changes := diffSettings(existing, prepared)
@@ -76,7 +76,7 @@ func (h *Handler) savePaymentSettings(w http.ResponseWriter, r *http.Request, ga
 		return h.upsertPaymentSettings(r.Context(), tx, prepared)
 	})
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "সেটিংস সংরক্ষণ ব্যর্থ | Could not save settings")
+		response.Error(w, http.StatusInternalServerError, "Could not save settings")
 		return
 	}
 	if len(changes) > 0 {
@@ -146,7 +146,7 @@ func (h *Handler) TestPaymentMethod(w http.ResponseWriter, r *http.Request) {
 	}
 	gw := strings.ToLower(chi.URLParam(r, "gateway"))
 	if !isPaymentGateway(gw) {
-		response.Error(w, http.StatusBadRequest, "অজানা গেটওয়ে | Unknown gateway")
+		response.Error(w, http.StatusBadRequest, "Unknown gateway")
 		return
 	}
 	cfg := h.loadGroupConfig(r.Context(), paymentSettingsGroup)
@@ -161,9 +161,9 @@ func (h *Handler) TestPaymentMethod(w http.ResponseWriter, r *http.Request) {
 
 	switch gw {
 	case "cod", "wallet":
-		res.OK, res.Message = true, "কোনো বাইরের credential লাগে না | No external credentials required"
+		res.OK, res.Message = true, "No external credentials required"
 	case "nagad", "rocket":
-		res.Message = "এই গেটওয়ের API এখনও যুক্ত হয়নি | This gateway has no API integration yet"
+		res.Message = "This gateway has no API integration yet"
 	case "bkash":
 		res = h.testBkash(ctx, r, cfg, mode)
 	case "sslcommerz", "card":
@@ -198,7 +198,7 @@ func (h *Handler) testBkash(ctx context.Context, r *http.Request, cfg map[string
 	key, secret := cfgString(cfg, "bkash_app_key"), settingscrypt.MustDecrypt(cfgString(cfg, "bkash_app_secret"))
 	user, pass := settingscrypt.MustDecrypt(cfgString(cfg, "bkash_username")), settingscrypt.MustDecrypt(cfgString(cfg, "bkash_password"))
 	if key == "" || secret == "" || user == "" || pass == "" {
-		res.Message = "bKash-এর App Key, App Secret, Username ও Password সবকটি দিন | Provide the bKash app key, app secret, username and password"
+		res.Message = "Provide the bKash app key, app secret, username and password"
 		return res
 	}
 	base := cfgString(cfg, "bkash_base_url")
@@ -210,17 +210,17 @@ func (h *Handler) testBkash(ctx context.Context, r *http.Request, cfg map[string
 		}
 	}
 	if !validBaseURLForGateway("bkash", base) {
-		res.Message = "bKash base URL অনুমোদিত ডোমেইনের বাইরে | bKash base URL is not an allowed domain"
+		res.Message = "bKash base URL is not an allowed domain"
 		return res
 	}
 	// nil Redis: a test token must never enter the shared production token cache.
 	client := bkash.NewClient(bkash.Config{BaseURL: base, AppKey: key, AppSecret: secret, Username: user, Password: pass,
 		CallbackURL: h.publicBaseURL(r) + "/api/v1/payments/bkash/callback"}, nil, zap.NewNop())
 	if _, err := client.GrantToken(ctx); err != nil {
-		res.Message = "bKash credential যাচাই ব্যর্থ | bKash credential check failed: " + truncateMsg(err.Error())
+		res.Message = "bKash credential check failed:" + truncateMsg(err.Error())
 		return res
 	}
-	res.OK, res.Message = true, "bKash টোকেন সফলভাবে পাওয়া গেছে | bKash token grant succeeded"
+	res.OK, res.Message = true, "bKash token grant succeeded"
 	return res
 }
 
@@ -228,7 +228,7 @@ func (h *Handler) testSSL(ctx context.Context, r *http.Request, cfg map[string]i
 	res := gatewayTestResult{Mode: mode}
 	storeID, storePass := cfgString(cfg, "sslcommerz_store_id"), settingscrypt.MustDecrypt(cfgString(cfg, "sslcommerz_store_pass"))
 	if storeID == "" || storePass == "" {
-		res.Message = "SSLCommerz Store ID ও Store Password দিন | Provide the SSLCommerz store id and store password"
+		res.Message = "Provide the SSLCommerz store id and store password"
 		return res
 	}
 	base := cfgString(cfg, "sslcommerz_base_url")
@@ -240,7 +240,7 @@ func (h *Handler) testSSL(ctx context.Context, r *http.Request, cfg map[string]i
 		}
 	}
 	if !validBaseURLForGateway("sslcommerz", base) {
-		res.Message = "SSLCommerz base URL অনুমোদিত ডোমেইনের বাইরে | SSLCommerz base URL is not an allowed domain"
+		res.Message = "SSLCommerz base URL is not an allowed domain"
 		return res
 	}
 	pub := h.publicBaseURL(r)
@@ -258,14 +258,14 @@ func (h *Handler) testSSL(ctx context.Context, r *http.Request, cfg map[string]i
 		ValueA: "connection_test",
 	})
 	if err != nil {
-		res.Message = "SSLCommerz যাচাই ব্যর্থ | SSLCommerz check failed: " + truncateMsg(err.Error())
+		res.Message = "SSLCommerz check failed:" + truncateMsg(err.Error())
 		return res
 	}
 	if !strings.EqualFold(resp.Status, "SUCCESS") {
-		res.Message = "SSLCommerz credential গ্রহণ করেনি | SSLCommerz rejected the credentials: " + truncateMsg(resp.FailedReason)
+		res.Message = "SSLCommerz rejected the credentials:" + truncateMsg(resp.FailedReason)
 		return res
 	}
-	res.OK, res.Message = true, "SSLCommerz সেশন তৈরি হয়েছে (কোনো টাকা কাটা হয়নি) | SSLCommerz session created (no charge)"
+	res.OK, res.Message = true, "SSLCommerz session created (no charge)"
 	return res
 }
 
@@ -280,7 +280,7 @@ func truncateMsg(s string) string {
 func (h *Handler) PaymentWebhookInfo(w http.ResponseWriter, r *http.Request) {
 	gw := strings.ToLower(chi.URLParam(r, "gateway"))
 	if !isPaymentGateway(gw) {
-		response.Error(w, http.StatusBadRequest, "অজানা গেটওয়ে | Unknown gateway")
+		response.Error(w, http.StatusBadRequest, "Unknown gateway")
 		return
 	}
 	pub := h.publicBaseURL(r)
@@ -378,7 +378,7 @@ func (h *Handler) PaymentMethodsHistory(w http.ResponseWriter, r *http.Request) 
 		`SELECT a.id, a.user_id, u.full_name AS admin_name, a.created_at, a.new_value::text AS new_value
 		 FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
 		 WHERE a.resource_type = ? ORDER BY a.created_at DESC LIMIT ?`, paymentSettingsGroup, limit).Scan(&rows).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "ইতিহাস লোড ব্যর্থ | Could not load history")
+		response.Error(w, http.StatusInternalServerError, "Could not load history")
 		return
 	}
 	out := make([]map[string]interface{}, 0, len(rows))

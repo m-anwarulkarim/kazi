@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -87,10 +87,10 @@
 				sortOrder = category.sort_order ?? 0;
 				isActive = category.is_active ?? true;
 			} else {
-				toast.error(catRes.error || 'ক্যাটাগরি ডাটা খুঁজে পাওয়া যায়নি');
+				toast.error(catRes.error || 'Category data not found');
 			}
 		} catch {
-			toast.error('তথ্য লোড করার সময় সমস্যা হয়েছে');
+			toast.error(t('p4_toast_7ebd47fe'));
 		} finally {
 			loading = false;
 		}
@@ -99,11 +99,11 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
-			toast.error('ক্যাটাগরির নাম (English) আবশ্যক');
+			toast.error(t('p4_toast_82ee0ba0'));
 			return;
 		}
 		if (!merchantId) {
-			toast.error('অনুগ্রহ করে সংশ্লিষ্ট স্টোর নির্বাচন করুন');
+			toast.error(t('p4_toast_3fba4c33'));
 			return;
 		}
 
@@ -119,13 +119,13 @@
 
 			const res = await api.put(`/admin/catalog/categories/${categoryId}`, payload);
 			if (res.success) {
-				toast.success('ক্যাটাগরি তথ্য সফলভাবে আপডেট হয়েছে!');
+				toast.success(t('p4_toast_545dc3c7'));
 				goto('/admin/catalog/categories');
 			} else {
-				toast.error(res.error || 'আপডেট ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Update failed');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_144f9725'));
 		} finally {
 			saving = false;
 		}
@@ -148,14 +148,14 @@
 			deleting = true;
 			const res = await api.delete(`/admin/catalog/categories/${categoryId}`);
 			if (res.success) {
-				toast.success('ক্যাটাগরি সফলভাবে মুছে ফেলা হয়েছে');
+				toast.success(t('p4_toast_d5bd5e31'));
 				deleteModalOpen = false;
 				goto('/admin/catalog/categories');
 			} else {
-				toast.error(res.error || 'মুছে ফেলা সম্ভব হয়নি');
+				toast.error(res.error || 'Could not delete');
 			}
 		} catch {
-			toast.error('ডিলিট করার সময় ত্রুটি হয়েছে');
+			toast.error(t('p4_toast_af1428f8'));
 		} finally {
 			deleting = false;
 		}

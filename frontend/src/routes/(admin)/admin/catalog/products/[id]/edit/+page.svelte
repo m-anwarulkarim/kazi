@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -151,10 +152,10 @@
 				foodType = p.dietary_tags && p.dietary_tags.length > 0 ? p.dietary_tags[0] : 'HALAL';
 				sortOrder = p.sort_order || 0;
 			} else {
-				toast.error('প্রোডাক্ট ডাটা পাওয়া যায়নি');
+				toast.error(t('p4_toast_b28de92e'));
 			}
 		} catch {
-			toast.error('লোড করার সময় ত্রুটি হয়েছে');
+			toast.error(t('p4_toast_b01d6cb1'));
 		} finally {
 			loading = false;
 		}
@@ -171,7 +172,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error('ছবির সাইজ সর্বোচ্চ ৫MB হতে পারবে');
+			toast.error(t('p4_toast_78d8e9a7'));
 			target.value = '';
 			return;
 		}
@@ -183,12 +184,12 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=menu', fd);
 			if (res.success && res.data?.url) {
 				imageUrl = res.data.url;
-				toast.success('ছবি সফলভাবে আপলোড হয়েছে!');
+				toast.success(t('p4_toast_8386560f'));
 			} else {
-				toast.error(res.error || 'ছবি আপলোড ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Image upload failed');
 			}
 		} catch {
-			toast.error('ছবি আপলোড করতে সার্ভারে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_a8a3c3da'));
 		} finally {
 			uploadingImage = false;
 			target.value = '';
@@ -198,15 +199,15 @@
 	async function handleUpdate(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
-			toast.error('প্রোডাক্টের নাম খালি রাখা যাবে না');
+			toast.error(t('p4_toast_a4a85d4e'));
 			return;
 		}
 		if (!merchantId) {
-			toast.error('রেস্তোরাঁ / স্টোর নির্বাচন করুন');
+			toast.error(t('p4_toast_66609f64'));
 			return;
 		}
 		if (basePrice <= 0) {
-			toast.error('সঠিক বিক্রয়মূল্য দিন (টাকায়)');
+			toast.error(t('p4_toast_6f23542c'));
 			return;
 		}
 
@@ -234,13 +235,13 @@
 
 			const res = await api.put(`/admin/catalog/products/${productId}`, payload);
 			if (res.success) {
-				toast.success('প্রোডাক্ট সফলভাবে আপডেট হয়েছে!');
+				toast.success(t('p4_toast_b664528b'));
 				goto('/admin/catalog/products');
 			} else {
-				toast.error(res.error || 'আপডেট ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Update failed');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_27456b22'));
 		} finally {
 			saving = false;
 		}
@@ -252,7 +253,7 @@
 </script>
 
 <svelte:head>
-	<title>প্রোডাক্ট সংশোধন: {name || `#${(productId || '').slice(0, 8)}`} | KAZI Admin</title>
+	<title>Edit product: {name || `#${(productId || '').slice(0, 8)}`} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto pb-12">
@@ -266,13 +267,13 @@
 			</a>
 			<div>
 				<div class="flex items-center gap-2 text-xs text-slate-500 mb-0.5">
-					<a href="/admin/catalog/products" class="hover:text-[#5B4DFF] transition-colors">ক্যাটালগ / প্রোডাক্টস</a>
+					<a href="/admin/catalog/products" class="hover:text-[#5B4DFF] transition-colors">Catalog / Products</a>
 					<span>/</span>
-					<span class="text-slate-700 font-medium">এডিট</span>
+					<span class="text-slate-700 font-medium">Edit</span>
 				</div>
 				<h1 class="text-xl lg:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Package class="w-6 h-6 text-[#5B4DFF]" />
-					<span>প্রোডাক্ট সংশোধন</span>
+					<span>Edit product</span>
 					{#if name}
 						<span class="text-base font-semibold text-slate-500">({name})</span>
 					{/if}
@@ -301,8 +302,8 @@
 				<AlertCircle class="w-7 h-7" />
 			</div>
 			<div>
-				<h2 class="text-base font-bold text-slate-900">প্রোডাক্টটি খুঁজে পাওয়া যায়নি</h2>
-				<p class="text-xs text-slate-500 mt-1">অনুরোধকৃত প্রোডাক্ট আইডি সিস্টেমে বিদ্যমান নেই অথবা মুছে ফেলা হয়েছে।</p>
+				<h2 class="text-base font-bold text-slate-900">প্রোডাক্টটি খুঁজে পাওয়া যায়নি</h2>
+				<p class="text-xs text-slate-500 mt-1">অনুরোধকৃত প্রোডাক্ট আইডি সিস্টেমে বিদ্যমান নেই অথবা মুছে ফেলা হয়েছে।</p>
 			</div>
 			<div class="pt-2 flex items-center justify-center gap-3">
 				<Button variant="outline" size="sm" onclick={loadProduct} class="rounded-xl text-xs gap-1.5 cursor-pointer">
@@ -457,7 +458,7 @@
 										<div>
 											<div class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
 												<CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
-												<span>ছবি প্রিভিউ সক্রিয়</span>
+												<span>ছবি প্রিভিউ সক্রিয়</span>
 											</div>
 											<div class="text-[10px] text-slate-400 font-mono truncate max-w-xs">{imageUrl}</div>
 										</div>
@@ -483,7 +484,7 @@
 					<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
 						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 							<DollarSign class="w-4 h-4 text-[#5B4DFF]" />
-							<span>মূল্য ও লাভ মার্জিন (টাকায়)</span>
+							<span>মূল্য ও লাভ মার্জিন (টাকায়)</span>
 						</CardTitle>
 						<div class="flex items-center gap-2">
 							{#if discountPct > 0}
@@ -598,7 +599,7 @@
 
 							<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
 								<div>
-									<div class="text-xs font-bold text-slate-800">গ্রাহকদের জন্য সক্রিয় রাখুন</div>
+									<div class="text-xs font-bold text-slate-800">গ্রাহকদের জন্য সক্রিয় রাখুন</div>
 									<div class="text-[10px] text-slate-400">তাত্ক্ষণিক আউট অফ স্টক সুইচ</div>
 								</div>
 								<Switch bind:checked={isAvailable} />
@@ -610,7 +611,7 @@
 										<Sparkles class="w-3.5 h-3.5 text-amber-500" />
 										<span>হোমপেজে ফিচার্ড করুন</span>
 									</div>
-									<div class="text-[10px] text-slate-400">বিশেষ তালিকায় শীর্ষে দেখাবে</div>
+									<div class="text-[10px] text-slate-400">বিশেষ তালিকায় শীর্ষে দেখাবে</div>
 								</div>
 								<Switch bind:checked={isFeatured} />
 							</div>
@@ -637,7 +638,7 @@
 								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 							>
 								<option value="HALAL">১০০% হালাল (HALAL)</option>
-								<option value="VEG">নিরামিষ / ভেজিটেরিয়ান (VEG)</option>
+								<option value="VEG">নিরামিষ / ভেজিটেরিয়ান (VEG)</option>
 								<option value="NON_VEG">নন-ভেজ (NON-VEG)</option>
 								<option value="FAST_FOOD">ফাস্ট ফুড (FAST FOOD)</option>
 								<option value="BEVERAGE">পানীয় / বেভারেজ</option>
@@ -647,7 +648,7 @@
 						<div>
 							<label for="edit-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5 flex items-center gap-1.5">
 								<Clock class="w-3.5 h-3.5 text-slate-400" />
-								<span>প্রস্তুতি সময় (মিনিট / Prep Time)</span>
+								<span>প্রস্তুতি সময় (মিনিট / Prep Time)</span>
 							</label>
 							<Input
 								id="edit-prep-time"

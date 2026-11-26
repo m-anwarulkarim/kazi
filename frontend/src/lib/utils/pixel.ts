@@ -1,4 +1,5 @@
-import { api } from '$lib/api';
+import { auth } from '$lib/stores/auth.svelte';
+import { getPublicSettings } from './public-settings';
 
 declare global {
 	interface Window {
@@ -63,6 +64,30 @@ function getOrCreateSessionId(): string {
 	} catch {
 		return `s_${Date.now().toString(36)}`;
 	}
+}
+
+/** Pre-initialization event queue: ensure no event is lost while /settings/public loads */
+const eventQueue: Array<() => void> = [];
+
+function whenReady(fn: () => void) {
+	if (typeof window === 'undefined') return;
+	if (initialized) {
+		fn();
+	} else {
+		eventQueue.push(fn);
+	}
+}
+
+function getMetaUserData(): Record<string, string> | undefined {
+	if (typeof window === 'undefined') return undefined;
+	const u = auth.user;
+	if (!u) return undefined;
+	const data: Record<string, string> = {};
+	if (u.email && u.email.trim()) data.em = u.email.trim().toLowerCase();
+	if (u.phone && u.phone.trim()) data.ph = u.phone.trim().replace(/\D/g, '');
+	if (u.full_name && u.full_name.trim()) data.fn = u.full_name.trim().split(' ')[0].toLowerCase();
+	if (u.id) data.external_id = u.id;
+	return Object.keys(data).length > 0 ? data : undefined;
 }
 
 function sendFirstPartyAnalytics(eventType: 'PAGEVIEW' | 'VIEW_CONTENT' | 'ADD_TO_CART' | 'INITIATE_CHECKOUT' | 'PURCHASE', pathOverride?: string, pathName?: string) {
@@ -140,7 +165,12 @@ function injectMetaPixel(pixelId: string) {
 		document.head.appendChild(script);
 	}
 
-	window.fbq?.('init', pixelId);
+	const userData = getMetaUserData();
+	if (userData) {
+		window.fbq?.('init', pixelId, userData);
+	} else {
+		window.fbq?.('init', pixelId);
+	}
 	const evId = generateEventId('pv');
 	window.fbq?.('track', 'PageView', {}, { eventID: evId });
 	lastTrackedPath = window.location.pathname;
@@ -241,8 +271,11 @@ function sendServerEvent(payload: {
 	if (typeof window === 'undefined') return;
 	if (!cfg.fbCapiEnabled && !cfg.ttEventsApiEnabled) return;
 
+	const u = auth.user;
 	const body = {
 		...payload,
+		email: payload.email || (u?.email ? u.email.trim() : undefined),
+		phone: payload.phone || (u?.phone ? u.phone.trim() : undefined),
 		currency: payload.currency || 'BDT',
 		event_source_url: window.location.href,
 		fbp: readCookie('_fbp'),
@@ -264,14 +297,14 @@ async function init() {
 
 	initializing = (async () => {
 		try {
-			const res = await api.get<Record<string, Record<string, any>>>('/settings/public');
-			if (!res.success || !res.data) return;
+			const data = await getPublicSettings();
+			if (!data) return;
 
-			const fb = res.data['facebook-pixel'] || {};
-			const tt = res.data['tiktok-pixel'] || {};
-			const tm = res.data['tag-manager'] || {};
-			const fd = res.data['facebook-domain'] || {};
-			const sc = res.data['search-console'] || {};
+			const fb = (data['facebook-pixel'] as Record<string, any>) || {};
+			const tt = (data['tiktok-pixel'] as Record<string, any>) || {};
+			const tm = (data['tag-manager'] as Record<string, any>) || {};
+			const fd = (data['facebook-domain'] as Record<string, any>) || {};
+			const sc = (data['search-console'] as Record<string, any>) || {};
 
 			cfg = {
 				fbEnabled: Boolean(fb.enabled),
@@ -311,6 +344,14 @@ async function init() {
 			}
 
 			initialized = true;
+
+			// Drain any tracking calls that queued up before /settings/public finished loading
+			while (eventQueue.length > 0) {
+				const fn = eventQueue.shift();
+				try {
+					fn?.();
+				} catch {}
+			}
 		} catch {
 			// silent fail — never break storefront UX
 		} finally {
@@ -326,68 +367,72 @@ function trackPageView(path?: string) {
 	const currentPath = path || `${window.location.pathname}${window.location.search}`;
 	sendFirstPartyAnalytics('PAGEVIEW', currentPath);
 
-	if (!initialized) return;
-	if (currentPath === lastTrackedPath) return;
-	lastTrackedPath = currentPath;
+	whenReady(() => {
+		if (currentPath === lastTrackedPath) return;
+		lastTrackedPath = currentPath;
 
-	const evId = generateEventId('pv');
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq('track', 'PageView', {}, { eventID: evId });
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.page();
-	}
-	if (cfg.ga4Enabled && window.gtag && cfg.ga4Id) {
-		window.gtag('config', cfg.ga4Id, { page_path: currentPath });
-	}
-	sendServerEvent({ event_name: 'PageView', event_id: evId });
+		const evId = generateEventId('pv');
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq('track', 'PageView', {}, { eventID: evId });
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.page();
+		}
+		if (cfg.ga4Enabled && window.gtag && cfg.ga4Id) {
+			window.gtag('config', cfg.ga4Id, { page_path: currentPath });
+		}
+		sendServerEvent({ event_name: 'PageView', event_id: evId });
+	});
 }
 
 function trackViewContent(item: { id: string; name: string; category?: string; price?: number }) {
 	if (typeof window === 'undefined') return;
 	sendFirstPartyAnalytics('VIEW_CONTENT', undefined, item.name);
-	const evId = generateEventId('vc');
-	const val = item.price ?? 0;
 
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq(
-			'track',
-			'ViewContent',
-			{
-				content_ids: [item.id],
+	whenReady(() => {
+		const evId = generateEventId('vc');
+		const val = item.price ?? 0;
+
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq(
+				'track',
+				'ViewContent',
+				{
+					content_ids: [item.id],
+					content_name: item.name,
+					content_category: item.category || 'food',
+					content_type: 'product',
+					value: val,
+					currency: 'BDT'
+				},
+				{ eventID: evId }
+			);
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('ViewContent', {
+				content_id: item.id,
 				content_name: item.name,
-				content_category: item.category || 'food',
-				content_type: 'product',
 				value: val,
 				currency: 'BDT'
-			},
-			{ eventID: evId }
-		);
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.track('ViewContent', {
-			content_id: item.id,
+			});
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({
+				event: 'view_item',
+				ecommerce: {
+					currency: 'BDT',
+					value: val,
+					items: [{ item_id: item.id, item_name: item.name, price: val }]
+				}
+			});
+		}
+		sendServerEvent({
+			event_name: 'ViewContent',
+			event_id: evId,
+			content_ids: [item.id],
 			content_name: item.name,
-			value: val,
-			currency: 'BDT'
+			value: val
 		});
-	}
-	if (cfg.ecommerceDataLayer && window.dataLayer) {
-		window.dataLayer.push({
-			event: 'view_item',
-			ecommerce: {
-				currency: 'BDT',
-				value: val,
-				items: [{ item_id: item.id, item_name: item.name, price: val }]
-			}
-		});
-	}
-	sendServerEvent({
-		event_name: 'ViewContent',
-		event_id: evId,
-		content_ids: [item.id],
-		content_name: item.name,
-		value: val
 	});
 }
 
@@ -400,60 +445,63 @@ function trackAddToCart(item: {
 }) {
 	if (typeof window === 'undefined') return;
 	sendFirstPartyAnalytics('ADD_TO_CART', undefined, item.name);
-	if (!cfg.fbTrackPurchase) return;
-	const qty = item.quantity ?? 1;
-	const val = item.price * qty;
-	const evId = generateEventId('atc');
 
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq(
-			'track',
-			'AddToCart',
-			{
-				content_ids: [item.id],
+	whenReady(() => {
+		if (!cfg.fbTrackPurchase) return;
+		const qty = item.quantity ?? 1;
+		const val = item.price * qty;
+		const evId = generateEventId('atc');
+
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq(
+				'track',
+				'AddToCart',
+				{
+					content_ids: [item.id],
+					content_name: item.name,
+					content_type: 'product',
+					value: val,
+					currency: 'BDT',
+					num_items: qty
+				},
+				{ eventID: evId }
+			);
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('AddToCart', {
+				content_id: item.id,
 				content_name: item.name,
-				content_type: 'product',
+				quantity: qty,
 				value: val,
-				currency: 'BDT',
-				num_items: qty
-			},
-			{ eventID: evId }
-		);
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.track('AddToCart', {
-			content_id: item.id,
+				currency: 'BDT'
+			});
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({
+				event: 'add_to_cart',
+				ecommerce: {
+					currency: 'BDT',
+					value: val,
+					items: [
+						{
+							item_id: item.id,
+							item_name: item.name,
+							item_brand: item.restaurantName || 'KAZI',
+							price: item.price,
+							quantity: qty
+						}
+					]
+				}
+			});
+		}
+		sendServerEvent({
+			event_name: 'AddToCart',
+			event_id: evId,
+			content_ids: [item.id],
 			content_name: item.name,
-			quantity: qty,
 			value: val,
-			currency: 'BDT'
+			num_items: qty
 		});
-	}
-	if (cfg.ecommerceDataLayer && window.dataLayer) {
-		window.dataLayer.push({
-			event: 'add_to_cart',
-			ecommerce: {
-				currency: 'BDT',
-				value: val,
-				items: [
-					{
-						item_id: item.id,
-						item_name: item.name,
-						item_brand: item.restaurantName || 'KAZI',
-						price: item.price,
-						quantity: qty
-					}
-				]
-			}
-		});
-	}
-	sendServerEvent({
-		event_name: 'AddToCart',
-		event_id: evId,
-		content_ids: [item.id],
-		content_name: item.name,
-		value: val,
-		num_items: qty
 	});
 }
 
@@ -463,51 +511,54 @@ function trackInitiateCheckout(params: {
 }) {
 	if (typeof window === 'undefined' || params.items.length === 0) return;
 	sendFirstPartyAnalytics('INITIATE_CHECKOUT', '/cart', 'Checkout');
-	const evId = generateEventId('ic');
-	const ids = params.items.map((i) => i.id);
-	const numItems = params.items.reduce((s, i) => s + i.quantity, 0);
 
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq(
-			'track',
-			'InitiateCheckout',
-			{
-				content_ids: ids,
-				content_type: 'product',
+	whenReady(() => {
+		const evId = generateEventId('ic');
+		const ids = params.items.map((i) => i.id);
+		const numItems = params.items.reduce((s, i) => s + i.quantity, 0);
+
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq(
+				'track',
+				'InitiateCheckout',
+				{
+					content_ids: ids,
+					content_type: 'product',
+					value: params.total,
+					currency: 'BDT',
+					num_items: numItems
+				},
+				{ eventID: evId }
+			);
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('InitiateCheckout', {
 				value: params.total,
-				currency: 'BDT',
-				num_items: numItems
-			},
-			{ eventID: evId }
-		);
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.track('InitiateCheckout', {
+				currency: 'BDT'
+			});
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({
+				event: 'begin_checkout',
+				ecommerce: {
+					currency: 'BDT',
+					value: params.total,
+					items: params.items.map((i) => ({
+						item_id: i.id,
+						item_name: i.name,
+						price: i.price,
+						quantity: i.quantity
+					}))
+				}
+			});
+		}
+		sendServerEvent({
+			event_name: 'InitiateCheckout',
+			event_id: evId,
+			content_ids: ids,
 			value: params.total,
-			currency: 'BDT'
+			num_items: numItems
 		});
-	}
-	if (cfg.ecommerceDataLayer && window.dataLayer) {
-		window.dataLayer.push({
-			event: 'begin_checkout',
-			ecommerce: {
-				currency: 'BDT',
-				value: params.total,
-				items: params.items.map((i) => ({
-					item_id: i.id,
-					item_name: i.name,
-					price: i.price,
-					quantity: i.quantity
-				}))
-			}
-		});
-	}
-	sendServerEvent({
-		event_name: 'InitiateCheckout',
-		event_id: evId,
-		content_ids: ids,
-		value: params.total,
-		num_items: numItems
 	});
 }
 
@@ -521,80 +572,175 @@ function trackPurchase(params: {
 }) {
 	if (typeof window === 'undefined') return;
 	sendFirstPartyAnalytics('PURCHASE', undefined, params.orderNumber || params.orderId);
-	if (!cfg.fbTrackPurchase) return;
-	const evId = `purchase_${params.orderId}`;
-	const ids = params.items.map((i) => i.id);
-	const numItems = params.items.reduce((s, i) => s + i.quantity, 0);
 
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq(
-			'track',
-			'Purchase',
-			{
-				content_ids: ids,
-				content_type: 'product',
+	whenReady(() => {
+		if (!cfg.fbTrackPurchase) return;
+		const evId = `purchase_${params.orderId}`;
+		const ids = params.items.map((i) => i.id);
+		const numItems = params.items.reduce((s, i) => s + i.quantity, 0);
+
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq(
+				'track',
+				'Purchase',
+				{
+					content_ids: ids,
+					content_type: 'product',
+					value: params.total,
+					currency: 'BDT',
+					num_items: numItems,
+					order_id: params.orderNumber || params.orderId
+				},
+				{ eventID: evId }
+			);
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('CompletePayment', {
 				value: params.total,
 				currency: 'BDT',
-				num_items: numItems,
-				order_id: params.orderNumber || params.orderId
-			},
-			{ eventID: evId }
-		);
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.track('CompletePayment', {
+				content_type: 'product'
+			});
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({
+				event: 'purchase',
+				ecommerce: {
+					transaction_id: params.orderNumber || params.orderId,
+					currency: 'BDT',
+					value: params.total,
+					items: params.items.map((i) => ({
+						item_id: i.id,
+						item_name: i.name,
+						price: i.price,
+						quantity: i.quantity
+					}))
+				}
+			});
+		}
+		sendServerEvent({
+			event_name: 'Purchase',
+			event_id: evId,
+			content_ids: ids,
+			content_name: params.orderNumber || params.orderId,
 			value: params.total,
-			currency: 'BDT',
-			content_type: 'product'
+			num_items: numItems,
+			email: params.email,
+			phone: params.phone
 		});
-	}
-	if (cfg.ecommerceDataLayer && window.dataLayer) {
-		window.dataLayer.push({
-			event: 'purchase',
-			ecommerce: {
-				transaction_id: params.orderNumber || params.orderId,
-				currency: 'BDT',
-				value: params.total,
-				items: params.items.map((i) => ({
-					item_id: i.id,
-					item_name: i.name,
-					price: i.price,
-					quantity: i.quantity
-				}))
-			}
-		});
-	}
-	sendServerEvent({
-		event_name: 'Purchase',
-		event_id: evId,
-		content_ids: ids,
-		content_name: params.orderNumber || params.orderId,
-		value: params.total,
-		num_items: numItems,
-		email: params.email,
-		phone: params.phone
 	});
 }
 
 function trackSearch(searchString: string) {
 	if (typeof window === 'undefined' || !searchString.trim()) return;
 	const q = searchString.trim();
-	const evId = generateEventId('search');
 
-	if (cfg.fbEnabled && window.fbq) {
-		window.fbq('track', 'Search', { search_string: q }, { eventID: evId });
-	}
-	if (cfg.ttEnabled && window.ttq) {
-		window.ttq.track('Search', { query: q });
-	}
-	if (cfg.ecommerceDataLayer && window.dataLayer) {
-		window.dataLayer.push({ event: 'search', search_term: q });
-	}
-	sendServerEvent({
-		event_name: 'Search',
-		event_id: evId,
-		search_string: q
+	whenReady(() => {
+		const evId = generateEventId('search');
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq('track', 'Search', { search_string: q }, { eventID: evId });
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('Search', { query: q });
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({ event: 'search', search_term: q });
+		}
+		sendServerEvent({
+			event_name: 'Search',
+			event_id: evId,
+			search_string: q
+		});
 	});
+}
+
+function trackCompleteRegistration(method?: string) {
+	if (typeof window === 'undefined') return;
+	whenReady(() => {
+		const evId = generateEventId('reg');
+		const regMethod = method || 'phone_otp';
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq('track', 'CompleteRegistration', { content_name: regMethod, status: true }, { eventID: evId });
+		}
+		if (cfg.ttEnabled && window.ttq) {
+			window.ttq.track('CompleteRegistration', { content_name: regMethod });
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({ event: 'sign_up', method: regMethod });
+		}
+		sendServerEvent({
+			event_name: 'CompleteRegistration',
+			event_id: evId,
+			content_name: regMethod
+		});
+	});
+}
+
+function trackAddToWishlist(item: { id: string; name: string; price?: number; category?: string }) {
+	if (typeof window === 'undefined') return;
+	whenReady(() => {
+		const evId = generateEventId('wish');
+		const val = item.price ?? 0;
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq(
+				'track',
+				'AddToWishlist',
+				{
+					content_ids: [item.id],
+					content_name: item.name,
+					content_category: item.category || 'product',
+					value: val,
+					currency: 'BDT'
+				},
+				{ eventID: evId }
+			);
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({
+				event: 'add_to_wishlist',
+				ecommerce: {
+					currency: 'BDT',
+					value: val,
+					items: [{ item_id: item.id, item_name: item.name, price: val }]
+				}
+			});
+		}
+		sendServerEvent({
+			event_name: 'AddToWishlist',
+			event_id: evId,
+			content_ids: [item.id],
+			content_name: item.name,
+			value: val
+		});
+	});
+}
+
+function trackContact(channel: 'whatsapp' | 'call' | 'support' | 'messenger' | string) {
+	if (typeof window === 'undefined') return;
+	whenReady(() => {
+		const evId = generateEventId('contact');
+		if (cfg.fbEnabled && window.fbq) {
+			window.fbq('track', 'Contact', { content_name: channel }, { eventID: evId });
+		}
+		if (cfg.ecommerceDataLayer && window.dataLayer) {
+			window.dataLayer.push({ event: 'contact', channel });
+		}
+		sendServerEvent({
+			event_name: 'Contact',
+			event_id: evId,
+			content_name: channel
+		});
+	});
+}
+
+function getStatus() {
+	return {
+		initialized,
+		queueLength: eventQueue.length,
+		config: { ...cfg },
+		hasFbq: typeof window !== 'undefined' && Boolean(window.fbq),
+		hasTtq: typeof window !== 'undefined' && Boolean(window.ttq),
+		hasGtag: typeof window !== 'undefined' && Boolean(window.gtag)
+	};
 }
 
 export const pixel = {
@@ -604,5 +750,9 @@ export const pixel = {
 	trackAddToCart,
 	trackInitiateCheckout,
 	trackPurchase,
-	trackSearch
+	trackSearch,
+	trackCompleteRegistration,
+	trackAddToWishlist,
+	trackContact,
+	getStatus
 };

@@ -34,13 +34,13 @@ func (h *Handler) AdminManualBookRide(w http.ResponseWriter, r *http.Request) {
 		ForceOffline   bool    `json:"force_offline"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
-		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request | অবৈধ রিকোয়েস্ট"))
+		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request"))
 		return
 	}
 	req.PickupAddress, req.DropoffAddress = strings.TrimSpace(req.PickupAddress), strings.TrimSpace(req.DropoffAddress)
 	if req.PickupAddress == "" || req.DropoffAddress == "" {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "address_required",
-			"Pickup and drop-off addresses are required | পিকআপ ও গন্তব্যের ঠিকানা আবশ্যক"))
+			"Pickup and drop-off addresses are required"))
 		return
 	}
 	pay := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
@@ -49,13 +49,13 @@ func (h *Handler) AdminManualBookRide(w http.ResponseWriter, r *http.Request) {
 	}
 	if !dispatchBookRidePayments[pay] {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_payment_method",
-			"Payment method must be cash, wallet, bkash, nagad or card | পেমেন্ট মেথড cash, wallet, bkash, nagad বা card হতে হবে"))
+			"Payment method must be cash, wallet, bkash, nagad or card"))
 		return
 	}
 	// Phone is validated up front so a bad number is a cheap 400.
 	if _, _, ok := dispatchBookNormalizePhone(req.CustomerPhone); !ok {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_phone",
-			"Enter the passenger's valid mobile number (e.g. 01712345678) | যাত্রীর সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)"))
+			"Enter the passenger's valid mobile number (e.g. 01712345678)"))
 		return
 	}
 	est, be := h.dispatchBookComputeEstimate(ctx, dispatchBookEstimateInput{
@@ -94,7 +94,7 @@ func (h *Handler) AdminManualBookRide(w http.ResponseWriter, r *http.Request) {
 			}
 			if res.RowsAffected == 0 || bal.Balance < est.FarePaisa {
 				return dispatchBookErr(http.StatusBadRequest, "insufficient_wallet",
-					fmt.Sprintf("The passenger's wallet cannot cover the fare of BDT %d. Choose another payment method | যাত্রীর ওয়ালেটে ৳%d ভাড়ার মতো ব্যালেন্স নেই। অন্য পেমেন্ট মেথড বেছে নিন", est.FarePaisa/100, est.FarePaisa/100))
+					fmt.Sprintf("The passenger's wallet cannot cover the fare of BDT %d. Choose another payment method", est.FarePaisa/100))
 			}
 		}
 		var drvID *uuid.UUID
@@ -146,8 +146,8 @@ func (h *Handler) AdminManualBookRide(w http.ResponseWriter, r *http.Request) {
 	if drv != nil {
 		drvPtr = &drv.ID
 		h.sendDispatchNotification(ctx, drv.UserID, "ride_assigned",
-			"নতুন রাইড বুকিং অ্যাসাইন হয়েছে | New Ride Assigned",
-			fmt.Sprintf("পিকআপ: %s → গন্তব্য: %s | Pickup: %s → Drop-off: %s", req.PickupAddress, req.DropoffAddress, req.PickupAddress, req.DropoffAddress),
+			"New Ride Assigned",
+			fmt.Sprintf("Pickup: %s → Drop-off: %s", req.PickupAddress, req.DropoffAddress),
 			map[string]interface{}{"entity_type": "ride", "entity_id": id.String(), "pickup_address": req.PickupAddress, "dropoff_address": req.DropoffAddress})
 		h.syncDriverBusyStatus(ctx, drv.ID)
 	}
@@ -155,7 +155,7 @@ func (h *Handler) AdminManualBookRide(w http.ResponseWriter, r *http.Request) {
 		"ride_id": id, "vehicle_type": est.VehicleType, "driver_id": drvPtr, "total_fare": est.FarePaisa,
 		"customer_id": cust.ID, "customer_registered": cust.Registered, "force_offline": req.ForceOffline,
 	})
-	response.Success(w, http.StatusCreated, "Ride booked | রাইড বুকিং সফল হয়েছে", map[string]interface{}{
+	response.Success(w, http.StatusCreated, "Ride booked", map[string]interface{}{
 		"id":           id,
 		"status":       status,
 		"start_pin":    startPin,
@@ -178,7 +178,7 @@ func dispatchBookActiveRideErr(name string, existing uuid.UUID) *dispatchBookErr
 		name = "This passenger"
 	}
 	return dispatchBookErr(http.StatusConflict, "active_ride_exists",
-		fmt.Sprintf("%s already has an active ride. Complete or cancel it before booking another | %s-এর ইতিমধ্যে একটি সক্রিয় রাইড আছে। নতুন বুকিংয়ের আগে সেটি সম্পন্ন বা বাতিল করুন", name, name), extra)
+		fmt.Sprintf("%s already has an active ride. Complete or cancel it before booking another", name), extra)
 }
 
 func (h *Handler) AdminManualBookParcel(w http.ResponseWriter, r *http.Request) {
@@ -203,30 +203,30 @@ func (h *Handler) AdminManualBookParcel(w http.ResponseWriter, r *http.Request) 
 		ForceOffline   bool    `json:"force_offline"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
-		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request | অবৈধ রিকোয়েস্ট"))
+		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request"))
 		return
 	}
 	req.PickupAddress, req.DropoffAddress = strings.TrimSpace(req.PickupAddress), strings.TrimSpace(req.DropoffAddress)
 	if req.PickupAddress == "" || req.DropoffAddress == "" {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "address_required",
-			"Pickup and drop-off addresses are required | পিকআপ ও ড্রপ-অফ ঠিকানা আবশ্যক"))
+			"Pickup and drop-off addresses are required"))
 		return
 	}
 	req.ReceiverName = strings.TrimSpace(req.ReceiverName)
 	if req.ReceiverName == "" {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "receiver_required",
-			"Receiver name and phone are required | প্রাপকের নাম ও ফোন নম্বর আবশ্যক"))
+			"Receiver name and phone are required"))
 		return
 	}
 	receiverPhone, _, ok := dispatchBookNormalizePhone(req.ReceiverPhone)
 	if !ok {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_phone",
-			"Enter a valid receiver mobile number (e.g. 01712345678) | প্রাপকের সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)"))
+			"Enter a valid receiver mobile number (e.g. 01712345678)"))
 		return
 	}
 	if _, _, ok := dispatchBookNormalizePhone(req.SenderPhone); !ok {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_phone",
-			"Enter the sender's valid mobile number (e.g. 01712345678) | প্রেরকের সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)"))
+			"Enter the sender's valid mobile number (e.g. 01712345678)"))
 		return
 	}
 	if req.WeightKg <= 0 {
@@ -315,15 +315,15 @@ func (h *Handler) AdminManualBookParcel(w http.ResponseWriter, r *http.Request) 
 		drvPtr = &drv.ID
 		h.syncDriverBusyStatus(ctx, drv.ID)
 		h.sendDispatchNotification(ctx, drv.UserID, "parcel_assigned",
-			"নতুন পার্সেল বুকিং অ্যাসাইন হয়েছে | New Parcel Assigned",
-			fmt.Sprintf("পার্সেল %s: %s → %s | Parcel %s: %s → %s", code, req.PickupAddress, req.DropoffAddress, code, req.PickupAddress, req.DropoffAddress),
+			"New Parcel Assigned",
+			fmt.Sprintf("Parcel %s: %s → %s", code, req.PickupAddress, req.DropoffAddress),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": id.String(), "tracking_code": code})
 	}
 	h.writeAudit(r, "admin.dispatch.book_parcel", "parcel", id.String(), map[string]interface{}{
 		"parcel_id": id, "tracking_code": code, "driver_id": drvPtr, "delivery_fee": est.FarePaisa,
 		"customer_id": cust.ID, "customer_registered": cust.Registered, "force_offline": req.ForceOffline,
 	})
-	response.Success(w, http.StatusCreated, "Parcel booked | পার্সেল বুকিং সফল হয়েছে", map[string]interface{}{
+	response.Success(w, http.StatusCreated, "Parcel booked", map[string]interface{}{
 		"id":            id,
 		"tracking_code": code,
 		"status":        status,

@@ -70,8 +70,8 @@ func (h *RideEventHandler) HandleRideRequested(ctx context.Context, event events
 	pickupLng := ride.PickupLocation.Lng
 	nearbyDrivers := h.notifier.NearbyDriverUsers(ctx, pickupLat, pickupLng, 10, ride.RiderID)
 	if len(nearbyDrivers) > 0 {
-		title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
-		body := fmt.Sprintf("%s থেকে পিকআপ। | Pickup from %s.", pickupText, pickupText)
+		title := "New Ride Request!"
+		body := fmt.Sprintf("Pickup from %s.", pickupText, pickupText)
 		h.notifier.NotifyMany(ctx, nearbyDrivers, "RIDE", title, body, data)
 	}
 
@@ -79,8 +79,8 @@ func (h *RideEventHandler) HandleRideRequested(ctx context.Context, event events
 	if len(nearbyDrivers) == 0 {
 		offlineDrivers := h.notifier.NearbyOfflineDriverUsers(ctx, pickupLat, pickupLng, 5, ride.RiderID)
 		if len(offlineDrivers) > 0 {
-			title := "নতুন রাইড রিকোয়েস্ট! | New Ride Request!"
-			body := fmt.Sprintf("%s থেকে পিকআপ। আপনি অনলাইন নন, তবে কাছেই একটি রাইড আছে। | Pickup from %s. You're offline, but there's a ride nearby.", pickupText, pickupText)
+			title := "New Ride Request!"
+			body := fmt.Sprintf("Pickup from %s. You're offline, but there's a ride nearby.", pickupText, pickupText)
 			h.notifier.NotifyMany(ctx, offlineDrivers, "RIDE", title, body, data)
 		}
 	}
@@ -153,20 +153,20 @@ func (h *RideEventHandler) HandleRideStatusChanged(ctx context.Context, event ev
 func rideStatusNotificationText(status string) (string, string) {
 	switch status {
 	case models.RideStatusAccepted:
-		return "রাইড গৃহীত! | Ride Accepted!",
-			"একজন ড্রাইভার আপনার রাইড গ্রহণ করেছেন। তিনি আসছেন। | A driver has accepted your ride. They're on the way."
+		return "Ride Accepted!",
+			"A driver has accepted your ride. They're on the way."
 	case models.RideStatusDriverArriving:
-		return "ড্রাইভার আসছেন | Driver Arriving",
-			"আপনার ড্রাইভার পিকআপ পয়েন্টে এসে গেছেন। | Your driver has arrived at the pickup point."
+		return "Driver Arriving",
+			"Your driver has arrived at the pickup point."
 	case models.RideStatusInProgress:
-		return "যাত্রা শুরু | Ride Started",
-			"আপনার যাত্রা শুরু হয়েছে। শুভ যাত্রা! | Your ride has started. Have a safe trip!"
+		return "Ride Started",
+			"Your ride has started. Have a safe trip!"
 	case models.RideStatusCompleted:
-		return "যাত্রা সম্পন্ন | Ride Completed",
-			"আপনার যাত্রা সফলভাবে সম্পন্ন হয়েছে। ধন্যবাদ! | Your ride has been completed successfully. Thank you!"
+		return "Ride Completed",
+			"Your ride has been completed successfully. Thank you!"
 	case models.RideStatusCancelled:
-		return "রাইড বাতিল | Ride Cancelled",
-			"আপনার রাইড বাতিল করা হয়েছে। | Your ride has been cancelled."
+		return "Ride Cancelled",
+			"Your ride has been cancelled."
 	default:
 		return "", ""
 	}
@@ -175,11 +175,11 @@ func rideStatusNotificationText(status string) (string, string) {
 func rideStatusDriverText(status string) (string, string) {
 	switch status {
 	case models.RideStatusCancelled:
-		return "রাইড বাতিল হয়েছে | Ride Cancelled",
-			"যাত্রী রাইড বাতিল করেছেন। | The rider has cancelled the ride."
+		return "Ride Cancelled",
+			"The rider has cancelled the ride."
 	case models.RideStatusCompleted:
-		return "যাত্রা সম্পন্ন | Trip Completed",
-			"যাত্রা সফলভাবে শেষ হয়েছে। | The trip has been completed successfully."
+		return "Trip Completed",
+			"The trip has been completed successfully."
 	default:
 		return "", ""
 	}

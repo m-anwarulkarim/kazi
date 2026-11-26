@@ -2,7 +2,29 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { ShieldCheck, AlertTriangle, Eye, Flame, Activity } from 'lucide-svelte';
 
-	let { isBn, statusFilter = $bindable(), highRiskOnly = $bindable(), totalCount, openCount, investigatingCount, resolvedCount, highRiskCount, resetFilters } = $props();
+	let {
+		isBn,
+		statusFilter = $bindable(),
+		highRiskOnly = $bindable(),
+		totalCount,
+		openCount,
+		investigatingCount,
+		resolvedCount,
+		highRiskCount,
+		lossPrevented = 0,
+		resetFilters
+	}: {
+		isBn: boolean;
+		statusFilter: string;
+		highRiskOnly: boolean;
+		totalCount: number;
+		openCount: number;
+		investigatingCount: number;
+		resolvedCount: number;
+		highRiskCount: number;
+		lossPrevented?: number;
+		resetFilters: () => void;
+	} = $props();
 </script>
 
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -117,5 +139,10 @@
 				{isBn ? `সমাধানকৃত: ${resolvedCount}` : `Resolved: ${resolvedCount}`}
 			</span>
 		</div>
+		{#if lossPrevented > 0}
+			<div class="mt-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg px-2 py-0.5 inline-block">
+				{isBn ? `৳${lossPrevented.toLocaleString()} ক্ষতি প্রতিরোধ` : `৳${lossPrevented.toLocaleString()} saved`}
+			</div>
+		{/if}
 	</button>
 </div>

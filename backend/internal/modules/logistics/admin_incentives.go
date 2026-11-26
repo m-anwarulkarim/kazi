@@ -226,15 +226,15 @@ func (h *LogisticsHandler) AdminCreateIncentive(w http.ResponseWriter, r *http.R
 	}
 
 	if strings.TrimSpace(req.Name) == "" {
-		response.Error(w, http.StatusBadRequest, "Incentive name is required | ইনসেন্টিভের নাম আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Incentive name is required")
 		return
 	}
 	if req.TargetValue <= 0 {
-		response.Error(w, http.StatusBadRequest, "Target value must be greater than 0 | লক্ষ্যমাত্রা ০ এর বেশি হতে হবে")
+		response.Error(w, http.StatusBadRequest, "Target value must be greater than 0")
 		return
 	}
 	if req.BonusAmount <= 0 {
-		response.Error(w, http.StatusBadRequest, "Bonus amount must be greater than 0 | বোনাসের পরিমাণ ০ এর বেশি হতে হবে")
+		response.Error(w, http.StatusBadRequest, "Bonus amount must be greater than 0")
 		return
 	}
 
@@ -248,7 +248,7 @@ func (h *LogisticsHandler) AdminCreateIncentive(w http.ResponseWriter, r *http.R
 		models.IncentiveZoneBonus:      true,
 	}
 	if !validTypes[req.IncentiveType] {
-		response.Error(w, http.StatusBadRequest, "Invalid incentive type | সঠিক ইনসেন্টিভের ধরন নির্বাচন করুন")
+		response.Error(w, http.StatusBadRequest, "Invalid incentive type")
 		return
 	}
 
@@ -297,7 +297,7 @@ func (h *LogisticsHandler) AdminCreateIncentive(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Incentive rule created successfully | নতুন ইনসেন্টিভ সফলভাবে তৈরি হয়েছে", rule)
+	response.Success(w, http.StatusCreated, "Incentive rule created successfully", rule)
 }
 
 // AdminUpdateIncentive updates an existing rule.
@@ -374,7 +374,7 @@ func (h *LogisticsHandler) AdminUpdateIncentive(w http.ResponseWriter, r *http.R
 	}
 
 	_ = db.First(&rule, "id = ?", id)
-	response.Success(w, http.StatusOK, "Incentive rule updated successfully | ইনসেন্টিভ তথ্য সফলভাবে আপডেট হয়েছে", rule)
+	response.Success(w, http.StatusOK, "Incentive rule updated successfully", rule)
 }
 
 // AdminToggleIncentive switches is_active status between true and false.
@@ -399,9 +399,9 @@ func (h *LogisticsHandler) AdminToggleIncentive(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	msg := "Incentive activated | ইনসেন্টিভ সক্রিয় করা হয়েছে"
+	msg := "Incentive activated"
 	if !newStatus {
-		msg = "Incentive paused | ইনসেন্টিভ স্থগিত করা হয়েছে"
+		msg = "Incentive paused"
 	}
 	response.Success(w, http.StatusOK, msg, map[string]interface{}{
 		"id":        rule.ID,
@@ -424,7 +424,7 @@ func (h *LogisticsHandler) AdminDeleteIncentive(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Incentive rule deleted successfully | ইনসেন্টিভ রুল সফলভাবে মুছে ফেলা হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Incentive rule deleted successfully", nil)
 }
 
 // AdminGetIncentiveParticipants lists riders pursuing or having completed this challenge.

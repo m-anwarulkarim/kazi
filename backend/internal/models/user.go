@@ -14,6 +14,7 @@ type User struct {
 	FullName      string     `gorm:"size:100;not null" json:"full_name"`
 	AvatarURL     *string    `gorm:"size:500" json:"avatar_url,omitempty"`
 	Locale        string     `gorm:"size:10;default:'en'" json:"locale"`
+	CountryCode   string     `gorm:"size:2;default:'BD'" json:"country_code"`
 	Currency      string     `gorm:"size:3;default:'BDT'" json:"currency"`
 	Timezone      string     `gorm:"size:50;default:'Asia/Dhaka'" json:"timezone"`
 	Role          string     `gorm:"size:20;not null" json:"role"`

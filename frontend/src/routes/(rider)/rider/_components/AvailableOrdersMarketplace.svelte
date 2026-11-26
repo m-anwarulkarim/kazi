@@ -1,10 +1,14 @@
 <script lang="ts">
-  import { ArrowRight, ChevronDown, ChevronUp, Loader2, MapPin, Package, Search, UtensilsCrossed } from "lucide-svelte";
+  import { onMount, onDestroy } from "svelte";
+  import { ArrowRight, ChevronDown, ChevronUp, Loader2, MapPin, Package, Search, UtensilsCrossed, Handshake, Radio, ShieldAlert, Sparkles, Phone, AlertTriangle } from "lucide-svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { formatNumber, formatPrice, i18n, t } from "$lib/i18n/index.svelte.js";
+  import { api } from "$lib/api";
+  import { notificationSound } from "$lib/utils/notification-sound";
   import type { Order, EarningsSummary } from "../_lib/types";
   import { jobEta } from "../_lib/rider-format";
+  import AcceptHandoverModal from "./AcceptHandoverModal.svelte";
 
   interface Props {
     acceptOrder: (...args: any[]) => any;
@@ -39,6 +43,49 @@
     nearbyShortCount,
     parcelCounts,
   }: Props = $props();
+
+  let activeRescueHandovers = $state<any[]>([]);
+  let showAcceptModal = $state(false);
+  let initialAcceptPin = $state("");
+  let initialAcceptHandoverId = $state("");
+  let acceptCoords = $state<{ lat: number; lng: number } | null>(null);
+  let rescueTimer: ReturnType<typeof setInterval> | null = null;
+  let previousRescueCount = 0;
+
+  async function loadRescues() {
+    if (!isOnline) {
+      activeRescueHandovers = [];
+      previousRescueCount = 0;
+      return;
+    }
+    try {
+      const res = await api.get<any[]>("/logistics/drivers/emergency/rescues/available");
+      if (res.success && Array.isArray(res.data)) {
+        if (res.data.length > previousRescueCount) {
+          notificationSound.playUrgentAlert();
+          if (typeof navigator !== "undefined" && navigator.vibrate) {
+            navigator.vibrate([300, 150, 300]);
+          }
+        }
+        previousRescueCount = res.data.length;
+        activeRescueHandovers = res.data;
+      } else {
+        previousRescueCount = 0;
+        activeRescueHandovers = [];
+      }
+    } catch {
+      activeRescueHandovers = [];
+    }
+  }
+
+  onMount(() => {
+    loadRescues();
+    rescueTimer = setInterval(loadRescues, 12000);
+  });
+
+  onDestroy(() => {
+    if (rescueTimer) clearInterval(rescueTimer);
+  });
 </script>
 
 	<!-- ═══════════════════════════════════════════════════════════════ -->
@@ -46,6 +93,80 @@
 	<!-- ═══════════════════════════════════════════════════════════════ -->
 	{#if isOnline}
 		<div class="space-y-4">
+			<!-- 🚨 Emergency Colleague Rescue Banner -->
+			{#if activeRescueHandovers.length > 0}
+				<div class="p-4 rounded-2xl bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-400 dark:border-rose-600 space-y-3 shadow-md animate-in fade-in duration-200">
+					<div class="flex items-center justify-between gap-3">
+						<div class="flex items-center gap-3">
+							<div class="w-10 h-10 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 animate-pulse">
+								<ShieldAlert class="w-5 h-5" />
+							</div>
+							<div>
+								<div class="flex items-center gap-2">
+									<h3 class="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 uppercase tracking-wider">
+										{i18n.isBangla ? '🚨 সহকর্মী জরুরি উদ্ধার (Emergency Rescue)' : '🚨 Emergency Colleague Rescue'}
+									</h3>
+									<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-black animate-pulse">
+										{activeRescueHandovers.length} {i18n.isBangla ? 'টি রিকোয়েস্ট' : 'Nearby'}
+									</span>
+								</div>
+								<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+									{i18n.isBangla ? 'সহকর্মী অসুস্থ বা সমস্যায় পড়েছেন। অর্ডারটি গ্রহণ করে সহায়তা করুন (+৳২০ রেসকিউ বোনাস পাবেন)' : 'A colleague is unwell or had an accident. Adopt order to assist (+৳20 Rescue Bonus)'}
+								</p>
+							</div>
+						</div>
+					</div>
+
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+						{#each activeRescueHandovers as rescue}
+							<div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 shadow-xs flex flex-col justify-between gap-2.5">
+								<div class="space-y-1.5">
+									<div class="flex items-center justify-between gap-2">
+										<Badge class="bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 text-[10px] font-black uppercase">
+											# {rescue.order_number}
+										</Badge>
+										<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
+											<Sparkles class="w-3 h-3" />
+											<span>{i18n.isBangla ? "+৳২০ রেসকিউ বোনাস" : "+৳20 Rescue Bonus"}</span>
+										</span>
+									</div>
+									<div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+										<span>{rescue.from_driver_name}</span>
+										{#if rescue.from_driver_phone}
+											<a href={`tel:${rescue.from_driver_phone}`} class="text-[11px] text-indigo-600 hover:underline flex items-center gap-0.5">
+												<Phone class="w-2.5 h-2.5" /> {rescue.from_driver_phone}
+											</a>
+										{/if}
+									</div>
+									<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+										<MapPin class="w-3 h-3 text-rose-500 shrink-0" />
+										<span class="truncate">{rescue.merchant_name} ➔ {rescue.customer_address}</span>
+									</div>
+									<div class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+										{i18n.isBangla
+											? `দূরত্ব: প্রায় ${rescue.distance_km} কিমি | কারণ: ${rescue.reason === 'sudden_illness' ? 'অসুস্থতা' : rescue.reason === 'accident' ? 'দুর্ঘটনা' : rescue.reason === 'vehicle_breakdown' ? 'যানবাহন বিকল' : rescue.reason}`
+											: `Distance: ~${rescue.distance_km} km | Reason: ${rescue.reason === 'sudden_illness' ? 'Sudden Illness' : rescue.reason === 'accident' ? 'Accident' : rescue.reason === 'vehicle_breakdown' ? 'Vehicle Breakdown' : rescue.reason}`}
+									</div>
+								</div>
+								<Button
+									size="sm"
+									class="w-full h-9 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs gap-1.5 shadow-xs cursor-pointer"
+									onclick={() => {
+										initialAcceptHandoverId = rescue.handover_id;
+										initialAcceptPin = "";
+										acceptCoords = (rescue.latitude && rescue.longitude) ? { lat: rescue.latitude, lng: rescue.longitude } : null;
+										showAcceptModal = true;
+									}}
+								>
+									<Handshake class="w-3.5 h-3.5" />
+									<span>{i18n.isBangla ? 'অর্ডারটি গ্রহণ করুন' : 'Accept Handover'}</span>
+								</Button>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
 			<!-- Available Parcels Notice Banner when on Food Tab -->
 			{#if parcelCounts.available > 0}
 				<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 shadow-xs">
@@ -88,6 +209,21 @@
 				</div>
 
 				<div class="flex items-center gap-2 flex-wrap">
+					<!-- Accept Handover Button -->
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => {
+							initialAcceptPin = "";
+							initialAcceptHandoverId = "";
+							showAcceptModal = true;
+						}}
+						class="h-8.5 px-3 rounded-xl border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold gap-1.5 shadow-2xs hover:bg-emerald-100 transition-colors cursor-pointer"
+					>
+						<Handshake class="w-3.5 h-3.5 text-emerald-600" />
+						<span>{i18n.isBangla ? 'সহকর্মীর অর্ডার নিন' : 'Take Handover'}</span>
+					</Button>
+
 					<!-- Search Box -->
 					<div class="relative w-full sm:w-56">
 						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -356,3 +492,16 @@
 			{/if}
 		</div>
 	{/if}
+
+	<!-- Accept Handover Modal -->
+	<AcceptHandoverModal
+		isOpen={showAcceptModal}
+		initialPin={initialAcceptPin}
+		initialHandoverId={initialAcceptHandoverId}
+		initialCoords={acceptCoords}
+		onClose={() => (showAcceptModal = false)}
+		onSuccess={() => {
+			loadRescues();
+			window.location.reload();
+		}}
+	/>

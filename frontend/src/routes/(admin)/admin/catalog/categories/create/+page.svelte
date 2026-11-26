@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -58,7 +58,7 @@
 				}
 			}
 		} catch {
-			toast.error('স্টোর তথ্য লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_9e3376f7'));
 		} finally {
 			loading = false;
 		}
@@ -66,11 +66,11 @@
 
 	async function submitCategory(addAnother: boolean) {
 		if (!name.trim()) {
-			toast.error('অনুগ্রহ করে ক্যাটাগরির ইংরেজি নাম লিখুন');
+			toast.error(t('p4_toast_c484690d'));
 			return;
 		}
 		if (!merchantId) {
-			toast.error('অনুগ্রহ করে রেস্তোরাঁ বা স্টোর নির্বাচন করুন');
+			toast.error(t('p4_toast_14fedb1c'));
 			return;
 		}
 
@@ -99,14 +99,14 @@
 					const nameEl = document.getElementById('category-name');
 					nameEl?.focus();
 				} else {
-					toast.success('নতুন ক্যাটাগরি সফলভাবে তৈরি করা হয়েছে!');
+					toast.success(t('p4_toast_ca774842'));
 					goto('/admin/catalog/categories');
 				}
 			} else {
 				toast.error(res.error || 'ক্যাটাগরি তৈরি ব্যর্থ হয়েছে');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_27456b22'));
 		} finally {
 			saving = false;
 			savingMode = null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Zap } from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
@@ -87,7 +88,7 @@
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#07110C] text-slate-800 dark:text-slate-100 pb-16">
 	<!-- Top Sticky Header -->
-	<div class="sticky top-0 z-30 bg-white/90 dark:bg-[#081811]/90 backdrop-blur-md border-b border-emerald-950/10 dark:border-emerald-500/15 shadow-sm">
+	<div class="sticky top-14 sm:top-16 z-20 bg-white/90 dark:bg-[#081811]/90 backdrop-blur-md border-b border-emerald-950/10 dark:border-emerald-500/15 shadow-sm">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
 				<a href="/" class="text-xs text-slate-500 hover:text-emerald-500 flex items-center gap-1 font-medium">
@@ -96,7 +97,7 @@
 				<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
 				<div class="flex items-center gap-2">
 					<div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-black text-lg">
-						⚡
+						<Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
 					</div>
 					<h1 class="text-base sm:text-lg font-black tracking-tight leading-none">
 						<span class="bg-gradient-to-r from-emerald-500 via-teal-400 to-green-500 bg-clip-text text-transparent">

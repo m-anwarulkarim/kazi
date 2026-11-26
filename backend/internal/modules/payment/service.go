@@ -24,6 +24,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// RiderCashDepositConfirmer is the minimal surface paymentService needs from logistics to confirm
+// an instant gateway cash deposit — kept narrow (rather than importing the full logistics
+// package) to avoid an import cycle and match the loyalty.LoyaltyEarner/referral.ReferralApplier
+// narrow-interface pattern already used elsewhere in this codebase.
+type RiderCashDepositConfirmer interface {
+	ConfirmCashDepositPayment(ctx context.Context, paymentRef string, paidAmount int64, gatewayTxnID, confirmedBy string) (bool, error)
+}
+
 type ExecuteBKashResult struct {
 	PaymentID     string
 	TrxID         string
@@ -52,6 +60,7 @@ type PaymentService interface {
 	SetBKashClient(cli bkash.Client)
 	SetSSLClient(cli sslcommerz.Client)
 	SetWalletService(ws wallet.WalletService)
+	SetRiderCashDepositService(rc RiderCashDepositConfirmer)
 	GetRiderCashLimit(ctx context.Context, riderID uuid.UUID) (*RiderCashLimit, error)
 	RecordRiderCashDeposit(ctx context.Context, riderID uuid.UUID, amount float64) error
 	GetSubscriptionPlans(ctx context.Context) ([]PlanInfoResponse, error)
@@ -75,6 +84,8 @@ type paymentService struct {
 	sslClient    sslcommerz.Client
 	bkashClient  bkash.Client
 	wallet       wallet.WalletService
+	riderCash    RiderCashDepositConfirmer
+	stripeCfg    *stripeConfig
 }
 
 func (s *paymentService) SetBKashClient(cli bkash.Client) {
@@ -100,6 +111,10 @@ func (s *paymentService) autoAcceptPaidOrder(ctx context.Context, orderID uuid.U
 
 func (s *paymentService) SetWalletService(ws wallet.WalletService) {
 	s.wallet = ws
+}
+
+func (s *paymentService) SetRiderCashDepositService(rc RiderCashDepositConfirmer) {
+	s.riderCash = rc
 }
 
 func NewPaymentService(repo PaymentRepository, db *gorm.DB, producer *events.Producer) PaymentService {
@@ -281,6 +296,25 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 			Amount:        paidAmount,
 			InvoiceNumber: invoiceNum,
 			IsTopup:       true,
+		}, nil
+	}
+
+	// 1b. Rider instant cash-deposit payment (clears COD cash-in-hand debt).
+	isCashDeposit := strings.HasPrefix(invoiceNum, "CASHDEP-")
+	if isCashDeposit {
+		if s.riderCash != nil && invoiceNum != "" {
+			amountPaisa := int64(math.Round(paidAmount * 100))
+			if amountPaisa == 0 && hasLog {
+				amountPaisa = gatewayLog.Amount
+			}
+			_, _ = s.riderCash.ConfirmCashDepositPayment(ctx, invoiceNum, amountPaisa, trxID, "bkash-gateway")
+		}
+		return &ExecuteBKashResult{
+			PaymentID:     paymentID,
+			TrxID:         trxID,
+			Amount:        paidAmount,
+			InvoiceNumber: invoiceNum,
+			IsTopup:       false,
 		}, nil
 	}
 
@@ -652,6 +686,23 @@ func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, b
 		}, nil
 	}
 
+	// Rider instant cash-deposit payment (clears COD cash-in-hand debt).
+	isCashDeposit := strings.HasPrefix(tranID, "KZ-CASHDEP-") || strings.HasPrefix(valueA, "CASHDEP-")
+	if isCashDeposit {
+		if s.riderCash != nil && valueA != "" {
+			_, _ = s.riderCash.ConfirmCashDepositPayment(ctx, valueA, gatewayLog.Amount, finalTrxID, "sslcommerz-gateway")
+		}
+		return &ExecuteSSLResult{
+			TranID:     tranID,
+			ValID:      valID,
+			BankTranID: finalTrxID,
+			Amount:     paidAmount,
+			CardType:   cardType,
+			IsTopup:    false,
+			PaymentRef: valueA,
+		}, nil
+	}
+
 	// Otherwise Order / Ride
 	if gatewayLog.OrderID != uuid.Nil {
 		_ = s.db.WithContext(ctx).Model(&models.Order{}).
@@ -707,10 +758,10 @@ func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, b
 }
 
 var (
-	ErrAmountMismatch       = errors.New("পরিমাণ অর্ডারের মোট মূল্যের সাথে মেলেনি | Amount does not match the order total")
-	ErrGatewayNotConfigured = errors.New("পেমেন্ট গেটওয়ে কনফিগার করা নেই | Payment gateway is not configured")
-	ErrPayableNotFound      = errors.New("অর্ডার বা রাইড পাওয়া যায়নি | Order or ride not found")
-	ErrAlreadyPaid          = errors.New("এই অর্ডারের পেমেন্ট ইতিমধ্যে সম্পন্ন | This order is already paid")
+	ErrAmountMismatch       = errors.New("Amount does not match the order total")
+	ErrGatewayNotConfigured = errors.New("Payment gateway is not configured")
+	ErrPayableNotFound      = errors.New("Order or ride not found")
+	ErrAlreadyPaid          = errors.New("This order is already paid")
 )
 
 // resolvePayable returns the server-side amount (paisa) the caller must pay. The

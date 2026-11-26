@@ -13,16 +13,32 @@ export interface CartItem {
 	price: number;
 	quantity: number;
 	addons: CartAddon[];
+	restaurantId?: string;
+	restaurantName?: string;
 }
+
+export interface StoreBasket {
+	restaurantId: string;
+	restaurantName: string;
+	items: CartItem[];
+}
+
+export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'curbside';
 
 class CartStore {
 	restaurantId = $state<string | null>(null);
 	restaurantName = $state<string>('');
 	items = $state<CartItem[]>([]);
+	baskets = $state<Record<string, StoreBasket>>({});
 	deliveryFee = $state<number>(30);
 	platformFee = $state<number>(5);
 	discountAmount = $state<number>(0);
 	couponCode = $state<string>('');
+
+	// Dine-in QR & Curbside pickup metadata
+	orderMode = $state<OrderMode>('delivery');
+	tableNumber = $state<string>('');
+	curbsideVehicle = $state<string>('');
 
 	constructor() {
 		if (typeof window !== 'undefined') {
@@ -30,18 +46,48 @@ class CartStore {
 			if (saved) {
 				try {
 					const data = JSON.parse(saved);
-					this.restaurantId = data.restaurantId;
-					this.restaurantName = data.restaurantName;
+					this.restaurantId = data.restaurantId ?? null;
+					this.restaurantName = data.restaurantName ?? '';
 					this.items = data.items || [];
+					this.baskets = data.baskets || {};
+					// Migrate legacy single-shop cart cleanly into baskets map
+					if (Object.keys(this.baskets).length === 0 && this.restaurantId && this.items.length > 0) {
+						this.baskets = {
+							[this.restaurantId]: {
+								restaurantId: this.restaurantId,
+								restaurantName: this.restaurantName,
+								items: this.items
+							}
+						};
+					}
 					this.deliveryFee = data.deliveryFee ?? 30;
 					this.platformFee = data.platformFee ?? 5;
 					this.discountAmount = data.discountAmount ?? 0;
 					this.couponCode = data.couponCode || '';
+					this.orderMode = data.orderMode || 'delivery';
+					this.tableNumber = data.tableNumber || '';
+					this.curbsideVehicle = data.curbsideVehicle || '';
 				} catch (e) {
 					console.error('Failed to parse saved cart', e);
 				}
 			}
 		}
+	}
+
+	private syncLegacyFromBaskets() {
+		const keys = Object.keys(this.baskets);
+		if (keys.length === 0) {
+			this.restaurantId = null;
+			this.restaurantName = '';
+			this.items = [];
+			this.discountAmount = 0;
+			this.couponCode = '';
+			return;
+		}
+		const first = this.baskets[keys[0]];
+		this.restaurantId = first.restaurantId;
+		this.restaurantName = keys.length === 1 ? first.restaurantName : `${first.restaurantName} + ${keys.length - 1}টি শপ`;
+		this.items = keys.flatMap((k) => this.baskets[k].items);
 	}
 
 	private persist() {
@@ -52,13 +98,25 @@ class CartStore {
 					restaurantId: this.restaurantId,
 					restaurantName: this.restaurantName,
 					items: this.items,
+					baskets: this.baskets,
 					deliveryFee: this.deliveryFee,
 					platformFee: this.platformFee,
 					discountAmount: this.discountAmount,
-					couponCode: this.couponCode
+					couponCode: this.couponCode,
+					orderMode: this.orderMode,
+					tableNumber: this.tableNumber,
+					curbsideVehicle: this.curbsideVehicle
 				})
 			);
 		}
+	}
+
+	get basketsList(): StoreBasket[] {
+		return Object.values(this.baskets);
+	}
+
+	get isMultiMerchant(): boolean {
+		return Object.keys(this.baskets).length > 1;
 	}
 
 	get itemsTotal(): number {
@@ -69,12 +127,20 @@ class CartStore {
 	}
 
 	get grandTotal(): number {
-		const total = this.itemsTotal + this.deliveryFee + this.platformFee - this.discountAmount;
+		const del = this.orderMode === 'delivery' ? this.deliveryFee * Math.max(1, this.basketsList.length) : 0;
+		const total = this.itemsTotal + del + this.platformFee - this.discountAmount;
 		return total > 0 ? total : 0;
 	}
 
 	get totalCount(): number {
 		return this.items.reduce((sum, item) => sum + item.quantity, 0);
+	}
+
+	setServiceMode(mode: OrderMode, table = '', vehicle = '') {
+		this.orderMode = mode;
+		if (table) this.tableNumber = table;
+		if (vehicle) this.curbsideVehicle = vehicle;
+		this.persist();
 	}
 
 	addItem(
@@ -84,39 +150,38 @@ class CartStore {
 		quantity: number = 1,
 		addons: CartAddon[] = []
 	): boolean {
-		// If adding from a different restaurant, reset cart
-		if (this.restaurantId !== null && this.restaurantId !== restId && this.items.length > 0) {
-			const confirmReset = confirm(
-				`আপনার কার্টে ইতিমধ্যে "${this.restaurantName}"-এর আইটেম আছে। কার্ট খালি করে নতুন রেস্তোরাঁ থেকে অর্ডার করতে চান?`
-			);
-			if (!confirmReset) return false;
-			this.clear();
+		if (!this.baskets[restId]) {
+			this.baskets[restId] = {
+				restaurantId: restId,
+				restaurantName: restName,
+				items: []
+			};
 		}
 
-		this.restaurantId = restId;
-		this.restaurantName = restName;
-
-		// Create unique key based on item id and sorted addons
 		const addonKey = addons
 			.map((a) => a.id)
 			.sort()
 			.join('-');
-		const cartItemId = `${item.id}_${addonKey}`;
+		const cartItemId = `${restId}::${item.id}_${addonKey}`;
 
-		const existing = this.items.find((i) => i.id === cartItemId);
+		const basket = this.baskets[restId];
+		const existing = basket.items.find((i) => i.id === cartItemId);
 		if (existing) {
 			existing.quantity += quantity;
 		} else {
-			this.items.push({
+			basket.items.push({
 				id: cartItemId,
 				menuItemId: item.id,
 				name: item.name,
 				price: item.price,
 				quantity,
-				addons
+				addons,
+				restaurantId: restId,
+				restaurantName: restName
 			});
 		}
 
+		this.syncLegacyFromBaskets();
 		this.persist();
 		pixel.trackAddToCart({
 			id: item.id,
@@ -129,30 +194,39 @@ class CartStore {
 	}
 
 	updateQuantity(cartItemId: string, delta: number) {
-		const idx = this.items.findIndex((i) => i.id === cartItemId);
-		if (idx > -1) {
-			this.items[idx].quantity += delta;
-			if (this.items[idx].quantity <= 0) {
-				this.items.splice(idx, 1);
+		for (const key of Object.keys(this.baskets)) {
+			const basket = this.baskets[key];
+			const idx = basket.items.findIndex((i) => i.id === cartItemId);
+			if (idx > -1) {
+				basket.items[idx].quantity += delta;
+				if (basket.items[idx].quantity <= 0) {
+					basket.items.splice(idx, 1);
+				}
+				if (basket.items.length === 0) {
+					delete this.baskets[key];
+				}
+				break;
 			}
 		}
-		if (this.items.length === 0) {
-			this.restaurantId = null;
-			this.restaurantName = '';
-			this.discountAmount = 0;
-			this.couponCode = '';
-		}
+		this.syncLegacyFromBaskets();
 		this.persist();
 	}
 
 	removeItem(cartItemId: string) {
-		this.items = this.items.filter((i) => i.id !== cartItemId);
-		if (this.items.length === 0) {
-			this.restaurantId = null;
-			this.restaurantName = '';
-			this.discountAmount = 0;
-			this.couponCode = '';
+		for (const key of Object.keys(this.baskets)) {
+			const basket = this.baskets[key];
+			basket.items = basket.items.filter((i) => i.id !== cartItemId);
+			if (basket.items.length === 0) {
+				delete this.baskets[key];
+			}
 		}
+		this.syncLegacyFromBaskets();
+		this.persist();
+	}
+
+	removeStoreBasket(restId: string) {
+		delete this.baskets[restId];
+		this.syncLegacyFromBaskets();
 		this.persist();
 	}
 
@@ -172,8 +246,12 @@ class CartStore {
 		this.restaurantId = null;
 		this.restaurantName = '';
 		this.items = [];
+		this.baskets = {};
 		this.discountAmount = 0;
 		this.couponCode = '';
+		this.orderMode = 'delivery';
+		this.tableNumber = '';
+		this.curbsideVehicle = '';
 		this.persist();
 	}
 }

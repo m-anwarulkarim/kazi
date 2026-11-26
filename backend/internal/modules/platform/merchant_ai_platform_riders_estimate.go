@@ -50,7 +50,7 @@ func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) 
 		pickupLat, pickupLng = *shop.Lat, *shop.Lng
 	} else {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে পিকআপ লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
+			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে Pickup লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
 		return
 	}
 	if !merchantFixHasPoint(req.DropoffLat, req.DropoffLng) {
@@ -71,7 +71,7 @@ func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Delivery fee estimate | আনুমানিক ডেলিভারি ফি", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Delivery fee estimate", map[string]interface{}{
 		"delivery_fee":     est.FarePaisa,
 		"delivery_fee_bdt": est.FareBDT,
 		"distance_km":      est.DistanceKm,

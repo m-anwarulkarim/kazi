@@ -64,6 +64,7 @@ type Ad struct {
 	CarouselCards JSON       `gorm:"type:jsonb" json:"carousel_cards,omitempty"`
 	CTAText       *string    `gorm:"size:50" json:"cta_text,omitempty"`
 	CTALink       *string    `gorm:"type:text" json:"cta_link,omitempty"`
+	StylePreset   *string    `gorm:"size:64" json:"style_preset,omitempty"`
 	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt     time.Time  `gorm:"default:now()" json:"updated_at"`
 }

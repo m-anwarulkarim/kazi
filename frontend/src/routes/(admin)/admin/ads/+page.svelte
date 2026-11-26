@@ -6,8 +6,11 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
+		AlertTriangle,
+		Loader2,
 		Megaphone,
 		Plus,
 		Layers,
@@ -203,36 +206,37 @@
 		}
 	}
 
-	async function deleteCampaign(id: string) {
-		if (!confirm(t('are_you_sure_you_want_to_delete_this_campaign'))) return;
-		try {
-			await api.delete(`/admin/ads/campaigns/${id}`);
-			campaigns = campaigns.filter((c) => c.id !== id);
-			toast.success(t('campaign_deleted'));
-		} catch (err: any) {
-			toast.error(err.message || 'Error deleting');
-		}
+	let deleteTarget = $state<{ kind: 'campaign' | 'ad_set' | 'ad'; id: string; name: string } | null>(null);
+	let deleting = $state(false);
+
+	function requestDelete(kind: 'campaign' | 'ad_set' | 'ad', id: string, name: string) {
+		deleteTarget = { kind, id, name };
 	}
 
-	async function deleteAdSet(id: string) {
-		if (!confirm(t('are_you_sure_you_want_to_delete_this_ad_set'))) return;
+	async function confirmDelete() {
+		if (!deleteTarget) return;
+		const { kind, id } = deleteTarget;
+		deleting = true;
 		try {
-			await api.delete(`/admin/ads/ad-sets/${id}`);
-			adSets = adSets.filter((s) => s.id !== id);
-			toast.success(t('ad_set_deleted'));
+			if (kind === 'campaign') {
+				await api.delete(`/admin/ads/campaigns/${id}`);
+				campaigns = campaigns.filter((c) => c.id !== id);
+				toast.success(t('campaign_deleted'));
+			} else if (kind === 'ad_set') {
+				await api.delete(`/admin/ads/ad-sets/${id}`);
+				adSets = adSets.filter((s) => s.id !== id);
+				toast.success(t('ad_set_deleted'));
+			} else {
+				await api.delete(`/admin/ads/creatives/${id}`);
+				ads = ads.filter((a) => a.id !== id);
+				toast.success(t('ad_deleted'));
+			}
+			deleteTarget = null;
+			loadAll();
 		} catch (err: any) {
-			toast.error(err.message || 'Error deleting');
-		}
-	}
-
-	async function deleteAd(id: string) {
-		if (!confirm(t('are_you_sure_you_want_to_delete_this_ad'))) return;
-		try {
-			await api.delete(`/admin/ads/creatives/${id}`);
-			ads = ads.filter((a) => a.id !== id);
-			toast.success(t('ad_deleted'));
-		} catch (err: any) {
-			toast.error(err.message || 'Error deleting');
+			toast.error(err?.message || (isBn ? 'ডিলিট করা যায়নি' : 'Failed to delete'));
+		} finally {
+			deleting = false;
 		}
 	}
 
@@ -551,9 +555,16 @@
 												>
 													<Pencil class="w-3.5 h-3.5" />
 												</a>
+												<a
+													href={c.ad_sets_count > 0 ? `/admin/ads/campaigns/${c.id}` : `/admin/ads/ad-sets/create?campaign_id=${c.id}`}
+													class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold transition-colors"
+													title={c.ad_sets_count > 0 ? (isBn ? 'অ্যাড সেটগুলো দেখুন/এডিট করুন' : 'View/Edit Ad Sets') : t('add_ad_set')}
+												>
+													{c.ad_sets_count > 0 ? `Sets (${c.ad_sets_count})` : '+ Set'}
+												</a>
 												<button
 													type="button"
-													onclick={() => deleteCampaign(c.id)}
+													onclick={() => requestDelete('campaign', c.id, c.name)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
 													title={t('delete')}
 												>
@@ -681,9 +692,16 @@
 												>
 													<Pencil class="w-3.5 h-3.5" />
 												</a>
+												<a
+													href="/admin/ads/ad-sets/{s.id}"
+													class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold transition-colors"
+													title={isBn ? 'এই অ্যাড সেটের ক্রিয়েটিভ দেখুন/যোগ করুন' : 'View or Add Creatives'}
+												>
+													{s.ads_count > 0 ? `Ads (${s.ads_count})` : '+ Creative'}
+												</a>
 												<button
 													type="button"
-													onclick={() => deleteAdSet(s.id)}
+													onclick={() => requestDelete('ad_set', s.id, s.name)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
 													title={t('delete')}
 												>
@@ -825,7 +843,7 @@
 												</a>
 												<button
 													type="button"
-													onclick={() => deleteAd(a.id)}
+													onclick={() => requestDelete('ad', a.id, a.name)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
 													title={t('delete')}
 												>
@@ -843,3 +861,72 @@
 		</div>
 	</div>
 </div>
+
+<!-- Styled Delete Confirmation Modal -->
+<Dialog.Root
+	open={deleteTarget !== null}
+	onOpenChange={(open) => {
+		if (!open && !deleting) deleteTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md rounded-2xl p-6">
+		<Dialog.Header>
+			<Dialog.Title class="flex items-center gap-2.5 text-base font-black text-slate-900">
+				<span class="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center shrink-0">
+					<AlertTriangle class="w-4 h-4 text-rose-600" />
+				</span>
+				<span>
+					{deleteTarget?.kind === 'campaign'
+						? (isBn ? 'ক্যাম্পেইন ডিলিট নিশ্চিত করুন' : 'Delete Campaign?')
+						: deleteTarget?.kind === 'ad_set'
+							? (isBn ? 'অ্যাড সেট ডিলিট নিশ্চিত করুন' : 'Delete Ad Set?')
+							: (isBn ? 'অ্যাড ক্রিয়েটিভ ডিলিট নিশ্চিত করুন' : 'Delete Ad Creative?')}
+				</span>
+			</Dialog.Title>
+			<Dialog.Description class="text-xs text-slate-600 pt-2 leading-relaxed">
+				{#if deleteTarget?.kind === 'campaign'}
+					{isBn
+						? 'এই ক্যাম্পেইনটি ডিলিট করলে এর অধীনে থাকা সব Ad Set এবং Ad Creative স্থায়ীভাবে মুছে যাবে।'
+						: 'Deleting this campaign will permanently remove all its Ad Sets and Ad Creatives.'}
+				{:else if deleteTarget?.kind === 'ad_set'}
+					{isBn
+						? 'এই অ্যাড সেটটি ডিলিট করলে এর অধীনে থাকা সব Ad Creative স্থায়ীভাবে মুছে যাবে।'
+						: 'Deleting this ad set will permanently remove all Ad Creatives inside it.'}
+				{:else}
+					{isBn
+						? 'আপনি কি নিশ্চিত যে এই অ্যাড ক্রিয়েটিভটি স্থায়ীভাবে ডিলিট করতে চান?'
+						: 'Are you sure you want to permanently delete this ad creative?'}
+				{/if}
+				{#if deleteTarget}
+					<span class="block mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 font-bold text-slate-900">
+						"{deleteTarget.name}"
+					</span>
+				{/if}
+			</Dialog.Description>
+		</Dialog.Header>
+		<Dialog.Footer class="flex justify-end gap-2 pt-4">
+			<Button
+				variant="outline"
+				size="sm"
+				disabled={deleting}
+				onclick={() => (deleteTarget = null)}
+				class="rounded-xl text-xs cursor-pointer"
+			>
+				{t('cancel')}
+			</Button>
+			<Button
+				size="sm"
+				disabled={deleting}
+				onclick={confirmDelete}
+				class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer gap-1.5"
+			>
+				{#if deleting}
+					<Loader2 class="w-3.5 h-3.5 animate-spin" />
+				{:else}
+					<Trash2 class="w-3.5 h-3.5" />
+				{/if}
+				{t('delete')}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

@@ -59,6 +59,7 @@ type OrderService interface {
 
 	SetMailer(mailer email.Mailer)
 	SetLoyaltyService(l loyalty.LoyaltyService)
+	SetReferralService(r ReferralQualifier)
 	AutoCancelStalePendingOrders(ctx context.Context) (int, error)
 	AwardDeliveryLoyaltyPoints(ctx context.Context, orderID uuid.UUID) error
 	// DecorateMerchantOrders fills requires_rider / auto_cancel_at on a merchant order list (index-aligned with orders).
@@ -82,6 +83,13 @@ type OrderNotifier interface {
 	Notify(ctx context.Context, userID uuid.UUID, notifType, title, body string, data map[string]interface{})
 }
 
+// ReferralQualifier is the minimal surface orderService needs from the referral module (resolve
+// a pending referral once the customer's first order is delivered) — kept narrow so order doesn't
+// depend on the full referral.ReferralService.
+type ReferralQualifier interface {
+	QualifyReferral(ctx context.Context, refereeUserID uuid.UUID, resolvedRole string) error
+}
+
 type orderService struct {
 	repo     OrderRepository
 	db       *gorm.DB
@@ -89,6 +97,7 @@ type orderService struct {
 	mailer   email.Mailer
 	loyalty  loyalty.LoyaltyService
 	notifier OrderNotifier
+	referral ReferralQualifier
 }
 
 func NewOrderService(repo OrderRepository, db *gorm.DB, producer *events.Producer) OrderService {
@@ -103,16 +112,29 @@ func (s *orderService) SetLoyaltyService(l loyalty.LoyaltyService) {
 	s.loyalty = l
 }
 
+func (s *orderService) SetReferralService(r ReferralQualifier) {
+	s.referral = r
+}
+
 func (s *orderService) SetNotifier(n OrderNotifier) {
 	s.notifier = n
 }
 
 // resolveDynamicFees computes live delivery & service fees from active pricing_configs
-// and active surge_zones. When no pricing_configs row applies, the fallbacks come from the admin
-// settings (delivery-charge.base_fee_bdt / currency.service_fee_bdt), defaulting to ৳30 / ৳5.
-func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.UUID) (int64, int64) {
-	deliveryFee := s.getSettingInt64(ctx, "delivery-charge", "base_fee_bdt", 30) * 100
-	serviceFee := s.getSettingInt64(ctx, "currency", "service_fee_bdt", 5) * 100
+// and active surge_zones. When no pricing_configs row applies (or for non-BD markets without a zone config),
+// market-appropriate defaults are used.
+func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.UUID, mkt ...market) (int64, int64) {
+	m := defaultMarket
+	if len(mkt) > 0 && mkt[0].Code != "" {
+		m = mkt[0]
+	}
+	var deliveryFee, serviceFee int64
+	if m.isBD() {
+		deliveryFee = s.getSettingInt64(ctx, "delivery-charge", "base_fee_bdt", 30) * 100
+		serviceFee = s.getSettingInt64(ctx, "currency", "service_fee_bdt", 5) * 100
+	} else {
+		deliveryFee, serviceFee, _ = m.defaultFeesMinor()
+	}
 	if s.db == nil {
 		return deliveryFee, serviceFee
 	}
@@ -134,7 +156,7 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 		PeakMultiplier  float64 `gorm:"column:peak_multiplier"`
 	}
 
-	// 1. Active delivery pricing config (zone-specific first, then global)
+	// 1. Active delivery pricing config (zone-specific first; global fallback for BD only so BDT fares never leak to GBP/USD)
 	var delCfg pricingRow
 	var hasDelCfg bool
 	if zoneID != nil {
@@ -144,7 +166,7 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 			hasDelCfg = true
 		}
 	}
-	if !hasDelCfg {
+	if !hasDelCfg && m.isBD() {
 		if err := s.db.WithContext(ctx).Table("pricing_configs").
 			Where("is_active = true AND config_type = 'delivery' AND zone_id IS NULL").
 			Order("updated_at DESC").First(&delCfg).Error; err == nil {
@@ -297,6 +319,8 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		TotalAmount:      totalPaisa,
 		PaymentMethod:    &payMethod,
 		PaymentStatus:    PaymentStatusPending,
+		CountryCode:      pricing.Market.Code,
+		Currency:         pricing.Market.Currency,
 		DeliveryAddress:  &req.DeliveryAddress,
 		DeliveryLocation: models.NewGeoPoint(req.DeliveryLat, req.DeliveryLng),
 		DeliveryNote:     StrPtr(req.SpecialInstructions),
@@ -500,6 +524,11 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 		if err := s.AwardDeliveryLoyaltyPoints(ctx, orderID); err != nil {
 			log.Printf("[order] loyalty points award failed for order %s: %v", orderID, err)
 		}
+		if s.referral != nil && old != nil {
+			if err := s.referral.QualifyReferral(ctx, old.UserID, "customer"); err != nil {
+				log.Printf("[order] referral qualification failed for order %s: %v", orderID, err)
+			}
+		}
 	}
 
 	// Money: settle the delivered order in the finance journal (idempotent), or reverse it on refund.
@@ -649,7 +678,7 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 	targetType := "merchant"
 	targetID := order.MerchantID
 	if req.MerchantID != uuid.Nil && req.MerchantID != order.MerchantID {
-		return nil, errors.New("এই রেস্টুরেন্ট এই অর্ডারের নয় | This restaurant does not belong to the order")
+		return nil, errors.New("This restaurant does not belong to the order")
 	}
 
 	review := &models.Review{
@@ -828,7 +857,7 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 		}
 		if res.RowsAffected == 0 {
 			return &TransitionError{From: orderRecord.Status, To: StatusCancelled,
-				Msg: "অর্ডারের অবস্থা এইমাত্র পরিবর্তন হয়েছে, বাতিল করা যায়নি | The order status just changed and it can no longer be cancelled"}
+				Msg: "The order status just changed and it can no longer be cancelled"}
 		}
 		return refundWalletForOrder(tx, orderID)
 	}); err != nil {

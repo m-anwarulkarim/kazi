@@ -88,7 +88,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		var app models.DriverOnboardingApplication
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&app, "id = ?", appID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Driver onboarding application not found | ড্রাইভার অনবোর্ডিং আবেদন পাওয়া যায়নি")
+				return newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Driver onboarding application not found")
 			}
 			return err
 		}
@@ -120,22 +120,22 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		if len(missing) > 0 {
 			var reviewer models.User
 			if err := tx.First(&reviewer, "id = ?", reviewerID).Error; err != nil {
-				return newLogisticsUserErr(http.StatusUnauthorized, "unauthorized", "Reviewer user not found | পর্যালোচক পাওয়া যায়নি")
+				return newLogisticsUserErr(http.StatusUnauthorized, "unauthorized", "Reviewer user not found")
 			}
 
 			if !force {
-				return newLogisticsUserErrData(http.StatusConflict, "documents_missing", "Mandatory documents are missing | প্রয়োজনীয় কাগজপত্র আপলোড করা হয়নি", map[string]interface{}{
+				return newLogisticsUserErrData(http.StatusConflict, "documents_missing", "Mandatory documents are missing", map[string]interface{}{
 					"missing": missing,
 				})
 			}
 
 			if reviewer.Role != "super_admin" {
-				return newLogisticsUserErr(http.StatusForbidden, "super_admin_required", "Only super admin can force approve missing documents | শুধুমাত্র সুপার অ্যাডমিন অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে পারেন")
+				return newLogisticsUserErr(http.StatusForbidden, "super_admin_required", "Only super admin can force approve missing documents")
 			}
 
 			cleanReason := strings.TrimSpace(reason)
 			if cleanReason == "" {
-				return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "A reason is required to force approve with missing documents | অনুপস্থিত ডকুমেন্টস সহ ফোর্স অনুমোদন করতে কারণ উল্লেখ করা আবশ্যক")
+				return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "A reason is required to force approve with missing documents")
 			}
 
 			isForceAudit = true
@@ -162,7 +162,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				Count(&dupMerchantCount).Error
 
 			if dupDriverCount > 0 || dupDriverAppCount > 0 || dupMerchantCount > 0 {
-				return newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already in use by another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন")
+				return newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already in use by another approved partner")
 			}
 		}
 
@@ -181,7 +181,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				Count(&dupVehicleAppCount).Error
 
 			if dupVehicleCount > 0 || dupVehicleAppCount > 0 {
-				return newLogisticsUserErr(http.StatusConflict, "vehicle_in_use", "Vehicle number is already in use by another verified driver | এই গাড়ির নম্বরটি ইতিমধ্যে অন্য একজন ভেরিফায়েড ড্রাইভার ব্যবহার করছেন")
+				return newLogisticsUserErr(http.StatusConflict, "vehicle_in_use", "Vehicle number is already in use by another verified driver")
 			}
 		}
 
@@ -215,6 +215,27 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		}
 		docBytes, _ := json.Marshal(docMap)
 
+		driverCountryCode := strings.ToUpper(strings.TrimSpace(app.CountryCode))
+		if driverCountryCode == "" || driverCountryCode == "BD" {
+			switch {
+			case strings.HasPrefix(strings.TrimSpace(app.Phone), "+44"):
+				driverCountryCode = "GB"
+			case strings.HasPrefix(strings.TrimSpace(app.Phone), "+1"):
+				driverCountryCode = "US"
+			default:
+				driverCountryCode = "BD"
+			}
+		}
+		var driverCountryIDPtr *uuid.UUID
+		var countryRow struct {
+			ID string `gorm:"column:id"`
+		}
+		if err := tx.Raw(`SELECT id::text AS id FROM countries WHERE UPPER(code) = ? LIMIT 1`, driverCountryCode).Scan(&countryRow).Error; err == nil {
+			if parsed, pErr := uuid.Parse(strings.TrimSpace(countryRow.ID)); pErr == nil && parsed != uuid.Nil {
+				driverCountryIDPtr = &parsed
+			}
+		}
+
 		// 2) rider approval: nid_verified becomes true only if the admin request explicitly sends nid_verified:true (default false); is_verified stays true only after approval.
 		var existing models.Driver
 		findErr := tx.Where("user_id = ?", app.UserID).First(&existing).Error
@@ -229,6 +250,8 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				NIDVerified:   nidVerified,
 				Documents:     models.JSON(docBytes),
 				CityID:        app.CityID,
+				CountryID:     driverCountryIDPtr,
+				CountryCode:   driverCountryCode,
 				Status:        models.DriverStatusOffline,
 				IsVerified:    true,
 			}
@@ -236,7 +259,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				return err
 			}
 		} else if findErr == nil {
-			if err := tx.Model(&existing).Updates(map[string]interface{}{
+			upd := map[string]interface{}{
 				"vehicle_type":   app.VehicleType,
 				"vehicle_number": app.VehicleNumber,
 				"license_number": app.LicenseNumber,
@@ -245,9 +268,14 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				"nid_verified":   nidVerified,
 				"documents":      models.JSON(docBytes),
 				"city_id":        app.CityID,
+				"country_code":   driverCountryCode,
 				"is_verified":    true,
 				"updated_at":     now,
-			}).Error; err != nil {
+			}
+			if driverCountryIDPtr != nil {
+				upd["country_id"] = *driverCountryIDPtr
+			}
+			if err := tx.Model(&existing).Updates(upd).Error; err != nil {
 				return err
 			}
 		} else {
@@ -269,7 +297,7 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			return err
 		}
 		if roleNow != "driver" {
-			return newLogisticsUserErr(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account | আবেদনকারীর অ্যাকাউন্টে আগে থেকেই অন্য রোল আছে, তাই অনুমোদন দিলেও প্রবেশাধিকার পাবেন না। তাঁকে আলাদা অ্যাকাউন্টে আবেদন করতে বলুন")
+			return newLogisticsUserErr(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account")
 		}
 
 		// Audit trail logging for force approval

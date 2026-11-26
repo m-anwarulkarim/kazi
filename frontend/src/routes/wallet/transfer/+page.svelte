@@ -123,7 +123,7 @@
 				<div class="space-y-3 text-xs">
 					<div>
 						<label for="p2p-rec" class="font-bold block mb-1">{t('recipient_phone_number_or_email')}</label>
-						<input id="p2p-rec" bind:value={recipient} placeholder="+8801XXXXXXXXX অথবা email@example.com" class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
+						<input id="p2p-rec" bind:value={recipient} placeholder="+880... / +44... / email@example.com" class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
 					</div>
 					<div>
 						<label for="p2p-amt" class="font-bold block mb-1">{isBn ? 'পরিমাণ (৳ BDT) *' : 'Amount (৳ BDT) *'}</label>

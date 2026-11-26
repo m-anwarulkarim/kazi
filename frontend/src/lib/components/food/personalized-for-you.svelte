@@ -18,9 +18,52 @@
 		Clock,
 		Search,
 		Loader2,
-		MapPin
+		MapPin, Bell,
+		CloudSun,
+		CloudRain,
+		Sun,
+		Snowflake,
+		ChefHat,
+		Sandwich,
+		Pizza,
+		Beef,
+		Drumstick,
+		Soup,
+		UtensilsCrossed,
+		Salad,
+		CakeSlice,
+		Coffee,
+		Flame,
+		Croissant,
+		type Icon as IconType
 	} from 'lucide-svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
+
+	// Standard icons in place of the emoji that the backend still sends for
+	// taste-catalog chips (opt.emoji) and the live-weather badge
+	// (liveWeather.emoji) — the icon is chosen from the stable `key` /
+	// `condition` field, never from the emoji string itself.
+	const CUISINE_ICONS: Record<string, typeof IconType> = {
+		biryani: ChefHat,
+		burger: Sandwich,
+		pizza: Pizza,
+		kebab: Beef,
+		chicken: Drumstick,
+		deshi: Soup,
+		asian: UtensilsCrossed,
+		healthy: Salad,
+		sweets: CakeSlice,
+		coffee: Coffee,
+		spicy: Flame,
+		breakfast: Croissant
+	};
+
+	const WEATHER_ICONS: Record<string, typeof IconType> = {
+		pleasant: CloudSun,
+		rain: CloudRain,
+		hot: Sun,
+		cold: Snowflake
+	};
 
 	interface TasteOption {
 		key: string;
@@ -45,7 +88,11 @@
 		distance_km?: number;
 		match_score: number;
 		match_reason: string;
+		match_reason_en?: string;
+		match_reason_bn?: string;
 		match_badge: string;
+		match_badge_en?: string;
+		match_badge_bn?: string;
 	}
 
 	interface Props {
@@ -145,7 +192,7 @@
 		try {
 			const sid = encodeURIComponent(getPersonalizationSessionKey());
 			const res = await api.get<any>(
-				`/personalization/feed?lat=${lat}&lng=${lng}&limit=10&session_key=${sid}`
+				`/personalization/feed?lat=${lat}&lng=${lng}&limit=10&session_key=${sid}&lang=${encodeURIComponent(i18n.locale)}`
 			);
 			if (res.success && res.data) {
 				isPersonalized = Boolean(res.data.personalized);
@@ -262,10 +309,11 @@
 						<span>{isBn ? mealContext.label_bn : mealContext.label_en}</span>
 					</span>
 					{#if liveWeather}
+						{@const WeatherIcon = WEATHER_ICONS[liveWeather.condition] ?? CloudSun}
 						<span
 							class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-bold border border-sky-200/80 dark:border-sky-400/25"
 						>
-							<span>{liveWeather.emoji}</span>
+							<WeatherIcon class="w-3 h-3" />
 							<span>{isBn ? liveWeather.summary_bn : liveWeather.summary_en}</span>
 						</span>
 					{/if}
@@ -342,6 +390,7 @@
 				<div class="flex flex-wrap gap-2">
 					{#each catalog as opt}
 						{@const active = preferredCuisines.includes(opt.key)}
+						{@const CuisineIcon = CUISINE_ICONS[opt.key] ?? UtensilsCrossed}
 						<button
 							type="button"
 							onclick={() => toggleTaste(opt.key)}
@@ -349,7 +398,7 @@
 								? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 								: 'bg-slate-50 dark:bg-[#0b221a] border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-200 hover:border-[#00EB79]/60'}"
 						>
-							<span>{opt.emoji}</span>
+							<CuisineIcon class="w-3.5 h-3.5" />
 							<span>{isBn ? opt.label_bn : opt.label_en}</span>
 							{#if active}
 								<Check class="w-3.5 h-3.5 stroke-[3]" />
@@ -360,7 +409,7 @@
 				{#if auth.isLoggedIn}
 					<div class="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap">
 						<span class="text-[11px] font-semibold text-slate-500 dark:text-[#8fb8a8]">
-							🔔 {t('smart_weather_mealtime_notifications_for_your_favo')}
+							<Bell class="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />{t('smart_weather_mealtime_notifications_for_your_favo')}
 						</span>
 						<button
 							type="button"
@@ -417,14 +466,14 @@
 							<span
 								class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#04110D]/80 backdrop-blur-md text-[#00EB79] text-[10px] font-extrabold border border-[#00EB79]/35"
 							>
-								✨ {dish.match_badge}
+								<Sparkles class="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />{isBn ? (dish.match_badge_bn || dish.match_badge) : (dish.match_badge_en || dish.match_badge)}
 							</span>
 						</a>
 
 						<div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
 							<div class="space-y-1">
 								<p class="text-[11px] font-bold text-emerald-700 dark:text-[#00EB79] truncate">
-									{dish.match_reason}
+									{isBn ? (dish.match_reason_bn || dish.match_reason) : (dish.match_reason_en || dish.match_reason)}
 								</p>
 								<a
 									href="/restaurants/{dish.restaurant_slug || dish.merchant_id}"

@@ -233,7 +233,7 @@ func (h *Handler) ReviewSummary(w http.ResponseWriter, r *http.Request) {
 	summary := "গ্রাহকদের রিভিউ অনুযায়ী খাবারের মান ও প্যাকেজিং সন্তোষজনক এবং ডেলিভারি সময়মতো সম্পন্ন হয়েছে।"
 	auditStatus := "fallback"
 	if len(revs) == 0 {
-		summary = "এই রেস্তোরাঁয় এখনো কোনো রিভিউ যুক্ত হয়নি — প্রথম রিভিউ দিয়ে অন্যদের সাহায্য করুন!"
+		summary = "এই রেস্তোরাঁয় এখনো কোনো রিভিউ যুক্ত হয়নি — প্রথম রিভিউ দিয়ে অন্যদের Help করুন!"
 	} else if h.ai != nil && len(comments) > 0 {
 		joined := strings.Join(comments, " | ")
 		gen, err := h.ai.Summarize(aimod.WithSkipAudit(r.Context()), "Summarize these restaurant customer reviews in 2 concise Bengali sentences: "+joined, 180)
@@ -328,7 +328,7 @@ func (h *Handler) StreamChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply := "আসসালামু আলাইকুম! আমি কাজী সুপারঅ্যাপ AI অ্যাসিস্ট্যান্ট। খাবার অর্ডার, টার্বো মার্ট, পার্সেল বা যেকোনো সেবায় কীভাবে সাহায্য করতে পারি?"
+	reply := "আসসালামু আলাইকুম! আমি কাজী সুপারঅ্যাপ AI অ্যাসিস্ট্যান্ট। খাবার অর্ডার, টার্বো মার্ট, পার্সেল বা যেকোনো সেবায় কীভাবে Help করতে পারি?"
 	auditStatus := "fallback"
 	if h.ai != nil {
 		gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), req.Message, "You are KAZI SuperApp AI Shopping Assistant in Bangladesh. Respond concisely and warmly in Bengali unless asked in English.")

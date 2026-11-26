@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -72,7 +73,7 @@
 				posts = res.data.posts || [];
 			}
 		} catch {
-			toast.error('ব্লগ পোস্ট লোড করতে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_b1991cbd'));
 		} finally {
 			loading = false;
 		}
@@ -97,7 +98,7 @@
 
 	async function savePost() {
 		if (!form.title.trim() || !form.content.trim()) {
-			toast.error('শিরোনাম ও কনটেন্ট আবশ্যক');
+			toast.error(t('p4_toast_4346dfa4'));
 			return;
 		}
 		try {
@@ -106,31 +107,31 @@
 				? await api.put(`/admin/blog/posts/${editingId}`, form)
 				: await api.post('/admin/blog/posts', form);
 			if (res.success) {
-				toast.success(editingId ? 'পোস্ট আপডেট হয়েছে' : 'নতুন পোস্ট তৈরি হয়েছে');
+				toast.success(editingId ? 'Post updated' : 'New post created');
 				resetForm();
 				await loadPosts();
 			} else {
-				toast.error(res.error || res.message || 'সংরক্ষণ ব্যর্থ');
+				toast.error(res.error || res.message || 'Save failed');
 			}
 		} catch {
-			toast.error('সার্ভারে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_8318fe76'));
 		} finally {
 			saving = false;
 		}
 	}
 
 	async function deletePost(id: string) {
-		if (!confirm('এই পোস্টটি মুছে ফেলতে চান?')) return;
+		if (!confirm('Delete this post?')) return;
 		try {
 			const res = await api.delete(`/admin/blog/posts/${id}`);
 			if (res.success) {
-				toast.success('পোস্ট মুছে ফেলা হয়েছে');
+				toast.success(t('p4_toast_d1ee16a6'));
 				await loadPosts();
 			} else {
 				toast.error(res.error || res.message || 'মুছে ফেলা ব্যর্থ');
 			}
 		} catch {
-			toast.error('সার্ভারে সমস্যা হয়েছে');
+			toast.error(t('p4_toast_8318fe76'));
 		}
 	}
 
@@ -145,7 +146,7 @@
 				toast.error(res.error || res.message || 'স্ট্যাটাস পরিবর্তন ব্যর্থ');
 			}
 		} catch {
-			toast.error('স্ট্যাটাস পরিবর্তন ব্যর্থ');
+			toast.error(t('p4_toast_9dc9acc6'));
 		}
 	}
 

@@ -20,14 +20,14 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 	existing, _ := s.repo.GetOnboardingByUserID(ctx, userID)
 	if existing != nil && existing.Status != models.OnboardingRejected {
 		if existing.Status == models.OnboardingApproved {
-			return nil, newLogisticsUserErr(http.StatusConflict, "application_approved", "Your rider application has already been approved | আপনার রাইডার আবেদন ইতিমধ্যে অনুমোদিত হয়েছে")
+			return nil, newLogisticsUserErr(http.StatusConflict, "application_approved", "Your rider application has already been approved")
 		}
-		return nil, newLogisticsUserErr(http.StatusConflict, "application_exists", "You already have an active rider application | আপনার একটি রাইডার আবেদন ইতিমধ্যে প্রক্রিয়াধীন আছে")
+		return nil, newLogisticsUserErr(http.StatusConflict, "application_exists", "You already have an active rider application")
 	}
 
 	existingDriver, _ := s.repo.FindDriverByUserID(ctx, userID)
 	if existingDriver != nil {
-		return nil, newLogisticsUserErr(http.StatusConflict, "already_driver", "You are already registered as a driver | আপনি ইতিমধ্যেই নিবন্ধিত ড্রাইভার")
+		return nil, newLogisticsUserErr(http.StatusConflict, "already_driver", "You are already registered as a driver")
 	}
 
 	vehicleType, err := validateVehicleType(req.VehicleType)
@@ -38,13 +38,44 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
+	var user struct {
+		FullName    string `gorm:"column:full_name"`
+		Phone       string `gorm:"column:phone"`
+		Role        string `gorm:"column:role"`
+		CountryCode string `gorm:"column:country_code"`
+	}
+	if qerr := s.db.WithContext(ctx).Table("users").Select("full_name, phone, role, COALESCE(country_code, 'BD') AS country_code").Where("id = ?", userID).Scan(&user).Error; qerr != nil {
+		log.Printf("[logistics] SubmitOnboarding load user %s: %v", userID, qerr)
+		return nil, newLogisticsUserErr(http.StatusInternalServerError, "onboarding_failed",
+			"Could not submit your application. Please try again")
+	}
+	if user.Role == "merchant" || user.Role == "admin" || user.Role == "super_admin" {
+		return nil, newLogisticsUserErr(http.StatusConflict, "role_conflict", "This account is already a merchant account. A rider needs a separate account — please sign up with a different phone number")
+	}
+
+	countryCode := strings.ToUpper(strings.TrimSpace(user.CountryCode))
+	if countryCode == "" || countryCode == "BD" {
+		trimmedPhone := strings.TrimSpace(user.Phone)
+		switch {
+		case strings.HasPrefix(trimmedPhone, "+44"):
+			countryCode = "GB"
+		case strings.HasPrefix(trimmedPhone, "+1"):
+			countryCode = "US"
+		default:
+			countryCode = "BD"
+		}
+	}
+	if _, perr := NormalizePhoneForCountry(user.Phone, countryCode); perr != nil {
+		return nil, perr
+	}
+
 	var nidNumber string
 	if strings.TrimSpace(req.NIDNumber) != "" {
-		if nidNumber, err = normalizeNID(req.NIDNumber); err != nil {
+		if nidNumber, err = normalizeIDForCountry(req.NIDNumber, countryCode); err != nil {
 			return nil, err
 		}
 	}
-	licenseExpiry, err := parseLicenseExpiry(req.LicenseExpiry, time.Now())
+	licenseExpiry, err := parseLicenseExpiry(req.LicenseExpiry, time.Now(), countryCode)
 	if err != nil {
 		return nil, err
 	}
@@ -61,33 +92,16 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 		}
 		if perr != nil || !s.cityIsActive(ctx, cid) {
 			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_city",
-				"Please choose an active city | অনুগ্রহ করে একটি সক্রিয় শহর নির্বাচন করুন")
+				"Please choose an active city")
 		}
 		cityID = &cid
-	}
-
-	var user struct {
-		FullName string `gorm:"column:full_name"`
-		Phone    string `gorm:"column:phone"`
-		Role     string `gorm:"column:role"`
-	}
-	if qerr := s.db.WithContext(ctx).Table("users").Select("full_name, phone, role").Where("id = ?", userID).Scan(&user).Error; qerr != nil {
-		log.Printf("[logistics] SubmitOnboarding load user %s: %v", userID, qerr)
-		return nil, newLogisticsUserErr(http.StatusInternalServerError, "onboarding_failed",
-			"Could not submit your application. Please try again | আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন")
-	}
-	if user.Role == "merchant" || user.Role == "admin" || user.Role == "super_admin" {
-		return nil, newLogisticsUserErr(http.StatusConflict, "role_conflict", "This account is already a merchant account. A rider needs a separate account — please sign up with a different phone number | এই অ্যাকাউন্টটি আগে থেকেই মার্চেন্ট। রাইডার হতে হলে আলাদা ফোন নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলুন")
-	}
-	if _, perr := normalizeBDMobile(user.Phone); perr != nil {
-		return nil, perr
 	}
 
 	// Early NID duplicate check so the applicant gets instant feedback
 	if nidNumber != "" {
 		if taken, _ := s.CheckNIDTaken(ctx, userID, nidNumber); taken {
 			return nil, newLogisticsUserErr(http.StatusConflict, "nid_in_use",
-				"NID number is already registered to another approved partner | এই জাতীয় পরিচয়পত্র নম্বরটি ইতিমধ্যে অন্য একজন অনুমোদিত পার্টনার ব্যবহার করছেন")
+				"NID number is already registered to another approved partner")
 		}
 	}
 
@@ -95,6 +109,7 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 		UserID:        userID,
 		FullName:      user.FullName,
 		Phone:         user.Phone,
+		CountryCode:   countryCode,
 		CityID:        cityID,
 		VehicleType:   &vehicleType,
 		VehicleNumber: strPtrIfNotEmpty(vehicleNumber),
@@ -146,13 +161,13 @@ func (s *logisticsService) cityIsActive(ctx context.Context, id uuid.UUID) bool 
 func (s *logisticsService) UploadOnboardingDoc(ctx context.Context, userID uuid.UUID, req *UploadOnboardingDocRequest) (*models.DriverOnboardingApplication, error) {
 	app, err := s.repo.GetOnboardingByUserID(ctx, userID)
 	if err != nil || app == nil {
-		return nil, newLogisticsUserErr(http.StatusNotFound, "no_application", "No onboarding application found | কোনো অনবোর্ডিং আবেদন পাওয়া যায়নি")
+		return nil, newLogisticsUserErr(http.StatusNotFound, "no_application", "No onboarding application found")
 	}
 	if app.Status == models.OnboardingApproved {
-		return nil, newLogisticsUserErr(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত হয়েছে")
+		return nil, newLogisticsUserErr(http.StatusConflict, "already_approved", "Application already approved")
 	}
 	if app.Status == models.OnboardingRejected {
-		return nil, newLogisticsUserErr(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application | প্রত্যাখ্যাত আবেদনে ডকুমেন্ট আপলোড করা যাবে না — অনুগ্রহ করে নতুন আবেদন জমা দিন")
+		return nil, newLogisticsUserErr(http.StatusBadRequest, "application_rejected", "Rejected application cannot accept documents — please submit a new application")
 	}
 
 	docType, err := validateDocType(req.DocType)
@@ -182,7 +197,7 @@ func (s *logisticsService) UploadOnboardingDoc(ctx context.Context, userID uuid.
 		updates["selfie_url"] = fileURL
 		app.SelfieURL = &fileURL
 	default:
-		return nil, newLogisticsUserErr(http.StatusBadRequest, "unsupported_doc", "unsupported doc_type | সমর্থিত নয় এমন ডকুমেন্ট টাইপ")
+		return nil, newLogisticsUserErr(http.StatusBadRequest, "unsupported_doc", "unsupported doc_type")
 	}
 
 	// Uploading never submits the application: the applicant presses "Submit for review"
@@ -202,19 +217,19 @@ func (s *logisticsService) UploadOnboardingDoc(ctx context.Context, userID uuid.
 func (s *logisticsService) SubmitOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error) {
 	app, err := s.repo.GetOnboardingByUserID(ctx, userID)
 	if err != nil || app == nil {
-		return nil, newLogisticsUserErr(http.StatusNotFound, "no_application", "No onboarding application found | কোনো অনবোর্ডিং আবেদন পাওয়া যায়নি")
+		return nil, newLogisticsUserErr(http.StatusNotFound, "no_application", "No onboarding application found")
 	}
 	switch app.Status {
 	case models.OnboardingApproved:
-		return nil, newLogisticsUserErr(http.StatusConflict, "already_approved", "Application already approved | আবেদন ইতিমধ্যে অনুমোদিত হয়েছে")
+		return nil, newLogisticsUserErr(http.StatusConflict, "already_approved", "Application already approved")
 	case models.OnboardingRejected:
-		return nil, newLogisticsUserErr(http.StatusBadRequest, "application_rejected", "Rejected application cannot be submitted — please submit a new application | প্রত্যাখ্যাত আবেদন জমা দেওয়া যাবে না — নতুন আবেদন করুন")
+		return nil, newLogisticsUserErr(http.StatusBadRequest, "application_rejected", "Rejected application cannot be submitted — please submit a new application")
 	case models.OnboardingUnderReview:
 		return app, nil
 	}
 	if missing := computeRiderMissingDocs(app); len(missing) > 0 {
 		return nil, newLogisticsUserErrData(http.StatusConflict, "documents_missing",
-			"Upload all required documents before submitting | জমা দেওয়ার আগে সব প্রয়োজনীয় ডকুমেন্ট আপলোড করুন",
+			"Upload all required documents before submitting",
 			map[string]interface{}{"missing": missing})
 	}
 	if err := s.repo.UpdateOnboarding(ctx, app.ID, map[string]interface{}{
@@ -222,7 +237,7 @@ func (s *logisticsService) SubmitOnboardingForReview(ctx context.Context, userID
 		"updated_at": time.Now().UTC(),
 	}); err != nil {
 		log.Printf("[logistics] SubmitOnboardingForReview %s: %v", app.ID, err)
-		return nil, newLogisticsUserErr(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again | আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন")
+		return nil, newLogisticsUserErr(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again")
 	}
 	return s.repo.GetOnboardingByUserID(ctx, userID)
 }
@@ -242,12 +257,12 @@ func (s *logisticsService) ListActiveCities(ctx context.Context) ([]models.City,
 func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error {
 	appID, err := uuid.Parse(req.ApplicationID)
 	if err != nil {
-		return newLogisticsUserErr(http.StatusBadRequest, "invalid_application", "Invalid application ID | আবেদনের আইডি সঠিক নয়")
+		return newLogisticsUserErr(http.StatusBadRequest, "invalid_application", "Invalid application ID")
 	}
 
 	app, err := s.repo.GetOnboardingByID(ctx, appID)
 	if err != nil || app == nil {
-		return newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Application not found | আবেদনটি পাওয়া যায়নি")
+		return newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Application not found")
 	}
 
 	switch req.Action {
@@ -259,11 +274,16 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 			return err
 		}
 		s.notifyRiderApplicant(ctx, app.UserID, appID, "approved", "")
+		if s.referral != nil {
+			if err := s.referral.QualifyReferral(ctx, app.UserID, "driver"); err != nil {
+				log.Printf("[logistics] referral qualification failed for driver %s: %v", app.UserID, err)
+			}
+		}
 		return nil
 
 	case "under_review":
 		if app.Status == models.OnboardingApproved {
-			return newLogisticsUserErr(http.StatusConflict, "application_approved", "Approved application cannot be moved back to under_review | ইতিমধ্যে অনুমোদিত আবেদন রিভিউতে নেওয়া যাবে না")
+			return newLogisticsUserErr(http.StatusConflict, "application_approved", "Approved application cannot be moved back to under_review")
 		}
 		now := time.Now().UTC()
 		if err := s.repo.UpdateOnboarding(ctx, appID, map[string]interface{}{
@@ -279,10 +299,10 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 	case "reject":
 		cleanReason := strings.TrimSpace(req.Reason)
 		if cleanReason == "" {
-			return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "Rejection reason is required | প্রত্যাখ্যানের কারণ আবশ্যক")
+			return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "Rejection reason is required")
 		}
 		if app.Status == models.OnboardingApproved {
-			return newLogisticsUserErr(http.StatusConflict, "application_approved", "Already approved application cannot be rejected | ইতিমধ্যে অনুমোদিত আবেদন প্রত্যাখ্যান করা যাবে না")
+			return newLogisticsUserErr(http.StatusConflict, "application_approved", "Already approved application cannot be rejected")
 		}
 		now := time.Now().UTC()
 		if err := s.repo.UpdateOnboarding(ctx, appID, map[string]interface{}{
@@ -298,7 +318,7 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 		return nil
 
 	default:
-		return newLogisticsUserErr(http.StatusBadRequest, "invalid_action", "Invalid action | অনুরোধের ধরন সঠিক নয়")
+		return newLogisticsUserErr(http.StatusBadRequest, "invalid_action", "Invalid action")
 	}
 }
 
@@ -310,14 +330,14 @@ func (s *logisticsService) notifyRiderApplicant(ctx context.Context, userID, app
 	var title, body string
 	switch status {
 	case "approved":
-		title = "Application Approved | আবেদন অনুমোদিত হয়েছে"
-		body = "Your rider application is approved — open the portal | আপনার আবেদন অনুমোদিত হয়েছে"
+		title = "Application Approved"
+		body = "Your rider application is approved — open the portal"
 	case "rejected":
-		title = "Application Update | আবেদনের তথ্য"
-		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply | আপনার আবেদনটি প্রত্যাখ্যাত হয়েছে: %s। আপনি আবার আবেদন করতে পারেন।", rejectionReason, rejectionReason)
+		title = "Application Update"
+		body = fmt.Sprintf("Your application was rejected: %s. You may re-apply", rejectionReason)
 	case "under_review":
-		title = "Documents Under Review | নথিপত্র পর্যালোচনাধীন"
-		body = "We are reviewing your documents | আমরা আপনার নথিপত্র পর্যালোচনা করছি"
+		title = "Documents Under Review"
+		body = "We are reviewing your documents"
 	default:
 		return
 	}

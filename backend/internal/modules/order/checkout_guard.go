@@ -37,7 +37,7 @@ func validCoordinate(lat, lng float64) bool {
 // (nil when the merchant has no stored location) and the admin radius (0 = unlimited).
 func (s *orderService) deliveryRangeInfo(ctx context.Context, merchantID uuid.UUID, lat, lng float64) (*float64, float64, error) {
 	if !validCoordinate(lat, lng) {
-		return nil, 0, errors.New("ডেলিভারি লোকেশন সঠিক নয় | The delivery location is invalid")
+		return nil, 0, errors.New("The delivery location is invalid")
 	}
 	if s.db == nil {
 		return nil, 0, nil
@@ -95,5 +95,5 @@ func isTypedCheckoutError(err error) bool {
 	var wallet *InsufficientWalletError
 	var rng *DeliveryRangeError
 	return errors.As(err, &dup) || errors.As(err, &wallet) || errors.As(err, &rng) ||
-		errors.Is(err, ErrNoWallet) || errors.Is(err, ErrTooManyOpenOrders)
+		errors.Is(err, ErrNoWallet) || errors.Is(err, ErrWalletCurrency) || errors.Is(err, ErrTooManyOpenOrders)
 }

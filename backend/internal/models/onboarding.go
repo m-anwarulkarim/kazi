@@ -11,6 +11,7 @@ type DriverOnboardingApplication struct {
 	UserID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"user_id"`
 	FullName        string     `gorm:"size:100;not null" json:"full_name"`
 	Phone           string     `gorm:"size:20;not null" json:"phone"`
+	CountryCode     string     `gorm:"size:2;default:'BD'" json:"country_code"`
 	CityID          *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	VehicleType     *string    `gorm:"size:20" json:"vehicle_type,omitempty"`
 	VehicleNumber   *string    `gorm:"size:50" json:"vehicle_number,omitempty"`

@@ -55,17 +55,17 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrPhoneTaken) || strings.Contains(err.Error(), "phone_taken") || strings.Contains(err.Error(), "phone number already exists"):
-			response.Error(w, http.StatusConflict, "Phone number is already registered | এই ফোন নম্বরটি ইতিমধ্যে নিবন্ধিত", map[string]interface{}{"code": "phone_taken"})
+			response.Error(w, http.StatusConflict, "Phone number is already registered", map[string]interface{}{"code": "phone_taken"})
 		case errors.Is(err, ErrEmailTaken) || strings.Contains(err.Error(), "email_taken") || strings.Contains(err.Error(), "email address already exists"):
-			response.Error(w, http.StatusConflict, "Email is already registered | এই ইমেইলটি ইতিমধ্যে নিবন্ধিত", map[string]interface{}{"code": "email_taken"})
+			response.Error(w, http.StatusConflict, "Email is already registered", map[string]interface{}{"code": "email_taken"})
 		default:
 			log.Printf("Registration error: %v", err)
-			response.Error(w, http.StatusInternalServerError, "Failed to create account | অ্যাকাউন্ট তৈরি করা যায়নি", map[string]interface{}{"code": "registration_failed"})
+			response.Error(w, http.StatusInternalServerError, "Failed to create account", map[string]interface{}{"code": "registration_failed"})
 		}
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Registration successful | নিবন্ধন সফল হয়েছে", authRes)
+	response.Success(w, http.StatusCreated, "Registration successful", authRes)
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +81,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Login successful | লগইন সফল হয়েছে", authRes)
+	response.Success(w, http.StatusOK, "Login successful", authRes)
 }
 
 func (h *AuthHandler) LoginWithGoogle(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +98,7 @@ func (h *AuthHandler) LoginWithGoogle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("[auth] LoginWithGoogle: %v", err)
-		response.Error(w, http.StatusUnauthorized, "Google sign-in could not be completed. Please try again | গুগল দিয়ে লগইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন", map[string]interface{}{"code": "google_auth_failed"})
+		response.Error(w, http.StatusUnauthorized, "Google sign-in could not be completed. Please try again", map[string]interface{}{"code": "google_auth_failed"})
 		return
 	}
 
@@ -154,7 +154,7 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	authRes, err := h.service.RefreshToken(r.Context(), req.RefreshToken)
 	if err != nil {
-		response.Error(w, http.StatusUnauthorized, "Your session has expired. Please sign in again | আপনার সেশনের মেয়াদ শেষ হয়ে গেছে। আবার লগইন করুন", map[string]interface{}{"code": "session_expired"})
+		response.Error(w, http.StatusUnauthorized, "Your session has expired. Please sign in again", map[string]interface{}{"code": "session_expired"})
 		return
 	}
 
@@ -193,13 +193,13 @@ func (h *AuthHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "Unauthorized | অনুমোদনহীন", map[string]interface{}{"code": "unauthorized"})
+		response.Error(w, http.StatusUnauthorized, "Unauthorized", map[string]interface{}{"code": "unauthorized"})
 		return
 	}
 
 	var req UpdateProfileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid request body | অবৈধ অনুরোধ", map[string]interface{}{"code": "invalid_request"})
+		response.Error(w, http.StatusBadRequest, "Invalid request body", map[string]interface{}{"code": "invalid_request"})
 		return
 	}
 
@@ -207,15 +207,15 @@ func (h *AuthHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errStr := err.Error()
 		if strings.Contains(errStr, "users_email_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "email")) {
-			response.Error(w, http.StatusConflict, "Email is already in use | এই ইমেইলটি ইতিমধ্যে ব্যবহৃত হচ্ছে", map[string]interface{}{"code": "email_taken"})
+			response.Error(w, http.StatusConflict, "Email is already in use", map[string]interface{}{"code": "email_taken"})
 			return
 		}
 		log.Printf("UpdateProfile error: %v", err)
-		response.Error(w, http.StatusBadRequest, "Failed to update profile | প্রোফাইল আপডেট করা যায়নি", map[string]interface{}{"code": "update_failed"})
+		response.Error(w, http.StatusBadRequest, "Failed to update profile", map[string]interface{}{"code": "update_failed"})
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Profile updated | প্রোফাইল আপডেট সম্পন্ন হয়েছে", user)
+	response.Success(w, http.StatusOK, "Profile updated", user)
 }
 
 func (h *AuthHandler) GetAddresses(w http.ResponseWriter, r *http.Request) {
@@ -309,13 +309,13 @@ func writeAuthError(w http.ResponseWriter, op string, err error) {
 	}
 	log.Printf("[auth] %s: %v", op, err)
 	response.Error(w, http.StatusInternalServerError,
-		"Something went wrong on our side. Please try again in a moment | আমাদের দিকে একটি সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন",
+		"Something went wrong on our side. Please try again in a moment",
 		map[string]interface{}{"code": "auth_unavailable"})
 }
 
 // writeSignInValidation replaces the raw validator text with one clear instruction.
 func writeSignInValidation(w http.ResponseWriter) {
 	response.Error(w, http.StatusBadRequest,
-		"Please enter your phone number or email and your password | আপনার ফোন নম্বর বা ইমেইল এবং পাসওয়ার্ড দিন",
+		"Please enter your phone number or email and your password",
 		map[string]interface{}{"code": "validation_error"})
 }

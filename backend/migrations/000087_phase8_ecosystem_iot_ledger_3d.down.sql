@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS supply_chain_ledger;
+DROP TABLE IF EXISTS b2b_wholesale_orders;
+DROP TABLE IF EXISTS b2b_wholesale_offers;
+DROP TABLE IF EXISTS dark_store_picks;
+DROP TABLE IF EXISTS ev_swap_stations;
+DROP TABLE IF EXISTS locker_bookings;
+DROP TABLE IF EXISTS smart_lockers;
+DROP TABLE IF EXISTS mini_app_installs;
+DROP TABLE IF EXISTS webhook_delivery_logs;

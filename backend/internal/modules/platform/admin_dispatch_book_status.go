@@ -101,14 +101,14 @@ func dispatchBookFilter(in []string, drop ...string) []string {
 
 func dispatchBookTransitionErr(entity, from, to string, allowed []string, hasRider bool) *dispatchBookError {
 	fl, tl := dispatchBookLabel2(entity, from), dispatchBookLabel2(entity, to)
-	msg := fmt.Sprintf("Cannot change from '%s' to '%s' | '%s' থেকে '%s' এ পরিবর্তন করা যাবে না", fl.EN, tl.EN, fl.BN, tl.BN)
+	msg := fmt.Sprintf("Cannot change from '%s' to '%s'", fl.EN, tl.EN)
 	if len(allowed) == 0 {
-		msg = fmt.Sprintf("This %s is already '%s' and can no longer be changed | এটি ইতিমধ্যে '%s' অবস্থায় আছে, আর পরিবর্তন করা যাবে না", entity, fl.EN, fl.BN)
+		msg = fmt.Sprintf("This %s is already '%s' and can no longer be changed", entity, fl.EN)
 	}
 	extra := map[string]interface{}{"allowed": allowed, "current_status": from}
 	if !hasRider {
 		extra["needs_rider"] = true
-		msg += " (assign a rider first | আগে রাইডার অ্যাসাইন করুন)"
+		msg += "(assign a rider first"
 	}
 	return dispatchBookErr(http.StatusConflict, "transition_not_allowed", msg, extra)
 }
@@ -138,12 +138,12 @@ func (h *Handler) AdminUpdateDispatchStatus(w http.ResponseWriter, r *http.Reque
 		Reason       string `json:"reason"` // legacy alias
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
-		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request | অবৈধ রিকোয়েস্ট"))
+		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_request", "Invalid request"))
 		return
 	}
 	entityID, err := uuid.Parse(strings.TrimSpace(req.EntityID))
 	if err != nil {
-		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_entity_id", "Invalid entity ID | সঠিক এন্টিটি আইডি দিন"))
+		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_entity_id", "Invalid entity ID"))
 		return
 	}
 	eType := strings.ToLower(strings.TrimSpace(req.EntityType))
@@ -158,12 +158,12 @@ func (h *Handler) AdminUpdateDispatchStatus(w http.ResponseWriter, r *http.Reque
 	settable, ok := dispatchBookSettable[eType]
 	if !ok {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_entity_type",
-			"entity_type must be order, ride or parcel | entity_type অবশ্যই order, ride বা parcel হতে হবে"))
+			"entity_type must be order, ride or parcel"))
 		return
 	}
 	if !settable[target] {
 		writeDispatchBookErr(w, dispatchBookErr(http.StatusBadRequest, "invalid_status",
-			fmt.Sprintf("'%s' is not a valid %s status | '%s' এই ধরনের জন্য সঠিক স্ট্যাটাস নয়", target, eType, target)))
+			fmt.Sprintf("'%s' is not a valid %s status", target, eType)))
 		return
 	}
 	actor := middleware.GetUserID(r)
@@ -194,7 +194,7 @@ func (h *Handler) AdminUpdateDispatchStatus(w http.ResponseWriter, r *http.Reque
 		"status":        target,
 		"cancel_reason": reason,
 	})
-	response.Success(w, http.StatusOK, "Status updated | স্ট্যাটাস আপডেট হয়েছে", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Status updated", map[string]interface{}{
 		"entity_type":     eType,
 		"entity_id":       entityID,
 		"status":          target,
@@ -222,7 +222,7 @@ func (h *Handler) dispatchBookUpdateOrder(ctx context.Context, id uuid.UUID, tar
 			return nil, dispatchBookInternal("load order", res.Error)
 		}
 		if res.RowsAffected == 0 {
-			return nil, dispatchBookErr(http.StatusNotFound, "not_found", "Order not found | অর্ডারটি খুঁজে পাওয়া যায়নি")
+			return nil, dispatchBookErr(http.StatusNotFound, "not_found", "Order not found")
 		}
 		return &cur, nil
 	}
@@ -259,7 +259,7 @@ func (h *Handler) dispatchBookUpdateOrder(ctx context.Context, id uuid.UUID, tar
 			return nil, dispatchBookTransitionErr("order", cur.Status, target, allowed, rider || !dispatchBookNeedsRider("order", target))
 		}
 		if errors.Is(err, gorm.ErrRecordNotFound) || strings.Contains(strings.ToLower(err.Error()), "order not found") {
-			return nil, dispatchBookErr(http.StatusNotFound, "not_found", "Order not found | অর্ডারটি খুঁজে পাওয়া যায়নি")
+			return nil, dispatchBookErr(http.StatusNotFound, "not_found", "Order not found")
 		}
 		return nil, dispatchBookInternal("order lifecycle update", err)
 	}
@@ -304,7 +304,7 @@ func (h *Handler) dispatchBookUpdateRide(ctx context.Context, id uuid.UUID, targ
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return dispatchBookErr(http.StatusNotFound, "not_found", "Ride not found | রাইডটি খুঁজে পাওয়া যায়নি")
+			return dispatchBookErr(http.StatusNotFound, "not_found", "Ride not found")
 		}
 		hasDriver := cur.DriverID != nil && *cur.DriverID != uuid.Nil
 		allowed := []string{}
@@ -376,7 +376,7 @@ func (h *Handler) dispatchBookCompleteRide(ctx context.Context, tx *gorm.DB, rid
 			}
 			if res.RowsAffected == 0 || w.Balance < fare {
 				return dispatchBookErr(http.StatusConflict, "insufficient_wallet",
-					fmt.Sprintf("The passenger's wallet cannot cover the fare of BDT %d. Change the payment method or ask them to top up | যাত্রীর ওয়ালেটে ৳%d ভাড়া পরিশোধের মতো ব্যালেন্স নেই। পেমেন্ট মেথড বদলান বা টপ-আপ করতে বলুন", fare/100, fare/100),
+					fmt.Sprintf("The passenger's wallet cannot cover the fare of BDT %d. Change the payment method or ask them to top up", fare/100),
 					map[string]interface{}{"fare_paisa": fare})
 			}
 			after := w.Balance - fare
@@ -450,7 +450,7 @@ func (h *Handler) dispatchBookUpdateParcel(ctx context.Context, id uuid.UUID, ta
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return dispatchBookErr(http.StatusNotFound, "not_found", "Parcel not found | পার্সেলটি খুঁজে পাওয়া যায়নি")
+			return dispatchBookErr(http.StatusNotFound, "not_found", "Parcel not found")
 		}
 		hasDriver := cur.DriverID != nil && *cur.DriverID != uuid.Nil
 		allowed := []string{}
@@ -522,13 +522,13 @@ func (h *Handler) dispatchBookNotifyStatus(ctx context.Context, eType string, id
 	}
 	noun := map[string][2]string{"order": {"অর্ডার", "order"}, "ride": {"রাইড", "ride"}, "parcel": {"পার্সেল", "parcel"}}[eType]
 	title := map[string]string{
-		"order":  "অর্ডার স্ট্যাটাস আপডেট | Order Status Update",
-		"ride":   "রাইড স্ট্যাটাস আপডেট | Ride Status Update",
-		"parcel": "পার্সেল স্ট্যাটাস আপডেট | Parcel Status Update",
+		"order":  "Order Status Update",
+		"ride":   "Ride Status Update",
+		"parcel": "Parcel Status Update",
 	}[eType]
-	body := fmt.Sprintf("আপনার %s %s এখন '%s'। | Your %s %s is now '%s'.", noun[0], ref, lbl.BN, noun[1], ref, lbl.EN)
+	body := fmt.Sprintf("Your %s %s is now '%s'.", noun[1], ref, lbl.EN)
 	if target == "cancelled" && reason != "" {
-		body += fmt.Sprintf(" কারণ: %s | Reason: %s", reason, reason)
+		body += fmt.Sprintf(" Reason: %s", reason)
 	}
 	data := map[string]interface{}{"entity_type": eType, "entity_id": id.String(), "status": target}
 	if reason != "" {
@@ -544,11 +544,11 @@ func (h *Handler) dispatchBookNotifyStatus(ctx context.Context, eType string, id
 			log.Printf("[dispatch] load driver user for cancel notification: %v", err)
 			return
 		}
-		dbody := fmt.Sprintf("%s %s বাতিল হয়েছে। | The %s %s has been cancelled.", noun[0], ref, noun[1], ref)
+		dbody := fmt.Sprintf("The %s %s has been cancelled.", noun[1], ref)
 		if reason != "" {
-			dbody += fmt.Sprintf(" কারণ: %s | Reason: %s", reason, reason)
+			dbody += fmt.Sprintf(" Reason: %s", reason)
 		}
 		h.sendDispatchNotification(ctx, du.UserID, eType+"_cancelled",
-			fmt.Sprintf("%s বাতিল | %s Cancelled", noun[0], strings.Title(noun[1])), dbody, data) //nolint:staticcheck
+			fmt.Sprintf("%s Cancelled", strings.Title(noun[1])), dbody, data) //nolint:staticcheck
 	}
 }

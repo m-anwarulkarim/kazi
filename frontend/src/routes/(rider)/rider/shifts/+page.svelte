@@ -70,11 +70,11 @@
 	let submittingCancellation = $state(false);
 
 	const reasonPresets = [
-		{ label: 'অসুস্থতা', labelEn: 'Sudden Illness', value: 'হঠাৎ অসুস্থ বোধ করছি, ডিউটি করতে পারছি না' },
-		{ label: 'পারিবারিক জরুরি', labelEn: 'Family Emergency', value: 'পারিবারিক জরুরি সমস্যার কারণে যেতে পারব না' },
-		{ label: 'যানবাহন সমস্যা', labelEn: 'Vehicle Issue', value: 'বাইক বা সাইকেলে যান্ত্রিক ত্রুটি দেখা দিয়েছে' },
-		{ label: 'প্রতিকূল আবহাওয়া', labelEn: 'Severe Weather', value: 'প্রতিকূল আবহাওয়ার কারণে ডিউটি করা সম্ভব নয়' },
-		{ label: 'অন্যান্য', labelEn: 'Other Reason', value: '' }
+		{ label: 'Sudden Illness', labelBn: 'অসুস্থতা', value: 'হঠাৎ অসুস্থ বোধ করছি, ডিউটি করতে পারছি না' },
+		{ label: 'Family Emergency', labelBn: 'পারিবারিক জরুরি', value: 'পারিবারিক জরুরি সমস্যার কারণে যেতে পারব না' },
+		{ label: 'Vehicle Issue', labelBn: 'যানবাহন সমস্যা', value: 'বাইক বা সাইকেলে যান্ত্রিক ত্রুটি দেখা দিয়েছে' },
+		{ label: 'Severe Weather', labelBn: 'প্রতিকূল আবহাওয়া', value: 'প্রতিকূল আবহাওয়ার কারণে ডিউটি করা সম্ভব নয়' },
+		{ label: 'Other Reason', labelBn: 'অন্যান্য', value: '' }
 	];
 
 	// Default to 'today' as requested by user

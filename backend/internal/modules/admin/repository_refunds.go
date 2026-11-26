@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/money"
 	"gorm.io/gorm"
 	"strings"
 	"time"
@@ -314,6 +315,12 @@ func (r *adminRepo) ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *
 				return fmt.Errorf("%w: approved_amount must be greater than zero", ErrValidation)
 			}
 
+			var userCurrency string
+			tx.Raw(`SELECT currency FROM users WHERE id = ?`, rec.UserID).Scan(&userCurrency)
+			if userCurrency == "" {
+				userCurrency = "BDT"
+			}
+
 			if foundSource == "refund" {
 				finalStatus = "completed"
 				if err := tx.Exec(`
@@ -352,17 +359,17 @@ func (r *adminRepo) ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *
 				}
 				if err := tx.Raw(`
 					INSERT INTO wallets (id, user_id, balance, currency, is_active, created_at, updated_at)
-					VALUES (gen_random_uuid(), ?, ?, 'BDT', true, ?, ?)
+					VALUES (gen_random_uuid(), ?, ?, ?, true, ?, ?)
 					ON CONFLICT (user_id) DO UPDATE
 					SET balance = wallets.balance + EXCLUDED.balance, updated_at = EXCLUDED.updated_at
 					RETURNING id, balance
-				`, rec.UserID, approvedAmt, now, now).Scan(&wRow).Error; err != nil {
+				`, rec.UserID, approvedAmt, userCurrency, now, now).Scan(&wRow).Error; err != nil {
 					return err
 				}
 
-				desc := fmt.Sprintf("Refund credited (৳%.2f)", FromPaisa(approvedAmt))
+				desc := fmt.Sprintf("Refund credited (%s)", money.FormatMoney(approvedAmt, userCurrency))
 				if orderNumber != "" {
-					desc = fmt.Sprintf("Refund credited (৳%.2f) for order %s", FromPaisa(approvedAmt), orderNumber)
+					desc = fmt.Sprintf("Refund credited (%s) for order %s", money.FormatMoney(approvedAmt, userCurrency), orderNumber)
 				}
 				if err := tx.Exec(`
 					INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
@@ -391,7 +398,7 @@ func (r *adminRepo) ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *
 				}
 
 				role := "admin"
-				histNote := fmt.Sprintf("Refund of ৳%.2f approved (%s)", FromPaisa(approvedAmt), foundSource)
+				histNote := fmt.Sprintf("Refund of %s approved (%s)", money.FormatMoney(approvedAmt, userCurrency), foundSource)
 				if walletCredited {
 					histNote += " and credited to customer wallet"
 				}
@@ -413,7 +420,7 @@ func (r *adminRepo) ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *
 			}
 
 			// Customer in-app notification
-			notifBody := fmt.Sprintf("Your refund of ৳%.2f has been approved", FromPaisa(approvedAmt))
+			notifBody := fmt.Sprintf("Your refund of %s has been approved", money.FormatMoney(approvedAmt, userCurrency))
 			if orderNumber != "" {
 				notifBody += fmt.Sprintf(" for order %s", orderNumber)
 			}
@@ -466,9 +473,14 @@ func (r *adminRepo) ReviewUnifiedRefund(ctx context.Context, id uuid.UUID, req *
 			}
 
 			// Customer rejection notification
-			notifBody := fmt.Sprintf("Your refund request of ৳%.2f was rejected.", FromPaisa(rec.Amount))
+			var rejectCurrency string
+			tx.Raw(`SELECT currency FROM users WHERE id = ?`, rec.UserID).Scan(&rejectCurrency)
+			if rejectCurrency == "" {
+				rejectCurrency = "BDT"
+			}
+			notifBody := fmt.Sprintf("Your refund request of %s was rejected.", money.FormatMoney(rec.Amount, rejectCurrency))
 			if orderNumber != "" {
-				notifBody = fmt.Sprintf("Your refund request of ৳%.2f for order %s was rejected.", FromPaisa(rec.Amount), orderNumber)
+				notifBody = fmt.Sprintf("Your refund request of %s for order %s was rejected.", money.FormatMoney(rec.Amount, rejectCurrency), orderNumber)
 			}
 			if reviewNotes != "" {
 				notifBody += " Reason: " + reviewNotes

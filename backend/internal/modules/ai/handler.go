@@ -29,7 +29,11 @@ func (h *AIHandler) rateLimitMiddleware(next http.Handler) http.Handler {
 			userID := middleware.GetUserID(r)
 			if userID != uuid.Nil {
 				role := middleware.GetUserRole(r)
-				isPremium := role == "admin" || role == "super_admin" || role == "merchant"
+				if role == "admin" || role == "super_admin" {
+					next.ServeHTTP(w, r)
+					return
+				}
+				isPremium := role == "merchant"
 				allowed, remaining, err := h.service.Limiter().Allow(r.Context(), userID, isPremium)
 				if err == nil {
 					w.Header().Set("X-AI-RateLimit-Remaining", strconv.Itoa(remaining))
@@ -80,6 +84,7 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 				m.Post("/merchant/menu-gen", h.MerchantMenuGen)
 				m.Post("/merchant/copilot", h.MerchantCopilot)
 				m.Post("/merchant/review-reply", h.MerchantReviewReply)
+				m.Post("/ads/optimize", h.OptimizeAdVariants)
 			})
 
 			// Phase 4: Rider Portal AI (role-restricted)

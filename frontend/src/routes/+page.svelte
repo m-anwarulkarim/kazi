@@ -25,6 +25,9 @@
 	let isBn = $derived(i18n.locale === 'bn');
 	let isMuted = $state(true);
 	let videoEl = $state<HTMLVideoElement | null>(null);
+	// On a slow/metered connection or when the user asked for reduced motion, skip autoplaying
+	// the hero video entirely — the poster frame alone is shown instead (see onMount below).
+	let skipHeroVideo = $state(false);
 
 	// Cycling vertical word (Careem-style "Get [rides / food / groceries / parcels] and everything else")
 	const WORDS_EN = ['rides', 'food', 'groceries', 'parcels', 'medicine'];
@@ -47,7 +50,17 @@
 	}
 
 	onMount(() => {
-		if (videoEl) {
+		const nav = navigator as Navigator & {
+			connection?: { saveData?: boolean; effectiveType?: string };
+		};
+		const conn = nav.connection;
+		const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const isSlowConnection = Boolean(
+			conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g'
+		);
+		skipHeroVideo = prefersReducedMotion || isSlowConnection;
+
+		if (videoEl && !skipHeroVideo) {
 			videoEl.muted = true;
 			videoEl.play().catch(() => {});
 		}
@@ -120,18 +133,33 @@
 	<!-- ========================================================= -->
 	<!-- 1. FULL-VIEWPORT CINEMATIC VIDEO HERO (Always cinematic)  -->
 	<!-- ========================================================= -->
-	<section class="kazi-hero-always-dark relative w-full h-[calc(100vh-4rem)] min-h-[580px] max-h-[960px] bg-[#04110D] text-white overflow-hidden flex flex-col items-center justify-center">
-		<!-- Native HTML5 Background Video (zero branding, seamless loop) -->
-		<video
-			bind:this={videoEl}
-			src="/videos/hero.mp4"
-			autoplay
-			muted
-			loop
-			playsinline
-			preload="metadata"
-			class="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none select-none"
-		></video>
+	<!-- Bottom corners only: the hero is full-bleed and sits flush under the
+	     navbar, so rounding the top would read as a gap. `overflow-hidden`
+	     above clips every layer (video, poster, both gradients) together. -->
+	<section class="kazi-hero-always-dark relative w-full h-[calc(100vh-4rem)] min-h-[580px] max-h-[960px] bg-[#04110D] text-white overflow-hidden rounded-b-[28px] md:rounded-b-[40px] flex flex-col items-center justify-center">
+		{#if skipHeroVideo}
+			<!-- Slow connection / reduced-motion: static poster frame only, never fetches the video. -->
+			<img
+				src="/images/hero-poster.jpg"
+				alt=""
+				aria-hidden="true"
+				class="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none select-none"
+			/>
+		{:else}
+			<!-- Native HTML5 Background Video (zero branding, seamless loop). `poster` shows instantly
+				 while the ~3MB clip buffers, so the hero is never a blank screen. -->
+			<video
+				bind:this={videoEl}
+				src="/videos/hero.mp4"
+				poster="/images/hero-poster.jpg"
+				autoplay
+				muted
+				loop
+				playsinline
+				preload="metadata"
+				class="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none select-none"
+			></video>
+		{/if}
 
 		<!-- Cinematic Obsidian-Emerald Vignette & Gradient Overlay -->
 		<div class="absolute inset-0 bg-gradient-to-b from-[#04110D]/75 via-[#04110D]/45 to-[#04110D]/90 pointer-events-none"></div>
@@ -198,16 +226,20 @@
 
 			<!-- Compact Quick-Switch Pills (Rides · Food · Mart · AI) -->
 			<div class="mt-8 flex items-center justify-center flex-wrap gap-2">
-				<a href="/rides" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/rides" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<Car class="w-3.5 h-3.5" />
 					{t('rides_17')}
 				</a>
-				<a href="/food" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/food" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<UtensilsCrossed class="w-3.5 h-3.5" />
 					{t('food_18')}
 				</a>
-				<a href="/turbo-mart" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/turbo-mart" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<Zap class="w-3.5 h-3.5" />
 					{t('turbo_mart_19')}
 				</a>
-				<a href="/parcel" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+				<a href="/parcel" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
+					<Package class="w-3.5 h-3.5" />
 					{t('parcel_20')}
 				</a>
 			</div>

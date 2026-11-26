@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -28,7 +29,7 @@
 		e.preventDefault();
 		const name = form.name.trim();
 		if (name.length < 2) {
-			toast.error('ক্যাটাগরির নাম কমপক্ষে ২ অক্ষরের দিন');
+			toast.error(t('p4_toast_d63ebab2'));
 			return;
 		}
 		const sort = Number(form.sort_order);

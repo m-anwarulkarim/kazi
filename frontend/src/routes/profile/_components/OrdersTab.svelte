@@ -2,7 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { Car, ExternalLink, Package, RotateCcw } from "lucide-svelte";
+  import { Car, ExternalLink, Package, RotateCcw, Receipt } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { formatDate, toBengaliNum } from "../_lib/profile-data";
   import type { FoodpandaTab, CustomerOrder } from "../_lib/types";
@@ -84,10 +84,13 @@
 									<Package class="w-4 h-4" />
 								</div>
 								<div>
-									<div class="flex items-center gap-2">
+									<div class="flex items-center gap-2 flex-wrap">
 										<span class="font-black text-sm text-slate-900 dark:text-white font-mono">{ord.order_number}</span>
 										<span class="px-2 py-0.5 rounded-full text-[10px] font-bold {ord.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
 											{ord.status === 'DELIVERED' ? (t('delivered')) : ord.status}
+										</span>
+										<span class="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-slate-700/60 px-1.5 py-0.5 rounded font-semibold">
+											{ord.invoice_number || `INV-KZ-${ord.order_number}`}
 										</span>
 									</div>
 									<div class="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
@@ -127,11 +130,18 @@
 								{/if}
 							</div>
 
-							<div class="flex items-center gap-2 w-full sm:w-auto">
+							<div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
 								<a href={`/orders/track/${ord.id}`} class="flex-1 sm:flex-none">
 									<Button variant="outline" size="sm" class="w-full text-xs h-9 px-3 rounded-xl gap-1 border-slate-200 dark:border-slate-700 cursor-pointer">
 										<ExternalLink class="w-3.5 h-3.5" />
 										<span>{t('track_order')}</span>
+									</Button>
+								</a>
+
+								<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none">
+									<Button variant="outline" size="sm" class="w-full text-xs h-9 px-3 rounded-xl gap-1 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer">
+										<Receipt class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+										<span>{isBn ? 'ইনভয়েস' : 'Invoice'}</span>
 									</Button>
 								</a>
 

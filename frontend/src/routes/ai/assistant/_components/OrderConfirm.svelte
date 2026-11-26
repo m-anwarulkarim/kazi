@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Check, MapPin, Store, Wallet } from 'lucide-svelte';
   import { i18n } from '$lib/i18n/index.svelte.js';
 
   let {
@@ -19,16 +20,16 @@
 </script>
 
 <div class="order-confirm">
-  <div class="confirm-icon">✅</div>
+  <div class="confirm-icon"><Check class="h-8 w-8" strokeWidth={2.4} aria-hidden="true" /></div>
   <h3>{i18n.isBangla ? 'অর্ডার সফল!' : 'Order Placed Successfully!'}</h3>
   <p class="order-number">{i18n.isBangla ? 'অর্ডার নম্বর:' : 'Order Number:'} <strong>{orderNumber}</strong></p>
   <div class="order-details">
     <div class="detail-row">
-      <span>🏪</span>
+      <Store class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       <span>{merchantName}</span>
     </div>
     <div class="detail-row">
-      <span>💰</span>
+      <Wallet class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       <span>{i18n.isBangla ? 'মোট:' : 'Total:'} {formatPrice(total)}</span>
     </div>
     <div class="detail-row">
@@ -36,7 +37,7 @@
       <span>{i18n.isBangla ? `আনুমানিক সময়: ${estimatedTime} মিনিট` : `Estimated Time: ${estimatedTime} mins`}</span>
     </div>
   </div>
-  <a href="/orders" class="track-btn">📍 {i18n.isBangla ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</a>
+  <a href="/orders" class="track-btn"><MapPin class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {i18n.isBangla ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</a>
 </div>
 
 <style>

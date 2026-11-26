@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2 } from 'lucide-svelte';
+	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2, ShieldQuestion } from 'lucide-svelte';
 	import { formatDigits, toValidCoord } from '../_lib/helpers';
 	import { driverStatusText } from '../_lib/booking';
 	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
@@ -18,7 +18,8 @@
 		filteredFleetDrivers,
 		mapCounts,
 		mapMarkers,
-		hideOffline = $bindable()
+		hideOffline = $bindable(),
+		onopenzoneaccess
 	}: {
 		fleetStatusFilter: any;
 		actions: DispatchActions;
@@ -27,6 +28,7 @@
 		mapCounts: any;
 		mapMarkers: any;
 		hideOffline?: boolean;
+		onopenzoneaccess?: (driverId: string, driverName: string) => void;
 	} = $props();
 
 	let isHideOffline = $derived(hideOffline ?? true);
@@ -195,6 +197,15 @@
 										{t('no_location')}
 									</span>
 								{/if}
+								<button
+									type="button"
+									onclick={() => onopenzoneaccess?.(d.id, d.full_name)}
+									title={isBn ? 'জোন ও অ্যাক্সেস পরিচালনা করুন' : "Manage this rider's zone & access"}
+									class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/60 cursor-pointer"
+								>
+									<ShieldQuestion class="w-3 h-3" />
+									{isBn ? 'জোন ও অ্যাক্সেস' : 'Zone & Access'}
+								</button>
 								{#if d.location_mode === 'working_zone'}
 									<button
 										type="button"

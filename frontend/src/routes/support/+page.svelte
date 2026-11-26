@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -57,11 +57,11 @@
 	}
 
 	const categories = [
-		{ value: 'FOOD_QUALITY', label: 'খাবারের মান সমস্যা' },
-		{ value: 'DELIVERY_ISSUE', label: 'ডেলিভারি সমস্যা' },
-		{ value: 'PAYMENT', label: 'পেমেন্ট সমস্যা' },
-		{ value: 'APP_BUG', label: 'অ্যাপ বাগ/ত্রুটি' },
-		{ value: 'OTHER', label: 'অন্যান্য' }
+		{ value: 'FOOD_QUALITY', label: 'Food quality issue' },
+		{ value: 'DELIVERY_ISSUE', label: 'Delivery issue' },
+		{ value: 'PAYMENT', label: 'Payment issue' },
+		{ value: 'APP_BUG', label: 'App bug / error' },
+		{ value: 'OTHER', label: 'Other' }
 	];
 
 	let activeView = $state<'ai' | 'tickets'>('ai');
@@ -80,8 +80,8 @@
 		{
 			id: 'welcome',
 			role: 'assistant',
-			content: 'আসসালামু আলাইকুম! আমি KAZI Care ২৪/৭ AI কাস্টমার সাপোর্ট। আপনার অর্ডার, ডেলিভারি বা রিফান্ড সম্পর্কিত যেকোনো প্রশ্ন জিজ্ঞাসা করুন — আমি এখনই সমাধান করছি।',
-			suggestions: ['আমার অর্ডার কোথায়?', 'দেরি হচ্ছে কেন?', 'রিফান্ড পলিসি কী?', 'সাপোর্ট টিকিট খুলুন'],
+			content: 'Welcome to KAZI Care 24/7 AI support. Ask me any question about your order, delivery or refund — I will resolve it right away.',
+			suggestions: ['Where is my order?', 'Why is it delayed?', 'What is the refund policy?', 'Open support ticket'],
 			time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 		}
 	]);
@@ -126,7 +126,7 @@
 				{
 					id: 'err_' + Date.now(),
 					role: 'assistant',
-					content: 'দুঃখিত, সংযোগে সামান্য সমস্যা হয়েছে। নিচের বোতাম চেপে সরাসরি সাপোর্ট টিকিট তৈরি করতে পারেন।',
+					content: 'দুঃখিত, সংযোগে সামান্য সমস্যা হয়েছে। নিচের বোতাম চেপে সরাসরি সাপোর্ট কিট তৈরি করতে পারেন।',
 					action: { type: 'create_ticket', payload: { subject: text } },
 					time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 				}
@@ -142,7 +142,7 @@
 			if (action.payload?.subject) {
 				formSubject = action.payload.subject;
 			}
-			toast.info('সাপোর্ট টিকেট ফর্মে নিয়ে আসা হয়েছে। অনুগ্রহ করে বিবরণ দিন।');
+			toast.info(t('p4_toast_a9cf4292'));
 		}
 	}
 
@@ -156,7 +156,7 @@
 		} catch (err: unknown) {
 			const status = (err as { status?: number })?.status;
 			if (status !== 401) {
-				toast.error('টিকেট লোড করতে সমস্যা হয়েছে');
+				toast.error(t('p4_toast_ef0a2538'));
 			}
 			tickets = [];
 		} finally {
@@ -166,15 +166,15 @@
 
 	async function createTicket() {
 		if (!formSubject.trim() || !formDescription.trim()) {
-			toast.error('বিষয় ও বিবরণ আবশ্যক');
+			toast.error(t('p4_toast_2926a9a1'));
 			return;
 		}
 		if (formSubject.trim().length < 5) {
-			toast.error('বিষয় কমপক্ষে ৫ অক্ষর হতে হবে');
+			toast.error(t('p4_toast_12c1b678'));
 			return;
 		}
 		if (formDescription.trim().length < 10) {
-			toast.error('বিবরণ কমপক্ষে ১০ অক্ষর হতে হবে');
+			toast.error(t('p4_toast_a35cb81a'));
 			return;
 		}
 
@@ -191,17 +191,17 @@
 
 			const res = await api.post<SupportTicket>('/support/tickets', body);
 			if (res.success) {
-				toast.success('সাপোর্ট টিকেট সফলভাবে তৈরি হয়েছে!');
+				toast.success(t('p4_toast_7ed7e461'));
 				formSubject = '';
 				formDescription = '';
 				formOrderId = '';
 				formCategory = 'FOOD_QUALITY';
 				await loadTickets();
 			} else {
-				toast.error(res.message || 'টিকেট তৈরি করতে ব্যর্থ হয়েছে');
+				toast.error(res.message || 'Failed to create ticket');
 			}
 		} catch {
-			toast.error('সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(t('p4_toast_d910c26b'));
 		} finally {
 			submitting = false;
 		}
@@ -210,9 +210,9 @@
 	function getStatusBadge(status: string): { text: string; class: string } {
 		switch (status.toLowerCase()) {
 			case 'open':
-				return { text: 'খোলা', class: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
+				return { text: 'Open', class: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800' };
 			case 'in_progress':
-				return { text: 'প্রক্রিয়াধীন', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+				return { text: 'In progress', class: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
 			case 'resolved':
 				return { text: 'সমাধান হয়েছে', class: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
 			case 'closed':
@@ -227,7 +227,7 @@
 	}
 
 	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString('bn-BD', {
+		return new Date(dateStr).toLocaleDateString(i18n.intlLocale, {
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric',
@@ -283,7 +283,7 @@
 				class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer {activeView === 'tickets' ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-sm border border-slate-200/50 dark:border-slate-700' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 			>
 				<TicketCheck class="w-4 h-4" />
-				<span>সাপোর্ট টিকেট ও রিফান্ড ({tickets.length})</span>
+				<span>সাপোর্ট কেট ও রিফান্ড ({tickets.length})</span>
 			</button>
 		</div>
 
@@ -318,7 +318,7 @@
 						</div>
 						<div>
 							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">হিউম্যান এসকেলেশন</p>
-							<p class="text-[11px] text-slate-500">প্রয়োজনে ১ ক্লিকে টিকিট</p>
+							<p class="text-[11px] text-slate-500">প্রয়োজনে ১ ক্লিকে কিট</p>
 						</div>
 					</div>
 				</div>
@@ -345,7 +345,7 @@
 							class="text-xs rounded-xl h-8 text-slate-600 cursor-pointer"
 							onclick={() => (activeView = 'tickets')}
 						>
-							সাপোর্ট টিকিট ফর্ম
+							সাপোর্ট কিট ফর্ম
 						</Button>
 					</div>
 
@@ -375,7 +375,7 @@
 													class="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
 												>
 													<Plus class="w-3.5 h-3.5" />
-													<span>সাপোর্ট টিকেট ফর্মে যান</span>
+													<span>সাপোর্ট কেট ফর্মে যান</span>
 												</button>
 											</div>
 										{/if}
@@ -420,7 +420,7 @@
 							<input
 								type="text"
 								bind:value={supportInput}
-								placeholder="আপনার প্রশ্ন বা সমস্যা লিখুন (যেমন: 'আমার অর্ডার কোথায়?')..."
+								placeholder="আপনার প্রশ্ন বা সমস্যা লিখুন (যেমন: 'Where is my order?')..."
 								class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30"
 								disabled={supportLoading}
 							/>
@@ -441,7 +441,7 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Plus class="w-4 h-4 text-[#00EB79]" />
-					নতুন সাপোর্ট টিকেট তৈরি করুন
+					new সাপোর্ট কেট তৈরি করুন
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-4">
@@ -506,7 +506,7 @@
 						জমা দেওয়া হচ্ছে...
 					{:else}
 						<TicketCheck class="w-4 h-4 mr-1.5" />
-						টিকেট জমা দিন
+						কেট জমা দিন
 					{/if}
 				</Button>
 			</CardContent>
@@ -517,7 +517,7 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Clock class="w-4.5 h-4.5 text-[#00EB79]" />
-					আমার টিকেটসমূহ
+					আমার কেটসমূহ
 				</h2>
 				<button
 					onclick={loadTickets}
@@ -538,8 +538,8 @@
 				<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 					<CardContent class="py-12 text-center space-y-3">
 						<Headphones class="w-12 h-12 text-slate-300 mx-auto" />
-						<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো টিকেট নেই</h3>
-						<p class="text-xs text-slate-400 dark:text-slate-500">আপনার কোনো সাপোর্ট টিকেট এখনও তৈরি হয়নি।</p>
+						<h3 class="font-bold text-slate-700 dark:text-slate-300">কোনো কেট নেই</h3>
+						<p class="text-xs text-slate-400 dark:text-slate-500">আপনার কোনো সাপোর্ট কেট এখনও তৈরি হয়নি।</p>
 					</CardContent>
 				</Card>
 			{:else}

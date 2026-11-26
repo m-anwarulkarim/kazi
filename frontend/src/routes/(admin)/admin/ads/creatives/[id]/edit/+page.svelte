@@ -4,6 +4,9 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
+	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
+	import AdminAdEditTabs from '$lib/components/ads/AdminAdEditTabs.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -24,6 +27,8 @@
 
 	let form = $state({
 		name: '',
+		campaign_id: '',
+		ad_set_id: '',
 		campaign_name: '',
 		ad_set_name: '',
 		merchant_name: '',
@@ -33,8 +38,21 @@
 		body: '',
 		media_url: '',
 		cta_text: 'Order Now',
-		cta_link: '/food'
+		cta_link: '',
+		style_preset: 'flash_urgency',
+		product_name: '',
+		offer_text: '',
+		carousel_cards: [] as Array<{ title: string; subtitle: string; image_url: string }>
 	});
+
+	function addCarouselCard() {
+		form.carousel_cards = [...form.carousel_cards, { title: '', subtitle: '', image_url: form.media_url || '' }];
+	}
+
+	function removeCarouselCard(idx: number) {
+		if (form.carousel_cards.length <= 1) return;
+		form.carousel_cards = form.carousel_cards.filter((_, i) => i !== idx);
+	}
 
 	onMount(async () => {
 		try {
@@ -42,6 +60,8 @@
 			const res = raw?.data || raw;
 			if (res) {
 				form.name = res.name || '';
+				form.campaign_id = res.campaign_id || '';
+				form.ad_set_id = res.ad_set_id || '';
 				form.campaign_name = res.campaign_name || '';
 				form.ad_set_name = res.ad_set_name || '';
 				form.merchant_name = res.merchant_name || 'KAZI SuperApp';
@@ -51,7 +71,9 @@
 				form.body = res.body || '';
 				form.media_url = res.media_url || '';
 				form.cta_text = res.cta_text || 'Order Now';
-				form.cta_link = res.cta_link || '/food';
+				form.cta_link = res.cta_link || '';
+				form.style_preset = res.style_preset || 'flash_urgency';
+				form.carousel_cards = Array.isArray(res.carousel_cards) ? res.carousel_cards : [];
 			}
 		} catch (err: any) {
 			toast.error(t('failed_to_load_ad'));
@@ -75,9 +97,11 @@
 				format: form.format,
 				headline: form.headline.trim() || undefined,
 				body: form.body.trim() || undefined,
-				media_url: form.media_url.trim() || undefined,
+				media_url: form.format === 'text_banner' ? undefined : (form.media_url.trim() || undefined),
+				carousel_cards: form.format === 'carousel' ? form.carousel_cards.filter((c) => c.title.trim() || c.image_url.trim()) : undefined,
 				cta_text: form.cta_text.trim() || undefined,
-				cta_link: form.cta_link.trim() || undefined
+				cta_link: form.cta_link.trim() || undefined,
+				style_preset: form.style_preset || 'flash_urgency'
 			});
 			toast.success(t('ad_updated_successfully'));
 			goto('/admin/ads');
@@ -93,23 +117,50 @@
 	<title>{t('edit_ad_creative')} — KAZI Admin</title>
 </svelte:head>
 
-<div class="max-w-6xl mx-auto space-y-6 pb-20">
+<div class="max-w-7xl mx-auto space-y-6 pb-20">
 	<!-- Top Navigation -->
-	<div class="flex items-center gap-3">
-		<a
-			href="/admin/ads"
-			class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
-		>
-			<ArrowLeft class="w-4 h-4" />
-		</a>
-		<div>
-			<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-				<Pencil class="w-6 h-6 text-indigo-600" />
-				{t('edit_ad_creative')}
-			</h1>
-			<p class="text-xs text-slate-500 mt-0.5">Campaign: {form.campaign_name} • Set: {form.ad_set_name} • {form.merchant_name}</p>
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+		<div class="flex items-center gap-3">
+			<a
+				href="/admin/ads"
+				class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs"
+			>
+				<ArrowLeft class="w-4 h-4" />
+			</a>
+			<div>
+				<h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+					<Pencil class="w-6 h-6 text-indigo-600" />
+					{t('edit_ad_creative')}
+				</h1>
+				<p class="text-xs text-slate-500 mt-0.5">Campaign: {form.campaign_name} • Set: {form.ad_set_name} • {form.merchant_name}</p>
+			</div>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if form.campaign_id}
+				<a
+					href="/admin/ads/campaigns/{form.campaign_id}/edit"
+					class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-500 text-slate-700 hover:text-indigo-600 text-xs font-bold transition-colors"
+				>
+					← {isBn ? 'ক্যাম্পেইন এডিট' : 'Edit Campaign'}
+				</a>
+			{/if}
+			{#if form.ad_set_id}
+				<a
+					href="/admin/ads/ad-sets/{form.ad_set_id}/edit"
+					class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors"
+				>
+					← {isBn ? 'অ্যাড সেট এডিট' : 'Edit Ad Set'}
+				</a>
+			{/if}
 		</div>
 	</div>
+
+	<AdminAdEditTabs
+		activeLevel={3}
+		campaignId={form.campaign_id}
+		adSetId={form.ad_set_id}
+		creativeId={adId}
+	/>
 
 	{#if loading}
 		<div class="p-12 text-center text-slate-400 font-medium">
@@ -159,18 +210,71 @@
 						</div>
 					</div>
 
-					<!-- Media Image URL -->
-					<div class="space-y-1.5 pt-2 border-t border-slate-100">
-						<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-							{t('banner_image_url')}
-						</label>
-						<input
-							type="url"
-							bind:value={form.media_url}
-							placeholder="https://example.com/banner.jpg"
-							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+					<!-- AI Content & Image Optimizer (6 Styles) -->
+					<div class="pt-2 border-t border-slate-100">
+						<AdStyleOptimizer
+							bind:headline={form.headline}
+							bind:body={form.body}
+							bind:mediaUrl={form.media_url}
+							bind:ctaText={form.cta_text}
+							bind:stylePreset={form.style_preset}
+							bind:productName={form.product_name}
+							bind:offerText={form.offer_text}
+							merchantName={form.merchant_name || 'KAZI SuperApp'}
 						/>
 					</div>
+
+					<!-- Media Image URL -->
+					{#if form.format !== 'text_banner'}
+						<div class="space-y-1.5 pt-2 border-t border-slate-100">
+							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+								{t('banner_image_url')}
+							</label>
+							<input
+								type="url"
+								bind:value={form.media_url}
+								placeholder="https://example.com/banner.jpg"
+								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+							/>
+						</div>
+					{/if}
+
+					<!-- Carousel Cards Builder -->
+					{#if form.format === 'carousel'}
+						<div class="space-y-3 pt-2 border-t border-slate-100">
+							<div class="flex items-center justify-between">
+								<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+									{isBn ? 'ক্যারোসেল স্লাইড কার্ডসমূহ' : 'Carousel Slides'}
+								</label>
+								<button
+									type="button"
+									onclick={addCarouselCard}
+									class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100 cursor-pointer"
+								>
+									+ {isBn ? 'স্লাইড যোগ করুন' : 'Add Slide'}
+								</button>
+							</div>
+							<div class="space-y-2.5">
+								{#each form.carousel_cards as card, idx}
+									<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+										<div class="flex items-center justify-between">
+											<span class="text-[11px] font-bold text-slate-600">Slide #{idx + 1}</span>
+											{#if form.carousel_cards.length > 1}
+												<button type="button" onclick={() => removeCarouselCard(idx)} class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">
+													{isBn ? 'মুছুন' : 'Remove'}
+												</button>
+											{/if}
+										</div>
+										<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+											<input type="text" bind:value={card.title} placeholder={isBn ? 'কার্ড শিরোনাম' : 'Card title'} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+											<input type="text" bind:value={card.subtitle} placeholder={isBn ? 'অফার / দাম' : 'Offer / price'} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+										</div>
+										<input type="url" bind:value={card.image_url} placeholder="https://..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/if}
 
 					<!-- Headline & Body -->
 					<div class="space-y-4 pt-2 border-t border-slate-100">
@@ -203,15 +307,18 @@
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
 								{t('call_to_action')}
 							</label>
-							<select
+							<input
+								type="text"
+								list="admin-edit-cta-presets"
 								bind:value={form.cta_text}
 								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
-							>
-								<option value="অর্ডার করুন (Order Now)">অর্ডার করুন (Order Now)</option>
-								<option value="মেনু দেখুন (View Menu)">মেনু দেখুন (View Menu)</option>
-								<option value="অফার নিন (Claim Offer)">অফার নিন (Claim Offer)</option>
-								<option value="রেস্টুরেন্ট দেখুন (Visit Store)">রেস্টুরেন্ট দেখুন (Visit Store)</option>
-							</select>
+							/>
+							<datalist id="admin-edit-cta-presets">
+								<option value="অর্ডার করুন (Order Now)"></option>
+								<option value="মেনু দেখুন (View Menu)"></option>
+								<option value="অফার নিন (Claim Offer)"></option>
+								<option value="রেস্টুরেন্ট দেখুন (Visit Store)"></option>
+							</datalist>
 						</div>
 
 						<div class="space-y-1.5">
@@ -245,91 +352,18 @@
 				</div>
 			</div>
 
-			<!-- Right: Live Smartphone Mockup Preview (5 cols) -->
+			<!-- Right: Real Multi-Device Customer Preview (5 cols) -->
 			<div class="lg:col-span-5 sticky top-6">
-				<div class="text-center mb-3">
-					<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-						<Smartphone class="w-3.5 h-3.5 text-indigo-600" />
-						<span>{t('live_customer_app_mockup')}</span>
-					</span>
-				</div>
-
-				<div class="mx-auto w-[310px] h-[580px] bg-slate-900 rounded-[44px] p-3 shadow-2xl border-4 border-slate-700/80 relative flex flex-col justify-between overflow-hidden">
-					<div class="absolute top-4 left-1/2 -translate-x-1/2 w-24 h-4 bg-slate-900 rounded-full z-20 flex items-center justify-center">
-						<div class="w-3 h-3 rounded-full bg-slate-800"></div>
-					</div>
-
-					<div class="w-full h-full bg-slate-50 rounded-[34px] overflow-hidden flex flex-col relative z-10 pt-7">
-						<div class="px-3.5 py-2 bg-white border-b border-slate-100 flex items-center justify-between">
-							<div class="flex items-center gap-1.5">
-								<div class="w-2.5 h-2.5 rounded-full bg-indigo-600"></div>
-								<span class="font-extrabold text-[11px] text-slate-900">KAZI FOOD</span>
-							</div>
-							<span class="text-[9px] font-bold text-slate-400 font-mono">10:45 AM</span>
-						</div>
-
-						<div class="flex-1 p-3 space-y-3 overflow-y-auto">
-							<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-								{t('sponsored_feed')}
-							</div>
-
-							<!-- THE LIVE AD CARD IN SIMULATOR -->
-							<div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden transition-all">
-								<div class="px-3 pt-2.5 pb-1.5 flex items-center justify-between">
-									<div class="flex items-center gap-1.5">
-										<div class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[9px] font-black">
-											K
-										</div>
-										<span class="text-[11px] font-bold text-slate-800">{form.merchant_name}</span>
-									</div>
-									<span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-sm bg-slate-100 text-slate-500 font-mono">
-										{t('sponsored')}
-									</span>
-								</div>
-
-								{#if form.media_url}
-									<div class="w-full h-32 bg-slate-100 overflow-hidden relative">
-										<img
-											src={form.media_url}
-											alt=""
-											class="w-full h-full object-cover"
-											onerror={(e) => {
-												(e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500';
-											}}
-										/>
-										<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-[9px] font-bold backdrop-blur-xs">
-											AD
-										</span>
-									</div>
-								{/if}
-
-								<div class="p-3 space-y-1.5">
-									<h4 class="text-xs font-black text-slate-900 leading-tight">
-										{form.headline || (t('enter_headline'))}
-									</h4>
-									<p class="text-[10px] text-slate-600 line-clamp-2 leading-relaxed">
-										{form.body || (t('enter_description'))}
-									</p>
-
-									<div class="pt-1.5">
-										<div class="w-full py-1.5 px-3 rounded-xl bg-indigo-600 text-white text-[11px] font-bold text-center shadow-xs flex items-center justify-center gap-1.5">
-											<span>{form.cta_text || 'Order Now'}</span>
-											<ExternalLink class="w-3 h-3" />
-										</div>
-									</div>
-								</div>
-							</div>
-						</div>
-
-						<div class="h-10 bg-white border-t border-slate-100 flex items-center justify-around px-4">
-							<div class="w-4 h-4 rounded-full bg-indigo-600"></div>
-							<div class="w-4 h-4 rounded-full bg-slate-200"></div>
-							<div class="w-4 h-4 rounded-full bg-slate-200"></div>
-						</div>
-					</div>
-
-					<div class="w-24 h-1 bg-slate-500 rounded-full mx-auto mt-1 z-20"></div>
-				</div>
+				<AdLivePreview
+					merchantName={form.merchant_name}
+					headline={form.headline}
+					body={form.body}
+					mediaUrl={form.media_url}
+					ctaText={form.cta_text}
+					format={form.format}
+					stylePreset={form.style_preset}
+					carouselCards={form.carousel_cards}
+				/>
 			</div>
 		</form>
 	{/if}

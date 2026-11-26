@@ -87,6 +87,8 @@ type AIService struct {
 	cache    *aicore.AICache
 	limiter  *aicore.AIRateLimiter
 	tracker  *aicore.GovernanceTracker
+	orderPlacer OrderPlacer
+	orderQuoter OrderQuoter
 }
 
 func NewAIService(db *gorm.DB) *AIService {
@@ -627,13 +629,13 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			score += math.Min(float64(r.UserOrders)/5, 1) * 0.3
 		}
 
-		reason := "জনপ্রিয় রেস্তোরাঁ"
+		reason := "জনপ্রিয় restaurant"
 		if r.UserOrders > 2 {
-			reason = "আপনার পছন্দের রেস্তোরাঁ"
+			reason = "your pickের restaurant"
 		} else if r.Distance < 1.5 {
-			reason = "আপনার কাছে"
+			reason = "your কাছে"
 		} else if r.AvgRating >= 4.5 && r.OrderCount > 0 {
-			reason = "সর্বোচ্চ রেটিং"
+			reason = "সর্বোচ্চ Rating"
 		}
 
 		items = append(items, RecommendationItem{

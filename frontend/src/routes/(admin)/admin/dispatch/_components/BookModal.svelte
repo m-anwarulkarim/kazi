@@ -115,8 +115,8 @@
 	/* ---------------- validation ---------------- */
 	function phoneError(raw: string, required: boolean): string {
 		const v = raw.trim();
-		if (!v) return required ? t('Phone number is required', 'ফোন নম্বর দিন') : '';
-		return normalizeBdPhone(v) ? '' : t('Enter a valid Bangladesh mobile number, e.g. 01712345678', 'সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678');
+		if (!v) return required ? t('p4_phone_number_is_required') : '';
+		return normalizeBdPhone(v) ? '' : t('p4_enter_a_valid_bangladesh_mobile_number');
 	}
 
 	function weightValue(): number | null {
@@ -128,22 +128,22 @@
 		const e: Record<string, string> = {};
 		for (const k of ['pickup', 'dropoff'] as PlaceKey[]) {
 			const p = places[k];
-			if (!p.text.trim()) e[k] = t('Address is required', 'ঠিকানা দিন');
-			else if (!placeHasCoords(p)) e[k] = t('Pick a suggestion or preset so we can place the pin', 'পিন বসাতে একটি সাজেশন বা প্রিসেট বেছে নিন');
+			if (!p.text.trim()) e[k] = t('p4_address_is_required');
+			else if (!placeHasCoords(p)) e[k] = t('p4_pick_a_suggestion_or_preset_so');
 		}
 		if (mode === 'ride') {
 			const m = phoneError(ride.phone, true);
 			if (m) e.ride_phone = m;
 		} else {
-			if (!parcel.receiverName.trim()) e.receiver_name = t('Receiver name is required', 'প্রাপকের নাম দিন');
+			if (!parcel.receiverName.trim()) e.receiver_name = t('p4_receiver_name_is_required');
 			const rp = phoneError(parcel.receiverPhone, true);
 			if (rp) e.receiver_phone = rp;
 			const sp = phoneError(parcel.senderPhone, false);
 			if (sp) e.sender_phone = sp;
-			if (weightValue() === null) e.weight = t('Weight must be 0.1–100 kg', 'ওজন ০.১–১০০ কেজির মধ্যে হতে হবে');
+			if (weightValue() === null) e.weight = t('p4_weight_must_be_0_1_100');
 			const cod = Number(toAsciiDigits(parcel.cod || '0'));
-			if (!Number.isFinite(cod) || cod < 0 || cod > 500000 || !Number.isInteger(cod)) e.cod = t('COD must be a whole amount, 0–500000', 'COD পূর্ণসংখ্যা, ০–৫০০০০০ হতে হবে');
-			if (parcel.notes.length > 300) e.notes = t('Max 300 characters', 'সর্বোচ্চ ৩০০ অক্ষর');
+			if (!Number.isFinite(cod) || cod < 0 || cod > 500000 || !Number.isInteger(cod)) e.cod = t('p4_cod_must_be_a_whole_amount');
+			if (parcel.notes.length > 300) e.notes = t('p4_max_300_characters');
 		}
 		return e;
 	});
@@ -207,13 +207,13 @@
 					const f = res.failure;
 					estError =
 						f?.code === 'invalid_coordinates'
-							? t('These locations can’t be priced (outside the service area).', 'এই লোকেশনের ভাড়া হিসাব করা যাচ্ছে না (সেবা এলাকার বাইরে)।')
-							: localizeMessage(f?.message, isBn) || t('Could not calculate the fare.', 'ভাড়া হিসাব করা যায়নি।');
+							? t('p4_these_locations_can_t_be_priced')
+							: localizeMessage(f?.message, isBn) || t('p4_could_not_calculate_the_fare');
 				}
 			} catch (e) {
 				if ((e as { name?: string })?.name === 'AbortError') return;
 				estState = 'error';
-				estError = t('Could not calculate the fare.', 'ভাড়া হিসাব করা যায়নি।');
+				estError = t('p4_could_not_calculate_the_fare');
 			}
 		}, 400);
 		return () => {
@@ -491,12 +491,12 @@
 		const field = typeof f.extra?.field === 'string' ? (f.extra.field as string) : '';
 		switch (f.code) {
 			case 'driver_offline':
-				confirm = { kind: 'offline', name: selectedDriver?.full_name ?? t('This rider', 'এই রাইডার') };
+				confirm = { kind: 'offline', name: selectedDriver?.full_name ?? t('p4_this_rider') };
 				return;
 			case 'active_ride_exists': {
 				const who = String(f.extra?.customer_name ?? f.extra?.passenger_name ?? '');
-				banner = (who && !msg.includes(who) ? `${who}: ` : '') + (msg || t('This customer already has an active ride.', 'এই কাস্টমারের ইতিমধ্যে একটি চলমান রাইড আছে।'));
-				serverErr.ride_phone = t('This customer already has an active ride', 'এই কাস্টমারের ইতিমধ্যে একটি চলমান রাইড আছে');
+				banner = (who && !msg.includes(who) ? `${who}: ` : '') + (msg || t('p4_this_customer_already_has_an_active'));
+				serverErr.ride_phone = t('p4_this_customer_already_has_an_active_2');
 				document.getElementById('bk-ride_phone')?.focus();
 				return;
 			}
@@ -507,14 +507,14 @@
 						: kind === 'ride'
 							? ['ride_phone']
 							: ['receiver_phone', ...(parcel.senderPhone.trim() ? ['sender_phone'] : [])];
-				const text = msg || t('Invalid phone number', 'ফোন নম্বর সঠিক নয়');
+				const text = msg || t('p4_invalid_phone_number');
 				for (const k of target) serverErr[k] = text;
 				banner = text;
 				document.getElementById(`bk-${target[0]}`)?.focus();
 				return;
 			}
 			case 'invalid_coordinates': {
-				const text = t('Pick a suggestion or preset so we can place the pin', 'পিন বসাতে একটি সাজেশন বা প্রিসেট বেছে নিন');
+				const text = t('p4_pick_a_suggestion_or_preset_so');
 				const target: PlaceKey[] = field === 'pickup' || field === 'dropoff' ? [field] : ['pickup', 'dropoff'];
 				for (const k of target) serverErr[k] = text;
 				banner = msg || text;
@@ -523,13 +523,13 @@
 			}
 			case 'driver_unavailable':
 				serverErr.driver = msg;
-				banner = msg || t('That rider is not available.', 'এই রাইডার এখন অ্যাসাইনযোগ্য নয়।');
+				banner = msg || t('p4_that_rider_is_not_available');
 				return;
 			case 'network':
-				banner = t('Could not reach the server. Check your connection and try again.', 'সার্ভারে যোগাযোগ করা যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।');
+				banner = t('p4_could_not_reach_the_server_check');
 				return;
 			default:
-				banner = msg || t('Booking failed. Please try again.', 'বুকিং সম্পন্ন হয়নি। আবার চেষ্টা করুন।');
+				banner = msg || t('p4_booking_failed_please_try_again');
 		}
 	}
 
@@ -566,19 +566,19 @@
 		const b = est?.breakdown;
 		if (!b) return [] as { l: string; v: string }[];
 		const rows = [
-			{ l: t('Base fare', 'বেস ভাড়া'), v: mm(b.base_paisa) },
-			{ l: t('Distance', 'দূরত্ব'), v: mm(b.distance_paisa) },
-			{ l: t('Time', 'সময়'), v: mm(b.time_paisa) },
-			{ l: t('Weight', 'ওজন'), v: mm(b.weight_paisa) },
-			{ l: t('Fragile', 'ভঙ্গুর'), v: mm(b.fragile_paisa) }
+			{ l: t('p4_base_fare'), v: mm(b.base_paisa) },
+			{ l: t('p4_distance'), v: mm(b.distance_paisa) },
+			{ l: t('p4_time'), v: mm(b.time_paisa) },
+			{ l: t('p4_weight'), v: mm(b.weight_paisa) },
+			{ l: t('p4_fragile'), v: mm(b.fragile_paisa) }
 		];
 		return rows.filter((r) => r.v);
 	});
 
 	let submitHint = $derived.by(() => {
-		if (estState === 'loading') return t('Calculating fare…', 'ভাড়া হিসাব হচ্ছে…');
-		if (estState === 'idle') return t('Pick pickup and destination to get a fare.', 'ভাড়া পেতে পিকআপ ও গন্তব্য বেছে নিন।');
-		if (estState === 'error') return t('Fix the fare error to continue.', 'এগোতে ভাড়ার ত্রুটি ঠিক করুন।');
+		if (estState === 'loading') return t('p4_calculating_fare');
+		if (estState === 'idle') return t('p4_pick_pickup_and_destination_to_get');
+		if (estState === 'error') return t('p4_fix_the_fare_error_to_continue');
 		return '';
 	});
 </script>
@@ -610,7 +610,7 @@
 			oninput={(e) => onAddressInput(key, e.currentTarget.value)}
 			onkeydown={(e) => onAddressKey(e, key)}
 			onblur={() => onAddressBlur(key)}
-			placeholder={t('Type an area, road or landmark', 'এলাকা, রাস্তা বা ল্যান্ডমার্ক লিখুন')}
+			placeholder={t('p4_type_an_area_road_or_landmark')}
 			class="{inputBase} {fieldErr(key) ? badBorder : okBorder}"
 		/>
 		{#if suggOpen === key && (suggItems.length > 0 || suggLoading)}
@@ -631,19 +631,19 @@
 					</li>
 				{/each}
 				{#if suggLoading}
-					<li class="px-3 py-2 text-slate-500 dark:text-slate-400" role="presentation">{t('Searching…', 'খোঁজা হচ্ছে…')}</li>
+					<li class="px-3 py-2 text-slate-500 dark:text-slate-400" role="presentation">{t('p4_searching')}</li>
 				{/if}
 			</ul>
 		{/if}
 		{@render fieldError(key)}
 		<p id="bk-{key}-hint" class="mt-1 text-[11px]">
 			{#if placeHasCoords(p)}
-				<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><Check class="w-3 h-3" /> {t('Pin placed', 'পিন বসানো হয়েছে')}</span>
+				<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><Check class="w-3 h-3" /> {t('p4_pin_placed')}</span>
 			{:else if p.text.trim() && !fieldErr(key)}
-				<span class="text-amber-700 dark:text-amber-400">{t('Pick a suggestion or preset so we can place the pin', 'পিন বসাতে একটি সাজেশন বা প্রিসেট বেছে নিন')}</span>
+				<span class="text-amber-700 dark:text-amber-400">{t('p4_pick_a_suggestion_or_preset_so')}</span>
 			{/if}
 		</p>
-		<div class="flex flex-wrap gap-1 mt-1" role="group" aria-label={t('Quick presets', 'দ্রুত প্রিসেট')}>
+		<div class="flex flex-wrap gap-1 mt-1" role="group" aria-label={t('p4_quick_presets')}>
 			{#each DHAKA_PRESETS as preset (preset.nameEn)}
 				<button
 					type="button"
@@ -693,7 +693,7 @@
 {#snippet driverPicker()}
 	<div class="relative">
 		<label for="bk-driver-btn" class={labelCls}>
-			{mode === 'ride' ? t('Assign driver (optional)', 'ড্রাইভার অ্যাসাইন (ঐচ্ছিক)') : t('Assign rider (optional)', 'রাইডার অ্যাসাইন (ঐচ্ছিক)')}
+			{mode === 'ride' ? t('p4_assign_driver_optional') : t('p4_assign_rider_optional')}
 		</label>
 		<button
 			id="bk-driver-btn"
@@ -707,14 +707,14 @@
 				{#if currentDriverId && selectedDriver}
 					<span class="inline-block w-2 h-2 rounded-full mr-1 {statusDot(selectedDriver.status)}"></span>{selectedDriver.full_name}
 				{:else}
-					{t('Unassigned (auto queue, visible to online riders)', 'অ্যাসাইন ছাড়া (অটো কিউ, অনলাইন রাইডাররা দেখবে)')}
+					{t('p4_unassigned_auto_queue_visible_to_online')}
 				{/if}
 			</span>
 			<ChevronDown class="w-4 h-4 shrink-0 text-slate-400" />
 		</button>
 		{#if serverErr.driver}<p class="mt-1 text-[11px] font-semibold text-rose-600" role="alert">{serverErr.driver}</p>{/if}
 		{#if selectedDriver && currentDriverId && selectedDriver.status === 'offline'}
-			<p class="mt-1 text-[11px] text-amber-700 dark:text-amber-400">{t('This rider is offline; you will be asked to confirm.', 'এই রাইডার অফলাইন; বুক করার সময় নিশ্চিত করতে বলা হবে।')}</p>
+			<p class="mt-1 text-[11px] text-amber-700 dark:text-amber-400">{t('p4_this_rider_is_offline_you_will')}</p>
 		{/if}
 
 		{#if pickerOpen}
@@ -727,24 +727,24 @@
 						onkeydown={(e) => {
 							if (e.key === 'Enter') e.preventDefault();
 						}}
-						aria-label={t('Search riders', 'রাইডার খুঁজুন')}
-						placeholder={t('Search name, phone, plate…', 'নাম, ফোন, প্লেট খুঁজুন…')}
+						aria-label={t('p4_search_riders')}
+						placeholder={t('p4_search_name_phone_plate')}
 						class="w-full h-9 pl-8 pr-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
 					/>
 				</div>
-				<ul role="listbox" aria-label={t('Riders', 'রাইডার')} class="max-h-64 overflow-y-auto p-1">
+				<ul role="listbox" aria-label={t('p4_riders_3')} class="max-h-64 overflow-y-auto p-1">
 					<li role="option" aria-selected={!currentDriverId}>
 						<button type="button" onclick={() => chooseDriver(null)} class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer font-bold text-slate-700 dark:text-slate-200">
-							{t('Unassigned (auto queue)', 'অ্যাসাইন ছাড়া (অটো কিউ)')}
+							{t('p4_unassigned_auto_queue')}
 						</button>
 					</li>
 					{#if driversLoading && !driverList}
-						<li class="px-3 py-3 text-slate-500" role="presentation">{t('Loading riders…', 'রাইডার লোড হচ্ছে…')}</li>
+						<li class="px-3 py-3 text-slate-500" role="presentation">{t('p4_loading_riders')}</li>
 					{/if}
 					{#if driversError}
 						<li class="px-3 py-2 text-amber-700 dark:text-amber-400 flex items-center gap-2" role="presentation">
-							<AlertTriangle class="w-3.5 h-3.5" /> {t('Could not load the latest rider list.', 'সর্বশেষ রাইডার তালিকা লোড হয়নি।')}
-							<button type="button" class="underline font-bold cursor-pointer" onclick={loadDrivers}>{t('Retry', 'আবার')}</button>
+							<AlertTriangle class="w-3.5 h-3.5" /> {t('p4_could_not_load_the_latest_rider')}
+							<button type="button" class="underline font-bold cursor-pointer" onclick={loadDrivers}>{t('p4_retry')}</button>
 						</li>
 					{/if}
 					{#each shownDrivers as d (d.id)}
@@ -764,9 +764,9 @@
 								<span class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2">
 									<span>{d.vehicle_type ?? ''}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
 									<span class="inline-flex items-center gap-0.5"><Star class="w-3 h-3 text-amber-500" />{Number(d.rating_avg || 5).toFixed(1)}</span>
-									<span>{t('Active', 'অ্যাক্টিভ')}: {formatDigits(d.active_total ?? 0)}</span>
-									{#if d.distance_km !== null && d.distance_km !== undefined}<span>{formatDigits(Number(d.distance_km).toFixed(1))} {t('km', 'কিমি')}</span>{/if}
-									{#if d.location_age_sec !== null && d.location_age_sec !== undefined}<span>{t('GPS', 'জিপিএস')} {formatAge(d.location_age_sec, isBn)}</span>{/if}
+									<span>{t('p4_active_3')}: {formatDigits(d.active_total ?? 0)}</span>
+									{#if d.distance_km !== null && d.distance_km !== undefined}<span>{formatDigits(Number(d.distance_km).toFixed(1))} {t('p4_km')}</span>{/if}
+									{#if d.location_age_sec !== null && d.location_age_sec !== undefined}<span>{t('p4_gps')} {formatAge(d.location_age_sec, isBn)}</span>{/if}
 								</span>
 								{#if blocked && d.unassignable_reason}
 									<span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{localizeMessage(d.unassignable_reason, isBn)}</span>
@@ -775,7 +775,7 @@
 						</li>
 					{/each}
 					{#if !driversLoading && shownDrivers.length === 0}
-						<li class="px-3 py-3 text-slate-500" role="presentation">{t('No riders match.', 'কোনো রাইডার মেলেনি।')}</li>
+						<li class="px-3 py-3 text-slate-500" role="presentation">{t('p4_no_riders_match')}</li>
 					{/if}
 				</ul>
 			</div>
@@ -805,20 +805,20 @@
 			class="flex flex-col flex-1 min-h-0"
 		>
 			<div class="px-4 sm:px-6 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
-				<h2 id="book-modal-title" class="text-base font-black text-slate-900 dark:text-white">{t('Manual booking', 'ম্যানুয়াল বুকিং')}</h2>
+				<h2 id="book-modal-title" class="text-base font-black text-slate-900 dark:text-white">{t('p4_manual_booking')}</h2>
 				<button
 					type="button"
 					onclick={requestClose}
 					disabled={submitting}
 					class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400 disabled:opacity-40"
-					aria-label={t('Close', 'বন্ধ করুন')}
+					aria-label={t('p4_close')}
 				>
 					<X class="w-4 h-4" />
 				</button>
 			</div>
 
 			<div class="px-4 sm:px-6 py-4 space-y-4 overflow-y-auto flex-1">
-				<div class="grid grid-cols-2 gap-2" role="tablist" aria-label={t('Booking type', 'বুকিংয়ের ধরন')}>
+				<div class="grid grid-cols-2 gap-2" role="tablist" aria-label={t('p4_booking_type')}>
 					{#each [{ k: 'ride', en: 'Passenger ride', bn: 'প্যাসেঞ্জার রাইড' }, { k: 'parcel', en: 'Parcel delivery', bn: 'পার্সেল ডেলিভারি' }] as tab (tab.k)}
 						<button
 							type="button"
@@ -839,47 +839,47 @@
 					{/each}
 				</div>
 
-				<p class="text-[11px] text-slate-500 dark:text-slate-400"><span class="text-rose-500">*</span> {t('required', 'আবশ্যক')}</p>
+				<p class="text-[11px] text-slate-500 dark:text-slate-400"><span class="text-rose-500">*</span> {t('p4_required')}</p>
 
 				{#if mode === 'ride'}
 					<div class="space-y-3">
-						{@render phoneField('ride_phone', t('Customer phone', 'কাস্টমারের ফোন'), true, ride.phone, (v) => (ride.phone = v), 'tel')}
+						{@render phoneField('ride_phone', t('p4_customer_phone'), true, ride.phone, (v) => (ride.phone = v), 'tel')}
 						<div class="grid grid-cols-2 gap-2">
 							<div>
-								<label for="bk-vehicle" class={labelCls}>{t('Vehicle', 'যানবাহন')}</label>
+								<label for="bk-vehicle" class={labelCls}>{t('p4_vehicle')}</label>
 								<select id="bk-vehicle" bind:value={ride.vehicle} class="{inputBase} {okBorder}">
-									<option value="bike">{t('Bike', 'বাইক')}</option>
-									<option value="car">{t('Car', 'কার')}</option>
-									<option value="premium">{t('Premium', 'প্রিমিয়াম')}</option>
-									<option value="shuttle">{t('Shuttle', 'শাটল')}</option>
+									<option value="bike">{t('p4_bike')}</option>
+									<option value="car">{t('p4_car')}</option>
+									<option value="premium">{t('p4_premium')}</option>
+									<option value="shuttle">{t('p4_shuttle')}</option>
 								</select>
 							</div>
 							<div>
-								<label for="bk-payment" class={labelCls}>{t('Payment', 'পেমেন্ট')}</label>
+								<label for="bk-payment" class={labelCls}>{t('p4_payment_2')}</label>
 								<select id="bk-payment" bind:value={ride.payment} class="{inputBase} {okBorder}">
-									<option value="cash">{t('Cash', 'নগদ')}</option>
-									<option value="bkash">{t('bKash', 'বিকাশ')}</option>
-									<option value="nagad">{t('Nagad', 'নগদ (MFS)')}</option>
-									<option value="wallet">{t('Wallet', 'ওয়ালেট')}</option>
+									<option value="cash">{t('p4_cash')}</option>
+									<option value="bkash">{t('p4_bkash')}</option>
+									<option value="nagad">{t('p4_nagad')}</option>
+									<option value="wallet">{t('p4_wallet')}</option>
 								</select>
 							</div>
 						</div>
-						{@render addressField('pickup', t('Pickup address', 'পিকআপ ঠিকানা'), 'street-address')}
-						{@render addressField('dropoff', t('Destination address', 'গন্তব্য ঠিকানা'), 'off')}
+						{@render addressField('pickup', t('p4_pickup_address'), 'street-address')}
+						{@render addressField('dropoff', t('p4_destination_address'), 'off')}
 					</div>
 				{:else}
 					<div class="space-y-3">
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							<div>
-								<label for="bk-sender_name" class={labelCls}>{t('Sender name', 'প্রেরকের নাম')}</label>
+								<label for="bk-sender_name" class={labelCls}>{t('p4_sender_name')}</label>
 								<input id="bk-sender_name" type="text" autocomplete="name" bind:value={parcel.senderName} class="{inputBase} {okBorder}" />
 							</div>
-							{@render phoneField('sender_phone', t('Sender phone', 'প্রেরকের ফোন'), false, parcel.senderPhone, (v) => (parcel.senderPhone = v), 'tel')}
+							{@render phoneField('sender_phone', t('p4_sender_phone'), false, parcel.senderPhone, (v) => (parcel.senderPhone = v), 'tel')}
 						</div>
-						{@render addressField('pickup', t('Pickup address', 'পিকআপ ঠিকানা'), 'street-address')}
+						{@render addressField('pickup', t('p4_pickup_address'), 'street-address')}
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							<div>
-								<label for="bk-receiver_name" class={labelCls}>{t('Receiver name', 'প্রাপকের নাম')} <span class="text-rose-500" aria-hidden="true">*</span></label>
+								<label for="bk-receiver_name" class={labelCls}>{t('p4_receiver_name')} <span class="text-rose-500" aria-hidden="true">*</span></label>
 								<input
 									id="bk-receiver_name"
 									type="text"
@@ -894,24 +894,24 @@
 								/>
 								{@render fieldError('receiver_name')}
 							</div>
-							{@render phoneField('receiver_phone', t('Receiver phone', 'প্রাপকের ফোন'), true, parcel.receiverPhone, (v) => (parcel.receiverPhone = v), 'off')}
+							{@render phoneField('receiver_phone', t('p4_receiver_phone'), true, parcel.receiverPhone, (v) => (parcel.receiverPhone = v), 'off')}
 						</div>
-						{@render addressField('dropoff', t('Drop-off address', 'ড্রপ-অফ ঠিকানা'), 'off')}
+						{@render addressField('dropoff', t('p4_drop_off_address'), 'off')}
 
 						<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
 							<div>
-								<label for="bk-category" class={labelCls}>{t('Category', 'ধরন')}</label>
+								<label for="bk-category" class={labelCls}>{t('p4_category_2')}</label>
 								<select id="bk-category" bind:value={parcel.category} class="{inputBase} {okBorder}">
-									<option value="document">{t('Document', 'ডকুমেন্ট')}</option>
-									<option value="food">{t('Food', 'খাবার')}</option>
-									<option value="electronics">{t('Electronics', 'ইলেকট্রনিক্স')}</option>
-									<option value="medicine">{t('Medicine', 'ওষুধ')}</option>
-									<option value="clothing">{t('Clothing', 'পোশাক')}</option>
-									<option value="other">{t('Other', 'অন্যান্য')}</option>
+									<option value="document">{t('p4_document')}</option>
+									<option value="food">{t('p4_food')}</option>
+									<option value="electronics">{t('p4_electronics')}</option>
+									<option value="medicine">{t('p4_medicine')}</option>
+									<option value="clothing">{t('p4_clothing')}</option>
+									<option value="other">{t('p4_other')}</option>
 								</select>
 							</div>
 							<div>
-								<label for="bk-weight" class={labelCls}>{t('Weight (kg)', 'ওজন (কেজি)')} <span class="text-rose-500" aria-hidden="true">*</span></label>
+								<label for="bk-weight" class={labelCls}>{t('p4_weight_kg')} <span class="text-rose-500" aria-hidden="true">*</span></label>
 								<input
 									id="bk-weight"
 									type="text"
@@ -931,7 +931,7 @@
 								{@render fieldError('weight')}
 							</div>
 							<div>
-								<label for="bk-cod" class={labelCls}>{t('COD amount (৳)', 'COD পরিমাণ (৳)')}</label>
+								<label for="bk-cod" class={labelCls}>{t('p4_cod_amount')}</label>
 								<input
 									id="bk-cod"
 									type="text"
@@ -954,17 +954,17 @@
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
 							<label class="inline-flex items-center gap-2 h-11 sm:h-10 px-3 rounded-xl border {okBorder} bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">
 								<input type="checkbox" bind:checked={parcel.fragile} class="rounded" />
-								<span>{t('Fragile item', 'ভঙ্গুর পণ্য')}</span>
+								<span>{t('p4_fragile_item')}</span>
 							</label>
 							<div>
-								<label for="bk-notes" class="sr-only">{t('Notes', 'নোট')}</label>
+								<label for="bk-notes" class="sr-only">{t('p4_notes')}</label>
 								<input
 									id="bk-notes"
 									type="text"
 									maxlength="300"
 									autocomplete="off"
 									bind:value={parcel.notes}
-									placeholder={t('Notes for the rider (optional)', 'রাইডারের জন্য নোট (ঐচ্ছিক)')}
+									placeholder={t('p4_notes_for_the_rider_optional')}
 									class="{inputBase} {okBorder}"
 								/>
 							</div>
@@ -975,9 +975,9 @@
 				<!-- Fare estimate from the backend -->
 				<div class="rounded-2xl border border-indigo-200 dark:border-indigo-900/80 bg-indigo-50/70 dark:bg-indigo-950/40 p-3" aria-live="polite" aria-busy={estState === 'loading'}>
 					{#if estState === 'idle'}
-						<p class="text-slate-600 dark:text-slate-400">{t('Choose pickup and destination (suggestion or preset) to see the fare.', 'ভাড়া দেখতে পিকআপ ও গন্তব্য (সাজেশন বা প্রিসেট) বেছে নিন।')}</p>
+						<p class="text-slate-600 dark:text-slate-400">{t('p4_choose_pickup_and_destination_suggestion_or')}</p>
 					{:else if estState === 'loading'}
-						<div class="flex items-center justify-between gap-3 animate-pulse" role="status" aria-label={t('Calculating fare', 'ভাড়া হিসাব হচ্ছে')}>
+						<div class="flex items-center justify-between gap-3 animate-pulse" role="status" aria-label={t('p4_calculating_fare_2')}>
 							<div class="space-y-1.5">
 								<div class="h-2.5 w-24 rounded bg-indigo-200 dark:bg-indigo-900"></div>
 								<div class="h-3.5 w-36 rounded bg-indigo-200 dark:bg-indigo-900"></div>
@@ -988,19 +988,19 @@
 						<div class="flex items-center justify-between gap-2 text-rose-700 dark:text-rose-400">
 							<span class="flex items-center gap-1.5"><AlertTriangle class="w-4 h-4 shrink-0" /> {estError}</span>
 							<button type="button" class="inline-flex items-center gap-1 font-bold underline cursor-pointer shrink-0" onclick={() => estNonce++}>
-								<RefreshCw class="w-3.5 h-3.5" /> {t('Retry', 'আবার')}
+								<RefreshCw class="w-3.5 h-3.5" /> {t('p4_retry')}
 							</button>
 						</div>
 					{:else if est}
 						<div class="flex items-center justify-between gap-3">
 							<div class="space-y-0.5">
-								<p class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase">{t('Distance & time', 'দূরত্ব ও সময়')}</p>
+								<p class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase">{t('p4_distance_time')}</p>
 								<p class="text-xs font-black text-slate-900 dark:text-white font-mono">
-									{formatDigits(Number(est.distance_km).toFixed(1))} {t('km', 'কিমি')}{#if mode === 'ride' || est.duration_min} · ~{formatDigits(Math.round(Number(est.duration_min)))} {t('min', 'মিনিট')}{/if}
+									{formatDigits(Number(est.distance_km).toFixed(1))} {t('p4_km')}{#if mode === 'ride' || est.duration_min} · ~{formatDigits(Math.round(Number(est.duration_min)))} {t('p4_min_2')}{/if}
 								</p>
 							</div>
 							<div class="text-right">
-								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{mode === 'ride' ? t('Fare', 'ভাড়া') : t('Delivery fee', 'ডেলিভারি ফি')}</p>
+								<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">{mode === 'ride' ? t('p4_fare') : t('p4_delivery_fee')}</p>
 								<p class="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">{formatBDTPlain(fareBdt ?? 0)}</p>
 							</div>
 						</div>
@@ -1011,7 +1011,7 @@
 								{/each}
 							</ul>
 							{#if est.breakdown?.min_fare_applied}
-								<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{t('Minimum fare applied.', 'ন্যূনতম ভাড়া প্রযোজ্য।')}</p>
+								<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{t('p4_minimum_fare_applied')}</p>
 							{/if}
 						{/if}
 					{/if}
@@ -1034,14 +1034,14 @@
 						disabled={submitting}
 						class="flex-1 h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
 					>
-						{t('Cancel', 'বাতিল')}
+						{t('p4_cancel')}
 					</button>
 					<button
 						type="submit"
 						disabled={submitting || estState !== 'ok'}
 						class="flex-1 h-11 sm:h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
-						{submitting ? t('Booking…', 'বুকিং হচ্ছে…') : t('Confirm booking', 'বুকিং নিশ্চিত করুন')}
+						{submitting ? t('p4_booking_2') : t('p4_confirm_booking_2')}
 					</button>
 				</div>
 			</div>
@@ -1063,20 +1063,20 @@
 			class="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm p-5 space-y-3 text-xs"
 		>
 			{#if confirm.kind === 'offline'}
-				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('Rider is offline', 'রাইডার অফলাইন')}</h3>
+				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('p4_rider_is_offline')}</h3>
 				<p id="book-confirm-desc" class="text-slate-600 dark:text-slate-300">
 					{t(`${confirm.name} is offline and may not see this job. Assign anyway?`, `${confirm.name} অফলাইন, কাজটি নাও দেখতে পারেন। তবুও অ্যাসাইন করবেন?`)}
 				</p>
 			{:else}
-				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('Discard this booking?', 'বুকিং বাতিল করবেন?')}</h3>
-				<p id="book-confirm-desc" class="text-slate-600 dark:text-slate-300">{t('The details you entered will be lost.', 'আপনার দেওয়া তথ্য মুছে যাবে।')}</p>
+				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('p4_discard_this_booking')}</h3>
+				<p id="book-confirm-desc" class="text-slate-600 dark:text-slate-300">{t('p4_the_details_you_entered_will_be')}</p>
 			{/if}
 			<div class="flex gap-2 pt-1">
 				<button type="button" data-autofocus onclick={() => (confirm = null)} class="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-					{confirm.kind === 'offline' ? t('Go back', 'ফিরে যান') : t('Keep editing', 'সম্পাদনা চালান')}
+					{confirm.kind === 'offline' ? t('p4_go_back') : t('p4_keep_editing')}
 				</button>
 				<button type="button" onclick={onConfirmYes} class="flex-1 h-10 rounded-xl bg-[#5B4DFF] text-white font-black cursor-pointer">
-					{confirm.kind === 'offline' ? t('Assign anyway', 'তবুও অ্যাসাইন') : t('Discard', 'বাদ দিন')}
+					{confirm.kind === 'offline' ? t('p4_assign_anyway') : t('p4_discard')}
 				</button>
 			</div>
 		</div>

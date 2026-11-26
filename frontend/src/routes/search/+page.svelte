@@ -25,8 +25,7 @@
     Sparkles,
     Loader2,
     Mic,
-    MicOff,
-  } from "lucide-svelte";
+    MicOff, Leaf, UtensilsCrossed, Wallet } from "lucide-svelte";
   import type { Merchant, Product } from "$lib/types";
   import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
@@ -414,28 +413,28 @@
                 <Badge
                   variant="outline"
                   class="text-[10px] bg-violet-50 text-violet-700 border-violet-200"
-                  >🍽️ {aiIntent.cuisine}</Badge
+                  ><UtensilsCrossed class="h-3 w-3 mr-1 inline" strokeWidth={2} aria-hidden="true" />{aiIntent.cuisine}</Badge
                 >
               {/if}
               {#if aiIntent?.dietary}
                 <Badge
                   variant="outline"
                   class="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200"
-                  >🌿 {aiIntent.dietary}</Badge
+                  ><Leaf class="h-3 w-3 mr-1 inline" strokeWidth={2} aria-hidden="true" />{aiIntent.dietary}</Badge
                 >
               {/if}
               {#if aiIntent?.price_range}
                 <Badge
                   variant="outline"
                   class="text-[10px] bg-amber-50 text-amber-700 border-amber-200"
-                  >💰 {aiIntent.price_range}</Badge
+                  ><Wallet class="h-3 w-3 mr-1 inline" strokeWidth={2} aria-hidden="true" />{aiIntent.price_range}</Badge
                 >
               {/if}
               {#if aiIntent?.mood}
                 <Badge
                   variant="outline"
                   class="text-[10px] bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200"
-                  >✨ {aiIntent.mood}</Badge
+                  ><Sparkles class="h-3 w-3 mr-1 inline" strokeWidth={2} aria-hidden="true" />{aiIntent.mood}</Badge
                 >
               {/if}
             </div>

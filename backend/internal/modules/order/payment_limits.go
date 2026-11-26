@@ -3,6 +3,8 @@ package order
 import (
 	"fmt"
 	"strings"
+
+	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 )
 
 // paymentMethodLimitPrefix returns the payment-methods.<prefix>_min_amount/_max_amount key
@@ -15,24 +17,33 @@ func paymentMethodLimitPrefix(method string) string {
 	return ""
 }
 
-func formatTaka(paisa int64) string {
-	if paisa%100 == 0 {
-		return fmt.Sprintf("%d", paisa/100)
+func formatMajorOrMinor(minor int64, currency string) string {
+	if strings.TrimSpace(currency) == "" {
+		currency = "BDT"
 	}
-	return fmt.Sprintf("%.2f", float64(paisa)/100)
+	if minor%100 == 0 {
+		return fmt.Sprintf("%s%d", countrycfg.Symbol(currency), minor/100)
+	}
+	return countrycfg.FormatMinor(minor, currency)
 }
 
-// paymentLimitError enforces an admin min/max (paisa, 0 = none) for a payment method.
-func paymentLimitError(method string, total, minAmount, maxAmount int64) error {
+// paymentLimitError enforces an admin min/max (minor units, 0 = none) for a payment method.
+func paymentLimitError(method string, total, minAmount, maxAmount int64, currency ...string) error {
+	cur := "BDT"
+	if len(currency) > 0 && strings.TrimSpace(currency[0]) != "" {
+		cur = currency[0]
+	}
 	if minAmount > 0 && total < minAmount {
+		amt := formatMajorOrMinor(minAmount, cur)
 		return pricingErr(
-			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বনিম্ন অর্ডার ৳%s, অন্য মেথড বেছে নিন", method, formatTaka(minAmount)),
-			fmt.Sprintf("Minimum order for %s is ৳%s, please choose another payment method", method, formatTaka(minAmount)))
+			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বনিম্ন অর্ডার %s, অন্য মেথড বেছে নিন", method, amt),
+			fmt.Sprintf("Minimum order for %s is %s, please choose another payment method", method, amt))
 	}
 	if maxAmount > 0 && total > maxAmount {
+		amt := formatMajorOrMinor(maxAmount, cur)
 		return pricingErr(
-			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বোচ্চ অর্ডার ৳%s, অন্য মেথড বেছে নিন", method, formatTaka(maxAmount)),
-			fmt.Sprintf("Maximum order for %s is ৳%s, please choose another payment method", method, formatTaka(maxAmount)))
+			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বোচ্চ অর্ডার %s, অন্য মেথড বেছে নিন", method, amt),
+			fmt.Sprintf("Maximum order for %s is %s, please choose another payment method", method, amt))
 	}
 	return nil
 }

@@ -40,7 +40,7 @@
 								id="cust-phone"
 								type="text"
 								bind:value={loginPhone}
-								placeholder="+8801XXXXXXXXX"
+								placeholder="+880... / +44... / +1..."
 								class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 							/>
 						</div>

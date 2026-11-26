@@ -1,5 +1,27 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Component } from 'svelte';
+	import {
+		Zap,
+		X,
+		Mic,
+		Search,
+		Sparkles,
+		Flame,
+		Tag,
+		Store,
+		PackageOpen,
+		PartyPopper,
+		ShoppingCart,
+		ShoppingBag,
+		Milk,
+		Carrot,
+		Croissant,
+		CupSoda,
+		Cookie,
+		CookingPot,
+		Bath,
+		SprayCan
+	} from 'lucide-svelte';
 	import { page } from '$app/state';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
@@ -60,7 +82,7 @@
 		key: string;
 		name: string;
 		nameBn: string;
-		icon: string;
+		icon: Component;
 		color: string;
 		count: number;
 	}
@@ -74,22 +96,22 @@
 				catMap.set(p.category, { name: p.categoryName, nameBn: p.categoryNameBn, count: 1 });
 			}
 		}
-		const fallbackMeta: Record<string, { icon: string; color: string }> = {
-			dairy: { icon: '🥛', color: 'bg-blue-500/10 text-blue-600' },
-			produce: { icon: '🥬', color: 'bg-green-500/10 text-green-600' },
-			bakery: { icon: '🍞', color: 'bg-amber-500/10 text-amber-600' },
-			drinks: { icon: '🧃', color: 'bg-cyan-500/10 text-cyan-600' },
-			snacks: { icon: '🍪', color: 'bg-orange-500/10 text-orange-600' },
-			cooking: { icon: '🍚', color: 'bg-yellow-500/10 text-yellow-700' },
-			personal: { icon: '🧴', color: 'bg-pink-500/10 text-pink-600' },
-			cleaning: { icon: '🧹', color: 'bg-purple-500/10 text-purple-600' },
-			other: { icon: '🛍️', color: 'bg-slate-500/10 text-slate-600' }
+		const fallbackMeta: Record<string, { icon: Component; color: string }> = {
+			dairy: { icon: Milk, color: 'bg-blue-500/10 text-blue-600' },
+			produce: { icon: Carrot, color: 'bg-green-500/10 text-green-600' },
+			bakery: { icon: Croissant, color: 'bg-amber-500/10 text-amber-600' },
+			drinks: { icon: CupSoda, color: 'bg-cyan-500/10 text-cyan-600' },
+			snacks: { icon: Cookie, color: 'bg-orange-500/10 text-orange-600' },
+			cooking: { icon: CookingPot, color: 'bg-yellow-500/10 text-yellow-700' },
+			personal: { icon: Bath, color: 'bg-pink-500/10 text-pink-600' },
+			cleaning: { icon: SprayCan, color: 'bg-purple-500/10 text-purple-600' },
+			other: { icon: ShoppingBag, color: 'bg-slate-500/10 text-slate-600' }
 		};
 		const cats: LiveCategory[] = [
-			{ key: 'all', name: 'All Products', nameBn: 'সব পণ্য', icon: '⚡', color: 'bg-emerald-500/10 text-emerald-600', count: liveProducts.length }
+			{ key: 'all', name: 'All Products', nameBn: 'সব পণ্য', icon: Zap, color: 'bg-emerald-500/10 text-emerald-600', count: liveProducts.length }
 		];
 		for (const [key, val] of catMap) {
-			const meta = fallbackMeta[key] || { icon: '🏷️', color: 'bg-slate-500/10 text-slate-600' };
+			const meta = fallbackMeta[key] || { icon: Tag, color: 'bg-slate-500/10 text-slate-600' };
 			cats.push({ key, name: val.name, nameBn: val.nameBn, icon: meta.icon, color: meta.color, count: val.count });
 		}
 		return cats;
@@ -220,8 +242,8 @@
 			}
 			showToast(
 				i18n.isBangla
-					? `✨ কাজী AI ${parsed.items.length}টি পণ্য কার্টে যোগ করেছে!`
-					: `✨ KAZI AI added ${parsed.items.length} items to cart!`
+					? `কাজী AI ${parsed.items.length}টি পণ্য কার্টে যোগ করেছে!`
+					: `KAZI AI added ${parsed.items.length} items to cart!`
 			);
 		}
 	}
@@ -351,8 +373,8 @@
 		if (ok) {
 			showToast(
 				i18n.isBangla
-					? `✅ "${itemName}" কার্টে যোগ হয়েছে!`
-					: `✅ Added "${itemName}" to cart!`
+					? `"${itemName}" কার্টে যোগ হয়েছে!`
+					: `Added "${itemName}" to cart!`
 			);
 		}
 	}
@@ -390,7 +412,7 @@
 
 <div class="min-h-screen bg-slate-50 dark:bg-[#07110C] text-slate-800 dark:text-slate-100 pb-32">
 	<!-- Top Sticky Hero / Dark Store Guarantee Bar -->
-	<div class="sticky top-0 z-30 bg-white/90 dark:bg-[#081811]/90 backdrop-blur-md border-b border-emerald-950/10 dark:border-emerald-500/15 shadow-sm transition-all">
+	<div class="sticky top-14 sm:top-16 z-20 bg-white/90 dark:bg-[#081811]/90 backdrop-blur-md border-b border-emerald-950/10 dark:border-emerald-500/15 shadow-sm transition-all">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
 			<!-- Title & Live ETA Badge -->
 			<div class="flex items-center gap-3">
@@ -400,7 +422,7 @@
 				<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
 				<div class="flex items-center gap-2">
 					<div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-black text-lg">
-						⚡
+						<Zap class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
 					</div>
 					<div>
 						<h1 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2 leading-none">
@@ -429,7 +451,7 @@
 						placeholder={t('search_or_say_order_2_milk_1_bread')}
 						class="w-full pl-9 pr-24 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
 					/>
-					<span class="absolute left-3 top-2.5 sm:top-3 text-slate-400 text-xs">🔍</span>
+					<Search class="absolute left-3 top-2.5 sm:top-3 h-4 w-4 text-slate-400" strokeWidth={2} aria-hidden="true" />
 
 					<!-- Right Action Buttons (Voice Mic + AI Order Trigger) -->
 					<div class="absolute right-1.5 top-1.5 flex items-center gap-1">
@@ -439,7 +461,7 @@
 								class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1"
 								title="Clear"
 							>
-								✕
+								<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
 							</button>
 						{/if}
 
@@ -451,7 +473,7 @@
 								? 'bg-red-500 text-white animate-pulse'
 								: 'bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60'}"
 						>
-							{isListening ? '🔴' : '🎙️'}
+							<Mic class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
 						</button>
 
 						<!-- AI Order Trigger Pill -->
@@ -460,7 +482,7 @@
 							title={t('kazi_ai_autoorder')}
 							class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition active:scale-95"
 						>
-							<span>✨</span>
+							<Sparkles class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
 							<span class="hidden sm:inline font-black">{t('ai_order')}</span>
 						</button>
 					</div>
@@ -469,7 +491,7 @@
 				<!-- AI Suggestion Quick Chips -->
 				{#if dynamicAiSuggestions.length > 0}
 					<div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-1 px-1 overflow-x-auto whitespace-nowrap scrollbar-none">
-						<span class="font-bold text-purple-500 flex items-center gap-0.5">✨ AI:</span>
+						<span class="font-bold text-purple-500 flex items-center gap-1"><Sparkles class="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />AI:</span>
 						{#each dynamicAiSuggestions.slice(0, 3) as sug, idx}
 							{#if idx > 0}<span>•</span>{/if}
 							<button
@@ -489,7 +511,7 @@
 					href="/cart"
 					class="hidden md:flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm transition"
 				>
-					<span>🛒 {cart.totalCount} {t('admin_unit_pcs')}</span>
+					<span class="flex items-center gap-1.5"><ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />{cart.totalCount} {t('admin_unit_pcs')}</span>
 					<span>•</span>
 					<span>৳{cart.itemsTotal}</span>
 				</a>
@@ -502,7 +524,7 @@
 			<div class="h-28 rounded-2xl bg-slate-200 dark:bg-emerald-950/30 animate-pulse"></div>
 		{:else if storeError}
 			<div class="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-6 text-center space-y-1">
-				<div class="text-3xl">🏬</div>
+				<div class="flex justify-center text-amber-600 dark:text-amber-300"><Store class="h-8 w-8" strokeWidth={1.6} aria-hidden="true" /></div>
 				<h2 class="text-sm sm:text-base font-bold text-amber-800 dark:text-amber-200">{storeError}</h2>
 				<a href="/turbo-mart" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
 					{t('other_stores')}
@@ -512,7 +534,7 @@
 			<!-- Empty products state -->
 			{#if !loadingLive && liveProducts.length === 0}
 				<div class="rounded-2xl border border-slate-200 dark:border-emerald-500/20 bg-white dark:bg-[#0c1f17] p-8 text-center space-y-2">
-					<div class="text-4xl">📦</div>
+					<div class="flex justify-center text-slate-400"><PackageOpen class="h-10 w-10" strokeWidth={1.5} aria-hidden="true" /></div>
 					<h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">
 						{t('no_products_added_to_this_store_yet')}
 					</h3>
@@ -531,7 +553,7 @@
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
 				<h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-					<span>🏷️</span>
+					<Tag class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
 					<span>{t('categories')}</span>
 				</h3>
 				<span class="text-xs text-slate-400">
@@ -541,13 +563,14 @@
 
 			<div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-emerald-500/20">
 				{#each liveCategories as cat}
+					{@const CatIcon = cat.icon}
 					<button
 						onclick={() => (selectedCategory = cat.key)}
 						class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all border {selectedCategory === cat.key
 							? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/30'
 							: 'bg-white dark:bg-[#0c1f17] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-emerald-500/15 hover:border-emerald-500/40'}"
 					>
-						<span class="text-base">{cat.icon}</span>
+						<CatIcon class="h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
 						<span>{i18n.isBangla ? cat.nameBn : cat.name}</span>
 						<span class="text-[10px] px-1.5 py-0.5 rounded-full opacity-80 {selectedCategory === cat.key ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-emerald-950/60 text-slate-500 dark:text-slate-400'}">
 							{cat.count}
@@ -563,7 +586,7 @@
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2">
 						<span class="w-7 h-7 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold text-sm">
-							🔥
+							<Flame class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
 						</span>
 						<div>
 							<h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -660,7 +683,7 @@
 						? 'bg-emerald-600 text-white border-emerald-600'
 						: 'bg-white dark:bg-[#0c1f17] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-emerald-500/20'}"
 				>
-					<span>🔥</span>
+					<Flame class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
 					<span>{t('only_discounts')}</span>
 				</button>
 
@@ -680,7 +703,7 @@
 		<!-- Product Catalog Grid -->
 		{#if filteredProducts().length === 0}
 			<div class="text-center py-16 px-4 bg-white dark:bg-[#0c1f17] rounded-2xl border border-dashed border-slate-300 dark:border-emerald-500/20 space-y-3">
-				<div class="text-4xl">🛒</div>
+				<div class="flex justify-center text-slate-400"><ShoppingCart class="h-10 w-10" strokeWidth={1.5} aria-hidden="true" /></div>
 				<h4 class="text-base font-bold text-slate-700 dark:text-slate-200">
 					{t('no_products_matched_your_search')}
 				</h4>
@@ -716,7 +739,7 @@
 
 							<!-- Speed Pill -->
 							<span class="absolute top-2 left-2 bg-emerald-950/80 backdrop-blur-md text-emerald-300 border border-emerald-400/30 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5 shadow">
-								<span>⚡</span>
+								<Zap class="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
 								<span>15m</span>
 							</span>
 
@@ -814,7 +837,7 @@
 			<div class="max-w-3xl mx-auto bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white rounded-2xl p-3.5 sm:p-4 shadow-2xl border border-emerald-400/40 flex items-center justify-between gap-4 backdrop-blur-md">
 				<div class="flex items-center gap-3">
 					<div class="w-10 h-10 rounded-xl bg-emerald-500/30 flex items-center justify-center text-xl font-black">
-						🛒
+						<ShoppingCart class="h-5 w-5" strokeWidth={2} aria-hidden="true" />
 					</div>
 					<div>
 						<div class="flex items-center gap-2">
@@ -827,7 +850,7 @@
 							</span>
 						</div>
 						<p class="text-[11px] text-emerald-200/90 flex items-center gap-1 font-medium">
-							{#if storeEta}<span>⚡ {i18n.isBangla ? `আনুমানিক ডেলিভারি ${storeEta.etaShortText}` : `Estimated delivery ${storeEta.etaShortText}`}</span>{/if}
+							{#if storeEta}<Zap class="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" /><span>{i18n.isBangla ? `আনুমানিক ডেলিভারি ${storeEta.etaShortText}` : `Estimated delivery ${storeEta.etaShortText}`}</span>{/if}
 						</p>
 					</div>
 				</div>
@@ -853,7 +876,7 @@
 				<div class="flex items-center justify-between border-b border-slate-100 dark:border-emerald-500/15 pb-3">
 					<div class="flex items-center gap-2.5">
 						<div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white text-lg shadow-md shadow-purple-500/20">
-							✨
+							<Sparkles class="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
 						</div>
 						<div>
 							<h3 class="text-sm sm:text-base font-black flex items-center gap-2">
@@ -871,7 +894,7 @@
 						onclick={() => (aiOrderModal = null)}
 						class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold"
 					>
-						✕
+						<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
 					</button>
 				</div>
 
@@ -879,7 +902,7 @@
 				{#if aiOrderModal.items.length > 0}
 					<div class="space-y-3">
 						<div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-700 dark:text-purple-300 font-medium flex items-center gap-2">
-							<span>🎉</span>
+							<PartyPopper class="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
 							<span>{t('success_the_following_items_are_added_to_your_cart')}</span>
 						</div>
 
@@ -939,7 +962,7 @@
 					<!-- Clarification / Suggestions -->
 					<div class="space-y-3">
 						<p class="text-xs text-slate-600 dark:text-slate-300">
-							{aiOrderModal.summaryBn}
+							{i18n.isBangla ? aiOrderModal.summaryBn : (aiOrderModal.summaryEn || aiOrderModal.summaryBn)}
 						</p>
 						{#if dynamicAiSuggestions.length > 0}
 							<div class="space-y-1.5">
@@ -955,7 +978,7 @@
 											{#if sug.item.image}
 												<img src={sug.item.image} alt={sug.label} class="w-8 h-8 rounded-lg object-cover bg-slate-100 dark:bg-slate-800 shrink-0" />
 											{:else}
-												<span class="text-base shrink-0">🛍️</span>
+												<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400"><ShoppingBag class="h-4 w-4" strokeWidth={1.9} aria-hidden="true" /></span>
 											{/if}
 											<div class="min-w-0 flex-1">
 												<span class="block text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-500 transition">{sug.label}</span>
@@ -965,6 +988,10 @@
 									{/each}
 								</div>
 							</div>
+						{:else}
+							<p class="text-xs text-slate-500 dark:text-slate-400 italic">
+								{i18n.isBangla ? 'স্টোরের মেনু থেকে পণ্য পছন্দ করুন বা পছন্দের খাবারের নাম বলুন।' : 'Browse items from the store menu or speak what you would like to order.'}
+							</p>
 						{/if}
 					</div>
 				{/if}

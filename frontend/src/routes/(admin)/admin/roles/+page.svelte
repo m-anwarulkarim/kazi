@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
@@ -137,7 +138,7 @@
       roles = (rolesRes.data as AdminRole[]) || [];
       userRoles = (urRes.data as UserRole[]) || [];
     } catch {
-      toast.error(i18n.isBangla ? "ডেটা লোড করতে ব্যর্থ" : "Failed to load data");
+      toast.error(t('p4_failed_to_load_data'));
     } finally {
       loading = false;
     }
@@ -155,7 +156,7 @@
           description: roleForm.description,
           permissions: perms,
         });
-        toast.success(i18n.isBangla ? "রোল আপডেট হয়েছে" : "Role updated successfully");
+        toast.success(t('p4_role_updated_successfully'));
       } else {
         await api.post("/admin/roles", {
           name: roleForm.name,
@@ -163,27 +164,27 @@
           description: roleForm.description,
           permissions: perms,
         });
-        toast.success(i18n.isBangla ? "রোল তৈরি হয়েছে" : "Role created successfully");
+        toast.success(t('p4_role_created_successfully'));
       }
       resetRoleForm();
       await loadData();
     } catch {
-      toast.error(i18n.isBangla ? "সেভ করতে ব্যর্থ" : "Failed to save");
+      toast.error(t('p4_failed_to_save'));
     }
   }
 
   async function deleteRole(id: string) {
     openConfirm(
-      i18n.isBangla ? "রোল মুছুন" : "Delete Role",
-      i18n.isBangla ? "এই রোলটি স্থায়ীভাবে মুছে যাবে। নিশ্চিত?" : "This role will be permanently deleted. Are you sure?",
+      t('p4_delete_role'),
+      t('p4_this_role_will_be_permanently_deleted'),
       async () => {
         closeConfirm();
         try {
           await api.delete(`/admin/roles/${id}`);
-          toast.success(i18n.isBangla ? "রোল মুছে ফেলা হয়েছে" : "Role deleted successfully");
+          toast.success(t('p4_role_deleted_successfully'));
           await loadData();
         } catch {
-          toast.error(i18n.isBangla ? "সিস্টেম রোল মোছা যায় না" : "System roles cannot be deleted");
+          toast.error(t('p4_system_roles_cannot_be_deleted'));
         }
       }
     );
@@ -204,27 +205,27 @@
   async function assignRole() {
     try {
       await api.post("/admin/user-roles", assignForm);
-      toast.success(i18n.isBangla ? "রোল অ্যাসাইন হয়েছে" : "Role assigned successfully");
+      toast.success(t('p4_role_assigned_successfully'));
       showAssignForm = false;
       assignForm = { user_id: "", role_id: "" };
       await loadData();
     } catch {
-      toast.error(i18n.isBangla ? "অ্যাসাইন করতে ব্যর্থ" : "Failed to assign role");
+      toast.error(t('p4_failed_to_assign_role'));
     }
   }
 
   async function revokeRole(userId: string, roleId: string, userName: string) {
     openConfirm(
-      i18n.isBangla ? "রোল রিভোক করুন" : "Revoke Role",
-      i18n.isBangla ? `${userName}-এর রোল অ্যাক্সেস বাতিল হবে। নিশ্চিত?` : `Role access will be revoked for ${userName}. Are you sure?`,
+      t('p4_revoke_role'),
+      t('p4_role_access_will_be_revoked_for', { p0: userName }),
       async () => {
         closeConfirm();
         try {
           await api.delete(`/admin/user-roles/${userId}/${roleId}`);
-          toast.success(i18n.isBangla ? "রোল রিভোক হয়েছে" : "Role revoked successfully");
+          toast.success(t('p4_role_revoked_successfully'));
           await loadData();
         } catch {
-          toast.error(i18n.isBangla ? "রিভোক করতে ব্যর্থ" : "Failed to revoke role");
+          toast.error(t('p4_failed_to_revoke_role'));
         }
       }
     );
@@ -288,8 +289,8 @@
       </div>
       <p class="text-sm text-slate-600 mb-6">{confirmModal.message}</p>
       <div class="flex gap-3">
-        <Button class="flex-1 bg-rose-600 hover:bg-rose-700" onclick={confirmModal.onConfirm}>{i18n.isBangla ? 'নিশ্চিত করুন' : 'Confirm'}</Button>
-        <Button variant="outline" class="flex-1" onclick={closeConfirm}>{i18n.isBangla ? 'বাতিল' : 'Cancel'}</Button>
+        <Button class="flex-1 bg-rose-600 hover:bg-rose-700" onclick={confirmModal.onConfirm}>{t('p4_confirm')}</Button>
+        <Button variant="outline" class="flex-1" onclick={closeConfirm}>{t('p4_cancel')}</Button>
       </div>
     </div>
   </div>
@@ -303,12 +304,12 @@
         <Crown class="w-5 h-5 text-amber-600" />
       </div>
       <div>
-        <h2 class="text-lg font-bold text-slate-900">{i18n.isBangla ? 'রোল ও পারমিশন' : 'Roles & Permissions'}</h2>
-        <p class="text-sm text-slate-500">{i18n.isBangla ? 'RBAC — অ্যাডমিন রোল ও ইউজার অ্যাসাইনমেন্ট' : 'RBAC — Admin roles and user assignments'}</p>
+        <h2 class="text-lg font-bold text-slate-900">{t('p4_roles_permissions')}</h2>
+        <p class="text-sm text-slate-500">{t('p4_rbac_admin_roles_and_user_assignments')}</p>
       </div>
     </div>
     <Button variant="outline" size="sm" onclick={loadData}>
-      <RefreshCw class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+      <RefreshCw class="w-4 h-4 mr-1" /> {t('p4_refresh')}
     </Button>
   </div>
 
@@ -319,7 +320,7 @@
         <Shield class="w-4 h-4 text-violet-600" />
       </div>
       <div>
-        <p class="text-xs text-slate-500">{i18n.isBangla ? 'মোট রোল' : 'Total Roles'}</p>
+        <p class="text-xs text-slate-500">{t('p4_total_roles')}</p>
         <p class="text-xl font-bold text-slate-900">{roles.length}</p>
       </div>
     </div>
@@ -328,7 +329,7 @@
         <Lock class="w-4 h-4 text-amber-600" />
       </div>
       <div>
-        <p class="text-xs text-slate-500">{i18n.isBangla ? 'সিস্টেম রোল' : 'System Roles'}</p>
+        <p class="text-xs text-slate-500">{t('p4_system_roles')}</p>
         <p class="text-xl font-bold text-slate-900">{systemCount}</p>
       </div>
     </div>
@@ -337,7 +338,7 @@
         <Crown class="w-4 h-4 text-sky-600" />
       </div>
       <div>
-        <p class="text-xs text-slate-500">{i18n.isBangla ? 'কাস্টম রোল' : 'Custom Roles'}</p>
+        <p class="text-xs text-slate-500">{t('p4_custom_roles')}</p>
         <p class="text-xl font-bold text-slate-900">{customCount}</p>
       </div>
     </div>
@@ -346,7 +347,7 @@
         <Users class="w-4 h-4 text-emerald-600" />
       </div>
       <div>
-        <p class="text-xs text-slate-500">{i18n.isBangla ? 'অ্যাসাইনমেন্ট' : 'Assignments'}</p>
+        <p class="text-xs text-slate-500">{t('p4_assignments')}</p>
         <p class="text-xl font-bold text-slate-900">{userRoles.length}</p>
       </div>
     </div>
@@ -360,7 +361,7 @@
         : 'text-slate-600 hover:bg-slate-100'}"
       onclick={() => { activeTab = "roles"; }}
     >
-      <Shield class="w-4 h-4 inline mr-1" /> {i18n.isBangla ? `রোলসমূহ (${roles.length})` : `Roles (${roles.length})`}
+      <Shield class="w-4 h-4 inline mr-1" /> {t('p4_roles_p0', { p0: roles.length })}
     </button>
     <button
       class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors {activeTab === 'assignments'
@@ -368,7 +369,7 @@
         : 'text-slate-600 hover:bg-slate-100'}"
       onclick={() => { activeTab = "assignments"; }}
     >
-      <UserPlus class="w-4 h-4 inline mr-1" /> {i18n.isBangla ? `অ্যাসাইনমেন্ট (${userRoles.length})` : `Assignments (${userRoles.length})`}
+      <UserPlus class="w-4 h-4 inline mr-1" /> {t('p4_assignments_p0', { p0: userRoles.length })}
     </button>
   </div>
 
@@ -377,10 +378,10 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="relative flex-1 min-w-[200px]">
         <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <Input bind:value={roleSearch} placeholder={i18n.isBangla ? 'রোল খুঁজুন...' : 'Search roles...'} class="pl-9" />
+        <Input bind:value={roleSearch} placeholder={t('p4_search_roles')} class="pl-9" />
       </div>
       <div class="flex gap-1 bg-slate-100 rounded-lg p-1">
-        {#each [["all", i18n.isBangla ? "সব" : "All"], ["system", i18n.isBangla ? "সিস্টেম" : "System"], ["custom", i18n.isBangla ? "কাস্টম" : "Custom"]] as [val, label]}
+        {#each [["all", t('p4_all')], ["system", t('p4_system')], ["custom", t('p4_custom')]] as [val, label]}
           <button
             class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors {roleTypeFilter === val
               ? 'bg-white text-slate-900 shadow-sm'
@@ -393,7 +394,7 @@
         size="sm"
         onclick={() => { resetRoleForm(); showRoleForm = true; }}
       >
-        <Plus class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'নতুন রোল' : 'New Role'}
+        <Plus class="w-4 h-4 mr-1" /> {t('p4_new_role')}
       </Button>
     </div>
 
@@ -401,13 +402,13 @@
     {#if showRoleForm}
       <Card class="border-[#5B4DFF]/30">
         <CardHeader>
-          <CardTitle class="text-base">{editingId ? (i18n.isBangla ? "রোল এডিট করুন" : "Edit Role") : (i18n.isBangla ? "নতুন রোল তৈরি করুন" : "Create New Role")}</CardTitle>
+          <CardTitle class="text-base">{editingId ? (t('p4_edit_role')) : (t('p4_create_new_role'))}</CardTitle>
         </CardHeader>
         <CardContent class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="text-sm font-medium text-slate-700 mb-1 block">
-                {i18n.isBangla ? 'স্লাগ' : 'Slug'} <span class="text-slate-400">({i18n.isBangla ? 'ইংরেজি' : 'lowercase'})</span>
+                {t('p4_slug')} <span class="text-slate-400">({t('p4_lowercase')})</span>
               </label>
               <Input
                 bind:value={roleForm.name}
@@ -415,23 +416,23 @@
                 disabled={!!editingId}
                 class={editingId ? "opacity-60 cursor-not-allowed" : ""}
               />
-              <p class="text-xs text-slate-400 mt-1">{i18n.isBangla ? 'ছোট হাতে, স্পেস ছাড়া' : 'lowercase, no spaces'}</p>
+              <p class="text-xs text-slate-400 mt-1">{t('p4_lowercase_no_spaces')}</p>
             </div>
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block">{i18n.isBangla ? 'ডিসপ্লে নাম' : 'Display Name'}</label>
-              <Input bind:value={roleForm.display_name} placeholder={i18n.isBangla ? "অপারেশনস" : "Operations"} />
+              <label class="text-sm font-medium text-slate-700 mb-1 block">{t('p4_display_name')}</label>
+              <Input bind:value={roleForm.display_name} placeholder={t('p4_operations')} />
             </div>
             <div class="md:col-span-2">
               <label class="text-sm font-medium text-slate-700 mb-1 block">
-                {i18n.isBangla ? 'বিবরণ' : 'Description'} <span class="text-slate-400">({i18n.isBangla ? 'ঐচ্ছিক' : 'optional'})</span>
+                {t('p4_description')} <span class="text-slate-400">({t('p4_optional')})</span>
               </label>
-              <Input bind:value={roleForm.description} placeholder={i18n.isBangla ? "এই রোলের কাজ সংক্ষেপে লিখুন" : "Brief description of role responsibilities"} />
+              <Input bind:value={roleForm.description} placeholder={t('p4_brief_description_of_role_responsibilities')} />
             </div>
           </div>
 
           <!-- Permission tag input -->
           <div>
-            <label class="text-sm font-medium text-slate-700 mb-1 block">{i18n.isBangla ? 'পারমিশনস' : 'Permissions'}</label>
+            <label class="text-sm font-medium text-slate-700 mb-1 block">{t('p4_permissions')}</label>
             <div class="border border-input rounded-md min-h-[42px] flex flex-wrap gap-1.5 p-2 bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
               {#each roleForm.permissionTags as tag}
                 <span class="inline-flex items-center gap-1 bg-violet-100 text-violet-800 text-xs font-medium px-2 py-0.5 rounded-full">
@@ -445,7 +446,7 @@
                 bind:value={roleForm.permissionInput}
                 onkeydown={handlePermissionKeydown}
                 onblur={() => { if (roleForm.permissionInput.trim()) addPermissionTag(roleForm.permissionInput); }}
-                placeholder={roleForm.permissionTags.length === 0 ? (i18n.isBangla ? "টাইপ করুন + Enter চাপুন..." : "Type + press Enter...") : ""}
+                placeholder={roleForm.permissionTags.length === 0 ? (t('p4_type_press_enter')) : ""}
                 class="flex-1 min-w-[150px] outline-none bg-transparent text-sm"
               />
             </div>
@@ -459,12 +460,12 @@
                 </button>
               {/each}
             </div>
-            <p class="text-xs text-slate-400 mt-1">{i18n.isBangla ? 'Enter বা কমা চেপে একটি পারমিশন যোগ করুন' : 'Press Enter or comma to add a permission'}</p>
+            <p class="text-xs text-slate-400 mt-1">{t('p4_press_enter_or_comma_to_add')}</p>
           </div>
 
           <div class="flex gap-2 pt-2 border-t border-slate-100">
-            <Button onclick={saveRole}><Save class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'সেভ করুন' : 'Save'}</Button>
-            <Button variant="outline" onclick={resetRoleForm}><X class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'বাতিল' : 'Cancel'}</Button>
+            <Button onclick={saveRole}><Save class="w-4 h-4 mr-1" /> {t('p4_save_3')}</Button>
+            <Button variant="outline" onclick={resetRoleForm}><X class="w-4 h-4 mr-1" /> {t('p4_cancel')}</Button>
           </div>
         </CardContent>
       </Card>
@@ -480,18 +481,18 @@
         {:else if filteredRoles.length === 0}
           <div class="text-center py-16">
             <Shield class="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <p class="text-slate-500 font-medium">{i18n.isBangla ? 'কোনো রোল পাওয়া যায়নি' : 'No roles found'}</p>
-            <p class="text-sm text-slate-400 mt-1">{i18n.isBangla ? 'ফিল্টার পরিবর্তন করুন অথবা নতুন রোল তৈরি করুন' : 'Change filter or create a new role'}</p>
+            <p class="text-slate-500 font-medium">{t('p4_no_roles_found')}</p>
+            <p class="text-sm text-slate-400 mt-1">{t('p4_change_filter_or_create_a_new')}</p>
           </div>
         {:else}
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-slate-50/50">
-                <Table.Head class="pl-4">{i18n.isBangla ? 'নাম' : 'Name'}</Table.Head>
-                <Table.Head>{i18n.isBangla ? 'বিবরণ' : 'Description'}</Table.Head>
-                <Table.Head>{i18n.isBangla ? 'পারমিশন' : 'Permissions'}</Table.Head>
-                <Table.Head>{i18n.isBangla ? 'ধরন' : 'Type'}</Table.Head>
-                <Table.Head class="text-right pr-4">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</Table.Head>
+                <Table.Head class="pl-4">{t('p4_name')}</Table.Head>
+                <Table.Head>{t('p4_description')}</Table.Head>
+                <Table.Head>{t('p4_permissions_2')}</Table.Head>
+                <Table.Head>{t('p4_type')}</Table.Head>
+                <Table.Head class="text-right pr-4">{t('p4_action')}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -518,7 +519,7 @@
                             class="inline-flex items-center gap-0.5 text-xs text-[#5B4DFF] font-medium hover:underline"
                           >
                             {#if expandedRoleId === r.id}
-                              <ChevronUp class="w-3 h-3" /> {i18n.isBangla ? 'কম' : 'less'}
+                              <ChevronUp class="w-3 h-3" /> {t('p4_less')}
                             {:else}
                               <ChevronDown class="w-3 h-3" /> +{r.permissions.length - 3}
                             {/if}
@@ -526,22 +527,22 @@
                         {/if}
                       </div>
                     {:else}
-                      <span class="text-xs text-slate-400">{i18n.isBangla ? 'কোনো পারমিশন নেই' : 'No permissions'}</span>
+                      <span class="text-xs text-slate-400">{t('p4_no_permissions')}</span>
                     {/if}
                   </Table.Cell>
                   <Table.Cell>
                     {#if r.is_system}
                       <Badge class="bg-amber-100 text-amber-700 border-amber-200">
-                        <Lock class="w-3 h-3 mr-1" /> {i18n.isBangla ? 'সিস্টেম' : 'System'}
+                        <Lock class="w-3 h-3 mr-1" /> {t('p4_system')}
                       </Badge>
                     {:else}
-                      <Badge variant="outline" class="text-slate-600">{i18n.isBangla ? 'কাস্টম' : 'Custom'}</Badge>
+                      <Badge variant="outline" class="text-slate-600">{t('p4_custom')}</Badge>
                     {/if}
                   </Table.Cell>
                   <Table.Cell class="text-right pr-4">
                     {#if !r.is_system}
                       <div class="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" onclick={() => editRole(r)} title={i18n.isBangla ? "এডিট করুন" : "Edit"}>
+                        <Button variant="ghost" size="icon" onclick={() => editRole(r)} title={t('p4_edit')}>
                           <Pencil class="w-4 h-4" />
                         </Button>
                         <Button
@@ -549,13 +550,13 @@
                           size="icon"
                           onclick={() => deleteRole(r.id)}
                           class="text-rose-500 hover:text-rose-700 hover:bg-rose-50"
-                          title={i18n.isBangla ? "মুছুন" : "Delete"}
+                          title={t('p4_delete')}
                         >
                           <Trash2 class="w-4 h-4" />
                         </Button>
                       </div>
                     {:else}
-                      <span class="text-xs text-slate-400 pr-2">{i18n.isBangla ? 'সুরক্ষিত' : 'Protected'}</span>
+                      <span class="text-xs text-slate-400 pr-2">{t('p4_protected')}</span>
                     {/if}
                   </Table.Cell>
                 </Table.Row>
@@ -571,42 +572,42 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="relative flex-1 min-w-[200px]">
         <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <Input bind:value={assignSearch} placeholder={i18n.isBangla ? 'ইউজার খুঁজুন...' : 'Search users...'} class="pl-9" />
+        <Input bind:value={assignSearch} placeholder={t('p4_search_users')} class="pl-9" />
       </div>
       <select
         bind:value={assignRoleFilter}
         class="h-10 rounded-md border border-input bg-background px-3 text-sm text-slate-700"
       >
-        <option value="">{i18n.isBangla ? 'সব রোল' : 'All Roles'}</option>
+        <option value="">{t('p4_all_roles')}</option>
         {#each roles as r}
           <option value={r.id}>{r.display_name}</option>
         {/each}
       </select>
       <Button size="sm" onclick={() => { showAssignForm = true; }}>
-        <UserPlus class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'রোল অ্যাসাইন' : 'Assign Role'}
+        <UserPlus class="w-4 h-4 mr-1" /> {t('p4_assign_role')}
       </Button>
     </div>
 
     {#if showAssignForm}
       <Card class="border-[#5B4DFF]/30">
-        <CardHeader><CardTitle class="text-base">{i18n.isBangla ? 'রোল অ্যাসাইন করুন' : 'Assign Role'}</CardTitle></CardHeader>
+        <CardHeader><CardTitle class="text-base">{t('p4_assign_role_2')}</CardTitle></CardHeader>
         <CardContent class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block">{i18n.isBangla ? 'ইমেইল / ফোন / ইউজার ID' : 'Email / Phone / User ID'}</label>
+              <label class="text-sm font-medium text-slate-700 mb-1 block">{t('p4_email_phone_user_id')}</label>
               <Input
                 bind:value={assignForm.user_id}
                 placeholder="admin@kazi.com / 017XXXXXXXX"
               />
-              <p class="text-xs text-slate-400 mt-1">{i18n.isBangla ? 'ইউজারের ইমেইল, ফোন বা UUID দিন' : 'Enter user email, phone or UUID'}</p>
+              <p class="text-xs text-slate-400 mt-1">{t('p4_enter_user_email_phone_or_uuid')}</p>
             </div>
             <div>
-              <label class="text-sm font-medium text-slate-700 mb-1 block">{i18n.isBangla ? 'রোল নির্বাচন করুন' : 'Select Role'}</label>
+              <label class="text-sm font-medium text-slate-700 mb-1 block">{t('p4_select_role')}</label>
               <select
                 bind:value={assignForm.role_id}
                 class="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="">{i18n.isBangla ? 'রোল বেছে নিন...' : 'Choose a role...'}</option>
+                <option value="">{t('p4_choose_a_role')}</option>
                 {#each roles as r}
                   <option value={r.id}>{r.display_name}{r.is_system ? " 🔒" : ""}</option>
                 {/each}
@@ -615,10 +616,10 @@
           </div>
           <div class="flex gap-2 pt-2 border-t border-slate-100">
             <Button onclick={assignRole} disabled={!assignForm.user_id || !assignForm.role_id}>
-              <Save class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'অ্যাসাইন করুন' : 'Assign'}
+              <Save class="w-4 h-4 mr-1" /> {t('p4_assign')}
             </Button>
             <Button variant="outline" onclick={() => { showAssignForm = false; }}>
-              <X class="w-4 h-4 mr-1" /> {i18n.isBangla ? 'বাতিল' : 'Cancel'}
+              <X class="w-4 h-4 mr-1" /> {t('p4_cancel')}
             </Button>
           </div>
         </CardContent>
@@ -636,20 +637,20 @@
           <div class="text-center py-16">
             <Users class="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <p class="text-slate-500 font-medium">
-              {userRoles.length === 0 ? (i18n.isBangla ? "কোনো রোল অ্যাসাইন হয়নি" : "No roles assigned yet") : (i18n.isBangla ? "কোনো ফলাফল নেই" : "No results found")}
+              {userRoles.length === 0 ? (t('p4_no_roles_assigned_yet')) : (t('p4_no_results_found'))}
             </p>
             <p class="text-sm text-slate-400 mt-1">
-              {userRoles.length === 0 ? (i18n.isBangla ? "উপরের বাটন থেকে ইউজারকে রোল দিন" : "Assign a role to user using the button above") : (i18n.isBangla ? "ফিল্টার পরিবর্তন করুন" : "Change search filter")}
+              {userRoles.length === 0 ? (t('p4_assign_a_role_to_user_using')) : (t('p4_change_search_filter'))}
             </p>
           </div>
         {:else}
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-slate-50/50">
-                <Table.Head class="pl-4">{i18n.isBangla ? 'ইউজার' : 'User'}</Table.Head>
-                <Table.Head>{i18n.isBangla ? 'রোল' : 'Role'}</Table.Head>
-                <Table.Head>{i18n.isBangla ? 'অ্যাসাইন তারিখ' : 'Assigned Date'}</Table.Head>
-                <Table.Head class="text-right pr-4">{i18n.isBangla ? 'অ্যাকশন' : 'Action'}</Table.Head>
+                <Table.Head class="pl-4">{t('p4_user')}</Table.Head>
+                <Table.Head>{t('p4_role')}</Table.Head>
+                <Table.Head>{t('p4_assigned_date')}</Table.Head>
+                <Table.Head class="text-right pr-4">{t('p4_action')}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -684,7 +685,7 @@
                       size="icon"
                       class="text-rose-500 hover:text-rose-700 hover:bg-rose-50"
                       onclick={() => revokeRole(ur.user_id, ur.role_id, displayName)}
-                      title={i18n.isBangla ? "রোল রিভোক করুন" : "Revoke Role"}
+                      title={t('p4_revoke_role')}
                     >
                       <UserMinus class="w-4 h-4" />
                     </Button>

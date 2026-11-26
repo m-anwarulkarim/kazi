@@ -70,7 +70,7 @@ export const METHODS: MethodConfig[] = [
 ];
 
 export const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
-export const BANK_SUGGESTIONS = ['BRAC Bank', 'Dutch-Bangla Bank', 'City Bank', 'Islami Bank'];
+export const BANK_SUGGESTIONS = ['Barclays', 'HSBC UK', 'Lloyds Bank', 'NatWest', 'Monzo', 'Revolut', 'BRAC Bank', 'Dutch-Bangla Bank', 'City Bank', 'Islami Bank'];
 
 export const bnToEnMap: Record<string, string> = {
 	'০': '0',

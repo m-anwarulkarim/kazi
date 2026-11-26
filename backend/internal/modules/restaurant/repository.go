@@ -118,7 +118,7 @@ func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, b
 		limit = 20
 	}
 
-	err := query.Order("rating_avg DESC, rating_count DESC").Limit(limit).Offset(offset).Find(&list).Error
+	err := query.Preload("Country").Order("rating_avg DESC, rating_count DESC").Limit(limit).Offset(offset).Find(&list).Error
 	return list, err
 }
 
@@ -178,7 +178,7 @@ func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*mod
 	// Merchant.DeletedAt is a plain *time.Time, not gorm.DeletedAt, so GORM never auto-excludes
 	// soft-deleted rows here. Without this filter, an admin-deleted merchant's owner could still
 	// pass canManageMerchant() and keep toggling their store open/closed or editing its profile.
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+	err := r.db.WithContext(ctx).Preload("Country").Preload("Zone").Preload("Categories").
 		First(&merchant, "id = ? AND deleted_at IS NULL", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -188,7 +188,7 @@ func (r *restaurantRepository) FindByID(ctx context.Context, id uuid.UUID) (*mod
 
 func (r *restaurantRepository) FindByUserID(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
 	var merchant models.Merchant
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").Where("user_id = ?", userID).First(&merchant).Error
+	err := r.db.WithContext(ctx).Preload("Country").Preload("Zone").Preload("Categories").Where("user_id = ?", userID).First(&merchant).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -200,13 +200,13 @@ func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*mo
 	// deleted_at IS NULL on every branch: see the comment on FindByID — Merchant.DeletedAt isn't
 	// GORM's special soft-delete type, so a deleted merchant's page would otherwise still resolve.
 	// 1. Exact slug match
-	err := r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+	err := r.db.WithContext(ctx).Preload("Country").Preload("Zone").Preload("Categories").
 		Where("slug = ? AND deleted_at IS NULL", slug).First(&merchant).Error
 	if err == nil {
 		return &merchant, nil
 	}
 	// 2. Fuzzy match on slug or business_name
-	err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+	err = r.db.WithContext(ctx).Preload("Country").Preload("Zone").Preload("Categories").
 		Where("(slug ILIKE ? OR business_name ILIKE ?) AND deleted_at IS NULL", "%"+slug+"%", "%"+slug+"%").
 		First(&merchant).Error
 	if err == nil {
@@ -215,7 +215,7 @@ func (r *restaurantRepository) FindBySlug(ctx context.Context, slug string) (*mo
 	// 3. Match individual words in slug (e.g. "pizza" from "golden-pizza")
 	for _, part := range strings.Split(slug, "-") {
 		if len(part) >= 3 {
-			err = r.db.WithContext(ctx).Preload("Zone").Preload("Categories").
+			err = r.db.WithContext(ctx).Preload("Country").Preload("Zone").Preload("Categories").
 				Where("(slug ILIKE ? OR business_name ILIKE ?) AND deleted_at IS NULL", "%"+part+"%", "%"+part+"%").
 				First(&merchant).Error
 			if err == nil {

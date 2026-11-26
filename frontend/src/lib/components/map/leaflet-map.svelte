@@ -53,12 +53,25 @@
 
 	function buildIcon(m: MapMarker) {
 		if (!L) return undefined;
+		// Leaflet builds markers from an HTML string, so Svelte components
+		// can't be used here — these are the Lucide glyph paths inlined.
+		const svg = (paths: string) =>
+			`<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+
+		const GLYPH = {
+			utensils: svg('<path d="M3 2v7c0 1.1.9 2 2 2h0a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-3 9v11"/>'),
+			house: svg('<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+			bike: svg('<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>'),
+			flame: svg('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+			pin: svg('<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>')
+		};
+
 		const palette: Record<string, { bg: string; emoji: string }> = {
-			restaurant: { bg: '#00EB79', emoji: '🍽️' },
-			customer: { bg: '#10B981', emoji: '🏠' },
-			rider: { bg: '#F59E0B', emoji: '🏍️' },
-			hot: { bg: '#EF4444', emoji: '🔥' },
-			pin: { bg: '#3B82F6', emoji: '📍' }
+			restaurant: { bg: '#00EB79', emoji: GLYPH.utensils },
+			customer: { bg: '#10B981', emoji: GLYPH.house },
+			rider: { bg: '#F59E0B', emoji: GLYPH.bike },
+			hot: { bg: '#EF4444', emoji: GLYPH.flame },
+			pin: { bg: '#3B82F6', emoji: GLYPH.pin }
 		};
 		const style = palette[m.kind || 'pin'] || palette.pin;
 		const bg = m.color || style.bg;
@@ -70,7 +83,7 @@
 		return L.divIcon({
 			className: 'kazi-custom-marker',
 			html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-				<div style="width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:16px;">${style.emoji}</div>
+				<div style="width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;">${style.emoji}</div>
 				${labelHtml}
 			</div>`,
 			iconSize: [36, 36],

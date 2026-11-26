@@ -99,7 +99,11 @@ func (s *AIService) GenerateMenuDescription(ctx context.Context, req MenuGenRequ
 
 	promptTok, outTok := 0, 0
 	status := "fallback"
-	userPrompt := fmt.Sprintf("Dish: %s\nCategory: %s\nFood Type: %s\nSpicy Level: %s\nPrice: ৳%.0f",
+	userPrompt := fmt.Sprintf(`Dish: %s
+Category: %s
+Food Type: %s
+Spicy Level: %s
+Price: %.0f`,
 		itemName, req.Category, req.FoodType, req.SpicyLevel, req.Price)
 
 	if s.provider != nil && s.provider.IsAvailable() && s.provider.ModelName() != "mock" {
@@ -173,17 +177,17 @@ Return ONLY a raw valid JSON object with these exact keys (no markdown fences):
 }
 
 func buildFallbackMenuDescription(itemName, foodType, spicyLevel, lang string) *MenuGenResponse {
-	tags := []string{"শেফ স্পেশাল", "ফ্রেশ"}
+	tags := []string{"Chef's Special", "Fresh"}
 	spiceText := ""
 	switch strings.ToLower(spicyLevel) {
 	case "hot", "high", "extra_spicy", "spicy":
-		spiceText = "ঝাঁঝালো ও মুখরোচক মসলার অনন্য স্বাদে তৈরি "
+		spiceText = "Made with a bold, spicy and savoury blend of spices — "
 		tags = append(tags, "স্পাইসি")
 	case "medium":
-		spiceText = "সুষম মসলা ও খাঁটি স্বাদে তৈরি "
+		spiceText = "সুষম মসলা ও খাঁ স্orদে তৈরি "
 		tags = append(tags, "মিডিয়াম স্পাইস")
 	case "mild", "low":
-		spiceText = "হালকা মসলা ও কোমল স্বাদে তৈরি "
+		spiceText = "হালকা মসলা ও কোমল স্orদে তৈরি "
 	}
 
 	if strings.EqualFold(foodType, "VEG") {
@@ -202,8 +206,8 @@ func buildFallbackMenuDescription(itemName, foodType, spicyLevel, lang string) *
 	}
 
 	return &MenuGenResponse{
-		Description:   fmt.Sprintf("%sতাজা ও বাছাইকৃত উপাদানে রান্না করা আমাদের স্পেশাল %s — গরম গরম পরিবেশন করা হয় খাঁটি ঘ্রাণ ও অতুলনীয় স্বাদের নিশ্চয়তাসহ।", spiceText, itemName),
-		Tagline:       "প্রতিটি কামড়ে খাঁটি স্বাদ",
+		Description:   fmt.Sprintf("%sতাজা ও orছাইকৃত উপাদানে রান্না করা আমাদের স্পেশাল %s — গরম গরম পরিবেশন করা হয় খাঁ ঘ্রাণ ও অতুলনীয় স্orদের নিশ্চয়তাসহ।", spiceText, itemName),
+		Tagline:       "প্রতি কামড়ে খাঁ স্orদ",
 		SuggestedTags: tags,
 		ModelUsed:     "mock",
 	}
@@ -267,7 +271,7 @@ func (s *AIService) HandleMerchantCopilotWithRole(ctx context.Context, userID uu
 
 	metrics := s.loadMerchantMetrics(ctx, userID, userRole, req.MerchantID, lang)
 
-	topItemsStr := "কোনো ডেটা নেই"
+	topItemsStr := "কোনো data নেই"
 	if en {
 		topItemsStr = "No sales data yet"
 	}
@@ -276,9 +280,9 @@ func (s *AIService) HandleMerchantCopilotWithRole(ctx context.Context, userID uu
 	}
 
 	suggestions := []string{
-		"বিক্রি বাড়াতে কী অফার দেব?",
+		"sales orড়াতে কী offer দেব?",
 		"কোন আইটেমগুলো সবচেয়ে জনপ্রিয়?",
-		"মেনু অপটিমাইজেশন পরামর্শ দাও",
+		"মেনু অপমাইজেশন পরামর্শ দাও",
 		"গ্রাহকদের রিভিউ কীভাবে ভালো করব?",
 	}
 	if en {
@@ -308,8 +312,8 @@ Live Restaurant Business Snapshot:
 - Rating: %.1f★ (%d reviews)
 - Today's Orders: %d
 - Last 7 Days Orders: %d
-- Last 7 Days Revenue: ৳%.0f
-- Avg Order Value: ৳%.0f
+- Last 7 Days Revenue: %.0f
+- Avg Order Value: %.0f
 - Top Selling Items: %s
 
 Use these real numbers when answering. Give concrete promotional, pricing, or operational advice tailored for Bangladesh food delivery (Dhaka peak hours: lunch 12-3pm, evening 5-7pm, dinner 8-11pm).`,
@@ -325,8 +329,8 @@ Live Restaurant Business Snapshot:
 - Rating: %.1f★ (%d reviews)
 - Today's Orders: %d
 - Last 7 Days Orders: %d
-- Last 7 Days Revenue: ৳%.0f
-- Avg Order Value: ৳%.0f
+- Last 7 Days Revenue: %.0f
+- Avg Order Value: %.0f
 - Top Selling Items: %s
 
 Use these real numbers when answering. Give concrete promotional, pricing, or operational advice tailored for Bangladesh food delivery (Dhaka peak hours: lunch 12-3pm, evening 5-7pm, dinner 8-11pm).`,
@@ -387,7 +391,7 @@ Use these real numbers when answering. Give concrete promotional, pricing, or op
 
 func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, userRole string, merchantIDStr string, lang string) MerchantBusinessMetrics {
 	en := isEnglishLang(lang)
-	defaultName := "আপনার রেস্তোরাঁ"
+	defaultName := "your restaurant"
 	if en {
 		defaultName = "Your Restaurant"
 	}
@@ -506,7 +510,7 @@ func (s *AIService) loadMerchantMetrics(ctx context.Context, userID uuid.UUID, u
 			if en {
 				m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%d sold)", r.Name, r.Qty))
 			} else {
-				m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%dটি)", r.Name, r.Qty))
+				m.TopItems = append(m.TopItems, fmt.Sprintf("%s (%d)", r.Name, r.Qty))
 			}
 		}
 	}
@@ -518,7 +522,7 @@ func deriveQuickInsights(m MerchantBusinessMetrics, lang string) []string {
 	insights := []string{}
 	if isEnglishLang(lang) {
 		if m.Orders7Days > 0 {
-			insights = append(insights, fmt.Sprintf("%d orders in the last 7 days generated ৳%.0f in revenue.", m.Orders7Days, m.Revenue7DaysBDT))
+			insights = append(insights, fmt.Sprintf("%d orders in the last 7 days generated %.0f in revenue.", m.Orders7Days, m.Revenue7DaysBDT))
 		}
 		if m.AvgOrderValBDT > 0 && m.AvgOrderValBDT < 400 {
 			insights = append(insights, "Introduce combo meals and beverage/dessert add-ons to lift your average order value.")
@@ -535,18 +539,18 @@ func deriveQuickInsights(m MerchantBusinessMetrics, lang string) []string {
 	}
 
 	if m.Orders7Days > 0 {
-		insights = append(insights, fmt.Sprintf("গত ৭ দিনে মোট %dটি অর্ডার থেকে ৳%.0f বিক্রি হয়েছে।", m.Orders7Days, m.Revenue7DaysBDT))
+		insights = append(insights, fmt.Sprintf("Last ৭ dayে Total %d order থেকে %.0f sales হয়েছে।", m.Orders7Days, m.Revenue7DaysBDT))
 	}
 	if m.AvgOrderValBDT > 0 && m.AvgOrderValBDT < 400 {
-		insights = append(insights, "গড় অর্ডার ভ্যালু বাড়াতে কম্বো মিল ও অ্যাড-অন (পানীয়/ডেজার্ট) যোগ করুন।")
+		insights = append(insights, "Average order value orড়াতে কম্বো মিল ও অ্যাড-অন (পানীয়/ডেজার্ট) যোগ please।")
 	}
 	if m.RatingAvg >= 4.5 {
-		insights = append(insights, fmt.Sprintf("চমৎকার %.1f★ রেটিং! এই মান ধরে রাখলে অর্গানিক অর্ডার ২৫%% পর্যন্ত বাড়ে।", m.RatingAvg))
+		insights = append(insights, fmt.Sprintf("চমৎকার %.1f★ Rating! এই Value ধরে রাখলে অর্গানিক order ২৫%% পর্যন্ত orড়ে।", m.RatingAvg))
 	} else if m.RatingAvg > 0 && m.RatingAvg < 4.2 {
-		insights = append(insights, "প্যাকেজিং এবং প্রস্তুতির সময় কমালে রেটিং দ্রুত ৪.৫★-এ উন্নীত হবে।")
+		insights = append(insights, "প্যাকেজিং and Readyির সময় কমালে Rating দ্রুত ৪.৫★-এ উন্নীত হবে।")
 	}
 	if len(insights) == 0 {
-		insights = append(insights, "পিক আওয়ারে (দুপুর ১২-৩টা ও রাত ৮-১০টা) ফ্ল্যাশ অফার দিলে অর্ডার ৩০% পর্যন্ত বাড়ে।")
+		insights = append(insights, "পিক আওয়ারে (দুপুর ১২-৩টা ও রাত ৮-১০টা) ফ্ল্যাশ offer দিলে order 30% পর্যন্ত orড়ে।")
 	}
 	return insights
 }
@@ -557,7 +561,7 @@ func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics, lang strin
 		if strings.Contains(lower, "offer") || strings.Contains(lower, "promo") || strings.Contains(lower, "boost") || strings.Contains(lower, "sales") || strings.Contains(lower, "discount") {
 			return fmt.Sprintf("3 high-impact strategies to grow sales for **%s**:\n\n"+
 				"• **Peak-Hour Combo Deals:** Offer 10-15%% off main + beverage combos during lunch (12:30-3:00pm) and dinner (8:00-10:30pm).\n"+
-				"• **Minimum-Order Threshold Promo:** Free delivery or ৳60 off orders over ৳499 can raise your average order value (currently ৳%.0f) by 20-30%%.\n"+
+				"• **Minimum-Order Threshold Promo:** Free delivery or ৳60 off orders over ৳499 can raise your average order value (currently %.0f) by 20-30%%.\n"+
 				"• **Menu Optimization & Sponsored Search:** High-res dish photos, crisp descriptions, and targeted Sponsored Search ads can lift conversion by up to 18%%.",
 				m.BusinessName, m.AvgOrderValBDT)
 		}
@@ -570,31 +574,31 @@ func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics, lang strin
 		}
 		return fmt.Sprintf("**%s — Live Executive Snapshot:**\n"+
 			"• Today's Orders: **%d**\n"+
-			"• Last 7 Days Orders: **%d** (Revenue: **৳%.0f**)\n"+
+			"• Last 7 Days Orders: **%d** (Revenue: **%.0f**)\n"+
 			"• Average Rating: **%.1f★** (%d reviews)\n\n"+
 			"**AI Recommendation:** Keep kitchen prep time under 15 minutes during peak hours and bundle top dishes with drinks to lift average ticket size. Ask a specific question for a tailored action plan!",
 			m.BusinessName, m.OrdersToday, m.Orders7Days, m.Revenue7DaysBDT, m.RatingAvg, m.RatingCount)
 	}
 
-	if strings.Contains(lower, "অফার") || strings.Contains(lower, "প্রমো") || strings.Contains(lower, "বিক্রি বাড়াতে") || strings.Contains(lower, "offer") {
-		return fmt.Sprintf("**%s**-এর বিক্রি দ্রুত বাড়াতে ৩টি কার্যকর প্রস্তাব:\n\n"+
-			"• **পিক-আওয়ার কম্বো অফার:** দুপুর ১২:৩০–৩:০০ এবং রাত ৮:০০–১০:৩০ এর মধ্যে মেইন ডিশ + পানীয় কম্বোতে ১০–১৫%% ছাড় দিন।\n"+
-			"• **মিনিমাম অর্ডার ডিসকাউন্ট:** ৳৪৯৯+ অর্ডারে ফ্রি ডেলিভারি বা ৳৬০ ছাড় দিলে গড় অর্ডার ভ্যালু (বর্তমানে ৳%.0f) ২০–৩০%% বাড়বে।\n"+
-			"• **মেনু ছবি ও AI বিবরণ:** প্রতিটি ডিশে আকর্ষণীয় ছবি ও AI বিবরণ যুক্ত করলে অর্ডার কনভার্সন ১৮%% পর্যন্ত বাড়ে।",
+	if strings.Contains(lower, "offer") || strings.Contains(lower, "প্রমো") || strings.Contains(lower, "বিক্রি orড়াতে") || strings.Contains(lower, "offer") {
+		return fmt.Sprintf("**%s**-এর sales দ্রুত orড়াতে ৩ কার্যকর প্রস্তাব:\n\n"+
+			"• **পিক-আওয়ার কম্বো offer:** দুপুর ১২:30–৩:০০ and রাত ৮:০০–১০:30 এর মধ্যে মেইন ডিশ + পানীয় কম্বোতে ১০–১৫%% discount day।\n"+
+			"• **মিনিমাম order ডিসকাউন্ট:** ৳৪৯৯+ orderে ফ্রি Delivery or ৳৬০ discount দিলে Average order value (বর্তValueে %.0f) ২০–30%% orড়বে।\n"+
+			"• **মেনু ছবি ও AI বিবরণ:** প্রতি ডিশে আকর্ষণীয় ছবি ও AI বিবরণ যুক্ত করলে order কনভার্সন ১৮%% পর্যন্ত orড়ে।",
 			m.BusinessName, m.AvgOrderValBDT)
 	}
 	if strings.Contains(lower, "জনপ্রিয়") || strings.Contains(lower, "বেশি বিক্রি") || strings.Contains(lower, "top") {
 		if len(m.TopItems) > 0 {
-			return fmt.Sprintf("গত ৭ দিনে **%s**-এর সবচেয়ে জনপ্রিয় খাবারগুলো হলো:\n• %s\n\nপরামর্শ: এই টপ ডিশগুলোকে মেনুর শীর্ষে (Featured) রাখুন এবং সাথে কমপ্লিমেন্টারি অ্যাড-অন সাজেস্ট করুন।",
+			return fmt.Sprintf("Last ৭ dayে **%s**-এর সবচেয়ে জনপ্রিয় foodগুলো হলো:\n• %s\n\nপরামর্শ: এই top ডিশগুলোকে মেনুর শীর্ষে (Featured) রাখুন and সাথে কমপ্লিমেন্টারি অ্যাড-অন সাজেস্ট please।",
 				m.BusinessName, strings.Join(m.TopItems, "\n• "))
 		}
-		return fmt.Sprintf("**%s**-এ এখনো পর্যাপ্ত অর্ডার ডেটা জমা হয়নি। জনপ্রিয় আইটেমগুলো হাইলাইট করতে প্রমোশন সেকশন থেকে প্রথম ক্যাম্পেইন চালু করুন।", m.BusinessName)
+		return fmt.Sprintf("**%s**-এ এখনো পর্যাপ্ত order data জমা হয়নি। জনপ্রিয় আইটেমগুলো হাইলাইট করতে প্রমোশন সেকশন থেকে প্রথম ক্যাম্পেইন চালু please।", m.BusinessName)
 	}
 	return fmt.Sprintf("**%s — লাইভ বিজনেস সারাংশ:**\n"+
-		"• আজকের অর্ডার: **%dটি**\n"+
-		"• গত ৭ দিনের মোট অর্ডার: **%dটি** (বিক্রি: **৳%.0f**)\n"+
-		"• গড় রেটিং: **%.1f★** (%dটি রিভিউ)\n\n"+
-		"**AI পরামর্শ:** পিক আওয়ারে কিচেন প্রিপারেশন টাইম ১৫ মিনিটের নিচে রাখুন এবং কম্বো ডিল চালু করুন। আরও নির্দিষ্ট কিছু জানতে প্রশ্ন করুন!",
+		"• Today's orders: **%d**\n"+
+		"• Last ৭ day total orders: **%d** (sales: **%.0f**)\n"+
+		"• average Rating: **%.1f★** (%d রিভিউ)\n\n"+
+		"**AI পরামর্শ:** পিক আওয়ারে whatচেন প্রিপারেশন টাইম ১৫ মিনিটের নিচে রাখুন and কম্বো ডিল চালু please। আরও নির্দিষ্ট something জানতে প্রশ্ন please!",
 		m.BusinessName, m.OrdersToday, m.Orders7Days, m.Revenue7DaysBDT, m.RatingAvg, m.RatingCount)
 }
 
@@ -768,12 +772,12 @@ func buildFallbackReviewReply(req ReviewReplyRequest) string {
 	}
 
 	if req.Rating <= 2 {
-		return fmt.Sprintf("%s আপনার অনাকাঙ্ক্ষিত অভিজ্ঞতার জন্য আমরা আন্তরিকভাবে দুঃখিত। আপনার মূল্যবান মতামত আমরা অত্যন্ত গুরুত্বের সাথে নিয়েছি এবং আমাদের কিচেন টিমকে বিষয়টি জানিয়েছি। পরবর্তী অর্ডারে আপনাকে আরও ভালো সেবা দেওয়ার প্রতিশ্রুতি দিচ্ছি।", greeting)
+		return fmt.Sprintf("%s your অনাকাঙ্ক্ষিত অভিজ্ঞতার for আমরা আন্তরিকভাবে Sorry। your মূল্যorন মতামত আমরা অত্যন্ত গুরুত্বের সাথে নিয়েছি and আমাদের whatচেন মকে বিষয় জানিয়েছি। পরবর্তী orderে আপনাকে আরও ভালো সেor দেওয়ার প্রতিশ্রুতি দিচ্ছি।", greeting)
 	}
 	if req.Rating == 3 {
-		return fmt.Sprintf("%s আপনার সৎ মতামতের জন্য ধন্যবাদ! খাবারের মান ও সেবা আরও উন্নত করতে আমরা প্রতিনিয়ত কাজ করছি। আশা করি পরের অর্ডারে আপনাকে ৫-স্টার অভিজ্ঞতা দিতে পারব।", greeting)
+		return fmt.Sprintf("%s your সৎ মতামতের for ধন্যorদ! foodের Value ও সেor আরও উন্নত করতে আমরা প্রতিনিয়ত কাজ করছি। আশা করি পরের orderে আপনাকে ৫-স্টার অভিজ্ঞতা দিতে পারব।", greeting)
 	}
-	return fmt.Sprintf("%s আপনার সুন্দর রিভিউ ও ভালোবাসার জন্য অসংখ্য ধন্যবাদ! আমাদের খাবার আপনার পছন্দ হয়েছে জেনে খুব ভালো লাগল। আবার অর্ডার করার আমন্ত্রণ রইল!", greeting)
+	return fmt.Sprintf("%s your সুন্দর রিভিউ ও ভালোorসার for অসংখ্য ধন্যorদ! আমাদের food your pick হয়েছে জেনে খুব ভালো লাগল। আorর order করার আমন্ত্রণ রইল!", greeting)
 }
 
 func stripJSONFences(raw string) string {

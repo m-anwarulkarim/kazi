@@ -1,60 +1,103 @@
-import { Banknote, Bike, Bus, Car, Crown, Smartphone, Wallet } from "lucide-svelte";
+import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet } from "lucide-svelte";
 import { isValidCoordinate } from "$lib/utils/geo";
+import { i18n, formatPrice } from "$lib/i18n/index.svelte";
 
-export const DHAKA_PRESETS = [
-	{ label: 'ধানমন্ডি ২৭', labelEn: 'Dhanmondi 27', lat: 23.7512, lng: 90.3742 },
-	{ label: 'ধানমন্ডি ৩২ (লেকপার)', labelEn: 'Dhanmondi 32', lat: 23.7525, lng: 90.3789 },
-	{ label: 'সীমান্ত স্কয়ার (ধানমন্ডি)', labelEn: 'Shimanto Square Dhanmondi', lat: 23.7397, lng: 90.3752 },
-	{ label: 'গুলশান ১ (সার্কেল)', labelEn: 'Gulshan 1 Circle', lat: 23.7808, lng: 90.4168 },
-	{ label: 'গুলশান ২ (সার্কেল)', labelEn: 'Gulshan 2 Circle', lat: 23.7925, lng: 90.4144 },
-	{ label: 'বনানী ১১', labelEn: 'Banani 11', lat: 23.7937, lng: 90.4066 },
-	{ label: 'কামাল আতাতুর্ক এভিনিউ', labelEn: 'Kemal Ataturk Ave Banani', lat: 23.7933, lng: 90.4045 },
-	{ label: 'মিরপুর ১০ (গোলচত্বর)', labelEn: 'Mirpur 10 Circle', lat: 23.8069, lng: 90.3687 },
-	{ label: 'মিরপুর ১', labelEn: 'Mirpur 1', lat: 23.7956, lng: 90.3537 },
-	{ label: 'মিরপুর ১২', labelEn: 'Mirpur 12', lat: 23.8272, lng: 90.3644 },
-	{ label: 'মিরপুর ডিওএইচএস', labelEn: 'Mirpur DOHS', lat: 23.8341, lng: 90.3678 },
-	{ label: 'উত্তরা সেক্টর ৭', labelEn: 'Uttara Sector 7', lat: 23.8696, lng: 90.4005 },
-	{ label: 'উত্তরা সেক্টর ৩ (ফ্রেন্ডস ক্লাব)', labelEn: 'Uttara Sector 3', lat: 23.8654, lng: 90.3952 },
-	{ label: 'উত্তরা সেক্টর ১০', labelEn: 'Uttara Sector 10', lat: 23.8821, lng: 90.3884 },
-	{ label: 'মতিঝিল শাপলা চত্বর', labelEn: 'Motijheel Shapla Chattar', lat: 23.733, lng: 90.4172 },
-	{ label: 'বসুন্ধরা R/A (গেট)', labelEn: 'Bashundhara Main Gate', lat: 23.8151, lng: 90.4255 },
-	{ label: 'বসুন্ধরা ব্লক সি', labelEn: 'Bashundhara Block C', lat: 23.8188, lng: 90.4312 },
-	{ label: 'শাহজালাল আন্তর্জাতিক বিমানবন্দর', labelEn: 'HSIA Airport Terminal 1 & 2', lat: 23.8433, lng: 90.3978 },
-	{ label: 'মহাখালী বাস টার্মিনাল', labelEn: 'Mohakhali Bus Terminal', lat: 23.7777, lng: 90.4005 },
-	{ label: 'মহাখালী আমতলী', labelEn: 'Mohakhali Amtoli', lat: 23.7801, lng: 90.4035 },
-	{ label: 'ফার্মগেট (আনন্দ সিনেমা)', labelEn: 'Farmgate Ananda', lat: 23.7571, lng: 90.3888 },
-	{ label: 'শাহবাগ (পিজি হাসপাতাল)', labelEn: 'Shahbagh BSMMU', lat: 23.7388, lng: 90.3958 },
-	{ label: 'কারওয়ান বাজার', labelEn: 'Karwan Bazar', lat: 23.7516, lng: 90.3934 },
-	{ label: 'পান্থপথ (স্কয়ার হাসপাতাল)', labelEn: 'Panthapath Square Hospital', lat: 23.7519, lng: 90.3855 },
-	{ label: 'তেজগাঁও শিল্পাঞ্চল', labelEn: 'Tejgaon Industrial Area', lat: 23.7644, lng: 90.4048 },
-	{ label: 'শ্যামলী স্কয়ার', labelEn: 'Shyamoli Square', lat: 23.7717, lng: 90.3625 },
-	{ label: 'মোহাম্মদপুর টাউন হল', labelEn: 'Mohammadpur Town Hall', lat: 23.7594, lng: 90.3621 },
-	{ label: 'মোহাম্মদপুর রিং রোড', labelEn: 'Mohammadpur Ring Road', lat: 23.7661, lng: 90.3582 },
-	{ label: 'বারিধারা ডিপ্লোম্যাটিক জোন', labelEn: 'Baridhara Diplomatic Zone', lat: 23.8005, lng: 90.4218 },
-	{ label: 'বাড্ডা লিংক রোড', labelEn: 'Badda Link Road', lat: 23.7802, lng: 90.4261 },
-	{ label: 'রামপুরা ব্রিজ', labelEn: 'Rampura Bridge', lat: 23.7628, lng: 90.4244 },
-	{ label: 'খিলগাঁও তালতলা', labelEn: 'Khilgaon Taltola', lat: 23.7518, lng: 90.4228 },
-	{ label: 'মালিবাগ মোড়', labelEn: 'Malibagh Mor', lat: 23.7478, lng: 90.4132 },
-	{ label: 'যাত্রাবাড়ী চৌরাস্তা', labelEn: 'Jatrabari Chowrasta', lat: 23.7118, lng: 90.4344 },
-	{ label: 'সদরঘাট লঞ্চ টার্মিনাল', labelEn: 'Sadarghat Launch Terminal', lat: 23.7045, lng: 90.4125 },
-	{ label: 'লালবাগ কেল্লা', labelEn: 'Lalbagh Fort', lat: 23.7196, lng: 90.3881 },
-	{ label: 'গাবতলী বাস টার্মিনাল', labelEn: 'Gabtoli Bus Terminal', lat: 23.7845, lng: 90.3448 },
-	{ label: 'সায়েদাবাদ বাস টার্মিনাল', labelEn: 'Sayedabad Bus Terminal', lat: 23.7192, lng: 90.4278 },
-	{ label: 'কুড়িল বিশ্বরোড ফ্লাইওভার', labelEn: 'Kuril Bishwa Road', lat: 23.8185, lng: 90.4195 },
-	{ label: 'আগারগাঁও নির্বাচন কমিশন ভবন', labelEn: 'Agargaon EC Bhaban', lat: 23.7788, lng: 90.3785 }
+export interface RidePreset {
+	label: string;
+	labelBn: string;
+	city: string;
+	cityBn: string;
+	country: 'BD' | 'GB' | 'US';
+	lat: number;
+	lng: number;
+}
+
+export const ALL_RIDE_PRESETS: RidePreset[] = [
+	// Northern Bangladesh (Nilphamari / Domar / Saidpur / Rangpur)
+	{ label: 'Domar Bazar', labelBn: 'ডোমার বাজার', city: 'Nilphamari', cityBn: 'নীলফামারী', country: 'BD', lat: 26.1044, lng: 88.8354 },
+	{ label: 'Nilphamari Sadar', labelBn: 'নীলফামারী সদর', city: 'Nilphamari', cityBn: 'নীলফামারী', country: 'BD', lat: 25.9318, lng: 88.8475 },
+	{ label: 'Saidpur Airport', labelBn: 'সৈয়দপুর বিমানবন্দর', city: 'Saidpur', cityBn: 'সৈয়দপুর', country: 'BD', lat: 25.7592, lng: 88.9089 },
+	{ label: 'Rangpur Town Hall', labelBn: 'রংপুর টাউন হল', city: 'Rangpur', cityBn: 'রংপুর', country: 'BD', lat: 25.7439, lng: 89.2752 },
+	{ label: 'Dinajpur Rail Station', labelBn: 'দিনাজপুর রেল স্টেশন', city: 'Dinajpur', cityBn: 'দিনাজপুর', country: 'BD', lat: 25.6279, lng: 88.6332 },
+
+	// Dhaka & Major BD Cities
+	{ label: 'Dhanmondi 27', labelBn: 'ধানমন্ডি ২৭', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.7512, lng: 90.3742 },
+	{ label: 'Gulshan 1 Circle', labelBn: 'গুলশান ১', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.7808, lng: 90.4168 },
+	{ label: 'Gulshan 2 Circle', labelBn: 'গুলশান ২', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.7925, lng: 90.4144 },
+	{ label: 'Banani 11', labelBn: 'বনানী ১১', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.7937, lng: 90.4066 },
+	{ label: 'Mirpur 10 Circle', labelBn: 'মিরপুর ১০', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.8069, lng: 90.3687 },
+	{ label: 'Uttara Sector 7', labelBn: 'উত্তরা সেক্টর ৭', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.8696, lng: 90.4005 },
+	{ label: 'HSIA Airport', labelBn: 'শাহজালাল বিমানবন্দর', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.8433, lng: 90.3978 },
+	{ label: 'Bashundhara Gate', labelBn: 'বসুন্ধরা গেট', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.8151, lng: 90.4255 },
+	{ label: 'Motijheel Shapla Chattar', labelBn: 'মতিঝিল', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.733, lng: 90.4172 },
+	{ label: 'Farmgate', labelBn: 'ফার্মগেট', city: 'Dhaka', cityBn: 'ঢাকা', country: 'BD', lat: 23.7571, lng: 90.3888 },
+	{ label: 'GEC Circle', labelBn: 'জিইসি মোড়', city: 'Chattogram', cityBn: 'চট্টগ্রাম', country: 'BD', lat: 22.3591, lng: 91.8215 },
+	{ label: 'Zindabazar Point', labelBn: 'জিন্দাবাজার পয়েন্ট', city: 'Sylhet', cityBn: 'সিলেট', country: 'BD', lat: 24.8949, lng: 91.8687 },
+
+	// United Kingdom (GB)
+	{ label: 'Oxford Circus', labelBn: 'অক্সফোর্ড সার্কাস', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.5154, lng: -0.1419 },
+	{ label: "King's Cross St Pancras", labelBn: 'কিংস ক্রস স্টেশন', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.5308, lng: -0.1238 },
+	{ label: 'London Bridge', labelBn: 'লন্ডন ব্রিজ', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.5055, lng: -0.0865 },
+	{ label: 'Canary Wharf', labelBn: 'ক্যানারি ওয়ার্ফ', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.5054, lng: -0.0235 },
+	{ label: 'Paddington Station', labelBn: 'প্যাডিংটন স্টেশন', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.5154, lng: -0.1755 },
+	{ label: 'Heathrow Terminal 5', labelBn: 'হিথ্রো বিমানবন্দর T5', city: 'London', cityBn: 'লন্ডন', country: 'GB', lat: 51.4723, lng: -0.488 },
+	{ label: 'Manchester Piccadilly', labelBn: 'ম্যানচেস্টার পিকাডিলি', city: 'Manchester', cityBn: 'ম্যানচেস্টার', country: 'GB', lat: 53.4774, lng: -2.2309 },
+	{ label: 'Birmingham New Street', labelBn: 'বার্মিংহাম নিউ স্ট্রিট', city: 'Birmingham', cityBn: 'বার্মিংহাম', country: 'GB', lat: 52.4778, lng: -1.899 },
+	{ label: 'Leeds City Station', labelBn: 'লিডস সিটি স্টেশন', city: 'Leeds', cityBn: 'লিডস', country: 'GB', lat: 53.7955, lng: -1.5476 },
+	{ label: 'Edinburgh Waverley', labelBn: 'এডিনবরা ওয়েভারলি', city: 'Edinburgh', cityBn: 'এডিনবরা', country: 'GB', lat: 55.952, lng: -3.1899 },
+
+	// United States (US)
+	{ label: 'Times Square', labelBn: 'টাইমস স্কয়ার', city: 'New York', cityBn: 'নিউ ইয়র্ক', country: 'US', lat: 40.758, lng: -73.9855 },
+	{ label: 'JFK Airport', labelBn: 'জেএফকে বিমানবন্দর', city: 'New York', cityBn: 'নিউ ইয়র্ক', country: 'US', lat: 40.6413, lng: -73.7781 },
+	{ label: 'Brooklyn Bridge', labelBn: 'ব্রুকলিন ব্রিজ', city: 'New York', cityBn: 'নিউ ইয়র্ক', country: 'US', lat: 40.7061, lng: -73.9969 },
+	{ label: 'Union Square', labelBn: 'ইউনিয়ন স্কয়ার', city: 'San Francisco', cityBn: 'সান ফ্রান্সিসকো', country: 'US', lat: 37.7879, lng: -122.4075 },
+	{ label: 'Chicago Loop', labelBn: 'শিকাগো লুপ', city: 'Chicago', cityBn: 'শিকাগো', country: 'US', lat: 41.8837, lng: -87.6324 },
+	{ label: 'Downtown LA', labelBn: 'ডাউনটাউন এলএ', city: 'Los Angeles', cityBn: 'লস অ্যাঞ্জেলেস', country: 'US', lat: 34.0407, lng: -118.2468 }
 ];
 
+export const DHAKA_PRESETS: RidePreset[] = ALL_RIDE_PRESETS.filter((p) => p.country === 'BD');
+
+export function presetDisplayAddress(p: RidePreset, isBn: boolean): string {
+	return isBn ? `${p.labelBn}, ${p.cityBn}` : `${p.label}, ${p.city}`;
+}
+
+export function getLocationPresets(
+	countryCode: string,
+	nearLat?: number | null,
+	nearLng?: number | null,
+	limit = 10
+): RidePreset[] {
+	let effectiveCountry: 'BD' | 'GB' | 'US' =
+		countryCode === 'GB' ? 'GB' : countryCode === 'US' ? 'US' : 'BD';
+	if (nearLat != null && nearLng != null && Number.isFinite(nearLat) && Number.isFinite(nearLng)) {
+		if (nearLat >= 49.5 && nearLat <= 61 && nearLng >= -8.5 && nearLng <= 2) effectiveCountry = 'GB';
+		else if (nearLat >= 24 && nearLat <= 50 && nearLng >= -126 && nearLng <= -66) effectiveCountry = 'US';
+		else if (nearLat >= 20.5 && nearLat <= 26.7 && nearLng >= 88 && nearLng <= 92.7) effectiveCountry = 'BD';
+	}
+	const pool = ALL_RIDE_PRESETS.filter((p) => p.country === effectiveCountry);
+	if (nearLat == null || nearLng == null || !Number.isFinite(nearLat) || !Number.isFinite(nearLng)) {
+		return pool.slice(0, limit);
+	}
+	const dist2 = (p: RidePreset) => {
+		const dLat = p.lat - nearLat;
+		const dLng = p.lng - nearLng;
+		return dLat * dLat + dLng * dLng;
+	};
+	return [...pool].sort((a, b) => dist2(a) - dist2(b)).slice(0, limit);
+}
+
 export const VEHICLES = [
-	{ id: 'bike', label: 'কাজী বাইক', labelEn: 'Bike Express', desc: 'সবচেয়ে দ্রুত', descEn: 'Fastest commute', icon: Bike },
-	{ id: 'car', label: 'কমফোর্ট কার', labelEn: 'Comfort', desc: 'এসি প্রিমিয়াম', descEn: 'Everyday AC sedan', icon: Car },
-	{ id: 'premium', label: 'এক্সিকিউটিভ', labelEn: 'Executive', desc: 'বিজনেস ক্লাস', descEn: 'Business class', icon: Crown },
-	{ id: 'shuttle', label: 'ম্যাক্স / শাটল', labelEn: 'Max (6 Seats)', desc: 'গ্রুপ ও ফ্যামিলি', descEn: 'Up to 6 seats', icon: Bus }
+	{ id: 'bike', label: 'Bike Express', labelBn: 'কাজী বাইক', desc: 'Fastest commute', descBn: 'সবচেয়ে দ্রুত', icon: Bike },
+	{ id: 'car', label: 'Comfort', labelBn: 'কমফোর্ট কার', desc: 'Everyday AC sedan', descBn: 'এসি প্রিমিয়াম', icon: Car },
+	{ id: 'premium', label: 'Executive', labelBn: 'এক্সিকিউটিভ', desc: 'Business class', descBn: 'বিজনেস ক্লাস', icon: Crown },
+	{ id: 'shuttle', label: 'Max (6 Seats)', labelBn: 'ম্যাক্স / শাটল', desc: 'Up to 6 seats', descBn: 'গ্রুপ ও ফ্যামিলি', icon: Bus }
 ] as const;
 
 export const PAYMENT_METHODS = [
-	{ id: 'cash', label: 'ক্যাশ', labelEn: 'Cash', icon: Banknote },
-	{ id: 'wallet', label: 'কাজী ওয়ালেট', labelEn: 'KAZI Wallet', icon: Wallet },
-	{ id: 'bkash', label: 'বিকাশ', labelEn: 'bKash', icon: Smartphone }
+	{ id: 'cash', label: 'Cash', labelBn: 'ক্যাশ', icon: Banknote },
+	{ id: 'card', label: 'Card / Stripe', labelBn: 'কার্ড / স্ট্রাইপ', icon: CreditCard },
+	{ id: 'wallet', label: 'KAZI Wallet', labelBn: 'কাজী ওয়ালেট', icon: Wallet },
+	{ id: 'bkash', label: 'bKash', labelBn: 'বিকাশ', icon: Smartphone }
 ] as const;
 
 export const STATUS_STEPS = [
@@ -73,16 +116,15 @@ export const CANCEL_REASONS = [
 	'অন্য যানবাহন পেয়েছি'
 ];
 
-/** Checks whether coordinates fall within Bangladesh's geographic boundary (~20.5°N - 26.65°N, 88.0°E - 92.7°E). */
+/** @deprecated Delegates to global coordinate validator (supports BD, UK, US and worldwide). */
 export function isInsideBangladesh(lat?: number | null, lng?: number | null): boolean {
-	if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-	return lat >= 20.5 && lat <= 26.65 && lng >= 88.0 && lng <= 92.7;
+	return isValidCoordinate(lat, lng);
 }
 
 
 export function formatBDT(paisa?: number): string {
 	const val = Number.isFinite(paisa) ? (paisa as number) : 0;
-	return '৳' + Math.round(val / 100).toLocaleString('bn-BD');
+	return formatPrice(Math.round(val / 100).toLocaleString(i18n.intlLocale));
 }
 
 export function stepIndex(status?: string): number {

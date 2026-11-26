@@ -63,6 +63,7 @@ class ApiClient {
 		if (typeof window === 'undefined') return;
 		localStorage.setItem('access_token', access);
 		if (refresh) localStorage.setItem('refresh_token', refresh);
+		window.dispatchEvent(new CustomEvent('auth:refreshed', { detail: { accessToken: access } }));
 	}
 
 	private clearTokens() {

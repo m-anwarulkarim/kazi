@@ -90,6 +90,15 @@ func tasteLabelBn(key string) string {
 	return key
 }
 
+func tasteLabelEn(key string) string {
+	for _, opt := range TasteCatalog {
+		if opt.Key == key {
+			return opt.LabelEn
+		}
+	}
+	return key
+}
+
 func currentDhakaMealContext() (slot, labelBn, labelEn string, preferredTags []string) {
 	loc, err := time.LoadLocation("Asia/Dhaka")
 	if err != nil {
@@ -98,15 +107,15 @@ func currentDhakaMealContext() (slot, labelBn, labelEn string, preferredTags []s
 	hour := time.Now().In(loc).Hour()
 	switch {
 	case hour >= 6 && hour < 11:
-		return "breakfast", "সকালের নাস্তা", "Morning Breakfast", []string{"breakfast", "coffee", "deshi", "healthy"}
+		return "breakfast", "Breakfast", "Morning Breakfast", []string{"breakfast", "coffee", "deshi", "healthy"}
 	case hour >= 11 && hour < 16:
-		return "lunch", "দুপুরের লাঞ্চ", "Lunch Time", []string{"biryani", "deshi", "chicken", "asian"}
+		return "lunch", "Lunch", "Lunch Time", []string{"biryani", "deshi", "chicken", "asian"}
 	case hour >= 16 && hour < 19:
-		return "snacks", "বিকেলের নাস্তা ও চা", "Afternoon Cravings", []string{"burger", "coffee", "chicken", "sweets", "pizza"}
+		return "snacks", "Afternoon snacks & tea", "Afternoon Cravings", []string{"burger", "coffee", "chicken", "sweets", "pizza"}
 	case hour >= 19 && hour < 23:
-		return "dinner", "রাতের ডিনার", "Dinner Favorites", []string{"biryani", "kebab", "pizza", "deshi", "asian"}
+		return "dinner", "Dinner", "Dinner Favorites", []string{"biryani", "kebab", "pizza", "deshi", "asian"}
 	default:
-		return "late_night", "লেট-নাইট ক্রেভিং", "Late-Night Bites", []string{"burger", "pizza", "biryani", "kebab"}
+		return "late_night", "Late-night bites", "Late-Night Bites", []string{"burger", "pizza", "biryani", "kebab"}
 	}
 }
 
@@ -571,6 +580,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 24 {
 		limit = 10
 	}
+	isBn := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("lang")), "bn")
 
 	slot, labelBn, labelEn, mealTags := currentDhakaMealContext()
 
@@ -730,8 +740,10 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		haystack := strings.ToLower(d.Name + " " + d.NameBn + " " + d.Description + " " + d.RestaurantName + " " + strings.Join(d.DietaryTags, " "))
 		dishTags := inferCuisineTags(haystack)
 		score := d.RatingAvg*2.0 + math.Max(0, 6.0-d.DistanceKm)
-		reason := fmt.Sprintf("%s-এর সেরা পছন্দ", labelBn)
-		badge := labelBn
+		reasonBn := fmt.Sprintf("%s-এর সেরা পছন্দ", labelBn)
+		reasonEn := fmt.Sprintf("Top pick for %s", labelEn)
+		badgeBn := labelBn
+		badgeEn := labelEn
 
 		// Priority 1: Direct search term match (both raw substring AND bilingual inferred cuisine match!)
 		matchedSearch := ""
@@ -795,17 +807,31 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if matchedSearch != "" {
-			reason = fmt.Sprintf("আপনি \"%s\" খুঁজেছিলেন", matchedSearch)
-			badge = "আপনার সার্চ ম্যাচ"
+			reasonBn = fmt.Sprintf("আপনি \"%s\" খুঁজেছিলেন", matchedSearch)
+			reasonEn = fmt.Sprintf("Matched your \"%s\" search", matchedSearch)
+			badgeBn = "আপনার সার্চ ম্যাচ"
+			badgeEn = "Search Match"
 		} else if matchedPref != "" {
-			reason = fmt.Sprintf("আপনার পছন্দের %s", tasteLabelBn(matchedPref))
-			badge = "আপনার পছন্দ"
+			reasonBn = fmt.Sprintf("আপনার পছন্দের %s", tasteLabelBn(matchedPref))
+			reasonEn = fmt.Sprintf("Matches your %s taste", tasteLabelEn(matchedPref))
+			badgeBn = "আপনার পছন্দ"
+			badgeEn = "Your Taste"
 		} else if bestLearnedTag != "" {
-			reason = fmt.Sprintf("আপনার আগ্রহ অনুযায়ী (%s)", tasteLabelBn(bestLearnedTag))
-			badge = "আপনার জন্য"
+			reasonBn = fmt.Sprintf("আপনার আগ্রহ অনুযায়ী (%s)", tasteLabelBn(bestLearnedTag))
+			reasonEn = fmt.Sprintf("Picked for you (%s)", tasteLabelEn(bestLearnedTag))
+			badgeBn = "আপনার জন্য"
+			badgeEn = "For You"
 		} else if orderedMerchantCounts[d.MerchantID] > 0 {
-			reason = "আগেও এখান থেকে অর্ডার করেছেন"
-			badge = "রি-অর্ডার ফেভারিট"
+			reasonBn = "আগেও এখান থেকে অর্ডার করেছেন"
+			reasonEn = "Ordered here before"
+			badgeBn = "রি-অর্ডার ফেভারিট"
+			badgeEn = "Order Again"
+		}
+		reason := reasonEn
+		badge := badgeEn
+		if isBn {
+			reason = reasonBn
+			badge = badgeBn
 		}
 
 		img := ""
@@ -837,7 +863,11 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 				"distance_km":      d.DistanceKm,
 				"match_score":      math.Round(score*10) / 10,
 				"match_reason":     reason,
+				"match_reason_en":  reasonEn,
+				"match_reason_bn":  reasonBn,
 				"match_badge":      badge,
+				"match_badge_en":   badgeEn,
+				"match_badge_bn":   badgeBn,
 				"tags":             dishTags,
 			},
 		})
@@ -901,20 +931,32 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		score := m.RatingAvg*2.0 + math.Max(0, 6.0-m.DistanceKm) + merchantDishBoost[m.ID]*0.55
 		reason := merchantDishReason[m.ID]
 		if reason == "" {
-			reason = fmt.Sprintf("%s-এ জনপ্রিয়", labelBn)
+			if isBn {
+				reason = fmt.Sprintf("%s-এ জনপ্রিয়", labelBn)
+			} else {
+				reason = fmt.Sprintf("Popular for %s", labelEn)
+			}
 		}
 		for _, term := range topSearchTerms {
 			tLower := strings.ToLower(strings.TrimSpace(term))
 			if len(tLower) >= 2 && strings.Contains(haystack, tLower) {
 				score += 22.0
-				reason = fmt.Sprintf("আপনার সার্চ \"%s\"-এর সেরা রেস্তোরাঁ", term)
+				if isBn {
+					reason = fmt.Sprintf("আপনার সার্চ \"%s\"-এর সেরা রেস্তোরাঁ", term)
+				} else {
+					reason = fmt.Sprintf("Top match for \"%s\"", term)
+				}
 				break
 			}
 		}
 		if cnt := orderedMerchantCounts[m.ID]; cnt > 0 {
 			score += math.Min(float64(cnt)*5.0, 15.0)
 			if merchantDishReason[m.ID] == "" {
-				reason = "আপনার নিয়মিত পছন্দের রেস্তোরাঁ"
+				if isBn {
+					reason = "আপনার নিয়মিত পছন্দের রেস্তোরাঁ"
+				} else {
+					reason = "One of your favorites"
+				}
 			}
 		}
 		scoredRests = append(scoredRests, scoredRest{

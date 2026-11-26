@@ -39,7 +39,7 @@ func (s *reviewService) CreateReview(ctx context.Context, userID uuid.UUID, req 
 		return nil, err
 	}
 	if exists {
-		return nil, errors.New("এই অর্ডারের জন্য আপনি আগেই রিভিউ দিয়েছেন | You have already reviewed this " + req.TargetType + " for this order")
+		return nil, errors.New("You have already reviewed this" + req.TargetType + " for this order")
 	}
 
 	var targetID uuid.UUID

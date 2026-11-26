@@ -15,6 +15,9 @@ type Order struct {
 	DriverID    *uuid.UUID `gorm:"type:uuid;index" json:"driver_id,omitempty"`
 	AddressID   *uuid.UUID `gorm:"type:uuid" json:"address_id,omitempty"`
 
+	CountryCode string `gorm:"size:2;default:'BD'" json:"country_code"`
+	Currency    string `gorm:"size:3;default:'BDT'" json:"currency"`
+
 	Status        string  `gorm:"size:30;default:'pending'" json:"status"`
 	OrderType     string  `gorm:"size:20;default:'delivery'" json:"order_type"`
 	PaymentStatus string  `gorm:"size:20;default:'pending'" json:"payment_status"`
@@ -59,6 +62,11 @@ type Order struct {
 	RatingCustomer *float64 `gorm:"type:numeric(2,1)" json:"rating_customer,omitempty"`
 	RatingDriver   *float64 `gorm:"type:numeric(2,1)" json:"rating_driver,omitempty"`
 	RatingMerchant *float64 `gorm:"type:numeric(2,1)" json:"rating_merchant,omitempty"`
+
+	TableNumber     *string    `gorm:"column:table_number;size:30" json:"table_number,omitempty"`
+	CurbsideVehicle *string    `gorm:"column:curbside_vehicle;size:120" json:"curbside_vehicle,omitempty"`
+	CheckoutGroupID *uuid.UUID `gorm:"column:checkout_group_id;type:uuid" json:"checkout_group_id,omitempty"`
+	QuickEditedAt   *time.Time `gorm:"column:quick_edited_at" json:"quick_edited_at,omitempty"`
 
 	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`

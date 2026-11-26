@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { getPublicSettings } from '$lib/utils/public-settings';
 	import { MessageCircle } from 'lucide-svelte';
 
 	let visible = $state(false);
@@ -9,10 +9,10 @@
 
 	onMount(async () => {
 		try {
-			const res = await api.get<Record<string, Record<string, any>>>('/settings/public');
-			if (!res.success || !res.data) return;
+			const data = await getPublicSettings();
+			if (!data) return;
 
-			const chat = res.data['chat'] || {};
+			const chat = (data['chat'] as Record<string, any>) || {};
 			const enabled = chat.whatsapp_enabled !== false && Boolean(chat.whatsapp_enabled);
 			const number = String(chat.whatsapp_number || '').trim();
 			if (!enabled || !number) return;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -125,7 +125,7 @@
 				toast.error(res.error || 'AI কো-পাইলট উত্তর দিতে পারেনি');
 			}
 		} catch {
-			toast.error('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে');
+			toast.error(t('p4_toast_06debc04'));
 		} finally {
 			sending = false;
 			await scrollToBottom();

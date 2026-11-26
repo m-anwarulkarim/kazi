@@ -183,6 +183,36 @@ type WalletTopupIntent struct {
 
 func (WalletTopupIntent) TableName() string { return "wallet_topup_intents" }
 
+// RiderCashDepositIntent is a pending request to clear a rider's COD cash-in-hand debt by paying
+// it directly via bKash/SSLCommerz. Parallel to WalletTopupIntent in shape and lifecycle; the
+// rider's cash liability is reduced only once the intent is confirmed by a verified payment signal
+// (see internal/modules/logistics.ConfirmCashDepositPayment), never by this intent alone.
+type RiderCashDepositIntent struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	DriverID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"driver_id"`
+	Amount        int64      `gorm:"not null" json:"amount"`
+	Method        string     `gorm:"size:30;not null" json:"method"`
+	Status        string     `gorm:"size:20;not null;default:'pending'" json:"status"`
+	PaymentRef    string     `gorm:"size:100;not null;uniqueIndex" json:"payment_ref"`
+	GatewayTxnID  *string    `gorm:"size:100" json:"gateway_txn_id,omitempty"`
+	ConfirmedBy   *string    `gorm:"size:60" json:"confirmed_by,omitempty"`
+	FailureReason *string    `gorm:"type:text" json:"failure_reason,omitempty"`
+	GatewayURL    string     `gorm:"-" json:"gateway_url,omitempty"`
+	PaymentID     string     `gorm:"-" json:"payment_id,omitempty"`
+	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
+	ExpiresAt     time.Time  `json:"expires_at"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+}
+
+func (RiderCashDepositIntent) TableName() string { return "rider_cash_deposit_intents" }
+
+const (
+	CashDepositIntentStatusPending   = "pending"
+	CashDepositIntentStatusCompleted = "completed"
+	CashDepositIntentStatusFailed    = "failed"
+	CashDepositIntentStatusCancelled = "cancelled"
+)
+
 const (
 	TopupStatusPending   = "pending"
 	TopupStatusCompleted = "completed"

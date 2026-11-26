@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -41,6 +42,15 @@ type AuthService interface {
 	GetGoogleClientID() string
 	SetMailer(mailer email.Mailer)
 	GetOrCreateGuestUser(ctx context.Context, phone, name string, userAgent, ip string) (*models.User, *AuthResponse, error)
+	IssueSessionForUser(ctx context.Context, userID uuid.UUID, userAgent, ip string) (*AuthResponse, error)
+	SetReferralService(svc ReferralApplier)
+}
+
+// ReferralApplier is the minimal surface authService needs from the referral module (linking a
+// just-registered user to whichever referral code they signed up with) — kept narrow so auth
+// doesn't depend on the full referral.ReferralService.
+type ReferralApplier interface {
+	ApplyCode(ctx context.Context, newUserID uuid.UUID, code, phone string) error
 }
 
 type authService struct {
@@ -50,6 +60,7 @@ type authService struct {
 	cfg         *config.Config
 	smsProvider sms.Provider
 	mailer      email.Mailer
+	referral    ReferralApplier
 }
 
 func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config, smsProvider sms.Provider) AuthService {
@@ -62,6 +73,10 @@ func NewAuthService(repo UserRepository, rdb *redis.Client, cfg *config.Config, 
 
 func (s *authService) SetMailer(mailer email.Mailer) {
 	s.mailer = mailer
+}
+
+func (s *authService) SetReferralService(svc ReferralApplier) {
+	s.referral = svc
 }
 
 type TokenClaims struct {
@@ -89,11 +104,16 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
+	countryCode, currency, timezone := resolveUserLocaleDefaults(req.CountryCode, req.Phone)
+
 	// Requirement B: Registration must never grant a role. Always create RoleCustomer.
 	user := &models.User{
 		FullName:     req.FullName,
 		Phone:        req.Phone,
 		PasswordHash: string(hashedPassword),
+		CountryCode:  countryCode,
+		Currency:     currency,
+		Timezone:     timezone,
 		Role:         RoleCustomer,
 		Status:       StatusActive,
 	}
@@ -123,7 +143,46 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		}()
 	}
 
+	// Best-effort: a missing/invalid/already-used referral code must never fail registration
+	// itself, same fire-and-forget spirit as the welcome email above.
+	if s.referral != nil && strings.TrimSpace(req.ReferralCode) != "" {
+		if err := s.referral.ApplyCode(ctx, user.ID, req.ReferralCode, user.Phone); err != nil {
+			log.Printf("referral: ApplyCode at registration failed for user %s: %v", user.ID, err)
+		}
+	}
+
 	return s.generateAuthResponse(ctx, user, "", "")
+}
+
+func resolveUserLocaleDefaults(reqCountry, phone string) (countryCode, currency, timezone string) {
+	c := strings.ToUpper(strings.TrimSpace(reqCountry))
+	switch c {
+	case "UK", "GBR":
+		c = "GB"
+	case "USA":
+		c = "US"
+	case "BGD":
+		c = "BD"
+	}
+	if c != "BD" && c != "GB" && c != "US" {
+		p := strings.TrimSpace(phone)
+		switch {
+		case strings.HasPrefix(p, "+44"):
+			c = "GB"
+		case strings.HasPrefix(p, "+1"):
+			c = "US"
+		default:
+			c = "BD"
+		}
+	}
+	switch c {
+	case "GB":
+		return "GB", "GBP", "Europe/London"
+	case "US":
+		return "US", "USD", "America/New_York"
+	default:
+		return "BD", "BDT", "Asia/Dhaka"
+	}
 }
 
 func (s *authService) Login(ctx context.Context, req *LoginRequest, userAgent, ip string) (*AuthResponse, error) {
@@ -462,6 +521,15 @@ func (s *authService) AddAddress(ctx context.Context, userID uuid.UUID, req *Cre
 	if req.Landmark != "" {
 		address.Landmark = &req.Landmark
 	}
+	if req.State != "" {
+		address.State = &req.State
+	}
+	if req.PostalCode != "" {
+		address.PostalCode = &req.PostalCode
+	}
+	if req.Country != "" {
+		address.Country = strings.ToUpper(strings.TrimSpace(req.Country))
+	}
 
 	if err := s.repo.CreateAddress(ctx, address); err != nil {
 		return nil, fmt.Errorf("failed to save address: %w", err)
@@ -519,9 +587,17 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *models.Use
 
 	tokenHash := hashToken(accessToken)
 	refreshHash := hashToken(refreshToken)
-	ipPtr := &ip
-	if ip == "" {
-		ipPtr = nil
+	cleanIP := strings.TrimSpace(ip)
+	if host, _, err := net.SplitHostPort(cleanIP); err == nil {
+		cleanIP = host
+	}
+	var ipPtr *string
+	if net.ParseIP(cleanIP) != nil {
+		ipPtr = &cleanIP
+	}
+	devJSON, _ := json.Marshal(map[string]string{"user_agent": userAgent})
+	if len(devJSON) == 0 {
+		devJSON = []byte(`{}`)
 	}
 
 	_ = s.repo.SaveSession(ctx, &models.UserSession{
@@ -529,7 +605,7 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *models.Use
 		TokenHash:        tokenHash,
 		RefreshTokenHash: &refreshHash,
 		IPAddress:        ipPtr,
-		DeviceInfo:       models.JSON(`{"user_agent":"` + userAgent + `"}`),
+		DeviceInfo:       models.JSON(devJSON),
 		ExpiresAt:        time.Now().Add(refreshDuration),
 	})
 
@@ -557,6 +633,9 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 		Phone:         user.Phone,
 		Email:         email,
 		Role:          user.Role,
+		CountryCode:   user.CountryCode,
+		Currency:      user.Currency,
+		Timezone:      user.Timezone,
 		AvatarURL:     avatar,
 		Status:        user.Status,
 		PhoneVerified: user.PhoneVerified,
@@ -655,4 +734,19 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name stri
 	}
 
 	return user, authResp, nil
+}
+
+func (s *authService) IssueSessionForUser(ctx context.Context, userID uuid.UUID, userAgent, ip string) (*AuthResponse, error) {
+	user, err := s.repo.FindByID(ctx, userID)
+	if err != nil || user == nil {
+		return nil, errors.New("user not found")
+	}
+	if user.Status != StatusActive {
+		return nil, ErrAccountDisabled
+	}
+	now := time.Now().UTC()
+	user.LastLoginAt = &now
+	_ = s.repo.Update(ctx, user)
+	s.invalidateProfile(ctx, user.ID)
+	return s.generateAuthResponse(ctx, user, userAgent, ip)
 }

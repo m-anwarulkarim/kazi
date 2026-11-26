@@ -1,754 +1,1067 @@
 <script lang="ts">
-	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
-	import { onMount } from 'svelte';
-	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { cart, type CartAddon } from '$lib/stores/cart.svelte';
-	import { userLocation } from '$lib/stores/location.svelte';
-	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
-	import { pixel } from '$lib/utils/pixel';
-	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { toast } from 'svelte-sonner';
-	import { t, formatPrice, formatNumber, field, i18n } from '$lib/i18n/index.svelte.js';
-	import {
-		ArrowLeft,
-		Store,
-		Star,
-		Clock,
-		MapPin,
-		Plus,
-		Minus,
-		ShoppingBag,
-		CheckCircle2,
-		Sparkles,
-		Flame,
-		ShieldCheck,
-		Search,
-		UtensilsCrossed,
-		SlidersHorizontal,
-		Navigation,
-		X,
-		Heart
-	} from 'lucide-svelte';
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import { onMount } from "svelte";
+  import { page } from "$app/state";
+  import { api } from "$lib/api";
+  import DineInAndCurbsideCard from "./DineInAndCurbsideCard.svelte";
+  import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { cart, type CartAddon } from "$lib/stores/cart.svelte";
+  import { userLocation } from "$lib/stores/location.svelte";
+  import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { pixel } from "$lib/utils/pixel";
+  import { Card, CardContent } from "$lib/components/ui/card/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { toast } from "svelte-sonner";
+  import {
+    t,
+    formatPrice,
+    formatNumber,
+    field,
+    i18n,
+  } from "$lib/i18n/index.svelte.js";
+  import {
+    ArrowLeft,
+    Store,
+    Star,
+    Clock,
+    MapPin,
+    Plus,
+    Minus,
+    ShoppingBag,
+    CheckCircle2,
+    Sparkles,
+    Flame,
+    ShieldCheck,
+    Search,
+    UtensilsCrossed,
+    SlidersHorizontal,
+    Navigation,
+    X,
+    Heart,
+  } from "lucide-svelte";
 
-	interface AddonOption {
-		id: string;
-		addon_group_id: string;
-		name: string;
-		price: number;
-		is_available: boolean;
-	}
+  interface AddonOption {
+    id: string;
+    addon_group_id: string;
+    name: string;
+    price: number;
+    is_available: boolean;
+  }
 
-	interface AddonGroup {
-		id: string;
-		menu_item_id: string;
-		name: string;
-		min_selection: number;
-		max_selection: number;
-		is_required: boolean;
-		options: AddonOption[];
-	}
+  interface AddonGroup {
+    id: string;
+    menu_item_id: string;
+    name: string;
+    min_selection: number;
+    max_selection: number;
+    is_required: boolean;
+    options: AddonOption[];
+  }
 
-	interface MenuItem {
-		id: string;
-		merchant_id: string;
-		category_id: string;
-		name: string;
-		description: string;
-		price: number;
-		compare_at_price?: number;
-		image_urls?: string[];
-		is_available: boolean;
-		addon_groups?: AddonGroup[];
-	}
+  interface MenuItem {
+    id: string;
+    merchant_id: string;
+    category_id: string;
+    name: string;
+    description: string;
+    price: number;
+    compare_at_price?: number;
+    image_urls?: string[];
+    is_available: boolean;
+    addon_groups?: AddonGroup[];
+  }
 
-	interface CategoryWithItems {
-		id: string;
-		merchant_id: string;
-		name: string;
-		slug: string;
-		products?: MenuItem[];
-	}
+  interface CategoryWithItems {
+    id: string;
+    merchant_id: string;
+    name: string;
+    slug: string;
+    products?: MenuItem[];
+  }
 
-	interface RestaurantInfo {
-		id: string;
-		business_name: string;
-		business_type: string;
-		slug?: string;
-		description: string;
-		full_address: string;
-		rating_avg: number;
-		prep_time_avg: number;
-		distance_km?: number;
-		location?: { lat: number; lng: number };
-		banner_url?: string;
-		logo_url?: string;
-		is_busy?: boolean;
-		eta_extra_minutes?: number;
-	}
+  interface RestaurantInfo {
+    id: string;
+    business_name: string;
+    business_type: string;
+    slug?: string;
+    description: string;
+    full_address: string;
+    rating_avg: number;
+    prep_time_avg: number;
+    distance_km?: number;
+    location?: { lat: number; lng: number };
+    banner_url?: string;
+    logo_url?: string;
+    is_busy?: boolean;
+    eta_extra_minutes?: number;
+  }
 
-	let loading = $state(true);
-	let categories = $state<CategoryWithItems[]>([]);
-	let restaurant = $state<RestaurantInfo | null>(null);
-	let inShopSearch = $state('');
-	let activeCategoryTab = $state<string | null>(null);
-	let detailItem = $state<MenuItem | null>(null);
+  let loading = $state(true);
+  let categories = $state<CategoryWithItems[]>([]);
+  let restaurant = $state<RestaurantInfo | null>(null);
+  let inShopSearch = $state("");
+  let activeCategoryTab = $state<string | null>(null);
+  let detailItem = $state<MenuItem | null>(null);
 
-	// Active selected addon states per item
-	let selectedAddons = $state<Record<string, CartAddon[]>>({});
-	let itemQuantities = $state<Record<string, number>>({});
+  // Active selected addon states per item
+  let selectedAddons = $state<Record<string, CartAddon[]>>({});
+  let itemQuantities = $state<Record<string, number>>({});
 
-	let restId = $derived(page.params.id ?? '');
+  let restId = $derived(page.params.id ?? "");
 
-	let deliveryEstimate = $derived(
-		getDeliveryEstimate({
-			distanceKm: restaurant?.location ? undefined : restaurant?.distance_km,
-			merchantLat: restaurant?.location?.lat,
-			merchantLng: restaurant?.location?.lng,
-			userLat: userLocation.lat,
-			userLng: userLocation.lng,
-			prepTimeMin: restaurant?.prep_time_avg || 20
-		})
-	);
+  let deliveryEstimate = $derived(
+    getDeliveryEstimate({
+      distanceKm: restaurant?.location ? undefined : restaurant?.distance_km,
+      merchantLat: restaurant?.location?.lat,
+      merchantLng: restaurant?.location?.lng,
+      userLat: userLocation.lat,
+      userLng: userLocation.lng,
+      prepTimeMin: restaurant?.prep_time_avg || 20,
+    }),
+  );
 
-	function toBengaliNum(num: number | string): string {
-		return formatNumber(num);
-	}
+  function toBengaliNum(num: number | string): string {
+    return formatNumber(num);
+  }
 
-	function getItemImage(item: MenuItem): string {
-		// Only the merchant's own photo; otherwise a neutral placeholder (no stock food photos).
-		return item.image_urls?.[0] || PLACEHOLDER_IMG;
-	}
+  function getItemImage(item: MenuItem): string {
+    // Only the merchant's own photo; otherwise a neutral placeholder (no stock food photos).
+    return item.image_urls?.[0] || PLACEHOLDER_IMG;
+  }
 
-	function priceTaka(paisa: number): number { return Math.round(paisa / 100); }
+  function priceTaka(paisa: number): number {
+    return Math.round(paisa / 100);
+  }
 
-	function getFilteredItems(items?: MenuItem[]): MenuItem[] {
-		if (!items) return [];
-		if (!inShopSearch.trim()) return items;
-		const q = inShopSearch.toLowerCase();
-		return items.filter(
-			(i) => i.name.toLowerCase().includes(q) || (i.description && i.description.toLowerCase().includes(q))
-		);
-	}
+  function getFilteredItems(items?: MenuItem[]): MenuItem[] {
+    if (!items) return [];
+    if (!inShopSearch.trim()) return items;
+    const q = inShopSearch.toLowerCase();
+    return items.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        (i.description && i.description.toLowerCase().includes(q)),
+    );
+  }
 
-	function scrollToCategory(catId: string) {
-		activeCategoryTab = catId;
-		const el = document.getElementById(`category-${catId}`);
-		if (el) {
-			const yOffset = -80;
-			const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-			window.scrollTo({ top: y, behavior: 'smooth' });
-		}
-	}
+  function scrollToCategory(catId: string) {
+    activeCategoryTab = catId;
+    const el = document.getElementById(`category-${catId}`);
+    if (el) {
+      const yOffset = -80;
+      const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  }
 
-	async function loadMenu() {
-		try {
-			loading = true;
-			const lat = userLocation.lat;
-			const lng = userLocation.lng;
-			const [menuRes, nearbyRes] = await Promise.all([
-				api.get<CategoryWithItems[]>(`/restaurants/${restId}/menu`).catch(() => null),
-				api.get<(RestaurantInfo & { id: string; slug?: string })[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`).catch(() => null)
-			]);
+  async function loadMenu() {
+    try {
+      loading = true;
+      const lat = userLocation.lat;
+      const lng = userLocation.lng;
+      const [menuRes, nearbyRes] = await Promise.all([
+        api
+          .get<CategoryWithItems[]>(`/restaurants/${restId}/menu`)
+          .catch(() => null),
+        api
+          .get<
+            (RestaurantInfo & { id: string; slug?: string })[]
+          >(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`)
+          .catch(() => null),
+      ]);
 
-			if (menuRes?.success && menuRes.data) {
-				categories = menuRes.data;
-				if (categories.length > 0) {
-					activeCategoryTab = categories[0].id;
-				}
-				// Initialize quantities
-				categories.forEach((c) => {
-					c.products?.forEach((i) => {
-						itemQuantities[i.id] = 1;
-						selectedAddons[i.id] = [];
-					});
-				});
-			}
+      if (menuRes?.success && menuRes.data) {
+        categories = menuRes.data;
+        if (categories.length > 0) {
+          activeCategoryTab = categories[0].id;
+        }
+        // Initialize quantities
+        categories.forEach((c) => {
+          c.products?.forEach((i) => {
+            itemQuantities[i.id] = 1;
+            selectedAddons[i.id] = [];
+          });
+        });
+      }
 
-			if (nearbyRes?.success && nearbyRes.data) {
-				const found = nearbyRes.data.find((r) => r.id === restId || r.slug === restId);
-				if (found) restaurant = found;
-			}
-			// fallback: load restaurant directly if not found in nearby
-			if (!restaurant) {
-				const restRes = await api.get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`).catch(() => null);
-				if (restRes?.success && restRes.data) restaurant = restRes.data;
-			}
-			if (restaurant) {
-				if (restaurant.id && (cart.restaurantId === restId || cart.restaurantId === restaurant.slug)) {
-					cart.restaurantId = restaurant.id;
-				}
-				pixel.trackViewContent({
-					id: restaurant.id || restId,
-					name: restaurant.business_name,
-					category: restaurant.business_type || 'restaurant'
-				});
-			}
-		} catch (err) {
-			console.warn('loadMenu failed:', err);
-		} finally {
-			loading = false;
-		}
-	}
+      if (nearbyRes?.success && nearbyRes.data) {
+        const found = nearbyRes.data.find(
+          (r) => r.id === restId || r.slug === restId,
+        );
+        if (found) restaurant = found;
+      }
+      // fallback: load restaurant directly if not found in nearby
+      if (!restaurant) {
+        const restRes = await api
+          .get<RestaurantInfo & { id: string }>(`/restaurants/${restId}`)
+          .catch(() => null);
+        if (restRes?.success && restRes.data) restaurant = restRes.data;
+      }
+      if (restaurant) {
+        if (
+          restaurant.id &&
+          (cart.restaurantId === restId ||
+            cart.restaurantId === restaurant.slug)
+        ) {
+          cart.restaurantId = restaurant.id;
+        }
+        pixel.trackViewContent({
+          id: restaurant.id || restId,
+          name: restaurant.business_name,
+          category: restaurant.business_type || "restaurant",
+        });
+      }
+    } catch (err) {
+      console.warn("loadMenu failed:", err);
+    } finally {
+      loading = false;
+    }
+  }
 
-	function toggleAddon(itemId: string, opt: AddonOption) {
-		const current = selectedAddons[itemId] || [];
-		const exists = current.some((a) => a.id === opt.id);
-		if (exists) {
-			selectedAddons[itemId] = current.filter((a) => a.id !== opt.id);
-		} else {
-			selectedAddons[itemId] = [
-				...current,
-				{ id: opt.id, name: opt.name, price: opt.price }
-			];
-		}
-	}
+  function toggleAddon(itemId: string, opt: AddonOption) {
+    const current = selectedAddons[itemId] || [];
+    const exists = current.some((a) => a.id === opt.id);
+    if (exists) {
+      selectedAddons[itemId] = current.filter((a) => a.id !== opt.id);
+    } else {
+      selectedAddons[itemId] = [
+        ...current,
+        { id: opt.id, name: opt.name, price: opt.price },
+      ];
+    }
+  }
 
-	function changeQty(itemId: string, delta: number) {
-		const curr = itemQuantities[itemId] || 1;
-		const next = Math.max(1, curr + delta);
-		itemQuantities[itemId] = next;
-	}
+  function changeQty(itemId: string, delta: number) {
+    const curr = itemQuantities[itemId] || 1;
+    const next = Math.max(1, curr + delta);
+    itemQuantities[itemId] = next;
+  }
 
-	function handleAddToCart(item: MenuItem) {
-		if (item.is_available === false) {
-			toast.error(t('this_item_is_currently_out_of_stock'));
-			return;
-		}
-		const pricePaisa = item.price;
-		const price = priceTaka(pricePaisa);
-		const qty = itemQuantities[item.id] || 1;
-		const addons = selectedAddons[item.id] || [];
+  function handleAddToCart(item: MenuItem) {
+    if (item.is_available === false) {
+      toast.error(t("this_item_is_currently_out_of_stock"));
+      return;
+    }
+    const pricePaisa = item.price;
+    const price = priceTaka(pricePaisa);
+    const qty = itemQuantities[item.id] || 1;
+    const addons = selectedAddons[item.id] || [];
 
-		const ok = cart.addItem(
-			restaurant?.id || restId,
-			restaurant?.business_name || 'রেস্তোরাঁ',
-			{ id: item.id, name: item.name, price },
-			qty,
-			addons
-		);
+    const ok = cart.addItem(
+      restaurant?.id || restId,
+      restaurant?.business_name || "রেস্তোরাঁ",
+      { id: item.id, name: item.name, price },
+      qty,
+      addons,
+    );
 
-		if (ok) {
-			toast.success(t('added_to_cart_toast', { name: item.name }));
-			itemQuantities[item.id] = 1;
-			selectedAddons[item.id] = [];
-		}
-	}
+    if (ok) {
+      toast.success(t("added_to_cart_toast", { name: item.name }));
+      itemQuantities[item.id] = 1;
+      selectedAddons[item.id] = [];
+    }
+  }
 
-	let isFavorite = $state(false);
-	let orderMode = $state<'delivery' | 'pickup'>('delivery');
-	let aiReviewSummary = $state<{ summary: string; total_reviews: number; positive_count: number } | null>(null);
+  let isFavorite = $state(false);
+  let orderMode = $state<"delivery" | "pickup">("delivery");
+  let aiReviewSummary = $state<{
+    summary: string;
+    total_reviews: number;
+    positive_count: number;
+  } | null>(null);
 
-	async function toggleFavorite() {
-		try {
-			if (isFavorite) {
-				await api.delete(`/restaurants/${restId}/favorite`);
-				isFavorite = false;
-				toast.info('ফেভারিট তালিকা থেকে সরানো হয়েছে');
-			} else {
-				await api.post(`/restaurants/${restId}/favorite`, {});
-				isFavorite = true;
-				toast.success('ফেভারিট রেস্তোরাঁয় সংরক্ষিত হয়েছে!');
-			}
-		} catch {
-			toast.error('ফেভারিট করতে অনুগ্রহ করে লগইন করুন');
-		}
-	}
+  async function checkFavoriteStatus(merchantId?: string) {
+    const idToCheck = merchantId || restaurant?.id;
+    if (!auth.isLoggedIn || !idToCheck) return;
+    try {
+      const res = await api
+        .get<any[]>("/restaurants/favorites")
+        .catch(() => null);
+      if (res?.success && Array.isArray(res.data)) {
+        isFavorite = res.data.some(
+          (m: any) => m.id === idToCheck || (m.slug && m.slug === restId),
+        );
+      }
+    } catch {}
+  }
 
-	async function loadAIReviewSummary() {
-		try {
-			const res = await api.post<{ summary: string; total_reviews: number; positive_count: number }>(
-				'/ai/review-summary',
-				{ merchant_id: restId }
-			);
-			if (res.success && res.data) aiReviewSummary = res.data;
-		} catch {
-			// non-blocking
-		}
-	}
+  $effect(() => {
+    if (auth.isLoggedIn && restaurant?.id) {
+      checkFavoriteStatus(restaurant.id);
+    }
+  });
 
-	onMount(() => {
-		loadMenu();
-		loadAIReviewSummary();
-	});
+  async function toggleFavorite() {
+    if (!auth.isLoggedIn) {
+      toast.error(
+        i18n.isBangla
+          ? "ফেভারিট করতে অনুগ্রহ করে লগইন করুন"
+          : "Please log in to add to favorites",
+      );
+      return;
+    }
+
+    const targetId = restaurant?.id || restId;
+    if (!targetId) return;
+
+    try {
+      if (isFavorite) {
+        await api.delete(`/restaurants/${targetId}/favorite`);
+        isFavorite = false;
+        toast.info(
+          i18n.isBangla
+            ? "ফেভারিট তালিকা থেকে সরানো হয়েছে"
+            : "Removed from favorites",
+        );
+      } else {
+        await api.post(`/restaurants/${targetId}/favorite`, {});
+        isFavorite = true;
+        toast.success(
+          i18n.isBangla
+            ? "ফেভারিট রেস্তোরাঁয় সংরক্ষিত হয়েছে!"
+            : "Added to favorites!",
+        );
+      }
+    } catch (err: any) {
+      console.error("toggleFavorite failed:", err);
+      toast.error(
+        err?.message ||
+          (i18n.isBangla
+            ? "ফেভারিট আপডেট করতে সমস্যা হয়েছে"
+            : "Failed to update favorites"),
+      );
+    }
+  }
+
+  async function loadAIReviewSummary() {
+    try {
+      const res = await api.post<{
+        summary: string;
+        total_reviews: number;
+        positive_count: number;
+      }>("/ai/review-summary", { merchant_id: restId });
+      if (res.success && res.data) aiReviewSummary = res.data;
+    } catch {
+      // non-blocking
+    }
+  }
+
+  onMount(() => {
+    loadMenu();
+    loadAIReviewSummary();
+  });
 </script>
 
 <svelte:head>
-	<title>{restaurant?.business_name || t('restaurant_menu')} | {t('app_name')}</title>
+  <title
+    >{restaurant?.business_name || t("restaurant_menu")} | {t(
+      "app_name",
+    )}</title
+  >
 </svelte:head>
 
 <div class="space-y-6 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
-	<!-- Top Navigation Header -->
-	<div class="flex items-center justify-between gap-4">
-		<div class="flex items-center gap-3">
-			<a href="/">
-				<Button
-					variant="outline"
-					size="icon"
-					class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white h-10 w-10 cursor-pointer shadow-2xs"
-				>
-					<ArrowLeft class="w-4 h-4" />
-				</Button>
-			</a>
-			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-					<span>{restaurant?.business_name || t('restaurant_menu')}</span>
-				</h1>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-					<span class="inline-flex items-center gap-1">
-						<MapPin class="w-3.5 h-3.5 text-rose-500" />
-						<span>{restaurant?.full_address || (i18n.locale === 'bn' ? 'ঢাকা, বাংলাদেশ' : 'Dhaka, Bangladesh')}</span>
-					</span>
-					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 font-bold text-[10px]">
-						<Navigation class="w-3 h-3" />
-						{deliveryEstimate.distanceText} {t('away')}
-					</span>
-					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
-						<Clock class="w-3 h-3" />
-						{deliveryEstimate.etaText}
-					</span>
-				</p>
-			</div>
-		</div>
+  <!-- Top Navigation Header -->
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <a href="/">
+        <Button
+          variant="outline"
+          size="icon"
+          class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white h-10 w-10 cursor-pointer shadow-2xs"
+        >
+          <ArrowLeft class="w-4 h-4" />
+        </Button>
+      </a>
+      <div>
+        <h1
+          class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
+        >
+          <span>{restaurant?.business_name || t("restaurant_menu")}</span>
+        </h1>
+        <p
+          class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <span class="inline-flex items-center gap-1">
+            <MapPin class="w-3.5 h-3.5 text-rose-500" />
+            <span
+              >{restaurant?.full_address ||
+                (i18n.locale === "bn"
+                  ? "ঢাকা, বাংলাদেশ"
+                  : "Dhaka, Bangladesh")}</span
+            >
+          </span>
+          <span
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 font-bold text-[10px]"
+          >
+            <Navigation class="w-3 h-3" />
+            {deliveryEstimate.distanceText}
+            {t("away")}
+          </span>
+          <span
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]"
+          >
+            <Clock class="w-3 h-3" />
+            {deliveryEstimate.etaText}
+          </span>
+        </p>
+      </div>
+    </div>
 
-		{#if cart.totalCount > 0}
-			<a href="/cart">
-				<Button class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2 cursor-pointer">
-					<ShoppingBag class="w-4 h-4" />
-					<span>{t('cart')} ({toBengaliNum(cart.totalCount)})</span>
-				</Button>
-			</a>
-		{/if}
-	</div>
+    {#if cart.totalCount > 0}
+      <a href="/cart">
+        <Button
+          class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2 cursor-pointer"
+        >
+          <ShoppingBag class="w-4 h-4" />
+          <span>{t("cart")} ({toBengaliNum(cart.totalCount)})</span>
+        </Button>
+      </a>
+    {/if}
+  </div>
 
-	<!-- Store Banner Card -->
-	<div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden">
-		<!-- Background Glow -->
-		<div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white dark:bg-slate-900/5 blur-3xl pointer-events-none"></div>
+  {#if restaurant?.id || restId}
+    <DineInAndCurbsideCard
+      merchantId={restaurant?.id || restId}
+      merchantName={restaurant?.business_name || t("restaurant_menu")}
+    />
+  {/if}
 
-		<div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-			<div class="space-y-3 max-w-2xl">
-				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-slate-900/10 backdrop-blur-md text-emerald-400 text-xs font-bold border border-white/10">
-					<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-					<span>{t('open_for_orders')}</span>
-				</div>
+  <!-- Store Banner Card -->
+  <div
+    class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden"
+  >
+    <!-- Background Glow -->
+    <div
+      class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white dark:bg-slate-900/5 blur-3xl pointer-events-none"
+    ></div>
 
-				<h2 class="text-2xl sm:text-3xl font-black text-white">{restaurant?.business_name}</h2>
-				<p class="text-xs sm:text-sm text-slate-300 leading-relaxed">{restaurant?.description}</p>
+    <div
+      class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6"
+    >
+      <div class="space-y-3 max-w-2xl">
+        <div
+          class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-slate-900/10 backdrop-blur-md text-emerald-400 text-xs font-bold border border-white/10"
+        >
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
+          ></span>
+          <span>{t("open_for_orders")}</span>
+        </div>
 
-				<div class="flex flex-wrap items-center gap-3 text-xs font-semibold pt-1">
-					<div class="flex items-center gap-1.5 text-amber-400 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
-						<Star class="w-3.5 h-3.5 fill-amber-400" />
-						<span>{restaurant?.rating_avg ? `${toBengaliNum(Number(restaurant.rating_avg).toFixed(1))} ${t('rating_label')}` : (t('no_ratings_yet'))}</span>
-					</div>
-					<div class="flex items-center gap-1.5 text-slate-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
-						<Clock class="w-3.5 h-3.5 text-emerald-400" />
-						<span>{deliveryEstimate.etaText}</span>
-					</div>
-					{#if restaurant?.is_busy}
-						<div
-							class="flex items-center gap-1.5 text-amber-950 bg-amber-400 px-3 py-1.5 rounded-xl font-black"
-							role="status"
-							title={t('this_store_is_busy_delivery_may_take_a_little_long')}
-						>
-							<Clock class="w-3.5 h-3.5" />
-							<span>{i18n.isBangla ? `ব্যস্ত — প্রায় +${toBengaliNum(restaurant.eta_extra_minutes || 15)} মিনিট` : `Busy — about +${restaurant.eta_extra_minutes || 15} min`}</span>
-						</div>
-					{/if}
-					<div class="flex items-center gap-1.5 text-cyan-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10">
-						<Navigation class="w-3.5 h-3.5 text-cyan-400" />
-						<span>{deliveryEstimate.distanceText} {t('away')}</span>
-					</div>
-					<div class="flex items-center gap-1.5 text-[#04110D] bg-[#00EB79]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30">
-						<ShieldCheck class="w-3.5 h-3.5" />
-						<span>{t('halal_highlight')}</span>
-					</div>
-				</div>
-			</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">
+          {restaurant?.business_name}
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          {restaurant?.description}
+        </p>
 
-			<!-- Order Mode & Favorite Controls -->
-			<div class="flex flex-col items-start md:items-end gap-3 shrink-0">
-				<div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15">
-					<button type="button" onclick={() => (orderMode = 'delivery')} class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode === 'delivery' ? 'bg-white text-slate-900' : 'text-white/80'}">ডেলিভারি</button>
-					<button type="button" onclick={() => (orderMode = 'pickup')} class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode === 'pickup' ? 'bg-white text-slate-900' : 'text-white/80'}">পিকআপ / ডাইন-আউট</button>
-				</div>
-				<button type="button" onclick={toggleFavorite} class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 cursor-pointer">
-					<Heart class="w-4 h-4 {isFavorite ? 'fill-rose-500 text-rose-500' : 'text-white'}" />
-					<span>{isFavorite ? 'ফেভারিটে যুক্ত' : 'ফেভারিট করুন'}</span>
-				</button>
-			</div>
-		</div>
+        <div
+          class="flex flex-wrap items-center gap-3 text-xs font-semibold pt-1"
+        >
+          <div
+            class="flex items-center gap-1.5 text-amber-400 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
+          >
+            <Star class="w-3.5 h-3.5 fill-amber-400" />
+            <span
+              >{restaurant?.rating_avg
+                ? `${toBengaliNum(Number(restaurant.rating_avg).toFixed(1))} ${t("rating_label")}`
+                : t("no_ratings_yet")}</span
+            >
+          </div>
+          <div
+            class="flex items-center gap-1.5 text-slate-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
+          >
+            <Clock class="w-3.5 h-3.5 text-emerald-400" />
+            <span>{deliveryEstimate.etaText}</span>
+          </div>
+          {#if restaurant?.is_busy}
+            <div
+              class="flex items-center gap-1.5 text-amber-950 bg-amber-400 px-3 py-1.5 rounded-xl font-black"
+              role="status"
+              title={t("this_store_is_busy_delivery_may_take_a_little_long")}
+            >
+              <Clock class="w-3.5 h-3.5" />
+              <span
+                >{i18n.isBangla
+                  ? `ব্যস্ত — প্রায় +${toBengaliNum(restaurant.eta_extra_minutes || 15)} মিনিট`
+                  : `Busy — about +${restaurant.eta_extra_minutes || 15} min`}</span
+              >
+            </div>
+          {/if}
+          <div
+            class="flex items-center gap-1.5 text-cyan-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
+          >
+            <Navigation class="w-3.5 h-3.5 text-cyan-400" />
+            <span>{deliveryEstimate.distanceText} {t("away")}</span>
+          </div>
+          <div
+            class="flex items-center gap-1.5 text-[#04110D] bg-[#00EB79]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30"
+          >
+            <ShieldCheck class="w-3.5 h-3.5" />
+            <span>{t("halal_highlight")}</span>
+          </div>
+        </div>
+      </div>
 
-		{#if aiReviewSummary}
-			<div class="relative z-10 mt-5 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs text-slate-100 flex items-start gap-2.5">
-				<Sparkles class="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-				<div>
-					<span class="font-bold text-amber-300">AI রিভিউ সামারি ({aiReviewSummary.total_reviews}টি রিভিউ):</span>
-					<span class="ml-1 text-slate-200">{aiReviewSummary.summary}</span>
-				</div>
-			</div>
-		{/if}
-	</div>
+      <!-- Order Mode & Favorite Controls -->
+      <div class="flex flex-col items-start md:items-end gap-3 shrink-0">
+        <div
+          class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15"
+        >
+          <button
+            type="button"
+            onclick={() => (orderMode = "delivery")}
+            class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode ===
+            'delivery'
+              ? 'bg-white text-slate-900'
+              : 'text-white/80'}"
+            >{i18n.isBangla ? "ডেলিভারি" : "Delivery"}</button
+          >
+          <button
+            type="button"
+            onclick={() => (orderMode = "pickup")}
+            class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode ===
+            'pickup'
+              ? 'bg-white text-slate-900'
+              : 'text-white/80'}"
+            >{i18n.isBangla ? "পিকআপ / ডাইন-আউট" : "Pickup / Dine-in"}</button
+          >
+        </div>
+        <button
+          type="button"
+          onclick={toggleFavorite}
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 cursor-pointer"
+        >
+          <Heart
+            class="w-4 h-4 {isFavorite
+              ? 'fill-rose-500 text-rose-500'
+              : 'text-white'}"
+          />
+          <span
+            >{isFavorite
+              ? i18n.isBangla
+                ? "ফেভারিটে যুক্ত"
+                : "Favorited"
+              : i18n.isBangla
+                ? "ফেভারিট করুন"
+                : "Add to Favorites"}</span
+          >
+        </button>
+      </div>
+    </div>
 
-	<!-- Sticky Sub-Categories & In-Shop Search Navigation Bar -->
-	{#if categories.length > 0}
-		<div class="sticky top-0 z-30 bg-white dark:bg-slate-900/95 backdrop-blur-md border-y border-slate-200/80 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 shadow-2xs">
-			<div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-				<!-- Category Tabs (1-Click Smooth Jump) -->
-				<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-					{#each categories as cat}
-						{@const itemCount = cat.products?.length || 0}
-						{#if itemCount > 0}
-							<button
-								onclick={() => scrollToCategory(cat.id)}
-								class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 {activeCategoryTab === cat.id
-									? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
-									: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-800'}"
-							>
-								<span>{cat.name}</span>
-								<span class="text-[10px] px-1.5 py-0.2 rounded-full {activeCategoryTab === cat.id ? 'bg-white dark:bg-slate-900/20 text-white' : 'bg-slate-200 text-slate-600 dark:text-slate-400'}">
-									{toBengaliNum(itemCount)}
-								</span>
-							</button>
-						{/if}
-					{/each}
-				</div>
+    {#if aiReviewSummary}
+      <div
+        class="relative z-10 mt-5 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs text-slate-100 flex items-start gap-2.5"
+      >
+        <Sparkles class="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+        <div>
+          <span class="font-bold text-amber-300"
+            >{i18n.isBangla
+              ? `AI রিভিউ সামারি (${toBengaliNum(aiReviewSummary.total_reviews)}টি রিভিউ):`
+              : `AI Review Summary (${aiReviewSummary.total_reviews} reviews):`}</span
+          >
+          <span class="ml-1 text-slate-200">{aiReviewSummary.summary}</span>
+        </div>
+      </div>
+    {/if}
+  </div>
 
-				<!-- In-Shop Live Search -->
-				<div class="relative w-full sm:w-64 shrink-0">
-					<Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-					<input
-						type="text"
-						bind:value={inShopSearch}
-						placeholder={t('search_restaurant_menu')}
-						class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 bg-slate-50/80 text-slate-900 dark:text-white transition-all"
-					/>
-				</div>
-			</div>
-		</div>
-	{/if}
+  <!-- Sticky Sub-Categories & In-Shop Search Navigation Bar -->
+  {#if categories.length > 0}
+    <div
+      class="sticky top-14 sm:top-16 z-20 bg-white dark:bg-slate-900/95 backdrop-blur-md border-y border-slate-200/80 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 shadow-2xs"
+    >
+      <div
+        class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <!-- Category Tabs (1-Click Smooth Jump) -->
+        <div
+          class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+        >
+          {#each categories as cat}
+            {@const itemCount = cat.products?.length || 0}
+            {#if itemCount > 0}
+              <button
+                onclick={() => scrollToCategory(cat.id)}
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border flex items-center gap-1.5 {activeCategoryTab ===
+                cat.id
+                  ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-800'}"
+              >
+                <span>{cat.name}</span>
+                <span
+                  class="text-[10px] px-1.5 py-0.2 rounded-full {activeCategoryTab ===
+                  cat.id
+                    ? 'bg-white dark:bg-slate-900/20 text-white'
+                    : 'bg-slate-200 text-slate-600 dark:text-slate-400'}"
+                >
+                  {toBengaliNum(itemCount)}
+                </span>
+              </button>
+            {/if}
+          {/each}
+        </div>
 
-	<!-- Menu Categories & Food Items Section with Serial Order -->
-	{#if loading}
-		<div class="py-24 text-center space-y-3">
-			<div class="w-8 h-8 border-3 border-[#00EB79] border-t-transparent rounded-full animate-spin mx-auto"></div>
-			<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('menu_loading')}</p>
-		</div>
-	{:else if categories.length > 0}
-		<div class="space-y-10">
-			{#each categories as category}
-				{@const filteredItems = getFilteredItems(category.products)}
-				{#if filteredItems.length > 0}
-					<div id="category-{category.id}" class="space-y-4 scroll-mt-24">
-						<!-- Category Title Header with Counter -->
-						<div class="flex items-center justify-between border-b border-slate-200/80 pb-3">
-							<div class="flex items-center gap-2.5">
-								<UtensilsCrossed class="w-4 h-4 text-[#00EB79]" />
-								<h3 class="text-lg font-black text-slate-900 dark:text-white">
-									{category.name}
-								</h3>
-							</div>
-							<Badge variant="outline" class="border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs font-bold">
-								{t('products_count', { count: toBengaliNum(filteredItems.length) })}
-							</Badge>
-						</div>
+        <!-- In-Shop Live Search -->
+        <div class="relative w-full sm:w-64 shrink-0">
+          <Search
+            class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500"
+          />
+          <input
+            type="text"
+            bind:value={inShopSearch}
+            placeholder={t("search_restaurant_menu")}
+            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 bg-slate-50/80 text-slate-900 dark:text-white transition-all"
+          />
+        </div>
+      </div>
+    </div>
+  {/if}
 
-						<!-- Grid of Items in Serial Order (#১, #২, #৩...) -->
-						<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-							{#each filteredItems as item, idx}
-								{@const finalPrice = priceTaka(item.price)}
-								{@const qty = itemQuantities[item.id] || 1}
-								{@const dishImg = getItemImage(item)}
+  <!-- Menu Categories & Food Items Section with Serial Order -->
+  {#if loading}
+    <div class="py-24 text-center space-y-3">
+      <div
+        class="w-8 h-8 border-3 border-[#00EB79] border-t-transparent rounded-full animate-spin mx-auto"
+      ></div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+        {t("menu_loading")}
+      </p>
+    </div>
+  {:else if categories.length > 0}
+    <div class="space-y-10">
+      {#each categories as category}
+        {@const filteredItems = getFilteredItems(category.products)}
+        {#if filteredItems.length > 0}
+          <div id="category-{category.id}" class="space-y-4 scroll-mt-24">
+            <!-- Category Title Header with Counter -->
+            <div
+              class="flex items-center justify-between border-b border-slate-200/80 pb-3"
+            >
+              <div class="flex items-center gap-2.5">
+                <UtensilsCrossed class="w-4 h-4 text-[#00EB79]" />
+                <h3 class="text-lg font-black text-slate-900 dark:text-white">
+                  {category.name}
+                </h3>
+              </div>
+              <Badge
+                variant="outline"
+                class="border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs font-bold"
+              >
+                {t("products_count", {
+                  count: toBengaliNum(filteredItems.length),
+                })}
+              </Badge>
+            </div>
 
-								<Card class="rounded-2xl border-slate-200/80 shadow-2xs bg-white dark:bg-slate-900 hover:border-[#00EB79]/40 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group {item.is_available === false ? 'opacity-60 grayscale' : ''}">
-									<CardContent class="p-4 sm:p-5 space-y-3.5">
-										<!-- Top Row: Thumbnail + Serial + Info + Price -->
-										<div class="flex items-start gap-3.5">
-											<!-- Dish Image with Serial Badge -->
-											<button
-												type="button"
-												onclick={() => (detailItem = item)}
-												class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 cursor-pointer text-left"
-												title={t('view_details_165')}
-											>
-												<img
-													src={dishImg}
-													alt={item.name}
-													class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-												/>
-												<!-- Serial Number Badge -->
-												<div class="absolute top-1 left-1 z-10">
-													<div class="px-1.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-md text-amber-400 border border-amber-400/40 text-[10px] font-black tracking-wide shadow-xs">
-														#{toBengaliNum(idx + 1)}
-													</div>
-												</div>
-											</button>
+            <!-- Grid of Items in Serial Order (#১, #২, #৩...) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {#each filteredItems as item, idx}
+                {@const finalPrice = priceTaka(item.price)}
+                {@const qty = itemQuantities[item.id] || 1}
+                {@const dishImg = getItemImage(item)}
 
-											<!-- Dish Info & Pricing -->
-											<div class="flex-1 min-w-0">
-												<div class="flex items-start justify-between gap-2">
-													<div>
-														<div class="flex items-center gap-1.5 flex-wrap">
-															<button
-																type="button"
-																onclick={() => (detailItem = item)}
-																class="text-left cursor-pointer"
-															>
-																<h4 class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug">
-																	{item.name}
-																</h4>
-															</button>
-															{#if (item as any).food_type === 'VEG'}
-																<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0">VEG</Badge>
-															{:else}
-																<Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0">HALAL</Badge>
-															{/if}
-														</div>
-														<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-															{item.description}
-														</p>
-														<!-- Product Location Distance & Estimated Delivery Time -->
-														<div class="flex flex-wrap items-center gap-1.5 mt-2">
-															<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold">
-																<MapPin class="w-3 h-3 shrink-0" />
-																<span>{deliveryEstimate.distanceText} {t('away')}</span>
-															</span>
-															<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold">
-																<Clock class="w-3 h-3 shrink-0" />
-																<span>{deliveryEstimate.etaText}</span>
-															</span>
-														</div>
-													</div>
+                <Card
+                  class="rounded-2xl border-slate-200/80 shadow-2xs bg-white dark:bg-slate-900 hover:border-[#00EB79]/40 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group {item.is_available ===
+                  false
+                    ? 'opacity-60 grayscale'
+                    : ''}"
+                >
+                  <CardContent class="p-4 sm:p-5 space-y-3.5">
+                    <!-- Top Row: Thumbnail + Serial + Info + Price -->
+                    <div class="flex items-start gap-3.5">
+                      <!-- Dish Image with Serial Badge -->
+                      <button
+                        type="button"
+                        onclick={() => (detailItem = item)}
+                        class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 cursor-pointer text-left"
+                        title={t("view_details_165")}
+                      >
+                        <img
+                          src={dishImg}
+                          alt={item.name}
+                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <!-- Serial Number Badge -->
+                        <div class="absolute top-1 left-1 z-10">
+                          <div
+                            class="px-1.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-md text-amber-400 border border-amber-400/40 text-[10px] font-black tracking-wide shadow-xs"
+                          >
+                            #{toBengaliNum(idx + 1)}
+                          </div>
+                        </div>
+                      </button>
 
-													<!-- Price Display -->
-													<div class="text-right shrink-0">
-														<div class="text-base font-black text-slate-900 dark:text-white">{formatPrice(finalPrice)}</div>
-														{#if item.compare_at_price && item.compare_at_price > item.price}
-															<div class="text-[11px] text-slate-400 dark:text-slate-500 line-through">{formatPrice(priceTaka(item.compare_at_price))}</div>
-														{/if}
-													</div>
-												</div>
-											</div>
-										</div>
+                      <!-- Dish Info & Pricing -->
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onclick={() => (detailItem = item)}
+                                class="text-left cursor-pointer"
+                              >
+                                <h4
+                                  class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug"
+                                >
+                                  {item.name}
+                                </h4>
+                              </button>
+                              {#if (item as any).food_type === "VEG"}
+                                <Badge
+                                  class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0"
+                                  >VEG</Badge
+                                >
+                              {:else}
+                                <Badge
+                                  class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0"
+                                  >HALAL</Badge
+                                >
+                              {/if}
+                            </div>
+                            <p
+                              class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed"
+                            >
+                              {item.description}
+                            </p>
+                            {#if item.description || item.name}
+                              <div class="mt-1.5">
+                                <AITranslateBox text={item.description ? `${item.name}: ${item.description}` : item.name} compact />
+                              </div>
+                            {/if}
+                            <!-- Product Location Distance & Estimated Delivery Time -->
+                            <div
+                              class="flex flex-wrap items-center gap-1.5 mt-2"
+                            >
+                              <span
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold"
+                              >
+                                <MapPin class="w-3 h-3 shrink-0" />
+                                <span
+                                  >{deliveryEstimate.distanceText}
+                                  {t("away")}</span
+                                >
+                              </span>
+                              <span
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold"
+                              >
+                                <Clock class="w-3 h-3 shrink-0" />
+                                <span>{deliveryEstimate.etaText}</span>
+                              </span>
+                            </div>
+                          </div>
 
-										<!-- Addon Groups if available -->
-										{#if item.addon_groups && item.addon_groups.length > 0}
-											<div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
-												{#each item.addon_groups as group}
-													<div>
-														<div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-															<span>{group.name}:</span>
-															<span class="text-slate-400 dark:text-slate-500 font-normal text-[10px]">{t('customizable_addon')}</span>
-														</div>
-														<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1.5">
-															{#each group.options as opt}
-																{@const isSelected = (selectedAddons[item.id] || []).some((a) => a.id === opt.id)}
-																<button
-																	type="button"
-																	onclick={() => toggleAddon(item.id, opt)}
-																	class="p-1.5 rounded-lg text-[11px] font-semibold transition-all border text-left flex items-center justify-between cursor-pointer {isSelected
-																		? 'bg-violet-50 border-[#00EB79] text-[#00EB79]'
-																		: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800'}"
-																>
-																	<span class="truncate">{opt.name}</span>
-																	<span class="font-bold shrink-0 ml-1 text-[10px]">+{formatPrice(opt.price)}</span>
-																</button>
-															{/each}
-														</div>
-													</div>
-												{/each}
-											</div>
-										{/if}
+                          <!-- Price Display -->
+                          <div class="text-right shrink-0">
+                            <div
+                              class="text-base font-black text-slate-900 dark:text-white"
+                            >
+                              {formatPrice(finalPrice)}
+                            </div>
+                            {#if item.compare_at_price && item.compare_at_price > item.price}
+                              <div
+                                class="text-[11px] text-slate-400 dark:text-slate-500 line-through"
+                              >
+                                {formatPrice(priceTaka(item.compare_at_price))}
+                              </div>
+                            {/if}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
-										<!-- Quantity Stepper & Add to Cart Controls -->
-										<div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-											<!-- Quantity Stepper -->
-											<div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-												<button
-													type="button"
-													onclick={() => changeQty(item.id, -1)}
-													class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors shadow-2xs font-bold cursor-pointer"
-												>
-													<Minus class="w-3 h-3" />
-												</button>
-												<span class="w-5 text-center text-xs font-bold text-slate-900 dark:text-white">{toBengaliNum(qty)}</span>
-												<button
-													type="button"
-													onclick={() => changeQty(item.id, 1)}
-													class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors shadow-2xs font-bold cursor-pointer"
-												>
-													<Plus class="w-3 h-3" />
-												</button>
-											</div>
+                    <!-- Addon Groups if available -->
+                    {#if item.addon_groups && item.addon_groups.length > 0}
+                      <div
+                        class="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2"
+                      >
+                        {#each item.addon_groups as group}
+                          <div>
+                            <div
+                              class="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between"
+                            >
+                              <span>{group.name}:</span>
+                              <span
+                                class="text-slate-400 dark:text-slate-500 font-normal text-[10px]"
+                                >{t("customizable_addon")}</span
+                              >
+                            </div>
+                            <div
+                              class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1.5"
+                            >
+                              {#each group.options as opt}
+                                {@const isSelected = (
+                                  selectedAddons[item.id] || []
+                                ).some((a) => a.id === opt.id)}
+                                <button
+                                  type="button"
+                                  onclick={() => toggleAddon(item.id, opt)}
+                                  class="p-1.5 rounded-lg text-[11px] font-semibold transition-all border text-left flex items-center justify-between cursor-pointer {isSelected
+                                    ? 'bg-violet-50 border-[#00EB79] text-[#00EB79]'
+                                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800'}"
+                                >
+                                  <span class="truncate">{opt.name}</span>
+                                  <span
+                                    class="font-bold shrink-0 ml-1 text-[10px]"
+                                    >+{formatPrice(opt.price)}</span
+                                  >
+                                </button>
+                              {/each}
+                            </div>
+                          </div>
+                        {/each}
+                      </div>
+                    {/if}
 
-											<!-- Add to Cart Button -->
-											<Button
-												class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-												onclick={() => handleAddToCart(item)}
-												disabled={item.is_available === false}
-											>
-												<Plus class="w-3.5 h-3.5" />
-												<span>{item.is_available === false ? (t('out_of_stock')) : t('add_to_cart')}</span>
-											</Button>
-										</div>
-									</CardContent>
-								</Card>
-							{/each}
-						</div>
-					</div>
-				{/if}
-			{/each}
-		</div>
-	{:else}
-		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 text-slate-500 dark:text-slate-400">
-			{t('menu_preparing')}
-		</div>
-	{/if}
+                    <!-- Quantity Stepper & Add to Cart Controls -->
+                    <div
+                      class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      <!-- Quantity Stepper -->
+                      <div
+                        class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl"
+                      >
+                        <button
+                          type="button"
+                          onclick={() => changeQty(item.id, -1)}
+                          class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors shadow-2xs font-bold cursor-pointer"
+                        >
+                          <Minus class="w-3 h-3" />
+                        </button>
+                        <span
+                          class="w-5 text-center text-xs font-bold text-slate-900 dark:text-white"
+                          >{toBengaliNum(qty)}</span
+                        >
+                        <button
+                          type="button"
+                          onclick={() => changeQty(item.id, 1)}
+                          class="w-6 h-6 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors shadow-2xs font-bold cursor-pointer"
+                        >
+                          <Plus class="w-3 h-3" />
+                        </button>
+                      </div>
 
-	<!-- Product Quick Detail Modal with Distance & ETA Breakdown -->
-	{#if detailItem}
-		{@const modalItem = detailItem}
-		{@const modalPrice = priceTaka(modalItem.price)}
-		{@const modalQty = itemQuantities[modalItem.id] || 1}
-		<div
-			class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
-			role="dialog"
-			aria-modal="true"
-			onclick={() => (detailItem = null)}
-			onkeydown={(e) => { if (e.key === 'Escape') detailItem = null; }}
-		>
-			<div
-				class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
-				onclick={(e) => e.stopPropagation()}
-				role="document"
-			>
-				<div class="relative h-52 bg-slate-100 dark:bg-slate-800">
-					<img src={getItemImage(modalItem)} alt={modalItem.name} class="w-full h-full object-cover" />
-					<button
-						type="button"
-						onclick={() => (detailItem = null)}
-						class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center hover:bg-slate-950 cursor-pointer"
-						aria-label="Close"
-					>
-						<X class="w-4 h-4" />
-					</button>
-					<div class="absolute bottom-3 left-3 flex items-center gap-2">
-						<span class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-cyan-300 text-xs font-bold flex items-center gap-1">
-							<Navigation class="w-3.5 h-3.5" />
-							{deliveryEstimate.distanceText} {t('away')}
-						</span>
-						<span class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-emerald-300 text-xs font-bold flex items-center gap-1">
-							<Clock class="w-3.5 h-3.5" />
-							{deliveryEstimate.etaText}
-						</span>
-					</div>
-				</div>
+                      <!-- Add to Cart Button -->
+                      <Button
+                        class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-9 px-4 shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                        onclick={() => handleAddToCart(item)}
+                        disabled={item.is_available === false}
+                      >
+                        <Plus class="w-3.5 h-3.5" />
+                        <span
+                          >{item.is_available === false
+                            ? t("out_of_stock")
+                            : t("add_to_cart")}</span
+                        >
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {/each}
+    </div>
+  {:else}
+    <div
+      class="py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 text-slate-500 dark:text-slate-400"
+    >
+      {t("menu_preparing")}
+    </div>
+  {/if}
 
-				<div class="p-5 space-y-4">
-					<div class="flex items-start justify-between gap-3">
-						<div>
-							<h3 class="text-lg font-black text-slate-900 dark:text-white leading-snug">{modalItem.name}</h3>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{modalItem.description}</p>
-						</div>
-						<div class="text-right shrink-0">
-							<div class="text-lg font-black text-[#00EB79]">{formatPrice(modalPrice)}</div>
-						</div>
-					</div>
+  <!-- Product Quick Detail Modal with Distance & ETA Breakdown -->
+  {#if detailItem}
+    {@const modalItem = detailItem}
+    {@const modalPrice = priceTaka(modalItem.price)}
+    {@const modalQty = itemQuantities[modalItem.id] || 1}
+    <div
+      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      onclick={() => (detailItem = null)}
+      onkeydown={(e) => {
+        if (e.key === "Escape") detailItem = null;
+      }}
+    >
+      <div
+        class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+        onclick={(e) => e.stopPropagation()}
+        role="document"
+      >
+        <div class="relative h-52 bg-slate-100 dark:bg-slate-800">
+          <img
+            src={getItemImage(modalItem)}
+            alt={modalItem.name}
+            class="w-full h-full object-cover"
+          />
+          <button
+            type="button"
+            onclick={() => (detailItem = null)}
+            class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-950/70 text-white flex items-center justify-center hover:bg-slate-950 cursor-pointer"
+            aria-label="Close"
+          >
+            <X class="w-4 h-4" />
+          </button>
+          <div class="absolute bottom-3 left-3 flex items-center gap-2">
+            <span
+              class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-cyan-300 text-xs font-bold flex items-center gap-1"
+            >
+              <Navigation class="w-3.5 h-3.5" />
+              {deliveryEstimate.distanceText}
+              {t("away")}
+            </span>
+            <span
+              class="px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-emerald-300 text-xs font-bold flex items-center gap-1"
+            >
+              <Clock class="w-3.5 h-3.5" />
+              {deliveryEstimate.etaText}
+            </span>
+          </div>
+        </div>
 
-					<!-- Distance & Delivery Time Breakdown Card -->
-					<div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-2.5">
-						<div class="flex items-center justify-between text-xs">
-							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-								<MapPin class="w-3.5 h-3.5 text-rose-500" />
-								{t('distance')}
-							</span>
-							<span class="font-bold text-slate-900 dark:text-white">
-								{deliveryEstimate.distanceText} ({userLocation.areaName})
-							</span>
-						</div>
-						<div class="flex items-center justify-between text-xs">
-							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-								<Store class="w-3.5 h-3.5 text-[#00EB79]" />
-								{t('store_location')}
-							</span>
-							<span class="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[200px]">
-								{restaurant?.full_address || restaurant?.business_name}
-							</span>
-						</div>
-						<div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
-							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-								<Clock class="w-3.5 h-3.5 text-emerald-500" />
-								{t('estimated_delivery')}
-							</span>
-							<span class="font-black text-emerald-600 dark:text-emerald-400">
-								{deliveryEstimate.etaText}
-							</span>
-						</div>
-						<p class="text-[10px] text-slate-400 dark:text-slate-500">
-							{i18n.isBangla
-								? `প্রস্তুতি ~${toBengaliNum(deliveryEstimate.prepTimeMin)} মি. + ডেলিভারি যাতায়াত ~${toBengaliNum(deliveryEstimate.travelTimeMin)} মি.`
-								: `Prep ~${deliveryEstimate.prepTimeMin} min + Transit ~${deliveryEstimate.travelTimeMin} min`}
-						</p>
-					</div>
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3
+                class="text-lg font-black text-slate-900 dark:text-white leading-snug"
+              >
+                {modalItem.name}
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {modalItem.description}
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-lg font-black text-[#00EB79]">
+                {formatPrice(modalPrice)}
+              </div>
+            </div>
+          </div>
 
-					<div class="flex items-center justify-between gap-3 pt-1">
-						<div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl">
-							<button
-								type="button"
-								onclick={() => changeQty(modalItem.id, -1)}
-								class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
-							>
-								<Minus class="w-3.5 h-3.5" />
-							</button>
-							<span class="w-6 text-center text-sm font-black text-slate-900 dark:text-white">{toBengaliNum(modalQty)}</span>
-							<button
-								type="button"
-								onclick={() => changeQty(modalItem.id, 1)}
-								class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
-							>
-								<Plus class="w-3.5 h-3.5" />
-							</button>
-						</div>
-						<Button
-							class="flex-1 bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 shadow-sm cursor-pointer"
-							onclick={() => { handleAddToCart(modalItem); detailItem = null; }}
-							disabled={modalItem.is_available === false}
-						>
-							<Plus class="w-4 h-4 mr-1" />
-							{t('add_to_cart')} • {formatPrice(modalPrice * modalQty)}
-						</Button>
-					</div>
-				</div>
-			</div>
-		</div>
-	{/if}
+          <!-- Distance & Delivery Time Breakdown Card -->
+          <div
+            class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-2.5"
+          >
+            <div class="flex items-center justify-between text-xs">
+              <span
+                class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"
+              >
+                <MapPin class="w-3.5 h-3.5 text-rose-500" />
+                {t("distance")}
+              </span>
+              <span class="font-bold text-slate-900 dark:text-white">
+                {deliveryEstimate.distanceText} ({userLocation.areaName})
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span
+                class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"
+              >
+                <Store class="w-3.5 h-3.5 text-[#00EB79]" />
+                {t("store_location")}
+              </span>
+              <span
+                class="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[200px]"
+              >
+                {restaurant?.full_address || restaurant?.business_name}
+              </span>
+            </div>
+            <div
+              class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700"
+            >
+              <span
+                class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5"
+              >
+                <Clock class="w-3.5 h-3.5 text-emerald-500" />
+                {t("estimated_delivery")}
+              </span>
+              <span class="font-black text-emerald-600 dark:text-emerald-400">
+                {deliveryEstimate.etaText}
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-400 dark:text-slate-500">
+              {i18n.isBangla
+                ? `প্রস্তুতি ~${toBengaliNum(deliveryEstimate.prepTimeMin)} মি. + ডেলিভারি যাতায়াত ~${toBengaliNum(deliveryEstimate.travelTimeMin)} মি.`
+                : `Prep ~${deliveryEstimate.prepTimeMin} min + Transit ~${deliveryEstimate.travelTimeMin} min`}
+            </p>
+          </div>
 
-	<!-- Floating Bottom Bar When Cart Has Items -->
-	{#if cart.totalCount > 0}
-		<div class="fixed bottom-20 lg:bottom-6 inset-x-4 max-w-2xl mx-auto z-40">
-			<div class="bg-[#0F172A] text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 gap-4">
-				<div class="flex items-center gap-3">
-					<div class="w-10 h-10 rounded-xl bg-[#00EB79] flex items-center justify-center text-[#04110D] font-bold shrink-0">
-						<ShoppingBag class="w-5 h-5" />
-					</div>
-					<div>
-						<div class="text-xs text-slate-400 dark:text-slate-500">
-							{t('items_in_cart', { count: toBengaliNum(cart.totalCount) })} ({cart.restaurantName})
-						</div>
-						<div class="text-base font-black text-white">
-							{formatPrice(cart.itemsTotal)}
-						</div>
-					</div>
-				</div>
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <div
+              class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl"
+            >
+              <button
+                type="button"
+                onclick={() => changeQty(modalItem.id, -1)}
+                class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                <Minus class="w-3.5 h-3.5" />
+              </button>
+              <span
+                class="w-6 text-center text-sm font-black text-slate-900 dark:text-white"
+                >{toBengaliNum(modalQty)}</span
+              >
+              <button
+                type="button"
+                onclick={() => changeQty(modalItem.id, 1)}
+                class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                <Plus class="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <Button
+              class="flex-1 bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 shadow-sm cursor-pointer"
+              onclick={() => {
+                handleAddToCart(modalItem);
+                detailItem = null;
+              }}
+              disabled={modalItem.is_available === false}
+            >
+              <Plus class="w-4 h-4 mr-1" />
+              {t("add_to_cart")} • {formatPrice(modalPrice * modalQty)}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
 
-				<a href="/cart">
-					<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-lg shadow-[#00EB79]/30 cursor-pointer">
-						<span>{t('view_cart_and_order')}</span>
-					</Button>
-				</a>
-			</div>
-		</div>
-	{/if}
+  <!-- Floating Bottom Bar When Cart Has Items -->
+  {#if cart.totalCount > 0}
+    <div class="fixed bottom-20 lg:bottom-6 inset-x-4 max-w-2xl mx-auto z-40">
+      <div
+        class="bg-[#0F172A] text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 gap-4"
+      >
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 rounded-xl bg-[#00EB79] flex items-center justify-center text-[#04110D] font-bold shrink-0"
+          >
+            <ShoppingBag class="w-5 h-5" />
+          </div>
+          <div>
+            <div class="text-xs text-slate-400 dark:text-slate-500">
+              {t("items_in_cart", { count: toBengaliNum(cart.totalCount) })} ({cart.restaurantName})
+            </div>
+            <div class="text-base font-black text-white">
+              {formatPrice(cart.itemsTotal)}
+            </div>
+          </div>
+        </div>
+
+        <a href="/cart">
+          <Button
+            class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-lg shadow-[#00EB79]/30 cursor-pointer"
+          >
+            <span>{t("view_cart_and_order")}</span>
+          </Button>
+        </a>
+      </div>
+    </div>
+  {/if}
 </div>

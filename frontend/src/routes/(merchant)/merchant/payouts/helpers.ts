@@ -1,4 +1,5 @@
-import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import { Wallet } from 'lucide-svelte';
 import type { CommissionEntry, MethodConfig, MethodKey } from './types';
 import { METHODS, bnToEnMap } from './constants';
@@ -7,12 +8,15 @@ export function normalizeDigits(raw: string): string {
 	return raw.replace(/[০-৯]/g, (ch) => bnToEnMap[ch] ?? ch);
 }
 
-export function formatMoney(paisa: number | null | undefined, forceDecimals = false): string {
-	const taka = (Number(paisa) || 0) / 100;
-	const hasDecimals = forceDecimals || Math.abs(taka % 1) > 0.001;
+export function formatMoney(paisa: number | null | undefined, forceDecimals = false, currency?: string): string {
+	const val = (Number(paisa) || 0) / 100;
+	const cur = (currency || country.current.currency || 'BDT').toUpperCase();
+	const sym = cur === 'GBP' ? '£' : cur === 'USD' ? '$' : cur === 'EUR' ? '€' : '৳';
+	const hasDecimals = forceDecimals || Math.abs(val % 1) > 0.001;
+	const locale = cur === 'GBP' ? 'en-GB' : cur === 'USD' ? 'en-US' : i18n.isBangla ? 'bn-BD' : 'en-US';
 	return (
-		'৳' +
-		taka.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+		sym +
+		val.toLocaleString(locale, {
 			minimumFractionDigits: hasDecimals ? 2 : 0,
 			maximumFractionDigits: 2
 		})

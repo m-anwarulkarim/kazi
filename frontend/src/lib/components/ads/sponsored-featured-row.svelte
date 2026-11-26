@@ -2,11 +2,14 @@
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
+	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
 	import { Star, Megaphone, ChevronRight } from 'lucide-svelte';
 
 	interface SponsoredAd {
 		id: string;
-		merchant_id: string;
+		ad_set_id?: string;
+		ad_id?: string;
+		merchant_id?: string;
 		merchant_name: string;
 		merchant_slug: string;
 		logo_url: string;
@@ -16,6 +19,8 @@
 		name: string;
 		type: string;
 		bid_amount: number;
+		style_preset?: string;
+		placements?: string[];
 		headline?: string;
 		body?: string;
 		media_url?: string;
@@ -30,17 +35,29 @@
 	let { ads }: Props = $props();
 
 	let isBn = $derived(i18n.isBangla);
-	let featuredAds = $derived(ads.filter(a => a.type === 'featured'));
+	let featuredAds = $derived(
+		ads.filter((a) => a.type === 'featured' || (Array.isArray(a.placements) && a.placements.includes('featured')))
+	);
 	let trackedIds = new Set<string>();
 
 	function trackImpression(ad: SponsoredAd) {
 		if (trackedIds.has(ad.id)) return;
 		trackedIds.add(ad.id);
-		api.post(`/ads/${ad.id}/event`, { event_type: 'impression', placement: 'featured_section' }).catch(() => {});
+		api.post(`/ads/${ad.id}/event`, {
+			event_type: 'impression',
+			placement: 'featured_section',
+			ad_set_id: ad.ad_set_id,
+			ad_id: ad.ad_id
+		}).catch(() => {});
 	}
 
 	function handleClick(ad: SponsoredAd) {
-		api.post(`/ads/${ad.id}/event`, { event_type: 'click', placement: 'featured_section' }).catch(() => {});
+		api.post(`/ads/${ad.id}/event`, {
+			event_type: 'click',
+			placement: 'featured_section',
+			ad_set_id: ad.ad_set_id,
+			ad_id: ad.ad_id
+		}).catch(() => {});
 	}
 
 	// Track impressions on mount
@@ -64,21 +81,23 @@
 		<!-- Horizontal scroll row -->
 		<div class="flex gap-3 overflow-x-auto scrollbar-hide pb-2 -mx-1 px-1">
 			{#each featuredAds as ad (ad.id)}
+				{@const st = getAdStyleToken(ad.style_preset)}
 				<a
-					href={ad.cta_link || `/food/${ad.merchant_slug}`}
+					href={resolveAdHref(ad)}
 					class="flex-shrink-0 w-56 group"
 					onclick={() => handleClick(ad)}
 				>
-					<div class="relative rounded-xl overflow-hidden shadow-md bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 transition-shadow group-hover:shadow-lg">
+					<div class="relative rounded-xl overflow-hidden shadow-md bg-white dark:bg-slate-800 border {st.cardClass} transition-shadow group-hover:shadow-lg">
 						<!-- Image -->
 						<div class="relative h-28 w-full overflow-hidden">
 							<img
 								src={ad.media_url || ad.banner_url || ad.logo_url || PLACEHOLDER_IMG}
 								alt={ad.merchant_name}
+								style="filter: {st.imageFilter}"
 								class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
 							/>
 							<!-- Sponsored tag -->
-							<div class="absolute top-2 left-2 bg-amber-500/90 backdrop-blur-sm text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">
+							<div class="absolute top-2 left-2 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full {st.badgeClass}">
 								{t('featured')}
 							</div>
 						</div>
@@ -110,9 +129,9 @@
 										<span class="text-[10px] text-slate-400">({ad.rating_count})</span>
 									{/if}
 								</div>
-								{#if ad.cta_text}
+								{#if ad.cta_text || ad.merchant_slug || ad.merchant_id}
 									<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
-										{ad.cta_text}
+										{resolveAdCtaText(ad.cta_text, isBn)}
 										<ChevronRight class="w-3 h-3" />
 									</span>
 								{/if}

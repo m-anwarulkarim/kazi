@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -871,6 +872,13 @@ func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, rev
 	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, req.Force); err != nil {
 		return err
 	}
+	if req.Action == "approve" && s.referral != nil {
+		if userID, err := s.repo.GetMerchantApplicationUserID(ctx, appID); err == nil && userID != uuid.Nil {
+			if err := s.referral.QualifyReferral(ctx, userID, "merchant"); err != nil {
+				log.Printf("[admin] referral qualification failed for merchant %s: %v", userID, err)
+			}
+		}
+	}
 	badge := strings.ToUpper(req.Action)
 	badgeColor := "bg-blue-50 text-blue-700 border-blue-200"
 	if req.Action == "approve" {
@@ -969,6 +977,12 @@ func (s *adminService) UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *
 	}
 	if req.Objective != nil {
 		updates["objective"] = strings.ToLower(strings.TrimSpace(*req.Objective))
+	}
+	if req.BuyingType != nil {
+		updates["buying_type"] = strings.ToLower(strings.TrimSpace(*req.BuyingType))
+	}
+	if req.BudgetType != nil {
+		updates["budget_type"] = strings.ToLower(strings.TrimSpace(*req.BudgetType))
 	}
 	if req.Status != nil {
 		updates["status"] = strings.ToLower(strings.TrimSpace(*req.Status))
@@ -1148,6 +1162,7 @@ func (s *adminService) CreateAd(ctx context.Context, req *CreateAdRequest) (*Adm
 		CarouselCards: req.CarouselCards,
 		CTAText:       req.CTAText,
 		CTALink:       req.CTALink,
+		StylePreset:   req.StylePreset,
 	}
 
 	if err := s.repo.CreateAd(ctx, ad); err != nil {
@@ -1188,6 +1203,9 @@ func (s *adminService) UpdateAd(ctx context.Context, id uuid.UUID, req *UpdateAd
 	}
 	if req.CTALink != nil {
 		updates["cta_link"] = *req.CTALink
+	}
+	if req.StylePreset != nil {
+		updates["style_preset"] = strings.TrimSpace(*req.StylePreset)
 	}
 	if len(updates) == 0 {
 		return nil

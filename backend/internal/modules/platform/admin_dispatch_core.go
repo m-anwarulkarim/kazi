@@ -248,7 +248,7 @@ func (e *dispatchCoreEntity) noRiderNeeded() bool {
 func dispatchCoreErrRiderNotNeeded() *dispatchCoreError {
 	return dispatchCoreErr(http.StatusBadRequest, "rider_not_needed",
 		"This is a pickup / dine-in order, so no rider is needed",
-		"এটি পিকআপ/ডাইন-ইন অর্ডার, তাই রাইডার লাগবে না")
+		"এটি Pickup/ডাইন-ইন অর্ডার, তাই রাইডার লাগবে না")
 }
 
 func dispatchCoreErrNotConfirmed() *dispatchCoreError {
@@ -330,7 +330,7 @@ func dispatchCoreCheckExpected(tx *gorm.DB, e *dispatchCoreEntity, o dispatchCor
 	}
 	ce := dispatchCoreErr(http.StatusConflict, "assignment_conflict",
 		"Someone else changed this assignment. Refresh and try again.",
-		"অন্য কেউ এই অ্যাসাইনমেন্ট পরিবর্তন করেছে। রিফ্রেশ করে আবার চেষ্টা করুন।")
+		"অন্য কেউ এই অ্যাসাইনমেন্ট পরিবর্তন করেছে। রিFresh করে আবার চেষ্টা করুন।")
 	ce.with("current_driver_id", cur)
 	name := ""
 	if e.DriverID != nil {

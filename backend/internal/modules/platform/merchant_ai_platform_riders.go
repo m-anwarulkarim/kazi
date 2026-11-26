@@ -122,7 +122,7 @@ func (h *Handler) MerchantNearbyRiders(w http.ResponseWriter, r *http.Request) {
 	if nearest != nil {
 		nearestOut = *nearest
 	}
-	response.Success(w, http.StatusOK, "Nearby riders | কাছাকাছি রাইডার", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Nearby riders", map[string]interface{}{
 		"online_count":        online,
 		"busy_count":          busy,
 		"total_active_count":  online + busy,
@@ -154,7 +154,7 @@ func (h *Handler) ListMerchantRiderRequests(w http.ResponseWriter, r *http.Reque
 	for _, row := range rows {
 		delete(row, "driver_phone") // riders' phone numbers are never shown to merchants
 	}
-	response.Success(w, http.StatusOK, "Rider requests | রাইডার রিকোয়েস্ট", rows)
+	response.Success(w, http.StatusOK, "Rider requests", rows)
 }
 
 // ── POST /restaurants/my/book-rider ─────────────────────────────────
@@ -271,7 +271,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	}
 	if pickupAddr == "" {
 		merchantFixFail(w, http.StatusBadRequest, "address_required",
-			"Pickup address is required (or set your store address)", "পিকআপ ঠিকানা আবশ্যক (অথবা স্টোরের ঠিকানা সেট করুন)")
+			"Pickup address is required (or set your store address)", "Pickup ঠিকানা আবশ্যক (অথবা স্টোরের ঠিকানা সেট করুন)")
 		return
 	}
 
@@ -284,7 +284,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		pickupLat, pickupLng = *shop.Lat, *shop.Lng
 	} else {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে পিকআপ লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
+			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে Pickup লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
 		return
 	}
 	if !merchantFixHasPoint(req.DropoffLat, req.DropoffLng) {
@@ -407,10 +407,10 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		driverOut = merchantFixDriverPublic(drv.FullName, drv.VehicleType, drv.VehicleNumber)
 		h.syncDriverBusyStatus(ctx, drv.ID)
 		h.sendDispatchNotification(ctx, drv.UserID, "parcel_assigned",
-			dispatchCoreBi("New on-demand pickup", "নতুন অন-ডিমান্ড পিকআপ"),
+			dispatchCoreBi("New on-demand pickup", "নতুন অন-ডিমান্ড Pickup"),
 			dispatchCoreBi(
 				fmt.Sprintf("Parcel from %s to %s. Tracking #%s, pickup PIN %s.", senderName, req.DropoffAddress, code, pickupPin),
-				fmt.Sprintf("স্টোর %s থেকে পার্সেল ডেলিভারি (গন্তব্য: %s)। ট্র্যাকিং #%s · পিকআপ PIN: %s", senderName, req.DropoffAddress, code, pickupPin)),
+				fmt.Sprintf("স্টোর %s থেকে পার্সেল ডেলিভারি (Destination: %s)। ট্র্যাকিং #%s · Pickup PIN: %s", senderName, req.DropoffAddress, code, pickupPin)),
 			map[string]interface{}{
 				"entity_type": "parcel", "entity_id": id.String(), "tracking_code": code, "pickup_pin": pickupPin,
 				"pickup_address": pickupAddr, "dropoff_address": req.DropoffAddress,
@@ -420,7 +420,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 			dispatchCoreBi("Rider confirmed", "রাইডার নিশ্চিত হয়েছে"),
 			dispatchCoreBi(
 				fmt.Sprintf("%s is on the way to pick up #%s.", drv.FullName, code),
-				fmt.Sprintf("আপনার ট্র্যাকিং #%s-এর জন্য %s পিকআপে আসছেন।", code, drv.FullName)),
+				fmt.Sprintf("আপনার ট্র্যাকিং #%s-এর জন্য %s Pickupে আসছেন।", code, drv.FullName)),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": id.String(), "driver_name": drv.FullName})
 	}
 	h.writeAudit(r, "merchant.book_rider", "parcel", id.String(), map[string]interface{}{
@@ -436,7 +436,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	if assigned != nil {
 		msg = dispatchCoreBi(
 			fmt.Sprintf("Rider %s is confirmed for pickup!", assigned.Driver.FullName),
-			fmt.Sprintf("রাইডার %s পিকআপের জন্য নিশ্চিত হয়েছেন!", assigned.Driver.FullName))
+			fmt.Sprintf("রাইডার %s Pickupের জন্য নিশ্চিত হয়েছেন!", assigned.Driver.FullName))
 	}
 	response.Success(w, http.StatusCreated, msg, map[string]interface{}{
 		"id":                    id,

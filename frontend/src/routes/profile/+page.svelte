@@ -87,6 +87,8 @@
 	let showAddAddress = $state(false);
 	let newLabel = $state<'Home' | 'Work' | 'Other'>('Home');
 	let newAddressLine = $state('');
+	let newPostcode = $state('');
+	let newState = $state('');
 	let newInstructions = $state('');
 	let newIsDefault = $state(false);
 	let savingAddress = $state(false);
@@ -260,13 +262,17 @@
 				delivery_instructions: newInstructions.trim(),
 				is_default: newIsDefault,
 				latitude: userLocation.lat,
-				longitude: userLocation.lng
+				longitude: userLocation.lng,
+				zip_code: newPostcode.trim() || undefined,
+				state_code: newState.trim() || undefined
 			});
 
 			if (res.success && res.data) {
 				addresses = [res.data, ...addresses];
 				showAddAddress = false;
 				newAddressLine = '';
+				newPostcode = '';
+				newState = '';
 				newInstructions = '';
 				newIsDefault = false;
 				toast.success(t('new_delivery_address_saved_successfully'));
@@ -466,11 +472,11 @@
 					<OrdersTab {activeTab} {handleReorder} {orders} onSelectTab={handleSelectTab} />
 					<RidesTab {activeTab} {rides} onRefreshRides={loadCustomerData} />
 					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
-					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel {savingAddress} bind:showAddAddress />
+					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel bind:newPostcode bind:newState {savingAddress} bind:showAddAddress />
 					<WalletTab {activeTab} bind:showTopupModal />
 					<VouchersTab {activeTab} {applyingPromo} {copyToClipboard} {handleApplyPromo} bind:promoCodeInput />
 					<RewardsTab {activeTab} />
-					<ReferralsTab {activeTab} {copyToClipboard} />
+					<ReferralsTab {activeTab} />
 					<HelpTab {activeTab} />
 					<SettingsTab {activeTab} {handleLogout} />
 				</div>

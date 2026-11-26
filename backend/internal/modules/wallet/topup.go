@@ -26,18 +26,18 @@ const (
 )
 
 var (
-	ErrInvalidTopupMethod   = errors.New("অসমর্থিত পেমেন্ট মাধ্যম | Unsupported payment method")
+	ErrInvalidTopupMethod   = errors.New("Unsupported payment method")
 	ErrTopupAmountRange     = errors.New("টপ-আপের পরিমাণ ৳১০ থেকে ৳৫০,০০০ এর মধ্যে হতে হবে | Top-up amount must be between ৳10 and ৳50,000")
-	ErrTooManyPendingTopups = errors.New("আপনার অনেকগুলো পেন্ডিং টপ-আপ আছে, আগে সেগুলো সম্পন্ন করুন | Too many pending top-ups, complete them first")
-	ErrTopupNotFound        = errors.New("টপ-আপ অনুরোধ পাওয়া যায়নি | Top-up request not found")
-	ErrTopupAmountMismatch  = errors.New("পেমেন্টের পরিমাণ অনুরোধের সাথে মেলেনি | Paid amount does not match the top-up request")
-	ErrTopupNotPending      = errors.New("এই টপ-আপ আর পেন্ডিং নেই | This top-up is no longer pending")
-	ErrDuplicateGatewayTxn  = errors.New("এই ট্রানজেকশন আইডি আগেই ব্যবহার হয়েছে | This transaction id was already used")
+	ErrTooManyPendingTopups = errors.New("Too many pending top-ups, complete them first")
+	ErrTopupNotFound        = errors.New("Top-up request not found")
+	ErrTopupAmountMismatch  = errors.New("Paid amount does not match the top-up request")
+	ErrTopupNotPending      = errors.New("This top-up is no longer pending")
+	ErrDuplicateGatewayTxn  = errors.New("This transaction id was already used")
 	ErrTopupInvalidInput    = errors.New("payment reference and gateway transaction id are required")
 )
 
 var allowedTopupMethods = map[string]bool{
-	"bkash": true, "nagad": true, "rocket": true, "card": true, "sslcommerz": true, "bank": true,
+	"bkash": true, "nagad": true, "rocket": true, "card": true, "sslcommerz": true, "stripe": true, "apple_pay": true, "google_pay": true, "bank": true,
 }
 
 // Topup records a PENDING top-up intent. It never credits the wallet by itself:
@@ -171,6 +171,10 @@ func (s *walletService) ConfirmTopup(ctx context.Context, paymentRef string, pai
 		return nil, false, ErrTopupInvalidInput
 	}
 
+	var preUserID uuid.UUID
+	_ = s.db.WithContext(ctx).Raw(`SELECT user_id FROM wallet_topup_intents WHERE payment_ref = ? LIMIT 1`, paymentRef).Scan(&preUserID)
+	walletCurrency := walletCurrencyForUser(ctx, s.db, preUserID)
+
 	var intent models.WalletTopupIntent
 	credited := false
 
@@ -195,8 +199,8 @@ func (s *walletService) ConfirmTopup(ctx context.Context, paymentRef string, pai
 
 		if err := tx.Exec(`
 			INSERT INTO wallets (id, user_id, balance, currency, is_active, daily_limit, created_at, updated_at)
-			VALUES (?, ?, 0, 'BDT', true, 50000000, now(), now())
-			ON CONFLICT (user_id) DO NOTHING`, uuid.New(), intent.UserID).Error; err != nil {
+			VALUES (?, ?, 0, ?, true, 50000000, now(), now())
+			ON CONFLICT (user_id) DO NOTHING`, uuid.New(), intent.UserID, walletCurrency).Error; err != nil {
 			return err
 		}
 

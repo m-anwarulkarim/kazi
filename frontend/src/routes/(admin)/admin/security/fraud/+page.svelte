@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AlertStatus, FraudAlert, FraudScoreResult, SimulatorInput, SimulatorPreset } from './types';
+	import type { AlertStatus, FraudAlert, FraudScoreResult, SimulatorInput, SimulatorPreset, UserFraudProfile } from './types';
 	import { STATUS_META } from './constants';
 	import { getAlertTypeMeta, getEffectiveRuleBreakdown } from './helpers';
 	import FraudHeaderBanner from './_components/FraudHeaderBanner.svelte';
@@ -8,17 +8,15 @@
 	import FraudFilterBar from './_components/FraudFilterBar.svelte';
 	import FraudAlertsQueue from './_components/FraudAlertsQueue.svelte';
 	import ManualAlertModal from './_components/ManualAlertModal.svelte';
+	import CustomerTrustModal from './_components/CustomerTrustModal.svelte';
+	import SuspendUserModal from './_components/SuspendUserModal.svelte';
+	import CancelOrderModal from './_components/CancelOrderModal.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { Card } from '$lib/components/ui/card/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
-	import { Search } from 'lucide-svelte';
-
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 
 	let isBn = $derived(i18n.isBangla);
-
-
 
 	// Alerts state
 	let alerts = $state<FraudAlert[]>([]);
@@ -27,6 +25,32 @@
 	let updatingAlertId = $state<string | null>(null);
 	let blockingIPForAlert = $state<string | null>(null);
 	let blockedIPs = $state<Record<string, boolean>>({});
+
+	// Multi-select and bulk actions
+	let selectedAlertIds = $state<Set<string>>(new Set());
+
+	// Audio alerts state
+	let audioEnabled = $state(false);
+
+	// Modal states: Customer Trust History
+	let showTrustModal = $state(false);
+	let trustLoading = $state(false);
+	let trustProfile = $state<UserFraudProfile | null>(null);
+	let targetUserId = $state<string | null>(null);
+	let targetUserName = $state<string | null>(null);
+	let targetUserPhone = $state<string | null>(null);
+
+	// Modal states: Suspend User
+	let showSuspendModal = $state(false);
+	let suspending = $state(false);
+	let suspendingUserId = $state<string | null>(null);
+
+	// Modal states: Cancel Fraud Order
+	let showCancelOrderModal = $state(false);
+	let cancellingOrder = $state(false);
+	let targetOrderId = $state<string | null>(null);
+	let targetOrderNumber = $state<string | null>(null);
+	let cancellingOrderId = $state<string | null>(null);
 
 	// Filters state
 	let statusFilter = $state<'all' | AlertStatus>('all');
@@ -58,8 +82,6 @@
 		note: ''
 	});
 
-	// Helpers
-
 	// Derived KPI metrics
 	let totalCount = $derived(alerts.length);
 	let openCount = $derived(alerts.filter((a) => a.status === 'open').length);
@@ -67,6 +89,18 @@
 	let resolvedCount = $derived(alerts.filter((a) => a.status === 'resolved').length);
 	let dismissedCount = $derived(alerts.filter((a) => a.status === 'dismissed').length);
 	let highRiskCount = $derived(alerts.filter((a) => a.risk_score >= 70).length);
+
+	// Derived financial loss prevented
+	let estimatedSavingsBdt = $derived(
+		alerts.reduce((acc, al) => {
+			if (al.status === 'resolved') {
+				const d = typeof al.details === 'object' && al.details !== null ? (al.details as Record<string, unknown>) : {};
+				const amt = Number(d.amount_bdt || d.order_amount || d.amount) || 0;
+				return acc + (amt > 0 ? amt : 1500);
+			}
+			return acc;
+		}, 0)
+	);
 
 	// Derived filtered alerts
 	let filteredAlerts = $derived(
@@ -107,6 +141,46 @@
 	let breakdownItems = $derived(getEffectiveRuleBreakdown(scoreResult, sim));
 	let blockThreshold = $derived(scoreResult?.block_threshold ?? 75);
 
+	// Web Audio Synthesizer for High-Risk Alerts
+	function playAlertBeep() {
+		if (!audioEnabled || typeof window === 'undefined') return;
+		try {
+			const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+			if (!AudioContextClass) return;
+			const ctx = new AudioContextClass();
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = 'triangle';
+			osc.frequency.setValueAtTime(880, ctx.currentTime);
+			osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.25);
+			gain.gain.setValueAtTime(0.25, ctx.currentTime);
+			gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start();
+			osc.stop(ctx.currentTime + 0.25);
+		} catch {
+			// Autoplay policy or unsupported audio context
+		}
+	}
+
+	function toggleAudio() {
+		audioEnabled = !audioEnabled;
+		if (typeof window !== 'undefined') {
+			try {
+				localStorage.setItem('kazi_fraud_audio_alerts', String(audioEnabled));
+			} catch {
+				// localStorage unavailable
+			}
+		}
+		if (audioEnabled) {
+			playAlertBeep();
+			toast.success(isBn ? 'জরুরি অডিও সতর্কতা চালু হয়েছে' : 'High-risk audio alert enabled');
+		} else {
+			toast.info(isBn ? 'অডিও সতর্কতা নিঃশব্দ করা হয়েছে' : 'Audio alert muted');
+		}
+	}
+
 	// API Actions
 	async function loadAlerts(showToast = false) {
 		try {
@@ -118,6 +192,10 @@
 			const res = await api.get<FraudAlert[]>('/admin/fraud/alerts');
 			if (res.success && Array.isArray(res.data)) {
 				alerts = res.data;
+				const hasHighRiskOpen = alerts.some((a) => a.risk_score >= 70 && a.status === 'open');
+				if (hasHighRiskOpen && audioEnabled) {
+					playAlertBeep();
+				}
 				if (showToast) toast.success(t('fraud_alerts_refreshed'));
 			} else if (res.success && !res.data) {
 				alerts = [];
@@ -151,6 +229,29 @@
 		}
 	}
 
+	async function bulkUpdateStatus(status: AlertStatus) {
+		if (selectedAlertIds.size === 0) return;
+		try {
+			const res = await api.post('/admin/fraud/alerts/bulk', {
+				ids: Array.from(selectedAlertIds),
+				status
+			});
+			if (res.success) {
+				const sMeta = STATUS_META[status];
+				const label = sMeta ? (isBn ? sMeta.labelBn : sMeta.labelEn) : status;
+				toast.success(isBn 
+					? `${selectedAlertIds.size}টি অ্যালার্ট "${label}" করা হয়েছে` 
+					: `${selectedAlertIds.size} alerts updated to ${label}`);
+				selectedAlertIds = new Set();
+				await loadAlerts(false);
+			} else {
+				toast.error(res.error || (isBn ? 'বাল্ক আপডেট ব্যর্থ হয়েছে' : 'Bulk update failed'));
+			}
+		} catch {
+			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to update alerts in bulk');
+		}
+	}
+
 	async function blockAlertIP(al: FraudAlert, ip: string) {
 		try {
 			blockingIPForAlert = al.id;
@@ -170,6 +271,110 @@
 			toast.error(t('failed_to_reach_server_while_blocking_ip'));
 		} finally {
 			blockingIPForAlert = null;
+		}
+	}
+
+	// Customer Trust History
+	async function openTrustModal(userId: string, userName?: string | null, userPhone?: string | null) {
+		if (!userId) return;
+		targetUserId = userId;
+		targetUserName = userName || null;
+		targetUserPhone = userPhone || null;
+		trustProfile = null;
+		trustLoading = true;
+		showTrustModal = true;
+		try {
+			const res = await api.get<UserFraudProfile>(`/admin/fraud/user-profile/${userId}`);
+			if (res.success && res.data) {
+				trustProfile = res.data;
+			} else {
+				toast.error(res.error || (isBn ? 'গ্রাহকের হিস্ট্রি লোড করা সম্ভব হয়নি' : 'Failed to load user fraud profile'));
+			}
+		} catch {
+			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+		} finally {
+			trustLoading = false;
+		}
+	}
+
+	function closeTrustModal() {
+		showTrustModal = false;
+		trustProfile = null;
+	}
+
+	// Customer Direct Suspend
+	function openSuspendModal(userId: string, userName?: string | null, userPhone?: string | null) {
+		if (!userId) return;
+		targetUserId = userId;
+		targetUserName = userName || null;
+		targetUserPhone = userPhone || null;
+		showTrustModal = false;
+		showSuspendModal = true;
+	}
+
+	function closeSuspendModal() {
+		if (!suspending) {
+			showSuspendModal = false;
+		}
+	}
+
+	async function handleConfirmSuspend(status: 'suspended' | 'banned', reason: string) {
+		if (!targetUserId) return;
+		try {
+			suspending = true;
+			suspendingUserId = targetUserId;
+			const res = await api.post(`/admin/fraud/suspend-user/${targetUserId}`, { status, reason });
+			if (res.success) {
+				toast.success(isBn 
+					? `গ্রাহক সফলভাবে "${status === 'banned' ? 'স্থায়ীভাবে নিষিদ্ধ' : 'স্থগিত'}" করা হয়েছে এবং খোলা অ্যালার্টগুলো রেজলভড হয়েছে` 
+					: `User ${status} successfully and active alerts resolved`);
+				showSuspendModal = false;
+				await loadAlerts(false);
+			} else {
+				toast.error(res.error || (isBn ? 'গ্রাহক স্থগিত করা সম্ভব হয়নি' : 'Failed to suspend user'));
+			}
+		} catch {
+			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+		} finally {
+			suspending = false;
+			suspendingUserId = null;
+		}
+	}
+
+	// Cancel Fraud Order
+	function openCancelOrderModal(orderId: string, orderNumber?: string | null) {
+		if (!orderId) return;
+		targetOrderId = orderId;
+		targetOrderNumber = orderNumber || null;
+		showCancelOrderModal = true;
+	}
+
+	function closeCancelOrderModal() {
+		if (!cancellingOrder) {
+			showCancelOrderModal = false;
+		}
+	}
+
+	async function handleConfirmCancelOrder(reason: string) {
+		if (!targetOrderId) return;
+		try {
+			cancellingOrder = true;
+			cancellingOrderId = targetOrderId;
+			const res = await api.post(`/admin/fraud/cancel-order/${targetOrderId}`, { reason });
+			if (res.success) {
+				toast.success(isBn 
+					? 'অর্ডারটি সফলভাবে বাতিল করা হয়েছে (রান্না ও ডেলিভারি রোধ হয়েছে)' 
+					: 'Fraudulent order cancelled successfully');
+				showCancelOrderModal = false;
+				await loadAlerts(false);
+			} else {
+				toast.error(res.error || (isBn ? 'অর্ডার বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel order'));
+			}
+		} catch {
+			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+		} finally {
+			cancellingOrder = false;
+			cancellingOrderId = null;
 		}
 	}
 
@@ -266,12 +471,21 @@
 	}
 
 	function handleWindowKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && showManualModal) {
-			closeManualModal();
+		if (e.key === 'Escape') {
+			if (showManualModal) closeManualModal();
+			if (showTrustModal) closeTrustModal();
+			if (showSuspendModal) closeSuspendModal();
+			if (showCancelOrderModal) closeCancelOrderModal();
 		}
 	}
 
 	onMount(() => {
+		try {
+			const saved = localStorage.getItem('kazi_fraud_audio_alerts');
+			if (saved === 'true') audioEnabled = true;
+		} catch {
+			// ignore
+		}
 		loadAlerts(false);
 	});
 </script>
@@ -283,13 +497,16 @@
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6 pb-10">
-	<!-- 1. Header Banner -->
+	<!-- 1. Header Banner with Loss Prevented & Audio Toggle -->
 	<FraudHeaderBanner
 		{isBn}
 		{loading}
 		{refreshing}
 		{scoring}
 		{openCount}
+		lossPrevented={estimatedSavingsBdt}
+		{audioEnabled}
+		{toggleAudio}
 		{loadAlerts}
 		{openManualModal}
 	/>
@@ -304,6 +521,7 @@
 		{investigatingCount}
 		{resolvedCount}
 		{highRiskCount}
+		lossPrevented={estimatedSavingsBdt}
 		{resetFilters}
 	/>
 
@@ -335,18 +553,25 @@
 		{dismissedCount}
 	/>
 
-	<!-- 5. Formatted Alerts Queue -->
+	<!-- 5. Formatted Alerts Queue with Multi-Select, Bulk Actions & Direct Interventions -->
 	<FraudAlertsQueue
 		{isBn}
 		{alerts}
 		{loading}
 		{updatingAlertId}
 		{blockingIPForAlert}
+		{cancellingOrderId}
+		{suspendingUserId}
 		{blockedIPs}
 		{filteredAlerts}
 		{hasActiveFilters}
+		bind:selectedAlertIds
 		{updateAlertStatus}
 		{blockAlertIP}
+		{openTrustModal}
+		{openSuspendModal}
+		{openCancelOrderModal}
+		{bulkUpdateStatus}
 		{resetFilters}
 	/>
 </div>
@@ -359,4 +584,41 @@
 	bind:manualForm
 	{closeManualModal}
 	{submitManualAlert}
+/>
+
+<!-- 7. Customer Trust History Mini-Modal -->
+<CustomerTrustModal
+	{isBn}
+	show={showTrustModal}
+	loading={trustLoading}
+	profile={trustProfile}
+	userName={targetUserName}
+	userPhone={targetUserPhone}
+	closeModal={closeTrustModal}
+	onSuspendUser={() => {
+		if (targetUserId) {
+			openSuspendModal(targetUserId, targetUserName, targetUserPhone);
+		}
+	}}
+/>
+
+<!-- 8. Suspend / Ban Customer Modal -->
+<SuspendUserModal
+	{isBn}
+	show={showSuspendModal}
+	submitting={suspending}
+	userName={targetUserName}
+	userPhone={targetUserPhone}
+	closeModal={closeSuspendModal}
+	onConfirm={handleConfirmSuspend}
+/>
+
+<!-- 9. Cancel Fraud Order Modal -->
+<CancelOrderModal
+	{isBn}
+	show={showCancelOrderModal}
+	submitting={cancellingOrder}
+	orderNumber={targetOrderNumber}
+	closeModal={closeCancelOrderModal}
+	onConfirm={handleConfirmCancelOrder}
 />

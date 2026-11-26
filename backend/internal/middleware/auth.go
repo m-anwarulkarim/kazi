@@ -63,7 +63,7 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 					return
 				}
 				if blocked {
-					response.Error(w, http.StatusForbidden, "অ্যাকাউন্ট নিষ্ক্রিয় | Account is suspended or deactivated")
+					response.Error(w, http.StatusForbidden, "Account is suspended or deactivated")
 					return
 				}
 			}

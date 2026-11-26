@@ -129,7 +129,7 @@
 		{:else if req.status === 'placed'}
 			<span class="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5"><Loader2 class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />{t('looking_for_an_online_rider')}</span>
 		{:else}
-			<span class="text-[11px] text-slate-400 inline-flex items-center gap-1"><Clock class="w-3 h-3" aria-hidden="true" />{new Date(req.created_at).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', { timeZone: 'Asia/Dhaka' })}</span>
+			<span class="text-[11px] text-slate-400 inline-flex items-center gap-1"><Clock class="w-3 h-3" aria-hidden="true" />{new Date(req.created_at).toLocaleString(i18n.intlLocale, { timeZone: i18n.timezone })}</span>
 		{/if}
 
 		{#if req.status === 'placed' || req.status === 'rider_assigned'}

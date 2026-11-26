@@ -22,6 +22,7 @@
 	let ready = $state(false); // config loaded
 	let busy = $state(false);
 	let rendered = $state(false);
+	let unavailable = $state(false);
 	let wrapper = $state<HTMLDivElement>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let tries = 0;
@@ -66,8 +67,9 @@
 	function setup() {
 		const google = (window as any).google;
 		if (!google?.accounts?.id) {
-			// the Google script loads async; try for ~10 s, then give up quietly
-			if (++tries < 20) timer = setTimeout(setup, 500);
+			// the Google script loads async; try for ~5 s, then hide quietly if blocked/unavailable
+			if (++tries < 10) timer = setTimeout(setup, 500);
+			else unavailable = true;
 			return;
 		}
 		try {
@@ -106,8 +108,8 @@
 		};
 	});
 
-	// Nothing is shown unless Google can actually work: no Client ID means no button (and no developer hint for customers).
-	const show = $derived(ready && enabled && Boolean(clientId));
+	// Nothing is shown unless Google can actually work: no Client ID or blocked script means no hanging loader.
+	const show = $derived(ready && enabled && Boolean(clientId) && !unavailable);
 </script>
 
 {#if show}

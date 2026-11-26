@@ -73,6 +73,17 @@ func AgentToolDefinitions() []AgentTool {
 			Required: []string{"merchant_id"},
 		},
 		{
+			Name:        "find_food_for",
+			Description: "Find dishes matching the saved preferences, diet (halal, vegetarian) and allergens of the user (scope=self) or the whole household (scope=family), within an optional budget. Never returns dishes that contain someone's allergens.",
+			Parameters: map[string]ToolParam{
+				"scope":  {Type: "string", Description: "Who is eating", Enum: []string{"self", "family"}},
+				"query":  {Type: "string", Description: "Optional food or cuisine, or 'all'"},
+				"budget": {Type: "number", Description: "Optional max price per dish in BDT"},
+				"people": {Type: "integer", Description: "Number of people eating"},
+				"limit":  {Type: "integer", Description: "Max results (default 6, max 12)"},
+			},
+		},
+		{
 			Name:        "get_user_preferences",
 			Description: "Get the user's food preferences including favorite items, cuisines, dietary restrictions, and order history patterns.",
 			Parameters:  map[string]ToolParam{},
@@ -83,6 +94,7 @@ func AgentToolDefinitions() []AgentTool {
 			Parameters: map[string]ToolParam{
 				"merchant_id": {Type: "string", Description: "Restaurant/merchant UUID"},
 				"items":       {Type: "array", Description: "Array of {product_id, quantity} objects"},
+				"scope":       {Type: "string", Description: "Who eats this order: self or family (allergens of all are checked)", Enum: []string{"self", "family"}},
 			},
 			Required: []string{"merchant_id", "items"},
 		},

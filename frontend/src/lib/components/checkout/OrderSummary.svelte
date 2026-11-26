@@ -64,14 +64,14 @@
 					<div class="flex items-center justify-between text-slate-600 dark:text-slate-400 {r.tone}">
 						<span>{r.label}</span>
 						<span class="font-bold {r.tone || 'text-slate-800 dark:text-white'}">
-							{#if r.free}{t('co_free')}{:else}{r.value < 0 ? '- ' : ''}{money(Math.abs(r.value))}{/if}
+							{#if r.free}{t('co_free')}{:else}{r.value < 0 ? '- ' : ''}{money(Math.abs(r.value), quote.currency)}{/if}
 						</span>
 					</div>
 				{/each}
 			</div>
 			<div class="pt-3 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
 				<span class="text-base font-extrabold text-slate-900 dark:text-white">{t('total')}</span>
-				<span class="text-2xl font-black text-[#00EB79]">{money(quote.total)}</span>
+				<span class="text-2xl font-black text-[#00EB79]">{money(quote.total, quote.currency)}</span>
 			</div>
 		{:else if status === 'error'}
 			<p class="text-rose-600 dark:text-rose-400 font-semibold">{message}</p>

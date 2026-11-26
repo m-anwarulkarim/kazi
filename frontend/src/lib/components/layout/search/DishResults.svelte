@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
-  import { Plus, Sparkles } from "lucide-svelte";
+  import { Plus, Sparkles, UtensilsCrossed } from "lucide-svelte";
   import { cart } from "$lib/stores/cart.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import type { ApiProductHit } from "./types";
@@ -47,7 +47,7 @@
 											{#if product.image_urls && product.image_urls.length > 0}
 												<img src={product.image_urls[0]} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
 											{:else}
-												🍽️
+												<UtensilsCrossed class="h-5 w-5 text-slate-400" strokeWidth={1.8} aria-hidden="true" />
 											{/if}
 										</div>
 										<div class="min-w-0">

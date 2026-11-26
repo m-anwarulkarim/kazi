@@ -6,11 +6,13 @@ import (
 )
 
 type RegisterRequest struct {
-	FullName string `json:"full_name" validate:"required,min=2,max=100"`
-	Phone    string `json:"phone" validate:"required,min=11,max=20"`
-	Email    string `json:"email,omitempty" validate:"omitempty,email"`
-	Password string `json:"password" validate:"required,min=6"`
-	Role     string `json:"role,omitempty"`
+	FullName     string `json:"full_name" validate:"required,min=2,max=100"`
+	Phone        string `json:"phone" validate:"required,min=10,max=20"`
+	Email        string `json:"email,omitempty" validate:"omitempty,email"`
+	Password     string `json:"password" validate:"required,min=6"`
+	Role         string `json:"role,omitempty"`
+	CountryCode  string `json:"country_code,omitempty"`
+	ReferralCode string `json:"referral_code,omitempty"`
 }
 
 type LoginRequest struct {
@@ -58,7 +60,10 @@ type CreateAddressRequest struct {
 	Longitude   float64 `json:"longitude" validate:"required"`
 	Area        string  `json:"area,omitempty"`
 	City        string  `json:"city,omitempty"`
+	State       string  `json:"state_code,omitempty"`
+	PostalCode  string  `json:"zip_code,omitempty"`
 	Landmark    string  `json:"landmark,omitempty"`
+	Country     string  `json:"country,omitempty"`
 	IsDefault   bool    `json:"is_default"`
 }
 
@@ -75,6 +80,9 @@ type UserPublicResponse struct {
 	Phone         string               `json:"phone"`
 	Email         string               `json:"email,omitempty"`
 	Role          string               `json:"role"`
+	CountryCode   string               `json:"country_code"`
+	Currency      string               `json:"currency"`
+	Timezone      string               `json:"timezone"`
 	AvatarURL     string               `json:"avatar_url,omitempty"`
 	Status        string               `json:"status"`
 	PhoneVerified bool                 `json:"phone_verified"`

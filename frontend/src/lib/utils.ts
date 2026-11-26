@@ -1,12 +1,15 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { i18n } from "$lib/i18n/index.svelte";
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));
 }
 
+// Delegates to the currency-aware i18n.formatPrice so this keeps working for
+// whatever currency the user/merchant is set to, instead of hardcoding ৳.
 export function formatCurrency(amount: number): string {
-	return `৳${amount.toLocaleString("en-BD", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+	return i18n.formatPrice(amount);
 }
 
 const backendToFrontendStatus: Record<string, string> = {

@@ -109,8 +109,8 @@ func dispatchAlertLink(tab, ref string) string {
 type watchRule struct {
 	kind    string
 	tab     string // orders | rides | parcels
-	noun    string // "বাংলা | English"
-	problem string // "বাংলা | English"
+	noun    string // "English"
+	problem string // "English"
 	after   time.Duration
 	query   string // must select id, label, detail, age_secs; a single ? = threshold seconds
 }
@@ -120,7 +120,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		{
 			// pickup / dine-in orders never need a rider, so they are excluded
 			kind: "order:unassigned", tab: "orders",
-			noun: "খাবার অর্ডার | Food order", problem: "রাইডার পাওয়া যায়নি | no rider found",
+			noun: "Food order", problem: "no rider found",
 			after: w.OrderAfter,
 			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM orders
 				WHERE driver_id IS NULL AND status IN ('confirmed','preparing','ready')
@@ -131,7 +131,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		},
 		{
 			kind: "order:stuck_pickup", tab: "orders",
-			noun: "খাবার অর্ডার | Food order", problem: "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি | the rider accepted but has not picked it up for a long time",
+			noun: "Food order", problem: "the rider accepted but has not picked it up for a long time",
 			after: w.OrderAcceptedAfter,
 			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM orders
 				WHERE driver_id IS NOT NULL AND status IN ('confirmed','preparing','ready')
@@ -141,7 +141,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		{
 			// 'on_the_way' is the status after pickup in the order flow — it was missing before
 			kind: "order:stuck_delivery", tab: "orders",
-			noun: "খাবার অর্ডার | Food order", problem: "পিকআপের পর দীর্ঘক্ষণ ডেলিভারি সম্পন্ন হয়নি | picked up but not delivered for a long time",
+			noun: "Food order", problem: "picked up but not delivered for a long time",
 			after: w.OrderPickedUpAfter,
 			query: `SELECT id, order_number AS label, '' AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM orders
 				WHERE driver_id IS NOT NULL AND status IN ('picked_up','on_the_way')
@@ -150,7 +150,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		},
 		{
 			kind: "ride:unassigned", tab: "rides",
-			noun: "রাইড | Ride", problem: "ড্রাইভার পাওয়া যায়নি | no driver found",
+			noun: "Ride", problem: "no driver found",
 			after: w.RideAfter,
 			query: `SELECT id, 'RID-' || UPPER(LEFT(id::text, 8)) AS label, COALESCE(pickup_address, '') AS detail,
 				       EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM ride_trips
@@ -160,7 +160,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		},
 		{
 			kind: "ride:stuck_start", tab: "rides",
-			noun: "রাইড | Ride", problem: "ড্রাইভার গ্রহণ করার পর দীর্ঘক্ষণ যাত্রা শুরু করেনি | the driver accepted but has not started the trip",
+			noun: "Ride", problem: "the driver accepted but has not started the trip",
 			after: w.RideAcceptedAfter,
 			query: `SELECT id, 'RID-' || UPPER(LEFT(id::text, 8)) AS label, COALESCE(pickup_address, '') AS detail,
 				       EXTRACT(EPOCH FROM (now() - COALESCE(accepted_at, requested_at, created_at)))::bigint AS age_secs FROM ride_trips
@@ -170,7 +170,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		},
 		{
 			kind: "parcel:unassigned", tab: "parcels",
-			noun: "পার্সেল | Parcel", problem: "রাইডার পাওয়া যায়নি | no rider found",
+			noun: "Parcel", problem: "no rider found",
 			after: w.ParcelAfter,
 			query: `SELECT id, tracking_code AS label, COALESCE(pickup_address, '') AS detail, EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM parcel_orders
 				WHERE driver_id IS NULL AND status = 'placed'
@@ -179,7 +179,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 		},
 		{
 			kind: "parcel:stuck_pickup", tab: "parcels",
-			noun: "পার্সেল | Parcel", problem: "রাইডার গ্রহণ করার পর দীর্ঘক্ষণ পিকআপ হয়নি | the rider accepted but has not picked it up",
+			noun: "Parcel", problem: "the rider accepted but has not picked it up",
 			after: w.ParcelAcceptedAfter,
 			query: `SELECT id, tracking_code AS label, COALESCE(pickup_address, '') AS detail, EXTRACT(EPOCH FROM (now() - updated_at))::bigint AS age_secs FROM parcel_orders
 				WHERE driver_id IS NOT NULL AND status = 'rider_assigned'
@@ -218,15 +218,15 @@ func (w *DispatchWatcher) alert(ctx context.Context, admins []uuid.UUID, rule wa
 			continue
 		}
 		mins := int(r.AgeSecs / 60)
-		title := fmt.Sprintf("⚠️ %s আটকে আছে | %s needs attention", bnPart(rule.noun), enPart(rule.noun))
+		title := fmt.Sprintf("%s needs attention", bnPart(rule.noun), enPart(rule.noun))
 		if level > 0 {
-			title = fmt.Sprintf("🔴 %s এখনও আটকে | %s is still stuck", bnPart(rule.noun), enPart(rule.noun))
+			title = fmt.Sprintf("%s is still stuck", bnPart(rule.noun), enPart(rule.noun))
 		}
 		ref := r.Label
 		if r.Detail != "" {
 			ref = fmt.Sprintf("%s (%s)", r.Label, r.Detail)
 		}
-		body := fmt.Sprintf("%s %s — %s (%d মিনিট ধরে)। ডিসপ্যাচ প্যানেল থেকে চেক বা রি-অ্যাসাইন করুন। | %s %s — %s (for %d min). Check or reassign it from the dispatch board.",
+		body := fmt.Sprintf("%s %s — %s (for %d min). Check or reassign it from the dispatch board.",
 			bnPart(rule.noun), ref, bnPart(rule.problem), mins,
 			enPart(rule.noun), ref, enPart(rule.problem), mins)
 		w.notifier.NotifyMany(ctx, admins, "ADMIN_DISPATCH_ALERT", title, body,
@@ -238,7 +238,7 @@ func (w *DispatchWatcher) alert(ctx context.Context, admins []uuid.UUID, rule wa
 	}
 }
 
-// bnPart / enPart split a "বাংলা | English" literal.
+// bnPart / enPart split a "English" literal.
 func bnPart(s string) string { return strings.TrimSpace(strings.SplitN(s, "|", 2)[0]) }
 
 func enPart(s string) string {

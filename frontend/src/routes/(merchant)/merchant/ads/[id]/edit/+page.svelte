@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
+	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -25,6 +27,8 @@
 
 	let loading = $state<boolean>(true);
 	let saving = $state<boolean>(false);
+	let merchantName = $state<string>('');
+	let merchantLogo = $state<string>('');
 
 	let form = $state({
 		name: '',
@@ -34,7 +38,10 @@
 		body: '',
 		media_url: '',
 		cta_text: 'Order Now',
-		cta_link: '/food',
+		cta_link: '',
+		style_preset: 'flash_urgency',
+		product_name: '',
+		offer_text: '',
 		budget_total_bdt: 2000,
 		budget_daily_bdt: 500,
 		starts_at: '',
@@ -43,7 +50,13 @@
 
 	onMount(async () => {
 		try {
-			const res = await api.get<any>(`/restaurants/my/ads/${adId}`);
+			const [res, mRes] = await Promise.all([
+				api.get<any>(`/restaurants/my/ads/${adId}`),
+				api.get<any>('/restaurants/my').catch(() => null)
+			]);
+			const m = mRes?.data || mRes;
+			if (m?.business_name) merchantName = m.business_name;
+			if (m?.logo_url) merchantLogo = m.logo_url;
 			const data = res?.data || res;
 			if (data) {
 				const c = data.campaign || data;
@@ -60,7 +73,8 @@
 				form.body = cr.body || '';
 				form.media_url = cr.media_url || '';
 				form.cta_text = cr.cta_text || 'Order Now';
-				form.cta_link = cr.cta_link || '/food';
+				form.cta_link = cr.cta_link || '';
+				form.style_preset = cr.style_preset || 'flash_urgency';
 			}
 		} catch (err: any) {
 			toast.error(t('failed_to_load_ad_details'));
@@ -92,6 +106,7 @@
 				media_url: form.media_url.trim() || undefined,
 				cta_text: form.cta_text.trim() || undefined,
 				cta_link: form.cta_link.trim() || undefined,
+				style_preset: form.style_preset || 'flash_urgency',
 				starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : undefined,
 				ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : undefined
 			};
@@ -256,6 +271,17 @@
 						{t('ad_creative_copy_media')}
 					</div>
 
+					<AdStyleOptimizer
+						bind:headline={form.headline}
+						bind:body={form.body}
+						bind:mediaUrl={form.media_url}
+						bind:ctaText={form.cta_text}
+						bind:stylePreset={form.style_preset}
+						bind:productName={form.product_name}
+						bind:offerText={form.offer_text}
+						placement={form.type}
+					/>
+
 					<div class="space-y-1.5">
 						<label class="block text-xs font-bold text-slate-700">
 							{t('ad_headline')}
@@ -297,15 +323,18 @@
 							<label class="block text-xs font-bold text-slate-700">
 								{t('call_to_action_cta')}
 							</label>
-							<select
+							<input
+								type="text"
+								list="merchant-edit-cta-presets"
 								bind:value={form.cta_text}
 								class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-							>
+							/>
+							<datalist id="merchant-edit-cta-presets">
 								<option value="Order Now">{t('order_now')}</option>
 								<option value="View Menu">{t('view_menu')}</option>
 								<option value="Get Offer">{t('get_offer')}</option>
 								<option value="Learn More">{t('learn_more')}</option>
-							</select>
+							</datalist>
 						</div>
 
 						<div class="space-y-1.5">
@@ -347,96 +376,18 @@
 				</div>
 			</div>
 
-			<!-- Right Live Customer Mobile Phone Simulator Column -->
-			<div class="lg:col-span-5 space-y-4">
-				<div class="sticky top-20">
-					<div class="flex items-center justify-between mb-3 px-1">
-						<span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-							<Smartphone class="w-4 h-4 text-indigo-600" />
-							{t('live_customer_app_simulator')}
-						</span>
-						<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-							{t('live_preview')}
-						</span>
-					</div>
-
-					<!-- Mobile Phone Frame -->
-					<div class="w-full max-w-[340px] mx-auto bg-slate-900 rounded-[44px] p-3 shadow-2xl ring-1 ring-slate-800">
-						<!-- Speaker & Camera Dynamic Notch -->
-						<div class="relative bg-slate-950 rounded-[34px] overflow-hidden border border-slate-800 min-h-[580px] flex flex-col justify-between">
-							<div class="absolute top-2 left-1/2 -translate-x-1/2 w-24 h-4 bg-slate-900 rounded-full z-20 flex items-center justify-end px-2">
-								<div class="w-2 h-2 rounded-full bg-slate-800"></div>
-							</div>
-
-							<!-- Mock SuperApp Header -->
-							<div class="pt-8 px-4 pb-3 bg-white border-b border-slate-100 flex items-center justify-between">
-								<div class="text-[11px] font-black text-indigo-600 tracking-tight">KAZI FOOD</div>
-								<div class="text-[9px] text-slate-400 font-mono">12:45 PM</div>
-							</div>
-
-							<!-- Phone Screen Body -->
-							<div class="flex-1 p-3 bg-slate-50 space-y-3 overflow-y-auto">
-								<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-									{t('sponsored_placement')}
-								</div>
-
-								<!-- Sponsored Card Simulation -->
-								<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all">
-									{#if form.media_url}
-										<div class="relative h-36 bg-slate-100 overflow-hidden">
-											<img
-												src={form.media_url}
-												alt="Ad Preview"
-												class="w-full h-full object-cover"
-												onerror={(e) => {
-													(e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600';
-												}}
-											/>
-											<span class="absolute top-2 left-2 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/60 text-white backdrop-blur-xs">
-												{t('sponsored_93')}
-											</span>
-										</div>
-									{:else}
-										<div class="h-28 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white relative">
-											<span class="absolute top-2 left-2 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/40 text-white backdrop-blur-xs">
-												SPONSORED
-											</span>
-											<Megaphone class="w-8 h-8 opacity-40" />
-										</div>
-									{/if}
-
-									<div class="p-3.5 space-y-1.5">
-										<div class="font-extrabold text-sm text-slate-900 leading-tight">
-											{form.headline || (t('your_ad_headline_here'))}
-										</div>
-										<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-											{form.body || (t('detailed_promotional_copy_will_appear_here_directl'))}
-										</p>
-										<div class="pt-2 flex items-center justify-between border-t border-slate-100">
-											<span class="text-[10px] font-bold text-indigo-600">
-												৳{formatNumber(form.budget_daily_bdt)} / day
-											</span>
-											<span class="text-[10px] font-extrabold bg-indigo-600 text-white px-2.5 py-1 rounded-lg shadow-2xs">
-												{form.cta_text || 'Order Now'}
-											</span>
-										</div>
-									</div>
-								</div>
-
-								<!-- Context Mockup Items -->
-								<div class="opacity-40 space-y-2 pointer-events-none">
-									<div class="h-14 rounded-xl bg-slate-200 animate-pulse"></div>
-									<div class="h-14 rounded-xl bg-slate-200 animate-pulse"></div>
-								</div>
-							</div>
-
-							<!-- Phone Home Indicator -->
-							<div class="py-2 flex justify-center bg-white border-t border-slate-100">
-								<div class="w-28 h-1 bg-slate-300 rounded-full"></div>
-							</div>
-						</div>
-					</div>
-				</div>
+			<!-- Right Live Multi-Device Customer Preview Column -->
+			<div class="lg:col-span-5 sticky top-20">
+				<AdLivePreview
+					{merchantName}
+					{merchantLogo}
+					headline={form.headline}
+					body={form.body}
+					mediaUrl={form.media_url}
+					ctaText={form.cta_text}
+					stylePreset={form.style_preset}
+					placement={form.type}
+				/>
 			</div>
 		</form>
 	{/if}

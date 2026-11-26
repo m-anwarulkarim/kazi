@@ -31,6 +31,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
@@ -147,6 +148,7 @@ func main() {
 	authRepo := auth.NewUserRepository(db)
 	authService := auth.NewAuthService(authRepo, rdb, cfg, smsProvider)
 	authHandler := auth.NewAuthHandler(authService, cfg.AppEnv)
+	authSecCtrl := auth.NewAuthSecurityController(db, rdb, authService)
 
 	trackingHub := tracking.NewHub(rdb, nc, cfg.JWTAccessSecret)
 
@@ -198,6 +200,14 @@ func main() {
 	paymentService.SetBKashClient(bkashClient)
 	zapLog.Info("Payment: bKash Tokenized Checkout enabled", zap.String("baseURL", cfg.BKashBaseURL))
 
+	// Rider instant cash-deposit (bKash/SSLCommerz) — same gateway clients, wired into logistics
+	// so a rider can clear their COD cash-in-hand debt directly instead of only the manual flow.
+	logisticsService.SetBKashClient(bkashClient)
+	logisticsService.SetSSLClient(sslClient)
+	if rc, ok := logisticsService.(logistics.RiderCashService); ok {
+		paymentService.SetRiderCashDepositService(rc)
+	}
+
 	paymentHandler := payment.NewPaymentHandler(paymentService)
 
 	adminRepo := admin.NewAdminRepository(db)
@@ -232,6 +242,13 @@ func main() {
 		wallet.WithSSLClient(sslClient))
 	paymentService.SetWalletService(walletService)
 	paymentHandler.ConfigureSecurity(walletService, cfg.PaymentWebhookSecret, cfg.ClientURL)
+	if ps, ok := paymentService.(interface {
+		ConfigureStripe(secretKey, webhookSecret, publishableKey string)
+		payment.StripeService
+	}); ok {
+		ps.ConfigureStripe(cfg.StripeSecretKey, cfg.StripeWebhookSecret, cfg.StripePublishableKey)
+		paymentHandler.SetStripe(ps)
+	}
 	walletHandler := wallet.NewWalletHandler(walletService)
 
 	promoRepo := promotion.NewPromotionRepository(db)
@@ -245,7 +262,16 @@ func main() {
 
 	referralRepo := referral.NewReferralRepository(db)
 	referralService := referral.NewReferralService(referralRepo, db)
+	referralService.SetLoyaltyService(loyaltyService)
 	referralHandler := referral.NewReferralHandler(referralService)
+	// Qualification hooks: a referral is only credited once the referred person's role resolves
+	// (stays customer + first delivered order, or promoted to driver/merchant) — see
+	// internal/modules/referral/service.go QualifyReferral and each of these modules' call sites.
+	orderService.SetReferralService(referralService)
+	logisticsService.SetReferralService(referralService)
+	restService.SetReferralService(referralService)
+	adminService.SetReferralService(referralService)
+	authService.SetReferralService(referralService)
 
 	scheduledRepo := scheduled.NewScheduledOrderRepository(db)
 	scheduledService := scheduled.NewScheduledOrderService(scheduledRepo, db)
@@ -268,11 +294,14 @@ func main() {
 	aiLimiter := aicore.NewAIRateLimiter(rdb, cfg.AIRateLimitPerUser)
 
 	aiService := ai.NewAIServiceWithProvider(db, aiProvider, aiCache, aiLimiter)
+	wireAIOrdering(aiService, orderService)
 	aiHandler := ai.NewAIHandler(aiService)
 	platformHandler := platform.NewHandler(db, rdb, aiService)
 	platformHandler.SetNotifHub(notifHub)
 	platformHandler.SetOrderService(orderService)
 	platformHandler.SetLogisticsService(logisticsService)
+	platformHandler.SetReferralService(referralService)
+	platformHandler.SetAuthService(authService)
 
 	// Smart Weather & Time-of-Day Contextual Notification Engine (Phase 2)
 	smartNotifEngine := smartnotif.NewEngine(db, rdb, notifService, zapLog)
@@ -363,12 +392,14 @@ func main() {
 
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
+		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 
 		api.Route("/auth", func(r chi.Router) {
 			authHandler.RegisterRoutes(r, authMiddleware)
+			authSecCtrl.RegisterRoutes(r, authMiddleware)
 			platformHandler.RegisterAuthRoutes(r, authMiddleware)
 		})
 
@@ -384,6 +415,7 @@ func main() {
 		})
 
 		api.Route("/orders", func(r chi.Router) {
+			platformHandler.RegisterPhase3OrderRoutes(r, authMiddleware, optionalAuthMiddleware)
 			orderHandler.RegisterRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
@@ -461,6 +493,7 @@ func main() {
 
 		api.Route("/loyalty", func(r chi.Router) {
 			loyaltyHandler.RegisterRoutes(r, authMiddleware)
+			platformHandler.RegisterPhase3LoyaltyRoutes(r, authMiddleware)
 		})
 
 		api.Route("/referrals", func(r chi.Router) {
@@ -492,6 +525,20 @@ func main() {
 		api.Route("/verticals", func(r chi.Router) {
 			platformHandler.RegisterVerticalsRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
+
+		platformHandler.RegisterPhase2IdentityRoutes(api, authMiddleware)
+		api.Group(func(p chi.Router) {
+			p.Use(authMiddleware)
+			platformHandler.RegisterPhase2DriverRoutes(p)
+		})
+		platformHandler.RegisterPhase3DineInAndReturnRoutes(api, authMiddleware)
+		platformHandler.RegisterPhase4SubscriptionRoutes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase5ReelsLiveRoutes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase5CreatorsAndWetMarketRoutes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase6CorporateAndExperimentRoutes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase7Routes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase8DeveloperRoutes(api, authMiddleware, optionalAuthMiddleware)
+		platformHandler.RegisterPhase8EcosystemRoutes(api, authMiddleware, optionalAuthMiddleware)
 	})
 
 	srv := &http.Server{

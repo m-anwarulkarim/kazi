@@ -364,7 +364,9 @@ type UpdateAdCampaignRequest struct {
 	MerchantID  *uuid.UUID `json:"merchant_id,omitempty"`
 	Name        *string    `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
 	Objective   *string    `json:"objective,omitempty" validate:"omitempty,oneof=awareness traffic conversion"`
-	Status      *string    `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived"`
+	BuyingType  *string    `json:"buying_type,omitempty" validate:"omitempty,oneof=auction fixed"`
+	BudgetType  *string    `json:"budget_type,omitempty" validate:"omitempty,oneof=adset campaign"`
+	Status      *string    `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived completed"`
 	BudgetTotal *int64     `json:"budget_total,omitempty"`
 	BudgetDaily *int64     `json:"budget_daily,omitempty"`
 	StartsAt    *time.Time `json:"starts_at,omitempty"`
@@ -414,6 +416,7 @@ type CreateAdRequest struct {
 	CarouselCards models.JSON `json:"carousel_cards,omitempty"`
 	CTAText       *string     `json:"cta_text,omitempty"`
 	CTALink       *string     `json:"cta_link,omitempty"`
+	StylePreset   *string     `json:"style_preset,omitempty"`
 }
 
 type UpdateAdRequest struct {
@@ -426,4 +429,5 @@ type UpdateAdRequest struct {
 	CarouselCards *models.JSON `json:"carousel_cards,omitempty"`
 	CTAText       *string      `json:"cta_text,omitempty"`
 	CTALink       *string      `json:"cta_link,omitempty"`
+	StylePreset   *string      `json:"style_preset,omitempty"`
 }

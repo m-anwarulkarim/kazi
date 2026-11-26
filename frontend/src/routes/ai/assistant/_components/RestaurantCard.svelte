@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MapPin, Star } from 'lucide-svelte';
   import { createEventDispatcher } from 'svelte';
 
   interface Restaurant {
@@ -29,10 +30,10 @@
         </div>
         <div class="card-meta">
           {#if r.rating}
-            <span class="rating">⭐ {r.rating.toFixed(1)}</span>
+            <span class="rating"><Star class="h-3.5 w-3.5 fill-current" strokeWidth={0} aria-hidden="true" /> {r.rating.toFixed(1)}</span>
           {/if}
           {#if r.distance_km}
-            <span class="distance">📍 {r.distance_km.toFixed(1)} km</span>
+            <span class="distance"><MapPin class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> {r.distance_km.toFixed(1)} km</span>
           {/if}
         </div>
         {#if r.cuisine_tags && r.cuisine_tags.length > 0}

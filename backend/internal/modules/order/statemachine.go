@@ -96,24 +96,24 @@ func validateStatusTransition(actor statusActor, from, to string, hasRider bool)
 func validateStatusTransitionFor(actor statusActor, orderType, from, to string, hasRider bool) error {
 	riderOrder := orderFixRequiresRider(orderType)
 	if from == to {
-		return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("অর্ডার ইতিমধ্যে %s অবস্থায় আছে | Order is already %s", from, from)}
+		return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("Order is already %s", from)}
 	}
 	if from == StatusCancelled || from == StatusRefunded {
-		return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("সম্পন্ন বা বাতিল অর্ডার আর পরিবর্তন করা যায় না (%s) | Order is final (%s) and cannot be changed", from, from)}
+		return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("Order is final (%s) and cannot be changed", from)}
 	}
 	for _, allowed := range orderFixAllowedTargets(actor, orderType, from) {
 		if allowed != to {
 			continue
 		}
 		if riderOrder && needsRider(to) && !hasRider {
-			return &TransitionError{From: from, To: to, Msg: "রাইডার নিয়োগ ছাড়া অর্ডার পিকআপ বা ডেলিভারি করা যায় না | Order cannot be picked up or delivered without an assigned rider"}
+			return &TransitionError{From: from, To: to, Msg: "Order cannot be picked up or delivered without an assigned rider"}
 		}
 		return nil
 	}
 	if actor == actorDriver && (to == StatusPickedUp || to == StatusDelivered) {
-		return &TransitionError{From: from, To: to, Msg: "পিকআপে হ্যান্ডওভার পিন এবং ডেলিভারিতে কাস্টমার ওটিপি লাগবে, রাইডার অ্যাপের পিকআপ/ডেলিভারি অপশন ব্যবহার করুন | Pickup needs the handover PIN and delivery needs the customer OTP, use the rider app pickup/delivery action"}
+		return &TransitionError{From: from, To: to, Msg: "Pickup needs the handover PIN and delivery needs the customer OTP, use the rider app pickup/delivery action"}
 	}
-	return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("%s এই অর্ডারকে %s থেকে %s এ নিতে পারে না | A %s cannot move this order from %s to %s", actorNames[actor], from, to, actorNames[actor], from, to)}
+	return &TransitionError{From: from, To: to, Msg: fmt.Sprintf("A %s cannot move this order from %s to %s", actorNames[actor], from, to)}
 }
 
 // isTerminalTransitionBlocked is the DB-level guard (applied under a row lock) that stops any

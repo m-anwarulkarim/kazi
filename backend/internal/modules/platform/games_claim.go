@@ -17,11 +17,11 @@ type gamePrize struct {
 }
 
 var gamePrizes = []gamePrize{
-	{"৫০ লয়্যালটি পয়েন্ট জিতেছেন! | You won 50 loyalty points!", 50},
-	{"১০০ লয়্যালটি পয়েন্ট বোনাস! | 100 bonus loyalty points!", 100},
-	{"৩০ লয়্যালটি পয়েন্ট জিতেছেন! | You won 30 loyalty points!", 30},
-	{"২৫ লয়্যালটি পয়েন্ট জিতেছেন! | You won 25 loyalty points!", 25},
-	{"১৫০ সুপার বোনাস পয়েন্ট! | 150 super bonus points!", 150},
+	{"You won 50 loyalty points!", 50},
+	{"100 bonus loyalty points!", 100},
+	{"You won 30 loyalty points!", 30},
+	{"You won 25 loyalty points!", 25},
+	{"150 super bonus points!", 150},
 }
 
 var allowedGameTypes = map[string]bool{"spin_wheel": true, "daily_streak": true, "mystery_box": true}
@@ -93,11 +93,11 @@ func (h *Handler) ClaimGameReward(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "পুরস্কার দেওয়া যায়নি, আবার চেষ্টা করুন | Could not grant the reward, please try again")
+		response.Error(w, http.StatusInternalServerError, "Could not grant the reward, please try again")
 		return
 	}
 	if alreadyClaimed {
-		response.Error(w, http.StatusTooManyRequests, "আজকের পুরস্কার নেওয়া হয়ে গেছে, কাল আবার আসুন | You already claimed today's reward, come back tomorrow")
+		response.Error(w, http.StatusTooManyRequests, "You already claimed today's reward, come back tomorrow")
 		return
 	}
 

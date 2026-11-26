@@ -33,6 +33,14 @@ func debitWalletForOrder(tx *gorm.DB, o *models.Order) error {
 		}
 		return err
 	}
+	// Never mix currencies: a GBP order cannot be paid from a BDT wallet (or the reverse).
+	var walletCur string
+	if err := tx.Raw(`SELECT COALESCE(currency, 'BDT') FROM wallets WHERE id = ?`, w.ID).Scan(&walletCur).Error; err != nil {
+		return err
+	}
+	if orderCur := strings.ToUpper(strings.TrimSpace(o.Currency)); orderCur != "" && !strings.EqualFold(walletCur, orderCur) {
+		return ErrWalletCurrency
+	}
 	if w.Balance < o.TotalAmount {
 		return &InsufficientWalletError{Needed: o.TotalAmount, Balance: w.Balance}
 	}

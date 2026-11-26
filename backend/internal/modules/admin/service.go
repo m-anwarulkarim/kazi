@@ -20,6 +20,7 @@ type AdminService interface {
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
 	UpdateOrderStatus(ctx context.Context, id uuid.UUID, req *UpdateOrderStatusRequest) error
 	SetOrderStatusService(svc OrderStatusService)
+	SetReferralService(svc ReferralQualifier)
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error
 	BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error)
@@ -72,10 +73,11 @@ type AdminService interface {
 	DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error
 	GetCustomers(ctx context.Context) ([]models.User, error)
 
-	GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error)
+	GetActivities(ctx context.Context, q ActivityQuery) (*ActivityResponse, error)
 	CreateActivity(ctx context.Context, act *ActivityLog) error
 	GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error)
 	GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error)
+	GetVisitorEvents(ctx context.Context, q VisitorLogQuery) (*VisitorLogsPage, error)
 	RecordVisitorEvent(ctx context.Context, log *VisitorLog) error
 	GetBotMetrics(ctx context.Context, rangeFilter string) (*BotMetricsResponse, error)
 	GetBotLogs(ctx context.Context, limit int, botType, rangeFilter, search string) ([]BotActivityLog, error)
@@ -169,9 +171,19 @@ type adminService struct {
 	repo     AdminRepository
 	rdb      *redis.Client
 	orderSvc OrderStatusService
+	referral ReferralQualifier
+}
+
+// ReferralQualifier is the minimal surface adminService needs from the referral module (resolve a
+// pending referral once a merchant application is approved via this admin-side review flow) — kept
+// narrow so admin doesn't depend on the full referral.ReferralService.
+type ReferralQualifier interface {
+	QualifyReferral(ctx context.Context, refereeUserID uuid.UUID, resolvedRole string) error
 }
 
 func (s *adminService) SetOrderStatusService(svc OrderStatusService) { s.orderSvc = svc }
+
+func (s *adminService) SetReferralService(svc ReferralQualifier) { s.referral = svc }
 
 func NewAdminService(repo AdminRepository, rdb *redis.Client) AdminService {
 	return &adminService{repo: repo, rdb: rdb}
@@ -805,7 +817,7 @@ func (s *adminService) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*
 func (s *adminService) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	if status != "online" && status != "offline" && status != "busy" {
-		return nil, errors.New("status must be online, offline or busy | স্ট্যাটাস অবশ্যই online, offline বা busy হতে হবে")
+		return nil, errors.New("status must be online, offline or busy")
 	}
 	return s.repo.UpdateDriverStatus(ctx, driverID, status)
 }
@@ -834,8 +846,8 @@ func (s *adminService) GetCustomers(ctx context.Context) ([]models.User, error) 
 	return s.repo.GetCustomers(ctx)
 }
 
-func (s *adminService) GetActivities(ctx context.Context, rangeFilter, scope string, userID uuid.UUID, search string, page, limit int) (*ActivityResponse, error) {
-	return s.repo.GetActivities(ctx, rangeFilter, scope, userID, search, page, limit)
+func (s *adminService) GetActivities(ctx context.Context, q ActivityQuery) (*ActivityResponse, error) {
+	return s.repo.GetActivities(ctx, q)
 }
 
 func (s *adminService) CreateActivity(ctx context.Context, act *ActivityLog) error {
@@ -844,6 +856,10 @@ func (s *adminService) CreateActivity(ctx context.Context, act *ActivityLog) err
 
 func (s *adminService) GetVisitorStats(ctx context.Context, rangeFilter string) (*VisitorStatsResponse, error) {
 	return s.repo.GetVisitorStats(ctx, rangeFilter)
+}
+
+func (s *adminService) GetVisitorEvents(ctx context.Context, q VisitorLogQuery) (*VisitorLogsPage, error) {
+	return s.repo.GetVisitorEvents(ctx, q)
 }
 
 func (s *adminService) GetVisitorLogs(ctx context.Context, limit int, search, rangeFilter string) ([]VisitorLog, error) {

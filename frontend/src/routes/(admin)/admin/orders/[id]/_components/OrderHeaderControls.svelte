@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft, Clock, Printer, Receipt, XCircle } from "lucide-svelte";
+  import { ArrowLeft, Clock, Printer, Receipt, XCircle, FileText } from "lucide-svelte";
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -64,6 +64,9 @@
 						{order?.order_number || t('ord_detail_loading')}
 					</h1>
 					{#if order}
+						<span class="text-xs font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
+							{(order as any).invoice_number || `INV-KZ-${order.order_number}`}
+						</span>
 						<span
 							class="inline-block px-3 py-0.5 rounded-full text-xs font-semibold border {getStatusBadgeClass(order.status)}"
 						>
@@ -185,6 +188,15 @@
 					<Receipt class="w-3.5 h-3.5 mr-1.5" />
 					<span>{t('ord_detail_btn_receipt')}</span>
 				</Button>
+				<a href={`/orders/${order.id}/invoice`} target="_blank" rel="noopener noreferrer">
+					<Button
+						variant="outline"
+						class="border-blue-200 text-blue-700 hover:bg-blue-50 rounded-xl text-xs h-9 px-3"
+					>
+						<FileText class="w-3.5 h-3.5 mr-1.5" />
+						<span>{i18n.isBangla ? 'ভ্যাট চালান / ইনভয়েস' : 'VAT Invoice'}</span>
+					</Button>
+				</a>
 			</div>
 		{/if}
 	</div>

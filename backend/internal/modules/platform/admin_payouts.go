@@ -45,8 +45,8 @@ var merchantPayoutSpec = payoutSpec{
 	valid:     map[string]bool{"pending": true, "processing": true, "completed": true, "failed": true, "rejected": true},
 	validHint: "pending, processing, completed, failed, rejected",
 	auditName: "update_settlement", auditType: "merchant_payout",
-	notifType: "payout_update", notifTitle: "সেটেলমেন্ট স্ট্যাটাস আপডেট | Settlement status update",
-	refType: "merchant_payout", walletDesc: "মার্চেন্ট সেটেলমেন্ট থেকে কাজী ওয়ালেটে পেআউট | Merchant settlement paid to KAZI Wallet",
+	notifType: "payout_update", notifTitle: "Settlement status update",
+	refType: "merchant_payout", walletDesc: "Merchant settlement paid to KAZI Wallet",
 	label: "Settlement",
 }
 
@@ -56,8 +56,8 @@ var driverCashoutSpec = payoutSpec{
 	valid:     map[string]bool{"pending": true, "processing": true, "completed": true, "failed": true, "cancelled": true},
 	validHint: "pending, processing, completed, failed, cancelled",
 	auditName: "update_driver_cashout", auditType: "driver_cashout",
-	notifType: "cashout_update", notifTitle: "ক্যাশআউট স্ট্যাটাস আপডেট | Cashout status update",
-	refType: "driver_cashout", walletDesc: "রাইডার আয় থেকে কাজী ওয়ালেটে পেআউট | Rider earnings paid to KAZI Wallet",
+	notifType: "cashout_update", notifTitle: "Cashout status update",
+	refType: "driver_cashout", walletDesc: "Rider earnings paid to KAZI Wallet",
 	label: "Driver cashout",
 }
 
@@ -156,7 +156,7 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 		}
 		switch info.Status {
 		case "completed", "failed", "cancelled", "rejected":
-			return &payoutHTTPError{http.StatusBadRequest, "এই অনুরোধটি ইতিমধ্যে চূড়ান্ত হয়েছে — আর পরিবর্তন করা যাবে না | This request is already final and cannot be changed"}
+			return &payoutHTTPError{http.StatusBadRequest, "This request is already final and cannot be changed"}
 		}
 
 		now := time.Now().UTC()
@@ -197,13 +197,13 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 
 		case status == "pending":
 			if info.Status == finance.StatusAwaitingSecond {
-				return &payoutHTTPError{http.StatusConflict, "দ্বিতীয় অনুমোদনের অপেক্ষায় থাকা অনুরোধ pending করা যাবে না | A payout awaiting its second approval cannot be set back to pending"}
+				return &payoutHTTPError{http.StatusConflict, "A payout awaiting its second approval cannot be set back to pending"}
 			}
 			return update("pending")
 
 		default: // processing | completed => an approval
 			if info.OwnerStatus == "suspended" || (sp.kind == finance.KindMerchant && info.OwnerStatus == "closed") {
-				return &payoutHTTPError{http.StatusConflict, "স্থগিত অ্যাকাউন্টে পেআউট করা যাবে না | Payouts are blocked for a suspended account"}
+				return &payoutHTTPError{http.StatusConflict, "Payouts are blocked for a suspended account"}
 			}
 			state, err := finance.RecordApproval(r.Context(), tx, sp.kind, id, adminID, info.Amount, cfg)
 			if err != nil {
@@ -265,10 +265,10 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 	if info.UserID != uuid.Nil && !outcome.AwaitingSecondApproval {
 		body := fmt.Sprintf("আপনার ৳%.2f অনুরোধের স্ট্যাটাস '%s' হয়েছে। | Your ৳%.2f request is now '%s'.", float64(info.Amount)/100.0, outcome.Status, float64(info.Amount)/100.0, outcome.Status)
 		if ref != "" {
-			body += fmt.Sprintf(" রেফারেন্স | Ref: %s", ref)
+			body += fmt.Sprintf("Ref: %s", ref)
 		}
 		if isReject && failReason != "" {
-			body += fmt.Sprintf(" কারণ | Reason: %s", failReason)
+			body += fmt.Sprintf("Reason: %s", failReason)
 		}
 		h.sendDispatchNotification(r.Context(), info.UserID, sp.notifType, sp.notifTitle, body, map[string]interface{}{
 			"payout_id":      id.String(),
@@ -295,7 +295,7 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 
 	msg := sp.label + " status updated"
 	if outcome.AwaitingSecondApproval {
-		msg = "প্রথম অনুমোদন হয়েছে, দ্বিতীয় অ্যাডমিনের অনুমোদন প্রয়োজন | First approval recorded; a second admin must approve"
+		msg = "First approval recorded; a second admin must approve"
 	}
 	response.Success(w, http.StatusOK, msg, outcome)
 }

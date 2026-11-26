@@ -10,6 +10,7 @@ import { ApiError } from '$lib/api';
 import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 
 export const DHAKA_TZ = 'Asia/Dhaka';
+export const getActiveTimezone = () => i18n.timezone;
 
 /** Inline bilingual picker: `t('accept_job')`. Reactive because it reads `i18n.isBangla`. */
 export function tr(en: string, bn: string): string {

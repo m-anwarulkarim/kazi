@@ -64,13 +64,14 @@ func SettleDeliveredOrder(ctx context.Context, tx *gorm.DB, orderID uuid.UUID) (
 			TipAmount     int64      `gorm:"column:tip_amount"`
 			TotalAmount   int64      `gorm:"column:total_amount"`
 			PaymentMethod *string    `gorm:"column:payment_method"`
+			Currency      string     `gorm:"column:currency"`
 		}
 		q := t.Raw(`
 			SELECT id, merchant_id, driver_id, order_number, status,
 			       COALESCE(subtotal,0) AS subtotal, COALESCE(delivery_fee,0) AS delivery_fee,
 			       COALESCE(service_fee,0) AS service_fee, COALESCE(tax_amount,0) AS tax_amount,
 			       COALESCE(discount_amount,0) AS discount_amount, COALESCE(tip_amount,0) AS tip_amount,
-			       total_amount, payment_method
+			       total_amount, payment_method, COALESCE(NULLIF(currency,''), 'BDT') AS currency
 			FROM orders WHERE id = ? LIMIT 1`, orderID).Scan(&o)
 		if q.Error != nil {
 			return q.Error
@@ -138,12 +139,12 @@ func SettleDeliveredOrder(ctx context.Context, tx *gorm.DB, orderID uuid.UUID) (
 		// Legacy mirror: rider earnings + running total.
 		if o.DriverID != nil {
 			period := bstPeriodDate(eventTime(ctx))
-			earned, err := creditDriverEarning(t, *o.DriverID, orderID, "delivery", sp.RiderDeliveryPay,
+			earned, err := creditDriverEarning(t, *o.DriverID, orderID, "delivery", sp.RiderDeliveryPay, o.Currency,
 				fmt.Sprintf("Delivery completed — #%s", o.OrderNumber), period)
 			if err != nil {
 				return err
 			}
-			tip, err := creditDriverEarning(t, *o.DriverID, orderID, "tip", sp.RiderTip,
+			tip, err := creditDriverEarning(t, *o.DriverID, orderID, "tip", sp.RiderTip, o.Currency,
 				fmt.Sprintf("Customer tip — #%s", o.OrderNumber), period)
 			if err != nil {
 				return err
@@ -183,9 +184,10 @@ func SettleCompletedRide(ctx context.Context, tx *gorm.DB, rideID uuid.UUID) (*R
 			TotalFare     int64      `gorm:"column:total_fare"`
 			PaymentMethod *string    `gorm:"column:payment_method"`
 			VehicleType   string     `gorm:"column:vehicle_type"`
+			Currency      string     `gorm:"column:currency"`
 		}
 		q := t.Raw(`SELECT id, driver_id, status, COALESCE(total_fare,0) AS total_fare, payment_method,
-		                   COALESCE(vehicle_type,'') AS vehicle_type
+		                   COALESCE(vehicle_type,'') AS vehicle_type, COALESCE(NULLIF(currency,''), 'BDT') AS currency
 		            FROM ride_trips WHERE id = ? LIMIT 1`, rideID).Scan(&r)
 		if q.Error != nil {
 			return q.Error
@@ -227,7 +229,7 @@ func SettleCompletedRide(ctx context.Context, tx *gorm.DB, rideID uuid.UUID) (*R
 		res.Commission = sp.Commission
 
 		desc := fmt.Sprintf("KAZI Ride Trip (%s)", strings.ToUpper(r.VehicleType))
-		earned, err := creditDriverEarning(t, *r.DriverID, rideID, "delivery", sp.RiderPay, desc, bstPeriodDate(eventTime(ctx)))
+		earned, err := creditDriverEarning(t, *r.DriverID, rideID, "delivery", sp.RiderPay, r.Currency, desc, bstPeriodDate(eventTime(ctx)))
 		if err != nil {
 			return err
 		}
@@ -248,9 +250,12 @@ func SettleCompletedRide(ctx context.Context, tx *gorm.DB, rideID uuid.UUID) (*R
 
 // creditDriverEarning writes the legacy earning row and bumps drivers.total_earnings once per
 // (driver, reference, type). Returns the amount credited (0 if skipped).
-func creditDriverEarning(t *gorm.DB, driverID, refID uuid.UUID, typ string, amount int64, desc string, period time.Time) (int64, error) {
+func creditDriverEarning(t *gorm.DB, driverID, refID uuid.UUID, typ string, amount int64, currency, desc string, period time.Time) (int64, error) {
 	if amount <= 0 {
 		return 0, nil
+	}
+	if strings.TrimSpace(currency) == "" {
+		currency = "BDT"
 	}
 	var existing int64
 	if err := t.Raw(`SELECT COUNT(*) FROM driver_earnings WHERE driver_id = ? AND order_id = ? AND type = ?`, driverID, refID, typ).Scan(&existing).Error; err != nil {
@@ -261,8 +266,8 @@ func creditDriverEarning(t *gorm.DB, driverID, refID uuid.UUID, typ string, amou
 	}
 	if err := t.Exec(`
 		INSERT INTO driver_earnings (id, driver_id, order_id, type, amount, currency, description, period_date, created_at)
-		VALUES (gen_random_uuid(), ?, ?, ?, ?, 'BDT', ?, ?, now())`,
-		driverID, refID, typ, amount, desc, period).Error; err != nil {
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, now())`,
+		driverID, refID, typ, amount, strings.ToUpper(currency), desc, period).Error; err != nil {
 		return 0, err
 	}
 	if err := t.Exec(`UPDATE drivers SET total_earnings = total_earnings + ?, updated_at = now() WHERE id = ?`, amount, driverID).Error; err != nil {
@@ -431,10 +436,15 @@ func sumLines(rows []journalLineRow, account Account, dir string) (int64, *uuid.
 func reverseLegacyDriver(t *gorm.DB, rows []journalLineRow, refID uuid.UUID, desc string) error {
 	pay, driver := sumLines(rows, AccRiderPayable, DirCredit)
 	if pay > 0 && driver != nil {
+		var cur string
+		_ = t.Raw(`SELECT COALESCE(NULLIF(currency,''), 'BDT') FROM driver_earnings WHERE driver_id = ? AND order_id = ? LIMIT 1`, *driver, refID).Scan(&cur).Error
+		if strings.TrimSpace(cur) == "" {
+			cur = "BDT"
+		}
 		if err := t.Exec(`
 			INSERT INTO driver_earnings (id, driver_id, order_id, type, amount, currency, description, period_date, created_at)
-			VALUES (gen_random_uuid(), ?, ?, 'adjustment', ?, 'BDT', ?, ?, now())`,
-			*driver, refID, -pay, desc, bstPeriodDate(time.Now())).Error; err != nil {
+			VALUES (gen_random_uuid(), ?, ?, 'adjustment', ?, ?, ?, ?, now())`,
+			*driver, refID, -pay, strings.ToUpper(cur), desc, bstPeriodDate(time.Now())).Error; err != nil {
 			return err
 		}
 		if err := t.Exec(`UPDATE drivers SET total_earnings = total_earnings - ?, updated_at = now() WHERE id = ?`, pay, *driver).Error; err != nil {

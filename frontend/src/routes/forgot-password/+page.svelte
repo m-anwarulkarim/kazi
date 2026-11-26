@@ -5,6 +5,9 @@
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import LanguageSwitcher from '$lib/components/layout/language-switcher.svelte';
+	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { normalizeBdPhone, normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import { Phone, Lock, KeyRound, Eye, EyeOff, ArrowLeft, CheckCircle2, Loader2, Flame } from 'lucide-svelte';
 
 	let step = $state<'phone' | 'reset' | 'done'>('phone');
@@ -15,16 +18,19 @@
 	let showPass = $state(false);
 	let loading = $state(false);
 
+	let normalizedResetPhone = $state('');
+
 	async function handleSendOtp() {
-		const cleaned = phone.trim();
-		if (!cleaned || cleaned.length < 11) {
-			toast.error(t('enter_a_valid_11digit_phone_number'));
+		const cleaned = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone) ?? normalizeBdPhone(phone);
+		if (!cleaned) {
+			toast.error(t('enter_a_valid_mobile_number_for_your_country'));
 			return;
 		}
 		loading = true;
 		try {
 			const res = await api.post('/auth/otp/send', { phone: cleaned });
 			if (res.success) {
+				normalizedResetPhone = cleaned;
 				toast.success(t('6digit_otp_code_sent_to_your_phone'));
 				step = 'reset';
 			} else {
@@ -53,7 +59,7 @@
 		loading = true;
 		try {
 			const res = await api.post('/auth/reset-password', {
-				phone: phone.trim(),
+				phone: normalizedResetPhone || phone.trim(),
 				code: code.trim(),
 				new_password: newPassword
 			});
@@ -106,16 +112,19 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<label for="fp-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-						{t('phone')}
-					</label>
+					<div class="flex items-center justify-between gap-2">
+						<label for="fp-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							{t('phone')}
+						</label>
+						<CountrySwitcher class="scale-90" />
+					</div>
 					<div class="relative">
 						<Phone class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 						<input
 							id="fp-phone"
 							bind:value={phone}
 							type="tel"
-							placeholder={t('01xxxxxxxxx_or_8801xxxxxxxxx')}
+							placeholder={country.current.config.phone_example ?? t('01xxxxxxxxx_or_8801xxxxxxxxx')}
 							onkeydown={(e) => e.key === 'Enter' && handleSendOtp()}
 							class="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-violet-500"
 						/>

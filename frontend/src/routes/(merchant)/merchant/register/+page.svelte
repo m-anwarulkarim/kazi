@@ -5,11 +5,14 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { api } from "$lib/api";
   import { toast } from "svelte-sonner";
+  import { getPendingReferral, clearPendingReferral } from "$lib/utils/referral";
   import { Button } from "$lib/components/ui/button/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
-  import { normalizePhone, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
+  import CountrySwitcher from "$lib/components/shared/country-switcher.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { normalizePhone, normalizePhoneForCountry, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { userLocation } from "$lib/stores/location.svelte";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
   import {
@@ -80,7 +83,7 @@
 
   const CATEGORIES = [
     { id: "restaurant", labelBn: "রেস্তোরাঁ ও ক্যাফে", labelEn: "Restaurant & Cafe", icon: UtensilsCrossed, descBn: "খাবার ও ফাস্টফুড", descEn: "Dine-in & takeaways" },
-    { id: "grocery", labelBn: "গ্রোসারি ও সুপারশপ", labelEn: "Grocery & Mart", icon: ShoppingBag, descBn: "মুদি ও নিত্যপ্রয়োজনীয়", descEn: "Groceries & FMCG" },
+    { id: "grocery", labelBn: "গ্রোসারি ও সুপারশপ", labelEn: "Grocery & Mart", icon: ShoppingBag, descBn: "মুদি ও নিত্যপ্রয়োজনীয়", descEn: "Groceries & FMCG" },
     { id: "cloud_kitchen", labelBn: "ক্লাউড কিচেন", labelEn: "Cloud Kitchen", icon: CookingPot, descBn: "হোমমেড ও ডেলিভারি অনলি", descEn: "Delivery-only food" },
     { id: "pharmacy", labelBn: "ফার্মেসি", labelEn: "Pharmacy", icon: Pill, descBn: "ওষুধ ও হেলথকেয়ার", descEn: "Medicine & Health" }
   ];
@@ -88,7 +91,7 @@
   const DEFAULT_CITIES = [
     { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
     { id: "Domar", nameBn: "ডোমার", nameEn: "Domar" },
-    { id: "Saidpur", nameBn: "সৈয়দপুর", nameEn: "Saidpur" },
+    { id: "Saidpur", nameBn: "সৈয়দপুর", nameEn: "Saidpur" },
     { id: "Rangpur", nameBn: "রংপুর", nameEn: "Rangpur" },
     { id: "Dinajpur", nameBn: "দিনাজপুর", nameEn: "Dinajpur" },
     { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
@@ -97,21 +100,25 @@
     { id: "Rajshahi", nameBn: "রাজশাহী", nameEn: "Rajshahi" },
     { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" },
     { id: "Barishal", nameBn: "বরিশাল", nameEn: "Barishal" },
-    { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "Mymensingh" },
-    { id: "Bogura", nameBn: "বগুড়া", nameEn: "Bogura" },
+    { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "Mymensingh" },
+    { id: "Bogura", nameBn: "বগুড়া", nameEn: "Bogura" },
     { id: "Cumilla", nameBn: "কুমিল্লা", nameEn: "Cumilla" },
     { id: "Cox's Bazar", nameBn: "কক্সবাজার", nameEn: "Cox's Bazar" },
     { id: "Gazipur", nameBn: "গাজীপুর", nameEn: "Gazipur" },
-    { id: "Narayanganj", nameBn: "নারায়ণগঞ্জ", nameEn: "Narayanganj" },
+    { id: "Narayanganj", nameBn: "নারায়ণগঞ্জ", nameEn: "Narayanganj" },
     { id: "Jessore", nameBn: "যশোর", nameEn: "Jessore" },
-    { id: "Kushtia", nameBn: "কুষ্টিয়া", nameEn: "Kushtia" },
-    { id: "Panchagarh", nameBn: "পঞ্চগড়", nameEn: "Panchagarh" },
+    { id: "Kushtia", nameBn: "কুষ্টিয়া", nameEn: "Kushtia" },
+    { id: "Panchagarh", nameBn: "পঞ্চগড়", nameEn: "Panchagarh" },
     { id: "Thakurgaon", nameBn: "ঠাকুরগাঁও", nameEn: "Thakurgaon" },
     { id: "London", nameBn: "লন্ডন", nameEn: "London" },
+    { id: "Manchester", nameBn: "ম্যানচেস্টার", nameEn: "Manchester" },
+    { id: "Birmingham", nameBn: "বার্মিংহাম", nameEn: "Birmingham" },
+    { id: "Leeds", nameBn: "লিডস", nameEn: "Leeds" },
+    { id: "Edinburgh", nameBn: "এডিনবরা", nameEn: "Edinburgh" },
     { id: "Dubai", nameBn: "দুবাই", nameEn: "Dubai" },
     { id: "New York", nameBn: "নিউ ইয়র্ক", nameEn: "New York" },
     { id: "Toronto", nameBn: "টরন্টো", nameEn: "Toronto" },
-    { id: "Kuala Lumpur", nameBn: "কুয়ালালামপুর", nameEn: "Kuala Lumpur" },
+    { id: "Kuala Lumpur", nameBn: "কুয়ালালামপুর", nameEn: "Kuala Lumpur" },
     { id: "Riyadh", nameBn: "রিয়াদ", nameEn: "Riyadh" }
   ];
 
@@ -140,6 +147,10 @@
     Panchagarh: { lat: 26.3354, lng: 88.5517 },
     Thakurgaon: { lat: 26.0337, lng: 88.4617 },
     London: { lat: 51.5074, lng: -0.1278 },
+    Manchester: { lat: 53.4808, lng: -2.2426 },
+    Birmingham: { lat: 52.4862, lng: -1.8904 },
+    Leeds: { lat: 53.8008, lng: -1.5491 },
+    Edinburgh: { lat: 55.9533, lng: -3.1883 },
     Dubai: { lat: 25.2048, lng: 55.2708 },
     "New York": { lat: 40.7128, lng: -74.0060 },
     Toronto: { lat: 43.6532, lng: -79.3832 },
@@ -154,7 +165,7 @@
     if (text.includes("domar") || text.includes("ডোমার")) {
       return { lat: 26.1044, lng: 88.8354 }; // Domar, Nilphamari
     }
-    if (text.includes("saidpur") || text.includes("সৈয়দপুর") || text.includes("সৈয়দপুর")) {
+    if (text.includes("saidpur") || text.includes("সৈয়দপুর") || text.includes("সৈয়দপুর")) {
       return { lat: 25.7787, lng: 88.8974 }; // Saidpur, Nilphamari
     }
     if (text.includes("jaldhaka") || text.includes("জলঢাকা")) {
@@ -178,19 +189,19 @@
     if (text.includes("dinajpur") || text.includes("দিনাজপুর")) {
       return { lat: 25.6279, lng: 88.6332 };
     }
-    if (text.includes("panchagarh") || text.includes("পঞ্চগড়")) {
+    if (text.includes("panchagarh") || text.includes("পঞ্চগড়")) {
       return { lat: 26.3354, lng: 88.5517 };
     }
     if (text.includes("thakurgaon") || text.includes("ঠাকুরগাঁও")) {
       return { lat: 26.0337, lng: 88.4617 };
     }
-    if (text.includes("bogura") || text.includes("বগুড়া") || text.includes("bogra")) {
+    if (text.includes("bogura") || text.includes("বগুড়া") || text.includes("bogra")) {
       return { lat: 24.8465, lng: 89.3777 };
     }
     if (text.includes("barishal") || text.includes("বরিশাল")) {
       return { lat: 22.7010, lng: 90.3535 };
     }
-    if (text.includes("mymensingh") || text.includes("ময়মনসিংহ")) {
+    if (text.includes("mymensingh") || text.includes("ময়মনসিংহ")) {
       return { lat: 24.7471, lng: 90.4203 };
     }
     if (text.includes("cumilla") || text.includes("comilla") || text.includes("কুমিল্লা")) {
@@ -238,7 +249,7 @@
         lower.includes("নীলফামারী") ||
         lower.includes("saidpur") ||
         lower.includes("সৈয়দপুর") ||
-        lower.includes("সৈয়দপুর") ||
+        lower.includes("সৈয়দপুর") ||
         lower.includes("jaldhaka") ||
         lower.includes("জলঢাকা")
       ) {
@@ -277,9 +288,7 @@
         }
         detectingLocation = false;
         toast.success(
-          isBn
-            ? `লাইভ জিপিএস স্থানাঙ্ক সফলভাবে লক করা হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-            : `GPS coordinates locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+          t('p4_gps_coordinates_locked_p0_p1', { p0: lat.toFixed(4), p1: lng.toFixed(4) })
         );
       },
       (err) => {
@@ -335,7 +344,7 @@
     e.preventDefault();
     clearErrors();
 
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone);
     if (!businessName.trim() || businessName.trim().length < 2) {
       errors.businessName = t('enter_store_or_business_name');
     }
@@ -374,10 +383,12 @@
 
       const createOnboardingDraft = async () => {
         try {
+          const storePhone = normalizedPhone ?? phone.trim();
           await api.post("/restaurants/onboarding", {
             business_name: businessName.trim(),
             business_type: businessType,
-            store_phone: normalizedPhone,
+            country_code: country.code,
+            store_phone: storePhone,
             full_address: `${address.trim()}, ${city}`,
             latitude: coords.lat,
             longitude: coords.lng
@@ -398,14 +409,18 @@
       }
 
       // Case 2: Visitor not logged in -> Register new user
-      const regPayload: { full_name: string; phone: string; password: string; email?: string } = {
+      const regPayload: { full_name: string; phone: string; password: string; country_code?: string; email?: string; referral_code?: string } = {
         full_name: ownerName.trim(),
         phone: normalizedPhone!,
+        country_code: country.code,
         password
       };
       if (email.trim()) regPayload.email = email.trim();
+      const pendingRef = getPendingReferral();
+      if (pendingRef) regPayload.referral_code = pendingRef.code;
 
       const regResult = await auth.register(regPayload);
+      if (regResult.success && pendingRef) clearPendingReferral();
       if (!regResult.success) {
         // If phone already registered, try signing in with the provided password
         if (regResult.code === "phone_taken" || (regResult.error && regResult.error.includes("নিবন্ধিত"))) {
@@ -540,7 +555,7 @@
             <div class="space-y-1">
               <div class="font-bold text-amber-300 flex items-center gap-1.5">
                 <CheckCircle2 class="w-4 h-4 text-emerald-400" />
-                <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
+                <span>{t('p4_logged_in_as_p2', { p0: auth.user?.full_name || 'ইউজার', p1: auth.user?.phone || '', p2: auth.user?.full_name || 'User' })}</span>
               </div>
               <p class="text-slate-300 text-[11px] leading-relaxed">
                 {t('you_can_proceed_directly_to_onboarding_or_fill_in')}
@@ -633,10 +648,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <!-- Mobile Phone -->
           <div class="space-y-1.5">
-            <label for="reg-merchant-phone" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>{t('contact_phone')}</span>
-              <span class="text-rose-400 text-xs">*</span>
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="reg-merchant-phone" class="text-xs font-bold text-slate-300 flex items-center gap-1">
+                <span>{t('contact_phone')}</span>
+                <span class="text-rose-400 text-xs">*</span>
+              </label>
+              <CountrySwitcher class="scale-90" />
+            </div>
             <div class="relative">
               <Phone class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -644,7 +662,7 @@
                 bind:value={phone}
                 oninput={clearErrors}
                 type="tel"
-                placeholder="01XXXXXXXXX"
+                placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
                 class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
               />
             </div>

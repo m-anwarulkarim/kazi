@@ -85,11 +85,11 @@ func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID
 	}
 	riders := h.notifier.NearbyDriverUsers(ctx, o.MLat, o.MLng, 8, uuid.Nil)
 	if len(riders) > 0 {
-		body := fmt.Sprintf("New delivery job: order #%s is being prepared | নতুন ডেলিভারি জব: অর্ডার #%s তৈরি হচ্ছে", o.Number, o.Number)
+		body := fmt.Sprintf("New delivery job: order #%s is being prepared", o.Number, o.Number)
 		if o.Status == "ready" {
-			body = fmt.Sprintf("New delivery job: order #%s is ready for pickup | নতুন ডেলিভারি জব: অর্ডার #%s পিকআপের জন্য প্রস্তুত", o.Number, o.Number)
+			body = fmt.Sprintf("New delivery job: order #%s is ready for pickup", o.Number, o.Number)
 		}
-		h.notifier.NotifyMany(ctx, riders, "delivery_available", "নতুন ডেলিভারি জব! | New Delivery Job!",
+		h.notifier.NotifyMany(ctx, riders, "delivery_available", "New Delivery Job!",
 			body,
 			map[string]interface{}{"entity_type": "order", "entity_id": orderID, "link_url": "/rider"})
 		return
@@ -98,10 +98,10 @@ func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID
 	// Offline rider fallback when no online riders are in range
 	offlineRiders := h.notifier.NearbyOfflineDriverUsers(ctx, o.MLat, o.MLng, 5, uuid.Nil)
 	if len(offlineRiders) > 0 {
-		fallbackTitle := "কাছেই নতুন ডেলিভারি সুযোগ! | New Delivery Opportunity Nearby!"
-		fallbackBody := fmt.Sprintf("অর্ডার #%s প্রস্তুত বা তৈরি হচ্ছে। এখনই অনলাইনে গিয়ে অর্ডারটি গ্রহণ করুন! | Order #%s is available nearby. Go online now to accept!", o.Number, o.Number)
+		fallbackTitle := "New Delivery Opportunity Nearby!"
+		fallbackBody := fmt.Sprintf("Order #%s is available nearby. Go online now to accept!", o.Number, o.Number)
 		if o.Status == "ready" {
-			fallbackBody = fmt.Sprintf("অর্ডার #%s পিকআপের জন্য প্রস্তুত। এখনই অনলাইনে গিয়ে অর্ডারটি গ্রহণ করুন! | Order #%s is ready for pickup. Go online now to accept!", o.Number, o.Number)
+			fallbackBody = fmt.Sprintf("Order #%s is ready for pickup. Go online now to accept!", o.Number, o.Number)
 		}
 		h.notifier.NotifyMany(ctx, offlineRiders, "job_opportunity", fallbackTitle,
 			fallbackBody,
@@ -132,18 +132,18 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 	}
 
 	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID}
-	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "অর্ডার গৃহীত! | Order Received!",
-		"আপনার অর্ডার পাঠানো হয়েছে। কনফার্মেশনের অপেক্ষায় আছি। | Your order has been placed. Waiting for merchant confirmation.", data)
+	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "Order Received!",
+		"Your order has been placed. Waiting for merchant confirmation.", data)
 
 	// Merchant notifications must go to the merchant's owner/staff USER ids — the
 	// merchant id itself is not a user id and violates notifications.user_id's FK.
 	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, uuidParse(payload.MerchantID)),
-		"ORDER", "নতুন অর্ডার! | New Order!", "নতুন অর্ডার এসেছে। | A new order arrived. Please confirm quickly.", data)
+		"ORDER", "New Order!", "A new order arrived. Please confirm quickly.", data)
 
 	// Notify Admins about the new incoming order
 	if o, err := h.loadOrder(ctx, payload.OrderID); err == nil {
 		h.notifier.NotifyMany(ctx, h.notifier.AdminRecipients(ctx),
-			"ORDER", "নতুন অর্ডার | New Order Placed",
+			"ORDER", "New Order Placed",
 			fmt.Sprintf("অর্ডার #%s (মোট: ৳%.2f) | Order #%s placed (Total: ৳%.2f)", o.Number, float64(payload.Total)/100.0, o.Number, float64(payload.Total)/100.0), data)
 
 		// Orders that skip the confirmation step (auto-confirm) are immediately rider-visible.
@@ -197,28 +197,28 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 	if payload.NewStatus == "ready" && o.DriverID != nil && orderNeedsRider(o.OrderType) {
 		var driverUsers []uuid.UUID
 		_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&driverUsers).Error
-		h.notifier.NotifyMany(ctx, driverUsers, "ORDER", "খাবার রেডি! | Order Ready!",
-			fmt.Sprintf("অর্ডার #%s পিকআপের জন্য প্রস্তুত — এখনই যান। | Order #%s is ready — please pick it up now.", o.Number, o.Number),
+		h.notifier.NotifyMany(ctx, driverUsers, "ORDER", "Order Ready!",
+			fmt.Sprintf("Order #%s is ready — please pick it up now.", o.Number, o.Number),
 			map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "ready"})
 	}
 
 	if payload.NewStatus == "cancelled" {
 		data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
-		cancelBody := fmt.Sprintf("আপনার অর্ডার #%s বাতিল করা হয়েছে। | Your order #%s has been cancelled.", o.Number, o.Number)
+		cancelBody := fmt.Sprintf("Your order #%s has been cancelled.", o.Number, o.Number)
 		if strings.ToLower(strings.TrimSpace(o.PaymentStatus)) == "paid" {
-			cancelBody = fmt.Sprintf("আপনার অর্ডার #%s বাতিল করা হয়েছে। রিফান্ড প্রক্রিয়া হবে। | Your order #%s has been cancelled. Refund will be processed soon.", o.Number, o.Number)
+			cancelBody = fmt.Sprintf("Your order #%s has been cancelled. Refund will be processed soon.", o.Number, o.Number)
 		}
-		h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল | Order Cancelled", cancelBody, data)
+		h.notifier.Notify(ctx, o.UserID, "ORDER", "Order Cancelled", cancelBody, data)
 		h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
-			"অর্ডার বাতিল | Order Cancelled", fmt.Sprintf("অর্ডার #%s বাতিল হয়েছে। | Order #%s has been cancelled.", o.Number, o.Number), data)
+			"Order Cancelled", fmt.Sprintf("Order #%s has been cancelled.", o.Number, o.Number), data)
 	}
 
 	// Keep the assigned rider informed if the order is cancelled under them.
 	if payload.NewStatus == "cancelled" && o.DriverID != nil {
 		var riderUsers []uuid.UUID
 		_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&riderUsers).Error
-		h.notifier.NotifyMany(ctx, riderUsers, "ORDER", "অর্ডার বাতিল | Order Cancelled",
-			fmt.Sprintf("অর্ডার #%s বাতিল। পিকআপে যাওয়ার প্রয়োজন নেই। | Order #%s cancelled. No need to go to pickup.", o.Number, o.Number),
+		h.notifier.NotifyMany(ctx, riderUsers, "ORDER", "Order Cancelled",
+			fmt.Sprintf("Order #%s cancelled. No need to go to pickup.", o.Number, o.Number),
 			map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID})
 	}
 	return nil
@@ -240,13 +240,13 @@ func (h *OrderEventHandler) HandleOrderCancelled(ctx context.Context, event even
 		return nil
 	}
 	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled"}
-	cancelBody := fmt.Sprintf("আপনার অর্ডার #%s বাতিল করা হয়েছে। | Your order #%s has been cancelled.", o.Number, o.Number)
+	cancelBody := fmt.Sprintf("Your order #%s has been cancelled.", o.Number, o.Number)
 	if strings.ToLower(strings.TrimSpace(o.PaymentStatus)) == "paid" {
-		cancelBody = fmt.Sprintf("আপনার অর্ডার #%s বাতিল করা হয়েছে। রিফান্ড প্রক্রিয়া হবে। | Your order #%s has been cancelled. Refund will be processed soon.", o.Number, o.Number)
+		cancelBody = fmt.Sprintf("Your order #%s has been cancelled. Refund will be processed soon.", o.Number, o.Number)
 	}
-	h.notifier.Notify(ctx, o.UserID, "ORDER", "অর্ডার বাতিল | Order Cancelled", cancelBody, data)
+	h.notifier.Notify(ctx, o.UserID, "ORDER", "Order Cancelled", cancelBody, data)
 	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, o.MerchantID), "ORDER",
-		"অর্ডার বাতিল | Order Cancelled", fmt.Sprintf("অর্ডার #%s বাতিল হয়েছে। | Order #%s has been cancelled.", o.Number, o.Number), data)
+		"Order Cancelled", fmt.Sprintf("Order #%s has been cancelled.", o.Number, o.Number), data)
 	return nil
 }
 
@@ -254,37 +254,37 @@ func statusNotificationText(status, orderType string, hasRider bool, orderNumber
 	normType := strings.ToLower(strings.TrimSpace(orderType))
 	switch status {
 	case "confirmed":
-		return "অর্ডার কনফার্মড | Order Confirmed", "মার্চেন্ট আপনার অর্ডার গ্রহণ করেছে। | The restaurant has accepted your order."
+		return "Order Confirmed", "The restaurant has accepted your order."
 	case "preparing":
-		return "রান্না হচ্ছে | Preparing", "আপনার অর্ডার প্রস্তুত হচ্ছে। | Your order is being prepared."
+		return "Preparing", "Your order is being prepared."
 	case "ready":
 		switch normType {
 		case "pickup":
-			return "আপনার খাবার প্রস্তুত! | Your food is ready!",
-				fmt.Sprintf("কাউন্টারে এসে অর্ডার #%s সংগ্রহ করুন। | Please collect order #%s at the counter.", orderNumber, orderNumber)
+			return "Your food is ready!",
+				fmt.Sprintf("Please collect order #%s at the counter.", orderNumber, orderNumber)
 		case "dine_in":
-			return "আপনার খাবার প্রস্তুত! | Your food is ready!",
-				fmt.Sprintf("আপনার টেবিলে অর্ডার #%s পরিবেশন করা হচ্ছে। | Order #%s is being served at your table.", orderNumber, orderNumber)
+			return "Your food is ready!",
+				fmt.Sprintf("Order #%s is being served at your table.", orderNumber, orderNumber)
 		default:
 			if hasRider {
-				return "খাবার রেডি! | Food is ready!",
-					fmt.Sprintf("রাইডার রেস্তোরাঁয় যাচ্ছেন — অর্ডার #%s | Rider is heading to the restaurant — order #%s", orderNumber, orderNumber)
+				return "Food is ready!",
+					fmt.Sprintf("Rider is heading to the restaurant — order #%s", orderNumber, orderNumber)
 			}
-			return "খাবার তৈরি! | Food is ready!",
-				fmt.Sprintf("আমরা রাইডার খুঁজছি — অর্ডার #%s | Looking for a nearby rider — order #%s", orderNumber, orderNumber)
+			return "Food is ready!",
+				fmt.Sprintf("Looking for a nearby rider — order #%s", orderNumber, orderNumber)
 		}
 	case "picked_up":
-		return "রাইডার পিকআপ করেছে | Picked Up", "আপনার অর্ডার রাইডারের কাছে, আসছে। | Your order is with the rider and on the way."
+		return "Picked Up", "Your order is with the rider and on the way."
 	case "on_the_way":
-		return "খাবার আসছে! | On the Way!", "রাইডার আপনার ঠিকানায় যাচ্ছে। | The rider is heading to your address."
+		return "On the Way!", "The rider is heading to your address."
 	case "delivered":
 		switch normType {
 		case "pickup", "dine_in":
-			return "সম্পন্ন! | Completed!",
-				fmt.Sprintf("অর্ডার #%s সম্পন্ন হয়েছে। কাজী ব্যবহার করার জন্য ধন্যবাদ! | Order #%s is completed. Thank you for using KAZI!", orderNumber, orderNumber)
+			return "Completed!",
+				fmt.Sprintf("Order #%s is completed. Thank you for using KAZI!", orderNumber, orderNumber)
 		default:
-			return "ডেলিভারি সম্পন্ন! | Delivered!",
-				fmt.Sprintf("অর্ডার #%s সফলভাবে ডেলিভারি হয়েছে। কাজী ব্যবহার করার জন্য ধন্যবাদ! | Order #%s has been delivered successfully. Thank you for choosing KAZI!", orderNumber, orderNumber)
+			return "Delivered!",
+				fmt.Sprintf("Order #%s has been delivered successfully. Thank you for choosing KAZI!", orderNumber, orderNumber)
 		}
 	default:
 		return "", ""

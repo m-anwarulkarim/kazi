@@ -30,6 +30,24 @@
 	--font-sans: 'Hind Siliguri', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* ========================================================
+   Fix: position:sticky broken by SvelteKit's app.html wrapper
+   SvelteKit used to mount the app inside <div id="kazi-app-root" style=
+   "display: contents">. Chromium/Firefox have a long-standing bug where
+   `position: sticky` fails for any descendant once an ancestor uses
+   `display: contents` (the sticky element loses its nearest-scrolling-
+   ancestor reference), which is what was breaking the sticky navbar and
+   every sticky section below it (StickyCategoryDock, restaurant/turbo-mart
+   sticky bars, admin/merchant/rider sticky headers, etc.) across the whole
+   site. The inline style has been removed from app.html (a plain block div
+   is all SvelteKit needs to mount into); this rule is a defensive backstop
+   in case that inline style is ever reintroduced. `!important` is required
+   because an inline `style` attribute otherwise always wins over an
+   external stylesheet rule, non-important ones included. */
+#kazi-app-root {
+	display: block !important;
+}
+
 /* Dark mode CSS variable overrides */
 .dark {
 	--color-background: #0a0f1a;
@@ -50,18 +68,18 @@
 }
 
 /* ========================================================
-   Strict Light Mode Enforcement for Portals (Admin, Merchant, Rider)
-   Guarantees that Admin, Merchant, and Rider portals ALWAYS render
-   in pure Light Mode with zero dark elements or backgrounds.
+   PORTAL LIGHT THEME (Admin, Merchant, Rider) - the original, unchanged rules.
+   Only the selectors are scoped to html[data-portal-theme='light'] so that they stop
+   applying while the Glass theme is selected. Nothing in the templates was touched.
    ======================================================== */
-html[data-portal="true"],
-html[data-portal="true"] body,
-[data-portal-root],
-[data-portal-root] body,
-html[data-portal="true"].dark,
-html[data-portal="true"] .dark,
-[data-portal-root].dark,
-[data-portal-root] .dark {
+html[data-portal-theme='light'],
+html[data-portal-theme='light'] body,
+html[data-portal-theme='light'] [data-portal-root],
+html[data-portal-theme='light'] [data-portal-root] body,
+html[data-portal-theme='light'].dark,
+html[data-portal-theme='light'] .dark,
+html[data-portal-theme='light'] [data-portal-root].dark,
+html[data-portal-theme='light'] [data-portal-root] .dark {
 	--color-background: #f8f9fd !important;
 	--color-foreground: #0f172a !important;
 	--color-card: #ffffff !important;
@@ -79,37 +97,423 @@ html[data-portal="true"] .dark,
 	--color-input: #e2e8f0 !important;
 }
 
-[data-portal-root] {
+html[data-portal-theme='light'] [data-portal-root] {
 	background-color: #f8f9fd !important;
 	color: #0f172a !important;
 }
 
 /* Neutralize rogue dark utility classes if present in portal templates */
-html[data-portal="true"] [class*="dark:bg-slate-900"],
-[data-portal-root] [class*="dark:bg-slate-900"] {
+html[data-portal-theme='light'] [class*="dark:bg-slate-900"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:bg-slate-900"] {
 	background-color: #ffffff !important;
 }
-html[data-portal="true"] [class*="dark:bg-slate-800"],
-[data-portal-root] [class*="dark:bg-slate-800"] {
+html[data-portal-theme='light'] [class*="dark:bg-slate-800"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:bg-slate-800"] {
 	background-color: #f8fafc !important;
 }
-html[data-portal="true"] [class*="dark:text-white"],
-[data-portal-root] [class*="dark:text-white"],
-html[data-portal="true"] [class*="dark:text-slate-100"],
-[data-portal-root] [class*="dark:text-slate-100"] {
+html[data-portal-theme='light'] [class*="dark:text-white"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:text-white"],
+html[data-portal-theme='light'] [class*="dark:text-slate-100"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:text-slate-100"] {
 	color: #0f172a !important;
 }
-html[data-portal="true"] [class*="dark:text-slate-400"],
-[data-portal-root] [class*="dark:text-slate-400"],
-html[data-portal="true"] [class*="dark:text-slate-500"],
-[data-portal-root] [class*="dark:text-slate-500"] {
+html[data-portal-theme='light'] [class*="dark:text-slate-400"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:text-slate-400"],
+html[data-portal-theme='light'] [class*="dark:text-slate-500"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:text-slate-500"] {
 	color: #64748b !important;
 }
-html[data-portal="true"] [class*="dark:border-slate-800"],
-[data-portal-root] [class*="dark:border-slate-800"],
-html[data-portal="true"] [class*="dark:border-slate-700"],
-[data-portal-root] [class*="dark:border-slate-700"] {
+html[data-portal-theme='light'] [class*="dark:border-slate-800"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:border-slate-800"],
+html[data-portal-theme='light'] [class*="dark:border-slate-700"],
+html[data-portal-theme='light'] [data-portal-root] [class*="dark:border-slate-700"] {
 	border-color: #e2e8f0 !important;
+}
+
+/* ========================================================
+   PORTAL GLASS THEME (Admin, Merchant, Rider)
+   Selected via html[data-portal-theme='glass'] (lib/stores/portal-theme.svelte.ts).
+
+   This is a REMAP, not a rewrite: the portal templates keep their original Tailwind classes
+   (bg-white, text-slate-900, border-slate-200, bg-[#5B4DFF] ...) and this block restyles
+   them, so the Light theme is never touched. Slate/pastel scales are re-pointed through
+   their CSS variables (Tailwind v4 reads them), the few solid colours that can't be
+   variable-driven get explicit rules below.
+
+   Wrapped in @media screen so printed documents (invoices, payout statements) always come
+   out as ink on white whichever theme the viewer picked.
+   ======================================================== */
+@media screen {
+html[data-portal-theme='glass'] {
+	color-scheme: dark;
+	background-color: #0a0a18;
+
+	/* tokens, for components that use the semantic names (shadcn ui, theme switcher, ...) */
+	--color-primary: #8b7dff;
+	--color-primary-hover: #a094ff;
+	--color-primary-foreground: #ffffff;
+	--color-ring: #8b7dff;
+	--color-background: #12122a;
+	--color-foreground: #f4f4fb;
+	--color-card: rgba(255, 255, 255, 0.07);
+	--color-card-foreground: #f4f4fb;
+	--color-popover: rgba(20, 20, 40, 0.96);
+	--color-popover-foreground: #f4f4fb;
+	--color-secondary: rgba(255, 255, 255, 0.09);
+	--color-secondary-foreground: rgba(255, 255, 255, 0.88);
+	--color-muted: rgba(255, 255, 255, 0.05);
+	--color-muted-foreground: rgba(255, 255, 255, 0.62);
+	--color-muted-bg: rgba(255, 255, 255, 0.05);
+	--color-accent: rgba(255, 255, 255, 0.10);
+	--color-accent-foreground: #ffffff;
+	--color-border: rgba(255, 255, 255, 0.16);
+	--color-input: rgba(255, 255, 255, 0.16);
+
+	/* glass design tokens - one place to tune the whole look */
+	--glass-text: #f4f4fb;
+	--glass-panel: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 34%),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%);
+	--glass-panel-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 34%),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
+	--glass-blur: blur(18px) saturate(1.5);
+	--glass-accent: linear-gradient(135deg, #6b5cff 0%, #a14dff 100%);
+
+	/* Tailwind greys: dark-on-light utilities (text-slate-600, border-slate-200, bg-slate-50 ...)
+	   keep working because they read these variables. 800-950 stay dark: they are only ever
+	   used as solid dark surfaces (text-slate-800/900 gets an explicit rule further down). */
+	--color-slate-50: rgba(255, 255, 255, 0.05);
+	--color-slate-100: rgba(255, 255, 255, 0.08);
+	--color-slate-200: rgba(255, 255, 255, 0.16);
+	--color-slate-300: rgba(255, 255, 255, 0.24);
+	--color-slate-400: rgba(255, 255, 255, 0.50);
+	--color-slate-500: rgba(255, 255, 255, 0.62);
+	--color-slate-600: rgba(255, 255, 255, 0.74);
+	--color-slate-700: rgba(255, 255, 255, 0.86);
+	--color-slate-800: rgba(20, 20, 40, 0.62);
+	--color-slate-900: rgba(14, 14, 30, 0.72);
+	--color-slate-950: rgba(8, 8, 20, 0.80);
+	--color-gray-50: rgba(255, 255, 255, 0.05);
+	--color-gray-100: rgba(255, 255, 255, 0.08);
+	--color-gray-200: rgba(255, 255, 255, 0.16);
+	--color-gray-300: rgba(255, 255, 255, 0.24);
+	--color-gray-400: rgba(255, 255, 255, 0.50);
+	--color-gray-500: rgba(255, 255, 255, 0.62);
+	--color-gray-600: rgba(255, 255, 255, 0.74);
+	--color-gray-700: rgba(255, 255, 255, 0.86);
+	--color-gray-800: rgba(20, 20, 40, 0.62);
+	--color-gray-900: rgba(14, 14, 30, 0.72);
+	--color-gray-950: rgba(8, 8, 20, 0.80);
+	--color-zinc-50: rgba(255, 255, 255, 0.05);
+	--color-zinc-100: rgba(255, 255, 255, 0.08);
+	--color-zinc-200: rgba(255, 255, 255, 0.16);
+	--color-zinc-300: rgba(255, 255, 255, 0.24);
+	--color-zinc-400: rgba(255, 255, 255, 0.50);
+	--color-zinc-500: rgba(255, 255, 255, 0.62);
+	--color-zinc-600: rgba(255, 255, 255, 0.74);
+	--color-zinc-700: rgba(255, 255, 255, 0.86);
+	--color-zinc-800: rgba(20, 20, 40, 0.62);
+	--color-zinc-900: rgba(14, 14, 30, 0.72);
+	--color-zinc-950: rgba(8, 8, 20, 0.80);
+	--color-neutral-50: rgba(255, 255, 255, 0.05);
+	--color-neutral-100: rgba(255, 255, 255, 0.08);
+	--color-neutral-200: rgba(255, 255, 255, 0.16);
+	--color-neutral-300: rgba(255, 255, 255, 0.24);
+	--color-neutral-400: rgba(255, 255, 255, 0.50);
+	--color-neutral-500: rgba(255, 255, 255, 0.62);
+	--color-neutral-600: rgba(255, 255, 255, 0.74);
+	--color-neutral-700: rgba(255, 255, 255, 0.86);
+	--color-neutral-800: rgba(20, 20, 40, 0.62);
+	--color-neutral-900: rgba(14, 14, 30, 0.72);
+	--color-neutral-950: rgba(8, 8, 20, 0.80);
+	--color-stone-50: rgba(255, 255, 255, 0.05);
+	--color-stone-100: rgba(255, 255, 255, 0.08);
+	--color-stone-200: rgba(255, 255, 255, 0.16);
+	--color-stone-300: rgba(255, 255, 255, 0.24);
+	--color-stone-400: rgba(255, 255, 255, 0.50);
+	--color-stone-500: rgba(255, 255, 255, 0.62);
+	--color-stone-600: rgba(255, 255, 255, 0.74);
+	--color-stone-700: rgba(255, 255, 255, 0.86);
+	--color-stone-800: rgba(20, 20, 40, 0.62);
+	--color-stone-900: rgba(14, 14, 30, 0.72);
+	--color-stone-950: rgba(8, 8, 20, 0.80);
+
+	/* Pastel status colours (badges, alerts): translucent tint instead of a pale solid, and
+	   lighter text steps so they stay readable on the dark scene. */
+	--color-emerald-50: rgba(52, 211, 153, 0.12);
+	--color-emerald-100: rgba(52, 211, 153, 0.18);
+	--color-emerald-200: rgba(52, 211, 153, 0.30);
+	--color-emerald-700: #71e0b8;
+	--color-emerald-800: #9ae9cc;
+	--color-emerald-900: #b2eed8;
+	--color-green-50: rgba(74, 222, 128, 0.12);
+	--color-green-100: rgba(74, 222, 128, 0.18);
+	--color-green-200: rgba(74, 222, 128, 0.30);
+	--color-green-700: #80e8a6;
+	--color-green-800: #a4eec0;
+	--color-green-900: #baf2cf;
+	--color-red-50: rgba(248, 113, 113, 0.12);
+	--color-red-100: rgba(248, 113, 113, 0.18);
+	--color-red-200: rgba(248, 113, 113, 0.30);
+	--color-red-700: #fa9c9c;
+	--color-red-800: #fcb8b8;
+	--color-red-900: #fcc9c9;
+	--color-rose-50: rgba(251, 113, 133, 0.12);
+	--color-rose-100: rgba(251, 113, 133, 0.18);
+	--color-rose-200: rgba(251, 113, 133, 0.30);
+	--color-rose-700: #fc9caa;
+	--color-rose-800: #fdb8c2;
+	--color-rose-900: #fdc9d1;
+	--color-amber-50: rgba(251, 191, 36, 0.12);
+	--color-amber-100: rgba(251, 191, 36, 0.18);
+	--color-amber-200: rgba(251, 191, 36, 0.30);
+	--color-amber-700: #fcd266;
+	--color-amber-800: #fddf92;
+	--color-amber-900: #fde7ac;
+	--color-yellow-50: rgba(250, 204, 21, 0.12);
+	--color-yellow-100: rgba(250, 204, 21, 0.18);
+	--color-yellow-200: rgba(250, 204, 21, 0.30);
+	--color-yellow-700: #fcdb5b;
+	--color-yellow-800: #fce68a;
+	--color-yellow-900: #fdeca6;
+	--color-orange-50: rgba(251, 146, 60, 0.12);
+	--color-orange-100: rgba(251, 146, 60, 0.18);
+	--color-orange-200: rgba(251, 146, 60, 0.30);
+	--color-orange-700: #fcb376;
+	--color-orange-800: #fdc89e;
+	--color-orange-900: #fdd6b5;
+	--color-blue-50: rgba(96, 165, 250, 0.12);
+	--color-blue-100: rgba(96, 165, 250, 0.18);
+	--color-blue-200: rgba(96, 165, 250, 0.30);
+	--color-blue-700: #90c0fc;
+	--color-blue-800: #b0d2fc;
+	--color-blue-900: #c3ddfd;
+	--color-sky-50: rgba(56, 189, 248, 0.12);
+	--color-sky-100: rgba(56, 189, 248, 0.18);
+	--color-sky-200: rgba(56, 189, 248, 0.30);
+	--color-sky-700: #74d1fa;
+	--color-sky-800: #9cdefc;
+	--color-sky-900: #b3e6fc;
+	--color-indigo-50: rgba(129, 140, 248, 0.12);
+	--color-indigo-100: rgba(129, 140, 248, 0.18);
+	--color-indigo-200: rgba(129, 140, 248, 0.30);
+	--color-indigo-700: #a7aefa;
+	--color-indigo-800: #c0c6fc;
+	--color-indigo-900: #cfd3fc;
+	--color-violet-50: rgba(167, 139, 250, 0.12);
+	--color-violet-100: rgba(167, 139, 250, 0.18);
+	--color-violet-200: rgba(167, 139, 250, 0.30);
+	--color-violet-700: #c1aefc;
+	--color-violet-800: #d3c5fc;
+	--color-violet-900: #ded3fd;
+	--color-purple-50: rgba(192, 132, 252, 0.12);
+	--color-purple-100: rgba(192, 132, 252, 0.18);
+	--color-purple-200: rgba(192, 132, 252, 0.30);
+	--color-purple-700: #d3a9fd;
+	--color-purple-800: #e0c2fe;
+	--color-purple-900: #e7d0fe;
+	--color-teal-50: rgba(45, 212, 191, 0.12);
+	--color-teal-100: rgba(45, 212, 191, 0.18);
+	--color-teal-200: rgba(45, 212, 191, 0.30);
+	--color-teal-700: #6ce1d2;
+	--color-teal-800: #96eadf;
+	--color-teal-900: #afefe7;
+	--color-cyan-50: rgba(34, 211, 238, 0.12);
+	--color-cyan-100: rgba(34, 211, 238, 0.18);
+	--color-cyan-200: rgba(34, 211, 238, 0.30);
+	--color-cyan-700: #64e0f3;
+	--color-cyan-800: #90e9f6;
+	--color-cyan-900: #abeef9;
+	--color-pink-50: rgba(244, 114, 182, 0.12);
+	--color-pink-100: rgba(244, 114, 182, 0.18);
+	--color-pink-200: rgba(244, 114, 182, 0.30);
+	--color-pink-700: #f79ccc;
+	--color-pink-800: #fab8da;
+	--color-pink-900: #fbc9e3;
+	--color-fuchsia-50: rgba(232, 121, 249, 0.12);
+	--color-fuchsia-100: rgba(232, 121, 249, 0.18);
+	--color-fuchsia-200: rgba(232, 121, 249, 0.30);
+	--color-fuchsia-700: #efa1fb;
+	--color-fuchsia-800: #f4bcfc;
+	--color-fuchsia-900: #f6ccfd;
+	--color-lime-50: rgba(163, 230, 53, 0.12);
+	--color-lime-100: rgba(163, 230, 53, 0.18);
+	--color-lime-200: rgba(163, 230, 53, 0.30);
+	--color-lime-700: #bfee72;
+	--color-lime-800: #d1f29a;
+	--color-lime-900: #dcf6b2;
+}
+
+html[data-portal-theme='glass'] body {
+	background-color: transparent;
+	color: var(--glass-text);
+}
+
+/* ---- surfaces: everything that was a white card becomes frosted glass ------------------ */
+html[data-portal-theme='glass'] :is(.bg-white, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95, .bg-white\/98):not(.rounded-full):not([data-keep-light]):not([data-keep-light] *) {
+	background-color: rgba(255, 255, 255, 0.06);
+	background-image: var(--glass-panel);
+}
+/* app canvas: let the glass scene show through */
+html[data-portal-theme='glass'] .bg-\[\#F8F9FD\]:not([data-keep-light] *) {
+	background-color: transparent;
+}
+
+/* ---- text: the codebase writes dark-on-light; flip the dark steps -------------------- */
+html[data-portal-theme='glass'] :is(.text-slate-950, .text-slate-900, .text-slate-800):not([data-keep-light] *),
+html[data-portal-theme='glass'] :is(.hover\:text-slate-950:hover, .hover\:text-slate-900:hover, .hover\:text-slate-800:hover):not([data-keep-light] *),
+html[data-portal-theme='glass'] .group:hover :is(.group-hover\:text-slate-900, .group-hover\:text-slate-800):not([data-keep-light] *) {
+	color: var(--glass-text);
+}
+html[data-portal-theme='glass'] .text-emerald-600 { color: #61ddaf; }
+html[data-portal-theme='glass'] .text-green-600 { color: #72e59c; }
+html[data-portal-theme='glass'] .text-red-600 { color: #fa9090; }
+html[data-portal-theme='glass'] .text-rose-600 { color: #fc90a0; }
+html[data-portal-theme='glass'] .text-amber-600 { color: #fccd54; }
+html[data-portal-theme='glass'] .text-yellow-600 { color: #fbd748; }
+html[data-portal-theme='glass'] .text-orange-600 { color: #fcaa67; }
+html[data-portal-theme='glass'] .text-blue-600 { color: #83b9fb; }
+html[data-portal-theme='glass'] .text-sky-600 { color: #64ccfa; }
+html[data-portal-theme='glass'] .text-indigo-600 { color: #9da5fa; }
+html[data-portal-theme='glass'] .text-violet-600 { color: #baa5fb; }
+html[data-portal-theme='glass'] .text-purple-600 { color: #ce9ffd; }
+html[data-portal-theme='glass'] .text-teal-600 { color: #5bddcd; }
+html[data-portal-theme='glass'] .text-cyan-600 { color: #53ddf2; }
+html[data-portal-theme='glass'] .text-pink-600 { color: #f691c6; }
+html[data-portal-theme='glass'] .text-fuchsia-600 { color: #ed96fa; }
+html[data-portal-theme='glass'] .text-lime-600 { color: #b7ec61; }
+
+/* ---- brand accent (#5B4DFF is hard-coded ~1700 times) ----------------------------------- */
+html[data-portal-theme='glass'] .bg-\[\#5B4DFF\]:not([data-keep-light] *) {
+	background-image: var(--glass-accent);
+	background-color: #6b5cff;
+}
+html[data-portal-theme='glass'] .hover\:bg-\[\#4838F5\]:hover:not([data-keep-light] *) {
+	background-image: linear-gradient(135deg, #7d6fff 0%, #b061ff 100%);
+}
+html[data-portal-theme='glass'] :is(.text-\[\#5B4DFF\], .hover\:text-\[\#5B4DFF\]:hover, .group:hover .group-hover\:text-\[\#5B4DFF\]):not([data-keep-light] *) {
+	color: #b9b0ff;
+}
+html[data-portal-theme='glass'] :is(.bg-\[\#5B4DFF\]\/5, .bg-\[\#5B4DFF\]\/10, .bg-\[\#5B4DFF\]\/15, .bg-\[\#ECEAFE\]):not([data-keep-light] *) {
+	background-color: rgba(139, 125, 255, 0.16);
+}
+html[data-portal-theme='glass'] :is(.bg-\[\#5B4DFF\]\/20, .hover\:bg-\[\#5B4DFF\]\/10:hover):not([data-keep-light] *) {
+	background-color: rgba(139, 125, 255, 0.26);
+}
+html[data-portal-theme='glass'] :is(.border-\[\#5B4DFF\], .border-\[\#5B4DFF\]\/20, .border-\[\#5B4DFF\]\/30, .border-\[\#5B4DFF\]\/40, .border-\[\#5B4DFF\]\/50,
+	.hover\:border-\[\#5B4DFF\]\/40:hover, .focus\:border-\[\#5B4DFF\]:focus):not([data-keep-light] *) {
+	border-color: rgba(167, 153, 255, 0.55);
+}
+
+/* ---- overlays: translucent is fine over empty scene, unreadable over page content ------- */
+html[data-portal-theme='glass'] :is(.absolute, .shadow-xl, .shadow-2xl):is(.bg-white, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95, .bg-white\/98):not([data-keep-light] *),
+html[data-portal-theme='glass'] [data-popover-surface] {
+	background-color: var(--color-popover);
+	background-image: none;
+	-webkit-backdrop-filter: var(--glass-blur);
+	backdrop-filter: var(--glass-blur);
+}
+/* Real backdrop blur only on app chrome. backdrop-filter makes an element the containing block
+   for position:fixed descendants, so it is deliberately NOT applied to generic cards (page
+   cards routinely wrap fixed modals). */
+html[data-portal-theme='glass'] :is(aside, header, [data-dialog-content], [data-sheet-content], [data-popover-content], [data-select-content],
+	[data-dropdown-menu-content], [data-sonner-toast]),
+html[data-portal-theme='glass'] :is(nav, div).fixed:is(.bottom-0, .top-0):is(.bg-white, .bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95, .bg-white\/98) {
+	-webkit-backdrop-filter: var(--glass-blur);
+	backdrop-filter: var(--glass-blur);
+}
+
+html[data-portal-theme='glass'] ::placeholder { color: rgba(255, 255, 255, 0.42); }
+html[data-portal-theme='glass'] ::selection { background: rgba(139, 125, 255, 0.45); color: #ffffff; }
+html[data-portal-theme='glass'] ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 9999px; }
+html[data-portal-theme='glass'] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36); }
+
+/* Opt-out for content that must stay a white document inside Glass (receipts, QR panels...):
+   put data-keep-light on its root and the whole subtree resolves to the light palette. */
+html[data-portal-theme='glass'] [data-keep-light] {
+	color-scheme: light;
+	color: #0f172a;
+	--color-background: #f8f9fd;
+	--color-foreground: #0f172a;
+	--color-card: #ffffff;
+	--color-card-foreground: #0f172a;
+	--color-popover: #ffffff;
+	--color-secondary: #f1f5f9;
+	--color-muted: #f8fafc;
+	--color-muted-foreground: #64748b;
+	--color-border: #e2e8f0;
+	--color-input: #e2e8f0;
+	--color-primary: #5b4dff;
+	--color-primary-hover: #4838f5;
+	--color-slate-50: #f8fafc;
+	--color-slate-100: #f1f5f9;
+	--color-slate-200: #e2e8f0;
+	--color-slate-300: #cbd5e1;
+	--color-slate-400: #94a3b8;
+	--color-slate-500: #64748b;
+	--color-slate-600: #475569;
+	--color-slate-700: #334155;
+	--color-slate-800: #1e293b;
+	--color-slate-900: #0f172a;
+	--color-slate-950: #020617;
+	--color-gray-50: #f8fafc;
+	--color-gray-100: #f1f5f9;
+	--color-gray-200: #e2e8f0;
+	--color-gray-300: #cbd5e1;
+	--color-gray-400: #94a3b8;
+	--color-gray-500: #64748b;
+	--color-gray-600: #475569;
+	--color-gray-700: #334155;
+	--color-gray-800: #1e293b;
+	--color-gray-900: #0f172a;
+	--color-gray-950: #020617;
+	--color-zinc-50: #f8fafc;
+	--color-zinc-100: #f1f5f9;
+	--color-zinc-200: #e2e8f0;
+	--color-zinc-300: #cbd5e1;
+	--color-zinc-400: #94a3b8;
+	--color-zinc-500: #64748b;
+	--color-zinc-600: #475569;
+	--color-zinc-700: #334155;
+	--color-zinc-800: #1e293b;
+	--color-zinc-900: #0f172a;
+	--color-zinc-950: #020617;
+	--color-neutral-50: #f8fafc;
+	--color-neutral-100: #f1f5f9;
+	--color-neutral-200: #e2e8f0;
+	--color-neutral-300: #cbd5e1;
+	--color-neutral-400: #94a3b8;
+	--color-neutral-500: #64748b;
+	--color-neutral-600: #475569;
+	--color-neutral-700: #334155;
+	--color-neutral-800: #1e293b;
+	--color-neutral-900: #0f172a;
+	--color-neutral-950: #020617;
+	--color-stone-50: #f8fafc;
+	--color-stone-100: #f1f5f9;
+	--color-stone-200: #e2e8f0;
+	--color-stone-300: #cbd5e1;
+	--color-stone-400: #94a3b8;
+	--color-stone-500: #64748b;
+	--color-stone-600: #475569;
+	--color-stone-700: #334155;
+	--color-stone-800: #1e293b;
+	--color-stone-900: #0f172a;
+	--color-stone-950: #020617;
+}
+} /* end @media screen */
+
+/* Smooth theme switch: the store sets data-theme-transition on <html> for ~400ms around a
+   change, so colours cross-fade instead of snapping. Not left on permanently (perf). */
+html[data-theme-transition],
+html[data-theme-transition] *,
+html[data-theme-transition] *::before,
+html[data-theme-transition] *::after {
+	transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease,
+		box-shadow 0.35s ease, fill 0.35s ease, stroke 0.35s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-theme-transition], html[data-theme-transition] *,
+	html[data-theme-transition] *::before, html[data-theme-transition] *::after { transition: none !important; }
 }
 
 /* Global Border Fallback inside @layer base so Tailwind border-* utilities always win */
@@ -418,6 +822,7 @@ html[data-public-theme='obsidian'] * {
    Active when user toggles to Light Mode on public routes
    ======================================================== */
 html[data-public-theme='light'],
+html[data-public-theme='aurora'],
 .public-light {
 	color-scheme: light;
 	--color-primary: #5b4dff;
@@ -496,6 +901,1059 @@ html[data-public-theme='light'] body {
 	border-color: rgba(91, 77, 255, 0.2) !important;
 	color: #ffffff;
 }
+
+
+/* ========================================================
+   GLASS / FUTURISTIC Theme
+   Sci-fi transparent phone display aesthetic: white frosted
+   glass panels on atmospheric dark backgrounds.
+   rgba(255,255,255,xx) translucency with violet accent.
+   ======================================================== */
+html[data-public-theme='glass'],
+.public-glass {
+	color-scheme: dark;
+	--color-primary: #a78bfa;
+	--color-primary-hover: #c4b5fd;
+	--color-primary-foreground: #ffffff;
+	--color-background: #131320;
+	--color-foreground: #ffffff;
+	--color-card: rgba(255, 255, 255, 0.08);
+	--color-card-foreground: #ffffff;
+	--color-popover: rgba(19, 19, 32, 0.92);
+	--color-popover-foreground: #f1f1f1;
+	--color-secondary: rgba(255, 255, 255, 0.08);
+	--color-secondary-foreground: rgba(255, 255, 255, 0.85);
+	--color-muted: rgba(255, 255, 255, 0.05);
+	--color-muted-foreground: rgba(255, 255, 255, 0.55);
+	--color-muted-bg: rgba(255, 255, 255, 0.04);
+	--color-accent: rgba(255, 255, 255, 0.1);
+	--color-accent-foreground: #ffffff;
+	--color-border: rgba(255, 255, 255, 0.12);
+	--color-input: rgba(255, 255, 255, 0.1);
+	--color-ring: #a78bfa;
+
+	/* Tailwind color token overrides for glass consistency */
+	--color-slate-50: rgba(255, 255, 255, 0.04);
+	--color-slate-100: rgba(255, 255, 255, 0.06);
+	--color-slate-200: rgba(255, 255, 255, 0.1);
+	--color-slate-300: rgba(255, 255, 255, 0.18);
+	--color-slate-400: rgba(255, 255, 255, 0.45);
+	--color-slate-500: rgba(255, 255, 255, 0.55);
+	--color-slate-600: rgba(255, 255, 255, 0.65);
+	--color-slate-700: rgba(255, 255, 255, 0.75);
+	--color-slate-800: rgba(19, 19, 32, 0.85);
+	--color-slate-900: #131320;
+	--color-slate-950: #0c0c18;
+
+	--color-gray-50: rgba(255, 255, 255, 0.04);
+	--color-gray-100: rgba(255, 255, 255, 0.06);
+	--color-gray-200: rgba(255, 255, 255, 0.1);
+	--color-gray-800: rgba(19, 19, 32, 0.85);
+	--color-gray-900: #131320;
+
+	/* ---- Glass design tokens (single source of truth) ---- */
+	--glass-fill: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.15) 0%,
+		rgba(255, 255, 255, 0.055) 100%
+	);
+	--glass-fill-hover: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.22) 0%,
+		rgba(255, 255, 255, 0.09) 100%
+	);
+	--glass-line: rgba(255, 255, 255, 0.4);
+	--glass-line-strong: rgba(255, 255, 255, 0.65);
+	--glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+	--glass-drop: 0 8px 32px rgba(0, 0, 0, 0.35);
+	--glass-blur: blur(14px) saturate(1.6);
+	--glass-blur-lite: blur(8px) saturate(1.3);
+	--hud-tick: rgba(255, 255, 255, 0.85);
+	--hud-accent: #a78bfa;
+}
+
+html[data-public-theme='glass'] {
+	background-color: #0b0b14;
+}
+
+html[data-public-theme='glass'] body {
+	background-color: transparent;
+	color: #ffffff;
+}
+
+/* ========================================================
+   GLASS SCENE — the world behind the glass.
+   backdrop-filter needs real contrast variation to read as
+   glass; a flat colour just blurs to the same flat colour.
+   Rendered only in glass mode (conditional in +layout.svelte)
+   so the other themes pay nothing for it.
+   ======================================================== */
+.glass-scene {
+	position: fixed;
+	inset: 0;
+	/* Behind everything, and deliberately NOT z-index:0 with raised siblings.
+	   Lifting the shell wrappers to z-index:1 makes each one a stacking
+	   context, which traps the mobile bottom nav (z-40) and the drawer (z-50)
+	   inside the navbar wrapper and lets <main> paint straight over them.
+	   -1 leaves every positioned descendant in the page's own stacking
+	   context, where its z-index means what the component author intended.
+	   backdrop-filter still samples this layer. */
+	z-index: -1;
+	overflow: hidden;
+	pointer-events: none;
+	contain: layout paint;
+	/* Base sky + a fine film grain. The grain is what stops the big
+	   soft gradients from banding into visible steps on 8-bit panels,
+	   and it gives the blur something textured to chew on. One tiled
+	   160px SVG, so it costs a single small texture upload. */
+	background-color: #0b0b14;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
+	background-size: 160px 160px;
+}
+
+/* Layer 1 — soft colour blobs: this is what the glass refracts */
+.glass-scene::before {
+	content: '';
+	position: absolute;
+	inset: -25%;
+	background:
+		radial-gradient(38% 34% at 20% 22%, rgba(109, 94, 255, 0.55), transparent 62%),
+		radial-gradient(34% 30% at 80% 26%, rgba(34, 211, 238, 0.36), transparent 60%),
+		radial-gradient(42% 38% at 70% 80%, rgba(168, 85, 247, 0.45), transparent 62%),
+		radial-gradient(30% 28% at 26% 84%, rgba(244, 114, 182, 0.26), transparent 58%),
+		radial-gradient(52% 46% at 50% 50%, rgba(56, 189, 248, 0.12), transparent 70%);
+	filter: blur(60px);
+	animation: glass-drift 40s ease-in-out infinite alternate;
+	will-change: transform;
+}
+
+/* Layer 2 — HUD grid, horizon glow and vignette.
+
+   Order matters: the vignette is listed first so it paints ON TOP of
+   the grid, which makes the grid fade out toward the edges instead of
+   running hard into them. The horizon band sits low and wide, reading
+   as a lit floor and giving the scene a sense of ground. */
+.glass-scene::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background-image:
+		radial-gradient(125% 95% at 50% 42%, transparent 26%, rgba(6, 6, 16, 0.88) 100%),
+		radial-gradient(70% 22% at 50% 102%, rgba(167, 139, 250, 0.22), transparent 70%),
+		linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+	background-size:
+		100% 100%,
+		100% 100%,
+		56px 56px,
+		56px 56px;
+}
+
+@keyframes glass-drift {
+	0% {
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	50% {
+		transform: translate3d(2%, -1.5%, 0) scale(1.06);
+	}
+	100% {
+		transform: translate3d(-1.5%, 2%, 0) scale(1.03);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.glass-scene::before {
+		animation: none;
+	}
+}
+
+
+html[data-public-theme='glass'] ::-webkit-scrollbar-thumb {
+	background-color: rgba(255, 255, 255, 0.15);
+}
+
+html[data-public-theme='glass'] ::-webkit-scrollbar-thumb:hover {
+	background-color: rgba(255, 255, 255, 0.3);
+}
+
+html[data-public-theme='glass'] * {
+	scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+/* Glass card effect — white frosted translucency on .bg-white elements */
+.public-glass .public-main :is(div, section, article, aside, form, table, thead, tbody, tr, nav, header, footer, label, ul, li, span).bg-white:not([data-keep-light]):not(.leaflet-container *),
+.public-glass .public-main :is(div, section, article, aside, form).bg-white\/95:not([data-keep-light]),
+.public-glass .public-main :is(div, section, article, aside, form).bg-white\/90:not([data-keep-light]),
+.public-glass .public-main :is(div, section, article, aside, form).bg-white\/80:not([data-keep-light]) {
+	background: var(--glass-fill);
+	border-color: var(--glass-line);
+	backdrop-filter: var(--glass-blur);
+	-webkit-backdrop-filter: var(--glass-blur);
+	box-shadow: var(--glass-drop), var(--glass-sheen);
+}
+
+/* Remap obsidian emerald colors to violet accent for glass */
+.public-glass .public-main .bg-\[\#00EB79\]:not(.kazi-hero-always-dark *):not(.kazi-hero-always-dark) {
+	background-color: #a78bfa;
+	color: #ffffff;
+}
+.public-glass .public-main .hover\:bg-\[\#00D16B\]:not(.kazi-hero-always-dark *):hover {
+	background-color: #c4b5fd;
+}
+.public-glass .public-main .bg-\[\#00EB79\]\/10:not(.kazi-hero-always-dark *),
+.public-glass .public-main .bg-\[\#00EB79\]\/15:not(.kazi-hero-always-dark *),
+.public-glass .public-main .bg-\[\#00EB79\]\/20:not(.kazi-hero-always-dark *) {
+	background-color: rgba(167, 139, 250, 0.12);
+}
+.public-glass .public-main .text-\[\#00EB79\]:not(.kazi-hero-always-dark *),
+.public-glass .public-main .hover\:text-\[\#00EB79\]:not(.kazi-hero-always-dark *):hover,
+.public-glass .public-main .group:hover .group-hover\:text-\[\#00EB79\]:not(.kazi-hero-always-dark *) {
+	color: #c4b5fd;
+}
+.public-glass .public-main .border-\[\#00EB79\]:not(.kazi-hero-always-dark *),
+.public-glass .public-main .hover\:border-\[\#00EB79\]:not(.kazi-hero-always-dark *):hover,
+.public-glass .public-main .focus\:border-\[\#00EB79\]:not(.kazi-hero-always-dark *):focus {
+	border-color: rgba(167, 139, 250, 0.35);
+}
+
+/* Also remap dark backgrounds to frosted glass */
+.public-glass .public-main .bg-\[\#0A291E\]:not(.kazi-hero-always-dark *),
+.public-glass .public-main .bg-\[\#061812\]:not(.kazi-hero-always-dark *) {
+	background-color: rgba(255, 255, 255, 0.04);
+}
+
+/* Violet (#5B4DFF) remap to soft violet for glass */
+.public-glass .public-main .text-\[\#5B4DFF\]:not(.kazi-hero-always-dark *) {
+	color: #c4b5fd;
+}
+.public-glass .public-main .bg-\[\#5B4DFF\]:not(.kazi-hero-always-dark *) {
+	background-color: #a78bfa;
+	color: #ffffff;
+}
+.public-glass .public-main .bg-\[\#5B4DFF\]\/10:not(.kazi-hero-always-dark *) {
+	background-color: rgba(167, 139, 250, 0.12);
+}
+.public-glass .public-main .border-\[\#5B4DFF\]\/20:not(.kazi-hero-always-dark *),
+.public-glass .public-main .border-\[\#5B4DFF\]\/40:not(.kazi-hero-always-dark *) {
+	border-color: rgba(255, 255, 255, 0.15);
+}
+.public-glass .public-main .hover\:text-\[\#5B4DFF\]:not(.kazi-hero-always-dark *):hover,
+.public-glass .public-main .group:hover .group-hover\:text-\[\#5B4DFF\]:not(.kazi-hero-always-dark *) {
+	color: #e0d4ff;
+}
+.public-glass .public-main .hover\:border-\[\#5B4DFF\]\/40:not(.kazi-hero-always-dark *):hover {
+	border-color: rgba(255, 255, 255, 0.3);
+}
+.public-glass .public-main .group:hover .group-hover\:bg-\[\#5B4DFF\]:not(.kazi-hero-always-dark *),
+.public-glass .public-main .group:hover .group-hover\:bg-\[\#00EB79\]:not(.kazi-hero-always-dark *) {
+	background-color: #a78bfa;
+	color: #ffffff;
+	box-shadow: 0 0 20px rgba(167, 139, 250, 0.4), 0 0 40px rgba(167, 139, 250, 0.15);
+}
+
+/* Glass Navbar — frosted white glass header.
+   Floats with a radius at every width, not only on desktop: a
+   full-bleed square bar above rounded content reads as unfinished.
+   Mobile gets a tighter inset and smaller radius so it does not eat
+   into an already short viewport. */
+.public-glass header,
+.public-glass nav.sticky,
+.public-glass [data-navbar] {
+	background: var(--glass-fill) !important;
+	backdrop-filter: blur(20px) saturate(1.6);
+	-webkit-backdrop-filter: blur(20px) saturate(1.6);
+	border: 1px solid var(--glass-line);
+	border-radius: 16px;
+	box-shadow: var(--glass-sheen);
+	margin: 8px 10px 0;
+	width: auto;
+	top: 8px;
+	transition:
+		background 0.25s ease,
+		border-color 0.25s ease,
+		box-shadow 0.25s ease;
+}
+
+/* Service card / HUD panel — frosted white glass with bright outline */
+.public-glass .public-main a[href].rounded-3xl,
+.public-glass .public-main .glass-card,
+.public-glass .hud-panel {
+	position: relative;
+	background: var(--glass-fill);
+	backdrop-filter: var(--glass-blur);
+	-webkit-backdrop-filter: var(--glass-blur);
+	border: 1px solid var(--glass-line);
+	box-shadow: var(--glass-drop), var(--glass-sheen);
+	transition:
+		background 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+		border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+		box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+		transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.public-glass .public-main a[href].rounded-3xl:hover,
+.public-glass .public-main .glass-card:hover,
+.public-glass .hud-panel:hover {
+	background: var(--glass-fill-hover);
+	border-color: var(--glass-line-strong);
+	transform: translateY(-2px);
+	box-shadow:
+		0 14px 44px rgba(0, 0, 0, 0.45),
+		0 0 24px rgba(167, 139, 250, 0.18),
+		var(--glass-sheen);
+}
+
+/* HUD corner brackets — the sci-fi tick marks at each corner */
+.public-glass .public-main a[href].rounded-3xl::after,
+.public-glass .hud-corners::after {
+	content: '';
+	position: absolute;
+	inset: 7px;
+	pointer-events: none;
+	opacity: 0.4;
+	transition: opacity 0.3s ease;
+	background:
+		linear-gradient(var(--hud-tick) 0 0) 0 0 / 1px 13px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 0 0 / 13px 1px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 100% 0 / 1px 13px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 100% 0 / 13px 1px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 0 100% / 1px 13px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 0 100% / 13px 1px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 100% 100% / 1px 13px no-repeat,
+		linear-gradient(var(--hud-tick) 0 0) 100% 100% / 13px 1px no-repeat;
+}
+
+.public-glass .public-main a[href].rounded-3xl:hover::after,
+.public-glass .hud-corners:hover::after {
+	opacity: 1;
+}
+
+/* Trust pillars / info cards glassmorphism */
+.public-glass .public-main .rounded-2xl.bg-\[\#F8F9FD\],
+.public-glass .public-main .rounded-2xl.bg-white\/\[0\.03\] {
+	background: var(--glass-fill);
+	backdrop-filter: var(--glass-blur-lite);
+	-webkit-backdrop-filter: var(--glass-blur-lite);
+	border-color: var(--glass-line);
+	box-shadow: var(--glass-sheen);
+}
+
+/* Buttons — frosted glass with violet accent glow */
+.public-glass .public-main button.bg-\[\#00EB79\],
+.public-glass .public-main button.bg-\[\#5B4DFF\],
+.public-glass .public-main a.bg-\[\#00EB79\],
+.public-glass .public-main a.bg-\[\#5B4DFF\] {
+	background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+	color: #ffffff;
+	border: 1px solid rgba(167, 139, 250, 0.4);
+	box-shadow: 0 0 20px rgba(167, 139, 250, 0.25);
+}
+
+/* ========================================================
+   GLASS — text hierarchy.
+
+   The codebase writes dark-on-light text (1439 text-slate-900,
+   1162 text-slate-700, 909 text-slate-600 …). On glass every one
+   of those is dark-on-dark, so the whole scale is inverted here.
+   Opacity steps keep a real hierarchy instead of flattening
+   everything to pure white, and the lightest step still clears
+   WCAG AA for body text against the backdrop.
+   ======================================================== */
+.public-glass .public-main .text-slate-950,
+.public-glass .public-main .text-slate-900,
+.public-glass .public-main .text-slate-800,
+.public-glass .public-main .text-black {
+	color: #ffffff;
+}
+.public-glass .public-main .text-slate-700,
+.public-glass .public-main .text-slate-600 {
+	color: rgba(255, 255, 255, 0.8);
+}
+.public-glass .public-main .text-slate-500 {
+	color: rgba(255, 255, 255, 0.64);
+}
+.public-glass .public-main .text-slate-400,
+.public-glass .public-main .text-slate-300 {
+	color: rgba(255, 255, 255, 0.55);
+}
+
+/* Placeholders sit one step below the faintest body text */
+.public-glass .public-main .placeholder\:text-slate-400::placeholder,
+.public-glass .public-main .placeholder\:text-slate-500::placeholder,
+.public-glass .public-main .placeholder\:text-slate-600::placeholder {
+	color: rgba(255, 255, 255, 0.42);
+}
+
+/* Rings that assume a light page */
+.public-glass .public-main .ring-slate-900,
+.public-glass .public-main .ring-slate-100 {
+	--tw-ring-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Gradients fading into white would blow out on a dark backdrop */
+.public-glass .public-main .to-white {
+	--tw-gradient-to: rgba(255, 255, 255, 0.08);
+}
+.public-glass .public-main .via-white {
+	--tw-gradient-via: rgba(255, 255, 255, 0.08);
+}
+.public-glass .public-main .from-white {
+	--tw-gradient-from: rgba(255, 255, 255, 0.08);
+}
+
+/* Visible keyboard focus — the default dark ring vanishes here */
+.public-glass :is(a, button, [role='button'], input, select, textarea):focus-visible {
+	outline: 2px solid rgba(196, 181, 253, 0.9);
+	outline-offset: 2px;
+}
+
+/* Border overrides — white translucent */
+.public-glass .public-main .border-slate-200\/80,
+.public-glass .public-main .border-slate-200,
+.public-glass .public-main .border-slate-100 {
+	border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Background overrides for explicit light backgrounds */
+.public-glass .public-main .bg-\[\#F8F9FD\] {
+	background-color: rgba(255, 255, 255, 0.04);
+}
+.public-glass .public-main section.bg-white {
+	background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* Mobile bottom nav — floats off the bottom edge to match the navbar.
+   The component already pads for env(safe-area-inset-bottom), so the
+   margin here is added on top of that rather than replacing it. */
+.public-glass .fixed.bottom-0 {
+	background: var(--glass-fill) !important;
+	backdrop-filter: blur(20px) saturate(1.6);
+	-webkit-backdrop-filter: blur(20px) saturate(1.6);
+	border: 1px solid var(--glass-line);
+	border-radius: 18px;
+	box-shadow:
+		0 -8px 28px rgba(0, 0, 0, 0.35),
+		var(--glass-sheen);
+	margin: 0 10px 8px;
+}
+
+/* ========================================================
+   GLASS — form controls (the "SEARCH…" bar look)
+   ======================================================== */
+.public-glass .public-main input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.public-glass .public-main textarea,
+.public-glass .public-main select {
+	background: rgba(255, 255, 255, 0.1);
+	border-color: rgba(255, 255, 255, 0.35);
+	color: #ffffff;
+	backdrop-filter: var(--glass-blur-lite);
+	-webkit-backdrop-filter: var(--glass-blur-lite);
+}
+
+.public-glass .public-main input::placeholder,
+.public-glass .public-main textarea::placeholder {
+	color: rgba(255, 255, 255, 0.45);
+}
+
+.public-glass .public-main input:not([type='checkbox']):not([type='radio']):focus,
+.public-glass .public-main textarea:focus,
+.public-glass .public-main select:focus {
+	border-color: var(--glass-line-strong);
+	box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.22);
+	outline: none;
+}
+
+/* ========================================================
+   GLASS — /food sticky category & search dock.
+   Same issue as the footer: the panel, the search-field box and
+   the slider nav buttons hardcode Obsidian-Emerald hex fills
+   (#071913 / #0b221a / #0f2a21), so in Glass mode they rendered as
+   a flat, low-contrast slab instead of the frosted panel used
+   elsewhere — which is also why the placeholder text read as
+   barely legible. Giving them the same translucent + blurred
+   treatment as the other .public-main panels above fixes both. */
+.public-glass .public-main #food-sticky-categories {
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%) !important;
+	border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.public-glass .public-main .food-category-search-field {
+	background: rgba(255, 255, 255, 0.1) !important;
+	border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.public-glass .public-main .food-category-search-field input {
+	color: #ffffff !important;
+}
+
+.public-glass .public-main .food-category-search-field input::placeholder {
+	color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.public-glass .public-main .cuisine-nav-btn {
+	background: rgba(22, 22, 38, 0.75) !important;
+	border-color: rgba(255, 255, 255, 0.2) !important;
+	backdrop-filter: var(--glass-blur-lite);
+	-webkit-backdrop-filter: var(--glass-blur-lite);
+}
+
+/* ========================================================
+   GLASS — site footer.
+   The footer hardcodes an Obsidian-Emerald fill (#04110D) and
+   accent so it stays pixel-identical in that theme; here we give
+   Glass mode its own frosted treatment instead of inheriting that
+   flat panel, consistent with the other public-main glass panels
+   above. Footer sits outside <main> (sibling of it), so it is
+   scoped off the shared .public-glass wrapper rather than
+   .public-glass .public-main.
+   ======================================================== */
+.public-glass footer {
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+	border-top-color: var(--glass-line) !important;
+	backdrop-filter: var(--glass-blur-lite);
+	-webkit-backdrop-filter: var(--glass-blur-lite);
+}
+
+.public-glass footer :is(.border-slate-100, .dark\:border-white\/10) {
+	border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ========================================================
+   GLASS — portaled surfaces.
+
+   Dropdowns, dialogs, sheets, command palettes and toasts are
+   portaled to <body>, so they land outside .public-glass and
+   every .public-main rule above misses them. The theme tokens
+   do reach them (they are set on <html>), which covers the
+   components built on bg-popover / bg-background / bg-card —
+   these rules catch the ones that hardcode a light fill.
+
+   Floating surfaces sit over arbitrary content, so they get a
+   near-opaque fill rather than in-page translucency: a 15%
+   white panel over a busy page is unreadable.
+   ======================================================== */
+html[data-public-theme='glass'] :is([data-portal], [data-sonner-toaster]) :is(.bg-white, .bg-slate-50, .bg-slate-100),
+html[data-public-theme='glass'] :is([role='dialog'], [role='menu'], [role='listbox'], [role='tooltip'], [data-sonner-toast]),
+html[data-public-theme='glass'] :is([role='dialog'], [role='menu'], [role='listbox']) :is(.bg-white, .bg-slate-50, .bg-slate-100) {
+	background-color: rgba(22, 22, 38, 0.94);
+	border-color: rgba(255, 255, 255, 0.16);
+	color: #ffffff;
+	backdrop-filter: blur(18px) saturate(1.4);
+	-webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* Dark-on-light text inside those surfaces */
+html[data-public-theme='glass']
+	:is([data-portal], [role='dialog'], [role='menu'], [role='listbox'], [data-sonner-toast])
+	:is(.text-slate-950, .text-slate-900, .text-slate-800, .text-black) {
+	color: #ffffff;
+}
+html[data-public-theme='glass']
+	:is([data-portal], [role='dialog'], [role='menu'], [role='listbox'], [data-sonner-toast])
+	:is(.text-slate-700, .text-slate-600) {
+	color: rgba(255, 255, 255, 0.8);
+}
+html[data-public-theme='glass']
+	:is([data-portal], [role='dialog'], [role='menu'], [role='listbox'], [data-sonner-toast])
+	:is(.text-slate-500, .text-slate-400) {
+	color: rgba(255, 255, 255, 0.6);
+}
+
+/* Scrim behind modals — slightly deeper so the glass panel reads */
+html[data-public-theme='glass'] :is([data-overlay], [data-dialog-overlay]) {
+	background-color: rgba(4, 4, 12, 0.66);
+	backdrop-filter: blur(3px);
+	-webkit-backdrop-filter: blur(3px);
+}
+
+/* ========================================================
+   GLASS — HUD utilities (opt-in, add the class anywhere)
+   .hud-panel    → frosted panel with bright outline
+   .hud-corners  → sci-fi corner bracket ticks
+   .hud-dots     → red/amber/green window dots, top-right
+   .hud-scan     → slow scan-line sweep across the panel
+   ======================================================== */
+.public-glass .hud-dots {
+	position: relative;
+}
+
+.public-glass .hud-dots::before {
+	content: '';
+	position: absolute;
+	top: 12px;
+	right: 14px;
+	width: 38px;
+	height: 8px;
+	pointer-events: none;
+	opacity: 0.9;
+	background:
+		radial-gradient(circle 4px at 4px 4px, #ff5f57 98%, transparent) 0 0 / 14px 8px no-repeat,
+		radial-gradient(circle 4px at 4px 4px, #febc2e 98%, transparent) 12px 0 / 14px 8px no-repeat,
+		radial-gradient(circle 4px at 4px 4px, #28c840 98%, transparent) 24px 0 / 14px 8px no-repeat;
+}
+
+.public-glass .hud-scan {
+	position: relative;
+	overflow: hidden;
+}
+
+.public-glass .hud-scan::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		180deg,
+		transparent 0%,
+		rgba(255, 255, 255, 0.07) 48%,
+		rgba(255, 255, 255, 0.14) 50%,
+		rgba(255, 255, 255, 0.07) 52%,
+		transparent 100%
+	);
+	transform: translateY(-100%);
+	animation: hud-scan-sweep 6s linear infinite;
+}
+
+@keyframes hud-scan-sweep {
+	0% {
+		transform: translateY(-100%);
+	}
+	60%,
+	100% {
+		transform: translateY(100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.public-glass .hud-scan::before {
+		animation: none;
+		opacity: 0;
+	}
+}
+
+/* ========================================================
+   GLASS — motion and smoothing.
+
+   Theme switching repaints every surface at once, so the swap is
+   eased rather than snapped. Only colour-ish properties are
+   transitioned: putting `all` here would also animate layout and
+   make backdrop-filter re-sample on every frame.
+   ======================================================== */
+.public-glass,
+.public-glass .public-main,
+.public-glass header,
+.public-glass footer,
+.public-glass .fixed.bottom-0 {
+	transition:
+		background-color 0.28s ease,
+		background-image 0.28s ease,
+		border-color 0.28s ease,
+		color 0.28s ease,
+		box-shadow 0.28s ease;
+}
+
+/* Interactive glass reacts quickly; the easing curve matches the
+   cards above so hovering across a grid feels like one material. */
+.public-glass .public-main :is(a, button, [role='button']) {
+	transition:
+		background 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+		border-color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+		color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+		box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+		transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Momentum scrolling and no text-size surprises on iOS */
+html[data-public-theme='glass'] {
+	-webkit-text-size-adjust: 100%;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.public-glass,
+	.public-glass *,
+	.public-glass *::before,
+	.public-glass *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+	}
+}
+
+/* ========================================================
+   GLASS — performance guards
+
+   backdrop-filter is the single most expensive thing here:
+   each layer forces the compositor to re-sample everything
+   behind it. The .bg-white remap matches very broadly, so
+   without these rules a busy page stacks dozens of blur
+   layers and drops frames on mid-range phones.
+   ======================================================== */
+
+/* 1. Nested glass: a blur inside a blur is invisible but still
+      costs a full compositor pass. Keep the fill, drop the blur. */
+.public-glass
+	.public-main
+	:is(.bg-white, .glass-card, .hud-panel, a[href].rounded-3xl)
+	:is(.bg-white, .glass-card, .hud-panel, a[href].rounded-3xl) {
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+	background: rgba(255, 255, 255, 0.07);
+	box-shadow: none;
+}
+
+/* 2. Small inline-ish elements never need their own blur layer. */
+.public-glass .public-main :is(span, li, label, tr, td, th, ul).bg-white {
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+	background: rgba(255, 255, 255, 0.08);
+}
+
+/* 3. Graceful fallback where backdrop-filter is unsupported —
+      lean on a more opaque fill so panels stay readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-public-theme='glass'],
+	.public-glass {
+		--glass-fill: linear-gradient(
+			135deg,
+			rgba(30, 30, 48, 0.88) 0%,
+			rgba(18, 18, 32, 0.82) 100%
+		);
+		--glass-fill-hover: linear-gradient(
+			135deg,
+			rgba(40, 40, 62, 0.92) 0%,
+			rgba(24, 24, 40, 0.88) 100%
+		);
+	}
+}
+
+/* 4. The drifting scene is pure decoration — stop animating it on
+      touch devices, where the GPU budget is tighter and it is a
+      large blurred surface. */
+@media (hover: none) and (pointer: coarse) {
+	.glass-scene::before {
+		animation: none;
+		filter: blur(40px);
+	}
+}
+
+/* ========================================================
+   GLASS — let the scene show through page wrappers.
+
+   Glass mode also carries the `dark` class, so Tailwind's
+   dark: variants fire. Page wrappers paint an opaque obsidian
+   fill (#04110D) that would cover the whole backdrop scene.
+   Clear it — but never inside .kazi-hero-always-dark, which
+   is deliberately cinematic and must stay dark.
+   ======================================================== */
+.public-glass
+	.public-main
+	:is(.bg-\[\#04110D\], .dark\:bg-\[\#04110D\]):not(.kazi-hero-always-dark):not(
+		.kazi-hero-always-dark *
+	) {
+	background-color: transparent;
+}
+
+/* ========================================================
+   GLASS — opaque dark surfaces.
+
+   Glass mode carries the `dark` class, so every dark: variant
+   fires. Public pages paint 43 different near-black fills
+   (#04110D, #0c1f17, #091d16 …) and each one sits on top of the
+   backdrop scene, which is why the page read as flat obsidian
+   with only the navbar looking like glass.
+
+   The list is generated from the codebase by luminance, not
+   guessed, so nothing is missed. Split by shape rather than by
+   name: a rounded box is a card and becomes a glass panel; an
+   unrounded one is a page or section wrapper and simply gets out
+   of the way. Anything inside the always-dark hero is left alone.
+   ======================================================== */
+@supports (color: rgb(0 0 0)) {
+	.public-glass .public-main .bg-\[\#0a0a1a\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0a0a1a\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#04110D\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#04110D\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#07110C\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#07110C\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#05140E\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#05140E\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#061812\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#061812\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#061813\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#061813\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#081811\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#081811\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#071911\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#071911\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#071913\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#071913\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#061B14\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#061B14\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0F172A\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0F172A\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#081C15\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#081C15\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#091d16\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#091d16\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#091D16\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#091D16\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#051F19\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#051F19\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#071F17\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#071F17\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0b1f16\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0b1f16\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0c1f17\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0c1f17\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#052018\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#052018\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#052116\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#052116\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#062218\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#062218\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0b221a\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0b221a\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#08241A\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#08241A\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B241B\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B241B\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0c241c\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0c241c\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#062A20\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#062A20\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0f2a21\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0f2a21\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#072B1F\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#072B1F\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#072B22\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#072B22\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0A2B1F\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0A2B1F\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0A2B20\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0A2B20\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#072C1E\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#072C1E\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#133327\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#133327\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B3627\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B3627\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B3828\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B3828\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B3D2C\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B3D2C\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0C3D2E\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0C3D2E\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B3F2D\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B3F2D\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0B4030\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0B4030\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0C4235\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0C4235\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#0A452E\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#0A452E\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#104C37\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#104C37\][class*='rounded'],
+	.public-glass .public-main .bg-\[\#064E3B\][class*='rounded'],
+	.public-glass .public-main .dark\:bg-\[\#064E3B\][class*='rounded'] {
+		background: var(--glass-fill);
+		border-color: var(--glass-line);
+		backdrop-filter: var(--glass-blur-lite);
+		-webkit-backdrop-filter: var(--glass-blur-lite);
+		box-shadow: var(--glass-sheen);
+	}
+
+	.public-glass .public-main .bg-\[\#0a0a1a\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0a0a1a\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#04110D\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#04110D\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#07110C\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#07110C\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#05140E\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#05140E\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#061812\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#061812\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#061813\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#061813\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#081811\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#081811\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#071911\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#071911\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#071913\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#071913\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#061B14\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#061B14\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0F172A\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0F172A\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#081C15\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#081C15\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#091d16\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#091d16\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#091D16\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#091D16\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#051F19\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#051F19\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#071F17\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#071F17\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0b1f16\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0b1f16\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0c1f17\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0c1f17\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#052018\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#052018\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#052116\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#052116\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#062218\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#062218\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0b221a\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0b221a\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#08241A\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#08241A\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B241B\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B241B\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0c241c\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0c241c\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#062A20\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#062A20\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0f2a21\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0f2a21\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#072B1F\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#072B1F\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#072B22\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#072B22\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0A2B1F\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0A2B1F\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0A2B20\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0A2B20\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#072C1E\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#072C1E\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#133327\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#133327\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B3627\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B3627\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B3828\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B3828\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B3D2C\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B3D2C\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0C3D2E\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0C3D2E\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B3F2D\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B3F2D\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0B4030\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0B4030\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0C4235\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0C4235\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#0A452E\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#0A452E\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#104C37\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#104C37\]:not([class*='rounded']),
+	.public-glass .public-main .bg-\[\#064E3B\]:not([class*='rounded']),
+	.public-glass .public-main .dark\:bg-\[\#064E3B\]:not([class*='rounded']) {
+		background-color: transparent;
+	}
+}
+
+/* The cinematic hero keeps its own darkness in every theme */
+.public-glass .public-main .kazi-hero-always-dark,
+.public-glass .public-main .kazi-hero-always-dark * {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+/* ========================================================
+   GLASS — desktop canvas framing
+   On large screens the whole shell floats as one glass panel
+   with the scene visible around all four edges.
+   ======================================================== */
+@media (min-width: 1024px) {
+	.public-glass {
+		padding: 0 8px 18px;
+	}
+
+	/* Roomier float than the mobile defaults set above */
+	.public-glass header,
+	.public-glass nav.sticky,
+	.public-glass [data-navbar] {
+		top: 14px;
+		margin: 14px 10px 0;
+		border-radius: 18px;
+	}
+
+	/* Main content gets its own framed pane */
+	.public-glass .public-main {
+		margin-top: 14px;
+		border-radius: 22px;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: rgba(255, 255, 255, 0.02);
+	}
+
+	.public-glass footer {
+		margin-top: 14px;
+		border-radius: 22px;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		overflow: hidden;
+	}
+
+	/* The hero is the first thing inside the framed pane, so its top
+	   corners must follow the pane's 22px radius (minus the 1px border)
+	   instead of poking square through it. */
+	.public-glass .public-main .kazi-hero-always-dark {
+		border-top-left-radius: 21px;
+		border-top-right-radius: 21px;
+	}
+}
+
+/* ========================================================
+   Global Print Styles
+   Ensures headers, navbars, footers, chats, and widgets
+   are automatically hidden when printing any page or invoice.
+   ======================================================== */
+@media print {
+	header,
+	nav,
+	footer,
+	aside,
+	.print-hidden,
+	.print\:hidden,
+	.glass-scene,
+	[data-sonner-toaster],
+	#voice-assistant,
+	#chat-widget {
+		display: none !important;
+	}
+
+	/* Glass shell must not carry its frosted panels into print */
+	.public-glass,
+	.public-glass .public-main {
+		padding: 0 !important;
+		margin: 0 !important;
+		border: 0 !important;
+		border-radius: 0 !important;
+		background: #ffffff !important;
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+		box-shadow: none !important;
+	}
+
+	body,
+	html {
+		background: #ffffff !important;
+		color: #000000 !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+	}
+
+	main {
+		margin: 0 !important;
+		padding: 0 !important;
+		background: transparent !important;
+	}
+}
+
 
 
 

@@ -7,6 +7,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
+	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
 	import {
 		User,
 		Bike,
@@ -451,6 +452,8 @@
 		</Button>
 	</div>
 
+	<InviteWidget role="rider" compact />
+
 	{#if loading}
 		<div class="py-24 text-center">
 			<div
@@ -630,7 +633,7 @@
 					<Input
 						id="rider-sos-phone"
 						bind:value={emergencyPhone}
-						placeholder="+8801XXXXXXXXX"
+						placeholder="+880... / +44... / +1..."
 						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
 					/>
 					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
