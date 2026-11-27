@@ -3,9 +3,12 @@
 	import { Bell, BellOff, X } from 'lucide-svelte';
 	import {
 		isDesktopNotificationSupported,
-		getDesktopNotificationPermission,
-		requestDesktopNotificationPermission
+		getDesktopNotificationPermission
 	} from '$lib/utils/desktop-notification';
+	import { initPushNotifications } from '$lib/utils/push-notifications';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+
+	let isBn = $derived(i18n.isBangla);
 
 	interface Props {
 		/** Delay before the prompt slides in (ms) */
@@ -44,9 +47,9 @@
 
 	async function allow() {
 		requesting = true;
-		const perm = await requestDesktopNotificationPermission();
+		const status = await initPushNotifications();
 		requesting = false;
-		result = perm === 'granted' ? 'granted' : 'denied';
+		result = status.permission === 'granted' ? 'granted' : 'denied';
 		setTimeout(() => dismiss(), 1800);
 	}
 
@@ -92,15 +95,19 @@
 				</div>
 				<div class="text-white min-w-0">
 					{#if result === 'granted'}
-						<div class="font-bold text-sm leading-tight">সব সেট!</div>
-						<div class="text-white/80 text-[11px] mt-0.5">নোটিফিকেশন চালু হয়েছে।</div>
+						<div class="font-bold text-sm leading-tight">{isBn ? 'সব সেট!' : 'All set!'}</div>
+						<div class="text-white/80 text-[11px] mt-0.5">{isBn ? 'নোটিফিকেশন চালু হয়েছে।' : 'Push notifications enabled.'}</div>
 					{:else if result === 'denied'}
-						<div class="font-bold text-sm leading-tight">ঠিক আছে</div>
-						<div class="text-white/80 text-[11px] mt-0.5">ব্রাউজার সেটিংসে পরিবর্তন করুন।</div>
+						<div class="font-bold text-sm leading-tight">{isBn ? 'ঠিক আছে' : 'Blocked'}</div>
+						<div class="text-white/80 text-[11px] mt-0.5">{isBn ? 'ব্রাউজার সেটিংসে পরিবর্তন করুন।' : 'Enable in browser site settings.'}</div>
 					{:else}
-						<div class="font-bold text-sm leading-tight">নোটিফিকেশন চালু করুন</div>
+						<div class="font-bold text-sm leading-tight">{isBn ? 'নোটিফিকেশন চালু করুন' : 'Enable Notifications'}</div>
 						<div class="text-white/80 text-[11px] mt-0.5">
-							{role ? `${role} আপডেট` : 'অর্ডার ও আপডেট'} মিস করবেন না
+							{#if isBn}
+								{role ? `${role} আপডেট` : 'অর্ডার ও আপডেট'} মিস করবেন না
+							{:else}
+								{role ? `Never miss ${role} updates` : 'Never miss orders & live updates'}
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -111,8 +118,13 @@
 		{#if !result}
 			<div class="px-5 py-4">
 				<p class="text-slate-500 text-[12px] leading-relaxed mb-4">
-					নতুন অর্ডার, পেমেন্ট ও জরুরি আপডেটের জন্য রিয়েল-টাইম পুশ নোটিফিকেশন পান।
-					যেকোনো সময় বন্ধ করা যাবে।
+					{#if isBn}
+						নতুন অর্ডার, পেমেন্ট ও জরুরি আপডেটের জন্য রিয়েল-টাইম পুশ নোটিফিকেশন পান।
+						যেকোনো সময় বন্ধ করা যাবে।
+					{:else}
+						Receive real-time push alerts for new orders, rides, payments & critical updates.
+						You can turn this off anytime.
+					{/if}
 				</p>
 
 				<div class="flex gap-2.5">
@@ -126,10 +138,10 @@
 					>
 						{#if requesting}
 							<span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-							অপেক্ষা করুন
+							{isBn ? 'অপেক্ষা করুন' : 'Please wait'}
 						{:else}
 							<Bell class="w-3.5 h-3.5" />
-							চালু করুন
+							{isBn ? 'চালু করুন' : 'Allow'}
 						{/if}
 					</button>
 					<button
@@ -138,7 +150,7 @@
 						class="h-9 px-4 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-700
 							hover:bg-slate-50 text-[12.5px] font-semibold transition-colors cursor-pointer"
 					>
-						পরে
+						{isBn ? 'পরে' : 'Later'}
 					</button>
 				</div>
 			</div>

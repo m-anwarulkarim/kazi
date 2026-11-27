@@ -31,7 +31,9 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 		return null;
 	}
 	try {
-		const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+		const existing = await navigator.serviceWorker.getRegistration('/');
+		if (existing) return existing;
+		const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
 		return reg;
 	} catch (err) {
 		console.warn('[desktop-notif] Service worker registration error:', err);

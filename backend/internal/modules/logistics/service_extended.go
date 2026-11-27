@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
+	"gorm.io/gorm"
 )
 
 // ── Onboarding ──────────────────────────────────────────────────────
@@ -49,22 +51,8 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 		return nil, newLogisticsUserErr(http.StatusInternalServerError, "onboarding_failed",
 			"Could not submit your application. Please try again")
 	}
-	if user.Role == "merchant" || user.Role == "admin" || user.Role == "super_admin" {
-		return nil, newLogisticsUserErr(http.StatusConflict, "role_conflict", "This account is already a merchant account. A rider needs a separate account — please sign up with a different phone number")
-	}
 
-	countryCode := strings.ToUpper(strings.TrimSpace(user.CountryCode))
-	if countryCode == "" || countryCode == "BD" {
-		trimmedPhone := strings.TrimSpace(user.Phone)
-		switch {
-		case strings.HasPrefix(trimmedPhone, "+44"):
-			countryCode = "GB"
-		case strings.HasPrefix(trimmedPhone, "+1"):
-			countryCode = "US"
-		default:
-			countryCode = "BD"
-		}
-	}
+	countryCode := phone.ResolveCountry(user.CountryCode, user.Phone)
 	if _, perr := NormalizePhoneForCountry(user.Phone, countryCode); perr != nil {
 		return nil, perr
 	}
@@ -121,6 +109,13 @@ func (s *logisticsService) SubmitOnboarding(ctx context.Context, userID uuid.UUI
 
 	if err := s.repo.CreateOnboardingApplication(ctx, app); err != nil {
 		return nil, err
+	}
+	if s.db != nil && s.db.Migrator().HasTable("user_active_roles") {
+		_ = s.db.WithContext(ctx).Exec(`
+			INSERT INTO user_active_roles (user_id, role, is_active, applied_at)
+			VALUES (?, 'driver', false, now())
+			ON CONFLICT (user_id, role) DO NOTHING
+		`, userID).Error
 	}
 	return s.repo.GetOnboardingByUserID(ctx, userID)
 }
@@ -233,13 +228,297 @@ func (s *logisticsService) SubmitOnboardingForReview(ctx context.Context, userID
 			map[string]interface{}{"missing": missing})
 	}
 	if err := s.repo.UpdateOnboarding(ctx, app.ID, map[string]interface{}{
-		"status":     models.OnboardingUnderReview,
-		"updated_at": time.Now().UTC(),
+		"status":          models.OnboardingUnderReview,
+		"correction_note": nil,
+		"updated_at":      time.Now().UTC(),
 	}); err != nil {
 		log.Printf("[logistics] SubmitOnboardingForReview %s: %v", app.ID, err)
 		return nil, newLogisticsUserErr(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again")
 	}
 	return s.repo.GetOnboardingByUserID(ctx, userID)
+}
+
+func riderPtrStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func (s *logisticsService) resolveRiderCityID(ctx context.Context, rawCity string) (*uuid.UUID, error) {
+	rawCity = strings.TrimSpace(rawCity)
+	if rawCity == "" {
+		return nil, nil
+	}
+	cid, perr := uuid.Parse(rawCity)
+	if perr != nil {
+		var matched models.City
+		if s.db != nil && s.db.WithContext(ctx).Where("LOWER(name) = LOWER(?) AND is_active = true", rawCity).First(&matched).Error == nil {
+			cid = matched.ID
+			perr = nil
+		}
+	}
+	if perr != nil || !s.cityIsActive(ctx, cid) {
+		return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_city", "Please choose an active city")
+	}
+	return &cid, nil
+}
+
+// UpdateOnboarding allows a rider applicant to edit their onboarding details
+// before approval (pending, documents_uploaded, under_review, changes_requested, or rejected).
+func (s *logisticsService) UpdateOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitOnboardingRequest) (*models.DriverOnboardingApplication, error) {
+	models.EnsureOnboardingAuditSchema(s.db)
+
+	app, err := s.repo.GetOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return nil, newLogisticsUserErr(http.StatusNotFound, "no_application", "No rider onboarding application found")
+	}
+	if app.Status == models.OnboardingApproved {
+		return nil, newLogisticsUserErr(http.StatusConflict, "application_approved", "Approved rider application cannot be edited here — use Rider Profile")
+	}
+
+	vehicleType, err := validateVehicleType(req.VehicleType)
+	if err != nil {
+		return nil, err
+	}
+	vehicleNumber, err := normalizeVehicleNumber(req.VehicleNumber, vehicleType)
+	if err != nil {
+		return nil, err
+	}
+	countryCode := app.CountryCode
+	if countryCode == "" {
+		countryCode = "BD"
+	}
+
+	var nidNumber string
+	if strings.TrimSpace(req.NIDNumber) != "" {
+		if nidNumber, err = normalizeIDForCountry(req.NIDNumber, countryCode); err != nil {
+			return nil, err
+		}
+		if taken, _ := s.CheckNIDTaken(ctx, userID, nidNumber); taken {
+			return nil, newLogisticsUserErr(http.StatusConflict, "nid_in_use",
+				"NID number is already registered to another approved partner")
+		}
+	}
+	licenseExpiry, err := parseLicenseExpiry(req.LicenseExpiry, time.Now(), countryCode)
+	if err != nil {
+		return nil, err
+	}
+	cityID, err := s.resolveRiderCityID(ctx, req.CityID)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	changes := map[string]models.FieldChange{}
+	track := func(field, oldVal, newVal string) {
+		if strings.TrimSpace(oldVal) != strings.TrimSpace(newVal) {
+			changes[field] = models.FieldChange{Old: oldVal, New: newVal}
+		}
+	}
+	track("vehicle_type", riderPtrStr(app.VehicleType), vehicleType)
+	track("vehicle_number", riderPtrStr(app.VehicleNumber), vehicleNumber)
+	track("license_number", riderPtrStr(app.LicenseNumber), strings.TrimSpace(req.LicenseNumber))
+	track("nid_number", riderPtrStr(app.NIDNumber), nidNumber)
+	oldCity := ""
+	if app.CityID != nil {
+		oldCity = app.CityID.String()
+	}
+	newCity := ""
+	if cityID != nil {
+		newCity = cityID.String()
+	}
+	track("city_id", oldCity, newCity)
+
+	updates := map[string]interface{}{
+		"city_id":        cityID,
+		"vehicle_type":   vehicleType,
+		"vehicle_number": strPtrIfNotEmpty(vehicleNumber),
+		"license_number": strPtrIfNotEmpty(strings.TrimSpace(req.LicenseNumber)),
+		"license_expiry": licenseExpiry,
+		"nid_number":     strPtrIfNotEmpty(nidNumber),
+		"last_edited_by": userID,
+		"last_edited_at": now,
+		"updated_at":     now,
+	}
+
+	action := "edit"
+	if app.Status == models.OnboardingRejected || app.Status == models.OnboardingChangesRequested {
+		action = "resubmit"
+		updates["correction_note"] = nil
+		updates["rejection_reason"] = nil
+		// Re-check docs using an updated temporary copy
+		tmp := *app
+		tmp.VehicleType = &vehicleType
+		if len(computeRiderMissingDocs(&tmp)) == 0 {
+			updates["status"] = models.OnboardingUnderReview
+		} else {
+			updates["status"] = models.OnboardingDocumentsUploaded
+		}
+	}
+
+	if err := s.repo.UpdateOnboarding(ctx, app.ID, updates); err != nil {
+		return nil, err
+	}
+	models.RecordOnboardingAudit(ctx, s.db, "rider_app", app.ID, userID, "applicant", action, changes, "")
+	return s.repo.GetOnboardingByUserID(ctx, userID)
+}
+
+func (s *logisticsService) GetOnboardingAuditLogs(ctx context.Context, userID uuid.UUID) ([]models.OnboardingAuditLog, error) {
+	app, err := s.repo.GetOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return []models.OnboardingAuditLog{}, nil
+	}
+	return models.ListOnboardingAuditLogs(ctx, s.db, "rider_app", app.ID)
+}
+
+func (s *logisticsService) GetOnboardingAuditLogsByAppID(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error) {
+	return models.ListOnboardingAuditLogs(ctx, s.db, "rider_app", appID)
+}
+
+// AdminUpdateOnboardingApplication lets an admin edit any rider application field
+// and syncs changes to the live drivers & users tables if already approved.
+func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateRiderAppRequest) (*models.DriverOnboardingApplication, error) {
+	models.EnsureOnboardingAuditSchema(s.db)
+
+	app, err := s.repo.GetOnboardingByID(ctx, appID)
+	if err != nil || app == nil {
+		return nil, newLogisticsUserErr(http.StatusNotFound, "application_not_found", "Rider application not found")
+	}
+
+	countryCode := app.CountryCode
+	if countryCode == "" {
+		countryCode = "BD"
+	}
+
+	now := time.Now().UTC()
+	updates := map[string]interface{}{
+		"last_edited_by": adminID,
+		"last_edited_at": now,
+		"updated_at":     now,
+	}
+	driverUpdates := map[string]interface{}{}
+	userUpdates := map[string]interface{}{}
+	changes := map[string]models.FieldChange{}
+
+	track := func(field, oldVal, newVal string) {
+		if strings.TrimSpace(oldVal) != strings.TrimSpace(newVal) {
+			changes[field] = models.FieldChange{Old: oldVal, New: newVal}
+		}
+	}
+
+	if fn := strings.TrimSpace(req.FullName); fn != "" && fn != app.FullName {
+		track("full_name", app.FullName, fn)
+		updates["full_name"] = fn
+		userUpdates["full_name"] = fn
+	}
+	if ph := strings.TrimSpace(req.Phone); ph != "" && ph != app.Phone {
+		norm, perr := NormalizePhoneForCountry(ph, countryCode)
+		if perr != nil {
+			return nil, perr
+		}
+		track("phone", app.Phone, norm)
+		updates["phone"] = norm
+		userUpdates["phone"] = norm
+	}
+
+	vt := riderPtrStr(app.VehicleType)
+	if strings.TrimSpace(req.VehicleType) != "" {
+		validatedVT, verr := validateVehicleType(req.VehicleType)
+		if verr != nil {
+			return nil, verr
+		}
+		if validatedVT != vt {
+			track("vehicle_type", vt, validatedVT)
+			updates["vehicle_type"] = validatedVT
+			driverUpdates["vehicle_type"] = validatedVT
+			vt = validatedVT
+		}
+	}
+	if req.VehicleNumber != "" || (vt != "" && req.VehicleNumber != riderPtrStr(app.VehicleNumber)) {
+		if strings.TrimSpace(req.VehicleNumber) != riderPtrStr(app.VehicleNumber) {
+			vn, verr := normalizeVehicleNumber(req.VehicleNumber, vt)
+			if verr != nil {
+				return nil, verr
+			}
+			track("vehicle_number", riderPtrStr(app.VehicleNumber), vn)
+			updates["vehicle_number"] = strPtrIfNotEmpty(vn)
+			driverUpdates["vehicle_number"] = strPtrIfNotEmpty(vn)
+		}
+	}
+	if strings.TrimSpace(req.LicenseNumber) != riderPtrStr(app.LicenseNumber) && req.LicenseNumber != "" {
+		ln := strings.TrimSpace(req.LicenseNumber)
+		track("license_number", riderPtrStr(app.LicenseNumber), ln)
+		updates["license_number"] = ln
+		driverUpdates["license_number"] = ln
+	}
+	if strings.TrimSpace(req.LicenseExpiry) != "" {
+		exp, perr := parseLicenseExpiry(req.LicenseExpiry, time.Now(), countryCode)
+		if perr != nil {
+			return nil, perr
+		}
+		oldExp := ""
+		if app.LicenseExpiry != nil {
+			oldExp = app.LicenseExpiry.Format("2006-01-02")
+		}
+		if oldExp != req.LicenseExpiry {
+			track("license_expiry", oldExp, req.LicenseExpiry)
+			updates["license_expiry"] = exp
+		}
+	}
+	if strings.TrimSpace(req.NIDNumber) != "" && strings.TrimSpace(req.NIDNumber) != riderPtrStr(app.NIDNumber) {
+		nid, nerr := normalizeIDForCountry(req.NIDNumber, countryCode)
+		if nerr != nil {
+			return nil, nerr
+		}
+		if taken, _ := s.CheckNIDTaken(ctx, app.UserID, nid); taken {
+			return nil, newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already registered to another approved partner")
+		}
+		track("nid_number", riderPtrStr(app.NIDNumber), nid)
+		updates["nid_number"] = nid
+		driverUpdates["nid_number"] = nid
+	}
+	if strings.TrimSpace(req.CityID) != "" {
+		cid, cerr := s.resolveRiderCityID(ctx, req.CityID)
+		if cerr != nil {
+			return nil, cerr
+		}
+		oldCity := ""
+		if app.CityID != nil {
+			oldCity = app.CityID.String()
+		}
+		if cid != nil && cid.String() != oldCity {
+			track("city_id", oldCity, cid.String())
+			updates["city_id"] = cid
+			driverUpdates["city_id"] = cid
+		}
+	}
+
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.DriverOnboardingApplication{}).Where("id = ?", appID).Updates(updates).Error; err != nil {
+			return err
+		}
+		if app.Status == models.OnboardingApproved && app.UserID != uuid.Nil {
+			if len(driverUpdates) > 0 {
+				driverUpdates["updated_at"] = now
+				if err := tx.Table("drivers").Where("user_id = ?", app.UserID).Updates(driverUpdates).Error; err != nil {
+					return err
+				}
+			}
+			if len(userUpdates) > 0 {
+				userUpdates["updated_at"] = now
+				if err := tx.Table("users").Where("id = ?", app.UserID).Updates(userUpdates).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	models.RecordOnboardingAudit(ctx, s.db, "rider_app", appID, adminID, "admin", "edit", changes, strings.TrimSpace(req.EditReason))
+	return s.repo.GetOnboardingByID(ctx, appID)
 }
 
 func (s *logisticsService) GetOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error) {
@@ -273,6 +552,9 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 		if err := s.repo.ApproveOnboarding(ctx, appID, reviewerID, req.Force, req.Reason, req.NIDVerified); err != nil {
 			return err
 		}
+		if s.rdb != nil && app.UserID != uuid.Nil {
+			_ = s.rdb.Del(ctx, "auth:profile:"+app.UserID.String()).Err()
+		}
 		s.notifyRiderApplicant(ctx, app.UserID, appID, "approved", "")
 		if s.referral != nil {
 			if err := s.referral.QualifyReferral(ctx, app.UserID, "driver"); err != nil {
@@ -294,6 +576,27 @@ func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid
 			return err
 		}
 		s.notifyRiderApplicant(ctx, app.UserID, appID, "under_review", "")
+		return nil
+
+	case "request_changes":
+		cleanNote := strings.TrimSpace(req.Reason)
+		if cleanNote == "" {
+			return newLogisticsUserErr(http.StatusBadRequest, "reason_required", "Correction note is required")
+		}
+		if app.Status == models.OnboardingApproved {
+			return newLogisticsUserErr(http.StatusConflict, "application_approved", "Already approved application cannot be moved back for changes")
+		}
+		now := time.Now().UTC()
+		if err := s.repo.UpdateOnboarding(ctx, appID, map[string]interface{}{
+			"status":          models.OnboardingChangesRequested,
+			"correction_note": cleanNote,
+			"reviewed_by":     reviewerID,
+			"updated_at":      now,
+		}); err != nil {
+			return err
+		}
+		models.RecordOnboardingAudit(ctx, s.db, "rider_app", appID, reviewerID, "admin", "request_changes", nil, cleanNote)
+		s.notifyRiderApplicant(ctx, app.UserID, appID, "changes_requested", cleanNote)
 		return nil
 
 	case "reject":
@@ -338,6 +641,9 @@ func (s *logisticsService) notifyRiderApplicant(ctx context.Context, userID, app
 	case "under_review":
 		title = "Documents Under Review"
 		body = "We are reviewing your documents"
+	case "changes_requested":
+		title = "Action Needed: Update Application"
+		body = fmt.Sprintf("Admin requested corrections: %s", rejectionReason)
 	default:
 		return
 	}

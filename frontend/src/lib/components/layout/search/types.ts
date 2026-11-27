@@ -23,14 +23,18 @@ export interface DishItem {
 	imageUrl?: string;
 }
 
-// Shape returned by GET /restaurants/search/products
+// Shape returned by GET /restaurants/search/products & POST /restaurants/search/image
 export interface ApiProductHit {
 	id: string;
 	name: string;
+	name_bn?: string;
 	description?: string;
 	price: number;
 	merchant_id?: string;
+	merchant_name?: string;
+	distance_km?: number;
 	is_available?: boolean;
+	image_url?: string;
 	image_urls?: string[];
 }
 

@@ -321,6 +321,8 @@ type MerchantApplicationItem struct {
 	ApplicantEmail  string     `json:"applicant_email"`
 	BusinessName    string     `json:"business_name"`
 	BusinessType    string     `json:"business_type"`
+	StorePhone      *string    `json:"store_phone,omitempty"`
+	FullAddress     *string    `json:"full_address,omitempty"`
 	TradeLicense    *string    `json:"trade_license,omitempty"`
 	TINNumber       *string    `json:"tin_number,omitempty"`
 	NIDNumber       *string    `json:"nid_number,omitempty"`
@@ -334,43 +336,63 @@ type MerchantApplicationItem struct {
 	ReviewerID      *uuid.UUID `json:"reviewer_id,omitempty"`
 	ReviewerName    string     `json:"reviewer_name,omitempty"`
 	RejectionReason *string    `json:"rejection_reason,omitempty"`
+	CorrectionNote  *string    `json:"correction_note,omitempty"`
+	LastEditedAt    *time.Time `json:"last_edited_at,omitempty"`
 	ReviewedAt      *time.Time `json:"reviewed_at,omitempty"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 type ReviewMerchantApplicationRequest struct {
-	Action string `json:"action" validate:"required,oneof=approve reject under_review"`
+	Action string `json:"action" validate:"required,oneof=approve reject under_review request_changes"`
 	Reason string `json:"reason,omitempty"`
 	Force  bool   `json:"force,omitempty"`
+}
+
+type AdminUpdateMerchantAppRequest struct {
+	BusinessName string `json:"business_name,omitempty"`
+	BusinessType string `json:"business_type,omitempty"`
+	StorePhone   string `json:"store_phone,omitempty"`
+	FullAddress  string `json:"full_address,omitempty"`
+	TradeLicense string `json:"trade_license,omitempty"`
+	TINNumber    string `json:"tin_number,omitempty"`
+	NIDNumber    string `json:"nid_number,omitempty"`
+	BankName     string `json:"bank_name,omitempty"`
+	BankAccount  string `json:"bank_account,omitempty"`
+	BankRouting  string `json:"bank_routing,omitempty"`
+	MFSProvider  string `json:"mfs_provider,omitempty"`
+	MFSNumber    string `json:"mfs_number,omitempty"`
+	EditReason   string `json:"edit_reason,omitempty"`
 }
 
 // ── Ads Manager (3-Level Meta Structure) ───────────────────────────
 
 type CreateAdCampaignRequest struct {
-	MerchantID  *uuid.UUID `json:"merchant_id,omitempty"`
-	Name        string     `json:"name" validate:"required,min=2,max=200"`
-	Objective   string     `json:"objective" validate:"required,oneof=awareness traffic conversion"`
-	BuyingType  string     `json:"buying_type" validate:"omitempty,oneof=auction fixed"`
-	BudgetType  string     `json:"budget_type" validate:"omitempty,oneof=adset campaign"`
-	BudgetTotal *int64     `json:"budget_total,omitempty"`
-	BudgetDaily *int64     `json:"budget_daily,omitempty"`
-	Status      string     `json:"status" validate:"omitempty,oneof=active paused draft"`
-	StartsAt    *time.Time `json:"starts_at,omitempty"`
-	EndsAt      *time.Time `json:"ends_at,omitempty"`
+	MerchantID  *uuid.UUID   `json:"merchant_id,omitempty"`
+	Name        string       `json:"name" validate:"required,min=2,max=200"`
+	Objective   string       `json:"objective" validate:"required,oneof=awareness traffic conversion"`
+	BuyingType  string       `json:"buying_type" validate:"omitempty,oneof=auction fixed"`
+	BudgetType  string       `json:"budget_type" validate:"omitempty,oneof=adset campaign"`
+	BudgetTotal *int64       `json:"budget_total,omitempty"`
+	BudgetDaily *int64       `json:"budget_daily,omitempty"`
+	Targeting   *models.JSON `json:"targeting,omitempty"`
+	Status      string       `json:"status" validate:"omitempty,oneof=active paused draft"`
+	StartsAt    *time.Time   `json:"starts_at,omitempty"`
+	EndsAt      *time.Time   `json:"ends_at,omitempty"`
 }
 
 type UpdateAdCampaignRequest struct {
-	MerchantID  *uuid.UUID `json:"merchant_id,omitempty"`
-	Name        *string    `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
-	Objective   *string    `json:"objective,omitempty" validate:"omitempty,oneof=awareness traffic conversion"`
-	BuyingType  *string    `json:"buying_type,omitempty" validate:"omitempty,oneof=auction fixed"`
-	BudgetType  *string    `json:"budget_type,omitempty" validate:"omitempty,oneof=adset campaign"`
-	Status      *string    `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived completed"`
-	BudgetTotal *int64     `json:"budget_total,omitempty"`
-	BudgetDaily *int64     `json:"budget_daily,omitempty"`
-	StartsAt    *time.Time `json:"starts_at,omitempty"`
-	EndsAt      *time.Time `json:"ends_at,omitempty"`
+	MerchantID  *uuid.UUID   `json:"merchant_id,omitempty"`
+	Name        *string      `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
+	Objective   *string      `json:"objective,omitempty" validate:"omitempty,oneof=awareness traffic conversion"`
+	BuyingType  *string      `json:"buying_type,omitempty" validate:"omitempty,oneof=auction fixed"`
+	BudgetType  *string      `json:"budget_type,omitempty" validate:"omitempty,oneof=adset campaign"`
+	Status      *string      `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived completed"`
+	BudgetTotal *int64       `json:"budget_total,omitempty"`
+	BudgetDaily *int64       `json:"budget_daily,omitempty"`
+	Targeting   *models.JSON `json:"targeting,omitempty"`
+	StartsAt    *time.Time   `json:"starts_at,omitempty"`
+	EndsAt      *time.Time   `json:"ends_at,omitempty"`
 }
 
 type CreateAdSetRequest struct {

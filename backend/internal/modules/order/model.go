@@ -34,6 +34,11 @@ const (
 	SubstitutionRejected          = "rejected"
 	SubstitutionExpired           = "expired"
 
+	// Dropoff modes — how the customer wants to receive the order
+	DropoffMeetAtDoor = "meet_at_door"
+	DropoffMeetOutside = "meet_outside"
+	DropoffLeaveAtDoor = "leave_at_door"
+
 	PaymentMethodCOD    = "cod"
 	PaymentMethodBKash  = "bkash"
 	PaymentMethodNagad  = "nagad"
@@ -103,13 +108,14 @@ type SelectedOption struct {
 
 // Metadata keys for order extras stored in Order.Metadata
 type OrderMetadata struct {
-	HandoverPIN string `json:"handover_pin,omitempty"`
-	DeliveryOTP string `json:"delivery_otp,omitempty"`
-	VisitorIP   string `json:"visitor_ip,omitempty"`
-	UserAgent   string `json:"user_agent,omitempty"`
-	StaffNotes  string `json:"staff_notes,omitempty"`
-	CallStatus  string `json:"call_status,omitempty"`
-	IsPriority  bool   `json:"is_priority,omitempty"`
+	HandoverPIN           string `json:"handover_pin,omitempty"`
+	DeliveryOTP           string `json:"delivery_otp,omitempty"`
+	VisitorIP             string `json:"visitor_ip,omitempty"`
+	UserAgent             string `json:"user_agent,omitempty"`
+	StaffNotes            string `json:"staff_notes,omitempty"`
+	CallStatus            string `json:"call_status,omitempty"`
+	IsPriority            bool   `json:"is_priority,omitempty"`
+	ArrivedAtRestaurantAt string `json:"arrived_at_restaurant_at,omitempty"`
 
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	Fingerprint    string `json:"fingerprint,omitempty"`
@@ -149,10 +155,25 @@ type CouponInfo struct {
 	IsActive       bool
 }
 
+// deliveryOTPVisibleStatuses are the statuses at which the customer-facing
+// delivery OTP/QR code may be revealed — once a rider has actually picked up
+// the order and is heading to the customer. Exposing it earlier would let
+// anyone with the order link read the handover code before a rider exists.
+var deliveryOTPVisibleStatuses = map[string]bool{
+	StatusPickedUp:  true,
+	StatusOnTheWay:  true,
+	StatusDelivered: true,
+}
+
 func ToOrderResponse(o *models.Order) *OrderResponse {
 	var meta OrderMetadata
 	if len(o.Metadata) > 0 {
 		_ = json.Unmarshal([]byte(o.Metadata), &meta)
+	}
+
+	deliveryOTP := ""
+	if deliveryOTPVisibleStatuses[o.Status] {
+		deliveryOTP = meta.DeliveryOTP
 	}
 
 	resp := &OrderResponse{
@@ -172,7 +193,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		GrandTotal:         FromPaisa(o.TotalAmount),
 		PaymentMethod:      DerefStr(o.PaymentMethod),
 		PaymentStatus:      o.PaymentStatus,
-		DeliveryOTP:        meta.DeliveryOTP,
+		DeliveryOTP:        deliveryOTP,
 		HandoverPIN:        meta.HandoverPIN,
 		DeliveryAddress:    DerefStr(o.DeliveryAddress),
 		DeliveryNotes:      DerefStr(o.DeliveryNote),
@@ -180,6 +201,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		CancelReason:       DerefStr(o.CancelReason),
 		TableNumber:        DerefStr(o.TableNumber),
 		CurbsideVehicle:    DerefStr(o.CurbsideVehicle),
+		DropoffMode:        o.DropoffMode,
 		IsPriorityDelivery: meta.IsPriority,
 		CreatedAt:          o.CreatedAt.Format(time.RFC3339),
 	}
@@ -203,6 +225,19 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 	if o.DriverID != nil {
 		s := o.DriverID.String()
 		resp.RiderID = &s
+	}
+	if meta.ArrivedAtRestaurantAt != "" {
+		s := meta.ArrivedAtRestaurantAt
+		resp.ArrivedAtRestaurantAt = &s
+	}
+	if o.EstimatedDeliveryTime != nil && *o.EstimatedDeliveryTime > 0 {
+		minEta := *o.EstimatedDeliveryTime - 2
+		if minEta < 2 {
+			minEta = 2
+		}
+		maxEta := *o.EstimatedDeliveryTime + 5
+		resp.EstimatedDeliveryMin = &minEta
+		resp.EstimatedDeliveryMax = &maxEta
 	}
 	if o.PromoCode != nil {
 		resp.CouponCode = *o.PromoCode

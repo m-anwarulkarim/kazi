@@ -25,6 +25,9 @@ type DriverOnboardingApplication struct {
 	SelfieURL       *string    `gorm:"type:text" json:"selfie_url,omitempty"`
 	Status          string     `gorm:"size:20;default:'pending'" json:"status"`
 	RejectionReason *string    `gorm:"type:text" json:"rejection_reason,omitempty"`
+	CorrectionNote  *string    `gorm:"type:text;column:correction_note" json:"correction_note,omitempty"`
+	LastEditedBy    *uuid.UUID `gorm:"type:uuid;column:last_edited_by" json:"last_edited_by,omitempty"`
+	LastEditedAt    *time.Time `gorm:"column:last_edited_at" json:"last_edited_at,omitempty"`
 	ReviewedBy      *uuid.UUID `gorm:"type:uuid" json:"reviewed_by,omitempty"`
 	ReviewedAt      *time.Time `json:"reviewed_at,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
@@ -40,6 +43,7 @@ const (
 	OnboardingPending           = "pending"
 	OnboardingDocumentsUploaded = "documents_uploaded"
 	OnboardingUnderReview       = "under_review"
+	OnboardingChangesRequested  = "changes_requested"
 	OnboardingApproved          = "approved"
 	OnboardingRejected          = "rejected"
 )

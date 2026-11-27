@@ -9,6 +9,9 @@
 	import MerchantSidebarNav from './merchant-sidebar-nav.svelte';
 	import { getMerchantMainNavItems, type MerchantNavItem } from './merchant-nav';
 	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
+	import RoleSwitcher from '$lib/components/auth/RoleSwitcher.svelte';
+	import AccountSwitcher from '$lib/components/auth/AccountSwitcher.svelte';
+	import StoreSwitcher from '$lib/components/auth/StoreSwitcher.svelte';
 
 	interface Props {
 		openSubmenu: string | null;
@@ -124,8 +127,13 @@
 		onRequestExpand={() => !sidebarOpen && onToggleSidebar?.()}
 	/>
 
-	<!-- Bottom Website View & Logout -->
+	<!-- Role & Account Switchers + Bottom Website View & Logout -->
 	{#if sidebarOpen}
+		<div class="px-3.5 pt-2.5 pb-2 border-t border-slate-100 space-y-2 shrink-0">
+			<RoleSwitcher dropUp />
+			<AccountSwitcher dropUp />
+			<StoreSwitcher dropUp />
+		</div>
 		<div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
 			<a
 				href="/"

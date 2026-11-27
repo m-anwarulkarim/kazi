@@ -58,7 +58,26 @@ type orderRepository struct {
 }
 
 func NewOrderRepository(db *gorm.DB) OrderRepository {
+	EnsureOrderSchema(db)
 	return &orderRepository{db: db}
+}
+
+// EnsureOrderSchema guarantees runtime columns added in recent migrations exist even if
+// the API boots before an external migration runner applies them.
+func EnsureOrderSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	stmts := []string{
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS dropoff_mode VARCHAR(20) NOT NULL DEFAULT 'meet_at_door'`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name_override VARCHAR(200)`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone_override VARCHAR(20)`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount_adjusted_at TIMESTAMPTZ`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount_adjusted_by UUID REFERENCES users(id)`,
+	}
+	for _, stmt := range stmts {
+		_ = db.Exec(stmt).Error
+	}
 }
 
 func (r *orderRepository) CreateOrderWithItems(ctx context.Context, o *models.Order, items []models.OrderItem) error {
@@ -277,7 +296,7 @@ func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID u
 		limit = 20
 	}
 	var orders []models.Order
-	q := r.db.WithContext(ctx).Preload("Items").
+	q := r.db.WithContext(ctx).Preload("Items").Preload("Merchant").
 		Where("user_id = ?", customerID)
 	if status != nil && *status != "" {
 		q = q.Where("status = ?", *status)
@@ -382,12 +401,37 @@ func (r *orderRepository) CreateReview(ctx context.Context, review *models.Revie
 		if review.TargetType != nil && *review.TargetType == "merchant" {
 			var avgRating float64
 			var count int64
-			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ?", review.TargetID).Count(&count)
-			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ?", review.TargetID).
+			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ? AND is_flagged = false", review.TargetID).Count(&count)
+			tx.Model(&models.Review{}).Where("target_type = 'merchant' AND target_id = ? AND is_flagged = false", review.TargetID).
 				Select("COALESCE(AVG(rating), 0)").Scan(&avgRating)
 
 			_ = tx.Model(&models.Merchant{}).Where("id = ?", review.TargetID).
 				Updates(map[string]interface{}{"rating_avg": avgRating, "rating_count": count})
+		}
+
+		// A driver's rating_avg blends two sources: delivery-order reviews (this
+		// table) and ride-hailing trip ratings (ride_trips.rating_by_rider) — see
+		// the matching blend in logistics.RateRide so both paths agree instead of
+		// silently overwriting each other with a partial average.
+		//
+		// The "reviews" side is restricted to rows whose order_id resolves to a
+		// real order: a ride rating-with-comment also files a "driver" review
+		// (see logistics.RateRide) purely so the comment is visible in admin/rider
+		// review lists, but its order_id is the ride's id, not an order's — that
+		// rating is already counted via ride_trips.rating_by_rider, so counting
+		// it again here would double it in the average.
+		if review.TargetType != nil && *review.TargetType == "driver" {
+			tx.Exec(`
+				UPDATE drivers SET rating_avg = COALESCE((
+					SELECT ROUND(AVG(r)::numeric, 2) FROM (
+						SELECT rv.rating AS r FROM reviews rv
+						WHERE rv.driver_id = ? AND rv.deleted_at IS NULL AND rv.is_flagged = false
+						  AND EXISTS (SELECT 1 FROM orders o WHERE o.id = rv.order_id)
+						UNION ALL
+						SELECT rating_by_rider::numeric AS r FROM ride_trips WHERE driver_id = ? AND rating_by_rider IS NOT NULL
+					) combined
+				), 0)
+				WHERE id = ?`, review.TargetID, review.TargetID, review.TargetID)
 		}
 		return nil
 	})

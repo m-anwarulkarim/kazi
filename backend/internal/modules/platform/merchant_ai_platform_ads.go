@@ -268,22 +268,32 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		// Fetch merchant's country code to automatically target their home country
+		var mCountryCode string
+		_ = tx.Raw("SELECT COALESCE(c.code, 'BD') FROM merchants m LEFT JOIN countries c ON c.id = m.country_id WHERE m.id = ?", mid).Scan(&mCountryCode).Error
+		if mCountryCode == "" {
+			mCountryCode = "BD"
+		}
+		targetingJSON, _ := json.Marshal(map[string]interface{}{
+			"countries": []string{mCountryCode},
+		})
+
 		// 1. ad_campaigns
 		if err := tx.Exec(`
-			INSERT INTO ad_campaigns (id, merchant_id, name, type, objective, budget_total, budget_daily, spent_total, bid_amount, status, starts_at, ends_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, now(), now())`,
+			INSERT INTO ad_campaigns (id, merchant_id, name, type, objective, budget_total, budget_daily, spent_total, bid_amount, status, starts_at, ends_at, targeting, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, ?, now(), now())`,
 			id, mid, name, adType, objective,
 			budgetTotal, budgetDaily, bidAmount,
-			startsAt, endsAt,
+			startsAt, endsAt, targetingJSON,
 		).Error; err != nil {
 			return err
 		}
 
 		// 2. ad_sets
 		if err := tx.Exec(`
-			INSERT INTO ad_sets (id, campaign_id, merchant_id, name, status, bid_model, bid_amount, budget_type, budget, spent, placements, starts_at, ends_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, 'active', 'cpc', ?, 'daily', ?, 0, jsonb_build_array(?), ?, ?, now(), now())`,
-			adSetID, id, mid, name+" - Ad Set", bidAmount, budgetDaily, adType, startsAt, endsAt,
+			INSERT INTO ad_sets (id, campaign_id, merchant_id, name, status, bid_model, bid_amount, budget_type, budget, spent, placements, targeting, starts_at, ends_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, 'active', 'cpc', ?, 'daily', ?, 0, jsonb_build_array(?), ?, ?, ?, now(), now())`,
+			adSetID, id, mid, name+" - Ad Set", bidAmount, budgetDaily, adType, targetingJSON, startsAt, endsAt,
 		).Error; err != nil {
 			return err
 		}

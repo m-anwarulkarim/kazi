@@ -19,10 +19,12 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"github.com/kazi/delivery-platform/internal/sms"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type AuthService interface {
@@ -87,7 +89,13 @@ type TokenClaims struct {
 }
 
 func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*AuthResponse, error) {
-	existingPhone, err := s.repo.FindByPhone(ctx, req.Phone)
+	countryCode, currency, timezone := resolveUserLocaleDefaults(req.CountryCode, req.Phone)
+	normPhone, err := phone.NormalizeE164(req.Phone, countryCode)
+	if err != nil {
+		return nil, ErrInvalidPhone
+	}
+
+	existingPhone, err := s.repo.FindByPhone(ctx, normPhone)
 	if err == nil && existingPhone != nil {
 		return nil, ErrPhoneTaken
 	}
@@ -104,12 +112,10 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	countryCode, currency, timezone := resolveUserLocaleDefaults(req.CountryCode, req.Phone)
-
 	// Requirement B: Registration must never grant a role. Always create RoleCustomer.
 	user := &models.User{
 		FullName:     req.FullName,
-		Phone:        req.Phone,
+		Phone:        normPhone,
 		PasswordHash: string(hashedPassword),
 		CountryCode:  countryCode,
 		Currency:     currency,
@@ -133,6 +139,9 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
+	// Auto-add customer role to user_active_roles
+	s.seedCustomerRole(ctx, user.ID)
+
 	if s.mailer != nil && user.Email != nil && *user.Email != "" {
 		toEmail := *user.Email
 		fullName := user.FullName
@@ -154,27 +163,8 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 	return s.generateAuthResponse(ctx, user, "", "")
 }
 
-func resolveUserLocaleDefaults(reqCountry, phone string) (countryCode, currency, timezone string) {
-	c := strings.ToUpper(strings.TrimSpace(reqCountry))
-	switch c {
-	case "UK", "GBR":
-		c = "GB"
-	case "USA":
-		c = "US"
-	case "BGD":
-		c = "BD"
-	}
-	if c != "BD" && c != "GB" && c != "US" {
-		p := strings.TrimSpace(phone)
-		switch {
-		case strings.HasPrefix(p, "+44"):
-			c = "GB"
-		case strings.HasPrefix(p, "+1"):
-			c = "US"
-		default:
-			c = "BD"
-		}
-	}
+func resolveUserLocaleDefaults(reqCountry, rawPhone string) (countryCode, currency, timezone string) {
+	c := phone.ResolveCountry(reqCountry, rawPhone)
 	switch c {
 	case "GB":
 		return "GB", "GBP", "Europe/London"
@@ -340,6 +330,7 @@ func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginReque
 	if err := s.repo.Create(ctx, newUser); err != nil {
 		return nil, fmt.Errorf("failed to create Google user: %w", err)
 	}
+	s.seedCustomerRole(ctx, newUser.ID)
 
 	return s.generateAuthResponse(ctx, newUser, userAgent, ip)
 }
@@ -413,6 +404,7 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 		if err := s.repo.Create(ctx, user); err != nil {
 			return nil, fmt.Errorf("failed to auto-create user: %w", err)
 		}
+		s.seedCustomerRole(ctx, user.ID)
 	} else if !user.PhoneVerified {
 		user.PhoneVerified = true
 		_ = s.repo.Update(ctx, user)
@@ -478,6 +470,11 @@ func (s *authService) invalidateProfile(ctx context.Context, userID uuid.UUID) {
 	}
 }
 
+// InvalidateProfile clears cached profile state for userID when roles or account metadata change.
+func (s *authService) InvalidateProfile(ctx context.Context, userID uuid.UUID) {
+	s.invalidateProfile(ctx, userID)
+}
+
 func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *UpdateProfileRequest) (*UserPublicResponse, error) {
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil || user == nil {
@@ -492,6 +489,32 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 	}
 	if req.AvatarURL != "" {
 		user.AvatarURL = &req.AvatarURL
+	}
+	if strings.TrimSpace(req.CountryCode) != "" {
+		cc, curr, tz := resolveUserLocaleDefaults(req.CountryCode, req.Phone)
+		user.CountryCode = cc
+		user.Currency = curr
+		user.Timezone = tz
+	}
+	if strings.TrimSpace(req.Phone) != "" {
+		targetCountry := phone.ResolveCountry(req.CountryCode, req.Phone)
+		if strings.TrimSpace(req.CountryCode) == "" && strings.TrimSpace(user.CountryCode) != "" {
+			targetCountry = phone.CanonicalCountry(user.CountryCode)
+		}
+		normPhone, perr := phone.NormalizeE164(req.Phone, targetCountry)
+		if perr != nil {
+			return nil, ErrInvalidPhone
+		}
+		if existing, findErr := s.repo.FindByPhone(ctx, normPhone); findErr == nil && existing != nil && existing.ID != userID {
+			return nil, ErrPhoneTaken
+		}
+		user.Phone = normPhone
+		if strings.TrimSpace(user.CountryCode) == "" {
+			cc, curr, tz := resolveUserLocaleDefaults(targetCountry, normPhone)
+			user.CountryCode = cc
+			user.Currency = curr
+			user.Timezone = tz
+		}
 	}
 
 	if err := s.repo.Update(ctx, user); err != nil {
@@ -627,21 +650,97 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 		avatar = *user.AvatarURL
 	}
 
+
+	availRoles, pendingRoles := s.resolveUserRoles(user)
 	return &UserPublicResponse{
-		ID:            user.ID,
-		FullName:      user.FullName,
-		Phone:         user.Phone,
-		Email:         email,
-		Role:          user.Role,
-		CountryCode:   user.CountryCode,
-		Currency:      user.Currency,
-		Timezone:      user.Timezone,
-		AvatarURL:     avatar,
-		Status:        user.Status,
-		PhoneVerified: user.PhoneVerified,
-		EmailVerified: user.EmailVerified,
-		Addresses:     user.Addresses,
+		ID:             user.ID,
+		FullName:       user.FullName,
+		Phone:          user.Phone,
+		Email:          email,
+		Role:           user.Role,
+		CountryCode:    user.CountryCode,
+		Currency:       user.Currency,
+		Timezone:       user.Timezone,
+		AvatarURL:      avatar,
+		Status:         user.Status,
+		PhoneVerified:  user.PhoneVerified,
+		EmailVerified:  user.EmailVerified,
+		Addresses:      user.Addresses,
+		AvailableRoles: availRoles,
+		PendingRoles:   pendingRoles,
 	}
+}
+
+type userRoleStatusRow struct {
+	Role       string `gorm:"column:role"`
+	IsActive   bool   `gorm:"column:is_active"`
+	IsApproved bool   `gorm:"column:is_approved"`
+}
+
+func (s *authService) seedCustomerRole(ctx context.Context, userID uuid.UUID) {
+	db := s.DB()
+	if db == nil || userID == uuid.Nil {
+		return
+	}
+	_ = db.WithContext(ctx).Exec(
+		`INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+		 VALUES (?, ?, true, now())
+		 ON CONFLICT (user_id, role) DO NOTHING`,
+		userID, RoleCustomer,
+	).Error
+}
+
+func (s *authService) resolveUserRoles(user *models.User) (availRoles, pendingRoles []string) {
+	availSet := make(map[string]bool)
+	pendingSet := make(map[string]bool)
+	addAvail := func(r string) {
+		r = normalizeRoleInput(r)
+		if r == "" || availSet[r] {
+			return
+		}
+		availSet[r] = true
+		availRoles = append(availRoles, r)
+	}
+
+	var rawPending []string
+	if db := s.DB(); db != nil && user.ID != uuid.Nil {
+		var rows []userRoleStatusRow
+		if err := db.Raw(
+			`SELECT role, is_active, (approved_at IS NOT NULL) AS is_approved
+			 FROM user_active_roles
+			 WHERE user_id = ?
+			 ORDER BY created_at ASC`,
+			user.ID,
+		).Scan(&rows).Error; err == nil {
+			for _, row := range rows {
+				if row.IsActive && row.IsApproved {
+					addAvail(row.Role)
+				} else {
+					rawPending = append(rawPending, row.Role)
+				}
+			}
+		}
+	}
+
+	curRole := normalizeRoleInput(user.Role)
+	if curRole != "" {
+		addAvail(curRole)
+	}
+	if user.Status == StatusActive ||
+		curRole == RoleMerchant || curRole == RoleDriver || curRole == RoleAdmin || curRole == RoleSuperAdmin ||
+		availSet[RoleMerchant] || availSet[RoleDriver] || availSet[RoleAdmin] || availSet[RoleSuperAdmin] {
+		addAvail(RoleCustomer)
+	}
+
+	for _, r := range rawPending {
+		norm := normalizeRoleInput(r)
+		if norm == "" || availSet[norm] || pendingSet[norm] {
+			continue
+		}
+		pendingSet[norm] = true
+		pendingRoles = append(pendingRoles, norm)
+	}
+	return availRoles, pendingRoles
 }
 
 func hashToken(token string) string {
@@ -722,6 +821,7 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name stri
 		if err := s.repo.Create(ctx, user); err != nil {
 			return nil, nil, fmt.Errorf("failed to create guest account: %w", err)
 		}
+		s.seedCustomerRole(ctx, user.ID)
 	} else if (user.FullName == "Customer" || user.FullName == "Guest Customer" || user.FullName == "") && cleanName != "Guest Customer" {
 		user.FullName = cleanName
 		_ = s.repo.Update(ctx, user)
@@ -749,4 +849,20 @@ func (s *authService) IssueSessionForUser(ctx context.Context, userID uuid.UUID,
 	_ = s.repo.Update(ctx, user)
 	s.invalidateProfile(ctx, user.ID)
 	return s.generateAuthResponse(ctx, user, userAgent, ip)
+}
+
+// DB exposes the underlying *gorm.DB for the multi-account handler.
+func (s *authService) DB() *gorm.DB {
+	if s == nil || s.repo == nil {
+		return nil
+	}
+	return s.repo.DB()
+}
+
+// RDB exposes the underlying Redis client for package-internal handlers.
+func (s *authService) RDB() *redis.Client {
+	if s == nil {
+		return nil
+	}
+	return s.rdb
 }

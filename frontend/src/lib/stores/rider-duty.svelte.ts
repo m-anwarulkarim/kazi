@@ -27,6 +27,7 @@ class RiderDutyStore {
 	profile = $state<DriverProfileLite | null>(null);
 	loading = $state(false);
 	toggling = $state(false);
+	private wentOnlineThisSession = false;
 
 	get isOnline(): boolean {
 		return this.profile?.status === 'online' || this.profile?.status === 'busy';
@@ -46,27 +47,37 @@ class RiderDutyStore {
 		}
 	}
 
-	/** Returns the new online state on success, or null if the request failed. */
-	async toggle(): Promise<boolean | null> {
-		if (this.toggling) return null;
-		const nextState = !this.isOnline;
+	/**
+	 * Marks the rider online once per app session — there is no manual
+	 * on/off switch any more: the rider is online for as long as the
+	 * app/site stays open, and the backend auto-offlines them once the GPS
+	 * heartbeat (POST /drivers/location, sent every 10s while the app is
+	 * open) goes stale (see AutoOfflineStaleDrivers). Call this once from
+	 * the rider layout on mount.
+	 */
+	async ensureOnline(): Promise<boolean> {
+		if (this.wentOnlineThisSession || this.isOnline || this.toggling) return this.isOnline;
+		this.wentOnlineThisSession = true;
 		this.toggling = true;
 		try {
-			const res = await api.post<{ is_online: boolean }>('/logistics/drivers/duty', {
-				is_online: nextState
-			});
+			const res = await api.post<{ is_online: boolean }>('/logistics/drivers/duty', { is_online: true });
 			if (res.success) {
-				this.profile = this.profile
-					? { ...this.profile, status: nextState ? 'online' : 'offline', is_online: nextState }
-					: this.profile;
-				return nextState;
+				this.profile = this.profile ? { ...this.profile, status: 'online', is_online: true } : this.profile;
+				return true;
 			}
-			return null;
+			return false;
 		} catch {
-			return null;
+			return false;
 		} finally {
 			this.toggling = false;
 		}
+	}
+
+	reset() {
+		this.profile = null;
+		this.loading = false;
+		this.toggling = false;
+		this.wentOnlineThisSession = false;
 	}
 }
 

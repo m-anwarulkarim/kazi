@@ -56,7 +56,7 @@ func (h *DriverEventHandler) HandleDriverAssigned(ctx context.Context, event eve
 		return nil
 	}
 
-	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "driver_id": payload.DriverID}
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "driver_id": payload.DriverID, "link_url": "/orders/" + payload.OrderID}
 	body := "A rider has been assigned to your order."
 	if order.DriverName != "" {
 		body = order.DriverName + " আপনার অর্ডারের জন্য রাইডার হিসেবে নিযুক্ত হয়েছেন। | " + order.DriverName + " has been assigned as your rider."
@@ -64,9 +64,9 @@ func (h *DriverEventHandler) HandleDriverAssigned(ctx context.Context, event eve
 	h.notifier.Notify(ctx, order.UserID, "ORDER", "Rider Assigned", body, data)
 
 	// The kitchen should know who is coming to collect the order.
-	merchantBody := fmt.Sprintf("A rider is coming to pick up order #%s.", order.OrderNumber, order.OrderNumber)
+	merchantBody := fmt.Sprintf("A rider is coming to pick up order #%s.", order.OrderNumber)
 	if order.DriverName != "" {
-		merchantBody = fmt.Sprintf("%s is coming to pick up order #%s.", order.OrderNumber, order.DriverName, order.DriverName, order.OrderNumber)
+		merchantBody = fmt.Sprintf("%s is coming to pick up order #%s.", order.DriverName, order.OrderNumber)
 	}
 	h.notifier.NotifyMany(ctx, h.notifier.MerchantRecipients(ctx, order.MerchantID), "ORDER", "Rider Assigned", merchantBody, data)
 	return nil

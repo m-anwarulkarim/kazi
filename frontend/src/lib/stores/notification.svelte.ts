@@ -213,10 +213,38 @@ class NotificationStore {
 		this.connected = false;
 	}
 
+	private refreshingToken = false;
+
 	private scheduleReconnect() {
 		if (this.reconnectTimer || this.intentionalClose) return;
-		this.reconnectTimer = setTimeout(() => {
+		this.reconnectTimer = setTimeout(async () => {
 			this.reconnectTimer = null;
+			if (!auth.token || this.intentionalClose) return;
+			const refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem('refresh_token') : null;
+			if (refreshToken && !this.refreshingToken) {
+				this.refreshingToken = true;
+				try {
+					const res = await fetch('/api/v1/auth/refresh', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ refresh_token: refreshToken })
+					});
+					if (res.ok) {
+						const body = await res.json().catch(() => null);
+						const nextAccess = body?.data?.access_token;
+						if (nextAccess && typeof localStorage !== 'undefined') {
+							localStorage.setItem('access_token', nextAccess);
+							if (body?.data?.refresh_token) {
+								localStorage.setItem('refresh_token', body.data.refresh_token);
+							}
+						}
+					}
+				} catch {
+					// keep retrying with current token
+				} finally {
+					this.refreshingToken = false;
+				}
+			}
 			if (auth.token && !this.intentionalClose) {
 				this.connectWS();
 			}

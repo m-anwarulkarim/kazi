@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"bufio"
 	"context"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -157,6 +159,18 @@ func (w *statusSizeWriter) Write(b []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(b)
 	w.bytes += int64(n)
 	return n, err
+}
+
+func (w *statusSizeWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *statusSizeWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return hijackResponseWriter(w.ResponseWriter)
+}
+
+func (w *statusSizeWriter) Flush() {
+	flushResponseWriter(w.ResponseWriter)
 }
 
 // BotTelemetryMiddleware detects real crawler/bot traffic, enforces active

@@ -42,3 +42,40 @@ self.addEventListener('fetch', (event) => {
 			})
 	);
 });
+
+self.addEventListener('message', (event) => {
+	if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+		const title = event.data.title || 'KAZI SuperApp';
+		const options = event.data.options || {};
+		self.registration.showNotification(title, {
+			icon: '/favicon.svg',
+			badge: '/favicon.svg',
+			requireInteraction: true,
+			vibrate: [300, 100, 300, 100, 500, 200, 500],
+			renotify: true,
+			silent: false,
+			...options
+		});
+	}
+});
+
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const linkUrl = event.notification.data?.linkUrl || '/';
+	event.waitUntil(
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+			for (const client of clientList) {
+				if (client.url && 'focus' in client) {
+					client.focus();
+					if (linkUrl && linkUrl !== '/' && client.navigate) {
+						return client.navigate(linkUrl);
+					}
+					return;
+				}
+			}
+			if (self.clients.openWindow) {
+				return self.clients.openWindow(linkUrl);
+			}
+		})
+	);
+});

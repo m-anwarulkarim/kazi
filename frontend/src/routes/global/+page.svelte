@@ -182,6 +182,7 @@
 				<Button variant={i18n.locale === 'en' ? 'default' : 'outline'} onclick={() => selectLocale('en')}>English (LTR)</Button>
 				<Button variant={i18n.locale === 'bn' ? 'default' : 'outline'} onclick={() => selectLocale('bn')}>বাংলা (LTR)</Button>
 				<Button variant={i18n.locale === 'ar' ? 'default' : 'outline'} onclick={() => selectLocale('ar')}>العربية (RTL)</Button>
+				<Button variant={i18n.locale === 'zh' ? 'default' : 'outline'} onclick={() => selectLocale('zh')}>中文 (LTR)</Button>
 			</div>
 			<p class="text-xs text-slate-500">
 				Current document direction: <Badge variant="outline">dir="{i18n.dir}"</Badge>

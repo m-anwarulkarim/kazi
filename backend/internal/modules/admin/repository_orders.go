@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -781,4 +783,74 @@ func (r *adminRepo) GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrd
 	}
 
 	return resp, nil
+}
+
+func (r *adminRepo) UpdateOrderField(ctx context.Context, id uuid.UUID, field, value string, actorID uuid.UUID) (oldValue, newValue string, err error) {
+	var ord models.Order
+	if err := r.db.WithContext(ctx).First(&ord, "id = ?", id).Error; err != nil {
+		return "", "", fmt.Errorf("order not found: %w", err)
+	}
+
+	trimmedVal := strings.TrimSpace(value)
+	now := time.Now()
+	updates := map[string]interface{}{}
+
+	switch strings.ToLower(strings.TrimSpace(field)) {
+	case "customer_name":
+		if ord.CustomerNameOverride != nil && *ord.CustomerNameOverride != "" {
+			oldValue = *ord.CustomerNameOverride
+		} else {
+			var cust models.User
+			if r.db.WithContext(ctx).Select("full_name").First(&cust, "id = ?", ord.UserID).Error == nil {
+				oldValue = cust.FullName
+			}
+		}
+		newValue = trimmedVal
+		updates["customer_name_override"] = trimmedVal
+
+	case "customer_phone":
+		if ord.CustomerPhoneOverride != nil && *ord.CustomerPhoneOverride != "" {
+			oldValue = *ord.CustomerPhoneOverride
+		} else {
+			var cust models.User
+			if r.db.WithContext(ctx).Select("phone").First(&cust, "id = ?", ord.UserID).Error == nil {
+				oldValue = cust.Phone
+			}
+		}
+		newValue = trimmedVal
+		updates["customer_phone_override"] = trimmedVal
+
+	case "delivery_address":
+		if ord.DeliveryAddress != nil {
+			oldValue = *ord.DeliveryAddress
+		}
+		newValue = trimmedVal
+		updates["delivery_address"] = trimmedVal
+
+	case "total_amount":
+		oldValue = fmt.Sprintf("%.2f", float64(ord.TotalAmount)/100.0)
+		parsed, parseErr := strconv.ParseFloat(trimmedVal, 64)
+		if parseErr != nil || parsed < 0 {
+			return "", "", fmt.Errorf("invalid total amount %q", value)
+		}
+		newPaisa := int64(math.Round(parsed * 100))
+		newValue = fmt.Sprintf("%.2f", parsed)
+		updates["total_amount"] = newPaisa
+		updates["total_amount_adjusted_at"] = now
+		if actorID != uuid.Nil {
+			updates["total_amount_adjusted_by"] = actorID
+		}
+
+	default:
+		return "", "", fmt.Errorf("field %q cannot be edited inline", field)
+	}
+
+	if len(updates) > 0 {
+		updates["updated_at"] = now
+		if err := r.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+			return "", "", fmt.Errorf("failed to update order: %w", err)
+		}
+	}
+
+	return oldValue, newValue, nil
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"gorm.io/gorm"
 )
 
@@ -24,6 +25,7 @@ type UserRepository interface {
 	RevokeSession(ctx context.Context, tokenHash string) error
 	GetNotifications(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Notification, error)
 	MarkNotificationAsRead(ctx context.Context, id uuid.UUID, userID uuid.UUID) error
+	DB() *gorm.DB
 }
 
 type userRepository struct {
@@ -47,22 +49,15 @@ func (r *userRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Us
 	return &user, err
 }
 
-func (r *userRepository) FindByPhone(ctx context.Context, phone string) (*models.User, error) {
-	clean := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
-	raw11 := clean
-	with88 := clean
-	if strings.HasPrefix(clean, "+88") {
-		raw11 = strings.TrimPrefix(clean, "+88")
-	} else if strings.HasPrefix(clean, "88") {
-		raw11 = strings.TrimPrefix(clean, "88")
-	}
-	if !strings.HasPrefix(with88, "+88") {
-		with88 = "+88" + raw11
+func (r *userRepository) FindByPhone(ctx context.Context, rawPhone string) (*models.User, error) {
+	variants := phone.LookupVariants(rawPhone)
+	if len(variants) == 0 {
+		return nil, nil
 	}
 
 	var user models.User
 	err := r.db.WithContext(ctx).
-		Where("phone = ? OR phone = ? OR phone = ? OR phone = ?", phone, clean, raw11, with88).
+		Where("phone IN ?", variants).
 		First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -127,4 +122,9 @@ func (r *userRepository) MarkNotificationAsRead(ctx context.Context, id uuid.UUI
 	return r.db.WithContext(ctx).Model(&models.Notification{}).
 		Where("id = ? AND user_id = ?", id, userID).
 		Update("read_at", gorm.Expr("now()")).Error
+}
+
+// DB returns the raw *gorm.DB handle.
+func (r *userRepository) DB() *gorm.DB {
+	return r.db
 }

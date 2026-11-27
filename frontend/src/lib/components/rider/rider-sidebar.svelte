@@ -3,12 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { Bike, Search, Eye, LogOut, Power } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
-	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import RiderSidebarNav from './rider-sidebar-nav.svelte';
 	import { getRiderMainNavItems, type RiderNavItem } from './rider-nav';
 	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
+	import RoleSwitcher from '$lib/components/auth/RoleSwitcher.svelte';
+	import AccountSwitcher from '$lib/components/auth/AccountSwitcher.svelte';
 
 	interface Props {
 		openSubmenu: string | null;
@@ -129,19 +130,29 @@
 		onRequestExpand={() => !sidebarOpen && onToggleSidebar?.()}
 	/>
 
-	<!-- Duty Shift Quick Control (Above Bottom Bar) -->
+	<!-- Role & Account Switchers + Duty Shift Quick Control (Above Bottom Bar) -->
 	{#if sidebarOpen}
-		<div class="px-4 pb-3 pt-2">
+		<div class="px-4 pt-2.5 pb-1.5 border-t border-slate-100 space-y-2 shrink-0">
+			<RoleSwitcher dropUp />
+			<AccountSwitcher dropUp />
+		</div>
+		<div class="px-4 pb-3 pt-1">
 			<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />
 					<span class="text-xs font-bold text-slate-800">{t('shift_duty')}</span>
 				</div>
-				<Switch
-					checked={isOnline}
-					onCheckedChange={onToggleDuty}
+				<button
+					type="button"
+					onclick={onToggleDuty}
 					disabled={isTogglingDuty}
-				/>
+					class="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isOnline
+						? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
+						: 'bg-slate-200 text-slate-500'}"
+				>
+					<Power class="w-3.5 h-3.5 {isOnline ? 'animate-pulse' : ''}" />
+					{isOnline ? t('online') : t('offline')}
+				</button>
 			</div>
 		</div>
 	{:else}

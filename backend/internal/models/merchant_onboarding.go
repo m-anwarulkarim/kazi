@@ -32,6 +32,9 @@ type MerchantOnboardingApplication struct {
 	Status          string     `gorm:"size:20;not null;default:'pending'" json:"status"`
 	ReviewerID      *uuid.UUID `gorm:"type:uuid" json:"reviewer_id,omitempty"`
 	RejectionReason *string    `gorm:"type:text" json:"rejection_reason,omitempty"`
+	CorrectionNote  *string    `gorm:"type:text;column:correction_note" json:"correction_note,omitempty"`
+	LastEditedBy    *uuid.UUID `gorm:"type:uuid;column:last_edited_by" json:"last_edited_by,omitempty"`
+	LastEditedAt    *time.Time `gorm:"column:last_edited_at" json:"last_edited_at,omitempty"`
 	ReviewedAt      *time.Time `json:"reviewed_at,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
@@ -40,9 +43,10 @@ type MerchantOnboardingApplication struct {
 func (MerchantOnboardingApplication) TableName() string { return "merchant_onboarding_applications" }
 
 const (
-	MerchantOnboardingPending      = "pending"
-	MerchantOnboardingDocsUploaded = "documents_uploaded"
-	MerchantOnboardingUnderReview  = "under_review"
-	MerchantOnboardingApproved     = "approved"
-	MerchantOnboardingRejected     = "rejected"
+	MerchantOnboardingPending          = "pending"
+	MerchantOnboardingDocsUploaded     = "documents_uploaded"
+	MerchantOnboardingUnderReview      = "under_review"
+	MerchantOnboardingChangesRequested = "changes_requested"
+	MerchantOnboardingApproved         = "approved"
+	MerchantOnboardingRejected         = "rejected"
 )

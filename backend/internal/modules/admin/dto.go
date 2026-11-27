@@ -209,6 +209,13 @@ type UpdateCallStatusRequest struct {
 	StaffNotes string `json:"staff_notes"`
 }
 
+// UpdateOrderFieldRequest backs the order-detail inline double-click-to-edit UI.
+// Field must be one of: customer_name, customer_phone, delivery_address, total_amount.
+type UpdateOrderFieldRequest struct {
+	Field string `json:"field" validate:"required"`
+	Value string `json:"value" validate:"required"`
+}
+
 type BookCourierRequest struct {
 	CourierProvider string  `json:"courier_provider"`
 	CODAmount       float64 `json:"cod_amount"`

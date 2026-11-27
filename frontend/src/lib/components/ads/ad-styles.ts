@@ -9,8 +9,8 @@ export interface AdStyleToken {
 
 export const AD_STYLE_TOKENS: Record<string, AdStyleToken> = {
 	flash_urgency: {
-		ctaClass: 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-sm',
-		badgeClass: 'bg-rose-500 text-white',
+		ctaClass: 'bg-gradient-to-r from-rose-600 to-orange-600 text-white shadow-sm',
+		badgeClass: 'bg-rose-600 text-white',
 		imageFilter: 'contrast(1.08) saturate(1.18) brightness(1.02)',
 		overlayGradient: 'from-black/80 via-rose-950/25 to-transparent',
 		cardClass: 'border-rose-200/80',

@@ -12,9 +12,11 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
 type AdminService interface {
+	GetDB() *gorm.DB
 	GetOverview(ctx context.Context) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
@@ -23,6 +25,10 @@ type AdminService interface {
 	SetReferralService(svc ReferralQualifier)
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error
+	UpdateOrderField(ctx context.Context, id uuid.UUID, req *UpdateOrderFieldRequest) error
+	ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error)
+	SetReviewFlag(ctx context.Context, id uuid.UUID, flagged bool) error
+	DeleteReview(ctx context.Context, id uuid.UUID) error
 	BookSteadfastCourier(ctx context.Context, orderID uuid.UUID, req *BookCourierRequest) (*CourierConsignment, error)
 	GetConsignments(ctx context.Context, page, limit int) ([]CourierConsignment, int64, error)
 	GetConsignmentsEnriched(ctx context.Context, q ConsignmentListQuery) (*ConsignmentsResponse, error)
@@ -139,6 +145,8 @@ type AdminService interface {
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string) ([]MerchantApplicationItem, error)
+	UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error)
+	GetMerchantApplicationHistory(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error
 
 	// Real-world Meta Ads Manager
@@ -356,6 +364,57 @@ func (s *adminService) UpdateCallStatus(ctx context.Context, id uuid.UUID, req *
 		strings.ToUpper(req.CallStatus),
 		"bg-emerald-50 text-emerald-700 border-emerald-200",
 	)
+	return nil
+}
+
+// UpdateOrderField backs the order-detail inline double-click-to-edit UI. It records
+// the old → new value in both the activity feed and the audit_logs table.
+func (s *adminService) UpdateOrderField(ctx context.Context, id uuid.UUID, req *UpdateOrderFieldRequest) error {
+	actorID := getActorIDFromCtx(ctx)
+	oldValue, newValue, err := s.repo.UpdateOrderField(ctx, id, req.Field, req.Value, actorID)
+	if err != nil {
+		return err
+	}
+
+	fieldLabel := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(req.Field)), "_", " ")
+	_ = s.repo.WriteAuditLog(
+		ctx, actorID, "admin.order.edit_field", "order", &id,
+		map[string]string{req.Field: oldValue}, map[string]string{req.Field: newValue},
+		getClientIPFromCtx(ctx), getUserAgentFromCtx(ctx),
+	)
+	s.logAdminAction(
+		ctx,
+		"Order Field Edited",
+		fmt.Sprintf("%s: %q → %q", fieldLabel, oldValue, newValue),
+		"ORDER",
+		id.String(),
+		strings.ToUpper(req.Field),
+		"bg-amber-50 text-amber-700 border-amber-200",
+	)
+	return nil
+}
+
+func (s *adminService) ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error) {
+	return s.repo.ListReviews(ctx, q)
+}
+
+func (s *adminService) SetReviewFlag(ctx context.Context, id uuid.UUID, flagged bool) error {
+	if err := s.repo.SetReviewFlag(ctx, id, flagged); err != nil {
+		return err
+	}
+	action := "unflagged"
+	if flagged {
+		action = "flagged"
+	}
+	s.logAdminAction(ctx, "Review Moderated", "Review "+action, "REVIEW", id.String(), strings.ToUpper(action), "bg-amber-50 text-amber-700 border-amber-200")
+	return nil
+}
+
+func (s *adminService) DeleteReview(ctx context.Context, id uuid.UUID) error {
+	if err := s.repo.DeleteReview(ctx, id); err != nil {
+		return err
+	}
+	s.logAdminAction(ctx, "Review Deleted", "Review removed", "REVIEW", id.String(), "DELETED", "bg-rose-50 text-rose-700 border-rose-200")
 	return nil
 }
 
@@ -940,3 +999,6 @@ func (s *adminService) DeleteGalleryMedia(ctx context.Context, id uuid.UUID) err
 func (s *adminService) SyncExistingMedia(ctx context.Context) (int, error) {
 	return s.repo.SyncExistingMedia(ctx)
 }
+
+// GetDB forwards to the repository so handlers can execute raw queries (admin user management).
+func (s *adminService) GetDB() *gorm.DB { return s.repo.GetDB() }

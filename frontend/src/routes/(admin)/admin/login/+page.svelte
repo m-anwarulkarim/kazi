@@ -82,6 +82,7 @@
 </svelte:head>
 
 <div
+  data-keep-dark
   class="min-h-screen bg-[#070913] text-white flex flex-col justify-between relative overflow-hidden select-none"
 >
   <!-- Holographic Glow Background -->

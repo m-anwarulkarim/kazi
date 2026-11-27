@@ -21,7 +21,7 @@
 	let normalizedResetPhone = $state('');
 
 	async function handleSendOtp() {
-		const cleaned = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone) ?? normalizeBdPhone(phone);
+		const cleaned = normalizePhoneForCountry(phone, country.code) ?? normalizeBdPhone(phone);
 		if (!cleaned) {
 			toast.error(t('enter_a_valid_mobile_number_for_your_country'));
 			return;

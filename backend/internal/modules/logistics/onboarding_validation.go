@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/kazi/delivery-platform/internal/shared/storageurl"
 )
 
@@ -141,19 +142,8 @@ func parseLicenseExpiry(raw string, now time.Time, countryCode ...string) (*time
 
 // normalizeBDMobile returns the 11-digit local form (01XXXXXXXXX) or invalid_phone.
 func normalizeBDMobile(raw string) (string, error) {
-	s := asciiDigits(strings.TrimSpace(raw))
-	s = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(s)
-	s = strings.TrimPrefix(s, "+")
-	switch {
-	case strings.HasPrefix(s, "00880"):
-		s = s[4:]
-	case strings.HasPrefix(s, "8801"):
-		s = s[2:]
-	}
-	if len(s) == 10 && strings.HasPrefix(s, "1") {
-		s = "0" + s
-	}
-	if len(s) != 11 || !strings.HasPrefix(s, "01") || s[2] < '3' || s[2] > '9' || !allASCIIDigits(s) {
+	s, err := phone.NormalizeBD(raw)
+	if err != nil {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
 			"A valid Bangladeshi mobile number is required on your account (01XXXXXXXXX)")
 	}
@@ -162,29 +152,18 @@ func normalizeBDMobile(raw string) (string, error) {
 
 // normalizeUKMobile returns the 11-digit local form (07XXXXXXXXX) or invalid_phone.
 func normalizeUKMobile(raw string) (string, error) {
-	s := strings.TrimSpace(raw)
-	s = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(s)
-	s = strings.TrimPrefix(s, "+")
-	if strings.HasPrefix(s, "44") {
-		s = "0" + s[2:]
-	}
-	if len(s) != 11 || !strings.HasPrefix(s, "07") || !allASCIIDigits(s) {
+	s, err := phone.NormalizeUK(raw)
+	if err != nil {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
 			"A valid UK mobile number is required on your account (07XXXXXXXXX)")
 	}
 	return s, nil
 }
 
-
 // normalizeUSMobile returns the 10-digit local NANP form (NPANXXXXXX) or invalid_phone.
-// Area code & exchange both start 2-9 (NANP), which rules out 0 and 1 leaders.
 func normalizeUSMobile(raw string) (string, error) {
-	s := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(strings.TrimSpace(raw))
-	s = strings.TrimPrefix(s, "+")
-	if len(s) == 11 && strings.HasPrefix(s, "1") {
-		s = s[1:]
-	}
-	if len(s) != 10 || !allASCIIDigits(s) || s[0] < '2' || s[0] > '9' || s[3] < '2' || s[3] > '9' {
+	s, err := phone.NormalizeUS(raw)
+	if err != nil {
 		return "", newLogisticsUserErr(http.StatusBadRequest, "invalid_phone",
 			"A valid US phone number is required on your account (10-digit NANP)")
 	}
@@ -192,10 +171,8 @@ func normalizeUSMobile(raw string) (string, error) {
 }
 
 // NormalizePhoneForCountry dispatches to the right country-specific validator.
-// Existing BD call sites are unaffected (they call normalizeBDMobile directly);
-// this entry point is for new country-aware onboarding paths.
 func NormalizePhoneForCountry(raw, countryCode string) (string, error) {
-	switch strings.ToUpper(strings.TrimSpace(countryCode)) {
+	switch phone.CanonicalCountry(countryCode) {
 	case "GB":
 		return normalizeUKMobile(raw)
 	case "US":

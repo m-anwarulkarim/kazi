@@ -25,9 +25,29 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 	isPassenger := ride.RiderID == updaterUserID
 	driver, _ := s.repo.FindDriverByUserID(ctx, updaterUserID)
 	isAssignedDriver := driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID
+	isAdmin := false
+	if s.db != nil && updaterUserID != uuid.Nil {
+		var u struct {
+			Role string `gorm:"column:role"`
+		}
+		if err := s.db.WithContext(ctx).Table("users").Select("role").Where("id = ?", updaterUserID).Take(&u).Error; err == nil {
+			r := strings.ToLower(strings.TrimSpace(u.Role))
+			if r == "admin" || r == "super_admin" {
+				isAdmin = true
+			}
+		}
+		if !isAdmin {
+			var cnt int64
+			if err := s.db.WithContext(ctx).Table("user_active_roles").
+				Where("user_id = ? AND role IN ('admin', 'super_admin') AND is_active = true", updaterUserID).
+				Count(&cnt).Error; err == nil && cnt > 0 {
+				isAdmin = true
+			}
+		}
+	}
 
-	if !isPassenger && !isAssignedDriver {
-		return nil, errors.New("এই রাইডের স্ট্যাটাস পরিবর্তন করার অনুমতি আপনার নেই")
+	if !isPassenger && !isAssignedDriver && !isAdmin {
+		return nil, errors.New("You do not have permission to update this ride status")
 	}
 
 	// Cannot mutate terminal states
@@ -77,12 +97,15 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		updates["completed_at"] = now
 
 	case models.RideStatusCancelled:
-		if ride.Status == models.RideStatusInProgress && isPassenger {
-			return nil, errors.New("চলমান যাত্রা প্যাসেঞ্জার বাতিল করতে পারবে না")
+		// Once a driver has accepted or been assigned, the passenger CANNOT cancel directly!
+		// They must call the driver or support; only the driver or an admin can cancel after confirmation.
+		if isPassenger && !isAssignedDriver && !isAdmin {
+			if ride.DriverID != nil || ride.Status != models.RideStatusRequested {
+				return nil, errors.New("Driver is already confirmed. Direct cancellation is disabled — please call your driver or contact support.")
+			}
 		}
-		if isAssignedDriver && !isPassenger && (ride.Status == models.RideStatusAccepted || ride.Status == models.RideStatusDriverArriving) {
-			// Driver is cancelling after accepting, but before trip starts.
-			// Do NOT cancel the passenger's whole ride; reset to requested so other drivers can pick it up!
+		if isAssignedDriver && !isPassenger && !isAdmin && !req.CancelTrip && (ride.Status == models.RideStatusAccepted || ride.Status == models.RideStatusDriverArriving) {
+			// Driver is stepping down (not cancelling the passenger's trip); reset to requested so other drivers can pick it up!
 			updates["status"] = models.RideStatusRequested
 			updates["driver_id"] = nil
 			updates["accepted_at"] = nil
@@ -352,7 +375,7 @@ func (s *logisticsService) GetRiderTrips(ctx context.Context, riderID uuid.UUID,
 	return out, nil
 }
 
-func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, rating int16, raterUserID uuid.UUID) error {
+func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, rating int16, comment string, raterUserID uuid.UUID) error {
 	if rating < 1 || rating > 5 {
 		return errors.New("রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে")
 	}
@@ -389,14 +412,45 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 		return err
 	}
 
-	// Recalculate driver's live average rating when passenger rates the driver
+	// Recalculate driver's live average rating when passenger rates the driver.
+	// Blended across both rating sources (this ride_trips column and the
+	// reviews table — see the matching blend in order.CreateReview) so a
+	// driver's average always reflects both ride-hailing and food-delivery
+	// ratings, however either path last touched it.
 	if isPassengerRatingDriver && ride.DriverID != nil && s.db != nil {
+		trimmedComment := strings.TrimSpace(comment)
+		if trimmedComment != "" {
+			// target_type is constrained to ('merchant','driver','product') — a ride
+			// rating-with-comment is filed as a "driver" review; order_id holds the
+			// originating ride's id for reference (reviews.order_id has no FK, it's
+			// a loose "source entity" pointer here rather than a real order).
+			reviewTargetType := "driver"
+			_ = s.db.WithContext(ctx).Create(&models.Review{
+				UserID:     raterUserID,
+				OrderID:    rideID,
+				DriverID:   ride.DriverID,
+				TargetType: &reviewTargetType,
+				TargetID:   *ride.DriverID,
+				Rating:     float64(rating),
+				Comment:    &trimmedComment,
+				IsVerified: true,
+			}).Error
+		}
+
+		// See the matching note in order.CreateReview: a ride rating files its own
+		// "driver" review row (so the comment shows up in admin/rider lists), but
+		// its order_id is the ride's id rather than a real order's. That row must
+		// be excluded here or this ride's rating gets counted twice (once via
+		// ride_trips.rating_by_rider, once via the reviews row just inserted).
 		_ = s.db.WithContext(ctx).Exec(`
-			UPDATE drivers
-			SET rating_avg = COALESCE((
-				SELECT ROUND(AVG(rating_by_rider)::numeric, 2)
-				FROM ride_trips
-				WHERE driver_id = $1 AND rating_by_rider IS NOT NULL
+			UPDATE drivers SET rating_avg = COALESCE((
+				SELECT ROUND(AVG(r)::numeric, 2) FROM (
+					SELECT rv.rating AS r FROM reviews rv
+					WHERE rv.driver_id = $1 AND rv.deleted_at IS NULL AND rv.is_flagged = false
+					  AND EXISTS (SELECT 1 FROM orders o WHERE o.id = rv.order_id)
+					UNION ALL
+					SELECT rating_by_rider::numeric AS r FROM ride_trips WHERE driver_id = $1 AND rating_by_rider IS NOT NULL
+				) combined
 			), rating_avg)
 			WHERE id = $1
 		`, *ride.DriverID).Error

@@ -11,7 +11,7 @@
 	import { notificationSound } from "$lib/utils/notification-sound";
 	import { Capacitor, registerPlugin } from "@capacitor/core";
 	import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
-	import type { Order, DriverProfile, EarningsSummary, DeliveryHistory } from "./_lib/types";
+	import type { Order, DriverProfile, EarningsSummary, DeliveryHistory, DispatchOffer } from "./_lib/types";
 	import RiderHeroCard from "./_components/RiderHeroCard.svelte";
 	import EarningsGrid from "./_components/EarningsGrid.svelte";
 	import JobTypeSwitcher from "./_components/JobTypeSwitcher.svelte";
@@ -19,6 +19,7 @@
 	import AvailableOrdersMarketplace from "./_components/AvailableOrdersMarketplace.svelte";
 	import DeliveryHistoryCard from "./_components/DeliveryHistoryCard.svelte";
 	import BackgroundLocationNotice from "./_components/BackgroundLocationNotice.svelte";
+	import DispatchOfferModal from "./_components/DispatchOfferModal.svelte";
 
 	// Native background geolocation (Android/iOS shell only). Registered lazily
 	// and only ever invoked when Capacitor.isNativePlatform() is true — in a
@@ -39,6 +40,8 @@
 	let selectedActiveOrderId = $state<string | null>(null);
 	let availableOrders = $state<Order[]>([]);    // marketplace — nearby unassigned
 	let deliveryHistory = $state<DeliveryHistory[]>([]);
+	let pendingOffer = $state<DispatchOffer | null>(null);
+	let respondingOffer = $state(false);
 
 	// Nearby delivery opportunities line-table state
 	let nearbySearchQuery = $state('');
@@ -241,6 +244,55 @@
 		}
 	}
 
+	async function fetchDispatchOffer() {
+		if (!isOnline) {
+			pendingOffer = null;
+			return;
+		}
+		try {
+			const res = await api.get<DispatchOffer | null>('/logistics/drivers/dispatch-offer');
+			if (res.success && res.data && res.data.id) {
+				if (!pendingOffer || pendingOffer.id !== res.data.id) {
+					notificationSound.playByType('new_order');
+				}
+				pendingOffer = res.data;
+			} else {
+				pendingOffer = null;
+			}
+		} catch {
+			// non-blocking offer poll
+		}
+	}
+
+	async function respondToOffer(offerId: string, accept: boolean, reason = '') {
+		if (respondingOffer) return;
+		respondingOffer = true;
+		try {
+			const res = await api.post(`/logistics/drivers/dispatch-offer/${offerId}/respond`, {
+				accept,
+				...(reason ? { reason } : {})
+			});
+			if (res.success) {
+				pendingOffer = null;
+				if (accept) {
+					toast.success(t('delivery_task_accepted'));
+					await Promise.all([fetchRiderOrders(true), fetchAvailableOrders(), loadDriverProfile()]);
+				} else {
+					toast.info(i18n.isBangla ? 'ডেলিভারি অফার ডিক্লাইন করা হয়েছে' : 'Delivery offer declined');
+					await fetchDispatchOffer();
+				}
+			} else {
+				toast.error(res.message || res.error || (i18n.isBangla ? 'অফার রেসপন্স ব্যর্থ হয়েছে' : 'Failed to respond to offer'));
+				pendingOffer = null;
+			}
+		} catch (err: any) {
+			toast.error(formatApiError(err, i18n.isBangla ? 'অফার মেয়াদোত্তীর্ণ হয়েছে' : 'Offer expired or failed'));
+			pendingOffer = null;
+		} finally {
+			respondingOffer = false;
+		}
+	}
+
 	async function loadDeliveryHistory() {
 		if (historyLoaded) return;
 		try {
@@ -257,7 +309,12 @@
 		}
 	}
 
-	// ─── Duty toggle ─────────────────────────────────────────────────
+	// ─── Always-on duty (no manual on/off switch) ─────────────────────
+	// The rider is online for as long as this app/site stays open — the
+	// shared rider layout already marks them online once per session
+	// (riderDuty.ensureOnline()). This page's own job is just to keep the
+	// GPS heartbeat flowing, which is what keeps the backend from auto-
+	// offlining them (see AutoOfflineStaleDrivers).
 	function hasSeenBgLocationNotice(): boolean {
 		try {
 			return localStorage.getItem(BG_LOCATION_NOTICE_SEEN_KEY) === 'true';
@@ -272,44 +329,36 @@
 		} catch {}
 	}
 
-	/** Entry point wired to the duty toggle button. On native Android/iOS the
-	 * very first time a rider ever goes on-duty, Play policy requires showing
-	 * a plain-language rationale before the OS background-location permission
-	 * dialog appears — so we intercept here instead of toggling immediately. */
-	function requestToggleDuty() {
-		if (Capacitor.isNativePlatform() && !isOnline && !hasSeenBgLocationNotice()) {
+	/** Starts GPS tracking on mount. On native Android/iOS the very first
+	 * time, Play policy requires showing a plain-language rationale before
+	 * the OS background-location permission dialog appears. */
+	function startTrackingWithNotice() {
+		if (Capacitor.isNativePlatform() && !hasSeenBgLocationNotice()) {
 			showBgLocationNotice = true;
 			return;
 		}
-		toggleDuty();
+		startLocationTracking();
 	}
 
 	function acknowledgeBgLocationNotice() {
 		markBgLocationNoticeSeen();
 		showBgLocationNotice = false;
-		toggleDuty();
+		startLocationTracking();
 	}
 
 	function declineBgLocationNotice() {
 		// Treat a decline as "seen" too — the rationale was shown, we do not
-		// nag on every attempt. The rider simply isn't going on-duty right now.
+		// nag on every attempt. Location tracking simply won't start.
 		markBgLocationNoticeSeen();
 		showBgLocationNotice = false;
 	}
 
-	async function toggleDuty() {
-		const nextState = await riderDuty.toggle();
-		if (nextState === true) {
-					toast.success(t('you_are_now_online_receiving_new_orders'));
-					startLocationTracking();
-					fetchAvailableOrders();
-		} else if (nextState === false) {
-					toast.info(t('you_are_now_offline'));
-					stopLocationTracking();
-					availableOrders = [];
-		} else {
-			toast.error(t('failed_to_change_duty_status'));
-		}
+	function requestToggleDuty() {
+		toast.info(
+			i18n.isBangla
+				? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
+				: "You're online automatically whenever the app/site is open."
+		);
 	}
 
 	// ─── GPS tracking ────────────────────────────────────────────────
@@ -411,6 +460,10 @@
 		try {
 			await api.post('/logistics/drivers/location', { latitude: lastLat, longitude: lastLng });
 			lastGpsUpdateAt = Date.now();
+			// Belt-and-suspenders: the backend also flips offline → online on
+			// this same ping, so resync in case ensureOnline() (called once by
+			// the rider layout) hasn't landed yet or missed the race.
+			if (!isOnline) await riderDuty.load();
 		} catch {}
 	}
 
@@ -469,14 +522,15 @@
 	}
 
 	async function submitDeliveryVerification(orderId: string) {
+		const isLeaveAtDoor = activeOrder?.dropoff_mode === 'leave_at_door';
 		const otp = currentOtp.trim();
-		if (!otp || otp.length < 4) {
+		if (!isLeaveAtDoor && (!otp || otp.length < 4)) {
 			toast.error(t('please_enter_the_customer_4digit_otp'));
 			return;
 		}
 		try {
 			verifyingDelivery = true;
-			const res = await api.post('/logistics/orders/verify-delivery', { order_id: orderId, otp });
+			const res = await api.post('/logistics/orders/verify-delivery', { order_id: orderId, otp: isLeaveAtDoor ? '' : otp });
 			if (res.success) {
 				toast.success(t('order_delivered_successfully'));
 				currentOtp = '';
@@ -530,7 +584,10 @@
 		notificationSound.playByType(t);
 		fetchRiderOrders(true);
 		loadParcelCounts();
-		if (isOnline) fetchAvailableOrders();
+		if (isOnline) {
+			fetchAvailableOrders();
+			fetchDispatchOffer();
+		}
 
 		if ((t === 'parcel_assigned' || t === 'new_dispatch_job') && activeInProgressOrders.length === 0) {
 			jobTab = 'parcel';
@@ -541,15 +598,17 @@
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
 		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone(), loadActiveRide()]);
-		if (isOnline) {
-			startLocationTracking();
-			fetchAvailableOrders();
-		}
+		startTrackingWithNotice();
+		fetchAvailableOrders();
+		fetchDispatchOffer();
 		pollInterval = setInterval(() => {
 			fetchRiderOrders(true);
 			loadParcelCounts();
 			loadActiveRide();
-			if (isOnline) fetchAvailableOrders();
+			if (isOnline) {
+				fetchAvailableOrders();
+				fetchDispatchOffer();
+			}
 		}, 6000);
 	});
 
@@ -569,6 +628,12 @@
 		open={showBgLocationNotice}
 		onAccept={acknowledgeBgLocationNotice}
 		onDecline={declineBgLocationNotice}
+	/>
+
+	<DispatchOfferModal
+		offer={pendingOffer}
+		responding={respondingOffer}
+		onRespond={respondToOffer}
 	/>
 
 	{#if earnings || isOnline}
@@ -602,7 +667,7 @@
 	{#if jobTab === 'parcel'}
 		<ParcelDispatchPanel {isOnline} onCountChange={(c) => (parcelCounts = c)} />
 	{:else}
-		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {settingOnTheWay} {submitDeliveryVerification} {submitHandoverVerification} {submitOnTheWay} {verifyingDelivery} {verifyingHandover} />
+		<ActiveDeliveryTask {activeInProgressOrders} {activeOrder} bind:currentOtp bind:currentPin {isOnline} {loading} bind:selectedActiveOrderId {settingOnTheWay} {submitDeliveryVerification} {submitHandoverVerification} {submitOnTheWay} {verifyingDelivery} {verifyingHandover} {lastLat} {lastLng} onOrderUpdated={() => fetchRiderOrders(true)} />
 
 		<AvailableOrdersMarketplace {acceptOrder} {acceptingOrderId} {availableOrders} {earnings} bind:expandedNearbyId {filteredAvailableOrders} {isOnline} bind:jobTab {loading} {nearbyCodCount} bind:nearbyFilterType bind:nearbySearchQuery {nearbyShortCount} {parcelCounts} />
 	{/if}

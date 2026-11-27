@@ -388,6 +388,14 @@
 			activeTab = qTab;
 		}
 		loadCustomerData();
+
+		const handleAccountSwitched = () => {
+			loadCustomerData();
+		};
+		window.addEventListener('kazi:account-switched', handleAccountSwitched);
+		return () => {
+			window.removeEventListener('kazi:account-switched', handleAccountSwitched);
+		};
 	});
 </script>
 

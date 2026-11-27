@@ -81,7 +81,7 @@ export class DashboardData {
 		this.#secondaryBusy = true;
 		try {
 			const [merch, refunds, tickets, approvals, alerts, visitors, sec] = await Promise.all([
-				safe<unknown[]>('/admin/merchant-applications?status=pending'),
+				safe<unknown[]>('/admin/merchant-applications?status=pending_review'),
 				safe<{ stats?: { pending?: number } }>('/admin/refund-claims?status=pending&limit=1'),
 				safe<unknown[]>('/admin/support-tickets?status=open'),
 				safe<unknown[]>('/admin/approvals?status=pending'),

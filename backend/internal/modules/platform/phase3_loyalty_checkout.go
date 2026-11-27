@@ -1091,6 +1091,28 @@ func (h *Handler) MultiMerchantCheckout(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
+	if h.notifier != nil {
+		for _, ord := range created {
+			data := map[string]interface{}{
+				"entity_type": "order",
+				"order_id":    ord.ID.String(),
+				"link_url":    "/orders/" + ord.ID.String(),
+			}
+			h.notifier.Notify(r.Context(), uid, "ORDER",
+				"অর্ডার গ্রহণ করা হয়েছে! | Order Received!",
+				fmt.Sprintf("আপনার অর্ডার #%s গৃহীত হয়েছে। রেস্তোরাঁ কনফার্মেশনের অপেক্ষায়। | Your order #%s has been placed.", ord.OrderNumber, ord.OrderNumber),
+				data)
+			h.notifier.NotifyMany(r.Context(), h.notifier.MerchantRecipients(r.Context(), ord.MerchantID),
+				"ORDER", "নতুন অর্ডার এসেছে! | New Order!",
+				fmt.Sprintf("নতুন অর্ডার #%s এসেছে। দ্রুত কনফার্ম করুন। | New order #%s arrived.", ord.OrderNumber, ord.OrderNumber),
+				map[string]interface{}{"entity_type": "order", "order_id": ord.ID.String(), "link_url": "/merchant/orders"})
+			h.notifier.NotifyMany(r.Context(), h.notifier.AdminRecipients(r.Context()),
+				"ORDER", "New Order Placed",
+				fmt.Sprintf("অর্ডার #%s (মোট: ৳%.2f) | Order #%s placed (Total: ৳%.2f)", ord.OrderNumber, ord.TotalBDT, ord.OrderNumber, ord.TotalBDT),
+				map[string]interface{}{"entity_type": "order", "order_id": ord.ID.String(), "link_url": "/admin/orders"})
+		}
+	}
+
 	payload := map[string]interface{}{
 		"checkout_group_id": groupID,
 		"grand_total_bdt":   float64(grandTotalPaisa) / 100.0,

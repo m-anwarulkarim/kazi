@@ -40,11 +40,16 @@
     PanelLeftOpen,
     ArrowLeftRight,
     Video,
+    Clock,
+    Loader2,
+    ArrowRight,
   } from "lucide-svelte";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
+  import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
+  import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
@@ -56,25 +61,51 @@
 
   let authChecked = $state(false);
   let roleRefreshTried = false;
+  let autoSwitchAttempted = false;
+  let switchingToMerchant = $state(false);
   // Merchant profile is fetched ONCE here and shared with every page through merchantStore.
   let merchantId = $derived(merchantStore.profile?.id ?? null);
-  // The register page is public too: a visitor without an account (or with a customer
-  // account) must see the sign-up form, not be sent to login or shown the "apply" card.
+  // The register page is public too: a visitor without an account (or any logged-in
+  // partner opening a new store / phone number) must see the sign-up form.
   let isLoginPage = $derived(
     page.url.pathname === "/merchant/login" || page.url.pathname === "/merchant/register"
   );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/merchant/onboarding"));
 
+  async function switchToMerchantPortal() {
+    if (switchingToMerchant) return;
+    switchingToMerchant = true;
+    try {
+      const res = await auth.switchRole("merchant");
+      if (res.success) {
+        toast.success(i18n.isBangla ? "মার্চেন্ট পোর্টালে পরিবর্তন করা হয়েছে" : "Switched to Merchant Portal");
+        if (!page.url.pathname.startsWith("/merchant/onboarding")) {
+          await loadRestaurantStatus();
+        }
+      } else {
+        toast.error(res.error || (i18n.isBangla ? "মার্চেন্ট রোলে সুইচ করা যায়নি" : "Could not switch to Merchant role"));
+      }
+    } finally {
+      switchingToMerchant = false;
+    }
+  }
 
   function checkMerchantAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const loginPage = pathname === "/merchant/login" || pathname === "/merchant/register";
+    const registerPage = pathname === "/merchant/register";
+    const loginOnlyPage = pathname === "/merchant/login";
     const onboardingPage = pathname.startsWith("/merchant/onboarding");
     const loggedIn = auth.isLoggedIn;
     const merchant = auth.isMerchant;
 
-    if (loginPage) {
-      if (loggedIn && merchant) {
+    // Public register page MUST remain accessible even when logged in as merchant/partner
+    if (registerPage) {
+      authChecked = true;
+      return;
+    }
+
+    if (loginOnlyPage) {
+      if (loggedIn && (merchant || auth.hasApprovedRole("merchant"))) {
         goto("/merchant", { replaceState: true });
       }
       authChecked = true;
@@ -97,6 +128,21 @@
         replaceState: true,
       });
       authChecked = true;
+    } else if (!merchant && auth.hasApprovedRole("merchant") && !autoSwitchAttempted) {
+      // User holds an approved merchant role while currently on another active role (e.g. driver/customer)
+      autoSwitchAttempted = true;
+      switchingToMerchant = true;
+      auth
+        .switchRole("merchant")
+        .then((res) => {
+          if (res.success) {
+            return loadRestaurantStatus();
+          }
+        })
+        .finally(() => {
+          switchingToMerchant = false;
+          authChecked = true;
+        });
     } else if (!merchant && !roleRefreshTried) {
       // The role saved in this browser can be older than the database: a merchant approved after
       // this session started still looks like a customer here. Ask the server once (this also
@@ -105,10 +151,24 @@
       const fallbackTimer = setTimeout(() => {
         authChecked = true;
       }, 1000);
-      auth.refreshProfile().finally(() => {
-        clearTimeout(fallbackTimer);
-        authChecked = true;
-      });
+      auth
+        .refreshProfile()
+        .then(() => {
+          if (!auth.isMerchant && auth.hasApprovedRole("merchant") && !autoSwitchAttempted) {
+            autoSwitchAttempted = true;
+            switchingToMerchant = true;
+            return auth.switchRole("merchant").then((res) => {
+              if (res.success) {
+                return loadRestaurantStatus();
+              }
+            });
+          }
+        })
+        .finally(() => {
+          clearTimeout(fallbackTimer);
+          switchingToMerchant = false;
+          authChecked = true;
+        });
     } else {
       authChecked = true;
     }
@@ -371,7 +431,33 @@
     if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isMerchant) {
       loadRestaurantStatus();
     }
-    return releaseSound;
+
+    const handleAccountSwitched = () => {
+      merchantStore.reset();
+      roleRefreshTried = false;
+      autoSwitchAttempted = false;
+      checkMerchantAuth(page.url.pathname);
+      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isMerchant) {
+        loadRestaurantStatus();
+      }
+    };
+
+    const handleRoleSwitched = () => {
+      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isMerchant) {
+        merchantStore.load(true);
+      } else if (!auth.isMerchant) {
+        merchantStore.reset();
+      }
+    };
+
+    window.addEventListener("kazi:account-switched", handleAccountSwitched);
+    window.addEventListener("kazi:role-switched", handleRoleSwitched);
+
+    return () => {
+      releaseSound();
+      window.removeEventListener("kazi:account-switched", handleAccountSwitched);
+      window.removeEventListener("kazi:role-switched", handleRoleSwitched);
+    };
   });
 </script>
 
@@ -437,29 +523,91 @@
         <div class="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center mx-auto text-amber-600">
           <Store class="w-8 h-8" />
         </div>
-        <div class="space-y-2">
-          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            {t('apply_to_become_a_merchant_partner')}
-          </h1>
-          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {t('you_are_currently_logged_in_as_a_customer_to_acces')}
-          </p>
-        </div>
-        <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
-          <a
-            href="/merchant/onboarding"
-            class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
-          >
-            <Store class="w-4 h-4" />
-            <span>{t('apply_to_become_a_merchant')}</span>
-          </a>
-          <a
-            href="/"
-            class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
-          >
-            <span>{t('back_to_home')}</span>
-          </a>
-        </div>
+        {#if auth.hasApprovedRole("merchant")}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {i18n.isBangla ? "মার্চেন্ট পোর্টালে সুইচ করুন" : "Switch to Merchant Portal"}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {i18n.isBangla
+                ? "আপনার অ্যাকাউন্টে মার্চেন্ট রোল অনুমোদিত আছে। ১ ক্লিকে মার্চেন্ট ড্যাশবোর্ডে প্রবেশ করুন।"
+                : "Your account has approved Merchant access. Switch your active role to open your store dashboard."}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onclick={switchToMerchantPortal}
+              disabled={switchingToMerchant}
+              class="px-5 py-3 rounded-2xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold text-sm shadow-md shadow-[#5B4DFF]/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {#if switchingToMerchant}
+                <Loader2 class="w-4 h-4 animate-spin" />
+                <span>{i18n.isBangla ? "সুইচ হচ্ছে..." : "Switching..."}</span>
+              {:else}
+                <Store class="w-4 h-4" />
+                <span>{i18n.isBangla ? "মার্চেন্ট পোর্টালে সুইচ করুন" : "Switch to Merchant Portal"}</span>
+                <ArrowRight class="w-4 h-4" />
+              {/if}
+            </button>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {:else if auth.hasPendingRole("merchant")}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {i18n.isBangla ? "মার্চেন্ট আবেদন পর্যালোচনাধীন" : "Merchant Application Pending Approval"}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {i18n.isBangla
+                ? "আপনার মার্চেন্ট আবেদনটি পর্যালোচনা করা হচ্ছে। ডকুমেন্ট ও স্ট্যাটাস দেখতে অনবোর্ডিংয়ে যান।"
+                : "Your Merchant partner application is pending review. Check status or upload any missing documents in onboarding."}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href="/merchant/onboarding"
+              class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <Clock class="w-4 h-4" />
+              <span>{i18n.isBangla ? "আবেদনের স্ট্যাটাস দেখুন" : "View Application Status"}</span>
+            </a>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {:else}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {t('apply_to_become_a_merchant_partner')}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {t('you_are_currently_logged_in_as_a_customer_to_acces')}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href="/merchant/onboarding"
+              class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <Store class="w-4 h-4" />
+              <span>{t('apply_to_become_a_merchant')}</span>
+            </a>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {/if}
       </div>
     </main>
   </div>
@@ -564,6 +712,11 @@
               <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
                 <LanguageSwitcher variant="compact" />
+              </div>
+
+              <div class="pt-2 space-y-2">
+                <RoleSwitcher onNavigate={() => (mobileMenuOpen = false)} />
+                <AccountSwitcher onSwitched={() => (mobileMenuOpen = false)} />
               </div>
             </div>
           </div>

@@ -298,12 +298,14 @@
 	}
 
 	// Confirm & Select Location ("FIND RESTAURANTS")
-	function confirmLocation() {
+	async function confirmLocation() {
 		const finalAddress =
 			displayAddress || searchAddressQuery || `${currentCenterLat.toFixed(5)}, ${currentCenterLng.toFixed(5)}`;
 		const area = selectedArea || userLocation.extractAreaFromAddress(finalAddress);
 
-		userLocation.setLocation(finalAddress, currentCenterLat, currentCenterLng, area);
+		// Extract country from reverse geocode for flag display
+		const geo = await userLocation.reverseGeocode(currentCenterLat, currentCenterLng);
+		userLocation.setLocation(finalAddress, currentCenterLat, currentCenterLng, area, true, geo.countryCode, geo.countryName);
 
 		if (onLocationChange) {
 			onLocationChange(finalAddress, currentCenterLat, currentCenterLng);
@@ -315,7 +317,7 @@
 
 	// Quick Select Saved / Hub Address
 	function selectSavedAddress(addr: SavedAddress) {
-		userLocation.setLocation(addr.address, addr.lat, addr.lng, addr.areaName);
+		userLocation.setLocation(addr.address, addr.lat, addr.lng, addr.areaName, true, addr.countryCode, addr.countryName);
 		if (onLocationChange) {
 			onLocationChange(addr.address, addr.lat, addr.lng);
 		}

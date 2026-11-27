@@ -75,11 +75,7 @@
 		voiceAI.open();
 	}
 
-	async function handleMicClick() {
-		if (voiceAI.micPermission !== 'granted') {
-			const granted = await voiceAI.requestMicPermission();
-			if (!granted) return;
-		}
+	function handleMicClick() {
 		voiceAI.startListening();
 	}
 

@@ -10,6 +10,8 @@ export interface SavedAddress {
 	lng: number;
 	details?: string;
 	icon?: string;
+	countryCode?: string;
+	countryName?: string;
 }
 
 /** One place suggestion from the geocoder, already formatted for display. */
@@ -24,6 +26,7 @@ export interface PlaceSuggestion {
 	area: string;
 	lat: number;
 	lng: number;
+	countryCode?: string;
 }
 
 // Map centre used only until the customer picks a place or allows GPS.
@@ -114,6 +117,10 @@ class LocationStore {
 	lng = $state<number>(initialCenter().lng);
 	address = $state<string>(initialCenter().name);
 	areaName = $state<string>(initialCenter().name);
+	/** ISO 3166-1 alpha-2 country code detected from the delivery location. */
+	countryCode = $state<string>('BD');
+	/** Country name detected from the delivery location. */
+	countryName = $state<string>('Bangladesh');
 	isLocating = $state<boolean>(false);
 	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
@@ -137,6 +144,8 @@ class LocationStore {
 			}
 			if (data.address) this.address = data.address;
 			if (data.areaName) this.areaName = data.areaName;
+			if (data.countryCode) this.countryCode = data.countryCode;
+			if (data.countryName) this.countryName = data.countryName;
 			this.manuallySelected = data.manual === true;
 			if (Array.isArray(data.savedAddresses)) {
 				this.savedAddresses = data.savedAddresses.filter(
@@ -158,6 +167,8 @@ class LocationStore {
 					lng: this.lng,
 					address: this.address,
 					areaName: this.areaName,
+					countryCode: this.countryCode,
+					countryName: this.countryName,
 					manual: this.manuallySelected,
 					savedAddresses: this.savedAddresses.filter((a) => !a.id.startsWith('srv_'))
 				})
@@ -171,7 +182,7 @@ class LocationStore {
 	 * Sets the delivery location. `manual` (default true) marks a place the customer chose:
 	 * it stops any GPS lookup in flight so that lookup cannot overwrite the choice.
 	 */
-	setLocation(address: string, lat: number, lng: number, areaName?: string, manual = true) {
+	setLocation(address: string, lat: number, lng: number, areaName?: string, manual = true, countryCode?: string, countryName?: string) {
 		if (manual) {
 			this.locateGeneration++;
 			this.stopWatching();
@@ -181,6 +192,8 @@ class LocationStore {
 		this.lat = lat;
 		this.lng = lng;
 		this.areaName = (areaName || this.extractAreaFromAddress(this.address)).trim();
+		if (countryCode) this.countryCode = countryCode;
+		if (countryName) this.countryName = countryName;
 		this.locationDetected = true;
 		this.manuallySelected = manual;
 		this.persist();
@@ -244,7 +257,7 @@ class LocationStore {
 	 * since the lookup started. Pass `apply: false` to only receive the result (e.g. to move a map).
 	 */
 	startAutoLocation(
-		onResolved?: (res: { address: string; area: string; lat: number; lng: number }) => void,
+		onResolved?: (res: { address: string; area: string; lat: number; lng: number; countryCode?: string; countryName?: string }) => void,
 		onError?: (err: GeolocationPositionError) => void,
 		opts: { apply?: boolean } = {}
 	) {
@@ -267,9 +280,9 @@ class LocationStore {
 			const res = await this.reverseGeocode(latitude, longitude);
 			if (generation !== this.locateGeneration) return;
 			this.isLocating = false;
-			if (apply) this.setLocation(res.address, latitude, longitude, res.area, false);
+			if (apply) this.setLocation(res.address, latitude, longitude, res.area, false, res.countryCode, res.countryName);
 			resolvedOnce = true;
-			onResolved?.({ address: res.address, area: res.area, lat: latitude, lng: longitude });
+			onResolved?.({ address: res.address, area: res.area, lat: latitude, lng: longitude, countryCode: res.countryCode, countryName: res.countryName });
 			if (accuracy < 100) this.stopWatching();
 		};
 
@@ -322,7 +335,7 @@ class LocationStore {
 	}
 
 	/** Turns coordinates into a short address. Never guesses: on failure it returns the coordinates. */
-	async reverseGeocode(lat: number, lng: number): Promise<{ address: string; area: string }> {
+	async reverseGeocode(lat: number, lng: number): Promise<{ address: string; area: string; countryCode?: string; countryName?: string }> {
 		const lang = typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn,en;q=0.8' : 'en,bn;q=0.8';
 		try {
 			const res = await fetch(
@@ -335,14 +348,16 @@ class LocationStore {
 				if (place) {
 					const road = data.address?.road;
 					const address = uniqueParts([road, ...place.address.split(',')]).slice(0, 4).join(', ');
-					return { address, area: place.area };
+					const cc = (data.address?.country_code || '').toUpperCase() || undefined;
+					const cn = data.address?.country || undefined;
+					return { address, area: place.area, countryCode: cc, countryName: cn };
 				}
 			}
 		} catch (err) {
 			console.warn('Reverse geocode failed', err);
 		}
 		const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-		return { address: coords, area: coords };
+		return { address: coords, area: coords, countryCode: undefined, countryName: undefined };
 	}
 
 	/**

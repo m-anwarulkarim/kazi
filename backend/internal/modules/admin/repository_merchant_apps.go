@@ -42,6 +42,7 @@ func (r *adminRepo) ResolveUserIDByIdentifier(ctx context.Context, identifier st
 // ── Merchant Onboarding Applications ────────────────────────────────
 
 func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error) {
+	models.EnsureOnboardingAuditSchema(r.db)
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
@@ -51,13 +52,14 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		        COALESCE(u.phone, '') AS applicant_phone,
 		        COALESCE(u.email, '') AS applicant_email,
 		        a.business_name, a.business_type,
+		        a.store_phone, a.full_address,
 		        a.trade_license, a.tin_number, a.nid_number,
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,
 		        COALESCE(a.documents::text, '{}') AS documents,
 		        a.status, a.reviewer_id,
 		        COALESCE(rev.full_name, '') AS reviewer_name,
-		        a.rejection_reason, a.reviewed_at, a.created_at, a.updated_at`).
+		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
 		Joins("LEFT JOIN users u ON u.id = a.user_id").
 		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
 		Order("a.created_at DESC").
@@ -68,8 +70,11 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		q = q.Where("a.archived_at IS NOT NULL")
 	} else {
 		q = q.Where("a.archived_at IS NULL")
-		if strings.TrimSpace(status) != "" {
-			q = q.Where("a.status = ?", strings.TrimSpace(status))
+		st := strings.TrimSpace(status)
+		if st == "pending_review" {
+			q = q.Where("a.status IN ('pending', 'documents_uploaded', 'under_review', 'changes_requested')")
+		} else if st != "" {
+			q = q.Where("a.status = ?", st)
 		}
 	}
 	if strings.TrimSpace(search) != "" {
@@ -84,6 +89,157 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		apps = []MerchantApplicationItem{}
 	}
 	return apps, err
+}
+
+func adminPtrStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func adminStrPtr(s string) *string {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return nil
+	}
+	return &t
+}
+
+func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error) {
+	models.EnsureOnboardingAuditSchema(r.db)
+
+	var app models.MerchantOnboardingApplication
+	if err := r.db.WithContext(ctx).First(&app, "id = ?", appID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, newAdminUserErr(404, "application_not_found", "Merchant onboarding application not found")
+		}
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	updates := map[string]interface{}{
+		"last_edited_by": adminID,
+		"last_edited_at": now,
+		"updated_at":     now,
+	}
+	merchantUpdates := map[string]interface{}{}
+	changes := map[string]models.FieldChange{}
+
+	track := func(field, oldVal, newVal string) {
+		if strings.TrimSpace(oldVal) != strings.TrimSpace(newVal) {
+			changes[field] = models.FieldChange{Old: oldVal, New: newVal}
+		}
+	}
+
+	if v := strings.TrimSpace(req.BusinessName); v != "" && v != app.BusinessName {
+		track("business_name", app.BusinessName, v)
+		updates["business_name"] = v
+		merchantUpdates["business_name"] = v
+	}
+	if v := strings.TrimSpace(req.BusinessType); v != "" && v != app.BusinessType {
+		track("business_type", app.BusinessType, v)
+		updates["business_type"] = v
+		merchantUpdates["business_type"] = v
+	}
+	if v := strings.TrimSpace(req.StorePhone); v != "" && v != adminPtrStr(app.StorePhone) {
+		track("store_phone", adminPtrStr(app.StorePhone), v)
+		updates["store_phone"] = v
+		merchantUpdates["phone"] = v
+	}
+	if v := strings.TrimSpace(req.FullAddress); v != "" && v != adminPtrStr(app.FullAddress) {
+		track("full_address", adminPtrStr(app.FullAddress), v)
+		updates["full_address"] = v
+		merchantUpdates["full_address"] = v
+	}
+	if req.TradeLicense != "" && strings.TrimSpace(req.TradeLicense) != adminPtrStr(app.TradeLicense) {
+		v := strings.TrimSpace(req.TradeLicense)
+		track("trade_license", adminPtrStr(app.TradeLicense), v)
+		updates["trade_license"] = v
+		merchantUpdates["tax_id"] = v
+	}
+	if req.TINNumber != "" && strings.TrimSpace(req.TINNumber) != adminPtrStr(app.TINNumber) {
+		v := strings.TrimSpace(req.TINNumber)
+		track("tin_number", adminPtrStr(app.TINNumber), v)
+		updates["tin_number"] = v
+	}
+	if req.NIDNumber != "" && strings.TrimSpace(req.NIDNumber) != adminPtrStr(app.NIDNumber) {
+		v := strings.TrimSpace(req.NIDNumber)
+		var dupCount int64
+		_ = r.db.WithContext(ctx).Model(&models.MerchantOnboardingApplication{}).
+			Where("nid_number = ? AND status = 'approved' AND user_id != ?", v, app.UserID).
+			Count(&dupCount).Error
+		if dupCount > 0 {
+			return nil, newAdminUserErr(409, "nid_in_use", "NID number is already registered to another approved partner")
+		}
+		track("nid_number", adminPtrStr(app.NIDNumber), v)
+		updates["nid_number"] = v
+	}
+	if req.BankName != "" || req.BankAccount != "" || req.BankRouting != "" {
+		if strings.TrimSpace(req.BankName) != adminPtrStr(app.BankName) {
+			track("bank_name", adminPtrStr(app.BankName), req.BankName)
+			updates["bank_name"] = adminStrPtr(req.BankName)
+		}
+		if strings.TrimSpace(req.BankAccount) != adminPtrStr(app.BankAccount) {
+			track("bank_account", adminPtrStr(app.BankAccount), req.BankAccount)
+			updates["bank_account"] = adminStrPtr(req.BankAccount)
+		}
+		if strings.TrimSpace(req.BankRouting) != adminPtrStr(app.BankRouting) {
+			track("bank_routing", adminPtrStr(app.BankRouting), req.BankRouting)
+			updates["bank_routing"] = adminStrPtr(req.BankRouting)
+		}
+	}
+	if req.MFSProvider != "" || req.MFSNumber != "" {
+		if strings.TrimSpace(req.MFSProvider) != adminPtrStr(app.MFSProvider) {
+			track("mfs_provider", adminPtrStr(app.MFSProvider), req.MFSProvider)
+			updates["mfs_provider"] = adminStrPtr(req.MFSProvider)
+		}
+		if strings.TrimSpace(req.MFSNumber) != adminPtrStr(app.MFSNumber) {
+			track("mfs_number", adminPtrStr(app.MFSNumber), req.MFSNumber)
+			updates["mfs_number"] = adminStrPtr(req.MFSNumber)
+		}
+	}
+
+	if err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.MerchantOnboardingApplication{}).Where("id = ?", appID).Updates(updates).Error; err != nil {
+			return err
+		}
+		if app.Status == models.MerchantOnboardingApproved && len(merchantUpdates) > 0 {
+			merchantUpdates["updated_at"] = now
+			if err := tx.Table("merchants").Where("user_id = ?", app.UserID).Updates(merchantUpdates).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	models.RecordOnboardingAudit(ctx, r.db, "merchant_app", appID, adminID, "admin", "edit", changes, strings.TrimSpace(req.EditReason))
+
+	var out MerchantApplicationItem
+	err := r.db.WithContext(ctx).Table("merchant_onboarding_applications AS a").
+		Select(`a.id, a.user_id,
+		        COALESCE(u.full_name, '') AS applicant_name,
+		        COALESCE(u.phone, '') AS applicant_phone,
+		        COALESCE(u.email, '') AS applicant_email,
+		        a.business_name, a.business_type,
+		        a.store_phone, a.full_address,
+		        a.trade_license, a.tin_number, a.nid_number,
+		        a.bank_name, a.bank_account, a.bank_routing,
+		        a.mfs_provider, a.mfs_number,
+		        COALESCE(a.documents::text, '{}') AS documents,
+		        a.status, a.reviewer_id,
+		        COALESCE(rev.full_name, '') AS reviewer_name,
+		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
+		Joins("LEFT JOIN users u ON u.id = a.user_id").
+		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
+		Where("a.id = ?", appID).
+		Scan(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (r *adminRepo) GetMerchantApplicationUserID(ctx context.Context, appID uuid.UUID) (uuid.UUID, error) {
@@ -129,6 +285,32 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			return err
 		}
 		r.notifyApplicant(ctx, app.UserID, appID, "under_review", "")
+		return nil
+
+	case "request_changes":
+		cleanNote := strings.TrimSpace(reason)
+		if cleanNote == "" {
+			tx.Rollback()
+			return newAdminUserErr(400, "reason_required", "Correction note is required")
+		}
+		if app.Status == models.MerchantOnboardingApproved {
+			tx.Rollback()
+			return newAdminUserErr(409, "application_approved", "Already approved application cannot be moved back for changes")
+		}
+		if err := tx.Model(&app).Updates(map[string]interface{}{
+			"status":          models.MerchantOnboardingChangesRequested,
+			"reviewer_id":     reviewerID,
+			"correction_note": cleanNote,
+			"updated_at":      now,
+		}).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit().Error; err != nil {
+			return err
+		}
+		models.RecordOnboardingAudit(ctx, r.db, "merchant_app", appID, reviewerID, "admin", "request_changes", nil, cleanNote)
+		r.notifyApplicant(ctx, app.UserID, appID, "changes_requested", cleanNote)
 		return nil
 
 	case "reject":
@@ -383,20 +565,50 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 			}
 		}
 
-		// 4) Upgrade role: customer -> merchant only; never downgrade admin/super_admin; if user is already merchant keep it.
+		// 4) Multi-role activation: preserve existing role & customer in user_active_roles,
+		// activate 'merchant', and upgrade users.role -> 'merchant' only when currently 'customer'.
+		var currentRole string
+		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&currentRole).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+		if tx.Migrator().HasTable("user_active_roles") {
+			if currentRole != "" {
+				if err := tx.Exec(`
+					INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+					VALUES (?, ?, true, now())
+					ON CONFLICT (user_id, role) DO NOTHING
+				`, app.UserID, currentRole).Error; err != nil {
+					tx.Rollback()
+					return err
+				}
+			}
+			if err := tx.Exec(`
+				INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+				VALUES (?, 'customer', true, now())
+				ON CONFLICT (user_id, role) DO UPDATE
+				SET is_active = true, approved_at = COALESCE(user_active_roles.approved_at, now())
+			`, app.UserID).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
+			var approvedBy *uuid.UUID
+			if reviewerID != uuid.Nil {
+				approvedBy = &reviewerID
+			}
+			if err := tx.Exec(`
+				INSERT INTO user_active_roles (user_id, role, is_active, approved_at, approved_by)
+				VALUES (?, 'merchant', true, now(), ?)
+				ON CONFLICT (user_id, role) DO UPDATE
+				SET is_active = true, approved_at = now(), approved_by = EXCLUDED.approved_by
+			`, app.UserID, approvedBy).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
 		if err := tx.Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ? AND role = 'customer'`, app.UserID).Error; err != nil {
 			tx.Rollback()
 			return err
-		}
-		var roleNow string
-		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&roleNow).Error; err != nil {
-			tx.Rollback()
-			return err
-		}
-		if roleNow != "merchant" && roleNow != "super_admin" && roleNow != "admin" {
-			// Another role (e.g. driver) already owns this account: approving would create a store nobody can open.
-			tx.Rollback()
-			return newAdminUserErr(409, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account")
 		}
 
 		// Audit trail logging for force approval
@@ -439,6 +651,9 @@ func (r *adminRepo) notifyApplicant(ctx context.Context, userID, appID uuid.UUID
 	case "under_review":
 		title = "Documents Under Review"
 		body = "We are reviewing your documents"
+	case "changes_requested":
+		title = "Action Needed: Update Application"
+		body = fmt.Sprintf("Admin requested corrections: %s", rejectionReason)
 	default:
 		return
 	}

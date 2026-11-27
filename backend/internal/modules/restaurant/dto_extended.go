@@ -52,7 +52,7 @@ type UploadMerchantDocRequest struct {
 
 type ReviewMerchantOnboardingRequest struct {
 	ApplicationID string `json:"application_id" validate:"required,uuid"`
-	Action        string `json:"action" validate:"required,oneof=approve reject under_review"`
+	Action        string `json:"action" validate:"required,oneof=approve reject under_review request_changes"`
 	Reason        string `json:"reason,omitempty"`
 	Force         bool   `json:"force,omitempty"`
 }

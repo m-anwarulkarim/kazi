@@ -20,8 +20,15 @@
 		Users,
 		MapPin,
 		Smartphone,
-		Eye
+		Eye,
+		Globe
 	} from 'lucide-svelte';
+
+	interface CountryOption {
+		code: string;
+		name: string;
+		currency?: string;
+	}
 
 	let isBn = $derived(i18n.isBangla);
 	let setId = $derived(page.params.id);
@@ -29,6 +36,7 @@
 	let loading = $state<boolean>(true);
 	let saving = $state<boolean>(false);
 	let zones = $state<Array<{ id: string; name: string }>>([]);
+	let countries = $state<CountryOption[]>([]);
 	let childCreatives = $state<Array<{ id: string; name: string; status: string; format: string; headline?: string }>>([]);
 
 	let form = $state({
@@ -43,6 +51,8 @@
 		budget_type: 'daily',
 		placements: ['sponsored_search', 'banner'],
 		audience_type: 'core',
+		target_country_mode: 'all' as 'all' | 'specific',
+		selected_countries: ['BD'] as string[],
 		selected_zones: [] as string[],
 		devices: ['android', 'ios'],
 		user_segment: 'all',
@@ -73,10 +83,11 @@
 
 	onMount(async () => {
 		try {
-			const [raw, crRaw, zoneRaw] = await Promise.all([
+			const [raw, crRaw, zoneRaw, countryRaw] = await Promise.all([
 				api.get<any>(`/admin/ads/ad-sets/${setId}`),
 				api.get<any>(`/admin/ads/creatives?ad_set_id=${setId}&limit=50`).catch(() => null),
-				api.get<any>('/admin/zones').catch(() => null)
+				api.get<any>('/admin/zones').catch(() => null),
+				api.get<any>('/config/countries').catch(() => null)
 			]);
 			const res = raw?.data || raw;
 			if (res) {
@@ -93,6 +104,14 @@
 				const parsedPlacements = parseJsonField<string[]>(res.placements, []);
 				if (Array.isArray(parsedPlacements) && parsedPlacements.length > 0) form.placements = parsedPlacements;
 				const tgt = parseJsonField<Record<string, any>>(res.targeting, {});
+				if (Array.isArray(tgt.countries)) {
+					if (tgt.countries.includes('ALL') || tgt.countries.includes('GLOBAL')) {
+						form.target_country_mode = 'all';
+					} else if (tgt.countries.length > 0) {
+						form.target_country_mode = 'specific';
+						form.selected_countries = tgt.countries;
+					}
+				}
 				if (Array.isArray(tgt.zones)) form.selected_zones = tgt.zones;
 				if (Array.isArray(tgt.devices) && tgt.devices.length > 0) form.devices = tgt.devices;
 				if (typeof tgt.segment === 'string' && tgt.segment) form.user_segment = tgt.segment;
@@ -106,6 +125,17 @@
 			const zData = zoneRaw?.data || zoneRaw;
 			const zList = Array.isArray(zData) ? zData : (zData?.zones || []);
 			if (Array.isArray(zList)) zones = zList;
+
+			const countryData = countryRaw?.data || (Array.isArray(countryRaw) ? countryRaw : []);
+			if (Array.isArray(countryData) && countryData.length > 0) {
+				countries = countryData;
+			} else {
+				countries = [
+					{ code: 'BD', name: 'Bangladesh', currency: 'BDT' },
+					{ code: 'GB', name: 'United Kingdom', currency: 'GBP' },
+					{ code: 'US', name: 'United States', currency: 'USD' }
+				];
+			}
 		} catch (err: any) {
 			toast.error(t('failed_to_load_ad_set'));
 		} finally {
@@ -159,6 +189,7 @@
 				placements: form.placements,
 				audience_type: form.audience_type,
 				targeting: {
+					countries: form.target_country_mode === 'all' ? ['ALL'] : form.selected_countries,
 					zones: form.selected_zones,
 					devices: form.devices,
 					segment: form.user_segment
@@ -327,6 +358,80 @@
 								<option value="vip">VIP / High Order Value</option>
 							</select>
 						</div>
+					</div>
+
+					<!-- Country & Zone Targeting -->
+					<div class="space-y-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+						<div class="flex items-center justify-between">
+							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+								<Globe class="w-4 h-4 text-indigo-600" />
+								<span>{isBn ? 'দেশ ভিত্তিক টার্গেটিং (Country Targeting)' : 'Country Targeting'}</span>
+							</div>
+							<span class="text-[11px] text-slate-500">
+								{form.target_country_mode === 'all'
+									? (isBn ? 'সব দেশে সক্রিয় (Global / Worldwide)' : 'Worldwide')
+									: `${form.selected_countries.join(', ')}`}
+							</span>
+						</div>
+
+						<div class="grid grid-cols-2 gap-2">
+							<button
+								type="button"
+								onclick={() => (form.target_country_mode = 'all')}
+								class="p-2.5 rounded-xl border text-left transition-all cursor-pointer {form.target_country_mode === 'all'
+									? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-2xs'
+									: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+							>
+								<div class="text-xs flex items-center gap-1.5">
+									<span>🌍</span>
+									<span>{isBn ? 'সব দেশ (Global)' : 'All Countries'}</span>
+								</div>
+								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'সারা বিশ্বে যেকোনো ইউজার দেখতে পাবে' : 'Visible everywhere worldwide'}</div>
+							</button>
+
+							<button
+								type="button"
+								onclick={() => (form.target_country_mode = 'specific')}
+								class="p-2.5 rounded-xl border text-left transition-all cursor-pointer {form.target_country_mode === 'specific'
+									? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-2xs'
+									: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+							>
+								<div class="text-xs flex items-center gap-1.5">
+									<span>🎯</span>
+									<span>{isBn ? 'নির্দিষ্ট দেশসমূহ' : 'Specific Countries'}</span>
+								</div>
+								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'শুধু বাছাইকৃত দেশের ইউজারদের দেখানো হবে' : 'Target select markets'}</div>
+							</button>
+						</div>
+
+						{#if form.target_country_mode === 'specific'}
+							<div class="pt-1 flex flex-wrap gap-2">
+								{#each countries as c}
+									{@const checked = form.selected_countries.includes(c.code)}
+									<button
+										type="button"
+										onclick={() => {
+											if (checked) {
+												if (form.selected_countries.length > 1) {
+													form.selected_countries = form.selected_countries.filter((code) => code !== c.code);
+												} else {
+													toast.warning(isBn ? 'অন্তত একটি দেশ সিলেক্ট রাখতে হবে' : 'Keep at least one country');
+												}
+											} else {
+												form.selected_countries = [...form.selected_countries, c.code];
+											}
+										}}
+										class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 {checked
+											? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+											: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+									>
+										<span>{c.code === 'BD' ? '🇧🇩' : c.code === 'GB' ? '🇬🇧' : c.code === 'US' ? '🇺🇸' : '🌍'}</span>
+										<span>{c.name}</span>
+										<span class="text-[10px] opacity-75 font-mono">({c.code})</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 
 					{#if zones.length > 0}

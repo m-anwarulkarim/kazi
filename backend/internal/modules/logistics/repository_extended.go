@@ -282,22 +282,48 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			return findErr
 		}
 
-		// 4) Upgrade customer role -> driver only (never downgrade admin/super_admin; if already driver/merchant keep it)
+		// 4) Multi-role activation: preserve existing role & customer in user_active_roles,
+		// activate 'driver', and upgrade users.role -> 'driver' only when currently 'customer'.
+		var currentRole string
+		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&currentRole).Error; err != nil {
+			return err
+		}
+		if tx.Migrator().HasTable("user_active_roles") {
+			if currentRole != "" {
+				if err := tx.Exec(`
+					INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+					VALUES (?, ?, true, now())
+					ON CONFLICT (user_id, role) DO NOTHING
+				`, app.UserID, currentRole).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Exec(`
+				INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+				VALUES (?, 'customer', true, now())
+				ON CONFLICT (user_id, role) DO UPDATE
+				SET is_active = true, approved_at = COALESCE(user_active_roles.approved_at, now())
+			`, app.UserID).Error; err != nil {
+				return err
+			}
+			var approvedBy *uuid.UUID
+			if reviewerID != uuid.Nil {
+				approvedBy = &reviewerID
+			}
+			if err := tx.Exec(`
+				INSERT INTO user_active_roles (user_id, role, is_active, approved_at, approved_by)
+				VALUES (?, 'driver', true, now(), ?)
+				ON CONFLICT (user_id, role) DO UPDATE
+				SET is_active = true, approved_at = now(), approved_by = EXCLUDED.approved_by
+			`, app.UserID, approvedBy).Error; err != nil {
+				return err
+			}
+		}
 		if err := tx.Exec(`
 			UPDATE users
 			SET role = 'driver', updated_at = now()
 			WHERE id = ? AND role = 'customer'`, app.UserID).Error; err != nil {
 			return err
-		}
-		// One account has exactly one role. If the account already holds another partner role
-		// (for example merchant) the update above changed nothing and the new driver could never
-		// open the rider portal, so refuse instead of approving a dead account.
-		var roleNow string
-		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&roleNow).Error; err != nil {
-			return err
-		}
-		if roleNow != "driver" {
-			return newLogisticsUserErr(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account")
 		}
 
 		// Audit trail logging for force approval

@@ -1,21 +1,17 @@
-import bn from './bn.json';
-import en from './en.json';
-import ar from './ar.json';
+import en from './locales/en/index.js';
+import type { CurrencyRateInfo, Locale, TranslationKey } from './types.js';
 
-export type Locale = 'bn' | 'en' | 'ar';
-export type TranslationKey = keyof typeof bn;
+export type { CurrencyRateInfo, Locale, TranslationKey, TranslationCatalog, PartialTranslationCatalog } from './types.js';
+
+type LocaleDict = Partial<Record<string, string>>;
+
+const LOCALE_LOADERS: Partial<Record<Locale, () => Promise<{ default: LocaleDict }>>> = {
+	bn: () => import('./locales/bn/index.js'),
+	ar: () => import('./locales/ar/index.js'),
+	zh: () => import('./locales/zh/index.js')
+};
 
 const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-
-export interface CurrencyRateInfo {
-	currency: string;
-	name: string;
-	symbol: string;
-	rate_from_bdt: number;
-	vat_pct: number;
-	commission_pct: number;
-	country_code: string;
-}
 
 class I18nEngine {
 	currentLocale = $state<Locale>('en');
@@ -30,13 +26,17 @@ class I18nEngine {
 		AED: { currency: 'AED', name: 'UAE Dirham', symbol: 'د.إ', rate_from_bdt: 0.0308, vat_pct: 5, commission_pct: 16, country_code: 'AE' },
 		SAR: { currency: 'SAR', name: 'Saudi Riyal', symbol: '﷼', rate_from_bdt: 0.0315, vat_pct: 15, commission_pct: 16, country_code: 'SA' }
 	});
-	private translations: Record<Locale, Record<string, string>> = { bn, en, ar };
+	private translations = $state.raw<Partial<Record<Locale, LocaleDict>>>({ en });
+	private pendingLoads: Partial<Record<Locale, Promise<void>>> = {};
 
 	constructor() {
 		if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
 			const saved = localStorage.getItem('kazi_locale') as Locale | null;
-			if (saved === 'en' || saved === 'bn' || saved === 'ar') {
+			if (saved === 'en' || saved === 'bn' || saved === 'ar' || saved === 'zh') {
 				this.currentLocale = saved;
+				if (saved !== 'en') {
+					void this.ensureLocaleLoaded(saved);
+				}
 			}
 			document.documentElement.lang = this.currentLocale;
 			document.documentElement.dir = this.currentLocale === 'ar' ? 'rtl' : 'ltr';
@@ -100,6 +100,7 @@ class I18nEngine {
 	get intlLocale(): string {
 		if (this.currentLocale === 'bn') return 'bn-BD';
 		if (this.currentLocale === 'ar') return 'ar-SA';
+		if (this.currentLocale === 'zh') return 'zh-CN';
 		if (this.currentCurrency === 'GBP') return 'en-GB';
 		return 'en-US';
 	}
@@ -124,6 +125,31 @@ class I18nEngine {
 		return this.currentLocale === 'ar';
 	}
 
+	get isChinese(): boolean {
+		return this.currentLocale === 'zh';
+	}
+
+	/** Lazy-loads a non-English locale chunk on demand and caches it in `$state.raw`. */
+	ensureLocaleLoaded(locale: Locale): Promise<void> {
+		if (this.translations[locale]) return Promise.resolve();
+		const existing = this.pendingLoads[locale];
+		if (existing) return existing;
+
+		const loader = LOCALE_LOADERS[locale];
+		if (!loader) return Promise.resolve();
+
+		const task = loader()
+			.then((mod) => {
+				this.translations = { ...this.translations, [locale]: mod.default };
+			})
+			.finally(() => {
+				delete this.pendingLoads[locale];
+			});
+
+		this.pendingLoads[locale] = task;
+		return task;
+	}
+
 	setLocale(locale: Locale) {
 		this.currentLocale = locale;
 		if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
@@ -131,10 +157,11 @@ class I18nEngine {
 			document.documentElement.lang = locale;
 			document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
 		}
+		void this.ensureLocaleLoaded(locale);
 	}
 
 	toggleLocale(): Locale {
-		const order: Locale[] = ['en', 'bn', 'ar'];
+		const order: Locale[] = ['en', 'bn', 'ar', 'zh'];
 		const idx = order.indexOf(this.currentLocale);
 		const next = order[(idx + 1) % order.length];
 		this.setLocale(next);
@@ -145,8 +172,7 @@ class I18nEngine {
 	t(key: string, params?: Record<string, string | number>): string {
 		let text =
 			this.translations[this.currentLocale]?.[key] ??
-			this.translations['en']?.[key] ??
-			this.translations['bn']?.[key] ??
+			this.translations.en?.[key] ??
 			key;
 
 		if (params) {
@@ -155,7 +181,7 @@ class I18nEngine {
 					this.currentLocale === 'bn' && typeof v === 'number'
 						? this.formatNumber(v)
 						: String(v);
-				text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), formattedVal);
+				text = text.replaceAll(`{${k}}`, formattedVal);
 			}
 		}
 		return text;

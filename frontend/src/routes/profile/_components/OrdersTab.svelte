@@ -2,8 +2,10 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { Car, ExternalLink, Package, RotateCcw, Receipt } from "lucide-svelte";
+  import { Car, ExternalLink, Package, RotateCcw, Receipt, Star } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { api } from "$lib/api";
+  import { toast } from "svelte-sonner";
   import { formatDate, toBengaliNum } from "../_lib/profile-data";
   import type { FoodpandaTab, CustomerOrder } from "../_lib/types";
 
@@ -22,6 +24,47 @@
   }: Props = $props();
 
   const isBn = $derived(i18n.isBangla);
+
+  // ── Rate this order (store + rider, with a comment) ──────────────
+  let ratingModalOrder = $state<CustomerOrder | null>(null);
+  let storeRating = $state(5);
+  let riderRating = $state(5);
+  let reviewComment = $state('');
+  let isSubmittingReview = $state(false);
+  let showReviewThanks = $state(false);
+
+  function openRatingModal(ord: CustomerOrder) {
+    ratingModalOrder = ord;
+    storeRating = 5;
+    riderRating = 5;
+    reviewComment = '';
+  }
+
+  async function submitOrderReview() {
+    if (!ratingModalOrder) return;
+    try {
+      isSubmittingReview = true;
+      const res = await api.post<{ id: string }>('/reviews', {
+        order_id: ratingModalOrder.id,
+        merchant_id: ratingModalOrder.merchant_id || undefined,
+        store_rating: storeRating,
+        rider_rating: ratingModalOrder.driver_id ? riderRating : undefined,
+        comment: reviewComment.trim() || undefined
+      });
+      if (res.success) {
+        ratingModalOrder.rating_customer = storeRating;
+        ratingModalOrder = null;
+        reviewComment = '';
+        showReviewThanks = true;
+      } else {
+        toast.error(res.error || (isBn ? 'রিভিউ জমা দেওয়া যায়নি' : 'Failed to submit review'));
+      }
+    } catch (err: any) {
+      toast.error(err?.message || (isBn ? 'নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন' : 'Network error, please try again'));
+    } finally {
+      isSubmittingReview = false;
+    }
+  }
 </script>
 
 <!-- ================================================ -->
@@ -153,11 +196,121 @@
 									<RotateCcw class="w-3.5 h-3.5" />
 									<span>{t('1click_reorder')}</span>
 								</Button>
+
+								{#if ord.status === 'DELIVERED'}
+									{#if ord.rating_customer}
+										<span class="flex items-center gap-1 text-[11px] font-bold text-amber-600 px-2">
+											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+											{isBn ? 'রেটেড' : 'Rated'} {toBengaliNum(ord.rating_customer, isBn)}
+										</span>
+									{:else}
+										<Button
+											variant="outline"
+											size="sm"
+											class="flex-1 sm:flex-none text-xs h-9 px-3 rounded-xl gap-1 border-amber-300 text-amber-700 hover:bg-amber-50 cursor-pointer"
+											onclick={() => openRatingModal(ord)}
+										>
+											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+											<span>{isBn ? 'রেটিং দিন' : 'Rate'}</span>
+										</Button>
+									{/if}
+								{/if}
 							</div>
 						</div>
 					</div>
 				{/each}
 			</div>
 		{/if}
+	</div>
+{/if}
+
+<!-- Rate this order modal: store rating + rider rating (if any) + comment -->
+{#if ratingModalOrder}
+	<div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+			<div class="text-center space-y-1">
+				<h3 class="text-base font-black text-slate-900 dark:text-white">
+					{isBn ? 'অর্ডার রেট করুন' : 'Rate this order'}
+				</h3>
+				<p class="text-xs text-slate-400 font-mono">{ratingModalOrder.order_number}</p>
+			</div>
+
+			<div class="space-y-1.5">
+				<div class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
+					{isBn ? 'রেস্টুরেন্ট/স্টোর' : 'Restaurant/Store'}{ratingModalOrder.merchant?.business_name ? ` — ${ratingModalOrder.merchant.business_name}` : ''}
+				</div>
+				<div class="flex items-center justify-center gap-2 py-1">
+					{#each [1, 2, 3, 4, 5] as star}
+						<button type="button" onclick={() => (storeRating = star)} class="p-1 hover:scale-125 transition-transform cursor-pointer">
+							<Star class="w-7 h-7 {star <= storeRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			{#if ratingModalOrder.driver_id}
+				<div class="space-y-1.5">
+					<div class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
+						{isBn ? 'ডেলিভারি রাইডার' : 'Delivery Rider'}
+					</div>
+					<div class="flex items-center justify-center gap-2 py-1">
+						{#each [1, 2, 3, 4, 5] as star}
+							<button type="button" onclick={() => (riderRating = star)} class="p-1 hover:scale-125 transition-transform cursor-pointer">
+								<Star class="w-7 h-7 {star <= riderRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			<textarea
+				bind:value={reviewComment}
+				maxlength={500}
+				rows={3}
+				placeholder={isBn ? 'আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)...' : 'Write about your experience (optional)...'}
+				class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
+			></textarea>
+
+			<div class="flex items-center gap-2 pt-1">
+				<Button
+					variant="outline"
+					class="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200"
+					onclick={() => (ratingModalOrder = null)}
+					disabled={isSubmittingReview}
+				>
+					{t('cancel')}
+				</Button>
+				<Button
+					class="flex-1 rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"
+					onclick={submitOrderReview}
+					disabled={isSubmittingReview}
+				>
+					{isSubmittingReview ? t('submitting') : t('submit')}
+				</Button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Thank-you confirmation popup -->
+{#if showReviewThanks}
+	<div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-xs w-full border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-3">
+			<div class="w-12 h-12 rounded-full bg-[#00EB79]/15 text-[#00EB79] flex items-center justify-center mx-auto">
+				<Star class="w-6 h-6 fill-current" />
+			</div>
+			<h3 class="text-sm font-black text-slate-900 dark:text-white">
+				{isBn ? 'ধন্যবাদ!' : 'Thank you!'}
+			</h3>
+			<p class="text-xs text-slate-500 dark:text-slate-400">
+				{isBn ? 'আপনার রিভিউ সফলভাবে জমা হয়েছে।' : 'Your review has been submitted successfully.'}
+			</p>
+			<Button
+				class="w-full rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"
+				onclick={() => (showReviewThanks = false)}
+			>
+				{t('ok')}
+			</Button>
+		</div>
 	</div>
 {/if}

@@ -164,8 +164,8 @@ func TestE2E_MultiCountry_BD_GB_US_HumanJourney(t *testing.T) {
 			lng:            -0.1585,
 			itemPriceMinor: 1500, // 15.00 GBP (above 5 GBP min, well below 100 GBP if BDT leaked!)
 			payMethod:      "apple_pay",
-			expectAllowed:  []string{"card", "apple_pay", "google_pay", "wallet"},
-			expectBlocked:  []string{"cod", "bkash", "nagad"},
+			expectAllowed:  []string{"cod", "card", "apple_pay", "google_pay", "wallet"},
+			expectBlocked:  []string{"bkash", "nagad"},
 			expectDelivFee: 299,
 			expectSvcFee:   99,
 		},
@@ -182,8 +182,8 @@ func TestE2E_MultiCountry_BD_GB_US_HumanJourney(t *testing.T) {
 			lng:            -73.9857,
 			itemPriceMinor: 1800, // 18.00 USD (well below 100 USD!)
 			payMethod:      order.PaymentMethodCard,
-			expectAllowed:  []string{"card", "apple_pay", "google_pay", "wallet"},
-			expectBlocked:  []string{"cod", "bkash", "nagad"},
+			expectAllowed:  []string{"cod", "card", "apple_pay", "google_pay", "wallet"},
+			expectBlocked:  []string{"bkash", "nagad"},
 			expectDelivFee: 399,
 			expectSvcFee:   149,
 		},

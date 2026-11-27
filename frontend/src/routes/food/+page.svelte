@@ -14,6 +14,7 @@
   import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
   import { trackBehavior } from "$lib/utils/personalization";
   import { userLocation } from "$lib/stores/location.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { UtensilsCrossed } from "lucide-svelte";
@@ -380,7 +381,7 @@
           }),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
-        api.get<SponsoredAd[]>("/restaurants/ads/active?limit=15").catch(() => null),
+        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${country.code || 'BD'}`).catch(() => null),
       ]);
 
       if (

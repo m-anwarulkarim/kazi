@@ -39,6 +39,7 @@ type LogisticsService interface {
 	FindNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]NearbyDriver, error)
 	VerifyHandover(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, pin string) error
 	VerifyDelivery(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, otp string) error
+	ArrivedAtRestaurant(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, lat, lng *float64) (*ArrivedAtRestaurantResponse, error)
 	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error)
 	GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error)
 	AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error
@@ -59,10 +60,14 @@ type LogisticsService interface {
 
 	// Onboarding
 	SubmitOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitOnboardingRequest) (*models.DriverOnboardingApplication, error)
+	UpdateOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitOnboardingRequest) (*models.DriverOnboardingApplication, error)
 	UploadOnboardingDoc(ctx context.Context, userID uuid.UUID, req *UploadOnboardingDocRequest) (*models.DriverOnboardingApplication, error)
 	SubmitOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error)
 	GetOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.DriverOnboardingApplication, error)
+	GetOnboardingAuditLogs(ctx context.Context, userID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
+	AdminUpdateOnboardingApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateRiderAppRequest) (*models.DriverOnboardingApplication, error)
+	GetOnboardingAuditLogsByAppID(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error
 	ListActiveCities(ctx context.Context) ([]models.City, error)
 	SetNotificationService(notifSvc notification.NotificationService)
@@ -111,6 +116,13 @@ type LogisticsService interface {
 	SmartDispatch(ctx context.Context, orderID uuid.UUID, lat, lng float64) error
 	GetDispatchCandidates(ctx context.Context, lat, lng float64) ([]SmartDispatchCandidate, error)
 
+	// Offer-based dispatch (Part 2)
+	SmartDispatchWithOffer(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) (*DispatchOffer, error)
+	RespondToDispatchOffer(ctx context.Context, offerID uuid.UUID, driverID uuid.UUID, accept bool, reason string) error
+	GetPendingDispatchOffer(ctx context.Context, driverID uuid.UUID) (*DispatchOffer, error)
+	CalculateDispatchRingTime(ctx context.Context, orderConfirmedAt time.Time, prepMinutes int, merchantLat, merchantLng float64) (*DispatchTiming, error)
+	CalculateCompositeETA(ctx context.Context, prepMinutes int, merchantLat, merchantLng, customerLat, customerLng float64, driverLat, driverLng *float64) (*CompositeETA, error)
+
 	// ETA & Geocode
 	CalculateETA(ctx context.Context, fromLat, fromLng, toLat, toLng float64) (*ETAResponse, error)
 	GeocodeSearch(ctx context.Context, query string, lat, lng *float64) ([]GeocodeLocation, error)
@@ -122,7 +134,8 @@ type LogisticsService interface {
 	UpdateRideStatus(ctx context.Context, rideID uuid.UUID, req *RideStatusUpdate, updaterUserID uuid.UUID) (*models.RideTrip, error)
 	GetActiveRide(ctx context.Context, riderID uuid.UUID) (*models.RideTrip, error)
 	GetRiderTrips(ctx context.Context, riderID uuid.UUID, limit, offset int) ([]models.RideTrip, error)
-	RateRide(ctx context.Context, rideID uuid.UUID, rating int16, raterUserID uuid.UUID) error
+	RateRide(ctx context.Context, rideID uuid.UUID, rating int16, comment string, raterUserID uuid.UUID) error
+	GetDriverReviews(ctx context.Context, driverID uuid.UUID, limit, offset int) ([]DriverReviewItem, int64, error)
 
 	// Driver Ride-hailing Console
 	GetAvailableRides(ctx context.Context, driverID uuid.UUID) ([]models.RideTrip, error)
@@ -135,6 +148,7 @@ type LogisticsService interface {
 	SetStorageBaseURL(base string)
 	SetNotifier(n *handlers.Notifier)
 	SetReferralService(r ReferralQualifier)
+	SetTrackingHub(h TrackingHub)
 
 	// Rider zone restriction + surge-assist
 	CheckDriverZone(ctx context.Context, driverID uuid.UUID, lat, lng float64) (*ZoneCheckResult, error)
@@ -153,6 +167,14 @@ type LogisticsService interface {
 
 	// NID availability check (before submission, so the UI can warn the user early)
 	CheckNIDTaken(ctx context.Context, userID uuid.UUID, nid string) (bool, error)
+
+	// Ride Auto-Assign & Penalty
+	AutoAssignRide(ctx context.Context, ride *models.RideTrip)
+	AcceptRideOffer(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error)
+	DeclineRideOffer(ctx context.Context, driverID, rideID uuid.UUID, reason string) error
+	ProcessExpiredRideOffers(ctx context.Context)
+	RecordPostAcceptCancelPenalty(ctx context.Context, driverID, rideID uuid.UUID, reason string)
+	GetDriverPenalties(ctx context.Context, driverID uuid.UUID, limit int) ([]PenaltyRecord, error)
 }
 
 type logisticsService struct {
@@ -179,6 +201,16 @@ type logisticsService struct {
 	// existing manual deposit-request flow is unaffected).
 	bkashClient bkash.Client
 	sslClient   sslcommerz.Client
+	// trackingHub broadcasts WebSocket status updates to connected clients.
+	// Optional: nil when not wired (status events still go through the event bus).
+	trackingHub TrackingHub
+}
+
+// TrackingHub is the minimal surface logisticsService needs to push real-time WebSocket
+// status updates to connected clients. Satisfied by *tracking.Hub.
+type TrackingHub interface {
+	BroadcastStatusChange(orderID uuid.UUID, newStatus, oldStatus string)
+	BroadcastOrderEvent(orderID uuid.UUID, eventType, message string, data interface{})
 }
 
 // ReferralQualifier is the minimal surface logisticsService needs from the referral module
@@ -190,6 +222,10 @@ type ReferralQualifier interface {
 
 func NewLogisticsService(repo LogisticsRepository, db *gorm.DB, rdb *redis.Client, producer *events.Producer) LogisticsService {
 	return &logisticsService{repo: repo, db: db, rdb: rdb, producer: producer}
+}
+
+func (s *logisticsService) SetTrackingHub(h TrackingHub) {
+	s.trackingHub = h
 }
 
 func (s *logisticsService) SetReferralService(r ReferralQualifier) {
@@ -383,12 +419,20 @@ func (s *logisticsService) VerifyHandover(ctx context.Context, callerUserID uuid
 	}
 
 	now := time.Now().UTC()
+	updates := map[string]interface{}{
+		"status":       order.StatusPickedUp,
+		"picked_up_at": now,
+		"updated_at":   now,
+	}
+
+	// Recalculate live dropoff ETA now that food is actually handed over to the rider.
+	recalcEta := s.recalcDropoffETAMinutes(ctx, o.ID, o.MerchantID, o.DriverID)
+	if recalcEta > 0 {
+		updates["estimated_delivery_time"] = recalcEta
+	}
+
 	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).
-		Updates(map[string]interface{}{
-			"status":       order.StatusPickedUp,
-			"picked_up_at": now,
-			"updated_at":   now,
-		}).Error; err != nil {
+		Updates(updates).Error; err != nil {
 		return err
 	}
 
@@ -403,7 +447,185 @@ func (s *logisticsService) VerifyHandover(ctx context.Context, callerUserID uuid
 		CreatedAt:     now,
 	}).Error
 	s.publishOrderStatus(ctx, &o, o.Status, order.StatusPickedUp)
+	if s.trackingHub != nil {
+		s.trackingHub.BroadcastStatusChange(orderID, order.StatusPickedUp, o.Status)
+		if recalcEta > 0 {
+			s.trackingHub.BroadcastOrderEvent(orderID, "ETA_UPDATED", "Dropoff ETA recalculated at pickup", map[string]interface{}{
+				"estimated_delivery_time": recalcEta,
+				"recalculated_at":         now.Format(time.RFC3339),
+			})
+		}
+	}
 	return nil
+}
+
+// recalcDropoffETAMinutes computes rider/merchant -> customer travel ETA in minutes.
+func (s *logisticsService) recalcDropoffETAMinutes(ctx context.Context, orderID, merchantID uuid.UUID, driverID *uuid.UUID) int {
+	if s.db == nil {
+		return 0
+	}
+	var coords struct {
+		CustLat float64 `gorm:"column:cust_lat"`
+		CustLng float64 `gorm:"column:cust_lng"`
+		MLat    float64 `gorm:"column:m_lat"`
+		MLng    float64 `gorm:"column:m_lng"`
+		DLat    float64 `gorm:"column:d_lat"`
+		DLng    float64 `gorm:"column:d_lng"`
+	}
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT
+			COALESCE(ST_Y(o.delivery_location::geometry), 0) AS cust_lat,
+			COALESCE(ST_X(o.delivery_location::geometry), 0) AS cust_lng,
+			COALESCE(ST_Y(m.location::geometry), 0) AS m_lat,
+			COALESCE(ST_X(m.location::geometry), 0) AS m_lng,
+			COALESCE(ST_Y(d.current_location::geometry), 0) AS d_lat,
+			COALESCE(ST_X(d.current_location::geometry), 0) AS d_lng
+		FROM orders o
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		LEFT JOIN drivers d ON d.id = ?
+		WHERE o.id = ?`, driverID, orderID).Scan(&coords).Error
+	if err != nil || (coords.CustLat == 0 && coords.CustLng == 0) {
+		return 0
+	}
+	fromLat, fromLng := coords.DLat, coords.DLng
+	if fromLat == 0 && fromLng == 0 {
+		fromLat, fromLng = coords.MLat, coords.MLng
+	}
+	if fromLat == 0 && fromLng == 0 {
+		return 0
+	}
+	if eta, err := s.CalculateETA(ctx, fromLat, fromLng, coords.CustLat, coords.CustLng); err == nil && eta != nil && eta.EstimatedMinutes > 0 {
+		return eta.EstimatedMinutes
+	}
+	distKm := haversineDistance(fromLat, fromLng, coords.CustLat, coords.CustLng)
+	mins := int(math.Ceil(distKm * 3.2))
+	if mins < 3 {
+		mins = 3
+	}
+	return mins
+}
+
+// maxRestaurantArrivalRadiusMeters is the maximum GPS distance allowed when a rider marks arrival at the restaurant.
+const maxRestaurantArrivalRadiusMeters = 200.0
+
+// ArrivedAtRestaurant verifies GPS proximity (<= 200m) to the restaurant and records the rider's arrival.
+func (s *logisticsService) ArrivedAtRestaurant(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, lat, lng *float64) (*ArrivedAtRestaurantResponse, error) {
+	var o models.Order
+	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil {
+		return nil, newRideError(http.StatusNotFound, "অর্ডার পাওয়া যায়নি", "Order not found")
+	}
+	if err := s.verifyOrderDriverAccess(ctx, callerUserID, callerRole, &o); err != nil {
+		return nil, newRideError(http.StatusForbidden, "আপনি এই অর্ডারে অ্যাসাইন করা রাইডার নন", err.Error())
+	}
+	switch o.Status {
+	case order.StatusConfirmed, order.StatusPreparing, order.StatusReady:
+	case order.StatusPickedUp, order.StatusOnTheWay, order.StatusDelivered:
+		return nil, newRideError(http.StatusConflict, "অর্ডার ইতিমধ্যে পিকআপ বা ডেলিভারি হয়ে গেছে", "Order is already picked up or delivered")
+	default:
+		return nil, newRideError(http.StatusBadRequest, "এই স্ট্যাটাসে রেস্টুরেন্টে পৌঁছানোর তথ্য আপডেট করা যাবে না", "Cannot mark arrived at restaurant in current status")
+	}
+
+	var locRow struct {
+		MLat float64 `gorm:"column:m_lat"`
+		MLng float64 `gorm:"column:m_lng"`
+		DLat float64 `gorm:"column:d_lat"`
+		DLng float64 `gorm:"column:d_lng"`
+	}
+	_ = s.db.WithContext(ctx).Raw(`
+		SELECT
+			COALESCE(ST_Y(m.location::geometry), 0) AS m_lat,
+			COALESCE(ST_X(m.location::geometry), 0) AS m_lng,
+			COALESCE(ST_Y(d.current_location::geometry), 0) AS d_lat,
+			COALESCE(ST_X(d.current_location::geometry), 0) AS d_lng
+		FROM orders o
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		LEFT JOIN drivers d ON d.id = o.driver_id
+		WHERE o.id = ?`, orderID).Scan(&locRow).Error
+
+	driverLat, driverLng := locRow.DLat, locRow.DLng
+	if lat != nil && lng != nil && (*lat != 0 || *lng != 0) {
+		driverLat = *lat
+		driverLng = *lng
+	}
+
+	distMeters := 0
+	if (locRow.MLat != 0 || locRow.MLng != 0) && (driverLat != 0 || driverLng != 0) {
+		distKm := haversineDistance(driverLat, driverLng, locRow.MLat, locRow.MLng)
+		distMeters = int(math.Round(distKm * 1000))
+		if distKm*1000 > maxRestaurantArrivalRadiusMeters {
+			return nil, newRideError(
+				http.StatusUnprocessableEntity,
+				fmt.Sprintf("আপনি রেস্টুরেন্ট থেকে %d মিটার দূরে আছেন। ২০০ মিটারের মধ্যে পৌঁছে আবার চেষ্টা করুন", distMeters),
+				fmt.Sprintf("You are %dm away from the restaurant; must be within 200m to confirm arrival", distMeters),
+			)
+		}
+	}
+
+	now := time.Now().UTC()
+	nowStr := now.Format(time.RFC3339)
+
+	metaMap := map[string]interface{}{}
+	if len(o.Metadata) > 0 {
+		_ = json.Unmarshal([]byte(o.Metadata), &metaMap)
+	}
+	metaMap["arrived_at_restaurant_at"] = nowStr
+	metaMap["arrived_distance_m"] = distMeters
+	metaBytes, _ := json.Marshal(metaMap)
+
+	if err := s.db.WithContext(ctx).Exec(
+		`UPDATE orders SET metadata = ?::jsonb, updated_at = ? WHERE id = ?`,
+		string(metaBytes), now, orderID,
+	).Error; err != nil {
+		return nil, err
+	}
+
+	actorRole := "driver"
+	note := fmt.Sprintf("Rider arrived at restaurant (%dm away)", distMeters)
+	_ = s.db.WithContext(ctx).Create(&models.OrderStatusHistory{
+		OrderID:       orderID,
+		Status:        o.Status,
+		ChangedBy:     &callerUserID,
+		ChangedByRole: &actorRole,
+		Note:          &note,
+		CreatedAt:     now,
+	}).Error
+
+	prepMin := 25
+	if o.EstimatedPrepTime != nil && *o.EstimatedPrepTime > 0 {
+		prepMin = *o.EstimatedPrepTime
+	}
+	foodReady := o.Status == order.StatusReady
+
+	if s.trackingHub != nil {
+		s.trackingHub.BroadcastOrderEvent(orderID, "RIDER_ARRIVED_RESTAURANT", "Rider arrived at the restaurant", map[string]interface{}{
+			"arrived_at":      nowStr,
+			"distance_meters": distMeters,
+			"food_ready":      foodReady,
+		})
+	}
+	if s.notifSvc != nil {
+		title := "রাইডার রেস্টুরেন্টে পৌঁছেছেন 🏪"
+		body := "আপনার রাইডার রেস্টুরেন্টে পৌঁছে পিকআপের জন্য অপেক্ষা করছেন।"
+		if foodReady {
+			body = "আপনার রাইডার রেস্টুরেন্টে পৌঁছেছেন এবং অর্ডার পিকআপ করতে যাচ্ছেন।"
+		}
+		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
+			UserID: o.UserID,
+			Type:   "rider_arrived_restaurant",
+			Title:  title,
+			Body:   body,
+			Data:   models.JSON(fmt.Sprintf(`{"order_id":"%s","arrived_at":"%s"}`, orderID.String(), nowStr)),
+		})
+	}
+
+	return &ArrivedAtRestaurantResponse{
+		Arrived:         true,
+		ArrivedAt:       nowStr,
+		DistanceMeters:  distMeters,
+		OrderStatus:     o.Status,
+		PrepTimeMinutes: prepMin,
+		FoodReady:       foodReady,
+	}, nil
 }
 
 // publishOrderStatus emits order.status_changed so the customer, merchant and loyalty
@@ -460,17 +682,29 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 	if len(o.Metadata) > 0 {
 		_ = json.Unmarshal([]byte(o.Metadata), &meta)
 	}
-	// Admin order policy (order-settings): OTP and drop-off proof photo requirements.
-	if s.orderSettingBool(ctx, "require_delivery_otp", true) {
-		expectedOTP := strings.TrimSpace(meta.DeliveryOTP)
-		if expectedOTP == "" {
-			return errors.New("delivery OTP is not configured for this order")
+	// Leave-at-door: photo proof required, OTP skipped.
+	// Meet-at-door / Meet-outside: OTP required.
+	isLeaveAtDoor := o.DropoffMode == order.DropoffLeaveAtDoor
+
+	if isLeaveAtDoor {
+		// Leave-at-door always requires a photo proof instead of OTP
+		if o.DeliveryPhotoURL == nil || strings.TrimSpace(*o.DeliveryPhotoURL) == "" {
+			return errors.New("a drop-off proof photo must be uploaded for leave-at-door deliveries")
 		}
-		if expectedOTP != strings.TrimSpace(otp) {
-			return errors.New("invalid delivery OTP")
+	} else {
+		// Admin order policy (order-settings): OTP requirements for meet-at-door / meet-outside.
+		if s.orderSettingBool(ctx, "require_delivery_otp", true) {
+			expectedOTP := strings.TrimSpace(meta.DeliveryOTP)
+			if expectedOTP == "" {
+				return errors.New("delivery OTP is not configured for this order")
+			}
+			if expectedOTP != strings.TrimSpace(otp) {
+				return errors.New("invalid delivery OTP")
+			}
 		}
 	}
-	if s.orderSettingBool(ctx, "require_dropoff_photo", false) &&
+	// Optional additional photo requirement (admin policy, applies to all modes)
+	if !isLeaveAtDoor && s.orderSettingBool(ctx, "require_dropoff_photo", false) &&
 		(o.DeliveryPhotoURL == nil || strings.TrimSpace(*o.DeliveryPhotoURL) == "") {
 		return errors.New("a drop-off proof photo must be uploaded before completing this delivery")
 	}
@@ -493,6 +727,9 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 
 	actorRole := "driver"
 	note := "Customer delivery OTP verified by rider"
+	if isLeaveAtDoor {
+		note = "Leave-at-door delivery completed with photo proof"
+	}
 	_ = s.db.WithContext(ctx).Create(&models.OrderStatusHistory{
 		OrderID:       orderID,
 		Status:        order.StatusDelivered,
@@ -502,6 +739,9 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 		CreatedAt:     now,
 	}).Error
 	s.publishOrderStatus(ctx, &o, o.Status, order.StatusDelivered)
+	if s.trackingHub != nil {
+		s.trackingHub.BroadcastStatusChange(orderID, order.StatusDelivered, o.Status)
+	}
 
 	// Single source of truth: settle the delivered order in the finance journal (commission on the
 	// food subtotal, tax, rider pay + tip, COD cash liability) and mirror it into the legacy tables.

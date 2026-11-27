@@ -78,6 +78,8 @@ function uuid(): string {
 	return 'k-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
 }
 
+const CHECKOUT_STORAGE_KEY = 'kazi_checkout_details';
+
 export class CheckoutState {
 	step = $state(1);
 
@@ -95,6 +97,7 @@ export class CheckoutState {
 	deliveryNotes = $state('');
 	scheduledAt = $state('');
 	isPriority = $state(false);
+	dropoffMode = $state<'meet_at_door' | 'meet_outside' | 'leave_at_door'>('meet_at_door');
 	tip = $state(0);
 	paymentMethod = $state('CASH_ON_DELIVERY');
 
@@ -107,16 +110,88 @@ export class CheckoutState {
 	private idemSig = '';
 	private idemKey = '';
 
+	constructor() {
+		this.restore();
+	}
+
+	restore() {
+		if (typeof window === 'undefined') return;
+		try {
+			const saved = localStorage.getItem(CHECKOUT_STORAGE_KEY);
+			if (saved) {
+				const d = JSON.parse(saved);
+				if (typeof d.guestName === 'string') this.guestName = d.guestName;
+				if (typeof d.guestPhone === 'string') this.guestPhone = d.guestPhone;
+				if (typeof d.guestEmail === 'string') this.guestEmail = d.guestEmail;
+				if (typeof d.address === 'string' && d.address.trim()) this.address = d.address;
+				if (typeof d.lat === 'number') this.lat = d.lat;
+				if (typeof d.lng === 'number') this.lng = d.lng;
+				if (typeof d.pinConfirmed === 'boolean') this.pinConfirmed = d.pinConfirmed;
+				if (typeof d.restaurantNote === 'string') this.restaurantNote = d.restaurantNote;
+				if (typeof d.noCutlery === 'boolean') this.noCutlery = d.noCutlery;
+				if (typeof d.deliveryNotes === 'string') this.deliveryNotes = d.deliveryNotes;
+				if (typeof d.scheduledAt === 'string') this.scheduledAt = d.scheduledAt;
+				if (typeof d.isPriority === 'boolean') this.isPriority = d.isPriority;
+				if (d.dropoffMode === 'meet_at_door' || d.dropoffMode === 'meet_outside' || d.dropoffMode === 'leave_at_door') {
+					this.dropoffMode = d.dropoffMode;
+				}
+				if (typeof d.tip === 'number') this.tip = d.tip;
+				if (typeof d.paymentMethod === 'string' && d.paymentMethod) this.paymentMethod = d.paymentMethod;
+			}
+		} catch {}
+	}
+
+	persist() {
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.setItem(
+				CHECKOUT_STORAGE_KEY,
+				JSON.stringify({
+					guestName: this.guestName,
+					guestPhone: this.guestPhone,
+					guestEmail: this.guestEmail,
+					address: this.address,
+					lat: this.lat,
+					lng: this.lng,
+					pinConfirmed: this.pinConfirmed,
+					restaurantNote: this.restaurantNote,
+					noCutlery: this.noCutlery,
+					deliveryNotes: this.deliveryNotes,
+					scheduledAt: this.scheduledAt,
+					isPriority: this.isPriority,
+					dropoffMode: this.dropoffMode,
+					tip: this.tip,
+					paymentMethod: this.paymentMethod
+				})
+			);
+		} catch {}
+	}
+
+	clearPersisted() {
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.removeItem(CHECKOUT_STORAGE_KEY);
+		} catch {}
+		this.restaurantNote = '';
+		this.noCutlery = false;
+		this.deliveryNotes = '';
+		this.scheduledAt = '';
+		this.isPriority = false;
+		this.tip = 0;
+	}
+
 	setPin(lat: number, lng: number, address?: string) {
 		this.lat = lat;
 		this.lng = lng;
 		if (address) this.address = address;
 		this.pinConfirmed = true;
+		this.persist();
 	}
 
 	editAddressText(value: string) {
 		this.address = value;
 		this.pinConfirmed = false;
+		this.persist();
 	}
 
 	requestQuote(body: Record<string, unknown> | null) {
@@ -169,3 +244,5 @@ export class CheckoutState {
 		this.idemKey = '';
 	}
 }
+
+export const checkout = new CheckoutState();

@@ -21,7 +21,8 @@
 		Clock,
 		DollarSign,
 		Sparkles,
-		ShieldCheck
+		ShieldCheck,
+		Globe
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -39,8 +40,15 @@
 		name: string;
 	}
 
+	interface CountryOption {
+		code: string;
+		name: string;
+		currency?: string;
+	}
+
 	let campaigns = $state<CampaignOption[]>([]);
 	let zones = $state<ZoneOption[]>([]);
+	let countries = $state<CountryOption[]>([]);
 	let loadingData = $state<boolean>(true);
 	let saving = $state<boolean>(false);
 
@@ -54,6 +62,8 @@
 		budget_bdt: 1500,
 		audience_type: 'core', // 'core' | 'behavioral' | 'retargeting' | 'lookalike'
 		placements: ['sponsored_search', 'banner'],
+		target_country_mode: 'all', // 'all' (Worldwide) | 'specific' (Specific Countries)
+		selected_countries: ['BD'] as string[],
 		selected_zones: [] as string[],
 		devices: ['android', 'ios'],
 		user_segment: 'all',
@@ -72,9 +82,10 @@
 
 	onMount(async () => {
 		try {
-			const [campRes, zoneRes] = await Promise.all([
+			const [campRes, zoneRes, countryRes] = await Promise.all([
 				api.get<any>('/admin/ads/campaigns?limit=50').catch(() => null),
-				api.get<any>('/admin/zones').catch(() => null)
+				api.get<any>('/admin/zones').catch(() => null),
+				api.get<any>('/config/countries').catch(() => null)
 			]);
 
 			const campData = campRes?.data || campRes;
@@ -92,6 +103,17 @@
 			const zoneList = Array.isArray(zoneData) ? zoneData : (zoneData?.zones || []);
 			if (Array.isArray(zoneList)) {
 				zones = zoneList;
+			}
+
+			const countryData = countryRes?.data || (Array.isArray(countryRes) ? countryRes : []);
+			if (Array.isArray(countryData) && countryData.length > 0) {
+				countries = countryData;
+			} else {
+				countries = [
+					{ code: 'BD', name: 'Bangladesh', currency: 'BDT' },
+					{ code: 'GB', name: 'United Kingdom', currency: 'GBP' },
+					{ code: 'US', name: 'United States', currency: 'USD' }
+				];
 			}
 		} catch (e) {
 			// ignore fallback
@@ -138,6 +160,7 @@
 				placements: form.placements,
 				audience_type: form.audience_type,
 				targeting: {
+					countries: form.target_country_mode === 'all' ? ['ALL'] : form.selected_countries,
 					zones: form.selected_zones,
 					devices: form.devices,
 					segment: form.user_segment
@@ -289,29 +312,106 @@
 					<!-- Targeting Details Box -->
 					<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
 						{#if form.audience_type === 'core'}
-							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-								<MapPin class="w-4 h-4 text-indigo-600" />
-								<span>{t('target_service_zones')}</span>
-							</div>
-							<div class="flex flex-wrap gap-2">
-								{#each zones as z}
-									{@const checked = form.selected_zones.includes(z.id)}
+							<!-- Country Targeting -->
+							<div class="space-y-2 pb-3 border-b border-slate-200/80">
+								<div class="flex items-center justify-between">
+									<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+										<Globe class="w-4 h-4 text-indigo-600" />
+										<span>দেশভিত্তিক টার্গেটিং (Target Countries)</span>
+									</div>
+									<span class="text-[11px] font-semibold text-slate-500">
+										{form.target_country_mode === 'all' ? 'সারা বিশ্বে (Worldwide)' : `${form.selected_countries.length} টি দেশ সিলেক্টেড`}
+									</span>
+								</div>
+
+								<div class="grid grid-cols-2 gap-2">
 									<button
 										type="button"
-										onclick={() => {
-											if (checked) form.selected_zones = form.selected_zones.filter((zid) => zid !== z.id);
-											else form.selected_zones = [...form.selected_zones, z.id];
-										}}
-										class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {checked
-											? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-											: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+										onclick={() => { form.target_country_mode = 'all'; }}
+										class="p-2.5 rounded-xl border text-left cursor-pointer transition-all {form.target_country_mode === 'all'
+											? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 font-bold'
+											: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
 									>
-										{z.name}
+										<div class="text-xs font-bold flex items-center gap-1.5">
+											<span>🌐 সব দেশ (Global / Worldwide)</span>
+										</div>
+										<div class="text-[10px] text-slate-500 mt-0.5">সব দেশের অ্যাপ ব্যবহারকারীদের দেখানো হবে</div>
 									</button>
-								{/each}
-								{#if zones.length === 0}
-									<span class="text-xs text-slate-400">{t('active_across_all_zones')}</span>
+									<button
+										type="button"
+										onclick={() => { form.target_country_mode = 'specific'; }}
+										class="p-2.5 rounded-xl border text-left cursor-pointer transition-all {form.target_country_mode === 'specific'
+											? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 font-bold'
+											: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
+									>
+										<div class="text-xs font-bold flex items-center gap-1.5">
+											<span>📍 নির্দিষ্ট দেশসমূহ (Specific Countries)</span>
+										</div>
+										<div class="text-[10px] text-slate-500 mt-0.5">শুধু বাছাইকৃত দেশের ব্যবহারকারীদের দেখানো হবে</div>
+									</button>
+								</div>
+
+								{#if form.target_country_mode === 'specific'}
+									<div class="pt-2 flex flex-wrap gap-2">
+										{#each countries as c}
+											{@const checked = form.selected_countries.includes(c.code)}
+											<button
+												type="button"
+												onclick={() => {
+													if (checked) {
+														if (form.selected_countries.length > 1) {
+															form.selected_countries = form.selected_countries.filter((code) => code !== c.code);
+														} else {
+															toast.warning('অন্তত একটি দেশ সিলেক্ট রাখতে হবে');
+														}
+													} else {
+														form.selected_countries = [...form.selected_countries, c.code];
+													}
+												}}
+												class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 {checked
+													? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+													: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+											>
+												<span>{c.code === 'BD' ? '🇧🇩' : c.code === 'GB' ? '🇬🇧' : c.code === 'US' ? '🇺🇸' : '🌍'}</span>
+												<span>{c.name}</span>
+												<span class="text-[10px] opacity-75 font-mono">({c.code})</span>
+											</button>
+										{/each}
+									</div>
 								{/if}
+							</div>
+
+							<!-- Service Zones -->
+							<div class="space-y-2 pt-1">
+								<div class="flex items-center justify-between">
+									<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+										<MapPin class="w-4 h-4 text-indigo-600" />
+										<span>{t('target_service_zones')}</span>
+									</div>
+									<span class="text-[11px] text-slate-500">
+										{form.selected_zones.length > 0 ? `${form.selected_zones.length} জোন সিলেক্টেড` : 'সব জোনে সক্রিয় (All Zones)'}
+									</span>
+								</div>
+								<div class="flex flex-wrap gap-2">
+									{#each zones as z}
+										{@const checked = form.selected_zones.includes(z.id)}
+										<button
+											type="button"
+											onclick={() => {
+												if (checked) form.selected_zones = form.selected_zones.filter((zid) => zid !== z.id);
+												else form.selected_zones = [...form.selected_zones, z.id];
+											}}
+											class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {checked
+												? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+												: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
+										>
+											{z.name}
+										</button>
+									{/each}
+									{#if zones.length === 0}
+										<span class="text-xs text-slate-400">{t('active_across_all_zones')}</span>
+									{/if}
+								</div>
 							</div>
 						{:else if form.audience_type === 'behavioral'}
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">

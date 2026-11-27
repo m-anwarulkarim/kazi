@@ -35,6 +35,9 @@ type RideTrip struct {
 	RatingByRider   *int16     `json:"rating_by_rider,omitempty"`
 	RatingByDriver  *int16     `json:"rating_by_driver,omitempty"`
 	RoutePolyline   *string    `gorm:"type:text" json:"route_polyline,omitempty"`
+	OfferedDriverID  *uuid.UUID `gorm:"type:uuid" json:"offered_driver_id,omitempty"`
+	OfferExpiresAt   *time.Time `json:"offer_expires_at,omitempty"`
+	OfferAttempt     int        `gorm:"default:0" json:"offer_attempt"` 
 	Metadata        JSON       `gorm:"type:jsonb" json:"metadata,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 

@@ -13,6 +13,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/models"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type mockUserRepo struct {
@@ -86,6 +87,10 @@ func (m *mockUserRepo) Update(ctx context.Context, u *models.User) error {
 }
 
 func (m *mockUserRepo) SaveSession(ctx context.Context, session *models.UserSession) error {
+	return nil
+}
+
+func (m *mockUserRepo) DB() *gorm.DB {
 	return nil
 }
 
@@ -272,5 +277,65 @@ func TestUpdateProfileCannotChangeRole(t *testing.T) {
 	saved := repo.usersByID[id]
 	if saved.Role != RoleCustomer {
 		t.Fatalf("expected DB role to remain customer, got %q", saved.Role)
+	}
+}
+
+// 5. Register normalizes UK phone numbers with omitted leading 0 into +447... and rejects bogus +7... for GB.
+func TestRegisterCountryPhoneNormalization(t *testing.T) {
+	repo := newMockUserRepo()
+	svc := newTestAuthService(repo)
+	ctx := context.Background()
+
+	resp, err := svc.Register(ctx, &RegisterRequest{
+		FullName:    "UK Rider",
+		Phone:       "7873754167",
+		CountryCode: "GB",
+		Password:    "password123",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error registering UK 10-digit number: %v", err)
+	}
+	if resp.User.Phone != "+447873754167" || resp.User.CountryCode != "GB" {
+		t.Fatalf("expected +447873754167 / GB, got %q / %q", resp.User.Phone, resp.User.CountryCode)
+	}
+
+	if _, err := svc.Register(ctx, &RegisterRequest{
+		FullName:    "Bad UK Rider",
+		Phone:       "+7873754167",
+		CountryCode: "GB",
+		Password:    "password123",
+	}); !errors.Is(err, ErrInvalidPhone) {
+		t.Fatalf("expected ErrInvalidPhone for +7873754167 in GB, got %v", err)
+	}
+}
+
+// 6. UpdateProfile fixes a malformed phone number into canonical E.164 and prevents duplicates.
+func TestUpdateProfileFixesPhoneAndCountry(t *testing.T) {
+	repo := newMockUserRepo()
+	id := uuid.New()
+	user := &models.User{
+		ID:           id,
+		Phone:        "+7873754167",
+		CountryCode:  "GB",
+		FullName:     "Islam Driver",
+		Role:         RoleCustomer,
+		Status:       StatusActive,
+		PasswordHash: "dummyhash",
+	}
+	repo.usersByID[id] = user
+	repo.usersByPhone[user.Phone] = user
+
+	svc := newTestAuthService(repo)
+	ctx := context.Background()
+
+	updated, err := svc.UpdateProfile(ctx, id, &UpdateProfileRequest{
+		Phone:       "7873754167",
+		CountryCode: "GB",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error updating phone: %v", err)
+	}
+	if updated.Phone != "+447873754167" || updated.CountryCode != "GB" {
+		t.Fatalf("expected +447873754167 / GB, got %q / %q", updated.Phone, updated.CountryCode)
 	}
 }

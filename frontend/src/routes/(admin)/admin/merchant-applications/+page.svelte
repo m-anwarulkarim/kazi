@@ -28,7 +28,10 @@
 		AlertTriangle,
 		ShieldAlert,
 		X,
-		Landmark
+		Landmark,
+		Pencil,
+		History,
+		Save
 	} from 'lucide-svelte';
 
 	interface MerchantApp {
@@ -39,6 +42,8 @@
 		applicant_email?: string;
 		business_name: string;
 		business_type: string;
+		store_phone?: string;
+		full_address?: string;
 		trade_license?: string;
 		tin_number?: string;
 		nid_number?: string;
@@ -51,22 +56,110 @@
 		status: string;
 		reviewer_name?: string;
 		rejection_reason?: string;
+		correction_note?: string;
+		last_edited_at?: string;
 		reviewed_at?: string;
+		created_at: string;
+	}
+
+	interface AuditLogItem {
+		id: string;
+		actor_name?: string;
+		actor_role: string;
+		action: string;
+		changed_fields?: Record<string, { old?: unknown; new?: unknown }>;
+		reason?: string;
 		created_at: string;
 	}
 
 	let allApps = $state<MerchantApp[]>([]);
 	let loading = $state(true);
-	let statusFilter = $state('');
+	let statusFilter = $state('pending_review');
+	let initialFilterApplied = false;
 	let searchQuery = $state('');
 	let selectedApp = $state<MerchantApp | null>(null);
-	let activeTab = $state<'info' | 'docs'>('info');
+	let activeTab = $state<'info' | 'docs' | 'history'>('info');
 	let reviewing = $state(false);
 	let rejectReason = $state('');
+	let editingApp = $state(false);
+	let savingEdit = $state(false);
+	let editReason = $state('');
+	let editForm = $state({
+		business_name: '',
+		business_type: 'restaurant',
+		store_phone: '',
+		full_address: '',
+		trade_license: '',
+		tin_number: '',
+		nid_number: '',
+		bank_name: '',
+		bank_account: '',
+		bank_routing: '',
+		mfs_provider: '',
+		mfs_number: ''
+	});
+	let auditLogs = $state<AuditLogItem[]>([]);
+	let loadingHistory = $state(false);
+
+	function startAdminEdit(app: MerchantApp) {
+		editForm = {
+			business_name: app.business_name || '',
+			business_type: app.business_type || 'restaurant',
+			store_phone: app.store_phone || '',
+			full_address: app.full_address || '',
+			trade_license: app.trade_license || '',
+			tin_number: app.tin_number || '',
+			nid_number: app.nid_number || '',
+			bank_name: app.bank_name || '',
+			bank_account: app.bank_account || '',
+			bank_routing: app.bank_routing || '',
+			mfs_provider: app.mfs_provider || '',
+			mfs_number: app.mfs_number || ''
+		};
+		editReason = '';
+		editingApp = true;
+		activeTab = 'info';
+	}
+
+	async function saveAdminEdit(app: MerchantApp) {
+		if (savingEdit) return;
+		savingEdit = true;
+		try {
+			const res = await api.patch<MerchantApp>(`/admin/merchant-applications/${app.id}`, {
+				...editForm,
+				edit_reason: editReason.trim()
+			});
+			if (res.success && res.data) {
+				toast.success(i18n.isBangla ? 'আবেদনের তথ্য আপডেট হয়েছে' : 'Application updated');
+				selectedApp = res.data;
+				editingApp = false;
+				await loadApps();
+				void loadHistory(app.id);
+			} else {
+				toast.error(res.message || t('failed_to_submit_review'));
+			}
+		} catch (err: unknown) {
+			toast.error(err instanceof ApiError ? err.message : t('could_not_connect_to_server'));
+		} finally {
+			savingEdit = false;
+		}
+	}
+
+	async function loadHistory(appId: string) {
+		loadingHistory = true;
+		try {
+			const res = await api.get<AuditLogItem[]>(`/admin/merchant-applications/${appId}/history`);
+			auditLogs = res.success && Array.isArray(res.data) ? res.data : [];
+		} catch {
+			auditLogs = [];
+		} finally {
+			loadingHistory = false;
+		}
+	}
 
 	let confirmDialog = $state<{
 		open: boolean;
-		type: 'approve' | 'reject' | 'under_review' | null;
+		type: 'approve' | 'reject' | 'under_review' | 'request_changes' | null;
 		app: MerchantApp | null;
 	}>({ open: false, type: null, app: null });
 
@@ -98,6 +191,15 @@
 			const res = await api.get<MerchantApp[]>('/admin/merchant-applications');
 			if (res.success && Array.isArray(res.data)) {
 				allApps = res.data;
+				if (!initialFilterApplied) {
+					initialFilterApplied = true;
+					const needsReview = allApps.some((a) =>
+						['pending', 'documents_uploaded', 'under_review'].includes(a.status)
+					);
+					if (!needsReview && allApps.length > 0) {
+						statusFilter = '';
+					}
+				}
 				if (selectedApp) {
 					selectedApp = allApps.find((a) => a.id === selectedApp?.id) || null;
 				}
@@ -118,11 +220,11 @@
 
 	async function reviewApp(
 		app: MerchantApp,
-		action: 'approve' | 'reject' | 'under_review',
+		action: 'approve' | 'reject' | 'under_review' | 'request_changes',
 		force = false,
 		forceReason = ''
 	) {
-		if (action === 'reject' && !rejectReason.trim()) {
+		if ((action === 'reject' || action === 'request_changes') && !rejectReason.trim()) {
 			toast.error(t('please_enter_a_rejection_reason'));
 			return;
 		}
@@ -135,7 +237,7 @@
 		try {
 			const res = await api.post(`/admin/merchant-applications/${app.id}/review`, {
 				action,
-				reason: action === 'reject' ? rejectReason.trim() : force ? forceReason.trim() : '',
+				reason: action === 'reject' || action === 'request_changes' ? rejectReason.trim() : force ? forceReason.trim() : '',
 				force
 			});
 			if (res.success) {
@@ -147,6 +249,8 @@
 					);
 				} else if (action === 'under_review') {
 					toast.success(t('application_marked_as_under_review'));
+				} else if (action === 'request_changes') {
+					toast.success(i18n.isBangla ? 'সংশোধনের অনুরোধ পাঠানো হয়েছে' : 'Correction request sent to applicant');
 				} else {
 					toast.success(t('application_rejected'));
 				}
@@ -176,9 +280,13 @@
 		}
 	}
 
-	function openConfirm(type: 'approve' | 'reject' | 'under_review', app: MerchantApp) {
-		if (type === 'reject' && !rejectReason.trim()) {
+	function openConfirm(type: 'approve' | 'reject' | 'under_review' | 'request_changes', app: MerchantApp) {
+		if ((type === 'reject' || type === 'request_changes') && !rejectReason.trim()) {
 			toast.error(t('enter_rejection_reason_first'));
+			return;
+		}
+		if (type === 'request_changes') {
+			void reviewApp(app, 'request_changes');
 			return;
 		}
 		confirmDialog = { open: true, type, app };
@@ -206,6 +314,7 @@
 		pending: { bg: 'bg-amber-50 text-amber-700 border-amber-200', en: 'Pending', bn: 'পেন্ডিং' },
 		documents_uploaded: { bg: 'bg-blue-50 text-blue-700 border-blue-200', en: 'Docs Uploaded', bn: 'ডকুমেন্ট আপলোড' },
 		under_review: { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', en: 'Under Review', bn: 'রিভিউতে' },
+		changes_requested: { bg: 'bg-amber-100 text-amber-800 border-amber-300', en: 'Changes Requested', bn: 'সংশোধন প্রয়োজন' },
 		approved: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', en: 'Approved', bn: 'অনুমোদিত' },
 		rejected: { bg: 'bg-rose-50 text-rose-700 border-rose-200', en: 'Rejected', bn: 'প্রত্যাখ্যাত' }
 	};
@@ -221,7 +330,7 @@
 	}
 
 	let pendingCount = $derived(
-		allApps.filter((a) => ['pending', 'documents_uploaded', 'under_review'].includes(a.status)).length
+		allApps.filter((a) => ['pending', 'documents_uploaded', 'under_review', 'changes_requested'].includes(a.status)).length
 	);
 	let approvedCount = $derived(allApps.filter((a) => a.status === 'approved').length);
 	let rejectedCount = $derived(allApps.filter((a) => a.status === 'rejected').length);
@@ -229,7 +338,11 @@
 	let filteredApps = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
 		return allApps.filter((a) => {
-			if (statusFilter && a.status !== statusFilter) return false;
+			if (statusFilter === 'pending_review') {
+				if (!['pending', 'documents_uploaded', 'under_review', 'changes_requested'].includes(a.status)) return false;
+			} else if (statusFilter && a.status !== statusFilter) {
+				return false;
+			}
 			if (!q) return true;
 			return (
 				(a.business_name || '').toLowerCase().includes(q) ||
@@ -248,9 +361,10 @@
 	);
 
 	const statusTabs = $derived([
-		{ id: 'pending', label: t('ref_tab_pending'), count: allApps.filter((a) => a.status === 'pending').length },
-		{ id: 'documents_uploaded', label: t('docs_uploaded'), count: allApps.filter((a) => a.status === 'documents_uploaded').length },
+		{ id: 'pending_review', label: t('ref_stat_pending'), count: pendingCount },
 		{ id: 'under_review', label: t('under_review'), count: allApps.filter((a) => a.status === 'under_review').length },
+		{ id: 'documents_uploaded', label: t('docs_uploaded'), count: allApps.filter((a) => a.status === 'documents_uploaded').length },
+		{ id: 'pending', label: t('ref_tab_pending'), count: allApps.filter((a) => a.status === 'pending').length },
 		{ id: 'approved', label: t('ref_tab_approved'), count: approvedCount },
 		{ id: 'rejected', label: t('ref_tab_rejected'), count: rejectedCount },
 		{ id: '', label: t('ref_tab_all'), count: allApps.length }
@@ -299,24 +413,40 @@
 		</Button>
 	</div>
 
-	<!-- ── Summary Cards ── -->
+	<!-- ── Summary Cards (clickable filters) ── -->
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-		<div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-1">
+		<button
+			type="button"
+			onclick={() => (statusFilter = '')}
+			class="text-left bg-white rounded-2xl p-4 border shadow-xs space-y-1 transition-all cursor-pointer hover:border-slate-300 {statusFilter === '' ? 'border-slate-400 ring-2 ring-slate-300/60' : 'border-slate-200/80'}"
+		>
 			<p class="text-xs font-medium text-slate-500">{t('total_applications')}</p>
 			<p class="text-2xl font-black text-slate-900 font-mono">{formatNumber(allApps.length)}</p>
-		</div>
-		<div class="bg-amber-50/40 rounded-2xl p-4 border border-amber-200 shadow-xs space-y-1">
+		</button>
+		<button
+			type="button"
+			onclick={() => (statusFilter = 'pending_review')}
+			class="text-left bg-amber-50/40 rounded-2xl p-4 border shadow-xs space-y-1 transition-all cursor-pointer hover:border-amber-300 {statusFilter === 'pending_review' ? 'border-amber-400 ring-2 ring-amber-300/60' : 'border-amber-200'}"
+		>
 			<p class="text-xs font-medium text-amber-700">{t('ref_stat_pending')}</p>
 			<p class="text-2xl font-black text-amber-800 font-mono">{formatNumber(pendingCount)}</p>
-		</div>
-		<div class="bg-emerald-50/40 rounded-2xl p-4 border border-emerald-200 shadow-xs space-y-1">
+		</button>
+		<button
+			type="button"
+			onclick={() => (statusFilter = 'approved')}
+			class="text-left bg-emerald-50/40 rounded-2xl p-4 border shadow-xs space-y-1 transition-all cursor-pointer hover:border-emerald-300 {statusFilter === 'approved' ? 'border-emerald-400 ring-2 ring-emerald-300/60' : 'border-emerald-200'}"
+		>
 			<p class="text-xs font-medium text-emerald-700">{t('ref_tab_approved')}</p>
 			<p class="text-2xl font-black text-emerald-800 font-mono">{formatNumber(approvedCount)}</p>
-		</div>
-		<div class="bg-rose-50/40 rounded-2xl p-4 border border-rose-200 shadow-xs space-y-1">
+		</button>
+		<button
+			type="button"
+			onclick={() => (statusFilter = 'rejected')}
+			class="text-left bg-rose-50/40 rounded-2xl p-4 border shadow-xs space-y-1 transition-all cursor-pointer hover:border-rose-300 {statusFilter === 'rejected' ? 'border-rose-400 ring-2 ring-rose-300/60' : 'border-rose-200'}"
+		>
 			<p class="text-xs font-medium text-rose-700">{t('ref_tab_rejected')}</p>
 			<p class="text-2xl font-black text-rose-800 font-mono">{formatNumber(rejectedCount)}</p>
-		</div>
+		</button>
 	</div>
 
 	<!-- ── Search + Filter Toolbar ── -->
@@ -491,17 +621,26 @@
 					</div>
 				</div>
 				<div class="flex items-center gap-1.5 shrink-0">
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => (editingApp ? (editingApp = false) : startAdminEdit(app))}
+						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-slate-200 cursor-pointer"
+					>
+						<Pencil class="w-3.5 h-3.5" />
+						<span>{editingApp ? (i18n.isBangla ? 'বাতিল' : 'Cancel') : (i18n.isBangla ? 'এডিট' : 'Edit Info')}</span>
+					</Button>
 					<ArchiveAction
 						entityType="merchant_application"
 						id={app.id}
 						label={app.business_name}
 						size="sm"
 						iconOnly
-						onDone={() => { selectedApp = null; void loadApps(); }}
+						onDone={() => { selectedApp = null; editingApp = false; void loadApps(); }}
 					/>
 					<button
 						type="button"
-						onclick={() => (selectedApp = null)}
+						onclick={() => { selectedApp = null; editingApp = false; }}
 						class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
 						aria-label="Close"
 					>
@@ -514,12 +653,16 @@
 			<div class="flex items-center gap-0 px-5 pt-3 shrink-0 border-b border-slate-100">
 				{#each [
 					{ id: 'info' as const, label: t('business_info'), icon: Building2 },
-					{ id: 'docs' as const, label: t('kyb_documents'), icon: FileText }
+					{ id: 'docs' as const, label: t('kyb_documents'), icon: FileText },
+					{ id: 'history' as const, label: i18n.isBangla ? 'ইতিহাস' : 'History', icon: History }
 				] as tab}
 					{@const TabIcon = tab.icon}
 					<button
 						type="button"
-						onclick={() => (activeTab = tab.id)}
+						onclick={() => {
+							activeTab = tab.id;
+							if (tab.id === 'history') void loadHistory(app.id);
+						}}
 						class="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer -mb-px {activeTab === tab.id
 							? 'border-teal-600 text-teal-700'
 							: 'border-transparent text-slate-500 hover:text-slate-700'}"
@@ -539,7 +682,83 @@
 			<div class="flex-1 overflow-y-auto p-5 space-y-4">
 
 				{#if activeTab === 'info'}
-					<!-- ── Business Info Tab ── -->
+					{#if editingApp}
+						<!-- ── Admin Edit Form ── -->
+						<div class="p-4 rounded-2xl border border-teal-200 bg-teal-50/30 space-y-4">
+							<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business Name'}</label>
+									<Input bind:value={editForm.business_name} class="h-8.5 text-xs bg-white" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('admin_col_type')}</label>
+									<select bind:value={editForm.business_type} class="w-full h-8.5 px-2.5 rounded-md border border-slate-200 bg-white text-xs">
+										<option value="restaurant">Restaurant</option>
+										<option value="grocery">Grocery</option>
+										<option value="pharmacy">Pharmacy</option>
+										<option value="fashion">Fashion</option>
+										<option value="electronics">Electronics</option>
+										<option value="retail">Retail</option>
+										<option value="cloud_kitchen">Cloud Kitchen</option>
+									</select>
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'স্টোর ফোন' : 'Store Phone'}</label>
+									<Input bind:value={editForm.store_phone} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div class="sm:col-span-2 lg:col-span-3">
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'ঠিকানা' : 'Full Address'}</label>
+									<Input bind:value={editForm.full_address} class="h-8.5 text-xs bg-white" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('trade_license')}</label>
+									<Input bind:value={editForm.trade_license} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">TIN</label>
+									<Input bind:value={editForm.tin_number} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">NID</label>
+									<Input bind:value={editForm.nid_number} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('bank')}</label>
+									<Input bind:value={editForm.bank_name} class="h-8.5 text-xs bg-white" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('account')}</label>
+									<Input bind:value={editForm.bank_account} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('routing')}</label>
+									<Input bind:value={editForm.bank_routing} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">MFS Provider</label>
+									<Input bind:value={editForm.mfs_provider} class="h-8.5 text-xs bg-white" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">MFS Number</label>
+									<Input bind:value={editForm.mfs_number} class="h-8.5 text-xs bg-white font-mono" />
+								</div>
+								<div>
+									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</label>
+									<Input bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-8.5 text-xs bg-white" />
+								</div>
+							</div>
+							<div class="flex items-center justify-end gap-2 pt-2 border-t border-teal-200/70">
+								<Button variant="outline" size="sm" onclick={() => (editingApp = false)} class="h-8 text-xs rounded-lg cursor-pointer">
+									{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+								</Button>
+								<Button size="sm" disabled={savingEdit} onclick={() => saveAdminEdit(app)} class="h-8 text-xs rounded-lg bg-teal-600 hover:bg-teal-700 text-white gap-1.5 cursor-pointer">
+									<Save class="w-3.5 h-3.5" />
+									<span>{savingEdit ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করুন' : 'Save Changes')}</span>
+								</Button>
+							</div>
+						</div>
+					{:else}
+						<!-- ── Business Info Tab ── -->
 					<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
 						<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 space-y-3">
@@ -619,6 +838,7 @@
 							</div>
 						</div>
 					</div>
+					{/if}
 
 					{#if app.rejection_reason}
 						<div class="p-3.5 bg-rose-50 border border-rose-200/70 rounded-xl text-xs flex items-start gap-2">
@@ -639,7 +859,7 @@
 						</div>
 					{/if}
 
-				{:else}
+				{:else if activeTab === 'docs'}
 					<!-- ── KYB Documents Tab ── -->
 					{#if selectedDocs.length === 0}
 						<div class="p-12 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">
@@ -687,6 +907,42 @@
 							{/each}
 						</div>
 					{/if}
+				{:else if activeTab === 'history'}
+					{#if loadingHistory}
+						<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'ইতিহাস লোড হচ্ছে...' : 'Loading change history...'}</div>
+					{:else if auditLogs.length === 0}
+						<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'এখনো কোনো পরিবর্তনের রেকর্ড নেই' : 'No edit history recorded yet.'}</div>
+					{:else}
+						<div class="space-y-3">
+							{#each auditLogs as item}
+								<div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 text-xs space-y-2">
+									<div class="flex items-center justify-between gap-2">
+										<div class="flex items-center gap-2">
+											<Badge variant="outline" class="text-[10px] uppercase">{item.actor_role}</Badge>
+											<span class="font-bold text-slate-800">{item.actor_name || item.actor_role}</span>
+											<span class="text-slate-500">· {item.action}</span>
+										</div>
+										<span class="text-[10px] font-mono text-slate-400">{new Date(item.created_at).toLocaleString()}</span>
+									</div>
+									{#if item.reason}
+										<p class="text-[11px] text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">{item.reason}</p>
+									{/if}
+									{#if item.changed_fields && Object.keys(item.changed_fields).length > 0}
+										<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+											{#each Object.entries(item.changed_fields) as [field, diff]}
+												<div class="text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+													<span class="font-semibold text-slate-700">{field}:</span>
+													<span class="text-rose-600 line-through mx-1">{diff.old || '—'}</span>
+													<span>→</span>
+													<span class="text-emerald-700 font-semibold ml-1">{diff.new || '—'}</span>
+												</div>
+											{/each}
+										</div>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
 				{/if}
 
 			</div>
@@ -696,7 +952,7 @@
 				<div class="shrink-0 border-t border-slate-100 bg-slate-50/50 p-4 space-y-3">
 					<Input
 						bind:value={rejectReason}
-						placeholder={t('enter_rejection_reason_required_to_reject')}
+						placeholder={i18n.isBangla ? 'বাতিল বা সংশোধনের কারণ লিখুন...' : 'Enter reason / correction note...'}
 						class="w-full h-9 text-xs rounded-xl border-slate-200/80"
 					/>
 					<div class="flex flex-wrap items-center gap-2">
@@ -712,6 +968,16 @@
 								{t('mark_under_review')}
 							</Button>
 						{/if}
+						<Button
+							size="sm"
+							variant="outline"
+							disabled={reviewing}
+							onclick={() => openConfirm('request_changes', app)}
+							class="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-semibold h-9 gap-1.5 cursor-pointer"
+						>
+							<AlertTriangle class="w-3.5 h-3.5" />
+							{i18n.isBangla ? 'সংশোধন চান' : 'Request Changes'}
+						</Button>
 						<Button
 							size="sm"
 							disabled={reviewing}

@@ -25,9 +25,12 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		// Onboarding (applicant endpoints)
 		p.Get("/onboarding/check-availability", h.CheckAvailability)
 		p.Post("/onboarding", h.SubmitOnboarding)
+		p.Patch("/onboarding", h.UpdateOnboarding)
+		p.Put("/onboarding", h.UpdateOnboarding)
 		p.Post("/onboarding/docs", h.UploadOnboardingDoc)
 		p.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		p.Get("/onboarding/status", h.GetOnboardingStatus)
+		p.Get("/onboarding/history", h.GetMyOnboardingHistory)
 
 		// Onboarding review — restricted strictly to admins
 		p.Group(func(adminOnly chi.Router) {
@@ -152,6 +155,42 @@ func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	response.Success(w, http.StatusCreated, "Application submitted", app)
+}
+
+func (h *RestaurantHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	var req SubmitMerchantOnboardingRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	app, err := h.service.UpdateMerchantOnboarding(r.Context(), userID, &req)
+	if err != nil {
+		restoFixFail(w, "UpdateOnboarding", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Application updated", MerchantOnboardingStatusResponse{
+		MerchantOnboardingApplication: *app,
+		MissingDocuments:              computeMerchantMissingDocs(app.Status, app.Documents),
+	})
+}
+
+func (h *RestaurantHandler) GetMyOnboardingHistory(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	logs, err := h.service.GetMyOnboardingAuditLogs(r.Context(), userID)
+	if err != nil {
+		restoFixFail(w, "GetMyOnboardingHistory", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Onboarding history retrieved", logs)
 }
 
 func (h *RestaurantHandler) UploadOnboardingDoc(w http.ResponseWriter, r *http.Request) {

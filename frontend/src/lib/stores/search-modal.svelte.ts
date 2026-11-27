@@ -30,6 +30,16 @@ class SearchModalStore {
 	onSelectKeywordCallback = $state<((kw: string) => void) | null>(null);
 	autoStartVoice = $state(false);
 	autoTriggerImage = $state(false);
+	private imageTriggerFn: (() => void) | null = null;
+	private voiceTriggerFn: (() => void) | null = null;
+
+	registerImageTrigger(fn: (() => void) | null) {
+		this.imageTriggerFn = fn;
+	}
+
+	registerVoiceTrigger(fn: (() => void) | null) {
+		this.voiceTriggerFn = fn;
+	}
 
 	open(query?: string) {
 		if (query !== undefined && query !== null) {
@@ -40,12 +50,23 @@ class SearchModalStore {
 
 	openWithVoice() {
 		this.isOpen = true;
-		this.autoStartVoice = true;
+		if (this.voiceTriggerFn) {
+			this.autoStartVoice = false;
+			this.voiceTriggerFn();
+		} else {
+			this.autoStartVoice = true;
+		}
 	}
 
 	openWithImage() {
 		this.isOpen = true;
-		this.autoTriggerImage = true;
+		if (this.imageTriggerFn) {
+			// Fire synchronously inside the user click gesture so browsers don't block the file picker
+			this.autoTriggerImage = false;
+			this.imageTriggerFn();
+		} else {
+			this.autoTriggerImage = true;
+		}
 	}
 
 	close() {

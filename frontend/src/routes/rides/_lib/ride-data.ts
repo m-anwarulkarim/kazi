@@ -1,4 +1,4 @@
-import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet } from "lucide-svelte";
+import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet, Radio, ShieldCheck, MapPin, CheckCircle2 } from "lucide-svelte";
 import { isValidCoordinate } from "$lib/utils/geo";
 import { i18n, formatPrice } from "$lib/i18n/index.svelte";
 
@@ -100,20 +100,36 @@ export const PAYMENT_METHODS = [
 	{ id: 'bkash', label: 'bKash', labelBn: 'বিকাশ', icon: Smartphone }
 ] as const;
 
-export const STATUS_STEPS = [
-	{ key: 'requested', label: 'ড্রাইভার খোঁজা হচ্ছে' },
-	{ key: 'accepted', label: 'ড্রাইভার নিশ্চিত' },
-	{ key: 'driver_arriving', label: 'পিকআপে পৌঁছেছে' },
-	{ key: 'in_progress', label: 'যাত্রা চলছে' },
-	{ key: 'completed', label: 'সম্পন্ন' }
+export interface StatusStep {
+	key: string;
+	label: string;
+	labelEn: string;
+	labelBn: string;
+	icon: any;
+}
+
+export const STATUS_STEPS: StatusStep[] = [
+	{ key: 'requested', label: 'Finding Captain', labelEn: 'Finding Captain', labelBn: 'ড্রাইভার খোঁজা হচ্ছে', icon: Radio },
+	{ key: 'accepted', label: 'Captain Confirmed', labelEn: 'Captain Confirmed', labelBn: 'ড্রাইভার নিশ্চিত', icon: ShieldCheck },
+	{ key: 'driver_arriving', label: 'Arriving Pickup', labelEn: 'Arriving Pickup', labelBn: 'পিকআপে পৌঁছেছে', icon: MapPin },
+	{ key: 'in_progress', label: 'Trip in Progress', labelEn: 'Trip in Progress', labelBn: 'যাত্রা চলছে', icon: Car },
+	{ key: 'completed', label: 'Completed', labelEn: 'Completed', labelBn: 'সম্পন্ন', icon: CheckCircle2 }
 ];
 
+export function getStatusSteps(isBn: boolean = false) {
+	return STATUS_STEPS.map((s) => ({
+		key: s.key,
+		label: isBn ? s.labelBn : s.labelEn,
+		icon: s.icon
+	}));
+}
+
 export const CANCEL_REASONS = [
-	'পরিকল্পনা পরিবর্তন হয়েছে',
-	'ড্রাইভার অনেক দূরে',
-	'অপেক্ষা করার সময় অনেক বেশি',
-	'ভুল লোকেশন দিয়েছি',
-	'অন্য যানবাহন পেয়েছি'
+	'Change of plans / পরিকল্পনা পরিবর্তন হয়েছে',
+	'Captain is too far away / ড্রাইভার অনেক দূরে',
+	'Wait time is too long / অপেক্ষা করার সময় অনেক বেশি',
+	'Entered wrong pickup location / ভুল লোকেশন দিয়েছি',
+	'Found another ride / অন্য যানবাহন পেয়েছি'
 ];
 
 /** @deprecated Delegates to global coordinate validator (supports BD, UK, US and worldwide). */
@@ -132,21 +148,21 @@ export function stepIndex(status?: string): number {
 	return idx >= 0 ? idx : 0;
 }
 
-export function statusBadgeText(status?: string): string {
+export function statusBadgeText(status?: string, isBn: boolean = false): string {
 	switch (status) {
 		case 'requested':
-			return 'নিকটস্থ ড্রাইভার খোঁজা হচ্ছে...';
+			return isBn ? 'নিকটস্থ ড্রাইভার খোঁজা হচ্ছে...' : 'Finding nearby captain...';
 		case 'accepted':
-			return 'ড্রাইভার নিশ্চিত হয়েছেন!';
+			return isBn ? 'ড্রাইভার নিশ্চিত হয়েছেন!' : 'Captain confirmed!';
 		case 'driver_arriving':
-			return 'ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন';
+			return isBn ? 'ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন' : 'Captain arriving at pickup point';
 		case 'in_progress':
-			return 'আপনার যাত্রা চলছে';
+			return isBn ? 'আপনার যাত্রা চলছে' : 'Your trip is in progress';
 		case 'completed':
-			return 'যাত্রা সম্পন্ন হয়েছে';
+			return isBn ? 'যাত্রা সম্পন্ন হয়েছে' : 'Trip completed';
 		case 'cancelled':
-			return 'রাইড বাতিল হয়েছে';
+			return isBn ? 'রাইড বাতিল হয়েছে' : 'Ride cancelled';
 		default:
-			return status || 'প্রসেসিং';
+			return status || (isBn ? 'প্রসেসিং' : 'Processing');
 	}
 }

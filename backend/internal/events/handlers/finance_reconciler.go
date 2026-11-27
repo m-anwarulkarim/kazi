@@ -84,6 +84,6 @@ func (f *FinanceReconciler) Run(ctx context.Context) {
 	}
 	f.notifier.NotifyMany(ctx, admins, "ADMIN_FINANCE_ALERT",
 		"Finance reconciliation found problems",
-		fmt.Sprintf("%d issue(s) found in the daily money check.%s", run.IssueCount, run.IssueCount, detail),
+		fmt.Sprintf("%d issue(s) found in the daily money check.%s", run.IssueCount, detail),
 		map[string]interface{}{"run_id": run.ID.String(), "issues": run.IssueCount, "link": "/admin/finance/reconciliation"})
 }

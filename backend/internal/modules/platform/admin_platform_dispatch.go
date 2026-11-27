@@ -65,6 +65,10 @@ func (h *Handler) sendDispatchNotification(ctx context.Context, userID uuid.UUID
 	if userID == uuid.Nil {
 		return
 	}
+	if h.notifier != nil {
+		h.notifier.Notify(ctx, userID, notifType, title, body, data)
+		return
+	}
 	dataJSON := "{}"
 	if data != nil {
 		if b, err := json.Marshal(data); err == nil {

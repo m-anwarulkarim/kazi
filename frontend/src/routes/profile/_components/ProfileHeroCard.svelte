@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { Camera, Check, Gift, Mail, Phone, RefreshCw, Tag, Wallet } from "lucide-svelte";
+  import { Camera, Check, Clock, Gift, Mail, Phone, RefreshCw, Tag, Users, Wallet } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
   import type { FoodpandaTab, UserProfile } from "../_lib/types";
 
   interface Props {
@@ -55,9 +56,11 @@
 <!-- ======================================================== -->
 <!-- KAZI CUSTOMER PROFILE HERO CARD                          -->
 <!-- ======================================================== -->
-<div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+<div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm relative">
 	<!-- Ambient Soft Glow -->
-	<div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-[#00EB79]/10 blur-3xl pointer-events-none"></div>
+	<div class="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+		<div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-[#00EB79]/10 blur-3xl"></div>
+	</div>
 
 	<div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
 		<!-- Left: Avatar + Details -->
@@ -116,6 +119,37 @@
 					{/if}
 					<span class="text-slate-400 dark:text-slate-500 font-mono text-[10px] sm:text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">ID: #{formattedId}</span>
 				</div>
+
+				{#if auth.isLoggedIn}
+					<div class="mt-2.5 flex items-center gap-2 flex-wrap">
+						<RoleSwitcher compact />
+
+						{#if auth.pendingRoles.length > 0}
+							{#each auth.pendingRoles as pRole (pRole)}
+								<a
+									href={pRole === 'merchant' ? '/merchant/onboarding' : '/rider/onboarding'}
+									class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-500/20 transition-colors"
+								>
+									<Clock class="w-3 h-3" />
+									<span>
+										{pRole === 'merchant'
+											? (isBn ? 'মার্চেন্ট আবেদন পেন্ডিং' : 'Merchant Pending')
+											: (isBn ? 'রাইডার আবেদন পেন্ডিং' : 'Rider Pending')}
+									</span>
+								</a>
+							{/each}
+						{/if}
+
+						<button
+							type="button"
+							onclick={() => triggerTab('settings')}
+							class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-white/90 text-xs font-bold transition-colors cursor-pointer"
+						>
+							<Users class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
+							<span>{isBn ? 'অ্যাকাউন্টসমূহ' : 'Manage Accounts'}</span>
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 

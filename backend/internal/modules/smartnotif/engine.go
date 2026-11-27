@@ -606,7 +606,7 @@ func (e *Engine) SendForUser(
 
 	var notifID uuid.UUID
 	if e.notif != nil {
-		ch := "in_app"
+		ch := "push"
 		sent, err := e.notif.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID:  userID,
 			Type:    "smart_craving",

@@ -409,6 +409,17 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 		description: 'Configure rider concurrent-delivery capacity, auto order confirmation and cancellation policy.',
 		testLabel: 'Verify order policy',
 		fields: [
+			{
+				key: 'checkout_flow_mode',
+				label: 'চেকআউট ফ্লো স্টাইল / Checkout Flow Mode',
+				type: 'select',
+				defaultValue: 'multi_step',
+				hint: 'মাল্টি-স্টেপ উইজার্ড (৩টি আলাদা পেজ) অথবা ১-পেজ এক্সপ্রেস চেকআউট (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)',
+				options: [
+					{ value: 'multi_step', label: 'Multi-Step Wizard (কার্ট ➔ ডেলিভারি ➔ পেমেন্ট ৩টি পেজে — রিলোড প্রুফ)' },
+					{ value: 'single_page', label: '1-Page Express Checkout (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)' }
+				]
+			},
 			{ key: 'max_capacity_bike', label: 'Max concurrent orders on motorbike (capacity)', type: 'number', defaultValue: 3 },
 			{ key: 'max_capacity_bicycle', label: 'Max concurrent orders on bicycle (capacity)', type: 'number', defaultValue: 2 },
 			{ key: 'max_capacity_parcel', label: 'Max concurrent parcels on parcel delivery (capacity)', type: 'number', defaultValue: 5 },

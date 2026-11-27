@@ -36,6 +36,7 @@ type OrderService interface {
 	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
 	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
 	UploadDeliveryPhoto(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, photoURL string) error
+	UpdateDropoffMode(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, mode string) (string, error)
 	GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error)
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
@@ -259,7 +260,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 	payMethod := pricing.PayMethod
 
 	orderNumber := fmt.Sprintf("ORD-%s-%s", time.Now().Format("20060102"), security.GenerateCryptoNumber(4))
-	handoverPIN := security.GenerateCryptoNumber(4)
+	handoverPIN := security.GenerateCryptoNumber(6)
 	deliveryOTP := security.GenerateCryptoNumber(4)
 
 	orderType := req.OrderType
@@ -326,6 +327,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		DeliveryNote:     StrPtr(req.SpecialInstructions),
 		ScheduledAt:      req.ScheduledAt,
 		Metadata:         models.JSON(metaJSON),
+		DropoffMode:      normalizeDropoffMode(req.DropoffMode),
 	}
 
 	guard := CreateOrderOptions{
@@ -696,6 +698,31 @@ func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, r
 		return nil, fmt.Errorf("failed to create review: %w", err)
 	}
 
+	// A single review form also lets the customer rate the delivery rider —
+	// stored as its own review row (target_type "driver") so it feeds the
+	// same admin moderation list and the rider's own "my reviews" page.
+	if req.RiderRating > 0 && order.DriverID != nil {
+		driverTargetType := "driver"
+		driverReview := &models.Review{
+			UserID:     customerID,
+			OrderID:    req.OrderID,
+			DriverID:   order.DriverID,
+			TargetType: &driverTargetType,
+			TargetID:   *order.DriverID,
+			Rating:     float64(req.RiderRating),
+			Comment:    StrPtr(req.Comment),
+			IsVerified: order.Status == StatusDelivered,
+		}
+		if err := s.repo.CreateReview(ctx, driverReview); err != nil && !errors.Is(err, ErrReviewExists) {
+			return nil, fmt.Errorf("failed to create rider review: %w", err)
+		}
+	}
+
+	// Lets the order list flag this order as "already rated" without a
+	// separate lookup (orders.rating_customer was previously unused).
+	_ = s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", order.ID).
+		Update("rating_customer", float64(req.StoreRating))
+
 	return review, nil
 }
 
@@ -814,42 +841,75 @@ func (s *orderService) CancelOrder(ctx context.Context, orderID, userID uuid.UUI
 	if err != nil || orderRecord == nil {
 		return errors.New("order not found")
 	}
-	callerIsAdmin := role == "admin" || role == "super_admin"
-	callerIsOrderMerchant := role == "merchant" && s.CanAccessMerchant(ctx, userID, role, orderRecord.MerchantID)
-	if !callerIsAdmin && !callerIsOrderMerchant && orderRecord.UserID != userID {
-		return errors.New("unauthorized to cancel this order")
-	}
-	switch orderRecord.Status {
-	case "pending", "placed", "confirmed", "PLACED":
-		// allowed
-	default:
-		return fmt.Errorf("order cannot be cancelled once status is %s", orderRecord.Status)
+	callerRole := strings.ToLower(strings.TrimSpace(role))
+	callerIsAdmin := callerRole == "admin" || callerRole == "super_admin"
+	callerIsOrderMerchant := callerRole == "merchant" && s.CanAccessMerchant(ctx, userID, role, orderRecord.MerchantID)
+	callerIsAssignedRider := false
+	if orderRecord.DriverID != nil && *orderRecord.DriverID != uuid.Nil && s.db != nil {
+		var drv struct {
+			ID uuid.UUID `gorm:"column:id"`
+		}
+		if err := s.db.WithContext(ctx).Table("drivers").Select("id").Where("user_id = ? AND deleted_at IS NULL", userID).Take(&drv).Error; err == nil {
+			if drv.ID == *orderRecord.DriverID {
+				callerIsAssignedRider = true
+			}
+		}
 	}
 
-	// order-settings.customer_cancel_window_min: once a merchant has accepted the order, a customer
-	// may only cancel within this many minutes of placing it. Pending orders stay freely cancellable,
-	// and staff (admin/merchant) are never limited by the customer window.
-	callerRole := strings.ToLower(strings.TrimSpace(role))
-	isStaff := callerRole == "admin" || callerRole == "super_admin" || callerRole == "merchant"
-	if !isStaff && orderRecord.Status != StatusPending && orderRecord.Status != "placed" && orderRecord.Status != "PLACED" {
-		window := s.getSettingInt64(ctx, "order-settings", "customer_cancel_window_min", 5)
-		if window >= 0 && time.Since(orderRecord.CreatedAt) > time.Duration(window)*time.Minute {
-			return fmt.Errorf("the %d-minute free cancellation window has passed, please contact support", window)
+	if !callerIsAdmin && !callerIsOrderMerchant && !callerIsAssignedRider && orderRecord.UserID != userID {
+		return errors.New("unauthorized to cancel this order")
+	}
+
+	isStaffOrRider := callerIsAdmin || callerIsOrderMerchant || callerIsAssignedRider
+	if !isStaffOrRider {
+		// Once a rider has accepted/been assigned to this order, customer can no longer cancel directly.
+		// Customer should call the rider or contact support; rider or admin can cancel it.
+		if orderRecord.DriverID != nil && *orderRecord.DriverID != uuid.Nil {
+			return &TransitionError{From: orderRecord.Status, To: StatusCancelled,
+				Msg: "Rider is already confirmed for this order. Please call your rider or contact support to request cancellation."}
+		}
+		switch orderRecord.Status {
+		case "pending", "placed", "confirmed", "PLACED":
+			// allowed
+		default:
+			return fmt.Errorf("order cannot be cancelled once status is %s", orderRecord.Status)
+		}
+		// order-settings.customer_cancel_window_min: once a merchant has accepted the order, a customer
+		// may only cancel within this many minutes of placing it. Pending orders stay freely cancellable.
+		if orderRecord.Status != StatusPending && orderRecord.Status != "placed" && orderRecord.Status != "PLACED" {
+			window := s.getSettingInt64(ctx, "order-settings", "customer_cancel_window_min", 5)
+			if window >= 0 && time.Since(orderRecord.CreatedAt) > time.Duration(window)*time.Minute {
+				return fmt.Errorf("the %d-minute free cancellation window has passed, please contact support", window)
+			}
+		}
+	} else {
+		// Admin, assigned rider, or merchant can cancel any active non-terminal order
+		switch orderRecord.Status {
+		case StatusDelivered, StatusCancelled, StatusRefunded:
+			return fmt.Errorf("order cannot be cancelled once status is %s", orderRecord.Status)
 		}
 	}
 
 	now := time.Now().UTC()
 	if reason == "" {
-		reason = "Cancelled by customer"
+		if callerIsAssignedRider {
+			reason = "Cancelled by rider (customer requested)"
+		} else if callerIsAdmin {
+			reason = "Cancelled by admin"
+		} else {
+			reason = "Cancelled by customer"
+		}
 	}
 	cancelledBy := role
-	if cancelledBy == "" {
+	if callerIsAssignedRider && !callerIsAdmin {
+		cancelledBy = "rider"
+	} else if cancelledBy == "" {
 		cancelledBy = "customer"
 	}
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Exec(
 			`UPDATE orders SET status = 'cancelled', cancelled_at = ?, cancel_reason = ?, cancelled_by = ?, updated_at = ?
-			 WHERE id = ? AND status IN ('pending', 'placed', 'confirmed', 'PLACED')`,
+			 WHERE id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded')`,
 			now, reason, cancelledBy, now, orderID,
 		)
 		if res.Error != nil {
@@ -1172,4 +1232,49 @@ func (s *orderService) UpdateMerchantDeliveryTime(ctx context.Context, merchantI
 		return errors.New("no delivery time values provided")
 	}
 	return s.db.WithContext(ctx).Model(&models.Merchant{}).Where("id = ?", merchantID).Updates(updates).Error
+}
+
+// UpdateDropoffMode lets the order owner (or an admin) switch dropoff preference while the order is active.
+func (s *orderService) UpdateDropoffMode(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, mode string) (string, error) {
+	raw := strings.ToLower(strings.TrimSpace(mode))
+	switch raw {
+	case DropoffMeetAtDoor, DropoffMeetOutside, DropoffLeaveAtDoor:
+	default:
+		return "", errors.New("invalid dropoff_mode: must be meet_at_door, meet_outside, or leave_at_door")
+	}
+
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return "", errors.New("order not found")
+	}
+	role := strings.ToLower(strings.TrimSpace(callerRole))
+	if role != "admin" && role != "super_admin" && o.UserID != callerUserID {
+		return "", errors.New("unauthorized: you cannot update this order")
+	}
+	switch o.Status {
+	case StatusDelivered, StatusCancelled, StatusRefunded:
+		return "", errors.New("dropoff mode cannot be changed after order completion or cancellation")
+	}
+
+	if err := s.db.WithContext(ctx).Exec(
+		`UPDATE orders SET dropoff_mode = ?, updated_at = ? WHERE id = ?`,
+		raw, time.Now().UTC(), orderID,
+	).Error; err != nil {
+		return "", err
+	}
+	return raw, nil
+}
+
+// normalizeDropoffMode validates and returns a known dropoff mode; defaults to meet_at_door.
+func normalizeDropoffMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case DropoffMeetAtDoor:
+		return DropoffMeetAtDoor
+	case DropoffMeetOutside:
+		return DropoffMeetOutside
+	case DropoffLeaveAtDoor:
+		return DropoffLeaveAtDoor
+	default:
+		return DropoffMeetAtDoor
+	}
 }

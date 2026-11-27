@@ -23,6 +23,7 @@ type CreateOrderRequest struct {
 	CurbsideVehicle     string             `json:"curbside_vehicle,omitempty"`
 	ScheduledAt         *time.Time         `json:"scheduled_at,omitempty"`
 	IsPriority          bool               `json:"is_priority,omitempty"`
+	DropoffMode         string             `json:"dropoff_mode,omitempty"`
 	CustomerName        string             `json:"customer_name,omitempty"`
 	CustomerPhone       string             `json:"customer_phone,omitempty"`
 	CustomerEmail       string             `json:"customer_email,omitempty"`
@@ -174,6 +175,10 @@ type DeliveryPhotoRequest struct {
 	PhotoURL string `json:"photo_url" validate:"required"`
 }
 
+type UpdateDropoffModeRequest struct {
+	DropoffMode string `json:"dropoff_mode" validate:"required,oneof=meet_at_door meet_outside leave_at_door"`
+}
+
 type CreateReviewRequest struct {
 	OrderID     uuid.UUID `json:"order_id" validate:"required"`
 	MerchantID  uuid.UUID `json:"merchant_id,omitempty"`
@@ -267,6 +272,7 @@ type OrderResponse struct {
 	DeliveryLng      *float64    `json:"delivery_lng,omitempty"`
 	DeliveryNotes    string      `json:"delivery_notes"`
 	DeliveryPhotoURL string      `json:"delivery_photo_url,omitempty"`
+	DropoffMode      string      `json:"dropoff_mode"`
 	CancelReason     string      `json:"cancel_reason,omitempty"`
 	MerchantName     string      `json:"merchant_name,omitempty"`
 	MerchantLat      *float64    `json:"merchant_lat,omitempty"`
@@ -288,6 +294,7 @@ type OrderResponse struct {
 	ETAExtendedMinutes     int                         `json:"eta_extended_minutes"`
 	ETAExtensionReason     string                      `json:"eta_extension_reason,omitempty"`
 	AdminETAOverride       *string                     `json:"admin_eta_override,omitempty"`
+	ArrivedAtRestaurantAt  *string                     `json:"arrived_at_restaurant_at,omitempty"`
 	DeliveryTimeExtensions []DeliveryTimeLogResponse   `json:"delivery_time_extensions,omitempty"`
 	CouponCode             string                      `json:"coupon_code,omitempty"`
 	TableNumber            string                      `json:"table_number,omitempty"`

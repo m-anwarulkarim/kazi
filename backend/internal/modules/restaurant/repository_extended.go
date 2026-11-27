@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"net/http"
 	"strings"
 	"time"
 
@@ -274,20 +273,50 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		}
 	}
 
-	// 4) Upgrade role: customer -> merchant only; never downgrade admin/super_admin; if user is already merchant keep it.
+	// 4) Multi-role activation: preserve existing role & customer in user_active_roles,
+	// activate 'merchant', and upgrade users.role -> 'merchant' only when currently 'customer'.
+	var currentRole string
+	if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&currentRole).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+	if tx.Migrator().HasTable("user_active_roles") {
+		if currentRole != "" {
+			if err := tx.Exec(`
+				INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+				VALUES (?, ?, true, now())
+				ON CONFLICT (user_id, role) DO NOTHING
+			`, app.UserID, currentRole).Error; err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
+		if err := tx.Exec(`
+			INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+			VALUES (?, 'customer', true, now())
+			ON CONFLICT (user_id, role) DO UPDATE
+			SET is_active = true, approved_at = COALESCE(user_active_roles.approved_at, now())
+		`, app.UserID).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+		var approvedBy *uuid.UUID
+		if reviewerID != uuid.Nil {
+			approvedBy = &reviewerID
+		}
+		if err := tx.Exec(`
+			INSERT INTO user_active_roles (user_id, role, is_active, approved_at, approved_by)
+			VALUES (?, 'merchant', true, now(), ?)
+			ON CONFLICT (user_id, role) DO UPDATE
+			SET is_active = true, approved_at = now(), approved_by = EXCLUDED.approved_by
+		`, app.UserID, approvedBy).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
 	if err := tx.Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ? AND role = 'customer'`, app.UserID).Error; err != nil {
 		tx.Rollback()
 		return err
-	}
-	var roleNow string
-	if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, app.UserID).Scan(&roleNow).Error; err != nil {
-		tx.Rollback()
-		return err
-	}
-	if roleNow != "merchant" && roleNow != "super_admin" && roleNow != "admin" {
-		// Another role (e.g. driver) already owns this account: approving would create a store nobody can open.
-		tx.Rollback()
-		return restoFixUserErrCode(http.StatusConflict, "role_conflict", "The applicant's account already has a different role, so approving would not give access. Ask them to apply with a separate account")
 	}
 
 	// Audit trail logging for force approval

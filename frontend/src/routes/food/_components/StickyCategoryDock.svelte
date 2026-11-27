@@ -130,11 +130,20 @@
           <button
             type="button"
             onclick={() => searchModal.openWithVoice()}
-            title="ভয়েসে বলুন"
+            title={t('voice_search')}
             class="hidden md:inline-flex p-1 rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#00EB79] cursor-pointer"
-            aria-label="ভয়েস সার্চ"
+            aria-label={t('voice_search')}
           >
             <Mic class="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onclick={() => searchModal.openWithImage()}
+            title={t('search_image')}
+            class="hidden md:inline-flex p-1 rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#00EB79] cursor-pointer"
+            aria-label={t('search_image')}
+          >
+            <Camera class="w-3.5 h-3.5" />
           </button>
           <button
             type="button"

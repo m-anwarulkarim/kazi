@@ -30,9 +30,14 @@ export interface Order {
 	payment_status?: string;
 	handover_pin?: string;
 	delivery_otp?: string;
+	dropoff_mode?: string;
+	delivery_photo_url?: string;
+	estimated_prep_time?: number;
+	estimated_delivery_time?: number;
 	metadata?: {
 		handover_pin?: string;
 		delivery_otp?: string;
+		arrived_at_restaurant_at?: string;
 	};
 	delivery_address: string;
 	delivery_note?: string;
@@ -40,6 +45,26 @@ export interface Order {
 	created_at: string;
 	items?: OrderItem[];
 	distance_km?: number;
+}
+
+export interface DispatchOffer {
+	id: string;
+	order_id: string;
+	driver_id: string;
+	status: string;
+	score: number;
+	distance_km: number;
+	offered_at: string;
+	expires_at: string;
+	attempt: number;
+	order_number?: string;
+	merchant_name?: string;
+	merchant_address?: string;
+	delivery_address?: string;
+	total_amount?: number;
+	delivery_fee?: number;
+	payment_method?: string;
+	estimated_prep_time?: number;
 }
 
 export interface DriverProfile {

@@ -4,6 +4,8 @@
 	import { api, formatApiError, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { normalizePhoneForCountry } from '$lib/auth/phone';
+	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -31,7 +33,8 @@
 		RefreshCw,
 		ExternalLink,
 		ArrowRight,
-		ShieldAlert
+		ShieldAlert,
+		Pencil
 	} from 'lucide-svelte';
 
 	interface CityOption {
@@ -56,6 +59,7 @@
 		selfie_url?: string;
 		missing?: string[];
 		rejection_reason?: string;
+		correction_note?: string;
 		reviewed_at?: string;
 		created_at: string;
 	}
@@ -208,6 +212,37 @@
 	type FormField = 'vehicleType' | 'city' | 'vehicleNumber' | 'licenseExpiry' | 'nid';
 	let fieldErrors = $state<Partial<Record<FormField, string>>>({});
 	let accountError = $state('');
+	let fixPhoneInput = $state('');
+	let fixPhoneError = $state('');
+	let savingPhone = $state(false);
+
+	async function savePhoneAndRetry() {
+		fixPhoneError = '';
+		const normalized = normalizePhoneForCountry(fixPhoneInput, country.code);
+		if (!normalized) {
+			fixPhoneError = t('enter_a_valid_mobile_number_for_your_country');
+			return;
+		}
+		savingPhone = true;
+		try {
+			const res = await api.put('/auth/me', {
+				phone: normalized,
+				country_code: country.code
+			});
+			if (!res.success) {
+				fixPhoneError = formatApiError(res.error || res.message, t('failed_to_update_phone_number'));
+				return;
+			}
+			await auth.refreshProfile();
+			accountError = '';
+			toast.success(i18n.isBangla ? 'ফোন নম্বর আপডেট হয়েছে, আবেদন পাঠানো হচ্ছে...' : 'Phone updated! Retrying submission...');
+			await submitApplication();
+		} catch (err) {
+			fixPhoneError = formatApiError(err, t('server_connection_error'));
+		} finally {
+			savingPhone = false;
+		}
+	}
 
 	const tr = (en: string, bn: string) => (i18n.isBangla ? bn : en);
 
@@ -345,6 +380,12 @@
 					icon: Shield,
 					label: t('under_review')
 				};
+			case 'changes_requested':
+				return {
+					color: 'bg-amber-50 text-amber-800 border-amber-300',
+					icon: AlertTriangle,
+					label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested'
+				};
 			case 'approved':
 				return {
 					color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -439,21 +480,27 @@
 		}
 		submitting = true;
 		try {
-			const res = await api.post<OnboardingApp>('/logistics/onboarding/apply', {
+			const payload = {
 				city_id: cityId || undefined,
 				vehicle_type: vehicleType,
 				vehicle_number: vehicleNumber.trim() || undefined,
 				license_number: licenseNumber.trim() || undefined,
 				license_expiry: licenseExpiry.trim() || undefined,
 				nid_number: toAsciiDigits(nidNumber).replace(/[\s-]/g, '') || undefined
-			});
+			};
+			const isEditing = Boolean(application && application.status !== 'approved');
+			const res = isEditing
+				? await api.patch<OnboardingApp>('/logistics/onboarding/apply', payload)
+				: await api.post<OnboardingApp>('/logistics/onboarding/apply', payload);
 			if (res.success && res.data) {
 				application = res.data;
 				showReapplyForm = false;
 				wizardStep = 1;
 				fieldErrors = {};
 				toast.success(
-					t('application_submitted_now_upload_your_verification')
+					isEditing
+						? (i18n.isBangla ? 'রাইডার আবেদনের তথ্য আপডেট করা হয়েছে' : 'Rider application details updated')
+						: t('application_submitted_now_upload_your_verification')
 				);
 			} else {
 				toast.error(formatApiError(res.error || res.message, t('failed_to_submit_application')));
@@ -483,6 +530,9 @@
 		}
 		if (mapped) {
 			accountError = mapped.message;
+			if (code === 'invalid_phone' && !fixPhoneInput) {
+				fixPhoneInput = auth.user?.phone || '';
+			}
 			return;
 		}
 		toast.error(formatApiError(err, t('server_connection_error')));
@@ -616,10 +666,18 @@
 							<p class="text-[11px] text-slate-400">{new Date(application.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
 						</div>
 					</div>
-					<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border {cfg.color}">
-						<StatusIcon class="h-3.5 w-3.5" />
-						{cfg.label}
-					</span>
+					<div class="flex items-center gap-2 flex-wrap">
+						<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border {cfg.color}">
+							<StatusIcon class="h-3.5 w-3.5" />
+							{cfg.label}
+						</span>
+						{#if application.status !== 'approved'}
+							<Button variant="outline" size="sm" onclick={() => startReapplyAtStep(1)} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
+								<Pencil class="w-3.5 h-3.5" />
+								<span>{i18n.isBangla ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+							</Button>
+						{/if}
+					</div>
 				</div>
 				<OnboardingStepper {steps} ariaLabel={t('onboarding_progress')} />
 			</div>
@@ -641,6 +699,37 @@
 					{t('go_to_rider_portal')}
 					<ArrowRight class="w-4 h-4" />
 				</Button>
+			</div>
+		{/if}
+
+		<!-- Changes Requested Banner -->
+		{#if application.status === 'changes_requested'}
+			<div class="bg-white rounded-2xl border border-amber-300 overflow-hidden shadow-sm">
+				<div class="p-5 border-b border-amber-200 bg-amber-50/70">
+					<div class="flex items-start gap-3">
+						<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100">
+							<AlertTriangle class="w-5 h-5 text-amber-600" />
+						</div>
+						<div>
+							<h3 class="text-sm font-black text-amber-900">
+								{i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Action Needed: Please Update Your Application'}
+							</h3>
+							{#if application.correction_note}
+								<p class="text-xs text-amber-800 mt-1 leading-relaxed bg-white/80 p-2 rounded-lg border border-amber-200">
+									{application.correction_note}
+								</p>
+							{/if}
+						</div>
+					</div>
+				</div>
+				<div class="p-4 flex flex-col sm:flex-row gap-2.5">
+					<Button onclick={() => startReapplyAtStep(1)} class="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold h-10 cursor-pointer">
+						{t('fix_vehicle_info')}
+					</Button>
+					<Button onclick={() => startReapplyAtStep(2)} variant="outline" class="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200 cursor-pointer">
+						{t('fix_identity_info')}
+					</Button>
+				</div>
 			</div>
 		{/if}
 
@@ -790,6 +879,40 @@
 	{:else}
 		<!-- ═══ WIZARD FORM ═══ -->
 
+		{#if auth.user?.role === 'merchant' || auth.hasApprovedRole('merchant')}
+			<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+				<div class="space-y-1">
+					<p class="font-extrabold">
+						{i18n.isBangla
+							? 'মার্চেন্ট অ্যাকাউন্ট থেকেই রাইডার হিসেবে আবেদন করছেন'
+							: 'Applying for Rider from your Merchant account'}
+					</p>
+					<p class="text-amber-800 leading-relaxed">
+						{i18n.isBangla
+							? 'অনুমোদিত হলে একই অ্যাকাউন্টে মার্চেন্ট ও রাইডার উভয় রোলই ব্যবহার করতে পারবেন।'
+							: "Once approved, you'll hold both Merchant & Rider roles on this account and can switch portals anytime."}
+					</p>
+				</div>
+				<a
+					href="/rider/register"
+					class="px-3.5 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-300 text-amber-900 font-bold shrink-0 text-center transition-colors"
+				>
+					{i18n.isBangla ? 'আলাদা নাম্বারে আবেদন করুন' : 'Use a separate phone'}
+				</a>
+			</div>
+		{:else}
+			<div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600">
+				<span>
+					{i18n.isBangla
+						? 'অন্য মোবাইল নাম্বার দিয়ে আলাদা রাইডার অ্যাকাউন্ট খুলতে চান?'
+						: 'Prefer applying with a separate phone number?'}
+				</span>
+				<a href="/rider/register" class="font-bold text-[#5B4DFF] hover:underline shrink-0">
+					{i18n.isBangla ? 'নতুন নাম্বারে রেজিস্টার →' : 'Register another number →'}
+				</a>
+			</div>
+		{/if}
+
 		<!-- Wizard Step Indicator -->
 		<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
 			<div class="flex items-center">
@@ -818,9 +941,34 @@
 		{#if accountError}
 			<div class="flex items-start gap-2.5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800" role="alert">
 				<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
-				<div>
-					<p>{accountError}</p>
-					<a href="/rider/profile" class="font-bold underline text-rose-700 mt-0.5 inline-block">{t('update_in_profile')}</a>
+				<div class="flex-1 space-y-2.5">
+					<p class="font-semibold">{accountError}</p>
+					<div class="flex flex-wrap items-center gap-2">
+						<CountrySwitcher class="scale-95 origin-left" />
+						<div class="relative flex-1 min-w-[180px]">
+							<span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 select-none pointer-events-none">
+								{country.current.config.phone_prefix ?? '+880'}
+							</span>
+							<input
+								type="tel"
+								bind:value={fixPhoneInput}
+								placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
+								class="w-full pl-12 pr-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#5B4DFF]"
+							/>
+						</div>
+						<Button
+							size="sm"
+							onclick={savePhoneAndRetry}
+							disabled={savingPhone || submitting}
+							class="h-8 px-3 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+						>
+							{savingPhone ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করে আবার চেষ্টা করুন' : 'Save & Retry')}
+						</Button>
+					</div>
+					{#if fixPhoneError}
+						<p class="text-xs font-semibold text-rose-700">{fixPhoneError}</p>
+					{/if}
+					<a href="/profile" class="text-xs font-bold underline text-rose-700 inline-block">{t('update_in_profile')}</a>
 				</div>
 			</div>
 		{/if}

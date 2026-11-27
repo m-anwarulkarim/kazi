@@ -1,0 +1,2 @@
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS chk_dropoff_mode;
+ALTER TABLE orders DROP COLUMN IF EXISTS dropoff_mode;

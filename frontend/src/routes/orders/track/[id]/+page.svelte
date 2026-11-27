@@ -38,7 +38,10 @@
 		Copy,
 		Check,
 		ScanLine,
-		Receipt
+		Receipt,
+		Zap,
+		ShieldCheck,
+		Lock
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -128,6 +131,7 @@
 
 	let pollInterval: ReturnType<typeof setInterval> | null = null;
 	let riderLocation = $state<{ lat: number; lng: number } | null>(null);
+	let showLiveMap = $state(false);
 
 	// A delivery order that is being prepared but has no rider yet: tell the customer what is going on.
 	let searchingRider = $derived(
@@ -254,14 +258,25 @@
 		liveRiderCoord || restCoord || destCoord || [userLocation.lat, userLocation.lng]
 	);
 
-	let canCancel = $derived(
-		order ? ['PLACED', 'ACCEPTED_BY_RESTAURANT'].includes(order.status) : false
+	const isRiderConfirmed = $derived(
+		Boolean(order && (order.rider || order.rider_id))
 	);
 
+	let canCancel = $derived(
+		order && !isRiderConfirmed ? ['PLACED', 'ACCEPTED_BY_RESTAURANT'].includes(order.status) : false
+	);
+
+	let isNewOrder = $derived(page.url.searchParams.get('new') === '1');
+
 	// Delivery Security QR & OTP (Tap to reveal code like Ride)
+	// Only unlocked once the rider is actually heading to the customer —
+	// showing it earlier (e.g. right after order placement) lets anyone
+	// with the order link see the delivery OTP before a rider even exists.
+	const OTP_UNLOCK_STATUSES = ['PICKED_UP', 'ON_THE_WAY', 'ARRIVED'];
 	let qrCanvas = $state<HTMLCanvasElement | null>(null);
 	let showOtpCode = $state(false);
 	let otpCopied = $state(false);
+	let otpUnlocked = $derived(order ? OTP_UNLOCK_STATUSES.includes(order.status) : false);
 
 	function copyOtp() {
 		if (!order?.delivery_otp) return;
@@ -278,7 +293,7 @@
 
 	$effect(() => {
 		const otp = order?.delivery_otp;
-		if (otp && qrCanvas) {
+		if (otp && qrCanvas && otpUnlocked) {
 			QRCode.toCanvas(qrCanvas, `KAZI-PIN:${otp}`, {
 				width: 150,
 				margin: 1,
@@ -558,6 +573,31 @@
 			</div>
 		</div>
 
+		{#if isNewOrder && order}
+			<div class="p-6 rounded-3xl bg-linear-to-r from-emerald-600 via-[#00EB79] to-teal-500 text-[#04110D] shadow-xl space-y-3 animate-in fade-in zoom-in-95 duration-500 relative overflow-hidden">
+				<div class="flex items-center justify-between gap-4 flex-wrap relative z-10">
+					<div class="flex items-center gap-3.5">
+						<div class="w-12 h-12 rounded-2xl bg-white text-[#04110D] flex items-center justify-center font-black shadow-md shrink-0">
+							<Sparkles class="w-6 h-6 text-emerald-600" />
+						</div>
+						<div>
+							<h2 class="text-xl sm:text-2xl font-black tracking-tight">
+								{i18n.isBangla ? 'অর্ডার সফলভাবে গ্রহণ করা হয়েছে! 🎉' : 'Thank You! Your Order is Placed! 🎉'}
+							</h2>
+							<p class="text-xs font-semibold text-emerald-950/80">
+								{i18n.isBangla ? `অর্ডার #${order.order_number} সফলভাবে সিস্টেমে জমা হয়েছে। লাইভ স্ট্যাটাস নিচে দেখুন।` : `Order #${order.order_number} is confirmed. Track live kitchen preparation and delivery below.`}
+							</p>
+						</div>
+					</div>
+					<div class="flex items-center gap-2">
+						<Badge class="bg-white/90 text-emerald-900 border-none font-black text-xs px-3 py-1 shadow-xs">
+							{i18n.isBangla ? 'লাইভ ট্র্যাকিং সক্রিয়' : 'Live Tracking Active'}
+						</Badge>
+					</div>
+				</div>
+			</div>
+		{/if}
+
 		{#if loading}
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm p-12 text-center bg-white dark:bg-slate-900">
 				<div class="flex flex-col items-center justify-center space-y-3">
@@ -594,7 +634,7 @@
 			</Card>
 		{:else if order}
 			{#if pendingSubstitution}
-				<div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-purple-600 via-indigo-600 to-[#5B4DFF] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl shadow-purple-500/20 border border-purple-300/30">
+				<div class="p-4 sm:p-5 rounded-3xl bg-linear-to-r from-purple-600 via-indigo-600 to-[#5B4DFF] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl shadow-purple-500/20 border border-purple-300/30">
 					<div class="flex items-center gap-3.5">
 						<div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
 							<Sparkles class="w-6 h-6 animate-pulse" />
@@ -625,12 +665,72 @@
 				</div>
 			{/if}
 
+			<!-- THANK YOU & ORDER CONFIRMED CELEBRATION HERO -->
+			<div class="relative overflow-hidden rounded-3xl bg-linear-to-r from-emerald-600 via-teal-700 to-[#00EB79] text-white p-6 sm:p-7 shadow-xl shadow-emerald-900/20 border border-emerald-400/30 animate-in fade-in zoom-in-95 duration-300">
+				<!-- Ambient Glow Accents -->
+				<div class="absolute -right-8 -top-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+				<div class="absolute right-12 bottom-0 w-24 h-24 bg-emerald-400/20 rounded-full blur-xl pointer-events-none"></div>
+
+				<div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+					<div class="space-y-2">
+						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black backdrop-blur-md border border-white/20">
+							<Sparkles class="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+							<span>{i18n.isBangla ? 'অর্ডার সফলভাবে সম্পন্ন হয়েছে ' : 'Order Placed Successfully'}</span>
+						</div>
+						<h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+							{i18n.isBangla ? 'ধন্যবাদ! আপনার খাবার প্রস্তুত হচ্ছে' : 'Thank You! Your Meal Is Being Prepared'}
+						</h2>
+						<p class="text-xs sm:text-sm text-emerald-50 max-w-xl leading-relaxed">
+							{i18n.isBangla
+								? `রেস্টুরেন্ট কিচেনে অর্ডার পাঠানো হয়েছে। নিচে প্রতি ধাপে লাইভ আপডেট লক্ষ্য করুন — খাবার তৈরি, রান্না ও ডেলিভারি অগ্রগতি সরাসরি দৃশ্যমান।`
+								: `Your order has been transmitted to the kitchen. Watch live progress below with real-time updates.`}
+						</p>
+					</div>
+
+					<!-- Big Live ETA & Kitchen Status -->
+					<div class="bg-black/25 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col items-center md:items-end text-center md:text-right shrink-0 w-full md:w-auto shadow-inner">
+						<span class="text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+							{i18n.isBangla ? 'সম্ভাব্য ডেলিভারি সময়' : 'Estimated Delivery Time'}
+						</span>
+						<p class="text-2xl font-black text-white font-mono flex items-center gap-1.5 mt-0.5">
+							<Clock class="w-5 h-5 text-amber-300" />
+							<span>{liveEta ? formatEtaLabel(liveEta.min, liveEta.max, true) : `~${order.prep_time_minutes || 25} ${i18n.isBangla ? 'মিনিট' : 'mins'}`}</span>
+						</p>
+						{#if liveEta?.latestArrival}
+							<p class="text-[11px] font-semibold text-emerald-200 mt-0.5">
+								{i18n.isBangla ? `সর্বোচ্চ: ${liveEta.latestArrival}` : `By ${liveEta.latestArrival}`}
+							</p>
+						{/if}
+						<div class="flex items-center gap-2 mt-2 pt-2 border-t border-white/10 text-[10px] text-emerald-100 font-bold">
+							<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-ping"></span>
+							<span>{i18n.isBangla ? 'লাইভ কিচেন সিঙ্ক সক্রিয়' : 'Live Kitchen Sync Active'}</span>
+						</div>
+					</div>
+				</div>
+
+				<!-- 3 Trust Guarantees -->
+				<div class="grid grid-cols-3 gap-2.5 mt-5 pt-5 border-t border-white/15 text-[11px]">
+					<div class="flex items-center gap-2">
+						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><UtensilsCrossed class="w-3.5 h-3.5 text-white" /></span>
+						<span class="font-bold text-white truncate">{i18n.isBangla ? '১০০% তাজা খাবার' : '100% Fresh & Hot'}</span>
+					</div>
+					<div class="flex items-center gap-2">
+						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><Zap class="w-3.5 h-3.5 text-white" /></span>
+						<span class="font-bold text-white truncate">{i18n.isBangla ? 'অন-টাইম নিশ্চয়তা' : 'On-Time Guarantee'}</span>
+					</div>
+					<div class="flex items-center gap-2">
+						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><ShieldCheck class="w-3.5 h-3.5 text-white" /></span>
+						<span class="font-bold text-white truncate">{i18n.isBangla ? 'হাইজিন ভেরিফাইড' : 'Hygiene Verified'}</span>
+					</div>
+				</div>
+			</div>
+
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
-				<div class="bg-gradient-to-r from-violet-600 to-indigo-700 px-6 py-5 text-white">
+				<div class="bg-linear-to-r from-violet-600 to-indigo-700 px-6 py-5 text-white">
 					<div class="flex flex-wrap items-center justify-between gap-4">
 						<div>
 							<div class="flex items-center gap-2">
-								<span class="text-xs font-semibold text-violet-200 uppercase tracking-wider">
+								<span class="text-xs font-semibold text-white/80 uppercase tracking-wider">
 									{t('order_number')}
 								</span>
 								<Badge class="bg-white/20 hover:bg-white/30 text-white font-mono text-xs border-0">
@@ -640,7 +740,7 @@
 							<h2 class="text-xl sm:text-2xl font-black mt-1">
 								{restaurant?.name || order.merchant_name || (t('restaurant_is_preparing_your_order'))}
 							</h2>
-							<p class="text-xs text-violet-100 flex items-center gap-1.5 mt-1">
+							<p class="text-xs text-white/85 flex items-center gap-1.5 mt-1">
 								<MapPin class="w-3.5 h-3.5" />
 								<span>{order.delivery_address}</span>
 							</p>
@@ -655,7 +755,7 @@
 									<Clock class="w-4 h-4" />
 									{formatEtaLabel(liveEta.min, liveEta.max, true)}
 								</p>
-								<p class="text-[11px] text-violet-200">
+								<p class="text-[11px] text-white/80">
 									{formatDistanceLabel(liveEta.distanceKm)}
 									{t('minv_badge_low')}
 								</p>
@@ -677,7 +777,7 @@
 									</p>
 								{/if}
 							{/if}
-							<p class="text-xs text-violet-200 mt-2">
+							<p class="text-xs text-white/80 mt-2">
 								{i18n.isBangla
 									? `আনুমানিক প্রস্তুতি: ~${order.prep_time_minutes || 25} মিনিট`
 									: `Est. prep time: ~${order.prep_time_minutes || 25} min`}
@@ -735,83 +835,103 @@
 				{/if}
 
 				<!-- Safety Delivery Security QR — Tap to reveal OTP code (Matches Ride style) -->
-				<div class="p-6 bg-amber-50/80 dark:bg-amber-950/20 border-b border-amber-200/80 dark:border-amber-900/40">
-					<div class="flex flex-col sm:flex-row items-center justify-between gap-6">
-						<div class="flex items-start gap-4">
-							<div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 mt-0.5">
-								<ScanLine class="w-6 h-6" />
-							</div>
-							<div class="space-y-1">
-								<div class="flex items-center gap-2 flex-wrap">
-									<h3 class="text-sm font-bold text-amber-950 dark:text-amber-100 uppercase tracking-wide">
-										{t('customer_delivery_security_otp')}
-									</h3>
-									<span class="px-2 py-0.5 text-[10px] font-bold bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 rounded-full">
-										{t('required')}
-									</span>
+				{#if otpUnlocked}
+					<div class="p-6 bg-amber-50/80 dark:bg-amber-950/20 border-b border-amber-200/80 dark:border-amber-900/40">
+						<div class="flex flex-col sm:flex-row items-center justify-between gap-6">
+							<div class="flex items-start gap-4">
+								<div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 mt-0.5">
+									<ScanLine class="w-6 h-6" />
 								</div>
-								<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-md">
-									{i18n.isBangla
-										? 'রাইডারকে QR কোডটি স্ক্যান করান অথবা কিউআর কোডে ট্যাপ করে ওটিপি কোড দেখে বলুন।'
-										: 'Let the rider scan the QR code, or tap the QR to reveal and share the OTP code.'}
-								</p>
-								<p class="text-[11px] text-amber-700/80 dark:text-amber-300/70 font-medium">
-									{showOtpCode
-										? (i18n.isBangla ? 'ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : 'OTP code revealed (tap QR to hide)')
-										: (i18n.isBangla ? 'ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : 'Tap QR code to reveal OTP')}
-								</p>
-							</div>
-						</div>
-
-						<!-- QR Canvas — tap to reveal OTP code -->
-						<div class="flex flex-col items-center shrink-0">
-							<button
-								type="button"
-								class="rounded-2xl overflow-hidden shadow-md border-2 border-amber-300 dark:border-amber-800/60 bg-white cursor-pointer transition-transform active:scale-95 relative group"
-								onclick={() => (showOtpCode = !showOtpCode)}
-								title={showOtpCode ? (i18n.isBangla ? 'কোড লুকাতে ট্যাপ করুন' : 'Tap to hide code') : (i18n.isBangla ? 'কোড দেখতে ট্যাপ করুন' : 'Tap to reveal code')}
-								aria-label="Toggle OTP reveal"
-							>
-								<canvas
-									bind:this={qrCanvas}
-									class="block"
-									style="width:150px;height:150px;"
-								></canvas>
-								{#if !showOtpCode}
-									<div class="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors flex items-end justify-center pb-2 pointer-events-none">
-										<span class="bg-amber-950/85 text-amber-100 text-[10px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-xs flex items-center gap-1 shadow-sm">
-											<KeyRound class="w-3 h-3 text-amber-300" />
-											{t('tap_to_reveal_code')}
+								<div class="space-y-1">
+									<div class="flex items-center gap-2 flex-wrap">
+										<h3 class="text-sm font-bold text-amber-950 dark:text-amber-100 uppercase tracking-wide">
+											{t('customer_delivery_security_otp')}
+										</h3>
+										<span class="px-2 py-0.5 text-[10px] font-bold bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 rounded-full">
+											{t('required')}
 										</span>
 									</div>
-								{/if}
-							</button>
-
-							<!-- Revealed OTP Code -->
-							{#if showOtpCode && order.delivery_otp}
-								<div class="flex items-center gap-2 mt-2 bg-white dark:bg-slate-900 px-4 py-2 rounded-xl border-2 border-amber-400 shadow-sm animate-in fade-in zoom-in-95 duration-150">
-									<span class="text-xs font-semibold text-slate-500 uppercase">OTP:</span>
-									<span class="font-mono font-black text-2xl tracking-[0.25em] text-amber-600 dark:text-amber-400" data-testid="delivery-otp-display">
-										{order.delivery_otp}
-									</span>
-									<button
-										type="button"
-										onclick={copyOtp}
-										class="w-8 h-8 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 flex items-center justify-center cursor-pointer transition-colors shrink-0 ml-1"
-										title="Copy OTP"
-										aria-label="Copy OTP"
-									>
-										{#if otpCopied}
-											<Check class="w-4 h-4 text-emerald-600" />
-										{:else}
-											<Copy class="w-4 h-4" />
-										{/if}
-									</button>
+									<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-md">
+										{i18n.isBangla
+											? 'রাইডারকে QR কোডটি স্ক্যান করান অথবা কিউআর কোডে ট্যাপ করে ওটিপি কোড দেখে বলুন।'
+											: 'Let the rider scan the QR code, or tap the QR to reveal and share the OTP code.'}
+									</p>
+									<p class="text-[11px] text-amber-700/80 dark:text-amber-300/70 font-medium">
+										{showOtpCode
+											? (i18n.isBangla ? 'ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : 'OTP code revealed (tap QR to hide)')
+											: (i18n.isBangla ? 'ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : 'Tap QR code to reveal OTP')}
+									</p>
 								</div>
-							{/if}
+							</div>
+
+							<!-- QR Canvas — tap to reveal OTP code -->
+							<div class="flex flex-col items-center shrink-0">
+								<button
+									type="button"
+									class="rounded-2xl overflow-hidden shadow-md border-2 border-amber-300 dark:border-amber-800/60 bg-white cursor-pointer transition-transform active:scale-95 relative group"
+									onclick={() => (showOtpCode = !showOtpCode)}
+									title={showOtpCode ? (i18n.isBangla ? 'কোড লুকাতে ট্যাপ করুন' : 'Tap to hide code') : (i18n.isBangla ? 'কোড দেখতে ট্যাপ করুন' : 'Tap to reveal code')}
+									aria-label="Toggle OTP reveal"
+								>
+									<canvas
+										bind:this={qrCanvas}
+										class="block"
+										style="width:150px;height:150px;"
+									></canvas>
+									{#if !showOtpCode}
+										<div class="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors flex items-end justify-center pb-2 pointer-events-none">
+											<span class="bg-amber-950/85 text-amber-100 text-[10px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-xs flex items-center gap-1 shadow-sm">
+												<KeyRound class="w-3 h-3 text-amber-300" />
+												{t('tap_to_reveal_code')}
+											</span>
+										</div>
+									{/if}
+								</button>
+
+								<!-- Revealed OTP Code -->
+								{#if showOtpCode && order.delivery_otp}
+									<div class="flex items-center gap-2 mt-2 bg-white dark:bg-slate-900 px-4 py-2 rounded-xl border-2 border-amber-400 shadow-sm animate-in fade-in zoom-in-95 duration-150">
+										<span class="text-xs font-semibold text-slate-500 uppercase">OTP:</span>
+										<span class="font-mono font-black text-2xl tracking-[0.25em] text-amber-600 dark:text-amber-400" data-testid="delivery-otp-display">
+											{order.delivery_otp}
+										</span>
+										<button
+											type="button"
+											onclick={copyOtp}
+											class="w-8 h-8 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 flex items-center justify-center cursor-pointer transition-colors shrink-0 ml-1"
+											title="Copy OTP"
+											aria-label="Copy OTP"
+										>
+											{#if otpCopied}
+												<Check class="w-4 h-4 text-emerald-600" />
+											{:else}
+												<Copy class="w-4 h-4" />
+											{/if}
+										</button>
+									</div>
+								{/if}
+							</div>
 						</div>
 					</div>
-				</div>
+				{:else}
+					<div class="p-6 bg-slate-50/80 dark:bg-slate-900/40 border-b border-slate-200/80 dark:border-slate-800" data-testid="otp-locked">
+						<div class="flex items-start gap-4">
+							<div class="w-12 h-12 rounded-2xl bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
+								<Lock class="w-6 h-6" />
+							</div>
+							<div class="space-y-1">
+								<h3 class="text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+									{t('customer_delivery_security_otp')}
+								</h3>
+								<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md">
+									{i18n.isBangla
+										? 'রাইডার রওনা হলে (অন দ্য ওয়ে) এই QR কোড ও ওটিপি এখানে দেখা যাবে।'
+										: 'The delivery QR code and OTP will appear here once the rider is on the way to you.'}
+								</p>
+							</div>
+						</div>
+					</div>
+				{/if}
 
 				<div class="p-6">
 					<h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
@@ -872,28 +992,43 @@
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
 				<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
-					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
+					<CardTitle class="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between flex-wrap gap-2">
 						<div class="flex items-center gap-2">
 							<MapPin class="w-4 h-4 text-[#00EB79]" />
 							<span>{t('delivery_route_live_tracking')}</span>
 						</div>
-						<Badge variant="outline" class="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">
-							<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-ping"></span>
-							{t('gps_connected')}
-						</Badge>
+						<div class="flex items-center gap-2">
+							<Button
+								variant="outline"
+								size="sm"
+								class="rounded-xl h-8 px-3 text-xs font-bold gap-1.5 cursor-pointer border-slate-200 dark:border-slate-700 hover:border-emerald-500"
+								onclick={() => (showLiveMap = !showLiveMap)}
+							>
+								<MapPin class="w-3.5 h-3.5 text-[#00EB79]" />
+								<span>{showLiveMap ? (i18n.isBangla ? 'ম্যাপ লুকান' : 'Hide Map') : (i18n.isBangla ? 'রুট ম্যাপ দেখুন' : 'View Route Map')}</span>
+							</Button>
+							<Badge variant="outline" class="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">
+								<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-ping"></span>
+								{t('gps_connected')}
+							</Badge>
+						</div>
 					</CardTitle>
 				</CardHeader>
-				<CardContent class="p-4 sm:p-6">
-					<LeafletMap
-						center={mapCenter}
-						zoom={14}
-						markers={trackingMarkers}
-						polyline={trackingPolyline}
-						height="h-72 sm:h-80"
-						fitBounds={true}
-					/>
+				<CardContent class="p-4 sm:p-6 space-y-4">
+					{#if showLiveMap}
+						<div class="transition-all duration-300 pb-2">
+							<LeafletMap
+								center={mapCenter}
+								zoom={14}
+								markers={trackingMarkers}
+								polyline={trackingPolyline}
+								height="h-72 sm:h-80"
+								fitBounds={true}
+							/>
+						</div>
+					{/if}
 
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 {showLiveMap ? 'mt-4 pt-4 border-t border-slate-100 dark:border-slate-800' : ''}">
 						<div class="flex items-start gap-3">
 							<div class="w-8 h-8 rounded-lg bg-violet-50 text-[#00EB79] flex items-center justify-center shrink-0">
 								<MapPin class="w-4 h-4" />
@@ -969,6 +1104,11 @@
 									? (t('cancelling'))
 									: (t('ord_detail_btn_cancel'))}
 							</Button>
+						{:else if order.rider_id || order.rider}
+							<div class="flex items-center gap-2 p-2 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-800 dark:text-amber-300">
+								<Lock class="w-3.5 h-3.5 text-amber-600 shrink-0" />
+								<span>{i18n.isBangla ? 'রাইডার নিশ্চিত হয়েছে। সরাসরি বাতিল করার সুবিধা বন্ধ রয়েছে — প্রয়োজনে রাইডারকে কল করুন।' : 'Rider confirmed. Direct cancellation is disabled — please call your rider or contact support.'}</span>
+							</div>
 						{/if}
 					</div>
 

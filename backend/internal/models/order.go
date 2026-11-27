@@ -27,6 +27,7 @@ type Order struct {
 	DeliveryAddress  *string   `gorm:"type:text" json:"delivery_address,omitempty"`
 	DeliveryNote     *string   `gorm:"type:text" json:"delivery_note,omitempty"`
 	DeliveryPhotoURL *string   `gorm:"size:500;column:delivery_photo_url" json:"delivery_photo_url,omitempty"`
+	DropoffMode      string    `gorm:"size:20;default:'meet_at_door'" json:"dropoff_mode"`
 
 	Subtotal       int64 `gorm:"not null" json:"subtotal"`
 	DeliveryFee    int64 `gorm:"default:0" json:"delivery_fee"`
@@ -67,6 +68,13 @@ type Order struct {
 	CurbsideVehicle *string    `gorm:"column:curbside_vehicle;size:120" json:"curbside_vehicle,omitempty"`
 	CheckoutGroupID *uuid.UUID `gorm:"column:checkout_group_id;type:uuid" json:"checkout_group_id,omitempty"`
 	QuickEditedAt   *time.Time `gorm:"column:quick_edited_at" json:"quick_edited_at,omitempty"`
+
+	// Order-only overrides an admin can set from the order detail page without
+	// touching the shared customer account (users.full_name / users.phone).
+	CustomerNameOverride  *string    `gorm:"column:customer_name_override;size:200" json:"customer_name_override,omitempty"`
+	CustomerPhoneOverride *string    `gorm:"column:customer_phone_override;size:20" json:"customer_phone_override,omitempty"`
+	TotalAmountAdjustedAt *time.Time `gorm:"column:total_amount_adjusted_at" json:"total_amount_adjusted_at,omitempty"`
+	TotalAmountAdjustedBy *uuid.UUID `gorm:"column:total_amount_adjusted_by;type:uuid" json:"total_amount_adjusted_by,omitempty"`
 
 	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`

@@ -868,6 +868,31 @@ func (s *adminService) GetMerchantApplications(ctx context.Context, status, sear
 	return s.repo.GetMerchantApplications(ctx, status, search, 100)
 }
 
+func (s *adminService) UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error) {
+	updated, err := s.repo.UpdateMerchantApplication(ctx, appID, adminID, req)
+	if err != nil {
+		return nil, err
+	}
+	details := fmt.Sprintf("Edited merchant application %s (%s)", updated.BusinessName, appID.String()[:8])
+	if strings.TrimSpace(req.EditReason) != "" {
+		details = fmt.Sprintf("%s — Reason: %s", details, strings.TrimSpace(req.EditReason))
+	}
+	s.logAdminAction(
+		ctx,
+		"Merchant Application Edited",
+		details,
+		"MERCHANT_APP",
+		appID.String(),
+		"MERCHANT EDIT",
+		"bg-indigo-50 text-indigo-700 border-indigo-200",
+	)
+	return updated, nil
+}
+
+func (s *adminService) GetMerchantApplicationHistory(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error) {
+	return models.ListOnboardingAuditLogs(ctx, s.repo.GetDB(), "merchant_app", appID)
+}
+
 func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error {
 	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, req.Force); err != nil {
 		return err
@@ -959,6 +984,9 @@ func (s *adminService) CreateAdCampaign(ctx context.Context, req *CreateAdCampai
 		StartsAt:    req.StartsAt,
 		EndsAt:      req.EndsAt,
 	}
+	if req.Targeting != nil {
+		camp.Targeting = *req.Targeting
+	}
 
 	if err := s.repo.CreateAdCampaign(ctx, camp); err != nil {
 		return nil, err
@@ -1001,6 +1029,9 @@ func (s *adminService) UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *
 	}
 	if req.MerchantID != nil {
 		updates["merchant_id"] = req.MerchantID
+	}
+	if req.Targeting != nil {
+		updates["targeting"] = *req.Targeting
 	}
 	if len(updates) == 0 {
 		return nil

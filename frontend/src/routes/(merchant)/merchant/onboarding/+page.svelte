@@ -32,7 +32,8 @@
 		Phone,
 		Loader2,
 		ChevronRight,
-		Crosshair
+		Crosshair,
+		Pencil
 	} from 'lucide-svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
@@ -73,6 +74,7 @@
 		documents?: Record<string, string>;
 		missing?: string[];
 		rejection_reason?: string;
+		correction_note?: string;
 		reviewed_at?: string;
 		created_at: string;
 	}
@@ -139,7 +141,7 @@
 		location?: string;
 	}>({});
 
-	let isDriver = $derived(auth.user?.role === 'driver');
+	let isDriver = $derived(auth.user?.role === 'driver' || auth.hasApprovedRole('driver'));
 	let isAdminUser = $derived(auth.user?.role === 'super_admin' || auth.user?.role === 'admin');
 
 	let checkingAvailability = $state(false);
@@ -446,6 +448,8 @@
 				return { label: t('documents_uploaded'), color: 'bg-blue-100 text-blue-700 border-blue-200', icon: FileText };
 			case 'under_review':
 				return { label: t('under_review'), color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Clock };
+			case 'changes_requested':
+				return { label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested', color: 'bg-amber-100 text-amber-800 border-amber-300', icon: AlertTriangle };
 			case 'approved':
 				return { label: t('ref_tab_approved'), color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 };
 			case 'rejected':
@@ -521,13 +525,6 @@
 	}
 
 	async function submitApplication() {
-		if (isDriver) {
-			toast.error(
-				t('rider_accounts_cannot_register_as_merchants')
-			);
-			return;
-		}
-
 		fieldErrors = {};
 		const allErrors: typeof fieldErrors = {};
 
@@ -583,9 +580,16 @@
 				postal_code: form.postal_code.trim(),
 				state_code: form.state_code.trim()
 			};
-			const res = await api.post<MerchantApp>('/restaurants/onboarding', payload);
+			const isEditing = Boolean(application && application.status !== 'approved');
+			const res = isEditing
+				? await api.patch<MerchantApp>('/restaurants/onboarding', payload)
+				: await api.post<MerchantApp>('/restaurants/onboarding', payload);
 			if (res.success && res.data) {
-				toast.success(t('application_submitted'));
+				toast.success(
+					isEditing
+						? (i18n.isBangla ? 'আবেদনের তথ্য আপডেট করা হয়েছে' : 'Application details updated')
+						: t('application_submitted')
+				);
 				application = res.data;
 				showReapplyForm = false;
 				currentStep = 1;
@@ -697,30 +701,30 @@
 	{/if}
 
 	{#if isDriver && !application}
-		<!-- Driver block -->
-		<div class="p-6 rounded-3xl bg-amber-50 border-2 border-amber-300 shadow-sm space-y-4">
-			<div class="flex items-start gap-4">
-				<div class="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center shrink-0">
-					<AlertTriangle class="w-6 h-6" />
-				</div>
-				<div class="space-y-1">
-					<h3 class="text-base font-bold text-slate-900">{t('rider_accounts_cannot_register_as_merchants_100')}</h3>
-					<p class="text-xs text-slate-600 leading-relaxed">
-						{t('this_account_is_registered_as_a_delivery_rider_to')}
-					</p>
-				</div>
+		<!-- Helpful multi-role notice for existing Riders applying for Merchant -->
+		<div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-sky-900">
+			<div class="space-y-1">
+				<p class="font-extrabold">
+					{i18n.isBangla
+						? 'রাইডার অ্যাকাউন্ট থেকেই মার্চেন্ট হিসেবে আবেদন করছেন'
+						: 'Applying for Merchant from your Rider account'}
+				</p>
+				<p class="text-sky-700 leading-relaxed">
+					{i18n.isBangla
+						? 'অনুমোদিত হলে একই অ্যাকাউন্টে রাইডার ও মার্চেন্ট উভয় রোলই ব্যবহার করতে পারবেন।'
+						: "Once approved, you'll hold both Rider & Merchant roles on this account and can switch portals anytime."}
+				</p>
 			</div>
-			<div class="flex items-center gap-3">
-				<Button onclick={() => auth.logout()} class="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold h-9">
-					{t('logout_switch_account')}
-				</Button>
-				<Button variant="outline" onclick={() => goto('/')} class="rounded-xl border-slate-200 text-xs font-semibold h-9">
-					{t('back_to_home')}
-				</Button>
-			</div>
+			<a
+				href="/merchant/register"
+				class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 hover:border-sky-300 text-sky-800 font-bold shrink-0 text-center transition-colors"
+			>
+				{i18n.isBangla ? 'আলাদা নাম্বারে আবেদন করুন' : 'Use a separate phone'}
+			</a>
 		</div>
+	{/if}
 
-	{:else if loading}
+	{#if loading}
 		<div class="flex items-center justify-center py-20" role="status">
 			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 		</div>
@@ -746,10 +750,18 @@
 							</p>
 						</div>
 					</div>
-					<Badge class="{sc.color} flex items-center gap-1.5 px-3 py-1 text-xs font-bold">
-						<ScIcon class="h-3.5 w-3.5" />
-						<span>{sc.label}</span>
-					</Badge>
+					<div class="flex items-center gap-2 flex-wrap">
+						<Badge class="{sc.color} flex items-center gap-1.5 px-3 py-1 text-xs font-bold">
+							<ScIcon class="h-3.5 w-3.5" />
+							<span>{sc.label}</span>
+						</Badge>
+						{#if application.status !== 'approved'}
+							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
+								<Pencil class="w-3.5 h-3.5" />
+								<span>{i18n.isBangla ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+							</Button>
+						{/if}
+					</div>
 				</div>
 				<div class="relative mt-7">
 					<OnboardingStepper {steps} ariaLabel={t('onboarding_progress')} />
@@ -770,6 +782,28 @@
 					<Button onclick={goToMerchantDashboard} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-emerald-500/20 shrink-0 gap-2 cursor-pointer">
 						<span>{t('go_to_merchant_portal')}</span>
 						<ArrowRight class="w-4 h-4" />
+					</Button>
+				</div>
+			{/if}
+
+			{#if application.status === 'changes_requested'}
+				<div class="p-5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4" role="alert" aria-live="polite">
+					<div class="flex items-start gap-3">
+						<AlertTriangle class="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+						<div>
+							<h3 class="text-sm font-black text-amber-900">
+								{i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Action Needed: Please Update Your Application'}
+							</h3>
+							{#if application.correction_note}
+								<p class="text-xs font-semibold text-amber-800 mt-1 bg-white/80 p-2.5 rounded-lg border border-amber-200">
+									{application.correction_note}
+								</p>
+							{/if}
+						</div>
+					</div>
+					<Button onclick={startReapply} class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-10 px-4 rounded-xl shadow-md shadow-amber-500/20 shrink-0 gap-1.5 cursor-pointer">
+						<Pencil class="w-3.5 h-3.5" />
+						<span>{i18n.isBangla ? 'এডিট ও রিসাবমিট' : 'Edit & Resubmit'}</span>
 					</Button>
 				</div>
 			{/if}

@@ -33,10 +33,13 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Get("/drivers/profile", h.GetDriverProfile)
 		protected.Post("/drivers/location", h.UpdateLocation)
 		protected.Post("/drivers/duty", h.ToggleDuty)
+		protected.Get("/drivers/reviews", h.GetDriverReviews)
 		protected.Get("/drivers/nearby", h.GetNearbyDrivers)
 		protected.Get("/drivers/orders", h.GetDriverOrders)
 		protected.Get("/drivers/available-orders", h.GetAvailableOrders)
 		protected.Post("/drivers/orders/{id}/accept", h.AcceptDeliveryJob)
+		protected.Get("/drivers/dispatch-offer", h.GetPendingDispatchOffer)
+		protected.Post("/drivers/dispatch-offer/{id}/respond", h.RespondToDispatchOffer)
 		protected.Get("/drivers/earnings", h.GetDriverEarnings)
 		protected.Get("/drivers/earnings/ledger", h.GetDriverEarningsLedger)
 		protected.Get("/drivers/deliveries", h.GetDriverDeliveryHistory)
@@ -44,6 +47,7 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 
 		protected.Post("/orders/verify-handover", h.VerifyHandover)
 		protected.Post("/orders/verify-delivery", h.VerifyDelivery)
+		protected.Post("/orders/{id}/arrived-at-restaurant", h.ArrivedAtRestaurant)
 
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
@@ -121,6 +125,27 @@ func (h *LogisticsHandler) ToggleDuty(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Duty shift updated", map[string]bool{"is_online": req.IsOnline})
 }
 
+func (h *LogisticsHandler) GetDriverReviews(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	items, total, err := h.service.GetDriverReviews(r.Context(), driver.ID, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Reviews retrieved", map[string]interface{}{"data": items, "total": total})
+}
+
 func (h *LogisticsHandler) GetNearbyDrivers(w http.ResponseWriter, r *http.Request) {
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
@@ -160,6 +185,29 @@ func (h *LogisticsHandler) VerifyHandover(w http.ResponseWriter, r *http.Request
 		return
 	}
 	response.Success(w, http.StatusOK, "Handover verified. Order is now picked up", nil)
+}
+
+func (h *LogisticsHandler) ArrivedAtRestaurant(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req ArrivedAtRestaurantRequest
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+	res, err := h.service.ArrivedAtRestaurant(r.Context(), userID, middleware.GetUserRole(r), orderID, req.Latitude, req.Longitude)
+	if err != nil {
+		response.Error(w, statusFromError(err, http.StatusBadRequest), err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Arrival at restaurant confirmed", res)
 }
 
 func (h *LogisticsHandler) VerifyDelivery(w http.ResponseWriter, r *http.Request) {

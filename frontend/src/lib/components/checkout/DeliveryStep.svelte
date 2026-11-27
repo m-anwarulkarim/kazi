@@ -2,7 +2,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -10,7 +10,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
 	import { isValidCoordinate } from '$lib/utils/geo';
-	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2 } from 'lucide-svelte';
+	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2, DoorOpen, Package } from 'lucide-svelte';
 	import {
 		money,
 		pickLocale,
@@ -30,12 +30,14 @@
 		co,
 		merchant,
 		quote,
-		savedAddresses
+		savedAddresses,
+		orderMode = 'delivery'
 	}: {
 		co: CheckoutState;
 		merchant: MerchantInfo | null;
 		quote: Quote | null;
 		savedAddresses: UserAddress[];
+		orderMode?: string;
 	} = $props();
 
 	let locating = $state(false);
@@ -332,6 +334,59 @@
 				</span>
 				<span class="text-xs font-black">{co.isPriority ? t('co_on') : t('co_add')}</span>
 			</button>
+
+			{#if orderMode === 'delivery'}
+				<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+						<DoorOpen class="w-3.5 h-3.5 text-[#00EB79]" />
+						{i18n.isBangla ? 'হ্যান্ডঅফ / ড্রপঅফ পদ্ধতি' : 'Dropoff Preference'}
+					</span>
+					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+						{#each [
+							{
+								value: 'meet_at_door',
+								titleEn: 'Meet at Door',
+								titleBn: 'দরজায় দেখা করুন',
+								descEn: 'OTP code verification',
+								descBn: 'OTP কোড দিয়ে গ্রহণ',
+								Icon: DoorOpen
+							},
+							{
+								value: 'meet_outside',
+								titleEn: 'Meet Outside',
+								titleBn: 'বাইরে দেখা করুন',
+								descEn: 'Meet rider at gate/curb',
+								descBn: 'গেট/রাস্তায় OTP দিয়ে গ্রহণ',
+								Icon: User
+							},
+							{
+								value: 'leave_at_door',
+								titleEn: 'Leave at Door',
+								titleBn: 'দরজায় রেখে যান',
+								descEn: 'Photo proof · No OTP',
+								descBn: 'ছবি প্রমাণ · OTP লাগবে না',
+								Icon: Package
+							}
+						] as const as opt}
+							{@const ModeIcon = opt.Icon}
+							<button
+								type="button"
+								onclick={() => (co.dropoffMode = opt.value)}
+								aria-pressed={co.dropoffMode === opt.value}
+								class="p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2 {co.dropoffMode === opt.value
+									? 'bg-emerald-50 dark:bg-emerald-950/30 border-[#00EB79] text-emerald-950 dark:text-emerald-100'
+									: 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}"
+							>
+								<ModeIcon class="w-4 h-4 shrink-0 mt-0.5 {co.dropoffMode === opt.value ? 'text-[#00EB79]' : 'text-slate-400'}" />
+								<span class="min-w-0">
+									<span class="block text-xs font-bold leading-tight">{i18n.isBangla ? opt.titleBn : opt.titleEn}</span>
+									<span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{i18n.isBangla ? opt.descBn : opt.descEn}</span>
+								</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
 
 			<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
 				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">

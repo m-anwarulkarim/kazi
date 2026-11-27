@@ -167,6 +167,7 @@ func main() {
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
 	logisticsService.SetPusher(pushSender)
 	logisticsService.SetStorageBaseURL(cfg.StorageURL)
+	logisticsService.SetTrackingHub(trackingHub)
 	if nc != nil {
 		logisticsService.SetNATS(nc)
 	}
@@ -331,7 +332,17 @@ func main() {
 	r.Use(middleware.IPBlockMiddleware(db, rdb))
 	r.Use(middleware.BotTelemetryMiddleware(db, rdb))
 	r.Use(chimiddleware.Recoverer)
-	r.Use(chimiddleware.Timeout(60 * time.Second))
+	timeoutMw := chimiddleware.Timeout(60 * time.Second)
+	r.Use(func(next http.Handler) http.Handler {
+		timed := timeoutMw(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || strings.HasSuffix(r.URL.Path, "/ws") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			timed.ServeHTTP(w, r)
+		})
+	})
 	r.Use(middleware.CorsMiddleware(cfg.ClientURL))
 	r.Use(middleware.ZapLogger(zapLog))
 	r.Use(middleware.PrometheusMiddleware)
@@ -402,6 +413,7 @@ func main() {
 			authSecCtrl.RegisterRoutes(r, authMiddleware)
 			platformHandler.RegisterAuthRoutes(r, authMiddleware)
 		})
+		authHandler.RegisterMultiAccountRoutes(api, authMiddleware)
 
 		api.Route("/upload", func(r chi.Router) {
 			uploadHandler.RegisterRoutes(r, authMiddleware)
@@ -412,6 +424,12 @@ func main() {
 			restHandler.RegisterExtendedRoutes(r, authMiddleware)
 			platformHandler.RegisterMerchantRoutes(r, authMiddleware)
 			restHandler.RegisterRoutes(r, authMiddleware)
+			restHandler.RegisterMultiStoreRoutes(r, authMiddleware)
+		})
+
+		api.Route("/ads", func(r chi.Router) {
+			r.Get("/active", platformHandler.ServeActiveAds)
+			r.Post("/{id}/event", platformHandler.TrackPublicAdEvent)
 		})
 
 		api.Route("/orders", func(r chi.Router) {

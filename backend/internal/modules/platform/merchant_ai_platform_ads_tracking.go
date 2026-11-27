@@ -18,6 +18,7 @@ import (
 // ── Targeting definition ────────────────────────────────────────────
 
 type adTargeting struct {
+	Countries       []string `json:"countries,omitempty"`        // "BD","GB","US","ALL"
 	Cities          []string `json:"cities,omitempty"`
 	Zones           []string `json:"zones,omitempty"`
 	UserSegments    []string `json:"user_segments,omitempty"`
@@ -104,7 +105,14 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		limit = 25
 	}
 
-	// Optional targeting context from query params
+	// Optional targeting context from query params or headers
+	qCountry := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country")))
+	if qCountry == "" {
+		qCountry = strings.ToUpper(strings.TrimSpace(r.Header.Get("X-Country-Code")))
+	}
+	if qCountry == "" {
+		qCountry = strings.ToUpper(strings.TrimSpace(r.Header.Get("CF-IPCountry")))
+	}
 	qCity := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("city")))
 	qZone := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("zone")))
 	qDevice := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("device")))
@@ -117,29 +125,30 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type servedAd struct {
-		ID           uuid.UUID       `json:"id" gorm:"column:id"`
-		AdSetID      *uuid.UUID      `json:"ad_set_id,omitempty" gorm:"column:ad_set_id"`
-		AdID         *uuid.UUID      `json:"ad_id,omitempty" gorm:"column:ad_id"`
-		MerchantID   *uuid.UUID      `json:"merchant_id,omitempty" gorm:"column:merchant_id"`
-		MerchantName string          `json:"merchant_name" gorm:"column:merchant_name"`
-		MerchantSlug string          `json:"merchant_slug" gorm:"column:merchant_slug"`
-		LogoURL      string          `json:"logo_url" gorm:"column:logo_url"`
-		BannerURL    string          `json:"banner_url" gorm:"column:banner_url"`
-		RatingAvg    float64         `json:"rating_avg" gorm:"column:rating_avg"`
-		RatingCount  int64           `json:"rating_count" gorm:"column:rating_count"`
-		Name         string          `json:"name" gorm:"column:name"`
-		Type         string          `json:"type" gorm:"column:type"`
-		BidAmount     int64           `json:"bid_amount" gorm:"column:bid_amount"`
-		Format        *string         `json:"format,omitempty" gorm:"column:format"`
-		StylePreset   *string         `json:"style_preset,omitempty" gorm:"column:style_preset"`
-		Placements    json.RawMessage `json:"placements,omitempty" gorm:"column:placements"`
-		CarouselCards json.RawMessage `json:"carousel_cards,omitempty" gorm:"column:carousel_cards"`
-		Headline      *string         `json:"headline,omitempty" gorm:"column:headline"`
-		Body         *string         `json:"body,omitempty" gorm:"column:body"`
-		MediaURL     *string         `json:"media_url,omitempty" gorm:"column:media_url"`
-		CTAText      *string         `json:"cta_text,omitempty" gorm:"column:cta_text"`
-		CTALink      *string         `json:"cta_link,omitempty" gorm:"column:cta_link"`
-		Targeting    json.RawMessage `json:"-" gorm:"column:targeting"`
+		ID                  uuid.UUID       `json:"id" gorm:"column:id"`
+		AdSetID             *uuid.UUID      `json:"ad_set_id,omitempty" gorm:"column:ad_set_id"`
+		AdID                *uuid.UUID      `json:"ad_id,omitempty" gorm:"column:ad_id"`
+		MerchantID          *uuid.UUID      `json:"merchant_id,omitempty" gorm:"column:merchant_id"`
+		MerchantName        string          `json:"merchant_name" gorm:"column:merchant_name"`
+		MerchantSlug        string          `json:"merchant_slug" gorm:"column:merchant_slug"`
+		LogoURL             string          `json:"logo_url" gorm:"column:logo_url"`
+		BannerURL           string          `json:"banner_url" gorm:"column:banner_url"`
+		RatingAvg           float64         `json:"rating_avg" gorm:"column:rating_avg"`
+		RatingCount         int64           `json:"rating_count" gorm:"column:rating_count"`
+		Name                string          `json:"name" gorm:"column:name"`
+		Type                string          `json:"type" gorm:"column:type"`
+		BidAmount           int64           `json:"bid_amount" gorm:"column:bid_amount"`
+		Format              *string         `json:"format,omitempty" gorm:"column:format"`
+		StylePreset         *string         `json:"style_preset,omitempty" gorm:"column:style_preset"`
+		Placements          json.RawMessage `json:"placements,omitempty" gorm:"column:placements"`
+		CarouselCards       json.RawMessage `json:"carousel_cards,omitempty" gorm:"column:carousel_cards"`
+		Headline            *string         `json:"headline,omitempty" gorm:"column:headline"`
+		Body                *string         `json:"body,omitempty" gorm:"column:body"`
+		MediaURL            *string         `json:"media_url,omitempty" gorm:"column:media_url"`
+		CTAText             *string         `json:"cta_text,omitempty" gorm:"column:cta_text"`
+		CTALink             *string         `json:"cta_link,omitempty" gorm:"column:cta_link"`
+		Targeting           json.RawMessage `json:"-" gorm:"column:targeting"`
+		MerchantCountryCode *string         `json:"merchant_country_code,omitempty" gorm:"column:merchant_country_code"`
 	}
 
 	ads := []servedAd{}
@@ -155,10 +164,13 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			COALESCE(c.type, 'sponsored_search') AS type,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
 			ad.format, ad.style_preset, ad.placements, ad.carousel_cards, ad.headline, ad.body, ad.media_url, ad.cta_text, ad.cta_link,
-			c.targeting`).
+			COALESCE(ad.targeting, c.targeting) AS targeting,
+			cntry.code AS merchant_country_code`).
 		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id").
+		Joins("LEFT JOIN countries cntry ON cntry.id = m.country_id").
 		Joins(`LEFT JOIN LATERAL (
-			SELECT a.id AS ad_id, a.ad_set_id, s.placements, a.format, a.style_preset, a.carousel_cards, a.headline, a.body, a.media_url, a.cta_text, a.cta_link
+			SELECT a.id AS ad_id, a.ad_set_id, s.placements, a.format, a.style_preset, a.carousel_cards, a.headline, a.body, a.media_url, a.cta_text, a.cta_link,
+			       s.targeting AS targeting
 			FROM ads a
 			LEFT JOIN ad_sets s ON s.id = a.ad_set_id
 			WHERE a.campaign_id = c.id AND a.status = 'active' AND (s.id IS NULL OR s.status = 'active')
@@ -244,6 +256,17 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 
 		tgt := parseTargeting(a.Targeting)
 		if tgt != nil {
+			// Country filter (explicit targeting)
+			if len(tgt.Countries) > 0 && !containsStr(tgt.Countries, "ALL") && !containsStr(tgt.Countries, "GLOBAL") {
+				if qCountry == "" || !containsStr(tgt.Countries, qCountry) {
+					continue
+				}
+			} else if len(tgt.Countries) == 0 && a.MerchantCountryCode != nil && *a.MerchantCountryCode != "" {
+				// Implicit merchant country fallback: lock store ads to store's country
+				if qCountry != "" && !strings.EqualFold(*a.MerchantCountryCode, qCountry) {
+					continue
+				}
+			}
 			// City filter
 			if len(tgt.Cities) > 0 && qCity != "" && !containsStr(tgt.Cities, qCity) {
 				continue
@@ -269,6 +292,11 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 				if cnt, ok := freqMap[a.ID]; ok && cnt >= int64(tgt.MaxFrequency) {
 					continue
 				}
+			}
+		} else if a.MerchantCountryCode != nil && *a.MerchantCountryCode != "" {
+			// No targeting JSON provided: default to merchant's country
+			if qCountry != "" && !strings.EqualFold(*a.MerchantCountryCode, qCountry) {
+				continue
 			}
 		}
 

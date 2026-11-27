@@ -25,6 +25,7 @@
 	import ConfirmStatusModal from "./_components/ConfirmStatusModal.svelte";
 	import ConfirmRiderModal from "./_components/ConfirmRiderModal.svelte";
 	import ConfirmPaymentModal from "./_components/ConfirmPaymentModal.svelte";
+	import ConfirmFieldEditModal from "./_components/ConfirmFieldEditModal.svelte";
 
 	let loading = $state(true);
 	let updatingStatus = $state(false);
@@ -60,6 +61,11 @@
 	// Payment status confirmation modal state
 	let showPaymentModal = $state(false);
 	let pendingPaymentStatus = $state<'paid' | 'pending'>('paid');
+
+	// Inline field edit (double-click on the detail page) confirmation modal state
+	let showFieldEditModal = $state(false);
+	let savingFieldEdit = $state(false);
+	let pendingFieldEdit = $state<{ field: string; label: string; oldValue: string; newValue: string } | null>(null);
 
 	const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 	let orderId = $derived(page.params.id);
@@ -336,6 +342,41 @@
 		}
 	}
 
+	function requestFieldEdit(field: string, label: string, oldValue: string, newValue: string) {
+		pendingFieldEdit = { field, label, oldValue, newValue };
+		showFieldEditModal = true;
+	}
+
+	async function confirmFieldEdit() {
+		if (!pendingFieldEdit) return;
+		try {
+			savingFieldEdit = true;
+			const res = await api.put(`/admin/orders/${orderId}/field`, {
+				field: pendingFieldEdit.field,
+				value: pendingFieldEdit.newValue
+			});
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? `${pendingFieldEdit.label} সফলভাবে পরিবর্তন করা হয়েছে`
+						: `${pendingFieldEdit.label} updated successfully`
+				);
+				showFieldEditModal = false;
+				pendingFieldEdit = null;
+				await loadOrderDetail({ silent: true });
+			} else {
+				toast.error(res.error || (i18n.isBangla ? 'পরিবর্তন সংরক্ষণ করা যায়নি' : 'Failed to save the change'));
+			}
+		} catch (err: any) {
+			toast.error(
+				pickLang(err?.message) ||
+					(i18n.isBangla ? 'পরিবর্তন সংরক্ষণ করা যায়নি' : 'Failed to save the change')
+			);
+		} finally {
+			savingFieldEdit = false;
+		}
+	}
+
 	async function saveCallVerification() {
 		try {
 			savingNotes = true;
@@ -434,11 +475,12 @@
 
 	function handleModalKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
-			if (!updatingStatus && !assigningRider && !updatingPayment) {
+			if (!updatingStatus && !assigningRider && !updatingPayment && !savingFieldEdit) {
 				showCancelModal = false;
 				showStatusModal = false;
 				showRiderModal = false;
 				showPaymentModal = false;
+				showFieldEditModal = false;
 			}
 		}
 	}
@@ -482,11 +524,11 @@
 		<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 			<!-- LEFT COLUMN (65%): Customer Info, Items, Billing, Security PINs, Timeline -->
 			<div class="lg:col-span-2 space-y-6">
-				<CustomerInfoCard {copyToClipboard} {order} />
+				<CustomerInfoCard {copyToClipboard} {order} onFieldEdit={requestFieldEdit} />
 
 				<OrderItemsCard {order} />
 
-				<BillingCard {isPaid} {isRefunded} {order} {togglePaymentStatus} {updatingPayment} />
+				<BillingCard {isPaid} {isRefunded} {order} {togglePaymentStatus} {updatingPayment} onFieldEdit={requestFieldEdit} />
 
 				<SecurityPinsCard {order} />
 
@@ -579,4 +621,14 @@
 	{updatingPayment}
 	onConfirm={confirmPaymentStatus}
 	onCancel={() => (showPaymentModal = false)}
+/>
+
+<ConfirmFieldEditModal
+	bind:show={showFieldEditModal}
+	label={pendingFieldEdit?.label || ''}
+	oldValue={pendingFieldEdit?.oldValue || ''}
+	newValue={pendingFieldEdit?.newValue || ''}
+	saving={savingFieldEdit}
+	onConfirm={confirmFieldEdit}
+	onCancel={() => { showFieldEditModal = false; pendingFieldEdit = null; }}
 />

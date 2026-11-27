@@ -240,6 +240,7 @@
 	let selectedRating = $state(5);
 	let submittingRating = $state(false);
 	let showHistory = $state(false);
+	let showLiveRouteMap = $state(false);
 
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -755,7 +756,7 @@
 				toast.error(t('please_enter_your_phone_number_to_book'));
 				return;
 			}
-			const parsed = normalizePhoneForCountry(guestPhone, country.code) || normalizePhone(guestPhone);
+			const parsed = normalizePhoneForCountry(guestPhone, country.code);
 			if (!parsed) {
 				toast.error(
 					country.isBd
@@ -933,6 +934,17 @@
 				</h2>
 			</div>
 			<div class="flex items-center gap-2">
+				{#if activeRide}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => (showLiveRouteMap = !showLiveRouteMap)}
+						class="rounded-xl text-xs font-bold cursor-pointer gap-1.5 {showLiveRouteMap ? 'border-[#00EB79] text-emerald-600 dark:text-[#00EB79] bg-emerald-500/10' : ''}"
+					>
+						<MapPin class="w-3.5 h-3.5" />
+						<span>{showLiveRouteMap ? (isBn ? 'ম্যাপ লুকান' : 'Hide Live Map') : (isBn ? 'লাইভ রুট ম্যাপ দেখুন' : 'View Live Route Map')}</span>
+					</Button>
+				{/if}
 				{#if auth.isLoggedIn}
 					<Button
 						variant="outline"
@@ -950,15 +962,34 @@
 		<RideRatingCard bind:completedToRate bind:selectedRating {submitRating} {submittingRating} />
 
 		<!-- Map + Booking Form / Live Tracker Grid -->
-		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-			<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} presets={locationPresets} {syncActiveRide} {useMyLocation} />
+		{#if activeRide}
+			{#if showLiveRouteMap}
+				<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+					<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} presets={locationPresets} {syncActiveRide} {useMyLocation} />
 
-			<!-- Right: Active Ride Tracker OR Booking Form -->
-			<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
-				<CardContent class="p-6 space-y-5">
-					{#if activeRide}
-						<ActiveRidePanel {activeRide} {cancelActiveRide} bind:cancelReason {cancelling} {copyPIN} {driverDistanceKm} {isBn} {paymentMethodLabel} bind:showCancelBox />
-					{:else}
+					<!-- Right: Active Ride Tracker -->
+					<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
+						<CardContent class="p-6 space-y-5">
+							<ActiveRidePanel {activeRide} {cancelActiveRide} bind:cancelReason {cancelling} {copyPIN} {driverDistanceKm} {isBn} {paymentMethodLabel} bind:showCancelBox />
+						</CardContent>
+					</Card>
+				</div>
+			{:else}
+				<div class="max-w-xl mx-auto w-full">
+					<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 shadow-sm">
+						<CardContent class="p-6 space-y-5">
+							<ActiveRidePanel {activeRide} {cancelActiveRide} bind:cancelReason {cancelling} {copyPIN} {driverDistanceKm} {isBn} {paymentMethodLabel} bind:showCancelBox />
+						</CardContent>
+					</Card>
+				</div>
+			{/if}
+		{:else}
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+				<RideMapCard {activeRide} {applyPreset} {dropoff} {handleMapClick} {isBn} {mapCenter} {markers} {pickup} bind:pinMode {polyline} presets={locationPresets} {syncActiveRide} {useMyLocation} />
+
+				<!-- Right: Booking Form -->
+				<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
+					<CardContent class="p-6 space-y-5">
 						<RideBookingForm
 							{booking}
 							{dropoff}
@@ -983,10 +1014,10 @@
 							{selectPickupSuggestion}
 							bind:vehicleType
 						/>
-					{/if}
-				</CardContent>
-			</Card>
-		</div>
+					</CardContent>
+				</Card>
+			</div>
+		{/if}
 
 		<RideHistoryCard bind:completedToRate {isBn} {paymentMethodLabel} {rideHistory} bind:showHistory {statusLabelBn} />
 	</section>

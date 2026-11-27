@@ -16,6 +16,8 @@ export interface UserProfile {
 	email: string;
 	avatar_url: string;
 	role: string;
+	available_roles?: string[];
+	pending_roles?: string[];
 	is_active: boolean;
 	is_verified: boolean;
 	is_vip: boolean;
@@ -43,6 +45,10 @@ export interface CustomerOrder {
 	delivery_notes?: string;
 	created_at: string;
 	items?: OrderItemDetail[];
+	merchant_id?: string;
+	driver_id?: string;
+	rating_customer?: number;
+	merchant?: { business_name?: string };
 }
 
 export type { RideTrip } from '../../rides/_lib/types';

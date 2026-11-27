@@ -5,6 +5,7 @@
   import { formatPrice, t } from "$lib/i18n/index.svelte.js";
   import { getPaymentMethodLabel } from "../_lib/order-format";
   import type { OrderDetail } from "../_lib/types";
+  import InlineEditField from "./InlineEditField.svelte";
 
   interface Props {
     isPaid: any;
@@ -12,6 +13,7 @@
     order: OrderDetail;
     togglePaymentStatus: (...args: any[]) => any;
     updatingPayment: boolean;
+    onFieldEdit: (field: string, label: string, oldValue: string, newValue: string) => void;
   }
 
   let {
@@ -20,6 +22,7 @@
     order,
     togglePaymentStatus,
     updatingPayment,
+    onFieldEdit,
   }: Props = $props();
 </script>
 
@@ -119,7 +122,14 @@
 							</div>
 							<div class="text-right">
 								<div class="text-2xl font-black text-[#5B4DFF]">
-									{formatPrice(order.grand_total)}
+									<InlineEditField
+										field="total_amount"
+										label={t('ord_detail_grand_total')}
+										value={(order.grand_total ?? 0).toFixed(2)}
+										displayValue={formatPrice(order.grand_total)}
+										type="number"
+										onEditRequest={onFieldEdit}
+									/>
 								</div>
 								<span
 									class="inline-block mt-0.5 text-xs font-bold {isPaid

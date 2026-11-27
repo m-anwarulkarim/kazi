@@ -31,6 +31,7 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.Put("/commission-rules/{id}", h.UpdateCommissionRule)
 		r.Delete("/commission-rules/{id}", h.DeleteCommissionRule)
 
+		h.RegisterAdminUserRoutes(r)
 		r.Get("/roles", h.GetAdminRoles)
 		r.Post("/roles", h.CreateAdminRole)
 		r.Put("/roles/{id}", h.UpdateAdminRole)
@@ -71,6 +72,9 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 
 		r.Get("/profitability", h.GetProfitability)
 		r.Get("/merchant-applications", h.GetMerchantApplications)
+		r.Patch("/merchant-applications/{id}", h.UpdateMerchantApplication)
+		r.Put("/merchant-applications/{id}", h.UpdateMerchantApplication)
+		r.Get("/merchant-applications/{id}/history", h.GetMerchantApplicationHistory)
 		r.Post("/merchant-applications/{id}/review", h.ReviewMerchantApplication)
 
 		// Meta Ads Manager (3-Level Facebook Model)
@@ -688,6 +692,44 @@ func (h *AdminHandler) GetMerchantApplications(w http.ResponseWriter, r *http.Re
 		return
 	}
 	response.Success(w, http.StatusOK, "Merchant applications retrieved", apps)
+}
+
+func (h *AdminHandler) UpdateMerchantApplication(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID", map[string]interface{}{"code": "invalid_id"})
+		return
+	}
+	adminID := middleware.GetUserID(r)
+	if adminID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required", map[string]interface{}{"code": "unauthorized"})
+		return
+	}
+	var req AdminUpdateMerchantAppRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
+		return
+	}
+	updated, err := h.service.UpdateMerchantApplication(r.Context(), id, adminID, &req)
+	if err != nil {
+		adminFail(w, "UpdateMerchantApplication", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant application updated", updated)
+}
+
+func (h *AdminHandler) GetMerchantApplicationHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID", map[string]interface{}{"code": "invalid_id"})
+		return
+	}
+	logs, err := h.service.GetMerchantApplicationHistory(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant application history retrieved", logs)
 }
 
 func (h *AdminHandler) ReviewMerchantApplication(w http.ResponseWriter, r *http.Request) {

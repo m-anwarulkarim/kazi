@@ -1,13 +1,23 @@
 import { api, ApiError, formatApiError } from '$lib/api';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
+import { cart } from '$lib/stores/cart.svelte';
+import { riderDuty } from '$lib/stores/rider-duty.svelte';
 import type { User } from '$lib/types';
 
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
 
-interface LoginResponse {
+export interface AuthResponse {
 	user: User;
 	access_token: string;
 	refresh_token?: string;
+	expires_in?: number;
+}
+
+type LoginResponse = AuthResponse;
+
+function normalizeRoleName(role: string): string {
+	const r = (role || '').trim().toLowerCase();
+	return r === 'rider' ? 'driver' : r;
 }
 
 interface OtpResponse {
@@ -42,8 +52,12 @@ class AuthStore {
 
 	constructor() {
 		if (typeof window !== 'undefined') {
-			const savedToken = localStorage.getItem('access_token');
-			const savedUser = localStorage.getItem('kazi_user');
+			// Check sessionStorage first (merchant/rider), then localStorage (customer/admin/super_admin)
+			const ssToken = sessionStorage.getItem('access_token');
+			const lsToken = localStorage.getItem('access_token');
+			const savedToken = ssToken || lsToken;
+			const storage = ssToken ? sessionStorage : localStorage;
+			const savedUser = storage.getItem('kazi_user');
 			if (savedToken) {
 				this.token = savedToken;
 				this.isLoggedIn = true;
@@ -51,7 +65,7 @@ class AuthStore {
 					try {
 						this.user = JSON.parse(savedUser);
 					} catch {
-						localStorage.removeItem('kazi_user');
+						storage.removeItem('kazi_user');
 					}
 				}
 			}
@@ -100,12 +114,140 @@ class AuthStore {
 		return this.isDriver;
 	}
 
+	get availableRoles(): string[] {
+		const list = this.user?.available_roles;
+		if (Array.isArray(list) && list.length > 0) {
+			return Array.from(new Set(list.map(normalizeRoleName)));
+		}
+		return this.user?.role ? [normalizeRoleName(this.user.role)] : [];
+	}
+
+	get pendingRoles(): string[] {
+		const list = this.user?.pending_roles;
+		if (Array.isArray(list) && list.length > 0) {
+			return Array.from(new Set(list.map(normalizeRoleName)));
+		}
+		return [];
+	}
+
+	private clearUserScopedState(nextUserId?: string) {
+		cart.clear();
+		riderDuty.reset();
+		if (typeof window !== 'undefined') {
+			window.dispatchEvent(
+				new CustomEvent('kazi:account-switched', { detail: { userId: nextUserId } })
+			);
+		}
+	}
+
+	/** Applies a newly switched or created linked-account session after wiping user-scoped state. */
+	applyAccountSession(data: AuthResponse) {
+		this.clearUserScopedState(data.user?.id);
+		this.setSession(data);
+	}
+
+	/** Syncs available/pending roles returned by `/auth/roles` into the cached user object. */
+	syncRolesMetadata(availableRoles?: string[], pendingRoles?: string[], currentRole?: string) {
+		if (!this.user) return;
+		const nextUser: User = {
+			...this.user,
+			...(currentRole ? { role: normalizeRoleName(currentRole) } : {}),
+			...(Array.isArray(availableRoles) ? { available_roles: availableRoles.map(normalizeRoleName) } : {}),
+			...(Array.isArray(pendingRoles) ? { pending_roles: pendingRoles.map(normalizeRoleName) } : {})
+		};
+		this.user = nextUser;
+		if (typeof window !== 'undefined') {
+			this.getStorage(nextUser.role).setItem('kazi_user', JSON.stringify(nextUser));
+			if (nextUser.role) {
+				const maxAge = this.cookieMaxAge(nextUser.role);
+				document.cookie = `kazi_role=${encodeURIComponent(nextUser.role)}; Path=/; SameSite=Lax;${maxAge}`;
+			}
+		}
+	}
+
+	async switchRole(role: string): Promise<AuthResult> {
+		this.loading = true;
+		try {
+			const normalized = normalizeRoleName(role);
+			const res = await api.post<AuthResponse>('/auth/roles/switch', { role: normalized });
+			if (res.success && res.data) {
+				if (normalized !== 'driver') {
+					riderDuty.reset();
+				}
+				this.setSession(res.data);
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('kazi:role-switched', {
+							detail: { role: res.data.user?.role ?? normalized }
+						})
+					);
+				}
+				return { success: true };
+			}
+			return {
+				success: false,
+				error: res.error || res.message || (i18n.isBangla ? 'রোল পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to switch role')
+			};
+		} catch (err) {
+			return authFailure(err, t('server_communication_error'));
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	async switchAccount(userId: string): Promise<AuthResult> {
+		this.loading = true;
+		try {
+			const res = await api.post<AuthResponse>('/auth/accounts/switch', { user_id: userId });
+			if (res.success && res.data) {
+				this.applyAccountSession(res.data);
+				return { success: true };
+			}
+			return {
+				success: false,
+				error: res.error || res.message || (i18n.isBangla ? 'অ্যাকাউন্ট পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to switch account')
+			};
+		} catch (err) {
+			return authFailure(err, t('server_communication_error'));
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	async registerAndLinkSub(payload: {
+		full_name: string;
+		phone: string;
+		country_code?: string;
+		password: string;
+		email?: string;
+		label?: string;
+		link_type?: string;
+	}): Promise<AuthResult> {
+		this.loading = true;
+		try {
+			const res = await api.post<AuthResponse>('/auth/accounts/register-sub', payload);
+			if (res.success && res.data) {
+				this.applyAccountSession(res.data);
+				return { success: true };
+			}
+			return {
+				success: false,
+				error: res.error || res.message || t('registration_failed')
+			};
+		} catch (err) {
+			return authFailure(err, t('server_communication_error'));
+		} finally {
+			this.loading = false;
+		}
+	}
+
 	setTokens(accessToken: string, refreshToken?: string) {
 		this.token = accessToken;
 		this.isLoggedIn = true;
 		if (typeof window !== 'undefined') {
-			localStorage.setItem('access_token', accessToken);
-			if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+			const storage = this.getStorage(this.user?.role);
+			storage.setItem('access_token', accessToken);
+			if (refreshToken) storage.setItem('refresh_token', refreshToken);
 		}
 	}
 
@@ -119,12 +261,24 @@ class AuthStore {
 		this.isLoggedIn = true;
 
 		if (typeof window !== 'undefined') {
-			localStorage.setItem('access_token', data.access_token);
-			if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
-			localStorage.setItem('kazi_user', JSON.stringify(data.user));
-			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax; Max-Age=604800`;
-			if (data.user?.role) {
-				document.cookie = `kazi_role=${encodeURIComponent(data.user.role)}; Path=/; SameSite=Lax; Max-Age=604800`;
+			const role = data.user?.role;
+			const storage = this.getStorage(role);
+			const otherStorage = storage === sessionStorage ? localStorage : sessionStorage;
+
+			// Clear auth data from the other storage to avoid stale sessions
+			otherStorage.removeItem('access_token');
+			otherStorage.removeItem('refresh_token');
+			otherStorage.removeItem('kazi_user');
+
+			storage.setItem('access_token', data.access_token);
+			if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token);
+			storage.setItem('kazi_user', JSON.stringify(data.user));
+
+			// Session-only roles (merchant/rider) get session cookies (no Max-Age)
+			const maxAge = this.cookieMaxAge(role);
+			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax;${maxAge}`;
+			if (role) {
+				document.cookie = `kazi_role=${encodeURIComponent(role)}; Path=/; SameSite=Lax;${maxAge}`;
 			}
 		}
 	}
@@ -236,7 +390,7 @@ class AuthStore {
 	async refreshProfile(): Promise<void> {
 		try {
 			if (typeof window !== 'undefined') {
-				const rt = localStorage.getItem('refresh_token');
+				const rt = sessionStorage.getItem('refresh_token') || localStorage.getItem('refresh_token');
 				if (rt) {
 					try {
 						const refreshRes = await api.post<LoginResponse>('/auth/refresh', { refresh_token: rt });
@@ -253,9 +407,10 @@ class AuthStore {
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
-					localStorage.setItem('kazi_user', JSON.stringify(res.data));
+					this.getStorage(res.data.role).setItem('kazi_user', JSON.stringify(res.data));
 					if (res.data.role) {
-						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax; Max-Age=604800`;
+						const maxAge = this.cookieMaxAge(res.data.role);
+						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax;${maxAge}`;
 					}
 				}
 			}
@@ -270,7 +425,7 @@ class AuthStore {
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
-					localStorage.setItem('kazi_user', JSON.stringify(res.data));
+					this.getStorage(res.data.role).setItem('kazi_user', JSON.stringify(res.data));
 				}
 				return { success: true };
 			}
@@ -285,10 +440,15 @@ class AuthStore {
 		this.user = null;
 		this.isLoggedIn = false;
 		this.stopOtpCountdown();
+		riderDuty.reset();
 		if (typeof window !== 'undefined') {
+			// Clear both storages
 			localStorage.removeItem('access_token');
 			localStorage.removeItem('refresh_token');
 			localStorage.removeItem('kazi_user');
+			sessionStorage.removeItem('access_token');
+			sessionStorage.removeItem('refresh_token');
+			sessionStorage.removeItem('kazi_user');
 			document.cookie = 'kazi_auth=; Path=/; Max-Age=0';
 			document.cookie = 'kazi_role=; Path=/; Max-Age=0';
 		}
@@ -296,6 +456,24 @@ class AuthStore {
 
 	hasRole(...roles: UserRole[]): boolean {
 		return this.user != null && roles.includes(this.user.role as UserRole);
+	}
+
+	hasApprovedRole(...roles: UserRole[]): boolean {
+		if (!this.user) return false;
+		const active = normalizeRoleName(this.user.role);
+		const avail = this.availableRoles;
+		if (active === 'super_admin' || avail.includes('super_admin')) {
+			return true;
+		}
+		return roles.some((role) => {
+			const target = normalizeRoleName(role);
+			return active === target || avail.includes(target);
+		});
+	}
+
+	hasPendingRole(role: UserRole | string): boolean {
+		const target = normalizeRoleName(role);
+		return this.pendingRoles.includes(target);
 	}
 
 	private startOtpCountdown(seconds: number) {
@@ -314,6 +492,26 @@ class AuthStore {
 		}
 		this.otpCountdown = 0;
 	}
+
+	/** Roles that must re-login when browser closes (session-only storage). */
+	private static SESSION_ONLY_ROLES: ReadonlySet<string> = new Set(['merchant', 'driver', 'rider']);
+
+	/** Returns true if this role should use sessionStorage instead of localStorage. */
+	private shouldUseSessionStorage(role?: string | null): boolean {
+		const r = normalizeRoleName(role || '');
+		return AuthStore.SESSION_ONLY_ROLES.has(r);
+	}
+
+	/** Returns the appropriate Storage for the given role. */
+	private getStorage(role?: string | null): Storage {
+		return this.shouldUseSessionStorage(role) ? sessionStorage : localStorage;
+	}
+
+	/** Cookie max-age: session-only roles get no Max-Age (session cookie). */
+	private cookieMaxAge(role?: string | null): string {
+		return this.shouldUseSessionStorage(role) ? '' : ' Max-Age=604800;';
+	}
+
 }
 
 export const auth = new AuthStore();

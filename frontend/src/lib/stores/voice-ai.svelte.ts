@@ -275,106 +275,53 @@ class VoiceAIStore {
 
 		if (this.isListening || this.isProcessing) return;
 
-		const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-		// Inside the Android APK there is no Web Speech API: use the native plugin instead.
-		if (!SpeechRecognitionAPI && (isSpeechSupported() || needsAppUpdateForSpeech())) {
-			this.transcript = '';
-			this.error = null;
-			this.isListening = true;
-			startSpeech({
-				lang: this.language === 'bn' ? 'bn-BD' : 'en-US',
-				onPartial: (text) => {
-					this.transcript = text;
-				},
-				onFinal: (text) => {
-					this.transcript = text;
-					this.sendMessage(text, true);
-				},
-				onError: (code, detail) => {
-					if (code === 'permission-denied') this.micPermission = 'denied';
-					if (code !== 'no-speech') this.error = speechErrorMessage(code, this.language === 'bn', detail);
-				},
-				onEnd: () => {
-					this.isListening = false;
-				}
-			}).then((session) => {
-				this.nativeSession = session;
-			});
-			return;
-		}
-		if (!SpeechRecognitionAPI) {
+		if (!isSpeechSupported() && !needsAppUpdateForSpeech()) {
 			this.error = this.language === 'bn'
 				? 'আপনার ব্রাউজার ভয়েস সাপোর্ট করে না'
 				: 'Your browser does not support voice input';
 			return;
 		}
 
-		this.recognition = new SpeechRecognitionAPI();
-		this.recognition.continuous = false;
-		this.recognition.interimResults = true;
-		this.recognition.lang = this.language === 'bn' ? 'bn-BD' : 'en-US';
-		this.recognition.maxAlternatives = 3;
 		this.transcript = '';
 		this.error = null;
+		this.isListening = true;
+		this.startVisualLevel();
 
-		this.recognition.onstart = () => {
-			this.isListening = true;
-		};
-
-		this.recognition.onresult = (event: any) => {
-			let interim = '';
-			let final = '';
-			for (let i = 0; i < event.results.length; i++) {
-				if (event.results[i].isFinal) {
-					final += event.results[i][0].transcript;
-				} else {
-					interim += event.results[i][0].transcript;
-				}
-			}
-			const detected = final || interim;
-			if (detected.trim()) {
-				// Voice activity detected from user -> immediately silence the AI
+		startSpeech({
+			lang: this.language === 'bn' ? 'bn-BD' : 'en-US',
+			onPartial: (text) => {
 				this.stopSpeaking();
+				this.transcript = text;
+			},
+			onFinal: (text) => {
+				this.transcript = text;
+				this.isListening = false;
+				this.stopVisualLevel();
+				if (text.trim()) {
+					this.sendMessage(text.trim(), true);
+				}
+			},
+			onError: (code, detail) => {
+				if (code === 'permission-denied') {
+					this.micPermission = 'denied';
+					try { localStorage.removeItem(MIC_GRANTED_KEY); } catch {}
+				}
+				if (code !== 'no-speech') {
+					this.error = speechErrorMessage(code, this.language === 'bn', detail);
+				}
+			},
+			onEnd: () => {
+				this.isListening = false;
+				this.nativeSession = null;
+				this.stopVisualLevel();
 			}
-			this.transcript = detected;
-		};
-
-		this.recognition.onend = () => {
-			this.isListening = false;
-			this.stopAudioLevelMonitor();
-			if (this.transcript.trim()) {
-				this.sendMessage(this.transcript.trim(), true);
+		}).then((session) => {
+			if (!this.isListening) {
+				session?.stop();
+				return;
 			}
-			// Do NOT automatically start background wake-word listening.
-			// Background listening holds the OS microphone open and causes Chrome to display
-			// a permanent recording icon in the address bar across all tabs/routes.
-		};
-
-		this.recognition.onerror = (event: any) => {
-			this.isListening = false;
-			this.stopAudioLevelMonitor();
-			const err = event?.error;
-			if (err === 'not-allowed') {
-				this.micPermission = 'denied';
-				localStorage.removeItem(MIC_GRANTED_KEY);
-				this.error = this.language === 'bn'
-					? 'মাইক্রোফোন পারমিশন দেওয়া হয়নি। ব্রাউজার সেটিংস থেকে মাইক্রোফোন অনুমতি দিন।'
-					: 'Microphone permission denied. Please allow microphone in browser settings.';
-			} else if (err !== 'no-speech' && err !== 'aborted') {
-				this.error = this.language === 'bn'
-					? 'ভয়েস ইনপুটে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
-					: 'Voice input error. Please try again.';
-			}
-		};
-
-		try {
-			this.recognition.start();
-			this.startAudioLevelMonitor();
-		} catch {
-			this.error = this.language === 'bn'
-				? 'মাইক্রোফোন অ্যাক্সেস করা যায়নি'
-				: 'Could not access microphone';
-		}
+			this.nativeSession = session;
+		});
 	}
 
 	stopListening() {
@@ -383,6 +330,31 @@ class VoiceAIStore {
 		this.nativeSession = null;
 		try { this.recognition?.stop(); } catch {}
 		this.stopAudioLevelMonitor();
+		this.stopVisualLevel();
+	}
+
+	private startVisualLevel() {
+		this.stopVisualLevel();
+		let tick = 0;
+		const loop = () => {
+			if (!this.isListening) {
+				this.audioLevel = 0;
+				return;
+			}
+			tick += 0.14;
+			const speechBoost = this.transcript.length > 0 ? 0.35 : 0.12;
+			this.audioLevel = Math.min(1, speechBoost + 0.35 * Math.abs(Math.sin(tick)) + 0.15 * Math.abs(Math.cos(tick * 1.7)));
+			this.levelRaf = requestAnimationFrame(loop);
+		};
+		loop();
+	}
+
+	private stopVisualLevel() {
+		if (this.levelRaf !== null) {
+			cancelAnimationFrame(this.levelRaf);
+			this.levelRaf = null;
+		}
+		this.audioLevel = 0;
 	}
 
 	/** Drives the orb's waveform animation with real mic volume while listening. */

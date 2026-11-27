@@ -72,6 +72,41 @@ func main() {
 
 	orderHandler := handlers.NewOrderEventHandler(db, producer, zapLog, nil)
 	orderHandler.SetNotifier(notifier)
+
+	// Wire offer-based dispatch: when an order is confirmed, compute ring time
+	// and trigger SmartDispatchWithOffer at the right moment.
+	dispatchSvc := logistics.NewLogisticsService(logistics.NewLogisticsRepository(db), db, rdb, producer)
+	dispatchSvc.SetPusher(pushSender)
+	orderHandler.OnConfirmedForDispatch = func(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) {
+		// Look up order prep time
+		var prepTime *int
+		_ = db.WithContext(ctx).Raw(`SELECT estimated_prep_time FROM orders WHERE id = ?`, orderID).Scan(&prepTime).Error
+		prepMinutes := 25
+		if prepTime != nil && *prepTime > 0 {
+			prepMinutes = *prepTime
+		}
+
+		timing, err := dispatchSvc.CalculateDispatchRingTime(ctx, time.Now().UTC(), prepMinutes, merchantLat, merchantLng)
+		if err != nil {
+			zapLog.Warn("dispatch ring time calculation failed", zap.Error(err), zap.String("order_id", orderID.String()))
+			return
+		}
+
+		if timing.ShouldDispatchNow {
+			// Dispatch immediately
+			if _, err := dispatchSvc.SmartDispatchWithOffer(ctx, orderID, merchantLat, merchantLng); err != nil {
+				zapLog.Warn("immediate dispatch failed", zap.Error(err), zap.String("order_id", orderID.String()))
+			}
+		} else {
+			// Schedule dispatch at ring time
+			go func(oID uuid.UUID, mLat, mLng float64, delay time.Duration) {
+				time.Sleep(delay)
+				if _, err := dispatchSvc.SmartDispatchWithOffer(context.Background(), oID, mLat, mLng); err != nil {
+					zapLog.Warn("delayed dispatch failed", zap.Error(err), zap.String("order_id", oID.String()))
+				}
+			}(orderID, merchantLat, merchantLng, time.Until(timing.DispatchAt))
+		}
+	}
 	paymentHandler := handlers.NewPaymentEventHandler(db, producer, zapLog)
 	paymentHandler.SetNotifier(notifier)
 	notifHandler := handlers.NewNotificationHandler(zapLog, nil)
@@ -105,7 +140,7 @@ func main() {
 	scheduledService := scheduled.NewScheduledOrderService(scheduledRepo, db)
 
 	notifRepo := notification.NewNotificationRepository(db)
-	notifSvc := notification.NewNotificationService(notifRepo, rdb)
+	notifSvc := notification.NewNotificationServiceWithPush(notifRepo, rdb, pushSender)
 	smartNotifEngine := smartnotif.NewEngine(db, rdb, notifSvc, zapLog)
 	if toneCompleter := llm.NewFromConfig(cfg.AnthropicAPIKey, cfg.AnthropicModel, cfg.GeminiAPIKey); toneCompleter != nil {
 		smartNotifEngine.SetToneAdapter(smartnotif.NewToneAdapter(db, toneCompleter, zapLog))
@@ -279,6 +314,20 @@ func main() {
 				if err := logisticsSvc.RunSurgeDetection(ctx); err != nil {
 					zapLog.Warn("zone surge detection failed", zap.Error(err))
 				}
+			}
+		}
+	}()
+
+	// Ride offer expiry sweep: cycles timed-out ride offers to the next driver every 15s
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				logisticsSvc.ProcessExpiredRideOffers(ctx)
 			}
 		}
 	}()

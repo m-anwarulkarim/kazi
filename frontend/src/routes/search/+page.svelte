@@ -25,9 +25,10 @@
     Sparkles,
     Loader2,
     Mic,
-    MicOff, Leaf, UtensilsCrossed, Wallet } from "lucide-svelte";
+    MicOff, Camera, Leaf, UtensilsCrossed, Wallet } from "lucide-svelte";
   import type { Merchant, Product } from "$lib/types";
   import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
+  import { resizeImageFile } from "$lib/utils/image-resize";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
 
   interface NLPIntent {
@@ -171,6 +172,11 @@
           searchError = t('could_not_reach_the_search_server_check_your_conne');
         }
       }
+      if (merchants.length === 0 && products.length > 0) {
+        activeTab = "products";
+      } else if (merchants.length > 0 && products.length === 0) {
+        activeTab = "merchants";
+      }
     } catch {
       searchError = t('search_failed_please_try_again');
       toast.error(searchError);
@@ -209,6 +215,76 @@
 
   let isListening = $state(false);
   let speechSession: SpeechSession | null = null;
+  let isImageSearching = $state(false);
+  let detectedFoods = $state<string[]>([]);
+  let imageFileInput: HTMLInputElement | null = $state(null);
+
+  async function handleImageUpload(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(t('please_upload_an_image_file_jpg_png_webp'));
+      return;
+    }
+
+    isImageSearching = true;
+    detectedFoods = [];
+    searchError = "";
+    try {
+      const resized = await resizeImageFile(file);
+      const formData = new FormData();
+      formData.append("image", resized);
+
+      const res = await fetch(
+        `/api/v1/restaurants/search/image?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+        { method: "POST", body: formData }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        toast.error(t('ai_image_analysis_is_temporarily_busy_please_try_a'));
+        return;
+      }
+
+      const result = data?.data;
+      const foods: string[] = result?.is_fallback ? [] : (result?.detected_foods ?? []);
+      detectedFoods = foods;
+      if (foods.length === 0) {
+        toast.error(t('ai_could_not_identify_the_food_try_a_clearer_photo'));
+        return;
+      }
+
+      const q = result?.query_used || foods[0];
+      query = q;
+      searched = true;
+      aiIntent = null;
+      aiExplanation = i18n.isBangla
+        ? `ছবি থেকে AI শনাক্ত করেছে: ${foods.slice(0, 4).join(", ")}`
+        : `AI detected from photo: ${foods.slice(0, 4).join(", ")}`;
+
+      const prodHits = Array.isArray(result?.products?.hits) ? result.products.hits : [];
+      const merchHits = Array.isArray(result?.merchants?.hits) ? result.merchants.hits : [];
+      products = prodHits as any;
+      merchants = merchHits as any;
+      if (prodHits.length > 0) {
+        activeTab = "products";
+      } else if (merchHits.length > 0) {
+        activeTab = "merchants";
+      } else {
+        await performSearch();
+      }
+
+      toast.success(
+        i18n.isBangla
+          ? `AI শনাক্ত করেছে: ${foods.slice(0, 3).join(", ")}`
+          : `AI detected: ${foods.slice(0, 3).join(", ")}`
+      );
+    } catch {
+      toast.error(t('ai_analysis_failed'));
+    } finally {
+      isImageSearching = false;
+      if (imageFileInput) imageFileInput.value = "";
+    }
+  }
 
   async function toggleVoice() {
     if (isListening) {
@@ -225,12 +301,20 @@
     toast.info(i18n.isBangla ? 'খাবার বা রেস্তোরাঁর নাম বলুন...' : 'Speak food or restaurant name...');
     speechSession = await startSpeech({
       lang: i18n.isBangla ? 'bn-BD' : 'en-US',
+      onStatus: (status) => {
+        if (status === 'transcribing') {
+          toast.info(i18n.isBangla ? 'ভয়েস টেক্সট প্রসেস হচ্ছে...' : 'Processing voice...');
+        }
+      },
       onPartial: (text) => {
         query = text;
       },
       onFinal: (text) => {
         isListening = false;
         query = text;
+        const url = new URL(window.location.href);
+        url.searchParams.set("q", text);
+        window.history.replaceState({}, "", url.toString());
         toast.success(i18n.isBangla ? `"${text}" খোঁজা হচ্ছে!` : `Searching "${text}"!`);
         performSearch();
       },
@@ -292,6 +376,13 @@
     </div>
 
     <!-- Search Bar -->
+    <input
+      bind:this={imageFileInput}
+      type="file"
+      accept="image/*"
+      class="hidden"
+      onchange={handleImageUpload}
+    />
     <form onsubmit={handleSubmit} class="flex items-center gap-3">
       <div class="relative flex-1">
         <Search
@@ -303,9 +394,9 @@
           placeholder={i18n.isBangla
             ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
             : "Biryani, burger, pizza, or healthy food..."}
-          class="w-full pl-10 pr-20 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
+          class="w-full pl-10 pr-28 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
         />
-        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {#if query}
             <button
               type="button"
@@ -313,6 +404,7 @@
                 query = "";
                 merchants = [];
                 products = [];
+                detectedFoods = [];
                 searched = false;
                 aiExplanation = "";
                 aiIntent = null;
@@ -337,6 +429,20 @@
               {/if}
             </button>
           {/if}
+          <button
+            type="button"
+            onclick={() => imageFileInput?.click()}
+            disabled={isImageSearching}
+            title={t('search_food_by_photo')}
+            aria-label="Image search"
+            class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isImageSearching ? 'bg-emerald-500/15 text-[#00EB79]' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
+          >
+            {#if isImageSearching}
+              <Loader2 class="w-4 h-4 animate-spin text-[#00EB79]" />
+            {:else}
+              <Camera class="w-4 h-4" />
+            {/if}
+          </button>
         </div>
       </div>
       <Button
@@ -381,11 +487,13 @@
       </button>
     </div>
 
-    {#if loading}
+    {#if loading || isImageSearching}
       <div class="py-20 text-center">
         <Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-3">
-          {i18n.isBangla ? "KAZI AI সার্চ বিশ্লেষণ করছে..." : "KAZI AI is analyzing your search..."}
+          {isImageSearching
+            ? t('ai_is_analyzing_the_image_detecting_dishes')
+            : (i18n.isBangla ? "KAZI AI সার্চ বিশ্লেষণ করছে..." : "KAZI AI is analyzing your search...")}
         </p>
       </div>
     {:else if searched && searchError}
@@ -393,6 +501,23 @@
         {searchError}
       </div>
     {:else if searched}
+      {#if detectedFoods.length > 0}
+        <div class="px-4 py-2.5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/50 flex items-center flex-wrap gap-2">
+          <Sparkles class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+          <span class="text-xs text-emerald-700 dark:text-[#00EB79] font-bold">{t('ai_detected')}</span>
+          <div class="flex flex-wrap gap-1.5">
+            {#each detectedFoods as food}
+              <button
+                type="button"
+                onclick={() => selectQuickSearch(food)}
+                class="text-xs px-3 py-1 rounded-full bg-white dark:bg-emerald-900/50 hover:bg-[#00EB79] text-emerald-700 dark:text-[#00EB79] hover:text-[#04110D] border border-emerald-200 dark:border-emerald-700/60 font-bold transition-colors cursor-pointer"
+              >
+                {food}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
       <!-- AI Intent Explanation Card -->
       {#if displayExplanation}
         <div

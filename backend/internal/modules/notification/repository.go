@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -100,10 +101,26 @@ func (r *notificationRepository) UpsertPreferences(ctx context.Context, pref *mo
 }
 
 func (r *notificationRepository) SavePushToken(ctx context.Context, token *models.PushToken) error {
+	if token.Token == "" {
+		return nil
+	}
+	var existing models.PushToken
+	err := r.db.WithContext(ctx).Where("token = ?", token.Token).First(&existing).Error
+	if err == nil {
+		return r.db.WithContext(ctx).Model(&existing).Updates(map[string]interface{}{
+			"user_id":    token.UserID,
+			"platform":   token.Platform,
+			"is_active":  true,
+			"updated_at": time.Now(),
+		}).Error
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
 	if token.ID == uuid.Nil {
 		token.ID = uuid.New()
 	}
-	return r.db.WithContext(ctx).Save(token).Error
+	return r.db.WithContext(ctx).Create(token).Error
 }
 
 func (r *notificationRepository) DeletePushToken(ctx context.Context, token string) error {

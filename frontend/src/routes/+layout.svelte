@@ -24,6 +24,7 @@
   import VoiceAssistant from "$lib/components/ai/voice-assistant.svelte";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
+  import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import { toast } from "svelte-sonner";
   import { api } from "$lib/api";
   import { i18n, setCurrency } from "$lib/i18n/index.svelte.js";
@@ -88,6 +89,7 @@
         path.startsWith("/rider");
 
       if (!loggedIn) {
+        pushInitDone = false;
         notifications.disconnectWS();
         if (!isPortal) {
           const isGuestTracking = path.startsWith("/orders/track");
@@ -104,10 +106,14 @@
           notifications.fetch();
         }
         if (!pushInitDone) {
-          pushInitDone = true;
-          setTimeout(() => {
-            initPushNotifications();
-          }, 2000);
+          const hasWebPerm = typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted";
+          const isNative = typeof window !== "undefined" && !!(window as any).Capacitor?.isNativePlatform?.();
+          if (hasWebPerm || isNative) {
+            pushInitDone = true;
+            setTimeout(() => {
+              initPushNotifications();
+            }, 1500);
+          }
         }
       }
     });
@@ -268,5 +274,11 @@
   <div class="print:hidden">
     <VoiceAssistant />
     <ChatWidget />
+    {#if auth.isLoggedIn}
+      <PushPermissionPrompt
+        role={i18n.isBangla ? "অর্ডার ও রাইড" : "Orders & Rides"}
+        storageKey="kazi_customer_push_dismissed"
+      />
+    {/if}
   </div>
 {/if}

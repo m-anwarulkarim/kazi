@@ -145,12 +145,22 @@ func (s *notificationService) SendNotification(ctx context.Context, req *CreateN
 				return
 			}
 			data := map[string]string{"type": req.Type}
+			if len(req.Data) > 0 {
+				var rawData map[string]interface{}
+				if json.Unmarshal(req.Data, &rawData) == nil {
+					for _, k := range []string{"link_url", "click_url", "order_id", "ride_id"} {
+						if sVal, ok := rawData[k].(string); ok && sVal != "" {
+							data[k] = sVal
+						}
+					}
+				}
+			}
 			_ = s.pusher.SendMulti(context.Background(), tokens, req.Title, req.Body, data)
 		}()
 	}
 
-	if deliver && s.hub != nil {
-		s.hub.SendNotifMessage(req.UserID, NotifWSMessage{
+	if deliver {
+		wsMsg := NotifWSMessage{
 			Type:      "notification",
 			ID:        n.ID.String(),
 			NotifType: req.Type,
@@ -158,7 +168,12 @@ func (s *notificationService) SendNotification(ctx context.Context, req *CreateN
 			Body:      req.Body,
 			Data:      json.RawMessage(n.Data),
 			Timestamp: time.Now().UTC().Unix(),
-		})
+		}
+		if s.hub != nil {
+			s.hub.SendNotifMessage(req.UserID, wsMsg)
+		} else if s.rdb != nil {
+			PublishRealtime(ctx, s.rdb, req.UserID, wsMsg)
+		}
 	}
 
 	return n, nil

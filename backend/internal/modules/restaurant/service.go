@@ -58,7 +58,8 @@ type RestaurantService interface {
 	GetMerchantsByCategory(ctx context.Context, categoryID uuid.UUID, limit, offset int) ([]models.Merchant, error)
 	SearchMerchants(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error)
 	SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error)
-	SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error)
+	SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string, coords ...float64) (*ImageSearchResponse, error)
+	TranscribeVoice(ctx context.Context, audioBase64, mimeType, lang, geminiKey string) (string, error)
 	GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error)
 	// ResolveMerchantAccess returns the store the user owns or is active staff of (nil if none).
 	ResolveMerchantAccess(ctx context.Context, userID uuid.UUID) (*MerchantAccess, error)
@@ -70,9 +71,11 @@ type RestaurantService interface {
 	// Onboarding
 	CheckMerchantAvailability(ctx context.Context, userID uuid.UUID, phone, tradeLicense, nid string) (*MerchantAvailabilityResponse, error)
 	SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error)
+	UpdateMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error)
 	UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error
 	SubmitMerchantOnboardingForReview(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
 	GetMyOnboardingStatus(ctx context.Context, userID uuid.UUID) (*models.MerchantOnboardingApplication, error)
+	GetMyOnboardingAuditLogs(ctx context.Context, userID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ReviewMerchantOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewMerchantOnboardingRequest) error
 	SetNotificationService(notifSvc notification.NotificationService)
 	SetStorageBaseURL(base string)
@@ -131,6 +134,8 @@ type RestaurantService interface {
 	// Store hours & settings
 	UpdateStoreHours(ctx context.Context, merchantID uuid.UUID, req *UpdateStoreHoursRequest) error
 	UpdateMerchantSettings(ctx context.Context, merchantID uuid.UUID, settings map[string]interface{}) error
+
+	GetDB() *gorm.DB
 }
 
 type restaurantService struct {
@@ -776,12 +781,20 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			CASE WHEN location IS NOT NULL THEN
 				ROUND((ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
 			ELSE 2.5 END AS distance_km
-		FROM merchants
-		WHERE status = 'active' AND deleted_at IS NULL
-			AND (business_name ILIKE ? OR REPLACE(business_name, '''', '') ILIKE ? OR description ILIKE ? OR full_address ILIKE ?)
+		FROM merchants m
+		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND (
+				m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?
+				OR m.description ILIKE ? OR m.full_address ILIKE ?
+				OR EXISTS (
+					SELECT 1 FROM products p
+					WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL
+						AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ?)
+				)
+			)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, q, qNoApos, q, q, limit, offset).Scan(&hits).Error; err != nil {
+	`, lng, lat, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
 		log.Printf("SearchMerchants query failed for %q: %v", query, err)
 	}
 
@@ -792,6 +805,22 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 	}, nil
 }
 
+type productSearchHit struct {
+	ID              uuid.UUID `json:"id" gorm:"column:id"`
+	MerchantID      uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
+	MerchantName    string    `json:"merchant_name" gorm:"column:merchant_name"`
+	MerchantAddress string    `json:"merchant_address,omitempty" gorm:"column:merchant_address"`
+	PrepTimeAvg     int       `json:"prep_time_avg" gorm:"column:prep_time_avg"`
+	DistanceKm      float64   `json:"distance_km" gorm:"column:distance_km"`
+	Name            string    `json:"name" gorm:"column:name"`
+	NameBn          string    `json:"name_bn,omitempty" gorm:"column:name_bn"`
+	Description     string    `json:"description,omitempty" gorm:"column:description"`
+	Price           int64     `json:"price" gorm:"column:price"`
+	CompareAtPrice  int64     `json:"compare_at_price,omitempty" gorm:"column:compare_at_price"`
+	ImageURL        string    `json:"image_url,omitempty" gorm:"column:image_url"`
+	IsAvailable     bool      `json:"is_available" gorm:"column:is_available"`
+}
+
 func (s *restaurantService) searchProductsTerm(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 20
@@ -800,22 +829,6 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
 		lat = coords[0]
 		lng = coords[1]
-	}
-
-	type productSearchHit struct {
-		ID              uuid.UUID `json:"id" gorm:"column:id"`
-		MerchantID      uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
-		MerchantName    string    `json:"merchant_name" gorm:"column:merchant_name"`
-		MerchantAddress string    `json:"merchant_address,omitempty" gorm:"column:merchant_address"`
-		PrepTimeAvg     int       `json:"prep_time_avg" gorm:"column:prep_time_avg"`
-		DistanceKm      float64   `json:"distance_km" gorm:"column:distance_km"`
-		Name            string    `json:"name" gorm:"column:name"`
-		NameBn          string    `json:"name_bn,omitempty" gorm:"column:name_bn"`
-		Description     string    `json:"description,omitempty" gorm:"column:description"`
-		Price           int64     `json:"price" gorm:"column:price"`
-		CompareAtPrice  int64     `json:"compare_at_price,omitempty" gorm:"column:compare_at_price"`
-		ImageURL        string    `json:"image_url,omitempty" gorm:"column:image_url"`
-		IsAvailable     bool      `json:"is_available" gorm:"column:is_available"`
 	}
 
 	var hits []productSearchHit
@@ -1165,8 +1178,8 @@ func generateSlug(name string) string {
 }
 
 // SearchByImage calls Gemini to identify food in an image,
-// then searches products and merchants with database fallback.
-func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string) (*ImageSearchResponse, error) {
+// then aggregates unique product & merchant matches across detected keywords.
+func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mimeType, geminiKey string, coords ...float64) (*ImageSearchResponse, error) {
 	var detectedFoods []string
 	var err error
 
@@ -1190,29 +1203,78 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 	}
 
 	bestQuery := ""
-	var bestProducts *search.SearchResult
-	var bestMerchants *search.SearchResult
+	var allProducts []productSearchHit
+	var allMerchants []NearbyMerchant
+	seenProd := make(map[uuid.UUID]bool)
+	seenMerch := make(map[uuid.UUID]bool)
 
-	// Iterate over detected food keywords to find the most accurate matches in database & Meilisearch
+	// Search across all detected keywords and aggregate unique product/merchant matches
 	for _, food := range detectedFoods {
 		food = strings.TrimSpace(food)
 		if food == "" {
 			continue
 		}
-		if bestProducts == nil || bestProducts.TotalHits == 0 {
-			if prods, pErr := s.SearchProducts(ctx, food, nil, 20, 0); pErr == nil && prods != nil && prods.TotalHits > 0 {
-				bestProducts = prods
-				if bestQuery == "" {
-					bestQuery = food
+		if len(allProducts) < 20 {
+			if prods, pErr := s.SearchProducts(ctx, food, nil, 10, 0, coords...); pErr == nil && prods != nil {
+				if hits, ok := prods.Hits.([]productSearchHit); ok && len(hits) > 0 {
+					if bestQuery == "" {
+						bestQuery = food
+					}
+					for _, h := range hits {
+						if !seenProd[h.ID] {
+							seenProd[h.ID] = true
+							allProducts = append(allProducts, h)
+							if len(allProducts) >= 20 {
+								break
+							}
+						}
+					}
 				}
 			}
 		}
-		if bestMerchants == nil || bestMerchants.TotalHits == 0 {
-			if merchs, mErr := s.SearchMerchants(ctx, food, 10, 0); mErr == nil && merchs != nil && merchs.TotalHits > 0 {
-				bestMerchants = merchs
-				if bestQuery == "" {
-					bestQuery = food
+		if len(allMerchants) < 10 {
+			if merchs, mErr := s.SearchMerchants(ctx, food, 6, 0, coords...); mErr == nil && merchs != nil {
+				if hits, ok := merchs.Hits.([]NearbyMerchant); ok && len(hits) > 0 {
+					if bestQuery == "" {
+						bestQuery = food
+					}
+					for _, m := range hits {
+						if !seenMerch[m.ID] {
+							seenMerch[m.ID] = true
+							allMerchants = append(allMerchants, m)
+							if len(allMerchants) >= 10 {
+								break
+							}
+						}
+					}
 				}
+			}
+		}
+	}
+
+	// If whole AI phrases had zero direct hits, retry with individual fallback words
+	if len(allProducts) == 0 {
+		for _, food := range detectedFoods {
+			for _, term := range searchFallbackTerms(food) {
+				if prods, pErr := s.SearchProducts(ctx, term, nil, 10, 0, coords...); pErr == nil && prods != nil {
+					if hits, ok := prods.Hits.([]productSearchHit); ok && len(hits) > 0 {
+						if bestQuery == "" {
+							bestQuery = term
+						}
+						for _, h := range hits {
+							if !seenProd[h.ID] {
+								seenProd[h.ID] = true
+								allProducts = append(allProducts, h)
+								if len(allProducts) >= 20 {
+									break
+								}
+							}
+						}
+					}
+				}
+			}
+			if len(allProducts) >= 20 {
+				break
 			}
 		}
 	}
@@ -1220,22 +1282,121 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 	if bestQuery == "" && len(detectedFoods) > 0 {
 		bestQuery = detectedFoods[0]
 	}
-	if bestProducts == nil && bestQuery != "" {
-		bestProducts, _ = s.SearchProducts(ctx, bestQuery, nil, 20, 0)
-	}
-	if bestMerchants == nil && bestQuery != "" {
-		bestMerchants, _ = s.SearchMerchants(ctx, bestQuery, 10, 0)
-	}
 
 	resp := &ImageSearchResponse{
 		DetectedFoods: detectedFoods,
 		QueryUsed:     bestQuery,
 		IsFallback:    isFallback,
-		Products:      bestProducts,
-		Merchants:     bestMerchants,
+		Products: &search.SearchResult{
+			Hits:      allProducts,
+			TotalHits: int64(len(allProducts)),
+			Query:     bestQuery,
+		},
+		Merchants: &search.SearchResult{
+			Hits:      allMerchants,
+			TotalHits: int64(len(allMerchants)),
+			Query:     bestQuery,
+		},
 	}
 
 	return resp, nil
+}
+
+// TranscribeVoice converts a spoken audio clip (Bangla or English) into clean search text via Gemini.
+func (s *restaurantService) TranscribeVoice(ctx context.Context, audioBase64, mimeType, lang, geminiKey string) (string, error) {
+	if geminiKey == "" {
+		return "", fmt.Errorf("GEMINI_API_KEY is not configured")
+	}
+	if strings.TrimSpace(audioBase64) == "" {
+		return "", fmt.Errorf("audio payload is empty")
+	}
+	if mimeType == "" {
+		mimeType = "audio/webm"
+	}
+
+	langHint := "Bengali or English"
+	if strings.HasPrefix(strings.ToLower(lang), "bn") {
+		langHint = "Bengali (Bangla script preferred)"
+	} else if strings.HasPrefix(strings.ToLower(lang), "en") {
+		langHint = "English (or Bengali food names)"
+	}
+
+	prompt := fmt.Sprintf(
+		"Transcribe the exact words spoken in this audio clip (likely a food, grocery, dish, or restaurant search in %s). "+
+			"Return ONLY the clean spoken search words (e.g. chicken biryani or কাচ্চি বিরিয়ানি) with no quotes, punctuation wrapper, markdown, or explanation. "+
+			"If only silence or unintelligible background noise is heard, return exact token: NONE",
+		langHint,
+	)
+
+	payload := geminiRequest{
+		Contents: []geminiContent{
+			{
+				Parts: []geminiPart{
+					{
+						InlineData: &geminiInline{
+							MimeType: mimeType,
+							Data:     audioBase64,
+						},
+					},
+					{
+						Text: prompt,
+					},
+				},
+			},
+		},
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+
+	models := []string{"gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.5-transcribe", "gemini-flash-latest"}
+	httpClient := &http.Client{Timeout: 15 * time.Second}
+	var lastErr error
+
+	for _, model := range models {
+		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, geminiKey)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/json")
+
+		res, err := httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if res.StatusCode != http.StatusOK {
+			rawBody, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			lastErr = fmt.Errorf("gemini API error (%s) %d: %s", model, res.StatusCode, string(rawBody))
+			continue
+		}
+
+		var apiResp geminiResponse
+		if err := json.NewDecoder(res.Body).Decode(&apiResp); err != nil {
+			res.Body.Close()
+			lastErr = err
+			continue
+		}
+		res.Body.Close()
+
+		var sb strings.Builder
+		if len(apiResp.Candidates) > 0 {
+			for _, p := range apiResp.Candidates[0].Content.Parts {
+				sb.WriteString(p.Text)
+			}
+		}
+		txt := cleanSearchQuery(sb.String())
+		if strings.EqualFold(txt, "NONE") || strings.Contains(strings.ToLower(txt), "no intelligible") {
+			txt = ""
+		}
+		return txt, nil
+	}
+
+	return "", lastErr
 }
 
 // geminiRequest mirrors the Gemini generateContent API request shape.
@@ -1279,7 +1440,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 						},
 					},
 					{
-						Text: `Identify all food items in this food photo. Return a JSON array of search keywords containing both Bengali and English food names (e.g., ["কাচ্চি", "kacchi", "biryani", "mutton"]). Maximum 5 keywords. Return ONLY the JSON array, no markdown fences or explanation.`,
+						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords mixing general dish category and specific names in both English and Bengali (e.g., ["kacchi", "কাচ্চি", "biryani", "বিরিয়ানি", "mutton"]). Return ONLY the JSON array, no markdown fences or explanation.`,
 					},
 				},
 			},
@@ -1291,18 +1452,12 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 		return nil, err
 	}
 
-	// gemini-2.0 / 1.5 models are retired; use the same current aliases as internal/ai.
-	// Lite first: it's the fastest model and good enough for a 5-keyword food
-	// list, so the common case returns in ~1-2s instead of waiting out a slower
-	// model's timeout first. The heavier models stay as accuracy fallbacks.
-	models := []string{"gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"}
+	// Use active fast Gemini aliases (gemini-2.5-flash is retired/404 for new keys).
+	models := []string{"gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"}
 	var lastErr error
 
-	// 25s per attempt meant a user could wait up to 75s (3 models x 25s) before
-	// seeing "could not identify" — tight enough to fail fast, long enough for
-	// a real response under normal load.
 	httpClient := &http.Client{
-		Timeout: 8 * time.Second,
+		Timeout: 15 * time.Second,
 	}
 
 	for _, model := range models {
@@ -1367,4 +1522,9 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 	}
 
 	return nil, lastErr
+}
+
+// GetDB returns the raw DB handle.
+func (s *restaurantService) GetDB() *gorm.DB {
+	return s.db
 }

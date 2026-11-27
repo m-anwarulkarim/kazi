@@ -103,7 +103,7 @@
 	<title>{t('kazi_merchant_partner_restaurant_kitchen_login')}</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#0d0914] text-white flex flex-col justify-between relative overflow-hidden select-none">
+<div data-keep-dark class="min-h-screen bg-[#0d0914] text-white flex flex-col justify-between relative overflow-hidden select-none">
 	<!-- Holographic Warm Glow Background -->
 	<div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-amber-500/15 blur-[130px] pointer-events-none"></div>
 	<div class="absolute top-1/3 -right-40 w-96 h-96 rounded-full bg-violet-600/20 blur-[140px] pointer-events-none"></div>

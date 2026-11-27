@@ -45,10 +45,16 @@
 
 	// Voice search state
 	let isListening = $state(false);
+	let isTranscribingVoice = $state(false);
+	let voiceAudioLevel = $state(0);
+	let micSilentWarning = $state(false);
 	let voiceSupported = $state(false);
 	let voiceLang = $state<'bn-BD' | 'en-US'>('en-US');
+	let voiceLangManual = false;
 	let micPermissionBlocked = $state(false);
 	let recognition: SpeechSession | null = null;
+	let silenceCheckTimer: ReturnType<typeof setTimeout> | null = null;
+	let maxObservedLevel = 0;
 
 	// Image search state
 	let isImageSearching = $state(false);
@@ -60,6 +66,7 @@
 	let apiMerchants = $state<ApiMerchantHit[]>([]);
 	let isApiSearching = $state(false);
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	let skipNextDebounce = false;
 
 	// Real "trending" data: most-ordered dishes and stores near the customer (no hardcoded lists).
 	let trendingDishes = $state<TrendingDish[]>([]);
@@ -142,6 +149,8 @@
 		voiceSupported = isSpeechSupported() || needsAppUpdateForSpeech();
 		// Listen in the language the app is shown in, so Bangla speech is not forced through English.
 		voiceLang = i18n.isBangla ? 'bn-BD' : 'en-US';
+		searchModal.registerImageTrigger(triggerImageUpload);
+		searchModal.registerVoiceTrigger(startVoice);
 	});
 
 	/** Speech results often end with "." or "।", which then matches nothing. */
@@ -150,7 +159,10 @@
 	}
 
 	onDestroy(() => {
-		recognition?.stop();
+		if (silenceCheckTimer) clearTimeout(silenceCheckTimer);
+		recognition?.stop(true);
+		searchModal.registerImageTrigger(null);
+		searchModal.registerVoiceTrigger(null);
 		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 	});
 
@@ -158,6 +170,11 @@
 	$effect(() => {
 		const q = searchQuery.trim();
 		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+
+		if (skipNextDebounce) {
+			skipNextDebounce = false;
+			return;
+		}
 
 		if (!q) {
 			apiProducts = [];
@@ -203,8 +220,15 @@
 		}
 	}
 
-	// ── Voice Search ──────────────────────────────────────────────────────────
+	$effect(() => {
+		if (!voiceLangManual) {
+			voiceLang = i18n.isBangla ? 'bn-BD' : 'en-US';
+		}
+	});
+
+	// Voice Search
 	function toggleVoiceLang() {
+		voiceLangManual = true;
 		voiceLang = voiceLang === 'bn-BD' ? 'en-US' : 'bn-BD';
 		if (isListening) {
 			stopVoice();
@@ -218,53 +242,114 @@
 			return;
 		}
 		micPermissionBlocked = false;
+		isTranscribingVoice = false;
+		voiceAudioLevel = 0;
+		micSilentWarning = false;
+		maxObservedLevel = 0;
+		if (silenceCheckTimer) {
+			clearTimeout(silenceCheckTimer);
+			silenceCheckTimer = null;
+		}
 
-		// Stop the background voice assistant so both do not fight over the microphone.
-		// abort()/stop() don't release the OS mic handle instantly, so starting a new
-		// recognition session right away can get zero audio and end in "no-speech" —
-		// the same race already worked around in toggleVoiceLang() above.
+		// Stop the background voice assistant ONLY if it is actively using the mic or speaker,
+		// otherwise start immediately to preserve the browser's synchronous user activation.
+		const assistantWasListening = voiceAI.isWakeListening || voiceAI.isListening;
 		try {
+			voiceAI.stopSpeaking();
 			voiceAI.stopWakeWordListening();
 			voiceAI.stopListening();
 		} catch {}
-		recognition?.stop();
-		await new Promise((resolve) => setTimeout(resolve, 250));
+		recognition?.stop(true);
+		if (assistantWasListening) {
+			await new Promise((resolve) => setTimeout(resolve, 250));
+		}
 
 		isListening = true;
+		silenceCheckTimer = setTimeout(() => {
+			if (isListening && !isTranscribingVoice && maxObservedLevel < 0.08 && !searchQuery.trim()) {
+				micSilentWarning = true;
+			}
+		}, 2800);
+
 		recognition = await startSpeech({
 			lang: voiceLang,
+			onStatus: (status) => {
+				isTranscribingVoice = status === 'transcribing';
+				if (isTranscribingVoice) {
+					micSilentWarning = false;
+					if (silenceCheckTimer) {
+						clearTimeout(silenceCheckTimer);
+						silenceCheckTimer = null;
+					}
+				}
+			},
+			onAudioLevel: (level) => {
+				voiceAudioLevel = level;
+				if (level > maxObservedLevel) maxObservedLevel = level;
+				if (level >= 0.08) {
+					micSilentWarning = false;
+				}
+			},
 			onPartial: (text) => {
+				micSilentWarning = false;
 				searchQuery = text;
+				searchModal.searchQuery = text;
 			},
 			onFinal: (spokenText) => {
+				if (silenceCheckTimer) {
+					clearTimeout(silenceCheckTimer);
+					silenceCheckTimer = null;
+				}
 				isListening = false;
-				// Assigning searchQuery re-runs the debounced $effect above (line ~159), which
-				// schedules runApiSearch itself — calling it again here would fire a duplicate,
-				// identical search request for every finalized voice query.
+				isTranscribingVoice = false;
+				voiceAudioLevel = 0;
+				micSilentWarning = false;
+				if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+				skipNextDebounce = true;
 				searchQuery = spokenText;
 				searchModal.searchQuery = spokenText;
 				if (onSelectKeyword) onSelectKeyword(spokenText);
+				runApiSearch(spokenText);
 				toast.success(
 					i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`
 				);
 			},
 			onError: (code, detail) => {
+				if (silenceCheckTimer) {
+					clearTimeout(silenceCheckTimer);
+					silenceCheckTimer = null;
+				}
 				isListening = false;
+				isTranscribingVoice = false;
+				voiceAudioLevel = 0;
+				micSilentWarning = false;
 				if (code === 'permission-denied') micPermissionBlocked = true;
 				const msg = speechErrorMessage(code, i18n.isBangla, detail);
 				if (code === 'no-speech') toast.info(msg);
 				else toast.error(msg, { duration: 6000 });
 			},
 			onEnd: () => {
+				if (silenceCheckTimer) {
+					clearTimeout(silenceCheckTimer);
+					silenceCheckTimer = null;
+				}
 				isListening = false;
+				isTranscribingVoice = false;
+				voiceAudioLevel = 0;
+				micSilentWarning = false;
 				recognition = null;
 			}
 		});
 	}
 
 	function stopVoice() {
-		recognition?.stop();
-		isListening = false;
+		if (isTranscribingVoice) {
+			recognition?.stop(true);
+			isListening = false;
+			isTranscribingVoice = false;
+			return;
+		}
+		recognition?.stop(false);
 	}
 
 	// ── Image Search ──────────────────────────────────────────────────────────
@@ -290,10 +375,13 @@
 			const formData = new FormData();
 			formData.append('image', resized);
 
-			const res = await fetch('/api/v1/restaurants/search/image', {
-				method: 'POST',
-				body: formData
-			});
+			const res = await fetch(
+				`/api/v1/restaurants/search/image?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+				{
+					method: 'POST',
+					body: formData
+				}
+			);
 
 			let data: any = null;
 			try {
@@ -318,18 +406,21 @@
 
 			if (detectedFoods.length > 0) {
 				const queryToUse = result?.query_used || detectedFoods[0];
+				const prodHits = Array.isArray(result?.products?.hits) ? result.products.hits : [];
+				const merchHits = Array.isArray(result?.merchants?.hits) ? result.merchants.hits : [];
+
+				if (prodHits.length > 0 || merchHits.length > 0) {
+					// Preserve aggregated multi-keyword hits without immediately overwriting them via debounce
+					skipNextDebounce = true;
+					apiProducts = prodHits;
+					apiMerchants = merchHits;
+				}
 				searchQuery = queryToUse;
 				searchModal.searchQuery = queryToUse;
 				if (onSelectKeyword) onSelectKeyword(queryToUse);
-
-				if (Array.isArray(result?.products?.hits) && result.products.hits.length > 0) {
-					apiProducts = result.products.hits;
-				} else {
-					runApiSearch(queryToUse);
-				}
-
-				if (Array.isArray(result?.merchants?.hits) && result.merchants.hits.length > 0) {
-					apiMerchants = result.merchants.hits;
+				if (prodHits.length === 0 && merchHits.length === 0) {
+					apiProducts = [];
+					apiMerchants = [];
 				}
 
 				toast.success(
@@ -342,7 +433,7 @@
 				toast.error(imageSearchError);
 			}
 		} catch {
-			imageSearchError = t('pm_test_fail');
+			imageSearchError = t('ai_analysis_failed');
 			toast.error(imageSearchError);
 		} finally {
 			isImageSearching = false;
@@ -353,7 +444,11 @@
 	// ── Shared helpers & Navigation ──────────────────────────────────────────
 	function handleClose() {
 		isOpen = false;
-		recognition?.stop();
+		if (silenceCheckTimer) {
+			clearTimeout(silenceCheckTimer);
+			silenceCheckTimer = null;
+		}
+		recognition?.stop(true);
 	}
 
 	function handleBrandClick(m: PopularMerchant) {
@@ -467,7 +562,26 @@
 		class="public-main fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white dark:bg-[#081C15] rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-white/15 ring-1 ring-slate-900/10 dark:ring-[#00EB79]/10"
 	>
 		<SearchHeader bind:detectedFoods {handleClose} {handleSearchSubmit} bind:inputEl {isApiSearching} {isImageSearching} {isListening} {restaurants} bind:searchQuery {startVoice} {stopVoice} {triggerImageUpload} {voiceSupported} />
-		<SearchStatusBanners {detectedFoods} {dishes} {isImageSearching} {isListening} bind:micPermissionBlocked {startVoice} {stopVoice} {toggleVoiceLang} {voiceLang} />
+		<SearchStatusBanners
+			{detectedFoods}
+			{dishes}
+			{isImageSearching}
+			{isListening}
+			{isTranscribingVoice}
+			{voiceAudioLevel}
+			{micSilentWarning}
+			{searchQuery}
+			bind:micPermissionBlocked
+			{startVoice}
+			{stopVoice}
+			{toggleVoiceLang}
+			onSelectDetectedFood={(food) => {
+				searchQuery = food;
+				searchModal.searchQuery = food;
+				runApiSearch(food);
+			}}
+			{voiceLang}
+		/>
 
 		<!-- ── BODY ── -->
 		<div class="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">

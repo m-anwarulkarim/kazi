@@ -13,6 +13,8 @@ import (
 type NearbyDriver struct {
 	models.Driver
 	DistanceKm float64 `json:"distance_km"`
+	Lat        float64 `json:"lat,omitempty"`
+	Lng        float64 `json:"lng,omitempty"`
 }
 
 type LogisticsRepository interface {
@@ -138,13 +140,19 @@ func (r *logisticsRepository) FindDriverByUserID(ctx context.Context, userID uui
 	return &driver, err
 }
 
+// UpdateDriverLocation records a GPS ping and — since the rider app pings on
+// its own heartbeat while it's open — implicitly brings an "offline" driver
+// back "online" on the first ping of a session. A driver already "busy" or
+// "suspended" is left untouched; AutoOfflineStaleDrivers is the inverse edge
+// (no ping for staleAfter ⇒ back to "offline").
 func (r *logisticsRepository) UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error {
 	return r.db.WithContext(ctx).Exec(`
 		UPDATE drivers
 		SET current_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
 		    last_location_update = now(),
-		    updated_at = now()
-		WHERE id = ?`, lng, lat, driverID).Error
+		    updated_at = now(),
+		    status = CASE WHEN status = ? THEN ? ELSE status END
+		WHERE id = ?`, lng, lat, models.DriverStatusOffline, models.DriverStatusOnline, driverID).Error
 }
 
 func (r *logisticsRepository) AutoOfflineStaleDrivers(ctx context.Context, staleAfter time.Duration) ([]uuid.UUID, error) {
@@ -217,6 +225,17 @@ func (r *logisticsRepository) FindAvailableDriversNear(ctx context.Context, lat,
 	err := r.db.WithContext(ctx).
 		Raw(query, lng, lat, lng, lat, radiusKm*1000, limit).
 		Scan(&results).Error
+	if err == nil {
+		for i := range results {
+			if results[i].CurrentLocation != nil {
+				results[i].Lat = results[i].CurrentLocation.Lat
+				results[i].Lng = results[i].CurrentLocation.Lng
+			} else if results[i].BaseLat != nil && results[i].BaseLng != nil {
+				results[i].Lat = *results[i].BaseLat
+				results[i].Lng = *results[i].BaseLng
+			}
+		}
+	}
 	return results, err
 }
 

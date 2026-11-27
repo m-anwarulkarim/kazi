@@ -9,10 +9,15 @@
     dishes: DishItem[];
     isImageSearching: boolean;
     isListening: boolean;
+    isTranscribingVoice?: boolean;
+    voiceAudioLevel?: number;
+    micSilentWarning?: boolean;
+    searchQuery?: string;
     micPermissionBlocked: boolean;
     startVoice: (...args: any[]) => any;
     stopVoice: (...args: any[]) => any;
     toggleVoiceLang: (...args: any[]) => any;
+    onSelectDetectedFood?: (food: string) => void;
     voiceLang: 'bn-BD' | 'en-US';
   }
 
@@ -21,56 +26,90 @@
     dishes,
     isImageSearching,
     isListening,
+    isTranscribingVoice = false,
+    voiceAudioLevel = 0,
+    micSilentWarning = false,
+    searchQuery = '',
     micPermissionBlocked = $bindable(),
     startVoice,
     stopVoice,
     toggleVoiceLang,
+    onSelectDetectedFood,
     voiceLang,
   }: Props = $props();
 </script>
 
 		<!-- ── Image searching indicator ── -->
 		{#if isImageSearching}
-			<div class="px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 flex items-center gap-2 shrink-0">
-				<Loader class="w-4 h-4 text-[#00EB79] dark:text-violet-400 animate-spin shrink-0" />
-				<span class="text-xs text-[#00EB79] dark:text-violet-300 font-bold">
+			<div class="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center gap-2 shrink-0">
+				<Loader class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] animate-spin shrink-0" />
+				<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-bold">
 					{t('ai_is_analyzing_the_image_detecting_dishes')}
 				</span>
 			</div>
 		{/if}
 
-		<!-- ── AI-detected foods label ── -->
+		<!-- ── AI-detected foods label (clickable keywords) ── -->
 		{#if detectedFoods.length > 0}
-			<div class="px-4 py-2 bg-violet-50 border-b border-violet-100 flex items-center gap-2 shrink-0">
-				<Sparkles class="w-3.5 h-3.5 text-[#00EB79] shrink-0" />
-				<span class="text-xs text-[#00EB79] font-semibold">{t('ai_detected')}</span>
-				<div class="flex flex-wrap gap-1">
+			<div class="px-4 py-2 bg-emerald-50/90 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center flex-wrap gap-2 shrink-0">
+				<Sparkles class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+				<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-semibold">{t('ai_detected')}</span>
+				<div class="flex flex-wrap gap-1.5">
 					{#each detectedFoods as food}
-						<span class="text-[11px] bg-[#00EB79]/10 text-[#00EB79] font-bold px-2 py-0.5 rounded-full">
+						<button
+							type="button"
+							onclick={() => onSelectDetectedFood?.(food)}
+							class="text-[11px] bg-white dark:bg-emerald-900/50 hover:bg-[#00EB79] text-emerald-700 dark:text-[#00EB79] hover:text-[#04110D] border border-emerald-200 dark:border-emerald-700/60 font-bold px-2.5 py-0.5 rounded-full transition-colors cursor-pointer"
+						>
 							{food}
-						</span>
+						</button>
 					{/each}
 				</div>
 			</div>
 		{/if}
 
-		<!-- ── Voice listening indicator ── -->
-		{#if isListening}
+		<!-- ── Voice listening / transcribing indicator ── -->
+		{#if isListening || isTranscribingVoice}
 			<div class="px-4 py-2.5 bg-red-50 dark:bg-red-950/40 border-b border-red-100 dark:border-red-900/50 flex items-center justify-between gap-2 shrink-0">
-				<div class="flex items-center gap-2">
-					<div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></div>
-					<span class="text-xs text-red-600 dark:text-red-400 font-bold">
-						{voiceLang === 'bn-BD' ? 'শুনছি... বাংলায় বলুন' : 'Listening... Speak in English'}
-					</span>
+				<div class="flex items-center gap-2 min-w-0">
+					{#if isTranscribingVoice}
+						<Loader class="w-4 h-4 text-red-600 dark:text-red-400 animate-spin shrink-0" />
+						<span class="text-xs text-red-600 dark:text-red-400 font-bold truncate">
+							{t('processing_your_voice')}
+						</span>
+					{:else}
+						<div class="flex items-end gap-0.5 h-4 shrink-0" aria-hidden="true">
+							{#each [0.45, 0.85, 1, 0.7, 0.5] as weight}
+								<span
+									class="w-0.5 rounded-full bg-red-500 dark:bg-red-400 transition-all duration-100"
+									style="height: {Math.max(25, Math.min(100, Math.round(25 + voiceAudioLevel * weight * 75)))}%"
+								></span>
+							{/each}
+						</div>
+						<div class="min-w-0">
+							<span class="block text-xs text-red-600 dark:text-red-400 font-bold truncate">
+								{#if searchQuery.trim()}
+									“{searchQuery}”
+								{:else}
+									{voiceLang === 'bn-BD' ? t('listening_bangla_or_english') : t('listening_speak_now')}
+								{/if}
+							</span>
+							{#if micSilentWarning}
+								<span class="block text-[10px] text-amber-700 dark:text-amber-300 font-medium truncate">
+									{t('no_mic_sound_detected_check_microphone')}
+								</span>
+							{/if}
+						</div>
+					{/if}
 				</div>
 				<div class="flex items-center gap-1.5">
 					<button
 						type="button"
 						onclick={toggleVoiceLang}
-						class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
+						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[11px] font-bold border border-red-200 dark:border-red-800 text-slate-700 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer shadow-2xs"
 						title={t('click_to_switch_language')}
 					>
-						<Languages class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />{voiceLang === 'bn-BD' ? 'বাংলা' : 'English'}
+						<Languages class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />{voiceLang === 'bn-BD' ? 'BN' : 'EN'}
 					</button>
 					<button
 						type="button"
@@ -93,13 +132,9 @@
 							{t('microphone_permission_required')}
 						</p>
 						<ol class="list-decimal list-inside text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
-							{#if i18n.isBangla}
-								<li>অ্যাড্রেস বারের শুরুতে থাকা <b>(i)</b> বা তালার আইকন থেকে <b>Microphone: Allow</b> করুন</li>
-								<li>অথবা নিচের বাটনে ক্লিক করে ব্রাউজারকে সরাসরি অনুমতি দিন</li>
-							{:else}
-								<li>Click the <b>(i)</b> or lock icon in the address bar and set <b>Microphone: Allow</b></li>
-								<li>Or click the button below to grant permission directly</li>
-							{/if}
+							<li>{@html t('click_lock_icon_and_set_microphone_allow')}</li>
+							<li>{t('or_click_the_button_below_to_grant_permission')}</li>
+							<li class="text-[10px] italic text-amber-700 dark:text-amber-400 mt-1">{t('note_close_other_mic_apps_like_voip_zoom_meet')}</li>
 						</ol>
 						<button
 							type="button"

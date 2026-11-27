@@ -102,6 +102,21 @@ func TestNormalizeBDMobile(t *testing.T) {
 	}
 }
 
+func TestNormalizePhoneForCountry_UK_US(t *testing.T) {
+	for _, in := range []string{"07873754167", "+447873754167", "7873754167", "+4407873754167"} {
+		got, err := NormalizePhoneForCountry(in, "GB")
+		if err != nil || got != "07873754167" {
+			t.Errorf("NormalizePhoneForCountry(%q, GB) = %q, %v", in, got, err)
+		}
+	}
+	if _, err := NormalizePhoneForCountry("+7873754167", "GB"); errCode(err) != "invalid_phone" {
+		t.Errorf("+7873754167 must fail GB validation, got %v", err)
+	}
+	if got, err := NormalizePhoneForCountry("+12025550123", "US"); err != nil || got != "2025550123" {
+		t.Errorf("NormalizePhoneForCountry US failed: %q, %v", got, err)
+	}
+}
+
 func TestValidateDocType(t *testing.T) {
 	for _, ok := range []string{"nid_front", "NID_BACK", "license", "vehicle_photo", "selfie"} {
 		if _, err := validateDocType(ok); err != nil {
@@ -315,48 +330,89 @@ func TestRiderSubmitForReviewIntegration(t *testing.T) {
 	}
 }
 
-// One account has one role: a merchant cannot also become a rider with the same login.
-func TestRiderRoleConflictIntegration(t *testing.T) {
+// Multi-role support: a merchant account can also apply and be approved as a rider on the same login.
+func TestRiderMultiRoleApprovalIntegration(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	svc := NewLogisticsService(NewLogisticsRepository(db), db, nil, nil)
+	svc.SetStorageBaseURL(testStorageBase)
 	suffix := uuid.New().String()[:8]
-	owner := createTestUser(t, db, "merchant", digitsPhone(), "role_conf_m_"+suffix+"@test.local")
-	admin := createTestUser(t, db, "admin", numericPhone("+8801733", suffix[:6]), "role_conf_a_"+suffix+"@test.local")
+	owner := createTestUser(t, db, "merchant", digitsPhone(), "multi_role_m_"+suffix+"@test.local")
+	admin := createTestUser(t, db, "admin", numericPhone("+8801733", suffix[:6]), "multi_role_a_"+suffix+"@test.local")
 	t.Cleanup(func() {
+		if db.Migrator().HasTable("user_active_roles") {
+			db.Exec("DELETE FROM user_active_roles WHERE user_id = ? OR approved_by = ?", owner.ID, admin.ID)
+		}
+		db.Exec("DELETE FROM notifications WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM drivers WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM driver_onboarding_applications WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM users WHERE id IN (?, ?)", owner.ID, admin.ID)
 	})
 
-	// Applying is refused up front, with a clear code.
-	if _, err := svc.SubmitOnboarding(ctx, owner.ID, &SubmitOnboardingRequest{VehicleType: "bicycle"}); errCode(err) != "role_conflict" {
-		t.Fatalf("a merchant account applying as rider: want role_conflict, got %v", err)
+	vn := "DHAKA-" + strings.ToUpper(suffix)
+	nid := "29" + fmt.Sprintf("%08d", time.Now().UnixNano()%100000000)
+	app, err := svc.SubmitOnboarding(ctx, owner.ID, &SubmitOnboardingRequest{
+		VehicleType:   "motorcycle",
+		VehicleNumber: vn,
+		LicenseNumber: "LIC-" + suffix,
+		NIDNumber:     nid,
+	})
+	if err != nil {
+		t.Fatalf("a merchant account applying as rider should succeed, got %v", err)
 	}
 
-	// An application that slipped in earlier must not be approvable into a dead account.
-	doc := "https://files.example.test/media/onboarding/x.jpg"
-	vt, vn, nid := "motorcycle", "DHAKA-"+suffix, "29"+fmt.Sprintf("%08d", time.Now().UnixNano()%100000000)
-	app := &models.DriverOnboardingApplication{
-		ID: uuid.New(), UserID: owner.ID, FullName: owner.FullName, Phone: owner.Phone,
-		VehicleType: &vt, VehicleNumber: &vn, NIDNumber: &nid, Status: models.OnboardingUnderReview,
-		NIDFrontURL: &doc, NIDBackURL: &doc, LicenseURL: &doc, VehiclePhotoURL: &doc, SelfieURL: &doc,
+	for _, doc := range []string{"nid_front", "nid_back", "license", "vehicle_photo", "selfie"} {
+		if _, err := svc.UploadOnboardingDoc(ctx, owner.ID, &UploadOnboardingDocRequest{
+			DocType: doc,
+			FileURL: testStorageBase + "/onboarding/" + doc + ".jpg",
+		}); err != nil {
+			t.Fatalf("upload %s: %v", doc, err)
+		}
 	}
-	if err := db.Create(app).Error; err != nil {
-		t.Fatalf("create application: %v", err)
+	if _, err := svc.SubmitOnboardingForReview(ctx, owner.ID); err != nil {
+		t.Fatalf("submit for review failed: %v", err)
 	}
-	err := svc.ReviewOnboarding(ctx, admin.ID, &ReviewOnboardingRequest{ApplicationID: app.ID.String(), Action: "approve"})
-	if errCode(err) != "role_conflict" {
-		t.Fatalf("approving into a merchant account: want role_conflict, got %v", err)
+
+	if err := svc.ReviewOnboarding(ctx, admin.ID, &ReviewOnboardingRequest{
+		ApplicationID: app.ID.String(),
+		Action:        "approve",
+	}); err != nil {
+		t.Fatalf("approving rider onboarding for merchant account failed: %v", err)
 	}
-	var drivers int64
-	db.Raw("SELECT COUNT(*) FROM drivers WHERE user_id = ?", owner.ID).Scan(&drivers)
-	if drivers != 0 {
-		t.Fatalf("the refused approval must not leave a driver row behind, found %d", drivers)
+
+	var driver models.Driver
+	if err := db.First(&driver, "user_id = ?", owner.ID).Error; err != nil {
+		t.Fatalf("expected driver row created for merchant user: %v", err)
 	}
+	if !driver.IsVerified {
+		t.Fatalf("expected approved driver to be verified")
+	}
+
 	var role string
-	db.Raw("SELECT role FROM users WHERE id = ?", owner.ID).Scan(&role)
+	if err := db.Raw("SELECT role FROM users WHERE id = ?", owner.ID).Scan(&role).Error; err != nil {
+		t.Fatalf("query user role: %v", err)
+	}
 	if role != "merchant" {
-		t.Fatalf("the account must keep its role, got %q", role)
+		t.Fatalf("account must keep its active session role 'merchant' until switched, got %q", role)
+	}
+
+	if db.Migrator().HasTable("user_active_roles") {
+		var activeRoles []string
+		if err := db.Raw("SELECT role FROM user_active_roles WHERE user_id = ? AND is_active = true", owner.ID).Scan(&activeRoles).Error; err != nil {
+			t.Fatalf("query user_active_roles: %v", err)
+		}
+		roleSet := make(map[string]bool, len(activeRoles))
+		for _, r := range activeRoles {
+			roleSet[r] = true
+		}
+		for _, want := range []string{"merchant", "customer", "driver"} {
+			if !roleSet[want] {
+				t.Fatalf("expected active role %q in user_active_roles, got %v", want, activeRoles)
+			}
+		}
+	}
+
+	if _, err := svc.SubmitOnboarding(ctx, owner.ID, &SubmitOnboardingRequest{VehicleType: "bicycle"}); errCode(err) != "application_approved" {
+		t.Fatalf("re-applying after approval: want application_approved, got %v", err)
 	}
 }

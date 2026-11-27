@@ -29,7 +29,21 @@ type BookCourierRequest struct {
 
 type VerifyHandoverRequest struct {
 	OrderID uuid.UUID `json:"order_id" validate:"required"`
-	PIN     string    `json:"pin" validate:"required,len=4"`
+	PIN     string    `json:"pin" validate:"required,min=4,max=6"`
+}
+
+type ArrivedAtRestaurantRequest struct {
+	Latitude  *float64 `json:"latitude,omitempty"`
+	Longitude *float64 `json:"longitude,omitempty"`
+}
+
+type ArrivedAtRestaurantResponse struct {
+	Arrived         bool   `json:"arrived"`
+	ArrivedAt       string `json:"arrived_at"`
+	DistanceMeters  int    `json:"distance_meters"`
+	OrderStatus     string `json:"order_status"`
+	PrepTimeMinutes int    `json:"prep_time_minutes"`
+	FoodReady       bool   `json:"food_ready"`
 }
 
 type VerifyDeliveryRequest struct {

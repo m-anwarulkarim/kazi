@@ -5,6 +5,8 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import AdminSidebarNav from './admin-sidebar-nav.svelte';
+	import RoleSwitcher from '$lib/components/auth/RoleSwitcher.svelte';
+	import AccountSwitcher from '$lib/components/auth/AccountSwitcher.svelte';
 	import type { AdminNavItem, AdminSubNavItem } from './admin-nav';
 
 	interface Props {
@@ -97,6 +99,13 @@
 		onRequestExpand={() => !sidebarOpen && onToggleSidebar?.()}
 	/>
 
+	<!-- Role & Account Switchers -->
+	{#if sidebarOpen}
+		<div class="px-3.5 pt-2.5 pb-2 border-t border-slate-100 space-y-2 shrink-0">
+			<RoleSwitcher dropUp />
+			<AccountSwitcher dropUp />
+		</div>
+	{/if}
 	<!-- Bottom Website View & Logout -->
 	{#if sidebarOpen}
 		<div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">

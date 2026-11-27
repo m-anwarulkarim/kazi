@@ -1,14 +1,17 @@
 package order
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 func TestMerchantCannotSkipToDelivered(t *testing.T) {
@@ -51,6 +54,37 @@ func TestRiderCannotBypassPinOrOtp(t *testing.T) {
 	}
 	if err := validateStatusTransition(actorDriver, StatusPickedUp, StatusOnTheWay, true); err != nil {
 		t.Fatalf("picked_up -> on_the_way should be allowed: %v", err)
+	}
+}
+
+func TestToOrderResponseMapsArrivalAndETARange(t *testing.T) {
+	eta := 22
+	meta, _ := json.Marshal(OrderMetadata{
+		HandoverPIN:           "482913",
+		DeliveryOTP:           "7294",
+		ArrivedAtRestaurantAt: "2026-11-27T12:00:00Z",
+	})
+	o := &models.Order{
+		ID:                    uuid.New(),
+		UserID:                uuid.New(),
+		MerchantID:            uuid.New(),
+		OrderNumber:           "ORD-1234",
+		Status:                StatusPickedUp,
+		OrderType:             OrderTypeDelivery,
+		DropoffMode:           DropoffLeaveAtDoor,
+		EstimatedDeliveryTime: &eta,
+		Metadata:              models.JSON(meta),
+		CreatedAt:             time.Now().UTC(),
+	}
+	resp := ToOrderResponse(o)
+	if resp.ArrivedAtRestaurantAt == nil || *resp.ArrivedAtRestaurantAt != "2026-11-27T12:00:00Z" {
+		t.Fatalf("expected ArrivedAtRestaurantAt mapped, got %v", resp.ArrivedAtRestaurantAt)
+	}
+	if resp.EstimatedDeliveryMin == nil || *resp.EstimatedDeliveryMin != 20 || resp.EstimatedDeliveryMax == nil || *resp.EstimatedDeliveryMax != 27 {
+		t.Fatalf("expected ETA range 20-27, got min=%v max=%v", resp.EstimatedDeliveryMin, resp.EstimatedDeliveryMax)
+	}
+	if resp.DropoffMode != DropoffLeaveAtDoor {
+		t.Fatalf("expected dropoff_mode leave_at_door, got %s", resp.DropoffMode)
 	}
 }
 

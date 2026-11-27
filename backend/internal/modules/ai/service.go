@@ -598,6 +598,20 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 
 	var rows []result
 
+	// Read admin-configured delivery radius (default 15 km)
+	var radiusKm float64 = 15.0
+	{
+		var raw string
+		if err := s.db.WithContext(ctx).Raw(
+			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+		).Scan(&raw).Error; err == nil && raw != "" {
+			var v float64
+			if json.Unmarshal([]byte(raw), &v) == nil && v > 0 {
+				radiusKm = v
+			}
+		}
+	}
+
 	query := `
 		SELECT m.id, m.business_name as name, COALESCE(m.rating_avg, 0) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
 			CASE WHEN m.location IS NOT NULL THEN
@@ -611,11 +625,12 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			GROUP BY o.merchant_id
 		) uo ON uo.merchant_id = m.id
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
 		ORDER BY m.rating_avg DESC NULLS LAST, m.rating_count DESC NULLS LAST
 		LIMIT ?
 	`
 
-	if err := s.db.WithContext(ctx).Raw(query, lng, lat, userID, limit*3).Scan(&rows).Error; err != nil {
+	if err := s.db.WithContext(ctx).Raw(query, lng, lat, userID, lng, lat, radiusKm, limit*3).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("recommendation query: %w", err)
 	}
 

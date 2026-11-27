@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -102,5 +103,32 @@ func TestBuildFCMV1RequestHighPriorityLoud(t *testing.T) {
 	if len(marshalled) == 0 {
 		t.Fatal("empty marshalled output")
 	}
+}
+
+func TestFCMLiveAuthReachability(t *testing.T) {
+	if os.Getenv("KAZI_LIVE_FCM_TEST") != "1" {
+		t.Skip("set KAZI_LIVE_FCM_TEST=1 to probe Google FCM HTTP v1 auth live")
+	}
+	data, err := os.ReadFile("../../serviceAccountKey.json")
+	if err != nil {
+		t.Skip("credential file not found")
+	}
+	sender, err := NewFCMSender(context.Background(), "kazi-superapp", data)
+	if err != nil {
+		t.Fatalf("NewFCMSender failed: %v", err)
+	}
+	err = sender.Send(context.Background(), "invalid_probe_token_12345", "Probe", "Auth Check", map[string]string{"type": "test"})
+	if err == nil {
+		return
+	}
+	msg := err.Error()
+	// 400 INVALID_ARGUMENT proves OAuth2 token minting + FCM API authorization succeeded (only token is synthetic).
+	if strings.Contains(msg, "401") || strings.Contains(msg, "403") || strings.Contains(msg, "PERMISSION_DENIED") || strings.Contains(msg, "UNAUTHENTICATED") {
+		t.Fatalf("FCM v1 authentication/permission failed: %v", err)
+	}
+	if !strings.Contains(msg, "INVALID_ARGUMENT") && !strings.Contains(msg, "fcm returned 400") {
+		t.Fatalf("unexpected FCM v1 response: %v", err)
+	}
+	t.Logf("FCM v1 live OAuth2 + endpoint verified (%s)", msg)
 }
 

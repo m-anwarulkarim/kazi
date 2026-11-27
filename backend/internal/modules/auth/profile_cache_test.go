@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"gorm.io/gorm"
 )
 
 type memProfileCache struct {
@@ -31,6 +32,7 @@ func (r *countingRepo) FindByID(_ context.Context, _ uuid.UUID) (*models.User, e
 	return &u, nil
 }
 func (r *countingRepo) Update(_ context.Context, u *models.User) error { r.user = u; return nil }
+func (r *countingRepo) DB() *gorm.DB                                     { return nil }
 
 func TestGetProfileCachesAndUpdateInvalidates(t *testing.T) {
 	id := uuid.New()

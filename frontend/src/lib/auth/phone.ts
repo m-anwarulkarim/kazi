@@ -11,7 +11,9 @@ export function toAsciiDigits(value: string): string {
  */
 export function normalizeBdPhone(raw: string): string | null {
 	let s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
+	const hadPlus = s.startsWith('+');
 	s = s.replace(/^\+/, '');
+	if (hadPlus && !s.startsWith('880') && !s.startsWith('00880')) return null;
 	if (s.startsWith('00880')) s = s.slice(4);
 	else if (s.startsWith('8801')) s = s.slice(2);
 	if (s.length === 10 && s.startsWith('1')) s = '0' + s;
@@ -19,16 +21,19 @@ export function normalizeBdPhone(raw: string): string | null {
 }
 
 /**
- * Turns what a person types (`07123456789`, `+447123456789`, `447123456789`) into the
- * 11-digit local UK form `07XXXXXXXXX`, or returns null when it is not a UK mobile number.
+ * Turns what a person types (`07123456789`, `7123456789`, `+447123456789`, `447123456789`,
+ * `+4407123456789`) into the 11-digit local UK form `07XXXXXXXXX`, or returns null when invalid.
  */
 export function normalizeUkPhone(raw: string): string | null {
 	let s = raw.trim().replace(/[\s\-().]/g, '');
+	const hadPlus = s.startsWith('+');
 	s = s.replace(/^\+/, '');
-	if (s.startsWith('44')) s = '0' + s.slice(2);
+	if (hadPlus && !s.startsWith('44') && !s.startsWith('0044')) return null;
+	if (s.startsWith('0044')) s = s.slice(4);
+	else if (s.startsWith('44')) s = s.slice(2);
+	if (s.length === 10 && s.startsWith('7')) s = '0' + s;
 	return /^07\d{9}$/.test(s) ? s : null;
 }
-
 
 /**
  * Turns what a person types (`(202) 555-0123`, `+12025550123`, `12025550123`, `2025550123`) into the
@@ -37,15 +42,17 @@ export function normalizeUkPhone(raw: string): string | null {
  */
 export function normalizeUsPhone(raw: string): string | null {
 	let s = raw.trim().replace(/[\s\-().]/g, '');
+	const hadPlus = s.startsWith('+');
 	s = s.replace(/^\+/, '');
+	if (hadPlus && !s.startsWith('1')) return null;
 	if (s.length === 11 && s.startsWith('1')) s = s.slice(1);
 	return /^[2-9]\d{2}[2-9]\d{6}$/.test(s) ? s : null;
 }
 
 /**
- * Country-aware entry point: dispatches to the right validator for `countryCode`
- * (ISO 3166-1 alpha-2). Existing call sites keep using normalizeBdPhone/normalizePhone
- * directly and are unaffected; this is for new country-aware signup flows.
+ * Country-aware entry point: validates against the selected market (`BD`, `GB`, `US`)
+ * and returns canonical E.164 (`+880...`, `+447...`, `+1...`) or local BD form.
+ * Never falls back to blind `+` prefixing when the selected country rejects the input.
  */
 export function normalizePhoneForCountry(raw: string, countryCode: string): string | null {
 	switch (countryCode.toUpperCase()) {
@@ -57,22 +64,24 @@ export function normalizePhoneForCountry(raw: string, countryCode: string): stri
 			const us = normalizeUsPhone(raw);
 			return us ? `+1${us}` : null;
 		}
-		case 'BD': return normalizeBdPhone(raw);
-		default: return normalizePhone(raw);
+		case 'BD':
+			return normalizeBdPhone(raw);
+		default:
+			return normalizePhone(raw);
 	}
 }
 
 /**
- * Normalizes any phone number:
+ * Normalizes any phone number when no market country filter applies:
  * 1) If it matches Bangladeshi mobile format, returns 01XXXXXXXXX.
- * 2) If it is an international number (e.g. +1, +44, +971, +966, +91), returns +XXXXXXXXXXXX.
+ * 2) If it is an explicit international E.164 number (+...), returns +XXXXXXXXXXXX.
  */
 export function normalizePhone(raw: string): string | null {
 	const bd = normalizeBdPhone(raw);
 	if (bd) return bd;
-	let s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
-	if (/^\+?[1-9]\d{7,14}$/.test(s)) {
-		return s.startsWith('+') ? s : '+' + s;
+	const s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
+	if (/^\+[1-9]\d{7,14}$/.test(s)) {
+		return s;
 	}
 	return null;
 }

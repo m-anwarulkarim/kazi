@@ -4,10 +4,26 @@ export interface User {
 	phone: string;
 	email?: string;
 	role: string;
+	available_roles?: string[];
+	pending_roles?: string[];
+	country_code?: string;
+	currency?: string;
 	avatar_url?: string;
 	language?: string;
 	is_verified: boolean;
 	created_at: string;
+}
+
+export interface LinkedAccountInfo {
+	id: string;
+	user_id: string;
+	full_name: string;
+	phone: string;
+	role: string;
+	avatar_url?: string;
+	label?: string;
+	link_type: string;
+	is_active: boolean;
 }
 
 export interface UserAddress {

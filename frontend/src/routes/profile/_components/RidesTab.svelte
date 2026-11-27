@@ -26,7 +26,9 @@
   let filterStatus = $state<'all' | 'completed' | 'cancelled' | 'active'>('all');
   let ratingModalTrip = $state<RideTrip | null>(null);
   let selectedRating = $state(5);
+  let ratingComment = $state('');
   let isRatingSubmitting = $state(false);
+  let showRatingThanks = $state(false);
 
   let filteredRides = $derived.by(() => {
     if (filterStatus === 'all') return rides;
@@ -89,12 +91,14 @@
     try {
       isRatingSubmitting = true;
       const res = await api.post(`/logistics/rides/${ratingModalTrip.id}/rate`, {
-        rating: selectedRating
+        rating: selectedRating,
+        comment: ratingComment.trim() || undefined
       });
       if (res.success) {
-        toast.success(t('rating_submitted_successfully'));
         if (onRefreshRides) await onRefreshRides();
         ratingModalTrip = null;
+        ratingComment = '';
+        showRatingThanks = true;
       } else {
         toast.error(res.message || (t('failed_to_submit_rating')));
       }
@@ -376,11 +380,21 @@
         {/each}
       </div>
 
+      <div>
+        <textarea
+          bind:value={ratingComment}
+          maxlength={500}
+          rows={3}
+          placeholder={isBn ? 'আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)...' : 'Write about your experience (optional)...'}
+          class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
+        ></textarea>
+      </div>
+
       <div class="flex items-center gap-2 pt-2">
         <Button
           variant="outline"
           class="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200"
-          onclick={() => ratingModalTrip = null}
+          onclick={() => { ratingModalTrip = null; ratingComment = ''; }}
           disabled={isRatingSubmitting}
         >
           {t('cancel')}
@@ -393,6 +407,29 @@
           {isRatingSubmitting ? (t('submitting')) : (t('submit'))}
         </Button>
       </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Thank-you confirmation popup (replaces a silent toast-only submit) -->
+{#if showRatingThanks}
+  <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-xs w-full border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-3">
+      <div class="w-12 h-12 rounded-full bg-[#00EB79]/15 text-[#00EB79] flex items-center justify-center mx-auto">
+        <Star class="w-6 h-6 fill-current" />
+      </div>
+      <h3 class="text-sm font-black text-slate-900 dark:text-white">
+        {isBn ? 'ধন্যবাদ!' : 'Thank you!'}
+      </h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        {isBn ? 'আপনার রেটিং সফলভাবে জমা হয়েছে।' : 'Your rating has been submitted successfully.'}
+      </p>
+      <Button
+        class="w-full rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"
+        onclick={() => (showRatingThanks = false)}
+      >
+        {t('ok')}
+      </Button>
     </div>
   </div>
 {/if}

@@ -69,7 +69,7 @@ export default defineConfig({
 			// its own port (no forwarded headers) makes it compute the wrong origin and 403 every
 			// multipart/form POST — e.g. image search. Real auth/CSRF is enforced backend-side.
 			csrf: {
-				trustedOrigins: ['http://localhost:3000']
+				trustedOrigins: ['*']
 			}
 		})
 	]

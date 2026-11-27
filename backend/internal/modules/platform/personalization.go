@@ -64,6 +64,23 @@ var eventWeights = map[string]float64{
 	"order":           8.0,
 }
 
+// deliveryRadiusKm reads the admin-configured max delivery radius from
+// system_settings (key: delivery-charge.max_delivery_radius_km).  Falls back
+// to 15 km when not set.
+func (h *Handler) deliveryRadiusKm(ctx context.Context) float64 {
+	var raw string
+	if err := h.db.WithContext(ctx).Raw(
+		"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+	).Scan(&raw).Error; err != nil || raw == "" {
+		return 15.0
+	}
+	var v float64
+	if err := json.Unmarshal([]byte(raw), &v); err != nil || v <= 0 {
+		return 15.0
+	}
+	return v
+}
+
 func inferCuisineTags(texts ...string) []string {
 	joined := strings.ToLower(strings.Join(texts, " "))
 	if strings.TrimSpace(joined) == "" {
@@ -175,7 +192,8 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 	if limit <= 0 || limit > 48 {
 		limit = 24
 	}
-	cacheKey := fmt.Sprintf("food:featured_dishes:%.2f:%.2f:%d", lat, lng, limit)
+	radiusKm := h.deliveryRadiusKm(r.Context())
+	cacheKey := fmt.Sprintf("food:featured_dishes:%.2f:%.2f:%d:%.0f", lat, lng, limit, radiusKm)
 	if h.rdb != nil {
 		if raw, err := h.rdb.Get(r.Context(), cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			var cached []map[string]interface{}
@@ -220,9 +238,10 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
 			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
+			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
 		ORDER BY m.rating_avg DESC NULLS LAST, distance_km ASC
 		LIMIT ?
-	`, lng, lat, limit).Scan(&rows)
+	`, lng, lat, lng, lat, radiusKm, limit).Scan(&rows)
 
 	out := make([]map[string]interface{}, 0, len(rows))
 	for _, d := range rows {

@@ -1,0 +1,132 @@
+/**
+ * KAZI AI Assistant, Support, Notifications, Reviews & Legal — English (Source of Truth)
+ * Organized by UI route/feature section with comments for maintainability.
+ */
+const aiSupport = {
+
+	// ---------------------------------------------------------------------------
+	// KAZI AI Assistant & Chat
+	// ---------------------------------------------------------------------------
+	p4_30d_spent: "30d Spent",
+	p4_add_to_cart: "Add to Cart",
+	p4_add_whole_bundle_to_cart: "Add Whole Bundle to Cart",
+	p4_ai_coach_recommendation: "AI Coach Recommendation",
+	p4_ai_custom_bundle_generated: "AI Custom Bundle generated!",
+	p4_ai_generative_custom_bundle_builder: "AI Generative Custom Bundle Builder",
+	p4_ai_photo_to_order_gemini_vision: "AI Photo-to-Order (Gemini Vision)",
+	p4_ai_photo_to_order_kazi: "AI Photo-to-Order | KAZI",
+	p4_ai_spending_coach_last_30_days: "AI Spending Coach (Last 30 Days)",
+	p4_all_items_from_p0_added_to: "All items from \"{p0}\" added to cart!",
+	p4_allergen: "Allergen:",
+	p4_allergen_blocked_hint: "These dishes contain allergens of the people eating. Ask me for safe alternatives.",
+	p4_allergen_blocked_title: "Allergen safety block",
+	p4_allergen_guard_blocked_p0_contains_p1: "Allergen Guard Blocked: {p0} contains {p1}",
+	p4_analyzing_dish_with_vision_ai: "Analyzing Dish with Vision AI...",
+	p4_blocked_by_guard: "Blocked by Guard",
+	p4_building: "Building...",
+	p4_change_photo: "Change Photo",
+	p4_del_fees: "Del. Fees",
+	p4_detect_dish_find_matches: "Detect Dish & Find Matches",
+	p4_failed_to_analyze_image: "Failed to analyze image",
+	p4_failed_to_generate_bundle: "Failed to generate bundle",
+	p4_failed_to_process_image: "Failed to process image",
+	p4_generate_bundle: "Generate Bundle",
+	p4_loading_ai_spending_coach: "Loading AI Spending Coach...",
+	p4_max_budget_bdt: "Max Budget (BDT)",
+	p4_minimum_budget_is_100: "Minimum budget is ৳100",
+	p4_monthly_budget_target_updated: "Monthly budget target updated!",
+	p4_monthly_budget_usage: "Monthly Budget Usage",
+	p4_occasion_theme: "Occasion / Theme",
+	p4_optional_dish_hint: "Optional dish hint...",
+	p4_optional_hint_e_g_kacchi_burger: "Optional Hint (e.g. Kacchi, Burger, Milk)",
+	p4_orders: "Orders",
+	p4_p0_added_to_cart: "{p0} added to cart",
+	p4_photo_analyzed_successfully: "Photo analyzed successfully!",
+	p4_please_select_an_image_file: "Please select an image file",
+	p4_please_sign_in_to_use_ai: "Please sign in to use AI Photo-to-Order",
+	p4_please_upload_or_capture_a_photo: "Please upload or capture a photo first",
+	p4_safe_for_your_profile: "Safe for your profile",
+	p4_save: "Save",
+	p4_saved: "Saved",
+	p4_set_monthly_budget_goal: "Set Monthly Budget Goal",
+	p4_set_your_monthly_delivery_target_so: "Set your monthly delivery target so AI Coach alerts you before overspending.",
+	p4_show_safe_alternatives: "Show safe alternatives",
+	p4_snap_or_upload_any_dish_or: "Snap or upload any dish or grocery item — Gemini Vision finds exact store matches with Allergen Guard.",
+	p4_spend_by_vertical: "Spend by Vertical",
+	p4_upload_a_food_or_grocery_photo: "Upload a food or grocery photo on the left and we will match live store inventory with instant Allergen AI Guard checks.",
+	p4_upload_dish_photo_or_open_camera: "Upload Dish Photo or Open Camera",
+	p4_view_subscription_boxes: "View Subscription Boxes →",
+	p4_visual_menu_grocery_recognition: "Visual Menu & Grocery Recognition",
+
+	// ---------------------------------------------------------------------------
+	// Customer Support & Refund Help
+	// ---------------------------------------------------------------------------
+	admin_note_174: "Admin Note:",
+	back_to_support_center: "Back to Support Center",
+	claimed_175: "Claimed",
+	credited_to_wallet: "Credited to Wallet",
+	describe_the_reason_for_your_refund_request: "Describe the reason for your refund request...",
+	enter_order_id: "Enter Order ID",
+	failed_to_submit_refund_claim: "Failed to submit refund claim",
+	my_refund_claims: "My Refund Claims",
+	no_refund_claims: "No Refund Claims",
+	order_id_172: "Order ID *",
+	order_id_amount_and_reason_are_required: "Order ID, amount, and reason are required",
+	original_payment_method: "Original Payment Method",
+	p4_toast_12c1b678: "বিষয় কমপক্ষে ৫ অক্ষর হতে হবে",
+	p4_toast_2926a9a1: "বিষয় ও বিবরণ আবশ্যক",
+	p4_toast_7ed7e461: "সাপোর্ট টিকেট সফলভাবে তৈরি হয়েছে!",
+	p4_toast_a35cb81a: "বিবরণ কমপক্ষে ১০ অক্ষর হতে হবে",
+	p4_toast_a9cf4292: "সাপোর্ট টিকেট ফর্মে নিয়ে আসা হয়েছে। অনুগ্রহ করে বিবরণ দিন।",
+	p4_toast_ef0a2538: "টিকেট লোড করতে সমস্যা হয়েছে",
+	refund_claim_submitted_successfully: "Refund claim submitted successfully!",
+	refund_destination: "Refund Destination",
+	submit_and_track_refund_requests_for_your_orders: "Submit and track refund requests for your orders",
+	submit_new_refund_claim: "Submit New Refund Claim",
+	submit_refund_claim: "Submit Refund Claim",
+	you_have_not_submitted_any_refund_claims_yet: "You have not submitted any refund claims yet.",
+
+	// ---------------------------------------------------------------------------
+	// Notifications & Alerts
+	// ---------------------------------------------------------------------------
+	click_the_site_infolock_icon_in_your_address_bar_a: "Click the site info/lock icon in your address bar and set Notifications to Allow.",
+	device_push_notifications_are_now_active: "Device push notifications are now active!",
+	enable: "Enable",
+	enable_browser_push_notifications: "Enable Browser Push Notifications",
+	explore: "Explore →",
+	failed_to_send_test_push: "Failed to send test push",
+	get_instant_realtime_alerts_for_orders_and_exclusi: "Get instant real-time alerts for orders and exclusive promos",
+	notifications_are_blocked_in_browser_click_the_loc: "⚠️ Notifications are blocked in browser! Click the lock/settings icon next to address bar and Allow notifications.",
+	notifications_blocked_click_the_locksettings_icon: "⚠️ Notifications blocked! Click the lock/settings icon in address bar to Allow.",
+	notifications_blocked_in_browser: "Notifications Blocked in Browser",
+	notifications_kazi_superapp: "Notifications | KAZI SuperApp",
+	order_updates_exclusive_offers_and_alerts_will_app: "Order updates, exclusive offers, and alerts will appear here",
+	please_click_allow_on_the_browser_notification_pro: "⚠️ Please click \"Allow\" on the browser notification prompt.",
+	push_notifications_enabled: "🎉 Push notifications enabled!",
+	recheck: "Re-check",
+	sign_in_to_view_notifications: "Sign in to view notifications",
+	test_push: "Test Push",
+	test_push_sent_check_your_device_notification: "🎉 Test push sent (check your device notification)!",
+
+	// ---------------------------------------------------------------------------
+	// Reviews & Ratings
+	// ---------------------------------------------------------------------------
+	add_photos_up_to_3: "Add photos (up to 3)",
+	all_delivered_orders_reviewed: "All delivered orders reviewed!",
+	leave_a_review_after_receiving_an_order: "Leave a review after receiving an order",
+	loading_reviews: "Loading reviews...",
+	manage_your_ratings_and_feedback: "Manage your ratings and feedback",
+	my_reviews: "My Reviews",
+	new_deliveries_will_appear_here_once_completed: "New deliveries will appear here once completed",
+	no_reviews_submitted_yet: "No reviews submitted yet",
+	please_select_a_star_rating: "Please select a star rating",
+	rate_order: "Rate Order",
+	review_submitted_successfully: "Review submitted successfully!",
+	share_your_experience_optional: "Share your experience (optional)...",
+	sign_in_to_view_your_reviews: "Sign in to view your reviews",
+	write_review: "Write a Review",
+	you_can_attach_up_to_3_photos: "You can attach up to 3 photos",
+} as const satisfies Record<string, string>;
+
+export type AiSupportKeys = keyof typeof aiSupport;
+export default aiSupport;

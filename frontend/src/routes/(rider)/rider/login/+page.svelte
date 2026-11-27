@@ -101,6 +101,7 @@
 </svelte:head>
 
 <div
+  data-keep-dark
   class="min-h-screen bg-[#07130f] text-white flex flex-col justify-between relative overflow-hidden select-none"
 >
   <!-- Holographic Energetic Emerald Glow Background -->

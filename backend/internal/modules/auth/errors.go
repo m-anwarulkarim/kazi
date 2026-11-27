@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrPhoneTaken         = errors.New("phone_taken")
+	ErrInvalidPhone       = errors.New("invalid_phone")
 	ErrEmailTaken         = errors.New("email_taken")
 	ErrInvalidCredentials = errors.New("invalid_credentials")
 	ErrAccountDisabled    = errors.New("account_disabled")

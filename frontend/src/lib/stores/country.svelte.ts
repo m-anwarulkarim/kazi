@@ -27,8 +27,8 @@ export interface CountryConfig {
 const KEY = 'kazi_country';
 const FALLBACK: CountryConfig[] = [
 	{ code: 'BD', name: 'Bangladesh', currency: 'BDT', default_locale: 'bn', timezone: 'Asia/Dhaka', config: { phone_prefix: '+880', phone_example: '01712345678', distance_unit: 'km', payment_methods: ['cod', 'bkash', 'nagad', 'card', 'wallet'] } },
-	{ code: 'GB', name: 'United Kingdom', currency: 'GBP', default_locale: 'en', timezone: 'Europe/London', config: { phone_prefix: '+44', phone_example: '07123456789', distance_unit: 'mi', postcode_required: true, prices_include_tax: true, payment_methods: ['card', 'apple_pay', 'google_pay', 'wallet'] } },
-	{ code: 'US', name: 'United States', currency: 'USD', default_locale: 'en', timezone: 'America/New_York', config: { phone_prefix: '+1', phone_example: '2025550123', distance_unit: 'mi', postcode_required: true, postcode_label: 'ZIP code', state_required: true, state_label: 'State', prices_include_tax: false, payment_methods: ['card', 'apple_pay', 'google_pay', 'wallet'] } }
+	{ code: 'GB', name: 'United Kingdom', currency: 'GBP', default_locale: 'en', timezone: 'Europe/London', config: { phone_prefix: '+44', phone_example: '07123456789', distance_unit: 'mi', postcode_required: true, prices_include_tax: true, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet'] } },
+	{ code: 'US', name: 'United States', currency: 'USD', default_locale: 'en', timezone: 'America/New_York', config: { phone_prefix: '+1', phone_example: '2025550123', distance_unit: 'mi', postcode_required: true, postcode_label: 'ZIP code', state_required: true, state_label: 'State', prices_include_tax: false, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet'] } }
 ];
 
 /** Best first guess before the user chooses: saved choice, then browser timezone, else Bangladesh (current market). */
@@ -70,14 +70,25 @@ class CountryStore {
 		return this.current.currency !== 'BDT';
 	}
 
+	/**
+	 * Resolution order:
+	 *   1. Saved explicit user choice (localStorage)           — honoured forever
+	 *   2. Backend IP geolocation (`/config/country-detect`)   — accurate, no permission prompt
+	 *   3. Browser timezone hint                               — works offline, no network
+	 *   4. Hard-coded Bangladesh                               — current primary market
+	 * Whenever step 2 or 3 picks the country, we show a tiny toast so the user knows and can override
+	 * from the country switcher.
+	 */
 	async init() {
-		this.code = guessCountryCode();
+		const saved = this.readSaved();
+		this.code = saved ?? guessCountryCode();
 		this.apply();
+
+		// 1) Load country catalog (currency/config per country).
 		try {
 			const res = await api.get<CountryConfig[]>('/config/countries');
 			if (res.success && Array.isArray(res.data) && res.data.length) {
 				const fromServer = res.data.filter((c) => c.code === 'BD' || c.code === 'GB' || c.code === 'US');
-				// Keep built-in markets the server has not seeded yet so users can still choose them in the UI.
 				const merged: CountryConfig[] = [...fromServer];
 				for (const f of FALLBACK) if (!merged.some((m) => m.code === f.code)) merged.push(f);
 				this.countries = merged;
@@ -87,7 +98,31 @@ class CountryStore {
 		} catch {
 			/* offline: built-in defaults keep the app working */
 		}
+
+		// 2) IP-based auto-detect — only when the user has NOT picked a country themselves.
+		// We silently upgrade from the timezone guess to the IP result when they differ.
+		if (!saved) {
+			try {
+				const detect = await api.get<{ country_code: string; source: string }>('/config/country-detect');
+				const detected = detect?.data?.country_code;
+				if (detected && this.countries.some((c) => c.code === detected) && detected !== this.code) {
+					this.code = detected;
+					this.apply();
+				}
+			} catch {
+				/* detect endpoint unavailable — keep the timezone guess */
+			}
+		}
 		this.loaded = true;
+	}
+
+	private readSaved(): string | null {
+		try {
+			const saved = localStorage.getItem(KEY);
+			return saved === 'BD' || saved === 'GB' || saved === 'US' ? saved : null;
+		} catch {
+			return null;
+		}
 	}
 
 	select(code: string) {

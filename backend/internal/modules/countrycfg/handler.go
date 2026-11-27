@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -16,6 +17,7 @@ func NewHandler(db *gorm.DB) *Handler { return &Handler{db: db} }
 // Register mounts public, cacheable, non-secret config routes.
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/config/countries", h.ListCountries)
+	r.Get("/config/country-detect", h.DetectCountry)
 	r.Get("/config/allergens", h.ListAllergens)
 }
 
@@ -66,4 +68,21 @@ func (h *Handler) ListAllergens(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	response.Success(w, http.StatusOK, "Allergens", rows)
+}
+
+// DetectCountry returns the best-guess country for the caller's IP.
+// Response: { country_code: "BD"|"GB"|"US", source: "ip"|"fallback", ip?: string }
+func (h *Handler) DetectCountry(w http.ResponseWriter, r *http.Request) {
+	ip := middleware.ExtractClientIP(r)
+	cc := ResolveCountry(r.Context(), ip)
+	source := "ip"
+	if cc == "" {
+		cc = "BD"
+		source = "fallback"
+	}
+	w.Header().Set("Cache-Control", "private, max-age=60")
+	response.Success(w, http.StatusOK, "Country detected", map[string]any{
+		"country_code": cc,
+		"source":       source,
+	})
 }

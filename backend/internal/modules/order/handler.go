@@ -57,6 +57,7 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		protected.Post("/{id}/reorder", h.Reorder)
 		protected.Post("/{id}/tip", h.AddTip)
 		protected.Post("/{id}/photo", h.UploadDeliveryPhoto)
+		protected.Patch("/{id}/dropoff-mode", h.UpdateDropoffMode)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
 
@@ -744,6 +745,37 @@ func (h *OrderHandler) UploadDeliveryPhoto(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	response.Success(w, http.StatusOK, "Delivery proof photo saved", map[string]string{"delivery_photo_url": req.PhotoURL})
+}
+
+func (h *OrderHandler) UpdateDropoffMode(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req UpdateDropoffModeRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	mode, err := h.service.UpdateDropoffMode(r.Context(), id, userID, middleware.GetUserRole(r), req.DropoffMode)
+	if err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(id, "DROPOFF_MODE_UPDATED", "Dropoff preference updated", map[string]string{"dropoff_mode": mode})
+	}
+	response.Success(w, http.StatusOK, "Dropoff preference updated", map[string]string{"dropoff_mode": mode})
 }
 
 func (h *OrderHandler) Reorder(w http.ResponseWriter, r *http.Request) {

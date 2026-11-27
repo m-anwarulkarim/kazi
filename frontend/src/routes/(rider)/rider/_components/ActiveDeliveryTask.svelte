@@ -19,6 +19,8 @@
     Sliders,
     ScanLine,
     QrCode,
+    Camera,
+    Store,
   } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -46,6 +48,9 @@
     submitOnTheWay: (...args: any[]) => any;
     verifyingDelivery: boolean;
     verifyingHandover: boolean;
+    lastLat?: number;
+    lastLng?: number;
+    onOrderUpdated?: () => Promise<void> | void;
   }
 
   let {
@@ -62,7 +67,73 @@
     submitOnTheWay,
     verifyingDelivery,
     verifyingHandover,
+    lastLat = 0,
+    lastLng = 0,
+    onOrderUpdated,
   }: Props = $props();
+
+  let markingArrived = $state(false);
+  let uploadingDropoffPhoto = $state(false);
+
+  async function handleArrivedAtRestaurant() {
+    if (!activeOrder || markingArrived) return;
+    markingArrived = true;
+    try {
+      const res = await api.post<{ arrived_at: string; food_ready: boolean }>(
+        `/logistics/orders/${activeOrder.id}/arrived-at-restaurant`,
+        {
+          ...(lastLat !== 0 || lastLng !== 0 ? { latitude: lastLat, longitude: lastLng } : {}),
+        },
+      );
+      if (res.success) {
+        activeOrder.metadata = {
+          ...(activeOrder.metadata || {}),
+          arrived_at_restaurant_at: res.data?.arrived_at || new Date().toISOString(),
+        };
+        toast.success(
+          res.data?.food_ready
+            ? (i18n.isBangla ? "রেস্টুরেন্টে পৌঁছেছেন — খাবার পিকআপের জন্য প্রস্তুত!" : "Arrived! Food is ready for pickup.")
+            : (i18n.isBangla ? "রেস্টুরেন্টে পৌঁছানোর তথ্য আপডেট হয়েছে" : "Marked arrived at restaurant"),
+        );
+        await onOrderUpdated?.();
+      } else {
+        toast.error(res.message || res.error || (i18n.isBangla ? "অবস্থান যাচাই করা যায়নি" : "Could not mark arrival"));
+      }
+    } catch (err: any) {
+      toast.error(err?.message || (i18n.isBangla ? "আপনি রেস্টুরেন্টের ২০০ মিটারের মধ্যে নেই" : "Must be within 200m of restaurant"));
+    } finally {
+      markingArrived = false;
+    }
+  }
+
+  async function handleDropoffPhotoUpload(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !activeOrder || uploadingDropoffPhoto) return;
+    uploadingDropoffPhoto = true;
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const upRes = await api.upload<{ url: string }>("/upload?folder=deliveries", fd);
+      if (!upRes.success || !upRes.data?.url) {
+        toast.error(upRes.message || upRes.error || (i18n.isBangla ? "ছবি আপলোড ব্যর্থ হয়েছে" : "Photo upload failed"));
+        return;
+      }
+      const saveRes = await api.post(`/orders/${activeOrder.id}/photo`, { photo_url: upRes.data.url });
+      if (saveRes.success) {
+        activeOrder.delivery_photo_url = upRes.data.url;
+        toast.success(i18n.isBangla ? "ড্রপঅফ ছবি সংরক্ষিত হয়েছে!" : "Dropoff proof photo saved!");
+        await onOrderUpdated?.();
+      } else {
+        toast.error(saveRes.message || saveRes.error || (i18n.isBangla ? "ছবি সেভ করা যায়নি" : "Failed to save photo"));
+      }
+    } catch {
+      toast.error(i18n.isBangla ? "ছবি আপলোড ব্যর্থ হয়েছে" : "Photo upload failed");
+    } finally {
+      uploadingDropoffPhoto = false;
+      input.value = "";
+    }
+  }
 
   // Time Extension Modal State
   let showExtendModal = $state(false);
@@ -510,6 +581,17 @@
         <p class="text-xs font-bold text-slate-800 leading-snug">
           {activeOrder.delivery_address}
         </p>
+        {#if activeOrder.dropoff_mode}
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
+            <span>
+              {activeOrder.dropoff_mode === 'leave_at_door'
+                ? (i18n.isBangla ? '📦 দরজায় রেখে যান (ছবি প্রয়োজন · OTP নয়)' : '📦 Leave at Door (Photo proof · No OTP)')
+                : activeOrder.dropoff_mode === 'meet_outside'
+                  ? (i18n.isBangla ? '🚪 বাইরে দেখা করুন (OTP সহ)' : '🚪 Meet Outside (OTP)')
+                  : (i18n.isBangla ? '🏠 দরজায় দেখা করুন (OTP সহ)' : '🏠 Meet at Door (OTP)')}
+            </span>
+          </div>
+        {/if}
         {#if activeOrder.delivery_note || activeOrder.delivery_notes}
           <div
             class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-100 text-[11px] text-amber-900 font-medium"
@@ -548,8 +630,46 @@
       </div>
     {/if}
 
-    <!-- Step 1: Handover PIN -->
+    <!-- Step 1: Arrived at Restaurant + Handover PIN -->
     {#if !isPickedUp}
+      <div
+        class="p-4 rounded-2xl bg-white border border-indigo-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl {activeOrder.metadata?.arrived_at_restaurant_at ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'} flex items-center justify-center shrink-0">
+            <Store class="w-4 h-4" />
+          </div>
+          <div>
+            <h3 class="text-xs font-bold text-slate-900">
+              {i18n.isBangla ? 'রেস্টুরেন্টে উপস্থিতি' : 'Restaurant Arrival (200m GPS Check)'}
+            </h3>
+            <p class="text-[11px] text-slate-500">
+              {#if activeOrder.metadata?.arrived_at_restaurant_at}
+                {i18n.isBangla ? 'রেস্টুরেন্টে পৌঁছানো নিশ্চিত হয়েছে — পিকআপ PIN দিন।' : 'Arrived at restaurant — enter handover PIN when ready.'}
+              {:else}
+                {i18n.isBangla ? 'রেস্টুরেন্টের ২০০ মিটারের মধ্যে পৌঁছে বাটনে চাপুন।' : 'Tap when within 200m of the restaurant to notify customer & kitchen.'}
+              {/if}
+            </p>
+          </div>
+        </div>
+        {#if activeOrder.metadata?.arrived_at_restaurant_at}
+          <Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 text-xs font-bold px-3 py-1 shrink-0">
+            <Check class="w-3.5 h-3.5 mr-1" />
+            {i18n.isBangla ? 'পৌঁছেছেন' : 'Arrived'}
+          </Badge>
+        {:else}
+          <Button
+            type="button"
+            variant="outline"
+            onclick={handleArrivedAtRestaurant}
+            disabled={markingArrived}
+            class="h-9 px-4 rounded-xl border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer shrink-0"
+          >
+            {markingArrived ? t('loading') : (i18n.isBangla ? 'রেস্টুরেন্টে পৌঁছেছি' : 'Arrived at Restaurant')}
+          </Button>
+        {/if}
+      </div>
+
       <div
         class="p-5 rounded-2xl bg-white border border-amber-200/90 shadow-xs space-y-3"
       >
@@ -565,9 +685,9 @@
         >
           <Input
             bind:value={currentPin}
-            placeholder="••••"
+            placeholder="••••••"
             inputmode="numeric"
-            maxlength={4}
+            maxlength={6}
             class="h-12 max-w-xs rounded-xl bg-slate-50 border-amber-200 font-mono text-center text-xl tracking-widest font-black text-amber-900 placeholder:text-slate-400 focus-visible:ring-amber-500"
           />
           <Button
@@ -664,46 +784,105 @@
       </div>
     {/if}
 
-    <!-- Step 2: Delivery OTP -->
+    <!-- Step 2: Delivery OTP or Leave-at-Door Photo Proof -->
     {#if isPickedUp}
-      <div
-        class="p-5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3"
-      >
-        <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
-          <ShieldCheck class="w-4 h-4 text-emerald-600" />
-          {t("step_2_delivery_otp")}
-        </div>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          {t("enter_delivery_otp_desc")}
-        </p>
+      {#if activeOrder.dropoff_mode === "leave_at_door"}
         <div
-          class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1"
+          class="p-5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3"
         >
-          <Input
-            bind:value={currentOtp}
-            placeholder="••••"
-            inputmode="numeric"
-            maxlength={4}
-            class="h-12 max-w-xs rounded-xl bg-slate-50 border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-slate-400 focus-visible:ring-emerald-500"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            class="h-12 px-4 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
-            onclick={openQrScanner}
-          >
-            <ScanLine class="w-4 h-4 text-emerald-600" />
-            <span>{t("scan_qr_code")}</span>
-          </Button>
-          <Button
-            class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm shadow-emerald-600/20 shrink-0 cursor-pointer"
-            onclick={() => submitDeliveryVerification(activeOrder!.id)}
-            disabled={verifyingDelivery}
-          >
-            {verifyingDelivery ? t("loading") : t("complete_delivery_btn")}
-          </Button>
+          <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
+            <Camera class="w-4 h-4 text-emerald-600" />
+            {i18n.isBangla ? "ধাপ ২: দরজায় রেখে ছবি তুলে ডেলিভারি সম্পন্ন করুন (OTP নেই)" : "Step 2: Leave at Door — Photo Proof (No OTP)"}
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            {i18n.isBangla
+              ? "কাস্টমারের দরজায় প্যাকেট রেখে পরিষ্কার একটি ছবি আপলোড করুন, তারপর ডেলিভারি সম্পন্ন করুন।"
+              : "Place the order safely at the customer's door, upload a clear proof photo, then complete delivery."}
+          </p>
+
+          {#if activeOrder.delivery_photo_url}
+            <div class="flex items-center gap-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <img
+                src={activeOrder.delivery_photo_url}
+                alt="Dropoff proof"
+                class="w-16 h-16 object-cover rounded-lg border border-emerald-200"
+              />
+              <div class="text-xs">
+                <p class="font-bold text-emerald-800">{i18n.isBangla ? "ছবি সংরক্ষিত হয়েছে ✓" : "Proof photo saved ✓"}</p>
+                <p class="text-[11px] text-emerald-700">{i18n.isBangla ? "এখন ডেলিভারি সম্পন্ন করতে পারেন" : "Ready to complete delivery"}</p>
+              </div>
+            </div>
+          {/if}
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <label class="inline-flex h-12 px-4 rounded-xl border border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold text-xs items-center justify-center gap-2 cursor-pointer shrink-0">
+              <Camera class="w-4 h-4 text-emerald-600" />
+              <span>
+                {uploadingDropoffPhoto
+                  ? t("loading")
+                  : activeOrder.delivery_photo_url
+                    ? (i18n.isBangla ? "নতুন ছবি তুলুন" : "Retake Photo")
+                    : (i18n.isBangla ? "ড্রপঅফ ছবি তুলুন / আপলোড" : "Upload Dropoff Photo")}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                class="hidden"
+                disabled={uploadingDropoffPhoto}
+                onchange={handleDropoffPhotoUpload}
+              />
+            </label>
+
+            <Button
+              class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm shadow-emerald-600/20 shrink-0 cursor-pointer"
+              onclick={() => submitDeliveryVerification(activeOrder!.id)}
+              disabled={verifyingDelivery || !activeOrder.delivery_photo_url}
+            >
+              {verifyingDelivery ? t("loading") : t("complete_delivery_btn")}
+            </Button>
+          </div>
         </div>
-      </div>
+      {:else}
+        <div
+          class="p-5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3"
+        >
+          <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
+            <ShieldCheck class="w-4 h-4 text-emerald-600" />
+            {t("step_2_delivery_otp")}
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            {t("enter_delivery_otp_desc")}
+          </p>
+          <div
+            class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1"
+          >
+            <Input
+              bind:value={currentOtp}
+              placeholder="••••"
+              inputmode="numeric"
+              maxlength={4}
+              class="h-12 max-w-xs rounded-xl bg-slate-50 border-emerald-300 font-mono text-center text-xl tracking-widest font-black text-emerald-900 placeholder:text-slate-400 focus-visible:ring-emerald-500"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              class="h-12 px-4 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              onclick={openQrScanner}
+            >
+              <ScanLine class="w-4 h-4 text-emerald-600" />
+              <span>{t("scan_qr_code")}</span>
+            </Button>
+            <Button
+              class="h-12 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm shadow-emerald-600/20 shrink-0 cursor-pointer"
+              onclick={() => submitDeliveryVerification(activeOrder!.id)}
+              disabled={verifyingDelivery}
+            >
+              {verifyingDelivery ? t("loading") : t("complete_delivery_btn")}
+            </Button>
+          </div>
+        </div>
+      {/if}
     {/if}
   </div>
 {:else}

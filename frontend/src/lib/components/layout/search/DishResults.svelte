@@ -37,6 +37,7 @@
 						</div>
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each apiProducts.slice(0, 10) as product}
+								{@const thumbUrl = product.image_url || product.image_urls?.[0] || ''}
 								<div class="py-3 flex items-center justify-between gap-3 group">
 									<button
 										type="button"
@@ -44,8 +45,8 @@
 										class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group-hover:opacity-90 transition-opacity"
 									>
 										<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-xl">
-											{#if product.image_urls && product.image_urls.length > 0}
-												<img src={product.image_urls[0]} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+											{#if thumbUrl}
+												<img src={thumbUrl} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
 											{:else}
 												<UtensilsCrossed class="h-5 w-5 text-slate-400" strokeWidth={1.8} aria-hidden="true" />
 											{/if}
@@ -54,7 +55,11 @@
 											<h4 class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] dark:group-hover:text-emerald-400 transition-colors">
 												{product.name}
 											</h4>
-											{#if product.description}
+											{#if product.merchant_name}
+												<div class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 truncate">
+													{product.merchant_name}{product.distance_km ? ` • ${product.distance_km} km` : ''}
+												</div>
+											{:else if product.description}
 												<div class="text-[11px] text-slate-400 truncate">{product.description}</div>
 											{/if}
 											<div class="text-xs font-black text-slate-900 dark:text-white mt-0.5">
@@ -69,11 +74,11 @@
 											handleAddToCart({
 												id: product.id,
 												restaurantId: product.merchant_id || '',
-												restaurantName: t('restaurant'),
+												restaurantName: product.merchant_name || t('restaurant'),
 												name: product.name,
 												basePrice: Math.round(product.price / 100),
 												discountPrice: 0,
-												imageUrl: product.image_urls?.[0]
+												imageUrl: thumbUrl
 											});
 										}}
 										class="w-8 h-8 rounded-full bg-[#00EB79]/10 dark:bg-emerald-950/60 hover:bg-[#00EB79] text-[#00EB79] dark:text-emerald-300 hover:text-[#04110D] flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-2xs"

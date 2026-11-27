@@ -54,6 +54,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	authRes, err := h.service.Register(r.Context(), &req)
 	if err != nil {
 		switch {
+		case errors.Is(err, ErrInvalidPhone):
+			response.Error(w, http.StatusBadRequest, "Please enter a valid mobile number for your selected country", map[string]interface{}{"code": "invalid_phone"})
 		case errors.Is(err, ErrPhoneTaken) || strings.Contains(err.Error(), "phone_taken") || strings.Contains(err.Error(), "phone number already exists"):
 			response.Error(w, http.StatusConflict, "Phone number is already registered", map[string]interface{}{"code": "phone_taken"})
 		case errors.Is(err, ErrEmailTaken) || strings.Contains(err.Error(), "email_taken") || strings.Contains(err.Error(), "email address already exists"):
@@ -206,7 +208,14 @@ func (h *AuthHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	user, err := h.service.UpdateProfile(r.Context(), userID, &req)
 	if err != nil {
 		errStr := err.Error()
-		if strings.Contains(errStr, "users_email_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "email")) {
+		switch {
+		case errors.Is(err, ErrInvalidPhone):
+			response.Error(w, http.StatusBadRequest, "Please enter a valid mobile number for your selected country", map[string]interface{}{"code": "invalid_phone"})
+			return
+		case errors.Is(err, ErrPhoneTaken) || strings.Contains(errStr, "users_phone_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "phone")):
+			response.Error(w, http.StatusConflict, "Phone number is already registered", map[string]interface{}{"code": "phone_taken"})
+			return
+		case strings.Contains(errStr, "users_email_key") || (strings.Contains(errStr, "duplicate key") && strings.Contains(errStr, "email")):
 			response.Error(w, http.StatusConflict, "Email is already in use", map[string]interface{}{"code": "email_taken"})
 			return
 		}

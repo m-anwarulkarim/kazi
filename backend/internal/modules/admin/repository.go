@@ -17,6 +17,7 @@ var (
 )
 
 type AdminRepository interface {
+	GetDB() *gorm.DB
 	GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
@@ -25,6 +26,10 @@ type AdminRepository interface {
 	RecordOrderCommission(ctx context.Context, orderID uuid.UUID)
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, paymentStatus, note string, changedBy *uuid.UUID, changedByRole string) (string, error)
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error
+	UpdateOrderField(ctx context.Context, id uuid.UUID, field, value string, actorID uuid.UUID) (oldValue, newValue string, err error)
+	ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error)
+	SetReviewFlag(ctx context.Context, id uuid.UUID, flagged bool) error
+	DeleteReview(ctx context.Context, id uuid.UUID) error
 	CreateConsignment(ctx context.Context, c *CourierConsignment) error
 	GetConsignments(ctx context.Context, limit, offset int) ([]CourierConsignment, int64, error)
 	GetConsignmentByID(ctx context.Context, id uuid.UUID) (*CourierConsignment, error)
@@ -145,6 +150,7 @@ type AdminRepository interface {
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
+	UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error
 	// GetMerchantApplicationUserID is a cheap lookup for the service layer's post-approval referral
 	// qualification hook (the review function above doesn't return the application's UserID).
@@ -380,3 +386,6 @@ func (r *adminRepo) GetCustomers(ctx context.Context) ([]models.User, error) {
 	err := r.db.WithContext(ctx).Where("role = ?", "customer").Order("created_at DESC").Find(&users).Error
 	return users, err
 }
+
+// GetDB exposes the underlying gorm.DB for handlers that need raw SQL (admin user management).
+func (r *adminRepo) GetDB() *gorm.DB { return r.db }

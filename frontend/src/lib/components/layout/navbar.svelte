@@ -38,6 +38,7 @@
 		Bike,
 	} from 'lucide-svelte';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import type { Locale } from '$lib/i18n/index.svelte.js';
 
 	let showLocationModal = $state(false);
 	let isMobileMenuOpen = $state(false);
@@ -48,9 +49,42 @@
 		isServicesOpen = false;
 	}
 
+	const LANGUAGES: { code: Locale; label: string; short: string }[] = [
+		{ code: 'en', label: 'English', short: 'EN' },
+		{ code: 'bn', label: 'বাংলা', short: 'বাং' },
+		{ code: 'ar', label: 'العربية', short: 'عربي' },
+		{ code: 'zh', label: '中文', short: '中文' }
+	];
+	let isLangOpen = $state(false);
+	let langCloseTimer: ReturnType<typeof setTimeout> | undefined;
+	function openLangMenu() {
+		clearTimeout(langCloseTimer);
+		isLangOpen = true;
+	}
+	function closeLangMenuSoon() {
+		clearTimeout(langCloseTimer);
+		langCloseTimer = setTimeout(() => (isLangOpen = false), 150);
+	}
+	function selectLanguage(code: Locale) {
+		isLangOpen = false;
+		if (code === i18n.locale) return;
+		i18n.setLocale(code);
+		announceLanguage(code);
+	}
+
 	function handleLanguageToggle() {
-		const next = i18n.toggleLocale();
-		const msg = next === 'en' ? 'Language switched to English' : next === 'bn' ? 'ভাষা পরিবর্তন করা হয়েছে: বাংলা' : 'تم التبديل إلى العربية (RTL)';
+		announceLanguage(i18n.toggleLocale());
+	}
+
+	function announceLanguage(next: Locale) {
+		const msg =
+			next === 'en'
+				? 'Language switched to English'
+				: next === 'bn'
+					? 'ভাষা পরিবর্তন করা হয়েছে: বাংলা'
+					: next === 'ar'
+						? 'تم التبديل إلى العربية (RTL)'
+						: '语言已切换为简体中文';
 		toast.success(msg, {
 			duration: 1500
 		});
@@ -60,6 +94,7 @@
 		if (e.key === 'Escape') {
 			if (isServicesOpen) isServicesOpen = false;
 			if (isMobileMenuOpen) isMobileMenuOpen = false;
+			if (isLangOpen) isLangOpen = false;
 		}
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -239,7 +274,7 @@
 				</a>
 			{/if}
 
-			<!-- Bangladesh Flag & Delivery Location Selector -->
+			<!-- Country Flag & Delivery Location Selector -->
 			<button
 				type="button"
 				onclick={() => {
@@ -249,11 +284,40 @@
 				title={userLocation.areaName || (t('select_delivery_location'))}
 				class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
-				<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
-					<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
-				</span>
-				<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[85px] truncate">
-					{userLocation.areaName || (t('dhaka'))}
+				{#if userLocation.countryCode === 'GB'}
+					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative bg-[#012169]">
+						<svg viewBox="0 0 60 42" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+							<rect width="60" height="42" fill="#012169"/>
+							<line x1="0" y1="0" x2="60" y2="42" stroke="white" stroke-width="7"/>
+							<line x1="60" y1="0" x2="0" y2="42" stroke="white" stroke-width="7"/>
+							<line x1="0" y1="0" x2="60" y2="42" stroke="#C8102E" stroke-width="4"/>
+							<line x1="60" y1="0" x2="0" y2="42" stroke="#C8102E" stroke-width="4"/>
+							<rect x="24" y="0" width="12" height="42" fill="white"/>
+							<rect x="0" y="15" width="60" height="12" fill="white"/>
+							<rect x="26" y="0" width="8" height="42" fill="#C8102E"/>
+							<rect x="0" y="17" width="60" height="8" fill="#C8102E"/>
+						</svg>
+					</span>
+				{:else if userLocation.countryCode === 'US'}
+					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative">
+						<span class="w-[40%] h-full bg-[#3C3B6E] inline-flex items-center justify-center">
+							<span class="text-white text-[5px] leading-none">★</span>
+						</span>
+						<span class="w-[60%] h-full flex flex-col">
+							<span class="flex-1 bg-[#B22234]"></span>
+							<span class="flex-1 bg-white"></span>
+							<span class="flex-1 bg-[#B22234]"></span>
+							<span class="flex-1 bg-white"></span>
+							<span class="flex-1 bg-[#B22234]"></span>
+						</span>
+					</span>
+				{:else}
+					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
+						<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
+					</span>
+				{/if}
+				<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[100px] truncate">
+					{userLocation.areaName || (t('select_delivery_location'))}
 				</span>
 				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
 			</button>
@@ -276,17 +340,49 @@
 				<span>{i18n.currency}</span>
 			</a>
 
-			<!-- Language Toggle (EN / বাং / عربي RTL) -->
-			<button
-				type="button"
-				onclick={handleLanguageToggle}
-				title="Switch Language (EN / বাংলা / العربية)"
-				aria-label="Switch Language (EN / বাংলা / العربية)"
-				class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer shrink-0"
+			<!-- Language picker: hover (or click/tap) to open, pick a language -->
+			<div
+				class="relative shrink-0"
+				role="presentation"
+				onmouseenter={openLangMenu}
+				onmouseleave={closeLangMenuSoon}
+				onfocusin={openLangMenu}
+				onfocusout={closeLangMenuSoon}
 			>
-				<Globe class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-white/85" />
-				<span class="font-bold tracking-wide">{i18n.isBangla ? 'বাং' : i18n.isArabic ? 'عربي' : 'EN'}</span>
-			</button>
+				<button
+					type="button"
+					onclick={() => (isLangOpen = !isLangOpen)}
+					aria-haspopup="listbox"
+					aria-expanded={isLangOpen}
+					aria-label="Select language"
+					class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer"
+				>
+					<Globe class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-white/85" />
+					<span class="font-bold tracking-wide">{LANGUAGES.find((l) => l.code === i18n.locale)?.short ?? 'EN'}</span>
+				</button>
+				{#if isLangOpen}
+					<ul
+						role="listbox"
+						aria-label="Language"
+						class="absolute end-0 top-full mt-1 z-50 min-w-36 py-1 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-white/15 dark:bg-[#0b1f1a]"
+					>
+						{#each LANGUAGES as lang (lang.code)}
+							<li role="option" aria-selected={i18n.locale === lang.code}>
+								<button
+									type="button"
+									onclick={() => selectLanguage(lang.code)}
+									class="w-full flex items-center justify-between gap-3 px-3 py-2 text-[13px] font-semibold text-start cursor-pointer transition-colors {i18n.locale === lang.code
+										? 'text-[#5B4DFF] bg-slate-100 dark:text-[#00EB79] dark:bg-white/10'
+										: 'text-slate-700 hover:bg-slate-100 dark:text-white/90 dark:hover:bg-white/10'}"
+								>
+									<span>{lang.label}</span>
+									{#if i18n.locale === lang.code}<span aria-hidden="true">✓</span>{/if}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
 
 			<!-- Mobile Hamburger Trigger (< lg) -->
 			<button

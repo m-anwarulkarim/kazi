@@ -464,9 +464,9 @@
 								class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
 							/>
 							<span
-								class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#04110D]/80 backdrop-blur-md text-[#00EB79] text-[10px] font-extrabold border border-[#00EB79]/35"
+								class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#04110D]/80 backdrop-blur-md text-slate-900 dark:text-[#00EB79] text-[10px] font-extrabold border border-slate-200/80 dark:border-[#00EB79]/35 shadow-xs"
 							>
-								<Sparkles class="h-3 w-3 shrink-0" strokeWidth={2.2} aria-hidden="true" />{isBn ? (dish.match_badge_bn || dish.match_badge) : (dish.match_badge_en || dish.match_badge)}
+								<Sparkles class="h-3 w-3 shrink-0 text-[#5B4DFF] dark:text-[#00EB79]" strokeWidth={2.2} aria-hidden="true" />{isBn ? (dish.match_badge_bn || dish.match_badge) : (dish.match_badge_en || dish.match_badge)}
 							</span>
 						</a>
 

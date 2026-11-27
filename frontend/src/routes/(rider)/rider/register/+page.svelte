@@ -31,7 +31,9 @@
     Mail,
     User,
     Store,
-    HelpCircle
+    HelpCircle,
+    UserPlus,
+    Sparkles
   } from "lucide-svelte";
 
   let fullName = $state("");
@@ -43,6 +45,8 @@
   let confirmPassword = $state("");
   let showPassword = $state(false);
   let agreeTerms = $state(true);
+  let accountMode = $state<"current" | "separate">("current");
+  let accountLabel = $state("");
 
   let submitting = $state(false);
   let feedback = $state<AuthFeedback | null>(null);
@@ -57,6 +61,18 @@
   }>({});
 
   const isBn = $derived(i18n.isBangla);
+  const ownPhoneNormalized = $derived(
+    auth.user?.phone ? (normalizePhoneForCountry(auth.user.phone, country.code) ?? auth.user.phone) : ""
+  );
+  const enteredPhoneNormalized = $derived(normalizePhoneForCountry(phone, country.code));
+  const isDifferentPhone = $derived(
+    auth.isLoggedIn &&
+      Boolean(enteredPhoneNormalized && ownPhoneNormalized && enteredPhoneNormalized !== ownPhoneNormalized)
+  );
+  const useSeparateAccount = $derived(
+    auth.isLoggedIn && (accountMode === "separate" || isDifferentPhone)
+  );
+  const requiresPasswordFields = $derived(!auth.isLoggedIn || useSeparateAccount);
   const strength = $derived(passwordStrength(password));
   const strengthLabel = $derived(
     [
@@ -114,16 +130,10 @@
   });
 
   onMount(async () => {
-    if (auth.isLoggedIn) {
-      if (auth.isRider) {
-        goto("/rider");
-        return;
-      }
-      if (auth.user) {
-        if (!fullName && auth.user.full_name) fullName = auth.user.full_name;
-        if (!phone && auth.user.phone) phone = auth.user.phone;
-        if (!email && auth.user.email) email = auth.user.email;
-      }
+    if (auth.isLoggedIn && auth.user) {
+      if (!fullName && auth.user.full_name) fullName = auth.user.full_name;
+      if (!phone && auth.user.phone) phone = auth.user.phone;
+      if (!email && auth.user.email) email = auth.user.email;
     }
     try {
       const res = await api.get<Array<{ id: string; name: string }>>("/logistics/cities");
@@ -142,12 +152,12 @@
     e.preventDefault();
     clearErrors();
 
-    const normalizedPhone = normalizePhoneForCountry(phone, country.code) ?? normalizePhone(phone);
+    const normalizedPhone = normalizePhoneForCountry(phone, country.code);
     if (!fullName.trim() || fullName.trim().length < 2) {
       errors.fullName = t('enter_your_full_name_at_least_2_characters');
     }
     if (!normalizedPhone) {
-      errors.phone = t('enter_a_valid_mobile_phone_number');
+      errors.phone = t('enter_a_valid_mobile_number_for_your_country');
     }
     if (email.trim() && !looksLikeEmail(email)) {
       errors.email = t('enter_a_valid_email_address');
@@ -155,7 +165,12 @@
     if (!city.trim()) {
       errors.city = t('enter_operating_city_or_area');
     }
-    if (!auth.isLoggedIn) {
+    if (useSeparateAccount && normalizedPhone && ownPhoneNormalized && normalizedPhone === ownPhoneNormalized) {
+      errors.phone = isBn
+        ? 'আলাদা অ্যাকাউন্ট খুলতে ভিন্ন মোবাইল নাম্বার দিন'
+        : 'Enter a different phone number to open a separate linked account';
+    }
+    if (requiresPasswordFields) {
       if (!password || password.length < 6) {
         errors.password = t('password_must_be_at_least_6_characters');
       }
@@ -190,7 +205,36 @@
         }
       };
 
-      // Case 1: Already logged in as customer
+      // Case 1A: Logged in + creating a separate linked account with a different phone number
+      if (auth.isLoggedIn && useSeparateAccount) {
+        const subResult = await auth.registerAndLinkSub({
+          full_name: fullName.trim(),
+          phone: normalizedPhone!,
+          country_code: country.code,
+          password,
+          email: email.trim() || undefined,
+          label: accountLabel.trim() || undefined,
+          link_type: accountLabel.trim().toLowerCase() === "family" ? "family" : accountLabel.trim().toLowerCase() === "business" ? "business" : "self"
+        });
+        if (!subResult.success) {
+          feedback = describeAuthFailure(
+            { status: subResult.status, code: subResult.code, message: subResult.error },
+            isBn
+          );
+          submitting = false;
+          return;
+        }
+        await createRiderDraft();
+        toast.success(
+          isBn
+            ? 'নতুন রাইডার অ্যাকাউন্ট তৈরি ও লিংক করা হয়েছে! এখন KYC সম্পন্ন করুন।'
+            : 'New linked rider account created! Please complete KYC onboarding.'
+        );
+        goto("/rider/onboarding");
+        return;
+      }
+
+      // Case 1B: Already logged in -> submit on current account (multi-role)
       if (auth.isLoggedIn) {
         await createRiderDraft();
         toast.success(
@@ -343,22 +387,71 @@
         <AuthAlert {feedback} variant="dark" onDismiss={() => (feedback = null)} />
 
         {#if auth.isLoggedIn}
-          <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start justify-between gap-3 text-xs">
-            <div class="space-y-1">
-              <div class="font-bold text-emerald-300 flex items-center gap-1.5">
-                <CheckCircle2 class="w-4 h-4 text-emerald-400" />
-                <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'}`}</span>
+          <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-3 text-xs">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <div class="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'} (${auth.user?.phone || ''})`}</span>
+                </div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">
+                  {isBn
+                    ? 'একই অ্যাকাউন্টে রাইডার রোল যোগ করুন অথবা নতুন মোবাইল নাম্বার দিয়ে আলাদা লিংকড অ্যাকাউন্ট খুলুন।'
+                    : 'Apply on your current account (multi-role) or register a separate linked account with another phone number.'}
+                </p>
               </div>
-              <p class="text-slate-300 text-[11px] leading-relaxed">
-                {t('you_can_proceed_directly_to_onboarding_or_fill_in_137')}
-              </p>
+              <a
+                href={auth.isRider ? "/rider" : "/rider/onboarding"}
+                class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
+              >
+                {auth.isRider ? (isBn ? 'রাইডার পোর্টাল' : 'Rider Portal') : t('go_to_onboarding')}
+              </a>
             </div>
-            <a
-              href="/rider/onboarding"
-              class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
-            >
-              {t('go_to_onboarding')}
-            </a>
+
+            <!-- Smart dual-mode toggle -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onclick={() => {
+                  accountMode = "current";
+                  phone = auth.user?.phone || "";
+                  fullName = auth.user?.full_name || fullName;
+                  email = auth.user?.email || email;
+                  clearErrors();
+                }}
+                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {!useSeparateAccount
+                  ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-xs'
+                  : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'}"
+              >
+                <CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
+                <span>{isBn ? 'বর্তমান অ্যাকাউন্টে আবেদন' : 'Use current account'}</span>
+              </button>
+              <button
+                type="button"
+                onclick={() => {
+                  accountMode = "separate";
+                  if (phone === auth.user?.phone) phone = "";
+                  clearErrors();
+                }}
+                class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer {useSeparateAccount
+                  ? 'bg-cyan-500/25 border-cyan-400 text-white shadow-xs'
+                  : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'}"
+              >
+                <UserPlus class="w-3.5 h-3.5 shrink-0" />
+                <span>{isBn ? 'নতুন নাম্বারে আলাদা অ্যাকাউন্ট খুলুন' : 'Apply with another number'}</span>
+              </button>
+            </div>
+
+            {#if isDifferentPhone}
+              <div class="px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold flex items-center gap-2">
+                <Sparkles class="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                <span>
+                  {isBn
+                    ? 'নতুন নাম্বার শনাক্ত হয়েছে — আপনার বর্তমান অ্যাকাউন্টের সাথে লিংকড আলাদা রাইডার অ্যাকাউন্ট তৈরি হবে।'
+                    : 'Different phone number detected — a separate linked rider account will be created & linked.'}
+                </span>
+              </div>
+            {/if}
           </div>
         {/if}
 
@@ -395,15 +488,17 @@
               </label>
               <CountrySwitcher class="scale-90" />
             </div>
-            <div class="relative">
-              <Phone class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <div class="relative flex items-center">
+              <span class="absolute left-3 text-xs font-bold text-emerald-400 select-none pointer-events-none">
+                {country.current.config.phone_prefix ?? '+880'}
+              </span>
               <input
                 id="reg-phone"
                 bind:value={phone}
                 oninput={clearErrors}
                 type="tel"
                 placeholder={country.current.config.phone_example ?? '01XXXXXXXXX'}
-                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                class="w-full pl-14 pr-4 py-2.5 rounded-2xl bg-white/[0.05] border {errors.phone ? 'border-rose-500' : 'border-white/10'} text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>
             {#if errors.phone}
@@ -492,7 +587,24 @@
           {/if}
         </div>
 
-        {#if !auth.isLoggedIn}
+        {#if requiresPasswordFields}
+          {#if useSeparateAccount}
+            <!-- Optional Label for linked sub-account -->
+            <div class="space-y-1.5">
+              <label for="reg-rider-label" class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <span>{isBn ? 'অ্যাকাউন্ট লেবেল (ঐচ্ছিক)' : 'Account Label (Optional)'}</span>
+                <span class="text-[10px] text-slate-400">{isBn ? 'সুইচারে দেখাবে' : 'Shown in switcher'}</span>
+              </label>
+              <input
+                id="reg-rider-label"
+                bind:value={accountLabel}
+                type="text"
+                placeholder={isBn ? 'যেমন: রাইডার / কাজ / পরিবার' : 'e.g. Work, Rider, Business'}
+                class="w-full px-4 py-2.5 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+              />
+            </div>
+          {/if}
+
           <!-- Passwords Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Password -->

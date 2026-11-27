@@ -4,15 +4,18 @@
   import { Mail, MapPin, Phone, Star, User } from "lucide-svelte";
   import { t } from "$lib/i18n/index.svelte.js";
   import type { OrderDetail } from "../_lib/types";
+  import InlineEditField from "./InlineEditField.svelte";
 
   interface Props {
     copyToClipboard: (...args: any[]) => any;
     order: OrderDetail;
+    onFieldEdit: (field: string, label: string, oldValue: string, newValue: string) => void;
   }
 
   let {
     copyToClipboard,
     order,
+    onFieldEdit,
   }: Props = $props();
 </script>
 
@@ -40,11 +43,21 @@
 								{t('ord_detail_customer_contact')}
 							</div>
 							<div class="mt-2 text-base font-bold text-slate-900">
-								{order.customer_name}
+								<InlineEditField
+									field="customer_name"
+									label={t('ord_detail_customer_contact')}
+									value={order.customer_name || ''}
+									onEditRequest={onFieldEdit}
+								/>
 							</div>
 							<div class="mt-1 text-xs text-slate-600 flex items-center gap-1.5">
 								<Phone class="w-3.5 h-3.5 text-slate-400" />
-								<span>{order.customer_phone}</span>
+								<InlineEditField
+									field="customer_phone"
+									label={t('ord_detail_customer_contact')}
+									value={order.customer_phone || ''}
+									onEditRequest={onFieldEdit}
+								/>
 								<button
 									type="button"
 									onclick={() =>
@@ -71,7 +84,12 @@
 							</div>
 							<div class="mt-2 text-xs font-semibold text-slate-800 flex items-start gap-1.5">
 								<MapPin class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-								<span>{order.delivery_address || '—'}</span>
+								<InlineEditField
+									field="delivery_address"
+									label={t('ord_detail_delivery_address')}
+									value={order.delivery_address || ''}
+									onEditRequest={onFieldEdit}
+								/>
 							</div>
 							{#if order.delivery_notes}
 								<div

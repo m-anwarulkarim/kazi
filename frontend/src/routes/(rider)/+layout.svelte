@@ -4,7 +4,6 @@
   import { goto, afterNavigate } from "$app/navigation";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Switch } from "$lib/components/ui/switch/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { toast } from "svelte-sonner";
@@ -34,6 +33,9 @@
     VolumeX,
     Video,
     History,
+    Clock,
+    Loader2,
+    ArrowRight,
   } from "lucide-svelte";
   import { notificationSound, NOTIFICATION_SOUND_EVENT } from "$lib/utils/notification-sound";
   import { initPushNotifications } from "$lib/utils/push-notifications";
@@ -41,6 +43,8 @@
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
+  import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
+  import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
@@ -48,29 +52,58 @@
   import { api } from "$lib/api";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
+  import RideRingOverlay from "$lib/components/rider/ride-ring-overlay.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
 
   let authChecked = $state(false);
   let roleRefreshTried = false;
-  // The register page is public too: a visitor without an account (or with a customer
-  // account) must see the sign-up form, not be sent to login or shown the "apply" card.
+  let autoSwitchAttempted = false;
+  let switchingToRider = $state(false);
+  // The register page is public too: a visitor without an account (or any logged-in
+  // partner opening a new account / phone number) must see the sign-up form.
   let isLoginPage = $derived(
     page.url.pathname === "/rider/login" || page.url.pathname === "/rider/register"
   );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/rider/onboarding"));
 
+  async function switchToRiderPortal() {
+    if (switchingToRider) return;
+    switchingToRider = true;
+    try {
+      const res = await auth.switchRole("driver");
+      if (res.success) {
+        toast.success(i18n.isBangla ? "রাইডার পোর্টালে পরিবর্তন করা হয়েছে" : "Switched to Rider Portal");
+        if (!page.url.pathname.startsWith("/rider/onboarding")) {
+          await loadRiderProfile();
+          checkPendingRides();
+          ensurePendingRidesTimer();
+        }
+      } else {
+        toast.error(res.error || (i18n.isBangla ? "রাইডার রোলে সুইচ করা যায়নি" : "Could not switch to Rider role"));
+      }
+    } finally {
+      switchingToRider = false;
+    }
+  }
 
   function checkRiderAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const loginPage = pathname === "/rider/login" || pathname === "/rider/register";
+    const registerPage = pathname === "/rider/register";
+    const loginOnlyPage = pathname === "/rider/login";
     const onboardingPage = pathname.startsWith("/rider/onboarding");
     const loggedIn = auth.isLoggedIn;
     const rider = auth.isRider;
 
-    if (loginPage) {
-      if (loggedIn && rider) {
+    // Public register page MUST remain accessible even when logged in as rider/partner
+    if (registerPage) {
+      authChecked = true;
+      return;
+    }
+
+    if (loginOnlyPage) {
+      if (loggedIn && (rider || auth.hasApprovedRole("driver"))) {
         goto("/rider", { replaceState: true });
       }
       authChecked = true;
@@ -93,6 +126,23 @@
         replaceState: true,
       });
       authChecked = true;
+    } else if (!rider && auth.hasApprovedRole("driver") && !autoSwitchAttempted) {
+      autoSwitchAttempted = true;
+      switchingToRider = true;
+      auth
+        .switchRole("driver")
+        .then((res) => {
+          if (res.success) {
+            return loadRiderProfile().then(() => {
+              checkPendingRides();
+              ensurePendingRidesTimer();
+            });
+          }
+        })
+        .finally(() => {
+          switchingToRider = false;
+          authChecked = true;
+        });
     } else if (!rider && !roleRefreshTried) {
       // The role saved in this browser can be older than the database: a rider approved after
       // this session started still looks like a customer here. Ask the server once (this also
@@ -101,10 +151,27 @@
       const fallbackTimer = setTimeout(() => {
         authChecked = true;
       }, 1000);
-      auth.refreshProfile().finally(() => {
-        clearTimeout(fallbackTimer);
-        authChecked = true;
-      });
+      auth
+        .refreshProfile()
+        .then(() => {
+          if (!auth.isRider && auth.hasApprovedRole("driver") && !autoSwitchAttempted) {
+            autoSwitchAttempted = true;
+            switchingToRider = true;
+            return auth.switchRole("driver").then((res) => {
+              if (res.success) {
+                return loadRiderProfile().then(() => {
+                  checkPendingRides();
+                  ensurePendingRidesTimer();
+                });
+              }
+            });
+          }
+        })
+        .finally(() => {
+          clearTimeout(fallbackTimer);
+          switchingToRider = false;
+          authChecked = true;
+        });
     } else {
       authChecked = true;
     }
@@ -170,6 +237,12 @@
 
   let pendingRidesCount = $state(0);
   let pendingRidesTimer: ReturnType<typeof setInterval> | null = null;
+
+  function ensurePendingRidesTimer() {
+    if (!pendingRidesTimer && !isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
+      pendingRidesTimer = setInterval(checkPendingRides, 6000);
+    }
+  }
 
   const NAV_ITEMS = $derived([
     {
@@ -285,27 +358,24 @@
   async function loadRiderProfile() {
     if (isLoginPage || isOnboardingPage || !auth.isLoggedIn || !auth.isRider) return;
     await riderDuty.load();
+    // No manual on/off switch any more — the rider is online for as long as
+    // the app/site stays open; GPS heartbeats keep them online, and the
+    // backend auto-offlines them once those heartbeats go stale.
+    const wentOnline = await riderDuty.ensureOnline();
+    if (wentOnline) {
+      initPushNotifications().catch(() => {});
+    }
   }
 
-  async function toggleDutyShift() {
-    const nextState = await riderDuty.toggle();
-    if (nextState !== null) {
-        if (isOnline) {
-          toast.success(
-            t('you_are_now_onduty_receiving_live_delivery_request'),
-          );
-          // Auto-prompt push notification permission and register FCM token
-          initPushNotifications().catch(() => {});
-        } else {
-          toast.warning(
-            t('you_are_now_offduty_new_delivery_requests_paused'),
-          );
-        }
-    } else {
-      toast.error(
-            (t('failed_to_update_duty_status')),
-        );
-    }
+  // The duty switch is now a read-only status indicator — the rider stays
+  // online automatically for as long as the app/site is open. Tapping it
+  // just explains that instead of turning anything off.
+  function toggleDutyShift() {
+    toast.info(
+      i18n.isBangla
+        ? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
+        : "You're online automatically whenever the app/site is open.",
+    );
   }
 
   function handleLogout() {
@@ -330,7 +400,7 @@
     if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
       loadRiderProfile();
       checkPendingRides();
-      pendingRidesTimer = setInterval(checkPendingRides, 6000);
+      ensurePendingRidesTimer();
     }
     const handleSoundEvent = (e: Event) => {
       const d = (e as CustomEvent<{ enabled: boolean }>).detail;
@@ -347,9 +417,38 @@
     };
     window.addEventListener('kazi:new-notification', handleNewNotif);
 
+    const handleAccountSwitched = () => {
+      riderDuty.reset();
+      pendingRidesCount = 0;
+      roleRefreshTried = false;
+      autoSwitchAttempted = false;
+      checkRiderAuth(page.url.pathname);
+      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
+        loadRiderProfile();
+        checkPendingRides();
+        ensurePendingRidesTimer();
+      }
+    };
+
+    const handleRoleSwitched = () => {
+      if (!isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
+        loadRiderProfile();
+        checkPendingRides();
+        ensurePendingRidesTimer();
+      } else if (!auth.isRider) {
+        riderDuty.reset();
+        pendingRidesCount = 0;
+      }
+    };
+
+    window.addEventListener('kazi:account-switched', handleAccountSwitched);
+    window.addEventListener('kazi:role-switched', handleRoleSwitched);
+
     return () => {
       window.removeEventListener(NOTIFICATION_SOUND_EVENT, handleSoundEvent);
       window.removeEventListener('kazi:new-notification', handleNewNotif);
+      window.removeEventListener('kazi:account-switched', handleAccountSwitched);
+      window.removeEventListener('kazi:role-switched', handleRoleSwitched);
       if (pendingRidesTimer) clearInterval(pendingRidesTimer);
     };
   });
@@ -417,29 +516,91 @@
         <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto text-emerald-600">
           <Bike class="w-8 h-8" />
         </div>
-        <div class="space-y-2">
-          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            {t('apply_to_become_a_rider_partner')}
-          </h1>
-          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {t('you_are_currently_logged_in_as_a_customer_to_acces_130')}
-          </p>
-        </div>
-        <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
-          <a
-            href="/rider/onboarding"
-            class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
-          >
-            <Bike class="w-4 h-4" />
-            <span>{t('apply_to_become_a_rider')}</span>
-          </a>
-          <a
-            href="/"
-            class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
-          >
-            <span>{t('back_to_home')}</span>
-          </a>
-        </div>
+        {#if auth.hasApprovedRole("driver")}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {i18n.isBangla ? "রাইডার পোর্টালে সুইচ করুন" : "Switch to Rider Portal"}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {i18n.isBangla
+                ? "আপনার অ্যাকাউন্টে রাইডার রোল অনুমোদিত আছে। ১ ক্লিকে রাইডার ফ্লিট ড্যাশবোর্ডে প্রবেশ করুন।"
+                : "Your account has approved Rider access. Switch your active role to open your delivery & ride console."}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onclick={switchToRiderPortal}
+              disabled={switchingToRider}
+              class="px-5 py-3 rounded-2xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold text-sm shadow-md shadow-[#5B4DFF]/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {#if switchingToRider}
+                <Loader2 class="w-4 h-4 animate-spin" />
+                <span>{i18n.isBangla ? "সুইচ হচ্ছে..." : "Switching..."}</span>
+              {:else}
+                <Bike class="w-4 h-4" />
+                <span>{i18n.isBangla ? "রাইডার পোর্টালে সুইচ করুন" : "Switch to Rider Portal"}</span>
+                <ArrowRight class="w-4 h-4" />
+              {/if}
+            </button>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {:else if auth.hasPendingRole("driver")}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {i18n.isBangla ? "রাইডার আবেদন পর্যালোচনাধীন" : "Rider Application Pending Approval"}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {i18n.isBangla
+                ? "আপনার রাইডার আবেদনটি পর্যালোচনা করা হচ্ছে। ডকুমেন্ট ও স্ট্যাটাস দেখতে অনবোর্ডিংয়ে যান।"
+                : "Your Rider application is pending review. Check status or upload any missing documents in onboarding."}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href="/rider/onboarding"
+              class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <Clock class="w-4 h-4" />
+              <span>{i18n.isBangla ? "আবেদনের স্ট্যাটাস দেখুন" : "View Application Status"}</span>
+            </a>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {:else}
+          <div class="space-y-2">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              {t('apply_to_become_a_rider_partner')}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {t('you_are_currently_logged_in_as_a_customer_to_acces_130')}
+            </p>
+          </div>
+          <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href="/rider/onboarding"
+              class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <Bike class="w-4 h-4" />
+              <span>{t('apply_to_become_a_rider')}</span>
+            </a>
+            <a
+              href="/"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition-all"
+            >
+              <span>{t('back_to_home')}</span>
+            </a>
+          </div>
+        {/if}
       </div>
     </main>
   </div>
@@ -547,11 +708,17 @@
                   >{t("shift_duty_mode")}</span
                 >
               </div>
-              <Switch
-                checked={isOnline}
-                onCheckedChange={toggleDutyShift}
+              <button
+                type="button"
+                onclick={toggleDutyShift}
                 disabled={isTogglingDuty}
-              />
+                class="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isOnline
+                  ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
+                  : 'bg-slate-200 text-slate-500'}"
+              >
+                <Power class="w-3.5 h-3.5 {isOnline ? 'animate-pulse' : ''}" />
+                {isOnline ? t('on_duty') : t('off_duty')}
+              </button>
             </div>
 
             <!-- Quick Helpline Call in Drawer -->
@@ -574,6 +741,11 @@
             <div class="flex items-center justify-between pt-1">
               <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
               <LanguageSwitcher variant="compact" />
+            </div>
+
+            <div class="pt-2 space-y-2">
+              <RoleSwitcher onNavigate={() => (mobileMenuOpen = false)} />
+              <AccountSwitcher onSwitched={() => (mobileMenuOpen = false)} />
             </div>
           </div>
         </div>
@@ -808,21 +980,20 @@
             <span>{t("gps_tracking_active")}</span>
           </a>
 
-          <div
-            class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80"
+          <button
+            type="button"
+            onclick={toggleDutyShift}
+            disabled={isTogglingDuty}
+            title={t("shift_duty_mode")}
+            class="flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isOnline
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-slate-50 border-slate-200/80 text-slate-500'}"
           >
-            <Power
-              class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}"
-            />
-            <span class="text-xs font-semibold text-slate-700 hidden sm:inline"
-              >{t("shift_duty_mode")}</span
-            >
-            <Switch
-              checked={isOnline}
-              onCheckedChange={toggleDutyShift}
-              disabled={isTogglingDuty}
-            />
-          </div>
+            <Power class="w-4 h-4 {isOnline ? 'text-emerald-500 animate-pulse' : 'text-slate-400'}" />
+            <span class="text-xs font-semibold hidden sm:inline">
+              {isOnline ? t('on_duty') : t('off_duty')}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -979,4 +1150,5 @@
       </nav>
     </div>
   </div>
+<RideRingOverlay />
 {/if}

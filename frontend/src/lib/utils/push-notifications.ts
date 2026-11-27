@@ -190,6 +190,23 @@ async function initNativePush(): Promise<PushInitStatus> {
 
 // ─── Web Push (Browser) ────────────────────────────────────────────────
 
+async function waitForServiceWorkerActive(reg: ServiceWorkerRegistration): Promise<ServiceWorkerRegistration> {
+	if (reg.active) return reg;
+	const worker = reg.installing || reg.waiting;
+	if (!worker) return reg;
+	if (worker.state === 'activated') return reg;
+	await new Promise<void>((resolve) => {
+		const timer = setTimeout(resolve, 4000);
+		worker.addEventListener('statechange', () => {
+			if (worker.state === 'activated' || worker.state === 'redundant') {
+				clearTimeout(timer);
+				resolve();
+			}
+		});
+	});
+	return reg;
+}
+
 async function initWebPush(): Promise<PushInitStatus> {
 	if (!('Notification' in window) || !('serviceWorker' in navigator)) {
 		return {
@@ -228,8 +245,12 @@ async function initWebPush(): Promise<PushInitStatus> {
 			messagingSenderId: firebaseConfig.messagingSenderId,
 			appId: firebaseConfig.appId
 		});
-		registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams.toString()}`);
-		await navigator.serviceWorker.ready;
+		// Dedicated scope prevents Firebase SW from evicting the offline PWA /sw.js at '/'
+		registration = await navigator.serviceWorker.register(
+			`/firebase-messaging-sw.js?${swParams.toString()}`,
+			{ scope: '/firebase-cloud-messaging-push-scope' }
+		);
+		await waitForServiceWorkerActive(registration);
 	} catch (swErr: any) {
 		console.warn('[push] Service worker registration failed', swErr);
 		return { ok: false, permission, error: `Service worker: ${swErr?.message || swErr}` };
@@ -250,11 +271,14 @@ async function initWebPush(): Promise<PushInitStatus> {
 		return { ok: false, permission, error: 'Failed to retrieve FCM token' };
 	}
 
-	try {
-		await api.post('/notifications/push-token', { token, platform: 'web' });
-	} catch (apiErr: any) {
-		console.warn('[push] save push token API failed', apiErr);
-		return { ok: false, permission, error: `Server token save: ${apiErr?.message || apiErr}` };
+	const hasSession = typeof localStorage !== 'undefined' && !!localStorage.getItem('access_token');
+	if (hasSession) {
+		try {
+			await api.post('/notifications/push-token', { token, platform: 'web' });
+		} catch (apiErr: any) {
+			console.warn('[push] save push token API failed', apiErr);
+			return { ok: false, permission, error: `Server token save: ${apiErr?.message || apiErr}` };
+		}
 	}
 
 	activeToken = token;

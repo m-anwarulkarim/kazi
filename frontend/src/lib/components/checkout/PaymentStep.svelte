@@ -196,13 +196,12 @@
           </div>
         </div>
       </div>
-      <button
-        type="button"
-        onclick={() => (co.step = 2)}
+      <a
+        href="/cart/delivery"
         class="shrink-0 flex items-center gap-1 text-xs font-bold text-[#5B4DFF] hover:underline cursor-pointer"
       >
         <Pencil class="w-3 h-3" />{t("co_edit")}
-      </button>
+      </a>
     </CardContent>
   </Card>
 

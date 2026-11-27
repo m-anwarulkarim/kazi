@@ -38,6 +38,7 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Get("/search/products", h.SearchProducts)
 	r.Get("/search/trending", h.GetTrending)
 	r.Post("/search/image", h.SearchByImage)
+	r.Post("/search/voice", h.SearchByVoice)
 	r.Get("/categories", h.GetMerchantCategories)
 	r.Get("/cuisines", h.GetMerchantCategories)
 	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
@@ -138,7 +139,17 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 
 	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
 	if radiusKm <= 0 {
-		radiusKm = 10.0
+		// Read admin-configured max delivery radius; fall back to 15 km.
+		radiusKm = 15.0
+		var raw string
+		if err := h.service.GetDB().WithContext(r.Context()).Raw(
+			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+		).Scan(&raw).Error; err == nil && raw != "" {
+			var v float64
+			if json.Unmarshal([]byte(raw), &v) == nil && v > 0 {
+				radiusKm = v
+			}
+		}
 	}
 
 	var businessType *string
@@ -783,8 +794,23 @@ func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request
 	}
 
 	mimeType := header.Header.Get("Content-Type")
-	if mimeType == "" {
-		mimeType = "image/jpeg"
+	if idx := strings.Index(mimeType, ";"); idx > 0 {
+		mimeType = strings.TrimSpace(mimeType[:idx])
+	}
+	if mimeType == "" || mimeType == "application/octet-stream" || !strings.HasPrefix(mimeType, "image/") {
+		detected := http.DetectContentType(imgBytes)
+		if strings.HasPrefix(detected, "image/") {
+			mimeType = detected
+		} else {
+			mimeType = "image/jpeg"
+		}
+	}
+
+	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	if lat == 0 && lng == 0 {
+		lat, _ = strconv.ParseFloat(r.FormValue("lat"), 64)
+		lng, _ = strconv.ParseFloat(r.FormValue("lng"), 64)
 	}
 
 	apiKey := ""
@@ -793,11 +819,72 @@ func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request
 	}
 
 	imageBase64 := base64.StdEncoding.EncodeToString(imgBytes)
-	result, err := h.service.SearchByImage(r.Context(), imageBase64, mimeType, apiKey)
+	result, err := h.service.SearchByImage(r.Context(), imageBase64, mimeType, apiKey, lat, lng)
 	if err != nil {
 		restoFixFail(w, "SearchByImage", err, http.StatusInternalServerError)
 		return
 	}
 
 	response.Success(w, http.StatusOK, "AI image search results", result)
+}
+
+// SearchByVoice accepts a short multipart audio clip and transcribes spoken
+// Bangla or English search keywords via Gemini as a universal fallback when the
+// browser Web Speech API is unavailable or blocked.
+func (h *RestaurantHandler) SearchByVoice(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(6 << 20); err != nil { // 6 MB max
+		response.Error(w, http.StatusBadRequest, "Failed to parse audio form (max 6MB)")
+		return
+	}
+
+	file, header, err := r.FormFile("audio")
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Field 'audio' is required")
+		return
+	}
+	defer file.Close()
+
+	audioBytes, err := io.ReadAll(file)
+	if err != nil || len(audioBytes) == 0 {
+		response.Error(w, http.StatusBadRequest, "Failed to read audio clip")
+		return
+	}
+
+	mimeType := header.Header.Get("Content-Type")
+	if idx := strings.Index(mimeType, ";"); idx > 0 {
+		mimeType = strings.TrimSpace(mimeType[:idx])
+	}
+	if strings.HasPrefix(mimeType, "video/webm") {
+		mimeType = "audio/webm"
+	}
+	if mimeType == "" || mimeType == "application/octet-stream" {
+		detected := http.DetectContentType(audioBytes)
+		if strings.HasPrefix(detected, "audio/") {
+			mimeType = detected
+		} else {
+			mimeType = "audio/webm"
+		}
+	}
+
+	lang := strings.TrimSpace(r.FormValue("lang"))
+	if lang == "" {
+		lang = strings.TrimSpace(r.URL.Query().Get("lang"))
+	}
+
+	apiKey := ""
+	if h.cfg != nil {
+		apiKey = h.cfg.GeminiAPIKey
+	}
+
+	audioBase64 := base64.StdEncoding.EncodeToString(audioBytes)
+	text, err := h.service.TranscribeVoice(r.Context(), audioBase64, mimeType, lang, apiKey)
+	if err != nil {
+		restoFixFail(w, "SearchByVoice", err, http.StatusServiceUnavailable)
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Voice transcription", map[string]string{
+		"text": text,
+		"lang": lang,
+	})
 }

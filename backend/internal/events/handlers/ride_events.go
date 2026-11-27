@@ -71,7 +71,7 @@ func (h *RideEventHandler) HandleRideRequested(ctx context.Context, event events
 	nearbyDrivers := h.notifier.NearbyDriverUsers(ctx, pickupLat, pickupLng, 10, ride.RiderID)
 	if len(nearbyDrivers) > 0 {
 		title := "New Ride Request!"
-		body := fmt.Sprintf("Pickup from %s.", pickupText, pickupText)
+		body := fmt.Sprintf("Pickup from %s.", pickupText)
 		h.notifier.NotifyMany(ctx, nearbyDrivers, "RIDE", title, body, data)
 	}
 
@@ -80,7 +80,7 @@ func (h *RideEventHandler) HandleRideRequested(ctx context.Context, event events
 		offlineDrivers := h.notifier.NearbyOfflineDriverUsers(ctx, pickupLat, pickupLng, 5, ride.RiderID)
 		if len(offlineDrivers) > 0 {
 			title := "New Ride Request!"
-			body := fmt.Sprintf("Pickup from %s. You're offline, but there's a ride nearby.", pickupText, pickupText)
+			body := fmt.Sprintf("Pickup from %s. You're offline, but there's a ride nearby.", pickupText)
 			h.notifier.NotifyMany(ctx, offlineDrivers, "RIDE", title, body, data)
 		}
 	}

@@ -34,7 +34,10 @@
 		AlertCircle,
 		AlertTriangle,
 		ShieldAlert,
-		Trash2
+		Trash2,
+		Pencil,
+		History,
+		Save
 	} from 'lucide-svelte';
 
 	interface RiderApp {
@@ -56,20 +59,97 @@
 		selfie_url?: string;
 		status: string;
 		rejection_reason?: string;
+		correction_note?: string;
 		reviewed_by?: string;
 		reviewed_at?: string;
 		created_at: string;
 	}
 
+	interface AuditLogItem {
+		id: string;
+		actor_name?: string;
+		actor_role: string;
+		action: string;
+		changed_fields?: Record<string, { old?: unknown; new?: unknown }>;
+		reason?: string;
+		created_at: string;
+	}
+
 	let allApps = $state<RiderApp[]>([]);
 	let loading = $state(true);
-	let statusFilter = $state('pending');
+	let statusFilter = $state('pending_review');
+	let initialFilterApplied = false;
 	let searchQuery = $state('');
 	let selectedApp = $state<RiderApp | null>(null);
 	let reviewing = $state(false);
 	let rejectReason = $state('');
 	let nidVerified = $state(false);
-	let detailTab = $state<'info' | 'docs'>('info');
+	let detailTab = $state<'info' | 'docs' | 'history'>('info');
+	let editingApp = $state(false);
+	let savingEdit = $state(false);
+	let editReason = $state('');
+	let editForm = $state({
+		full_name: '',
+		phone: '',
+		vehicle_type: 'motorcycle',
+		vehicle_number: '',
+		license_number: '',
+		license_expiry: '',
+		nid_number: ''
+	});
+	let auditLogs = $state<AuditLogItem[]>([]);
+	let loadingHistory = $state(false);
+
+	function startAdminEdit(app: RiderApp) {
+		editForm = {
+			full_name: app.full_name || '',
+			phone: app.phone || '',
+			vehicle_type: app.vehicle_type || 'motorcycle',
+			vehicle_number: app.vehicle_number || '',
+			license_number: app.license_number || '',
+			license_expiry: app.license_expiry ? app.license_expiry.slice(0, 10) : '',
+			nid_number: app.nid_number || ''
+		};
+		editReason = '';
+		editingApp = true;
+		detailTab = 'info';
+	}
+
+	async function saveAdminEdit(app: RiderApp) {
+		if (savingEdit) return;
+		savingEdit = true;
+		try {
+			const res = await api.patch<RiderApp>(`/logistics/onboarding/applications/${app.id}`, {
+				...editForm,
+				edit_reason: editReason.trim()
+			});
+			if (res.success && res.data) {
+				toast.success(i18n.isBangla ? 'রাইডার আবেদনের তথ্য আপডেট হয়েছে' : 'Rider application updated');
+				selectedApp = res.data;
+				editingApp = false;
+				await loadApps();
+				void loadHistory(app.id);
+			} else {
+				toast.error(res.message || t('failed_to_submit_review'));
+			}
+		} catch (err: unknown) {
+			toast.error(err instanceof ApiError ? err.message : t('could_not_connect_to_server'));
+		} finally {
+			savingEdit = false;
+		}
+	}
+
+	async function loadHistory(appId: string) {
+		loadingHistory = true;
+		try {
+			const res = await api.get<AuditLogItem[]>(`/logistics/onboarding/applications/${appId}/history`);
+			auditLogs = res.success && Array.isArray(res.data) ? res.data : [];
+		} catch {
+			auditLogs = [];
+		} finally {
+			loadingHistory = false;
+		}
+	}
 
 	let confirmDialog = $state<{
 		open: boolean;
@@ -123,6 +203,13 @@
 			const res = await api.get<{ applications: RiderApp[]; total: number }>('/logistics/onboarding/applications');
 			if (res.success && res.data && Array.isArray(res.data.applications)) {
 				allApps = res.data.applications;
+				if (!initialFilterApplied) {
+					initialFilterApplied = true;
+					const needsReview = allApps.some((a) => isUnreviewed(a.status));
+					if (!needsReview && allApps.length > 0) {
+						statusFilter = '';
+					}
+				}
 				if (selectedApp) {
 					selectedApp = allApps.find((a) => a.id === selectedApp?.id) || null;
 				}
@@ -143,11 +230,11 @@
 
 	async function reviewApp(
 		app: RiderApp,
-		action: 'approve' | 'reject',
+		action: 'approve' | 'reject' | 'request_changes',
 		force = false,
 		forceReason = ''
 	) {
-		if (action === 'reject' && !rejectReason.trim()) {
+		if ((action === 'reject' || action === 'request_changes') && !rejectReason.trim()) {
 			toast.error(t('please_enter_a_rejection_reason'));
 			return;
 		}
@@ -161,7 +248,7 @@
 			const res = await api.post('/logistics/onboarding/review', {
 				application_id: app.id,
 				action,
-				reason: action === 'reject' ? rejectReason.trim() : (force ? forceReason.trim() : ''),
+				reason: action === 'reject' || action === 'request_changes' ? rejectReason.trim() : (force ? forceReason.trim() : ''),
 				force,
 				nid_verified: nidVerified
 			});
@@ -172,6 +259,8 @@
 							? (t('rider_forceapproved_and_activated_audited'))
 							: (t('rider_application_approved_and_activated'))
 					);
+				} else if (action === 'request_changes') {
+					toast.success(i18n.isBangla ? 'সংশোধনের অনুরোধ পাঠানো হয়েছে' : 'Correction request sent to applicant');
 				} else {
 					toast.success(t('application_rejected'));
 				}
@@ -206,7 +295,7 @@
 	}
 
 	function isUnreviewed(status: string) {
-		return ['pending', 'under_review', 'documents_uploaded'].includes(status);
+		return ['pending', 'under_review', 'documents_uploaded', 'changes_requested'].includes(status);
 	}
 
 	function promptApprove(app: RiderApp) {
@@ -306,6 +395,8 @@
 				return { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: t('ref_tab_approved') };
 			case 'under_review':
 				return { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', label: t('under_review') };
+			case 'changes_requested':
+				return { bg: 'bg-amber-100 text-amber-800 border-amber-300', label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested' };
 			case 'documents_uploaded':
 				return { bg: 'bg-blue-50 text-blue-700 border-blue-200', label: t('docs_uploaded') };
 			case 'rejected':
@@ -333,7 +424,11 @@
 	let filteredApps = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
 		return allApps.filter((a) => {
-			if (statusFilter && a.status !== statusFilter) return false;
+			if (statusFilter === 'pending_review') {
+				if (!isUnreviewed(a.status)) return false;
+			} else if (statusFilter && a.status !== statusFilter) {
+				return false;
+			}
 			if (!q) return true;
 			return (
 				(a.full_name || '').toLowerCase().includes(q) ||
@@ -413,35 +508,43 @@
 		</Button>
 	</div>
 
-	<!-- Summary Metrics Grid -->
+	<!-- Summary Metrics Grid (clickable filters) -->
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-		<Card class="rounded-2xl border-slate-200/80 bg-white shadow-xs">
-			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-slate-500">{t('total_applications')}</p>
-				<p class="text-2xl font-black text-slate-900 font-mono">{formatNumber(allApps.length)}</p>
-			</CardContent>
-		</Card>
+		<button type="button" onclick={() => (statusFilter = '')} class="text-left cursor-pointer rounded-2xl transition-all">
+			<Card class="rounded-2xl bg-white shadow-xs transition-all {statusFilter === '' ? 'border-slate-400 ring-2 ring-slate-300/60' : 'border-slate-200/80 hover:border-slate-300'}">
+				<CardContent class="p-4 space-y-1">
+					<p class="text-xs font-medium text-slate-500">{t('total_applications')}</p>
+					<p class="text-2xl font-black text-slate-900 font-mono">{formatNumber(allApps.length)}</p>
+				</CardContent>
+			</Card>
+		</button>
 
-		<Card class="rounded-2xl border-amber-200 bg-amber-50/40 shadow-xs">
-			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-amber-700">{t('ref_stat_pending')}</p>
-				<p class="text-2xl font-black text-amber-800 font-mono">{formatNumber(pendingReviewCount)}</p>
-			</CardContent>
-		</Card>
+		<button type="button" onclick={() => (statusFilter = 'pending_review')} class="text-left cursor-pointer rounded-2xl transition-all">
+			<Card class="rounded-2xl bg-amber-50/40 shadow-xs transition-all {statusFilter === 'pending_review' ? 'border-amber-400 ring-2 ring-amber-300/60' : 'border-amber-200 hover:border-amber-300'}">
+				<CardContent class="p-4 space-y-1">
+					<p class="text-xs font-medium text-amber-700">{t('ref_stat_pending')}</p>
+					<p class="text-2xl font-black text-amber-800 font-mono">{formatNumber(pendingReviewCount)}</p>
+				</CardContent>
+			</Card>
+		</button>
 
-		<Card class="rounded-2xl border-emerald-200 bg-emerald-50/40 shadow-xs">
-			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-emerald-700">{t('ref_tab_approved')}</p>
-				<p class="text-2xl font-black text-emerald-800 font-mono">{formatNumber(approvedCount)}</p>
-			</CardContent>
-		</Card>
+		<button type="button" onclick={() => (statusFilter = 'approved')} class="text-left cursor-pointer rounded-2xl transition-all">
+			<Card class="rounded-2xl bg-emerald-50/40 shadow-xs transition-all {statusFilter === 'approved' ? 'border-emerald-400 ring-2 ring-emerald-300/60' : 'border-emerald-200 hover:border-emerald-300'}">
+				<CardContent class="p-4 space-y-1">
+					<p class="text-xs font-medium text-emerald-700">{t('ref_tab_approved')}</p>
+					<p class="text-2xl font-black text-emerald-800 font-mono">{formatNumber(approvedCount)}</p>
+				</CardContent>
+			</Card>
+		</button>
 
-		<Card class="rounded-2xl border-rose-200 bg-rose-50/40 shadow-xs">
-			<CardContent class="p-4 space-y-1">
-				<p class="text-xs font-medium text-rose-700">{t('ref_tab_rejected')}</p>
-				<p class="text-2xl font-black text-rose-800 font-mono">{formatNumber(rejectedCount)}</p>
-			</CardContent>
-		</Card>
+		<button type="button" onclick={() => (statusFilter = 'rejected')} class="text-left cursor-pointer rounded-2xl transition-all">
+			<Card class="rounded-2xl bg-rose-50/40 shadow-xs transition-all {statusFilter === 'rejected' ? 'border-rose-400 ring-2 ring-rose-300/60' : 'border-rose-200 hover:border-rose-300'}">
+				<CardContent class="p-4 space-y-1">
+					<p class="text-xs font-medium text-rose-700">{t('ref_tab_rejected')}</p>
+					<p class="text-2xl font-black text-rose-800 font-mono">{formatNumber(rejectedCount)}</p>
+				</CardContent>
+			</Card>
+		</button>
 	</div>
 
 	<!-- Filter & Search Toolbar -->
@@ -459,9 +562,10 @@
 		<!-- Status Pills -->
 		<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
 			{#each [
-				{ id: 'pending', label: t('ref_tab_pending'), count: statusCounts.pending },
-				{ id: 'documents_uploaded', label: t('docs_uploaded'), count: statusCounts.documents_uploaded },
+				{ id: 'pending_review', label: t('ref_stat_pending'), count: pendingReviewCount },
 				{ id: 'under_review', label: t('under_review'), count: statusCounts.under_review },
+				{ id: 'documents_uploaded', label: t('docs_uploaded'), count: statusCounts.documents_uploaded },
+				{ id: 'pending', label: t('ref_tab_pending'), count: statusCounts.pending },
 				{ id: 'approved', label: t('ref_tab_approved'), count: statusCounts.approved },
 				{ id: 'rejected', label: t('ref_tab_rejected'), count: statusCounts.rejected },
 				{ id: '', label: t('ref_tab_all'), count: statusCounts.all }
@@ -633,6 +737,15 @@
 					</div>
 
 					<div class="flex items-center gap-2 shrink-0">
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={() => (editingApp ? (editingApp = false) : startAdminEdit(app))}
+							class="h-8 px-2.5 rounded-xl text-xs font-semibold gap-1 border-slate-200 cursor-pointer"
+						>
+							<Pencil class="w-3.5 h-3.5" />
+							<span>{editingApp ? (i18n.isBangla ? 'বাতিল' : 'Cancel') : (i18n.isBangla ? 'এডিট' : 'Edit Info')}</span>
+						</Button>
 						{#if isUnreviewed(app.status)}
 							<button
 								type="button"
@@ -693,12 +806,79 @@
 							</span>
 						{/if}
 					</button>
+
+					<button
+						type="button"
+						onclick={() => { detailTab = 'history'; void loadHistory(app.id); }}
+						class="px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 flex items-center gap-1.5 {detailTab === 'history'
+							? 'border-[#5B4DFF] text-[#5B4DFF] bg-white shadow-xs'
+							: 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'}"
+					>
+						<History class="w-3.5 h-3.5" />
+						{i18n.isBangla ? 'ইতিহাস' : 'History'}
+					</button>
 				</div>
 
 				<!-- Modal Body (Scrollable) -->
 				<div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
 					{#if detailTab === 'info'}
-						<!-- Tab 1: Applicant Info -->
+						{#if editingApp}
+							<!-- Admin Edit Form -->
+							<div class="p-4 rounded-2xl border border-violet-200 bg-violet-50/30 space-y-4">
+								<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('full_name')}</label>
+										<Input bind:value={editForm.full_name} class="h-8.5 text-xs bg-white" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('phone_51')}</label>
+										<Input bind:value={editForm.phone} class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('vehicle_type')}</label>
+										<select bind:value={editForm.vehicle_type} class="w-full h-8.5 px-2.5 rounded-md border border-slate-200 bg-white text-xs">
+											<option value="motorcycle">Motorcycle</option>
+											<option value="bicycle">Bicycle</option>
+											<option value="ev_bike">EV Bike</option>
+											<option value="car">Car</option>
+											<option value="ev_car">EV Car</option>
+											<option value="van">Van</option>
+											<option value="truck">Truck</option>
+										</select>
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('vehicle_number')}</label>
+										<Input bind:value={editForm.vehicle_number} class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('nid_number')}</label>
+										<Input bind:value={editForm.nid_number} class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('license_no')}</label>
+										<Input bind:value={editForm.license_number} class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('license_expiry')}</label>
+										<Input type="date" bind:value={editForm.license_expiry} class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div class="sm:col-span-2">
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</label>
+										<Input bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-8.5 text-xs bg-white" />
+									</div>
+								</div>
+								<div class="flex items-center justify-end gap-2 pt-2 border-t border-violet-200/70">
+									<Button variant="outline" size="sm" onclick={() => (editingApp = false)} class="h-8 text-xs rounded-lg cursor-pointer">
+										{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+									</Button>
+									<Button size="sm" disabled={savingEdit} onclick={() => saveAdminEdit(app)} class="h-8 text-xs rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white gap-1.5 cursor-pointer">
+										<Save class="w-3.5 h-3.5" />
+										<span>{savingEdit ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করুন' : 'Save Changes')}</span>
+									</Button>
+								</div>
+							</div>
+						{:else}
+							<!-- Tab 1: Applicant Info -->
 						<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-xs">
 							<div class="p-3 bg-slate-50/80 rounded-xl border border-slate-100">
 								<span class="text-slate-400 block text-[11px] font-medium">{t('full_name')}</span>
@@ -755,6 +935,7 @@
 								</span>
 							</div>
 						</div>
+						{/if}
 
 						<!-- Rejection Reason if already rejected -->
 						{#if app.rejection_reason}
@@ -763,7 +944,7 @@
 								{app.rejection_reason}
 							</div>
 						{/if}
-					{:else}
+					{:else if detailTab === 'docs'}
 						<!-- Tab 2: KYC Documents -->
 						<div class="space-y-3">
 							<div class="flex items-center justify-between">
@@ -837,6 +1018,42 @@
 								{/each}
 							</div>
 						</div>
+					{:else if detailTab === 'history'}
+						{#if loadingHistory}
+							<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'ইতিহাস লোড হচ্ছে...' : 'Loading change history...'}</div>
+						{:else if auditLogs.length === 0}
+							<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'এখনো কোনো পরিবর্তনের রেকর্ড নেই' : 'No edit history recorded yet.'}</div>
+						{:else}
+							<div class="space-y-3">
+								{#each auditLogs as item}
+									<div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 text-xs space-y-2">
+										<div class="flex items-center justify-between gap-2">
+											<div class="flex items-center gap-2">
+												<Badge variant="outline" class="text-[10px] uppercase">{item.actor_role}</Badge>
+												<span class="font-bold text-slate-800">{item.actor_name || item.actor_role}</span>
+												<span class="text-slate-500">· {item.action}</span>
+											</div>
+											<span class="text-[10px] font-mono text-slate-400">{new Date(item.created_at).toLocaleString()}</span>
+										</div>
+										{#if item.reason}
+											<p class="text-[11px] text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">{item.reason}</p>
+										{/if}
+										{#if item.changed_fields && Object.keys(item.changed_fields).length > 0}
+											<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+												{#each Object.entries(item.changed_fields) as [field, diff]}
+													<div class="text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+														<span class="font-semibold text-slate-700">{field}:</span>
+														<span class="text-rose-600 line-through mx-1">{diff.old || '—'}</span>
+														<span>→</span>
+														<span class="text-emerald-700 font-semibold ml-1">{diff.new || '—'}</span>
+													</div>
+												{/each}
+											</div>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/if}
 					{/if}
 				</div>
 
@@ -877,6 +1094,17 @@
 								class="h-9 px-4 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
 							>
 								{t('close')}
+							</Button>
+
+							<Button
+								variant="outline"
+								size="sm"
+								onclick={() => reviewApp(app, 'request_changes')}
+								disabled={reviewing}
+								class="h-9 px-4 rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 font-bold text-xs gap-1.5 cursor-pointer"
+							>
+								<AlertTriangle class="w-3.5 h-3.5" />
+								{i18n.isBangla ? 'সংশোধন চান' : 'Request Changes'}
 							</Button>
 
 							<Button

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -169,4 +170,98 @@ func (h *AdminHandler) UpdateCallStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	response.Success(w, http.StatusOK, "Call status and notes updated", nil)
+}
+
+// UpdateOrderField backs the order-detail inline double-click-to-edit UI
+// (customer_name, customer_phone, delivery_address, total_amount).
+func (h *AdminHandler) UpdateOrderField(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req UpdateOrderFieldRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdateOrderField(r.Context(), id, &req); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, "Order not found")
+			return
+		}
+		if strings.Contains(strings.ToLower(err.Error()), "not editable") ||
+			strings.Contains(strings.ToLower(err.Error()), "cannot be empty") ||
+			strings.Contains(strings.ToLower(err.Error()), "invalid") ||
+			strings.Contains(strings.ToLower(err.Error()), "too long") ||
+			strings.Contains(strings.ToLower(err.Error()), "must be a non-negative number") {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update order field", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Order updated", nil)
+}
+
+func (h *AdminHandler) ListReviews(w http.ResponseWriter, r *http.Request) {
+	qs := r.URL.Query()
+	q := ReviewListQuery{TargetType: qs.Get("target_type")}
+	if p, err := strconv.Atoi(qs.Get("page")); err == nil {
+		q.Page = p
+	}
+	if l, err := strconv.Atoi(qs.Get("limit")); err == nil {
+		q.Limit = l
+	}
+	if fv := qs.Get("flagged"); fv != "" {
+		flagged := fv == "1" || fv == "true"
+		q.Flagged = &flagged
+	}
+	data, err := h.service.ListReviews(r.Context(), q)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load reviews", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Reviews retrieved", data)
+}
+
+func (h *AdminHandler) SetReviewFlag(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid review ID")
+		return
+	}
+	var req struct {
+		IsFlagged bool `json:"is_flagged"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if err := h.service.SetReviewFlag(r.Context(), id, req.IsFlagged); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Review not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to update review", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Review updated", nil)
+}
+
+func (h *AdminHandler) DeleteReview(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid review ID")
+		return
+	}
+	if err := h.service.DeleteReview(r.Context(), id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Review not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to delete review", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Review deleted", nil)
 }

@@ -386,36 +386,17 @@
 		}
 	}
 
-	async function toggleDuty() {
-		togglingDuty = true;
-		try {
-			const nextOnline = !isOnline;
-			const res = await api.post('/logistics/drivers/duty', { is_online: nextOnline });
-			if (res.success) {
-				isOnline = nextOnline;
-				if (typeof window !== 'undefined') {
-					window.dispatchEvent(
-						new CustomEvent('kazi:rider-duty-changed', { detail: { is_online: nextOnline } })
-					);
-					window.dispatchEvent(
-						new CustomEvent('rider-duty-changed', { detail: { isOnline: nextOnline } })
-					);
-				}
-				toast.success(
-					nextOnline
-						? (t('you_are_now_online_you_will_receive_ride_requests'))
-						: (t('you_are_now_offline'))
-				);
-				if (nextOnline) {
-					initPushNotifications().catch(() => {});
-					await loadRideData(true);
-				}
-			} else {
-				toast.error(res.error || (t('could_not_change_duty_status')));
-			}
-		} finally {
-			togglingDuty = false;
-		}
+	// No manual on/off switch any more — the rider is online for as long as
+	// the app/site stays open (the shared rider layout marks them online
+	// once per session via riderDuty.ensureOnline(), and the backend auto-
+	// offlines them once the GPS heartbeat goes stale). Tapping this button
+	// now just explains that instead of letting the rider go offline.
+	function toggleDuty() {
+		toast.info(
+			i18n.isBangla
+				? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
+				: "You're online automatically whenever the app/site is open."
+		);
 	}
 
 	async function loadRideData(silent = false) {

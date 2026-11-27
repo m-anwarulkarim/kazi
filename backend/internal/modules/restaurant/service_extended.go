@@ -93,31 +93,14 @@ func (s *restaurantService) CheckMerchantAvailability(ctx context.Context, userI
 	return resp, nil
 }
 
-func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error) {
-	if existing, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID); err == nil && existing != nil {
-		if existing.Status == models.MerchantOnboardingPending ||
-			existing.Status == models.MerchantOnboardingDocsUploaded ||
-			existing.Status == models.MerchantOnboardingUnderReview {
-			return nil, restoFixUserErrCode(http.StatusConflict, "application_exists", "You already have an active merchant application")
-		}
-		if existing.Status == models.MerchantOnboardingApproved {
-			return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Your merchant application has already been approved")
-		}
-	}
+type validatedMerchantInput struct {
+	normPhone   string
+	address     string
+	lat, lng    float64
+	countryCode string
+}
 
-	if s.db != nil {
-		var user models.User
-		if err := s.db.WithContext(ctx).First(&user, "id = ?", userID).Error; err == nil {
-			if user.Role == "driver" {
-				return nil, restoFixUserErrCode(http.StatusConflict, "role_conflict", "This account is already a rider account. A merchant needs a separate account — please sign up with a different phone number")
-			}
-			if user.Role == "merchant" {
-				return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "You are already a registered merchant")
-			}
-		}
-	}
-
-	// Validate phone — Bangladeshi shorthand, or any international E.164 number.
+func (s *restaurantService) validateMerchantOnboardingInput(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*validatedMerchantInput, error) {
 	cleanPhone := normalizeBDPhone(req.StorePhone)
 	var normPhone string
 	if isValidBDMobile(cleanPhone) {
@@ -128,13 +111,11 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_phone", "Enter a valid mobile number")
 	}
 
-	// Validate address
 	trimmedAddress := strings.TrimSpace(req.FullAddress)
 	if trimmedAddress == "" {
 		return nil, restoFixUserErrCode(http.StatusBadRequest, "address_required", "Store address is required")
 	}
 
-	// Validate coordinates
 	if req.Latitude == nil || req.Longitude == nil {
 		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_coordinates", "Store coordinates are required")
 	}
@@ -151,7 +132,7 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 			SELECT count(1) FROM (
 				SELECT 1 FROM merchants WHERE (phone = ? OR phone = ?) AND user_id != ?
 				UNION ALL
-				SELECT 1 FROM merchant_onboarding_applications 
+				SELECT 1 FROM merchant_onboarding_applications
 				WHERE (store_phone = ? OR store_phone = ?) AND user_id != ? AND status NOT IN ('rejected')
 			) t
 		`, normPhone, cleanPhone, userID, normPhone, cleanPhone, userID).Scan(&phoneCount).Error
@@ -165,7 +146,7 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 				SELECT count(1) FROM (
 					SELECT 1 FROM merchants WHERE tax_id = ? AND user_id != ?
 					UNION ALL
-					SELECT 1 FROM merchant_onboarding_applications 
+					SELECT 1 FROM merchant_onboarding_applications
 					WHERE trade_license = ? AND user_id != ? AND status NOT IN ('rejected')
 				) t
 			`, trade, userID, trade, userID).Scan(&licenseCount).Error
@@ -175,19 +156,44 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 		}
 	}
 
-	countryCode := resolveMerchantCountryCode(req.CountryCode, normPhone)
+	return &validatedMerchantInput{
+		normPhone:   normPhone,
+		address:     trimmedAddress,
+		lat:         lat,
+		lng:         lng,
+		countryCode: resolveMerchantCountryCode(req.CountryCode, normPhone),
+	}, nil
+}
+
+func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error) {
+	if existing, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID); err == nil && existing != nil {
+		if existing.Status == models.MerchantOnboardingPending ||
+			existing.Status == models.MerchantOnboardingDocsUploaded ||
+			existing.Status == models.MerchantOnboardingUnderReview ||
+			existing.Status == models.MerchantOnboardingChangesRequested {
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_exists", "You already have an active merchant application")
+		}
+		if existing.Status == models.MerchantOnboardingApproved {
+			return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Your merchant application has already been approved")
+		}
+	}
+
+	v, err := s.validateMerchantOnboardingInput(ctx, userID, req)
+	if err != nil {
+		return nil, err
+	}
 
 	app := &models.MerchantOnboardingApplication{
 		UserID:       userID,
 		BusinessName: req.BusinessName,
 		BusinessType: req.BusinessType,
-		CountryCode:  countryCode,
-		StorePhone:   &normPhone,
-		FullAddress:  &trimmedAddress,
+		CountryCode:  v.countryCode,
+		StorePhone:   &v.normPhone,
+		FullAddress:  &v.address,
 		PostalCode:   strPtrIfNotEmpty(req.PostalCode),
 		StateCode:    strPtrIfNotEmpty(req.StateCode),
-		Latitude:     &lat,
-		Longitude:    &lng,
+		Latitude:     &v.lat,
+		Longitude:    &v.lng,
 		Status:       models.MerchantOnboardingPending,
 	}
 	if req.TradeLicense != "" {
@@ -224,7 +230,116 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 	if err := s.repo.CreateMerchantOnboarding(ctx, app); err != nil {
 		return nil, err
 	}
+	if s.db != nil && s.db.Migrator().HasTable("user_active_roles") {
+		_ = s.db.WithContext(ctx).Exec(`
+			INSERT INTO user_active_roles (user_id, role, is_active, applied_at)
+			VALUES (?, 'merchant', false, now())
+			ON CONFLICT (user_id, role) DO NOTHING
+		`, userID).Error
+	}
 	return app, nil
+}
+
+func ptrStrVal(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// UpdateMerchantOnboarding allows an applicant to edit their merchant application
+// before approval (pending, documents_uploaded, under_review, changes_requested, or rejected).
+func (s *restaurantService) UpdateMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error) {
+	models.EnsureOnboardingAuditSchema(s.db)
+
+	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "no_application", "No merchant application found to update")
+	}
+	if app.Status == models.MerchantOnboardingApproved {
+		return nil, restoFixUserErrCode(http.StatusConflict, "application_approved", "Approved applications cannot be edited here — use Store Settings")
+	}
+
+	v, err := s.validateMerchantOnboardingInput(ctx, userID, req)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	changes := map[string]models.FieldChange{}
+	track := func(field, oldVal, newVal string) {
+		if strings.TrimSpace(oldVal) != strings.TrimSpace(newVal) {
+			changes[field] = models.FieldChange{Old: oldVal, New: newVal}
+		}
+	}
+	track("business_name", app.BusinessName, req.BusinessName)
+	track("business_type", app.BusinessType, req.BusinessType)
+	track("store_phone", ptrStrVal(app.StorePhone), v.normPhone)
+	track("full_address", ptrStrVal(app.FullAddress), v.address)
+	track("trade_license", ptrStrVal(app.TradeLicense), req.TradeLicense)
+	track("tin_number", ptrStrVal(app.TINNumber), req.TINNumber)
+	track("nid_number", ptrStrVal(app.NIDNumber), req.NIDNumber)
+	track("bank_name", ptrStrVal(app.BankName), req.BankName)
+	track("bank_account", ptrStrVal(app.BankAccount), req.BankAccount)
+	track("bank_routing", ptrStrVal(app.BankRouting), req.BankRouting)
+	track("mfs_provider", ptrStrVal(app.MFSProvider), req.MFSProvider)
+	track("mfs_number", ptrStrVal(app.MFSNumber), req.MFSNumber)
+
+	updates := map[string]interface{}{
+		"business_name":  strings.TrimSpace(req.BusinessName),
+		"business_type":  req.BusinessType,
+		"country_code":   v.countryCode,
+		"store_phone":    v.normPhone,
+		"full_address":   v.address,
+		"postal_code":    strPtrIfNotEmpty(req.PostalCode),
+		"state_code":     strPtrIfNotEmpty(req.StateCode),
+		"latitude":       v.lat,
+		"longitude":      v.lng,
+		"trade_license":  strPtrIfNotEmpty(req.TradeLicense),
+		"tin_number":     strPtrIfNotEmpty(req.TINNumber),
+		"nid_number":     strPtrIfNotEmpty(req.NIDNumber),
+		"bank_name":      strPtrIfNotEmpty(req.BankName),
+		"bank_account":   strPtrIfNotEmpty(req.BankAccount),
+		"bank_routing":   strPtrIfNotEmpty(req.BankRouting),
+		"mfs_provider":   strPtrIfNotEmpty(req.MFSProvider),
+		"mfs_number":     strPtrIfNotEmpty(req.MFSNumber),
+		"last_edited_by": userID,
+		"last_edited_at": now,
+		"updated_at":     now,
+	}
+	if req.LogoURL != "" {
+		updates["logo_url"] = req.LogoURL
+	}
+	if req.StorePhotoURL != "" {
+		updates["store_photo_url"] = req.StorePhotoURL
+	}
+
+	action := "edit"
+	if app.Status == models.MerchantOnboardingRejected || app.Status == models.MerchantOnboardingChangesRequested {
+		action = "resubmit"
+		updates["correction_note"] = nil
+		updates["rejection_reason"] = nil
+		missing := computeMerchantMissingDocs(app.Status, app.Documents)
+		if len(missing) == 0 {
+			updates["status"] = models.MerchantOnboardingUnderReview
+		} else {
+			updates["status"] = models.MerchantOnboardingDocsUploaded
+		}
+	}
+
+	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, updates); err != nil {
+		return nil, err
+	}
+	models.RecordOnboardingAudit(ctx, s.db, "merchant_app", app.ID, userID, "applicant", action, changes, "")
+	return s.repo.GetMerchantOnboardingByUserID(ctx, userID)
+}
+
+func (s *restaurantService) GetMyOnboardingAuditLogs(ctx context.Context, userID uuid.UUID) ([]models.OnboardingAuditLog, error) {
+	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return []models.OnboardingAuditLog{}, nil
+	}
+	return models.ListOnboardingAuditLogs(ctx, s.db, "merchant_app", app.ID)
 }
 
 func (s *restaurantService) UploadMerchantDoc(ctx context.Context, userID uuid.UUID, req *UploadMerchantDocRequest) error {
@@ -284,8 +399,9 @@ func (s *restaurantService) SubmitMerchantOnboardingForReview(ctx context.Contex
 			map[string]interface{}{"missing": missing})
 	}
 	if err := s.repo.UpdateMerchantOnboarding(ctx, app.ID, map[string]interface{}{
-		"status":     models.MerchantOnboardingUnderReview,
-		"updated_at": time.Now().UTC(),
+		"status":          models.MerchantOnboardingUnderReview,
+		"correction_note": nil,
+		"updated_at":      time.Now().UTC(),
 	}); err != nil {
 		log.Printf("[restaurant] SubmitMerchantOnboardingForReview %s: %v", app.ID, err)
 		return nil, restoFixUserErrCode(http.StatusInternalServerError, "submit_failed", "Could not submit your application. Please try again")
@@ -316,6 +432,9 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 		if err := s.repo.ApproveMerchantOnboarding(ctx, appID, reviewerID, req.Force, req.Reason); err != nil {
 			return err
 		}
+		if s.rdb != nil && app.UserID != uuid.Nil {
+			_ = s.rdb.Del(ctx, "auth:profile:"+app.UserID.String()).Err()
+		}
 		s.notifyMerchantApplicant(ctx, app.UserID, appID, "approved", "")
 		if s.referral != nil {
 			if err := s.referral.QualifyReferral(ctx, app.UserID, "merchant"); err != nil {
@@ -337,6 +456,27 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 			return err
 		}
 		s.notifyMerchantApplicant(ctx, app.UserID, appID, "under_review", "")
+		return nil
+
+	case "request_changes":
+		cleanNote := strings.TrimSpace(req.Reason)
+		if cleanNote == "" {
+			return restoFixUserErrCode(http.StatusBadRequest, "reason_required", "Correction note is required")
+		}
+		if app.Status == models.MerchantOnboardingApproved {
+			return restoFixUserErrCode(http.StatusConflict, "application_approved", "Already approved application cannot be moved back for changes")
+		}
+		now := time.Now().UTC()
+		if err := s.repo.UpdateMerchantOnboarding(ctx, appID, map[string]interface{}{
+			"status":          models.MerchantOnboardingChangesRequested,
+			"reviewer_id":     reviewerID,
+			"correction_note": cleanNote,
+			"updated_at":      now,
+		}); err != nil {
+			return err
+		}
+		models.RecordOnboardingAudit(ctx, s.db, "merchant_app", appID, reviewerID, "admin", "request_changes", nil, cleanNote)
+		s.notifyMerchantApplicant(ctx, app.UserID, appID, "changes_requested", cleanNote)
 		return nil
 
 	case "reject":
@@ -381,6 +521,9 @@ func (s *restaurantService) notifyMerchantApplicant(ctx context.Context, userID,
 	case "under_review":
 		title = "Documents Under Review"
 		body = "We are reviewing your documents"
+	case "changes_requested":
+		title = "Action Needed: Update Application"
+		body = fmt.Sprintf("Admin requested corrections: %s", rejectionReason)
 	default:
 		return
 	}

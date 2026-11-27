@@ -25,10 +25,22 @@ type UploadOnboardingDocRequest struct {
 
 type ReviewOnboardingRequest struct {
 	ApplicationID string `json:"application_id" validate:"required,uuid"`
-	Action        string `json:"action" validate:"required,oneof=approve reject under_review"`
+	Action        string `json:"action" validate:"required,oneof=approve reject under_review request_changes"`
 	Reason        string `json:"reason,omitempty"`
 	Force         bool   `json:"force,omitempty"`
 	NIDVerified   bool   `json:"nid_verified,omitempty"`
+}
+
+type AdminUpdateRiderAppRequest struct {
+	FullName      string `json:"full_name,omitempty"`
+	Phone         string `json:"phone,omitempty"`
+	VehicleType   string `json:"vehicle_type,omitempty"`
+	VehicleNumber string `json:"vehicle_number,omitempty"`
+	LicenseNumber string `json:"license_number,omitempty"`
+	LicenseExpiry string `json:"license_expiry,omitempty"`
+	NIDNumber     string `json:"nid_number,omitempty"`
+	CityID        string `json:"city_id,omitempty"`
+	EditReason    string `json:"edit_reason,omitempty"`
 }
 
 type DriverOnboardingStatusResponse struct {
@@ -286,17 +298,20 @@ type RideFareEstimate struct {
 }
 
 type RideStatusUpdate struct {
-	Status string `json:"status" validate:"required,oneof=accepted driver_arriving in_progress completed cancelled"`
-	PIN    string `json:"pin,omitempty"`
-	Reason string `json:"reason,omitempty"`
+	Status     string `json:"status" validate:"required,oneof=accepted driver_arriving in_progress completed cancelled"`
+	PIN        string `json:"pin,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	CancelTrip bool   `json:"cancel_trip,omitempty"`
 }
 
 type CancelRideRequest struct {
-	Reason string `json:"reason,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	CancelTrip bool   `json:"cancel_trip,omitempty"`
 }
 
 type RateRideRequest struct {
-	Rating int16 `json:"rating" validate:"required,min=1,max=5"`
+	Rating  int16  `json:"rating" validate:"required,min=1,max=5"`
+	Comment string `json:"comment,omitempty"`
 }
 
 type GeocodeLocation struct {

@@ -6,6 +6,8 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/storage"
 	"net/http"
+
+	"gorm.io/gorm"
 )
 
 type AdminHandler struct {
@@ -40,6 +42,11 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Put("/orders/{id}/status", h.UpdateOrderStatus)
 		r.Put("/orders/{id}/payment-status", h.UpdatePaymentStatus)
 		r.Put("/orders/{id}/call-status", h.UpdateCallStatus)
+		r.Put("/orders/{id}/field", h.UpdateOrderField)
+
+		r.Get("/reviews", h.ListReviews)
+		r.Put("/reviews/{id}/flag", h.SetReviewFlag)
+		r.Delete("/reviews/{id}", h.DeleteReview)
 		r.Post("/orders/{id}/book-courier", h.BookCourier)
 
 		r.Get("/courier/consignments", h.GetConsignments)
@@ -112,3 +119,6 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Delete("/gallery/{id}", h.DeleteGalleryMedia)
 	})
 }
+
+// db returns the underlying *gorm.DB for admin-only handlers that need raw SQL.
+func (h *AdminHandler) db() *gorm.DB { return h.service.GetDB() }

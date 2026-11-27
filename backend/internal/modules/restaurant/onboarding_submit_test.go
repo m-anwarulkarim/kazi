@@ -3,7 +3,9 @@ package restaurant
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
@@ -93,44 +95,98 @@ func TestMerchantSubmitForReviewIntegration(t *testing.T) {
 	}
 }
 
-// One account has one role: a rider cannot also become a merchant with the same login.
-func TestMerchantRoleConflictIntegration(t *testing.T) {
+// Multi-role support: a rider account can also apply and be approved as a merchant on the same login.
+func TestMerchantMultiRoleApprovalIntegration(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	svc := NewRestaurantService(NewRestaurantRepository(db), db, nil, nil)
+	svc.SetStorageBaseURL(submitTestStorage)
 	suffix := uuid.New().String()[:6]
-	owner := createTestUser(t, db, "driver", "+8801744"+suffix, "role_conf_d_"+suffix+"@test.local")
-	admin := createTestUser(t, db, "admin", "+8801733"+suffix, "role_conf_a_"+suffix+"@test.local")
+	owner := createTestUser(t, db, "driver", "+8801744"+suffix, "multi_role_d_"+suffix+"@test.local")
+	admin := createTestUser(t, db, "admin", "+8801733"+suffix, "multi_role_a_"+suffix+"@test.local")
 	t.Cleanup(func() {
+		if db.Migrator().HasTable("user_active_roles") {
+			db.Exec("DELETE FROM user_active_roles WHERE user_id = ? OR approved_by = ?", owner.ID, admin.ID)
+		}
+		db.Exec("DELETE FROM notifications WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM merchants WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM merchant_onboarding_applications WHERE user_id = ?", owner.ID)
 		db.Exec("DELETE FROM users WHERE id IN (?, ?)", owner.ID, admin.ID)
 	})
 
 	lat, lng := 23.7461, 90.3742
-	_, err := svc.SubmitMerchantOnboarding(ctx, owner.ID, &SubmitMerchantOnboardingRequest{
-		BusinessName: "Conflict Kitchen " + suffix, BusinessType: "restaurant",
-		StorePhone: "01712345678", FullAddress: "Road 27, Dhanmondi", Latitude: &lat, Longitude: &lng,
+	storePhone := fmt.Sprintf("017%08d", time.Now().UnixNano()%100000000)
+	app, err := svc.SubmitMerchantOnboarding(ctx, owner.ID, &SubmitMerchantOnboardingRequest{
+		BusinessName: "MultiRole Kitchen " + suffix,
+		BusinessType: "restaurant",
+		StorePhone:   storePhone,
+		FullAddress:  "Road 27, Dhanmondi",
+		Latitude:     &lat,
+		Longitude:    &lng,
 	})
-	if submitErrCode(err) != "role_conflict" {
-		t.Fatalf("a rider account applying as merchant: want role_conflict, got %v", err)
+	if err != nil {
+		t.Fatalf("a rider account applying as merchant should succeed, got %v", err)
 	}
 
-	docs := models.JSON([]byte(`{"trade_license":"https://files.example.test/media/a.jpg","nid_front":"https://files.example.test/media/b.jpg","nid_back":"https://files.example.test/media/c.jpg"}`))
-	app := &models.MerchantOnboardingApplication{
-		ID: uuid.New(), UserID: owner.ID, BusinessName: "Conflict Kitchen " + suffix, BusinessType: "restaurant",
-		Status: models.MerchantOnboardingUnderReview, Documents: docs,
+	for _, doc := range []string{"trade_license", "nid_front", "nid_back"} {
+		if err := svc.UploadMerchantDoc(ctx, owner.ID, &UploadMerchantDocRequest{
+			DocType: doc,
+			FileURL: submitTestStorage + "/onboarding/" + doc + ".jpg",
+		}); err != nil {
+			t.Fatalf("upload %s: %v", doc, err)
+		}
 	}
-	if err := db.Create(app).Error; err != nil {
-		t.Fatalf("create application: %v", err)
+	if _, err := svc.SubmitMerchantOnboardingForReview(ctx, owner.ID); err != nil {
+		t.Fatalf("submit for review failed: %v", err)
 	}
-	err = svc.ReviewMerchantOnboarding(ctx, admin.ID, &ReviewMerchantOnboardingRequest{ApplicationID: app.ID.String(), Action: "approve"})
-	if submitErrCode(err) != "role_conflict" {
-		t.Fatalf("approving into a rider account: want role_conflict, got %v", err)
+
+	if err := svc.ReviewMerchantOnboarding(ctx, admin.ID, &ReviewMerchantOnboardingRequest{
+		ApplicationID: app.ID.String(),
+		Action:        "approve",
+	}); err != nil {
+		t.Fatalf("approving merchant onboarding for rider account failed: %v", err)
 	}
+
 	var stores int64
-	db.Raw("SELECT COUNT(*) FROM merchants WHERE user_id = ?", owner.ID).Scan(&stores)
-	if stores != 0 {
-		t.Fatalf("the refused approval must not leave a store behind, found %d", stores)
+	if err := db.Raw("SELECT COUNT(*) FROM merchants WHERE user_id = ?", owner.ID).Scan(&stores).Error; err != nil {
+		t.Fatalf("query merchants: %v", err)
+	}
+	if stores != 1 {
+		t.Fatalf("expected 1 merchant store created for rider user, found %d", stores)
+	}
+
+	var role string
+	if err := db.Raw("SELECT role FROM users WHERE id = ?", owner.ID).Scan(&role).Error; err != nil {
+		t.Fatalf("query user role: %v", err)
+	}
+	if role != "driver" {
+		t.Fatalf("account must keep its active session role 'driver' until switched, got %q", role)
+	}
+
+	if db.Migrator().HasTable("user_active_roles") {
+		var activeRoles []string
+		if err := db.Raw("SELECT role FROM user_active_roles WHERE user_id = ? AND is_active = true", owner.ID).Scan(&activeRoles).Error; err != nil {
+			t.Fatalf("query user_active_roles: %v", err)
+		}
+		roleSet := make(map[string]bool, len(activeRoles))
+		for _, r := range activeRoles {
+			roleSet[r] = true
+		}
+		for _, want := range []string{"driver", "customer", "merchant"} {
+			if !roleSet[want] {
+				t.Fatalf("expected active role %q in user_active_roles, got %v", want, activeRoles)
+			}
+		}
+	}
+
+	if _, err := svc.SubmitMerchantOnboarding(ctx, owner.ID, &SubmitMerchantOnboardingRequest{
+		BusinessName: "Second Kitchen " + suffix,
+		BusinessType: "restaurant",
+		StorePhone:   storePhone,
+		FullAddress:  "Road 27, Dhanmondi",
+		Latitude:     &lat,
+		Longitude:    &lng,
+	}); submitErrCode(err) != "application_approved" {
+		t.Fatalf("re-applying after approval: want application_approved, got %v", err)
 	}
 }

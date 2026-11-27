@@ -35,15 +35,23 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 
 		// Onboarding (Applicant)
 		protected.Post("/onboarding/apply", h.SubmitOnboarding)
+		protected.Patch("/onboarding/apply", h.UpdateOnboarding)
+		protected.Put("/onboarding/apply", h.UpdateOnboarding)
+		protected.Patch("/onboarding", h.UpdateOnboarding)
+		protected.Put("/onboarding", h.UpdateOnboarding)
 		protected.Post("/onboarding/upload-doc", h.UploadOnboardingDoc)
 		protected.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		protected.Get("/onboarding/status", h.GetOnboardingStatus)
+		protected.Get("/onboarding/history", h.GetOnboardingHistory)
 		protected.Get("/onboarding/check-nid", h.CheckNIDAvailability)
 
 		// Onboarding (Admin Review)
 		protected.Group(func(adminOnly chi.Router) {
 			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
 			adminOnly.Get("/onboarding/applications", h.ListOnboardingApplications)
+			adminOnly.Patch("/onboarding/applications/{id}", h.AdminUpdateOnboardingApplication)
+			adminOnly.Put("/onboarding/applications/{id}", h.AdminUpdateOnboardingApplication)
+			adminOnly.Get("/onboarding/applications/{id}/history", h.AdminGetOnboardingApplicationHistory)
 			adminOnly.Post("/onboarding/review", h.ReviewOnboarding)
 
 			// Admin Rider Incentives & Quests
@@ -153,6 +161,12 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Get("/drivers/rides/active", h.GetDriverActiveRide)
 		protected.Post("/drivers/rides/{id}/accept", h.AcceptRide)
 		protected.Get("/drivers/rides/history", h.GetDriverRideHistory)
+
+		// Ride offer accept/decline & penalties
+		protected.Post("/drivers/rides/{rideID}/offer/accept", h.AcceptRideOffer)
+		protected.Post("/drivers/rides/{rideID}/offer/decline", h.DeclineRideOffer)
+		protected.Post("/rides/{rideID}/cancel-with-penalty", h.CancelRideWithPenalty)
+		protected.Get("/drivers/penalties", h.GetPenaltyHistory)
 	})
 }
 
@@ -175,6 +189,76 @@ func (h *LogisticsHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	response.Success(w, http.StatusCreated, "Onboarding application submitted", app)
+}
+
+func (h *LogisticsHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+	var req SubmitOnboardingRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error(), map[string]interface{}{"code": "validation_error"})
+		return
+	}
+	app, err := h.service.UpdateOnboarding(r.Context(), userID, &req)
+	if err != nil {
+		logisticsFail(w, "UpdateOnboarding", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Onboarding application updated", DriverOnboardingStatusResponse{
+		DriverOnboardingApplication: *app,
+		MissingDocuments:            computeRiderMissingDocs(app),
+	})
+}
+
+func (h *LogisticsHandler) GetOnboardingHistory(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+	logs, err := h.service.GetOnboardingAuditLogs(r.Context(), userID)
+	if err != nil {
+		logisticsFail(w, "GetOnboardingHistory", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Onboarding history retrieved", logs)
+}
+
+func (h *LogisticsHandler) AdminUpdateOnboardingApplication(w http.ResponseWriter, r *http.Request) {
+	adminID := middleware.GetUserID(r)
+	appID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID")
+		return
+	}
+	var req AdminUpdateRiderAppRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	app, err := h.service.AdminUpdateOnboardingApplication(r.Context(), appID, adminID, &req)
+	if err != nil {
+		logisticsFail(w, "AdminUpdateOnboardingApplication", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Rider application updated", app)
+}
+
+func (h *LogisticsHandler) AdminGetOnboardingApplicationHistory(w http.ResponseWriter, r *http.Request) {
+	appID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID")
+		return
+	}
+	logs, err := h.service.GetOnboardingAuditLogsByAppID(r.Context(), appID)
+	if err != nil {
+		logisticsFail(w, "AdminGetOnboardingApplicationHistory", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Rider application history retrieved", logs)
 }
 
 func (h *LogisticsHandler) ListActiveCities(w http.ResponseWriter, r *http.Request) {
@@ -1148,8 +1232,9 @@ func (h *LogisticsHandler) CancelRide(w http.ResponseWriter, r *http.Request) {
 	var body CancelRideRequest
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	ride, err := h.service.UpdateRideStatus(r.Context(), rideID, &RideStatusUpdate{
-		Status: "cancelled",
-		Reason: body.Reason,
+		Status:     "cancelled",
+		Reason:     body.Reason,
+		CancelTrip: body.CancelTrip,
 	}, userID)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
@@ -1174,7 +1259,7 @@ func (h *LogisticsHandler) RateRide(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if err := h.service.RateRide(r.Context(), rideID, req.Rating, userID); err != nil {
+	if err := h.service.RateRide(r.Context(), rideID, req.Rating, req.Comment, userID); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

@@ -218,16 +218,15 @@ func (w *DispatchWatcher) alert(ctx context.Context, admins []uuid.UUID, rule wa
 			continue
 		}
 		mins := int(r.AgeSecs / 60)
-		title := fmt.Sprintf("%s needs attention", bnPart(rule.noun), enPart(rule.noun))
+		title := fmt.Sprintf("%s needs attention", enPart(rule.noun))
 		if level > 0 {
-			title = fmt.Sprintf("%s is still stuck", bnPart(rule.noun), enPart(rule.noun))
+			title = fmt.Sprintf("%s is still stuck", enPart(rule.noun))
 		}
 		ref := r.Label
 		if r.Detail != "" {
 			ref = fmt.Sprintf("%s (%s)", r.Label, r.Detail)
 		}
 		body := fmt.Sprintf("%s %s — %s (for %d min). Check or reassign it from the dispatch board.",
-			bnPart(rule.noun), ref, bnPart(rule.problem), mins,
 			enPart(rule.noun), ref, enPart(rule.problem), mins)
 		w.notifier.NotifyMany(ctx, admins, "ADMIN_DISPATCH_ALERT", title, body,
 			map[string]interface{}{

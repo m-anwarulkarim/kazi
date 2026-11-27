@@ -381,10 +381,10 @@
         variant="outline"
         onclick={getEstimate}
         disabled={estimating || booking}
-        class="flex-1 h-11 rounded-2xl text-xs font-bold border-slate-200 dark:border-white/10 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+        class="flex-1 h-11 rounded-2xl text-xs font-bold border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shadow-xs"
       >
         {estimating
-          ? t('calculating')
+          ? t('calculating_fare')
           : t('refresh_fare')}
       </Button>
     {/if}
