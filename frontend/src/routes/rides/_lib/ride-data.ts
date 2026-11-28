@@ -110,8 +110,8 @@ export interface StatusStep {
 
 export const STATUS_STEPS: StatusStep[] = [
 	{ key: 'requested', label: 'Finding Captain', labelEn: 'Finding Captain', labelBn: 'ড্রাইভার খোঁজা হচ্ছে', icon: Radio },
-	{ key: 'accepted', label: 'Captain Confirmed', labelEn: 'Captain Confirmed', labelBn: 'ড্রাইভার নিশ্চিত', icon: ShieldCheck },
-	{ key: 'driver_arriving', label: 'Arriving Pickup', labelEn: 'Arriving Pickup', labelBn: 'পিকআপে পৌঁছেছে', icon: MapPin },
+	{ key: 'accepted', label: 'On The Way', labelEn: 'On The Way', labelBn: 'পিকআপের পথে', icon: ShieldCheck },
+	{ key: 'driver_arriving', label: 'At Pickup', labelEn: 'At Pickup', labelBn: 'পিকআপে পৌঁছেছে', icon: MapPin },
 	{ key: 'in_progress', label: 'Trip in Progress', labelEn: 'Trip in Progress', labelBn: 'যাত্রা চলছে', icon: Car },
 	{ key: 'completed', label: 'Completed', labelEn: 'Completed', labelBn: 'সম্পন্ন', icon: CheckCircle2 }
 ];

@@ -92,17 +92,17 @@
 								</span>
 							</div>
 
-							<!-- 4-Step Progress with Enhanced, High-Visibility Status Design -->
+							<!-- 5-Step Full Trip Progress with Enhanced, High-Visibility Status Design -->
 							<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-3 shadow-2xs">
 								<div class="flex items-center justify-between text-xs text-slate-500 font-semibold px-0.5">
-									<span>{isBn ? 'যাত্রার অগ্রগতি' : 'Trip Progress'}</span>
+									<span>{isBn ? 'যাত্রার পূর্ণাঙ্গ অগ্রগতি' : 'Trip Progress'}</span>
 									<span class="text-emerald-600 dark:text-[#00EB79] font-bold">
-										{activeRide.status === 'requested' ? '25%' : activeRide.status === 'accepted' ? '50%' : activeRide.status === 'driver_arriving' ? '75%' : '100%'}
+										{activeRide.status === 'requested' ? '20%' : activeRide.status === 'accepted' ? '40%' : activeRide.status === 'driver_arriving' ? '60%' : activeRide.status === 'in_progress' ? '80%' : '100%'}
 									</span>
 								</div>
 
-								<div class="grid grid-cols-4 gap-2">
-									{#each getStatusSteps(isBn).slice(0, 4) as step, idx}
+								<div class="grid grid-cols-5 gap-1.5 sm:gap-2">
+									{#each getStatusSteps(isBn) as step, idx}
 										{@const currentIdx = stepIndex(activeRide.status)}
 										{@const isPassed = currentIdx > idx}
 										{@const isCurrent = currentIdx === idx}
@@ -120,16 +120,16 @@
 												{/if}
 												<!-- Step Circle with Icon -->
 												<div
-													class="relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 {isCurrent
-														? 'bg-[#00EB79] text-[#04110D] shadow-md shadow-[#00EB79]/40 ring-4 ring-[#00EB79]/25 scale-110 font-bold'
+													class="relative z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 {isCurrent
+														? 'bg-[#00EB79] text-[#04110D] shadow-md shadow-[#00EB79]/40 ring-3 ring-[#00EB79]/25 scale-105 font-bold'
 														: isPassed
 															? 'bg-[#00EB79] text-[#04110D]'
 															: 'bg-white dark:bg-white/10 text-slate-400 border border-slate-200 dark:border-white/10'}"
 												>
-													<svelte:component this={StepIcon} class="w-4 h-4 sm:w-5 sm:h-5 {isCurrent ? 'animate-pulse' : ''}" />
+													<svelte:component this={StepIcon} class="w-3.5 h-3.5 sm:w-4 sm:h-4 {isCurrent ? 'animate-pulse' : ''}" />
 												</div>
 											</div>
-											<p class="text-[11px] font-black truncate w-full transition-colors {isCurrent ? 'text-emerald-600 dark:text-[#00EB79]' : isPassed ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}">
+											<p class="text-[10px] sm:text-[11px] font-black truncate w-full transition-colors {isCurrent ? 'text-emerald-600 dark:text-[#00EB79]' : isPassed ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}">
 												{step.label}
 											</p>
 											{#if isCurrent}

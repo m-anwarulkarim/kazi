@@ -25,6 +25,7 @@
 	let finishedRide = $state<RideTrip | null>(null); // completed or cancelled — terminal view
 	let completedToRate = $state<RideTrip | null>(null);
 	let selectedRating = $state(5);
+	let reviewComment = $state('');
 	let submittingRating = $state(false);
 	let cancelReason = $state('প্ল্যান পরিবর্তন হয়েছে');
 	let cancelling = $state(false);
@@ -169,18 +170,22 @@
 		}
 	}
 
-	async function submitRating(rideIdToRate: string) {
+	async function submitRating(rideIdToRate: string, comment?: string) {
 		submittingRating = true;
 		try {
-			const res = await api.post(`/logistics/rides/${rideIdToRate}/rate`, { rating: selectedRating });
+			const payload: Record<string, any> = { rating: selectedRating };
+			if (comment && comment.trim()) {
+				payload.comment = comment.trim();
+			}
+			const res = await api.post(`/logistics/rides/${rideIdToRate}/rate`, payload);
 			if (res.success) {
-				toast.success(isBn ? `ধন্যবাদ! আপনি ${selectedRating} রেটিং দিয়েছেন।` : `Thanks! You rated ${selectedRating} stars.`);
+				toast.success(isBn ? `ধন্যবাদ! আপনার রেটিং ও রিভিউ গ্রহণ করা হয়েছে।` : `Thanks! Your rating and feedback were submitted.`);
 				completedToRate = null;
 			} else {
-				toast.error(res.error || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
+				toast.error(res.error || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
 			}
 		} catch (err: any) {
-			toast.error(err.message || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
+			toast.error(err.message || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
 		} finally {
 			submittingRating = false;
 		}
@@ -306,7 +311,7 @@
 				</h1>
 				<p class="text-xs text-slate-500">{isBn ? 'আপনার অভিজ্ঞতা জানান' : 'Tell us about your experience'}</p>
 			</div>
-			<RideRatingCard bind:completedToRate bind:selectedRating {submitRating} {submittingRating} />
+			<RideRatingCard bind:completedToRate bind:selectedRating bind:reviewComment {submitRating} {submittingRating} />
 			<div class="text-center">
 				<a href="/rides">
 					<Button class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs h-10 px-6 cursor-pointer">
