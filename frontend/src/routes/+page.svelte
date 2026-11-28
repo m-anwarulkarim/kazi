@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import {
 		Flame,
@@ -19,23 +20,72 @@
 		Bike,
 		Briefcase,
 		Volume2,
-		VolumeX
+		VolumeX,
+		Globe
 	} from 'lucide-svelte';
+
+	// Icon name → component mapping for dynamic services
+	const ICON_MAP: Record<string, any> = {
+		UtensilsCrossed, Car, Zap, Package, HeartPulse, Wallet,
+		Store, Bike, Sparkles, Globe, Flame, Briefcase
+	};
+
+	interface ServiceItem {
+		id: string;
+		slug: string;
+		title: string;
+		title_bn: string;
+		subtitle: string;
+		subtitle_bn: string;
+		icon: string;
+		href: string;
+		href_global: string;
+		badge: string;
+		badge_bn: string;
+		accent: string;
+		accent_global: string;
+		is_active: boolean;
+		is_global: boolean;
+		global_desc: string;
+		global_desc_bn: string;
+		section: string;
+	}
 
 	let isBn = $derived(i18n.locale === 'bn');
 	let isMuted = $state(true);
 	let videoEl = $state<HTMLVideoElement | null>(null);
-	// On a slow/metered connection or when the user asked for reduced motion, skip autoplaying
-	// the hero video entirely — the poster frame alone is shown instead (see onMount below).
 	let skipHeroVideo = $state(false);
 
-	// Cycling vertical word (Careem-style "Get [rides / food / groceries / parcels] and everything else")
+	// Dynamic services from API
+	let allServices = $state<ServiceItem[]>([]);
+	let servicesLoaded = $state(false);
+
+	// Local services (section = local or both)
+	let localServices = $derived(allServices.filter(s => s.section === 'local' || s.section === 'both'));
+	// Global services (section = global or both, AND is_global = true)
+	let globalServices = $derived(allServices.filter(s => s.is_global && (s.section === 'global' || s.section === 'both')));
+
+	// Fallback hardcoded services (used while API loads or if API fails)
+	const FALLBACK_SERVICES = [
+		{ title: t('food'), subtitle: t('top_restaurants_delivered_hot_in_30_mins'), href: '/food', icon: 'UtensilsCrossed', accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: t('popular') },
+		{ title: t('rides'), subtitle: t('bike_car_comfort_rides_across_the_city'), href: '/rides', icon: 'Car', accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60', badge: t('live_gps') },
+		{ title: t('turbo_mart'), subtitle: t('daily_groceries_essentials_in_15_mins'), href: '/turbo-mart', icon: 'Zap', accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60', badge: '15 min' },
+		{ title: t('parcel_box'), subtitle: t('instant_doortodoor_city_courier'), href: '/parcel', icon: 'Package', accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60', badge: '' },
+		{ title: t('pharmacy'), subtitle: t('247_authentic_medicines_healthcare'), href: '/pharmacy', icon: 'HeartPulse', accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '24/7' },
+		{ title: t('kazi_pay'), subtitle: t('instant_wallet_bills_rewards_cashback'), href: '/wallet', icon: 'Wallet', accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '' }
+	];
+
+	// Cycling vertical word
 	const WORDS_EN = ['rides', 'food', 'groceries', 'parcels', 'medicine'];
 	const WORDS_BN = ['রাইডস', 'খাবার', 'গ্রোসারি', 'পার্সেল', 'ওষুধ'];
 	let wordIndex = $state(0);
 	let timer: ReturnType<typeof setInterval> | null = null;
 
 	let activeWord = $derived(isBn ? WORDS_BN[wordIndex] : WORDS_EN[wordIndex]);
+
+	function getIcon(name: string) {
+		return ICON_MAP[name] || Package;
+	}
 
 	function toggleMute() {
 		isMuted = !isMuted;
@@ -49,7 +99,7 @@
 		if (el) el.scrollIntoView({ behavior: 'smooth' });
 	}
 
-	onMount(() => {
+	onMount(async () => {
 		const nav = navigator as Navigator & {
 			connection?: { saveData?: boolean; effectiveType?: string };
 		};
@@ -67,62 +117,22 @@
 		timer = setInterval(() => {
 			wordIndex = (wordIndex + 1) % WORDS_EN.length;
 		}, 2400);
+
+		// Fetch dynamic services from API
+		try {
+			const res = await api.get<ServiceItem[]>('/services/items');
+			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+				allServices = res.data;
+				servicesLoaded = true;
+			}
+		} catch {
+			// Silently fall back to hardcoded
+		}
 	});
 
 	onDestroy(() => {
 		if (timer) clearInterval(timer);
 	});
-
-	const SERVICES = $derived([
-		{
-			title: t('food'),
-			subtitle: t('top_restaurants_delivered_hot_in_30_mins'),
-			href: '/food',
-			icon: UtensilsCrossed,
-			accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
-			badge: t('popular')
-		},
-		{
-			title: t('rides'),
-			subtitle: t('bike_car_comfort_rides_across_the_city'),
-			href: '/rides',
-			icon: Car,
-			accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60',
-			badge: t('live_gps')
-		},
-		{
-			title: t('turbo_mart'),
-			subtitle: t('daily_groceries_essentials_in_15_mins'),
-			href: '/turbo-mart',
-			icon: Zap,
-			accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60',
-			badge: '15 min'
-		},
-		{
-			title: t('parcel_box'),
-			subtitle: t('instant_doortodoor_city_courier'),
-			href: '/parcel',
-			icon: Package,
-			accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60',
-			badge: ''
-		},
-		{
-			title: t('pharmacy'),
-			subtitle: t('247_authentic_medicines_healthcare'),
-			href: '/pharmacy',
-			icon: HeartPulse,
-			accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
-			badge: '24/7'
-		},
-		{
-			title: t('kazi_pay'),
-			subtitle: t('instant_wallet_bills_rewards_cashback'),
-			href: '/wallet',
-			icon: Wallet,
-			accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60',
-			badge: ''
-		}
-	]);
 </script>
 
 <svelte:head>
@@ -275,6 +285,9 @@
 	<!-- ========================================================= -->
 	<!-- 2. CLEAN EVERYTHING-APP SERVICES GRID                     -->
 	<!-- ========================================================= -->
+	<!-- ========================================================= -->
+	<!-- 2. LOCAL SERVICES GRID (Dynamic from API)                 -->
+	<!-- ========================================================= -->
 	<section id="kazi-services" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
 		<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
 			<div>
@@ -296,37 +309,146 @@
 		</div>
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-			{#each SERVICES as svc}
-				<a
-					href={svc.href}
-					class="group relative p-6 rounded-3xl bg-white hover:shadow-lg border border-slate-200/80 hover:border-[#5B4DFF]/40 dark:bg-transparent dark:bg-gradient-to-br {svc.accent} backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
-				>
-					<div class="flex items-start justify-between gap-3">
-						<div class="w-12 h-12 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 text-[#5B4DFF] group-hover:bg-[#5B4DFF] group-hover:text-white dark:bg-[#00EB79]/15 dark:border-[#00EB79]/25 dark:text-[#00EB79] dark:group-hover:bg-[#00EB79] dark:group-hover:text-[#04110D] flex items-center justify-center transition-colors">
-							<svc.icon class="w-6 h-6" />
+			{#if servicesLoaded}
+				{#each localServices as svc (svc.id)}
+					{@const IconComp = getIcon(svc.icon)}
+					{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
+					<a
+						href={svc.href}
+						class="group relative p-6 rounded-3xl bg-white hover:shadow-lg border border-slate-200/80 hover:border-[#5B4DFF]/40 dark:bg-transparent dark:bg-gradient-to-br {svc.accent} backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
+					>
+						<div class="flex items-start justify-between gap-3">
+							<div class="w-12 h-12 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 text-[#5B4DFF] group-hover:bg-[#5B4DFF] group-hover:text-white dark:bg-[#00EB79]/15 dark:border-[#00EB79]/25 dark:text-[#00EB79] dark:group-hover:bg-[#00EB79] dark:group-hover:text-[#04110D] flex items-center justify-center transition-colors">
+								<IconComp class="w-6 h-6" />
+							</div>
+							{#if badgeText}
+								<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 dark:bg-[#00EB79]/15 dark:text-[#00EB79] dark:border-[#00EB79]/20">
+									{badgeText}
+								</span>
+							{/if}
 						</div>
-						{#if svc.badge}
-							<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 dark:bg-[#00EB79]/15 dark:text-[#00EB79] dark:border-[#00EB79]/20">
-								{svc.badge}
-							</span>
-						{/if}
-					</div>
-
-					<div class="mt-6">
-						<div class="flex items-center justify-between gap-2">
-							<h3 class="text-lg font-extrabold text-slate-900 group-hover:text-[#5B4DFF] dark:text-white dark:group-hover:text-[#00EB79] transition-colors">
-								{svc.title}
-							</h3>
-							<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] dark:text-white/40 dark:group-hover:text-[#00EB79] group-hover:translate-x-1 transition-all" />
+						<div class="mt-6">
+							<div class="flex items-center justify-between gap-2">
+								<h3 class="text-lg font-extrabold text-slate-900 group-hover:text-[#5B4DFF] dark:text-white dark:group-hover:text-[#00EB79] transition-colors">
+									{isBn ? (svc.title_bn || svc.title) : svc.title}
+								</h3>
+								<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] dark:text-white/40 dark:group-hover:text-[#00EB79] group-hover:translate-x-1 transition-all" />
+							</div>
+							<p class="text-xs text-slate-500 dark:text-white/65 mt-1.5 leading-relaxed">
+								{isBn ? (svc.subtitle_bn || svc.subtitle) : svc.subtitle}
+							</p>
 						</div>
-						<p class="text-xs text-slate-500 dark:text-white/65 mt-1.5 leading-relaxed">
-							{svc.subtitle}
-						</p>
-					</div>
-				</a>
-			{/each}
+					</a>
+				{/each}
+			{:else}
+				<!-- Fallback while loading -->
+				{#each FALLBACK_SERVICES as svc}
+					{@const IconComp = getIcon(svc.icon)}
+					<a
+						href={svc.href}
+						class="group relative p-6 rounded-3xl bg-white hover:shadow-lg border border-slate-200/80 hover:border-[#5B4DFF]/40 dark:bg-transparent dark:bg-gradient-to-br {svc.accent} backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
+					>
+						<div class="flex items-start justify-between gap-3">
+							<div class="w-12 h-12 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 text-[#5B4DFF] group-hover:bg-[#5B4DFF] group-hover:text-white dark:bg-[#00EB79]/15 dark:border-[#00EB79]/25 dark:text-[#00EB79] dark:group-hover:bg-[#00EB79] dark:group-hover:text-[#04110D] flex items-center justify-center transition-colors">
+								<IconComp class="w-6 h-6" />
+							</div>
+							{#if svc.badge}
+								<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 dark:bg-[#00EB79]/15 dark:text-[#00EB79] dark:border-[#00EB79]/20">
+									{svc.badge}
+								</span>
+							{/if}
+						</div>
+						<div class="mt-6">
+							<div class="flex items-center justify-between gap-2">
+								<h3 class="text-lg font-extrabold text-slate-900 group-hover:text-[#5B4DFF] dark:text-white dark:group-hover:text-[#00EB79] transition-colors">
+									{svc.title}
+								</h3>
+								<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] dark:text-white/40 dark:group-hover:text-[#00EB79] group-hover:translate-x-1 transition-all" />
+							</div>
+							<p class="text-xs text-slate-500 dark:text-white/65 mt-1.5 leading-relaxed">
+								{svc.subtitle}
+							</p>
+						</div>
+					</a>
+				{/each}
+			{/if}
 		</div>
 	</section>
+
+	<!-- ========================================================= -->
+	<!-- 2b. GLOBAL SERVICES SECTION                               -->
+	<!-- ========================================================= -->
+	{#if globalServices.length > 0}
+		<section class="relative overflow-hidden">
+			<!-- Gradient background -->
+			<div class="absolute inset-0 bg-gradient-to-br from-indigo-950 via-[#0B1A3E] to-slate-950 dark:from-[#030D08] dark:via-[#051812] dark:to-[#071E14]"></div>
+			<div class="absolute inset-0 bg-[url('/images/grid-pattern.svg')] opacity-[0.04]"></div>
+
+			<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+				<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+					<div>
+						<div class="flex items-center gap-2 mb-2">
+							<Globe class="w-5 h-5 text-cyan-400" />
+							<p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-400">
+								{isBn ? 'গ্লোবাল সার্ভিসেস' : 'Global Services'}
+							</p>
+						</div>
+						<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
+							{isBn ? 'বিশ্বব্যাপী সেবা' : 'Available Worldwide'}
+						</h2>
+						<p class="text-sm text-white/60 mt-2 max-w-lg">
+							{isBn ? 'আন্তর্জাতিক শিপিং, ক্রস-বর্ডার রাইড এবং গ্লোবাল মার্কেটপ্লেস এক্সেস করুন' : 'Access international shipping, cross-border rides, and global marketplace'}
+						</p>
+					</div>
+					<a
+						href="/services?mode=global"
+						class="inline-flex items-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors self-start sm:self-auto"
+					>
+						<span>{isBn ? 'সব গ্লোবাল সার্ভিস দেখুন' : 'View All Global Services'}</span>
+						<ArrowRight class="w-3.5 h-3.5" />
+					</a>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+					{#each globalServices as svc (svc.id)}
+						{@const IconComp = getIcon(svc.icon)}
+						{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
+						<a
+							href={svc.href_global || svc.href}
+							class="group relative p-6 rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
+						>
+							<div class="flex items-start justify-between gap-3">
+								<div class="w-12 h-12 rounded-2xl bg-cyan-400/15 border border-cyan-400/25 text-cyan-400 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
+									<IconComp class="w-6 h-6" />
+								</div>
+								<div class="flex items-center gap-1.5">
+									<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-cyan-400/15 text-cyan-400 border border-cyan-400/20">
+										<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{isBn ? 'গ্লোবাল' : 'GLOBAL'}
+									</span>
+									{#if badgeText}
+										<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/10 text-white/70 border border-white/15">
+											{badgeText}
+										</span>
+									{/if}
+								</div>
+							</div>
+							<div class="mt-6">
+								<div class="flex items-center justify-between gap-2">
+									<h3 class="text-lg font-extrabold text-white group-hover:text-cyan-400 transition-colors">
+										{isBn ? (svc.title_bn || svc.title) : svc.title}
+									</h3>
+									<ArrowRight class="w-4 h-4 text-white/30 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+								</div>
+								<p class="text-xs text-white/50 mt-1.5 leading-relaxed">
+									{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
+								</p>
+							</div>
+						</a>
+					{/each}
+				</div>
+			</div>
+		</section>
+	{/if}
 
 	<!-- ========================================================= -->
 	<!-- 3. MINIMAL TRUST PILLARS + PARTNER PORTALS                -->

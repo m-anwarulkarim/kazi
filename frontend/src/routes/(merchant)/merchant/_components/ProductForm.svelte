@@ -4,7 +4,7 @@
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Upload, RefreshCw } from 'lucide-svelte';
+	import { Upload, RefreshCw, Globe } from 'lucide-svelte';
 	import { buildProductPayload, type MenuCategory, type ProductFormState } from '../_lib/menu';
 
 	interface Props {
@@ -114,11 +114,11 @@
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
 					<label for="pf-price" class={labelCls}>{i18n.isBangla ? 'বিক্রয় মূল্য (৳ BDT) *' : 'Selling Price (৳ BDT) *'}</label>
-					<input id="pf-price" type="number" min="0.01" step="0.01" inputmode="decimal" bind:value={form.price} class="{inputCls} font-mono" />
+					<input id="pf-price" type="number" min="1" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? 'পূর্বের / কম্পেয়ার মূল্য (৳, ঐচ্ছিক)' : 'Original / Compare-at Price (৳, optional)'}</label>
-					<input id="pf-compare" type="number" min="0" step="0.01" inputmode="decimal" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
+					<input id="pf-compare" type="number" min="0" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>
@@ -129,6 +129,63 @@
 					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="20" class="{inputCls} font-mono" />
 				</div>
 			</div>
+		</section>
+
+		<!-- Global Shipping -->
+		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs {form.is_global_shippable ? 'ring-2 ring-blue-500/30' : ''}">
+			<div class="flex items-center justify-between">
+				<div class="flex items-center gap-2">
+					<Globe class="w-4 h-4 text-blue-600" />
+					<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'গ্লোবাল শিপিং' : 'Global Shipping'}</h2>
+				</div>
+				<label class="relative inline-flex items-center cursor-pointer">
+					<input type="checkbox" bind:checked={form.is_global_shippable} class="sr-only peer" />
+					<div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+				</label>
+			</div>
+			<p class="text-[11px] text-slate-500">
+				{i18n.isBangla
+					? 'এটি চালু করলে এই প্রোডাক্ট গ্লোবাল মার্কেটপ্লেসে আন্তর্জাতিক কাস্টমারদের কাছে শো হবে'
+					: 'Enable this to list this product on the global marketplace for international customers'}
+			</p>
+
+			{#if form.is_global_shippable}
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+					<div>
+						<label for="pf-shipping-cat" class={labelCls}>{i18n.isBangla ? 'শিপিং ক্যাটেগরি' : 'Shipping Category'}</label>
+						<select id="pf-shipping-cat" bind:value={form.shipping_category} class={inputCls}>
+							<option value="dry">{i18n.isBangla ? 'ড্রাই / শুকনো' : 'Dry / Shelf-Stable'}</option>
+							<option value="frozen">{i18n.isBangla ? 'ফ্রোজেন / হিমায়িত' : 'Frozen'}</option>
+							<option value="ambient">{i18n.isBangla ? 'অ্যাম্বিয়েন্ট / সাধারণ' : 'Ambient'}</option>
+							<option value="fragile">{i18n.isBangla ? 'ভঙ্গুর / ফ্রাজাইল' : 'Fragile'}</option>
+						</select>
+					</div>
+					<div>
+						<label for="pf-weight" class={labelCls}>{i18n.isBangla ? 'ওজন (গ্রাম)' : 'Weight (grams)'}</label>
+						<input id="pf-weight" type="number" min="1" bind:value={form.shipping_weight_gram} placeholder="500" class="{inputCls} font-mono" />
+					</div>
+					<div>
+						<label for="pf-shelf" class={labelCls}>{i18n.isBangla ? 'শেলফ লাইফ (দিন)' : 'Shelf Life (days)'}</label>
+						<input id="pf-shelf" type="number" min="1" bind:value={form.shelf_life_days} placeholder="90" class="{inputCls} font-mono" />
+					</div>
+					<div>
+						<label for="pf-global-price" class={labelCls}>{i18n.isBangla ? 'গ্লোবাল মূল্য (ঐচ্ছিক)' : 'Global Price (optional)'}</label>
+						<div class="flex gap-2">
+							<input id="pf-global-price" type="number" min="0" step="0.01" bind:value={form.global_price} placeholder="12.99" class="{inputCls} font-mono flex-1" />
+							<select bind:value={form.global_currency} class="w-20 h-10 px-2 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none font-mono">
+								<option value="USD">USD</option>
+								<option value="EUR">EUR</option>
+								<option value="GBP">GBP</option>
+								<option value="AED">AED</option>
+								<option value="SAR">SAR</option>
+								<option value="MYR">MYR</option>
+								<option value="SGD">SGD</option>
+								<option value="BDT">BDT</option>
+							</select>
+						</div>
+					</div>
+				</div>
+			{/if}
 		</section>
 	</div>
 

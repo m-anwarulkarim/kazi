@@ -203,7 +203,7 @@
           <button
             type="button"
             onclick={() => {
-              selectedCuisine = "ALL";
+              selectedCuisine = selectedCuisine === "NEW" ? "ALL" : "NEW";
               clearSearch();
               scrollToFoodDiscovery("food-discovery");
             }}
@@ -211,7 +211,7 @@
           >
             <div
               class="w-13 h-13 sm:w-14 sm:h-14 rounded-full flex items-center justify-center border transition-all {selectedCuisine ===
-              'ALL'
+              'NEW'
                 ? 'bg-[#00EB79]/20 border-[#00EB79] ring-2 ring-[#00EB79]/40 shadow-sm'
                 : 'bg-emerald-50 dark:bg-[#00EB79]/10 border-emerald-200 dark:border-white/10 group-hover:border-[#00EB79]'}"
             >
@@ -223,7 +223,7 @@
             </div>
             <span
               class="mt-1.5 text-[11px] font-bold leading-tight text-center line-clamp-2 {selectedCuisine ===
-              'ALL'
+              'NEW'
                 ? 'text-emerald-700 dark:text-[#00EB79]'
                 : 'text-slate-700 dark:text-slate-300'}"
             >

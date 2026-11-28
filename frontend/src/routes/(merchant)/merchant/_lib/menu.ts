@@ -76,6 +76,13 @@ export interface ProductFormState {
 	prep_time_min: number | '';
 	stock_quantity: number | '';
 	dietary_type: DietaryType;
+	// Global shipping fields
+	is_global_shippable: boolean;
+	shipping_weight_gram: number | '';
+	shipping_category: string;
+	shelf_life_days: number | '';
+	global_price: number | '';
+	global_currency: string;
 }
 
 export function detectDietaryType(tags: string[]): DietaryType {
@@ -102,7 +109,13 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		image_url: '',
 		prep_time_min: 20,
 		stock_quantity: 50,
-		dietary_type: 'NON_VEG'
+		dietary_type: 'NON_VEG',
+		is_global_shippable: false,
+		shipping_weight_gram: '',
+		shipping_category: 'dry',
+		shelf_life_days: '',
+		global_price: '',
+		global_currency: 'USD'
 	};
 }
 
@@ -117,7 +130,13 @@ export function productToForm(item: MenuItem): ProductFormState {
 		image_url: item.image_url || '',
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
-		dietary_type: item.food_type
+		dietary_type: item.food_type,
+		is_global_shippable: (item as any).is_global_shippable ?? false,
+		shipping_weight_gram: (item as any).shipping_weight_gram ?? '',
+		shipping_category: (item as any).shipping_category || 'dry',
+		shelf_life_days: (item as any).shelf_life_days ?? '',
+		global_price: (item as any).global_price ? Math.round(Number((item as any).global_price) / 100) : '',
+		global_currency: (item as any).global_currency || 'USD'
 	};
 }
 
@@ -163,6 +182,26 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		const stockVal = Number(form.stock_quantity);
 		if (Number.isFinite(stockVal) && stockVal >= 0) {
 			payload.stock_quantity = Math.round(stockVal);
+		}
+	}
+
+	// Global shipping fields
+	payload.is_global_shippable = !!form.is_global_shippable;
+	if (form.is_global_shippable) {
+		payload.shipping_category = form.shipping_category || 'dry';
+		payload.global_currency = form.global_currency || 'USD';
+
+		if (form.shipping_weight_gram !== '' && form.shipping_weight_gram !== null) {
+			const wVal = Number(form.shipping_weight_gram);
+			if (Number.isFinite(wVal) && wVal > 0) payload.shipping_weight_gram = Math.round(wVal);
+		}
+		if (form.shelf_life_days !== '' && form.shelf_life_days !== null) {
+			const slVal = Number(form.shelf_life_days);
+			if (Number.isFinite(slVal) && slVal > 0) payload.shelf_life_days = Math.round(slVal);
+		}
+		if (form.global_price !== '' && form.global_price !== null) {
+			const gpVal = Number(form.global_price);
+			if (Number.isFinite(gpVal) && gpVal > 0) payload.global_price = gpVal;
 		}
 	}
 

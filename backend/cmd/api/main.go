@@ -407,6 +407,7 @@ func main() {
 
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
+		platformHandler.RegisterServiceRoutes(api, authMiddleware)
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)

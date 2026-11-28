@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { api } from "$lib/api";
@@ -109,10 +109,21 @@
     };
   });
 
+  // Two-way sync between the page's searchQuery and the global search modal.
+  // Each effect tracks only ONE side (the other is read via untrack), otherwise
+  // typing in the page input would be instantly overwritten by the modal's value.
   $effect(() => {
-    if (searchModal.searchQuery !== searchQuery) {
-      searchQuery = searchModal.searchQuery;
-    }
+    const fromModal = searchModal.searchQuery;
+    untrack(() => {
+      if (fromModal !== searchQuery) searchQuery = fromModal;
+    });
+  });
+
+  $effect(() => {
+    const fromPage = searchQuery;
+    untrack(() => {
+      if (searchModal.searchQuery !== fromPage) searchModal.searchQuery = fromPage;
+    });
   });
 
   // Keep searchModal in sync when local searchQuery changes (e.g. clear button)
@@ -754,6 +765,13 @@
       searchQuery = initialQ.trim();
       setTimeout(() => scrollToFoodDiscovery("food-discovery"), 250);
     }
+    // Read ?mode=global URL param to initialize delivery mode on load
+    const initialMode = page.url.searchParams.get("mode");
+    if (initialMode === 'global') {
+      deliveryMode = 'global';
+      loadGlobalProducts();
+    }
+
     loadPlatformData();
     // Automatically detect user's live GPS/WiFi location on page mount
     userLocation.detectLiveLocation();
@@ -899,7 +917,6 @@
         searchQuery = "";
         searchModal.searchQuery = "";
       }}
-      onRetry={loadPlatformData}
       sponsoredListings={sponsoredSearchAds}
     />
 

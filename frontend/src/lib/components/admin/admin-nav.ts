@@ -28,7 +28,8 @@ import {
 	Megaphone,
 	Gift,
 	FileCheck2,
-	MapPin
+	MapPin,
+	LayoutGrid
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -378,6 +379,16 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('ab_experiments'),
 			href: '/admin/analytics/experiments',
 			icon: Sliders
+		},
+
+		// Platform
+		{
+			title: isBn ? 'সার্ভিস ম্যানেজমেন্ট' : 'Services',
+			href: '/admin/services',
+			icon: LayoutGrid,
+			badge: t('new'),
+			badgeType: 'hub' as const,
+			sectionLabel: isBn ? 'প্ল্যাটফর্ম' : 'Platform'
 		},
 
 		// System

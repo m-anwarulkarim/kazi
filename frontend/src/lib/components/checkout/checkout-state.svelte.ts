@@ -193,7 +193,11 @@ export class CheckoutState {
 
 	editAddressText(value: string) {
 		this.address = value;
-		this.pinConfirmed = false;
+		// pinConfirmed is NOT reset here. When a user already has a confirmed pin
+		// on the map (via suggestion pick, map tap, or geolocation), editing the
+		// address text just refines the label (e.g. adding flat/floor number).
+		// The actual delivery coordinates remain valid. To change the pin itself,
+		// the user picks a new suggestion or taps the map — both call setPin().
 		this.persist();
 	}
 

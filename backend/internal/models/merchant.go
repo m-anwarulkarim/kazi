@@ -49,7 +49,7 @@ type Merchant struct {
 	// Global shipping — merchant-level opt-in
 	GlobalShippingEnabled   bool      `gorm:"default:false" json:"global_shipping_enabled"`
 	GlobalShippingCountries StringArr `gorm:"type:varchar(2)[];column:global_shipping_countries" json:"global_shipping_countries,omitempty"`
-	ShippingPreparationDays *int      `json:"shipping_preparation_days,omitempty"`
+	ShippingPreparationDays *int      `gorm:"column:shipping_preparation_days;default:3" json:"shipping_preparation_days,omitempty"`
 	ShippingPolicy          *string   `gorm:"type:text" json:"shipping_policy,omitempty"`
 
 	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`

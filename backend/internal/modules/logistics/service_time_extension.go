@@ -484,7 +484,7 @@ func (s *logisticsService) checkAndSendArrivalAlertByProximity(ctx context.Conte
 
 	var ol orderLoc
 	err := s.db.WithContext(ctx).Table("orders").
-		Select("id, user_id, driver_id, delivery_lat, delivery_lng, arrival_alert_minutes, arrival_alert_sent_at, status").
+		Select("id, user_id, driver_id, ST_Y(delivery_location::geometry) AS delivery_lat, ST_X(delivery_location::geometry) AS delivery_lng, arrival_alert_minutes, arrival_alert_sent_at, status").
 		Where("id = ? AND arrival_alert_sent_at IS NULL AND status IN ('picked_up', 'on_the_way')", orderID).
 		Scan(&ol).Error
 	if err != nil || ol.ID == uuid.Nil || ol.DeliveryLat == nil || ol.DeliveryLng == nil {
