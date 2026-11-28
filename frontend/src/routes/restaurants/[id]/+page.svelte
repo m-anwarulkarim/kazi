@@ -48,6 +48,8 @@
     Plane,
   } from "lucide-svelte";
 
+  let isBn = $derived(i18n.isBangla);
+
   interface AddonOption {
     id: string;
     addon_group_id: string;
