@@ -788,7 +788,7 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
-		Where("driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded')", driverID).
+		Where("driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded') AND archived_at IS NULL", driverID).
 		Order("created_at DESC").
 		Limit(20).
 		Find(&orders).Error
@@ -866,7 +866,7 @@ func (s *logisticsService) GetAvailableOrders(ctx context.Context, lat, lng floa
 	}
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
-		Where("driver_id IS NULL AND status IN (?, ?, ?)", order.StatusConfirmed, order.StatusPreparing, order.StatusReady).
+		Where("driver_id IS NULL AND status IN (?, ?, ?) AND archived_at IS NULL", order.StatusConfirmed, order.StatusPreparing, order.StatusReady).
 		Order("created_at ASC").
 		Limit(30).
 		Find(&orders).Error
@@ -988,7 +988,7 @@ func (s *logisticsService) GetDriverDeliveryHistory(ctx context.Context, driverI
 	}
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
-		Where("driver_id = ? AND status = ?", driverID, order.StatusDelivered).
+		Where("driver_id = ? AND status = ? AND archived_at IS NULL", driverID, order.StatusDelivered).
 		Order("delivered_at DESC NULLS LAST, updated_at DESC").
 		Offset(offset).Limit(limit).
 		Find(&orders).Error

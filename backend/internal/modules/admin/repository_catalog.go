@@ -9,7 +9,7 @@ import (
 
 func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]models.Product, error) {
 	var items []models.Product
-	tx := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons")
+	tx := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons").Where("archived_at IS NULL")
 	if merchantID != uuid.Nil {
 		tx = tx.Where("merchant_id = ?", merchantID)
 	}
@@ -42,7 +42,7 @@ func (r *adminRepo) GetCategories(ctx context.Context, merchantID uuid.UUID) ([]
 	var cats []models.ProductCategory
 	tx := r.db.WithContext(ctx).
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL")
+			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL AND archived_at IS NULL")
 		}).
 		Preload("Merchant")
 	if merchantID != uuid.Nil {
@@ -56,7 +56,7 @@ func (r *adminRepo) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.
 	var cat models.ProductCategory
 	err := r.db.WithContext(ctx).
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL")
+			return db.Select("id", "merchant_id", "category_id", "name").Where("deleted_at IS NULL AND archived_at IS NULL")
 		}).
 		Preload("Merchant").
 		Where("id = ?", id).

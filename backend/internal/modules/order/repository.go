@@ -269,7 +269,7 @@ func (r *orderRepository) FindActiveOrdersByMerchant(ctx context.Context, mercha
 	var orders []models.Order
 	activeStatuses := []string{StatusPending, StatusNegotiating, StatusConfirmed, StatusPreparing, StatusReady}
 	err := r.db.WithContext(ctx).Preload("Items").Preload("Substitutions").
-		Where("merchant_id = ? AND status IN ?", merchantID, activeStatuses).
+		Where("merchant_id = ? AND status IN ? AND archived_at IS NULL", merchantID, activeStatuses).
 		Order("created_at ASC").
 		Find(&orders).Error
 	return orders, err
@@ -281,7 +281,7 @@ func (r *orderRepository) FindAllOrdersByMerchant(ctx context.Context, merchantI
 	}
 	var orders []models.Order
 	q := r.db.WithContext(ctx).Preload("Items").
-		Where("merchant_id = ?", merchantID)
+		Where("merchant_id = ? AND archived_at IS NULL", merchantID)
 	if status != nil && *status != "" {
 		q = q.Where("status = ?", *status)
 	}
@@ -297,7 +297,7 @@ func (r *orderRepository) FindOrdersByCustomer(ctx context.Context, customerID u
 	}
 	var orders []models.Order
 	q := r.db.WithContext(ctx).Preload("Items").Preload("Merchant").
-		Where("user_id = ?", customerID)
+		Where("user_id = ? AND archived_at IS NULL", customerID)
 	if status != nil && *status != "" {
 		q = q.Where("status = ?", *status)
 	}
@@ -313,7 +313,7 @@ func (r *orderRepository) FindOrdersByDriver(ctx context.Context, driverID uuid.
 	}
 	var orders []models.Order
 	err := r.db.WithContext(ctx).Preload("Items").
-		Where("driver_id = ?", driverID).
+		Where("driver_id = ? AND archived_at IS NULL", driverID).
 		Order("created_at DESC").
 		Limit(limit).Offset(offset).
 		Find(&orders).Error
@@ -324,7 +324,7 @@ func (r *orderRepository) FindActiveOrderByDriver(ctx context.Context, driverID 
 	var o models.Order
 	activeStatuses := []string{StatusPickedUp, StatusOnTheWay}
 	err := r.db.WithContext(ctx).Preload("Items").
-		Where("driver_id = ? AND status IN ?", driverID, activeStatuses).
+		Where("driver_id = ? AND status IN ? AND archived_at IS NULL", driverID, activeStatuses).
 		First(&o).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil

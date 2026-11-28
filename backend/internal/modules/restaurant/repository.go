@@ -232,7 +232,7 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 	err := r.db.WithContext(ctx).Where("merchant_id = ? AND is_active = ?", merchantID, true).
 		Order("sort_order ASC").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Where("status = 'active'").Order("sort_order ASC")
+			return db.Where("status = 'active' AND archived_at IS NULL").Order("sort_order ASC")
 		}).
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").
@@ -250,7 +250,7 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 func (r *restaurantRepository) withUncategorized(ctx context.Context, merchantID uuid.UUID, categories []models.ProductCategory) ([]models.ProductCategory, error) {
 	var uncategorized []models.Product
 	if err := r.db.WithContext(ctx).
-		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL", merchantID).
+		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL AND archived_at IS NULL", merchantID).
 		Order("sort_order ASC, created_at DESC").
 		Preload("Variants.Options").
 		Preload("Addons").
@@ -279,7 +279,7 @@ func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantI
 	err := r.db.WithContext(ctx).Where("merchant_id = ? AND is_active = ?", merchantID, true).
 		Order("sort_order ASC").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Where("status = 'active' AND deleted_at IS NULL").Order("sort_order ASC")
+			return db.Where("status = 'active' AND deleted_at IS NULL AND archived_at IS NULL").Order("sort_order ASC")
 		}).
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").

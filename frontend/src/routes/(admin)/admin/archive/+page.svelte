@@ -7,7 +7,7 @@
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import ArchiveAction, { type ArchiveEntity } from '$lib/components/admin/ArchiveAction.svelte';
-	import { Archive, Search, Loader2, ShoppingBag, Car, Package, Store, Bike } from 'lucide-svelte';
+	import { Archive, Search, Loader2, ShoppingBag, Car, Package, Store, Bike, Utensils } from 'lucide-svelte';
 
 	interface Row {
 		id: string;
@@ -33,6 +33,7 @@
 		{ id: 'order' as ArchiveEntity, label: t('admin_nav_orders'), icon: ShoppingBag },
 		{ id: 'ride' as ArchiveEntity, label: t('rides'), icon: Car },
 		{ id: 'parcel' as ArchiveEntity, label: t('parcels_38'), icon: Package },
+		{ id: 'product' as ArchiveEntity, label: bn ? 'প্রোডাক্ট' : 'Products', icon: Utensils },
 		{ id: 'merchant_application' as ArchiveEntity, label: t('merchant_applications'), icon: Store },
 		{ id: 'rider_application' as ArchiveEntity, label: t('rider_applications'), icon: Bike }
 	]);

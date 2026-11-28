@@ -1344,7 +1344,7 @@ func (r *logisticsRepository) GetRiderTrips(ctx context.Context, riderID uuid.UU
 		Preload("Rider").
 		Preload("Driver").
 		Preload("Driver.User").
-		Where("rider_id = ?", riderID).
+		Where("rider_id = ? AND archived_at IS NULL", riderID).
 		Order("created_at DESC").Offset(offset).Limit(limit).Find(&trips).Error
 	return trips, err
 }
@@ -1358,7 +1358,7 @@ func (r *logisticsRepository) GetDriverTrips(ctx context.Context, driverID uuid.
 		Preload("Rider").
 		Preload("Driver").
 		Preload("Driver.User").
-		Where("driver_id = ?", driverID).
+		Where("driver_id = ? AND archived_at IS NULL", driverID).
 		Order("created_at DESC").Offset(offset).Limit(limit).Find(&trips).Error
 	return trips, err
 }

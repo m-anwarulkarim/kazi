@@ -1096,7 +1096,7 @@ func (h *Handler) MultiMerchantCheckout(w http.ResponseWriter, r *http.Request) 
 			data := map[string]interface{}{
 				"entity_type": "order",
 				"order_id":    ord.ID.String(),
-				"link_url":    "/orders/" + ord.ID.String(),
+				"link_url":    "/orders/track/" + ord.ID.String(),
 			}
 			h.notifier.Notify(r.Context(), uid, "ORDER",
 				"অর্ডার গ্রহণ করা হয়েছে! | Order Received!",

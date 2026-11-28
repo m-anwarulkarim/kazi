@@ -9,6 +9,7 @@
     field,
   } from "$lib/i18n/index.svelte.js";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
+  import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -595,20 +596,16 @@
                       <span>{t("admin_edit")}</span>
                     </a>
 
-                    <!-- Delete Button -->
-                    <button
-                      type="button"
-                      onclick={() => handleDeleteProduct(prod)}
-                      disabled={deletingId === prod.id}
-                      class="inline-flex items-center justify-center rounded-xl border border-slate-200 hover:border-rose-300 bg-white text-slate-500 hover:text-rose-600 h-8 w-8 transition-colors shadow-2xs cursor-pointer"
-                      title={t("admin_delete")}
-                    >
-                      <Trash2
-                        class="w-3.5 h-3.5 {deletingId === prod.id
-                          ? 'animate-spin text-rose-500'
-                          : ''}"
-                      />
-                    </button>
+                    <!-- Archive / Delete Button -->
+                    <ArchiveAction
+                      entityType="product"
+                      id={prod.id}
+                      label={prod.name}
+                      allowed={true}
+                      size="sm"
+                      iconOnly
+                      onDone={() => loadProducts()}
+                    />
                   </div>
                 </Table.Cell>
               </Table.Row>

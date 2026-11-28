@@ -62,10 +62,13 @@ export function checkoutErrorMessage(err: unknown): string {
 		if (err.status === 409) return t('co_err_open_orders');
 		if (err.status === 422) {
 			const lower = raw.toLowerCase();
-			if (lower.includes('radius') || lower.includes('delivery area') || lower.includes(' km')) {
+			if (lower.includes('radius') || lower.includes('delivery area') || lower.includes('outside this') || lower.includes(' km')) {
 				return t('co_out_of_range_generic');
 			}
 			return t('co_err_item');
+		}
+		if (raw && !raw.startsWith('Request failed')) {
+			return raw;
 		}
 	}
 	return t('co_err_generic');

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type ArchiveEntity = 'order' | 'ride' | 'parcel' | 'merchant_application' | 'rider_application';
+	export type ArchiveEntity = 'order' | 'ride' | 'parcel' | 'merchant_application' | 'rider_application' | 'product';
 </script>
 
 <script lang="ts">

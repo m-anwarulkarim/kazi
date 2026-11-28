@@ -901,7 +901,7 @@ func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang
 	return intentResult{
 		intent: "track",
 		reply:  reply,
-		action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": fmt.Sprintf("/orders/%s", latestOrder.ID)}},
+		action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": fmt.Sprintf("/orders/track/%s", latestOrder.ID)}},
 	}
 }
 

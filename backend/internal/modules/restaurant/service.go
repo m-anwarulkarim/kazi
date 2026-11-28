@@ -804,7 +804,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 				OR m.description ILIKE ? OR m.full_address ILIKE ?
 				OR EXISTS (
 					SELECT 1 FROM products p
-					WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL
+					WHERE p.merchant_id = m.id AND p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
 						AND (p.name ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ?)
 				)
 			)
@@ -862,7 +862,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 			p.is_available
 		FROM products p
 		LEFT JOIN merchants m ON m.id = p.merchant_id
-		WHERE p.is_available = true AND p.deleted_at IS NULL
+		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
 	`
 	// Read admin-configured delivery radius for location filtering
 	var radiusKm float64 = 15.0

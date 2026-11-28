@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import {
 		Package,
 		Clock,
@@ -24,7 +25,8 @@
 		Search,
 		X,
 		WifiOff,
-		Store
+		Store,
+		MoreVertical
 	} from 'lucide-svelte';
 	import { getRiderEta } from '$lib/utils/rider-eta';
 	import { printContent } from '$lib/utils/print';
@@ -317,16 +319,26 @@
 								<td class="py-3 px-3 whitespace-nowrap">{@render riderCell(ord)}</td>
 								<td class="py-3 px-3.5 text-right whitespace-nowrap">
 									<div class="flex items-center justify-end gap-1.5">
-										<button type="button" onclick={() => printKot(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)} title={t('ord_detail_btn_kot')}>
-											<Printer class="w-3.5 h-3.5" />
-										</button>
-										<button type="button" onclick={() => printReceipt(ord)} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)} title={t('print_receipt')}>
-											<Receipt class="w-3.5 h-3.5" />
-										</button>
-										<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 cursor-pointer" aria-label={tr(`View invoice ${ord.order_number}`, `ইনভয়েস দেখুন ${ord.order_number}`)} title={t('view_invoice')}>
-											<FileText class="w-3.5 h-3.5" />
-										</a>
 										<OrderActionButtons order={ord} actions={actions} size="sm" />
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger
+												class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
+												aria-label={tr(`More actions for order ${ord.order_number}`, `অর্ডার ${ord.order_number} এর আরও অপশন`)}
+											>
+												<MoreVertical class="w-3.5 h-3.5" />
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end" class="w-48">
+												<DropdownMenu.Item onSelect={() => printKot(ord)}>
+													<Printer class="w-3.5 h-3.5" /> {t('ord_detail_btn_kot')}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item onSelect={() => printReceipt(ord)}>
+													<Receipt class="w-3.5 h-3.5" /> {t('print_receipt')}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item onSelect={() => window.open(`/orders/${ord.id}/invoice`, '_blank', 'noopener,noreferrer')}>
+													<FileText class="w-3.5 h-3.5" /> {t('view_invoice')}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
 									</div>
 								</td>
 							</tr>

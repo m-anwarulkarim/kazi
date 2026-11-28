@@ -37,6 +37,7 @@ var archiveTargets = map[string]archiveTarget{
 	"parcel":               {"parcel_orders", "status IN ('delivered','cancelled','returned')", "Parcel", ""},
 	"merchant_application": {"merchant_onboarding_applications", "1=1", "Merchant application", ""},
 	"rider_application":    {"driver_onboarding_applications", "1=1", "Rider application", ""},
+	"product":              {"products", "1=1", "Product", ""},
 }
 
 type archiveRequest struct {
@@ -223,6 +224,12 @@ var archiveListSQL = map[string]struct{ from, ref, title, subtitle string }{
 		title:    "COALESCE(x.phone, '')",
 		subtitle: "COALESCE(x.vehicle_type, '')",
 	},
+	"product": {
+		from:     "products x LEFT JOIN merchants m ON m.id = x.merchant_id",
+		ref:      "COALESCE(x.sku, LEFT(x.id::text, 8))",
+		title:    "x.name",
+		subtitle: "COALESCE(m.business_name, '')",
+	},
 }
 
 type archivedRow struct {
@@ -303,8 +310,9 @@ var permanentBlockers = map[string][]struct{ table, col string }{
 	"order": {{"fin_journal_entries", "order_id"}, {"payments", "order_id"}, {"refunds", "order_id"}, {"refund_claims", "order_id"},
 		{"driver_earnings", "order_id"}, {"merchant_commission_ledger", "order_id"}, {"reviews", "order_id"},
 		{"support_tickets", "order_id"}, {"coupon_usages", "order_id"}, {"charity_donations", "order_id"}},
-	"ride":   {{"fin_journal_entries", "ride_id"}},
-	"parcel": {{"fin_journal_entries", "parcel_id"}},
+	"ride":    {{"fin_journal_entries", "ride_id"}},
+	"parcel":  {{"fin_journal_entries", "parcel_id"}},
+	"product": {{"order_items", "product_id"}},
 }
 
 // permanentChildren are rows that only make sense together with their order and go with it.
@@ -312,6 +320,7 @@ var permanentChildren = map[string][]struct{ table, col string }{
 	"order": {{"order_items", "order_id"}, {"order_status_history", "order_id"}, {"order_tracking", "order_id"},
 		{"payment_gateway_logs", "order_id"}, {"fraud_alerts", "order_id"}, {"carbon_tracking", "order_id"},
 		{"batch_delivery_items", "order_id"}, {"courier_consignments", "order_id"}, {"conversations", "order_id"}},
+	"product": {{"product_variants", "product_id"}, {"product_addons", "product_id"}, {"merchant_stock_logs", "product_id"}},
 }
 
 // DeleteArchived erases an ARCHIVED record for good. Super admin only, and never when the record has

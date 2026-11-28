@@ -134,7 +134,7 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 		return nil
 	}
 
-	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "link_url": "/orders/" + payload.OrderID}
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "link_url": "/orders/track/" + payload.OrderID}
 	h.notifier.Notify(ctx, uuidParse(payload.UserID), "ORDER", "Order Received!",
 		"Your order has been placed. Waiting for merchant confirmation.", data)
 
@@ -188,7 +188,7 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 	hasRider := o.DriverID != nil && *o.DriverID != uuid.Nil
 	if title, body := statusNotificationText(payload.NewStatus, o.OrderType, hasRider, o.Number); title != "" {
 		h.notifier.Notify(ctx, o.UserID, "ORDER", title, body, map[string]interface{}{
-			"entity_type": "order", "order_id": payload.OrderID, "status": payload.NewStatus, "link_url": "/orders/" + payload.OrderID})
+			"entity_type": "order", "order_id": payload.OrderID, "status": payload.NewStatus, "link_url": "/orders/track/" + payload.OrderID})
 	}
 
 	// Rider alert: fires once, when the order first becomes pickable.
@@ -214,7 +214,7 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 	}
 
 	if payload.NewStatus == "cancelled" {
-		data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled", "link_url": "/orders/" + payload.OrderID}
+		data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled", "link_url": "/orders/track/" + payload.OrderID}
 		cancelBody := fmt.Sprintf("Your order #%s has been cancelled.", o.Number)
 		if strings.ToLower(strings.TrimSpace(o.PaymentStatus)) == "paid" {
 			cancelBody = fmt.Sprintf("Your order #%s has been cancelled. Refund will be processed soon.", o.Number)
@@ -250,7 +250,7 @@ func (h *OrderEventHandler) HandleOrderCancelled(ctx context.Context, event even
 	if err != nil {
 		return nil
 	}
-	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled", "link_url": "/orders/" + payload.OrderID}
+	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "cancelled", "link_url": "/orders/track/" + payload.OrderID}
 	cancelBody := fmt.Sprintf("Your order #%s has been cancelled.", o.Number)
 	if strings.ToLower(strings.TrimSpace(o.PaymentStatus)) == "paid" {
 		cancelBody = fmt.Sprintf("Your order #%s has been cancelled. Refund will be processed soon.", o.Number)

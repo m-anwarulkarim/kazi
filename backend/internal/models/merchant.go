@@ -142,6 +142,9 @@ type Product struct {
 	ShelfLifeDays      *int    `json:"shelf_life_days,omitempty"`
 	GlobalPrice        *int64  `json:"global_price,omitempty"`
 	GlobalCurrency     *string `gorm:"size:3" json:"global_currency,omitempty"`
+	ArchivedAt      *time.Time     `json:"archived_at,omitempty"`
+	ArchivedBy      *uuid.UUID     `gorm:"type:uuid" json:"archived_by,omitempty"`
+	ArchiveReason   *string        `json:"archive_reason,omitempty"`
 	CreatedAt       time.Time      `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`

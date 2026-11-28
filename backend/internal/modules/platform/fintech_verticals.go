@@ -345,7 +345,7 @@ func (h *Handler) ListMyParcels(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var rows []map[string]interface{}
 	_ = h.db.WithContext(r.Context()).
-		Raw(parcelSelectWithDriverSQL+` WHERE p.user_id = ? ORDER BY p.created_at DESC LIMIT 50`, uid).
+		Raw(parcelSelectWithDriverSQL+` WHERE p.user_id = ? AND p.archived_at IS NULL ORDER BY p.created_at DESC LIMIT 50`, uid).
 		Scan(&rows)
 	if rows == nil {
 		rows = []map[string]interface{}{}
@@ -580,7 +580,7 @@ func (h *Handler) ListAvailableParcelsForDriver(w http.ResponseWriter, r *http.R
 	}
 	var rows []map[string]interface{}
 	_ = h.db.WithContext(r.Context()).
-		Raw(parcelSelectWithDriverSQL + ` WHERE p.status = 'placed' AND p.driver_id IS NULL ORDER BY p.created_at DESC LIMIT 30`).
+		Raw(parcelSelectWithDriverSQL + ` WHERE p.status = 'placed' AND p.driver_id IS NULL AND p.archived_at IS NULL ORDER BY p.created_at DESC LIMIT 30`).
 		Scan(&rows)
 	if rows == nil {
 		rows = []map[string]interface{}{}
@@ -600,7 +600,7 @@ func (h *Handler) ListActiveParcelsForDriver(w http.ResponseWriter, r *http.Requ
 	}
 	var rows []map[string]interface{}
 	_ = h.db.WithContext(r.Context()).
-		Raw(parcelSelectWithDriverSQL+` WHERE p.driver_id = ? AND p.status IN ('rider_assigned','picked_up','in_transit') ORDER BY p.accepted_at DESC`, drvID).
+		Raw(parcelSelectWithDriverSQL+` WHERE p.driver_id = ? AND p.status IN ('rider_assigned','picked_up','in_transit') AND p.archived_at IS NULL ORDER BY p.accepted_at DESC`, drvID).
 		Scan(&rows)
 	if rows == nil {
 		rows = []map[string]interface{}{}
@@ -668,7 +668,7 @@ func (h *Handler) ListDriverParcelHistory(w http.ResponseWriter, r *http.Request
 	}
 	var rows []map[string]interface{}
 	_ = h.db.WithContext(r.Context()).
-		Raw(parcelSelectWithDriverSQL+` WHERE p.driver_id = ? AND p.status IN ('delivered','cancelled') ORDER BY p.updated_at DESC LIMIT 30`, drvID).
+		Raw(parcelSelectWithDriverSQL+` WHERE p.driver_id = ? AND p.status IN ('delivered','cancelled') AND p.archived_at IS NULL ORDER BY p.updated_at DESC LIMIT 30`, drvID).
 		Scan(&rows)
 	if rows == nil {
 		rows = []map[string]interface{}{}
