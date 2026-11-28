@@ -119,7 +119,7 @@
 
 	async function loadCountries() {
 		try {
-			const res = await api.get<{ code: string; name: string }[]>('/countries');
+			const res = await api.get<{ code: string; name: string }[]>('/config/countries');
 			if (res.success && Array.isArray(res.data)) {
 				availableCountries = res.data;
 			}
