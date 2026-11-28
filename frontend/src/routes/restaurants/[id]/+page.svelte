@@ -40,6 +40,12 @@
     Navigation,
     X,
     Heart,
+    Globe,
+    Snowflake,
+    Wheat,
+    Thermometer,
+    ShieldAlert,
+    Plane,
   } from "lucide-svelte";
 
   interface AddonOption {
@@ -722,6 +728,25 @@
                                   >HALAL</Badge
                                 >
                               {/if}
+                              {#if item.is_global_shippable}
+                                <Badge
+                                  class="bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30 text-[9px] px-2 py-0.5 font-black inline-flex items-center gap-1 shadow-2xs"
+                                >
+                                  <Globe class="w-2.5 h-2.5" />
+                                  <span>{isBn ? 'গ্লোবাল শিপিং' : 'Worldwide Shipping'}</span>
+                                </Badge>
+                                {#if item.shipping_category === 'frozen'}
+                                  <Badge class="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 text-[9px] px-1.5 py-0 inline-flex items-center gap-1">
+                                    <Snowflake class="w-2.5 h-2.5" />
+                                    <span>{isBn ? 'ফ্রোজেন' : 'Frozen'}</span>
+                                  </Badge>
+                                {:else if item.shipping_category === 'dry'}
+                                  <Badge class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[9px] px-1.5 py-0 inline-flex items-center gap-1">
+                                    <Wheat class="w-2.5 h-2.5" />
+                                    <span>{isBn ? 'ড্রাই / শুকনো' : 'Dry'}</span>
+                                  </Badge>
+                                {/if}
+                              {/if}
                             </div>
                             <p
                               class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed"
@@ -737,21 +762,38 @@
                             <div
                               class="flex flex-wrap items-center gap-1.5 mt-2"
                             >
-                              <span
-                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold"
-                              >
-                                <MapPin class="w-3 h-3 shrink-0" />
+                              {#if item.is_global_shippable}
                                 <span
-                                  >{deliveryEstimate.distanceText}
-                                  {t("away")}</span
+                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50 text-[10px] font-bold"
                                 >
-                              </span>
-                              <span
-                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold"
-                              >
-                                <Clock class="w-3 h-3 shrink-0" />
-                                <span>{deliveryEstimate.etaText}</span>
-                              </span>
+                                  <Plane class="w-3 h-3 shrink-0" />
+                                  <span>{isBn ? 'আন্তর্জাতিক ডেলিভারি' : 'International Shipping'}</span>
+                                </span>
+                                {#if item.shelf_life_days}
+                                  <span
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 text-[10px] font-semibold"
+                                  >
+                                    <Clock class="w-3 h-3 shrink-0" />
+                                    <span>{item.shelf_life_days} {isBn ? 'দিন স্থায়িত্ব' : 'days shelf life'}</span>
+                                  </span>
+                                {/if}
+                              {:else}
+                                <span
+                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold"
+                                >
+                                  <MapPin class="w-3 h-3 shrink-0" />
+                                  <span
+                                    >{deliveryEstimate.distanceText}
+                                    {t("away")}</span
+                                  >
+                                </span>
+                                <span
+                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold"
+                                >
+                                  <Clock class="w-3 h-3 shrink-0" />
+                                  <span>{deliveryEstimate.etaText}</span>
+                                </span>
+                              {/if}
                             </div>
                           </div>
 
@@ -762,6 +804,13 @@
                             >
                               {formatPrice(finalPrice)}
                             </div>
+                            {#if item.is_global_shippable && item.global_price}
+                              <div
+                                class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400"
+                              >
+                                (${(item.global_price / 100).toFixed(2)} USD)
+                              </div>
+                            {/if}
                             {#if item.compare_at_price && item.compare_at_price > item.price}
                               <div
                                 class="text-[11px] text-slate-400 dark:text-slate-500 line-through"
