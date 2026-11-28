@@ -13,12 +13,14 @@ import (
 // market is the country a merchant sells in: it decides currency, VAT, fees and which payment methods are allowed.
 // Orders never mix markets: the whole order is priced and paid in the merchant's currency.
 type market struct {
-	Code          string
-	Currency      string
-	TaxInclusive  *bool    // nil => use the global admin setting (legacy BD behaviour)
-	VATPercent    *float64 // nil => use the global admin setting (legacy BD behaviour)
-	TaxDefaultPct *float64 // fallback tax rate when TaxInclusive is false and VATPercent is nil
-	Methods       []string // empty => no per-country restriction
+	Code                       string
+	Currency                   string
+	TaxInclusive               *bool    // nil => use the global admin setting (legacy BD behaviour)
+	VATPercent                 *float64 // nil => use the global admin setting (legacy BD behaviour)
+	TaxDefaultPct              *float64 // fallback tax rate when TaxInclusive is false and VATPercent is nil
+	Methods                    []string // empty => no per-country restriction
+	LocalPaymentMethods        []string
+	InternationalPaymentMethods []string
 }
 
 var defaultMarket = market{Code: "BD", Currency: "BDT"}
@@ -49,10 +51,12 @@ func marketFrom(code, currency, configJSON string) market {
 		return defaultMarket
 	}
 	var cfg struct {
-		PricesIncludeTax *bool    `json:"prices_include_tax"`
-		VATPercent       *float64 `json:"vat_percent"`
-		TaxDefaultPct    *float64 `json:"tax_default_pct"`
-		PaymentMethods   []string `json:"payment_methods"`
+		PricesIncludeTax            *bool    `json:"prices_include_tax"`
+		VATPercent                  *float64 `json:"vat_percent"`
+		TaxDefaultPct               *float64 `json:"tax_default_pct"`
+		PaymentMethods              []string `json:"payment_methods"`
+		LocalPaymentMethods         []string `json:"local_payment_methods"`
+		InternationalPaymentMethods []string `json:"international_payment_methods"`
 	}
 	if json.Unmarshal([]byte(configJSON), &cfg) == nil {
 		m.TaxInclusive = cfg.PricesIncludeTax
@@ -60,6 +64,30 @@ func marketFrom(code, currency, configJSON string) market {
 		m.TaxDefaultPct = cfg.TaxDefaultPct
 		for _, pm := range cfg.PaymentMethods {
 			m.Methods = append(m.Methods, strings.ToLower(strings.TrimSpace(pm)))
+		}
+		for _, pm := range cfg.LocalPaymentMethods {
+			m.LocalPaymentMethods = append(m.LocalPaymentMethods, strings.ToLower(strings.TrimSpace(pm)))
+		}
+		for _, pm := range cfg.InternationalPaymentMethods {
+			m.InternationalPaymentMethods = append(m.InternationalPaymentMethods, strings.ToLower(strings.TrimSpace(pm)))
+		}
+
+		// Ensure m.Methods is a union of all allowed methods (flat, local, international)
+		methodSet := make(map[string]bool)
+		for _, pm := range m.Methods {
+			methodSet[pm] = true
+		}
+		for _, pm := range m.LocalPaymentMethods {
+			if !methodSet[pm] {
+				m.Methods = append(m.Methods, pm)
+				methodSet[pm] = true
+			}
+		}
+		for _, pm := range m.InternationalPaymentMethods {
+			if !methodSet[pm] {
+				m.Methods = append(m.Methods, pm)
+				methodSet[pm] = true
+			}
 		}
 	}
 	return m

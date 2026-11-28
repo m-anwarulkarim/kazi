@@ -353,12 +353,20 @@
 		showBgLocationNotice = false;
 	}
 
-	function requestToggleDuty() {
-		toast.info(
-			i18n.isBangla
-				? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
-				: "You're online automatically whenever the app/site is open."
-		);
+	async function requestToggleDuty() {
+		const nextState = !isOnline;
+		const ok = await riderDuty.toggle();
+		if (ok) {
+			if (nextState) {
+				toast.success(i18n.isBangla ? 'আপনি এখন অনলাইনে আছেন।' : "You are now online.");
+				startLocationTracking();
+				await Promise.all([fetchAvailableOrders(), fetchRiderOrders(true)]);
+			} else {
+				toast.info(i18n.isBangla ? 'আপনি অফলাইনে গেছেন।' : "You are now offline.");
+			}
+		} else {
+			toast.error(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : "Failed to update duty status.");
+		}
 	}
 
 	// ─── GPS tracking ────────────────────────────────────────────────
@@ -456,13 +464,17 @@
 	}
 
 	async function sendLocation() {
-		if (lastLat === 0 && lastLng === 0) return;
+		let lat = lastLat;
+		let lng = lastLng;
+		if (lat === 0 && lng === 0 && driverProfile?.base_lat && driverProfile?.base_lng) {
+			lat = driverProfile.base_lat;
+			lng = driverProfile.base_lng;
+		}
+		if (lat === 0 && lng === 0) return;
 		try {
-			await api.post('/logistics/drivers/location', { latitude: lastLat, longitude: lastLng });
+			await api.post('/logistics/drivers/location', { latitude: lat, longitude: lng });
 			lastGpsUpdateAt = Date.now();
-			// Belt-and-suspenders: the backend also flips offline → online on
-			// this same ping, so resync in case ensureOnline() (called once by
-			// the rider layout) hasn't landed yet or missed the race.
+			// Resync rider duty state if was offline
 			if (!isOnline) await riderDuty.load();
 		} catch {}
 	}
@@ -597,6 +609,7 @@
 	onMount(async () => {
 		window.addEventListener('kazi:new-notification', handleLiveNotification);
 		await loadDriverProfile();
+		await riderDuty.ensureOnline();
 		await Promise.all([fetchRiderOrders(), loadEarnings(), loadParcelCounts(), loadWorkingZone(), loadActiveRide()]);
 		startTrackingWithNotice();
 		fetchAvailableOrders();

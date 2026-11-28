@@ -731,6 +731,8 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		DistanceKm     float64        `gorm:"column:distance_km"`
 	}
 
+	radiusKm := h.deliveryRadiusKm(ctx)
+
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT
 			p.id, p.merchant_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
@@ -746,8 +748,10 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
 			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
+			AND m.location IS NOT NULL
+			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		LIMIT 160
-	`, lng, lat).Scan(&rawDishes)
+	`, lng, lat, lng, lat, radiusKm).Scan(&rawDishes)
 
 	type scoredDish struct {
 		Item  map[string]interface{}
@@ -923,8 +927,10 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			ELSE 2.5 END AS distance_km
 		FROM merchants m
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND m.location IS NOT NULL
+			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		LIMIT 60
-	`, lng, lat).Scan(&rawRests)
+	`, lng, lat, lng, lat, radiusKm).Scan(&rawRests)
 
 	// Aggregate best dish match per restaurant so a merchant serving searched dishes ranks high!
 	merchantDishBoost := map[uuid.UUID]float64{}

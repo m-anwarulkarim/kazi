@@ -1071,6 +1071,12 @@ const adminOps = {
 	p4_toast_03745256: "স্টোরের নাম আবশ্যক",
 	p4_toast_85d03a29: "কমিশন হার ০% থেকে ১০০% এর মধ্যে হতে হবে",
 	p4_toast_c6f10f5a: "প্রস্তুতির সময় ১ থেকে ৩৬০ মিনিটের মধ্যে দিন",
+
+	// Leaderboard
+	leaderboard: "Leaderboard",
+	no_data_for_this_period: "No data for this period",
+	you: "you",
+	return: "Return",
 } as const satisfies Record<string, string>;
 
 export type AdminOpsKeys = keyof typeof adminOps;

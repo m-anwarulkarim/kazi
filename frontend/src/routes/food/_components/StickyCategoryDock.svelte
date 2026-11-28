@@ -25,6 +25,7 @@
     restaurants: RestaurantNearby[];
     scrollToFoodDiscovery: (...args: any[]) => any;
     searchQuery: string;
+    clearSearch: () => void;
     selectedCuisine: string;
     showLocationModal: boolean;
     slideCuisines: (...args: any[]) => any;
@@ -50,6 +51,7 @@
     restaurants,
     scrollToFoodDiscovery,
     searchQuery = $bindable(),
+    clearSearch,
     selectedCuisine = $bindable(),
     showLocationModal = $bindable(),
     slideCuisines,
@@ -120,7 +122,7 @@
           {#if searchQuery}
             <button
               type="button"
-              onclick={() => (searchQuery = "")}
+              onclick={clearSearch}
               class="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-white/10 text-slate-400 cursor-pointer"
               aria-label="Clear search"
             >
@@ -202,7 +204,7 @@
             type="button"
             onclick={() => {
               selectedCuisine = "ALL";
-              searchQuery = "";
+              clearSearch();
               scrollToFoodDiscovery("food-discovery");
             }}
             class="flex flex-col items-center flex-shrink-0 w-[68px] sm:w-[76px] group text-center cursor-pointer transition-transform active:scale-95"

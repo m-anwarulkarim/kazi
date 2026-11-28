@@ -73,6 +73,7 @@
     {type}
     step={type === "number" ? "0.01" : undefined}
     min={type === "number" ? "0" : undefined}
+    inputmode={type === "number" ? "decimal" : undefined}
     onblur={commit}
     onkeydown={onKeydown}
     class="w-full px-2 py-1 rounded-lg border-2 border-[#5B4DFF] bg-white text-slate-900 outline-none ring-2 ring-[#5B4DFF]/20 {valueClass}"

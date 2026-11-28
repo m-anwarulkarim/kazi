@@ -44,6 +44,16 @@ export function toBackendStatus(status: string): string {
 	return frontendToBackendStatus[status] ?? status.toLowerCase();
 }
 
+// Converts ASCII numbers to Bengali numbers if isBn is true (or defaults to true)
+export function toBengaliNum(num: number | string, isBn = true): string {
+	if (!isBn) return String(num);
+	const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+	return String(num)
+		.split('')
+		.map((d) => bengaliDigits[Number(d)] ?? d)
+		.join('');
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type WithoutChild<T> = T extends { child?: any } ? Omit<T, "child"> : T;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

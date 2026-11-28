@@ -25,6 +25,14 @@ func paymentMethodSettingKey(method string) string {
 		return "rocket_enabled"
 	case "card", "sslcommerz":
 		return "sslcommerz_enabled"
+	case "stripe":
+		return "stripe_enabled"
+	case "paypal":
+		return "paypal_enabled"
+	case "apple_pay":
+		return "apple_pay_enabled"
+	case "google_pay":
+		return "google_pay_enabled"
 	}
 	return ""
 }

@@ -24,6 +24,29 @@ func (s *logisticsService) rideMaxOfferAttempts() int {
 	return int(s.ridePenaltySetting("max_offer_attempts", 5))
 }
 
+// IsAutoAssignEnabled checks the global + per-type toggle from system_settings.
+// type_ should be "rides" or "food".
+func (s *logisticsService) IsAutoAssignEnabled(type_ string) bool {
+	if s.db == nil {
+		return false
+	}
+	// Global toggle
+	var globalVal string
+	s.db.Raw("SELECT value FROM system_settings WHERE key = ?", "auto-assign.enabled").Scan(&globalVal)
+	if globalVal == "" || globalVal == "false" {
+		return false
+	}
+	// Per-type toggle
+	typeKey := "auto-assign." + type_ + "_enabled"
+	var typeVal string
+	s.db.Raw("SELECT value FROM system_settings WHERE key = ?", typeKey).Scan(&typeVal)
+	if typeVal == "false" {
+		return false
+	}
+	// default true if global is on and type key missing or "true"
+	return true
+}
+
 func (s *logisticsService) ridePenaltySetting(key string, fallback int64) int64 {
 	if s.db == nil {
 		return fallback

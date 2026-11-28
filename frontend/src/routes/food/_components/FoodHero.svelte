@@ -12,6 +12,7 @@
     restaurants: RestaurantNearby[];
     scrollToFoodDiscovery: (...args: any[]) => any;
     searchQuery: string;
+    clearSearch: () => void;
     showLocationModal: boolean;
   }
 
@@ -23,6 +24,7 @@
     restaurants,
     scrollToFoodDiscovery,
     searchQuery = $bindable(),
+    clearSearch,
     showLocationModal = $bindable(),
   }: Props = $props();
 </script>
@@ -120,7 +122,7 @@
         {#if searchQuery}
           <button
             type="button"
-            onclick={() => (searchQuery = "")}
+            onclick={clearSearch}
             aria-label="Clear search"
             data-keep-light
             class="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer mr-1"

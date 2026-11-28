@@ -925,8 +925,9 @@
 				<input
 					id="received-taka-input"
 					type="number"
-					step="1"
-					min="1"
+					step="0.01"
+					min="0.01"
+					inputmode="decimal"
 					bind:value={confirmModal.receivedTaka}
 					class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100"
 					required
@@ -1142,8 +1143,9 @@
 					<input
 						id="manual-amount-input"
 						type="number"
-						step="1"
-						min="1"
+						step="0.01"
+						min="0.01"
+						inputmode="decimal"
 						bind:value={manualAmountTaka}
 						placeholder="e.g. 2000"
 						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100"

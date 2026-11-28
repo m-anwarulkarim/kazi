@@ -250,6 +250,10 @@ func main() {
 		ps.ConfigureStripe(cfg.StripeSecretKey, cfg.StripeWebhookSecret, cfg.StripePublishableKey)
 		paymentHandler.SetStripe(ps)
 	}
+	if pps, ok := paymentService.(payment.PayPalService); ok {
+		pps.ConfigurePayPal(cfg.PayPalClientID, cfg.PayPalClientSecret, cfg.PayPalSandbox, cfg.ClientURL+"/orders/track", cfg.ClientURL+"/checkout")
+		paymentHandler.SetPayPal(pps)
+	}
 	walletHandler := wallet.NewWalletHandler(walletService)
 
 	promoRepo := promotion.NewPromotionRepository(db)
@@ -480,6 +484,19 @@ func main() {
 				sub.Get("/cancellations", logisticsHandler.AdminListShiftCancellations)
 				sub.Post("/cancellations/{id}/approve", logisticsHandler.AdminApproveShiftCancellation)
 				sub.Post("/cancellations/{id}/reject", logisticsHandler.AdminRejectShiftCancellation)
+			})
+
+			// Global Shipping Zones (admin)
+			r.Route("/shipping-zones", func(sub chi.Router) {
+				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+				sub.Get("/", restaurant.GetShippingZones(db))
+				sub.Post("/", restaurant.CreateShippingZone(db))
+				sub.Put("/{id}", restaurant.UpdateShippingZone(db))
+				sub.Delete("/{id}", restaurant.DeleteShippingZone(db))
+			})
+			r.Group(func(sub chi.Router) {
+				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+				sub.Get("/global-shipping/stats", restaurant.GetGlobalShippingStats(db))
 			})
 		})
 

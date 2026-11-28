@@ -90,6 +90,9 @@ type Config struct {
 	StripeSecretKey           string `mapstructure:"STRIPE_SECRET_KEY"`
 	StripeWebhookSecret       string `mapstructure:"STRIPE_WEBHOOK_SECRET"`
 	StripePublishableKey      string `mapstructure:"STRIPE_PUBLISHABLE_KEY"`
+	PayPalClientID            string `mapstructure:"PAYPAL_CLIENT_ID"`
+	PayPalClientSecret        string `mapstructure:"PAYPAL_CLIENT_SECRET"`
+	PayPalSandbox             bool   `mapstructure:"PAYPAL_SANDBOX"`
 	SettingsEncKey            string `mapstructure:"SETTINGS_ENC_KEY"`
 	WalletTopupDevAutoConfirm bool   `mapstructure:"WALLET_TOPUP_DEV_AUTOCONFIRM"`
 
@@ -154,6 +157,7 @@ func LoadConfig() (*Config, error) {
 		"SSL_STORE_ID", "SSL_STORE_PASS", "SSL_SANDBOX", "SSL_BASE_URL", "SSL_SUCCESS_URL", "SSL_FAIL_URL", "SSL_CANCEL_URL", "SSL_IPN_URL",
 		"BKASH_APP_KEY", "BKASH_APP_SECRET", "BKASH_USERNAME", "BKASH_PASSWORD", "BKASH_BASE_URL", "BKASH_CALLBACK_URL",
 		"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PUBLISHABLE_KEY",
+		"PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_SANDBOX",
 		"PAYMENT_WEBHOOK_SECRET", "WALLET_TOPUP_DEV_AUTOCONFIRM", "SETTINGS_ENC_KEY",
 		"AI_PROVIDER", "GEMINI_API_KEY", "AI_MAX_TOKENS", "AI_TEMPERATURE", "AI_CACHE_TTL", "AI_RATE_LIMIT_PER_USER",
 		"ANTHROPIC_API_KEY", "ANTHROPIC_MODEL",

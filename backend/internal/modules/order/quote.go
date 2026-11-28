@@ -139,7 +139,7 @@ func couponMessage(err error) string {
 	return "This coupon cannot be applied"
 }
 
-var allPaymentMethods = []string{PaymentMethodCOD, PaymentMethodBKash, PaymentMethodNagad, PaymentMethodCard, PaymentMethodWallet, "stripe", "bnpl", "apple_pay", "google_pay"}
+var allPaymentMethods = []string{PaymentMethodCOD, PaymentMethodBKash, PaymentMethodNagad, PaymentMethodCard, PaymentMethodWallet, "stripe", "bnpl", "apple_pay", "google_pay", "paypal"}
 
 func normalizePayMethod(m string) string {
 	m = strings.ToLower(strings.TrimSpace(m))

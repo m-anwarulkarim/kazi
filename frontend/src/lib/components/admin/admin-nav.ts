@@ -263,6 +263,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: 'hub'
 		},
 		{
+			title: 'রাইড পেনাল্টি',
+			href: '/admin/ride-penalties',
+			icon: ShieldAlert
+		},
+		{
 			title: t('shifts_cancellations'),
 			href: '/admin/shifts',
 			icon: Calendar
@@ -285,6 +290,12 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('geo_zones'),
 			href: '/admin/zones',
 			icon: Radio
+		},
+		{
+			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
+			href: '/admin/global-shipping',
+			icon: Package,
+			badge: 'NEW'
 		},
 		{
 			title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',

@@ -100,6 +100,12 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		// Store hours & settings
 		p.Put("/my/store-hours", h.UpdateStoreHours)
 		p.Put("/my/settings", h.UpdateMerchantSettings)
+
+		// Global shipping (merchant)
+		p.Get("/my/global-shipping", h.GetMyGlobalShipping)
+		p.Put("/my/global-shipping", h.UpdateMyGlobalShipping)
+		p.Get("/my/global-products", h.GetMyGlobalProducts)
+		p.Put("/my/products/{productId}/global-shipping", h.UpdateProductGlobalShipping)
 	})
 }
 

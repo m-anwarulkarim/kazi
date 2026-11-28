@@ -150,6 +150,9 @@
 								<Input
 									id="courier-cod-input"
 									type="number"
+									min="0"
+									step="0.01"
+									inputmode="decimal"
 									bind:value={courierCOD}
 									class="bg-slate-50 border-slate-200 text-slate-900 rounded-xl text-xs h-10"
 								/>

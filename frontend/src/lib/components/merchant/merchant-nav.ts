@@ -15,7 +15,8 @@ import {
 	ClipboardCheck,
 	Headphones,
 	Megaphone,
-	Video
+	Video,
+	Globe
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
@@ -200,6 +201,13 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			href: '/merchant/import-export',
 			icon: ArrowLeftRight,
 			feature: 'import_export'
+		},
+		{
+			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
+			href: '/merchant/global-shipping',
+			icon: Globe,
+			badge: 'NEW',
+			badgeType: 'bonus'
 		},
 		{
 			title: t('store_settings'),

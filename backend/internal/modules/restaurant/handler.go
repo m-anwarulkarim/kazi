@@ -42,6 +42,7 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Get("/categories", h.GetMerchantCategories)
 	r.Get("/cuisines", h.GetMerchantCategories)
 	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
+	r.Get("/global-products", h.GetGlobalProducts)
 	r.Get("/{idOrSlug}", h.GetRestaurant)
 	r.Get("/{id}/menu", h.GetMenu)
 

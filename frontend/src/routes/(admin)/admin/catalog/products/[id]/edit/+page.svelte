@@ -507,8 +507,9 @@
 							<Input
 								id="edit-base-price"
 								type="number"
-								min="1"
-								step="1"
+								min="0.01"
+								step="0.01"
+								inputmode="decimal"
 								bind:value={basePrice}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 font-bold text-xs focus-visible:ring-[#5B4DFF]"
 								required
@@ -523,7 +524,8 @@
 								id="edit-disc-price"
 								type="number"
 								min="0"
-								step="1"
+								step="0.01"
+								inputmode="decimal"
 								placeholder="0"
 								bind:value={compareAtPrice}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
@@ -539,7 +541,8 @@
 								id="edit-cost-price"
 								type="number"
 								min="0"
-								step="1"
+								step="0.01"
+								inputmode="decimal"
 								placeholder="0"
 								bind:value={costPrice}
 								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"

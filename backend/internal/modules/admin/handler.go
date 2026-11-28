@@ -59,6 +59,11 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 
 		r.Get("/email/settings", h.GetEmailSettings)
 		r.Put("/email/settings", h.SaveEmailSettings)
+
+		r.Get("/ride-penalty/settings", h.GetRidePenaltySettings)
+		r.Put("/ride-penalty/settings", h.SaveRidePenaltySettings)
+		r.Get("/ride-penalty/penalties", h.ListDriverPenalties)
+		r.Get("/ride-penalty/offer-logs", h.ListRideOfferLogs)
 		r.Post("/email/test", h.SendTestEmail)
 
 		r.Get("/catalog/products", h.GetProducts)
@@ -90,6 +95,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Delete("/security/blocked-ips/{id}", h.RemoveBlockedIP)
 
 		r.Get("/activities", h.GetActivities)
+		r.Get("/leaderboard", h.GetLeaderboard)
 
 		r.Get("/visitors/stats", h.GetVisitorStats)
 		r.Get("/visitors/logs", h.GetVisitorLogs)

@@ -185,7 +185,9 @@
 								<input
 									id="discount-val-flat"
 									type="number"
-									min="1"
+									min="0.01"
+									step="0.01"
+									inputmode="decimal"
 									bind:value={form.discount_value}
 									required
 									class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-semibold"
@@ -205,7 +207,8 @@
 								id="min-order"
 								type="number"
 								min="0"
-								step="10"
+								step="0.01"
+								inputmode="decimal"
 								bind:value={form.min_order_bdt}
 								class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-semibold"
 							/>
@@ -224,7 +227,9 @@
 								<input
 									id="max-discount"
 									type="number"
-									min="1"
+									min="0.01"
+									step="0.01"
+									inputmode="decimal"
 									bind:value={form.max_discount_bdt}
 									placeholder={t('unlimited_eg_100')}
 									class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"

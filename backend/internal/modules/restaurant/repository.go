@@ -165,8 +165,9 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		return nil, err
 	}
 
-	// No fallback to far-away merchants: a customer outside every service area gets an empty
-	// list, and the app tells them the service is not available there yet.
+	// No fallback to global merchants — if no merchants within delivery radius,
+	// return empty list. Users should only see merchants within configured radius.
+
 	if results == nil {
 		results = []NearbyMerchant{}
 	}

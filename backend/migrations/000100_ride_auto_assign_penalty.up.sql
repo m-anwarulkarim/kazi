@@ -56,3 +56,10 @@ INSERT INTO system_settings (key, value) VALUES
   ('ride-penalty.offer_timeout_seconds', '60'),
   ('ride-penalty.max_offer_attempts', '5')
 ON CONFLICT (key) DO NOTHING;
+
+-- Auto-assign global toggle + per-type toggles
+INSERT INTO system_settings (key, value, description, created_at, updated_at) VALUES
+  ('auto-assign.enabled', 'false', 'Master switch: enable auto-assign for riders', NOW(), NOW()),
+  ('auto-assign.rides_enabled', 'true', 'Auto-assign for ride-hailing bookings', NOW(), NOW()),
+  ('auto-assign.food_enabled', 'true', 'Auto-assign rider when food order is accepted by merchant', NOW(), NOW())
+ON CONFLICT (key) DO NOTHING;

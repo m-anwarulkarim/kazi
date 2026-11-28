@@ -47,6 +47,7 @@
     loadError = "",
     sponsoredListings = [],
     linkBase = "/restaurants",
+    onRetry,
   }: {
     restaurants: any[];
     loading: boolean;
@@ -61,6 +62,7 @@
     sponsoredListings?: SponsoredAd[];
     /** Route prefix for each card's link, e.g. "/turbo-mart" for store cards. */
     linkBase?: string;
+    onRetry?: () => void;
   } = $props();
 
   // Positions (0-indexed) where sponsored cards are injected
@@ -144,29 +146,45 @@
       {/each}
     </div>
   {:else if loadError}
-    <div class="bg-rose-50 dark:bg-rose-950/40 rounded-3xl border border-rose-200 dark:border-rose-900 p-8 text-center space-y-2">
+    <div class="bg-rose-50 dark:bg-rose-950/40 rounded-3xl border border-rose-200 dark:border-rose-900 p-8 text-center space-y-3">
       <h3 class="font-bold text-rose-700 dark:text-rose-300">{loadError}</h3>
+      {#if onRetry}
+        <Button
+          onclick={onRetry}
+          class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold rounded-xl text-xs h-9 px-4 cursor-pointer"
+        >
+          {i18n.isBangla ? 'পুনরায় চেষ্টা করুন' : 'Retry'}
+        </Button>
+      {/if}
     </div>
   {:else if restaurants.length === 0}
     <div
-      class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-12 text-center space-y-3 shadow-xs dark:shadow-none"
+      class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-slate-200 dark:border-white/[0.08] p-10 text-center space-y-4 shadow-xs dark:shadow-none max-w-xl mx-auto"
     >
       <Store class="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto" />
-      <h3 class="font-bold text-slate-700 dark:text-slate-300">
+      <h3 class="font-bold text-slate-700 dark:text-slate-300 text-base">
         {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
       </h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400">
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
         {i18n.isBangla
           ? `${currentLocationName || "এই এলাকা"}-এ এখনো কোনো ${isMartMode ? "স্টোর" : "রেস্তোরাঁ"} ডেলিভারি দিচ্ছে না, অথবা আপনার সার্চ/ফিল্টারের সাথে মেলেনি।`
           : `No ${isMartMode ? "stores" : "restaurants"} deliver to ${currentLocationName || "this area"} yet, or none match your search/filter.`}
       </p>
-      <Button
-        onclick={onResetFilters}
-        variant="outline"
-        class="rounded-full text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
-      >
-        {t("reset_all_filters")}
-      </Button>
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <Button
+          onclick={onResetFilters}
+          variant="outline"
+          class="rounded-xl text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
+        >
+          {t("reset_all_filters")}
+        </Button>
+        <Button
+          onclick={() => userLocation.setManualLocation({ address: 'Domar, Nilphamari', lat: 26.1227, lng: 88.7575, area: 'Domar' })}
+          class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
+        >
+          {i18n.isBangla ? 'ডোমার এলাকার রেস্তোরাঁ দেখুন (সক্রিয়)' : 'View Domar Stores (Live)'}
+        </Button>
+      </div>
     </div>
   {:else}
     {#if (restaurants[0]?.distance_km ?? 0) > 30}

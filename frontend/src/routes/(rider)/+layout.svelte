@@ -370,18 +370,25 @@
   // The duty switch is now a read-only status indicator — the rider stays
   // online automatically for as long as the app/site is open. Tapping it
   // just explains that instead of turning anything off.
-  function toggleDutyShift() {
-    toast.info(
-      i18n.isBangla
-        ? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
-        : "You're online automatically whenever the app/site is open.",
-    );
+  async function toggleDutyShift() {
+    const nextState = !isOnline;
+    const ok = await riderDuty.toggle();
+    if (ok) {
+      if (nextState) {
+        toast.success(i18n.isBangla ? 'আপনি এখন অনলাইনে আছেন।' : "You are now online.");
+      } else {
+        toast.info(i18n.isBangla ? 'আপনি অফলাইনে গেছেন।' : "You are now offline.");
+      }
+    } else {
+      toast.error(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : "Failed to update duty status.");
+    }
   }
 
   function handleLogout() {
     if (auth && typeof auth.logout === "function") {
       auth.logout();
     } else {
+      sessionStorage.removeItem("access_token");
       localStorage.removeItem("access_token");
     }
     toast.success(

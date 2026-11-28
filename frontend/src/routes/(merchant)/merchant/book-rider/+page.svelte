@@ -1111,8 +1111,8 @@
               <input
                 id="br-cod"
                 type="number"
-                min="1"
-                step="1"
+                min="0.01"
+                step="0.01"
                 inputmode="decimal"
                 bind:value={codAmount}
                 oninput={() => (errors = { ...errors, cod: undefined })}

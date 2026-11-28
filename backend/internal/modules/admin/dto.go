@@ -723,3 +723,23 @@ type ReleaseDriverResult struct {
 type UpdateDriverStatusInput struct {
 	Status string `json:"status" validate:"required,oneof=online offline busy"`
 }
+
+// ── Leaderboard ─────────────────────────────────────────────────────
+
+// LeaderboardEntry represents one admin/moderator in the leaderboard.
+type LeaderboardEntry struct {
+	UserID      string  `json:"user_id"`
+	FullName    string  `json:"full_name"`
+	AvatarURL   *string `json:"avatar_url,omitempty"`
+	Role        string  `json:"role"`
+	Confirmed   int     `json:"confirmed"`
+	Delivered   int     `json:"delivered"`
+	Cancelled   int     `json:"cancelled"`
+	ReturnRate  float64 `json:"return_rate"`
+}
+
+// LeaderboardResponse is the response for GET /admin/leaderboard.
+type LeaderboardResponse struct {
+	Entries []LeaderboardEntry `json:"entries"`
+	Period  string             `json:"period"` // today, week, month, lifetime
+}

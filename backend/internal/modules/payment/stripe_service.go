@@ -61,7 +61,7 @@ func (s *paymentService) InitiateStripeCheckout(ctx context.Context, userID, ord
 		return nil, ErrPayableNotFound
 	}
 	currency := strings.ToUpper(strings.TrimSpace(o.Currency))
-	if currency == "" || currency == "BDT" {
+	if currency == "" {
 		return nil, errors.New("Stripe card payment is not available for this order's currency")
 	}
 

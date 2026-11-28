@@ -20,6 +20,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/wallet"
 	"github.com/kazi/delivery-platform/internal/payment/bkash"
+	"github.com/kazi/delivery-platform/internal/payment/paypal"
 	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"gorm.io/gorm"
 )
@@ -86,6 +87,7 @@ type paymentService struct {
 	wallet       wallet.WalletService
 	riderCash    RiderCashDepositConfirmer
 	stripeCfg    *stripeConfig
+	paypalClient *paypal.Client
 }
 
 func (s *paymentService) SetBKashClient(cli bkash.Client) {

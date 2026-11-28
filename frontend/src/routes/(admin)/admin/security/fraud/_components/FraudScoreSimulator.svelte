@@ -72,7 +72,8 @@
 							id="sim-amount"
 							type="number"
 							min="0"
-							step="100"
+							step="0.01"
+							inputmode="decimal"
 							bind:value={sim.amount_bdt}
 							oninput={() => (activePreset = null)}
 							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/40"

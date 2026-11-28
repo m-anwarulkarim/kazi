@@ -11,6 +11,7 @@ import (
 	"math/rand"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -772,6 +773,19 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 		lng = coords[1]
 	}
 
+	// Read admin-configured delivery radius for location filtering
+	var radiusKm float64 = 15.0
+	{
+		var raw string
+		if err := s.db.WithContext(ctx).Raw(
+			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+		).Scan(&raw).Error; err == nil && raw != "" {
+			if v, e := strconv.ParseFloat(strings.Trim(raw, "\""), 64); e == nil && v > 0 {
+				radiusKm = v
+			}
+		}
+	}
+
 	var hits []NearbyMerchant
 	cleanQ := strings.TrimSpace(query)
 	q := "%" + cleanQ + "%"
@@ -783,6 +797,8 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			ELSE 2.5 END AS distance_km
 		FROM merchants m
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND m.location IS NOT NULL
+			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 			AND (
 				m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?
 				OR m.description ILIKE ? OR m.full_address ILIKE ?
@@ -794,7 +810,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
+	`, lng, lat, lng, lat, radiusKm, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
 		log.Printf("SearchMerchants query failed for %q: %v", query, err)
 	}
 
@@ -848,7 +864,20 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		LEFT JOIN merchants m ON m.id = p.merchant_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL
 	`
-	args := []interface{}{lng, lat}
+	// Read admin-configured delivery radius for location filtering
+	var radiusKm float64 = 15.0
+	{
+		var raw string
+		if err := s.db.WithContext(ctx).Raw(
+			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+		).Scan(&raw).Error; err == nil && raw != "" {
+			if v, e := strconv.ParseFloat(strings.Trim(raw, "\""), 64); e == nil && v > 0 {
+				radiusKm = v
+			}
+		}
+	}
+	sqlQuery += " AND m.location IS NOT NULL AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)"
+	args := []interface{}{lng, lat, lng, lat, radiusKm}
 	if merchantID != nil {
 		sqlQuery += " AND p.merchant_id = ?"
 		args = append(args, *merchantID)

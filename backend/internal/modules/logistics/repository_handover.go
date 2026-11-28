@@ -127,7 +127,7 @@ func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context,
 		LEFT JOIN merchants m ON m.id = o.merchant_id
 		WHERE h.status = 'pending' 
 		  AND h.expires_at > now()
-		HAVING (6371 * acos(
+		  AND (6371 * acos(
 			LEAST(1.0, GREATEST(-1.0, 
 				cos(radians(?)) * cos(radians(h.latitude)) * 
 				cos(radians(h.longitude) - radians(?)) + 

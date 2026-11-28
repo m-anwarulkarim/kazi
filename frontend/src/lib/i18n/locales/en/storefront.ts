@@ -258,6 +258,33 @@ const storefront = {
 	try_searching_with_another_name: "Try searching with another name.",
 
 	// ---------------------------------------------------------------------------
+	// Global Delivery
+	// ---------------------------------------------------------------------------
+	local_delivery: "Local",
+	global_delivery: "Global",
+	global_food_marketplace: "Global Food Marketplace",
+	global_food_subtitle: "Discover specialty foods shipped from around the world",
+	ships_worldwide: "Ships Worldwide",
+	estimated_delivery_days: "Est. {days} days delivery",
+	no_global_products: "No global products available yet",
+	no_global_products_desc: "Global food products will appear here once merchants enable worldwide shipping.",
+	shipping_category_frozen: "Frozen",
+	shipping_category_dry: "Dry Goods",
+	shipping_category_ambient: "Ambient",
+	shipping_category_fragile: "Fragile",
+	shelf_life: "Shelf Life",
+	shelf_life_days_label: "{days} days",
+	from_merchant: "From",
+	global_product_weight: "{g}g",
+	filter_all: "All",
+	filter_frozen: "Frozen",
+	filter_dry: "Dry Goods",
+	filter_ambient: "Ambient",
+	filter_fragile: "Fragile",
+	loading_global_products: "Finding global specialties...",
+	view_product: "View Product",
+
+	// ---------------------------------------------------------------------------
 	// Reels, Deals & Favorites
 	// ---------------------------------------------------------------------------
 	p4_toast_6220d0c1: "সরাতে ব্যর্থ",

@@ -16,13 +16,13 @@
 		{#if !isCod}
 			<div>
 				<label for="rule-min" class={labelCls}>{t('pm_min_amount')}</label>
-				<input id="rule-min" type="number" min="0" step="1" bind:value={draft.min_amount} class={inputCls} />
+				<input id="rule-min" type="number" min="0" step="0.01" inputmode="decimal" bind:value={draft.min_amount} class={inputCls} />
 				<p class="text-[11px] text-slate-500 mt-1">{t('pm_zero_none')}</p>
 			</div>
 		{/if}
 		<div>
 			<label for="rule-max" class={labelCls}>{isCod ? t('pm_max_cod') : t('pm_max_amount')}</label>
-			<input id="rule-max" type="number" min="0" step="1" bind:value={draft.max_amount} class={inputCls} />
+			<input id="rule-max" type="number" min="0" step="0.01" inputmode="decimal" bind:value={draft.max_amount} class={inputCls} />
 			<p class="text-[11px] text-slate-500 mt-1">{t('pm_zero_none')}</p>
 		</div>
 		<div>

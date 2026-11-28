@@ -25,6 +25,11 @@ type PaymentHandler struct {
 	webhookSecret string
 	clientURL     string
 	stripe        StripeService
+	paypal        PayPalService
+}
+
+func (h *PaymentHandler) SetPayPal(ps PayPalService) {
+	h.paypal = ps
 }
 
 func NewPaymentHandler(service PaymentService) *PaymentHandler {
@@ -64,6 +69,8 @@ func (h *PaymentHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.H
 		protected.Post("/bkash/checkout", h.InitiateBKashCheckout)
 		protected.Post("/ssl/checkout", h.InitiateSSLCheckout)
 		protected.Post("/stripe/checkout", h.InitiateStripeCheckout)
+		protected.Post("/paypal/checkout", h.InitiatePayPal)
+		protected.Post("/paypal/capture", h.CapturePayPal)
 
 		protected.Get("/riders/{riderId}/cash-limit", h.GetRiderCashLimit)
 		protected.With(middleware.RequireRole("admin", "super_admin")).Post("/riders/{riderId}/deposit", h.RecordDeposit)

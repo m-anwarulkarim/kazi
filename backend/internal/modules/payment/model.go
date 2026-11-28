@@ -31,6 +31,7 @@ const (
 	GatewayBKash      = "bkash"
 	GatewayNagad      = "nagad"
 	GatewaySSLCommerz = "sslcommerz"
+	GatewayPayPal     = "paypal"
 )
 
 type RiderCashLimit struct {

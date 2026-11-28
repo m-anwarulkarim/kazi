@@ -12,7 +12,7 @@
 	import { Card, CardContent } from "$lib/components/ui/card/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { toast } from "svelte-sonner";
-	import { Car, Bike, ShieldCheck, History, Wallet, Crown, Bus, Baby, Users } from "lucide-svelte";
+	import { Car, Bike, ShieldCheck, History, Wallet, Crown, Bus, Baby, Users, MapPin } from "lucide-svelte";
 	import type { RideTrip, FareEstimate, CategoryTabKey, LocationSuggestion } from "./_lib/types";
 	import { ALL_RIDE_PRESETS, DHAKA_PRESETS, getLocationPresets, isInsideBangladesh, presetDisplayAddress, statusBadgeText, type RidePreset } from "./_lib/ride-data";
 	import RideHero from "./_components/RideHero.svelte";
@@ -807,13 +807,10 @@
 						user: res.data.user
 					});
 				}
-				activeRide = (res.data as any).ride || res.data;
-				if (!pollTimer) {
-					pollTimer = setInterval(() => {
-						if (activeRide) syncActiveRide(true);
-					}, 4000);
-				}
+				const createdRide = (res.data as any).ride || res.data;
 				toast.success(t('ride_requested_a_nearby_driver_will_accept_soon'));
+				goto(`/rides/track/${createdRide.id}`);
+				return;
 			} else {
 				toast.error(res.error || (t('could_not_book_ride')));
 			}
@@ -878,9 +875,11 @@
 	onMount(async () => {
 		if (auth.isLoggedIn) {
 			await Promise.all([syncActiveRide(true), loadHistory()]);
-			pollTimer = setInterval(() => {
-				if (activeRide) syncActiveRide(true);
-			}, 4000);
+			// Tracking now lives on its own page — don't render it inline here.
+			if (activeRide) {
+				goto(`/rides/track/${activeRide.id}`);
+				return;
+			}
 		}
 
 		// Gently detect GPS only if inside Bangladesh; never set invalid coordinates and never fire estimate without dropoff

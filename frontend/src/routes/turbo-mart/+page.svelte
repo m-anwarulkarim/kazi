@@ -35,17 +35,9 @@
 		loadError = '';
 		try {
 			const near = await api.get<MartStore[]>(
-				`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius_km=10&business_type=grocery_mart&limit=20`
+				`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart&limit=20`
 			);
-			let list = Array.isArray(near?.data) ? near.data : [];
-			if (list.length === 0) {
-				// Fallback: broaden the search radius for a wider area.
-				const broad = await api.get<MartStore[]>(
-					`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius_km=50&business_type=grocery_mart&limit=20`
-				);
-				list = Array.isArray(broad?.data) ? broad.data : [];
-			}
-			stores = list;
+			stores = Array.isArray(near?.data) ? near.data : [];
 		} catch (e) {
 			console.error('Failed to load grocery stores', e);
 			loadError = i18n.isBangla

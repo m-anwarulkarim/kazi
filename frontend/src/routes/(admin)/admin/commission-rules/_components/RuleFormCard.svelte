@@ -133,7 +133,8 @@
 						id="comm-fee"
 						type="number"
 						min={0}
-						step={0.5}
+						step={0.01}
+						inputmode="decimal"
 						bind:value={form.service_fee_bdt}
 						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
@@ -148,7 +149,8 @@
 						id="comm-min-order"
 						type="number"
 						min={0}
-						step={1}
+						step={0.01}
+						inputmode="decimal"
 						bind:value={form.min_order_bdt}
 						class="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>

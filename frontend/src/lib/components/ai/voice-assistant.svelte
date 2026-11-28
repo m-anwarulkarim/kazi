@@ -2,6 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
+	import { cart } from '$lib/stores/cart.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import VoiceOrb from './voice-orb.svelte';
@@ -12,6 +13,8 @@
 	let inputText = $state('');
 	let chatContainer = $state<HTMLDivElement | null>(null);
 	let inputRef = $state<HTMLInputElement | null>(null);
+
+	let hasCartItems = $derived(cart.totalCount > 0);
 
 	function scrollToBottom() {
 		if (chatContainer) {
@@ -91,7 +94,7 @@
 {#if !voiceAI.isOpen && !voiceAI.orbActive}
 	<button
 		onclick={handleFloatingButtonClick}
-		class="fixed bottom-20 right-5 lg:bottom-6 lg:right-6 z-50 group"
+		class="fixed {hasCartItems ? 'bottom-[134px] lg:bottom-6' : 'bottom-20 lg:bottom-6'} right-5 lg:right-6 z-50 group transition-all duration-200"
 		aria-label="KAZI AI Assistant"
 	>
 		<div class="relative">

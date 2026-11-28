@@ -142,7 +142,10 @@ class NotificationStore {
 			});
 		}
 		if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
-		const token = (typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) || auth.token;
+		const token =
+			(typeof window !== 'undefined' &&
+				(sessionStorage.getItem('access_token') || localStorage.getItem('access_token'))) ||
+			auth.token;
 		if (!token) return;
 
 		this.intentionalClose = false;
@@ -232,10 +235,12 @@ class NotificationStore {
 					if (res.ok) {
 						const body = await res.json().catch(() => null);
 						const nextAccess = body?.data?.access_token;
-						if (nextAccess && typeof localStorage !== 'undefined') {
-							localStorage.setItem('access_token', nextAccess);
+						if (nextAccess && typeof window !== 'undefined') {
+							const isSession = !!sessionStorage.getItem('access_token');
+							const storage = isSession ? sessionStorage : localStorage;
+							storage.setItem('access_token', nextAccess);
 							if (body?.data?.refresh_token) {
-								localStorage.setItem('refresh_token', body.data.refresh_token);
+								storage.setItem('refresh_token', body.data.refresh_token);
 							}
 						}
 					}

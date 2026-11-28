@@ -177,7 +177,7 @@
 			loading = true;
 			const lat = userLocation.lat;
 			const lng = userLocation.lng;
-			const restRes = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=25`);
+			const restRes = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}`);
 			const dishes: CategoryProduct[] = [];
 
 			if (restRes.success && restRes.data) {
@@ -629,33 +629,6 @@
 			>
 				সকল ফিল্টার ক্লিয়ার করুন
 			</Button>
-		</div>
-	{/if}
-
-	<!-- Floating Bottom Cart Bar (when cart has items) -->
-	{#if cart.totalCount > 0}
-		<div class="fixed bottom-20 lg:bottom-6 inset-x-4 max-w-2xl mx-auto z-40">
-			<div class="bg-[#0F172A] text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 gap-4">
-				<div class="flex items-center gap-3">
-					<div class="w-10 h-10 rounded-xl bg-[#00EB79] flex items-center justify-center text-[#04110D] font-bold shrink-0">
-						<ShoppingBag class="w-5 h-5" />
-					</div>
-					<div>
-						<div class="text-xs text-slate-400 dark:text-slate-500">
-							{toBengaliNum(cart.totalCount)}  আইটেম ({cart.restaurantName || 'রেস্তোরাঁ'})
-						</div>
-						<div class="text-base font-black text-white">
-							৳{toBengaliNum(cart.itemsTotal)}
-						</div>
-					</div>
-				</div>
-
-				<a href="/cart">
-					<Button class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold h-10 px-5 shadow-lg shadow-[#00EB79]/30 cursor-pointer">
-						<span>কার্ট দেখুন ও অর্ডার করুন →</span>
-					</Button>
-				</a>
-			</div>
 		</div>
 	{/if}
 </div>

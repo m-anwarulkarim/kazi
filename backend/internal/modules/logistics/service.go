@@ -169,6 +169,7 @@ type LogisticsService interface {
 	CheckNIDTaken(ctx context.Context, userID uuid.UUID, nid string) (bool, error)
 
 	// Ride Auto-Assign & Penalty
+	IsAutoAssignEnabled(type_ string) bool
 	AutoAssignRide(ctx context.Context, ride *models.RideTrip)
 	AcceptRideOffer(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error)
 	DeclineRideOffer(ctx context.Context, driverID, rideID uuid.UUID, reason string) error

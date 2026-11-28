@@ -116,6 +116,21 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	qCity := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("city")))
 	qZone := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("zone")))
 	qDevice := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("device")))
+	qLat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	qLng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+
+	// Read admin-configured delivery radius for location filtering
+	var adRadiusKm float64 = 15.0
+	if qLat != 0 || qLng != 0 {
+		var raw string
+		if err := h.db.WithContext(r.Context()).Raw(
+			"SELECT value FROM system_settings WHERE key = 'delivery-charge.max_delivery_radius_km'",
+		).Scan(&raw).Error; err == nil && raw != "" {
+			if v, e := strconv.ParseFloat(strings.Trim(raw, "\""), 64); e == nil && v > 0 {
+				adRadiusKm = v
+			}
+		}
+	}
 
 	// Identify user for frequency capping
 	var userID *uuid.UUID
@@ -296,6 +311,18 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		} else if a.MerchantCountryCode != nil && *a.MerchantCountryCode != "" {
 			// No targeting JSON provided: default to merchant's country
 			if qCountry != "" && !strings.EqualFold(*a.MerchantCountryCode, qCountry) {
+				continue
+			}
+		}
+
+		// Location-based filter: skip merchant ads that are too far from user
+		if a.MerchantID != nil && (qLat != 0 || qLng != 0) {
+			var dist float64 = -1
+			err := h.db.WithContext(r.Context()).Raw(`
+				SELECT CASE WHEN location IS NOT NULL THEN
+					ST_Distance(location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
+				ELSE -1 END FROM merchants WHERE id = ?`, qLng, qLat, *a.MerchantID).Scan(&dist).Error
+			if err == nil && (dist < 0 || dist > adRadiusKm) {
 				continue
 			}
 		}

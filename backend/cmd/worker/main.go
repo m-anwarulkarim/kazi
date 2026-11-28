@@ -78,6 +78,11 @@ func main() {
 	dispatchSvc := logistics.NewLogisticsService(logistics.NewLogisticsRepository(db), db, rdb, producer)
 	dispatchSvc.SetPusher(pushSender)
 	orderHandler.OnConfirmedForDispatch = func(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) {
+		// Check if auto-assign is enabled for food orders
+		if !dispatchSvc.IsAutoAssignEnabled("food") {
+			zapLog.Debug("auto-assign disabled for food orders, skipping dispatch", zap.String("order_id", orderID.String()))
+			return
+		}
 		// Look up order prep time
 		var prepTime *int
 		_ = db.WithContext(ctx).Raw(`SELECT estimated_prep_time FROM orders WHERE id = ?`, orderID).Scan(&prepTime).Error

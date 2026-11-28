@@ -16,6 +16,7 @@
 	import HourHeatmap from '$lib/components/admin/activity/hour-heatmap.svelte';
 	import OrderFunnel from '$lib/components/admin/activity/order-funnel.svelte';
 	import ActivityFeed from '$lib/components/admin/activity/activity-feed.svelte';
+	import Leaderboard from '$lib/components/admin/activity/leaderboard.svelte';
 	import { ActivityState, filtersFromUrl } from '$lib/components/admin/activity/activity-state.svelte';
 	import { delta, entityColor, funnel, series, toCsv } from '$lib/components/admin/activity/activity-metrics';
 	import { absoluteTime, typeLabel } from '$lib/components/admin/activity/activity-format';
@@ -117,6 +118,9 @@
 		<StatTile label={t('calls_verified')} value={formatNumber(s.calls_verified)} icon={Phone} tone="fuchsia" loading={firstLoad}
 			delta={delta(s.calls_verified, prev?.calls_verified)} hint={t('logged_call_checks')} />
 	</div>
+
+	<!-- Leaderboard: admin/moderator order confirmation ranking -->
+	<Leaderboard />
 
 	<div class="grid grid-cols-1 gap-4 xl:grid-cols-3 lg:gap-6">
 		<GlassPanel class="xl:col-span-2" title={t('act_trend_title')} subtitle={data?.from ? `${absoluteTime(data.from)} → ${absoluteTime(data.to ?? '')}` : t('act_trend_sub')}>

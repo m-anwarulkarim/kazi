@@ -45,6 +45,13 @@ type Merchant struct {
 	PayoutSchedule        string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
 	OperatingHours        JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
 	Config                JSON       `gorm:"type:jsonb" json:"config,omitempty"`
+
+	// Global shipping — merchant-level opt-in
+	GlobalShippingEnabled   bool      `gorm:"default:false" json:"global_shipping_enabled"`
+	GlobalShippingCountries StringArr `gorm:"type:varchar(2)[];column:global_shipping_countries" json:"global_shipping_countries,omitempty"`
+	ShippingPreparationDays *int      `json:"shipping_preparation_days,omitempty"`
+	ShippingPolicy          *string   `gorm:"type:text" json:"shipping_policy,omitempty"`
+
 	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt             time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt             *time.Time `gorm:"index" json:"-"`
@@ -127,6 +134,14 @@ type Product struct {
 	PrepTimeMin     *int           `json:"prep_time_min,omitempty"`
 	SortOrder       int            `gorm:"default:0" json:"sort_order"`
 	Status          string         `gorm:"size:20;default:'active'" json:"status"`
+
+	// Global shipping — product-level settings
+	IsGlobalShippable  bool    `gorm:"default:false" json:"is_global_shippable"`
+	ShippingWeightGram *int    `json:"shipping_weight_gram,omitempty"`
+	ShippingCategory   *string `gorm:"size:30" json:"shipping_category,omitempty"` // frozen, dry, ambient, fragile
+	ShelfLifeDays      *int    `json:"shelf_life_days,omitempty"`
+	GlobalPrice        *int64  `json:"global_price,omitempty"`
+	GlobalCurrency     *string `gorm:"size:3" json:"global_currency,omitempty"`
 	CreatedAt       time.Time      `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
@@ -178,3 +193,24 @@ type ProductAddon struct {
 }
 
 func (ProductAddon) TableName() string { return "product_addons" }
+
+// ─── Global Shipping Zone (admin-managed shipping rates between countries) ───
+
+type ShippingZone struct {
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	FromCountryID uuid.UUID `gorm:"type:uuid;not null;index:idx_shipping_zone_route,unique" json:"from_country_id"`
+	ToCountryID   uuid.UUID `gorm:"type:uuid;not null;index:idx_shipping_zone_route,unique" json:"to_country_id"`
+	BaseRate      int64     `gorm:"not null" json:"base_rate"`           // flat rate in smallest currency unit
+	PerKgRate     int64     `gorm:"default:0" json:"per_kg_rate"`        // additional cost per kg
+	Currency      string    `gorm:"size:3;default:'USD'" json:"currency"`
+	EstimatedDays *int      `json:"estimated_days,omitempty"`
+	CarrierName   *string   `gorm:"size:100" json:"carrier_name,omitempty"`
+	IsActive      bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt     time.Time `gorm:"default:now()" json:"created_at"`
+	UpdatedAt     time.Time `gorm:"default:now()" json:"updated_at"`
+
+	FromCountry *Country `gorm:"foreignKey:FromCountryID" json:"from_country,omitempty"`
+	ToCountry   *Country `gorm:"foreignKey:ToCountryID" json:"to_country,omitempty"`
+}
+
+func (ShippingZone) TableName() string { return "shipping_zones" }

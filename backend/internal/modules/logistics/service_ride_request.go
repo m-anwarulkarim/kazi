@@ -277,8 +277,12 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		return nil, newRideError(http.StatusInternalServerError, "রাইড তৈরি করা যায়নি, আবার চেষ্টা করুন", "Could not create the ride, please try again")
 	}
 
-	// Auto-assign nearest driver (also notifies nearby drivers)
-	s.AutoAssignRide(ctx, ride)
+	// Auto-assign nearest driver if enabled, otherwise just broadcast
+	if s.IsAutoAssignEnabled("rides") {
+		s.AutoAssignRide(ctx, ride)
+	} else {
+		s.notifyNearbyDriversForRide(ctx, ride, nil)
+	}
 
 	// Return freshly preloaded ride so Passenger sees full details + 4-digit start_pin
 	loaded, err := s.repo.GetRideTripByID(ctx, ride.ID)

@@ -56,17 +56,39 @@ class RiderDutyStore {
 	 * the rider layout on mount.
 	 */
 	async ensureOnline(): Promise<boolean> {
-		if (this.wentOnlineThisSession || this.isOnline || this.toggling) return this.isOnline;
-		this.wentOnlineThisSession = true;
+		if (this.isOnline) return true;
+		if (this.toggling) return this.isOnline;
 		this.toggling = true;
 		try {
 			const res = await api.post<{ is_online: boolean }>('/logistics/drivers/duty', { is_online: true });
 			if (res.success) {
-				this.profile = this.profile ? { ...this.profile, status: 'online', is_online: true } : this.profile;
+				const nextStatus = 'online';
+				this.profile = this.profile ? { ...this.profile, status: nextStatus, is_online: true } : { status: nextStatus, is_online: true };
 				return true;
 			}
 			return false;
-		} catch {
+		} catch (err) {
+			console.error('Failed to ensure online:', err);
+			return false;
+		} finally {
+			this.toggling = false;
+		}
+	}
+
+	async toggle(): Promise<boolean> {
+		if (this.toggling) return this.isOnline;
+		this.toggling = true;
+		const nextState = !this.isOnline;
+		try {
+			const res = await api.post<{ is_online: boolean }>('/logistics/drivers/duty', { is_online: nextState });
+			if (res.success) {
+				const nextStatus = nextState ? 'online' : 'offline';
+				this.profile = this.profile ? { ...this.profile, status: nextStatus, is_online: nextState } : { status: nextStatus, is_online: nextState };
+				return true;
+			}
+			return false;
+		} catch (err) {
+			console.error('Failed to toggle duty:', err);
 			return false;
 		} finally {
 			this.toggling = false;

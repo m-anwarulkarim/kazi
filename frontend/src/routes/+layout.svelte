@@ -22,6 +22,7 @@
   import { installToastI18n } from "$lib/utils/toast-i18n";
   import { notificationSound } from "$lib/utils/notification-sound";
   import VoiceAssistant from "$lib/components/ai/voice-assistant.svelte";
+  import FloatingCartDock from "$lib/components/layout/floating-cart-dock.svelte";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
@@ -272,6 +273,7 @@
     <Footer />
   </div>
   <div class="print:hidden">
+    <FloatingCartDock />
     <VoiceAssistant />
     <ChatWidget />
     {#if auth.isLoggedIn}

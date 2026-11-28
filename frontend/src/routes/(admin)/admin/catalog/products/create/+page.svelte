@@ -303,6 +303,9 @@
 						<Input
 							id="base-price"
 							type="number"
+							min="0.01"
+							step="0.01"
+							inputmode="decimal"
 							bind:value={basePrice}
 							placeholder="290"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 font-black text-slate-900 text-sm focus-visible:ring-[#5B4DFF]"
@@ -317,6 +320,9 @@
 						<Input
 							id="compare-price"
 							type="number"
+							min="0"
+							step="0.01"
+							inputmode="decimal"
 							bind:value={compareAtPrice}
 							placeholder="340"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
@@ -331,6 +337,9 @@
 						<Input
 							id="cost-price"
 							type="number"
+							min="0"
+							step="0.01"
+							inputmode="decimal"
 							bind:value={costPrice}
 							placeholder="190"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"

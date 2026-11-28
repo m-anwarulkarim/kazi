@@ -385,35 +385,35 @@
 						<label for="cfg-base" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('base_fare_bdt')}
 						</label>
-						<Input id="cfg-base" type="number" bind:value={form.base_fare_bdt} min={0} step={1} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-base" type="number" bind:value={form.base_fare_bdt} min={0} step={0.01} inputmode="decimal" class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-km" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('per_km_rate_bdt')}
 						</label>
-						<Input id="cfg-km" type="number" bind:value={form.per_km_bdt} min={0} step={0.5} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-km" type="number" bind:value={form.per_km_bdt} min={0} step={0.01} inputmode="decimal" class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-min-rate" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('per_min_rate_bdt')}
 						</label>
-						<Input id="cfg-min-rate" type="number" bind:value={form.per_min_bdt} min={0} step={0.5} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-min-rate" type="number" bind:value={form.per_min_bdt} min={0} step={0.01} inputmode="decimal" class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-min-fare" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('min_fare_bdt')}
 						</label>
-						<Input id="cfg-min-fare" type="number" bind:value={form.min_fare_bdt} min={0} step={1} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-min-fare" type="number" bind:value={form.min_fare_bdt} min={0} step={0.01} inputmode="decimal" class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div>
 						<label for="cfg-max-fare" class="text-xs font-semibold text-slate-700 mb-1.5 block">
 							{t('max_fare_cap_bdt_optional')}
 						</label>
-						<Input id="cfg-max-fare" type="number" bind:value={form.max_fare_bdt} min={0} step={1} placeholder={t('no_cap')} class="rounded-xl border-slate-200/80" />
+						<Input id="cfg-max-fare" type="number" bind:value={form.max_fare_bdt} min={0} step={0.01} inputmode="decimal" placeholder={t('no_cap')} class="rounded-xl border-slate-200/80" />
 					</div>
 
 					<div class="grid grid-cols-3 gap-2">

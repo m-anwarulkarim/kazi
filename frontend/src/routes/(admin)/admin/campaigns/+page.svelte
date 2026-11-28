@@ -299,6 +299,9 @@
 				</select>
 				<input
 					type="number"
+					min="0"
+					step={campForm.discount_type === 'fixed' ? '0.01' : '1'}
+					inputmode={campForm.discount_type === 'fixed' ? 'decimal' : 'numeric'}
 					bind:value={campForm.discount_value}
 					placeholder={t('discount_value')}
 					class="h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"

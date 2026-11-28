@@ -260,6 +260,33 @@ const storefront: Record<StorefrontKeys, string> = {
 	try_searching_with_another_name: "অন্য নামে খুঁজে দেখুন।",
 
 	// ---------------------------------------------------------------------------
+	// Global Delivery
+	// ---------------------------------------------------------------------------
+	local_delivery: "লোকাল",
+	global_delivery: "গ্লোবাল",
+	global_food_marketplace: "গ্লোবাল ফুড মার্কেটপ্লেস",
+	global_food_subtitle: "সারা বিশ্ব থেকে বিশেষ খাবার আবিষ্কার করুন",
+	ships_worldwide: "বিশ্বব্যাপী শিপিং",
+	estimated_delivery_days: "আনুমানিক {days} দিনে ডেলিভারি",
+	no_global_products: "এখনো কোনো গ্লোবাল পণ্য নেই",
+	no_global_products_desc: "মার্চেন্টরা বিশ্বব্যাপী শিপিং চালু করলে এখানে গ্লোবাল খাদ্যপণ্য দেখা যাবে।",
+	shipping_category_frozen: "ফ্রোজেন",
+	shipping_category_dry: "শুকনো পণ্য",
+	shipping_category_ambient: "অ্যাম্বিয়েন্ট",
+	shipping_category_fragile: "ভঙ্গুর",
+	shelf_life: "শেলফ লাইফ",
+	shelf_life_days_label: "{days} দিন",
+	from_merchant: "থেকে",
+	global_product_weight: "{g} গ্রাম",
+	filter_all: "সব",
+	filter_frozen: "ফ্রোজেন",
+	filter_dry: "শুকনো পণ্য",
+	filter_ambient: "অ্যাম্বিয়েন্ট",
+	filter_fragile: "ভঙ্গুর",
+	loading_global_products: "গ্লোবাল স্পেশালটি খুঁজছি...",
+	view_product: "পণ্য দেখুন",
+
+	// ---------------------------------------------------------------------------
 	// Reels, Deals & Favorites
 	// ---------------------------------------------------------------------------
 	p4_toast_6220d0c1: "সরাতে ব্যর্থ",

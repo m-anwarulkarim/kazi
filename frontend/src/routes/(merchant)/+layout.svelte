@@ -893,29 +893,52 @@
 
         <!-- Right Action Controls -->
         <div class="flex items-center gap-2.5">
-          <div
-            class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80"
+          <button
+            type="button"
+            onclick={toggleBusyMode}
+            disabled={isTogglingBusy}
+            aria-pressed={isBusy}
+            title={t("rush_hour_mode")}
+            aria-label={t("rush_hour_mode")}
+            class="group/rush flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed {isBusy
+              ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-xs shadow-amber-500/10'
+              : 'bg-slate-50 hover:bg-slate-100/80 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300'}"
           >
-            <Flame
-              class="w-4 h-4 {isBusy
-                ? 'text-amber-500 animate-pulse'
-                : 'text-slate-400'}"
-            />
+            <div
+              class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors {isBusy
+                ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
+                : 'bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400 group-hover/rush:text-slate-700 dark:group-hover/rush:text-slate-200'}"
+            >
+              {#if isTogglingBusy}
+                <Loader2 class="w-3.5 h-3.5 animate-spin" />
+              {:else}
+                <Flame
+                  class="w-3.5 h-3.5 {isBusy ? 'animate-pulse' : ''}"
+                />
+              {/if}
+            </div>
             <div class="flex flex-col text-left">
-              <span class="text-[11px] font-bold text-slate-800 leading-tight"
+              <span class="text-[11px] font-bold leading-tight"
                 >{t("rush_hour_mode")}</span
               >
-              <span class="text-[9px] text-slate-400"
+              <span class="text-[9px] {isBusy ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'}"
                 >{isBusy ? t("rush_hour_active") : t("normal_speed")}</span
               >
             </div>
-            <Switch
-              checked={isBusy}
-              aria-label={t("rush_hour_mode")}
-              onCheckedChange={toggleBusyMode}
-              disabled={isTogglingBusy}
-            />
-          </div>
+            <div
+              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors {isBusy
+                ? 'bg-amber-500'
+                : 'bg-slate-300 dark:bg-slate-700'}"
+            >
+              <span
+                class="inline-flex items-center justify-center h-4 w-4 rounded-full bg-white text-[9px] shadow-xs transition-transform {isBusy
+                  ? 'translate-x-4 text-amber-600'
+                  : 'translate-x-0 text-slate-400'}"
+              >
+                <Flame class="w-2.5 h-2.5 {isBusy ? 'fill-amber-500 text-amber-500' : ''}" />
+              </span>
+            </div>
+          </button>
 
           <Button
             variant="outline"

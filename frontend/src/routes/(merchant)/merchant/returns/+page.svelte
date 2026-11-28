@@ -137,7 +137,7 @@
 			{#if resultType === 'partial'}
 				<div class="space-y-1">
 					<Label class="text-xs font-bold">Refund Amount (BDT)</Label>
-					<Input type="number" min="1" bind:value={refundBdt} class="h-9 rounded-xl text-xs" />
+					<Input type="number" min="0.01" step="0.01" inputmode="decimal" bind:value={refundBdt} class="h-9 rounded-xl text-xs" />
 				</div>
 			{/if}
 			<div class="space-y-1">

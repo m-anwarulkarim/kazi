@@ -5,9 +5,11 @@ const envApiUrl =
 	(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PUBLIC_API_URL) ||
 	'/api/v1';
 
+const envBackendUrl = (typeof process !== 'undefined' && process.env?.BACKEND_INTERNAL_URL) || 'http://localhost:8000';
+
 export const PUBLIC_API_URL =
 	typeof window === 'undefined' && envApiUrl.startsWith('/')
-		? `http://backend:8000${envApiUrl}`
+		? `${envBackendUrl}${envApiUrl}`
 		: envApiUrl;
 
 export interface ApiResponse<T = unknown> {
@@ -42,27 +44,36 @@ export class ApiError extends Error {
 }
 
 class ApiClient {
-	private baseUrl: string;
 	private refreshing: Promise<boolean> | null = null;
 
-	constructor(baseUrl: string) {
-		this.baseUrl = baseUrl.replace(/\/+$/, '');
+	constructor(_baseUrl?: string) {}
+
+	private getBaseUrl(): string {
+		if (typeof window === 'undefined') {
+			const envBackend = (typeof process !== 'undefined' && process.env?.BACKEND_INTERNAL_URL) || 'http://localhost:8000';
+			return `${envBackend}/api/v1`;
+		}
+		return '/api/v1';
 	}
 
 	private getToken(): string | null {
 		if (typeof window === 'undefined') return null;
-		return localStorage.getItem('access_token');
+		return sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
 	}
 
 	private getRefreshToken(): string | null {
 		if (typeof window === 'undefined') return null;
-		return localStorage.getItem('refresh_token');
+		return sessionStorage.getItem('refresh_token') || localStorage.getItem('refresh_token');
 	}
 
 	private setTokens(access: string, refresh?: string) {
 		if (typeof window === 'undefined') return;
-		localStorage.setItem('access_token', access);
-		if (refresh) localStorage.setItem('refresh_token', refresh);
+		const isSession =
+			!!sessionStorage.getItem('access_token') ||
+			!!sessionStorage.getItem('kazi_user');
+		const storage = isSession ? sessionStorage : localStorage;
+		storage.setItem('access_token', access);
+		if (refresh) storage.setItem('refresh_token', refresh);
 		window.dispatchEvent(new CustomEvent('auth:refreshed', { detail: { accessToken: access } }));
 	}
 
@@ -71,6 +82,9 @@ class ApiClient {
 		localStorage.removeItem('access_token');
 		localStorage.removeItem('refresh_token');
 		localStorage.removeItem('kazi_user');
+		sessionStorage.removeItem('access_token');
+		sessionStorage.removeItem('refresh_token');
+		sessionStorage.removeItem('kazi_user');
 	}
 
 	private buildHeaders(custom: Record<string, string> = {}, skipAuth = false): Record<string, string> {
@@ -87,7 +101,8 @@ class ApiClient {
 	}
 
 	private buildUrl(endpoint: string): string {
-		return `${this.baseUrl}/${endpoint.replace(/^\/+/, '')}`;
+		const base = this.getBaseUrl().replace(/\/+$/, '');
+		return `${base}/${endpoint.replace(/^\/+/, '')}`;
 	}
 
 	private async refreshAccessToken(): Promise<boolean> {
@@ -144,9 +159,12 @@ class ApiClient {
 		retry = true
 	): Promise<ApiResponse<T>> {
 		const url = this.buildUrl(endpoint);
+		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+		const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
 		const opts: RequestInit = {
 			method,
-			headers: this.buildHeaders(headers)
+			headers: this.buildHeaders(headers),
+			...(controller ? { signal: controller.signal } : {})
 		};
 		if (body !== undefined) {
 			opts.body = JSON.stringify(body);
@@ -162,6 +180,8 @@ class ApiClient {
 					? err.message
 					: t('network_error_could_not_reach_server')
 			);
+		} finally {
+			if (timeoutId) clearTimeout(timeoutId);
 		}
 
 		if (res.status === 401 && retry && this.getRefreshToken()) {

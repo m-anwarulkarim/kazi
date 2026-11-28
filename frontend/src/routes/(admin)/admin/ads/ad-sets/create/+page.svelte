@@ -498,8 +498,9 @@
 							</label>
 							<input
 								type="number"
-								min="1"
-								step="1"
+								min="0.01"
+								step="0.01"
+								inputmode="decimal"
 								bind:value={form.bid_amount_bdt}
 								class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none"
 							/>

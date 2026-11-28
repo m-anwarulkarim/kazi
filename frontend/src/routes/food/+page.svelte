@@ -33,6 +33,9 @@
   import AppQrWidget from "./_components/AppQrWidget.svelte";
   import SponsoredBannerAds from "$lib/components/ads/sponsored-banner-ads.svelte";
   import SponsoredFeaturedRow from "$lib/components/ads/sponsored-featured-row.svelte";
+  import GlobalDeliveryToggle from "./_components/GlobalDeliveryToggle.svelte";
+  import GlobalProductsGrid from "./_components/GlobalProductsGrid.svelte";
+  import type { GlobalProductItem } from "./_lib/types";
 
   // State
   let loading = $state(true);
@@ -49,6 +52,13 @@
   let showAppQrModal = $state(false);
   let aiRecommendations = $state<AIRecommendation[]>([]);
   let aiTrending = $state<AITrendingItem[]>([]);
+
+  // Global Delivery Mode
+  let deliveryMode = $state<'local' | 'global'>('local');
+  let globalProducts = $state<GlobalProductItem[]>([]);
+  let loadingGlobal = $state(false);
+  let globalShippingCategory = $state('all');
+  let lastGlobalFetchKey = "";
 
   // Sponsored ads from ad platform
   interface SponsoredAd {
@@ -105,10 +115,23 @@
     }
   });
 
+  // Keep searchModal in sync when local searchQuery changes (e.g. clear button)
+  function syncSearchToModal(val: string) {
+    searchQuery = val;
+    searchModal.searchQuery = val;
+  }
+
+  function clearSearch() {
+    syncSearchToModal("");
+  }
+
   function handleFoodSearchSubmit() {
     const q = searchQuery.trim();
     if (!q) return;
-    goto(`/search?q=${encodeURIComponent(q)}`);
+    // Sync to searchModal so both inputs stay aligned
+    searchModal.searchQuery = q;
+    // Scroll to food discovery section to show filtered results on this page
+    scrollToFoodDiscovery("food-discovery");
   }
 
   // GPS Location State linked to userLocation store
@@ -374,14 +397,14 @@
         api
           .get<
             RestaurantNearby[]
-          >(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=15${martParam}`)
+          >(`/restaurants/nearby?lat=${lat}&lng=${lng}${martParam}`)
           .catch((e) => {
             console.warn("nearby restaurants failed", e);
             return null;
           }),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
-        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${country.code || 'BD'}`).catch(() => null),
+        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${country.code || 'BD'}&lat=${lat}&lng=${lng}`).catch(() => null),
       ]);
 
       if (
@@ -460,6 +483,45 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function loadGlobalProducts() {
+    const catParam = globalShippingCategory !== 'all' ? `&shipping_type=${globalShippingCategory}` : '';
+    const searchParam = searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : '';
+    const countryParam = country.code ? `&country=${country.code}` : '';
+    const fetchKey = `global_${globalShippingCategory}_${searchQuery.trim()}_${countryParam}`;
+    if (fetchKey === lastGlobalFetchKey && globalProducts.length > 0) return;
+    lastGlobalFetchKey = fetchKey;
+
+    try {
+      loadingGlobal = true;
+      const res = await api.get<GlobalProductItem[]>(
+        `/restaurants/global-products?limit=40${catParam}${searchParam}${countryParam}`
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        globalProducts = res.data;
+      } else {
+        globalProducts = [];
+      }
+    } catch (err) {
+      console.warn("loadGlobalProducts error:", err);
+      globalProducts = [];
+    } finally {
+      loadingGlobal = false;
+    }
+  }
+
+  function handleDeliveryModeToggle(mode: 'local' | 'global') {
+    deliveryMode = mode;
+    if (mode === 'global') {
+      loadGlobalProducts();
+    }
+  }
+
+  function handleGlobalCategoryChange(cat: string) {
+    globalShippingCategory = cat;
+    lastGlobalFetchKey = ""; // force refetch
+    loadGlobalProducts();
   }
 
   function handleLocationChanged(_address: string, _lat: number, _lng: number) {
@@ -622,6 +684,18 @@
     }
   });
 
+  // Reactively refetch global products when search query changes in global mode
+  $effect(() => {
+    if (deliveryMode === 'global' && searchQuery !== undefined) {
+      // debounce — trigger after stabilization
+      const timer = setTimeout(() => {
+        lastGlobalFetchKey = ""; // force refetch
+        loadGlobalProducts();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  });
+
   // Careem-style Food Hero + Sticky Category + Premium/Trending helpers
   let isBn = $derived(i18n.locale === "bn");
   let personalizationRefreshKey = $state(0);
@@ -680,6 +754,7 @@
       searchQuery = initialQ.trim();
       setTimeout(() => scrollToFoodDiscovery("food-discovery"), 250);
     }
+    loadPlatformData();
     // Automatically detect user's live GPS/WiFi location on page mount
     userLocation.detectLiveLocation();
 
@@ -711,8 +786,8 @@
 <div
   class="min-h-screen pb-20 bg-[#F8F9FD] dark:bg-[#04110D] text-slate-900 dark:text-[#F0FDF7] transition-colors duration-200 relative overflow-x-clip"
 >
-  <FoodHero {currentLocationName} {handleFoodHeroSearch} {isBn} {isMartMode} {restaurants} {scrollToFoodDiscovery} bind:searchQuery bind:showLocationModal />
-  <StickyCategoryDock {activeSliderItems} {canScrollLeft} {canScrollRight} {checkScrollPosition} bind:cuisineSliderRef {currentLocationName} {handleCuisineItemClick} {handleFoodSearchSubmit} {handleSliderMouseDown} {handleSliderMouseLeave} {handleSliderMouseMove} {handleSliderMouseUp} {isBn} {isDragging} bind:isSliderHovered {loading} {restaurants} {scrollToFoodDiscovery} bind:searchQuery bind:selectedCuisine bind:showLocationModal {slideCuisines} />
+  <FoodHero {currentLocationName} {handleFoodHeroSearch} {isBn} {isMartMode} {restaurants} {scrollToFoodDiscovery} bind:searchQuery {clearSearch} bind:showLocationModal />
+  <StickyCategoryDock {activeSliderItems} {canScrollLeft} {canScrollRight} {checkScrollPosition} bind:cuisineSliderRef {currentLocationName} {handleCuisineItemClick} {handleFoodSearchSubmit} {handleSliderMouseDown} {handleSliderMouseLeave} {handleSliderMouseMove} {handleSliderMouseUp} {isBn} {isDragging} bind:isSliderHovered {loading} {restaurants} {scrollToFoodDiscovery} bind:searchQuery {clearSearch} bind:selectedCuisine bind:showLocationModal {slideCuisines} />
   <!-- ========================================================= -->
   <!-- 3. MAIN FOOD DISCOVERY CONTENT BELOW STICKY BAR           -->
   <!-- ========================================================= -->
@@ -721,6 +796,26 @@
     class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 space-y-8 sm:space-y-10 scroll-mt-36"
   >
     <TurboMartHero {isMartMode} />
+
+    <!-- ========================================== -->
+    <!-- LOCAL / GLOBAL DELIVERY TOGGLE             -->
+    <!-- ========================================== -->
+    {#if !isMartMode}
+      <GlobalDeliveryToggle {deliveryMode} onToggle={handleDeliveryModeToggle} />
+    {/if}
+
+    <!-- ========================================== -->
+    <!-- GLOBAL MODE: Product Grid                  -->
+    <!-- ========================================== -->
+    {#if !isMartMode && deliveryMode === 'global'}
+      <GlobalProductsGrid
+        products={globalProducts}
+        loading={loadingGlobal}
+        {searchQuery}
+        selectedCategory={globalShippingCategory}
+        onCategoryChange={handleGlobalCategoryChange}
+      />
+    {:else}
 
     <!-- ========================================== -->
     <!-- SPONSORED BANNER ADS (home_banner type)   -->
@@ -804,13 +899,19 @@
         searchQuery = "";
         searchModal.searchQuery = "";
       }}
+      onRetry={loadPlatformData}
       sponsoredListings={sponsoredSearchAds}
     />
 
-    <TrendingDishes {filteredDishes} {handleAddToCart} {loadingDishes} {restaurants} />
+    {#if filteredDishes.length > 0 || loadingDishes}
+      <TrendingDishes {filteredDishes} {handleAddToCart} {loadingDishes} {restaurants} />
+    {/if}
     <AiRecommendations {aiRecommendations} {restaurants} />
     <AiTrending {aiTrending} {restaurants} />
     <HowItWorks />
+
+    {/if}
+    <!-- END: local/global conditional -->
   </div>
 
   <AppQrWidget bind:showAppQrModal />

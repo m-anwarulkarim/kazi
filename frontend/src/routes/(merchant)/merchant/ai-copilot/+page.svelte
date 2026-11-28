@@ -723,7 +723,9 @@
 							<input
 								id="menu-dish-price"
 								type="number"
-								min="1"
+								min="0.01"
+								step="0.01"
+								inputmode="decimal"
 								bind:value={menuPrice}
 								placeholder={t('mcop_menu_price_ph')}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500"

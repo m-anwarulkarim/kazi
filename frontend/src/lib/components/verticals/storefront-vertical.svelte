@@ -118,7 +118,7 @@
 			const lat = userLocation.lat;
 			const lng = userLocation.lng;
 			const bt = vertical === 'turbo_mart' ? 'grocery_mart' : vertical;
-			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&radius_km=15&business_type=${bt}`);
+			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&business_type=${bt}`);
 			if (res.success && Array.isArray(res.data)) {
 				stores = res.data;
 			}

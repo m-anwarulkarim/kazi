@@ -430,11 +430,21 @@
 				co.clearPersisted();
 				cart.clear();
 
-				if (
-					((res.data as { currency?: string }).currency ?? (country.isNonBdt ? country.current.currency : 'BDT')) !== 'BDT' &&
-					(paidOnline === 'card' || paidOnline === 'stripe' || paidOnline === 'apple_pay' || paidOnline === 'google_pay')
-				) {
+				if (paidOnline === 'stripe' || paidOnline === 'apple_pay' || paidOnline === 'google_pay') {
 					window.location.href = `/pay/${res.data.id}`;
+					return;
+				}
+				if (paidOnline === 'paypal') {
+					try {
+						const pay = await api.post<{ approval_url?: string }>('/payments/paypal/checkout', { order_id: res.data.id });
+						if (pay.success && pay.data?.approval_url) {
+							toast.info(t('co_redirect_pay'));
+							window.location.href = pay.data.approval_url;
+							return;
+						}
+					} catch {}
+					toast.error(t('co_pay_start_failed'));
+					window.location.href = trackUrl;
 					return;
 				}
 				if (paidOnline === 'bkash' || paidOnline === 'nagad' || paidOnline === 'card') {

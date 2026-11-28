@@ -4,7 +4,10 @@
 
 CREATE TABLE IF NOT EXISTS dispatch_offer_logs (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    order_id    UUID NOT NULL REFERENCES orders(id),
+    -- orders has a composite primary key (id, created_at) for partitioning,
+    -- so a plain FK on id alone isn't possible — same convention as
+    -- reviews.order_id (no FK), validated at the application layer instead.
+    order_id    UUID NOT NULL,
     driver_id   UUID NOT NULL REFERENCES drivers(id),
     status      VARCHAR(20) NOT NULL DEFAULT 'pending',  -- pending, accepted, declined, expired
     score       DOUBLE PRECISION NOT NULL DEFAULT 0,

@@ -175,15 +175,18 @@ func (r *logisticsRepository) AutoOfflineStaleDrivers(ctx context.Context, stale
 
 func (r *logisticsRepository) UpdateDriverOnlineStatus(ctx context.Context, driverID uuid.UUID, isOnline bool) error {
 	status := models.DriverStatusOffline
+	updates := map[string]interface{}{
+		"status":     status,
+		"updated_at": time.Now().UTC(),
+	}
 	if isOnline {
 		status = models.DriverStatusOnline
+		updates["status"] = status
+		updates["last_location_update"] = time.Now().UTC()
 	}
 	return r.db.WithContext(ctx).Model(&models.Driver{}).
 		Where("id = ? AND status != ?", driverID, models.DriverStatusSuspended).
-		Updates(map[string]interface{}{
-			"status":     status,
-			"updated_at": time.Now().UTC(),
-		}).Error
+		Updates(updates).Error
 }
 
 func (r *logisticsRepository) UpdateDriverAvailability(ctx context.Context, driverID uuid.UUID, isAvailable bool) error {

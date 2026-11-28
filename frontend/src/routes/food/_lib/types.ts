@@ -104,6 +104,29 @@ export interface ApiCuisineTag {
   is_active: boolean;
 }
 
+export interface GlobalProductItem {
+  id: string;
+  name: string;
+  name_bn?: string;
+  description?: string;
+  price: number;
+  global_price?: number;
+  global_currency?: string;
+  currency?: string;
+  image_urls?: string[];
+  shipping_category?: string;
+  shelf_life_days?: number;
+  shipping_weight_gram?: number;
+  merchant_id: string;
+  merchant_name: string;
+  merchant_logo?: string;
+  merchant_slug?: string;
+  country_code?: string;
+  estimated_days?: number;
+  rating_avg?: number;
+  rating_count?: number;
+}
+
 export interface ApiCampaign {
   id: string;
   code: string;

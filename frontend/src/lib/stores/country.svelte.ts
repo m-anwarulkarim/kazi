@@ -19,6 +19,8 @@ export interface CountryConfig {
 		prices_include_tax?: boolean;
 		tax_label?: string;
 		payment_methods?: string[];
+		local_payment_methods?: string[];
+		international_payment_methods?: string[];
 		allergen_standard?: string;
 		minor_units_per_major?: number;
 	};
@@ -26,9 +28,9 @@ export interface CountryConfig {
 
 const KEY = 'kazi_country';
 const FALLBACK: CountryConfig[] = [
-	{ code: 'BD', name: 'Bangladesh', currency: 'BDT', default_locale: 'bn', timezone: 'Asia/Dhaka', config: { phone_prefix: '+880', phone_example: '01712345678', distance_unit: 'km', payment_methods: ['cod', 'bkash', 'nagad', 'card', 'wallet'] } },
-	{ code: 'GB', name: 'United Kingdom', currency: 'GBP', default_locale: 'en', timezone: 'Europe/London', config: { phone_prefix: '+44', phone_example: '07123456789', distance_unit: 'mi', postcode_required: true, prices_include_tax: true, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet'] } },
-	{ code: 'US', name: 'United States', currency: 'USD', default_locale: 'en', timezone: 'America/New_York', config: { phone_prefix: '+1', phone_example: '2025550123', distance_unit: 'mi', postcode_required: true, postcode_label: 'ZIP code', state_required: true, state_label: 'State', prices_include_tax: false, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet'] } }
+	{ code: 'BD', name: 'Bangladesh', currency: 'BDT', default_locale: 'bn', timezone: 'Asia/Dhaka', config: { phone_prefix: '+880', phone_example: '01712345678', distance_unit: 'km', payment_methods: ['cod', 'bkash', 'nagad', 'rocket', 'card', 'wallet', 'bnpl', 'stripe', 'paypal'], local_payment_methods: ['cod', 'bkash', 'nagad', 'rocket', 'card', 'wallet', 'bnpl'], international_payment_methods: ['stripe', 'paypal'] } },
+	{ code: 'GB', name: 'United Kingdom', currency: 'GBP', default_locale: 'en', timezone: 'Europe/London', config: { phone_prefix: '+44', phone_example: '07123456789', distance_unit: 'mi', postcode_required: true, prices_include_tax: true, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet', 'paypal'], local_payment_methods: ['card', 'wallet', 'cod'], international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal'] } },
+	{ code: 'US', name: 'United States', currency: 'USD', default_locale: 'en', timezone: 'America/New_York', config: { phone_prefix: '+1', phone_example: '2025550123', distance_unit: 'mi', postcode_required: true, postcode_label: 'ZIP code', state_required: true, state_label: 'State', prices_include_tax: false, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet', 'paypal'], local_payment_methods: ['card', 'wallet', 'cod'], international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal'] } }
 ];
 
 /** Best first guess before the user chooses: saved choice, then browser timezone, else Bangladesh (current market). */

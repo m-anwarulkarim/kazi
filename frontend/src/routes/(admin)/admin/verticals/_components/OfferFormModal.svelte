@@ -287,7 +287,7 @@
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 				<div>
 					<label for="of-price" class="font-bold block mb-1 text-slate-700">{isBn ? 'মূল্য (৳ BDT) *' : 'Price (৳ BDT) *'}</label>
-					<input id="of-price" type="number" min="0" step="1" required bind:value={priceBdt} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-bold" />
+					<input id="of-price" type="number" min="0.01" step="0.01" inputmode="decimal" required bind:value={priceBdt} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-bold" />
 				</div>
 				<div>
 					<label for="of-cap" class="font-bold block mb-1 text-slate-700">{isBn ? 'স্লট / ক্যাপাসিটি' : 'Capacity / Slots'}</label>
@@ -341,7 +341,7 @@
 						</div>
 						<div>
 							<label for="m-vipp" class="font-bold block mb-1 text-slate-600">{isBn ? 'VIP মূল্য (৳)' : 'VIP Price (৳)'}</label>
-							<input id="m-vipp" type="number" min="0" bind:value={metaVipPriceBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<input id="m-vipp" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaVipPriceBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
 						</div>
 					</div>
 					{#if vertical === 'events'}
@@ -370,7 +370,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
 						<div>
 							<label for="m-goal" class="font-bold block mb-1 text-slate-600">{isBn ? 'ফান্ড লক্ষ্যমাত্রা (৳)' : 'Fundraising Goal (৳)'}</label>
-							<input id="m-goal" type="number" min="0" bind:value={metaGoalBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<input id="m-goal" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaGoalBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
 						</div>
 						<label class="flex items-center gap-2 font-bold text-slate-700 pt-4 cursor-pointer">
 							<input type="checkbox" bind:checked={metaAllowCustomAmount} class="rounded" />

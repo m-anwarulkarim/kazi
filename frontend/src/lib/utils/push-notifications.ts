@@ -271,7 +271,9 @@ async function initWebPush(): Promise<PushInitStatus> {
 		return { ok: false, permission, error: 'Failed to retrieve FCM token' };
 	}
 
-	const hasSession = typeof localStorage !== 'undefined' && !!localStorage.getItem('access_token');
+	const hasSession =
+		typeof window !== 'undefined' &&
+		(!!sessionStorage.getItem('access_token') || !!localStorage.getItem('access_token'));
 	if (hasSession) {
 		try {
 			await api.post('/notifications/push-token', { token, platform: 'web' });

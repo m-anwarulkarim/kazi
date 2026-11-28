@@ -259,7 +259,9 @@
 									<span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 font-mono">৳</span>
 									<Input
 										type="number"
-										min="1"
+										min="0.01"
+										step="0.01"
+										inputmode="decimal"
 										bind:value={offerPrice}
 										class="pl-8 h-10 text-base font-black font-mono rounded-xl border-purple-300 focus-visible:ring-purple-500 bg-white"
 									/>

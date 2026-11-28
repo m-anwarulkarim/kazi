@@ -434,6 +434,9 @@
               <Input
                 id="dhaka-charge-input"
                 type="number"
+                step="0.01"
+                min="0"
+                inputmode="decimal"
                 bind:value={dhakaCharge}
                 class="h-11 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-xl text-xs"
               />
@@ -446,6 +449,9 @@
               <Input
                 id="outside-dhaka-charge-input"
                 type="number"
+                step="0.01"
+                min="0"
+                inputmode="decimal"
                 bind:value={outsideDhakaCharge}
                 class="h-11 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-xl text-xs"
               />
