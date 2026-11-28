@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
@@ -183,8 +184,8 @@ type UpdateGlobalShippingRequest struct {
 // GetMyGlobalShipping returns merchant's own global shipping settings.
 // GET /restaurants/my/global-shipping
 func (h *RestaurantHandler) GetMyGlobalShipping(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -215,8 +216,8 @@ func (h *RestaurantHandler) GetMyGlobalShipping(w http.ResponseWriter, r *http.R
 // UpdateMyGlobalShipping updates merchant's global shipping config.
 // PUT /restaurants/my/global-shipping
 func (h *RestaurantHandler) UpdateMyGlobalShipping(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -267,8 +268,8 @@ func (h *RestaurantHandler) UpdateMyGlobalShipping(w http.ResponseWriter, r *htt
 // UpdateProductGlobalShipping updates a product's global shipping fields.
 // PUT /restaurants/my/products/{productId}/global-shipping
 func (h *RestaurantHandler) UpdateProductGlobalShipping(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
@@ -353,8 +354,8 @@ func (h *RestaurantHandler) UpdateProductGlobalShipping(w http.ResponseWriter, r
 // GetMyGlobalProducts returns merchant's products that are marked as globally shippable.
 // GET /restaurants/my/global-products
 func (h *RestaurantHandler) GetMyGlobalProducts(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
 		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
