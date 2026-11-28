@@ -38,20 +38,28 @@
     activeRide?.status === "driver_arriving"
   );
 
+  // Driver has arrived at pickup location:
+  const hasDriverArrived = $derived(
+    activeRide?.status === "driver_arriving" ||
+    (activeRide as any)?.status === "arrived" ||
+    (activeRide as any)?.status === "driver_arrived"
+  );
+
   let qrCanvas: HTMLCanvasElement;
   let qrGenerated = $state(false);
   let showPinCode = $state(false);
 
   $effect(() => {
     const pin = activeRide?.metadata?.start_pin;
+    // QR code should ONLY be visible when driver has arrived at pickup location
     const shouldShow =
       pin &&
-      isDriverConfirmed &&
+      hasDriverArrived &&
       activeRide.status !== "in_progress" &&
       activeRide.status !== "completed";
     if (shouldShow && qrCanvas) {
       QRCode.toCanvas(qrCanvas, `KAZI-PIN:${pin}`, {
-        width: 160,
+        width: 170,
         margin: 1,
         color: { dark: "#04110D", light: "#ecfdf5" },
         errorCorrectionLevel: "H",
@@ -84,63 +92,79 @@
 								</span>
 							</div>
 
-							<!-- 4-Step Progress with Distinct Status Icons -->
-							<div class="grid grid-cols-4 gap-2 pt-1">
-								{#each getStatusSteps(isBn).slice(0, 4) as step, idx}
-									{@const currentIdx = stepIndex(activeRide.status)}
-									{@const isPassed = currentIdx > idx}
-									{@const isCurrent = currentIdx === idx}
-									{@const active = isPassed || isCurrent}
-									{@const StepIcon = step.icon}
-									<div class="space-y-1.5 flex flex-col items-center text-center">
-										<div class="w-full flex items-center gap-1">
-											<div
-												class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs transition-all {isCurrent
-													? 'bg-[#00EB79] text-[#04110D] shadow-sm shadow-[#00EB79]/40 ring-2 ring-[#00EB79]/30'
-													: isPassed
-														? 'bg-emerald-500/20 text-[#00EB79]'
-														: 'bg-slate-100 dark:bg-white/10 text-slate-400'}"
-											>
-												<svelte:component this={StepIcon} class="w-3.5 h-3.5" />
+							<!-- 4-Step Progress with Enhanced, High-Visibility Status Design -->
+							<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-3 shadow-2xs">
+								<div class="flex items-center justify-between text-xs text-slate-500 font-semibold px-0.5">
+									<span>{isBn ? 'যাত্রার অগ্রগতি' : 'Trip Progress'}</span>
+									<span class="text-emerald-600 dark:text-[#00EB79] font-bold">
+										{activeRide.status === 'requested' ? '25%' : activeRide.status === 'accepted' ? '50%' : activeRide.status === 'driver_arriving' ? '75%' : '100%'}
+									</span>
+								</div>
+
+								<div class="grid grid-cols-4 gap-2">
+									{#each getStatusSteps(isBn).slice(0, 4) as step, idx}
+										{@const currentIdx = stepIndex(activeRide.status)}
+										{@const isPassed = currentIdx > idx}
+										{@const isCurrent = currentIdx === idx}
+										{@const active = isPassed || isCurrent}
+										{@const StepIcon = step.icon}
+										<div class="flex flex-col items-center text-center group">
+											<div class="w-full flex items-center justify-center relative mb-2">
+												<!-- Track line behind icons -->
+												{#if idx > 0}
+													<div
+														class="absolute right-1/2 top-1/2 -translate-y-1/2 w-full h-1.5 rounded-full transition-all duration-500 {active
+															? 'bg-[#00EB79]'
+															: 'bg-slate-200 dark:bg-white/10'}"
+													></div>
+												{/if}
+												<!-- Step Circle with Icon -->
+												<div
+													class="relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 {isCurrent
+														? 'bg-[#00EB79] text-[#04110D] shadow-md shadow-[#00EB79]/40 ring-4 ring-[#00EB79]/25 scale-110 font-bold'
+														: isPassed
+															? 'bg-[#00EB79] text-[#04110D]'
+															: 'bg-white dark:bg-white/10 text-slate-400 border border-slate-200 dark:border-white/10'}"
+												>
+													<svelte:component this={StepIcon} class="w-4 h-4 sm:w-5 sm:h-5 {isCurrent ? 'animate-pulse' : ''}" />
+												</div>
 											</div>
-											<div
-												class="h-1 flex-1 rounded-full transition-all {active
-													? 'bg-[#00EB79]'
-													: 'bg-slate-200 dark:bg-white/10'}"
-											></div>
+											<p class="text-[11px] font-black truncate w-full transition-colors {isCurrent ? 'text-emerald-600 dark:text-[#00EB79]' : isPassed ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}">
+												{step.label}
+											</p>
+											{#if isCurrent}
+												<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#00EB79] mt-0.5 animate-ping"></span>
+											{/if}
 										</div>
-										<p class="text-[10px] font-bold truncate w-full {isCurrent ? 'text-emerald-600 dark:text-[#00EB79]' : isPassed ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'}">
-											{step.label}
-										</p>
-									</div>
-								{/each}
+									{/each}
+								</div>
 							</div>
 
-							<!-- Dynamic Status Console: Safety QR when Driver Confirmed, OR Animated Radar when Searching -->
-							{#if isDriverConfirmed && activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
-								<!-- Confirmed Driver Safety Start PIN — QR Code -->
-								<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800/40 flex flex-col items-center gap-3 text-center transition-all animate-in fade-in zoom-in-95 duration-300">
-									<div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00EB79]/20 text-emerald-800 dark:text-[#00EB79] text-xs font-black">
-										<ScanLine class="w-4 h-4 text-[#00EB79]" />
-										<p class="text-[11px] uppercase tracking-wide">
-											{isBn ? 'সেফটি স্টার্ট QR ও পিন' : 'Safety Start QR & PIN'}
+							<!-- Dynamic Status Console -->
+							{#if hasDriverArrived && activeRide.metadata?.start_pin && activeRide.status !== 'in_progress' && activeRide.status !== 'completed'}
+								<!-- Driver Arrived at Pickup: SHOW SAFETY QR CODE & PIN -->
+								<div class="p-5 rounded-2xl bg-emerald-50 border-2 border-[#00EB79]/60 dark:bg-emerald-950/30 dark:border-[#00EB79]/40 flex flex-col items-center gap-3.5 text-center transition-all animate-in zoom-in-95 duration-300 shadow-md">
+									<div class="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs">
+										<ScanLine class="w-4 h-4" />
+										<p class="text-[11px] uppercase tracking-wider">
+											{isBn ? 'ক্যাপ্টেন পৌঁছে গেছেন! সেফটি QR কোড' : 'Captain Arrived! Safety QR Code'}
 										</p>
 									</div>
 
 									<!-- QR Canvas — tap to reveal PIN code -->
 									<button
 										type="button"
-										class="rounded-xl overflow-hidden shadow-md border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 cursor-pointer transition-transform active:scale-95 relative"
+										class="rounded-2xl overflow-hidden shadow-lg border-2 border-emerald-300 dark:border-emerald-700 bg-white p-2 cursor-pointer transition-transform hover:scale-105 active:scale-95 relative"
 										onclick={() => (showPinCode = !showPinCode)}
 									>
 										<canvas
 											bind:this={qrCanvas}
-											class="block"
-											style="width:160px;height:160px;"
+											class="block rounded-xl"
+											style="width:170px;height:170px;"
 										></canvas>
 										{#if !showPinCode}
-											<div class="absolute inset-0 flex items-end justify-center pb-1.5 pointer-events-none">
-												<span class="bg-emerald-900/70 text-emerald-100 text-[9px] font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
+											<div class="absolute inset-x-2 bottom-3 flex items-center justify-center pointer-events-none">
+												<span class="bg-[#04110D]/85 text-[#00EB79] text-[10px] font-black px-2.5 py-1 rounded-full backdrop-blur-sm shadow-xs">
 													{t('tap_to_reveal_code')}
 												</span>
 											</div>
@@ -149,26 +173,47 @@
 
 									<!-- Revealed PIN Code -->
 									{#if showPinCode && activeRide.metadata?.start_pin}
-										<div class="flex items-center gap-2 mt-1">
-											<span class="font-mono font-black text-2xl tracking-[0.3em] text-emerald-700 dark:text-[#00EB79]">
+										<div class="flex items-center gap-2 mt-1 p-2 px-4 rounded-xl bg-white dark:bg-[#071913] border border-emerald-300 dark:border-emerald-700 shadow-xs">
+											<span class="font-mono font-black text-2xl tracking-[0.35em] text-emerald-700 dark:text-[#00EB79]">
 												{activeRide.metadata.start_pin}
 											</span>
 											<button
 												type="button"
 												onclick={() => copyPIN(activeRide.metadata?.start_pin || '')}
-												class="w-7 h-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 text-emerald-700 dark:text-[#00EB79] flex items-center justify-center cursor-pointer transition-colors"
+												class="w-8 h-8 rounded-lg bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/50 text-emerald-700 dark:text-[#00EB79] flex items-center justify-center cursor-pointer transition-colors"
 												title={t('copy_pin')}
 											>
-												<Copy class="w-3.5 h-3.5" />
+												<Copy class="w-4 h-4" />
 											</button>
 										</div>
 									{/if}
 
-									<p class="text-[11px] text-slate-600 dark:text-emerald-200/80 leading-snug max-w-[240px]">
+									<p class="text-xs text-slate-700 dark:text-emerald-100 font-medium leading-relaxed max-w-[280px]">
 										{isBn
-											? 'চালক আপনার কাছে পৌঁছালে QR কোড স্ক্যান করতে দিন অথবা পিন বলুন।'
-											: t('let_the_driver_scan_the_qr_or_tap_to_reveal_the_co')}
+											? 'চালক পিকআপে পৌঁছেছেন। যাত্রা শুরু করতে এই QR কোডটি চালককে স্ক্যান করতে দিন বা ৪ ডিজিটের পিন বলুন।'
+											: 'Captain is at your pickup. Let them scan this QR or share the 4-digit PIN to start the ride.'}
 									</p>
+								</div>
+							{:else if isDriverConfirmed && activeRide.status === 'accepted'}
+								<!-- Driver On The Way: DO NOT SHOW QR YET, Show Approaching State -->
+								<div class="p-5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/40 flex flex-col items-center gap-3 text-center transition-all animate-in fade-in duration-300">
+									<div class="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+										<Clock class="w-6 h-6 animate-pulse" />
+									</div>
+									<div class="space-y-1">
+										<h4 class="text-sm font-black text-slate-900 dark:text-white">
+											{isBn ? 'ক্যাপ্টেন আপনার দিকে আসছেন' : 'Captain Is On The Way'}
+										</h4>
+										<p class="text-xs text-slate-600 dark:text-slate-300 max-w-[290px] leading-relaxed">
+											{isBn
+												? 'ক্যাপ্টেন আপনার পিকআপ লোকেশনে পৌঁছামাত্রই স্ক্রিনে সেফটি QR কোড ও পিন প্রদর্শিত হবে।'
+												: 'The Safety Start QR code & PIN will be displayed right here as soon as the captain arrives at your pickup location.'}
+										</p>
+									</div>
+									<div class="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl bg-white/80 dark:bg-white/5 border border-blue-200/60 dark:border-white/5 text-[11px] text-blue-800 dark:text-blue-300 font-bold">
+										<KeyRound class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+										<span>{isBn ? 'ড্রাইভার পৌঁছালে কিউআর কোড দৃশ্যমান হবে' : 'QR code will activate upon captain arrival'}</span>
+									</div>
 								</div>
 							{:else if !isDriverConfirmed && activeRide.status !== 'completed' && activeRide.status !== 'cancelled'}
 								<!-- Engaging Animated Driver Search / Radar Panel -->

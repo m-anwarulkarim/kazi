@@ -10,7 +10,7 @@
 	import type { MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { ArrowLeft, Loader2, PartyPopper, XCircle } from 'lucide-svelte';
+	import { ArrowLeft, ChevronDown, ChevronUp, Loader2, Map, MapPin, PartyPopper, XCircle } from 'lucide-svelte';
 	import type { RideTrip } from '../../_lib/types';
 	import { statusBadgeText } from '../../_lib/ride-data';
 	import RideMapCard from '../../_components/RideMapCard.svelte';
@@ -29,6 +29,7 @@
 	let cancelReason = $state('প্ল্যান পরিবর্তন হয়েছে');
 	let cancelling = $state(false);
 	let showCancelBox = $state(false);
+	let showMap = $state(false);
 
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -235,27 +236,66 @@
 			</h1>
 		</div>
 
-		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-			<RideMapCard
-				{activeRide}
-				applyPreset={noop}
-				dropoff={null}
-				handleMapClick={noop}
-				{isBn}
-				{mapCenter}
-				{markers}
-				pickup={null}
-				pinMode="pickup"
-				{polyline}
-				presets={[]}
-				{syncActiveRide}
-				useMyLocation={noop}
-			/>
-			<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-sm">
-				<CardContent class="p-6 space-y-5">
+		<div class="max-w-2xl mx-auto space-y-6">
+			<!-- Main Active Ride Card (Expanded, Clearer Progress) -->
+			<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 shadow-lg bg-white dark:bg-[#061510] overflow-hidden">
+				<CardContent class="p-6 sm:p-7 space-y-6">
 					<ActiveRidePanel {activeRide} {cancelActiveRide} bind:cancelReason {cancelling} {copyPIN} {driverDistanceKm} {isBn} {paymentMethodLabel} bind:showCancelBox />
 				</CardContent>
 			</Card>
+
+			<!-- Map Toggle Section (Below by default, toggleable) -->
+			<div class="space-y-3">
+				<button
+					type="button"
+					onclick={() => (showMap = !showMap)}
+					class="w-full flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-[#071913] border border-slate-200 dark:border-white/10 hover:border-[#00EB79]/40 text-slate-800 dark:text-slate-200 shadow-sm transition-all cursor-pointer group"
+				>
+					<div class="flex items-center gap-3">
+						<div class="w-9 h-9 rounded-xl bg-[#00EB79]/15 text-[#00EB79] flex items-center justify-center group-hover:scale-105 transition-transform">
+							<Map class="w-4 h-4" />
+						</div>
+						<div class="text-left">
+							<p class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-2">
+								{isBn ? 'লাইভ রুট ম্যাপ' : 'Live Route Map'}
+								<span class="text-[10px] px-2 py-0.5 rounded-full bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-bold">
+									{showMap ? (isBn ? 'লুকান' : 'Hide') : (isBn ? 'দেখুন' : 'View')}
+								</span>
+							</p>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400">
+								{isBn ? 'ড্রাইভারের বর্তমান অবস্থান ও ভ্রমণের পথ দেখতে ট্যাপ করুন' : 'Tap to inspect real-time captain location & route'}
+							</p>
+						</div>
+					</div>
+					<div class="p-1 rounded-lg bg-slate-100 dark:bg-white/5 text-slate-400 group-hover:text-[#00EB79] transition-colors">
+						{#if showMap}
+							<ChevronUp class="w-4 h-4" />
+						{:else}
+							<ChevronDown class="w-4 h-4" />
+						{/if}
+					</div>
+				</button>
+
+				{#if showMap}
+					<div class="animate-in fade-in slide-in-from-top-2 duration-300">
+						<RideMapCard
+							{activeRide}
+							applyPreset={noop}
+							dropoff={null}
+							handleMapClick={noop}
+							{isBn}
+							{mapCenter}
+							{markers}
+							pickup={null}
+							pinMode="pickup"
+							{polyline}
+							presets={[]}
+							{syncActiveRide}
+							useMyLocation={noop}
+						/>
+					</div>
+				{/if}
+			</div>
 		</div>
 	{:else if completedToRate}
 		<div class="max-w-xl mx-auto space-y-4">
