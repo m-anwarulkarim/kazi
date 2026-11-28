@@ -6,6 +6,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Share2, Copy, Loader2, Gift, Sparkles } from 'lucide-svelte';
+	import ProfessionalShareModal from './ProfessionalShareModal.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -31,6 +32,7 @@
 	let code = $state('');
 	let loading = $state(true);
 	let stats = $state<ReferralStats | null>(null);
+	let showShareModal = $state(false);
 
 	// Informational copy only — the real amounts live in referral_reward_rules, admin-editable via
 	// /admin/referrals. Hardcoded here (matching the 3 seeded defaults) rather than fetched, since
@@ -101,18 +103,9 @@
 		}
 	}
 
-	async function share() {
+	function share() {
 		if (!code) return;
-		const text = isBn ? SHARE_TEXT[role].bn : SHARE_TEXT[role].en;
-		if (typeof navigator !== 'undefined' && navigator.share) {
-			try {
-				await navigator.share({ title: 'KAZI SuperApp', text, url: inviteUrl });
-			} catch {
-				// user dismissed the native share sheet — not an error
-			}
-		} else {
-			await copyLink();
-		}
+		showShareModal = true;
 	}
 
 	onMount(() => {
@@ -163,3 +156,15 @@
 		{/if}
 	</CardContent>
 </Card>
+
+{#if showShareModal}
+	<ProfessionalShareModal
+		open={showShareModal}
+		url={inviteUrl}
+		referralCode={code}
+		title="KAZI SuperApp"
+		text={isBn ? SHARE_TEXT[role].bn : SHARE_TEXT[role].en}
+		{isBn}
+		onclose={() => (showShareModal = false)}
+	/>
+{/if}
