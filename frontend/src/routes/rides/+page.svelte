@@ -994,10 +994,19 @@
 							<KidsSafeRideSection
 								bind:pickupAddress
 								bind:dropoffAddress
+								bind:pinMode
+								{pickup}
+								{dropoff}
 								pickupLat={pickup ? pickup[0] : 0}
 								pickupLng={pickup ? pickup[1] : 0}
 								dropoffLat={dropoff ? dropoff[0] : 0}
 								dropoffLng={dropoff ? dropoff[1] : 0}
+								{pickupSuggestions}
+								{dropoffSuggestions}
+								{handlePickupInput}
+								{handleDropoffInput}
+								{selectPickupSuggestion}
+								{selectDropoffSuggestion}
 								onBookSuccess={(t) => {
 									activeRide = t;
 									syncActiveRide(true);

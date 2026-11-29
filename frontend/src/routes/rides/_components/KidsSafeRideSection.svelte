@@ -39,6 +39,15 @@
 		pickupLng?: number;
 		dropoffLat?: number;
 		dropoffLng?: number;
+		pinMode?: 'pickup' | 'dropoff';
+		pickup?: [number, number] | null;
+		dropoff?: [number, number] | null;
+		pickupSuggestions?: any[];
+		dropoffSuggestions?: any[];
+		handlePickupInput?: (q: string) => void;
+		handleDropoffInput?: (q: string) => void;
+		selectPickupSuggestion?: (item: any) => void;
+		selectDropoffSuggestion?: (item: any) => void;
 		onBookSuccess?: (trip: any) => void;
 	}
 
@@ -49,10 +58,23 @@
 		pickupLng = 0,
 		dropoffLat = 0,
 		dropoffLng = 0,
+		pinMode = $bindable('pickup'),
+		pickup = null,
+		dropoff = null,
+		pickupSuggestions = [],
+		dropoffSuggestions = [],
+		handlePickupInput,
+		handleDropoffInput,
+		selectPickupSuggestion,
+		selectDropoffSuggestion,
 		onBookSuccess
 	}: Props = $props();
 
 	let isBn = $derived(i18n.locale === 'bn');
+
+	// Suggestion dropdown states
+	let showPickupSuggestions = $state(false);
+	let showDropoffSuggestions = $state(false);
 
 	// Active tab inside kids section
 	let subTab = $state<'single' | 'recurring' | 'profiles'>('single');
@@ -97,6 +119,24 @@
 			dropoffAddress = selectedChild.school_or_institution_name + (selectedChild.school_branch_or_campus ? ` (${selectedChild.school_branch_or_campus})` : '');
 		}
 	});
+
+	function onPickPickup(item: any) {
+		if (selectPickupSuggestion) {
+			selectPickupSuggestion(item);
+		} else {
+			pickupAddress = item.display_name;
+		}
+		showPickupSuggestions = false;
+	}
+
+	function onPickDropoff(item: any) {
+		if (selectDropoffSuggestion) {
+			selectDropoffSuggestion(item);
+		} else {
+			dropoffAddress = item.display_name;
+		}
+		showDropoffSuggestions = false;
+	}
 
 	onMount(async () => {
 		if (auth.isLoggedIn) {
@@ -400,24 +440,74 @@
 		<!-- Booking Forms (Single or Recurring) -->
 		<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 shadow-sm bg-white dark:bg-[#051811]">
 			<CardContent class="p-6 space-y-6">
-				<!-- Pickup and School Drop-off Locations -->
-				<div class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-					<div>
+				<!-- Pickup and School Drop-off Locations with Live Autocomplete -->
+				<div class="space-y-3.5 p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+					<!-- Pickup Location Input & Dropdown -->
+					<div class="relative">
 						<div class="flex items-center justify-between mb-1">
 							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 								<MapPin class="w-3.5 h-3.5 text-emerald-500" />
 								{isBn ? 'পিকআপ লোকেশন (বাসা/বর্তমান অবস্থান)' : 'Pickup Location (Home/Current)'}
 							</Label>
-							<span class="text-[10px] text-slate-400">{isBn ? 'ম্যাপে ক্লিক করে বা লিখে দিন' : 'Click map or enter'}</span>
+							<span class="text-[10px] text-slate-400">{isBn ? 'ম্যাপ বা টাইপ করে সাজেস্ট থেকে বাছুন' : 'Click map or choose suggestion'}</span>
 						</div>
-						<Input
-							bind:value={pickupAddress}
-							placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup address (e.g. Dhanmondi 27)'}
-							class="h-9 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10"
-						/>
+						<div class="relative">
+							<Input
+								bind:value={pickupAddress}
+								onfocus={() => {
+									pinMode = 'pickup';
+									if (pickupSuggestions.length > 0) showPickupSuggestions = true;
+								}}
+								oninput={(e) => {
+									showPickupSuggestions = true;
+									handlePickupInput?.(e.currentTarget.value);
+								}}
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										if (pickupSuggestions.length > 0) {
+											onPickPickup(pickupSuggestions[0]);
+										}
+									} else if (e.key === 'Escape') {
+										showPickupSuggestions = false;
+									}
+								}}
+								placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup address (e.g. Dhanmondi 27)'}
+								class="h-10 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10 pr-8"
+							/>
+							{#if pickupAddress}
+								<button
+									type="button"
+									onclick={() => {
+										pickupAddress = '';
+										showPickupSuggestions = false;
+									}}
+									class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer"
+								>
+									✕
+								</button>
+							{/if}
+						</div>
+
+						<!-- Pickup Autocomplete Suggestions List -->
+						{#if showPickupSuggestions && pickupSuggestions.length > 0}
+							<div class="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
+								{#each pickupSuggestions as item}
+									<button
+										type="button"
+										onclick={() => onPickPickup(item)}
+										class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/10 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200 transition-colors"
+									>
+										<MapPin class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+										<span class="truncate">{item.display_name}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 
-					<div>
+					<!-- School Drop-off Location Input & Dropdown -->
+					<div class="relative">
 						<div class="flex items-center justify-between mb-1">
 							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 								<School class="w-3.5 h-3.5 text-[#00EB79]" />
@@ -428,6 +518,7 @@
 									type="button"
 									onclick={() => {
 										dropoffAddress = selectedChild.school_or_institution_name + (selectedChild.school_branch_or_campus ? ` (${selectedChild.school_branch_or_campus})` : '');
+										showDropoffSuggestions = false;
 									}}
 									class="text-[10px] font-bold text-[#00EB79] hover:underline cursor-pointer"
 								>
@@ -435,11 +526,59 @@
 								</button>
 							{/if}
 						</div>
-						<Input
-							bind:value={dropoffAddress}
-							placeholder={isBn ? 'স্কুল বা গন্তব্য ঠিকানা লিখুন (যেমন: ভিকারুননিসা স্কুল)' : 'Enter school or drop-off address (e.g. St. Joseph School)'}
-							class="h-9 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10"
-						/>
+						<div class="relative">
+							<Input
+								bind:value={dropoffAddress}
+								onfocus={() => {
+									pinMode = 'dropoff';
+									if (dropoffSuggestions.length > 0) showDropoffSuggestions = true;
+								}}
+								oninput={(e) => {
+									showDropoffSuggestions = true;
+									handleDropoffInput?.(e.currentTarget.value);
+								}}
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										if (dropoffSuggestions.length > 0) {
+											onPickDropoff(dropoffSuggestions[0]);
+										}
+									} else if (e.key === 'Escape') {
+										showDropoffSuggestions = false;
+									}
+								}}
+								placeholder={isBn ? 'স্কুল বা গন্তব্য ঠিকানা লিখুন (যেমন: ভিকারুননিসা স্কুল)' : 'Enter school or drop-off address (e.g. St. Joseph School)'}
+								class="h-10 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10 pr-8"
+							/>
+							{#if dropoffAddress}
+								<button
+									type="button"
+									onclick={() => {
+										dropoffAddress = '';
+										showDropoffSuggestions = false;
+									}}
+									class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer"
+								>
+									✕
+								</button>
+							{/if}
+						</div>
+
+						<!-- Dropoff Autocomplete Suggestions List -->
+						{#if showDropoffSuggestions && dropoffSuggestions.length > 0}
+							<div class="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-[#091d16] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
+								{#each dropoffSuggestions as item}
+									<button
+										type="button"
+										onclick={() => onPickDropoff(item)}
+										class="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-white/10 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 last:border-none cursor-pointer text-slate-800 dark:text-slate-200 transition-colors"
+									>
+										<School class="w-3.5 h-3.5 text-[#00EB79] shrink-0" />
+										<span class="truncate">{item.display_name}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				</div>
 
