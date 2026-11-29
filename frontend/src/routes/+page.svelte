@@ -22,15 +22,13 @@
 		Volume2,
 		VolumeX,
 		Globe,
-		Baby,
-		KeyRound,
-		UserCheck
+		Baby
 	} from 'lucide-svelte';
 
 	// Icon name → component mapping for dynamic services
 	const ICON_MAP: Record<string, any> = {
 		UtensilsCrossed, Car, Zap, Package, HeartPulse, Wallet,
-		Store, Bike, Sparkles, Globe, Flame, Briefcase, Baby, ShieldCheck, KeyRound, UserCheck
+		Store, Bike, Sparkles, Globe, Flame, Briefcase, Baby, ShieldCheck
 	};
 
 	interface ServiceItem {
@@ -380,123 +378,6 @@
 					</a>
 				{/each}
 			{/if}
-		</div>
-	</section>
-
-	<!-- ========================================================= -->
-	<!-- 2a. KIDS SAFERIDE™ DEDICATED SHOWCASE (HopSkipDrive Standard) -->
-	<!-- ========================================================= -->
-	<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-		<div class="relative rounded-[32px] overflow-hidden bg-gradient-to-br from-emerald-950 via-[#062417] to-slate-950 border border-[#00EB79]/30 p-8 sm:p-12 shadow-2xl">
-			<!-- Subtle pattern background -->
-			<div class="absolute inset-0 bg-[radial-gradient(#00EB79_1px,transparent_1px)] [background-size:24px_24px] opacity-10"></div>
-
-			<div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-				<div class="lg:col-span-7 space-y-5">
-					<div class="flex items-center gap-2 flex-wrap">
-						<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-[#00EB79]/15 text-[#00EB79] border border-[#00EB79]/30">
-							<ShieldCheck class="w-4 h-4" />
-							{isBn ? 'শিশু সুরক্ষা প্ল্যাটফর্ম' : 'Child Safety & School Commute'}
-						</span>
-						<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/80 border border-white/15">
-							HopSkipDrive & Zum Standard
-						</span>
-					</div>
-
-					<h2 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15]">
-						{isBn ? 'বাচ্চাদের নিরাপদ স্কুল রাইড' : 'Kids SafeRide™ for School & Family'}
-					</h2>
-
-					<p class="text-sm sm:text-base text-white/80 leading-relaxed max-w-xl">
-						{isBn
-							? 'বিশ্বমানের শিশু সুরক্ষা নিশ্চিত করে ডিজাইন করা স্কুল রাইড শেয়ারিং—যেখানে ড্রাইভার কোড-ওয়ার্ড বলে বাচ্চাকে গাড়িতে তুলবেন, লাইভ জিপিএস রুট ট্র্যাকিং থাকবে এবং নির্দিষ্ট গেটে ছবি তুলে নিরাপদ হস্তান্তর সম্পন্ন হবে।'
-							: 'Purpose-built for kids aged 5–17. Featuring secret codeword verification before boarding, background-vetted CareDrivers, real-time geofenced route monitoring, and photo-verified drop-off handover.'}
-					</p>
-
-					<!-- 4 Key Safety Pillars Mini-grid -->
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-						<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10">
-							<KeyRound class="w-5 h-5 text-[#00EB79] shrink-0 mt-0.5" />
-							<div>
-								<h4 class="text-xs font-bold text-white">{isBn ? 'সিক্রেট কোড-ওয়ার্ড ভেরিফিকেশন' : 'Secret Codeword Auth'}</h4>
-								<p class="text-[11px] text-white/60">{isBn ? 'কোড মিললে তবেই বাচ্চা উঠবে' : 'Driver speaks code before boarding'}</p>
-							</div>
-						</div>
-						<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10">
-							<UserCheck class="w-5 h-5 text-[#00EB79] shrink-0 mt-0.5" />
-							<div>
-								<h4 class="text-xs font-bold text-white">{isBn ? 'অনুমোদিত ব্যক্তির কাছে হস্তান্তর' : 'Authorized Gate Handover'}</h4>
-								<p class="text-[11px] text-white/60">{isBn ? 'নির্দিষ্ট শিক্ষক বা গার্ডের কাছে ডেলিভারি' : 'Direct teacher/guard handover with photo'}</p>
-							</div>
-						</div>
-						<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10">
-							<ShieldCheck class="w-5 h-5 text-[#00EB79] shrink-0 mt-0.5" />
-							<div>
-								<h4 class="text-xs font-bold text-white">{isBn ? 'ভেরিফায়েড কেয়ার-ড্রাইভার' : 'Verified CareDrivers'}</h4>
-								<p class="text-[11px] text-white/60">{isBn ? 'পুলিশ ভেরিফিকেশন ও নারী চালক অগ্রাধিকার' : 'Childcare certified & female captain option'}</p>
-							</div>
-						</div>
-						<div class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10">
-							<Clock class="w-5 h-5 text-[#00EB79] shrink-0 mt-0.5" />
-							<div>
-								<h4 class="text-xs font-bold text-white">{isBn ? 'অগ্রিম ও মাসিক স্কুল শিডিউল' : 'Recurring School Commute'}</h4>
-								<p class="text-[11px] text-white/60">{isBn ? 'পুরো মাসের স্কুল রাইড এক ক্লিকে বুক' : 'Automated Mon-Fri morning/return rides'}</p>
-							</div>
-						</div>
-					</div>
-
-					<div class="pt-4 flex items-center flex-wrap gap-3">
-						<a
-							href="/rides?category=school"
-							class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-sm font-black transition-all shadow-lg shadow-[#00EB79]/20 hover:scale-[1.02] cursor-pointer"
-						>
-							<Baby class="w-4 h-4" />
-							<span>{isBn ? 'কিডস সেফরাইড বুক করুন' : 'Book Kids SafeRide™'}</span>
-							<ArrowRight class="w-4 h-4 ml-1" />
-						</a>
-						<a
-							href="/rides"
-							class="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-bold transition-all"
-						>
-							<span>{isBn ? 'অন্যান্য রাইড দেখুন' : 'Explore All Rides'}</span>
-						</a>
-					</div>
-				</div>
-
-				<!-- Right visual card -->
-				<div class="lg:col-span-5 relative">
-					<div class="rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-gradient-to-b from-white/10 to-white/5 p-4 sm:p-6 backdrop-blur-md space-y-4">
-						<div class="aspect-[16/10] rounded-2xl overflow-hidden bg-slate-900 relative">
-							<img
-								src="/images/rides/fleet-kids.jpg"
-								alt="Kids SafeRide"
-								class="w-full h-full object-cover object-center"
-							/>
-							<div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-4">
-								<div class="flex items-center gap-2">
-									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] animate-pulse"></span>
-									<span class="text-xs font-bold text-white">Live GPS & Geofence Active</span>
-								</div>
-							</div>
-						</div>
-
-						<div class="p-3.5 rounded-xl bg-black/40 border border-[#00EB79]/30 flex items-center justify-between">
-							<div class="flex items-center gap-2.5">
-								<div class="w-8 h-8 rounded-lg bg-[#00EB79]/20 flex items-center justify-center text-[#00EB79]">
-									<KeyRound class="w-4 h-4" />
-								</div>
-								<div>
-									<div class="text-[10px] text-slate-400 uppercase font-bold">Secret Codeword</div>
-									<div class="text-xs font-black text-[#00EB79] tracking-wider">HAPPYPANDA</div>
-								</div>
-							</div>
-							<span class="px-2 py-1 rounded-md text-[10px] font-bold bg-[#00EB79]/20 text-[#00EB79]">
-								Verified
-							</span>
-						</div>
-					</div>
-				</div>
-			</div>
 		</div>
 	</section>
 
