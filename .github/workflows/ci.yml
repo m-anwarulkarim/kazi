@@ -25,6 +25,7 @@ jobs:
         uses: golangci/golangci-lint-action@v6
         with:
           version: latest
+          install-mode: goinstall
           working-directory: backend
           args: --timeout 5m
 
@@ -109,6 +110,8 @@ jobs:
         run: npm ci
       - name: Svelte Check
         working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npx svelte-check --threshold error
 
   frontend-build:
