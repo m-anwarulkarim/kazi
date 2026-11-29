@@ -235,7 +235,17 @@ func (s *restaurantService) GetRestaurantBySlug(ctx context.Context, slug string
 }
 
 func (s *restaurantService) GetMyRestaurant(ctx context.Context, userID uuid.UUID) (*models.Merchant, error) {
-	return s.repo.FindByUserID(ctx, userID)
+	m, err := s.repo.FindByUserID(ctx, userID)
+	if err == nil && m != nil {
+		return m, nil
+	}
+	access, aerr := s.ResolveMerchantAccess(ctx, userID)
+	if aerr == nil && access != nil {
+		if staffRest, sErr := s.GetRestaurantByID(ctx, access.MerchantID); sErr == nil && staffRest != nil {
+			return staffRest, nil
+		}
+	}
+	return m, err
 }
 
 func (s *restaurantService) GetRestaurantMenu(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {

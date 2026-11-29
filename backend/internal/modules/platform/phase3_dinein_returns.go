@@ -18,16 +18,55 @@ import (
 	"gorm.io/gorm"
 )
 
-func (h *Handler) RegisterPhase3DineInAndReturnRoutes(api chi.Router, authMw func(http.Handler) http.Handler) {
+func (h *Handler) RegisterPhase3DineInAndReturnRoutes(api chi.Router, authMw func(http.Handler) http.Handler, optionalAuth ...func(http.Handler) http.Handler) {
+	var optAuth func(http.Handler) http.Handler
+	if len(optionalAuth) > 0 {
+		optAuth = optionalAuth[0]
+	}
+
 	api.Route("/dine-in", func(sub chi.Router) {
 		// public: lets guests see free times / tables before signing in
 		sub.Get("/merchants/{id}/availability", h.DineInAvailability)
 		sub.Get("/merchants/{id}/floor", h.DineInPublicFloor)
+
+		// customer restaurant discovery (works without login, shows more with login)
+		if optAuth != nil {
+			sub.Group(func(pub chi.Router) {
+				pub.Use(optAuth)
+				pub.Get("/restaurants", h.DineInDiscoverRestaurants)
+			})
+		} else {
+			sub.Get("/restaurants", h.DineInDiscoverRestaurants)
+		}
+
 		sub.Group(func(a chi.Router) {
 			a.Use(authMw)
 			a.Get("/reservations", h.ListMyReservations)
 			a.Post("/reservations", h.CreateReservation)
 			a.Post("/reservations/{id}/cancel", h.CancelReservation)
+
+			// Notify Me / Waitlist
+			a.Post("/notify-me", h.DineInCreateNotify)
+			a.Delete("/notify-me/{id}", h.DineInCancelNotify)
+
+			// Pre-order with booking
+			a.Post("/reservations/{id}/preorder", h.DineInCreatePreorder)
+
+			// Group Order
+			a.Post("/group-order", h.DineInCreateGroupOrder)
+			a.Get("/group-order/{code}", h.DineInJoinGroupOrder)
+			a.Post("/group-order/{code}/items", h.DineInAddGroupItems)
+			a.Post("/group-order/{gid}/lock", h.DineInLockGroupOrder)
+
+			// QR Session Ordering
+			a.Post("/qr/start", h.DineInQRStart)
+			a.Get("/qr/{token}", h.DineInQRSession)
+			a.Post("/qr/{token}/order", h.DineInQROrder)
+			a.Post("/qr/{token}/done", h.DineInQRDone)
+			a.Post("/qr/{token}/unlock", h.DineInQRUnlock)
+
+			// Reviews
+			a.Post("/reservations/{id}/review", h.DineInCreateReview)
 		})
 	})
 
@@ -43,6 +82,7 @@ func (h *Handler) RegisterPhase3MerchantRoutes(p chi.Router) {
 	p.Put("/my/reservations/{id}/status", h.MerchantUpdateReservationStatus)
 	p.Get("/my/dine-in/tables", h.MerchantGetDineInTables)
 	h.RegisterFloorPlanMerchantRoutes(p)
+	h.RegisterMerchantDineInEnhancedRoutes(p)
 
 	p.Get("/my/returns", h.MerchantListReturns)
 	p.Put("/my/returns/{id}/inspect", h.MerchantInspectReturn)
@@ -64,28 +104,42 @@ func shortToken(prefix string) string {
 func (h *Handler) ListMyReservations(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var rows []struct {
-		ID              uuid.UUID `json:"id"`
-		MerchantID      uuid.UUID `json:"merchant_id"`
-		MerchantName    string    `json:"merchant_name"`
-		MerchantAddress string    `json:"merchant_address"`
-		GuestName       string    `json:"guest_name"`
-		GuestPhone      string    `json:"guest_phone"`
-		PartySize       int       `json:"party_size"`
-		ReservationTime time.Time `json:"reservation_time"`
-		TableCode       *string   `json:"table_code"`
-		BookingType     string    `json:"booking_type"`
-		VehicleInfo     *string   `json:"vehicle_info"`
-		Notes           *string   `json:"notes"`
-		Status          string    `json:"status"`
-		QRToken         string    `json:"qr_token"`
-		CreatedAt       time.Time `json:"created_at"`
+		ID              uuid.UUID  `json:"id"`
+		MerchantID      uuid.UUID  `json:"merchant_id"`
+		MerchantName    string     `json:"merchant_name"`
+		MerchantAddress string     `json:"merchant_address"`
+		MerchantLogo    *string    `json:"merchant_logo"`
+		GuestName       string     `json:"guest_name"`
+		GuestPhone      string     `json:"guest_phone"`
+		PartySize       int        `json:"party_size"`
+		ReservationTime time.Time  `json:"reservation_time"`
+		DurationMin     *int       `json:"duration_min"`
+		TableCode       *string    `json:"table_code"`
+		AreaName        *string    `json:"area_name"`
+		BookingType     string     `json:"booking_type"`
+		VehicleInfo     *string    `json:"vehicle_info"`
+		Notes           *string    `json:"notes"`
+		SpecialRequests *string    `json:"special_requests"`
+		BillSplitMode   *string    `json:"bill_split_mode"`
+		Status          string     `json:"status"`
+		QRToken         string     `json:"qr_token"`
+		HasPreorder     bool       `json:"has_preorder"`
+		HasGroupOrder   bool       `json:"has_group_order"`
+		ReviewRequested bool       `json:"review_requested"`
+		CreatedAt       time.Time  `json:"created_at"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT tr.id, tr.merchant_id, COALESCE(m.business_name, 'Restaurant') AS merchant_name,
-		       COALESCE(m.full_address, '') AS merchant_address,
+		       COALESCE(m.full_address, '') AS merchant_address, m.logo AS merchant_logo,
 		       tr.guest_name, COALESCE(tr.guest_phone, '') AS guest_phone, tr.party_size,
-		       tr.reservation_time, tr.table_code, tr.booking_type, tr.vehicle_info, tr.notes,
-		       tr.status, tr.qr_token, tr.created_at
+		       tr.reservation_time, tr.duration_min, tr.table_code,
+		       (SELECT fa.name FROM floor_areas fa WHERE fa.id = tr.area_id) AS area_name,
+		       tr.booking_type, tr.vehicle_info, tr.notes, tr.special_requests, tr.bill_split_mode,
+		       tr.status, tr.qr_token,
+		       (tr.preorder_id IS NOT NULL) AS has_preorder,
+		       (tr.group_order_id IS NOT NULL) AS has_group_order,
+		       COALESCE(tr.review_requested, FALSE) AS review_requested,
+		       tr.created_at
 		FROM table_reservations tr
 		JOIN merchants m ON m.id = tr.merchant_id
 		WHERE tr.user_id = ?
@@ -109,9 +163,12 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		VehicleInfo     string `json:"vehicle_info"`
 		Notes           string `json:"notes"`
 		// floor-plan booking (optional)
-		AreaID     string   `json:"area_id"`
-		Preference string   `json:"seating_preference"`
-		TableIDs   []string `json:"table_ids"`
+		AreaID          string   `json:"area_id"`
+		Preference      string   `json:"seating_preference"`
+		TableIDs        []string `json:"table_ids"`
+		// enhanced booking fields
+		SpecialRequests string `json:"special_requests"`
+		BillSplitMode   string `json:"bill_split_mode"` // single | equal | per_item | custom
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -175,11 +232,17 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 
 	id := uuid.New()
 	qr := shortToken("RES")
+	splitMode := strings.TrimSpace(req.BillSplitMode)
+	if splitMode == "" {
+		splitMode = "single"
+	}
 	if err := h.db.WithContext(r.Context()).Exec(`
 		INSERT INTO table_reservations
-			(id, merchant_id, user_id, guest_name, guest_phone, party_size, reservation_time, booking_type, vehicle_info, notes, status, qr_token)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), 'pending', ?)`,
-		id, mid, uid, guestName, guestPhone, req.PartySize, resTime, bType, strings.TrimSpace(req.VehicleInfo), strings.TrimSpace(req.Notes), qr,
+			(id, merchant_id, user_id, guest_name, guest_phone, party_size, reservation_time, booking_type, vehicle_info, notes, special_requests, bill_split_mode, status, qr_token)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, 'pending', ?)`,
+		id, mid, uid, guestName, guestPhone, req.PartySize, resTime, bType,
+		strings.TrimSpace(req.VehicleInfo), strings.TrimSpace(req.Notes),
+		strings.TrimSpace(req.SpecialRequests), splitMode, qr,
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

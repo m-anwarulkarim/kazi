@@ -41,6 +41,19 @@ type RideTrip struct {
 	Metadata        JSON       `gorm:"type:jsonb" json:"metadata,omitempty"`
 	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
 
+	// Kids SafeRide fields
+	IsKidsRide             *bool      `gorm:"default:false" json:"is_kids_ride,omitempty"`
+	ChildID                *uuid.UUID `gorm:"type:uuid" json:"child_id,omitempty"`
+	CodeWord               *string    `gorm:"size:60" json:"code_word,omitempty"`
+	AuthorizedGuardianID   *uuid.UUID `gorm:"type:uuid" json:"authorized_guardian_id,omitempty"`
+	DropoffPhotoURL        *string    `gorm:"type:text" json:"dropoff_photo_url,omitempty"`
+	HandedOverToName       *string    `gorm:"size:120" json:"handed_over_to_name,omitempty"`
+	HandedOverAt           *time.Time `json:"handed_over_at,omitempty"`
+	GeofenceStatus         *string    `gorm:"size:30;default:'normal'" json:"geofence_status,omitempty"`
+	CarSeatRequired        *bool      `gorm:"default:false" json:"car_seat_required,omitempty"`
+	CarSeatType            *string    `gorm:"size:30;default:'none'" json:"car_seat_type,omitempty"`
+	IsMaskedCallingActive  *bool      `gorm:"default:true" json:"is_masked_calling_active,omitempty"`
+
 	Rider  *User   `gorm:"foreignKey:RiderID" json:"rider,omitempty"`
 	Driver *Driver `gorm:"foreignKey:DriverID" json:"driver,omitempty"`
 }

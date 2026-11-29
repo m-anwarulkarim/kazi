@@ -2,7 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { CheckCircle2, Clock, Copy, Headphones, KeyRound, Loader2, Phone, QrCode, Radio, ScanLine, ShieldAlert, ShieldCheck, Star, XCircle, Zap } from "lucide-svelte";
+  import { Camera, CheckCircle2, Clock, Copy, Headphones, KeyRound, Loader2, Phone, QrCode, Radio, ScanLine, ShieldAlert, ShieldCheck, Star, XCircle, Zap } from "lucide-svelte";
   import { CANCEL_REASONS, STATUS_STEPS, formatBDT, getStatusSteps, statusBadgeText, stepIndex } from "../_lib/ride-data";
   import type { RideTrip } from "../_lib/types";
   import { onMount } from "svelte";
@@ -320,6 +320,39 @@
 											</a>
 										{/if}
 									</div>
+								</div>
+							{/if}
+
+							{#if (activeRide as any).is_kids_ride}
+								<div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-[#00EB79]/15 border-2 border-[#00EB79]/40 space-y-3">
+									<div class="flex items-center justify-between">
+										<Badge class="bg-[#00EB79] text-[#04110D] font-black text-xs px-2.5 py-0.5">
+											Kids SafeRide™
+										</Badge>
+										{#if (activeRide as any).code_word}
+											<div class="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white dark:bg-[#04110D] border border-[#00EB79]/40">
+												<KeyRound class="w-3.5 h-3.5 text-[#00EB79]" />
+												<span class="text-xs font-mono font-black text-emerald-600 dark:text-[#00EB79]">{(activeRide as any).code_word}</span>
+											</div>
+										{/if}
+									</div>
+									<p class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+										{isBn ? 'ড্রাইভার বাচ্চাকে গাড়িতে তোলার আগে এই সিক্রেট কোডটি বলবে। কোড মিললে তবেই বাচ্চা গাড়িতে উঠবে।' : 'Driver must speak this secret code to your child before boarding the vehicle.'}
+									</p>
+									{#if (activeRide as any).handed_over_to_name}
+										<div class="text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1.5 pt-1 border-t border-[#00EB79]/20">
+											<CheckCircle2 class="w-4 h-4 text-emerald-500" />
+											<span>{isBn ? 'স্কুল গেটে হস্তান্তর গ্রহণকারী:' : 'Handed over at school gate to:'} <b>{(activeRide as any).handed_over_to_name}</b></span>
+										</div>
+									{/if}
+									{#if (activeRide as any).dropoff_photo_url}
+										<div class="pt-2">
+											<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+												<Camera class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'স্কুল গেটে ড্রপ-অফ ফটো প্রমাণ:' : 'Drop-off Photo Proof at Gate:'}
+											</p>
+											<img src={(activeRide as any).dropoff_photo_url} alt="Drop-off Proof" class="w-full h-40 object-cover rounded-xl border border-slate-200 dark:border-white/10" />
+										</div>
+									{/if}
 								</div>
 							{/if}
 

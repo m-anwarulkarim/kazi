@@ -24,6 +24,7 @@
 	import RideHistoryCard from "./_components/RideHistoryCard.svelte";
 	import FleetSection from "./_components/FleetSection.svelte";
 	import FaqSection from "./_components/FaqSection.svelte";
+	import KidsSafeRideSection from "./_components/KidsSafeRideSection.svelte";
 	import { showDesktopNotification } from "$lib/utils/desktop-notification";
 
 	let isBn = $derived(i18n.locale === 'bn');
@@ -989,30 +990,45 @@
 				<!-- Right: Booking Form -->
 				<Card class="lg:col-span-5 rounded-3xl border-slate-200/80 dark:border-white/10 shadow-xs">
 					<CardContent class="p-6 space-y-5">
-						<RideBookingForm
-							{booking}
-							{dropoff}
-							bind:dropoffAddress
-							{dropoffSuggestions}
-							{estimate}
-							{estimating}
-							{getEstimate}
-							bind:guestName
-							bind:guestPhone
-							{handleDropoffInput}
-							{handlePickupInput}
-							{isBn}
-							isLoggedIn={auth.isLoggedIn}
-							bind:paymentMethod
-							{pickup}
-							bind:pickupAddress
-							{pickupSuggestions}
-							bind:pinMode
-							{requestRide}
-							{selectDropoffSuggestion}
-							{selectPickupSuggestion}
-							bind:vehicleType
-						/>
+						{#if activeCategory === 'school'}
+							<KidsSafeRideSection
+								pickupAddress={pickup?.address || pickupAddress || ''}
+								dropoffAddress={dropoff?.address || dropoffAddress || ''}
+								pickupLat={pickup?.lat || 0}
+								pickupLng={pickup?.lng || 0}
+								dropoffLat={dropoff?.lat || 0}
+								dropoffLng={dropoff?.lng || 0}
+								onBookSuccess={(t) => {
+									activeRide = t;
+									syncActiveRide(true);
+								}}
+							/>
+						{:else}
+							<RideBookingForm
+								{booking}
+								{dropoff}
+								bind:dropoffAddress
+								{dropoffSuggestions}
+								{estimate}
+								{estimating}
+								{getEstimate}
+								bind:guestName
+								bind:guestPhone
+								{handleDropoffInput}
+								{handlePickupInput}
+								{isBn}
+								isLoggedIn={auth.isLoggedIn}
+								bind:paymentMethod
+								{pickup}
+								bind:pickupAddress
+								{pickupSuggestions}
+								bind:pinMode
+								{requestRide}
+								{selectDropoffSuggestion}
+								{selectPickupSuggestion}
+								bind:vehicleType
+							/>
+						{/if}
 					</CardContent>
 				</Card>
 			</div>

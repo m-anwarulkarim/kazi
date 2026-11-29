@@ -29,6 +29,7 @@
   import TrendingDishes from "./_components/TrendingDishes.svelte";
   import AiRecommendations from "./_components/AiRecommendations.svelte";
   import AiTrending from "./_components/AiTrending.svelte";
+  import DineInSection from "./_components/DineInSection.svelte";
   import HowItWorks from "./_components/HowItWorks.svelte";
   import AppQrWidget from "./_components/AppQrWidget.svelte";
   import SponsoredBannerAds from "$lib/components/ads/sponsored-banner-ads.svelte";
@@ -919,6 +920,11 @@
       }}
       sponsoredListings={sponsoredSearchAds}
     />
+
+    <!-- Dine-In Booking Section -->
+    {#if !isMartMode}
+      <DineInSection />
+    {/if}
 
     {#if filteredDishes.length > 0 || loadingDishes}
       <TrendingDishes {filteredDishes} {handleAddToCart} {loadingDishes} {restaurants} />

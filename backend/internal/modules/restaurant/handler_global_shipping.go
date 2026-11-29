@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -239,7 +240,14 @@ func (h *RestaurantHandler) UpdateMyGlobalShipping(w http.ResponseWriter, r *htt
 		updates["global_shipping_enabled"] = *req.GlobalShippingEnabled
 	}
 	if req.GlobalShippingCountries != nil {
-		updates["global_shipping_countries"] = models.StringArr(req.GlobalShippingCountries)
+		cleanCountries := make([]string, 0, len(req.GlobalShippingCountries))
+		for _, c := range req.GlobalShippingCountries {
+			c = strings.ToUpper(strings.TrimSpace(c))
+			if len(c) == 2 {
+				cleanCountries = append(cleanCountries, c)
+			}
+		}
+		updates["global_shipping_countries"] = models.StringArr(cleanCountries)
 	}
 	if req.ShippingPreparationDays != nil {
 		updates["shipping_preparation_days"] = *req.ShippingPreparationDays

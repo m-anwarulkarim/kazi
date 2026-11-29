@@ -176,6 +176,22 @@ type LogisticsService interface {
 	ProcessExpiredRideOffers(ctx context.Context)
 	RecordPostAcceptCancelPenalty(ctx context.Context, driverID, rideID uuid.UUID, reason string)
 	GetDriverPenalties(ctx context.Context, driverID uuid.UUID, limit int) ([]PenaltyRecord, error)
+
+	// Kids SafeRide Platform
+	CreateChildProfile(ctx context.Context, parentID uuid.UUID, req CreateChildProfileRequest) (*models.ChildProfile, error)
+	ListChildProfiles(ctx context.Context, parentID uuid.UUID) ([]models.ChildProfile, error)
+	GetChildProfile(ctx context.Context, parentID, childID uuid.UUID) (*models.ChildProfile, error)
+	DeleteChildProfile(ctx context.Context, parentID, childID uuid.UUID) error
+	AddAuthorizedGuardian(ctx context.Context, parentID, childID uuid.UUID, req AddAuthorizedGuardianRequest) (*models.AuthorizedGuardian, error)
+	DeleteAuthorizedGuardian(ctx context.Context, parentID, guardianID uuid.UUID) error
+	CreateRecurringKidsRide(ctx context.Context, parentID uuid.UUID, req CreateRecurringKidsRideRequest) (*models.RecurringKidsRide, error)
+	ListRecurringKidsRides(ctx context.Context, parentID uuid.UUID) ([]models.RecurringKidsRide, error)
+	ToggleRecurringKidsRide(ctx context.Context, parentID, scheduleID uuid.UUID, active bool) error
+	RequestKidsRide(ctx context.Context, parentID uuid.UUID, req RequestKidsRideRequest) (*models.RideTrip, error)
+	DriverVerifyCodeWord(ctx context.Context, driverID, rideID uuid.UUID, codeWord, startOTP string) error
+	DriverUploadDropoffPhoto(ctx context.Context, driverID, rideID uuid.UUID, req DropoffPhotoRequest) (*models.RideTrip, error)
+	AdminListKidsRidesLive(ctx context.Context) ([]KidsRideLiveMonitorItem, error)
+	AdminCertifyDriver(ctx context.Context, adminID, driverID uuid.UUID, req DriverCareCertRequest) (*models.DriverCareCertification, error)
 }
 
 type logisticsService struct {

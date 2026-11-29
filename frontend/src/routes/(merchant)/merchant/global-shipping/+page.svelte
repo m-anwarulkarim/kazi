@@ -154,8 +154,8 @@
 			} else {
 				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ' : 'Update failed'));
 			}
-		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+		} catch (err: any) {
+			toast.error(err?.message || (isBn ? 'সার্ভার ত্রুটি' : 'Server error'));
 		} finally {
 			saving = false;
 		}
@@ -211,8 +211,8 @@
 			} else {
 				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ' : 'Update failed'));
 			}
-		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+		} catch (err: any) {
+			toast.error(err?.message || (isBn ? 'সার্ভার ত্রুটি' : 'Server error'));
 		} finally {
 			product._saving = false;
 			products = [...products];

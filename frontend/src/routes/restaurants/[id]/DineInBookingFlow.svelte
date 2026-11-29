@@ -59,6 +59,8 @@
 	let guestName = $state('');
 	let guestPhone = $state('');
 	let notes = $state('');
+	let specialRequests = $state('');
+	let billSplit = $state('single');
 	let submitting = $state(false);
 	let alternatives = $state<Slot[]>([]);
 	let booked = $state<Booked | null>(null);
@@ -206,6 +208,8 @@
 				guest_name: guestName.trim(),
 				guest_phone: guestPhone.trim(),
 				notes: notes.trim(),
+				special_requests: specialRequests.trim(),
+				bill_split_mode: billSplit,
 				seating_preference: pref,
 				area_id: areaId,
 				table_ids: choose && tableId ? [tableId] : []
@@ -433,9 +437,33 @@
 			</div>
 		</div>
 		<div class="space-y-1">
-			<Label class="text-xs font-bold">{isBn ? 'বিশেষ অনুরোধ (ঐচ্ছিক)' : 'Special request (optional)'}</Label>
-			<Input bind:value={notes} maxlength={300} placeholder={isBn ? 'জন্মদিন, শিশুর চেয়ার, অ্যালার্জি...' : 'Birthday, high chair, allergies...'} class="h-9 rounded-xl text-sm" />
+			<Label class="text-xs font-bold">{isBn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'}</Label>
+			<Input bind:value={notes} maxlength={300} placeholder={isBn ? 'রেস্টুরেন্টের জন্য মেসেজ...' : 'Message for the restaurant...'} class="h-9 rounded-xl text-sm" />
 		</div>
+		<div class="space-y-1">
+			<Label class="text-xs font-bold">{isBn ? 'বিশেষ অনুরোধ (ঐচ্ছিক)' : 'Special requests (optional)'}</Label>
+			<Input bind:value={specialRequests} maxlength={300} placeholder={isBn ? 'জন্মদিন কেক, শিশুর চেয়ার, অ্যালার্জি...' : 'Birthday cake, high chair, allergies...'} class="h-9 rounded-xl text-sm" />
+		</div>
+		{#if party > 1}
+			<div class="space-y-1.5">
+				<Label class="text-xs font-bold">{isBn ? 'বিল কিভাবে ভাগ হবে?' : 'How to split the bill?'}</Label>
+				<div class="flex flex-wrap gap-1.5">
+					{#each [
+						{ val: 'single', en: 'One bill', bn: 'একটাই বিল' },
+						{ val: 'equal', en: 'Split equally', bn: 'সমান ভাগ' },
+						{ val: 'per_item', en: 'Per item', bn: 'আইটেম অনুযায়ী' }
+					] as opt (opt.val)}
+						<button
+							type="button"
+							onclick={() => (billSplit = opt.val)}
+							class="rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors {billSplit === opt.val
+								? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
+								: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+						>{isBn ? opt.bn : opt.en}</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
 
 		{#if alreadyBooked}
 			<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-sm text-amber-800 dark:text-amber-300">

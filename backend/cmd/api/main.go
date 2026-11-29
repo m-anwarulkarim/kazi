@@ -410,6 +410,7 @@ func main() {
 		platformHandler.RegisterServiceRoutes(api, authMiddleware)
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
+		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 
@@ -461,6 +462,7 @@ func main() {
 			platformHandler.RegisterAdminRoutes(r, authMiddleware)
 			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
 			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
+			logisticsHandler.RegisterKidsRideAdminRoutes(r, authMiddleware)
 
 			r.Route("/rider-incentives", func(sub chi.Router) {
 				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
@@ -570,7 +572,7 @@ func main() {
 			p.Use(authMiddleware)
 			platformHandler.RegisterPhase2DriverRoutes(p)
 		})
-		platformHandler.RegisterPhase3DineInAndReturnRoutes(api, authMiddleware)
+		platformHandler.RegisterPhase3DineInAndReturnRoutes(api, authMiddleware, optionalAuthMiddleware)
 		platformHandler.RegisterPhase4SubscriptionRoutes(api, authMiddleware, optionalAuthMiddleware)
 		platformHandler.RegisterPhase5ReelsLiveRoutes(api, authMiddleware, optionalAuthMiddleware)
 		platformHandler.RegisterPhase5CreatorsAndWetMarketRoutes(api, authMiddleware, optionalAuthMiddleware)

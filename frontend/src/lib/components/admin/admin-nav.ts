@@ -8,6 +8,7 @@ import {
 	Store,
 	Users,
 	ShieldAlert,
+	ShieldCheck,
 	Sliders,
 	Settings,
 	Activity,
@@ -143,6 +144,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/courier-hub',
 			icon: Truck,
 			badge: t('hub'),
+			badgeType: 'hub'
+		},
+		{
+			title: isBn ? 'কিডস সেফরাইড™ কন্ট্রোল' : 'Kids SafeRide™ Control',
+			href: '/admin/kids-rides',
+			icon: ShieldCheck,
+			badge: 'SAFE',
 			badgeType: 'hub'
 		},
 
