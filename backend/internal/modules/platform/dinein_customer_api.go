@@ -386,7 +386,7 @@ func (h *Handler) DineInJoinGroupOrder(w http.ResponseWriter, r *http.Request) {
 	var info GroupOrderInfo
 	err := h.db.WithContext(r.Context()).Raw(`
 		SELECT go2.id, go2.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
-		       COALESCE(u.name, '') AS host_name, go2.status,
+		       COALESCE(u.full_name, '') AS host_name, go2.status,
 		       go2.deadline::TEXT AS deadline,
 		       tr.reservation_time::TEXT AS reservation_time, tr.party_size
 		FROM dinein_group_orders go2
@@ -422,7 +422,7 @@ func (h *Handler) DineInJoinGroupOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	var members []Member
 	h.db.WithContext(r.Context()).Raw(`
-		SELECT gm.id, COALESCE(u.name, gm.guest_name, 'Guest') AS user_name, gm.items, gm.subtotal, gm.joined_at
+		SELECT gm.id, COALESCE(u.full_name, gm.guest_name, 'Guest') AS user_name, gm.items, gm.subtotal, gm.joined_at
 		FROM dinein_group_members gm
 		LEFT JOIN users u ON u.id = gm.user_id
 		WHERE gm.group_order_id = ?

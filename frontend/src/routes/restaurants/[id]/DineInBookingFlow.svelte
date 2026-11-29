@@ -79,10 +79,11 @@
 	const loginHref = $derived(`/auth/login?redirect=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
 	let choose = $state(false);
+	let multiTable = $state(false);
 	let floorAreas = $state<FloorArea[]>([]);
 	let freeIds = $state<string[]>([]);
 	let floorIdx = $state(0);
-	let tableId = $state<string | null>(null);
+	let tableIds = $state<string[]>([]);
 	let floorLoading = $state(false);
 	let showFullscreenFloor = $state(false);
 
@@ -94,9 +95,10 @@
 		if (d) date = d;
 		const tm = sp.get('time');
 		if (tm) slot = tm;
-		const tbl = sp.get('tableId');
-		if (tbl) {
-			tableId = tbl;
+		const tbls = sp.get('tableIds') || sp.get('tableId');
+		if (tbls) {
+			tableIds = tbls.split(',').filter(Boolean);
+			if (tableIds.length > 1) multiTable = true;
 			choose = true;
 		}
 		if (auth.user) {
@@ -139,7 +141,7 @@
 	const floorMapHref = $derived.by(() => {
 		const p = new URLSearchParams({ date, party: String(party) });
 		if (slot) p.set('time', slot);
-		if (tableId) p.set('tableId', tableId);
+		if (tableIds.length) p.set('tableIds', tableIds.join(','));
 		return `/restaurants/${merchantId}/floor-map?${p.toString()}`;
 	});
 
@@ -176,7 +178,7 @@
 			if (res.success && res.data) {
 				floorAreas = res.data.areas || [];
 				freeIds = res.data.available_table_ids || [];
-				if (tableId && !freeIds.includes(tableId)) tableId = null;
+				tableIds = tableIds.filter((id) => freeIds.includes(id));
 				const firstFree = floorAreas.findIndex((a) => a.tables.some((t) => freeIds.includes(t.id)));
 				floorIdx = Math.max(0, firstFree);
 			}
@@ -208,7 +210,7 @@
 		if (!s.available) return;
 		slot = s.time;
 		alternatives = [];
-		tableId = null;
+		tableIds = [];
 	}
 
 	function fmtSlot(iso: string): string {
@@ -248,7 +250,7 @@
 				bill_split_mode: billSplit,
 				seating_preference: pref,
 				area_id: areaId,
-				table_ids: choose && tableId ? [tableId] : []
+				table_ids: choose ? tableIds : []
 			});
 			if (res.success && res.data) {
 				booked = res.data;
@@ -542,6 +544,10 @@
 				</div>
 
 				{#if choose}
+					<label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-600 dark:text-slate-300">
+						<input type="checkbox" bind:checked={multiTable} onchange={() => (tableIds = multiTable ? tableIds : tableIds.slice(0, 1))} class="w-3.5 h-3.5 accent-indigo-500 rounded-sm cursor-pointer" />
+						{isBn ? 'বড় পার্টি? একাধিক টেবিল একসাথে বুক করুন' : 'Big party? Combine multiple tables'}
+					</label>
 					{#if floorLoading && floorAreas.length === 0}
 						<div class="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse flex items-center justify-center">
 							<Loader2 class="w-6 h-6 animate-spin text-[#00B860]" />
@@ -551,10 +557,11 @@
 							<CustomerFloorExplorer
 								areas={floorAreas}
 								{freeIds}
-								selectedTableId={tableId}
+								selectedTableIds={tableIds}
+								multiSelect={multiTable}
 								{isBn}
 								standaloneHref={floorMapHref}
-								onselect={(id) => (tableId = id)}
+								onselect={(ids) => (tableIds = ids)}
 							/>
 						</div>
 					{/if}
@@ -569,13 +576,14 @@
 					<CustomerFloorExplorer
 						areas={floorAreas}
 						{freeIds}
-						selectedTableId={tableId}
+						selectedTableIds={tableIds}
+						multiSelect={multiTable}
 						{isBn}
 						standaloneHref={floorMapHref}
 						showClose={true}
-						onselect={(id) => (tableId = id)}
-						onconfirm={(id) => {
-							tableId = id;
+						onselect={(ids) => (tableIds = ids)}
+						onconfirm={(ids) => {
+							tableIds = ids;
 							showFullscreenFloor = false;
 						}}
 						onclose={() => (showFullscreenFloor = false)}

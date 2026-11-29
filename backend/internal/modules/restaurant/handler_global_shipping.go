@@ -31,7 +31,7 @@ type GlobalProductItem struct {
 	GlobalPrice      *int64     `json:"global_price,omitempty"`
 	GlobalCurrency   *string    `json:"global_currency,omitempty"`
 	Currency         string     `json:"currency"`
-	ImageURLs        []string   `json:"image_urls,omitempty"`
+	ImageURLs        models.StringArr `json:"image_urls,omitempty"`
 	ShippingCategory *string    `json:"shipping_category,omitempty"`
 	ShelfLifeDays    *int       `json:"shelf_life_days,omitempty"`
 	ShippingWeight   *int       `json:"shipping_weight_gram,omitempty"`

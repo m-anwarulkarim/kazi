@@ -21,25 +21,32 @@
 	let merchant = $state<any>(null);
 	let floorAreas = $state<FloorArea[]>([]);
 	let freeIds = $state<string[]>([]);
-	let selectedTableId = $state<string | null>(null);
+	let selectedTableIds = $state<string[]>([]);
+	let multiTable = $state(false);
 
 	let party = $state(2);
 	let date = $state(localISO(new Date()));
 	let slot = $state('');
 	let slots = $state<{ time: string; label: string; available: boolean }[]>([]);
+	let hasFloorPlan = $state(true);
+	let bookingEnabled = $state(true);
 
 	async function loadFloor() {
 		loading = true;
 		try {
-			const mRes = await api.get<any>(`/merchants/${merchantId}`);
+			const mRes = await api.get<any>(`/restaurants/${merchantId}`);
 			if (mRes.success && mRes.data) {
 				merchant = mRes.data;
 			}
 
-			const availRes = await api.get<{ slots: { time: string; label: string; available: boolean }[] }>(
-				`/dine-in/merchants/${merchantId}/availability?date=${date}&party=${party}`
-			);
+			const availRes = await api.get<{
+				slots: { time: string; label: string; available: boolean }[];
+				has_floor_plan: boolean;
+				enabled: boolean;
+			}>(`/dine-in/merchants/${merchantId}/availability?date=${date}&party=${party}`);
 			slots = availRes.success ? (availRes.data?.slots || []).filter((s) => s.available) : [];
+			hasFloorPlan = availRes.success ? (availRes.data?.has_floor_plan ?? true) : true;
+			bookingEnabled = availRes.success ? (availRes.data?.enabled ?? true) : true;
 			if (!slot || !slots.some((s) => s.time === slot)) {
 				slot = slots[0]?.time || '';
 			}
@@ -54,9 +61,7 @@
 			if (fRes.success && fRes.data) {
 				floorAreas = fRes.data.areas || [];
 				freeIds = fRes.data.available_table_ids || [];
-				if (selectedTableId && !freeIds.includes(selectedTableId)) {
-					selectedTableId = null;
-				}
+				selectedTableIds = selectedTableIds.filter((id) => freeIds.includes(id));
 			}
 		} catch {
 			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
@@ -74,9 +79,7 @@
 			if (fRes.success && fRes.data) {
 				floorAreas = fRes.data.areas || [];
 				freeIds = fRes.data.available_table_ids || [];
-				if (selectedTableId && !freeIds.includes(selectedTableId)) {
-					selectedTableId = null;
-				}
+				selectedTableIds = selectedTableIds.filter((id) => freeIds.includes(id));
 			}
 		} catch {
 			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
@@ -93,20 +96,23 @@
 		if (d) date = d;
 		const tm = sp.get('time');
 		if (tm) slot = tm;
-		const tbl = sp.get('tableId');
-		if (tbl) selectedTableId = tbl;
+		const tbls = sp.get('tableIds') || sp.get('tableId');
+		if (tbls) {
+			selectedTableIds = tbls.split(',').filter(Boolean);
+			if (selectedTableIds.length > 1) multiTable = true;
+		}
 		if (merchantId) loadFloor();
 	});
 
-	function handleTableConfirmed(tableId: string | null) {
+	function handleTableConfirmed(tableIds: string[]) {
 		const params = new URLSearchParams({
 			dinein: '1',
 			date,
 			party: String(party)
 		});
 		if (slot) params.set('time', slot);
-		if (tableId) {
-			params.set('tableId', tableId);
+		if (tableIds.length) {
+			params.set('tableIds', tableIds.join(','));
 			toast.success(isBn ? 'টেবিল নির্বাচন সম্পন্ন হয়েছে! বুকিং ফর্মে ফিরে যাওয়া হচ্ছে...' : 'Table selected! Returning to reservation...');
 		}
 		goto(`/restaurants/${merchantId}?${params.toString()}`);
@@ -179,6 +185,10 @@
 					</select>
 				</label>
 			{/if}
+			<label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+				<input type="checkbox" bind:checked={multiTable} class="w-3.5 h-3.5 accent-indigo-500 rounded-sm cursor-pointer" />
+				{isBn ? 'একাধিক টেবিল' : 'Multiple tables'}
+			</label>
 			<Button
 				variant="outline"
 				size="sm"
@@ -198,23 +208,39 @@
 				<p class="text-xs font-bold text-slate-500">{isBn ? 'ফ্লোর ম্যাপ তৈরি হচ্ছে...' : 'Loading architectural floor plan...'}</p>
 			</div>
 		{:else if floorAreas.length === 0}
-			<div class="h-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-6 text-center">
+			<div class="h-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-6 text-center gap-3">
 				<p class="text-sm font-bold text-slate-600 dark:text-slate-300">
-					{isBn ? 'এই রেস্টুরেন্টের এখনো কোনো ডিজিটাল ফ্লোর প্ল্যান প্রকাশ করা হয়নি।' : 'No digital floor plan published for this restaurant yet.'}
+					{#if !bookingEnabled}
+						{isBn ? 'এই রেস্টুরেন্ট এখন অনলাইনে টেবিল বুকিং নিচ্ছে না।' : 'This restaurant is not taking online table bookings right now.'}
+					{:else if !hasFloorPlan}
+						{isBn ? 'এই রেস্টুরেন্টের এখনো কোনো ডিজিটাল ফ্লোর প্ল্যান প্রকাশ করা হয়নি।' : 'No digital floor plan published for this restaurant yet.'}
+					{:else}
+						{isBn ? `এই দিনে ${party} জনের জন্য আর কোনো সময় খালি নেই — অন্য দিন বেছে দেখুন।` : `No available time today for ${party} guests — try another date.`}
+					{/if}
 				</p>
-				<Button class="mt-4 rounded-xl bg-[#00EB79] text-[#04110D] font-black" onclick={() => goto(`/restaurants/${merchantId}`)}>
+				{#if bookingEnabled && hasFloorPlan}
+					<Button
+						class="rounded-xl bg-[#00EB79] text-[#04110D] font-black"
+						onclick={() => { date = localISO(new Date(Date.now() + 86400000)); loadFloor(); }}
+					>
+						{isBn ? 'আগামীকাল দেখুন' : 'Try tomorrow'}
+					</Button>
+				{:else}
+				<Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-black" onclick={() => goto(`/restaurants/${merchantId}`)}>
 					{isBn ? 'রেস্টুরেন্টে ফিরে যান' : 'Back to Restaurant'}
 				</Button>
+				{/if}
 			</div>
 		{:else}
 			<CustomerFloorExplorer
 				areas={floorAreas}
 				{freeIds}
-				{selectedTableId}
+				{selectedTableIds}
+				multiSelect={multiTable}
 				{isBn}
 				restaurantName={merchant?.business_name}
 				subtitle={isBn ? 'সবুজ টেবিলগুলো খালি — আপনার টেবিলটি বেছে নিন' : 'Green tables are available — choose your preferred table'}
-				onselect={(id) => (selectedTableId = id)}
+				onselect={(ids) => (selectedTableIds = ids)}
 				onconfirm={handleTableConfirmed}
 			/>
 		{/if}

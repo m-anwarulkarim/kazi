@@ -151,6 +151,71 @@ func TestCoversStarting(t *testing.T) {
 	}
 }
 
+func TestAssignExactJoinsUnrelatedFreeTables(t *testing.T) {
+	r := req(8)
+	r.OnlyTableIDs = []string{"T2", "T3"} // two ordinary 2-4 tops, never linked as a Combination
+	a, ok := AssignExact(tables(), nil, r)
+	if !ok {
+		t.Fatal("expected T2+T3 to combine for a party of 8")
+	}
+	if len(a.TableIDs) != 2 || a.TableIDs[0] != "T2" || a.TableIDs[1] != "T3" || a.Capacity != 8 {
+		t.Fatalf("unexpected assignment %+v", a)
+	}
+}
+
+func TestAssignExactRejectsCrossArea(t *testing.T) {
+	r := req(6)
+	r.OnlyTableIDs = []string{"T2", "P1"} // "in" + "out"
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("tables from different areas must not be joined")
+	}
+}
+
+func TestAssignExactRejectsNonReservable(t *testing.T) {
+	r := req(5)
+	r.OnlyTableIDs = []string{"T2", "X1"}
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("a non-reservable table must not be joined")
+	}
+}
+
+func TestAssignExactRejectsOversizedParty(t *testing.T) {
+	r := req(9) // T2(4) + T3(4) = 8 max, 9 guests don't fit
+	r.OnlyTableIDs = []string{"T2", "T3"}
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("party larger than combined capacity must be rejected")
+	}
+}
+
+func TestAssignExactRejectsTooFewGuestsForTableCount(t *testing.T) {
+	r := req(1) // 1 guest holding 2 tables makes no sense
+	r.OnlyTableIDs = []string{"T2", "T3"}
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("a party smaller than the table count must be rejected")
+	}
+}
+
+func TestAssignExactRejectsBusyTable(t *testing.T) {
+	bookings := []Booking{{TableIDs: []string{"T3"}, Start: t0, End: t0.Add(90 * time.Minute), PartySize: 3}}
+	r := req(8)
+	r.OnlyTableIDs = []string{"T2", "T3"}
+	if _, ok := AssignExact(tables(), bookings, r); ok {
+		t.Fatal("a busy table in the selection must be rejected")
+	}
+}
+
+func TestAssignExactRequiresAtLeastTwoDistinctTables(t *testing.T) {
+	r := req(2)
+	r.OnlyTableIDs = []string{"T2"}
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("a single table id should not be handled by AssignExact")
+	}
+	r.OnlyTableIDs = []string{"T2", "T2"} // duplicate collapses to one table
+	if _, ok := AssignExact(tables(), nil, r); ok {
+		t.Fatal("a duplicated table id should not count as two tables")
+	}
+}
+
 func TestAutoArrange(t *testing.T) {
 	sizes := []Size{{2, 2}, {2, 2}, {2, 2}, {3, 2}, {2, 2}}
 	pos, rows := AutoArrange(sizes, 12)

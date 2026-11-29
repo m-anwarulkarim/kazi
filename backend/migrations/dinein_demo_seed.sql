@@ -130,3 +130,133 @@ BEGIN
 
     RAISE NOTICE 'Demo dine-in data ready for merchant %', m;
 END $$;
+
+-- ============================================================================
+-- Part 2 — demo data for the features built on top of the floor plan above:
+-- pre-orders, group orders, QR in-restaurant ordering (with rounds at every
+-- status so the lock/unlock UI has something to show), a staff PIN, and a
+-- reviewed-and-replied-to visit. Safe to re-run (fixed ids, ON CONFLICT DO
+-- NOTHING). Run this after Part 1 has created the floor plan and the two
+-- reservations above.
+-- ============================================================================
+
+DO $$
+DECLARE
+    m           uuid;
+    res_lunch   uuid := 'f3000000-0000-4000-8000-000000000001'; -- confirmed lunch booking (Part 1)
+    res_dinner  uuid := 'f3000000-0000-4000-8000-000000000002'; -- pending dinner booking (Part 1)
+    res_seated  uuid := 'f3000000-0000-4000-8000-000000000003'; -- NEW: a table seated right now, QR-ordering
+    res_past    uuid := 'f3000000-0000-4000-8000-000000000004'; -- NEW: a finished visit with a review
+    qr_tbl      uuid;
+    qr_sess     uuid := 'f4000000-0000-4000-8000-000000000001';
+    group_ord   uuid := 'f5000000-0000-4000-8000-000000000001';
+    new_preorder_id uuid := 'f6000000-0000-4000-8000-000000000001';
+    review_id   uuid := 'f7000000-0000-4000-8000-000000000001';
+BEGIN
+    SELECT id INTO m FROM merchants
+    WHERE business_name ILIKE 'haq plus%' AND deleted_at IS NULL
+    ORDER BY created_at LIMIT 1;
+    IF m IS NULL THEN
+        RAISE NOTICE 'Merchant "Haq Plus" not found — nothing seeded (part 2)';
+        RETURN;
+    END IF;
+
+    -- turn on the features this demo shows off
+    UPDATE merchant_booking_settings
+       SET qr_ordering_enabled = true, allow_preorder = true, allow_group_order = true
+     WHERE merchant_id = m;
+
+    -- a waiter PIN, so "unlock a served round" can actually be tried
+    INSERT INTO dinein_staff_pins (merchant_id, staff_name, pin_code, is_active)
+    VALUES (m, 'Karim (Waiter)', '1234', true)
+    ON CONFLICT (merchant_id, pin_code) DO NOTHING;
+
+    -- ── pre-order on the confirmed lunch booking ──
+    INSERT INTO dinein_preorders (id, reservation_id, merchant_id, user_id, items, subtotal, status)
+    SELECT new_preorder_id, res_lunch, m, tr.user_id,
+           '[{"product_id":null,"name":"Kacchi Biriyani","name_bn":"কাচ্চি বিরিয়ানি","qty":2,"unit_price":450},
+             {"product_id":null,"name":"Borhani","name_bn":"বোরহানি","qty":2,"unit_price":60}]'::jsonb,
+           1020, 'confirmed'
+      FROM table_reservations tr WHERE tr.id = res_lunch
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE table_reservations SET preorder_id = new_preorder_id WHERE id = res_lunch AND preorder_id IS NULL;
+
+    -- ── group order on the pending dinner booking (birthday party of 6) ──
+    INSERT INTO dinein_group_orders (id, reservation_id, merchant_id, host_user_id, share_code, status, deadline)
+    SELECT group_ord, res_dinner, m, tr.user_id, 'DEMO6789', 'open', tr.reservation_time - interval '30 minutes'
+      FROM table_reservations tr WHERE tr.id = res_dinner
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE table_reservations SET group_order_id = group_ord WHERE id = res_dinner AND group_order_id IS NULL;
+
+    INSERT INTO dinein_group_members (id, group_order_id, user_id, guest_name, items, subtotal)
+    SELECT 'f5000000-0000-4000-8000-000000000002'::uuid, group_ord, tr.user_id, NULL,
+           '[{"name":"Beef Tehari","name_bn":"বীফ তেহারি","qty":1,"unit_price":350}]'::jsonb, 350
+      FROM table_reservations tr WHERE tr.id = res_dinner
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO dinein_group_members (id, group_order_id, user_id, guest_name, items, subtotal)
+    VALUES ('f5000000-0000-4000-8000-000000000003'::uuid, group_ord, NULL, 'Tanvir (guest)',
+            '[{"name":"Chicken Roast","name_bn":"চিকেন রোস্ট","qty":1,"unit_price":320}]'::jsonb, 320)
+    ON CONFLICT (id) DO NOTHING;
+
+    -- ── a party seated right now, mid-way through QR ordering ──
+    SELECT id INTO qr_tbl FROM dining_tables
+     WHERE merchant_id = m AND is_active AND max_capacity >= 2 AND max_capacity <= 4
+       AND id NOT IN (SELECT unnest(table_ids) FROM table_reservations WHERE merchant_id = m AND id IN (res_lunch, res_dinner))
+     ORDER BY code LIMIT 1;
+
+    IF qr_tbl IS NOT NULL THEN
+        INSERT INTO table_reservations (id, merchant_id, user_id, guest_name, guest_phone, party_size,
+            reservation_time, booking_type, notes, status, qr_token, table_ids, table_code, duration_min)
+        SELECT res_seated, m, 'd1d1d1d1-0000-4000-8000-000000000201', 'Rahim Uddin', '+8801900000201', 3,
+               now() - interval '20 minutes', 'dine_in', NULL, 'seated', 'RES-DEMO0003',
+               ARRAY[qr_tbl], dt.code, 90
+          FROM dining_tables dt WHERE dt.id = qr_tbl
+        ON CONFLICT (id) DO NOTHING;
+
+        UPDATE dining_tables
+           SET live_status = 'ordered', live_since = now() - interval '20 minutes',
+               live_party_size = 3, live_reservation_id = res_seated
+         WHERE id = qr_tbl;
+
+        INSERT INTO dinein_qr_sessions (id, merchant_id, table_id, reservation_id, user_id, session_token, status, started_at)
+        VALUES (qr_sess, m, qr_tbl, res_seated, 'd1d1d1d1-0000-4000-8000-000000000201', 'DEMOQRSESSION01', 'active', now() - interval '20 minutes')
+        ON CONFLICT (id) DO NOTHING;
+
+        -- round 1: drinks, already served
+        INSERT INTO dinein_qr_rounds (id, session_id, round_number, items, subtotal, status, locked_by, locked_at, created_at)
+        VALUES ('f4000000-0000-4000-8000-000000000002'::uuid, qr_sess, 1,
+                '[{"name":"Mojito","name_bn":"মোহিতো","qty":2,"unit_price":180},{"name":"Nachos","name_bn":"নাচোস","qty":1,"unit_price":220}]'::jsonb,
+                580, 'served', NULL, NULL, now() - interval '18 minutes')
+        ON CONFLICT (id) DO NOTHING;
+
+        -- round 2: starters, kitchen is on it
+        INSERT INTO dinein_qr_rounds (id, session_id, round_number, items, subtotal, status, created_at)
+        VALUES ('f4000000-0000-4000-8000-000000000003'::uuid, qr_sess, 2,
+                '[{"name":"Chicken Pakora","name_bn":"চিকেন পাকোড়া","qty":1,"unit_price":280}]'::jsonb,
+                280, 'preparing', now() - interval '6 minutes')
+        ON CONFLICT (id) DO NOTHING;
+
+        -- round 3: a round staff already locked (demonstrates the waiter-PIN unlock flow)
+        INSERT INTO dinein_qr_rounds (id, session_id, round_number, items, subtotal, status, locked_by, locked_at, created_at)
+        VALUES ('f4000000-0000-4000-8000-000000000004'::uuid, qr_sess, 3,
+                '[{"name":"Mango Juice","name_bn":"আম জুস","qty":3,"unit_price":120}]'::jsonb,
+                360, 'locked', 'Karim (Waiter)', now() - interval '2 minutes', now() - interval '3 minutes')
+        ON CONFLICT (id) DO NOTHING;
+    END IF;
+
+    -- ── a finished visit with a review the merchant has replied to ──
+    INSERT INTO table_reservations (id, merchant_id, user_id, guest_name, guest_phone, party_size,
+        reservation_time, booking_type, notes, status, qr_token, table_ids, table_code, duration_min, review_requested)
+    VALUES (res_past, m, 'd1d1d1d1-0000-4000-8000-000000000202', 'Nusrat Jahan', '+8801900000202', 2,
+            now() - interval '3 days', 'dine_in', NULL, 'completed', 'RES-DEMO0004', '{}'::uuid[], NULL, 60, true)
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO dinein_reviews (id, reservation_id, merchant_id, user_id, overall_rating, food_rating,
+        service_rating, ambience_rating, comment, merchant_reply, replied_at)
+    VALUES (review_id, res_past, m, 'd1d1d1d1-0000-4000-8000-000000000202', 5, 5, 4, 5,
+            'Biriyani ছিল অসাধারণ! সার্ভিসও দ্রুত ছিল।',
+            'ধন্যবাদ Nusrat! আবার আসবেন।', now() - interval '2 days')
+    ON CONFLICT (id) DO NOTHING;
+
+    RAISE NOTICE 'Demo pre-order/group-order/QR-session/review data ready for merchant %', m;
+END $$;

@@ -33,7 +33,7 @@
 
 	interface CategoryMeta {
 		title: string;
-		titleEn: string;
+		titleBn: string;
 		subtitle: string;
 		keywords: string[];
 		bannerImage: string;
@@ -152,11 +152,30 @@
 	let sortBy = $state<'serial' | 'price_asc' | 'price_desc' | 'rating'>('serial');
 	let filterFoodType = $state<'ALL' | 'HALAL' | 'VEG'>('ALL');
 
+	// Below this many local (30–45 min delivery) dishes, we backfill the page
+	// with globally-shippable packaged/frozen products (3–5 day delivery) so the
+	// category never looks empty. They are rendered in a clearly separate,
+	// dashed-border section — never mixed into the local grid — because the
+	// delivery-time promise is completely different.
+	const LOCAL_SCARCITY_THRESHOLD = 8;
+	interface GlobalFallbackProduct {
+		id: string;
+		name: string;
+		merchantName: string;
+		merchantSlug: string;
+		imageUrl: string;
+		price: number;
+		shippingCategory: string;
+		estimatedDays: number | null;
+	}
+	let globalFallback = $state<GlobalFallbackProduct[]>([]);
+	let globalLoading = $state(false);
+
 	let slug = $derived(page.params.slug || 'biryani');
 	let meta = $derived(
 		categoryDirectory[slug] || {
 			title: slug.charAt(0).toUpperCase() + slug.slice(1),
-			titleEn: `${slug} Collection`,
+			titleBn: `${slug} কালেকশন`,
 			subtitle: 'এই ক্যাটাগরির সেরা Food ও রেস্তোরাঁসমূহ',
 			keywords: [slug.toLowerCase()],
 			bannerImage: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200&auto=format&fit=crop&q=80',
@@ -230,10 +249,43 @@
 			}
 
 			allDishes = dishes;
+			if (dishes.length < LOCAL_SCARCITY_THRESHOLD) {
+				loadGlobalFallback();
+			}
 		} catch {
 			toast.error(t('p4_toast_d294fbe8'));
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadGlobalFallback() {
+		globalLoading = true;
+		try {
+			const q = meta.keywords[0] || slug;
+			const country = userLocation.countryCode || 'BD';
+			const res = await api.get<any[]>(
+				`/restaurants/global-products?q=${encodeURIComponent(q)}&customer_country=${country}&limit=12`
+			);
+			if (res.success && res.data) {
+				globalFallback = res.data.map((p) => ({
+					id: p.id,
+					name: p.name_bn || p.name,
+					merchantName: p.merchant_name,
+					merchantSlug: p.merchant_slug,
+					imageUrl: (p.image_urls && p.image_urls[0]) || PLACEHOLDER_IMG,
+					price: Math.round((p.global_price ?? p.price ?? 0) / 100),
+					shippingCategory: p.shipping_category || 'ambient',
+					// shelf_life_days is how long the product keeps, not how long shipping
+					// takes — only estimated_days (set when a destination country is known)
+					// means delivery time, so we never substitute shelf life for it.
+					estimatedDays: p.estimated_days ?? null
+				}));
+			}
+		} catch {
+			// non-blocking — the local grid (or empty state) still works without this
+		} finally {
+			globalLoading = false;
 		}
 	}
 
@@ -338,7 +390,7 @@
 						{meta.title}
 					</h1>
 					<Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[11px] font-bold">
-						{meta.titleEn}
+						{meta.titleBn}
 					</Badge>
 				</div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
@@ -629,6 +681,52 @@
 			>
 				সকল ফিল্টার ক্লিয়ার করুন
 			</Button>
+		</div>
+	{/if}
+
+	<!-- Global Shipping fallback: only when this category is thin locally.
+	     Always a visually separate, dashed-border section — never mixed into
+	     the grid above — because delivery time here is days, not minutes. -->
+	{#if globalLoading}
+		<div class="py-6 text-center">
+			<div class="w-6 h-6 border-2 border-sky-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+		</div>
+	{:else if globalFallback.length > 0}
+		<div class="space-y-3 pt-2">
+			<div class="flex items-center gap-2 flex-wrap">
+				<span class="text-sm font-black text-slate-800 dark:text-white">🚢 এখানেও পাওয়া যায় — শিপিং ৩–৫ দিন</span>
+				<Badge class="bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 text-[10px] font-bold">
+					Global Shipping
+				</Badge>
+			</div>
+			<p class="text-[11px] text-slate-500 dark:text-slate-400">
+				কাছাকাছি {meta.title}-এর দোকান কম পাওয়া গেছে, তাই প্যাকেটজাত/ফ্রোজেন বিকল্পও দেখানো হলো — এগুলো দিনের মধ্যে শিপ হয়, মিনিটে ডেলিভারি হয় না।
+			</p>
+			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+				{#each globalFallback as item (item.id)}
+					<a
+						href="/restaurants/{item.merchantSlug}"
+						class="rounded-2xl border-2 border-dashed border-sky-200 dark:border-sky-900 bg-sky-50/40 dark:bg-sky-950/10 hover:border-sky-400 transition-colors overflow-hidden flex flex-col"
+					>
+						<div class="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
+							<img src={item.imageUrl} alt={item.name} class="w-full h-full object-cover" />
+							<div class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-950/80 text-sky-300 text-[9px] font-black uppercase tracking-wide border border-sky-400/30">
+								{item.shippingCategory}
+							</div>
+						</div>
+						<div class="p-3 space-y-1.5 flex-1 flex flex-col">
+							<h4 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug">{item.name}</h4>
+							<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{item.merchantName}</p>
+							<div class="mt-auto flex items-center justify-between pt-1">
+								<span class="text-sm font-black text-slate-900 dark:text-white">৳{toBengaliNum(item.price)}</span>
+								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+									🚢 {item.estimatedDays ? `${toBengaliNum(item.estimatedDays)} দিন` : 'শিপিং'}
+								</span>
+							</div>
+						</div>
+					</a>
+				{/each}
+			</div>
 		</div>
 	{/if}
 </div>

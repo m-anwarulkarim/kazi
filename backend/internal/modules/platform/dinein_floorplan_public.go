@@ -385,10 +385,20 @@ func (h *Handler) fpReserve(ctx context.Context, mid uuid.UUID, in fpReserveInpu
 				return ferr
 			}
 		}
-		a, ok := tablebooking.BestAssignment(tables, combos, bookings, tablebooking.Request{
+		req := tablebooking.Request{
 			PartySize: in.PartySize, Start: in.Time, Duration: dur, Buffer: time.Duration(s.BufferMin) * time.Minute,
 			AreaID: in.AreaID, Preference: in.Preference, ReservableAreas: reservable, OnlyTableIDs: only,
-		})
+		}
+		var a tablebooking.Assignment
+		var ok bool
+		if len(only) >= 2 {
+			// Customer multi-selected specific free tables on the floor map
+			// themselves — honor that exact set rather than requiring a
+			// merchant-predefined Combination to happen to match it.
+			a, ok = tablebooking.AssignExact(tables, bookings, req)
+		} else {
+			a, ok = tablebooking.BestAssignment(tables, combos, bookings, req)
+		}
 		if !ok {
 			ferr = h.fpNoTable(s, layout, bookings, in, dur, "no_table")
 			return ferr

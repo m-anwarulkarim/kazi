@@ -3,6 +3,11 @@
   Works smoothly on 360px phones (fit-to-screen + touch zoom/pan) and large desktops,
   showing architectural walls, partitions, landmarks, live free tables, and a rich
   selection detail card.
+
+  Selection is always an array (selectedTableIds). With multiSelect=false (default)
+  a tap replaces the selection — ordinary one-table booking. With multiSelect=true
+  a tap toggles that table in/out of the selection, so a large party can combine
+  several tables (e.g. 4+4+4+4+4 for a 20-guest group) into one reservation.
 -->
 <script lang="ts">
 	import FloorPlan from './FloorPlan.svelte';
@@ -18,13 +23,15 @@
 		Armchair,
 		Compass,
 		Sparkles,
-		ExternalLink
+		ExternalLink,
+		Layers
 	} from 'lucide-svelte';
 
 	let {
 		areas = [],
 		freeIds = [],
-		selectedTableId = null,
+		selectedTableIds = [],
+		multiSelect = false,
 		isBn = false,
 		restaurantName = '',
 		subtitle = '',
@@ -36,14 +43,15 @@
 	}: {
 		areas: FloorArea[];
 		freeIds: string[];
-		selectedTableId?: string | null;
+		selectedTableIds?: string[];
+		multiSelect?: boolean;
 		isBn?: boolean;
 		restaurantName?: string;
 		subtitle?: string;
 		standaloneHref?: string;
 		showClose?: boolean;
-		onselect?: (tableId: string | null) => void;
-		onconfirm?: (tableId: string | null) => void;
+		onselect?: (tableIds: string[]) => void;
+		onconfirm?: (tableIds: string[]) => void;
 		onclose?: () => void;
 	} = $props();
 
@@ -51,12 +59,13 @@
 	let zoom = $state(1);
 
 	const freeSet = $derived(new Set(freeIds));
+	const allTables = $derived(areas.flatMap((a) => a.tables));
 
-	// Automatically focus the area containing the selected table or first available table
+	// Automatically focus the area containing the first selected table
 	$effect(() => {
 		if (areas.length === 0) return;
-		if (selectedTableId) {
-			const idx = areas.findIndex((a) => a.tables.some((t) => t.id === selectedTableId));
+		if (selectedTableIds.length > 0) {
+			const idx = areas.findIndex((a) => a.tables.some((t) => selectedTableIds.includes(t.id)));
 			if (idx >= 0) {
 				areaIdx = idx;
 				return;
@@ -66,9 +75,11 @@
 	});
 
 	const currentArea = $derived(areas[areaIdx]);
-	const selectedTable = $derived<FloorTable | null>(
-		selectedTableId ? areas.flatMap((a) => a.tables).find((t) => t.id === selectedTableId) ?? null : null
+	const selectedTables = $derived<FloorTable[]>(
+		selectedTableIds.map((id) => allTables.find((t) => t.id === id)).filter((t): t is FloorTable => !!t)
 	);
+	const totalCapacity = $derived(selectedTables.reduce((sum, t) => sum + t.max_capacity, 0));
+	const totalMinCapacity = $derived(selectedTables.reduce((sum, t) => sum + t.min_capacity, 0));
 
 	function areaFreeCount(a: FloorArea): number {
 		return a.tables.filter((t) => freeSet.has(t.id)).length;
@@ -88,6 +99,21 @@
 
 	function bnNum(v: number | string): string {
 		return isBn ? String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(v);
+	}
+
+	function handleTableClick(t: FloorTable) {
+		if (multiSelect) {
+			const next = selectedTableIds.includes(t.id)
+				? selectedTableIds.filter((id) => id !== t.id)
+				: [...selectedTableIds, t.id];
+			onselect?.(next);
+		} else {
+			onselect?.(selectedTableIds.includes(t.id) ? [] : [t.id]);
+		}
+	}
+
+	function removeTable(id: string) {
+		onselect?.(selectedTableIds.filter((tid) => tid !== id));
 	}
 </script>
 
@@ -155,6 +181,13 @@
 			</div>
 		{/if}
 
+		{#if multiSelect}
+			<div class="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-300">
+				<Layers class="w-3.5 h-3.5" />
+				{isBn ? 'একাধিক টেবিল বাছা যাবে — বড় পার্টির জন্য যতগুলো দরকার ট্যাপ করুন' : 'Multi-select on — tap as many tables as your party needs'}
+			</div>
+		{/if}
+
 		<!-- Legend -->
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
 			<span class="inline-flex items-center gap-1.5">
@@ -186,8 +219,8 @@
 				{zoom}
 				fitWidth={true}
 				available={freeIds}
-				selected={selectedTableId ? [{ kind: 'table', id: selectedTableId } as Selection] : []}
-				ontableclick={(t) => onselect?.(selectedTableId === t.id ? null : t.id)}
+				selected={selectedTableIds.map((id) => ({ kind: 'table', id }) as Selection)}
+				ontableclick={handleTableClick}
 				maxHeight="100%"
 			/>
 
@@ -224,59 +257,62 @@
 			</div>
 		{:else}
 			<div class="text-center py-12 text-sm text-slate-500">
-				{isBn ? 'ফ্লোর প্ল্যান পাওয়া যায়নি' : 'No floor plan available'}
+				{isBn ? 'ফ্লোর প্ল্যান পাওয়া যায়নি' : 'No floor plan available'}
 			</div>
 		{/if}
 	</div>
 
 	<!-- Bottom Interactive Selection Sheet -->
 	<div class="border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 sm:p-4">
-		{#if selectedTable}
+		{#if selectedTables.length > 0}
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-				<div class="flex items-start gap-3">
-					<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/20 border border-[#00EB79] flex items-center justify-center shrink-0">
-						<Armchair class="w-5 h-5 text-[#047857] dark:text-[#00EB79]" />
+				<div class="flex-1 min-w-0">
+					<div class="flex flex-wrap items-center gap-1.5">
+						{#each selectedTables as t (t.id)}
+							<span class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79]/15 border border-[#00EB79]/40 px-2 py-1 text-xs font-bold text-[#047857] dark:text-[#00EB79]">
+								<Armchair class="w-3 h-3" />
+								{t.code}
+								{#if multiSelect}
+									<button type="button" onclick={() => removeTable(t.id)} class="cursor-pointer hover:text-red-600" aria-label={isBn ? 'সরান' : 'Remove'}>
+										<X class="w-3 h-3" />
+									</button>
+								{/if}
+							</span>
+						{/each}
 					</div>
-					<div>
-						<div class="flex flex-wrap items-center gap-2">
-							<span class="font-black text-base text-slate-900 dark:text-white">
-								{isBn ? `টেবিল ${selectedTable.code}` : `Table ${selectedTable.code}`}
-							</span>
-							<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-								<Users class="w-3 h-3" />
-								{selectedTable.min_capacity === selectedTable.max_capacity
-									? `${bnNum(selectedTable.max_capacity)} ${isBn ? 'জন' : 'guests'}`
-									: `${bnNum(selectedTable.min_capacity)}–${bnNum(selectedTable.max_capacity)} ${isBn ? 'জন' : 'guests'}`}
-							</span>
-							<span class="text-xs font-semibold text-slate-500">{shapeLabel(selectedTable.shape)}</span>
-						</div>
-						{#if selectedTable.features?.length}
-							<div class="flex flex-wrap gap-1 mt-1.5">
-								{#each selectedTable.features as f (f)}
-									<span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 text-[10px] font-bold">
-										<Sparkles class="w-2.5 h-2.5" />{featureLabel(f, isBn)}
-									</span>
-								{/each}
-							</div>
-						{/if}
+					<div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-semibold text-slate-500">
+						<span class="inline-flex items-center gap-1">
+							<Users class="w-3 h-3" />
+							{selectedTables.length > 1
+								? isBn
+									? `মোট আসন ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} জন (${bnNum(selectedTables.length)}টা টেবিল)`
+									: `Seats ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} total (${bnNum(selectedTables.length)} tables)`
+								: `${shapeLabel(selectedTables[0].shape)} · ${bnNum(selectedTables[0].min_capacity)}–${bnNum(selectedTables[0].max_capacity)} ${isBn ? 'জন' : 'guests'}`}
+						</span>
 					</div>
 				</div>
-				<div class="flex items-center gap-2">
+				<div class="flex items-center gap-2 shrink-0">
 					<Button
 						type="button"
 						variant="outline"
-						onclick={() => onselect?.(null)}
+						onclick={() => onselect?.([])}
 						class="rounded-xl text-xs font-bold cursor-pointer"
 					>
 						{isBn ? 'বাতিল' : 'Clear'}
 					</Button>
 					<Button
 						type="button"
-						onclick={() => onconfirm?.(selectedTable.id)}
+						onclick={() => onconfirm?.(selectedTableIds)}
 						class="flex-1 sm:flex-none rounded-xl bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-extrabold text-xs sm:text-sm gap-1.5 cursor-pointer px-5"
 					>
 						<CheckCircle2 class="w-4 h-4" />
-						{isBn ? `টেবিল ${selectedTable.code} নিশ্চিত করুন` : `Confirm Table ${selectedTable.code}`}
+						{selectedTables.length > 1
+							? isBn
+								? `${bnNum(selectedTables.length)}টা টেবিল নিশ্চিত করুন`
+								: `Confirm ${selectedTables.length} Tables`
+							: isBn
+								? `টেবিল ${selectedTables[0].code} নিশ্চিত করুন`
+								: `Confirm Table ${selectedTables[0].code}`}
 					</Button>
 				</div>
 			</div>
@@ -284,12 +320,16 @@
 			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
 				<span class="flex items-center gap-1.5 font-medium">
 					<Maximize2 class="w-4 h-4 text-[#00B860] shrink-0" />
-					{isBn
-						? 'ম্যাপের যেকোনো সবুজ টেবিলে ট্যাপ করে বিস্তারিত দেখুন ও নির্বাচন করুন। দরকার হলে জুম করুন।'
-						: 'Tap any green table on the map to inspect its spot and select it. Pinch or use + to zoom.'}
+					{multiSelect
+						? isBn
+							? 'একাধিক সবুজ টেবিলে ট্যাপ করে একসাথে বাছুন — বড় দল হলে কাজে লাগবে।'
+							: 'Tap several green tables to combine them — handy for a big group.'
+						: isBn
+							? 'ম্যাপের যেকোনো সবুজ টেবিলে ট্যাপ করে বিস্তারিত দেখুন ও নির্বাচন করুন। দরকার হলে জুম করুন।'
+							: 'Tap any green table on the map to inspect its spot and select it. Pinch or use + to zoom.'}
 				</span>
 				{#if onconfirm}
-					<Button type="button" variant="outline" size="sm" onclick={() => onconfirm?.(null)} class="rounded-xl text-xs font-bold cursor-pointer">
+					<Button type="button" variant="outline" size="sm" onclick={() => onconfirm?.([])} class="rounded-xl text-xs font-bold cursor-pointer">
 						{isBn ? 'রেস্টুরেন্ট ঠিক করুক' : 'Let restaurant pick best table'}
 					</Button>
 				{/if}

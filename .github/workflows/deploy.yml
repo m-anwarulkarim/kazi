@@ -27,14 +27,14 @@ jobs:
       - name: Build & push backend
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./backend
           file: docker/Dockerfile.backend
           push: true
           tags: ${{ env.BACKEND_IMAGE }}:latest,${{ env.BACKEND_IMAGE }}:${{ github.sha }}
       - name: Build & push frontend
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./frontend
           file: docker/Dockerfile.frontend
           push: true
           tags: ${{ env.FRONTEND_IMAGE }}:latest,${{ env.FRONTEND_IMAGE }}:${{ github.sha }}

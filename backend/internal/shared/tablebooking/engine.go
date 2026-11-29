@@ -207,6 +207,60 @@ func BestAssignment(tables []Table, combos []Combination, bookings []Booking, re
 	return cands[0], true
 }
 
+// AssignExact books exactly the tables a customer selected themselves on the
+// floor map — not a merchant-predefined Combination. A big party can tap, say,
+// two unrelated free 4-tops and sit them as one group even though the merchant
+// never wired those two tables together in the floor-plan editor. Every table
+// in req.OnlyTableIDs must be free, reservable, and in the same area; their
+// combined capacity must fit the party. ok is false when any of that fails.
+func AssignExact(tables []Table, bookings []Booking, req Request) (Assignment, bool) {
+	if req.PartySize < 1 || len(req.OnlyTableIDs) < 2 {
+		return Assignment{}, false
+	}
+	end := req.Start.Add(req.Duration)
+	busy := BusyTables(bookings, req.Start, end, req.Buffer)
+
+	byID := make(map[string]Table, len(tables))
+	for _, t := range tables {
+		byID[t.ID] = t
+	}
+
+	// A table id can appear at most once — a duplicate would double-count capacity.
+	seen := make(map[string]bool, len(req.OnlyTableIDs))
+	ids := make([]string, 0, len(req.OnlyTableIDs))
+	for _, id := range req.OnlyTableIDs {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) < 2 {
+		return Assignment{}, false
+	}
+
+	total, area := 0, ""
+	for i, id := range ids {
+		t, found := byID[id]
+		if !found || !t.Reservable || busy[id] || !areaAllowed(t, req) {
+			return Assignment{}, false
+		}
+		if i == 0 {
+			area = t.AreaID
+		} else if t.AreaID != area { // never join tables across areas
+			return Assignment{}, false
+		}
+		total += t.MaxCap
+	}
+	// Sanity floor: a party smaller than the table count has no reason to hold
+	// this many tables (stops accidental or abusive over-booking).
+	if req.PartySize > total || req.PartySize < len(ids) {
+		return Assignment{}, false
+	}
+
+	sort.Strings(ids)
+	return Assignment{TableIDs: ids, Capacity: total, Score: score(total, req.PartySize, false, false, len(ids))}, true
+}
+
 // FreeTableIDs lists tables that could seat req on their own (used to colour a
 // customer-facing "pick your table" map).
 func FreeTableIDs(tables []Table, bookings []Booking, req Request) []string {
