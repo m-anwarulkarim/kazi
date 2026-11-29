@@ -16,7 +16,9 @@ import {
 	Headphones,
 	Megaphone,
 	Video,
-	Globe
+	Globe,
+	LayoutGrid,
+	MonitorPlay
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
@@ -96,6 +98,21 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			icon: UtensilsCrossed,
 			badge: 'QR',
 			badgeType: 'ai'
+		},
+		{
+			title: isBn ? 'লাইভ ফ্লোর' : 'Live Floor',
+			href: '/merchant/floor-live',
+			icon: MonitorPlay,
+			badge: isBn ? 'লাইভ' : 'LIVE',
+			badgeType: 'live',
+			isLive: true
+		},
+		{
+			title: isBn ? 'ফ্লোর প্ল্যান ও টেবিল' : 'Floor Plan & Tables',
+			href: '/merchant/floor-plan',
+			icon: LayoutGrid,
+			badge: 'NEW',
+			badgeType: 'default'
 		},
 		{
 			title: isBn ? 'রিটার্ন ও ইন্সপেকশন' : 'Returns & Refunds',

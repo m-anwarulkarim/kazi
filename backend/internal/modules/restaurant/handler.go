@@ -43,8 +43,6 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Get("/cuisines", h.GetMerchantCategories)
 	r.Get("/categories/{id}/merchants", h.GetMerchantsByCategory)
 	r.Get("/global-products", h.GetGlobalProducts)
-	r.Get("/{idOrSlug}", h.GetRestaurant)
-	r.Get("/{id}/menu", h.GetMenu)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
@@ -61,6 +59,9 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 		protected.Delete("/{id}/products/{productId}", h.DeleteProduct)
 		protected.Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
 	})
+
+	r.Get("/{idOrSlug}", h.GetRestaurant)
+	r.Get("/{id}/menu", h.GetMenu)
 }
 
 // MyRestaurant is the GET /restaurants/my payload: the full merchant row (status, is_featured,

@@ -118,7 +118,7 @@
 										</div>
 										<p class="text-[11px] text-slate-500 mt-0.5">{fmtDate(res.reservation_time)}</p>
 									</div>
-									<Badge class="uppercase text-[10px] font-bold">{res.status}</Badge>
+									<Badge class="uppercase text-[10px] font-bold">{String(res.status).replace('_', ' ')}</Badge>
 								</div>
 								<div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
 									<span class="font-mono font-bold text-indigo-600 flex items-center gap-1">

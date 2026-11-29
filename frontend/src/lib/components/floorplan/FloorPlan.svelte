@@ -1,0 +1,425 @@
+<!--
+  One floor-plan renderer for three jobs:
+    mode="edit"  merchant drags tables/objects on a snapping grid (mouse + touch)
+    mode="live"  host sees each table's service state; reservations can be dropped on tables
+    mode="pick"  guest taps a free table
+  Coordinates are grid cells; the SVG viewBox scales to any screen (phone → kitchen TV).
+-->
+<script lang="ts">
+	import {
+		CELL,
+		OBJECT_META,
+		STATUS_META,
+		footprint,
+		minutesSince,
+		tableFits,
+		type FloorArea,
+		type FloorObject,
+		type FloorTable,
+		type ItemKind,
+		type Selection
+	} from './types';
+
+	type Mode = 'edit' | 'live' | 'pick' | 'preview';
+
+	let {
+		area,
+		mode = 'edit',
+		selected = [],
+		available = null,
+		highlight = null,
+		zoom = 1,
+		now = Date.now(),
+		isBn = false,
+		timeZone = undefined,
+		maxHeight = '70vh',
+		onselect,
+		onmove,
+		ontableclick,
+		ondropreservation
+	}: {
+		area: FloorArea;
+		mode?: Mode;
+		selected?: Selection[];
+		/** pick mode: tables that can be chosen */
+		available?: string[] | null;
+		/** ids drawn with an accent ring (e.g. a combination, a reservation's tables) */
+		highlight?: string[] | null;
+		zoom?: number;
+		now?: number;
+		isBn?: boolean;
+		/** IANA zone used to print reservation times (the restaurant's, not the device's) */
+		timeZone?: string;
+		maxHeight?: string;
+		onselect?: (sel: Selection | null, additive: boolean) => void;
+		onmove?: (sel: Selection, x: number, y: number) => void;
+		ontableclick?: (table: FloorTable) => void;
+		ondropreservation?: (tableId: string, reservationId: string) => void;
+	} = $props();
+
+	let svgEl = $state<SVGSVGElement | null>(null);
+	let drag = $state<{
+		kind: ItemKind;
+		id: string;
+		offX: number;
+		offY: number;
+		x: number;
+		y: number;
+		valid: boolean;
+		moved: boolean;
+	} | null>(null);
+	let dropTarget = $state<string | null>(null);
+
+	const W = $derived(area.grid_cols * CELL);
+	const H = $derived(area.grid_rows * CELL);
+	const selectedIds = $derived(new Set(selected.map((s) => s.id)));
+	const availableSet = $derived(available ? new Set(available) : null);
+	const highlightSet = $derived(highlight ? new Set(highlight) : null);
+
+	function toCell(e: PointerEvent): { x: number; y: number } {
+		if (!svgEl) return { x: 0, y: 0 };
+		const m = svgEl.getScreenCTM();
+		if (!m) return { x: 0, y: 0 };
+		const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+		return { x: pt.x / CELL, y: pt.y / CELL };
+	}
+
+	function itemOf(kind: ItemKind, id: string): FloorTable | FloorObject | undefined {
+		return kind === 'table' ? area.tables.find((t) => t.id === id) : area.objects.find((o) => o.id === id);
+	}
+
+	function pos(kind: ItemKind, it: { id: string; x: number; y: number }) {
+		return drag && drag.kind === kind && drag.id === it.id ? { x: drag.x, y: drag.y } : { x: it.x, y: it.y };
+	}
+
+	function onItemDown(e: PointerEvent, kind: ItemKind, it: FloorTable | FloorObject) {
+		if (mode !== 'edit' || e.button > 0) return;
+		e.stopPropagation();
+		e.preventDefault();
+		onselect?.({ kind, id: it.id }, e.shiftKey || e.metaKey || e.ctrlKey);
+		const c = toCell(e);
+		drag = { kind, id: it.id, offX: c.x - it.x, offY: c.y - it.y, x: it.x, y: it.y, valid: true, moved: false };
+		svgEl?.setPointerCapture(e.pointerId);
+	}
+
+	function onPointerMove(e: PointerEvent) {
+		if (!drag) return;
+		const it = itemOf(drag.kind, drag.id);
+		if (!it) return;
+		const fp = footprint({ ...it, x: 0, y: 0 });
+		const c = toCell(e);
+		const nx = Math.max(0, Math.min(area.grid_cols - fp.w, Math.round(c.x - drag.offX)));
+		const ny = Math.max(0, Math.min(area.grid_rows - fp.h, Math.round(c.y - drag.offY)));
+		if (nx !== drag.x || ny !== drag.y) {
+			drag.x = nx;
+			drag.y = ny;
+			drag.moved = true;
+			drag.valid = drag.kind === 'table' ? tableFits(area, { x: nx, y: ny, w: fp.w, h: fp.h }, drag.id) : true;
+		}
+	}
+
+	function onPointerUp() {
+		if (!drag) return;
+		if (drag.moved && drag.valid) onmove?.({ kind: drag.kind, id: drag.id }, drag.x, drag.y);
+		drag = null;
+	}
+
+	function onBackgroundDown(e: PointerEvent) {
+		if (mode === 'edit' && e.target === e.currentTarget) onselect?.(null, false);
+	}
+
+	function activate(t: FloorTable) {
+		if (mode === 'live') ontableclick?.(t);
+		if (mode === 'pick' && (!availableSet || availableSet.has(t.id))) ontableclick?.(t);
+	}
+
+	function keyActivate(e: KeyboardEvent, t: FloorTable) {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			activate(t);
+		}
+	}
+
+	// ── table look ──
+	function tableColors(t: FloorTable): { fill: string; stroke: string; text: string; dash: string; opacity: number } {
+		const sel = selectedIds.has(t.id);
+		const invalid = drag?.id === t.id && !drag.valid;
+		if (mode === 'live') {
+			const st = STATUS_META[t.display_status || t.live_status || 'free'];
+			return {
+				fill: st.fill,
+				stroke: dropTarget === t.id ? '#00EB79' : sel ? '#04110D' : st.stroke,
+				text: st.text,
+				dash: '',
+				opacity: t.is_active ? 1 : 0.35
+			};
+		}
+		if (mode === 'pick') {
+			const can = !availableSet || availableSet.has(t.id);
+			if (sel) return { fill: '#00EB79', stroke: '#047857', text: '#04110D', dash: '', opacity: 1 };
+			return can
+				? { fill: '#ecfdf5', stroke: '#10b981', text: '#065f46', dash: '', opacity: 1 }
+				: { fill: '#f1f5f9', stroke: '#cbd5e1', text: '#94a3b8', dash: '', opacity: 0.55 };
+		}
+		return {
+			fill: invalid ? '#fee2e2' : sel ? '#ecfdf5' : '#ffffff',
+			stroke: invalid ? '#dc2626' : sel ? '#00B860' : '#475569',
+			text: '#0f172a',
+			dash: t.is_reservable ? '' : '5 4',
+			opacity: t.is_active ? 1 : 0.4
+		};
+	}
+
+	function chairs(t: FloorTable, w: number, h: number): { cx: number; cy: number }[] {
+		const n = Math.max(1, Math.min(t.max_capacity, 20));
+		const out: { cx: number; cy: number }[] = [];
+		if (t.shape === 'bar' || t.shape === 'booth') return out;
+		if (t.shape === 'round') {
+			const rx = w / 2 - 6;
+			const ry = h / 2 - 6;
+			for (let i = 0; i < n; i++) {
+				const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+				out.push({ cx: Math.cos(a) * rx, cy: Math.sin(a) * ry });
+			}
+			return out;
+		}
+		const square = Math.abs(w - h) < 1 && n >= 3;
+		const counts = [0, 0, 0, 0]; // top, bottom, left, right
+		if (square) for (let i = 0; i < n; i++) counts[i % 4]++;
+		else {
+			counts[0] = Math.ceil(n / 2);
+			counts[1] = Math.floor(n / 2);
+		}
+		const along = (count: number, len: number) =>
+			Array.from({ length: count }, (_, i) => -len / 2 + (len / (count + 1)) * (i + 1));
+		for (const x of along(counts[0], w - 16)) out.push({ cx: x, cy: -h / 2 + 6 });
+		for (const x of along(counts[1], w - 16)) out.push({ cx: x, cy: h / 2 - 6 });
+		for (const y of along(counts[2], h - 16)) out.push({ cx: -w / 2 + 6, cy: y });
+		for (const y of along(counts[3], h - 16)) out.push({ cx: w / 2 - 6, cy: y });
+		return out;
+	}
+
+	function seatsLabel(t: FloorTable): string {
+		const n = (v: number) => (isBn ? String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(v));
+		return t.min_capacity === t.max_capacity ? n(t.max_capacity) : `${n(t.min_capacity)}–${n(t.max_capacity)}`;
+	}
+
+	function liveLine(t: FloorTable): string {
+		const st = t.display_status || t.live_status;
+		if (st === 'reserved' && t.next_reservation) {
+			let hm = '';
+			try {
+				hm = new Date(t.next_reservation.time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone });
+			} catch {
+				hm = new Date(t.next_reservation.time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+			}
+			return `${hm} · ${t.next_reservation.party_size}p`;
+		}
+		if (st && st !== 'free') {
+			const m = minutesSince(t.live_since, now);
+			const p = t.live_party_size ? `${t.live_party_size}p` : '';
+			return [p, m !== null ? `${m}m` : ''].filter(Boolean).join(' · ');
+		}
+		return seatsLabel(t);
+	}
+
+	const OBJECT_STYLE: Record<string, { fill: string; stroke: string; text: string }> = {
+		wall: { fill: '#334155', stroke: '#1e293b', text: '#f8fafc' },
+		window: { fill: '#e0f2fe', stroke: '#0ea5e9', text: '#0369a1' },
+		door: { fill: 'transparent', stroke: '#d97706', text: '#92400e' },
+		toilet: { fill: '#f0f9ff', stroke: '#38bdf8', text: '#0c4a6e' },
+		kitchen: { fill: '#fff1f2', stroke: '#f43f5e', text: '#9f1239' },
+		counter: { fill: '#fef3c7', stroke: '#b45309', text: '#78350f' },
+		cashier: { fill: '#fef9c3', stroke: '#ca8a04', text: '#713f12' },
+		bar: { fill: '#fde68a', stroke: '#92400e', text: '#78350f' },
+		pillar: { fill: '#64748b', stroke: '#334155', text: '#ffffff' },
+		plant: { fill: '#bbf7d0', stroke: '#16a34a', text: '#14532d' },
+		stairs: { fill: '#f1f5f9', stroke: '#475569', text: '#334155' },
+		label: { fill: 'transparent', stroke: 'transparent', text: '#475569' }
+	};
+
+	function objLabel(o: FloorObject): string {
+		if (o.label) return o.label;
+		const m = OBJECT_META[o.kind];
+		return m ? (isBn ? m.bn : m.en) : o.kind;
+	}
+</script>
+
+<div class="relative w-full overflow-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60" style="max-height:{maxHeight}">
+	<svg
+		bind:this={svgEl}
+		viewBox="-8 -8 {W + 16} {H + 16}"
+		class="block select-none"
+		style="width:{zoom * 100}%; min-width:{Math.min(W, 520) * zoom}px; {mode === 'edit' ? 'touch-action: pan-x pan-y;' : ''}"
+		role="application"
+		aria-label={isBn ? `${area.name_bn || area.name} ফ্লোর প্ল্যান` : `${area.name} floor plan`}
+		onpointermove={onPointerMove}
+		onpointerup={onPointerUp}
+		onpointercancel={onPointerUp}
+	>
+		<defs>
+			<pattern id="fp-dots-{area.id}" width={CELL} height={CELL} patternUnits="userSpaceOnUse">
+				<circle cx="0" cy="0" r="1.6" class="fill-slate-300 dark:fill-slate-700" />
+			</pattern>
+			<pattern id="fp-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+				<line x1="0" y1="0" x2="0" y2="8" stroke="#fda4af" stroke-width="3" />
+			</pattern>
+		</defs>
+
+		<!-- floor -->
+		<rect
+			x="0"
+			y="0"
+			width={W}
+			height={H}
+			rx="14"
+			class="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700"
+			stroke-width="2"
+			role="presentation"
+			onpointerdown={onBackgroundDown}
+		/>
+		{#if mode === 'edit'}
+			<rect x="0" y="0" width={W} height={H} fill="url(#fp-dots-{area.id})" pointer-events="none" />
+		{/if}
+
+		<!-- objects (under tables) -->
+		{#each area.objects as o (o.id)}
+			{@const p = pos('object', o)}
+			{@const fp = footprint({ ...o, ...p })}
+			{@const cx = (fp.x + fp.w / 2) * CELL}
+			{@const cy = (fp.y + fp.h / 2) * CELL}
+			{@const w = o.w * CELL}
+			{@const h = o.h * CELL}
+			{@const st = OBJECT_STYLE[o.kind] || OBJECT_STYLE.label}
+			{@const sel = selectedIds.has(o.id)}
+			<g
+				class={mode === 'edit' ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}
+				style={mode === 'edit' ? 'touch-action:none' : undefined}
+				onpointerdown={(e) => onItemDown(e, 'object', o)}
+				role="presentation"
+			>
+				<title>{objLabel(o)}</title>
+				<g transform="translate({cx} {cy}) rotate({o.rotation})">
+					{#if o.kind === 'plant'}
+						<circle r={Math.min(w, h) / 2 - 4} fill={st.fill} stroke={st.stroke} stroke-width="2" />
+						<circle r={Math.min(w, h) / 5} fill={st.stroke} opacity="0.5" />
+					{:else if o.kind === 'door'}
+						<rect x={-w / 2} y={-h / 2} width={w} height={h} fill="#fffbeb" stroke={st.stroke} stroke-width="1.5" stroke-dasharray="4 3" rx="3" />
+						<line x1={-w / 2 + 4} y1="0" x2={w / 2 - 4} y2="0" stroke={st.stroke} stroke-width="3" stroke-linecap="round" />
+					{:else if o.kind === 'stairs'}
+						<rect x={-w / 2} y={-h / 2} width={w} height={h} fill={st.fill} stroke={st.stroke} stroke-width="1.5" rx="3" />
+						{#each Array.from({ length: Math.max(3, o.h * 3) }) as _, i}
+							<line x1={-w / 2 + 3} x2={w / 2 - 3} y1={-h / 2 + ((i + 1) * h) / (Math.max(3, o.h * 3) + 1)} y2={-h / 2 + ((i + 1) * h) / (Math.max(3, o.h * 3) + 1)} stroke={st.stroke} stroke-width="1" />
+						{/each}
+					{:else if o.kind !== 'label'}
+						<rect
+							x={-w / 2 + 1}
+							y={-h / 2 + 1}
+							width={w - 2}
+							height={h - 2}
+							rx={o.kind === 'wall' || o.kind === 'window' ? 2 : 6}
+							fill={o.kind === 'kitchen' ? 'url(#fp-hatch)' : st.fill}
+							stroke={st.stroke}
+							stroke-width="1.5"
+						/>
+						{#if o.kind === 'window'}
+							<line x1={-w / 2 + 3} x2={w / 2 - 3} y1="0" y2="0" stroke={st.stroke} stroke-width="1" />
+						{/if}
+					{/if}
+				</g>
+				{#if sel}
+					<rect x={fp.x * CELL - 3} y={fp.y * CELL - 3} width={fp.w * CELL + 6} height={fp.h * CELL + 6} rx="7" fill="none" stroke="#00B860" stroke-width="2.5" stroke-dasharray="6 4" />
+				{/if}
+				{#if o.kind !== 'pillar' && o.kind !== 'plant' && (fp.w >= 2 || o.kind === 'label')}
+					<text
+						x={cx}
+						y={cy + 4}
+						text-anchor="middle"
+						font-size={o.kind === 'label' ? 15 : 11}
+						font-weight="700"
+						fill={o.kind === 'kitchen' ? '#9f1239' : st.text}
+						pointer-events="none">{objLabel(o)}</text
+					>
+				{/if}
+			</g>
+		{/each}
+
+		<!-- tables -->
+		{#each area.tables as t (t.id)}
+			{@const p = pos('table', t)}
+			{@const fp = footprint({ ...t, ...p })}
+			{@const cx = (fp.x + fp.w / 2) * CELL}
+			{@const cy = (fp.y + fp.h / 2) * CELL}
+			{@const w = t.w * CELL}
+			{@const h = t.h * CELL}
+			{@const c = tableColors(t)}
+			{@const sel = selectedIds.has(t.id)}
+			{@const clickable = mode === 'live' || (mode === 'pick' && (!availableSet || availableSet.has(t.id)))}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<g
+				class="{mode === 'edit' ? 'cursor-grab active:cursor-grabbing' : clickable ? 'cursor-pointer' : 'cursor-not-allowed'} outline-none"
+				opacity={c.opacity}
+				style={mode === 'edit' ? 'touch-action:none' : undefined}
+				role={clickable ? 'button' : 'presentation'}
+				tabindex={clickable ? 0 : undefined}
+				aria-label="{t.code}, {t.max_capacity} {isBn ? 'আসন' : 'seats'}"
+				onpointerdown={(e) => onItemDown(e, 'table', t)}
+				onclick={() => activate(t)}
+				onkeydown={(e) => keyActivate(e, t)}
+				ondragover={(e) => {
+					if (mode === 'live' && ondropreservation) {
+						e.preventDefault();
+						dropTarget = t.id;
+					}
+				}}
+				ondragleave={() => {
+					if (dropTarget === t.id) dropTarget = null;
+				}}
+				ondrop={(e) => {
+					e.preventDefault();
+					const rid = e.dataTransfer?.getData('text/reservation-id');
+					dropTarget = null;
+					if (rid) ondropreservation?.(t.id, rid);
+				}}
+			>
+				<title>{t.code} · {seatsLabel(t)} {isBn ? 'জন' : 'guests'}{t.features.length ? ' · ' + t.features.join(', ') : ''}</title>
+				{#if highlightSet?.has(t.id)}
+					<rect x={fp.x * CELL - 5} y={fp.y * CELL - 5} width={fp.w * CELL + 10} height={fp.h * CELL + 10} rx="12" fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="7 5" />
+				{/if}
+				{#if dropTarget === t.id}
+					<rect x={fp.x * CELL - 6} y={fp.y * CELL - 6} width={fp.w * CELL + 12} height={fp.h * CELL + 12} rx="14" fill="#00EB79" opacity="0.18" />
+				{/if}
+				<g transform="translate({cx} {cy}) rotate({t.rotation})">
+					{#each chairs(t, w, h) as ch}
+						<circle cx={ch.cx} cy={ch.cy} r="5.5" fill={c.fill} stroke={c.stroke} stroke-width="1.5" />
+					{/each}
+					{#if t.shape === 'round'}
+						<ellipse rx={w / 2 - 13} ry={h / 2 - 13} fill={c.fill} stroke={c.stroke} stroke-width={sel ? 3 : 2} stroke-dasharray={c.dash} />
+					{:else if t.shape === 'bar'}
+						<circle r={Math.min(w, h) / 2 - 6} fill={c.fill} stroke={c.stroke} stroke-width={sel ? 3 : 2} stroke-dasharray={c.dash} />
+						<circle r={Math.min(w, h) / 2 - 12} fill="none" stroke={c.stroke} stroke-width="1" opacity="0.5" />
+					{:else if t.shape === 'booth'}
+						<path
+							d="M {-w / 2 + 3} {h / 2 - 3} V {-h / 2 + 3} H {w / 2 - 3} V {h / 2 - 3} H {w / 2 - 12} V {-h / 2 + 12} H {-w / 2 + 12} V {h / 2 - 3} Z"
+							fill="#cbd5e1"
+							stroke={c.stroke}
+							stroke-width="1.5"
+							opacity="0.9"
+						/>
+						<rect x={-w / 2 + 16} y={-h / 2 + 16} width={w - 32} height={h - 20} rx="6" fill={c.fill} stroke={c.stroke} stroke-width={sel ? 3 : 2} stroke-dasharray={c.dash} />
+					{:else}
+						<rect x={-w / 2 + 13} y={-h / 2 + 13} width={w - 26} height={h - 26} rx="7" fill={c.fill} stroke={c.stroke} stroke-width={sel ? 3 : 2} stroke-dasharray={c.dash} />
+					{/if}
+				</g>
+				{#if t.shape === 'bar'}
+					<text x={cx} y={cy + 4} text-anchor="middle" font-size="9" font-weight="800" fill={c.text} pointer-events="none">{t.code}</text>
+				{:else}
+					<text x={cx} y={cy - 1} text-anchor="middle" font-size={fp.w >= 3 ? 14 : 12} font-weight="800" fill={c.text} pointer-events="none">{t.code}</text>
+					<text x={cx} y={cy + 13} text-anchor="middle" font-size="10" font-weight="600" fill={c.text} opacity="0.85" pointer-events="none">
+						{mode === 'live' ? liveLine(t) : seatsLabel(t)}
+					</text>
+				{/if}
+			</g>
+		{/each}
+	</svg>
+</div>

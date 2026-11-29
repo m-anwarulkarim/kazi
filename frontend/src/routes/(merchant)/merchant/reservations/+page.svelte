@@ -8,7 +8,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
-	import { UtensilsCrossed, QrCode, Car, Copy, RefreshCw, ExternalLink } from 'lucide-svelte';
+	import { UtensilsCrossed, QrCode, Car, Copy, RefreshCw, ExternalLink, LayoutGrid, MonitorPlay } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
@@ -71,10 +71,24 @@
 				{isBn ? 'অতিথিদের টেবিল বুকিং, কার্বসাইড আগমন এবং টেবিল QR মেনু লিংক পরিচালনা করুন' : 'Confirm guest bookings, assign tables, and share QR table ordering links'}
 			</p>
 		</div>
-		<Button variant="outline" size="sm" onclick={loadAll} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
-			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
-		</Button>
+		<div class="flex flex-wrap items-center gap-2">
+			<a href="/merchant/floor-live">
+				<Button size="sm" class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]">
+					<MonitorPlay class="w-3.5 h-3.5" />
+					{isBn ? 'লাইভ ফ্লোর' : 'Live floor'}
+				</Button>
+			</a>
+			<a href="/merchant/floor-plan">
+				<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+					<LayoutGrid class="w-3.5 h-3.5" />
+					{isBn ? 'ফ্লোর প্ল্যান' : 'Floor plan'}
+				</Button>
+			</a>
+			<Button variant="outline" size="sm" onclick={loadAll} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
+				{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			</Button>
+		</div>
 	</div>
 
 	<!-- QR Table Ordering Generator -->

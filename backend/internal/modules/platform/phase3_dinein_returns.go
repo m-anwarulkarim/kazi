@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -19,10 +20,15 @@ import (
 
 func (h *Handler) RegisterPhase3DineInAndReturnRoutes(api chi.Router, authMw func(http.Handler) http.Handler) {
 	api.Route("/dine-in", func(sub chi.Router) {
-		sub.Use(authMw)
-		sub.Get("/reservations", h.ListMyReservations)
-		sub.Post("/reservations", h.CreateReservation)
-		sub.Post("/reservations/{id}/cancel", h.CancelReservation)
+		// public: lets guests see free times / tables before signing in
+		sub.Get("/merchants/{id}/availability", h.DineInAvailability)
+		sub.Get("/merchants/{id}/floor", h.DineInPublicFloor)
+		sub.Group(func(a chi.Router) {
+			a.Use(authMw)
+			a.Get("/reservations", h.ListMyReservations)
+			a.Post("/reservations", h.CreateReservation)
+			a.Post("/reservations/{id}/cancel", h.CancelReservation)
+		})
 	})
 
 	api.Route("/returns", func(sub chi.Router) {
@@ -36,6 +42,7 @@ func (h *Handler) RegisterPhase3MerchantRoutes(p chi.Router) {
 	p.Get("/my/reservations", h.MerchantListReservations)
 	p.Put("/my/reservations/{id}/status", h.MerchantUpdateReservationStatus)
 	p.Get("/my/dine-in/tables", h.MerchantGetDineInTables)
+	h.RegisterFloorPlanMerchantRoutes(p)
 
 	p.Get("/my/returns", h.MerchantListReturns)
 	p.Put("/my/returns/{id}/inspect", h.MerchantInspectReturn)
@@ -101,6 +108,10 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		ReservationTime string `json:"reservation_time"`
 		VehicleInfo     string `json:"vehicle_info"`
 		Notes           string `json:"notes"`
+		// floor-plan booking (optional)
+		AreaID     string   `json:"area_id"`
+		Preference string   `json:"seating_preference"`
+		TableIDs   []string `json:"table_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -145,6 +156,23 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if bType == "dine_in" {
+		// Merchants with a floor plan get real table assignment + availability checks.
+		result, handled, ferr := h.fpReserve(r.Context(), mid, fpReserveInput{
+			UserID: uid, GuestName: guestName, GuestPhone: guestPhone, PartySize: req.PartySize, Time: resTime,
+			Notes: strings.TrimSpace(req.Notes), AreaID: strings.TrimSpace(req.AreaID),
+			Preference: strings.ToLower(strings.TrimSpace(req.Preference)), TableIDs: req.TableIDs,
+		})
+		if ferr != nil {
+			ferr.write(w)
+			return
+		}
+		if handled {
+			response.Success(w, http.StatusCreated, "Reservation submitted", result)
+			return
+		}
+	}
+
 	id := uuid.New()
 	qr := shortToken("RES")
 	if err := h.db.WithContext(r.Context()).Exec(`
@@ -182,14 +210,16 @@ func (h *Handler) CancelReservation(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) MerchantListReservations(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleAdmin) {
+	// cashiers run the front desk, so they see and update reservations like the live floor view
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleCashier, merchantFixRoleAdmin) {
 		return
 	}
 	status := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
 	sql := `
 		SELECT id, merchant_id, user_id, guest_name, COALESCE(guest_phone, '') AS guest_phone,
 		       party_size, reservation_time, table_code, booking_type, vehicle_info, notes,
-		       status, qr_token, created_at
+		       status, qr_token, created_at, array_to_string(table_ids, ',') AS table_ids_raw, duration_min,
+		       COALESCE(seating_preference, '') AS seating_preference, seated_at
 		FROM table_reservations WHERE merchant_id = ?`
 	args := []interface{}{acc.MerchantID}
 	if status != "" && status != "all" {
@@ -199,28 +229,36 @@ func (h *Handler) MerchantListReservations(w http.ResponseWriter, r *http.Reques
 	sql += ` ORDER BY CASE WHEN status = 'pending' THEN 0 WHEN status = 'confirmed' THEN 1 ELSE 2 END, reservation_time ASC LIMIT 100`
 
 	var rows []struct {
-		ID              uuid.UUID `json:"id"`
-		MerchantID      uuid.UUID `json:"merchant_id"`
-		UserID          uuid.UUID `json:"user_id"`
-		GuestName       string    `json:"guest_name"`
-		GuestPhone      string    `json:"guest_phone"`
-		PartySize       int       `json:"party_size"`
-		ReservationTime time.Time `json:"reservation_time"`
-		TableCode       *string   `json:"table_code"`
-		BookingType     string    `json:"booking_type"`
-		VehicleInfo     *string   `json:"vehicle_info"`
-		Notes           *string   `json:"notes"`
-		Status          string    `json:"status"`
-		QRToken         string    `json:"qr_token"`
-		CreatedAt       time.Time `json:"created_at"`
+		ID              uuid.UUID  `json:"id"`
+		MerchantID      uuid.UUID  `json:"merchant_id"`
+		UserID          uuid.UUID  `json:"user_id"`
+		GuestName       string     `json:"guest_name"`
+		GuestPhone      string     `json:"guest_phone"`
+		PartySize       int        `json:"party_size"`
+		ReservationTime time.Time  `json:"reservation_time"`
+		TableCode       *string    `json:"table_code"`
+		BookingType     string     `json:"booking_type"`
+		VehicleInfo     *string    `json:"vehicle_info"`
+		Notes           *string    `json:"notes"`
+		Status          string     `json:"status"`
+		QRToken         string     `json:"qr_token"`
+		CreatedAt       time.Time  `json:"created_at"`
+		TableIDsRaw     string     `json:"-" gorm:"column:table_ids_raw"`
+		TableIDs        []string   `json:"table_ids" gorm:"-"`
+		DurationMin     int        `json:"duration_min"`
+		Preference      string     `json:"seating_preference" gorm:"column:seating_preference"`
+		SeatedAt        *time.Time `json:"seated_at"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(sql, args...).Scan(&rows)
+	for i := range rows {
+		rows[i].TableIDs = fpSplit(rows[i].TableIDsRaw, ",")
+	}
 	response.Success(w, http.StatusOK, "Merchant reservations", rows)
 }
 
 func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http.Request) {
 	acc := h.merchantFixAccessFor(r, "")
-	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleAdmin) {
+	if !merchantFixGate(w, acc, merchantFixRoleOwner, merchantFixRoleManager, merchantFixRoleStaff, merchantFixRoleCashier, merchantFixRoleAdmin) {
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
@@ -231,6 +269,7 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 	var req struct {
 		Status    string `json:"status"`
 		TableCode string `json:"table_code"`
+		Force     bool   `json:"force"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -238,10 +277,17 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 	}
 	st := strings.ToLower(strings.TrimSpace(req.Status))
 	switch st {
-	case "confirmed", "seated", "completed", "cancelled":
+	case "confirmed", "seated", "completed", "cancelled", "no_show":
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid status")
 		return
+	}
+	if st == "seated" && !req.Force {
+		if busy := h.fpOccupiedBy(r.Context(), acc.MerchantID, id); busy != "" {
+			(&fpError{Status: http.StatusConflict, Code: "table_busy",
+				En: fmt.Sprintf("Table %s still has guests seated", busy), Bn: fmt.Sprintf("টেবিল %s-এ এখনো অতিথি বসে আছেন", busy)}).write(w)
+			return
+		}
 	}
 	res := h.db.WithContext(r.Context()).Exec(`
 		UPDATE table_reservations
@@ -253,6 +299,7 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 		response.Error(w, http.StatusNotFound, "Reservation not found")
 		return
 	}
+	h.fpSyncReservationStatus(r.Context(), acc.MerchantID, id, st)
 	response.Success(w, http.StatusOK, "Reservation updated", map[string]string{"status": st})
 }
 
@@ -267,8 +314,17 @@ func (h *Handler) MerchantGetDineInTables(w http.ResponseWriter, r *http.Request
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT id, COALESCE(business_name, 'Restaurant') AS business_name FROM merchants WHERE id = ?`, acc.MerchantID).Scan(&m)
 
+	var codes []string
+	_ = h.db.WithContext(r.Context()).Raw(`SELECT code FROM dining_tables WHERE merchant_id = ? AND is_active
+		ORDER BY length(code), code`, acc.MerchantID).Scan(&codes)
 	tables := make([]map[string]interface{}, 0, 8)
-	for i := 1; i <= 8; i++ {
+	for _, code := range codes {
+		tables = append(tables, map[string]interface{}{
+			"table_code": code,
+			"qr_path":    fmt.Sprintf("/restaurants/%s?table=%s&mode=dine_in", acc.MerchantID.String(), url.QueryEscape(code)),
+		})
+	}
+	for i := 1; len(codes) == 0 && i <= 8; i++ {
 		code := fmt.Sprintf("T-%02d", i)
 		tables = append(tables, map[string]interface{}{
 			"table_code": code,

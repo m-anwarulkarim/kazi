@@ -12,6 +12,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
 	import { UtensilsCrossed, Car, Truck, CalendarClock, QrCode } from 'lucide-svelte';
+	import DineInBookingFlow from './DineInBookingFlow.svelte';
 
 	let { merchantId, merchantName }: { merchantId: string; merchantName: string } = $props();
 
@@ -171,15 +172,14 @@
 </Card>
 
 <Dialog.Root open={reserveOpen} onOpenChange={(o) => (reserveOpen = o)}>
-	<Dialog.Content class="max-w-md rounded-3xl">
+	<Dialog.Content class="max-w-lg rounded-3xl max-h-[92vh] overflow-y-auto">
 		<Dialog.Header>
 			<Dialog.Title>{isBn ? `${merchantName} — টেবিল / কার্বসাইড রিজার্ভেশন` : `Reserve at ${merchantName}`}</Dialog.Title>
 			<Dialog.Description class="text-xs">
 				{isBn ? 'ডাইন-ইন টেবিল বা কার্বসাইড গাড়ি-পিকআপ স্লট কনফার্ম করুন' : 'Book a dine-in table or schedule a curbside car pickup slot'}
 			</Dialog.Description>
 		</Dialog.Header>
-		<form onsubmit={submitReservation} class="space-y-3.5 pt-2">
-			<div class="grid grid-cols-2 gap-2">
+		<div class="grid grid-cols-2 gap-2 pt-2">
 				<button
 					type="button"
 					onclick={() => (bookingType = 'dine_in')}
@@ -196,8 +196,14 @@
 					<Car class="w-4 h-4 mx-auto mb-1" />
 					{isBn ? 'কার্বসাইড পিকআপ' : 'Curbside Pickup'}
 				</button>
-			</div>
+		</div>
 
+		{#if bookingType === 'dine_in'}
+			{#key reserveOpen}
+				<DineInBookingFlow {merchantId} {isBn} onbooked={(b) => (lastQrToken = b.qr_token)} />
+			{/key}
+		{:else}
+		<form onsubmit={submitReservation} class="space-y-3.5">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1">
 					<Label class="text-xs font-bold">{isBn ? 'অতিথির নাম' : 'Guest Name'}</Label>
@@ -214,17 +220,10 @@
 					<Label class="text-xs font-bold">{isBn ? 'তারিখ ও সময়' : 'Date & Time'}</Label>
 					<Input type="datetime-local" bind:value={resDateTime} required class="h-9 rounded-xl text-xs" />
 				</div>
-				{#if bookingType === 'dine_in'}
-					<div class="space-y-1">
-						<Label class="text-xs font-bold">{isBn ? 'কতজন?' : 'Party Size'}</Label>
-						<Input type="number" min="1" max="30" bind:value={partySize} required class="h-9 rounded-xl text-xs" />
-					</div>
-				{:else}
-					<div class="space-y-1">
-						<Label class="text-xs font-bold">{isBn ? 'গাড়ির তথ্য *' : 'Vehicle Info *'}</Label>
-						<Input bind:value={vehicleInfo} required placeholder="Silver Axio DHK-15" class="h-9 rounded-xl text-xs" />
-					</div>
-				{/if}
+				<div class="space-y-1">
+					<Label class="text-xs font-bold">{isBn ? 'গাড়ির তথ্য *' : 'Vehicle Info *'}</Label>
+					<Input bind:value={vehicleInfo} required placeholder="Silver Axio DHK-15" class="h-9 rounded-xl text-xs" />
+				</div>
 			</div>
 
 			<div class="space-y-1">
@@ -241,5 +240,6 @@
 				</Button>
 			</Dialog.Footer>
 		</form>
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>
