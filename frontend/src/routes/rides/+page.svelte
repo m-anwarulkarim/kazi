@@ -513,7 +513,17 @@
 		label: string,
 		presetDrop?: RidePreset | null
 	) {
+		if (label.toLowerCase().includes('kids') || label.toLowerCase().includes('child') || label.toLowerCase().includes('school')) {
+			activeCategory = 'school';
+			scrollToElement('ride-booking-studio');
+			toast.info(isBn ? 'কিডস সেফরাইড™ বুকিং প্যানেল ওপেন হয়েছে' : 'Kids SafeRide™ booking studio opened');
+			return;
+		}
+
 		vehicleType = vType;
+		if (activeCategory === 'school') {
+			activeCategory = 'rides';
+		}
 		if (presetDrop && !activeRide) {
 			dropoff = [presetDrop.lat, presetDrop.lng];
 			dropoffAddress = presetDisplayAddress(presetDrop, isBn);
@@ -874,6 +884,14 @@
 	}
 
 	onMount(async () => {
+		if (typeof window !== 'undefined') {
+			const cat = new URLSearchParams(window.location.search).get('category');
+			if (cat === 'school' || cat === 'kids') {
+				activeCategory = 'school';
+				setTimeout(() => scrollToElement('ride-booking-studio'), 150);
+			}
+		}
+
 		if (auth.isLoggedIn) {
 			await Promise.all([syncActiveRide(true), loadHistory()]);
 			// Tracking now lives on its own page — don't render it inline here.
