@@ -1,5 +1,6 @@
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
+import { compressFormDataImage } from '$lib/utils/compress-image';
 
 const envApiUrl =
 	(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PUBLIC_API_URL) ||
@@ -228,6 +229,9 @@ class ApiClient {
 	}
 
 	async upload<T>(endpoint: string, formData: FormData, headers: Record<string, string> = {}): Promise<ApiResponse<T>> {
+		// Pre-compress images in the browser before uploading (saves bandwidth & time)
+		await compressFormDataImage(formData);
+
 		const url = this.buildUrl(endpoint);
 		const token = this.getToken();
 		const h: Record<string, string> = { ...headers };

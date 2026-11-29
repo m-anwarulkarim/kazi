@@ -39,7 +39,7 @@
 		received_amount?: number;
 		method: string;
 		reference: string;
-		status: 'pending' | 'confirmed' | 'rejected';
+		status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
 		admin_note?: string;
 		confirmed_at?: string;
 		created_at: string;
@@ -49,6 +49,7 @@
 		is_blocked?: boolean;
 		cash_limit?: number;
 		confirmed_by_name?: string;
+		source?: 'request' | 'gateway';
 	}
 
 	interface DepositSummary {
@@ -73,13 +74,14 @@
 	const isBn = $derived(i18n.isBangla);
 
 	// Filters
-	let status = $state<'pending' | 'confirmed' | 'rejected' | 'all'>('pending');
+	let status = $state<'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'all'>('pending');
 	let methodFilter = $state<string>('all');
 	let searchQuery = $state('');
 	let dateFilter = $state<'all' | 'today' | 'yesterday' | '7days' | 'month'>('all');
 
 	let items = $state<Deposit[]>([]);
 	let summary = $state<DepositSummary | null>(null);
+	let summaryError = $state<string | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let busyId = $state<string | null>(null);
@@ -136,13 +138,16 @@
 	}
 
 	async function loadSummary() {
+		summaryError = null;
 		try {
 			const res = await api.get<DepositSummary>('/admin/cash-deposits/summary');
 			if (res.success && res.data) {
 				summary = res.data;
+			} else {
+				summaryError = res.error || 'Could not load summary';
 			}
-		} catch {
-			// silent fallback
+		} catch (e: any) {
+			summaryError = e instanceof Error ? e.message : String(e);
 		}
 	}
 
@@ -397,6 +402,7 @@
 		if (m === 'nagad') return 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800';
 		if (m === 'rocket') return 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800';
 		if (m === 'bank') return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800';
+		if (m === 'sslcommerz') return 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800';
 		return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800';
 	}
 
@@ -407,6 +413,7 @@
 		if (m === 'rocket') return 'Rocket';
 		if (m === 'bank') return 'Bank Transfer';
 		if (m === 'agent_hub') return t('p4_office_hub_cash');
+		if (m === 'sslcommerz') return 'SSLCommerz';
 		return method.toUpperCase();
 	}
 
@@ -477,6 +484,17 @@
 		</div>
 	</div>
 
+	<!-- Summary Error Banner -->
+	{#if summaryError}
+		<div class="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+			<AlertCircle class="w-4 h-4 shrink-0" />
+			<span class="font-medium">{isBn ? 'সামারি লোড করা যায়নি' : 'Could not load summary'}: {summaryError}</span>
+			<button type="button" onclick={loadSummary} class="ml-auto text-rose-600 hover:text-rose-800 font-bold cursor-pointer">
+				<RefreshCw class="w-3.5 h-3.5" />
+			</button>
+		</div>
+	{/if}
+
 	<!-- Top Metric KPI Cards -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		<!-- 1. Pending Queue -->
@@ -494,11 +512,11 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-				{bdt(summary?.pending_amount || 0)}
+				{summaryError ? '—' : bdt(summary?.pending_amount || 0)}
 			</div>
 			<div class="text-xs text-amber-700 dark:text-amber-400 font-semibold mt-1 flex items-center gap-1">
 				<span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-				{t('p4_p0_requests_awaiting_approval', { p0: summary?.pending_count || 0 })}
+				{summaryError ? '—' : t('p4_p0_requests_awaiting_approval', { p0: summary?.pending_count || 0 })}
 			</div>
 		</button>
 
@@ -511,10 +529,10 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">
-				{bdt(summary?.today_confirmed_amount || 0)}
+				{summaryError ? '—' : bdt(summary?.today_confirmed_amount || 0)}
 			</div>
 			<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				{t('p4_p0_deposits_settled_today', { p0: summary?.today_confirmed_count || 0 })}
+				{summaryError ? '—' : t('p4_p0_deposits_settled_today', { p0: summary?.today_confirmed_count || 0 })}
 			</div>
 		</div>
 
@@ -527,7 +545,7 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-rose-600 dark:text-rose-400 tracking-tight">
-				{summary?.high_risk_riders_count || 0} {t('p4_riders')}
+				{summaryError ? '—' : `${summary?.high_risk_riders_count || 0} ${t('p4_riders')}`}
 			</div>
 			<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 				{t('p4_exceeded_80_limit_or_blocked_riders')}
@@ -543,7 +561,7 @@
 				</div>
 			</div>
 			<div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-				{bdt(summary?.total_collected_amount || 0)}
+				{summaryError ? '—' : bdt(summary?.total_collected_amount || 0)}
 			</div>
 			<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 				{t('p4_all_time_total_platform_deposits')}
@@ -585,6 +603,7 @@
 					{ key: 'pending', label: t('p4_pending'), count: summary?.pending_count },
 					{ key: 'confirmed', label: t('p4_confirmed') },
 					{ key: 'rejected', label: t('p4_rejected') },
+					{ key: 'cancelled', label: isBn ? 'বাতিল' : 'Cancelled' },
 					{ key: 'all', label: t('p4_all_records') }
 				] as tab}
 					<button
@@ -616,7 +635,8 @@
 					{ key: 'nagad', label: 'Nagad' },
 					{ key: 'rocket', label: 'Rocket' },
 					{ key: 'bank', label: 'Bank' },
-					{ key: 'agent_hub', label: t('p4_office_hub') }
+					{ key: 'agent_hub', label: t('p4_office_hub') },
+					{ key: 'sslcommerz', label: 'SSLCommerz' }
 				] as m}
 					<button
 						type="button"
@@ -726,14 +746,25 @@
 										? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
 										: d.status === 'rejected'
 											? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300'
-											: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}"
+											: d.status === 'cancelled'
+												? 'bg-slate-100 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+												: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}"
 								>
 									{d.status === 'confirmed'
 										? (t('p4_confirmed_2'))
 										: d.status === 'rejected'
 											? (t('p4_rejected_2'))
-											: (t('p4_pending_2'))}
+											: d.status === 'cancelled'
+												? (isBn ? 'বাতিল' : 'Cancelled')
+												: (t('p4_pending_2'))}
 								</span>
+
+								{#if d.source === 'gateway'}
+									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-700">
+										<Radio class="w-3 h-3" />
+										{isBn ? 'অ্যাপ পেমেন্ট' : 'App Payment'}
+									</span>
+								{/if}
 
 								<span class="text-[11px] text-slate-400 ml-auto sm:ml-0">
 									{new Date(d.created_at).toLocaleString(isBn ? 'bn-BD' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })}
@@ -819,6 +850,8 @@
 
 									{#if d.confirmed_by_name}
 										<span>{t('p4_confirmed_by')} <strong class="text-slate-700 dark:text-slate-300">{d.confirmed_by_name}</strong></span>
+									{:else if d.status === 'confirmed' && d.source === 'gateway'}
+										<span class="text-indigo-600 dark:text-indigo-400 font-semibold">{isBn ? 'অটো-কনফার্মড (অ্যাপ পেমেন্ট)' : 'Auto-confirmed (App Payment)'}</span>
 									{/if}
 
 									{#if d.admin_note}

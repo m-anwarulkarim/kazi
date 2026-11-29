@@ -2,28 +2,22 @@ package upload
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/imageproc"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/storage"
 )
 
-const maxUploadSize = 5 << 20 // 5 MB
-
-var allowedMIME = map[string]bool{
-	"image/jpeg": true,
-	"image/png":  true,
-	"image/webp": true,
-	"image/gif":  true,
-}
+const maxUploadSize = 15 << 20 // 15 MB — room for high-res phone photos; output is always a small WebP
 
 var allowedFolders = map[string]bool{
 	"avatars":       true,
@@ -39,6 +33,8 @@ var allowedFolders = map[string]bool{
 	"reviews":       true,
 	"support":       true,
 	"verticals":     true,
+	"ads":           true,
+	"gallery":       true,
 }
 
 type UploadHandler struct {
@@ -66,7 +62,7 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize+512)
 
 	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		response.Error(w, http.StatusBadRequest, "File too large (max 5MB)")
+		response.Error(w, http.StatusBadRequest, "ফাইল অনেক বড় (সর্বোচ্চ 15MB) / File too large (max 15MB)")
 		return
 	}
 
@@ -78,19 +74,7 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	if header.Size > maxUploadSize {
-		response.Error(w, http.StatusBadRequest, "File exceeds 5MB limit")
-		return
-	}
-
-	buf := make([]byte, 512)
-	n, _ := file.Read(buf)
-	detectedType := http.DetectContentType(buf[:n])
-	if !allowedMIME[detectedType] {
-		response.Error(w, http.StatusBadRequest, fmt.Sprintf("File type '%s' not allowed. Use JPEG, PNG, WebP, or GIF", detectedType))
-		return
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to process file")
+		response.Error(w, http.StatusBadRequest, "ফাইল 15MB-এর বেশি / File exceeds 15MB limit")
 		return
 	}
 
@@ -103,34 +87,43 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ext := filepath.Ext(header.Filename)
-	if ext == "" {
-		switch detectedType {
-		case "image/jpeg":
-			ext = ".jpg"
-		case "image/png":
-			ext = ".png"
-		case "image/webp":
-			ext = ".webp"
-		case "image/gif":
-			ext = ".gif"
-		}
-	}
-	diskName := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), uuid.New().String()[:8], strings.ToLower(ext))
-	objectPath := storage.ObjectPath(folder, diskName)
-
-	fileBytes, err := io.ReadAll(file)
+	raw, err := io.ReadAll(file)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to read file")
 		return
 	}
+
+	// ---------- convert to WebP ----------
+	preset := imageproc.PresetFor(folder)
+	result, convErr := imageproc.ToWebP(raw, preset)
+	if convErr != nil {
+		msg := convErr.Error()
+		code := http.StatusBadRequest
+		switch {
+		case errors.Is(convErr, imageproc.ErrNotImage):
+			msg = "এটি একটি সমর্থিত ইমেজ নয় — JPG, PNG, GIF বা WebP ব্যবহার করুন / Not a supported image — use JPG, PNG, GIF or WebP"
+		case errors.Is(convErr, imageproc.ErrHEIC):
+			msg = "HEIC/HEIF সমর্থিত নয় — JPG বা PNG আপলোড করুন / HEIC not supported — please upload JPG or PNG"
+		case errors.Is(convErr, imageproc.ErrTooLarge):
+			msg = "ইমেজের রেজোলিউশন অনেক বড় / Image resolution is too large"
+		case errors.Is(convErr, imageproc.ErrCorrupt):
+			msg = "ফাইলটি ক্ষতিগ্রস্ত বা অসম্পূর্ণ / The image file is damaged or incomplete"
+			code = http.StatusUnprocessableEntity
+		}
+		response.Error(w, code, msg)
+		return
+	}
+
+	// ---------- upload to S3 ----------
+	diskName := fmt.Sprintf("%d_%s.webp", time.Now().UnixNano(), uuid.New().String()[:8])
+	objectPath := storage.ObjectPath(folder, diskName)
 
 	if h.s3 == nil {
 		response.Error(w, http.StatusServiceUnavailable, "Storage service unavailable")
 		return
 	}
 
-	fileURL, err := h.s3.Upload(r.Context(), objectPath, bytes.NewReader(fileBytes), int64(len(fileBytes)), detectedType)
+	fileURL, err := h.s3.Upload(r.Context(), objectPath, bytes.NewReader(result.Data), int64(len(result.Data)), imageproc.ContentTypeOut)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to upload file")
 		return
@@ -140,8 +133,33 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		"url":           fileURL,
 		"filename":      diskName,
 		"original_name": header.Filename,
-		"size":          len(fileBytes),
-		"content_type":  detectedType,
+		"size":          len(result.Data),
+		"original_size": len(raw),
+		"content_type":  imageproc.ContentTypeOut,
 		"folder":        folder,
+		"width":         result.Width,
+		"height":        result.Height,
+		"animated":      result.Animated,
+		"source_format": result.SourceFormat,
 	})
+}
+
+// ImageInfoFromBytes is used by the gallery handler to get dimensions from a WebP result.
+func ImageInfoFromBytes(data []byte, folder string) (w, h int, animated bool, err error) {
+	preset := imageproc.PresetFor(folder)
+	r, err := imageproc.ToWebP(data, preset)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	return r.Width, r.Height, r.Animated, nil
+}
+
+// ConvertToWebP runs imageproc.ToWebP for a given folder preset and returns the result.
+func ConvertToWebP(data []byte, folder string) (*imageproc.Result, error) {
+	return imageproc.ToWebP(data, imageproc.PresetFor(folder))
+}
+
+// bilingualError returns a Bangla + English error string.
+func bilingualError(bn, en string) string {
+	return bn + " / " + en
 }

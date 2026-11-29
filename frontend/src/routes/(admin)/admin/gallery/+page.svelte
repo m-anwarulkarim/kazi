@@ -4,6 +4,7 @@
 
 	let isBn = $derived(i18n.isBangla);
 	import { api, PUBLIC_API_URL } from '$lib/api';
+	import { compressFormDataImage } from '$lib/utils/compress-image';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -223,6 +224,9 @@
 				formData.append('title', uploadTitle.trim() || uploadFile.name);
 				formData.append('source_type', uploadSourceType);
 				formData.append('source_name', uploadSourceName.trim() || (t('platform_upload')));
+
+				// Pre-compress in browser
+				await compressFormDataImage(formData);
 
 				const token = localStorage.getItem('access_token');
 				const response = await fetch(`${PUBLIC_API_URL}/admin/gallery/upload`, {

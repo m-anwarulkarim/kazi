@@ -56,6 +56,44 @@ type RiderCashStatus struct {
 	CashLevel     string `json:"cash_level"` // ok | warning | blocked
 }
 
+// cashLimitSQL is the SQL twin of effectiveCashLimit for the rider_cash_limits row aliased `rcl`:
+// a real per-rider override wins, then the finance.rider_cash_limit setting, then ৳3,000.
+func cashLimitSQL(ctx context.Context, db *gorm.DB) string {
+	fallback := defaultRiderCashLimit
+	if n, ok := readSettingInt(ctx, db, "finance.rider_cash_limit"); ok {
+		fallback = n
+	}
+	return fmt.Sprintf("COALESCE(NULLIF(NULLIF(rcl.max_cash_limit, 0), %d), %d)::bigint", legacyDefaultCashLimit, fallback)
+}
+
+// depositRowsSQL lists both rider-submitted deposit requests and instant app payments
+// (bKash/SSLCommerz) that already cleared, so admins see every taka that came in.
+const depositRowsSQL = `
+	SELECT r.id, r.driver_id, r.amount, r.received_amount, r.method, r.reference, r.status, r.admin_note,
+	       r.confirmed_at, r.created_at, r.confirmed_by, 'request'::text AS source
+	FROM rider_cash_deposit_requests r
+	UNION ALL
+	SELECT i.id, i.driver_id, i.amount, i.amount, i.method, COALESCE(i.gateway_txn_id, i.payment_ref), 'confirmed',
+	       NULL::text, i.completed_at, i.created_at, NULL::uuid, 'gateway'::text
+	FROM rider_cash_deposit_intents i
+	WHERE i.status = 'completed'`
+
+func depositSelectSQL(limitSQL string) string {
+	return `
+		SELECT r.id, r.driver_id, r.amount, r.received_amount, r.method, r.reference, r.status, r.admin_note,
+		       r.confirmed_at, r.created_at, r.source,
+		       COALESCE(u.full_name, '') AS driver_name, COALESCE(u.phone, '') AS driver_phone,
+		       COALESCE(rcl.collected_cash, 0)::bigint AS cash_held,
+		       (COALESCE(rcl.collected_cash, 0) >= ` + limitSQL + `) AS is_blocked,
+		       ` + limitSQL + ` AS cash_limit,
+		       COALESCE(cu.full_name, '') AS confirmed_by_name
+		FROM (` + depositRowsSQL + `) r
+		JOIN drivers d ON d.id = r.driver_id
+		LEFT JOIN users u ON u.id = d.user_id
+		LEFT JOIN rider_cash_limits rcl ON rcl.rider_id = r.driver_id
+		LEFT JOIN users cu ON cu.id = r.confirmed_by`
+}
+
 func readSettingInt(ctx context.Context, db *gorm.DB, key string) (int64, bool) {
 	var raw string
 	if err := db.WithContext(ctx).Raw(`SELECT value FROM system_settings WHERE key = ? LIMIT 1`, key).Scan(&raw).Error; err != nil {
@@ -156,6 +194,8 @@ type CashDepositRequest struct {
 	IsBlocked       bool       `json:"is_blocked" gorm:"column:is_blocked"`
 	CashLimit       int64      `json:"cash_limit" gorm:"column:cash_limit"`
 	ConfirmedByName string     `json:"confirmed_by_name,omitempty" gorm:"column:confirmed_by_name"`
+	// Source is "request" (rider submitted, admin confirms) or "gateway" (paid instantly in the app).
+	Source string `json:"source,omitempty" gorm:"column:source"`
 }
 
 type CreateCashDepositRequest struct {
@@ -312,19 +352,7 @@ func (s *logisticsService) AdminListCashDeposits(ctx context.Context, filter Adm
 		limit = 100
 	}
 	out := []CashDepositRequest{}
-	q := `
-		SELECT r.id, r.driver_id, r.amount, r.received_amount, r.method, r.reference, r.status, r.admin_note,
-		       r.confirmed_at, r.created_at,
-		       COALESCE(u.full_name, '') AS driver_name, COALESCE(u.phone, '') AS driver_phone,
-		       COALESCE(rcl.collected_cash, 0)::bigint AS cash_held,
-		       COALESCE(rcl.is_blocked, false) AS is_blocked,
-		       COALESCE(rcl.max_cash_limit, 300000)::bigint AS cash_limit,
-		       COALESCE(cu.full_name, '') AS confirmed_by_name
-		FROM rider_cash_deposit_requests r
-		JOIN drivers d ON d.id = r.driver_id
-		LEFT JOIN users u ON u.id = d.user_id
-		LEFT JOIN rider_cash_limits rcl ON rcl.rider_id = r.driver_id
-		LEFT JOIN users cu ON cu.id = r.confirmed_by`
+	q := depositSelectSQL(cashLimitSQL(ctx, s.db))
 
 	conditions := []string{}
 	args := []interface{}{}
@@ -374,15 +402,17 @@ func (s *logisticsService) AdminGetCashDepositSummary(ctx context.Context) (*Cas
 		TotalCollectedAmount int64 `gorm:"column:total_collected_amount"`
 	}
 	var r statRow
-	_ = s.db.WithContext(ctx).Raw(`
+	if err := s.db.WithContext(ctx).Raw(`
 		SELECT
 			COUNT(*) FILTER (WHERE status = 'pending') AS pending_count,
 			COALESCE(SUM(amount) FILTER (WHERE status = 'pending'), 0) AS pending_amount,
 			COUNT(*) FILTER (WHERE status = 'confirmed' AND confirmed_at >= CURRENT_DATE) AS today_confirmed_count,
 			COALESCE(SUM(COALESCE(received_amount, amount)) FILTER (WHERE status = 'confirmed' AND confirmed_at >= CURRENT_DATE), 0) AS today_confirmed_amount,
 			COALESCE(SUM(COALESCE(received_amount, amount)) FILTER (WHERE status = 'confirmed'), 0) AS total_collected_amount
-		FROM rider_cash_deposit_requests
-	`).Scan(&r)
+		FROM (` + depositRowsSQL + `) r
+	`).Scan(&r).Error; err != nil {
+		return nil, err
+	}
 
 	sum.PendingCount = r.PendingCount
 	sum.PendingAmount = r.PendingAmount
@@ -390,22 +420,27 @@ func (s *logisticsService) AdminGetCashDepositSummary(ctx context.Context) (*Cas
 	sum.TodayConfirmedAmount = r.TodayConfirmedAmount
 	sum.TotalCollectedAmount = r.TotalCollectedAmount
 
-	// High risk riders (holding >= 80% of limit or >= ৳2,400)
-	_ = s.db.WithContext(ctx).Raw(`
-		SELECT COUNT(*) FROM rider_cash_limits WHERE collected_cash >= 240000 OR is_blocked = true
-	`).Scan(&sum.HighRiskRidersCount)
+	// High risk riders: holding at least 80% of their own effective cash limit
+	if err := s.db.WithContext(ctx).Raw(fmt.Sprintf(`
+		SELECT COUNT(*) FROM rider_cash_limits rcl
+		WHERE rcl.collected_cash > 0 AND rcl.collected_cash * 100 >= %s * %d`, cashLimitSQL(ctx, s.db), cashWarnPercent),
+	).Scan(&sum.HighRiskRidersCount).Error; err != nil {
+		return nil, err
+	}
 
 	// Method breakdown (confirmed deposits)
 	var methodRows []struct {
 		Method string `gorm:"column:method"`
 		Total  int64  `gorm:"column:total"`
 	}
-	_ = s.db.WithContext(ctx).Raw(`
+	if err := s.db.WithContext(ctx).Raw(`
 		SELECT method, COALESCE(SUM(COALESCE(received_amount, amount)), 0) AS total
-		FROM rider_cash_deposit_requests
+		FROM (` + depositRowsSQL + `) r
 		WHERE status = 'confirmed'
 		GROUP BY method
-	`).Scan(&methodRows)
+	`).Scan(&methodRows).Error; err != nil {
+		return nil, err
+	}
 	for _, mr := range methodRows {
 		sum.MethodBreakdown[mr.Method] = mr.Total
 	}
@@ -428,6 +463,18 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 		}
 
 		amt := req.Amount
+		var held int64
+		if err := tx.Raw(`SELECT COALESCE(collected_cash,0)::bigint FROM rider_cash_limits WHERE rider_id = ? FOR UPDATE`, req.DriverID).Scan(&held).Error; err != nil {
+			return err
+		}
+		if held <= 0 {
+			return newRideError(http.StatusConflict, "এই রাইডারের হাতে জমা দেওয়ার মতো কোনো নগদ টাকা নেই", "This rider holds no platform cash to deposit")
+		}
+		if amt > held {
+			return newRideError(http.StatusConflict,
+				fmt.Sprintf("জমার পরিমাণ রাইডারের হাতের নগদ টাকার (৳%.2f) বেশি", float64(held)/100),
+				fmt.Sprintf("Amount is more than the rider's cash in hand (৳%.2f)", float64(held)/100))
+		}
 		method := req.Method
 		if method == "" {
 			method = "agent_hub"
@@ -458,29 +505,18 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 		}
 
 		limit := effectiveCashLimit(ctx, tx, req.DriverID)
-		_ = tx.Exec(`
+		if err := tx.Exec(`
 			UPDATE rider_cash_limits
-			SET collected_cash = GREATEST(0, collected_cash - ?),
-			    is_blocked = GREATEST(0, collected_cash - ?) >= ?,
+			SET collected_cash = collected_cash - ?,
+			    is_blocked = (collected_cash - ?) >= ?,
 			    last_deposit_at = ?, updated_at = ?
 			WHERE rider_id = ?`,
 			amt, amt, limit, now, now, req.DriverID,
-		)
+		).Error; err != nil {
+			return err
+		}
 
-		return tx.Raw(`
-			SELECT r.id, r.driver_id, r.amount, r.received_amount, r.method, r.reference, r.status, r.admin_note,
-			       r.confirmed_at, r.created_at,
-			       COALESCE(u.full_name, '') AS driver_name, COALESCE(u.phone, '') AS driver_phone,
-			       COALESCE(rcl.collected_cash, 0)::bigint AS cash_held,
-			       COALESCE(rcl.is_blocked, false) AS is_blocked,
-			       COALESCE(rcl.max_cash_limit, 300000)::bigint AS cash_limit,
-			       COALESCE(cu.full_name, '') AS confirmed_by_name
-			FROM rider_cash_deposit_requests r
-			JOIN drivers d ON d.id = r.driver_id
-			LEFT JOIN users u ON u.id = d.user_id
-			LEFT JOIN rider_cash_limits rcl ON rcl.rider_id = r.driver_id
-			LEFT JOIN users cu ON cu.id = r.confirmed_by
-			WHERE r.id = ?`, depID).Scan(&out).Error
+		return tx.Raw(depositSelectSQL(cashLimitSQL(ctx, tx))+` WHERE r.id = ?`, depID).Scan(&out).Error
 	})
 	if err != nil {
 		return nil, err
@@ -491,13 +527,14 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 func (s *logisticsService) AdminSearchDriversForCash(ctx context.Context, query string) ([]DriverCashSummaryItem, error) {
 	var out []DriverCashSummaryItem
 	pattern := "%" + strings.ToLower(strings.TrimSpace(query)) + "%"
+	lim := cashLimitSQL(ctx, s.db)
 	q := `
 		SELECT d.id AS driver_id,
 		       COALESCE(u.full_name, 'Rider') AS driver_name,
 		       COALESCE(u.phone, '') AS driver_phone,
 		       COALESCE(rcl.collected_cash, 0)::bigint AS cash_held,
-		       COALESCE(rcl.max_cash_limit, 300000)::bigint AS cash_limit,
-		       COALESCE(rcl.is_blocked, false) AS is_blocked
+		       ` + lim + ` AS cash_limit,
+		       (COALESCE(rcl.collected_cash, 0) >= ` + lim + `) AS is_blocked
 		FROM drivers d
 		JOIN users u ON u.id = d.user_id
 		LEFT JOIN rider_cash_limits rcl ON rcl.rider_id = d.id

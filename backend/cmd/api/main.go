@@ -25,13 +25,13 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/blog"
+	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/modules/importexport"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
-	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
@@ -475,6 +475,9 @@ func main() {
 			r.Route("/cash-deposits", func(sub chi.Router) {
 				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
 				sub.Get("/", logisticsHandler.AdminListCashDeposits)
+				sub.Get("/summary", logisticsHandler.AdminGetCashDepositSummary)
+				sub.Get("/riders", logisticsHandler.AdminSearchDriversForCash)
+				sub.Post("/manual", logisticsHandler.AdminCreateManualCashDeposit)
 				sub.Post("/{id}/confirm", logisticsHandler.AdminConfirmCashDeposit)
 				sub.Post("/{id}/reject", logisticsHandler.AdminRejectCashDeposit)
 			})

@@ -4,12 +4,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
-	"github.com/kazi/delivery-platform/internal/shared/response"
-	"github.com/kazi/delivery-platform/internal/shared/validator"
-	"github.com/kazi/delivery-platform/internal/storage"
 	"io"
 	"net/http"
 	"os"
@@ -17,6 +13,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/imageproc"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/kazi/delivery-platform/internal/storage"
 )
 
 func (h *AdminHandler) GetGalleryMedia(w http.ResponseWriter, r *http.Request) {
@@ -73,17 +76,31 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			return
 		}
 
+		// Hash is on the original bytes for duplicate detection
 		hash := sha256.Sum256(fileBytes)
 		hashStr := hex.EncodeToString(hash[:])
 
+		// Convert to WebP
+		result, convErr := imageproc.ToWebP(fileBytes, imageproc.PresetFor("gallery"))
+		if convErr != nil {
+			msg := convErr.Error()
+			if errors.Is(convErr, imageproc.ErrNotImage) {
+				msg = "সমর্থিত ইমেজ নয় — JPG, PNG, GIF বা WebP ব্যবহার করুন"
+			} else if errors.Is(convErr, imageproc.ErrHEIC) {
+				msg = "HEIC সমর্থিত নয় — JPG বা PNG আপলোড করুন"
+			}
+			response.Error(w, http.StatusBadRequest, msg)
+			return
+		}
+
 		cleanFilename := filepath.Base(header.Filename)
 		cleanFilename = strings.ReplaceAll(cleanFilename, " ", "-")
-		diskFilename := fmt.Sprintf("%d_%s", time.Now().UnixNano(), cleanFilename)
+		diskFilename := fmt.Sprintf("%d_%s.webp", time.Now().UnixNano(), uuid.New().String()[:8])
 
 		var fileURL string
 		if h.s3Client != nil {
 			objectPath := storage.ObjectPath("gallery", diskFilename)
-			url, uploadErr := h.s3Client.Upload(r.Context(), objectPath, bytes.NewReader(fileBytes), int64(len(fileBytes)), header.Header.Get("Content-Type"))
+			url, uploadErr := h.s3Client.Upload(r.Context(), objectPath, bytes.NewReader(result.Data), int64(len(result.Data)), imageproc.ContentTypeOut)
 			if uploadErr != nil {
 				response.Error(w, http.StatusInternalServerError, "Failed to upload file to S3", uploadErr.Error())
 				return
@@ -93,7 +110,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			uploadDir := filepath.Join(".", "uploads", "gallery")
 			_ = os.MkdirAll(uploadDir, 0755)
 			targetPath := filepath.Join(uploadDir, diskFilename)
-			if err := os.WriteFile(targetPath, fileBytes, 0644); err != nil {
+			if err := os.WriteFile(targetPath, result.Data, 0644); err != nil {
 				response.Error(w, http.StatusInternalServerError, "Failed to write file to storage", err.Error())
 				return
 			}
@@ -112,15 +129,17 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			sourceName = "অ্যাডমিন গ্যালারি আপলোড"
 		}
 
+		dimensions := fmt.Sprintf("%d × %d", result.Width, result.Height)
+
 		item := &GalleryMedia{
 			Title:             title,
 			FileName:          cleanFilename,
 			FileURL:           fileURL,
-			FileSizeBytes:     int64(len(fileBytes)),
-			FileSizeFormatted: FormatFileSize(int64(len(fileBytes))),
+			FileSizeBytes:     int64(len(result.Data)),
+			FileSizeFormatted: FormatFileSize(int64(len(result.Data))),
 			FileHash:          hashStr,
-			MimeType:          header.Header.Get("Content-Type"),
-			Dimensions:        "1200 × 800",
+			MimeType:          imageproc.ContentTypeOut,
+			Dimensions:        dimensions,
 			SourceType:        srcType,
 			SourceName:        sourceName,
 			UploadedByName:    "সুপার অ্যাডমিন",

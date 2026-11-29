@@ -63,15 +63,29 @@ func NewS3Client(cfg *config.Config) (*S3Client, error) {
 }
 
 func (s *S3Client) Upload(ctx context.Context, objectPath string, reader io.Reader, size int64, contentType string) (string, error) {
-	_, err := s.client.PutObject(ctx, s.bucket, objectPath, reader, size, minio.PutObjectOptions{
+	opts := minio.PutObjectOptions{
 		ContentType: contentType,
-	})
+		// Uploaded images are content-addressed (name includes a nonce), so they never
+		// change. A one-year public cache lets CDNs and browsers skip repeat fetches.
+		CacheControl: "public, max-age=31536000, immutable",
+	}
+	_, err := s.client.PutObject(ctx, s.bucket, objectPath, reader, size, opts)
 	if err != nil {
 		return "", fmt.Errorf("upload failed: %w", err)
 	}
 
 	fileURL := fmt.Sprintf("%s/%s", s.publicURL, objectPath)
 	return fileURL, nil
+}
+
+// Download fetches an object's bytes — used by the convert-images CLI to re-encode old images.
+func (s *S3Client) Download(ctx context.Context, objectPath string) ([]byte, error) {
+	obj, err := s.client.GetObject(ctx, s.bucket, objectPath, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("download failed: %w", err)
+	}
+	defer obj.Close()
+	return io.ReadAll(obj)
 }
 
 func (s *S3Client) Delete(ctx context.Context, objectPath string) error {
