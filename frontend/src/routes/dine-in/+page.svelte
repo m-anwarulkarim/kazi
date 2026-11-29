@@ -327,7 +327,7 @@
 									</div>
 									{#if r.available_slots === 0 && r.has_floor_plan}
 										<button
-											onclick|stopPropagation={() => openNotify(r)}
+											onclick={(e) => { e.stopPropagation(); openNotify(r); }}
 											class="flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 cursor-pointer"
 										>
 											<Bell class="w-3 h-3" />{isBn ? 'জানাও' : 'Notify Me'}

@@ -342,7 +342,7 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 	}
 	st := strings.ToLower(strings.TrimSpace(req.Status))
 	switch st {
-	case "confirmed", "seated", "completed", "cancelled", "no_show":
+	case "pending", "confirmed", "seated", "completed", "cancelled", "no_show":
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid status")
 		return

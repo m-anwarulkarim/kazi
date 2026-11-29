@@ -48,6 +48,17 @@
 	let rescheduleValue = $state('');
 	let rescheduling = $state(false);
 
+	const statCards = $derived(stats
+		? [
+				{ label: isBn ? 'আজকের মোট' : "Today's Total", value: stats.total_today, icon: CalendarDays, color: 'text-white' },
+				{ label: isBn ? 'অপেক্ষমাণ' : 'Pending', value: stats.pending, icon: Clock, color: 'text-amber-400' },
+				{ label: isBn ? 'নিশ্চিত' : 'Confirmed', value: stats.confirmed, icon: Check, color: 'text-blue-400' },
+				{ label: isBn ? 'বসানো' : 'Seated', value: stats.seated, icon: UserCheck, color: 'text-emerald-400' },
+				{ label: isBn ? 'আসন্ন কভার' : 'Upcoming Covers', value: stats.upcoming_covers, icon: Users, color: 'text-purple-400' },
+				{ label: isBn ? 'গড় রেটিং' : 'Avg Rating', value: stats.avg_rating || '—', icon: Star, color: 'text-yellow-400' }
+			]
+		: []);
+
 	const statusColors: Record<string, string> = {
 		pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
 		confirmed: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
@@ -275,6 +286,7 @@
 			gain.connect(ctx.destination);
 			osc.start();
 			osc.stop(ctx.currentTime + 0.4);
+			osc.onended = () => ctx.close();
 		} catch {}
 	}
 
@@ -292,8 +304,7 @@
 			if (hasNew) {
 				ringBell();
 				toast.info(isBn ? '🔔 নতুন রিজার্ভেশন এসেছে!' : '🔔 New reservation request!');
-				if (activeTab === 'reservations') await loadAll();
-				else loadAll();
+				await loadAll();
 			}
 		} catch {}
 	}
@@ -350,14 +361,6 @@
 		<!-- ═══ Stats Cards ═══ -->
 		{#if stats}
 			<div class="relative z-10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mt-5">
-				{@const statCards = [
-					{ label: isBn ? 'আজকের মোট' : "Today's Total", value: stats.total_today, icon: CalendarDays, color: 'text-white' },
-					{ label: isBn ? 'অপেক্ষমাণ' : 'Pending', value: stats.pending, icon: Clock, color: 'text-amber-400' },
-					{ label: isBn ? 'নিশ্চিত' : 'Confirmed', value: stats.confirmed, icon: Check, color: 'text-blue-400' },
-					{ label: isBn ? 'বসানো' : 'Seated', value: stats.seated, icon: UserCheck, color: 'text-emerald-400' },
-					{ label: isBn ? 'আসন্ন কভার' : 'Upcoming Covers', value: stats.upcoming_covers, icon: Users, color: 'text-purple-400' },
-					{ label: isBn ? 'গড় রেটিং' : 'Avg Rating', value: stats.avg_rating || '—', icon: Star, color: 'text-yellow-400' }
-				]}
 				{#each statCards as sc}
 					<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3.5">
 						<div class="flex items-center gap-2 mb-1.5">

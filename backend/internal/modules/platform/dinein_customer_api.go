@@ -90,7 +90,7 @@ func (h *Handler) DineInDiscoverRestaurants(w http.ResponseWriter, r *http.Reque
 	sql := `
 		SELECT m.id, m.business_name, m.logo, m.cover_image, COALESCE(m.full_address, '') AS full_address,
 		       mc.name AS category_name,
-		       (SELECT ROUND(AVG(rating)::numeric, 1) FROM dinein_reviews WHERE merchant_id = m.id) AS rating,
+		       (SELECT ROUND(AVG(overall_rating)::numeric, 1) FROM dinein_reviews WHERE merchant_id = m.id) AS rating,
 		       (SELECT COUNT(*) FROM dinein_reviews WHERE merchant_id = m.id) AS review_count,
 		       mbs.allow_table_choice, mbs.max_party_size,
 		       EXISTS(SELECT 1 FROM dining_tables dt WHERE dt.merchant_id = m.id AND dt.is_active) AS has_floor_plan,
@@ -823,7 +823,7 @@ func (h *Handler) DineInCreateReview(w http.ResponseWriter, r *http.Request) {
 
 	reviewID := uuid.New()
 	err = h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO dinein_reviews (id, reservation_id, merchant_id, user_id, rating, food_rating, service_rating, ambience_rating, comment)
+		INSERT INTO dinein_reviews (id, reservation_id, merchant_id, user_id, overall_rating, food_rating, service_rating, ambience_rating, comment)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
 		reviewID, resID, merchantID, uid, body.Rating, body.FoodRating, body.ServiceRating, body.AmbienceRating, body.Comment).Error
 	if err != nil {

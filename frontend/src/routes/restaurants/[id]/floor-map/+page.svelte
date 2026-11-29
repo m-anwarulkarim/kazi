@@ -2,16 +2,20 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api, ApiError } from '$lib/api';
+	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import CustomerFloorExplorer from '$lib/components/floorplan/CustomerFloorExplorer.svelte';
 	import { type FloorArea } from '$lib/components/floorplan/types';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { ArrowLeft, Loader2, Calendar, Users, Store } from 'lucide-svelte';
+	import { ArrowLeft, Loader2, Calendar, Clock, Users, Store } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 
 	const isBn = $derived(i18n.isBangla);
 	const merchantId = $derived(page.params.id);
+
+	function localISO(d: Date): string {
+		return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+	}
 
 	let loading = $state(true);
 	let merchant = $state<any>(null);
@@ -20,38 +24,61 @@
 	let selectedTableId = $state<string | null>(null);
 
 	let party = $state(2);
-	let date = $state(new Date().toISOString().slice(0, 10));
+	let date = $state(localISO(new Date()));
+	let slot = $state('');
+	let slots = $state<{ time: string; label: string; available: boolean }[]>([]);
 
 	async function loadFloor() {
 		loading = true;
 		try {
-			// 1. Merchant info
 			const mRes = await api.get<any>(`/merchants/${merchantId}`);
 			if (mRes.success && mRes.data) {
 				merchant = mRes.data;
 			}
 
-			// 2. The floor endpoint needs a concrete reservation time to compute
-			// availability against — pull the day's first open slot for this
-			// party size and use that, so this explorer stays a true preview of
-			// "what's free right now" rather than guessing a time.
-			const availRes = await api.get<{ slots: { time: string; available: boolean }[] }>(
+			const availRes = await api.get<{ slots: { time: string; label: string; available: boolean }[] }>(
 				`/dine-in/merchants/${merchantId}/availability?date=${date}&party=${party}`
 			);
-			const firstFree = availRes.success ? availRes.data?.slots?.find((s) => s.available) : undefined;
-			if (!firstFree) {
+			slots = availRes.success ? (availRes.data?.slots || []).filter((s) => s.available) : [];
+			if (!slot || !slots.some((s) => s.time === slot)) {
+				slot = slots[0]?.time || '';
+			}
+			if (!slot) {
 				floorAreas = [];
 				freeIds = [];
 				return;
 			}
 
-			const q = new URLSearchParams({ time: firstFree.time, party: String(party) });
+			const q = new URLSearchParams({ time: slot, party: String(party) });
 			const fRes = await api.get<{ areas: FloorArea[]; available_table_ids: string[] }>(`/dine-in/merchants/${merchantId}/floor?${q}`);
 			if (fRes.success && fRes.data) {
 				floorAreas = fRes.data.areas || [];
 				freeIds = fRes.data.available_table_ids || [];
+				if (selectedTableId && !freeIds.includes(selectedTableId)) {
+					selectedTableId = null;
+				}
 			}
-		} catch (e: any) {
+		} catch {
+			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function reloadSlotOnly() {
+		if (!slot) return;
+		loading = true;
+		try {
+			const q = new URLSearchParams({ time: slot, party: String(party) });
+			const fRes = await api.get<{ areas: FloorArea[]; available_table_ids: string[] }>(`/dine-in/merchants/${merchantId}/floor?${q}`);
+			if (fRes.success && fRes.data) {
+				floorAreas = fRes.data.areas || [];
+				freeIds = fRes.data.available_table_ids || [];
+				if (selectedTableId && !freeIds.includes(selectedTableId)) {
+					selectedTableId = null;
+				}
+			}
+		} catch {
 			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
 		} finally {
 			loading = false;
@@ -59,16 +86,30 @@
 	}
 
 	onMount(() => {
+		const sp = page.url.searchParams;
+		const p = Number(sp.get('party'));
+		if (Number.isFinite(p) && p >= 1) party = Math.min(20, p);
+		const d = sp.get('date');
+		if (d) date = d;
+		const tm = sp.get('time');
+		if (tm) slot = tm;
+		const tbl = sp.get('tableId');
+		if (tbl) selectedTableId = tbl;
 		if (merchantId) loadFloor();
 	});
 
 	function handleTableConfirmed(tableId: string | null) {
+		const params = new URLSearchParams({
+			dinein: '1',
+			date,
+			party: String(party)
+		});
+		if (slot) params.set('time', slot);
 		if (tableId) {
+			params.set('tableId', tableId);
 			toast.success(isBn ? 'টেবিল নির্বাচন সম্পন্ন হয়েছে! বুকিং ফর্মে ফিরে যাওয়া হচ্ছে...' : 'Table selected! Returning to reservation...');
-			goto(`/restaurants/${merchantId}?tableId=${tableId}#dine-in-booking`);
-		} else {
-			goto(`/restaurants/${merchantId}#dine-in-booking`);
 		}
+		goto(`/restaurants/${merchantId}?${params.toString()}`);
 	}
 </script>
 
@@ -98,12 +139,51 @@
 			</div>
 		</div>
 
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold">
+				<Users class="w-3.5 h-3.5 text-[#00B860]" />
+				<select
+					bind:value={party}
+					onchange={() => loadFloor()}
+					class="bg-transparent focus:outline-none cursor-pointer"
+					aria-label={isBn ? 'অতিথি সংখ্যা' : 'Guests'}
+				>
+					{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}
+						<option value={n}>{n} {isBn ? 'জন' : 'guests'}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold">
+				<Calendar class="w-3.5 h-3.5 text-[#00B860]" />
+				<input
+					type="date"
+					bind:value={date}
+					min={localISO(new Date())}
+					onchange={() => loadFloor()}
+					class="bg-transparent focus:outline-none text-xs"
+					aria-label={isBn ? 'তারিখ' : 'Date'}
+				/>
+			</label>
+			{#if slots.length > 0}
+				<label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold">
+					<Clock class="w-3.5 h-3.5 text-[#00B860]" />
+					<select
+						bind:value={slot}
+						onchange={() => reloadSlotOnly()}
+						class="bg-transparent focus:outline-none cursor-pointer"
+						aria-label={isBn ? 'সময়' : 'Time'}
+					>
+						{#each slots as s (s.time)}
+							<option value={s.time}>{s.label}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 			<Button
 				variant="outline"
 				size="sm"
 				onclick={() => goto(`/restaurants/${merchantId}`)}
-				class="rounded-xl text-xs font-bold"
+				class="rounded-xl text-xs font-bold cursor-pointer"
 			>
 				{isBn ? 'মেনু ও রেস্টুরেন্ট' : 'Restaurant Menu'}
 			</Button>
@@ -130,7 +210,7 @@
 			<CustomerFloorExplorer
 				areas={floorAreas}
 				{freeIds}
-				bind:selectedTableId
+				{selectedTableId}
 				{isBn}
 				restaurantName={merchant?.business_name}
 				subtitle={isBn ? 'সবুজ টেবিলগুলো খালি — আপনার টেবিলটি বেছে নিন' : 'Green tables are available — choose your preferred table'}
