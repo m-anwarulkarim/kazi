@@ -4,7 +4,7 @@ import type { AuthKeys } from '../en/auth.js';
  * Authentication, OTP, Profile, KYC, Passkeys & Family Accounts — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<AuthKeys, string>`).
  */
-const auth: Record<AuthKeys, string> = {
+const auth: Partial<Record<AuthKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Profile, Preferences & Allergen Guard

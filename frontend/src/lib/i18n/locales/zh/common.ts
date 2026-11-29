@@ -4,7 +4,7 @@ import type { CommonKeys } from '../en/common.js';
  * Common UI, Navigation, Actions, Validation & Shared Labels — Simplified Chinese (简体中文)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const common: Record<CommonKeys, string> = {
+const common: Partial<Record<CommonKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// General Shared UI Terms

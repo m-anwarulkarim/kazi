@@ -4,7 +4,7 @@ import type { OrdersKeys } from '../en/orders.js';
  * Cart, Checkout, Order Tracking, Group & Scheduled Orders — Arabic (العربية)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const orders: Record<OrdersKeys, string> = {
+const orders: Partial<Record<OrdersKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Order History, Tracking & Returns

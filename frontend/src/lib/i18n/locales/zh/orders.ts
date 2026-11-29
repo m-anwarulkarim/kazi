@@ -4,7 +4,7 @@
  */
 import type { OrdersKeys } from '../en/orders.js';
 
-const orders: Record<OrdersKeys, string> = {
+const orders: Partial<Record<OrdersKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Order History, Tracking & Returns

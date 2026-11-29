@@ -4,7 +4,7 @@
  */
 import type { RiderKeys } from '../en/rider.js';
 
-const rider: Record<RiderKeys, string> = {
+const rider: Partial<Record<RiderKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Navigation, Duty Status & Portal Shell

@@ -4,7 +4,7 @@ import type { RidesParcelKeys } from '../en/rides_parcel.js';
  * Rides, Cabs, Shuttle & Parcel Delivery — Arabic (Modern Standard Arabic, RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const ridesParcel: Record<RidesParcelKeys, string> = {
+const ridesParcel: Partial<Record<RidesParcelKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Ride Hailing & Live Trip

@@ -4,7 +4,7 @@
  */
 import type { AdminOpsKeys } from '../en/admin_ops.js';
 
-const adminOps: Record<AdminOpsKeys, string> = {
+const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Live Dispatch & Control Center

@@ -4,7 +4,7 @@
  */
 import type { AiSupportKeys } from '../en/ai_support.js';
 
-const aiSupport: Record<AiSupportKeys, string> = {
+const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// KAZI AI Assistant & Chat

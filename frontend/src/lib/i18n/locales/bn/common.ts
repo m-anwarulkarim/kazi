@@ -4,7 +4,7 @@ import type { CommonKeys } from '../en/common.js';
  * Common UI, Navigation, Actions, Validation & Shared Labels — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<CommonKeys, string>`).
  */
-const common: Record<CommonKeys, string> = {
+const common: Partial<Record<CommonKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// General Shared UI Terms

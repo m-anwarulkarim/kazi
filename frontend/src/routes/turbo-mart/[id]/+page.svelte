@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, type Component } from 'svelte';
+	import { onMount } from 'svelte';
 	import {
 		Zap,
 		X,
@@ -82,7 +82,7 @@
 		key: string;
 		name: string;
 		nameBn: string;
-		icon: Component;
+		icon: any;
 		color: string;
 		count: number;
 	}
@@ -96,7 +96,7 @@
 				catMap.set(p.category, { name: p.categoryName, nameBn: p.categoryNameBn, count: 1 });
 			}
 		}
-		const fallbackMeta: Record<string, { icon: Component; color: string }> = {
+		const fallbackMeta: Record<string, { icon: any; color: string }> = {
 			dairy: { icon: Milk, color: 'bg-blue-500/10 text-blue-600' },
 			produce: { icon: Carrot, color: 'bg-green-500/10 text-green-600' },
 			bakery: { icon: Croissant, color: 'bg-amber-500/10 text-amber-600' },

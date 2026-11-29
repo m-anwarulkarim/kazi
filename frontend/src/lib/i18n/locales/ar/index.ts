@@ -1,4 +1,4 @@
-import type { TranslationCatalog } from '../../types.js';
+import type { PartialTranslationCatalog } from '../../types.js';
 
 /**
  * Modular Arabic (العربية — RTL) translation catalog.
@@ -30,6 +30,6 @@ export const ar = {
 	...adminOps,
 	...adminFinance,
 	...adminPlatform,
-} satisfies TranslationCatalog;
+} satisfies PartialTranslationCatalog;
 
 export default ar;

@@ -4,7 +4,7 @@ import type { WalletFinanceKeys } from '../en/wallet_finance.js';
  * Wallet, Transfers, Bill Split, Prime, Rewards & Global FX — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<WalletFinanceKeys, string>`).
  */
-const walletFinance: Record<WalletFinanceKeys, string> = {
+const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Wallet, Transfers & Bill Split

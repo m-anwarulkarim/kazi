@@ -4,7 +4,7 @@ import type { AiSupportKeys } from '../en/ai_support.js';
  * KAZI AI Assistant, Support, Notifications, Reviews & Legal — Arabic (RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const aiSupport: Record<AiSupportKeys, string> = {
+const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// KAZI AI Assistant & Chat

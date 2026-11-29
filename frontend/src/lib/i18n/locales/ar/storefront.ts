@@ -4,7 +4,7 @@ import type { StorefrontKeys } from '../en/storefront.js';
  * Storefront, Restaurants, Food, Turbo Mart, Categories & Public Pages — Arabic (Modern Standard Arabic, RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const storefront: Record<StorefrontKeys, string> = {
+const storefront: Partial<Record<StorefrontKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Restaurants & Food Discovery

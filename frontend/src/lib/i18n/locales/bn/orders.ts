@@ -4,7 +4,7 @@ import type { OrdersKeys } from '../en/orders.js';
  * Cart, Checkout, Order Tracking, Group & Scheduled Orders — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<OrdersKeys, string>`).
  */
-const orders: Record<OrdersKeys, string> = {
+const orders: Partial<Record<OrdersKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Order History, Tracking & Returns

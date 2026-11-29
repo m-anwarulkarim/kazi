@@ -1,4 +1,4 @@
-import type { TranslationCatalog } from '../../types.js';
+import type { PartialTranslationCatalog } from '../../types.js';
 
 /**
  * Modular Simplified Chinese (简体中文) translation catalog.
@@ -30,6 +30,6 @@ export const zh = {
 	...adminOps,
 	...adminFinance,
 	...adminPlatform,
-} satisfies TranslationCatalog;
+} satisfies PartialTranslationCatalog;
 
 export default zh;

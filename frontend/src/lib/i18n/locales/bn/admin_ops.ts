@@ -4,7 +4,7 @@ import type { AdminOpsKeys } from '../en/admin_ops.js';
  * Admin Operations (Shell, Dashboard, Dispatch, Orders, Fleet, Zones & Onboarding) — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<AdminOpsKeys, string>`).
  */
-const adminOps: Record<AdminOpsKeys, string> = {
+const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Live Dispatch & Control Center

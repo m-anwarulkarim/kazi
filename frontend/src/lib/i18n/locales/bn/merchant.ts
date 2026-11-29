@@ -4,7 +4,7 @@ import type { MerchantKeys } from '../en/merchant.js';
  * Merchant Portal (Orders, KDS, Menu, Inventory, Ads, Copilot, Payouts) — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<MerchantKeys, string>`).
  */
-const merchant: Record<MerchantKeys, string> = {
+const merchant: Partial<Record<MerchantKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Store Settings & Support

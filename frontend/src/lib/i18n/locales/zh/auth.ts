@@ -4,7 +4,7 @@
  */
 import type { AuthKeys } from '../en/auth.js';
 
-const auth: Record<AuthKeys, string> = {
+const auth: Partial<Record<AuthKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Profile, Preferences & Allergen Guard

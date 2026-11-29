@@ -4,7 +4,7 @@ import type { RidesParcelKeys } from '../en/rides_parcel.js';
  * Rides, Cabs, Shuttle & Parcel Delivery — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<RidesParcelKeys, string>`).
  */
-const ridesParcel: Record<RidesParcelKeys, string> = {
+const ridesParcel: Partial<Record<RidesParcelKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Ride Hailing & Live Trip

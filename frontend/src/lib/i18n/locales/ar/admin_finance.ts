@@ -4,7 +4,7 @@ import type { AdminFinanceKeys } from '../en/admin_finance.js';
  * Admin Finance (Invoices, COD Reconciliation, Commissions, Pricing & Refunds) — Arabic
  * Organized by UI route/feature section with comments for maintainability.
  */
-const adminFinance: Record<AdminFinanceKeys, string> = {
+const adminFinance: Partial<Record<AdminFinanceKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Finance, Invoices & COD Reconciliation

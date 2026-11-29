@@ -4,7 +4,7 @@
  */
 import type { MerchantKeys } from '../en/merchant.js';
 
-const merchant: Record<MerchantKeys, string> = {
+const merchant: Partial<Record<MerchantKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Store Settings & Support

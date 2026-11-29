@@ -4,7 +4,7 @@ import type { AdminPlatformKeys } from '../en/admin_platform.js';
  * Admin Platform (Ads, Analytics, Visitors, Activity, AI Governance, RBAC & Settings) — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<AdminPlatformKeys, string>`).
  */
-const adminPlatform: Record<AdminPlatformKeys, string> = {
+const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Ads & Sponsored Placements

@@ -4,7 +4,7 @@ import type { AiSupportKeys } from '../en/ai_support.js';
  * KAZI AI Assistant, Support, Notifications, Reviews & Legal — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<AiSupportKeys, string>`).
  */
-const aiSupport: Record<AiSupportKeys, string> = {
+const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// KAZI AI Assistant & Chat

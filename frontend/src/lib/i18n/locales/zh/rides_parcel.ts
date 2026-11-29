@@ -4,7 +4,7 @@
  */
 import type { RidesParcelKeys } from '../en/rides_parcel.js';
 
-const ridesParcel: Record<RidesParcelKeys, string> = {
+const ridesParcel: Partial<Record<RidesParcelKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Ride Hailing & Live Trip

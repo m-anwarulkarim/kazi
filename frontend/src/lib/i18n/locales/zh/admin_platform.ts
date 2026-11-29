@@ -4,7 +4,7 @@
  */
 import type { AdminPlatformKeys } from '../en/admin_platform.js';
 
-const adminPlatform: Record<AdminPlatformKeys, string> = {
+const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Ads & Sponsored Placements

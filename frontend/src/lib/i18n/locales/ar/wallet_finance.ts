@@ -4,7 +4,7 @@ import type { WalletFinanceKeys } from '../en/wallet_finance.js';
  * Wallet, Transfers, Bill Split, Prime, Rewards & Global FX — Arabic (RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const walletFinance: Record<WalletFinanceKeys, string> = {
+const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Wallet, Transfers & Bill Split

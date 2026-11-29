@@ -4,7 +4,7 @@ import type { AdminOpsKeys } from '../en/admin_ops.js';
  * Admin Operations (Shell, Dashboard, Dispatch, Orders, Fleet, Zones & Onboarding) — Arabic (RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const adminOps: Record<AdminOpsKeys, string> = {
+const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// مركز التحكم والتوزيع المباشر

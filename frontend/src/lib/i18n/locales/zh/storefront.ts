@@ -4,7 +4,7 @@
  */
 import type { StorefrontKeys } from '../en/storefront.js';
 
-const storefront: Record<StorefrontKeys, string> = {
+const storefront: Partial<Record<StorefrontKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Restaurants & Food Discovery

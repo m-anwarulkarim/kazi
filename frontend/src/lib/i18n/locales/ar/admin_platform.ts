@@ -4,7 +4,7 @@ import type { AdminPlatformKeys } from '../en/admin_platform.js';
  * منصة الإدارة (الإعلانات، التحليلات، الزوار، النشاط، حوكمة الذكاء الاصطناعي، الأدوار والصلاحيات، والإعدادات) — العربية
  * Organized by UI route/feature section with comments for maintainability.
  */
-const adminPlatform: Record<AdminPlatformKeys, string> = {
+const adminPlatform: Partial<Record<AdminPlatformKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// الإعلانات والمواضع الممولة

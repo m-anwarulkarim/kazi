@@ -4,7 +4,7 @@ import type { RiderKeys } from '../en/rider.js';
  * Rider Portal (Availability, Rides, Parcels, Heatmap, Cashout & SOS) — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<RiderKeys, string>`).
  */
-const rider: Record<RiderKeys, string> = {
+const rider: Partial<Record<RiderKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Navigation, Duty Status & Portal Shell

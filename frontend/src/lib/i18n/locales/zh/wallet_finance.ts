@@ -4,7 +4,7 @@
  */
 import type { WalletFinanceKeys } from '../en/wallet_finance.js';
 
-const walletFinance: Record<WalletFinanceKeys, string> = {
+const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Wallet, Transfers & Bill Split

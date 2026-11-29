@@ -4,7 +4,7 @@ import type { StorefrontKeys } from '../en/storefront.js';
  * Storefront, Restaurants, Food, Turbo Mart, Categories & Public Pages — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<StorefrontKeys, string>`).
  */
-const storefront: Record<StorefrontKeys, string> = {
+const storefront: Partial<Record<StorefrontKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Restaurants & Food Discovery

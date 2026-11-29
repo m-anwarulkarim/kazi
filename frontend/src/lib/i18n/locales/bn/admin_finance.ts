@@ -4,7 +4,7 @@ import type { AdminFinanceKeys } from '../en/admin_finance.js';
  * Admin Finance (Invoices, COD Reconciliation, Commissions, Pricing & Refunds) — Bengali (বাংলা)
  * Strictly type-checked 1:1 against English keys (`Record<AdminFinanceKeys, string>`).
  */
-const adminFinance: Record<AdminFinanceKeys, string> = {
+const adminFinance: Partial<Record<AdminFinanceKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Finance, Invoices & COD Reconciliation

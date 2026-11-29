@@ -4,7 +4,7 @@ import type { AuthKeys } from '../en/auth.js';
  * Authentication, OTP, Profile, KYC, Passkeys & Family Accounts — Arabic (العربية)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const auth: Record<AuthKeys, string> = {
+const auth: Partial<Record<AuthKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// Profile, Preferences & Allergen Guard

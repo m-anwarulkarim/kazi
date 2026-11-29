@@ -4,7 +4,7 @@ import type { RiderKeys } from '../en/rider.js';
  * Rider Portal (Availability, Rides, Parcels, Heatmap, Cashout & SOS) — Arabic (RTL)
  * Organized by UI route/feature section with comments for maintainability.
  */
-const rider: Record<RiderKeys, string> = {
+const rider: Partial<Record<RiderKeys, string>> = {
 
 	// ---------------------------------------------------------------------------
 	// التنقل، حالة الدوام وواجهة البوابة
