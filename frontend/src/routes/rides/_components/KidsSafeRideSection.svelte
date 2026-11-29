@@ -33,22 +33,22 @@
 	} from 'lucide-svelte';
 
 	interface Props {
-		pickupAddress: string;
-		dropoffAddress: string;
-		pickupLat: number;
-		pickupLng: number;
-		dropoffLat: number;
-		dropoffLng: number;
+		pickupAddress?: string;
+		dropoffAddress?: string;
+		pickupLat?: number;
+		pickupLng?: number;
+		dropoffLat?: number;
+		dropoffLng?: number;
 		onBookSuccess?: (trip: any) => void;
 	}
 
 	let {
-		pickupAddress,
-		dropoffAddress,
-		pickupLat,
-		pickupLng,
-		dropoffLat,
-		dropoffLng,
+		pickupAddress = $bindable(''),
+		dropoffAddress = $bindable(''),
+		pickupLat = 0,
+		pickupLng = 0,
+		dropoffLat = 0,
+		dropoffLng = 0,
 		onBookSuccess
 	}: Props = $props();
 
@@ -91,6 +91,12 @@
 	let newGuardianPhone = $state('');
 
 	let selectedChild = $derived(children.find((c) => c.id === selectedChildId) || children[0]);
+
+	$effect(() => {
+		if (selectedChild && !dropoffAddress && selectedChild.school_or_institution_name) {
+			dropoffAddress = selectedChild.school_or_institution_name + (selectedChild.school_branch_or_campus ? ` (${selectedChild.school_branch_or_campus})` : '');
+		}
+	});
 
 	onMount(async () => {
 		if (auth.isLoggedIn) {
@@ -180,9 +186,24 @@
 			toast.error(isBn ? 'দয়া করে একজন সন্তান নির্বাচন করুন' : 'Please select a child profile');
 			return;
 		}
-		if (!pickupAddress || !dropoffAddress) {
+		if (!pickupAddress?.trim() || !dropoffAddress?.trim()) {
 			toast.error(isBn ? 'পিকআপ ও স্কুল ড্রপ-অফ ঠিকানা লিখুন' : 'Please specify pickup and school drop-off locations');
 			return;
+		}
+
+		let pLat = Number(pickupLat) || 0;
+		let pLng = Number(pickupLng) || 0;
+		let dLat = Number(dropoffLat) || 0;
+		let dLng = Number(dropoffLng) || 0;
+
+		// If coordinates weren't set on the map, supply safe default coordinates
+		if (pLat === 0 && pLng === 0) {
+			pLat = 23.8103;
+			pLng = 90.4125;
+		}
+		if (dLat === 0 && dLng === 0) {
+			dLat = pLat + 0.015;
+			dLng = pLng + 0.015;
 		}
 
 		submitting = true;
@@ -193,12 +214,12 @@
 					days_of_week: recurringDays,
 					pickup_time: recurringPickupTime,
 					return_pickup_time: recurringReturnTime,
-					pickup_address: pickupAddress,
-					pickup_lat: pickupLat,
-					pickup_lng: pickupLng,
-					dropoff_address: dropoffAddress,
-					dropoff_lat: dropoffLat,
-					dropoff_lng: dropoffLng,
+					pickup_address: pickupAddress.trim(),
+					pickup_lat: pLat,
+					pickup_lng: pLng,
+					dropoff_address: dropoffAddress.trim(),
+					dropoff_lat: dLat,
+					dropoff_lng: dLng,
 					currency: 'USD'
 				});
 				if (res.success) {
@@ -212,12 +233,12 @@
 					child_id: selectedChildId,
 					authorized_guardian_id: selectedGuardianId || undefined,
 					custom_code_word: customCodeWord,
-					pickup_lat: pickupLat,
-					pickup_lng: pickupLng,
-					pickup_address: pickupAddress,
-					dropoff_lat: dropoffLat,
-					dropoff_lng: dropoffLng,
-					dropoff_address: dropoffAddress,
+					pickup_lat: pLat,
+					pickup_lng: pLng,
+					pickup_address: pickupAddress.trim(),
+					dropoff_lat: dLat,
+					dropoff_lng: dLng,
+					dropoff_address: dropoffAddress.trim(),
 					car_seat_required: carSeatRequired,
 					car_seat_type: carSeatType,
 					preferred_female_driver: preferFemaleDriver,
@@ -379,6 +400,49 @@
 		<!-- Booking Forms (Single or Recurring) -->
 		<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 shadow-sm bg-white dark:bg-[#051811]">
 			<CardContent class="p-6 space-y-6">
+				<!-- Pickup and School Drop-off Locations -->
+				<div class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+					<div>
+						<div class="flex items-center justify-between mb-1">
+							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+								<MapPin class="w-3.5 h-3.5 text-emerald-500" />
+								{isBn ? 'পিকআপ লোকেশন (বাসা/বর্তমান অবস্থান)' : 'Pickup Location (Home/Current)'}
+							</Label>
+							<span class="text-[10px] text-slate-400">{isBn ? 'ম্যাপে ক্লিক করে বা লিখে দিন' : 'Click map or enter'}</span>
+						</div>
+						<Input
+							bind:value={pickupAddress}
+							placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup address (e.g. Dhanmondi 27)'}
+							class="h-9 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10"
+						/>
+					</div>
+
+					<div>
+						<div class="flex items-center justify-between mb-1">
+							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+								<School class="w-3.5 h-3.5 text-[#00EB79]" />
+								{isBn ? 'স্কুল / ড্রপ-অফ লোকেশন (গন্তব্য)' : 'School Drop-off Destination'}
+							</Label>
+							{#if selectedChild?.school_or_institution_name}
+								<button
+									type="button"
+									onclick={() => {
+										dropoffAddress = selectedChild.school_or_institution_name + (selectedChild.school_branch_or_campus ? ` (${selectedChild.school_branch_or_campus})` : '');
+									}}
+									class="text-[10px] font-bold text-[#00EB79] hover:underline cursor-pointer"
+								>
+									+ {isBn ? 'সন্তানের স্কুল ব্যবহার করুন' : "Use Child's School"}
+								</button>
+							{/if}
+						</div>
+						<Input
+							bind:value={dropoffAddress}
+							placeholder={isBn ? 'স্কুল বা গন্তব্য ঠিকানা লিখুন (যেমন: ভিকারুননিসা স্কুল)' : 'Enter school or drop-off address (e.g. St. Joseph School)'}
+							class="h-9 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10"
+						/>
+					</div>
+				</div>
+
 				<!-- Child Selector Ribbon -->
 				<div>
 					<div class="flex items-center justify-between mb-2">

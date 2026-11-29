@@ -992,12 +992,12 @@
 					<CardContent class="p-6 space-y-5">
 						{#if activeCategory === 'school'}
 							<KidsSafeRideSection
-								pickupAddress={pickup?.address || pickupAddress || ''}
-								dropoffAddress={dropoff?.address || dropoffAddress || ''}
-								pickupLat={pickup?.lat || 0}
-								pickupLng={pickup?.lng || 0}
-								dropoffLat={dropoff?.lat || 0}
-								dropoffLng={dropoff?.lng || 0}
+								bind:pickupAddress
+								bind:dropoffAddress
+								pickupLat={pickup ? pickup[0] : 0}
+								pickupLng={pickup ? pickup[1] : 0}
+								dropoffLat={dropoff ? dropoff[0] : 0}
+								dropoffLng={dropoff ? dropoff[1] : 0}
 								onBookSuccess={(t) => {
 									activeRide = t;
 									syncActiveRide(true);
