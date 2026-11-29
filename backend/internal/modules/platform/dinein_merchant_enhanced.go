@@ -7,6 +7,7 @@ package platform
 //   PUT  /restaurants/my/preorders/{id}/status     — accept/reject preorder
 //   GET  /restaurants/my/group-orders             — list group orders
 //   GET  /restaurants/my/qr-sessions              — list active QR sessions
+//   PUT  /restaurants/my/qr-rounds/{id}/status     — progress a round: preparing/served/locked
 //   GET  /restaurants/my/staff-pins               — list staff PINs
 //   POST /restaurants/my/staff-pins               — create staff PIN
 //   DELETE /restaurants/my/staff-pins/{id}         — delete staff PIN
@@ -32,6 +33,7 @@ func (h *Handler) RegisterMerchantDineInEnhancedRoutes(p chi.Router) {
 	p.Put("/my/preorders/{id}/status", h.MerchantUpdatePreorderStatus)
 	p.Get("/my/group-orders", h.MerchantListGroupOrders)
 	p.Get("/my/qr-sessions", h.MerchantListQRSessions)
+	p.Put("/my/qr-rounds/{id}/status", h.MerchantUpdateQRRoundStatus)
 	p.Get("/my/staff-pins", h.MerchantListStaffPins)
 	p.Post("/my/staff-pins", h.MerchantCreateStaffPin)
 	p.Delete("/my/staff-pins/{id}", h.MerchantDeleteStaffPin)
@@ -175,7 +177,7 @@ func (h *Handler) MerchantReservationDetail(w http.ResponseWriter, r *http.Reque
 		var preorder struct {
 			ID       string          `json:"id"`
 			Items    json.RawMessage `json:"items"`
-			Subtotal int64           `json:"subtotal"`
+			Subtotal float64         `json:"subtotal"`
 			Status   string          `json:"status"`
 		}
 		h.db.WithContext(ctx).Raw(`
@@ -205,7 +207,7 @@ func (h *Handler) MerchantReservationDetail(w http.ResponseWriter, r *http.Reque
 				UserID    *string         `json:"user_id"`
 				GuestName string          `json:"guest_name"`
 				Items     json.RawMessage `json:"items"`
-				Subtotal  int64           `json:"subtotal"`
+				Subtotal  float64         `json:"subtotal"`
 			}
 			h.db.WithContext(ctx).Raw(`
 				SELECT id::text, user_id::text, COALESCE(guest_name, 'Guest') AS guest_name, items, subtotal
@@ -218,24 +220,27 @@ func (h *Handler) MerchantReservationDetail(w http.ResponseWriter, r *http.Reque
 
 	// Fetch QR session if exists
 	var qrs struct {
-		ID     string `json:"id"`
-		Token  string `json:"session_token"`
-		Status string `json:"status"`
-		Total  int64  `json:"running_total"`
+		ID     string  `json:"id"`
+		Token  string  `json:"session_token"`
+		Status string  `json:"status"`
+		Total  float64 `json:"running_total"`
 	}
 	h.db.WithContext(ctx).Raw(`
-		SELECT id::text, session_token, status, running_total FROM dinein_qr_sessions
-		WHERE reservation_id = ?::uuid AND merchant_id = ? ORDER BY created_at DESC LIMIT 1`,
+		SELECT qs.id::text, qs.session_token, qs.status,
+		       COALESCE((SELECT SUM(qr.subtotal) FROM dinein_qr_rounds qr WHERE qr.session_id = qs.id), 0) AS running_total
+		FROM dinein_qr_sessions qs
+		WHERE qs.reservation_id = ?::uuid AND qs.merchant_id = ? ORDER BY qs.started_at DESC LIMIT 1`,
 		rid, acc.MerchantID).Scan(&qrs)
 	if qrs.ID != "" {
 		var rounds []struct {
+			ID          string          `json:"id"`
 			RoundNumber int             `json:"round_number"`
 			Items       json.RawMessage `json:"items"`
-			Subtotal    int64           `json:"subtotal"`
+			Subtotal    float64         `json:"subtotal"`
 			Status      string          `json:"status"`
 		}
 		h.db.WithContext(ctx).Raw(`
-			SELECT round_number, items, subtotal, status FROM dinein_qr_rounds
+			SELECT id::text, round_number, items, subtotal, status FROM dinein_qr_rounds
 			WHERE session_id = ?::uuid ORDER BY round_number`, qrs.ID).Scan(&rounds)
 		detail["qr_session"] = qrs
 		detail["qr_rounds"] = rounds
@@ -291,7 +296,7 @@ func (h *Handler) MerchantListPreorders(w http.ResponseWriter, r *http.Request) 
 		ID              string          `json:"id"`
 		ReservationID   string          `json:"reservation_id"`
 		Items           json.RawMessage `json:"items"`
-		Subtotal        int64           `json:"subtotal"`
+		Subtotal        float64         `json:"subtotal"`
 		Status          string          `json:"status"`
 		CreatedAt       time.Time       `json:"created_at"`
 		GuestName       string          `json:"guest_name"`
@@ -305,7 +310,7 @@ func (h *Handler) MerchantListPreorders(w http.ResponseWriter, r *http.Request) 
 			ID              string          `json:"id"`
 			ReservationID   string          `json:"reservation_id"`
 			Items           json.RawMessage `json:"items"`
-			Subtotal        int64           `json:"subtotal"`
+			Subtotal        float64         `json:"subtotal"`
 			Status          string          `json:"status"`
 			CreatedAt       time.Time       `json:"created_at"`
 			GuestName       string          `json:"guest_name"`
@@ -365,7 +370,7 @@ func (h *Handler) MerchantListGroupOrders(w http.ResponseWriter, r *http.Request
 		Status          string     `json:"status"`
 		Deadline        *time.Time `json:"deadline"`
 		MemberCount     int        `json:"member_count"`
-		TotalSubtotal   int64      `json:"total_subtotal"`
+		TotalSubtotal   float64    `json:"total_subtotal"`
 		GuestName       string     `json:"guest_name"`
 		ReservationTime time.Time  `json:"reservation_time"`
 		TableCode       *string    `json:"table_code"`
@@ -387,7 +392,7 @@ func (h *Handler) MerchantListGroupOrders(w http.ResponseWriter, r *http.Request
 			Status          string     `json:"status"`
 			Deadline        *time.Time `json:"deadline"`
 			MemberCount     int        `json:"member_count"`
-			TotalSubtotal   int64      `json:"total_subtotal"`
+			TotalSubtotal   float64    `json:"total_subtotal"`
 			GuestName       string     `json:"guest_name"`
 			ReservationTime time.Time  `json:"reservation_time"`
 			TableCode       *string    `json:"table_code"`
@@ -413,33 +418,38 @@ func (h *Handler) MerchantListQRSessions(w http.ResponseWriter, r *http.Request)
 		SessionToken  string    `json:"session_token"`
 		TableCode     string    `json:"table_code"`
 		Status        string    `json:"status"`
-		RunningTotal  int64     `json:"running_total"`
+		RunningTotal  float64   `json:"running_total"`
 		RoundCount    int       `json:"round_count"`
 		GuestName     string    `json:"guest_name"`
 		PartySize     int       `json:"party_size"`
 		StartedAt     time.Time `json:"started_at"`
 		ReservationID *string   `json:"reservation_id"`
 	}
-	h.db.WithContext(r.Context()).Raw(`
+	err := h.db.WithContext(r.Context()).Raw(`
 		SELECT qs.id::text, qs.session_token,
 		       COALESCE((SELECT dt.code FROM dining_tables dt WHERE dt.id = qs.table_id), '') AS table_code,
-		       qs.status, qs.running_total,
+		       qs.status,
+		       COALESCE((SELECT SUM(qr.subtotal) FROM dinein_qr_rounds qr WHERE qr.session_id = qs.id), 0) AS running_total,
 		       (SELECT COUNT(*) FROM dinein_qr_rounds qr WHERE qr.session_id = qs.id) AS round_count,
 		       COALESCE(tr.guest_name, 'Walk-in') AS guest_name,
 		       COALESCE(tr.party_size, 1) AS party_size,
-		       qs.created_at AS started_at,
+		       qs.started_at,
 		       qs.reservation_id::text
 		FROM dinein_qr_sessions qs
 		LEFT JOIN table_reservations tr ON tr.id = qs.reservation_id
 		WHERE qs.merchant_id = ? AND qs.status = ?
-		ORDER BY qs.created_at DESC LIMIT 50`, acc.MerchantID, status).Scan(&rows)
+		ORDER BY qs.started_at DESC LIMIT 50`, acc.MerchantID, status).Scan(&rows).Error
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Could not load QR sessions")
+		return
+	}
 	if rows == nil {
 		rows = []struct {
 			ID            string    `json:"id"`
 			SessionToken  string    `json:"session_token"`
 			TableCode     string    `json:"table_code"`
 			Status        string    `json:"status"`
-			RunningTotal  int64     `json:"running_total"`
+			RunningTotal  float64   `json:"running_total"`
 			RoundCount    int       `json:"round_count"`
 			GuestName     string    `json:"guest_name"`
 			PartySize     int       `json:"party_size"`
@@ -448,6 +458,48 @@ func (h *Handler) MerchantListQRSessions(w http.ResponseWriter, r *http.Request)
 		}{}
 	}
 	response.Success(w, http.StatusOK, "QR sessions", rows)
+}
+
+// MerchantUpdateQRRoundStatus lets floor staff progress a round through
+// sent → preparing → served → locked. Locking a served round is the "boss
+// requirement": once food is out, the round is frozen and can only be
+// reopened with a waiter PIN via DineInQRUnlock.
+func (h *Handler) MerchantUpdateQRRoundStatus(w http.ResponseWriter, r *http.Request) {
+	acc, ok := h.fpFloorStaff(w, r)
+	if !ok {
+		return
+	}
+	rid := chi.URLParam(r, "id")
+	if !fpIsUUID(rid) {
+		response.Error(w, http.StatusBadRequest, "Invalid round ID")
+		return
+	}
+	var req struct {
+		Status string `json:"status"` // preparing | served | locked
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON")
+		return
+	}
+	st := strings.ToLower(strings.TrimSpace(req.Status))
+	switch st {
+	case "preparing", "served", "locked":
+	default:
+		response.Error(w, http.StatusBadRequest, "Invalid status. Use: preparing, served, locked")
+		return
+	}
+	res := h.db.WithContext(r.Context()).Exec(`
+		UPDATE dinein_qr_rounds SET status = ?,
+		       locked_by = CASE WHEN ? = 'locked' THEN 'staff' ELSE locked_by END,
+		       locked_at = CASE WHEN ? = 'locked' THEN now() ELSE locked_at END
+		WHERE id = ?::uuid AND status != 'locked'
+		  AND session_id IN (SELECT id FROM dinein_qr_sessions WHERE merchant_id = ?)`,
+		st, st, st, rid, acc.MerchantID)
+	if res.Error != nil || res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Round not found or already locked")
+		return
+	}
+	response.Success(w, http.StatusOK, "Round updated", map[string]string{"status": st})
 }
 
 // ── 6. Staff PINs ──

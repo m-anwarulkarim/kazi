@@ -44,6 +44,9 @@
 	let replyReviewId = $state('');
 	let replyText = $state('');
 	let tableInputMap = $state<Record<string, string>>({});
+	let rescheduleTarget = $state<any>(null);
+	let rescheduleValue = $state('');
+	let rescheduling = $state(false);
 
 	const statusColors: Record<string, string> = {
 		pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
@@ -112,16 +115,38 @@
 		} catch {}
 	}
 
-	async function updateStatus(id: string, status: string) {
+	async function updateStatus(id: string, status: string, reservationTime?: string) {
 		const res = await api.put(`/restaurants/my/reservations/${id}/status`, {
 			status,
-			table_code: (tableInputMap[id] || '').trim()
+			table_code: (tableInputMap[id] || '').trim(),
+			...(reservationTime ? { reservation_time: new Date(reservationTime).toISOString() } : {})
 		});
 		if (res.success) {
 			toast.success(isBn ? `রিজার্ভেশন ${statusLabels[status]?.bn || status} হয়েছে` : `Reservation marked ${status}`);
 			await loadAll();
 		} else {
 			toast.error(res.error || 'Update failed');
+		}
+	}
+
+	function toLocalInputValue(iso: string): string {
+		const d = new Date(iso);
+		return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+	}
+
+	function openReschedule(r: any) {
+		rescheduleTarget = r;
+		rescheduleValue = toLocalInputValue(r.reservation_time);
+	}
+
+	async function confirmReschedule() {
+		if (!rescheduleTarget || !rescheduleValue) return;
+		rescheduling = true;
+		try {
+			await updateStatus(rescheduleTarget.id, rescheduleTarget.status, rescheduleValue);
+			rescheduleTarget = null;
+		} finally {
+			rescheduling = false;
 		}
 	}
 
@@ -133,6 +158,30 @@
 			if (r.success) detailData = r.data;
 		} finally {
 			detailLoading = false;
+		}
+	}
+
+	async function advanceRound(id: string, status: string) {
+		const res = await api.put(`/restaurants/my/qr-rounds/${id}/status`, { status });
+		if (res.success) {
+			if (detailData?.reservation?.id) await openDetail(detailData.reservation.id);
+			await loadTabData('qr');
+		} else {
+			toast.error(res.error || 'Failed');
+		}
+	}
+
+	async function unlockRound(id: string) {
+		const token = detailData?.qr_session?.session_token;
+		if (!token) return;
+		const pin = window.prompt(isBn ? 'ওয়েটার PIN দিন' : 'Enter waiter PIN');
+		if (!pin) return;
+		const res = await api.post(`/dine-in/qr/${token}/unlock`, { round_id: id, staff_pin: pin });
+		if (res.success) {
+			toast.success(isBn ? 'আনলক হয়েছে' : 'Unlocked');
+			if (detailData?.reservation?.id) await openDetail(detailData.reservation.id);
+		} else {
+			toast.error(res.error || (isBn ? 'ভুল PIN' : 'Invalid PIN'));
 		}
 	}
 
@@ -195,8 +244,10 @@
 		return new Date(d).toLocaleString(isBn ? 'bn-BD' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
 	}
 
-	function fmtMoney(paisa: number) {
-		return `৳${(paisa / 100).toFixed(0)}`;
+	function fmtMoney(taka: number) {
+		// dinein_preorders / dinein_group_members / dinein_qr_rounds store subtotal as
+		// NUMERIC(12,2) taka directly — unlike order-module amounts, these are not paisa.
+		return `৳${(taka ?? 0).toFixed(0)}`;
 	}
 
 	function renderStars(rating: number) {
@@ -209,7 +260,49 @@
 		}
 	});
 
-	onMount(loadAll);
+	// ── New-booking bell: short beep (Web Audio, no asset needed) + toast, mirroring
+	// the sound alert merchants already get for incoming food orders.
+	function ringBell() {
+		try {
+			const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = 'sine';
+			osc.frequency.value = 880;
+			gain.gain.setValueAtTime(0.15, ctx.currentTime);
+			gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start();
+			osc.stop(ctx.currentTime + 0.4);
+		} catch {}
+	}
+
+	let seenPendingIds = new Set<string>();
+	let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+	async function pollNewReservations() {
+		try {
+			const r = await api.get<any[]>('/restaurants/my/reservations?status=pending');
+			if (!r.success) return;
+			const rows = r.data || [];
+			const freshIds = rows.map((x) => x.id);
+			const hasNew = seenPendingIds.size > 0 && freshIds.some((id) => !seenPendingIds.has(id));
+			seenPendingIds = new Set(freshIds);
+			if (hasNew) {
+				ringBell();
+				toast.info(isBn ? '🔔 নতুন রিজার্ভেশন এসেছে!' : '🔔 New reservation request!');
+				if (activeTab === 'reservations') await loadAll();
+				else loadAll();
+			}
+		} catch {}
+	}
+
+	onMount(() => {
+		loadAll();
+		pollTimer = setInterval(pollNewReservations, 20000);
+		return () => clearInterval(pollTimer);
+	});
 </script>
 
 <svelte:head>
@@ -392,7 +485,10 @@
 
 											<div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
 												<span class="flex items-center gap-1">
-													<Phone class="w-3 h-3" /> {r.guest_phone || '—'}
+													<Phone class="w-3 h-3" />
+												{#if r.guest_phone}
+													<a href="tel:{r.guest_phone}" class="font-bold text-indigo-600 hover:underline">{r.guest_phone}</a>
+												{:else}—{/if}
 												</span>
 												<span class="flex items-center gap-1">
 													<Users class="w-3 h-3" /> {r.party_size} {isBn ? 'জন' : 'guests'}
@@ -432,6 +528,12 @@
 												class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-[#00EB79]">
 												<Eye class="w-3 h-3" /> {isBn ? 'বিস্তারিত' : 'Detail'}
 											</Button>
+											{#if r.status === 'pending' || r.status === 'confirmed'}
+												<Button variant="ghost" size="sm" onclick={() => openReschedule(r)}
+													class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-indigo-600">
+													<Clock class="w-3 h-3" /> {isBn ? 'সময় বদলান' : 'Reschedule'}
+												</Button>
+											{/if}
 											{#if r.status === 'pending'}
 												<Button size="sm" onclick={() => updateStatus(r.id, 'confirmed')}
 													class="h-8 px-3 rounded-lg bg-[#00EB79] text-[#04110D] text-[11px] font-bold cursor-pointer hover:bg-[#00c766]">
@@ -811,7 +913,16 @@
 										<span class="font-medium">{isBn ? 'রাউন্ড' : 'Round'} #{round.round_number}</span>
 										<div class="flex items-center gap-2">
 											<span class="font-bold">{fmtMoney(round.subtotal)}</span>
-											<Badge class="text-[9px] rounded-full {round.status === 'sent' ? 'bg-amber-100 text-amber-700' : round.status === 'served' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}">{round.status}</Badge>
+											<Badge class="text-[9px] rounded-full {round.status === 'sent' ? 'bg-amber-100 text-amber-700' : round.status === 'served' ? 'bg-emerald-100 text-emerald-700' : round.status === 'locked' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700'}">{round.status}</Badge>
+											{#if round.status === 'sent'}
+												<button onclick={() => advanceRound(round.id, 'preparing')} class="text-[10px] font-bold text-purple-600 cursor-pointer">{isBn ? 'রান্না হচ্ছে' : 'Preparing'}</button>
+											{:else if round.status === 'preparing'}
+												<button onclick={() => advanceRound(round.id, 'served')} class="text-[10px] font-bold text-emerald-600 cursor-pointer">{isBn ? 'সার্ভ হয়েছে' : 'Served'}</button>
+											{:else if round.status === 'served'}
+												<button onclick={() => advanceRound(round.id, 'locked')} class="text-[10px] font-bold text-slate-500 cursor-pointer">🔒 {isBn ? 'লক করুন' : 'Lock'}</button>
+											{:else if round.status === 'locked'}
+												<button onclick={() => unlockRound(round.id)} class="text-[10px] font-bold text-amber-600 cursor-pointer">{isBn ? 'PIN দিয়ে খুলুন' : 'Unlock (PIN)'}</button>
+											{/if}
 										</div>
 									</div>
 								{/each}
@@ -841,6 +952,25 @@
 				{/if}
 			</div>
 		{/if}
+	</Dialog.Content>
+</Dialog.Root>
+
+<!-- ═══ Reschedule Dialog ═══ -->
+<Dialog.Root open={!!rescheduleTarget} onOpenChange={(o) => { if (!o) rescheduleTarget = null; }}>
+	<Dialog.Content class="max-w-sm rounded-3xl">
+		<Dialog.Header>
+			<Dialog.Title class="font-bold">{isBn ? 'রিজার্ভেশনের সময় বদলান' : 'Reschedule Reservation'}</Dialog.Title>
+		</Dialog.Header>
+		<div class="py-3 space-y-2">
+			<label class="text-xs font-medium text-slate-600 block">{isBn ? 'নতুন তারিখ ও সময়' : 'New date & time'}</label>
+			<Input type="datetime-local" bind:value={rescheduleValue} class="rounded-xl" />
+		</div>
+		<div class="flex gap-2 mt-2">
+			<Button variant="outline" onclick={() => (rescheduleTarget = null)} class="flex-1 rounded-xl cursor-pointer">{isBn ? 'বাতিল' : 'Cancel'}</Button>
+			<Button onclick={confirmReschedule} disabled={rescheduling || !rescheduleValue} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">
+				{isBn ? 'সংরক্ষণ করুন' : 'Save'}
+			</Button>
+		</div>
 	</Dialog.Content>
 </Dialog.Root>
 

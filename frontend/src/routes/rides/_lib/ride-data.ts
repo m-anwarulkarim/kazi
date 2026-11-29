@@ -1,4 +1,4 @@
-import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet, Radio, ShieldCheck, MapPin, CheckCircle2 } from "lucide-svelte";
+import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet, Radio, ShieldCheck, MapPin, CheckCircle2, Baby, Sparkles, Plane, Clock } from "lucide-svelte";
 import { isValidCoordinate } from "$lib/utils/geo";
 import { i18n, formatPrice } from "$lib/i18n/index.svelte";
 
@@ -86,12 +86,39 @@ export function getLocationPresets(
 	return [...pool].sort((a, b) => dist2(a) - dist2(b)).slice(0, limit);
 }
 
-export const VEHICLES = [
-	{ id: 'bike', label: 'Bike Express', labelBn: 'কাজী বাইক', desc: 'Fastest commute', descBn: 'সবচেয়ে দ্রুত', icon: Bike },
-	{ id: 'car', label: 'Comfort', labelBn: 'কমফোর্ট কার', desc: 'Everyday AC sedan', descBn: 'এসি প্রিমিয়াম', icon: Car },
-	{ id: 'premium', label: 'Executive', labelBn: 'এক্সিকিউটিভ', desc: 'Business class', descBn: 'বিজনেস ক্লাস', icon: Crown },
-	{ id: 'shuttle', label: 'Max (6 Seats)', labelBn: 'ম্যাক্স / শাটল', desc: 'Up to 6 seats', descBn: 'গ্রুপ ও ফ্যামিলি', icon: Bus }
-] as const;
+export interface VehicleOption {
+	id: string;
+	label: string;
+	labelBn: string;
+	desc: string;
+	descBn: string;
+	icon: any;
+	image: string;
+	isPrimary?: boolean;
+}
+
+export const PRIMARY_VEHICLES: VehicleOption[] = [
+	{ id: 'bike', label: 'Bike Express', labelBn: 'কাজী বাইক', desc: 'Fastest commute', descBn: 'সবচেয়ে দ্রুত', icon: Bike, image: '/images/rides/fleet-bike.jpg', isPrimary: true },
+	{ id: 'car', label: 'Comfort', labelBn: 'কমফোর্ট কার', desc: 'Everyday AC sedan', descBn: 'এসি প্রিমিয়াম', icon: Car, image: '/images/rides/fleet-comfort.jpg', isPrimary: true },
+	{ id: 'kids', label: 'Kids SafeRide™', labelBn: 'কিডস সেফরাইড™', desc: 'School & Family', descBn: 'স্কুল ও শিশু সুরক্ষা', icon: Baby, image: '/images/rides/fleet-kids.jpg', isPrimary: true },
+	{ id: 'shuttle', label: 'Max (6 Seats)', labelBn: 'ম্যাক্স / শাটল', desc: 'Up to 6 seats', descBn: 'গ্রুপ ও ফ্যামিলি', icon: Bus, image: '/images/rides/fleet-max.jpg', isPrimary: true }
+];
+
+export const MORE_VEHICLES: VehicleOption[] = [
+	{ id: 'premium', label: 'Executive', labelBn: 'এক্সিকিউটিভ', desc: 'Business class', descBn: 'বিজনেস ক্লাস লাক্সারি', icon: Crown, image: '/images/rides/fleet-executive.jpg' },
+	{ id: 'premier_max', label: 'Premier Max', labelBn: 'প্রিমিয়ার ম্যাক্স', desc: 'Luxury 6 seats', descBn: 'ভিআইপি ৬ সিট মিনিভ্যান', icon: Sparkles, image: '/images/rides/fleet-premier-max.jpg' },
+	{ id: 'airport', label: 'Airport & Intercity', labelBn: 'এয়ারপোর্ট ও আন্তঃনগর', desc: 'City to airport travel', descBn: 'দূরপাল্লা ও বিমানবন্দর', icon: Plane, image: '/images/rides/need-airport.jpg' },
+	{ id: 'rental', label: 'Hourly Rental', labelBn: 'আওয়ারলি রেন্টাল', desc: 'By the hour with driver', descBn: 'ঘন্টায় ড্রাইভারসহ গাড়ি', icon: Clock, image: '/images/rides/need-flexible.jpg' }
+];
+
+export const VEHICLES: VehicleOption[] = [...PRIMARY_VEHICLES, ...MORE_VEHICLES];
+
+export function toBackendVehicleType(vt: string): 'bike' | 'car' | 'premium' | 'shuttle' {
+	if (vt === 'bike') return 'bike';
+	if (vt === 'premium') return 'premium';
+	if (vt === 'shuttle' || vt === 'premier_max') return 'shuttle';
+	return 'car';
+}
 
 export const PAYMENT_METHODS = [
 	{ id: 'cash', label: 'Cash', labelBn: 'ক্যাশ', icon: Banknote },

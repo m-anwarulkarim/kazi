@@ -28,6 +28,7 @@ func (h *Handler) RegisterPhase3DineInAndReturnRoutes(api chi.Router, authMw fun
 		// public: lets guests see free times / tables before signing in
 		sub.Get("/merchants/{id}/availability", h.DineInAvailability)
 		sub.Get("/merchants/{id}/floor", h.DineInPublicFloor)
+		sub.Get("/merchants/{id}/table-by-code", h.DineInTableByCode)
 
 		// customer restaurant discovery (works without login, shows more with login)
 		if optAuth != nil {
@@ -330,9 +331,10 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 		return
 	}
 	var req struct {
-		Status    string `json:"status"`
-		TableCode string `json:"table_code"`
-		Force     bool   `json:"force"`
+		Status          string `json:"status"`
+		TableCode       string `json:"table_code"`
+		Force           bool   `json:"force"`
+		ReservationTime string `json:"reservation_time"` // RFC3339 optional reschedule
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -352,11 +354,21 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 			return
 		}
 	}
+	var newTime *time.Time
+	if strings.TrimSpace(req.ReservationTime) != "" {
+		t, err := time.Parse(time.RFC3339, req.ReservationTime)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid reservation_time")
+			return
+		}
+		newTime = &t
+	}
 	res := h.db.WithContext(r.Context()).Exec(`
 		UPDATE table_reservations
-		SET status = ?, table_code = COALESCE(NULLIF(?, ''), table_code), updated_at = now()
+		SET status = ?, table_code = COALESCE(NULLIF(?, ''), table_code),
+		    reservation_time = COALESCE(?, reservation_time), updated_at = now()
 		WHERE id = ? AND merchant_id = ?`,
-		st, strings.TrimSpace(req.TableCode), id, acc.MerchantID,
+		st, strings.TrimSpace(req.TableCode), newTime, id, acc.MerchantID,
 	)
 	if res.Error != nil || res.RowsAffected == 0 {
 		response.Error(w, http.StatusNotFound, "Reservation not found")

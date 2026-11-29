@@ -2,6 +2,7 @@
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import DineInAndCurbsideCard from "./DineInAndCurbsideCard.svelte";
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
@@ -356,9 +357,46 @@
     }
   }
 
+  // Scanning a printed table QR card lands here as ?table=CODE&mode=dine_in
+  // (the link shape MerchantGetDineInTables hands merchants). Resolve the code
+  // to a table_id, then start (or rejoin) a QR ordering session for that table.
+  async function tryStartQrSession() {
+    const tableCode = page.url.searchParams.get("table");
+    const mode = page.url.searchParams.get("mode");
+    if (!tableCode || mode !== "dine_in") return;
+    if (!auth.isLoggedIn) {
+      goto(`/auth/login?redirect=${encodeURIComponent(page.url.pathname + page.url.search)}`);
+      return;
+    }
+    try {
+      const lookup = await api.get<{ table_id: string; qr_ordering_enabled: boolean }>(
+        `/dine-in/merchants/${restId}/table-by-code?code=${encodeURIComponent(tableCode)}`,
+      );
+      if (!lookup.success || !lookup.data) return;
+      if (!lookup.data.qr_ordering_enabled) {
+        toast.error(
+          isBn
+            ? "এই রেস্টুরেন্টে QR অর্ডারিং চালু নেই"
+            : "QR ordering is not enabled at this restaurant",
+        );
+        return;
+      }
+      const started = await api.post<{ session_token: string }>("/dine-in/qr/start", {
+        table_id: lookup.data.table_id,
+        merchant_id: restId,
+      });
+      if (started.success && started.data) {
+        goto(`/dine-in/qr/${started.data.session_token}`);
+      }
+    } catch {
+      // non-blocking — guest can still browse/order normally if this fails
+    }
+  }
+
   onMount(() => {
     loadMenu();
     loadAIReviewSummary();
+    tryStartQrSession();
   });
 </script>
 

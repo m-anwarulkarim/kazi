@@ -234,6 +234,44 @@ func (h *Handler) DineInPublicFloor(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Floor plan", map[string]interface{}{"areas": areas, "available_table_ids": free})
 }
 
+// DineInTableByCode resolves a printed table QR code (e.g. "T-01") to its table_id,
+// so the customer's phone — which only sees the human-readable code in the scanned
+// URL — can start a QR ordering session without exposing internal table UUIDs on the
+// printed card itself.
+func (h *Handler) DineInTableByCode(w http.ResponseWriter, r *http.Request) {
+	mid, ok := fpMerchantParam(w, r)
+	if !ok {
+		return
+	}
+	code := strings.TrimSpace(r.URL.Query().Get("code"))
+	if code == "" {
+		fpBad("invalid_code", "Table code is required", "টেবিল কোড দিতে হবে").write(w)
+		return
+	}
+
+	var out struct {
+		TableID      uuid.UUID `json:"table_id"`
+		TableCode    string    `json:"table_code"`
+		AreaName     string    `json:"area_name"`
+		MerchantName string    `json:"merchant_name"`
+		QROrdering   bool      `json:"qr_ordering_enabled"`
+	}
+	err := h.db.WithContext(r.Context()).Raw(`
+		SELECT dt.id AS table_id, dt.code AS table_code, COALESCE(fa.name, '') AS area_name,
+		       COALESCE(m.business_name, '') AS merchant_name,
+		       COALESCE(mbs.qr_ordering_enabled, FALSE) AS qr_ordering
+		FROM dining_tables dt
+		JOIN merchants m ON m.id = dt.merchant_id
+		LEFT JOIN floor_areas fa ON fa.id = dt.area_id
+		LEFT JOIN merchant_booking_settings mbs ON mbs.merchant_id = dt.merchant_id
+		WHERE dt.merchant_id = ? AND dt.code = ? AND dt.is_active`, mid, code).Scan(&out).Error
+	if err != nil || out.TableID == uuid.Nil {
+		fpBad("table_not_found", "Table not found", "টেবিল পাওয়া যায়নি").write(w)
+		return
+	}
+	response.Success(w, http.StatusOK, "Table found", out)
+}
+
 // fpReserveInput is the dine-in part of a reservation request.
 type fpReserveInput struct {
 	UserID     uuid.UUID

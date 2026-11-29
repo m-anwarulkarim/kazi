@@ -7,14 +7,17 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
+	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { toast } from 'svelte-sonner';
-	import FloorPlan from '$lib/components/floorplan/FloorPlan.svelte';
-	import { featureLabel, pickLang, type FloorArea, type Selection } from '$lib/components/floorplan/types';
-	import { Minus, Plus, Loader2, CalendarCheck, MapPin, QrCode, Armchair, Sparkles } from 'lucide-svelte';
+	import CustomerFloorExplorer from '$lib/components/floorplan/CustomerFloorExplorer.svelte';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import { featureLabel, pickLang, type FloorArea } from '$lib/components/floorplan/types';
+	import MenuPicker, { type CartItem } from '$lib/components/dinein/MenuPicker.svelte';
+	import { Minus, Plus, Loader2, CalendarCheck, MapPin, QrCode, Armchair, Sparkles, UtensilsCrossed, Users, Copy, Check, Maximize2 } from 'lucide-svelte';
 
 	interface Slot {
 		time: string;
@@ -65,6 +68,14 @@
 	let alternatives = $state<Slot[]>([]);
 	let booked = $state<Booked | null>(null);
 	let alreadyBooked = $state(false);
+
+	// post-booking: optional advance pre-order + group order
+	let postPanel = $state<'none' | 'preorder' | 'group'>('none');
+	let preorderSaved = $state<number | null>(null);
+	let preorderSubmitting = $state(false);
+	let groupLink = $state<string | null>(null);
+	let groupCreating = $state(false);
+	let linkCopied = $state(false);
 	const loginHref = $derived(`/auth/login?redirect=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
 	let choose = $state(false);
@@ -73,6 +84,26 @@
 	let floorIdx = $state(0);
 	let tableId = $state<string | null>(null);
 	let floorLoading = $state(false);
+	let showFullscreenFloor = $state(false);
+
+	onMount(() => {
+		const sp = page.url.searchParams;
+		const p = Number(sp.get('party'));
+		if (Number.isFinite(p) && p >= 1) party = Math.min(20, p);
+		const d = sp.get('date');
+		if (d) date = d;
+		const tm = sp.get('time');
+		if (tm) slot = tm;
+		const tbl = sp.get('tableId');
+		if (tbl) {
+			tableId = tbl;
+			choose = true;
+		}
+		if (auth.user) {
+			if (!guestName) guestName = auth.user.full_name || '';
+			if (!guestPhone) guestPhone = auth.user.phone || '';
+		}
+	});
 
 	function localISO(d: Date): string {
 		return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -105,7 +136,12 @@
 		return g.filter((x) => x.slots.length);
 	});
 	const anyFree = $derived((avail?.slots ?? []).some((s) => s.available));
-	const chosenCode = $derived(floorAreas.flatMap((a) => a.tables).find((t) => t.id === tableId)?.code);
+	const floorMapHref = $derived.by(() => {
+		const p = new URLSearchParams({ date, party: String(party) });
+		if (slot) p.set('time', slot);
+		if (tableId) p.set('tableId', tableId);
+		return `/restaurants/${merchantId}/floor-map?${p.toString()}`;
+	});
 
 	function msg(e: unknown): string {
 		if (e instanceof ApiError) return pickLang(e.message, isBn);
@@ -239,6 +275,53 @@
 		}
 	});
 
+	async function submitPreorder(items: CartItem[], subtotal: number) {
+		if (!booked) return;
+		preorderSubmitting = true;
+		try {
+			const res = await api.post(`/dine-in/reservations/${booked.id}/preorder`, {
+				items,
+				special_requests: specialRequests.trim()
+			});
+			if (res.success) {
+				preorderSaved = subtotal;
+				postPanel = 'none';
+				toast.success(isBn ? 'প্রি-অর্ডার যোগ হয়েছে!' : 'Pre-order added to your booking!');
+			} else {
+				toast.error(res.error || msg(null));
+			}
+		} catch (e) {
+			toast.error(msg(e));
+		} finally {
+			preorderSubmitting = false;
+		}
+	}
+
+	async function createGroupOrder() {
+		if (!booked) return;
+		groupCreating = true;
+		try {
+			const res = await api.post<{ share_link: string }>('/dine-in/group-order', { reservation_id: booked.id });
+			if (res.success && res.data) {
+				groupLink = `${window.location.origin}${res.data.share_link}`;
+				postPanel = 'none';
+			} else {
+				toast.error(res.error || msg(null));
+			}
+		} catch (e) {
+			toast.error(msg(e));
+		} finally {
+			groupCreating = false;
+		}
+	}
+
+	async function copyGroupLink() {
+		if (!groupLink) return;
+		await navigator.clipboard?.writeText(groupLink);
+		linkCopied = true;
+		setTimeout(() => (linkCopied = false), 2000);
+	}
+
 	const pill =
 		'rounded-xl border text-sm font-bold transition-colors cursor-pointer disabled:cursor-not-allowed';
 </script>
@@ -269,6 +352,60 @@
 			<div class="flex justify-between items-center"><span class="text-slate-500">{isBn ? 'পাস কোড' : 'Pass code'}</span><span class="font-mono font-black flex items-center gap-1"><QrCode class="w-4 h-4" />{booked.qr_token}</span></div>
 		</div>
 		<p class="text-[11px] text-slate-500">{isBn ? 'পৌঁছে এই কোডটা দেখান। "আমার রিজার্ভেশন" থেকে বাতিল করা যাবে।' : 'Show this code when you arrive. You can cancel from "My reservations".'}</p>
+
+		<!-- optional: advance food pre-order -->
+		<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left space-y-3">
+			{#if preorderSaved !== null}
+				<div class="flex items-center gap-2 text-sm font-bold text-emerald-600">
+					<Check class="w-4 h-4" />
+					{isBn ? `প্রি-অর্ডার যোগ হয়েছে — ${formatPrice(preorderSaved)}` : `Pre-order added — ${formatPrice(preorderSaved)}`}
+				</div>
+			{:else if postPanel === 'preorder'}
+				<div class="flex items-center justify-between">
+					<span class="text-sm font-bold flex items-center gap-1.5"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{isBn ? 'খাবার প্রি-অর্ডার করুন' : 'Pre-order your food'}</span>
+					<button type="button" onclick={() => (postPanel = 'none')} class="text-xs text-slate-400 cursor-pointer">{isBn ? 'বন্ধ করুন' : 'Close'}</button>
+				</div>
+				<MenuPicker
+					merchantId={merchantId}
+					{isBn}
+					ctaLabel={isBn ? 'বুকিংয়ে যোগ করুন' : 'Add to booking'}
+					submitting={preorderSubmitting}
+					onsubmit={submitPreorder}
+					onskip={() => (postPanel = 'none')}
+				/>
+			{:else}
+				<button type="button" onclick={() => (postPanel = 'preorder')}
+					class="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-left cursor-pointer hover:border-[#00B860]">
+					<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{isBn ? 'এখনই খাবার প্রি-অর্ডার করুন (ঐচ্ছিক)' : 'Pre-order your food now (optional)'}</span>
+					<Plus class="w-4 h-4 text-slate-400" />
+				</button>
+			{/if}
+		</div>
+
+		<!-- optional: group order for multi-guest bookings -->
+		{#if party > 1}
+			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left space-y-3">
+				{#if groupLink}
+					<div class="space-y-2">
+						<span class="text-sm font-bold flex items-center gap-1.5"><Users class="w-4 h-4 text-purple-500" />{isBn ? 'গ্রুপ অর্ডার তৈরি হয়েছে' : 'Group order created'}</span>
+						<p class="text-[11px] text-slate-500">{isBn ? 'এই লিংক আপনার সঙ্গীদের পাঠান — যে যার খাবার নিজে বাছবে' : 'Share this link with your group — each person picks their own items'}</p>
+						<div class="flex items-center gap-2">
+							<input readonly value={groupLink} class="flex-1 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs font-mono" />
+							<button type="button" onclick={copyGroupLink} class="h-9 px-3 rounded-xl bg-[#04110D] text-white dark:bg-white dark:text-[#04110D] text-xs font-bold flex items-center gap-1 cursor-pointer">
+								{#if linkCopied}<Check class="w-3.5 h-3.5" />{:else}<Copy class="w-3.5 h-3.5" />{/if}
+								{linkCopied ? (isBn ? 'কপি হয়েছে' : 'Copied') : (isBn ? 'কপি' : 'Copy')}
+							</button>
+						</div>
+					</div>
+				{:else}
+					<button type="button" onclick={createGroupOrder} disabled={groupCreating}
+						class="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-left cursor-pointer hover:border-purple-400 disabled:opacity-60">
+						<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><Users class="w-4 h-4 text-purple-500" />{isBn ? 'গ্রুপ অর্ডার শুরু করুন (ঐচ্ছিক)' : 'Start a group order (optional)'}</span>
+						{#if groupCreating}<Loader2 class="w-4 h-4 animate-spin text-slate-400" />{:else}<Plus class="w-4 h-4 text-slate-400" />{/if}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 {:else}
 	<form onsubmit={submit} class="space-y-5">
@@ -382,48 +519,75 @@
 
 		<!-- pick a table -->
 		{#if slot && avail?.allow_table_choice && avail.has_floor_plan}
-			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3 space-y-3">
-				<label class="flex items-center justify-between gap-2 cursor-pointer">
-					<span class="text-sm font-bold flex items-center gap-1.5"><Armchair class="w-4 h-4 text-[#00B860]" />{isBn ? 'নিজে টেবিল বাছতে চাই' : 'I want to choose my table'}</span>
-					<input type="checkbox" bind:checked={choose} class="w-4 h-4 accent-[#00B860]" />
-				</label>
+			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
+				<div class="flex items-center justify-between gap-2">
+					<label class="flex items-center gap-2 cursor-pointer select-none">
+						<input type="checkbox" bind:checked={choose} class="w-4 h-4 accent-[#00B860] rounded-sm cursor-pointer" />
+						<span class="text-sm font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+							<Armchair class="w-4 h-4 text-[#00B860]" />
+							{isBn ? 'ম্যাপ থেকে নিজের পছন্দের টেবিল বাছুন' : 'Choose your table on floor map'}
+						</span>
+					</label>
+					<button
+						type="button"
+						onclick={() => {
+							choose = true;
+							showFullscreenFloor = true;
+						}}
+						class="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-700 dark:text-[#00EB79] hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+					>
+						<Maximize2 class="w-3.5 h-3.5" />
+						{isBn ? 'ফুল ম্যাপ' : 'Full Map'}
+					</button>
+				</div>
+
 				{#if choose}
 					{#if floorLoading && floorAreas.length === 0}
-						<div class="h-40 rounded-xl bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
-					{:else}
-						{#if floorAreas.length > 1}
-							<div class="flex gap-1 overflow-x-auto">
-								{#each floorAreas as a, i (a.id)}
-									<button type="button" onclick={() => (floorIdx = i)} class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer {floorIdx === i ? 'bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D]' : 'bg-slate-100 dark:bg-slate-900'}">
-										{isBn && a.name_bn ? a.name_bn : a.name}
-									</button>
-								{/each}
-							</div>
-						{/if}
-						{#if floorAreas[floorIdx]}
-							<FloorPlan
-								area={floorAreas[floorIdx]}
-								mode="pick"
+						<div class="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse flex items-center justify-center">
+							<Loader2 class="w-6 h-6 animate-spin text-[#00B860]" />
+						</div>
+					{:else if floorAreas.length > 0}
+						<div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+							<CustomerFloorExplorer
+								areas={floorAreas}
+								{freeIds}
+								selectedTableId={tableId}
 								{isBn}
-								available={freeIds}
-								selected={tableId ? [{ kind: 'table', id: tableId } as Selection] : []}
-								ontableclick={(t) => (tableId = tableId === t.id ? null : t.id)}
-								maxHeight="300px"
+								standaloneHref={floorMapHref}
+								onselect={(id) => (tableId = id)}
 							/>
-						{/if}
-						<p class="text-[11px] text-slate-500">
-							{tableId
-								? isBn
-									? `টেবিল ${chosenCode} বাছাই করা হয়েছে`
-									: `Table ${chosenCode} selected`
-								: isBn
-									? 'সবুজ টেবিলগুলো আপনার জন্য খালি — একটায় ট্যাপ করুন। না বাছলে আমরাই সেরাটা দেব।'
-									: "Green tables are free for you — tap one. Skip it and we'll pick the best one."}
-						</p>
+						</div>
 					{/if}
 				{/if}
 			</div>
 		{/if}
+
+		<!-- Fullscreen Interactive Floor Modal -->
+		<Dialog.Root open={showFullscreenFloor} onOpenChange={(o) => (showFullscreenFloor = o)}>
+			<Dialog.Content showCloseButton={false} class="max-w-5xl w-[96vw] h-[90vh] p-2 sm:p-4 rounded-3xl overflow-hidden flex flex-col bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+				{#if floorAreas.length > 0}
+					<CustomerFloorExplorer
+						areas={floorAreas}
+						{freeIds}
+						selectedTableId={tableId}
+						{isBn}
+						standaloneHref={floorMapHref}
+						showClose={true}
+						onselect={(id) => (tableId = id)}
+						onconfirm={(id) => {
+							tableId = id;
+							showFullscreenFloor = false;
+						}}
+						onclose={() => (showFullscreenFloor = false)}
+					/>
+				{:else}
+					<div class="flex-1 flex flex-col items-center justify-center gap-3">
+						<Loader2 class="w-8 h-8 animate-spin text-[#00B860]" />
+						<p class="text-xs font-bold text-slate-500">{isBn ? 'ফ্লোর ম্যাপ লোড হচ্ছে...' : 'Loading floor map...'}</p>
+					</div>
+				{/if}
+			</Dialog.Content>
+		</Dialog.Root>
 
 		<!-- guest -->
 		<div class="grid grid-cols-2 gap-3">

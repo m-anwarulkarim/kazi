@@ -151,6 +151,81 @@ export const OBJECT_META: Record<ObjectKind, { en: string; bn: string; w: number
 	label: { en: 'Label', bn: 'লেবেল', w: 3, h: 1 }
 };
 
+export type WallStyle = 'solid' | 'round' | 'arch' | 'glass' | 'wood' | 'railing';
+
+export interface WallPreset {
+	key: string;
+	en: string;
+	bn: string;
+	style: WallStyle;
+	w: number;
+	h: number;
+}
+
+export const WALL_PRESETS: WallPreset[] = [
+	{ key: 'w_straight', en: 'Wall (6×1)', bn: 'দেয়াল (৬×১)', style: 'solid', w: 6, h: 1 },
+	{ key: 'w_short', en: 'Short (2×1)', bn: 'ছোট দেয়াল (২×১)', style: 'solid', w: 2, h: 1 },
+	{ key: 'w_round', en: 'Round Cabana (4×4)', bn: 'বৃত্তাকার দেয়াল (৪×৪)', style: 'round', w: 4, h: 4 },
+	{ key: 'w_arch', en: 'Curved Arch (5×2)', bn: 'বাঁকানো আর্চ (৫×২)', style: 'arch', w: 5, h: 2 },
+	{ key: 'w_glass', en: 'Glass Partition', bn: 'গ্লাস পার্টিশন', style: 'glass', w: 4, h: 1 },
+	{ key: 'w_wood', en: 'Wood Screen', bn: 'উডেন ডিভাইডার', style: 'wood', w: 4, h: 1 },
+	{ key: 'w_railing', en: 'Low Railing', bn: 'রেইলিং', style: 'railing', w: 4, h: 1 }
+];
+
+export const WALL_STYLES: { key: WallStyle; tag: string; en: string; bn: string }[] = [
+	{ key: 'solid', tag: '', en: 'Solid Wall', bn: 'সলিড দেয়াল' },
+	{ key: 'round', tag: '#round', en: 'Round / Circle', bn: 'গোল দেয়াল' },
+	{ key: 'arch', tag: '#arch', en: 'Curved / Arch', bn: 'বাঁকানো / আর্চ' },
+	{ key: 'glass', tag: '#glass', en: 'Glass Partition', bn: 'গ্লাস পার্টিশন' },
+	{ key: 'wood', tag: '#wood', en: 'Wood Divider', bn: 'কাঠের পার্টিশন' },
+	{ key: 'railing', tag: '#rail', en: 'Half Railing', bn: 'রেলিং / হাফ-ওয়াল' }
+];
+
+const WALL_TAG_RE = /\s*#(round|arch|glass|wood|rail)\b/gi;
+
+export function getWallStyle(o: Pick<FloorObject, 'kind' | 'label'>): WallStyle {
+	if (o.kind !== 'wall' || !o.label) return 'solid';
+	const low = o.label.toLowerCase();
+	if (low.includes('#round') || low.includes('style:round') || low.includes('গোল') || low.includes('বৃত্ত')) return 'round';
+	if (low.includes('#arch') || low.includes('style:arch') || low.includes('আর্চ') || low.includes('বাঁকা')) return 'arch';
+	if (low.includes('#glass') || low.includes('style:glass') || low.includes('কাচ') || low.includes('গ্লাস')) return 'glass';
+	if (low.includes('#wood') || low.includes('style:wood') || low.includes('কাঠ') || low.includes('উডেন')) return 'wood';
+	if (low.includes('#rail') || low.includes('style:railing') || low.includes('রেইলিং')) return 'railing';
+	return 'solid';
+}
+
+export function parseWallStyle(label?: string): WallStyle {
+	return getWallStyle({ kind: 'wall', label: label || '' });
+}
+
+export function displayObjectLabel(label: string): string {
+	return (label || '').replace(WALL_TAG_RE, '').trim();
+}
+
+export function setWallStyleLabel(label: string, style: WallStyle): string {
+	const base = displayObjectLabel(label);
+	const tag = WALL_STYLES.find((s) => s.key === style)?.tag ?? '';
+	if (!tag) return base;
+	const combined = base ? `${base} ${tag}` : tag;
+	return combined.slice(0, 40);
+}
+
+export function cleanObjectDisplayLabel(o: FloorObject, isBn: boolean): string {
+	if (!o.label) {
+		const m = OBJECT_META[o.kind];
+		return m ? (isBn ? m.bn : m.en) : o.kind;
+	}
+	const cleaned = o.label
+		.replace(/#(round|glass|wood|railing)/gi, '')
+		.replace(/style:(round|glass|wood|railing)/gi, '')
+		.trim();
+	if (!cleaned) {
+		const m = OBJECT_META[o.kind];
+		return m ? (isBn ? m.bn : m.en) : o.kind;
+	}
+	return cleaned;
+}
+
 export const STATUS_META: Record<DisplayStatus, { en: string; bn: string; fill: string; stroke: string; text: string }> = {
 	free: { en: 'Free', bn: 'খালি', fill: '#dcfce7', stroke: '#16a34a', text: '#14532d' },
 	reserved: { en: 'Reserved soon', bn: 'রিজার্ভ আছে', fill: '#fef3c7', stroke: '#d97706', text: '#78350f' },

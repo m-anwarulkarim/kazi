@@ -7,22 +7,26 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
-	import FloorPlan from '$lib/components/floorplan/FloorPlan.svelte';
+	import FloorPlan, { type DrawTool } from '$lib/components/floorplan/FloorPlan.svelte';
 	import BookingSettingsForm from '$lib/components/floorplan/BookingSettingsForm.svelte';
 	import {
 		FEATURES,
 		OBJECT_META,
 		TABLE_PRESETS,
+		WALL_STYLES,
 		clone,
+		displayObjectLabel,
 		featureLabel,
 		findFreeSpot,
 		footprint,
+		getWallStyle,
 		inBounds,
 		minFor,
 		newId,
 		nextCode,
 		overlaps,
 		pickLang,
+		setWallStyleLabel,
 		sizeFor,
 		tableFits,
 		type BookingSettings,
@@ -33,7 +37,8 @@
 		type ObjectKind,
 		type Selection,
 		type TablePreset,
-		type TableShape
+		type TableShape,
+		type WallStyle
 	} from '$lib/components/floorplan/types';
 	import {
 		LayoutGrid,
@@ -55,7 +60,10 @@
 		MonitorPlay,
 		QrCode,
 		Pencil,
-		Users
+		Users,
+		MousePointer2,
+		Eraser,
+		Maximize2
 	} from 'lucide-svelte';
 
 	const isBn = $derived(i18n.isBangla);
@@ -72,6 +80,8 @@
 	let selection = $state<Selection[]>([]);
 	let zoom = $state(1);
 	let multiSelect = $state(false);
+	let drawTool = $state<DrawTool>('select');
+	let wallDrawStyle = $state<WallStyle>('solid');
 
 	// undo / redo stacks hold JSON snapshots of {areas, combinations}
 	let past = $state<string[]>([]);
@@ -272,6 +282,7 @@
 	}
 	function addObject(kind: ObjectKind) {
 		if (!area) return;
+		drawTool = 'select';
 		const meta = OBJECT_META[kind];
 		const id = newId();
 		mutate((l) => {
@@ -280,6 +291,159 @@
 			a.objects.push({ id, kind, label: '', x: spot.x, y: spot.y, w: Math.min(meta.w, a.grid_cols), h: Math.min(meta.h, a.grid_rows), rotation: 0 });
 		});
 		selection = [{ kind: 'object', id }];
+	}
+
+	type WallPresetType = 'straight' | 'full_h' | 'full_v' | 'l_corner' | 'round' | 'arch' | 'glass' | 'wood' | 'perimeter';
+
+	function addWallPreset(preset: WallPresetType) {
+		if (!area) return;
+		drawTool = 'select';
+		const addedIds: string[] = [];
+		mutate((l) => {
+			const a = l.areas[areaIdx];
+			const cols = a.grid_cols;
+			const rows = a.grid_rows;
+			const pushWall = (x: number, y: number, w: number, h: number, style: WallStyle = 'solid') => {
+				const id = newId();
+				addedIds.push(id);
+				a.objects.push({
+					id,
+					kind: 'wall',
+					label: setWallStyleLabel('', style),
+					x: Math.max(0, Math.min(cols - 1, x)),
+					y: Math.max(0, Math.min(rows - 1, y)),
+					w: Math.max(1, Math.min(cols, w)),
+					h: Math.max(1, Math.min(rows, h)),
+					rotation: 0
+				});
+			};
+
+			if (preset === 'full_h') {
+				pushWall(0, Math.floor(rows / 2), cols, 1, 'solid');
+			} else if (preset === 'full_v') {
+				pushWall(Math.floor(cols / 2), 0, 1, rows, 'solid');
+			} else if (preset === 'l_corner') {
+				const cx = Math.max(0, Math.floor(cols / 3));
+				const cy = Math.max(0, Math.floor(rows / 3));
+				const lenW = Math.min(6, cols - cx);
+				const lenH = Math.min(5, rows - cy);
+				pushWall(cx, cy, lenW, 1, 'solid');
+				if (lenH > 1) pushWall(cx, cy + 1, 1, lenH - 1, 'solid');
+			} else if (preset === 'round') {
+				const sz = Math.min(4, cols, rows);
+				const spot = findFreeSpot(a, sz, sz) ?? { x: Math.max(0, Math.floor((cols - sz) / 2)), y: Math.max(0, Math.floor((rows - sz) / 2)) };
+				pushWall(spot.x, spot.y, sz, sz, 'round');
+			} else if (preset === 'arch') {
+				const w = Math.min(5, cols);
+				const h = Math.min(2, rows);
+				const spot = findFreeSpot(a, w, h) ?? { x: Math.max(0, Math.floor((cols - w) / 2)), y: Math.max(0, Math.floor((rows - h) / 2)) };
+				pushWall(spot.x, spot.y, w, h, 'arch');
+			} else if (preset === 'glass') {
+				const w = Math.min(5, cols);
+				const spot = findFreeSpot(a, w, 1) ?? { x: 0, y: 0 };
+				pushWall(spot.x, spot.y, w, 1, 'glass');
+			} else if (preset === 'wood') {
+				const w = Math.min(5, cols);
+				const spot = findFreeSpot(a, w, 1) ?? { x: 0, y: 0 };
+				pushWall(spot.x, spot.y, w, 1, 'wood');
+			} else if (preset === 'perimeter') {
+				pushWall(0, 0, cols, 1, 'solid');
+				if (rows > 1) pushWall(0, rows - 1, cols, 1, 'solid');
+				if (rows > 2) {
+					pushWall(0, 1, 1, rows - 2, 'solid');
+					if (cols > 1) pushWall(cols - 1, 1, 1, rows - 2, 'solid');
+				}
+			} else {
+				const w = Math.min(6, cols);
+				const spot = findFreeSpot(a, w, 1) ?? { x: 0, y: 0 };
+				pushWall(spot.x, spot.y, w, 1, 'solid');
+			}
+		});
+		if (addedIds.length > 0) {
+			selection = [{ kind: 'object', id: addedIds[0] }];
+		}
+	}
+
+	function addDrawnWall(x: number, y: number, w: number, h: number) {
+		if (!area) return;
+		const id = newId();
+		mutate((l) => {
+			l.areas[areaIdx].objects.push({
+				id,
+				kind: 'wall',
+				label: setWallStyleLabel('', wallDrawStyle),
+				x,
+				y,
+				w,
+				h,
+				rotation: 0
+			});
+		});
+		selection = [{ kind: 'object', id }];
+	}
+
+	function removeObjectById(id: string) {
+		if (!area) return;
+		const i = areaIdx;
+		mutate((l) => {
+			l.areas[i].objects = l.areas[i].objects.filter((o) => o.id !== id);
+		});
+		selection = selection.filter((s) => s.id !== id);
+	}
+
+	function setObjectSize(sel: Selection, w: number, h: number) {
+		if (!area || sel.kind !== 'object') return;
+		const it = area.objects.find((o) => o.id === sel.id);
+		if (!it) return;
+		const nw = Math.max(1, Math.min(80, w));
+		const nh = Math.max(1, Math.min(80, h));
+		const fp = footprint({ ...it, w: nw, h: nh });
+		if (!inBounds(fp, area)) return;
+		const i = areaIdx;
+		mutate((l) => {
+			const v = l.areas[i].objects.find((q) => q.id === sel.id);
+			if (v) {
+				v.w = nw;
+				v.h = nh;
+			}
+		});
+	}
+
+	function setWallStyleOnSelected(style: WallStyle) {
+		if (!area || !selObject || selObject.kind !== 'wall') return;
+		const target = selObject;
+		const i = areaIdx;
+		mutate((l) => {
+			const it = l.areas[i].objects.find((q) => q.id === target.id);
+			if (!it) return;
+			it.label = setWallStyleLabel(it.label, style);
+			if (style === 'round' && (it.w < 2 || it.h < 2)) {
+				const sz = Math.min(4, l.areas[i].grid_cols - it.x, l.areas[i].grid_rows - it.y);
+				it.w = Math.max(2, sz);
+				it.h = Math.max(2, sz);
+			} else if (style === 'arch' && it.h < 2) {
+				it.h = Math.min(2, l.areas[i].grid_rows - it.y);
+			}
+		});
+	}
+
+	function stretchWallFull(axis: 'w' | 'h') {
+		if (!area || !selObject) return;
+		const target = selObject;
+		const i = areaIdx;
+		mutate((l) => {
+			const a = l.areas[i];
+			const it = a.objects.find((q) => q.id === target.id);
+			if (!it) return;
+			it.rotation = 0;
+			if (axis === 'w') {
+				it.x = 0;
+				it.w = a.grid_cols;
+			} else {
+				it.y = 0;
+				it.h = a.grid_rows;
+			}
+		});
 	}
 
 	// ── editing selected ──
@@ -766,7 +930,71 @@
 		<div class="grid gap-4 lg:grid-cols-[1fr_310px] items-start">
 			<div class="space-y-3 min-w-0">
 				<!-- palette -->
-				<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 space-y-2">
+				<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 space-y-2.5">
+					<!-- Interaction Mode Bar -->
+					<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'টুল' : 'Tool'}</span>
+							<button
+								type="button"
+								onclick={() => (drawTool = 'select')}
+								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'select'
+									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
+							>
+								<MousePointer2 class="w-3.5 h-3.5" />{isBn ? 'বাছাই ও সরান' : 'Select & Move'}
+							</button>
+							<button
+								type="button"
+								onclick={() => { drawTool = drawTool === 'wall' ? 'select' : 'wall'; selection = []; }}
+								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'wall'
+									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
+							>
+								<Pencil class="w-3.5 h-3.5" />{isBn ? 'দেয়াল আঁকুন (ড্র্যাগ)' : 'Draw Wall'}
+							</button>
+							<button
+								type="button"
+								onclick={() => { drawTool = drawTool === 'erase' ? 'select' : 'erase'; selection = []; }}
+								class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors {drawTool === 'erase'
+									? 'bg-rose-600 text-white border-rose-600'
+									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-400 hover:text-rose-600'}"
+							>
+								<Eraser class="w-3.5 h-3.5" />{isBn ? 'অবজেক্ট মুছুন' : 'Eraser'}
+							</button>
+						</div>
+
+						{#if drawTool === 'wall'}
+							<div class="flex flex-wrap items-center gap-1">
+								{#each WALL_STYLES as ws (ws.key)}
+									<button
+										type="button"
+										onclick={() => (wallDrawStyle = ws.key)}
+										class="rounded-lg px-2 py-1 text-[11px] font-bold border cursor-pointer {wallDrawStyle === ws.key
+											? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/50 text-[#047857] dark:text-[#00EB79]'
+											: 'border-slate-200 dark:border-slate-700 text-slate-500'}"
+									>
+										{isBn ? ws.bn : ws.en}
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</div>
+
+					<!-- 1-Click Wall Shapes & Architectural Presets -->
+					<div class="flex flex-wrap items-center gap-1.5">
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'দেয়াল শেপ (১-ক্লিক)' : 'Walls & Shapes'}</span>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('straight')}><Plus class="w-3 h-3" />{isBn ? 'সরল দেয়াল' : 'Wall'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_h')}><Plus class="w-3 h-3" />{isBn ? 'ফুল আড়াআড়ি' : 'Full Width Wall'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_v')}><Plus class="w-3 h-3" />{isBn ? 'ফুল লম্বালম্বি' : 'Full Height Wall'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('l_corner')}><Plus class="w-3 h-3" />{isBn ? 'এল-কর্নার (L)' : 'L-Corner'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('round')}><Plus class="w-3 h-3" />{isBn ? 'গোল দেয়াল' : 'Round Wall'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('arch')}><Plus class="w-3 h-3" />{isBn ? 'বাঁকানো আর্চ' : 'Curved Arch'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('glass')}><Plus class="w-3 h-3" />{isBn ? 'গ্লাস পার্টিশন' : 'Glass'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('wood')}><Plus class="w-3 h-3" />{isBn ? 'উডেন ডিভাইডার' : 'Wood'}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('perimeter')}><Plus class="w-3 h-3" />{isBn ? 'রুম বাউন্ডারি' : 'Room Border'}</button>
+					</div>
+
 					<div class="flex flex-wrap items-center gap-1.5">
 						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'টেবিল' : 'Tables'}</span>
 						{#each TABLE_PRESETS as p (p.key)}
@@ -777,7 +1005,7 @@
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5">
 						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'অন্যান্য' : 'Room'}</span>
-						{#each OBJECT_KINDS as k (k)}
+						{#each OBJECT_KINDS.filter((k) => k !== 'wall') as k (k)}
 							<button type="button" class={chipBtn} onclick={() => addObject(k)}>
 								<Plus class="w-3 h-3" />{isBn ? OBJECT_META[k].bn : OBJECT_META[k].en}
 							</button>
@@ -785,13 +1013,40 @@
 					</div>
 				</div>
 
+				{#if drawTool === 'wall'}
+					<div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2">
+						<span>
+							{isBn
+								? '✏️ দেয়াল আঁকার মোড চালু আছে: গ্রিডের এক প্রান্ত থেকে অন্য প্রান্তে ক্লিক করে ড্র্যাগ করুন (সোজা বা গোল দেয়াল তৈরি হবে)। শেষ হলে "বাছাই ও সরান" এ ক্লিক করুন।'
+								: '✏️ Wall Draw Mode active: click and drag on the grid to draw straight or round walls. Switch back to "Select & Move" when done.'}
+						</span>
+						<button type="button" onclick={() => (drawTool = 'select')} class="shrink-0 rounded-lg bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D] px-2.5 py-1 text-[11px] font-bold cursor-pointer">
+							{isBn ? 'সম্পন্ন' : 'Done'}
+						</button>
+					</div>
+				{/if}
+
 				{#if area}
-					<FloorPlan {area} mode="edit" selected={selection} {zoom} {isBn} onselect={onSelect} onmove={moveTo} maxHeight="68vh" />
+					<FloorPlan
+						{area}
+						mode="edit"
+						{drawTool}
+						{wallDrawStyle}
+						selected={selection}
+						{zoom}
+						{isBn}
+						onselect={onSelect}
+						onmove={moveTo}
+						onresize={(sel, w, h) => setObjectSize(sel, w, h)}
+						ondrawwall={(x, y, w, h) => addDrawnWall(x, y, w, h)}
+						oneraseobject={(id) => removeObjectById(id)}
+						maxHeight="68vh"
+					/>
 				{/if}
 				<p class="text-[11px] text-slate-500 leading-relaxed">
 					{isBn
-						? 'টিপস: টেনে সরান · Shift চেপে কয়েকটা বাছুন · তীর চিহ্ন দিয়ে এক ঘর সরান · R ঘোরায় · Delete মোছে · Ctrl+Z আগের অবস্থা · Ctrl+S সেভ। ড্যাশ দেওয়া টেবিল শুধু ওয়াক-ইনের জন্য।'
-						: 'Tips: drag to move · Shift-click to multi-select · arrow keys nudge · R rotates · Delete removes · Ctrl+Z undo · Ctrl+S save. Dashed tables are walk-in only.'}
+						? 'টিপস: যেকোনো দেয়াল বা টেবিল টেনে সরান · দেয়াল সিলেক্ট করে সবুজ বিন্দু টেনে বড়-ছোট করুন · R চাপলে ঘুরবে · Delete চাপলে মুছবে · Ctrl+Z আগের অবস্থা · Ctrl+S সেভ।'
+						: 'Tips: drag to move · drag green handles on any selected wall/object to resize · R rotates · Delete removes · Ctrl+Z undo · Ctrl+S save.'}
 				</p>
 			</div>
 
@@ -894,6 +1149,7 @@
 					</div>
 				{:else if selObject}
 					{@const o = selObject}
+					{@const currentWallStyle = getWallStyle(o)}
 					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
 						<div class="flex items-center justify-between">
 							<h3 class="font-extrabold text-slate-900 dark:text-white">{isBn ? OBJECT_META[o.kind].bn : OBJECT_META[o.kind].en}</h3>
@@ -904,23 +1160,43 @@
 							</div>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="oi-label">{isBn ? 'লেখা' : 'Label'}</label>
+							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="oi-label">{isBn ? 'লেখা (ঐচ্ছিক)' : 'Label (optional)'}</label>
 							<input
 								id="oi-label"
 								class={inputCls}
-								maxlength="40"
-								value={o.label}
+								maxlength="32"
+								value={displayObjectLabel(o.label)}
 								placeholder={isBn ? OBJECT_META[o.kind].bn : OBJECT_META[o.kind].en}
 								onchange={(e) => {
-									const v = e.currentTarget.value;
+									const v = e.currentTarget.value.trim();
 									const i = areaIdx;
 									mutate((l) => {
 										const it = l.areas[i].objects.find((q) => q.id === o.id);
-										if (it) it.label = v.trim();
+										if (it) {
+											it.label = it.kind === 'wall' ? setWallStyleLabel(v, getWallStyle(it)) : v;
+										}
 									});
 								}}
 							/>
 						</div>
+						{#if o.kind === 'wall'}
+							<div class="space-y-1.5">
+								<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{isBn ? 'দেয়ালের ডিজাইন ও শেপ' : 'Wall Shape & Material'}</span>
+								<div class="grid grid-cols-2 gap-1.5">
+									{#each WALL_STYLES as ws (ws.key)}
+										<button
+											type="button"
+											onclick={() => setWallStyleOnSelected(ws.key)}
+											class="rounded-xl px-2.5 py-1.5 text-xs font-bold border text-left cursor-pointer transition-colors {currentWallStyle === ws.key
+												? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
+												: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}"
+										>
+											{isBn ? ws.bn : ws.en}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						<div class="flex items-center justify-between text-xs">
 							<span class="font-bold text-slate-600 dark:text-slate-300">{isBn ? 'মাপ' : 'Size'} {o.w}×{o.h}</span>
 							<div class="flex gap-1">
@@ -930,6 +1206,16 @@
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(0, 1)}>H+</button>
 							</div>
 						</div>
+						{#if o.kind === 'wall'}
+							<div class="grid grid-cols-2 gap-1.5 pt-1">
+								<button type="button" class="{chipBtn} justify-center" onclick={() => stretchWallFull('w')}>
+									<Maximize2 class="w-3 h-3" />{isBn ? 'পুরো প্রস্থ জুড়ে' : 'Full Width'}
+								</button>
+								<button type="button" class="{chipBtn} justify-center" onclick={() => stretchWallFull('h')}>
+									<Maximize2 class="w-3 h-3" />{isBn ? 'পুরো দৈর্ঘ্য জুড়ে' : 'Full Height'}
+								</button>
+							</div>
+						{/if}
 					</div>
 				{:else if area}
 					<!-- area settings -->

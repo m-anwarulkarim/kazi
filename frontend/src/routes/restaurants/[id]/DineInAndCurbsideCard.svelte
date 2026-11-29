@@ -11,7 +11,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
-	import { UtensilsCrossed, Car, Truck, CalendarClock, QrCode } from 'lucide-svelte';
+	import { UtensilsCrossed, Car, Truck, CalendarClock, QrCode, Compass } from 'lucide-svelte';
 	import DineInBookingFlow from './DineInBookingFlow.svelte';
 
 	let { merchantId, merchantName }: { merchantId: string; merchantName: string } = $props();
@@ -84,6 +84,10 @@
 			cart.setServiceMode('dine_in', tbl || 'T-01', '');
 		} else if (m === 'curbside') {
 			cart.setServiceMode('curbside', '', '');
+		}
+		if (params.get('dinein') === '1' || params.get('tableId')) {
+			bookingType = 'dine_in';
+			reserveOpen = true;
 		}
 		const now = new Date(Date.now() + 60 * 60 * 1000);
 		resDateTime = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -158,6 +162,13 @@
 					{lastQrToken}
 				</Badge>
 			{/if}
+			<a
+				href="/restaurants/{merchantId}/floor-map"
+				class="inline-flex items-center justify-center rounded-xl h-10 px-4 text-xs font-bold border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-[#00EB79] hover:border-[#00B860] gap-1.5 transition-colors"
+			>
+				<Compass class="w-4 h-4" />
+				{isBn ? 'ফ্লোর ম্যাপ দেখুন' : 'View Floor Map'}
+			</a>
 			<Button
 				type="button"
 				variant="outline"
@@ -172,7 +183,7 @@
 </Card>
 
 <Dialog.Root open={reserveOpen} onOpenChange={(o) => (reserveOpen = o)}>
-	<Dialog.Content class="max-w-lg rounded-3xl max-h-[92vh] overflow-y-auto">
+	<Dialog.Content class="max-w-lg sm:max-w-2xl rounded-3xl max-h-[92vh] overflow-y-auto">
 		<Dialog.Header>
 			<Dialog.Title>{isBn ? `${merchantName} — টেবিল / কার্বসাইড রিজার্ভেশন` : `Reserve at ${merchantName}`}</Dialog.Title>
 			<Dialog.Description class="text-xs">

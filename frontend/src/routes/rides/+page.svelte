@@ -14,7 +14,7 @@
 	import { toast } from "svelte-sonner";
 	import { Car, Bike, ShieldCheck, History, Wallet, Crown, Bus, Baby, Users, MapPin } from "lucide-svelte";
 	import type { RideTrip, FareEstimate, CategoryTabKey, LocationSuggestion } from "./_lib/types";
-	import { ALL_RIDE_PRESETS, DHAKA_PRESETS, getLocationPresets, isInsideBangladesh, presetDisplayAddress, statusBadgeText, type RidePreset } from "./_lib/ride-data";
+	import { ALL_RIDE_PRESETS, DHAKA_PRESETS, getLocationPresets, isInsideBangladesh, presetDisplayAddress, statusBadgeText, toBackendVehicleType, type RidePreset } from "./_lib/ride-data";
 	import RideHero from "./_components/RideHero.svelte";
 	import RideCategorySection from "./_components/RideCategorySection.svelte";
 	import RideRatingCard from "./_components/RideRatingCard.svelte";
@@ -223,7 +223,7 @@
 	let pickup = $state<[number, number] | null>(null);
 	let dropoff = $state<[number, number] | null>(null);
 	let pinMode = $state<'pickup' | 'dropoff'>('pickup');
-	let vehicleType = $state<'bike' | 'car' | 'premium' | 'shuttle'>('bike');
+	let vehicleType = $state<string>('bike');
 	let paymentMethod = $state<'cash' | 'wallet' | 'bkash' | 'card'>('cash');
 	let guestName = $state('');
 	let guestPhone = $state('');
@@ -509,7 +509,7 @@
 	}
 
 	function selectAndBook(
-		vType: 'bike' | 'car' | 'premium' | 'shuttle',
+		vType: string,
 		label: string,
 		presetDrop?: RidePreset | null
 	) {
@@ -665,7 +665,7 @@
 		estimating = true;
 		try {
 			const res = await api.post<FareEstimate>('/logistics/rides/estimate', {
-				vehicle_type: vehicleType,
+				vehicle_type: toBackendVehicleType(vehicleType),
 				pickup_lat: pickup[0],
 				pickup_lng: pickup[1],
 				dropoff_lat: dropoff[0],
@@ -789,7 +789,7 @@
 		booking = true;
 		try {
 			const payload: Record<string, unknown> = {
-				vehicle_type: vehicleType,
+				vehicle_type: toBackendVehicleType(vehicleType),
 				pickup_lat: pickup[0],
 				pickup_lng: pickup[1],
 				dropoff_lat: dropoff[0],
@@ -1045,6 +1045,7 @@
 								{handlePickupInput}
 								{isBn}
 								isLoggedIn={auth.isLoggedIn}
+								onOpenSchoolPortal={() => (activeCategory = 'school')}
 								bind:paymentMethod
 								{pickup}
 								bind:pickupAddress

@@ -2,9 +2,9 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { country } from '$lib/stores/country.svelte';
   import { Button } from "$lib/components/ui/button/index.js";
-  import { Clock, MapPin, Phone, User } from "lucide-svelte";
+  import { Check, ChevronDown, Clock, Layers, MapPin, Phone, ShieldCheck, Sparkles, User } from "lucide-svelte";
   import { toast } from "svelte-sonner";
-  import { PAYMENT_METHODS, VEHICLES, formatBDT } from "../_lib/ride-data";
+  import { PAYMENT_METHODS, VEHICLES, PRIMARY_VEHICLES, MORE_VEHICLES, formatBDT } from "../_lib/ride-data";
   import type { LocationSuggestion, FareEstimate } from "../_lib/types";
 
   interface Props {
@@ -21,6 +21,7 @@
     handlePickupInput: (...args: any[]) => any;
     isBn: any;
     isLoggedIn?: boolean;
+    onOpenSchoolPortal?: () => void;
     paymentMethod: "cash" | "wallet" | "bkash" | "card";
     pickup: [number, number] | null;
     pickupAddress: string;
@@ -29,7 +30,7 @@
     requestRide: (...args: any[]) => any;
     selectDropoffSuggestion: (...args: any[]) => any;
     selectPickupSuggestion: (...args: any[]) => any;
-    vehicleType: "bike" | "car" | "premium" | "shuttle";
+    vehicleType: string;
   }
 
   let {
@@ -46,6 +47,7 @@
     handlePickupInput,
     isBn,
     isLoggedIn = false,
+    onOpenSchoolPortal,
     paymentMethod = $bindable(),
     pickup,
     pickupAddress = $bindable(),
@@ -56,6 +58,17 @@
     selectPickupSuggestion,
     vehicleType = $bindable(),
   }: Props = $props();
+
+  let isDropdownOpen = $state(false);
+  const currentVehicle = $derived(VEHICLES.find((v) => v.id === vehicleType));
+  const isMoreOptionSelected = $derived(MORE_VEHICLES.some((v) => v.id === vehicleType));
+
+  // If user selected an option from the extra fleet, keep the drawer expanded
+  $effect(() => {
+    if (isMoreOptionSelected) {
+      isDropdownOpen = true;
+    }
+  });
 </script>
 
 <!-- NEW RIDE BOOKING FORM -->
@@ -154,13 +167,13 @@
       <span
         class="text-[10px] font-semibold text-emerald-600 dark:text-[#00EB79]"
       >
-        {VEHICLES.find((v) => v.id === vehicleType)?.[
-          isBn ? "labelBn" : "label"
-        ] || ""}
+        {currentVehicle ? (isBn ? currentVehicle.labelBn : currentVehicle.label) : ""}
       </span>
     </div>
+
+    <!-- 4 Primary Visible Ride Cards (Bike, Comfort, Kids SafeRide, Max) -->
     <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
-      {#each VEHICLES as v}
+      {#each PRIMARY_VEHICLES as v}
         {@const isSelected = vehicleType === v.id}
         <button
           type="button"
@@ -169,26 +182,36 @@
             getEstimate();
           }}
           aria-pressed={isSelected}
-          class="group relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[76px] sm:min-h-[82px] {isSelected
+          class="group relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[92px] sm:min-h-[100px] overflow-hidden {isSelected
             ? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] shadow-sm ring-1 ring-emerald-500/40 dark:ring-[#00EB79]/40'
             : 'bg-slate-50/80 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-100 dark:hover:bg-white/10'}"
         >
-          <div class="flex items-center justify-between w-full mb-1">
-            <v.icon
-              class="w-5 h-5 transition-colors {isSelected
-                ? 'text-emerald-600 dark:text-[#00EB79]'
-                : 'text-slate-500 dark:text-slate-300 group-hover:text-slate-800 dark:group-hover:text-white'}"
-            />
-            {#if isSelected}
-              <span
-                class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00EB79] animate-pulse"
-              ></span>
-            {/if}
+          <div class="flex items-center justify-between w-full mb-1.5">
+            <div class="w-11 h-7 sm:w-13 sm:h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-white/10 border border-slate-200/60 dark:border-white/15 shrink-0 shadow-xs">
+              <img
+                src={v.image}
+                alt={v.label}
+                class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                loading="lazy"
+              />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <v.icon
+                class="w-4 h-4 transition-colors {isSelected
+                  ? 'text-emerald-600 dark:text-[#00EB79]'
+                  : 'text-slate-400 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white'}"
+              />
+              {#if isSelected}
+                <span
+                  class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00EB79] animate-pulse"
+                ></span>
+              {/if}
+            </div>
           </div>
           <div class="min-w-0">
             <div
               class="text-xs sm:text-[13px] font-black leading-tight truncate {isSelected
-                ? 'text-emerald-900 dark:text-[#00EB79]'
+                ? 'text-emerald-950 dark:text-[#00EB79]'
                 : 'text-slate-800 dark:text-slate-100 group-hover:text-slate-950 dark:group-hover:text-white'}"
             >
               {isBn ? v.labelBn : v.label}
@@ -204,6 +227,154 @@
         </button>
       {/each}
     </div>
+
+    <!-- Toggle to expand/collapse additional ride classes INLINE in the exact same card format -->
+    <div class="mt-2.5">
+      <button
+        type="button"
+        onclick={() => (isDropdownOpen = !isDropdownOpen)}
+        aria-expanded={isDropdownOpen}
+        class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl border text-xs font-bold transition-all cursor-pointer {isMoreOptionSelected
+          ? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] text-emerald-950 dark:text-[#00EB79] ring-1 ring-emerald-500/30 shadow-xs'
+          : 'bg-slate-50/80 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'}"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div
+            class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 {isMoreOptionSelected
+              ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00EB79]'
+              : 'bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400'}"
+          >
+            {#if isMoreOptionSelected && currentVehicle}
+              <currentVehicle.icon class="w-3.5 h-3.5" />
+            {:else}
+              <Layers class="w-3.5 h-3.5" />
+            {/if}
+          </div>
+          <div class="min-w-0 text-left">
+            {#if isMoreOptionSelected && currentVehicle}
+              <div class="text-[10px] text-emerald-600 dark:text-[#00EB79] uppercase font-extrabold tracking-wider leading-none">
+                {isBn ? 'নির্বাচিত রাইড' : 'Selected Class'}
+              </div>
+              <div class="text-xs font-black truncate text-slate-900 dark:text-white leading-tight mt-0.5">
+                {isBn ? currentVehicle.labelBn : currentVehicle.label} <span class="font-normal text-slate-500 dark:text-slate-400 text-[11px]">({isBn ? currentVehicle.descBn : currentVehicle.desc})</span>
+              </div>
+            {:else}
+              <div class="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isDropdownOpen
+                  ? (isBn ? 'কম অপশন দেখুন (সংকোচন)' : 'Hide Additional Classes')
+                  : (isBn ? 'আরও রাইড ক্লাস দেখুন (Executive, Premier Max, ইত্যাদি)' : 'More Ride Classes (Executive, Premier Max, Airport, etc.)')}
+              </div>
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
+                {isDropdownOpen
+                  ? (isBn ? 'অতিরিক্ত কার্ড বন্ধ করতে ট্যাপ করুন' : 'Tap to collapse additional cards')
+                  : (isBn ? 'নিচে আরও ৪টি প্রিমিয়াম ও স্পেশাল রাইড কার্ড খুলুন' : 'Tap to expand 4 more fleet cards below')}
+              </div>
+            {/if}
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 ml-2">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {isDropdownOpen ? (isBn ? 'সংকোচন' : 'Collapse') : '+4 ' + (isBn ? 'আরও' : 'More')}
+          </span>
+          <ChevronDown
+            class="w-4 h-4 text-slate-400 transition-transform duration-200 {isDropdownOpen
+              ? 'rotate-180 text-emerald-600 dark:text-[#00EB79]'
+              : ''}"
+          />
+        </div>
+      </button>
+    </div>
+
+    <!-- Additional Ride Cards: Rendered INLINE in the exact same 2-column card design -->
+    {#if isDropdownOpen}
+      <div class="pt-2.5 space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {isBn ? 'অতিরিক্ত ফ্লিট ও স্পেশাল রাইড' : 'Additional Fleet & Specialty Rides'}
+          </span>
+          <span class="text-[10px] text-emerald-600 dark:text-[#00EB79] font-bold">
+            {MORE_VEHICLES.length} {isBn ? 'টি ক্যাটাগরি' : 'Classes'}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
+          {#each MORE_VEHICLES as v}
+            {@const isSelected = vehicleType === v.id}
+            <button
+              type="button"
+              onclick={() => {
+                vehicleType = v.id;
+                getEstimate();
+              }}
+              aria-pressed={isSelected}
+              class="group relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[92px] sm:min-h-[100px] overflow-hidden {isSelected
+                ? 'bg-emerald-500/10 dark:bg-[#00EB79]/15 border-emerald-500 dark:border-[#00EB79] shadow-sm ring-1 ring-emerald-500/40 dark:ring-[#00EB79]/40'
+                : 'bg-slate-50/80 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-100 dark:hover:bg-white/10'}"
+            >
+              <div class="flex items-center justify-between w-full mb-1.5">
+                <div class="w-11 h-7 sm:w-13 sm:h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-white/10 border border-slate-200/60 dark:border-white/15 shrink-0 shadow-xs">
+                  <img
+                    src={v.image}
+                    alt={v.label}
+                    class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <v.icon
+                    class="w-4 h-4 transition-colors {isSelected
+                      ? 'text-emerald-600 dark:text-[#00EB79]'
+                      : 'text-slate-400 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white'}"
+                  />
+                  {#if isSelected}
+                    <span
+                      class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#00EB79] animate-pulse"
+                    ></span>
+                  {/if}
+                </div>
+              </div>
+              <div class="min-w-0">
+                <div
+                  class="text-xs sm:text-[13px] font-black leading-tight truncate {isSelected
+                    ? 'text-emerald-950 dark:text-[#00EB79]'
+                    : 'text-slate-800 dark:text-slate-100 group-hover:text-slate-950 dark:group-hover:text-white'}"
+                >
+                  {isBn ? v.labelBn : v.label}
+                </div>
+                <div
+                  class="text-[10px] sm:text-[11px] mt-0.5 leading-tight truncate {isSelected
+                    ? 'text-emerald-700 dark:text-[#8fb8a8] font-medium'
+                    : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'}"
+                >
+                  {isBn ? v.descBn : v.desc}
+                </div>
+              </div>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <!-- Kids SafeRide Active Banner -->
+    {#if vehicleType === 'kids'}
+      <div class="mt-2.5 p-2.5 rounded-xl bg-emerald-500/10 dark:bg-[#00EB79]/10 border border-emerald-500/25 dark:border-[#00EB79]/30 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-emerald-900 dark:text-[#00EB79] min-w-0">
+          <ShieldCheck class="w-4 h-4 shrink-0 text-[#00EB79]" />
+          <span class="text-[11px] font-bold leading-tight truncate">
+            {isBn ? 'কিডস সেফরাইড™: সিক্রেট কোড ও ভেরিফায়েড কেয়ার-ড্রাইভার' : 'Kids SafeRide™: Secret Codeword & Vetted CareDriver'}
+          </span>
+        </div>
+        {#if onOpenSchoolPortal}
+          <button
+            type="button"
+            onclick={onOpenSchoolPortal}
+            class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-900 dark:text-[#00EB79] font-black text-[10px] shrink-0 transition-colors cursor-pointer"
+          >
+            {isBn ? 'স্কুল পোর্টাল' : 'School Studio'} →
+          </button>
+        {/if}
+      </div>
+    {/if}
   </div>
 
   <!-- Payment Method -->
