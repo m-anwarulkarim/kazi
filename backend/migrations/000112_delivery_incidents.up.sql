@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS delivery_incidents (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    order_id        UUID REFERENCES orders(id) ON DELETE SET NULL,
+    order_id        UUID,
     driver_id       UUID NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
     type            VARCHAR(30) NOT NULL,
     severity        VARCHAR(10) NOT NULL DEFAULT 'medium',
