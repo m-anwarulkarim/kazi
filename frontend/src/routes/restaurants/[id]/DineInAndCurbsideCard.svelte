@@ -89,7 +89,11 @@
 		}
 	}
 
+	let lastLoadedMerchant = '';
+
 	async function loadFloorPreview() {
+		if (!merchantId || merchantId === lastLoadedMerchant) return;
+		lastLoadedMerchant = merchantId;
 		previewLoading = true;
 		try {
 			const now = new Date();
@@ -98,33 +102,52 @@
 				slots: { time: string; label: string; available: boolean }[];
 				has_floor_plan: boolean;
 				enabled: boolean;
+				areas?: { id: string; name: string; name_bn?: string }[];
 			}>(`/dine-in/merchants/${merchantId}/availability?date=${dateStr}&party=2`);
 
 			if (availRes.success && availRes.data) {
 				hasFloorPlan = availRes.data.has_floor_plan ?? false;
 				bookingEnabled = availRes.data.enabled ?? false;
-				availableSlots = (availRes.data.slots || []).filter(s => s.available).length;
+				const availableSlotList = (availRes.data.slots || []).filter(s => s.available);
+				availableSlots = availableSlotList.length;
 
-				// Try to load floor areas for a quick preview
-				if (hasFloorPlan && availRes.data.slots?.length) {
-					const firstSlot = availRes.data.slots.find(s => s.available);
-					if (firstSlot) {
-						const q = new URLSearchParams({ time: firstSlot.time, party: '2' });
-						const fRes = await api.get<{ areas: any[]; available_table_ids: string[] }>(
-							`/dine-in/merchants/${merchantId}/floor?${q}`
-						);
-						if (fRes.success && fRes.data) {
-							const areas = fRes.data.areas || [];
-							areaNames = areas.map(a => a.name).filter(Boolean).slice(0, 4);
+				// Immediately grab areas from availability if present
+				if (availRes.data.areas && availRes.data.areas.length > 0) {
+					areaNames = availRes.data.areas
+						.map(a => (isBn && a.name_bn) ? a.name_bn : a.name)
+						.filter(Boolean)
+						.slice(0, 4);
+				}
+
+				// Always fetch floor layout if floor plan is enabled
+				if (hasFloorPlan) {
+					const firstSlot = availableSlotList[0];
+					const q = firstSlot ? `?time=${encodeURIComponent(firstSlot.time)}&party=2` : `?party=2`;
+					const fRes = await api.get<{ areas: any[]; available_table_ids: string[] }>(
+						`/dine-in/merchants/${merchantId}/floor${q}`
+					);
+					if (fRes.success && fRes.data) {
+						const areas = fRes.data.areas || [];
+						if (areas.length > 0) {
+							areaNames = areas.map(a => (isBn && a.name_bn) ? a.name_bn : a.name).filter(Boolean).slice(0, 4);
 							totalTables = areas.reduce((sum, a) => sum + (a.tables?.length || 0), 0);
-							freeTables = (fRes.data.available_table_ids || []).length;
+							freeTables = (fRes.data.available_table_ids || []).length || totalTables;
 						}
 					}
 				}
 			}
-		} catch {}
-		previewLoading = false;
+		} catch (err) {
+			console.warn('[DineInPreview] Failed to load floor preview:', err);
+		} finally {
+			previewLoading = false;
+		}
 	}
+
+	$effect(() => {
+		if (merchantId && merchantId !== lastLoadedMerchant) {
+			loadFloorPreview();
+		}
+	});
 
 	onMount(() => {
 		const params = new URLSearchParams(window.location.search);
@@ -261,6 +284,14 @@
 											</span>
 										{/each}
 									</div>
+								{:else if areaNames.length > 0}
+									<div class="flex flex-wrap items-center gap-2">
+										{#each areaNames.slice(0, 3) as area}
+											<span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+												<MapPin class="w-2.5 h-2.5" /> {area}
+											</span>
+										{/each}
+									</div>
 								{/if}
 							</div>
 						</div>
@@ -315,6 +346,10 @@
 									{#if availableSlots > 0}
 										<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
 											<Clock class="w-2.5 h-2.5" /> {availableSlots} {isBn ? 'স্লট খালি' : 'slots open'}
+										</span>
+									{:else}
+										<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+											<Clock class="w-2.5 h-2.5" /> {isBn ? 'অগ্রিম বুকিং উন্মুক্ত' : 'Advance booking open'}
 										</span>
 									{/if}
 								</div>

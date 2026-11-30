@@ -27,13 +27,23 @@ type fpSlot struct {
 	Available bool      `json:"available"`
 }
 
-func fpMerchantParam(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	mid, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		fpBad("invalid_merchant", "Invalid restaurant", "রেস্টুরেন্ট সঠিক নয়").write(w)
+func (h *Handler) fpMerchantParam(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	raw := strings.TrimSpace(chi.URLParam(r, "id"))
+	if raw == "" {
+		fpBad("invalid_merchant", "Restaurant is required", "রেস্টুরেন্ট আইডি দিন").write(w)
 		return uuid.Nil, false
 	}
-	return mid, true
+	mid, err := uuid.Parse(raw)
+	if err == nil {
+		return mid, true
+	}
+	// Fallback to slug lookup if param is not a UUID
+	var foundMid uuid.UUID
+	if err := h.db.WithContext(r.Context()).Raw(`SELECT id FROM merchants WHERE slug = ? LIMIT 1`, raw).Scan(&foundMid).Error; err == nil && foundMid != uuid.Nil {
+		return foundMid, true
+	}
+	fpBad("invalid_merchant", "Invalid restaurant", "রেস্টুরেন্ট সঠিক নয়").write(w)
+	return uuid.Nil, false
 }
 
 // fpSlotAvailability evaluates every slot of a day for one party.
@@ -73,7 +83,7 @@ func fpHasTables(l fpLayout) bool {
 }
 
 func (h *Handler) DineInAvailability(w http.ResponseWriter, r *http.Request) {
-	mid, ok := fpMerchantParam(w, r)
+	mid, ok := h.fpMerchantParam(w, r)
 	if !ok {
 		return
 	}
@@ -173,7 +183,7 @@ func (h *Handler) DineInAvailability(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DineInPublicFloor(w http.ResponseWriter, r *http.Request) {
-	mid, ok := fpMerchantParam(w, r)
+	mid, ok := h.fpMerchantParam(w, r)
 	if !ok {
 		return
 	}
@@ -188,10 +198,15 @@ func (h *Handler) DineInPublicFloor(w http.ResponseWriter, r *http.Request) {
 			Bn: "এই রেস্টুরেন্ট নিজেই আপনার টেবিল ঠিক করে দেয়"}).write(w)
 		return
 	}
-	at, err := time.Parse(time.RFC3339, strings.TrimSpace(r.URL.Query().Get("time")))
-	if err != nil {
-		fpBad("invalid_time", "A valid time is required", "সঠিক সময় দিন").write(w)
-		return
+	timeStr := strings.TrimSpace(r.URL.Query().Get("time"))
+	var at time.Time
+	if timeStr != "" {
+		if parsed, err := time.Parse(time.RFC3339, timeStr); err == nil {
+			at = parsed
+		}
+	}
+	if at.IsZero() {
+		at = time.Now().In(s.location())
 	}
 	party, _ := strconv.Atoi(r.URL.Query().Get("party"))
 	if party < 1 {
@@ -239,7 +254,7 @@ func (h *Handler) DineInPublicFloor(w http.ResponseWriter, r *http.Request) {
 // URL — can start a QR ordering session without exposing internal table UUIDs on the
 // printed card itself.
 func (h *Handler) DineInTableByCode(w http.ResponseWriter, r *http.Request) {
-	mid, ok := fpMerchantParam(w, r)
+	mid, ok := h.fpMerchantParam(w, r)
 	if !ok {
 		return
 	}

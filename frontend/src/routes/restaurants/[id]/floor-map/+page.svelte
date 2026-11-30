@@ -50,13 +50,10 @@
 			if (!slot || !slots.some((s) => s.time === slot)) {
 				slot = slots[0]?.time || '';
 			}
-			if (!slot) {
-				floorAreas = [];
-				freeIds = [];
-				return;
+			const q = new URLSearchParams({ party: String(party) });
+			if (slot) {
+				q.set('time', slot);
 			}
-
-			const q = new URLSearchParams({ time: slot, party: String(party) });
 			const fRes = await api.get<{ areas: FloorArea[]; available_table_ids: string[] }>(`/dine-in/merchants/${merchantId}/floor?${q}`);
 			if (fRes.success && fRes.data) {
 				floorAreas = fRes.data.areas || [];
@@ -71,10 +68,12 @@
 	}
 
 	async function reloadSlotOnly() {
-		if (!slot) return;
 		loading = true;
 		try {
-			const q = new URLSearchParams({ time: slot, party: String(party) });
+			const q = new URLSearchParams({ party: String(party) });
+			if (slot) {
+				q.set('time', slot);
+			}
 			const fRes = await api.get<{ areas: FloorArea[]; available_table_ids: string[] }>(`/dine-in/merchants/${merchantId}/floor?${q}`);
 			if (fRes.success && fRes.data) {
 				floorAreas = fRes.data.areas || [];

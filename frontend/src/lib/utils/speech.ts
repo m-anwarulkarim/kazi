@@ -587,6 +587,9 @@ async function startWeb(opts: SpeechOptions): Promise<SpeechSession | null> {
 		const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
 		if (AudioCtx) {
 			audioCtx = new AudioCtx();
+			if (audioCtx!.state === 'suspended') {
+				await audioCtx!.resume();
+			}
 			const source = audioCtx!.createMediaStreamSource(stream);
 			const analyser = audioCtx!.createAnalyser();
 			analyser.fftSize = 512;
