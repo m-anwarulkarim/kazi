@@ -178,7 +178,11 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 	mid, err := uuid.Parse(strings.TrimSpace(req.MerchantID))
 	if err != nil {
 		// Fallback to slug lookup if merchant_id is a slug
-		if err := h.db.WithContext(r.Context()).Raw(`SELECT id FROM merchants WHERE slug = ? LIMIT 1`, strings.TrimSpace(req.MerchantID)).Scan(&mid).Error; err != nil || mid == uuid.Nil {
+		var midStr string
+		if err := h.db.WithContext(r.Context()).Raw(`SELECT id::text FROM merchants WHERE slug = ? LIMIT 1`, strings.TrimSpace(req.MerchantID)).Row().Scan(&midStr); err == nil && midStr != "" {
+			mid, _ = uuid.Parse(midStr)
+		}
+		if mid == uuid.Nil {
 			response.Error(w, http.StatusBadRequest, "Valid merchant_id is required")
 			return
 		}

@@ -38,9 +38,11 @@ func (h *Handler) fpMerchantParam(w http.ResponseWriter, r *http.Request) (uuid.
 		return mid, true
 	}
 	// Fallback to slug lookup if param is not a UUID
-	var foundMid uuid.UUID
-	if err := h.db.WithContext(r.Context()).Raw(`SELECT id FROM merchants WHERE slug = ? LIMIT 1`, raw).Scan(&foundMid).Error; err == nil && foundMid != uuid.Nil {
-		return foundMid, true
+	var midStr string
+	if err := h.db.WithContext(r.Context()).Raw(`SELECT id::text FROM merchants WHERE slug = ? LIMIT 1`, raw).Row().Scan(&midStr); err == nil && midStr != "" {
+		if parsed, err := uuid.Parse(midStr); err == nil {
+			return parsed, true
+		}
 	}
 	fpBad("invalid_merchant", "Invalid restaurant", "রেস্টুরেন্ট সঠিক নয়").write(w)
 	return uuid.Nil, false
