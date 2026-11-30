@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS ai_order_audit (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),
     conversation_id UUID REFERENCES ai_conversations(id),
-    order_id UUID REFERENCES orders(id),
+    order_id UUID,
     action TEXT NOT NULL,
     tool_name TEXT,
     tool_input JSONB,

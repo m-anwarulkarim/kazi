@@ -3,13 +3,15 @@ package platform
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"net/http"
+	"strings"
+	"time"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
-	"net/http"
-	"strings"
-	"time"
 )
 
 // ── Geo Zones ───────────────────────────────────────────────────────
@@ -23,6 +25,37 @@ func buildZonePolygonWKT(lat, lng float64) string {
 		lng-0.025, lat+0.02,
 		lng-0.025, lat-0.02,
 	)
+}
+
+func buildCustomPolygonWKT(coords [][]float64) (string, error) {
+	if len(coords) < 3 {
+		return "", fmt.Errorf("polygon requires at least 3 coordinate pairs, got %d", len(coords))
+	}
+	var parts []string
+	for _, c := range coords {
+		if len(c) != 2 {
+			return "", fmt.Errorf("each coordinate must be [lng, lat], got %d values", len(c))
+		}
+		parts = append(parts, fmt.Sprintf("%.6f %.6f", c[0], c[1]))
+	}
+	if coords[0][0] != coords[len(coords)-1][0] || coords[0][1] != coords[len(coords)-1][1] {
+		parts = append(parts, fmt.Sprintf("%.6f %.6f", coords[0][0], coords[0][1]))
+	}
+	return fmt.Sprintf("POLYGON((%s))", strings.Join(parts, ", ")), nil
+}
+
+func buildCirclePolygonWKT(centerLat, centerLng, radiusKm float64) string {
+	const segments = 32
+	degPerKmLat := 1.0 / 111.32
+	degPerKmLng := 1.0 / (111.32 * math.Cos(centerLat*math.Pi/180.0))
+	var parts []string
+	for i := 0; i <= segments; i++ {
+		angle := float64(i) * 2.0 * math.Pi / float64(segments)
+		lat := centerLat + radiusKm*degPerKmLat*math.Sin(angle)
+		lng := centerLng + radiusKm*degPerKmLng*math.Cos(angle)
+		parts = append(parts, fmt.Sprintf("%.6f %.6f", lng, lat))
+	}
+	return fmt.Sprintf("POLYGON((%s))", strings.Join(parts, ", "))
 }
 
 func defaultCityCoords(cityName string) (float64, float64) {
@@ -95,12 +128,15 @@ func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CityID   string   `json:"city_id"`
-		Name     string   `json:"name"`
-		Type     string   `json:"type"`
-		IsActive *bool    `json:"is_active"`
-		Lat      *float64 `json:"lat"`
-		Lng      *float64 `json:"lng"`
+		CityID      string      `json:"city_id"`
+		Name        string      `json:"name"`
+		Type        string      `json:"type"`
+		IsActive    *bool       `json:"is_active"`
+		Lat         *float64    `json:"lat"`
+		Lng         *float64    `json:"lng"`
+		BoundaryType string     `json:"boundary_type"` // "rectangle" (default), "polygon", "circle"
+		Coordinates [][]float64 `json:"coordinates"`   // for polygon: [[lng,lat], ...]
+		RadiusKm    *float64    `json:"radius_km"`     // for circle
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		response.Error(w, http.StatusBadRequest, "Zone name is required")
@@ -136,7 +172,28 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
 		lat, lng = *req.Lat, *req.Lng
 	}
-	wkt := buildZonePolygonWKT(lat, lng)
+	var wkt string
+	switch strings.TrimSpace(req.BoundaryType) {
+	case "polygon":
+		if len(req.Coordinates) < 3 {
+			response.Error(w, http.StatusBadRequest, "Polygon requires at least 3 coordinate pairs [[lng,lat], ...]")
+			return
+		}
+		var err error
+		wkt, err = buildCustomPolygonWKT(req.Coordinates)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	case "circle":
+		radius := 2.0
+		if req.RadiusKm != nil && *req.RadiusKm > 0 {
+			radius = *req.RadiusKm
+		}
+		wkt = buildCirclePolygonWKT(lat, lng, radius)
+	default:
+		wkt = buildZonePolygonWKT(lat, lng)
+	}
 	name := strings.TrimSpace(req.Name)
 	newID := uuid.New()
 	if err := h.db.WithContext(r.Context()).Exec(
@@ -176,12 +233,15 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Name     *string  `json:"name"`
-		Type     *string  `json:"type"`
-		CityID   *string  `json:"city_id"`
-		IsActive *bool    `json:"is_active"`
-		Lat      *float64 `json:"lat"`
-		Lng      *float64 `json:"lng"`
+		Name         *string     `json:"name"`
+		Type         *string     `json:"type"`
+		CityID       *string     `json:"city_id"`
+		IsActive     *bool       `json:"is_active"`
+		Lat          *float64    `json:"lat"`
+		Lng          *float64    `json:"lng"`
+		BoundaryType *string     `json:"boundary_type"`
+		Coordinates  [][]float64 `json:"coordinates"`
+		RadiusKm     *float64    `json:"radius_km"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -214,7 +274,48 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		updates["is_active"] = *req.IsActive
 		auditUpdates["is_active"] = *req.IsActive
 	}
-	if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
+	if req.BoundaryType != nil || len(req.Coordinates) > 0 || req.RadiusKm != nil {
+		bt := ""
+		if req.BoundaryType != nil {
+			bt = strings.TrimSpace(*req.BoundaryType)
+		}
+		switch bt {
+		case "polygon":
+			if len(req.Coordinates) < 3 {
+				response.Error(w, http.StatusBadRequest, "Polygon requires at least 3 coordinate pairs")
+				return
+			}
+			wkt, wktErr := buildCustomPolygonWKT(req.Coordinates)
+			if wktErr != nil {
+				response.Error(w, http.StatusBadRequest, wktErr.Error())
+				return
+			}
+			updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", wkt)
+			auditUpdates["boundary_type"] = "polygon"
+		case "circle":
+			if req.Lat == nil || req.Lng == nil {
+				response.Error(w, http.StatusBadRequest, "Circle boundary requires lat and lng")
+				return
+			}
+			radius := 2.0
+			if req.RadiusKm != nil && *req.RadiusKm > 0 {
+				radius = *req.RadiusKm
+			}
+			updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildCirclePolygonWKT(*req.Lat, *req.Lng, radius))
+			auditUpdates["boundary_type"] = "circle"
+			auditUpdates["radius_km"] = radius
+		default:
+			if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
+				updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildZonePolygonWKT(*req.Lat, *req.Lng))
+			}
+		}
+		if req.Lat != nil {
+			auditUpdates["lat"] = *req.Lat
+		}
+		if req.Lng != nil {
+			auditUpdates["lng"] = *req.Lng
+		}
+	} else if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
 		updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildZonePolygonWKT(*req.Lat, *req.Lng))
 		auditUpdates["lat"] = *req.Lat
 		auditUpdates["lng"] = *req.Lng

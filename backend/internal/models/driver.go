@@ -33,6 +33,8 @@ type Driver struct {
 	BaseRadiusM        *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
 	BaseZoneName       *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
 	BaseZoneSetAt      *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
+	MaxConcurrentOrders int       `gorm:"default:1" json:"max_concurrent_orders"`
+	CurrentActiveOrders int       `gorm:"default:0" json:"current_active_orders"`
 	LocationMode       string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
 	SOSContactName     *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
 	SOSContactPhone    *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`

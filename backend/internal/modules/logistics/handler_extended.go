@@ -114,6 +114,14 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 			// Delivery Time Extensions Oversight (Admin)
 			adminOnly.Get("/admin/orders/time-extensions", h.AdminListTimeExtensions)
 			adminOnly.Post("/admin/orders/{id}/override-eta", h.AdminOverrideOrderETA)
+
+			// Return Points Management (Admin)
+			adminOnly.Get("/admin/return-points", h.ListReturnPoints)
+			adminOnly.Post("/admin/return-points", h.CreateReturnPoint)
+
+			// Incident Management (Admin)
+			adminOnly.Get("/admin/incidents", h.AdminListIncidents)
+			adminOnly.Post("/admin/incidents/{id}/resolve", h.AdminResolveIncident)
 		})
 
 		// Batch Orders

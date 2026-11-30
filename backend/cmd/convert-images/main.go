@@ -16,11 +16,9 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/shared/imageproc"
@@ -35,9 +33,16 @@ func main() {
 	workers := flag.Int("workers", 2, "parallel conversion workers")
 	flag.Parse()
 
-	cfg := config.Load()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+	dsn := fmt.Sprintf(
+		"host=%s user=%s password=%s dbname=%s port=%s sslmode=%s TimeZone=Asia/Dhaka",
+		cfg.DBHost, cfg.DBUser, cfg.DBPassword, cfg.DBName, cfg.DBPort, cfg.DBSSLMode,
+	)
 	db, err := gorm.Open(postgres.New(postgres.Config{
-		DSN:                  cfg.DatabaseURL,
+		DSN:                  dsn,
 		PreferSimpleProtocol: true,
 	}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {

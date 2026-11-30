@@ -47,10 +47,13 @@ type Zone struct {
 	Type         *string    `gorm:"size:20;column:type" json:"type,omitempty"`
 	Boundary     GeoShape   `gorm:"type:geography(Polygon,4326);not null" json:"-"`
 	ParentZoneID *uuid.UUID `gorm:"type:uuid" json:"parent_zone_id,omitempty"`
-	IsActive     bool       `gorm:"default:true" json:"is_active"`
-	Config       JSON       `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt    time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt    time.Time  `gorm:"default:now()" json:"updated_at"`
+	IsActive              bool       `gorm:"default:true" json:"is_active"`
+	DispatchMode          string     `gorm:"size:20;default:nearest" json:"dispatch_mode"`
+	DispatchRadiusKm      *float64   `gorm:"type:numeric(5,2)" json:"dispatch_radius_km,omitempty"`
+	DispatchMaxCandidates *int       `json:"dispatch_max_candidates,omitempty"`
+	Config                JSON       `gorm:"type:jsonb" json:"config,omitempty"`
+	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt             time.Time  `gorm:"default:now()" json:"updated_at"`
 
 	City       *City         `gorm:"foreignKey:CityID" json:"city,omitempty"`
 	ParentZone *Zone         `gorm:"foreignKey:ParentZoneID" json:"parent_zone,omitempty"`

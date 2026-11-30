@@ -75,6 +75,46 @@ export interface DriverProfile {
 	total_earnings: number;
 	vehicle_type?: string;
 	name?: string;
+	max_concurrent_orders?: number;
+	current_active_orders?: number;
+	base_lat?: number;
+	base_lng?: number;
+}
+
+export interface PreferredArea {
+	id: string;
+	zone_id?: string;
+	label?: string;
+	center_lat: number;
+	center_lng: number;
+	radius_km: number;
+	priority: number;
+	is_active: boolean;
+	created_at: string;
+}
+
+export interface ReturnPoint {
+	id: string;
+	zone_id: string;
+	zone_name: string;
+	name: string;
+	name_bn?: string;
+	lat: number;
+	lng: number;
+	capacity: number;
+	is_active: boolean;
+	current_drivers: number;
+}
+
+export interface DeliveryIncident {
+	id: string;
+	order_id?: string;
+	type: string;
+	severity: string;
+	description?: string;
+	status: string;
+	resolution?: string;
+	created_at: string;
 }
 
 export interface EarningsSummary {

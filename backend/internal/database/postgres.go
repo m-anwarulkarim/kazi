@@ -42,10 +42,14 @@ func ConnectPostgres(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to get generic database object: %w", err)
 	}
 
-	// Maximum open connections to prevent connection saturation
-	sqlDB.SetMaxOpenConns(100)
+	// Connection pool tuning (sized for 2 vCPU VPS behind PgBouncer)
+	maxOpen := 30
+	if cfg.AppEnv == "production" {
+		maxOpen = 30 // 2 vCPU: (2 * 2 * 4) + 1 ≈ 17, rounded up with headroom
+	}
+	sqlDB.SetMaxOpenConns(maxOpen)
 	// Maximum idle connections
-	sqlDB.SetMaxIdleConns(25)
+	sqlDB.SetMaxIdleConns(10)
 	// Lifetime before recycling connections
 	sqlDB.SetConnMaxLifetime(5 * time.Minute)
 	// Idle timeout

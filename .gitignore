@@ -70,3 +70,13 @@ scratch/
 analyze_*.py
 i18n_migrate*.py
 *google-services*.json
+
+# VPS Credentials & Server Access Guides (Local Only - Never Push to GitHub)
+docs/VPS_ACCESS_GUIDE.md
+*VPS_ACCESS*
+*vps_access*
+connect-vps.bat
+scripts/connect-vps.bat
+*manual VPS update steps*
+*.docx
+

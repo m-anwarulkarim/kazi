@@ -77,6 +77,8 @@ services:
             - "https://kazi.areabazar.com"
             - "http://localhost:5173"
             - "https://kazi.com.bd"
+            - "https://kaziai.tech"
+            - "https://www.kaziai.tech"
           methods:
             - GET
             - POST

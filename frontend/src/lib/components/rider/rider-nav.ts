@@ -13,7 +13,10 @@ import {
 	MapPin,
 	Video,
 	RotateCcw,
-	ShoppingBasket
+	ShoppingBasket,
+	Heart,
+	MapPinned,
+	AlertTriangle
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 
@@ -71,6 +74,23 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 			icon: MapPin,
 			badge: 'GPS',
 			badgeType: 'default'
+		},
+		{
+			title: isBn ? 'পছন্দের এলাকা' : 'Preferred Areas',
+			href: '/rider/preferred-areas',
+			icon: Heart
+		},
+		{
+			title: isBn ? 'রিটার্ন পয়েন্ট' : 'Return Points',
+			href: '/rider/return-points',
+			icon: MapPinned
+		},
+		{
+			title: isBn ? 'ইনসিডেন্ট রিপোর্ট' : 'Incidents',
+			href: '/rider/incidents',
+			icon: AlertTriangle,
+			badge: isBn ? 'জরুরি' : 'SOS',
+			badgeType: 'risk'
 		},
 
 		// Earnings & Shifts

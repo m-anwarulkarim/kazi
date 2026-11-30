@@ -454,7 +454,9 @@ type ScoredDispatchCandidate struct {
 	RatingAvg       float64   `json:"rating_avg"`
 	TotalDeliveries int       `json:"total_deliveries"`
 	ActiveOrders    int       `json:"active_orders"`
-	AcceptanceRate  float64   `json:"acceptance_rate"` // 0.0-1.0
+	AcceptanceRate  float64   `json:"acceptance_rate"`
+	VehicleType     string    `json:"vehicle_type"`
+	IsReturning     bool      `json:"is_returning"`
 	Score           float64   `json:"score"`
 }
 
@@ -492,6 +494,11 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 				 FROM driver_earnings de WHERE de.driver_id = d.id AND de.created_at > NOW() - INTERVAL '30 days'),
 				0.8
 			) AS acceptance_rate,
+			COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
+			EXISTS (
+				SELECT 1 FROM driver_return_assignments dra
+				WHERE dra.driver_id = d.id AND dra.status IN ('assigned','en_route')
+			) AS is_returning,
 			(
 				(1.0 - LEAST(ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) / 1000.0 / %.1f, 1.0)) * 35 +
 				COALESCE(d.rating_avg, 3.0) * 5 +
@@ -504,7 +511,11 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 				LEAST(COALESCE(d.total_deliveries, 0)::float / 500.0, 1.0) * 10 +
 				(1.0 - LEAST(
 					(SELECT COUNT(*)::float FROM orders o3 WHERE o3.driver_id = d.id AND o3.status NOT IN ('delivered','cancelled','refunded'))
-					/ 3.0, 1.0)) * 10
+					/ 3.0, 1.0)) * 10 +
+				CASE WHEN EXISTS (
+					SELECT 1 FROM driver_return_assignments dra2
+					WHERE dra2.driver_id = d.id AND dra2.status IN ('assigned','en_route')
+				) THEN 8.0 ELSE 0.0 END
 			) AS score
 		FROM drivers d
 		WHERE d.status = 'online'
@@ -512,6 +523,7 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 		  AND d.deleted_at IS NULL
 		  AND d.current_location IS NOT NULL
 		  AND ST_DWithin(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+		  AND d.current_active_orders < d.max_concurrent_orders
 		ORDER BY score DESC
 		LIMIT $4`, radiusKm)
 
@@ -522,6 +534,42 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 	}
 
 	return candidates, nil
+}
+
+// FindScoredDispatchCandidatesForVehicle is like FindScoredDispatchCandidates but
+// filters to a specific vehicle type. Falls back to all types if none match.
+func (s *logisticsService) FindScoredDispatchCandidatesForVehicle(ctx context.Context, lat, lng, radiusKm float64, limit int, vehicleType string) ([]ScoredDispatchCandidate, error) {
+	if vehicleType == "" {
+		return s.FindScoredDispatchCandidates(ctx, lat, lng, radiusKm, limit)
+	}
+
+	all, err := s.FindScoredDispatchCandidates(ctx, lat, lng, radiusKm, limit*2)
+	if err != nil {
+		return nil, err
+	}
+
+	var matched []ScoredDispatchCandidate
+	var others []ScoredDispatchCandidate
+	for _, c := range all {
+		if strings.EqualFold(c.VehicleType, vehicleType) {
+			matched = append(matched, c)
+		} else {
+			others = append(others, c)
+		}
+	}
+
+	if len(matched) >= limit {
+		return matched[:limit], nil
+	}
+	// Fill remaining slots with other vehicle types
+	result := matched
+	for _, c := range others {
+		if len(result) >= limit {
+			break
+		}
+		result = append(result, c)
+	}
+	return result, nil
 }
 
 // ── Driver Notifications ────────────────────────────────────────────

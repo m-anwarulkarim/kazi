@@ -2,11 +2,14 @@ package logistics
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 )
 
 // ZoneCheckResult reports whether a driver's current position is allowed, and why.
@@ -107,6 +110,9 @@ func (s *logisticsService) CheckDriverZone(ctx context.Context, driverID uuid.UU
 		driverID, lat, lng, nearest.ZoneID, nearest.DistanceKm, time.Now().UTC()).Error; err != nil {
 		log.Printf("CheckDriverZone: failed to log violation for driver %s: %v", driverID, err)
 	}
+
+	s.notifyZoneViolation(ctx, driverID, lat, lng, nearest.ZoneID, nearest.DistanceKm)
+
 	return &ZoneCheckResult{Allowed: false, Reason: "violation", ZoneID: nearest.ZoneID}, nil
 }
 
@@ -136,4 +142,53 @@ func (s *logisticsService) SweepDriverZoneViolations(ctx context.Context) (int, 
 		}
 	}
 	return violations, nil
+}
+
+func (s *logisticsService) notifyZoneViolation(ctx context.Context, driverID uuid.UUID, lat, lng float64, nearestZoneID *uuid.UUID, distKm *float64) {
+	var driverUserID uuid.UUID
+	if s.db != nil {
+		s.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, driverID).Scan(&driverUserID)
+	}
+	if driverUserID == uuid.Nil {
+		return
+	}
+
+	distText := "unknown"
+	if distKm != nil {
+		distText = fmt.Sprintf("%.1f km", *distKm)
+	}
+
+	title := "Zone Violation Alert"
+	body := fmt.Sprintf("আপনি আপনার নির্ধারিত জোনের বাইরে আছেন (%s দূরে)। অনুগ্রহ করে ফিরে আসুন। | You are outside your assigned zone (%s away). Please return.",
+		distText, distText)
+
+	dataMap := map[string]interface{}{
+		"entity_type": "zone_violation",
+		"driver_id":   driverID.String(),
+		"lat":         lat,
+		"lng":         lng,
+		"click_url":   "/rider/zone-map",
+	}
+	if nearestZoneID != nil {
+		dataMap["nearest_zone_id"] = nearestZoneID.String()
+	}
+	dataJSON, _ := json.Marshal(dataMap)
+
+	if s.db != nil {
+		_ = s.db.Exec(`
+			INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+			VALUES (gen_random_uuid(), ?, 'zone_violation', ?, ?, ?::jsonb, 'push', false, now(), now())
+		`, driverUserID, title, body, string(dataJSON))
+	}
+
+	if s.rdb != nil {
+		notification.PublishRealtime(ctx, s.rdb, driverUserID, notification.NotifWSMessage{
+			Type:      "notification",
+			NotifType: "zone_violation",
+			Title:     title,
+			Body:      body,
+			Data:      json.RawMessage(dataJSON),
+			Timestamp: time.Now().UTC().Unix(),
+		})
+	}
 }

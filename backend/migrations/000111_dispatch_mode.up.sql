@@ -1,0 +1,4 @@
+ALTER TABLE zones
+    ADD COLUMN IF NOT EXISTS dispatch_mode VARCHAR(20) NOT NULL DEFAULT 'nearest',
+    ADD COLUMN IF NOT EXISTS dispatch_radius_km DOUBLE PRECISION DEFAULT 8.0,
+    ADD COLUMN IF NOT EXISTS dispatch_max_candidates INT DEFAULT 5;

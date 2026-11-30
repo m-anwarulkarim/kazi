@@ -52,6 +52,18 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
 		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
+
+		// Preferred areas
+		protected.Get("/drivers/preferred-areas", h.ListPreferredAreas)
+		protected.Post("/drivers/preferred-areas", h.CreatePreferredArea)
+		protected.Delete("/drivers/preferred-areas/{id}", h.DeletePreferredArea)
+
+		// Incidents
+		protected.Post("/drivers/incidents", h.ReportIncident)
+		protected.Get("/drivers/incidents", h.ListDriverIncidents)
+
+		// Return points (read-only for drivers)
+		protected.Get("/return-points", h.ListReturnPoints)
 	})
 }
 
