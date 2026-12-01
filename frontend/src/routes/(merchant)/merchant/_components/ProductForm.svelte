@@ -114,11 +114,11 @@
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
 					<label for="pf-price" class={labelCls}>{i18n.isBangla ? 'বিক্রয় মূল্য (৳ BDT) *' : 'Selling Price (৳ BDT) *'}</label>
-					<input id="pf-price" type="number" min="1" bind:value={form.price} class="{inputCls} font-mono" />
+					<input id="pf-price" type="number" min="0.01" step="0.01" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? 'পূর্বের / কম্পেয়ার মূল্য (৳, ঐচ্ছিক)' : 'Original / Compare-at Price (৳, optional)'}</label>
-					<input id="pf-compare" type="number" min="0" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
+					<input id="pf-compare" type="number" min="0" step="0.01" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>
