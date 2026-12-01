@@ -145,9 +145,23 @@ type quickRegisterPharmacyRequest struct {
 func (h *RestaurantHandler) QuickRegisterPharmacy(db *gorm.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req quickRegisterPharmacyRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			response.Error(w, http.StatusBadRequest, "Invalid request body")
-			return
+		ct := strings.ToLower(r.Header.Get("Content-Type"))
+		if strings.HasPrefix(ct, "multipart/form-data") {
+			if err := r.ParseMultipartForm(10 << 20); err != nil {
+				response.Error(w, http.StatusBadRequest, "Invalid multipart form")
+				return
+			}
+			req.BusinessName = r.FormValue("business_name")
+			req.Phone = r.FormValue("phone")
+			req.Address = r.FormValue("address")
+			req.DrugLicenseNumber = r.FormValue("drug_license_number")
+			req.StorePhotoURL = r.FormValue("store_photo_url")
+			req.NidPhotoURL = r.FormValue("nid_photo_url")
+		} else {
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				response.Error(w, http.StatusBadRequest, "Invalid request body")
+				return
+			}
 		}
 
 		req.BusinessName = strings.TrimSpace(req.BusinessName)
