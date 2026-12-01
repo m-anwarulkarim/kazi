@@ -152,6 +152,9 @@ func (h *RestaurantHandler) QuickRegisterPharmacy(db *gorm.DB) http.HandlerFunc 
 				return
 			}
 			req.BusinessName = r.FormValue("business_name")
+			if strings.TrimSpace(req.BusinessName) == "" {
+				req.BusinessName = r.FormValue("pharmacy_name")
+			}
 			req.Phone = r.FormValue("phone")
 			req.Address = r.FormValue("address")
 			req.DrugLicenseNumber = r.FormValue("drug_license_number")
