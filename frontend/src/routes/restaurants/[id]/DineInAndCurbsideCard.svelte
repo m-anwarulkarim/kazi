@@ -296,8 +296,20 @@
 							</div>
 						</div>
 
-						<!-- Decorative mini floor plan illustration -->
-						<div class="absolute right-4 bottom-3 opacity-[0.07] dark:opacity-[0.04] pointer-events-none">
+						<!-- Visual Mini Floor Plan Preview -->
+						<div class="hidden sm:flex flex-col items-center justify-center shrink-0 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 dark:bg-emerald-950/60 p-2.5 gap-1.5 group-hover:border-[#00EB79]/60 group-hover:shadow-md group-hover:shadow-[#00EB79]/10 transition-all">
+							<div class="grid grid-cols-3 gap-1.5">
+								<span class="w-4 h-4 rounded-md bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
+								<span class="w-4 h-4 rounded-md bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
+								<span class="w-4 h-4 rounded-md bg-slate-600/60 border border-slate-500/50"></span>
+								<span class="w-4 h-4 rounded-full bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
+								<span class="w-4 h-4 rounded-md bg-amber-400/70 border border-amber-400"></span>
+								<span class="w-4 h-4 rounded-full bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
+							</div>
+							<span class="text-[9px] font-bold text-emerald-300 tracking-wide">
+								{isBn ? 'ম্যাপ দেখুন' : 'View Map'}
+							</span>
+						</div>
 							<svg width="80" height="60" viewBox="0 0 80 60" fill="none" xmlns="http://www.w3.org/2000/svg">
 								<rect x="2" y="2" width="76" height="56" rx="4" stroke="currentColor" stroke-width="1.5" class="text-slate-900 dark:text-white"/>
 								<circle cx="20" cy="20" r="6" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
