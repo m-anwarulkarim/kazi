@@ -534,7 +534,7 @@
 					{@const logoKey = `store-logo-${st.id}`}
 					{@const hasCover = Boolean(coverUrl) && !brokenImages[coverKey]}
 					{@const hasLogo = Boolean(logoSrc) && !brokenImages[logoKey]}
-					<a href="/restaurants/{st.slug || st.id}" class="block group">
+					<a href="/{vertical === 'pharmacy' ? 'pharmacy/store' : 'restaurants'}/{st.slug || st.id}" class="block group">
 						<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 hover:shadow-lg transition-all overflow-hidden h-full flex flex-col justify-between bg-white dark:bg-slate-900/90">
 							<!-- Top Cover / Banner -->
 							<div class="relative h-40 w-full overflow-hidden bg-gradient-to-br from-teal-600 via-emerald-700 to-emerald-950">

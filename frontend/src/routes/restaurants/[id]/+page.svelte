@@ -248,6 +248,8 @@
     itemQuantities[itemId] = next;
   }
 
+  const isPharmacy = $derived(restaurant?.business_type === "pharmacy");
+
   function handleAddToCart(item: MenuItem) {
     if (item.is_available === false) {
       toast.error(t("this_item_is_currently_out_of_stock"));
@@ -468,7 +470,7 @@
     {/if}
   </div>
 
-  {#if restaurant?.id || restId}
+  {#if (restaurant?.id || restId) && !isPharmacy}
     <DineInAndCurbsideCard
       merchantId={restaurant?.id || restId}
       merchantName={restaurant?.business_name || t("restaurant_menu")}
@@ -546,7 +548,7 @@
             class="flex items-center gap-1.5 text-[#04110D] bg-[#00EB79]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30"
           >
             <ShieldCheck class="w-3.5 h-3.5" />
-            <span>{t("halal_highlight")}</span>
+            <span>{isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine Medicine") : t("halal_highlight")}</span>
           </div>
         </div>
       </div>
@@ -572,7 +574,7 @@
             'pickup'
               ? 'bg-white text-slate-900'
               : 'text-white/80'}"
-            >{i18n.isBangla ? "পিকআপ / ডাইন-আউট" : "Pickup / Dine-in"}</button
+            >{isPharmacy ? (i18n.isBangla ? "পিকআপ" : "Pickup") : (i18n.isBangla ? "পিকআপ / ডাইন-আউট" : "Pickup / Dine-in")}</button
           >
         </div>
         <button
