@@ -71,7 +71,7 @@
 						</a>
 					</li>
 					<li>
-						<a href="/pharmacy" class="hover:text-[#5B4DFF] dark:hover:text-primary transition-colors flex items-center gap-1.5 font-medium">
+						<a href="/pharmacy/portal" class="hover:text-[#5B4DFF] dark:hover:text-primary transition-colors flex items-center gap-1.5 font-medium">
 							<Store class="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
 							<span>{i18n.isBangla ? 'ফার্মেসি পোর্টাল' : 'Pharmacy Partner Portal'}</span>
 						</a>
