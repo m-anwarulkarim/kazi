@@ -92,6 +92,12 @@
 						<span>{t('ride_history_163')}</span>
 					</button>
 				{/if}
+				<a
+					href="/dine-in"
+					class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/15 hover:text-[#00EB79] transition-all"
+				>
+					<span>{isBn ? 'টেবিল বুকিং' : 'Table Bookings'}</span>
+				</a>
 				<Badge variant="outline" class="border-[#00EB79]/30 bg-[#00EB79]/10 text-[#00EB79] text-xs font-bold px-2.5 py-1">
 					{toBengaliNum(orders.length, isBn)} {t('orders_count_badge')}
 				</Badge>

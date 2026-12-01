@@ -354,6 +354,14 @@
 			<div class="flex justify-between items-center"><span class="text-slate-500">{isBn ? 'পাস কোড' : 'Pass code'}</span><span class="font-mono font-black flex items-center gap-1"><QrCode class="w-4 h-4" />{booked.qr_token}</span></div>
 		</div>
 		<p class="text-[11px] text-slate-500">{isBn ? 'পৌঁছে এই কোডটা দেখান। "আমার রিজার্ভেশন" থেকে বাতিল করা যাবে।' : 'Show this code when you arrive. You can cancel from "My reservations".'}</p>
+		<div>
+			<a
+				href="/dine-in"
+				class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] px-4 py-2 text-xs font-extrabold transition-colors"
+			>
+				{isBn ? 'আমার সব বুকিং দেখুন' : 'View My Reservations'}
+			</a>
+		</div>
 
 		<!-- optional: advance food pre-order -->
 		<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left space-y-3">
