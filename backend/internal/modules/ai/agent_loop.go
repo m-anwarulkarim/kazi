@@ -300,7 +300,7 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 	var rows []prodRow
 	q := s.db.WithContext(ctx)
 	cleanQ := strings.TrimSpace(strings.ToLower(query))
-	if cleanQ == "" || cleanQ == "all" || cleanQ == "food" || cleanQ == "suggest" || cleanQ == "food" || cleanQ == "মেনু" {
+	if cleanQ == "" || cleanQ == "all" || cleanQ == "food" || cleanQ == "suggest" || cleanQ == "মেনু" {
 		q = q.Raw(`
 			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
 			       COALESCE(p.description, '') AS description,
