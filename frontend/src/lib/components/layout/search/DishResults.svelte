@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
-  import { Plus, Sparkles, UtensilsCrossed } from "lucide-svelte";
+  import { Check, Plus, Sparkles, UtensilsCrossed } from "lucide-svelte";
   import { cart } from "$lib/stores/cart.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
-  import type { ApiProductHit } from "./types";
+  import type { ApiProductHit, DishItem } from "./types";
 
   interface Props {
     apiProducts: ApiProductHit[];
@@ -12,6 +12,8 @@
     filteredDishes: any;
     handleAddToCart: (...args: any[]) => any;
     handleProductClick: (...args: any[]) => any;
+    selectedIds?: Record<string, boolean>;
+    onToggleSelect?: (item: DishItem) => void;
   }
 
   let {
@@ -20,6 +22,8 @@
     filteredDishes,
     handleAddToCart,
     handleProductClick,
+    selectedIds = {},
+    onToggleSelect,
   }: Props = $props();
 </script>
 
@@ -38,7 +42,31 @@
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each apiProducts.slice(0, 10) as product}
 								{@const thumbUrl = product.image_url || product.image_urls?.[0] || ''}
+								{@const isSelected = !!selectedIds[product.id]}
 								<div class="py-3 flex items-center justify-between gap-3 group">
+									{#if onToggleSelect}
+										<button
+											type="button"
+											onclick={(e) => {
+												e.stopPropagation();
+												onToggleSelect({
+													id: product.id,
+													restaurantId: product.merchant_id || '',
+													restaurantName: product.merchant_name || t('restaurant'),
+													name: product.name,
+													basePrice: Math.round(product.price / 100),
+													discountPrice: 0,
+													imageUrl: thumbUrl
+												});
+											}}
+											class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer {isSelected ? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]' : 'border-slate-300 dark:border-slate-600 hover:border-[#00EB79]'}"
+											aria-label={isSelected ? 'Deselect item' : 'Select item'}
+										>
+											{#if isSelected}
+												<Check class="w-3.5 h-3.5 stroke-[2.5]" />
+											{/if}
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={() => handleProductClick(product)}
@@ -102,7 +130,23 @@
 						</div>
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each filteredDishes.slice(0, 8) as dish}
+								{@const isSelected = !!selectedIds[dish.id]}
 								<div class="py-3 flex items-center justify-between gap-3 group">
+									{#if onToggleSelect}
+										<button
+											type="button"
+											onclick={(e) => {
+												e.stopPropagation();
+												onToggleSelect(dish);
+											}}
+											class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer {isSelected ? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]' : 'border-slate-300 dark:border-slate-600 hover:border-[#00EB79]'}"
+											aria-label={isSelected ? 'Deselect item' : 'Select item'}
+										>
+											{#if isSelected}
+												<Check class="w-3.5 h-3.5 stroke-[2.5]" />
+											{/if}
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={() => handleProductClick(dish)}

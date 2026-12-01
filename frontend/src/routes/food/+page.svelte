@@ -921,6 +921,46 @@
       sponsoredListings={sponsoredSearchAds}
     />
 
+    {#if searchQuery.trim() && filteredRestaurants.length === 0 && filteredDishes.length === 0 && !loading && trendingDishes.length > 0}
+      {@const suggestedDishes = [
+        ...trendingDishes.filter((d) => d.discountPrice > 0),
+        ...trendingDishes.filter((d) => !(d.discountPrice > 0)),
+      ].slice(0, 6)}
+      <section class="rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/70 dark:border-emerald-800/40 p-5 space-y-4">
+        <p class="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+          {i18n.isBangla
+            ? "দুঃখিত, এটি পাওয়া যায়নি — তবে আপনার পছন্দ ও চলমান অফার অনুযায়ী এগুলো দেখতে পারেন"
+            : "Not found — here are some popular & offer picks for you"}
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {#each suggestedDishes as dish}
+            {@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
+            <div class="rounded-2xl bg-white dark:bg-white/[0.04] border border-emerald-100 dark:border-white/[0.08] p-3 flex items-center gap-3 shadow-xs">
+              <a href="/restaurants/{dish.merchantId}" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block">
+                <img src={dish.imageUrl || PLACEHOLDER_IMG} alt={dish.name} class="w-full h-full object-cover" />
+              </a>
+              <div class="flex-1 min-w-0">
+                <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">{dish.restaurantName}</p>
+                <a href="/restaurants/{dish.merchantId}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400">৳{finalPrice.toLocaleString()}</span>
+                  {#if dish.discountPrice > 0}
+                    <span class="text-[10px] text-slate-400 line-through">৳{dish.basePrice.toLocaleString()}</span>
+                  {/if}
+                </div>
+              </div>
+              <button
+                type="button"
+                onclick={() => handleAddToCart(dish)}
+                class="w-8 h-8 rounded-full bg-[#00EB79]/15 hover:bg-[#00EB79] text-[#00B860] hover:text-[#04110D] flex items-center justify-center font-black text-base transition-colors shrink-0 cursor-pointer"
+                aria-label="Add to cart"
+              >+</button>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <!-- Dine-In Booking Section -->
     {#if !isMartMode}
       <DineInSection />

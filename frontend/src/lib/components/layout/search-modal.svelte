@@ -499,6 +499,56 @@
 		if (added) toast.success(i18n.isBangla ? `"${dish.name}" কার্টে যোগ করা হয়েছে!` : `Added "${dish.name}" to cart!`);
 	}
 
+	let selectedSearchItems = $state<Record<string, DishItem>>({});
+	const selectedIds = $derived(
+		Object.fromEntries(Object.keys(selectedSearchItems).map((k) => [k, true]))
+	);
+	const selectedItemsList = $derived(Object.values(selectedSearchItems));
+	const selectedTotal = $derived(
+		selectedItemsList.reduce(
+			(sum, item) => sum + (item.discountPrice > 0 ? item.discountPrice : item.basePrice),
+			0
+		)
+	);
+
+	function toggleSelectItem(item: DishItem) {
+		if (selectedSearchItems[item.id]) {
+			const next = { ...selectedSearchItems };
+			delete next[item.id];
+			selectedSearchItems = next;
+		} else {
+			selectedSearchItems = { ...selectedSearchItems, [item.id]: item };
+		}
+	}
+
+	function handleBulkAddToCart(orderNow = false) {
+		if (selectedItemsList.length === 0) return;
+		let addedCount = 0;
+		for (const item of selectedItemsList) {
+			const price = item.discountPrice > 0 ? item.discountPrice : item.basePrice;
+			const added = cart.addItem(
+				item.restaurantId,
+				item.restaurantName,
+				{ id: item.id, name: item.name, price },
+				1,
+				[]
+			);
+			if (added) addedCount++;
+		}
+		if (addedCount > 0) {
+			toast.success(
+				i18n.isBangla
+					? `${addedCount}টি আইটেম কার্টে যোগ করা হয়েছে!`
+					: `Added ${addedCount} items to cart!`
+			);
+		}
+		selectedSearchItems = {};
+		if (orderNow) {
+			handleClose();
+			goto('/checkout');
+		}
+	}
+
 	function getRestaurantName(r: RestaurantItem) {
 		return r.business_name || r.name || '';
 	}
@@ -592,17 +642,45 @@
 
 				<RestaurantResults {apiMerchants} {filteredRestaurants} {getRestaurantName} {getRestaurantPrepTime} {getRestaurantRating} {handleRestaurantClick} />
 
-				<DishResults {apiProducts} {detectedFoods} {filteredDishes} {handleAddToCart} {handleProductClick} />
+				<DishResults {apiProducts} {detectedFoods} {filteredDishes} {handleAddToCart} {handleProductClick} {selectedIds} onToggleSelect={toggleSelectItem} />
 
 				<ViewAllBanner {handleSearchSubmit} {hasResults} {searchQuery} />
 
-				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} />
+				<NoResultsFallback {fallbackCategories} {handleClose} {handleSearchSubmit} {searchQuery} {showNoResults} {triggerImageUpload} {dishes} {trendingDishes} {handleAddToCart} />
 			{:else}
 				<DefaultTrending {handleClose} dishes={trendingDishes} loading={trendingLoading} error={trendingError} days={trendingDays} onRetry={() => loadTrending(true)} />
 
 				<AiFeaturesHint {isListening} {recognition} {startVoice} {stopVoice} {triggerImageUpload} />
 			{/if}
 		</div>
+
+		<!-- ── FLOATING MULTI-SELECT ORDER BAR ── -->
+		{#if selectedItemsList.length > 0}
+			<div class="px-4 py-2.5 bg-[#04110D] text-white border-t border-emerald-500/30 flex items-center justify-between gap-3 shrink-0 shadow-lg">
+				<div class="min-w-0">
+					<div class="text-xs font-bold text-white truncate">
+						{selectedItemsList.length} {i18n.isBangla ? 'টি আইটেম নির্বাচিত' : `item${selectedItemsList.length > 1 ? 's' : ''} selected`}
+						<span class="text-[#00EB79] font-black ml-1">— ৳{selectedTotal.toLocaleString()}</span>
+					</div>
+				</div>
+				<div class="flex items-center gap-2 shrink-0">
+					<button
+						type="button"
+						onclick={() => handleBulkAddToCart(false)}
+						class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors cursor-pointer"
+					>
+						{i18n.isBangla ? 'কার্টে যোগ করুন' : 'Add to Cart'}
+					</button>
+					<button
+						type="button"
+						onclick={() => handleBulkAddToCart(true)}
+						class="px-3 py-1.5 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black transition-colors cursor-pointer"
+					>
+						{i18n.isBangla ? 'অর্ডার করুন' : 'Order Now'}
+					</button>
+				</div>
+			</div>
+		{/if}
 
 		<!-- ── FOOTER ── -->
 		<div class="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 shrink-0">

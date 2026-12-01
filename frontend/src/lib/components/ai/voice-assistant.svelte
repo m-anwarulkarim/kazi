@@ -3,18 +3,126 @@
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { api } from '$lib/api';
+	import { isValidCoordinate } from '$lib/utils/geo';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import VoiceOrb from './voice-orb.svelte';
 	import {
 		Mic, MicOff, X, Send, Volume2, VolumeX,
-		Sparkles, RotateCcw, Globe, Minimize2, Bike, Check, ShoppingCart, UtensilsCrossed } from 'lucide-svelte';
+		Sparkles, RotateCcw, Globe, Minimize2, Bike, Check, ShoppingCart, UtensilsCrossed, MapPin, Loader2 } from 'lucide-svelte';
 
 	let inputText = $state('');
 	let chatContainer = $state<HTMLDivElement | null>(null);
 	let inputRef = $state<HTMLInputElement | null>(null);
 
 	let hasCartItems = $derived(cart.totalCount > 0);
+	let savedAddress = $derived((auth.user as { address?: string } | null)?.address || userLocation.savedAddresses[0]?.address || '');
+
+	// Inline delivery address state (for missing_address prompts)
+	interface AddressSuggestion {
+		display_name: string;
+		lat: number;
+		lng: number;
+	}
+	let showAddressForm = $state(false);
+	let addressQuery = $state('');
+	let addressLat = $state<number | null>(null);
+	let addressLng = $state<number | null>(null);
+	let addressSuggestions = $state<AddressSuggestion[]>([]);
+	let addressSearching = $state(false);
+	let addressSaving = $state(false);
+	let addressDebounce: ReturnType<typeof setTimeout> | null = null;
+	let addressSearchSeq = 0;
+
+	function onAddressInput(value: string) {
+		addressQuery = value;
+		addressLat = null;
+		addressLng = null;
+		if (addressDebounce) clearTimeout(addressDebounce);
+		const q = value.trim();
+		if (q.length < 3) {
+			addressSuggestions = [];
+			addressSearching = false;
+			return;
+		}
+		addressSearching = true;
+		const id = ++addressSearchSeq;
+		addressDebounce = setTimeout(async () => {
+			try {
+				const biasParams = isValidCoordinate(userLocation.lat, userLocation.lng)
+					? `&lat=${userLocation.lat}&lng=${userLocation.lng}`
+					: '';
+				const res = await api.get<AddressSuggestion[]>(
+					`/logistics/geocode?q=${encodeURIComponent(q)}${biasParams}`
+				);
+				if (id !== addressSearchSeq) return;
+				addressSuggestions =
+					res.success && Array.isArray(res.data)
+						? res.data.filter((s: AddressSuggestion) => isValidCoordinate(s.lat, s.lng)).slice(0, 5)
+						: [];
+			} catch {
+				if (id === addressSearchSeq) addressSuggestions = [];
+			} finally {
+				if (id === addressSearchSeq) addressSearching = false;
+			}
+		}, 280);
+	}
+
+	function pickAddressSuggestion(s: AddressSuggestion) {
+		addressSuggestions = [];
+		addressQuery = s.display_name;
+		addressLat = s.lat;
+		addressLng = s.lng;
+	}
+
+	function handleConfirmSavedAddress() {
+		if (!savedAddress) return;
+		voiceAI.sendMessage(
+			voiceAI.language === 'bn'
+				? `হ্যাঁ, এই ঠিকানায় অর্ডার কনফার্ম করো: ${savedAddress}`
+				: `Yes, confirm order to this address: ${savedAddress}`
+		);
+	}
+
+	async function handleSaveAndOrderAddress() {
+		const trimmed = addressQuery.trim();
+		if (!trimmed || addressSaving) return;
+		addressSaving = true;
+		try {
+			const lat = addressLat ?? userLocation.lat;
+			const lng = addressLng ?? userLocation.lng;
+			if (auth.isLoggedIn) {
+				await api.post('/auth/addresses', {
+					label: 'Home',
+					address_line: trimmed,
+					is_default: true,
+					latitude: lat,
+					longitude: lng
+				}).catch(() => {});
+			}
+			if (isValidCoordinate(lat, lng)) {
+				userLocation.addSavedAddress({
+					label: 'Home',
+					address: trimmed,
+					areaName: userLocation.extractAreaFromAddress(trimmed),
+					lat,
+					lng
+				});
+			}
+			voiceAI.sendMessage(
+				voiceAI.language === 'bn'
+					? `আমার ডেলিভারি ঠিকানা: ${trimmed}। অর্ডার কনফার্ম করো।`
+					: `My delivery address is: ${trimmed}. Please confirm the order.`
+			);
+			showAddressForm = false;
+			addressSuggestions = [];
+		} finally {
+			addressSaving = false;
+		}
+	}
 
 	function scrollToBottom() {
 		if (chatContainer) {
@@ -29,8 +137,13 @@
 	});
 
 	$effect(() => {
-		if (voiceAI.isOpen && inputRef) {
-			setTimeout(() => inputRef?.focus(), 200);
+		if (voiceAI.isOpen) {
+			if (auth.isLoggedIn && userLocation.savedAddresses.length === 0) {
+				userLocation.loadServerAddresses();
+			}
+			if (inputRef) {
+				setTimeout(() => inputRef?.focus(), 200);
+			}
 		}
 	});
 
@@ -358,6 +471,97 @@
 											{/each}
 										</ul>
 										<button type="button" onclick={() => voiceAI.sendMessage(t('p4_show_safe_alternatives'))} class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-200 border border-red-500/30 font-semibold text-[11px] cursor-pointer">{t('p4_show_safe_alternatives')}</button>
+									</div>
+								{:else if msg.action.type === 'missing_address' || msg.intent === 'missing_address'}
+									<div class="ml-1 mt-1 p-3 rounded-2xl bg-gradient-to-br from-[#00EB79]/10 to-emerald-950/40 border border-[#00EB79]/30 text-xs space-y-2.5 backdrop-blur-sm max-w-sm">
+										<div class="flex items-center gap-1.5 font-bold text-white">
+											<MapPin class="h-3.5 w-3.5 text-[#00EB79]" strokeWidth={2.2} aria-hidden="true" />
+											<span>{voiceAI.language === 'bn' ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}</span>
+										</div>
+
+										{#if savedAddress && !showAddressForm}
+											<p class="text-[11px] text-emerald-100/85 bg-white/[0.05] px-2.5 py-2 rounded-xl border border-white/10 leading-relaxed">
+												{savedAddress}
+											</p>
+											<div class="flex gap-2 pt-0.5">
+												<button
+													type="button"
+													onclick={handleConfirmSavedAddress}
+													class="flex-1 py-1.5 px-2.5 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer flex items-center justify-center gap-1"
+												>
+													<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+													{voiceAI.language === 'bn' ? 'কনফার্ম ও অর্ডার' : 'Confirm & Order'}
+												</button>
+												<button
+													type="button"
+													onclick={() => {
+														showAddressForm = true;
+														addressQuery = savedAddress;
+													}}
+													class="px-3 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.14] transition cursor-pointer"
+												>
+													{voiceAI.language === 'bn' ? 'ঠিকানা পরিবর্তন' : 'Change Address'}
+												</button>
+											</div>
+										{:else}
+											<div class="relative space-y-2">
+												<div class="relative">
+													<input
+														type="text"
+														value={addressQuery}
+														oninput={(e) => onAddressInput(e.currentTarget.value)}
+														placeholder={voiceAI.language === 'bn' ? 'এলাকা, রোড বা বাসার নম্বর লিখুন...' : 'Type area, road, or house...'}
+														class="w-full px-3 py-2 rounded-xl bg-[#04110D]/80 border border-white/15 text-white placeholder-emerald-100/40 text-[11px] focus:outline-none focus:border-[#00EB79]/60"
+													/>
+													{#if addressSearching}
+														<Loader2 class="h-3.5 w-3.5 text-[#00EB79] animate-spin absolute right-2.5 top-2.5" aria-hidden="true" />
+													{/if}
+												</div>
+
+												{#if addressSuggestions.length > 0}
+													<div class="rounded-xl bg-[#071913] border border-white/15 overflow-hidden divide-y divide-white/[0.06] max-h-36 overflow-y-auto">
+														{#each addressSuggestions as s}
+															<button
+																type="button"
+																onclick={() => pickAddressSuggestion(s)}
+																class="w-full text-left px-2.5 py-2 text-[11px] text-emerald-100/85 hover:bg-[#00EB79]/15 hover:text-white transition flex items-start gap-1.5 cursor-pointer"
+															>
+																<MapPin class="h-3 w-3 text-[#00EB79] mt-0.5 flex-shrink-0" aria-hidden="true" />
+																<span class="line-clamp-2">{s.display_name}</span>
+															</button>
+														{/each}
+													</div>
+												{/if}
+
+												<div class="flex gap-2">
+													<button
+														type="button"
+														disabled={!addressQuery.trim() || addressSaving}
+														onclick={handleSaveAndOrderAddress}
+														class="flex-1 py-1.5 px-3 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer flex items-center justify-center gap-1"
+													>
+														{#if addressSaving}
+															<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+														{:else}
+															<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+														{/if}
+														{voiceAI.language === 'bn' ? 'সেভ ও অর্ডার' : 'Save & Order'}
+													</button>
+													{#if savedAddress}
+														<button
+															type="button"
+															onclick={() => {
+																showAddressForm = false;
+																addressSuggestions = [];
+															}}
+															class="px-3 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100/80 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.14] transition cursor-pointer"
+														>
+															{voiceAI.language === 'bn' ? 'বাতিল' : 'Cancel'}
+														</button>
+													{/if}
+												</div>
+											</div>
+										{/if}
 									</div>
 								{:else if msg.action.type === 'order_confirmed'}
 									<button

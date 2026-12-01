@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { ArrowRight, Search, Sparkles, UtensilsCrossed } from "lucide-svelte";
+  import { ArrowRight, Plus, Search, Sparkles, Tag, UtensilsCrossed } from "lucide-svelte";
   import { goto } from "$app/navigation";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import type { DishItem, TrendingDish } from "./types";
 
   interface Props {
     fallbackCategories: any;
@@ -11,6 +13,9 @@
     searchQuery: string;
     showNoResults: any;
     triggerImageUpload: (...args: any[]) => any;
+    dishes?: DishItem[];
+    trendingDishes?: TrendingDish[];
+    handleAddToCart?: (dish: DishItem) => void;
   }
 
   let {
@@ -20,7 +25,51 @@
     searchQuery,
     showNoResults,
     triggerImageUpload,
+    dishes = [],
+    trendingDishes = [],
+    handleAddToCart,
   }: Props = $props();
+
+  const suggestedPicks = $derived.by(() => {
+    const seen = new Set<string>();
+    const combined: DishItem[] = [];
+
+    // Prioritize discounted items from loaded dishes
+    const discounted = dishes.filter((d) => d.discountPrice > 0 && d.discountPrice < d.basePrice);
+    for (const d of discounted) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        combined.push(d);
+      }
+    }
+
+    // Add trending dishes mapped to DishItem
+    for (const td of trendingDishes) {
+      if (!seen.has(td.id)) {
+        seen.add(td.id);
+        combined.push({
+          id: td.id,
+          restaurantId: td.merchant_id || '',
+          restaurantName: td.merchant_name || t('restaurant'),
+          name: td.name,
+          basePrice: Math.round(td.price / 100),
+          discountPrice: 0,
+          imageUrl: td.image_url || PLACEHOLDER_IMG,
+        });
+      }
+    }
+
+    // Fill remaining from general loaded dishes
+    for (const d of dishes) {
+      if (combined.length >= 6) break;
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        combined.push(d);
+      }
+    }
+
+    return combined.slice(0, 6);
+  });
 </script>
 
 				<!-- ── Smart Fallback: No results ── -->
@@ -50,6 +99,60 @@
 								</button>
 							</div>
 						</div>
+
+						<!-- Smart Alternative Suggestions Banner & Picks -->
+						{#if suggestedPicks.length > 0}
+							<div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/70 dark:border-emerald-800/40 p-3.5 space-y-3">
+								<div class="flex items-start gap-2">
+									<Tag class="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+									<p class="text-xs font-bold text-emerald-900 dark:text-emerald-200 leading-snug">
+										{i18n.isBangla
+											? "দুঃখিত, এটি পাওয়া যায়নি — তবে আপনার পছন্দ ও চলমান অফার অনুযায়ী এগুলো দেখতে পারেন"
+											: "Not found — here are some popular & offer picks for you"}
+									</p>
+								</div>
+								<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+									{#each suggestedPicks as item}
+										{@const finalPrice = item.discountPrice > 0 ? item.discountPrice : item.basePrice}
+										<div class="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-slate-900/80 border border-emerald-100 dark:border-slate-800 shadow-2xs">
+											<a
+												href="/restaurants/{item.restaurantId}"
+												onclick={handleClose}
+												class="w-11 h-11 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 block"
+											>
+												<img src={item.imageUrl || PLACEHOLDER_IMG} alt={item.name} class="w-full h-full object-cover" />
+											</a>
+											<div class="min-w-0 flex-1">
+												<a
+													href="/restaurants/{item.restaurantId}"
+													onclick={handleClose}
+													class="text-xs font-bold text-slate-900 dark:text-white truncate block hover:text-[#00EB79]"
+												>
+													{item.name}
+												</a>
+												<div class="text-[10px] text-slate-400 truncate">{item.restaurantName}</div>
+												<div class="flex items-center gap-1.5 mt-0.5">
+													<span class="text-xs font-black text-emerald-700 dark:text-emerald-400">৳{finalPrice.toLocaleString()}</span>
+													{#if item.discountPrice > 0}
+														<span class="text-[10px] text-slate-400 line-through">৳{item.basePrice.toLocaleString()}</span>
+													{/if}
+												</div>
+											</div>
+											{#if handleAddToCart}
+												<button
+													type="button"
+													onclick={() => handleAddToCart(item)}
+													class="w-7 h-7 rounded-full bg-[#00EB79]/15 hover:bg-[#00EB79] text-[#00B860] hover:text-[#04110D] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+													aria-label="Add to cart"
+												>
+													<Plus class="w-3.5 h-3.5" />
+												</button>
+											{/if}
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/if}
 
 						<!-- Fallback category chips -->
 						<div>
