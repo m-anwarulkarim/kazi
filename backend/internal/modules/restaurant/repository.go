@@ -95,7 +95,24 @@ type restaurantRepository struct {
 }
 
 func NewRestaurantRepository(db *gorm.DB) RestaurantRepository {
+	EnsureMerchantSchema(db)
 	return &restaurantRepository{db: db}
+}
+
+// EnsureMerchantSchema guarantees pharmacy columns exist on merchants even if
+// the API boots before an external migration runner applies them.
+func EnsureMerchantSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	stmts := []string{
+		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS pharmacy_code VARCHAR(20)`,
+		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS drug_license_number VARCHAR(100)`,
+		`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS is_instant_pharmacy BOOLEAN NOT NULL DEFAULT false`,
+	}
+	for _, stmt := range stmts {
+		_ = db.Exec(stmt).Error
+	}
 }
 
 func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {

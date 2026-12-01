@@ -43,6 +43,7 @@
 
   let businessName = $state("");
   let businessType = $state("restaurant");
+  let drugLicenseNumber = $state("");
   let ownerName = $state("");
   let phone = $state("");
   let email = $state("");
@@ -402,6 +403,9 @@
           await api.post("/restaurants/onboarding", {
             business_name: businessName.trim(),
             business_type: businessType,
+            ...(businessType === "pharmacy" && drugLicenseNumber.trim()
+              ? { drug_license_number: drugLicenseNumber.trim() }
+              : {}),
             country_code: country.code,
             store_phone: storePhone,
             full_address: `${address.trim()}, ${city}`,
@@ -714,6 +718,37 @@
             {/each}
           </div>
         </div>
+
+        {#if businessType === "pharmacy"}
+          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <Pill class="w-3.5 h-3.5" />
+                {isBn ? "ফার্মেসি রেজিস্ট্রেশন" : "Pharmacy Registration"}
+              </span>
+              <a href="/pharmacy/quick-register" class="text-[11px] text-teal-300 hover:underline font-medium">
+                {isBn ? "১-পৃষ্ঠার কুইক রেজিস্টার →" : "1-Page Quick Register →"}
+              </a>
+            </div>
+            <p class="text-xs text-emerald-100/80 leading-relaxed">
+              {isBn
+                ? "ফার্মেসি হিসেবে রেজিস্ট্রেশন করলে আপনি একটি PHM-XXXX কোড এবং প্রেসক্রিপশন ভল্ট অ্যাক্সেস পাবেন।"
+                : "Registering as a Pharmacy grants you a PHM-XXXX code and Prescription Vault access."}
+            </p>
+            <div class="space-y-1.5">
+              <label for="reg-drug-license" class="text-xs font-bold text-emerald-200 flex items-center justify-between">
+                <span>{isBn ? "ড্রাগ লাইসেন্স নম্বর" : "Drug License Number"}</span>
+              </label>
+              <input
+                id="reg-drug-license"
+                type="text"
+                bind:value={drugLicenseNumber}
+                placeholder="DL-XXXX-XXXX"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-emerald-400/30 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+          </div>
+        {/if}
 
         <!-- Owner Name -->
         <div class="space-y-1.5">

@@ -52,6 +52,11 @@ type Merchant struct {
 	ShippingPreparationDays *int      `gorm:"column:shipping_preparation_days;default:3" json:"shipping_preparation_days,omitempty"`
 	ShippingPolicy          *string   `gorm:"type:text" json:"shipping_policy,omitempty"`
 
+	// Pharmacy fields
+	PharmacyCode      *string `gorm:"size:20;index" json:"pharmacy_code,omitempty"`
+	DrugLicenseNumber *string `gorm:"size:100" json:"drug_license_number,omitempty"`
+	IsInstantPharmacy bool    `gorm:"default:false" json:"is_instant_pharmacy"`
+
 	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt             time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt             *time.Time `gorm:"index" json:"-"`

@@ -802,6 +802,17 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 	return nil
 }
 
+func maskOrderPrescriptionForDriver(o *models.Order) {
+	if o == nil {
+		return
+	}
+	if o.PrescriptionURL != nil && *o.PrescriptionURL != "" {
+		empty := ""
+		o.PrescriptionURL = &empty
+		o.IsSealedPrescription = true
+	}
+}
+
 func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
@@ -809,6 +820,9 @@ func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UU
 		Order("created_at DESC").
 		Limit(20).
 		Find(&orders).Error
+	for i := range orders {
+		maskOrderPrescriptionForDriver(&orders[i])
+	}
 	return orders, err
 }
 
@@ -894,6 +908,7 @@ func (s *logisticsService) GetAvailableOrders(ctx context.Context, lat, lng floa
 	hasCoord := lat != 0 && lng != 0
 	out := make([]AvailableOrderDTO, 0, len(orders))
 	for _, o := range orders {
+		maskOrderPrescriptionForDriver(&o)
 		dto := AvailableOrderDTO{Order: o}
 		if hasCoord {
 			var targetLat, targetLng float64

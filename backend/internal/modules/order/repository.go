@@ -74,6 +74,7 @@ func EnsureOrderSchema(db *gorm.DB) {
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone_override VARCHAR(20)`,
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount_adjusted_at TIMESTAMPTZ`,
 		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount_adjusted_by UUID REFERENCES users(id)`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS prescription_url VARCHAR(500)`,
 	}
 	for _, stmt := range stmts {
 		_ = db.Exec(stmt).Error

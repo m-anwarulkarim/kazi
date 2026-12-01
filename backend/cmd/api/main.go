@@ -508,6 +508,11 @@ func main() {
 
 		api.Route("/merchant", func(r chi.Router) {
 			importExportHandler.RegisterMerchantRoutes(r, authMiddleware)
+			restHandler.RegisterPharmacyMerchantRoutes(r, authMiddleware, db)
+		})
+
+		api.Route("/pharmacy", func(r chi.Router) {
+			restHandler.RegisterPharmacyPublicRoutes(r, db)
 		})
 
 		api.Route("/notifications", func(r chi.Router) {

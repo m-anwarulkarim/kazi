@@ -23,11 +23,13 @@ type Order struct {
 	PaymentStatus string  `gorm:"size:20;default:'pending'" json:"payment_status"`
 	PaymentMethod *string `gorm:"size:20" json:"payment_method,omitempty"`
 
-	DeliveryLocation *GeoPoint `gorm:"type:geography(Point,4326)" json:"delivery_location,omitempty"`
-	DeliveryAddress  *string   `gorm:"type:text" json:"delivery_address,omitempty"`
-	DeliveryNote     *string   `gorm:"type:text" json:"delivery_note,omitempty"`
-	DeliveryPhotoURL *string   `gorm:"size:500;column:delivery_photo_url" json:"delivery_photo_url,omitempty"`
-	DropoffMode      string    `gorm:"size:20;default:'meet_at_door'" json:"dropoff_mode"`
+	DeliveryLocation     *GeoPoint `gorm:"type:geography(Point,4326)" json:"delivery_location,omitempty"`
+	DeliveryAddress      *string   `gorm:"type:text" json:"delivery_address,omitempty"`
+	DeliveryNote         *string   `gorm:"type:text" json:"delivery_note,omitempty"`
+	DeliveryPhotoURL     *string   `gorm:"size:500;column:delivery_photo_url" json:"delivery_photo_url,omitempty"`
+	PrescriptionURL      *string   `gorm:"size:500;column:prescription_url" json:"prescription_url,omitempty"`
+	IsSealedPrescription bool      `gorm:"-" json:"is_sealed_prescription,omitempty"`
+	DropoffMode          string    `gorm:"size:20;default:'meet_at_door'" json:"dropoff_mode"`
 
 	Subtotal       int64 `gorm:"not null" json:"subtotal"`
 	DeliveryFee    int64 `gorm:"default:0" json:"delivery_fee"`
