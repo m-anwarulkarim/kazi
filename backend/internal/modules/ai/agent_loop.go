@@ -295,6 +295,7 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 		Description  string    `gorm:"column:description"`
 		MerchantID   uuid.UUID `gorm:"column:merchant_id"`
 		MerchantName string    `gorm:"column:merchant_name"`
+		ImageURL     string    `gorm:"column:image_url"`
 	}
 
 	var rows []prodRow
@@ -304,7 +305,8 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 		q = q.Raw(`
 			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
 			       COALESCE(p.description, '') AS description,
-			       m.id AS merchant_id, m.business_name AS merchant_name
+			       m.id AS merchant_id, m.business_name AS merchant_name,
+			       COALESCE(p.image_urls[1], '') AS image_url
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
 			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
@@ -316,7 +318,8 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 		q = q.Raw(`
 			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
 			       COALESCE(p.description, '') AS description,
-			       m.id AS merchant_id, m.business_name AS merchant_name
+			       m.id AS merchant_id, m.business_name AS merchant_name,
+			       COALESCE(p.image_urls[1], '') AS image_url
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
 			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
@@ -345,6 +348,7 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 			"description":   r.Description,
 			"merchant_id":   r.MerchantID.String(),
 			"merchant_name": r.MerchantName,
+			"image_url":     r.ImageURL,
 		})
 	}
 
