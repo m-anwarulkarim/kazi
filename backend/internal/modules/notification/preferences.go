@@ -15,11 +15,13 @@ import (
 // and verification codes must always reach the user regardless of what they
 // configured, so they are compared case-insensitively against notifType.
 var alwaysDeliverTypes = map[string]bool{
-	"SOS":               true,
-	"EMERGENCY":         true,
-	"OTP":               true,
-	"VERIFICATION":      true,
-	"VERIFICATION_CODE": true,
+	"SOS":                 true,
+	"EMERGENCY":           true,
+	"OTP":                 true,
+	"VERIFICATION":        true,
+	"VERIFICATION_CODE":   true,
+	"ZONE_REASSIGNMENT":   true,
+	"CUSTOMER_SOS":        true,
 }
 
 // IsAlwaysDeliverType reports whether notifType must always be delivered,

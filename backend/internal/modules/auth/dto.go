@@ -48,11 +48,13 @@ type GoogleLoginRequest struct {
 }
 
 type UpdateProfileRequest struct {
-	FullName    string `json:"full_name,omitempty" validate:"omitempty,min=2,max=100"`
-	Email       string `json:"email,omitempty" validate:"omitempty,email"`
-	Phone       string `json:"phone,omitempty" validate:"omitempty,min=10,max=20"`
-	CountryCode string `json:"country_code,omitempty" validate:"omitempty,min=2,max=3"`
-	AvatarURL   string `json:"avatar_url,omitempty"`
+	FullName       string `json:"full_name,omitempty" validate:"omitempty,min=2,max=100"`
+	Email          string `json:"email,omitempty" validate:"omitempty,email"`
+	Phone          string `json:"phone,omitempty" validate:"omitempty,min=10,max=20"`
+	CountryCode    string `json:"country_code,omitempty" validate:"omitempty,min=2,max=3"`
+	AvatarURL      string `json:"avatar_url,omitempty"`
+	NextOfKinName  string `json:"next_of_kin_name,omitempty" validate:"omitempty,max=255"`
+	NextOfKinPhone string `json:"next_of_kin_phone,omitempty" validate:"omitempty,max=20"`
 }
 
 type CreateAddressRequest struct {
@@ -92,4 +94,6 @@ type UserPublicResponse struct {
 	Addresses      []models.UserAddress `json:"addresses,omitempty"`
 	AvailableRoles []string             `json:"available_roles,omitempty"`
 	PendingRoles   []string             `json:"pending_roles,omitempty"`
+	NextOfKinName  string               `json:"next_of_kin_name,omitempty"`
+	NextOfKinPhone string               `json:"next_of_kin_phone,omitempty"`
 }

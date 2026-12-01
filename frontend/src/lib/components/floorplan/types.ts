@@ -349,3 +349,26 @@ export function minutesSince(iso?: string | null, now = Date.now()): number | nu
 export function clone<T>(v: T): T {
 	return JSON.parse(JSON.stringify(v));
 }
+
+/** Centroid + connection data for group-booking merge animation. */
+export interface GroupMergeInfo {
+	centroidX: number;
+	centroidY: number;
+	/** SVG-unit centres of each selected table. */
+	points: { id: string; cx: number; cy: number }[];
+}
+
+/** Compute merge-animation data when 2+ tables are selected. */
+export function computeGroupMerge(tables: FloorTable[], selectedIds: Set<string>): GroupMergeInfo | null {
+	if (selectedIds.size < 2) return null;
+	const pts: GroupMergeInfo['points'] = [];
+	for (const t of tables) {
+		if (!selectedIds.has(t.id)) continue;
+		const fp = footprint(t);
+		pts.push({ id: t.id, cx: (fp.x + fp.w / 2) * CELL, cy: (fp.y + fp.h / 2) * CELL });
+	}
+	if (pts.length < 2) return null;
+	const centroidX = pts.reduce((s, p) => s + p.cx, 0) / pts.length;
+	const centroidY = pts.reduce((s, p) => s + p.cy, 0) / pts.length;
+	return { centroidX, centroidY, points: pts };
+}

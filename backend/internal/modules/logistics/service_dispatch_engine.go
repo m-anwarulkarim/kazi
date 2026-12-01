@@ -522,7 +522,20 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 		  AND d.is_verified = true
 		  AND d.deleted_at IS NULL
 		  AND d.current_location IS NOT NULL
-		  AND ST_DWithin(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+		  -- radius disabled per business decision — zone-only dispatch active.
+		  -- Drivers are matched by zone membership (driver_zones) instead of ST_DWithin radius.
+		  -- To re-enable radius filtering, restore:
+		  --   AND ST_DWithin(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+		  AND (
+		      EXISTS (
+		          SELECT 1 FROM driver_zones dz
+		          JOIN zones z ON z.id = dz.zone_id
+		          WHERE dz.driver_id = d.id
+		            AND ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+		      )
+		      -- Fallback: drivers with no zone assignment are still eligible (opt-in zone feature)
+		      OR NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id)
+		  )
 		  AND d.current_active_orders < d.max_concurrent_orders
 		ORDER BY score DESC
 		LIMIT $4`, radiusKm)

@@ -442,7 +442,22 @@ func (h *LogisticsHandler) TriggerSOS(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, "SOS triggered — help is on the way", sos)
+	nextOfKin := ""
+	if driver.User != nil {
+		if driver.User.NextOfKinPhone != nil && strings.TrimSpace(*driver.User.NextOfKinPhone) != "" {
+			nextOfKin = strings.TrimSpace(*driver.User.NextOfKinPhone)
+		} else if driver.User.EmergencyContactPhone != nil && strings.TrimSpace(*driver.User.EmergencyContactPhone) != "" {
+			nextOfKin = strings.TrimSpace(*driver.User.EmergencyContactPhone)
+		}
+	}
+	response.Success(w, http.StatusCreated, "SOS triggered — help is on the way", map[string]interface{}{
+		"sos": sos,
+		"emergency_numbers": map[string]string{
+			"police":         "999",
+			"next_of_kin":    nextOfKin,
+			"control_center": "+8801700000000",
+		},
+	})
 }
 
 func (h *LogisticsHandler) GetActiveSOS(w http.ResponseWriter, r *http.Request) {
@@ -462,7 +477,7 @@ func (h *LogisticsHandler) GetActiveSOS(w http.ResponseWriter, r *http.Request) 
 			response.Error(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		response.Success(w, http.StatusOK, "Active SOS events", events)
+		response.Success(w, http.StatusOK, "Active SOS events", h.enrichAdminSOSEvents(events))
 		return
 	}
 
@@ -474,7 +489,7 @@ func (h *LogisticsHandler) GetActiveSOS(w http.ResponseWriter, r *http.Request) 
 				response.Error(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-			response.Success(w, http.StatusOK, "Active SOS events", events)
+			response.Success(w, http.StatusOK, "Active SOS events", h.enrichAdminSOSEvents(events))
 			return
 		}
 		response.Error(w, http.StatusForbidden, "Driver profile required")
@@ -491,6 +506,27 @@ func (h *LogisticsHandler) GetActiveSOS(w http.ResponseWriter, r *http.Request) 
 		out = append(out, *active)
 	}
 	response.Success(w, http.StatusOK, "Active SOS events", out)
+}
+
+func (h *LogisticsHandler) enrichAdminSOSEvents(events []models.DriverSOSEvent) []map[string]interface{} {
+	out := make([]map[string]interface{}, 0, len(events))
+	for _, ev := range events {
+		item := map[string]interface{}{
+			"id":             ev.ID,
+			"driver_id":      ev.DriverID,
+			"order_id":       ev.OrderID,
+			"latitude":       ev.Latitude,
+			"longitude":      ev.Longitude,
+			"live_latitude":  ev.Latitude,
+			"live_longitude": ev.Longitude,
+			"sos_type":       ev.SOSType,
+			"description":    ev.Description,
+			"status":         ev.Status,
+			"created_at":     ev.CreatedAt,
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 func (h *LogisticsHandler) GetDriverSOSHistory(w http.ResponseWriter, r *http.Request) {

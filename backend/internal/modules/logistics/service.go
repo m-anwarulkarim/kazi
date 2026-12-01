@@ -154,6 +154,7 @@ type LogisticsService interface {
 	CheckDriverZone(ctx context.Context, driverID uuid.UUID, lat, lng float64) (*ZoneCheckResult, error)
 	SweepDriverZoneViolations(ctx context.Context) (int, error)
 	RunSurgeDetection(ctx context.Context) error
+	RunReturnPointRebalance(ctx context.Context) error
 	SetNATS(nc *nats.Conn)
 	SetBKashClient(cli bkash.Client)
 	SetSSLClient(cli sslcommerz.Client)

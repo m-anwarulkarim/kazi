@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"log"
 	"strings"
 	"time"
@@ -37,6 +38,7 @@ type OrderService interface {
 	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
 	UploadDeliveryPhoto(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, photoURL string) error
 	UpdateDropoffMode(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, mode string) (string, error)
+	ChangeAddress(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole string, req ChangeAddressRequest) (*ChangeAddressResponse, error)
 	GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error)
 	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
@@ -78,6 +80,7 @@ type OrderService interface {
 	RemoveItemSubstitution(ctx context.Context, orderID, customerID uuid.UUID, subID uuid.UUID) (*models.Order, error)
 	GetOrderSubstitutions(ctx context.Context, orderID uuid.UUID) ([]models.OrderSubstitution, error)
 	SetNotifier(n OrderNotifier)
+	TriggerCustomerSOS(ctx context.Context, userID uuid.UUID, req *TriggerCustomerSOSRequest) (*models.CustomerSOSEvent, error)
 }
 
 type OrderNotifier interface {
@@ -1277,4 +1280,119 @@ func normalizeDropoffMode(mode string) string {
 	default:
 		return DropoffMeetAtDoor
 	}
+}
+
+// ChangeAddress updates the delivery address, coordinates, fee, total, and ETA for an active delivery order.
+func (s *orderService) ChangeAddress(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole string, req ChangeAddressRequest) (*ChangeAddressResponse, error) {
+	if !req.PinConfirmed {
+		return nil, errors.New("pin_confirmed must be true to change delivery address")
+	}
+	newAddr := strings.TrimSpace(req.NewAddress)
+	if newAddr == "" {
+		return nil, errors.New("new_address is required")
+	}
+	if req.NewLat < -90 || req.NewLat > 90 || req.NewLng < -180 || req.NewLng > 180 {
+		return nil, errors.New("invalid coordinates")
+	}
+
+	o, err := s.repo.FindByID(ctx, orderID)
+	if err != nil || o == nil {
+		return nil, errors.New("order not found")
+	}
+	role := strings.ToLower(strings.TrimSpace(callerRole))
+	if role != "admin" && role != "super_admin" && o.UserID != callerUserID {
+		return nil, errors.New("unauthorized: you cannot update this order")
+	}
+	switch o.Status {
+	case StatusDelivered, StatusCancelled, StatusRefunded:
+		return nil, errors.New("delivery address cannot be changed after order completion or cancellation")
+	}
+	if o.OrderType != "" && o.OrderType != OrderTypeDelivery {
+		return nil, errors.New("delivery address can only be changed for delivery orders")
+	}
+
+	var distanceDeltaKm float64
+	if o.DeliveryLocation != nil && (o.DeliveryLocation.Lat != 0 || o.DeliveryLocation.Lng != 0) {
+		distanceDeltaKm = haversineKm(o.DeliveryLocation.Lat, o.DeliveryLocation.Lng, req.NewLat, req.NewLng)
+	}
+
+	extraMinutes := 0
+	var extraChargePaisa int64
+	if distanceDeltaKm >= 0.05 {
+		extraMinutes = int(math.Ceil(distanceDeltaKm * 3.0))
+		// 15 BDT/km (1500 paisa/km) + 2 BDT/min (200 paisa/min)
+		extraChargePaisa = int64(math.Round(distanceDeltaKm*1500)) + int64(extraMinutes)*200
+	}
+
+	prevETA := 30
+	if o.EstimatedDeliveryTime != nil && *o.EstimatedDeliveryTime > 0 {
+		prevETA = *o.EstimatedDeliveryTime
+	}
+	newETA := prevETA + extraMinutes
+	newDeliveryFee := o.DeliveryFee + extraChargePaisa
+	newTotalAmount := o.TotalAmount + extraChargePaisa
+
+	now := time.Now().UTC()
+	updates := map[string]interface{}{
+		"delivery_address":        newAddr,
+		"delivery_location":       models.NewGeoPoint(req.NewLat, req.NewLng),
+		"delivery_fee":            newDeliveryFee,
+		"total_amount":            newTotalAmount,
+		"estimated_delivery_time": newETA,
+		"updated_at":              now,
+	}
+	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+
+	if s.notifier != nil {
+		payload := map[string]interface{}{
+			"order_id":      o.ID.String(),
+			"order_number":  o.OrderNumber,
+			"new_address":   newAddr,
+			"new_lat":       req.NewLat,
+			"new_lng":       req.NewLng,
+			"extra_minutes": extraMinutes,
+		}
+		if o.DriverID != nil && *o.DriverID != uuid.Nil {
+			s.notifier.Notify(ctx, *o.DriverID, "order_address_changed", "Delivery Address Updated",
+				fmt.Sprintf("Order #%s dropoff changed to %s (ETA +%d min)", o.OrderNumber, newAddr, extraMinutes), payload)
+		}
+		if o.MerchantID != uuid.Nil {
+			s.notifier.Notify(ctx, o.MerchantID, "order_address_changed", "Delivery Address Updated",
+				fmt.Sprintf("Order #%s delivery address updated to %s", o.OrderNumber, newAddr), payload)
+		}
+	}
+
+	minEta := newETA - 2
+	if minEta < 1 {
+		minEta = 1
+	}
+	maxEta := newETA + 5
+
+	return &ChangeAddressResponse{
+		OrderID:              o.ID.String(),
+		NewAddress:           newAddr,
+		NewLat:               req.NewLat,
+		NewLng:               req.NewLng,
+		DistanceDeltaKm:      math.Round(distanceDeltaKm*100) / 100,
+		ExtraCharge:          FromPaisa(extraChargePaisa),
+		ExtraMinutes:         extraMinutes,
+		NewDeliveryFee:       FromPaisa(newDeliveryFee),
+		NewTotalAmount:       FromPaisa(newTotalAmount),
+		NewEstimatedMinutes:  newETA,
+		EstimatedDeliveryMin: &minEta,
+		EstimatedDeliveryMax: &maxEta,
+	}, nil
+}
+
+func haversineKm(lat1, lng1, lat2, lng2 float64) float64 {
+	const earthRadiusKm = 6371.0
+	dLat := (lat2 - lat1) * math.Pi / 180.0
+	dLng := (lng2 - lng1) * math.Pi / 180.0
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*math.Pi/180.0)*math.Cos(lat2*math.Pi/180.0)*
+			math.Sin(dLng/2)*math.Sin(dLng/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return earthRadiusKm * c
 }

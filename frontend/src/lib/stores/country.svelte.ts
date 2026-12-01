@@ -33,11 +33,22 @@ const FALLBACK: CountryConfig[] = [
 	{ code: 'US', name: 'United States', currency: 'USD', default_locale: 'en', timezone: 'America/New_York', config: { phone_prefix: '+1', phone_example: '2025550123', distance_unit: 'mi', postcode_required: true, postcode_label: 'ZIP code', state_required: true, state_label: 'State', prices_include_tax: false, payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet', 'paypal'], local_payment_methods: ['card', 'wallet', 'cod'], international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal'] } }
 ];
 
-/** Best first guess before the user chooses: saved choice, then browser timezone, else Bangladesh (current market). */
+/** Best first guess before the user chooses: saved choice, then browser language, then timezone, else Bangladesh (current market). */
 export function guessCountryCode(): string {
 	try {
 		const saved = localStorage.getItem(KEY);
 		if (saved === 'BD' || saved === 'GB' || saved === 'US') return saved;
+
+		// navigator.language gives locale hints like 'en-GB', 'en-US', 'bn-BD'
+		const lang = typeof navigator !== 'undefined' ? navigator.language : '';
+		const regionMatch = lang.match(/-([A-Z]{2})$/);
+		if (regionMatch) {
+			const region = regionMatch[1];
+			if (region === 'GB') return 'GB';
+			if (region === 'US') return 'US';
+			if (region === 'BD') return 'BD';
+		}
+
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (tz === 'Europe/London') return 'GB';
 		if (tz?.startsWith('America/')) return 'US';

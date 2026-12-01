@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import FloorPlan from './FloorPlan.svelte';
+	import { scale } from 'svelte/transition';
 	import { featureLabel, type FloorArea, type FloorTable, type Selection } from './types';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
@@ -23,6 +24,7 @@
 		Armchair,
 		Compass,
 		Sparkles,
+		Link2,
 		ExternalLink,
 		Layers
 	} from 'lucide-svelte';
@@ -224,6 +226,19 @@
 				maxHeight="100%"
 			/>
 
+			<!-- Group merge badge -->
+			{#if multiSelect && selectedTables.length >= 2}
+				<div
+					transition:scale={{ duration: 220, start: 0.85 }}
+					class="absolute top-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 rounded-2xl bg-[#00EB79]/95 backdrop-blur text-[#04110D] px-3.5 py-1.5 text-xs font-extrabold shadow-lg animate-bounce-once group-badge-pulse"
+				>
+					<span class="text-base leading-none">🪑</span>
+					{isBn
+						? `${bnNum(selectedTables.length)}টি টেবিল একসাথে`
+						: `${selectedTables.length} tables joined`}
+				</div>
+			{/if}
+
 			<!-- Floating Zoom Controls -->
 			<div class="absolute bottom-4 right-4 z-10 flex items-center gap-1 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 shadow-lg p-1">
 				<button
@@ -268,8 +283,11 @@
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div class="flex-1 min-w-0">
 					<div class="flex flex-wrap items-center gap-1.5">
-						{#each selectedTables as t (t.id)}
-							<span class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79]/15 border border-[#00EB79]/40 px-2 py-1 text-xs font-bold text-[#047857] dark:text-[#00EB79]">
+						{#each selectedTables as t, idx (t.id)}
+							<span
+								transition:scale={{ duration: 180, start: 0.85 }}
+								class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79]/15 border border-[#00EB79]/40 px-2 py-1 text-xs font-bold text-[#047857] dark:text-[#00EB79] {selectedTables.length >= 2 ? 'group-chip-active' : ''}"
+							>
 								<Armchair class="w-3 h-3" />
 								{t.code}
 								{#if multiSelect}
@@ -278,6 +296,11 @@
 									</button>
 								{/if}
 							</span>
+							{#if selectedTables.length >= 2 && idx < selectedTables.length - 1}
+								<span class="inline-flex items-center text-[#00B860] dark:text-[#00EB79] connector-pulse" aria-hidden="true">
+									<Link2 class="w-3.5 h-3.5" />
+								</span>
+							{/if}
 						{/each}
 					</div>
 					<div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-semibold text-slate-500">
@@ -337,3 +360,55 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	/* One-shot entrance bounce for the joined badge */
+	.animate-bounce-once {
+		animation: badge-bounce 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+	}
+	.group-badge-pulse {
+		animation: badge-bounce 0.5s cubic-bezier(0.16, 1, 0.3, 1), group-glow 2s ease-in-out 0.5s infinite;
+	}
+	.group-chip-active {
+		transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+		box-shadow: 0 0 0 1px rgba(0, 235, 121, 0.25);
+	}
+	.group-chip-active:hover {
+		transform: scale(1.04);
+	}
+	.connector-pulse {
+		animation: connector-highlight 1.6s ease-in-out infinite;
+	}
+	@keyframes badge-bounce {
+		0% {
+			opacity: 0;
+			transform: translateX(-50%) translateY(-12px) scale(0.85);
+		}
+		60% {
+			opacity: 1;
+			transform: translateX(-50%) translateY(3px) scale(1.04);
+		}
+		100% {
+			opacity: 1;
+			transform: translateX(-50%) translateY(0) scale(1);
+		}
+	}
+	@keyframes group-glow {
+		0%, 100% {
+			box-shadow: 0 4px 14px rgba(0, 235, 121, 0.35);
+		}
+		50% {
+			box-shadow: 0 4px 22px rgba(0, 235, 121, 0.65);
+		}
+	}
+	@keyframes connector-highlight {
+		0%, 100% {
+			opacity: 0.55;
+			transform: scale(0.95);
+		}
+		50% {
+			opacity: 1;
+			transform: scale(1.12);
+		}
+	}
+</style>

@@ -197,8 +197,10 @@
 				</div>
 			</div>
 
-			<div class="grid grid-cols-2 gap-3">
-				<div>
+			<!-- Radius field hidden per business decision — zone-only dispatch active.
+			     To re-enable, uncomment the radius input below. -->
+			<div class="grid grid-cols-1 gap-3">
+				<!-- <div>
 					<label for="pa-radius" class="block text-xs font-semibold text-slate-600 mb-1">
 						{bn ? 'ব্যাসার্ধ (কিমি)' : 'Radius (km)'}
 					</label>
@@ -211,7 +213,7 @@
 						bind:value={formRadius}
 						class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 					/>
-				</div>
+				</div> -->
 				<div>
 					<label for="pa-priority" class="block text-xs font-semibold text-slate-600 mb-1">
 						{bn ? 'অগ্রাধিকার (১ = সর্বোচ্চ)' : 'Priority (1 = highest)'}
@@ -283,7 +285,7 @@
 							{area.label || (bn ? 'এলাকা' : 'Area')}
 						</p>
 						<p class="text-[11px] text-slate-500 mt-0.5">
-							{area.center_lat.toFixed(4)}, {area.center_lng.toFixed(4)} · {area.radius_km} km
+							{area.center_lat.toFixed(4)}, {area.center_lng.toFixed(4)}
 							· {bn ? 'অগ্রাধিকার' : 'Priority'}: {area.priority}
 						</p>
 					</div>

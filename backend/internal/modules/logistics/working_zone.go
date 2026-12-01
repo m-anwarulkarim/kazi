@@ -112,10 +112,13 @@ func (s *workingZoneService) SetWorkingZone(ctx context.Context, driverID uuid.U
 			"লোকেশন সঠিক নয় — অনুগ্রহ করে সঠিক স্থান বেছে নিন",
 			"Location is invalid — please choose a valid location")
 	}
-	r := req.RadiusM
-	if r < workingZoneMinRadiusM || r > workingZoneMaxRadiusM {
-		r = workingZoneDefaultM
-	}
+	// radius disabled per business decision — zone-only dispatch active.
+	// The API still accepts radius_m for backward compatibility but stores 0.
+	// Re-enable by restoring the radius validation logic below when more drivers are onboarded.
+	// Original code:
+	//   r := req.RadiusM
+	//   if r < workingZoneMinRadiusM || r > workingZoneMaxRadiusM { r = workingZoneDefaultM }
+	r := 0
 	now := time.Now().UTC()
 	var mode string
 	if err := s.db.WithContext(ctx).Raw(

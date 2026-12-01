@@ -1,12 +1,17 @@
 package platform
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -125,6 +130,12 @@ func (h *Handler) SetDriverZones(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.writeAuditErr(r, "admin.dispatch.set_driver_zones", "driver", driverID.String(),
 		map[string]interface{}{"driver_id": driverID, "zone_ids": req.ZoneIDs, "primary_zone_id": primary})
+
+	// Notify the driver about their new zone assignment (fire-and-forget, never blocks the response).
+	if len(req.ZoneIDs) > 0 {
+		go h.notifyDriverZoneReassignment(r.Context(), driverID, req.ZoneIDs)
+	}
+
 	response.Success(w, http.StatusOK, "Driver zones updated",
 		map[string]interface{}{"driver_id": driverID, "zone_ids": req.ZoneIDs, "primary_zone_id": primary})
 }
@@ -333,6 +344,79 @@ const dispatchZoneViolationSQL = `
 	LEFT JOIN drivers d ON d.id = v.driver_id
 	LEFT JOIN users u ON u.id = d.user_id
 	LEFT JOIN zones z ON z.id = v.nearest_zone_id`
+
+// notifyDriverZoneReassignment sends push + WebSocket notification to the driver about their new
+// zone assignment. Called as a goroutine so it never blocks the admin response.
+func (h *Handler) notifyDriverZoneReassignment(_ context.Context, driverID uuid.UUID, zoneIDs []uuid.UUID) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// Resolve the driver's user_id.
+	var driverUserID uuid.UUID
+	if err := h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, driverID).Scan(&driverUserID).Error; err != nil || driverUserID == uuid.Nil {
+		return
+	}
+
+	// Fetch the first (primary) zone's name and centroid.
+	var zoneInfo struct {
+		Name      string  `gorm:"column:name"`
+		CenterLat float64 `gorm:"column:center_lat"`
+		CenterLng float64 `gorm:"column:center_lng"`
+	}
+	if err := h.db.WithContext(ctx).Raw(`
+		SELECT name,
+		       ST_Y(ST_Centroid(boundary::geometry)) AS center_lat,
+		       ST_X(ST_Centroid(boundary::geometry)) AS center_lng
+		FROM zones WHERE id = ?`, zoneIDs[0]).Scan(&zoneInfo).Error; err != nil || zoneInfo.Name == "" {
+		return
+	}
+
+	title := "জোন পরিবর্তন"
+	body := fmt.Sprintf("আপনাকে %s এ মুভ করা হয়েছে", zoneInfo.Name)
+
+	dataMap := map[string]interface{}{
+		"action":    "navigate",
+		"zone_name": zoneInfo.Name,
+		"lat":       zoneInfo.CenterLat,
+		"lng":       zoneInfo.CenterLng,
+		"click_url": "/rider/working-zone",
+	}
+	dataJSON, _ := json.Marshal(dataMap)
+
+	// Persist in-app notification.
+	_ = h.db.WithContext(ctx).Exec(`
+		INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?::jsonb, 'push', false, now(), now())`,
+		driverUserID, models.NotifTypeZoneReassignment, title, body, string(dataJSON)).Error
+
+	// WebSocket real-time frame.
+	notification.PublishRealtime(ctx, h.rdb, driverUserID, notification.NotifWSMessage{
+		Type:      "notification",
+		NotifType: "zone_reassignment",
+		Title:     title,
+		Body:      body,
+		Data:      json.RawMessage(dataJSON),
+		Timestamp: time.Now().UTC().Unix(),
+	})
+
+	// FCM push notification.
+	if h.pusher != nil {
+		var tokens []string
+		_ = h.db.WithContext(ctx).Model(&models.PushToken{}).
+			Where("user_id = ? AND is_active = true", driverUserID).Pluck("token", &tokens).Error
+		if len(tokens) > 0 {
+			pushData := map[string]string{
+				"type":      "zone_reassignment",
+				"action":    "navigate",
+				"zone_name": zoneInfo.Name,
+				"lat":       fmt.Sprintf("%f", zoneInfo.CenterLat),
+				"lng":       fmt.Sprintf("%f", zoneInfo.CenterLng),
+				"click_url": "/rider/working-zone",
+			}
+			_ = h.pusher.SendMulti(ctx, tokens, title, body, pushData)
+		}
+	}
+}
 
 // dispatchCorePageParams reads ?limit=&offset= with sane defaults/caps.
 func dispatchCorePageParams(r *http.Request) (limit, offset int) {

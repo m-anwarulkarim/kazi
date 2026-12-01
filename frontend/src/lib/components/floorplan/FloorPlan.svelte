@@ -10,6 +10,7 @@
 		CELL,
 		OBJECT_META,
 		STATUS_META,
+		computeGroupMerge,
 		displayObjectLabel,
 		footprint,
 		getWallStyle,
@@ -18,6 +19,7 @@
 		type FloorArea,
 		type FloorObject,
 		type FloorTable,
+		type GroupMergeInfo,
 		type ItemKind,
 		type Selection,
 		type WallStyle
@@ -107,6 +109,16 @@
 	const selectedIds = $derived(new Set(selected.map((s) => s.id)));
 	const availableSet = $derived(available ? new Set(available) : null);
 	const highlightSet = $derived(highlight ? new Set(highlight) : null);
+
+	/** Merge animation data — only active in pick mode with 2+ tables selected. */
+	const groupMerge: GroupMergeInfo | null = $derived(
+		mode === 'pick' && selectedIds.size >= 2
+			? computeGroupMerge(area.tables, selectedIds)
+			: null
+	);
+
+	/** Fraction each selected table shifts toward the centroid (0 = none, 1 = all the way). */
+	const MERGE_PULL = 0.07;
 
 	const wallPreview = $derived.by(() => {
 		if (!wallDraw) return null;
@@ -416,6 +428,14 @@
 				<rect width="14" height="14" fill="#bae6fd" opacity="0.35" />
 				<line x1="0" y1="0" x2="0" y2="14" stroke="#ffffff" stroke-width="2" opacity="0.65" />
 			</pattern>
+			<!-- group-merge glow filter -->
+			<filter id="fp-merge-glow" x="-40%" y="-40%" width="180%" height="180%">
+				<feGaussianBlur stdDeviation="8" result="blur" />
+				<feMerge>
+					<feMergeNode in="blur" />
+					<feMergeNode in="SourceGraphic" />
+				</feMerge>
+			</filter>
 		</defs>
 
 		<!-- floor -->
@@ -601,6 +621,41 @@
 			/>
 		{/if}
 
+		<!-- group-merge connecting lines + glow -->
+		{#if groupMerge}
+			<g class="pointer-events-none" filter="url(#fp-merge-glow)">
+				<!-- pulsing glow ellipse around centroid -->
+				<ellipse
+					cx={groupMerge.centroidX}
+					cy={groupMerge.centroidY}
+					rx={Math.max(...groupMerge.points.map((p) => Math.abs(p.cx - groupMerge.centroidX))) + 30}
+					ry={Math.max(...groupMerge.points.map((p) => Math.abs(p.cy - groupMerge.centroidY))) + 30}
+					fill="none"
+					stroke="#00EB79"
+					stroke-width="2.5"
+					opacity="0.35"
+					class="fp-merge-pulse"
+				/>
+			</g>
+			<!-- dashed connecting lines between every pair of selected tables -->
+			{#each groupMerge.points as pa, i}
+				{#each groupMerge.points.slice(i + 1) as pb}
+					<line
+						x1={pa.cx}
+						y1={pa.cy}
+						x2={pb.cx}
+						y2={pb.cy}
+						stroke="#00EB79"
+						stroke-width="2"
+						stroke-dasharray="8 6"
+						stroke-linecap="round"
+						opacity="0.6"
+						class="fp-merge-dash pointer-events-none"
+					/>
+				{/each}
+			{/each}
+		{/if}
+
 		<!-- tables -->
 		{#each area.tables as t (t.id)}
 			{@const p = pos('table', t)}
@@ -612,11 +667,13 @@
 			{@const c = tableColors(t)}
 			{@const sel = selectedIds.has(t.id)}
 			{@const clickable = mode === 'live' || (mode === 'pick' && (!availableSet || availableSet.has(t.id)))}
+			{@const mergeTx = groupMerge && sel ? (groupMerge.centroidX - cx) * MERGE_PULL : 0}
+			{@const mergeTy = groupMerge && sel ? (groupMerge.centroidY - cy) * MERGE_PULL : 0}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<g
-				class="{mode === 'edit' ? 'cursor-grab active:cursor-grabbing' : clickable ? 'cursor-pointer' : 'cursor-not-allowed'} outline-none"
+				class="{mode === 'edit' ? 'cursor-grab active:cursor-grabbing' : clickable ? 'cursor-pointer' : 'cursor-not-allowed'} outline-none fp-merge-table"
 				opacity={c.opacity}
-				style={mode === 'edit' ? 'touch-action:none' : undefined}
+				style="{mode === 'edit' ? 'touch-action:none;' : ''} transform: translate({mergeTx}px, {mergeTy}px); transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);"
 				role={clickable ? 'button' : 'presentation'}
 				tabindex={clickable ? 0 : undefined}
 				aria-label="{t.code}, {t.max_capacity} {isBn ? 'আসন' : 'seats'}"
@@ -680,3 +737,29 @@
 		{/each}
 	</svg>
 </div>
+
+<style>
+	/* Animated marching-ants dashed line between merged tables */
+	:global(.fp-merge-dash) {
+		animation: fp-dash-march 1.2s linear infinite;
+	}
+	@keyframes fp-dash-march {
+		to {
+			stroke-dashoffset: -28;
+		}
+	}
+	/* Pulsing glow ring around the merged group */
+	:global(.fp-merge-pulse) {
+		animation: fp-pulse-ring 2s ease-in-out infinite;
+	}
+	@keyframes fp-pulse-ring {
+		0%, 100% {
+			opacity: 0.2;
+			stroke-width: 2;
+		}
+		50% {
+			opacity: 0.5;
+			stroke-width: 4;
+		}
+	}
+</style>

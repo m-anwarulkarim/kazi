@@ -22,6 +22,11 @@ type Notification struct {
 
 func (Notification) TableName() string { return "notifications" }
 
+// Notification type constants.
+const (
+	NotifTypeZoneReassignment = "ZONE_REASSIGNMENT"
+)
+
 type NotificationTemplate struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	Slug          string    `gorm:"size:100;uniqueIndex;not null" json:"slug"`

@@ -323,6 +323,24 @@ func main() {
 		}
 	}()
 
+	// Return-point dynamic load balancing: detects demand imbalance across return
+	// points within each zone and moves idle drivers from oversupplied points to
+	// underserved ones, sending navigation push notifications.
+	go func() {
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := logisticsSvc.RunReturnPointRebalance(ctx); err != nil {
+					zapLog.Warn("return point rebalance failed", zap.Error(err))
+				}
+			}
+		}
+	}()
+
 	// Ride offer expiry sweep: cycles timed-out ride offers to the next driver every 15s
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)

@@ -57,7 +57,9 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		protected.Post("/{id}/reorder", h.Reorder)
 		protected.Post("/{id}/tip", h.AddTip)
 		protected.Post("/{id}/photo", h.UploadDeliveryPhoto)
+		protected.Post("/{id}/sos", h.TriggerOrderSOS)
 		protected.Patch("/{id}/dropoff-mode", h.UpdateDropoffMode)
+		protected.Post("/{id}/change-address", h.ChangeAddress)
 		protected.Put("/{id}/staff-notes", h.UpdateStaffNotes)
 		protected.Post("/reviews", h.CreateReview)
 
@@ -86,6 +88,32 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 			adminOnly.Get("/refund-claims", h.GetRefundClaims)
 			adminOnly.Put("/refund-claims/{id}", h.UpdateRefundClaim)
 		})
+	})
+}
+
+// TriggerOrderSOS triggers a customer SOS alert for an order and returns the 3 emergency numbers.
+func (h *OrderHandler) TriggerOrderSOS(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	orderID := chi.URLParam(r, "id")
+	var req TriggerCustomerSOSRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if req.OrderID == "" {
+		req.OrderID = orderID
+	}
+	sos, err := h.service.TriggerCustomerSOS(r.Context(), userID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var user models.User
+	_ = h.db.WithContext(r.Context()).First(&user, "id = ?", userID).Error
+	response.Success(w, http.StatusCreated, "SOS triggered — help is on the way", map[string]interface{}{
+		"sos":               sos,
+		"emergency_numbers": buildEmergencyNumbers(&user),
 	})
 }
 
@@ -776,6 +804,37 @@ func (h *OrderHandler) UpdateDropoffMode(w http.ResponseWriter, r *http.Request)
 		h.hub.BroadcastOrderEvent(id, "DROPOFF_MODE_UPDATED", "Dropoff preference updated", map[string]string{"dropoff_mode": mode})
 	}
 	response.Success(w, http.StatusOK, "Dropoff preference updated", map[string]string{"dropoff_mode": mode})
+}
+
+func (h *OrderHandler) ChangeAddress(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	var req ChangeAddressRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	resp, err := h.service.ChangeAddress(r.Context(), id, userID, middleware.GetUserRole(r), req)
+	if err != nil {
+		if strings.Contains(err.Error(), "unauthorized") {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if h.hub != nil {
+		h.hub.BroadcastOrderEvent(id, "DELIVERY_ADDRESS_CHANGED", "Delivery address updated", resp)
+	}
+	response.Success(w, http.StatusOK, "Delivery address updated", resp)
 }
 
 func (h *OrderHandler) Reorder(w http.ResponseWriter, r *http.Request) {

@@ -49,8 +49,13 @@
 		aria-label="Select country"
 		class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl text-slate-700 hover:text-[#5B4DFF] hover:bg-slate-100 dark:text-white dark:hover:text-[#00EB79] dark:hover:bg-white/10 text-xs sm:text-[13px] font-bold transition-colors cursor-pointer"
 	>
-		<span class="text-sm leading-none">{flags[country.code] ?? '🌍'}</span>
-		<span>{labels[country.code] ?? country.code}</span>
+		{#if country.loaded}
+			<span class="text-sm leading-none">{flags[country.code] ?? '🌍'}</span>
+			<span>{labels[country.code] ?? country.code}</span>
+		{:else}
+			<span class="text-sm leading-none">🌐</span>
+			<span class="inline-block w-14 h-3.5 rounded bg-slate-200 dark:bg-white/10 animate-pulse"></span>
+		{/if}
 		<ChevronDown class="w-3 h-3 opacity-60" />
 	</button>
 
@@ -78,6 +83,6 @@
 	{/if}
 </div>
 
-{#if variant === 'inline'}
+{#if variant === 'inline' && country.loaded}
 	<span class="text-[11px] text-slate-500 hidden sm:inline">{country.current.name}</span>
 {/if}

@@ -26,6 +26,11 @@ type User struct {
 	UpdatedAt     time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt     *time.Time `gorm:"index" json:"-"`
 
+	EmergencyContactName  *string `gorm:"type:varchar(255)" json:"emergency_contact_name,omitempty"`
+	EmergencyContactPhone *string `gorm:"type:varchar(20)" json:"emergency_contact_phone,omitempty"`
+	NextOfKinName         *string `gorm:"type:varchar(255)" json:"next_of_kin_name,omitempty"`
+	NextOfKinPhone        *string `gorm:"type:varchar(20)" json:"next_of_kin_phone,omitempty"`
+
 	Profile   *UserProfile  `gorm:"foreignKey:UserID" json:"profile,omitempty"`
 	Addresses []UserAddress `gorm:"foreignKey:UserID" json:"addresses,omitempty"`
 }

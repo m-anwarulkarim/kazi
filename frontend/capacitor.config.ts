@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const isRider = process.env.KAZI_APP === 'rider';
-const BASE_URL = 'https://kazi.areabazar.com';
+const BASE_URL = 'https://kaziai.tech';
 
 const config: CapacitorConfig = {
   appId: isRider ? 'com.kazi.rider' : 'com.kazi.superapp',

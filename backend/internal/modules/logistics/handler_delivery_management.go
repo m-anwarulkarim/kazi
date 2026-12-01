@@ -72,10 +72,10 @@ func (h *LogisticsHandler) CreatePreferredArea(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	radius := 3.0
-	if req.RadiusKm != nil && *req.RadiusKm > 0 {
-		radius = *req.RadiusKm
-	}
+	// radius disabled per business decision — zone-only dispatch active.
+	// The API still accepts radius_km for backward compatibility but stores 0.
+	// Re-enable by restoring: radius = *req.RadiusKm when more drivers are onboarded.
+	radius := 0.0
 	priority := 1
 	if req.Priority != nil && *req.Priority > 0 {
 		priority = *req.Priority

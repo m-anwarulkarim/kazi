@@ -33,6 +33,10 @@ type userRepository struct {
 }
 
 func NewUserRepository(db *gorm.DB) UserRepository {
+	if db != nil {
+		_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS next_of_kin_name VARCHAR(255)").Error
+		_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS next_of_kin_phone VARCHAR(20)").Error
+	}
 	return &userRepository{db: db}
 }
 

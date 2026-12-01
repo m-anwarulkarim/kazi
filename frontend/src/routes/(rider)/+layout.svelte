@@ -238,6 +238,9 @@
   let pendingRidesCount = $state(0);
   let pendingRidesTimer: ReturnType<typeof setInterval> | null = null;
 
+  /** Zone reassignment banner state — set when a ZONE_REASSIGNMENT notification arrives. */
+  let zoneReassignment = $state<{ zoneName: string; lat?: number; lng?: number } | null>(null);
+
   function ensurePendingRidesTimer() {
     if (!pendingRidesTimer && !isLoginPage && !isOnboardingPage && auth.isLoggedIn && auth.isRider) {
       pendingRidesTimer = setInterval(checkPendingRides, 6000);
@@ -420,6 +423,13 @@
       const type = (detail?.type || detail?.notif_type || '').toLowerCase();
       if (type === 'ride_requested' || type === 'ride_opportunity' || detail?.data?.entity_type === 'ride') {
         checkPendingRides();
+      }
+      if (type === 'zone_reassignment') {
+        const d = detail?.data ?? {};
+        const zoneName = d.zone_name ?? 'নতুন জোন';
+        const lat = d.lat;
+        const lng = d.lng;
+        zoneReassignment = { zoneName, lat, lng };
       }
     };
     window.addEventListener('kazi:new-notification', handleNewNotif);
@@ -1072,6 +1082,38 @@
               <span>{i18n.isBangla ? 'রাইড গ্রহণ করুন' : 'Accept Ride'}</span>
               <span>&rarr;</span>
             </a>
+          </div>
+        {/if}
+
+        <!-- Zone reassignment banner -->
+        {#if zoneReassignment}
+          <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 shadow-sm animate-in fade-in slide-in-from-top-2">
+            <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 flex-1 min-w-0">
+              <MapPin class="w-5 h-5 shrink-0" />
+              <p class="text-sm font-semibold truncate">
+                আপনাকে <span class="font-black">{zoneReassignment.zoneName}</span> এ মুভ করা হয়েছে
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              {#if zoneReassignment.lat && zoneReassignment.lng}
+                <a
+                  href="https://www.google.com/maps/dir/?api=1&destination={zoneReassignment.lat},{zoneReassignment.lng}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
+                >
+                  <Navigation class="w-3.5 h-3.5" />
+                  নেভিগেট করুন
+                </a>
+              {/if}
+              <button
+                onclick={() => { zoneReassignment = null; }}
+                class="p-1.5 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-800/40 text-amber-700 dark:text-amber-300 transition-colors"
+                aria-label="Dismiss"
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
           </div>
         {/if}
 

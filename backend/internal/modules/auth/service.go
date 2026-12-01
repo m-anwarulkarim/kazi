@@ -490,6 +490,14 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 	if req.AvatarURL != "" {
 		user.AvatarURL = &req.AvatarURL
 	}
+	if req.NextOfKinName != "" {
+		v := strings.TrimSpace(req.NextOfKinName)
+		user.NextOfKinName = &v
+	}
+	if req.NextOfKinPhone != "" {
+		v := strings.TrimSpace(req.NextOfKinPhone)
+		user.NextOfKinPhone = &v
+	}
 	if strings.TrimSpace(req.CountryCode) != "" {
 		cc, curr, tz := resolveUserLocaleDefaults(req.CountryCode, req.Phone)
 		user.CountryCode = cc
@@ -649,6 +657,14 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 	if user.AvatarURL != nil {
 		avatar = *user.AvatarURL
 	}
+	nextOfKinName := ""
+	if user.NextOfKinName != nil {
+		nextOfKinName = *user.NextOfKinName
+	}
+	nextOfKinPhone := ""
+	if user.NextOfKinPhone != nil {
+		nextOfKinPhone = *user.NextOfKinPhone
+	}
 
 
 	availRoles, pendingRoles := s.resolveUserRoles(user)
@@ -668,6 +684,8 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 		Addresses:      user.Addresses,
 		AvailableRoles: availRoles,
 		PendingRoles:   pendingRoles,
+		NextOfKinName:  nextOfKinName,
+		NextOfKinPhone: nextOfKinPhone,
 	}
 }
 

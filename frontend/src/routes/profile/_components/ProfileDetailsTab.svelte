@@ -10,6 +10,8 @@
     activeTab: FoodpandaTab;
     editEmail: string;
     editFullName: string;
+    editNextOfKinName: string;
+    editNextOfKinPhone: string;
     handleSaveProfile: (...args: any[]) => any;
     isEditingProfile: boolean;
     profile: UserProfile | null;
@@ -20,6 +22,8 @@
     activeTab,
     editEmail = $bindable(),
     editFullName = $bindable(),
+    editNextOfKinName = $bindable(),
+    editNextOfKinPhone = $bindable(),
     handleSaveProfile,
     isEditingProfile = $bindable(),
     profile,
@@ -108,6 +112,45 @@
 						{profile?.email || '—'}
 					</div>
 				{/if}
+			</div>
+
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+				<div>
+					<label for="prof-nok-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+						Next of Kin Name (Emergency)
+					</label>
+					{#if isEditingProfile}
+						<input
+							id="prof-nok-name"
+							type="text"
+							bind:value={editNextOfKinName}
+							placeholder="Emergency contact name"
+							class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
+						/>
+					{:else}
+						<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-medium">
+							{profile?.next_of_kin_name || '—'}
+						</div>
+					{/if}
+				</div>
+				<div>
+					<label for="prof-nok-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+						Next of Kin Phone (Emergency)
+					</label>
+					{#if isEditingProfile}
+						<input
+							id="prof-nok-phone"
+							type="tel"
+							bind:value={editNextOfKinPhone}
+							placeholder="+8801XXXXXXXXX"
+							class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
+						/>
+					{:else}
+						<div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white font-mono">
+							{profile?.next_of_kin_phone || '—'}
+						</div>
+					{/if}
+				</div>
 			</div>
 
 			{#if isEditingProfile}

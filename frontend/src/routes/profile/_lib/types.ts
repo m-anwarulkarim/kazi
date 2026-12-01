@@ -22,6 +22,8 @@ export interface UserProfile {
 	is_verified: boolean;
 	is_vip: boolean;
 	addresses?: AddressItem[];
+	next_of_kin_name?: string;
+	next_of_kin_phone?: string;
 }
 
 export interface OrderItemDetail {

@@ -95,13 +95,9 @@
 				: []
 	);
 
-	const mapCircles = $derived<MapCircle[]>(
-		draftLat !== null && draftLng !== null
-			? [{ id: 'draft-circle', lat: draftLat, lng: draftLng, radius: draftRadius, color: '#5B4DFF', fillColor: '#5B4DFF', fillOpacity: 0.1 }]
-			: savedZone?.has_zone && savedZone.lat
-				? [{ id: 'saved-circle', lat: savedZone.lat, lng: savedZone.lng!, radius: savedZone.radius_m || 2000, color: '#10b981', fillColor: '#10b981', fillOpacity: 0.1 }]
-				: []
-	);
+	// radius circles hidden per business decision — zone-only dispatch active.
+	// To re-enable, restore the circle definitions below.
+	const mapCircles = $derived<MapCircle[]>([]);
 
 	// ── Helpers ────────────────────────────────────────────────────────
 function formatDate(iso?: string): string {
@@ -510,8 +506,7 @@ function formatDate(iso?: string): string {
 						{savedZone.zone_name || ('Saved Working Zone')}
 					</p>
 					<p class="text-emerald-700 text-xs mt-0.5">
-						{radiusLabel(savedZone.radius_m || 2000)} {'radius'}
-						· {savedZone.lat.toFixed(4)}, {savedZone.lng?.toFixed(4)}
+						{savedZone.lat.toFixed(4)}, {savedZone.lng?.toFixed(4)}
 					</p>
 					{#if savedZone.set_at}
 						<p class="text-emerald-600 text-[11px] mt-0.5">{'Set on'}: {formatDate(savedZone.set_at)}</p>
@@ -619,7 +614,10 @@ function formatDate(iso?: string): string {
 				{'Use my current GPS location'}
 			</Button>
 
-			<!-- Radius picker -->
+			<!-- Radius picker — hidden per business decision (zone-only dispatch active).
+			     Radius will be re-enabled when more drivers are onboarded.
+			     To restore, uncomment this block. -->
+			<!--
 			<div>
 				<label class="text-xs font-bold text-slate-600 uppercase tracking-wide block mb-2">
 					{'Working Radius'}
@@ -638,6 +636,7 @@ function formatDate(iso?: string): string {
 					{/each}
 				</div>
 			</div>
+			-->
 
 			<!-- Zone name -->
 			<div>
@@ -661,7 +660,8 @@ function formatDate(iso?: string): string {
 					<span class="text-xs font-mono text-slate-600">
 						{draftLat?.toFixed(5)}, {draftLng?.toFixed(5)}
 					</span>
-					<span class="ml-auto text-xs font-bold text-slate-500">{radiusLabel(draftRadius)}</span>
+					<!-- radius display hidden per business decision — zone-only dispatch active -->
+					<!-- <span class="ml-auto text-xs font-bold text-slate-500">{radiusLabel(draftRadius)}</span> -->
 				</div>
 			{/if}
 		</div>

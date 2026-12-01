@@ -460,6 +460,45 @@
 		}
 	}
 
+	// Customer SOS state
+	let showSosModal = $state(false);
+	let triggeringSos = $state(false);
+	let sosTriggered = $state(false);
+	let sosEmergencyNumbers = $state<{ police: string; next_of_kin: string; control_center: string }>({
+		police: '999',
+		next_of_kin: (auth.user as any)?.next_of_kin_phone || '',
+		control_center: '+8801700000000'
+	});
+
+	async function triggerCustomerSos() {
+		if (!order) return;
+		triggeringSos = true;
+		try {
+			const res = await api.post<{
+				sos?: any;
+				emergency_numbers?: { police: string; next_of_kin: string; control_center: string };
+			}>(`/orders/${order.id}/sos`, {
+				order_id: order.id,
+				latitude: userLocation.lat || 0,
+				longitude: userLocation.lng || 0,
+				sos_type: 'emergency'
+			});
+			if (res.success) {
+				sosTriggered = true;
+				if (res.data?.emergency_numbers) {
+					sosEmergencyNumbers = res.data.emergency_numbers;
+				}
+				toast.success('SOS alert sent to Control Center & Next of Kin');
+			} else {
+				toast.error(res.error || 'Failed to send SOS alert');
+			}
+		} catch {
+			toast.error('Failed to send SOS alert');
+		} finally {
+			triggeringSos = false;
+		}
+	}
+
 	async function fetchRestaurant(restId: string) {
 		try {
 			const res = await api.get<RestaurantInfo>(`/restaurants/${restId}`);
@@ -517,6 +556,72 @@
 		if (pollInterval) clearInterval(pollInterval);
 		if (etaTimer) clearInterval(etaTimer);
 	});
+
+	// Mid-Order Dynamic Dispatch (Delivery Address Change)
+	let showChangeAddressModal = $state(false);
+	let newAddress = $state('');
+	let newLat = $state(23.8103);
+	let newLng = $state(90.4125);
+	let pinConfirmed = $state(false);
+	let changingAddress = $state(false);
+
+	let addressDeltaKm = $derived.by(() => {
+		if (!order?.delivery_lat || !order?.delivery_lng) return 0;
+		return calculateDistanceKm(order.delivery_lat, order.delivery_lng, newLat, newLng);
+	});
+	let addressExtraMinutes = $derived(addressDeltaKm >= 0.05 ? Math.ceil(addressDeltaKm * 3) : 0);
+	let addressExtraCharge = $derived(
+		addressDeltaKm >= 0.05 ? Math.round(addressDeltaKm * 15) + addressExtraMinutes * 2 : 0
+	);
+	let addressNewEta = $derived(
+		(order?.estimated_delivery_min ? order.estimated_delivery_min + 2 : 30) + addressExtraMinutes
+	);
+
+	function openChangeAddressModal() {
+		newAddress = order?.delivery_address || '';
+		newLat = order?.delivery_lat || 23.8103;
+		newLng = order?.delivery_lng || 90.4125;
+		pinConfirmed = false;
+		showChangeAddressModal = true;
+	}
+
+	async function submitChangeAddress() {
+		if (!order || !newAddress.trim() || !pinConfirmed) return;
+		changingAddress = true;
+		try {
+			const res = await api.post<{
+				new_address: string;
+				new_lat: number;
+				new_lng: number;
+				new_delivery_fee: number;
+				new_total_amount: number;
+				estimated_delivery_min?: number;
+				estimated_delivery_max?: number;
+			}>(`/api/v1/orders/${order.id}/change-address`, {
+				new_address: newAddress.trim(),
+				new_lat: newLat,
+				new_lng: newLng,
+				pin_confirmed: true
+			});
+			order = {
+				...order,
+				delivery_address: res.new_address,
+				delivery_lat: res.new_lat,
+				delivery_lng: res.new_lng,
+				delivery_fee: res.new_delivery_fee,
+				grand_total: res.new_total_amount,
+				estimated_delivery_min: res.estimated_delivery_min ?? order.estimated_delivery_min,
+				estimated_delivery_max: res.estimated_delivery_max ?? order.estimated_delivery_max
+			};
+			showChangeAddressModal = false;
+			toast.success('Delivery address updated! Driver and merchant have been notified.');
+		} catch (e: unknown) {
+			const msg = e instanceof Error ? e.message : 'Failed to update delivery address';
+			toast.error(msg);
+		} finally {
+			changingAddress = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -1038,6 +1143,15 @@
 									{t('delivery_address')}
 								</p>
 								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{order.delivery_address}</p>
+								{#if auth.isAuthenticated && order.order_type === 'delivery' && !['delivered', 'cancelled', 'refunded'].includes(normalizeStatus(order.status))}
+									<button
+										type="button"
+										onclick={openChangeAddressModal}
+										class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline underline-offset-2"
+									>
+										Change Delivery Address
+									</button>
+								{/if}
 								{#if order.delivery_notes}
 									<p class="text-[11px] text-amber-700 dark:text-amber-400 italic mt-0.5">
 										{t('note')} "{order.delivery_notes}"
@@ -1269,6 +1383,176 @@
 					onActionCompleted={() => fetchOrderDetails(true)}
 					onCancelWholeOrder={canCancel ? handleCancelOrder : undefined}
 				/>
+			{/if}
+
+			{#if showChangeAddressModal}
+				<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+					<div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4">
+						<div class="flex items-center justify-between">
+							<h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+								<MapPin class="w-4 h-4 text-emerald-500" />
+								Change Delivery Address
+							</h3>
+							<button
+								type="button"
+								onclick={() => (showChangeAddressModal = false)}
+								class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+							>
+								Close
+							</button>
+						</div>
+
+						<div class="space-y-1.5">
+							<label for="new-delivery-address" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+								New Delivery Address
+							</label>
+							<input
+								id="new-delivery-address"
+								type="text"
+								bind:value={newAddress}
+								placeholder="Enter new street address, house/flat..."
+								class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+							/>
+						</div>
+
+						<div class="space-y-1.5">
+							<p class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+								Tap on map to drop pin ({newLat.toFixed(5)}, {newLng.toFixed(5)})
+							</p>
+							<div class="h-48 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+								<LeafletMap
+									center={[newLat, newLng]}
+									zoom={15}
+									markers={[{ id: 'new-pin', lat: newLat, lng: newLng, popup: 'New Dropoff Pin' }]}
+									onMapClick={(lat: number, lng: number) => {
+										newLat = lat;
+										newLng = lng;
+									}}
+								/>
+							</div>
+						</div>
+
+						<div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3 grid grid-cols-3 gap-2 text-center">
+							<div>
+								<p class="text-[11px] text-slate-500">Distance Delta</p>
+								<p class="text-xs font-bold text-slate-900 dark:text-white">{addressDeltaKm.toFixed(2)} km</p>
+							</div>
+							<div>
+								<p class="text-[11px] text-slate-500">Extra Charge</p>
+								<p class="text-xs font-bold text-amber-600 dark:text-amber-400">+{formatPrice(addressExtraCharge)}</p>
+							</div>
+							<div>
+								<p class="text-[11px] text-slate-500">New ETA</p>
+								<p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">~{addressNewEta} min (+{addressExtraMinutes}m)</p>
+							</div>
+						</div>
+
+						<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+							<input type="checkbox" bind:checked={pinConfirmed} class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+							<span>I confirm the map pin location and extra charge</span>
+						</label>
+
+						<div class="flex justify-end gap-2 pt-1">
+							<Button variant="outline" size="sm" onclick={() => (showChangeAddressModal = false)}>
+								Cancel
+							</Button>
+							<Button
+								size="sm"
+								disabled={changingAddress || !newAddress.trim() || !pinConfirmed}
+								onclick={submitChangeAddress}
+							>
+								{changingAddress ? 'Updating...' : 'Confirm Address Change'}
+							</Button>
+						</div>
+					</div>
+				</div>
+			{/if}
+
+			<!-- Customer SOS Floating Button -->
+			<button
+				type="button"
+				onclick={() => (showSosModal = true)}
+				class="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-4 py-3 text-xs font-black shadow-lg shadow-red-600/30 transition-transform active:scale-95 cursor-pointer"
+				aria-label="Emergency SOS"
+			>
+				<AlertCircle class="w-4 h-4" />
+				<span>SOS</span>
+			</button>
+
+			<!-- Customer SOS Modal -->
+			{#if showSosModal}
+				<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+					<div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/50 p-5 shadow-2xl space-y-4">
+						<div class="flex items-center justify-between">
+							<div class="flex items-center gap-2 text-red-600">
+								<AlertCircle class="w-5 h-5" />
+								<h3 class="text-base font-black">Emergency SOS</h3>
+							</div>
+							<button
+								type="button"
+								onclick={() => (showSosModal = false)}
+								class="text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+							>
+								Close
+							</button>
+						</div>
+
+						<p class="text-xs text-slate-600 dark:text-slate-400">
+							{#if sosTriggered}
+								Your SOS alert has been sent. You can also call any of the emergency numbers below directly:
+							{:else}
+								Trigger an SOS alert for Order #{order?.order_number || order?.id?.slice(0, 8)} or call an emergency contact directly:
+							{/if}
+						</p>
+
+						<div class="space-y-2">
+							<a
+								href={`tel:${sosEmergencyNumbers.police}`}
+								class="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
+							>
+								<span class="font-bold text-slate-800 dark:text-slate-200">Police (National Emergency)</span>
+								<span class="font-mono font-bold text-red-600">{sosEmergencyNumbers.police}</span>
+							</a>
+							<a
+								href={`tel:${sosEmergencyNumbers.control_center}`}
+								class="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
+							>
+								<span class="font-bold text-slate-800 dark:text-slate-200">Kazi Control Center</span>
+								<span class="font-mono font-bold text-red-600">{sosEmergencyNumbers.control_center}</span>
+							</a>
+							<div class="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs">
+								<span class="font-bold text-slate-800 dark:text-slate-200">Next of Kin</span>
+								{#if sosEmergencyNumbers.next_of_kin}
+									<a href={`tel:${sosEmergencyNumbers.next_of_kin}`} class="font-mono font-bold text-red-600 hover:underline">
+										{sosEmergencyNumbers.next_of_kin}
+									</a>
+								{:else}
+									<span class="text-slate-400">Not set in profile</span>
+								{/if}
+							</div>
+						</div>
+
+						<div class="flex justify-end gap-2 pt-2">
+							<Button variant="outline" size="sm" onclick={() => (showSosModal = false)}>
+								Cancel
+							</Button>
+							<Button
+								size="sm"
+								disabled={triggeringSos || sosTriggered}
+								onclick={triggerCustomerSos}
+								class="bg-red-600 hover:bg-red-700 text-white font-bold"
+							>
+								{#if triggeringSos}
+									Sending SOS...
+								{:else if sosTriggered}
+									SOS Sent
+								{:else}
+									Trigger SOS Alert
+								{/if}
+							</Button>
+						</div>
+					</div>
+				</div>
 			{/if}
 		{/if}
 	</div>

@@ -81,6 +81,8 @@
 	let isEditingProfile = $state(false);
 	let editFullName = $state('');
 	let editEmail = $state('');
+	let editNextOfKinName = $state('');
+	let editNextOfKinPhone = $state('');
 	let savingProfile = $state(false);
 
 	// Address Add Form
@@ -170,6 +172,8 @@
 				addresses = meRes.data.addresses || [];
 				editFullName = meRes.data.full_name;
 				editEmail = meRes.data.email || '';
+				editNextOfKinName = meRes.data.next_of_kin_name || '';
+				editNextOfKinPhone = meRes.data.next_of_kin_phone || '';
 			}
 
 			// Fetch Customer Orders & Rides in parallel
@@ -232,7 +236,9 @@
 			savingProfile = true;
 			const res = await api.put<UserProfile>('/auth/me', {
 				full_name: editFullName.trim(),
-				email: editEmail.trim()
+				email: editEmail.trim(),
+				next_of_kin_name: editNextOfKinName.trim(),
+				next_of_kin_phone: editNextOfKinPhone.trim()
 			});
 			if (res.success && res.data) {
 				profile = res.data;
@@ -479,7 +485,7 @@
 				<div class="lg:col-span-8 space-y-5">
 					<OrdersTab {activeTab} {handleReorder} {orders} onSelectTab={handleSelectTab} />
 					<RidesTab {activeTab} {rides} onRefreshRides={loadCustomerData} />
-					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
+					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName bind:editNextOfKinName bind:editNextOfKinPhone {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
 					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel bind:newPostcode bind:newState {savingAddress} bind:showAddAddress />
 					<WalletTab {activeTab} bind:showTopupModal />
 					<VouchersTab {activeTab} {applyingPromo} {copyToClipboard} {handleApplyPromo} bind:promoCodeInput />

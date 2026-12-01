@@ -369,3 +369,25 @@ type StatusLogResponse struct {
 	Notes     string `json:"notes"`
 	CreatedAt string `json:"created_at"`
 }
+
+type ChangeAddressRequest struct {
+	NewAddress   string  `json:"new_address" validate:"required"`
+	NewLat       float64 `json:"new_lat" validate:"required"`
+	NewLng       float64 `json:"new_lng" validate:"required"`
+	PinConfirmed bool    `json:"pin_confirmed"`
+}
+
+type ChangeAddressResponse struct {
+	OrderID              string  `json:"order_id"`
+	NewAddress           string  `json:"new_address"`
+	NewLat               float64 `json:"new_lat"`
+	NewLng               float64 `json:"new_lng"`
+	DistanceDeltaKm      float64 `json:"distance_delta_km"`
+	ExtraCharge          float64 `json:"extra_charge"`
+	ExtraMinutes         int     `json:"extra_minutes"`
+	NewDeliveryFee       float64 `json:"new_delivery_fee"`
+	NewTotalAmount       float64 `json:"new_total_amount"`
+	NewEstimatedMinutes  int     `json:"new_estimated_minutes"`
+	EstimatedDeliveryMin *int    `json:"estimated_delivery_min,omitempty"`
+	EstimatedDeliveryMax *int    `json:"estimated_delivery_max,omitempty"`
+}
