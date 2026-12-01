@@ -33,6 +33,7 @@
 		ArrowUpDown
 	} from 'lucide-svelte';
 	import MenuTabs from '../_components/MenuTabs.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import {
 		fetchMenu,
 		fetchMerchantId,
@@ -62,6 +63,7 @@
 	let sortDir = $state<'asc' | 'desc'>('asc');
 
 	// Summary
+	let isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
 	let realCategories = $derived(categories.filter((c) => c.id !== UNCATEGORIZED_ID));
 	let totalDishes = $derived(items.length);
 	let inStockCount = $derived(items.filter((i) => i.is_available).length);
@@ -291,10 +293,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 				<UtensilsCrossed class="w-6 h-6 text-[#5B4DFF]" />
-				<span>{t('p4_menu_live_stock_management')}</span>
+				<span>{isPharmacy ? (i18n.isBangla ? 'ওষুধ ও স্টক' : 'Medicines & Stock') : t('p4_menu_live_stock_management')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{t('p4_instant_1_click_stock_out_when')}
+				{isPharmacy ? (i18n.isBangla ? 'ছবি, প্যাক সাইজ ও দামসহ ওষুধ যোগ করুন' : 'Add medicines with photos, pack size & price') : t('p4_instant_1_click_stock_out_when')}
 			</p>
 		</div>
 
@@ -304,7 +306,7 @@
 				onclick={() => goto('/merchant/menu/new')}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
-				<Plus class="w-4 h-4" /> {t('p4_add_new_dish')}
+				<Plus class="w-4 h-4" /> {isPharmacy ? (i18n.isBangla ? 'নতুন ওষুধ যোগ করুন' : 'Add New Medicine') : t('p4_add_new_dish')}
 			</Button>
 			<Button
 				variant="outline"
@@ -325,7 +327,7 @@
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{t('p4_total_dishes')}</p>
+				<p class="text-[11px] font-bold text-slate-500">{isPharmacy ? (i18n.isBangla ? 'মোট ওষুধ' : 'Total Medicines') : t('p4_total_dishes')}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{totalDishes}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">

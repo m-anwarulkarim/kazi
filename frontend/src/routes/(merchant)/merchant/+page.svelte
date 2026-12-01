@@ -28,7 +28,8 @@
 		AlertTriangle,
 		Zap,
 		Flame,
-		WifiOff
+		WifiOff,
+		ClipboardCheck
 	} from 'lucide-svelte';
 	import { MerchantOrderStore, OrderActions, TodaySummaryStore } from './_lib/orders.svelte';
 	import { merchantStore } from './_lib/merchant.svelte';
@@ -59,6 +60,7 @@
 	const poller = store.poller;
 
 	let restaurant = $derived(merchantStore.profile);
+	let isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
 	let menuCategories = $state<MenuCategory[]>([]);
 	let menuLoading = $state(false);
 	let togglingOpen = $state(false);
@@ -267,6 +269,40 @@
 		</div>
 	{/if}
 
+	<!-- 1b. PHARMACY PRESCRIPTION VAULT QUICK CARD -->
+	{#if isPharmacy}
+		<div class="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+			<div class="flex items-start sm:items-center gap-4 min-w-0">
+				<div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-600/20">
+					<ClipboardCheck class="w-6 h-6" />
+				</div>
+				<div class="min-w-0">
+					<div class="flex items-center gap-2 flex-wrap">
+						<h2 class="text-sm sm:text-base font-black text-slate-900">
+							{tr('Prescription Vault', 'প্রেসক্রিপশন ভল্ট')}
+						</h2>
+						{#if restaurant?.pharmacy_code}
+							<Badge class="bg-white text-emerald-700 border border-emerald-200 font-mono text-[11px] font-bold px-2.5 py-0.5">
+								{tr('CODE', 'কোড')}: {restaurant.pharmacy_code}
+							</Badge>
+						{/if}
+					</div>
+					<p class="text-xs text-slate-600 mt-0.5">
+						{tr('Review customer prescriptions, verify dosage & dispense medicines', 'গ্রাহকের প্রেসক্রিপশন যাচাই করুন এবং ওষুধ ডিসপেন্স করুন')}
+					</p>
+				</div>
+			</div>
+			<a
+				href="/pharmacy/portal"
+				class="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition-colors shrink-0"
+			>
+				<ClipboardCheck class="w-4 h-4" />
+				<span>{tr('Open Prescription Vault', 'প্রেসক্রিপশন ভল্ট খুলুন')}</span>
+				<ArrowRight class="w-4 h-4" />
+			</a>
+		</div>
+	{/if}
+
 	<!-- 2. STATS -->
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
 		<button
@@ -293,11 +329,11 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-slate-200/80 hover:border-purple-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('in_the_kitchen')}</span>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isPharmacy ? tr('VERIFYING & PACKING', 'যাচাই ও প্যাকিং') : t('in_the_kitchen')}</span>
 				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><UtensilsCrossed class="w-4 h-4" /></div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{t('accepted_and_cooking')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? tr('Accepted & packing medicines', 'গৃহীত ও ওষুধ প্যাকিং চলছে') : t('accepted_and_cooking')}</span>
 		</button>
 
 		<button
@@ -350,7 +386,7 @@
 					<div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 				<div class="text-3xl font-black text-cyan-700 font-mono">{formatNumber(store.onTheWay.length)}</div>
-				<span class="text-[11px] text-slate-400 mt-1 block">{t('rider_has_the_food')}</span>
+				<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? tr('Rider has the medicines', 'রাইডার ওষুধ নিয়ে পথে আছেন') : t('rider_has_the_food')}</span>
 			</div>
 		{/if}
 	</div>
@@ -360,7 +396,7 @@
 		<div class="flex items-center gap-3 flex-wrap">
 			<h2 class="text-base font-black text-slate-900 flex items-center gap-2">
 				<CookingPot class="w-5 h-5 text-[#5B4DFF]" />
-				{t('kitchen_display')}
+				{isPharmacy ? tr('Pharmacy Order Queue', 'ফার্মেসি অর্ডার কিউ') : t('kitchen_display')}
 			</h2>
 			<Badge variant="outline" class="border-slate-200/80 text-slate-500 text-xs font-mono">
 				{tr(`${filtered.length} shown`, `${formatNumber(filtered.length)}টি দেখানো হচ্ছে`)}
@@ -461,7 +497,7 @@
 				<div class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
 				<div class="text-left">
 					<div class="text-sm font-black text-slate-900 flex items-center gap-2">
-						<span>{t('menu_item_availability_5')}</span>
+						<span>{isPharmacy ? tr('Medicine Stock & Availability', 'ওষুধের স্টক ও প্রাপ্যতা') : t('menu_item_availability_5')}</span>
 						{#if unavailableCount > 0}
 							<Badge class="bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">
 								{tr(`${unavailableCount} off`, `${formatNumber(unavailableCount)}টি বন্ধ`)}
@@ -469,7 +505,9 @@
 						{/if}
 					</div>
 					<div class="text-[11px] text-slate-500">
-						{tr(`Switch items on/off quickly (${allMenuItems.length} items)`, `দ্রুত আইটেম চালু/বন্ধ করুন (${formatNumber(allMenuItems.length)}টি)`)}
+						{isPharmacy
+							? tr(`Switch medicines on/off quickly (${allMenuItems.length} items)`, `দ্রুত ওষুধ চালু/বন্ধ করুন (${formatNumber(allMenuItems.length)}টি)`)
+							: tr(`Switch items on/off quickly (${allMenuItems.length} items)`, `দ্রুত আইটেম চালু/বন্ধ করুন (${formatNumber(allMenuItems.length)}টি)`)}
 					</div>
 				</div>
 			</div>
@@ -481,7 +519,7 @@
 				{#if menuLoading}
 					<p class="text-xs text-slate-500 text-center py-4">{t('loading_1')}</p>
 				{:else if menuCategories.length === 0}
-					<p class="text-xs text-slate-500 text-center py-4">{t('no_menu_items_added_yet')}</p>
+					<p class="text-xs text-slate-500 text-center py-4">{isPharmacy ? tr('No medicines added yet', 'এখনো কোনো ওষুধ যোগ করা হয়নি') : t('no_menu_items_added_yet')}</p>
 				{:else}
 					{#each menuCategories as cat (cat.category_id)}
 						<div class="space-y-2">

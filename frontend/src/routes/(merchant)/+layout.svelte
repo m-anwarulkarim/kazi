@@ -55,6 +55,8 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
+  import { getMerchantMainNavItems } from "$lib/components/merchant/merchant-nav";
+  import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
@@ -219,130 +221,15 @@
     }
   }
 
-  const ALL_NAV_ITEMS = $derived([
-    {
-      title: t('live_kds'),
-      href: "/merchant",
-      feature: "dashboard" as Feature,
-      icon: CookingPot,
-      badge: t('live'),
-    },
-    {
-      title: t('kanban_kds'),
-      href: "/merchant/kds",
-      feature: "kds" as Feature,
-      icon: CookingPot,
-      badge: "KDS",
-    },
-    {
-      title: t('order_history'),
-      href: "/merchant/orders",
-      feature: "orders" as Feature,
-      icon: ShoppingBag,
-      badge: "",
-    },
-    {
-      title: t('book_kazi_rider'),
-      href: "/merchant/book-rider",
-      feature: "book_rider" as Feature,
-      icon: Bike,
-      badge: t('express'),
-    },
-    {
-      title: t('menu_and_stock'),
-      href: "/merchant/menu",
-      feature: "menu" as Feature,
-      icon: UtensilsCrossed,
-      badge: t('active'),
-    },
-    {
-      title: t('analytics'),
-      href: "/merchant/analytics",
-      feature: "analytics" as Feature,
-      icon: BarChart3,
-      badge: "",
-    },
-    {
-      title: t('sponsored_ads'),
-      href: "/merchant/ads",
-      feature: "ads" as Feature,
-      icon: Tag,
-      badge: "ROAS",
-    },
-    {
-      title: t('payouts'),
-      href: "/merchant/payouts",
-      feature: "payouts" as Feature,
-      icon: Wallet,
-      badge: "",
-    },
-    {
-      title: t('inventory'),
-      href: "/merchant/inventory",
-      feature: "inventory" as Feature,
-      icon: Package,
-      badge: "",
-    },
-    {
-      title: t('promotions'),
-      href: "/merchant/promotions",
-      feature: "promotions" as Feature,
-      icon: Tag,
-      badge: "",
-    },
-    {
-      title: t('reviews'),
-      href: "/merchant/reviews",
-      feature: "reviews" as Feature,
-      icon: Star,
-      badge: "",
-    },
-    {
-      title: t('staff'),
-      href: "/merchant/staff",
-      feature: "staff" as Feature,
-      icon: Users,
-      badge: "",
-    },
-    {
-      title: t('import_export'),
-      href: "/merchant/import-export",
-      feature: "import_export" as Feature,
-      icon: ArrowLeftRight,
-      badge: "",
-    },
-    {
-      title: t('onboarding'),
-      href: "/merchant/onboarding",
-      feature: "onboarding" as Feature,
-      icon: ClipboardCheck,
-      badge: "",
-    },
-    {
-      title: t('store_settings'),
-      href: "/merchant/settings",
-      feature: "settings" as Feature,
-      icon: Settings,
-      badge: "",
-    },
-    {
-      title: t('partner_support'),
-      href: "/merchant/support",
-      feature: "support" as Feature,
-      icon: ClipboardCheck,
-      badge: "",
-    },
-    {
-      title: t('video_academy'),
-      href: "/merchant/tutorials",
-      feature: "tutorials" as Feature,
-      icon: Video,
-      badge: t('new'),
-    },
-  ]);
+  const isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
+  const isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
 
   const NAV_ITEMS = $derived(
-    ALL_NAV_ITEMS.filter((i) => merchantStore.canAccess(i.feature)),
+    getMerchantMainNavItems(
+      badgeCounts.counts.merchant_orders,
+      badgeCounts.counts.merchant_withdrawal,
+      merchantStore.merchant?.business_type,
+    ).filter((i) => !i.feature || merchantStore.canAccess(i.feature)),
   );
 
   function isActive(href: string): boolean {
@@ -462,7 +349,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("merchant_kds")} | {t("app_name")}</title>
+  <title>{isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার কাউন্টার' : 'Pharmacy Order Counter') : t("merchant_kds")} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
@@ -648,7 +535,7 @@
               </div>
               <span
                 class="font-extrabold text-slate-900 text-[15px] tracking-tight"
-                >{t("merchant_kds")}</span
+                >{isPharmacy ? (isBn ? 'ফার্মেসি পোর্টাল' : 'Pharmacy Portal') : t("merchant_kds")}</span
               >
             </div>
             <Button
@@ -775,7 +662,7 @@
             <span
               class="text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
             >
-              KAZI KDS
+              {isPharmacy ? 'KAZI PHM' : 'KAZI KDS'}
             </span>
           </a>
         </div>
@@ -874,7 +761,7 @@
               <h1
                 class="text-base font-extrabold text-slate-900 tracking-tight"
               >
-                {t("kitchen_display_system")}
+                {isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার কাউন্টার' : 'Pharmacy Order Counter') : t("kitchen_display_system")}
               </h1>
               <Badge
                 class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5"
@@ -886,7 +773,7 @@
               </Badge>
             </div>
             <p class="text-[11px] text-slate-500">
-              {t("kds_subtitle")}
+              {isPharmacy ? (isBn ? 'লাইভ প্রেসক্রিপশন ও ওষুধ অর্ডার পরিচালনা করুন' : 'Manage live prescription & medicine orders') : t("kds_subtitle")}
             </p>
           </div>
         </div>
@@ -973,7 +860,7 @@
             </Avatar>
             <div class="flex flex-col text-left">
               <span class="text-xs font-bold text-slate-900 leading-none"
-                >{merchantName || t("merchant_kds")}</span
+                >{merchantName || (isPharmacy ? (isBn ? 'ফার্মেসি পোর্টাল' : 'Pharmacy Portal') : t("merchant_kds"))}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
                 >{roleLabel}</span

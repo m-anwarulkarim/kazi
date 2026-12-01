@@ -32,6 +32,8 @@ export interface MerchantProfile {
 	total_orders: number;
 	address?: string;
 	phone?: string;
+	business_type?: string;
+	pharmacy_code?: string;
 	staff_role: StaffRole;
 }
 
@@ -117,6 +119,10 @@ class MerchantStore {
 		return this.profile?.staff_role ?? 'owner';
 	}
 
+	get merchant(): MerchantProfile | null {
+		return this.profile;
+	}
+
 	canAccess(feature: Feature): boolean {
 		return ROLE_FEATURES[this.role].includes(feature);
 	}
@@ -148,6 +154,8 @@ class MerchantStore {
 						total_orders: toNum(d.total_orders),
 						address: d.address ?? d.full_address,
 						phone: d.phone,
+						business_type: d.business_type ? String(d.business_type) : undefined,
+						pharmacy_code: d.pharmacy_code ? String(d.pharmacy_code) : undefined,
 						staff_role: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role)
 					};
 					this.error = '';

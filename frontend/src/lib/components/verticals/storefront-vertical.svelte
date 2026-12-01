@@ -3,12 +3,26 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
-	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Zap, ShoppingBag, Clock, Star, Upload, Search, Store, CheckCircle2 } from 'lucide-svelte';
+	import {
+		Zap,
+		ShoppingBag,
+		Clock,
+		Star,
+		Upload,
+		Search,
+		Store,
+		CheckCircle2,
+		MapPin,
+		Pill,
+		Package,
+		ArrowRight
+	} from 'lucide-svelte';
 
 	interface CategoryOption {
 		key: string;
@@ -49,10 +63,28 @@
 
 	let stores = $state<any[]>([]);
 	let loading = $state(true);
+	let loadingProducts = $state(false);
 	let query = $state('');
 	let selectedCat = $state(initialCategory);
 	let uploadingRx = $state(false);
 	let rxUrl = $state('');
+	let brokenImages = $state<Record<string, boolean>>({});
+
+	interface PharmacyProduct {
+		id: string;
+		name: string;
+		description: string;
+		price: number;
+		imageUrl: string;
+		categoryName: string;
+		categorySlug: string;
+		storeId: string;
+		storeSlug: string;
+		storeName: string;
+		isAvailable: boolean;
+	}
+
+	let pharmacyProducts = $state<PharmacyProduct[]>([]);
 
 	interface CuratedItem {
 		id: string;
@@ -94,6 +126,26 @@
 		)
 	);
 
+	let displayCats = $derived.by<CategoryOption[]>(() => {
+		if (vertical !== 'pharmacy' || pharmacyProducts.length === 0) {
+			return normalizedCats;
+		}
+		const merged = [...normalizedCats];
+		const seen = new Set(
+			merged.flatMap((c) => [c.key.toLowerCase(), c.en.toLowerCase()])
+		);
+		for (const p of pharmacyProducts) {
+			const catKey = (p.categorySlug || p.categoryName).toLowerCase();
+			const catNameLower = p.categoryName.toLowerCase();
+			if (catKey && !seen.has(catKey) && !seen.has(catNameLower)) {
+				seen.add(catKey);
+				seen.add(catNameLower);
+				merged.push({ key: catKey, en: p.categoryName, bn: p.categoryName });
+			}
+		}
+		return merged;
+	});
+
 	let items = $derived(
 		(CURATED_ITEMS[vertical] || []).filter((i) => {
 			const matchCat = selectedCat === 'all' || i.catKey === selectedCat || i.catEn.toLowerCase() === selectedCat;
@@ -103,7 +155,82 @@
 		})
 	);
 
+	let filteredPharmacyProducts = $derived(
+		pharmacyProducts.filter((p) => {
+			const catLower = selectedCat.toLowerCase();
+			const matchCat =
+				catLower === 'all' ||
+				p.categorySlug === catLower ||
+				p.categoryName.toLowerCase() === catLower ||
+				p.categoryName.toLowerCase().includes(catLower) ||
+				p.name.toLowerCase().includes(catLower);
+			const q = query.trim().toLowerCase();
+			const matchQ =
+				!q ||
+				p.name.toLowerCase().includes(q) ||
+				p.description.toLowerCase().includes(q) ||
+				p.storeName.toLowerCase().includes(q) ||
+				p.categoryName.toLowerCase().includes(q);
+			return matchCat && matchQ;
+		})
+	);
+
 	let lastCoords = '';
+
+	async function loadPharmacyProducts(loadedStores: any[]) {
+		if (vertical !== 'pharmacy' || loadedStores.length === 0) {
+			pharmacyProducts = [];
+			return;
+		}
+		loadingProducts = true;
+		try {
+			const targetStores = loadedStores.slice(0, 8);
+			const results = await Promise.allSettled(
+				targetStores.map(async (st) => {
+					const res = await api.get<any[]>(`/restaurants/${st.id}/menu`);
+					return { store: st, categories: res.success && Array.isArray(res.data) ? res.data : [] };
+				})
+			);
+			const collected: PharmacyProduct[] = [];
+			const seenIds = new Set<string>();
+			for (const r of results) {
+				if (r.status !== 'fulfilled') continue;
+				const { store, categories: cats } = r.value;
+				const storeName = store.business_name || store.name || displayTitle;
+				const storeSlug = store.slug || store.id;
+				for (const cat of cats) {
+					const prods = Array.isArray(cat.products)
+						? cat.products
+						: Array.isArray(cat.items)
+							? cat.items
+							: [];
+					const catName = cat.name || (isBn ? 'ওষুধ' : 'Medicine');
+					const catSlug = (cat.slug || catName).toLowerCase();
+					for (const p of prods) {
+						if (!p?.id || seenIds.has(p.id)) continue;
+						seenIds.add(p.id);
+						const rawImg = p.image_url || p.image_urls?.[0] || '';
+						collected.push({
+							id: p.id,
+							name: p.name || '',
+							description: p.description || '',
+							price: Math.round((p.price || 0) / 100),
+							imageUrl: mediaUrl(rawImg),
+							categoryName: catName,
+							categorySlug: catSlug,
+							storeId: store.id,
+							storeSlug,
+							storeName,
+							isAvailable: p.is_available !== false
+						});
+					}
+				}
+			}
+			pharmacyProducts = collected;
+		} finally {
+			loadingProducts = false;
+		}
+	}
 
 	async function loadStores() {
 		loading = true;
@@ -114,6 +241,9 @@
 			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&business_type=${bt}`);
 			if (res.success && Array.isArray(res.data)) {
 				stores = res.data;
+				if (vertical === 'pharmacy') {
+					await loadPharmacyProducts(res.data);
+				}
 			}
 		} finally {
 			loading = false;
@@ -135,6 +265,27 @@
 		const label = isBn ? item.nameBn : item.name;
 		cart.addItem(targetRestId, displayTitle, { id: item.id, name: label, price: item.price }, 1, []);
 		toast.success(isBn ? `"${label}" কার্টে যোগ হয়েছে!` : `"${label}" added to cart!`);
+	}
+
+	function addPharmacyProduct(p: PharmacyProduct) {
+		if (!p.isAvailable) {
+			toast.error(isBn ? 'এই পণ্যটি বর্তমানে স্টকে নেই' : 'This item is currently out of stock');
+			return;
+		}
+		const ok = cart.addItem(
+			p.storeId,
+			p.storeName,
+			{ id: p.id, name: p.name, price: p.price },
+			1,
+			[]
+		);
+		if (ok) {
+			toast.success(isBn ? `"${p.name}" কার্টে যোগ হয়েছে!` : `"${p.name}" added to cart!`);
+		}
+	}
+
+	function markImageBroken(key: string) {
+		brokenImages = { ...brokenImages, [key]: true };
 	}
 
 	async function handleRxUpload(e: Event) {
@@ -215,7 +366,7 @@
 			>
 				{t('ref_tab_all')}
 			</button>
-			{#each normalizedCats as cat}
+			{#each displayCats as cat}
 				<button
 					type="button"
 					onclick={() => (selectedCat = cat.key)}
@@ -229,49 +380,240 @@
 		</div>
 	</div>
 
-	<!-- Express Items Grid -->
-	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-		{#each items as item}
-			<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 transition-all">
-				<CardContent class="p-4 flex flex-col justify-between h-full space-y-3">
-					<div>
-						<Badge variant="outline" class="text-[10px] mb-2">{isBn ? item.catBn : item.catEn}</Badge>
-						<h3 class="font-bold text-xs text-slate-900 dark:text-white leading-snug">{isBn ? item.nameBn : item.name}</h3>
-						<p class="text-[11px] text-slate-400 mt-0.5">{isBn ? item.unitBn : item.unit}</p>
-					</div>
-					<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
-						<span class="font-black text-sm text-[#00EB79] font-mono">{formatPrice(item.price)}</span>
-						<Button size="sm" onclick={() => quickAdd(item)} class="h-8 px-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-[11px] font-bold cursor-pointer">
-							<ShoppingBag class="w-3 h-3 mr-1" /> {t('add')}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
-		{/each}
-	</div>
+	{#if vertical === 'pharmacy'}
+		<!-- Real Pharmacy Products Grid -->
+		<div class="space-y-4">
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+					<Pill class="w-5 h-5 text-[#00EB79]" />
+					{isBn ? 'ফার্মেসি মেডিসিন ও পণ্য' : 'Pharmacy Medicines & Products'}
+				</h2>
+				{#if filteredPharmacyProducts.length > 0}
+					<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+						{filteredPharmacyProducts.length} {isBn ? 'টি পণ্য' : 'items'}
+					</span>
+				{/if}
+			</div>
+
+			{#if loading || loadingProducts}
+				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+					{#each Array(10) as _}
+						<div class="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-slate-900 overflow-hidden animate-pulse">
+							<div class="h-36 bg-slate-200 dark:bg-white/10"></div>
+							<div class="p-3.5 space-y-2.5">
+								<div class="h-3 bg-slate-200 dark:bg-white/10 rounded w-1/2"></div>
+								<div class="h-4 bg-slate-200 dark:bg-white/10 rounded w-5/6"></div>
+								<div class="h-3 bg-slate-200 dark:bg-white/10 rounded w-2/3"></div>
+								<div class="h-8 bg-slate-200 dark:bg-white/10 rounded-xl mt-2"></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{:else if filteredPharmacyProducts.length > 0}
+				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+					{#each filteredPharmacyProducts as prod (prod.id)}
+						{@const prodImgKey = `prod-${prod.id}`}
+						{@const hasProdImg = Boolean(prod.imageUrl) && !brokenImages[prodImgKey]}
+						<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group {prod.isAvailable ? '' : 'opacity-65'}">
+							<a
+								href="/restaurants/{prod.storeSlug}?product={prod.id}"
+								class="block relative h-36 w-full overflow-hidden bg-gradient-to-br from-teal-500/15 via-emerald-500/10 to-teal-900/20 dark:from-teal-900/50 dark:via-emerald-950/60 dark:to-slate-900"
+							>
+								{#if hasProdImg}
+									<img
+										src={prod.imageUrl}
+										alt={prod.name}
+										class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+										onerror={() => markImageBroken(prodImgKey)}
+									/>
+								{:else}
+									<div class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-emerald-600/70 dark:text-emerald-400/70">
+										<div class="w-12 h-12 rounded-2xl bg-white/80 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center shadow-xs">
+											<Pill class="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+										</div>
+									</div>
+								{/if}
+								<Badge
+									variant="outline"
+									class="absolute top-2.5 left-2.5 bg-white/90 dark:bg-slate-950/85 backdrop-blur-md border-slate-200/80 dark:border-white/10 text-[10px] font-bold text-slate-700 dark:text-slate-200 max-w-[80%] truncate"
+								>
+									{prod.categoryName}
+								</Badge>
+								{#if !prod.isAvailable}
+									<Badge class="absolute top-2.5 right-2.5 bg-rose-500/90 text-white border-0 text-[10px] font-bold">
+										{isBn ? 'স্টক আউট' : 'Out of stock'}
+									</Badge>
+								{/if}
+							</a>
+
+							<CardContent class="p-3.5 flex flex-col justify-between flex-1 space-y-3">
+								<div class="space-y-1">
+									<a href="/restaurants/{prod.storeSlug}?product={prod.id}" class="block">
+										<h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-[#00EB79] transition-colors">
+											{prod.name}
+										</h3>
+									</a>
+									<a
+										href="/restaurants/{prod.storeSlug}"
+										class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors max-w-full"
+									>
+										<Store class="w-3 h-3 shrink-0 text-emerald-500" />
+										<span class="truncate">{prod.storeName}</span>
+									</a>
+								</div>
+
+								<div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
+									<span class="font-black text-sm text-[#00EB79] font-mono">{formatPrice(prod.price)}</span>
+									<Button
+										size="sm"
+										disabled={!prod.isAvailable}
+										onclick={() => addPharmacyProduct(prod)}
+										class="h-8 px-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+									>
+										<ShoppingBag class="w-3 h-3 mr-1" /> {t('add')}
+									</Button>
+								</div>
+							</CardContent>
+						</Card>
+					{/each}
+				</div>
+			{:else}
+				<div class="rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.02] p-8 text-center space-y-2">
+					<Package class="w-8 h-8 text-emerald-500/70 mx-auto" />
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+						{isBn ? 'কোনো ফার্মেসি পণ্য পাওয়া যায়নি' : 'No pharmacy products found'}
+					</p>
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						{query || selectedCat !== 'all'
+							? (isBn ? 'অন্য ক্যাটাগরি বা সার্চ দিয়ে চেষ্টা করুন।' : 'Try clearing your search or selecting another category.')
+							: (isBn ? 'নিকটস্থ ভেরিফায়েড ফার্মেসি থেকে সরাসরি অর্ডার করতে নিচের স্টোর দেখুন।' : 'Browse verified pharmacies below to order or upload a prescription.')}
+					</p>
+				</div>
+			{/if}
+		</div>
+	{:else}
+		<!-- Express Items Grid -->
+		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+			{#each items as item}
+				<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 transition-all">
+					<CardContent class="p-4 flex flex-col justify-between h-full space-y-3">
+						<div>
+							<Badge variant="outline" class="text-[10px] mb-2">{isBn ? item.catBn : item.catEn}</Badge>
+							<h3 class="font-bold text-xs text-slate-900 dark:text-white leading-snug">{isBn ? item.nameBn : item.name}</h3>
+							<p class="text-[11px] text-slate-400 mt-0.5">{isBn ? item.unitBn : item.unit}</p>
+						</div>
+						<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
+							<span class="font-black text-sm text-[#00EB79] font-mono">{formatPrice(item.price)}</span>
+							<Button size="sm" onclick={() => quickAdd(item)} class="h-8 px-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-[11px] font-bold cursor-pointer">
+								<ShoppingBag class="w-3 h-3 mr-1" /> {t('add')}
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+			{/each}
+		</div>
+	{/if}
 
 	<!-- Partner Stores Nearby -->
 	{#if stores.length > 0}
 		<div class="space-y-4">
-			<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-				<Store class="w-5 h-5 text-[#00EB79]" />
-				{t('verified_stores_nearby')}
-			</h2>
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-				{#each stores.slice(0, 4) as st}
-					<a href="/restaurants/{st.id}" class="block">
-						<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:shadow-md transition-all">
-							<CardContent class="p-4 space-y-2">
-								<div class="flex items-center justify-between gap-2">
-									<h3 class="font-bold text-sm text-slate-900 dark:text-white truncate">{st.business_name || st.name}</h3>
-									<span class="text-xs font-bold text-amber-500 inline-flex items-center gap-0.5 shrink-0">
-										<Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> {st.rating_avg ? st.rating_avg.toFixed(1) : (t('new_3'))}
-									</span>
+			<div class="flex items-center justify-between gap-2">
+				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+					<Store class="w-5 h-5 text-[#00EB79]" />
+					{t('verified_stores_nearby')}
+				</h2>
+				<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+					{stores.length} {isBn ? 'টি স্টোর' : 'stores'}
+				</span>
+			</div>
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+				{#each stores.slice(0, 9) as st}
+					{@const coverUrl = mediaUrl(st.cover_image_url || st.banner_url || st.logo_url)}
+					{@const logoSrc = mediaUrl(st.logo_url)}
+					{@const coverKey = `store-cover-${st.id}`}
+					{@const logoKey = `store-logo-${st.id}`}
+					{@const hasCover = Boolean(coverUrl) && !brokenImages[coverKey]}
+					{@const hasLogo = Boolean(logoSrc) && !brokenImages[logoKey]}
+					<a href="/restaurants/{st.slug || st.id}" class="block group">
+						<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 hover:shadow-lg transition-all overflow-hidden h-full flex flex-col justify-between bg-white dark:bg-slate-900/90">
+							<!-- Top Cover / Banner -->
+							<div class="relative h-40 w-full overflow-hidden bg-gradient-to-br from-teal-600 via-emerald-700 to-emerald-950">
+								{#if hasCover}
+									<img
+										src={coverUrl}
+										alt={st.business_name || st.name}
+										class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+										onerror={() => markImageBroken(coverKey)}
+									/>
+								{:else}
+									<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-500/30 via-emerald-600/30 to-emerald-950/60">
+										{#if vertical === 'pharmacy'}
+											<Pill class="w-12 h-12 text-white/45" />
+										{:else}
+											<Store class="w-12 h-12 text-white/45" />
+										{/if}
+									</div>
+								{/if}
+								<div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent pointer-events-none"></div>
+
+								<!-- Delivery ETA & Verified Badges -->
+								<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+									<Badge class="bg-black/65 backdrop-blur-md text-white border-0 text-[10px] font-bold">
+										<Clock class="w-3 h-3 text-emerald-400 mr-1" />
+										{isBn ? `${st.prep_time_avg || 20} মিনিট` : `${st.prep_time_avg || 20} min`}
+									</Badge>
+									{#if st.distance_km != null && Number.isFinite(Number(st.distance_km))}
+										<Badge class="bg-black/55 backdrop-blur-md text-white border-0 text-[10px] font-bold">
+											{Number(st.distance_km).toFixed(1)} km
+										</Badge>
+									{/if}
 								</div>
-								<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{st.full_address || 'Dhaka, Bangladesh'}</p>
-								<div class="text-[11px] text-emerald-500 font-semibold flex items-center gap-1">
-									<Clock class="w-3 h-3" />
-									{isBn ? `${st.prep_time_avg || 20} মিনিটে ডেলিভারি` : `${st.prep_time_avg || 20} min delivery`}
+
+								<!-- Rating Pill -->
+								<div class="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-xl bg-black/65 backdrop-blur-md text-amber-400 text-xs font-bold">
+									<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+									<span>{st.rating_avg ? Number(st.rating_avg).toFixed(1) : t('new_3')}</span>
+								</div>
+							</div>
+
+							<CardContent class="p-4 space-y-3 flex-1 flex flex-col justify-between">
+								<div class="flex items-start gap-3">
+									<!-- Store Logo Badge -->
+									<div class="w-11 h-11 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/15 bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center shrink-0 shadow-xs">
+										{#if hasLogo}
+											<img
+												src={logoSrc}
+												alt={st.business_name || st.name}
+												class="w-full h-full object-cover"
+												onerror={() => markImageBroken(logoKey)}
+											/>
+										{:else if vertical === 'pharmacy'}
+											<Pill class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+										{:else}
+											<Store class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+										{/if}
+									</div>
+
+									<div class="min-w-0 flex-1">
+										<h3 class="font-black text-sm sm:text-base text-slate-900 dark:text-white truncate group-hover:text-[#00EB79] transition-colors">
+											{st.business_name || st.name}
+										</h3>
+										<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate">
+											<MapPin class="w-3 h-3 shrink-0 text-emerald-500" />
+											<span class="truncate">{st.full_address || st.city || 'Dhaka, Bangladesh'}</span>
+										</p>
+									</div>
+								</div>
+
+								<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10 text-[11px]">
+									<span class="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+										<Clock class="w-3 h-3" />
+										{isBn ? `${st.prep_time_avg || 20} মিনিটে ডেলিভারি` : `${st.prep_time_avg || 20} min delivery`}
+									</span>
+									<span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 group-hover:text-[#00EB79] transition-colors">
+										{isBn ? 'স্টোর দেখুন' : 'Visit Store'}
+										<ArrowRight class="w-3 h-3" />
+									</span>
 								</div>
 							</CardContent>
 						</Card>

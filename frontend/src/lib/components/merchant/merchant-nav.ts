@@ -45,9 +45,13 @@ export interface MerchantNavItem {
 	submenu?: MerchantSubNavItem[];
 }
 
-export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdrawal?: number): MerchantNavItem[] {
+export function getMerchantMainNavItems(
+	merchantOrders?: number,
+	merchantWithdrawal?: number,
+	businessType?: string
+): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
-	const isPharmacy = merchantStore.merchant?.business_type === 'pharmacy';
+	const isPharmacy = (businessType ?? merchantStore.merchant?.business_type) === 'pharmacy';
 	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
 
 	const items: MerchantNavItem[] = [
@@ -250,9 +254,11 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 	if (!isPharmacy) return items;
 
 	const hiddenForPharmacy = new Set([
+		'/merchant/reservations',
 		'/merchant/dine-in',
 		'/merchant/floor-live',
 		'/merchant/floor-plan',
+		'/merchant/subscriptions',
 		'/merchant/boxes'
 	]);
 
