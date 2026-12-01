@@ -28,6 +28,9 @@
 		School,
 		ChevronRight,
 		Loader2,
+		Lightbulb,
+		Bot,
+		Pencil,
 		Radio,
 		ArrowRight
 	} from 'lucide-svelte';
@@ -661,10 +664,11 @@
 						</Badge>
 					</div>
 
-					<p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-						{isBn
-							? '💡 কীভাবে কাজ করে? ড্রাইভার পিকআপ পয়েন্টে এসে আপনার সন্তানকে এই গোপন কোডটি মুখে বলবে। কোড মিললে তবেই সন্তান নিশ্চিত হয়ে গাড়িতে উঠবে।'
-							: '💡 How it works: The driver must verbally say this secret code to your child before boarding. Prevents getting into any wrong car.'}
+					<p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed flex items-start gap-1.5">
+						<Lightbulb class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+						<span>{isBn
+							? 'কীভাবে কাজ করে? ড্রাইভার পিকআপ পয়েন্টে এসে আপনার সন্তানকে এই গোপন কোডটি মুখে বলবে। কোড মিললে তবেই সন্তান নিশ্চিত হয়ে গাড়িতে উঠবে।'
+							: 'How it works: The driver must verbally say this secret code to your child before boarding. Prevents getting into any wrong car.'}</span>
 					</p>
 
 					<!-- Codeword Mode Selector -->
@@ -672,20 +676,22 @@
 						<button
 							type="button"
 							onclick={() => (codewordMode = 'auto')}
-							class="flex-1 py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer {codewordMode === 'auto'
+							class="flex-1 py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 {codewordMode === 'auto'
 								? 'bg-[#00EB79] text-[#04110D] shadow-xs'
 								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							🤖 {isBn ? 'অটো ইউনিক কোড' : 'Auto Generated'}
+							<Bot class="w-3.5 h-3.5 shrink-0" />
+							<span>{isBn ? 'অটো ইউনিক কোড' : 'Auto Generated'}</span>
 						</button>
 						<button
 							type="button"
 							onclick={() => (codewordMode = 'custom')}
-							class="flex-1 py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer {codewordMode === 'custom'
+							class="flex-1 py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 {codewordMode === 'custom'
 								? 'bg-[#00EB79] text-[#04110D] shadow-xs'
 								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							✏️ {isBn ? 'নিজের পছন্দের কোড বা পিন' : 'Custom Code / PIN'}
+							<Pencil class="w-3.5 h-3.5 shrink-0" />
+							<span>{isBn ? 'নিজের পছন্দের কোড বা পিন' : 'Custom Code / PIN'}</span>
 						</button>
 					</div>
 
