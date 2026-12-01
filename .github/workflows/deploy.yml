@@ -23,6 +23,7 @@ jobs:
           command_timeout: 15m
           script: |
             cd /opt/kazi
-            git pull origin main
+            git fetch origin main
+            git reset --hard origin/main
             chmod +x /opt/kazi/scripts/deploy.sh
             /opt/kazi/scripts/deploy.sh ${{ github.sha }}
