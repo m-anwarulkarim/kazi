@@ -310,16 +310,6 @@
 								{isBn ? 'ম্যাপ দেখুন' : 'View Map'}
 							</span>
 						</div>
-							<svg width="80" height="60" viewBox="0 0 80 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-								<rect x="2" y="2" width="76" height="56" rx="4" stroke="currentColor" stroke-width="1.5" class="text-slate-900 dark:text-white"/>
-								<circle cx="20" cy="20" r="6" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-								<circle cx="45" cy="20" r="6" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-								<circle cx="65" cy="20" r="4" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-								<rect x="10" y="38" width="16" height="12" rx="2" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-								<rect x="35" y="38" width="16" height="12" rx="2" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-								<rect x="58" y="38" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1" class="text-slate-900 dark:text-white"/>
-							</svg>
-						</div>
 					</a>
 
 					<!-- Reserve Table Card -->
