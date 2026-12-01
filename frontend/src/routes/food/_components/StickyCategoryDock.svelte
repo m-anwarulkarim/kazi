@@ -199,38 +199,6 @@
             ? 'auto'
             : 'smooth'}; -webkit-overflow-scrolling: touch;"
         >
-          <!-- Careem "New Additions" Special Badge -->
-          <button
-            type="button"
-            onclick={() => {
-              selectedCuisine = selectedCuisine === "NEW" ? "ALL" : "NEW";
-              clearSearch();
-              scrollToFoodDiscovery("food-discovery");
-            }}
-            class="flex flex-col items-center flex-shrink-0 w-[68px] sm:w-[76px] group text-center cursor-pointer transition-transform active:scale-95"
-          >
-            <div
-              class="w-13 h-13 sm:w-14 sm:h-14 rounded-full flex items-center justify-center border transition-all {selectedCuisine ===
-              'NEW'
-                ? 'bg-[#00EB79]/20 border-[#00EB79] ring-2 ring-[#00EB79]/40 shadow-sm'
-                : 'bg-emerald-50 dark:bg-[#00EB79]/10 border-emerald-200 dark:border-white/10 group-hover:border-[#00EB79]'}"
-            >
-              <div
-                class="w-10 h-10 rounded-full bg-[#00EB79] text-[#04110D] flex items-center justify-center font-black text-[10px] tracking-tight shadow-xs"
-              >
-                {t('new_3')}
-              </div>
-            </div>
-            <span
-              class="mt-1.5 text-[11px] font-bold leading-tight text-center line-clamp-2 {selectedCuisine ===
-              'NEW'
-                ? 'text-emerald-700 dark:text-[#00EB79]'
-                : 'text-slate-700 dark:text-slate-300'}"
-            >
-              {t('new_additions')}
-            </span>
-          </button>
-
           <!-- Dynamic Circular Food Categories -->
           {#each activeSliderItems as cuisine}
             {@const isSel = selectedCuisine === cuisine.id}
