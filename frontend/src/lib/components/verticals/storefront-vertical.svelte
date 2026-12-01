@@ -314,26 +314,50 @@
 
 <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
 	<!-- Hero Banner -->
-	<div class="rounded-3xl bg-gradient-to-r {accent} text-white p-6 sm:p-10 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
-		<div class="space-y-2 max-w-2xl">
-			<Badge class="bg-white/20 text-white border-white/30 text-xs font-bold">
-				<Zap class="w-3.5 h-3.5 mr-1" /> {displayBadge}
+	<div class="relative overflow-hidden rounded-3xl bg-gradient-to-r {accent} text-white p-7 sm:p-12 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-8">
+		{#if vertical === 'pharmacy'}
+			<div
+				class="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none"
+				style="background-image: url('https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=1600&q=80');"
+			></div>
+			<div class="absolute inset-0 bg-gradient-to-r from-[#041813]/95 via-[#072B22]/85 to-[#041813]/75 pointer-events-none"></div>
+		{/if}
+		<div class="relative z-10 space-y-4 max-w-2xl">
+			<Badge class="bg-[#00EB79]/20 text-[#00EB79] border-[#00EB79]/30 text-xs font-bold px-3 py-1">
+				<Zap class="w-3.5 h-3.5 mr-1.5" /> {displayBadge}
 			</Badge>
-			<h1 class="text-2xl sm:text-4xl font-black tracking-tight">{displayTitle}</h1>
-			<p class="text-sm text-white/90">{displaySubtitle}</p>
+			<h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight">{displayTitle}</h1>
+			<p class="text-sm sm:text-base text-white/85 leading-relaxed">{displaySubtitle}</p>
+			{#if vertical === 'pharmacy'}
+				<div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-bold text-emerald-100">
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">⚡ {isBn ? '২৪/৭ এক্সপ্রেস ডেলিভারি' : '24/7 Express Delivery'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">🔒 {isBn ? 'এনক্রিপ্টেড প্রেসক্রিপশন প্রাইভেসি' : 'Encrypted Prescription Privacy'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">🏥 {isBn ? 'ভেরিফায়েড ফার্মেসি' : 'Verified Pharmacies'}</span>
+				</div>
+			{/if}
 		</div>
 		{#if allowPrescription}
-			<label class="px-5 py-3.5 rounded-2xl bg-white text-slate-900 font-bold text-xs flex items-center gap-2 shadow-md cursor-pointer hover:bg-slate-50 shrink-0">
-				<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
-				<Upload class="w-4 h-4 text-emerald-600" />
-				<span>
-					{uploadingRx
-						? t('uploading')
-						: rxUrl
-							? t('prescription_uploaded')
-							: t('upload_prescription')}
-				</span>
-			</label>
+			<div class="relative z-10 flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
+				<label class="px-6 py-4 rounded-2xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#00EB79]/20 cursor-pointer transition-all">
+					<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
+					<Upload class="w-4 h-4" />
+					<span>
+						{uploadingRx
+							? t('uploading')
+							: rxUrl
+								? t('prescription_uploaded')
+								: t('upload_prescription')}
+					</span>
+				</label>
+				{#if vertical === 'pharmacy'}
+					<a
+						href="/pharmacy/quick-register"
+						class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold text-center transition-all"
+					>
+						{isBn ? 'ফার্মেসি পার্টনার রেজিস্ট্রেশন →' : 'Register Your Pharmacy →'}
+					</a>
+				{/if}
+			</div>
 		{/if}
 	</div>
 
