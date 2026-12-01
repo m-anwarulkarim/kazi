@@ -265,7 +265,7 @@ export function getMerchantMainNavItems(
 	const pharmacyItems: MerchantNavItem[] = [
 		{
 			title: isBn ? 'প্রেসক্রিপশন ভল্ট' : 'Prescription Vault',
-			href: '/pharmacy/portal',
+			href: '/merchant/prescription-vault',
 			icon: ClipboardCheck,
 			badge: 'PHM',
 			badgeType: 'ai'

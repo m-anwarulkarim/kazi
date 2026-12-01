@@ -293,7 +293,7 @@
 				</div>
 			</div>
 			<a
-				href="/pharmacy/portal"
+				href="/merchant/prescription-vault"
 				class="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition-colors shrink-0"
 			>
 				<ClipboardCheck class="w-4 h-4" />
