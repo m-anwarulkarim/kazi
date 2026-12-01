@@ -8,6 +8,7 @@
   import { ModeWatcher } from "mode-watcher";
   import { page } from "$app/state";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
+  import AppUpdateBanner from "$lib/components/shared/AppUpdateBanner.svelte";
   import { onMount, untrack } from "svelte";
   import { goto, afterNavigate } from "$app/navigation";
   import { auth } from "$lib/stores/auth.svelte";
@@ -235,6 +236,7 @@
 <ModeWatcher defaultMode="light" track={false} />
 <TopLoader />
 <Toaster position="bottom-right" richColors />
+<AppUpdateBanner />
 
 {#if isStandalonePortal}
   <PortalThemeScene />

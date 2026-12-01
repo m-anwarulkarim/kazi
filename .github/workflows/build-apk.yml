@@ -1,0 +1,81 @@
+name: Build & Publish Android APKs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install & Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Customer APK
+        working-directory: frontend
+        run: |
+          npx cap sync android
+          find android/app/src/main/assets/public -type f \( -name "*.gz" -o -name "*.br" \) -delete || true
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p ../../apk-out
+          cp app/build/outputs/apk/debug/app-debug.apk ../../apk-out/kazi-app.apk
+
+      - name: Build Rider APK
+        working-directory: frontend
+        env:
+          KAZI_APP: rider
+        run: |
+          npx cap sync android
+          find android/app/src/main/assets/public -type f \( -name "*.gz" -o -name "*.br" \) -delete || true
+          cd android
+          ./gradlew assembleDebug -PriderApp --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../apk-out/kazi-rider.apk
+
+      - name: Generate version.json
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          cat <<EOF > apk-out/version.json
+          {
+            "build": ${{ github.run_number }},
+            "sha": "${SHORT_SHA}",
+            "customer_apk": "https://kaziai.tech/downloads/kazi-app.apk",
+            "rider_apk": "https://kaziai.tech/downloads/kazi-rider.apk",
+            "updated_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+      - name: Upload APKs & version.json to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "apk-out/*"
+          target: "/opt/kazi/downloads"
+          strip_components: 1
