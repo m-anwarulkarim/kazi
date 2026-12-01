@@ -79,6 +79,7 @@
 	let searchQuery = $state('');
 	let selectedApp = $state<MerchantApp | null>(null);
 	let activeTab = $state<'info' | 'docs' | 'history'>('info');
+	let failedDocImages = $state<Record<string, boolean>>({});
 	let reviewing = $state(false);
 	let rejectReason = $state('');
 	let editingApp = $state(false);
@@ -877,13 +878,20 @@
 										class="relative w-full h-32 bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer focus:outline-none"
 										title={t('click_to_inspect')}
 									>
-										<img
-											src={mediaUrl(doc.url)}
-											alt={formatDocName(doc.key)}
-											class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-											loading="lazy"
-											onerror={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
-										/>
+										{#if failedDocImages[doc.url]}
+											<div class="flex flex-col items-center justify-center gap-1 text-slate-400 px-2 text-center">
+												<FileText class="w-6 h-6 text-slate-300" />
+												<span class="text-[10px] font-medium">{i18n.isBangla ? 'প্রিভিউ পাওয়া যায়নি' : 'Preview unavailable'}</span>
+											</div>
+										{:else}
+											<img
+												src={mediaUrl(doc.url)}
+												alt={formatDocName(doc.key)}
+												class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+												loading="lazy"
+												onerror={() => { failedDocImages[doc.url] = true; }}
+											/>
+										{/if}
 										<div class="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-1.5 backdrop-blur-xs">
 											<div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
 												<Eye class="w-4 h-4" />
