@@ -255,6 +255,7 @@
 			if (res.success && res.data) {
 				booked = res.data;
 				onbooked?.(res.data);
+				goto(`/dine-in/track/${res.data.id}`);
 			}
 		} catch (err) {
 			if (err instanceof ApiError && (err.code === 'no_table' || err.code === 'slot_full')) {
