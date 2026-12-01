@@ -85,14 +85,7 @@
 			{ id: 'gr-5', name: 'Seasonal Ripe Mango / Fruits', nameBn: 'দেশি পাকা আম / মৌসুমি ফল', unit: '1 kg', unitBn: '১ কেজি', price: 180, catKey: 'fruits', catEn: 'Fruits', catBn: 'ফলমূল' },
 			{ id: 'gr-6', name: 'Pure Mustard Oil', nameBn: 'খাঁটি সরিষার তেল', unit: '1 Litre', unitBn: '১ লিটার', price: 290, catKey: 'oil_spices', catEn: 'Oil & Spices', catBn: 'তেল ও মসলা' }
 		],
-		pharmacy: [
-			{ id: 'ph-1', name: 'Napa Extend 665mg', nameBn: 'নাপা এক্সটেন্ড (665mg)', unit: '1 Strip (12 pcs)', unitBn: '১ পাতা (১২টি)', price: 24, catKey: 'fever', catEn: 'Fever & Pain', catBn: 'জ্বর ও ব্যথা' },
-			{ id: 'ph-2', name: 'Seclo 20mg Capsules', nameBn: 'সেকলো ২০ (Seclo 20mg)', unit: '1 Strip (10 pcs)', unitBn: '১ পাতা (১০টি)', price: 60, catKey: 'gastric', catEn: 'Gastric', catBn: 'গ্যাস্ট্রিক' },
-			{ id: 'ph-3', name: 'ORSaline-N Oral Saline', nameBn: 'ওরস্যালাইন-এন (ORSaline-N)', unit: '10 Packs', unitBn: '১০ প্যাক', price: 60, catKey: 'electrolyte', catEn: 'Electrolyte', catBn: 'ইলেকট্রোলাইট' },
-			{ id: 'ph-4', name: 'Hexisol Hand Sanitizer', nameBn: 'হেক্সিসল হ্যান্ড স্যানিটাইজার', unit: '250 ml', unitBn: '২৫০ মি.লি.', price: 145, catKey: 'hygiene', catEn: 'Hygiene', catBn: 'হাইজিন' },
-			{ id: 'ph-5', name: 'Digital Thermometer', nameBn: 'ডিজিটাল থার্মোমিটার', unit: '1 pc', unitBn: '১ পিস', price: 280, catKey: 'devices', catEn: 'Devices', catBn: 'ডিভাইস' },
-			{ id: 'ph-6', name: 'Vitamin C + Zinc Tablets', nameBn: 'ভিটামিন সি + জিংক ট্যাবলেট', unit: '30 pcs', unitBn: '৩০টি', price: 180, catKey: 'vitamins', catEn: 'Vitamins', catBn: 'ভিটামিন' }
-		]
+		pharmacy: []
 	};
 
 	let normalizedCats = $derived<CategoryOption[]>(
