@@ -21,7 +21,7 @@ import {
 	MonitorPlay
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
-import type { Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
+import { merchantStore, type Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 
 export interface MerchantSubNavItem {
 	title: string;
@@ -47,9 +47,10 @@ export interface MerchantNavItem {
 
 export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdrawal?: number): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
+	const isPharmacy = merchantStore.merchant?.business_type === 'pharmacy';
 	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
 
-	return [
+	const items: MerchantNavItem[] = [
 		// Kitchen Operations
 		{
 			title: t('live_kds'),
@@ -245,6 +246,40 @@ export function getMerchantMainNavItems(merchantOrders?: number, merchantWithdra
 			feature: 'onboarding'
 		}
 	];
+
+	if (!isPharmacy) return items;
+
+	const hiddenForPharmacy = new Set([
+		'/merchant/dine-in',
+		'/merchant/floor-live',
+		'/merchant/floor-plan',
+		'/merchant/boxes'
+	]);
+
+	const pharmacyItems: MerchantNavItem[] = [
+		{
+			title: isBn ? 'প্রেসক্রিপশন ভল্ট' : 'Prescription Vault',
+			href: '/pharmacy/portal',
+			icon: ClipboardCheck,
+			badge: 'PHM',
+			badgeType: 'ai'
+		}
+	];
+
+	for (const item of items) {
+		if (hiddenForPharmacy.has(item.href)) continue;
+		if (item.href === '/merchant') {
+			pharmacyItems.push({ ...item, title: isBn ? 'লাইভ অর্ডার' : 'Live Orders' });
+		} else if (item.href === '/merchant/kds') {
+			pharmacyItems.push({ ...item, title: isBn ? 'অর্ডার বোর্ড' : 'Order Board', badge: 'QUEUE' });
+		} else if (item.href === '/merchant/menu') {
+			pharmacyItems.push({ ...item, title: isBn ? 'ওষুধ ও স্টক' : 'Medicines & Stock' });
+		} else {
+			pharmacyItems.push(item);
+		}
+	}
+
+	return pharmacyItems;
 }
 
 export function isMerchantSubItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {
