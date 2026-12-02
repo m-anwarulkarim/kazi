@@ -32,7 +32,7 @@
   } from 'lucide-svelte';
 
   let isBn = $derived(i18n.isBangla);
-  let orderId = $derived(page.params.id);
+  let orderId = $derived(page.params.id ?? '');
   let loaded = $state(false);
   let finalizing = $state(false);
   let locking = $state(false);

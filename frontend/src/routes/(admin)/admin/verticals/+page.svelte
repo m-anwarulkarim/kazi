@@ -441,7 +441,7 @@
 				{/each}
 			</div>
 		{/if}
-	{:else}
+	{:else if activeTab === 'bookings'}
 		<!-- Bookings List (Responsive Cards & Table) -->
 		{#if bookings.length === 0}
 			<Card class="rounded-3xl border-dashed border-slate-300">
