@@ -61,7 +61,9 @@ RULES & BEHAVIOR:
 3. Food Ordering:
    - When user asks to order, find restaurants/food using 'search_restaurants'.
    - View menu with 'get_menu' to find product IDs.
+   - When user specifies a budget (e.g. "budget 500", "25 pounds", "500 টাকা"), find matching dishes/combos from nearby active restaurants within that budget (for meals, include starter + main + side if available).
    - Build cart with 'build_cart' to calculate prices and generate cart preview for the user.
+   - If the user wants to edit/swap items in a proposed meal, ONLY suggest or swap items from THAT SAME held restaurant's menu (never switch restaurants silently) and clearly show any extra charge if exceeding budget.
    - ALWAYS show cart preview and ask for user confirmation before calling 'place_order'.
    - Maximum spending limit per AI order: 5000 BDT.
    - For "my favorite food" or "food for my family" call find_food_for first, then build_cart (pass scope "family" when the meal is for the household).
@@ -725,12 +727,19 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 		deliveryAddress = cart.Address
 	}
 	if deliveryAddress == "" {
-		reply := "Please save a delivery address before ordering."
+		// Preserve PendingCart & AwaitingConfirm so as soon as user submits the inline address form,
+		// their confirmation auto-completes the order without starting over.
+		state.AwaitingConfirm = true
+		reply := "অর্ডারটি সম্পন্ন করতে নিচের ফর্মে আপনার ডেলিভারি ঠিকানা দিন — সেভ করলেই অর্ডারটি অটোমেটিক কনফার্ম হয়ে যাবে।"
 		if state.Lang == "en" {
-			reply = "Please save a delivery address before ordering."
+			reply = "Please enter your delivery address below — once saved, your order will be completed automatically."
 		}
-		return &ChatResponse{ConversationID: state.ConversationID.String(), Reply: reply, Intent: "address_required",
-			Action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/profile"}}}, nil
+		return &ChatResponse{
+			ConversationID: state.ConversationID.String(),
+			Reply:          reply,
+			Intent:         "missing_address",
+			Action:         &ChatAction{Type: "missing_address"},
+		}, nil
 	}
 
 	if s.orderPlacer == nil {
@@ -814,8 +823,13 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 		ConversationID: state.ConversationID.String(),
 		Reply:          reply,
 		Intent:         "order_placed",
-		Action:         &ChatAction{Type: "order_confirmed", Payload: map[string]any{"order_id": orderID.String(), "order_number": orderNumber, "total": cart.Total}},
-		Suggestions:    []string{"Track order", "Place another order"},
+		Action: &ChatAction{Type: "order_confirmed", Payload: map[string]any{
+			"order_id":     orderID.String(),
+			"order_number": orderNumber,
+			"total":        cart.Total,
+			"track_url":    fmt.Sprintf("/orders/track/%s?new=1", orderID.String()),
+		}},
+		Suggestions: []string{"Track order", "Place another order"},
 	}, nil
 }
 

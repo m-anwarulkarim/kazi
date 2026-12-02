@@ -87,6 +87,37 @@
 		);
 	}
 
+	let detectingGps = $state(false);
+
+	function handleUseGpsForAddress() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+		detectingGps = true;
+		navigator.geolocation.getCurrentPosition(
+			async (pos) => {
+				const lat = pos.coords.latitude;
+				const lng = pos.coords.longitude;
+				addressLat = lat;
+				addressLng = lng;
+				try {
+					const rev = await api.get<{ display_name?: string; area?: string }>(`/logistics/reverse-geocode?lat=${lat}&lng=${lng}`);
+					if (rev.success && rev.data) {
+						addressQuery = rev.data.display_name || rev.data.area || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+					} else {
+						addressQuery = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+					}
+				} catch {
+					addressQuery = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+				} finally {
+					detectingGps = false;
+				}
+			},
+			() => {
+				detectingGps = false;
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
+
 	async function handleSaveAndOrderAddress() {
 		const trimmed = addressQuery.trim();
 		if (!trimmed || addressSaving) return;
@@ -112,11 +143,8 @@
 					lng
 				});
 			}
-			voiceAI.sendMessage(
-				voiceAI.language === 'bn'
-					? `আমার ডেলিভারি ঠিকানা: ${trimmed}। অর্ডার কনফার্ম করো।`
-					: `My delivery address is: ${trimmed}. Please confirm the order.`
-			);
+			// Send deterministic confirmation so backend immediately auto-completes the pending order
+			voiceAI.sendMessage(voiceAI.language === 'bn' ? 'হ্যাঁ, কনফার্ম করো' : 'Yes, confirm order');
 			showAddressForm = false;
 			addressSuggestions = [];
 		} finally {
@@ -438,6 +466,34 @@
 									>
 										{voiceAI.language === 'bn' ? 'সার্চ রেজাল্ট দেখুন →' : 'View search results →'}
 									</button>
+								{:else if msg.action.type === 'order_confirmed'}
+									{@const trackRoute = (msg.action.payload?.track_url as string) || (msg.action.payload?.order_id ? `/orders/track/${msg.action.payload.order_id}?new=1` : '/orders')}
+									<div class="ml-1 mt-1 p-3.5 rounded-2xl bg-gradient-to-br from-[#00EB79]/20 via-emerald-950/60 to-teal-950/60 border border-[#00EB79]/40 text-xs space-y-2.5 backdrop-blur-sm max-w-sm shadow-[0_0_24px_rgba(0,235,121,0.12)]">
+										<div class="flex items-center justify-between">
+											<span class="flex items-center gap-1.5 font-black text-[#00EB79]">
+												<Check class="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+												{voiceAI.language === 'bn' ? 'অর্ডার সফলভাবে সম্পন্ন হয়েছে!' : 'Order Placed Successfully!'}
+											</span>
+											{#if msg.action.payload?.total}
+												<span class="font-mono font-bold text-white">৳{msg.action.payload.total}</span>
+											{/if}
+										</div>
+										{#if msg.action.payload?.order_number}
+											<p class="text-[11px] text-emerald-100/80 font-mono">
+												#{msg.action.payload.order_number} · {voiceAI.language === 'bn' ? 'রেস্টুরেন্ট ও রাইডার আপডেট লাইভ দেখুন' : 'View live restaurant & rider updates'}
+											</p>
+										{/if}
+										<button
+											type="button"
+											onclick={() => {
+												goto(trackRoute);
+												voiceAI.close();
+											}}
+											class="w-full py-2 px-3 rounded-xl bg-[#00EB79] text-[#04110D] font-black text-xs hover:bg-[#00EB79]/90 transition shadow-[0_0_16px_rgba(0,235,121,0.3)] cursor-pointer flex items-center justify-center gap-1.5"
+										>
+											<span>{voiceAI.language === 'bn' ? 'অর্ডার ট্র্যাকিং ও বিস্তারিত দেখুন →' : 'View Order & Live Tracking →'}</span>
+										</button>
+									</div>
 								{:else if msg.action.type === 'cart_preview'}
 									<div class="ml-1 mt-1 p-3 rounded-2xl bg-gradient-to-br from-[#00EB79]/10 to-emerald-950/40 border border-[#00EB79]/30 text-xs space-y-2 backdrop-blur-sm max-w-sm">
 										<div class="flex items-center justify-between font-bold text-white">
@@ -445,20 +501,26 @@
 											<span class="text-[#00EB79] font-mono text-sm">৳{msg.action.payload?.total || ''}</span>
 										</div>
 										<p class="text-[11px] text-emerald-100/70">
-											{voiceAI.language === 'bn' ? 'অর্ডারটি চূড়ান্ত করতে কনফার্ম করুন অথবা মুখে "হ্যাঁ" বলুন:' : 'Confirm order or say "Yes" to place it:'}
+											{voiceAI.language === 'bn' ? 'অর্ডারটি চূড়ান্ত করতে কনফার্ম করুন অথবা ওই রেস্টুরেন্টের মেনু থেকে আইটেম বদলান:' : 'Confirm order, or swap items from this restaurant menu:'}
 										</p>
 										<div class="flex gap-2 pt-1">
 											<button
 												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'হ্যাঁ, কনফার্ম করো' : 'Yes, confirm order')}
-												class="flex-1 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer"
+												class="flex-1 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer flex items-center justify-center gap-1"
 											>
-												<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'হ্যাঁ, কনফার্ম করো' : 'Confirm Order'}
+												<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'কনফার্ম অর্ডার' : 'Confirm Order'}
+											</button>
+											<button
+												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'এই রেস্টুরেন্টের মেনু দেখাও, আমি আইটেম বদলাবো' : 'Show this restaurant menu so I can swap items')}
+												class="px-2.5 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.15] transition cursor-pointer"
+											>
+												{voiceAI.language === 'bn' ? 'এডিট' : 'Edit'}
 											</button>
 											<button
 												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'না, বাতিল' : 'Cancel')}
-												class="px-3 py-1.5 rounded-xl bg-red-500/15 text-red-300 border border-red-500/25 font-semibold text-[11px] hover:bg-red-500/25 transition cursor-pointer"
+												class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-300 border border-red-500/25 font-semibold text-[11px] hover:bg-red-500/25 transition cursor-pointer"
 											>
-												<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'বাতিল' : 'Cancel'}
+												<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
 											</button>
 										</div>
 									</div>
@@ -505,17 +567,33 @@
 											</div>
 										{:else}
 											<div class="relative space-y-2">
-												<div class="relative">
-													<input
-														type="text"
-														value={addressQuery}
-														oninput={(e) => onAddressInput(e.currentTarget.value)}
-														placeholder={voiceAI.language === 'bn' ? 'এলাকা, রোড বা বাসার নম্বর লিখুন...' : 'Type area, road, or house...'}
-														class="w-full px-3 py-2 rounded-xl bg-[#04110D]/80 border border-white/15 text-white placeholder-emerald-100/40 text-[11px] focus:outline-none focus:border-[#00EB79]/60"
-													/>
-													{#if addressSearching}
-														<Loader2 class="h-3.5 w-3.5 text-[#00EB79] animate-spin absolute right-2.5 top-2.5" aria-hidden="true" />
-													{/if}
+												<div class="flex gap-1.5">
+													<div class="relative flex-1">
+														<input
+															type="text"
+															value={addressQuery}
+															oninput={(e) => onAddressInput(e.currentTarget.value)}
+															placeholder={voiceAI.language === 'bn' ? 'এলাকা, রোড বা বাসার নম্বর লিখুন...' : 'Type area, road, or house...'}
+															class="w-full px-3 py-2 rounded-xl bg-[#04110D]/80 border border-white/15 text-white placeholder-emerald-100/40 text-[11px] focus:outline-none focus:border-[#00EB79]/60"
+														/>
+														{#if addressSearching}
+															<Loader2 class="h-3.5 w-3.5 text-[#00EB79] animate-spin absolute right-2.5 top-2.5" aria-hidden="true" />
+														{/if}
+													</div>
+													<button
+														type="button"
+														onclick={handleUseGpsForAddress}
+														disabled={detectingGps}
+														class="px-2.5 py-2 rounded-xl bg-white/[0.08] text-[#00EB79] border border-white/15 text-[11px] font-bold hover:bg-white/[0.14] transition cursor-pointer shrink-0 flex items-center gap-1"
+														title={voiceAI.language === 'bn' ? 'বর্তমান GPS লোকেশন নিন' : 'Use current GPS location'}
+													>
+														{#if detectingGps}
+															<Loader2 class="h-3.5 w-3.5 animate-spin" />
+														{:else}
+															<MapPin class="h-3.5 w-3.5" />
+														{/if}
+														<span>GPS</span>
+													</button>
 												</div>
 
 												{#if addressSuggestions.length > 0}
