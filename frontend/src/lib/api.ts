@@ -228,7 +228,7 @@ class ApiClient {
 		return this.request<T>('DELETE', endpoint, body, headers);
 	}
 
-	async upload<T>(endpoint: string, formData: FormData, headers: Record<string, string> = {}): Promise<ApiResponse<T>> {
+	async upload<T>(endpoint: string, formData: FormData, headers: Record<string, string> = {}, retry = true): Promise<ApiResponse<T>> {
 		// Pre-compress images in the browser before uploading (saves bandwidth & time)
 		await compressFormDataImage(formData);
 
@@ -238,6 +238,24 @@ class ApiClient {
 		if (token) h['Authorization'] = `Bearer ${token}`;
 
 		const res = await fetch(url, { method: 'POST', headers: h, body: formData });
+
+		if (res.status === 401 && retry && this.getRefreshToken()) {
+			if (!this.refreshing) {
+				this.refreshing = this.refreshAccessToken().finally(() => {
+					this.refreshing = null;
+				});
+			}
+			const refreshed = await this.refreshing;
+			if (refreshed) {
+				return this.upload<T>(endpoint, formData, headers, false);
+			}
+			this.clearTokens();
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(new CustomEvent('auth:expired'));
+			}
+			throw new ApiError(401, t('session_expired_please_sign_in_again'));
+		}
+
 		return this.handleResponse<T>(res);
 	}
 }

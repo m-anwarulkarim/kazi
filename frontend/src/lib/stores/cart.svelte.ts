@@ -15,6 +15,7 @@ export interface CartItem {
 	addons: CartAddon[];
 	restaurantId?: string;
 	restaurantName?: string;
+	image?: string;
 }
 
 export interface StoreBasket {
@@ -146,7 +147,7 @@ class CartStore {
 	addItem(
 		restId: string,
 		restName: string,
-		item: { id: string; name: string; price: number },
+		item: { id: string; name: string; price: number; image?: string },
 		quantity: number = 1,
 		addons: CartAddon[] = []
 	): boolean {
@@ -177,7 +178,8 @@ class CartStore {
 				quantity,
 				addons,
 				restaurantId: restId,
-				restaurantName: restName
+				restaurantName: restName,
+				...(item.image ? { image: item.image } : {})
 			});
 		}
 

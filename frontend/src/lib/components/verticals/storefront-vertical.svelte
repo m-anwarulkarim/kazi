@@ -275,7 +275,7 @@
 		const ok = cart.addItem(
 			p.storeId,
 			p.storeName,
-			{ id: p.id, name: p.name, price: p.price },
+			{ id: p.id, name: p.name, price: p.price, image: p.imageUrl },
 			1,
 			[]
 		);

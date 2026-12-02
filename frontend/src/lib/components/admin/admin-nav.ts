@@ -154,6 +154,12 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: 'hub'
 		},
 
+		{
+			title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders',
+			href: '/admin/group-orders',
+			icon: Users
+		},
+
 		// Catalog
 		{
 			title: t('admin_nav_products'),

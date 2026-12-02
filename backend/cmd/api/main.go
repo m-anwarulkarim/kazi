@@ -162,6 +162,8 @@ func main() {
 	orderService := order.NewOrderService(orderRepo, db, producer)
 	orderService.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
+	groupOrderService := order.NewGroupOrderService(db, handlers.NewNotifier(db, rdb, pushSender, zapLog))
+	groupOrderHandler := order.NewGroupOrderHandler(groupOrderService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
 	logisticsService := logistics.NewLogisticsService(logisticsRepo, db, rdb, producer)
@@ -441,6 +443,7 @@ func main() {
 		api.Route("/orders", func(r chi.Router) {
 			platformHandler.RegisterPhase3OrderRoutes(r, authMiddleware, optionalAuthMiddleware)
 			orderHandler.RegisterRoutes(r, authMiddleware, optionalAuthMiddleware)
+			groupOrderHandler.RegisterRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
 		api.Route("/logistics", func(r chi.Router) {
@@ -463,6 +466,7 @@ func main() {
 			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
 			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
 			logisticsHandler.RegisterKidsRideAdminRoutes(r, authMiddleware)
+			groupOrderHandler.RegisterAdminRoutes(r, authMiddleware)
 
 			r.Route("/rider-incentives", func(sub chi.Router) {
 				sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))

@@ -6,7 +6,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR(20);
 CREATE TABLE IF NOT EXISTS customer_sos_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+    order_id UUID,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
     location GEOGRAPHY(POINT, 4326),

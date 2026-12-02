@@ -8,6 +8,7 @@
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { cart, type CartAddon } from "$lib/stores/cart.svelte";
+  import { groupOrder } from "$lib/stores/group-order.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { pixel } from "$lib/utils/pixel";
@@ -47,6 +48,8 @@
     Thermometer,
     ShieldAlert,
     Plane,
+    Users,
+    Loader2,
   } from "lucide-svelte";
 
   let isBn = $derived(i18n.isBangla);
@@ -263,7 +266,7 @@
     const ok = cart.addItem(
       restaurant?.id || restId,
       restaurant?.business_name || "রেস্তোরাঁ",
-      { id: item.id, name: item.name, price },
+      { id: item.id, name: item.name, price, image: item.image_urls?.[0] },
       qty,
       addons,
     );
@@ -343,6 +346,25 @@
             ? "ফেভারিট আপডেট করতে সমস্যা হয়েছে"
             : "Failed to update favorites"),
       );
+    }
+  }
+
+  let creatingGroupOrder = $state(false);
+  async function startGroupOrder() {
+    if (!auth.isLoggedIn) {
+      toast.error(i18n.isBangla ? "গ্রুপ অর্ডার করতে লগইন করুন" : "Please sign in to start a group order");
+      return;
+    }
+    const merchantId = restaurant?.id || restId;
+    if (!merchantId) return;
+    creatingGroupOrder = true;
+    try {
+      const go = await groupOrder.create(merchantId, { orderType: orderMode });
+      if (go) goto(`/group-orders/${go.id}`);
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : (i18n.isBangla ? "গ্রুপ অর্ডার শুরু করা যায়নি" : "Failed to start group order"));
+    } finally {
+      creatingGroupOrder = false;
     }
   }
 
@@ -596,6 +618,19 @@
                 ? "ফেভারিট করুন"
                 : "Add to Favorites"}</span
           >
+        </button>
+        <button
+          type="button"
+          onclick={startGroupOrder}
+          disabled={creatingGroupOrder}
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500/80 to-amber-500/80 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold border border-white/20 cursor-pointer disabled:opacity-50"
+        >
+          {#if creatingGroupOrder}
+            <Loader2 class="w-4 h-4 animate-spin" />
+          {:else}
+            <Users class="w-4 h-4" />
+          {/if}
+          <span>{i18n.isBangla ? "গ্রুপ অর্ডার" : "Group Order"}</span>
         </button>
       </div>
     </div>

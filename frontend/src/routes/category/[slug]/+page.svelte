@@ -340,7 +340,7 @@
 		const added = cart.addItem(
 			dish.restaurantId,
 			dish.restaurantName,
-			{ id: dish.id, name: dish.name, price },
+			{ id: dish.id, name: dish.name, price, image: dish.imageUrl },
 			1,
 			[]
 		);

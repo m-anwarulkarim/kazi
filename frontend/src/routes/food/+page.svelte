@@ -556,6 +556,7 @@
         id: dish.id,
         name: dish.name,
         price: price,
+        image: dish.imageUrl,
       },
       1,
       [],

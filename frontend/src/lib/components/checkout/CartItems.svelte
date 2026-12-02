@@ -203,6 +203,9 @@
 					{@const itemSubtotal = (item.price + addonTotal) * item.quantity}
 					{@const err = !cart.isMultiMerchant ? itemErrors.get(item.menuItemId) : undefined}
 					<div class="flex items-start justify-between gap-3 sm:gap-4 pt-4 first:pt-0">
+						{#if item.image}
+							<img src={item.image} alt={item.name} class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 bg-slate-100 dark:bg-slate-800" loading="lazy" />
+						{/if}
 						<div class="flex-1 min-w-0">
 							<div class="font-bold text-slate-900 dark:text-white text-sm">{item.name}</div>
 							<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

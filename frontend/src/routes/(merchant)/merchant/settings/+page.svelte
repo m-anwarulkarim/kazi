@@ -31,7 +31,8 @@
 		Star,
 		Lock,
 		Info,
-		Printer
+		Printer,
+		Zap
 	} from 'lucide-svelte';
 	import { silentAutoPrint, generateTestKOT } from '$lib/utils/print';
 
@@ -389,29 +390,32 @@
 			return;
 		}
 
-		if (defaultMethod === 'bkash' && !bkash) {
-			toast.error(
-				t('bkash_is_selected_as_default_please_enter_your_bka')
-			);
-			return;
-		}
-		if (defaultMethod === 'nagad' && !nagad) {
-			toast.error(
-				t('nagad_is_selected_as_default_please_enter_your_nag')
-			);
-			return;
-		}
-		if (defaultMethod === 'rocket' && !rocket) {
-			toast.error(
-				t('rocket_is_selected_as_default_please_enter_your_ro')
-			);
-			return;
-		}
-		if (defaultMethod === 'bank' && (!bName || !bAccNum)) {
-			toast.error(
-				t('bank_name_and_account_number_are_required_for_bank')
-			);
-			return;
+		const hasAnyPayoutData = !!(bkash || nagad || rocket || bName || bBranch || bAccNum || bAccName || bRouting);
+		if (hasAnyPayoutData) {
+			if (defaultMethod === 'bkash' && !bkash) {
+				toast.error(
+					t('bkash_is_selected_as_default_please_enter_your_bka')
+				);
+				return;
+			}
+			if (defaultMethod === 'nagad' && !nagad) {
+				toast.error(
+					t('nagad_is_selected_as_default_please_enter_your_nag')
+				);
+				return;
+			}
+			if (defaultMethod === 'rocket' && !rocket) {
+				toast.error(
+					t('rocket_is_selected_as_default_please_enter_your_ro')
+				);
+				return;
+			}
+			if (defaultMethod === 'bank' && (!bName || !bAccNum)) {
+				toast.error(
+					t('bank_name_and_account_number_are_required_for_bank')
+				);
+				return;
+			}
 		}
 
 		try {
@@ -696,9 +700,10 @@
 						</div>
 					</button>
 				</div>
-				<p class="text-[11px] text-slate-400 dark:text-slate-500">
-					{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}
-				</p>
+				<div class="text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
+					<p>{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}</p>
+					<p class="font-medium">{tr('Max 5 MB · JPG, PNG, WebP, GIF · Logo: 200×200px recommended · Banner: 1200×400px recommended', 'সর্বোচ্চ ৫ MB · JPG, PNG, WebP, GIF · লোগো: ২০০×২০০px প্রস্তাবিত · ব্যানার: ১২০০×৪০০px প্রস্তাবিত')}</p>
+				</div>
 				{#if restaurant.logo_url || restaurant.banner_url}
 					<div class="flex flex-wrap gap-2">
 						{#if restaurant.logo_url}
@@ -891,9 +896,18 @@
 
 				<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
 					<div class="flex items-center justify-between gap-4">
-						<div>
-							<div id="auto-accept-label" class="text-xs font-bold text-slate-900 dark:text-white">
-								{t('autoaccept_orders')}
+						<div class="space-y-0.5">
+							<div class="flex items-center gap-2">
+								<Zap class="w-4 h-4 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+								<div id="auto-accept-label" class="text-xs font-bold text-slate-900 dark:text-white">
+									{t('autoaccept_orders')}
+								</div>
+								{#if autoAccept}
+									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+										<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+										{t('pm_active')}
+									</span>
+								{/if}
 							</div>
 							<div id="auto-accept-help" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
 								{t('new_orders_are_confirmed_instantly_onlinepayment_o')}

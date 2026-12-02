@@ -1,0 +1,422 @@
+package order
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+)
+
+type GroupOrderHandler struct {
+	service GroupOrderService
+}
+
+func NewGroupOrderHandler(service GroupOrderService) *GroupOrderHandler {
+	return &GroupOrderHandler{service: service}
+}
+
+func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
+	r.Route("/group-orders", func(gr chi.Router) {
+		gr.Get("/join/{shareCode}", h.GetByShareCode)
+
+		gr.Group(func(optAuth chi.Router) {
+			optAuth.Use(optionalAuthMiddleware)
+			optAuth.Post("/join/{shareCode}", h.JoinGroupOrder)
+		})
+
+		gr.Group(func(protected chi.Router) {
+			protected.Use(authMiddleware)
+
+			protected.Post("/", h.CreateGroupOrder)
+			protected.Get("/", h.GetUserGroupOrders)
+			protected.Get("/{id}", h.GetGroupOrder)
+			protected.Post("/{id}/lock", h.LockGroupOrder)
+			protected.Post("/{id}/finalize", h.FinalizeGroupOrder)
+			protected.Post("/{id}/cancel", h.CancelGroupOrder)
+			protected.Post("/{id}/change-master", h.ChangeMaster)
+			protected.Delete("/{id}/members/{memberId}", h.RemoveMember)
+
+			protected.Post("/members/{memberId}/items", h.AddItem)
+			protected.Patch("/items/{itemId}", h.UpdateItem)
+			protected.Delete("/members/{memberId}/items/{itemId}", h.RemoveItem)
+			protected.Post("/members/{memberId}/ready", h.MemberReady)
+		})
+	})
+}
+
+func (h *GroupOrderHandler) CreateGroupOrder(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	var req CreateGroupOrderRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	go_, err := h.service.CreateGroupOrder(r.Context(), userID, &req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "Group order created", go_)
+}
+
+func (h *GroupOrderHandler) GetGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	go_, err := h.service.GetGroupOrder(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order retrieved", go_)
+}
+
+func (h *GroupOrderHandler) GetByShareCode(w http.ResponseWriter, r *http.Request) {
+	code := chi.URLParam(r, "shareCode")
+	if code == "" {
+		response.Error(w, http.StatusBadRequest, "share code required")
+		return
+	}
+
+	go_, err := h.service.GetGroupOrderByCode(r.Context(), code)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order retrieved", go_)
+}
+
+func (h *GroupOrderHandler) JoinGroupOrder(w http.ResponseWriter, r *http.Request) {
+	code := chi.URLParam(r, "shareCode")
+	if code == "" {
+		response.Error(w, http.StatusBadRequest, "share code required")
+		return
+	}
+
+	var req JoinGroupOrderRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	if userID != uuid.Nil {
+		req.UserID = &userID
+	}
+
+	member, err := h.service.JoinGroupOrder(r.Context(), code, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Joined group order", member)
+}
+
+func (h *GroupOrderHandler) AddItem(w http.ResponseWriter, r *http.Request) {
+	memberID, err := uuid.Parse(chi.URLParam(r, "memberId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid member ID")
+		return
+	}
+
+	var req AddGroupItemRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	item, err := h.service.AddItem(r.Context(), memberID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "Item added", item)
+}
+
+func (h *GroupOrderHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid item ID")
+		return
+	}
+
+	var req UpdateGroupItemRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	item, err := h.service.UpdateItem(r.Context(), itemID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Item updated", item)
+}
+
+func (h *GroupOrderHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid item ID")
+		return
+	}
+	memberID, err := uuid.Parse(chi.URLParam(r, "memberId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid member ID")
+		return
+	}
+
+	if err := h.service.RemoveItem(r.Context(), itemID, memberID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Item removed", nil)
+}
+
+func (h *GroupOrderHandler) MemberReady(w http.ResponseWriter, r *http.Request) {
+	memberID, err := uuid.Parse(chi.URLParam(r, "memberId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid member ID")
+		return
+	}
+
+	member, err := h.service.MemberReady(r.Context(), memberID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Member marked as ready", member)
+}
+
+func (h *GroupOrderHandler) LockGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	go_, err := h.service.LockGroupOrder(r.Context(), id, userID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order locked", go_)
+}
+
+func (h *GroupOrderHandler) FinalizeGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	var req FinalizeGroupOrderRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	go_, err := h.service.FinalizeGroupOrder(r.Context(), id, userID, &req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order finalized", go_)
+}
+
+func (h *GroupOrderHandler) CancelGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	if err := h.service.CancelGroupOrder(r.Context(), id, userID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order cancelled", nil)
+}
+
+func (h *GroupOrderHandler) ChangeMaster(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	var body struct {
+		NewMasterID uuid.UUID `json:"new_master_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	go_, err := h.service.ChangeMaster(r.Context(), id, userID, body.NewMasterID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Master changed", go_)
+}
+
+func (h *GroupOrderHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	memberID, err := uuid.Parse(chi.URLParam(r, "memberId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid member ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	if err := h.service.RemoveMember(r.Context(), id, userID, memberID); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Member removed", nil)
+}
+
+func (h *GroupOrderHandler) GetUserGroupOrders(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	status := r.URL.Query().Get("status")
+	var statusPtr *string
+	if status != "" {
+		statusPtr = &status
+	}
+
+	limit := 20
+	offset := 0
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if v, err := strconv.Atoi(l); err == nil {
+			limit = v
+		}
+	}
+	if o := r.URL.Query().Get("offset"); o != "" {
+		if v, err := strconv.Atoi(o); err == nil {
+			offset = v
+		}
+	}
+
+	orders, err := h.service.GetUserGroupOrders(r.Context(), userID, statusPtr, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group orders retrieved", orders)
+}
+
+func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	r.Route("/group-orders", func(sub chi.Router) {
+		sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+		sub.Get("/", h.AdminListGroupOrders)
+		sub.Get("/{id}", h.AdminGetGroupOrder)
+		sub.Post("/{id}/cancel", h.AdminCancelGroupOrder)
+	})
+}
+
+func (h *GroupOrderHandler) AdminListGroupOrders(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	search := r.URL.Query().Get("search")
+	var statusPtr *string
+	if status != "" {
+		statusPtr = &status
+	}
+
+	limit := 20
+	offset := 0
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if v, err := strconv.Atoi(l); err == nil {
+			limit = v
+		}
+	}
+	if p := r.URL.Query().Get("page"); p != "" {
+		if v, err := strconv.Atoi(p); err == nil && v > 1 {
+			offset = (v - 1) * limit
+		}
+	}
+
+	orders, total, err := h.service.AdminListGroupOrders(r.Context(), statusPtr, search, limit, offset)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group orders retrieved", map[string]interface{}{
+		"orders": orders,
+		"total":  total,
+		"limit":  limit,
+		"offset": offset,
+	})
+}
+
+func (h *GroupOrderHandler) AdminGetGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	order, err := h.service.GetGroupOrder(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order retrieved", order)
+}
+
+func (h *GroupOrderHandler) AdminCancelGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	if err := h.service.AdminCancelGroupOrder(r.Context(), id); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order cancelled", nil)
+}
