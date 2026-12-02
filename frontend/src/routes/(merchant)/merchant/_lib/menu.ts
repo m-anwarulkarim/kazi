@@ -69,6 +69,7 @@ export interface MenuCategory {
 
 export interface ProductVariantOptionState {
 	name: string;
+	image_url?: string;
 	price_modifier: number | '';
 	is_default?: boolean;
 }
@@ -82,6 +83,7 @@ export interface ProductVariantGroupState {
 
 export interface ProductAddonState {
 	name: string;
+	image_url?: string;
 	price: number | '';
 }
 
@@ -231,6 +233,7 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 					.filter((o) => o.name.trim().length > 0)
 					.map((o) => ({
 						name: o.name.trim(),
+						image_url: o.image_url?.trim() || '',
 						price_modifier: Number(o.price_modifier) || 0,
 						is_default: !!o.is_default
 					}))
@@ -242,6 +245,7 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 			.filter((a) => a.name.trim().length > 0)
 			.map((a) => ({
 				name: a.name.trim(),
+				image_url: a.image_url?.trim() || '',
 				price: Number(a.price) || 0
 			}));
 	}

@@ -783,6 +783,9 @@ func (s *restaurantService) syncProductCustomizations(ctx context.Context, produ
 				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
 					pvo.NameBn = &bn
 				}
+				if img := strings.TrimSpace(opt.ImageURL); img != "" {
+					pvo.ImageURL = &img
+				}
 				if err := tx.Create(&pvo).Error; err != nil {
 					return err
 				}
@@ -804,6 +807,9 @@ func (s *restaurantService) syncProductCustomizations(ctx context.Context, produ
 			}
 			if bn := strings.TrimSpace(a.NameBn); bn != "" {
 				pa.NameBn = &bn
+			}
+			if img := strings.TrimSpace(a.ImageURL); img != "" {
+				pa.ImageURL = &img
 			}
 			if err := tx.Create(&pa).Error; err != nil {
 				return err

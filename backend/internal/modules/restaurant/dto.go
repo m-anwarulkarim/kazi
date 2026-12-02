@@ -48,6 +48,7 @@ type CreateCategoryRequest struct {
 type ProductVariantOptionInput struct {
 	Name          string  `json:"name"`
 	NameBn        string  `json:"name_bn,omitempty"`
+	ImageURL      string  `json:"image_url,omitempty"`
 	PriceModifier float64 `json:"price_modifier"`
 	IsDefault     bool    `json:"is_default,omitempty"`
 }
@@ -62,9 +63,10 @@ type ProductVariantInput struct {
 }
 
 type ProductAddonInput struct {
-	Name   string  `json:"name"`
-	NameBn string  `json:"name_bn,omitempty"`
-	Price  float64 `json:"price"`
+	Name     string  `json:"name"`
+	NameBn   string  `json:"name_bn,omitempty"`
+	ImageURL string  `json:"image_url,omitempty"`
+	Price    float64 `json:"price"`
 }
 
 type CreateProductRequest struct {

@@ -33,6 +33,27 @@
 		}))
 	);
 
+	async function uploadCustomThumb(event: Event, onUrl: (url: string) => void) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const res = await api.upload<{ url: string }>('/upload?folder=menu', fd);
+			if (res.success && res.data?.url) {
+				onUrl(res.data.url);
+				toast.success(i18n.isBangla ? 'ছবি যোগ হয়েছে' : 'Thumbnail uploaded');
+			} else {
+				toast.error(res.error || 'Upload failed');
+			}
+		} catch {
+			toast.error(i18n.isBangla ? 'আপলোড ব্যর্থ' : 'Upload failed');
+		} finally {
+			input.value = '';
+		}
+	}
+
 	function addVariantGroup() {
 		form.variants = [
 			...(form.variants || []),
@@ -357,18 +378,31 @@
 							</div>
 							<div class="space-y-1.5 pl-2 border-l-2 border-indigo-200">
 								{#each vg.options as opt, oIdx (oIdx)}
-									<div class="flex items-center gap-2">
+									<div class="flex flex-wrap items-center gap-2">
+										<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={i18n.isBangla ? 'ছবি আপলোড করুন' : 'Upload image'}>
+											<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (opt.image_url = url))} />
+											{#if opt.image_url}
+												<img src={opt.image_url} alt={opt.name || 'Option'} class="w-full h-full object-cover" />
+											{:else}
+												<Upload class="w-3.5 h-3.5 text-slate-400" />
+											{/if}
+										</label>
 										<input
 											bind:value={opt.name}
 											placeholder={i18n.isBangla ? 'অপশন (যেমন: Large 15")' : 'Option (e.g. Large 15")'}
-											class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+											class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+										/>
+										<input
+											bind:value={opt.image_url}
+											placeholder={i18n.isBangla ? 'ছবির URL (ঐচ্ছিক)' : 'Image URL (optional)'}
+											class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
 										/>
 										<input
 											type="number"
 											step="0.01"
 											bind:value={opt.price_modifier}
 											placeholder="+0.00"
-											class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+											class="w-20 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
 										/>
 										{#if vg.options.length > 1}
 											<button
@@ -398,11 +432,24 @@
 				<div class="space-y-2 pt-2 border-t border-slate-100">
 					<span class="text-xs font-bold text-slate-700 block">{i18n.isBangla ? 'অ্যাড-অন / এক্সট্রা আইটেম' : 'Add-ons / Extra Items'}</span>
 					{#each form.addons ?? [] as ad, aIdx (aIdx)}
-						<div class="flex items-center gap-2">
+						<div class="flex flex-wrap items-center gap-2">
+							<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={i18n.isBangla ? 'ছবি আপলোড করুন' : 'Upload image'}>
+								<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (ad.image_url = url))} />
+								{#if ad.image_url}
+									<img src={ad.image_url} alt={ad.name || 'Add-on'} class="w-full h-full object-cover" />
+								{:else}
+									<Upload class="w-3.5 h-3.5 text-slate-400" />
+								{/if}
+							</label>
 							<input
 								bind:value={ad.name}
 								placeholder={i18n.isBangla ? 'অ্যাড-অন নাম (যেমন: Extra Cheese)' : 'Add-on name (e.g. Extra Cheese)'}
-								class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+								class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+							/>
+							<input
+								bind:value={ad.image_url}
+								placeholder={i18n.isBangla ? 'ছবির URL (ঐচ্ছিক)' : 'Image URL (optional)'}
+								class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
 							/>
 							<input
 								type="number"
@@ -410,7 +457,7 @@
 								min="0"
 								bind:value={ad.price}
 								placeholder="+1.50"
-								class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+								class="w-20 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
 							/>
 							<button
 								type="button"

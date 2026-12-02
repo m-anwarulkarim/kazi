@@ -183,6 +183,7 @@ type ProductVariantOption struct {
 	VariantID     uuid.UUID `gorm:"type:uuid;not null;index" json:"variant_id"`
 	Name          string    `gorm:"size:100;not null" json:"name"`
 	NameBn        *string   `gorm:"size:100" json:"name_bn,omitempty"`
+	ImageURL      *string   `gorm:"type:text" json:"image_url,omitempty"`
 	PriceModifier int64     `gorm:"default:0" json:"price_modifier"`
 	IsDefault     bool      `gorm:"default:false" json:"is_default"`
 	IsAvailable   bool      `gorm:"default:true" json:"is_available"`
@@ -196,6 +197,7 @@ type ProductAddon struct {
 	ProductID   uuid.UUID `gorm:"type:uuid;not null;index" json:"product_id"`
 	Name        string    `gorm:"size:100;not null" json:"name"`
 	NameBn      *string   `gorm:"size:100" json:"name_bn,omitempty"`
+	ImageURL    *string   `gorm:"type:text" json:"image_url,omitempty"`
 	Price       int64     `gorm:"not null" json:"price"`
 	IsAvailable bool      `gorm:"default:true" json:"is_available"`
 	SortOrder   int       `gorm:"default:0" json:"sort_order"`
