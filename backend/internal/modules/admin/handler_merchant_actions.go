@@ -1,0 +1,292 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"golang.org/x/crypto/bcrypt"
+)
+
+type adminResetPasswordRequest struct {
+	NewPassword string `json:"new_password"`
+}
+
+type adminUpdateMerchantLocationRequest struct {
+	Latitude    float64 `json:"latitude"`
+	Longitude   float64 `json:"longitude"`
+	Address     string  `json:"address"`
+	CountryCode string  `json:"country_code"`
+	Country     string  `json:"country"`
+}
+
+func (h *AdminHandler) resolveMerchantByIDOrAppID(ctx context.Context, targetID uuid.UUID) (uuid.UUID, uuid.UUID, error) {
+	var row struct {
+		ID     uuid.UUID `gorm:"column:id"`
+		UserID uuid.UUID `gorm:"column:user_id"`
+	}
+	if err := h.db().WithContext(ctx).Raw(
+		`SELECT id, user_id FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+		targetID,
+	).Scan(&row).Error; err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if row.ID != uuid.Nil {
+		return row.ID, row.UserID, nil
+	}
+	if err := h.db().WithContext(ctx).Raw(
+		`SELECT m.id, m.user_id
+		 FROM merchant_onboarding_applications a
+		 JOIN merchants m ON m.user_id = a.user_id AND m.deleted_at IS NULL
+		 WHERE a.id = ?
+		 LIMIT 1`,
+		targetID,
+	).Scan(&row).Error; err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return row.ID, row.UserID, nil
+}
+
+// ResetMerchantPassword resets the password for the user account owning the given merchant.
+func (h *AdminHandler) ResetMerchantPassword(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+
+	var req adminResetPasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if len(req.NewPassword) < 6 {
+		response.Error(w, http.StatusBadRequest, "new_password must be at least 6 characters")
+		return
+	}
+
+	resolvedMerchantID, resolvedUserID, err := h.resolveMerchantByIDOrAppID(r.Context(), merchantID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up merchant")
+		return
+	}
+	if resolvedMerchantID == uuid.Nil || resolvedUserID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Merchant not found")
+		return
+	}
+	merchantID = resolvedMerchantID
+	var row = struct {
+		UserID uuid.UUID
+	}{UserID: resolvedUserID}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to hash password")
+		return
+	}
+
+	res := h.db().WithContext(r.Context()).Exec(
+		`UPDATE users SET password_hash = ?, updated_at = now() WHERE id = ? AND deleted_at IS NULL`,
+		string(hashed), row.UserID,
+	)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update password")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Merchant user not found")
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.merchant.reset_password", "merchant", &merchantID, map[string]any{
+			"user_id": row.UserID.String(),
+		})
+	}
+
+	response.Success(w, http.StatusOK, "Merchant password reset successfully", map[string]any{
+		"merchant_id": merchantID,
+		"user_id":     row.UserID,
+	})
+}
+
+// ResetUserPassword resets the password for any user account by user ID.
+func (h *AdminHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request) {
+	userID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid user ID")
+		return
+	}
+
+	var req adminResetPasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if len(req.NewPassword) < 6 {
+		response.Error(w, http.StatusBadRequest, "new_password must be at least 6 characters")
+		return
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to hash password")
+		return
+	}
+
+	res := h.db().WithContext(r.Context()).Exec(
+		`UPDATE users SET password_hash = ?, updated_at = now() WHERE id = ? AND deleted_at IS NULL`,
+		string(hashed), userID,
+	)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update password")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "User not found")
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.user.reset_password", "user", &userID, nil)
+	}
+
+	response.Success(w, http.StatusOK, "User password reset successfully", map[string]any{
+		"user_id": userID,
+	})
+}
+
+// UpdateMerchantLocation updates a merchant's coordinates, address, and optional country/currency.
+func (h *AdminHandler) UpdateMerchantLocation(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+
+	var req adminUpdateMerchantLocationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	if math.IsNaN(req.Latitude) || math.IsNaN(req.Longitude) ||
+		req.Latitude < -90 || req.Latitude > 90 ||
+		req.Longitude < -180 || req.Longitude > 180 {
+		response.Error(w, http.StatusBadRequest, "Valid latitude (-90..90) and longitude (-180..180) are required")
+		return
+	}
+
+	resolvedMerchantID, _, err := h.resolveMerchantByIDOrAppID(r.Context(), merchantID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up merchant")
+		return
+	}
+	if resolvedMerchantID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Merchant not found")
+		return
+	}
+	merchantID = resolvedMerchantID
+
+	setClauses := []string{
+		`location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography`,
+		`config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb`,
+		`updated_at = now()`,
+	}
+	args := []any{req.Longitude, req.Latitude}
+
+	trimmedAddress := strings.TrimSpace(req.Address)
+	if trimmedAddress != "" {
+		setClauses = append(setClauses, `full_address = ?`)
+		args = append(args, trimmedAddress)
+	}
+
+	rawCC := req.CountryCode
+	if strings.TrimSpace(rawCC) == "" {
+		rawCC = req.Country
+	}
+	cc := strings.ToUpper(strings.TrimSpace(rawCC))
+	var resolvedCurrency string
+	var resolvedCountryID *uuid.UUID
+	if cc != "" {
+		switch cc {
+		case "GB":
+			resolvedCurrency = "GBP"
+		case "US":
+			resolvedCurrency = "USD"
+		case "BD":
+			resolvedCurrency = "BDT"
+		}
+
+		var countryRow struct {
+			ID       uuid.UUID `gorm:"column:id"`
+			Currency string    `gorm:"column:currency"`
+		}
+		if err := h.db().WithContext(r.Context()).Raw(
+			`SELECT id, currency FROM countries WHERE UPPER(code) = ? LIMIT 1`,
+			cc,
+		).Scan(&countryRow).Error; err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to look up country")
+			return
+		}
+		if countryRow.ID == uuid.Nil {
+			response.Error(w, http.StatusBadRequest, "Unsupported country_code")
+			return
+		}
+		resolvedCountryID = &countryRow.ID
+		if resolvedCurrency == "" {
+			resolvedCurrency = countryRow.Currency
+		}
+		setClauses = append(setClauses, `country_id = ?`)
+		args = append(args, countryRow.ID)
+	}
+
+	args = append(args, merchantID)
+	query := `UPDATE merchants SET ` + strings.Join(setClauses, ", ") + ` WHERE id = ? AND deleted_at IS NULL`
+	if err := h.db().WithContext(r.Context()).Exec(query, args...).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update merchant location")
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	if actorID != uuid.Nil {
+		auditMeta := map[string]any{
+			"latitude":  req.Latitude,
+			"longitude": req.Longitude,
+		}
+		if trimmedAddress != "" {
+			auditMeta["address"] = trimmedAddress
+		}
+		if cc != "" {
+			auditMeta["country_code"] = cc
+			auditMeta["currency"] = resolvedCurrency
+		}
+		_ = writeAudit(h.db(), actorID, "admin.merchant.update_location", "merchant", &merchantID, auditMeta)
+	}
+
+	resp := map[string]any{
+		"merchant_id": merchantID,
+		"latitude":    req.Latitude,
+		"longitude":   req.Longitude,
+	}
+	if trimmedAddress != "" {
+		resp["address"] = trimmedAddress
+	}
+	if cc != "" {
+		resp["country_code"] = cc
+		resp["currency"] = resolvedCurrency
+		if resolvedCountryID != nil {
+			resp["country_id"] = *resolvedCountryID
+		}
+	}
+
+	response.Success(w, http.StatusOK, "Merchant location updated successfully", resp)
+}

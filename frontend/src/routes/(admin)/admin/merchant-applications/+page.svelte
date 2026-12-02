@@ -31,11 +31,15 @@
 		Landmark,
 		Pencil,
 		History,
-		Save
+		Save,
+		KeyRound,
+		MapPin,
+		EyeOff
 	} from 'lucide-svelte';
 
 	interface MerchantApp {
 		id: string;
+		merchant_id?: string;
 		user_id: string;
 		applicant_name?: string;
 		applicant_phone?: string;
@@ -44,6 +48,9 @@
 		business_type: string;
 		store_phone?: string;
 		full_address?: string;
+		latitude?: number;
+		longitude?: number;
+		country?: string;
 		trade_license?: string;
 		tin_number?: string;
 		nid_number?: string;
@@ -171,6 +178,185 @@
 		message: string;
 		forceReason: string;
 	}>({ open: false, app: null, missing: [], message: '', forceReason: '' });
+
+	// ── Reset Password Modal ──
+	let resetPasswordModal = $state<{
+		open: boolean;
+		app: MerchantApp | null;
+		newPassword: string;
+		showPassword: boolean;
+		submitting: boolean;
+	}>({ open: false, app: null, newPassword: '', showPassword: false, submitting: false });
+
+	function openResetPasswordModal(app: MerchantApp) {
+		resetPasswordModal = {
+			open: true,
+			app,
+			newPassword: '',
+			showPassword: false,
+			submitting: false
+		};
+	}
+
+	async function submitResetPassword() {
+		const app = resetPasswordModal.app;
+		if (!app || resetPasswordModal.submitting) return;
+		const pwd = resetPasswordModal.newPassword.trim();
+		if (pwd.length < 6) {
+			toast.error(
+				i18n.isBangla
+					? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'
+					: 'Password must be at least 6 characters'
+			);
+			return;
+		}
+		resetPasswordModal.submitting = true;
+		try {
+			const targetId = app.merchant_id || app.id;
+			const res = await api.post(`/admin/merchants/${targetId}/reset-password`, {
+				new_password: pwd
+			});
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? `"${app.business_name}"-এর পাসওয়ার্ড রিসেট হয়েছে`
+						: `Password reset for "${app.business_name}"`
+				);
+				resetPasswordModal.open = false;
+			} else {
+				toast.error(
+					res.message ||
+						res.error ||
+						(i18n.isBangla ? 'পাসওয়ার্ড রিসেট করা যায়নি' : 'Failed to reset password')
+				);
+			}
+		} catch (err: unknown) {
+			toast.error(err instanceof ApiError ? err.message : t('could_not_connect_to_server'));
+		} finally {
+			resetPasswordModal.submitting = false;
+		}
+	}
+
+	// ── Set Store Location Modal ──
+	const LOCATION_PRESETS = [
+		{
+			key: 'london',
+			labelEn: 'London, UK',
+			labelBn: 'লন্ডন, যুক্তরাজ্য',
+			lat: 51.5074,
+			lng: -0.1278,
+			country: 'GB',
+			address: 'London, United Kingdom'
+		},
+		{
+			key: 'dhaka',
+			labelEn: 'Dhaka, BD',
+			labelBn: 'ঢাকা, বাংলাদেশ',
+			lat: 23.8103,
+			lng: 90.4125,
+			country: 'BD',
+			address: 'Dhaka, Bangladesh'
+		},
+		{
+			key: 'domar',
+			labelEn: 'Domar, BD',
+			labelBn: 'ডোমার, বাংলাদেশ',
+			lat: 26.1227,
+			lng: 88.7575,
+			country: 'BD',
+			address: 'Domar, Nilphamari, Bangladesh'
+		},
+		{
+			key: 'newyork',
+			labelEn: 'New York, US',
+			labelBn: 'নিউ ইয়র্ক, যুক্তরাষ্ট্র',
+			lat: 40.7128,
+			lng: -74.006,
+			country: 'US',
+			address: 'New York, NY, USA'
+		}
+	] as const;
+
+	let locationModal = $state<{
+		open: boolean;
+		app: MerchantApp | null;
+		latitude: string;
+		longitude: string;
+		country: string;
+		address: string;
+		submitting: boolean;
+	}>({
+		open: false,
+		app: null,
+		latitude: '',
+		longitude: '',
+		country: 'BD',
+		address: '',
+		submitting: false
+	});
+
+	function openLocationModal(app: MerchantApp) {
+		locationModal = {
+			open: true,
+			app,
+			latitude: app.latitude !== undefined ? String(app.latitude) : '23.8103',
+			longitude: app.longitude !== undefined ? String(app.longitude) : '90.4125',
+			country: app.country || 'BD',
+			address: app.full_address || '',
+			submitting: false
+		};
+	}
+
+	function applyLocationPreset(preset: (typeof LOCATION_PRESETS)[number]) {
+		locationModal.latitude = String(preset.lat);
+		locationModal.longitude = String(preset.lng);
+		locationModal.country = preset.country;
+		locationModal.address = preset.address;
+	}
+
+	async function submitLocationUpdate() {
+		const app = locationModal.app;
+		if (!app || locationModal.submitting) return;
+		const lat = Number(locationModal.latitude);
+		const lng = Number(locationModal.longitude);
+		if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+			toast.error(
+				i18n.isBangla
+					? 'সঠিক অক্ষাংশ (Latitude) ও দ্রাঘিমাংশ (Longitude) দিন'
+					: 'Please enter valid latitude (-90 to 90) and longitude (-180 to 180)'
+			);
+			return;
+		}
+		locationModal.submitting = true;
+		try {
+			const merchantId = app.merchant_id || app.id;
+			const res = await api.put(`/admin/merchants/${merchantId}/location`, {
+				latitude: lat,
+				longitude: lng,
+				country: locationModal.country,
+				address: locationModal.address.trim()
+			});
+			if (res.success) {
+				toast.success(
+					i18n.isBangla
+						? `"${app.business_name}"-এর লোকেশন আপডেট হয়েছে`
+						: `Store location updated for "${app.business_name}"`
+				);
+				locationModal.open = false;
+				await loadApps();
+			} else {
+				toast.error(
+					res.message ||
+						res.error ||
+						(i18n.isBangla ? 'লোকেশন আপডেট করা যায়নি' : 'Failed to update location')
+				);
+			}
+		} catch (err: unknown) {
+			toast.error(err instanceof ApiError ? err.message : t('could_not_connect_to_server'));
+		} finally {
+			locationModal.submitting = false;
+		}
+	}
 
 	function formatDocName(name: string): string {
 		const map: Record<string, { en: string; bn: string }> = {
@@ -565,6 +751,26 @@
 										>
 											<Eye class="h-4 w-4" aria-hidden="true" />
 										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											onclick={() => openLocationModal(app)}
+											title={i18n.isBangla ? 'লোকেশন সেট করুন' : 'Set Location'}
+											aria-label={(i18n.isBangla ? 'লোকেশন সেট করুন: ' : 'Set Location: ') + app.business_name}
+											class="h-8 w-8 p-0 rounded-lg text-sky-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+										>
+											<MapPin class="h-4 w-4" aria-hidden="true" />
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											onclick={() => openResetPasswordModal(app)}
+											title={i18n.isBangla ? 'পাসওয়ার্ড রিসেট' : 'Reset Password'}
+											aria-label={(i18n.isBangla ? 'পাসওয়ার্ড রিসেট: ' : 'Reset Password: ') + app.business_name}
+											class="h-8 w-8 p-0 rounded-lg text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+										>
+											<KeyRound class="h-4 w-4" aria-hidden="true" />
+										</Button>
 										<ArchiveAction
 											entityType="merchant_application"
 											id={app.id}
@@ -621,7 +827,25 @@
 						</div>
 					</div>
 				</div>
-				<div class="flex items-center gap-1.5 shrink-0">
+				<div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => openLocationModal(app)}
+						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer"
+					>
+						<MapPin class="w-3.5 h-3.5" />
+						<span>{i18n.isBangla ? 'লোকেশন' : 'Set Location'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => openResetPasswordModal(app)}
+						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
+					>
+						<KeyRound class="w-3.5 h-3.5" />
+						<span>{i18n.isBangla ? 'পাসওয়ার্ড রিসেট' : 'Reset Password'}</span>
+					</Button>
 					<Button
 						variant="outline"
 						size="sm"
@@ -1185,6 +1409,279 @@
 					{t('close')}
 				</Button>
 			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- ══════════════════════════════════════════
+     RESET PASSWORD MODAL
+══════════════════════════════════════════ -->
+{#if resetPasswordModal.open && resetPasswordModal.app}
+	{@const rApp = resetPasswordModal.app}
+	<div
+		class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-label={i18n.isBangla ? 'মার্চেন্ট পাসওয়ার্ড রিসেট' : 'Reset Merchant Password'}
+	>
+		<div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+			<div class="flex items-start justify-between gap-3">
+				<div class="flex items-start gap-3">
+					<div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+						<KeyRound class="w-5 h-5" />
+					</div>
+					<div>
+						<h3 class="text-sm font-bold text-slate-900">
+							{i18n.isBangla ? 'মার্চেন্ট পাসওয়ার্ড রিসেট করুন' : 'Reset Merchant Password'}
+						</h3>
+						<p class="text-xs text-slate-500 mt-0.5">
+							{rApp.business_name}
+							{#if rApp.applicant_phone}
+								<span class="font-mono"> · {rApp.applicant_phone}</span>
+							{/if}
+						</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={() => (resetPasswordModal.open = false)}
+					class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+					aria-label="Close"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					void submitResetPassword();
+				}}
+				class="space-y-4"
+			>
+				<div class="space-y-1.5">
+					<label for="reset-merchant-password" class="block text-xs font-bold text-slate-700">
+						{i18n.isBangla ? 'নতুন পাসওয়ার্ড' : 'New Password'}
+					</label>
+					<div class="relative">
+						<Input
+							id="reset-merchant-password"
+							type={resetPasswordModal.showPassword ? 'text' : 'password'}
+							bind:value={resetPasswordModal.newPassword}
+							placeholder={i18n.isBangla ? 'কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড লিখুন' : 'Enter new password (min 6 chars)'}
+							class="h-9 pr-9 text-xs rounded-xl border-slate-200"
+							autocomplete="new-password"
+						/>
+						<button
+							type="button"
+							onclick={() => (resetPasswordModal.showPassword = !resetPasswordModal.showPassword)}
+							class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+							aria-label={resetPasswordModal.showPassword ? 'Hide password' : 'Show password'}
+						>
+							{#if resetPasswordModal.showPassword}
+								<EyeOff class="w-4 h-4" />
+							{:else}
+								<Eye class="w-4 h-4" />
+							{/if}
+						</button>
+					</div>
+					<p class="text-[11px] text-slate-400">
+						{i18n.isBangla
+							? 'মার্চেন্ট এই নতুন পাসওয়ার্ড দিয়ে সাথে সাথে লগইন করতে পারবেন।'
+							: 'The merchant will be able to sign in immediately with this new password.'}
+					</p>
+				</div>
+
+				<div class="flex items-center gap-2 pt-1">
+					<Button
+						type="submit"
+						size="sm"
+						disabled={resetPasswordModal.submitting || resetPasswordModal.newPassword.trim().length < 6}
+						class="flex-1 h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+					>
+						{#if resetPasswordModal.submitting}
+							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+						{:else}
+							<KeyRound class="w-3.5 h-3.5" />
+						{/if}
+						<span>
+							{resetPasswordModal.submitting
+								? (i18n.isBangla ? 'রিসেট হচ্ছে...' : 'Resetting...')
+								: (i18n.isBangla ? 'পাসওয়ার্ড রিসেট করুন' : 'Reset Password')}
+						</span>
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={resetPasswordModal.submitting}
+						onclick={() => (resetPasswordModal.open = false)}
+						class="flex-1 h-9 rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
+					>
+						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					</Button>
+				</div>
+			</form>
+		</div>
+	</div>
+{/if}
+
+<!-- ══════════════════════════════════════════
+     SET STORE LOCATION MODAL
+══════════════════════════════════════════ -->
+{#if locationModal.open && locationModal.app}
+	{@const lApp = locationModal.app}
+	<div
+		class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-label={i18n.isBangla ? 'স্টোর লোকেশন সেট করুন' : 'Set Store Location'}
+	>
+		<div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+			<div class="flex items-start justify-between gap-3">
+				<div class="flex items-start gap-3">
+					<div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+						<MapPin class="w-5 h-5" />
+					</div>
+					<div>
+						<h3 class="text-sm font-bold text-slate-900">
+							{i18n.isBangla ? 'স্টোর লোকেশন আপডেট করুন' : 'Set Store Location'}
+						</h3>
+						<p class="text-xs text-slate-500 mt-0.5">{lApp.business_name}</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={() => (locationModal.open = false)}
+					class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+					aria-label="Close"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<!-- Quick City Presets -->
+			<div class="space-y-1.5">
+				<p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+					{i18n.isBangla ? 'দ্রুত শহর প্রিসেট' : 'Quick City Presets'}
+				</p>
+				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+					{#each LOCATION_PRESETS as preset}
+						{@const isSelected =
+							Number(locationModal.latitude) === preset.lat &&
+							Number(locationModal.longitude) === preset.lng &&
+							locationModal.country === preset.country}
+						<button
+							type="button"
+							onclick={() => applyLocationPreset(preset)}
+							class="px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer {isSelected
+								? 'border-sky-500 bg-sky-50 text-sky-800 ring-1 ring-sky-400/50'
+								: 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-sky-300 hover:bg-sky-50/40'}"
+						>
+							<div class="text-xs font-bold leading-tight">
+								{i18n.isBangla ? preset.labelBn : preset.labelEn}
+							</div>
+							<div class="text-[10px] font-mono text-slate-500 mt-0.5">
+								{preset.lat}, {preset.lng}
+							</div>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					void submitLocationUpdate();
+				}}
+				class="space-y-3"
+			>
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+					<div>
+						<label for="loc-latitude" class="block text-[11px] font-bold text-slate-600 mb-1">
+							{i18n.isBangla ? 'অক্ষাংশ (Latitude)' : 'Latitude'}
+						</label>
+						<Input
+							id="loc-latitude"
+							type="number"
+							step="any"
+							bind:value={locationModal.latitude}
+							placeholder="23.8103"
+							class="h-9 text-xs font-mono rounded-xl border-slate-200"
+						/>
+					</div>
+					<div>
+						<label for="loc-longitude" class="block text-[11px] font-bold text-slate-600 mb-1">
+							{i18n.isBangla ? 'দ্রাঘিমাংশ (Longitude)' : 'Longitude'}
+						</label>
+						<Input
+							id="loc-longitude"
+							type="number"
+							step="any"
+							bind:value={locationModal.longitude}
+							placeholder="90.4125"
+							class="h-9 text-xs font-mono rounded-xl border-slate-200"
+						/>
+					</div>
+					<div>
+						<label for="loc-country" class="block text-[11px] font-bold text-slate-600 mb-1">
+							{i18n.isBangla ? 'দেশ (Country)' : 'Country'}
+						</label>
+						<select
+							id="loc-country"
+							bind:value={locationModal.country}
+							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800"
+						>
+							<option value="BD">BD — Bangladesh</option>
+							<option value="GB">GB — United Kingdom</option>
+							<option value="US">US — United States</option>
+						</select>
+					</div>
+				</div>
+
+				<div>
+					<label for="loc-address" class="block text-[11px] font-bold text-slate-600 mb-1">
+						{i18n.isBangla ? 'ঠিকানা (Address)' : 'Address'}
+					</label>
+					<Input
+						id="loc-address"
+						type="text"
+						bind:value={locationModal.address}
+						placeholder={i18n.isBangla ? 'স্টোরের পূর্ণ ঠিকানা লিখুন...' : 'Enter store address...'}
+						class="h-9 text-xs rounded-xl border-slate-200"
+					/>
+				</div>
+
+				<div class="flex items-center gap-2 pt-2">
+					<Button
+						type="submit"
+						size="sm"
+						disabled={locationModal.submitting}
+						class="flex-1 h-9 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+					>
+						{#if locationModal.submitting}
+							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
+						{:else}
+							<MapPin class="w-3.5 h-3.5" />
+						{/if}
+						<span>
+							{locationModal.submitting
+								? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...')
+								: (i18n.isBangla ? 'লোকেশন সেভ করুন' : 'Save Location')}
+						</span>
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={locationModal.submitting}
+						onclick={() => (locationModal.open = false)}
+						class="flex-1 h-9 rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
+					>
+						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+					</Button>
+				</div>
+			</form>
 		</div>
 	</div>
 {/if}

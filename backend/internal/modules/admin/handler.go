@@ -116,6 +116,9 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Put("/stores/{id}", h.UpdateStore)
 		r.Put("/stores/{id}/status", h.UpdateStoreStatus)
 		r.Delete("/stores/{id}", h.DeleteStore)
+		r.Post("/merchants/{id}/reset-password", h.ResetMerchantPassword)
+		r.Put("/merchants/{id}/location", h.UpdateMerchantLocation)
+		r.Post("/users/{id}/reset-password", h.ResetUserPassword)
 		r.Get("/customers", h.GetCustomers)
 
 		r.Get("/gallery", h.GetGalleryMedia)
